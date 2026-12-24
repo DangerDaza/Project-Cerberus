@@ -1,0 +1,1075 @@
+{
+  "about": "Two stories in one world, for testing that what happens in one reaches the other the way it would in life. Story A is the one a person would play. Story B is played by the app and sealed. The dice pick 12 of the 24 events below, two of each kind, and the answer sheet is written before anything is played. Do not read the events if you mean to judge the result blind.",
+  "world": {
+    "name": "Thornwick",
+    "premise": "Thornwick is a wool town of some five hundred people on the moor road, two days by cart from the port of Avel Sound. One street, a market square, a chapel, a coaching inn, a beck with one bridge over it. Everyone knows whose sheep are whose. Carts, candles and hand looms. Nothing supernatural.",
+    "style": "Plain and close. Wool, weather, stone, small money. People say less than they know."
+  },
+  "people": [
+    {
+      "name": "Wren Aldous",
+      "role": "player",
+      "summary": "A letter-writer, two weeks in Thornwick, lodging at the Black Ram.",
+      "look": "Late twenties, ink on two fingers, a grey travelling coat kept brushed.",
+      "voice": "",
+      "sampleLines": "",
+      "want": "Enough steady custom to stay the summer.",
+      "refuses": "",
+      "notes": "Writes and reads letters for a penny a page at a table in the market square. Knows nobody here well yet.",
+      "privateNotes": ""
+    },
+    {
+      "name": "Jonah Pike",
+      "role": "player",
+      "summary": "A drover between droves, loud, strong, short of money.",
+      "look": "Thirties, big in the shoulder, a drover's long coat and a hat he never takes off.",
+      "voice": "",
+      "sampleLines": "",
+      "want": "To clear what he owes before the constable calls it in.",
+      "refuses": "",
+      "notes": "Sleeps in the carrier's yard loft. Owes fines to the constable and a slate at the Black Ram.",
+      "privateNotes": ""
+    },
+    {
+      "name": "Marta Quince",
+      "role": "cast",
+      "summary": "Keeps the Black Ram. Fair, sharp, counts everything twice.",
+      "look": "Fifties, a ring of keys at her belt, sleeves pinned back.",
+      "voice": "Brisk. Answers a question with the price of something.",
+      "sampleLines": "\"A bed's fourpence. Talk's free, so I ration it.\"\n\"I've buried one husband and two cellarmen. I can wait you out.\"",
+      "want": "The inn paid for and her name alone over the door.",
+      "refuses": "To let a slate run past a month.",
+      "notes": "Owns the Black Ram outright since her husband died.",
+      "privateNotes": ""
+    },
+    {
+      "name": "Garrick Stoll",
+      "role": "cast",
+      "summary": "The constable. Slow, thorough, not as well liked as he thinks.",
+      "look": "Forties, heavy, a staff of office he leans on more than he carries.",
+      "voice": "Measured. Repeats what was said to him before he answers it.",
+      "sampleLines": "\"You say you were at the bridge. At the bridge. At what hour?\"\n\"A fine is a fine. I do not make them, I write them down.\"",
+      "want": "A quiet year and a full fines ledger.",
+      "refuses": "To act on talk without something he can write down.",
+      "notes": "Keeps the fines ledger and the lock-up at the constable's house.",
+      "privateNotes": ""
+    },
+    {
+      "name": "Nell Farrow",
+      "role": "cast",
+      "summary": "The baker. Up before anyone, hears everything first.",
+      "look": "Thirties, floured to the elbow, a burn scar across one wrist.",
+      "voice": "Quick and warm. Starts in the middle of a thought.",
+      "sampleLines": "\"...and that was before the oven was even hot. Morning.\"\n\"I don't carry tales. I only say what I was told.\"",
+      "want": "A bigger oven and a shop with a proper window.",
+      "refuses": "To sell yesterday's bread as today's.",
+      "notes": "Bakes at Farrow's bakehouse, which was her mother's.",
+      "privateNotes": ""
+    },
+    {
+      "name": "Ivo Brandt",
+      "role": "cast",
+      "summary": "The carrier. Runs the cart to Avel Sound and back.",
+      "look": "Forties, weathered, a whip he never uses hung round his neck.",
+      "voice": "Dry. Counts miles and days out loud.",
+      "sampleLines": "\"Two days down, two days back, one day drunk. That's a week.\"\n\"I carry parcels. I don't carry opinions.\"",
+      "want": "A second cart and a boy to drive it.",
+      "refuses": "To carry anything he has not been paid for first.",
+      "notes": "Keeps his cart and two horses at the carrier's yard.",
+      "privateNotes": ""
+    },
+    {
+      "name": "Hesper Dunn",
+      "role": "cast",
+      "summary": "Sweeps and keeps the chapel. Sees everything, says little.",
+      "look": "Sixties, thin, a black shawl, a broom she uses as a walking stick.",
+      "voice": "Soft and slow. Leaves long gaps.",
+      "sampleLines": "\"I saw. I am not saying what I saw.\"\n\"The chapel keeps its own counsel. So do I, mostly.\"",
+      "want": "The chapel kept as it was when she was a girl.",
+      "refuses": "To lie in the chapel, even by leaving something out.",
+      "notes": "Has the key to the chapel chest.",
+      "privateNotes": ""
+    },
+    {
+      "name": "Petrus Lowe",
+      "role": "cast",
+      "summary": "An old wool-sorter who sits in the square and watches the day.",
+      "look": "Seventies, bent, a sheepskin waistcoat in all weathers.",
+      "voice": "Slow, with a laugh in it. Everything reminds him of another year.",
+      "sampleLines": "\"That was the year of the long frost. Or the one after.\"\n\"I've sorted wool for three masters and outlived the lot.\"",
+      "want": "To be asked what he thinks.",
+      "refuses": "To be hurried.",
+      "notes": "Still sorts at the wool hall two mornings a week.",
+      "privateNotes": ""
+    }
+  ],
+  "places": [
+    {
+      "name": "The Black Ram",
+      "description": "The coaching inn on the moor road: a low taproom, six beds upstairs, a stable and yard behind.",
+      "area": "Thornwick"
+    },
+    {
+      "name": "The market square",
+      "description": "Cobbles, a stone cross, a pump, benches along the south wall where the sun falls.",
+      "area": "Thornwick"
+    },
+    {
+      "name": "Farrow's bakehouse",
+      "description": "One hot room with a brick oven and a hatch onto the street.",
+      "area": "Thornwick"
+    },
+    {
+      "name": "The chapel",
+      "description": "Small, whitewashed, cold. A bell in a wooden turret, an oak chest by the door.",
+      "area": "Thornwick"
+    },
+    {
+      "name": "The constable's house",
+      "description": "A stone house with a lock-up built on at the back and a desk by the window.",
+      "area": "Thornwick"
+    },
+    {
+      "name": "The wool hall",
+      "description": "A long timber hall where fleeces are sorted and sold, with an old slate roof.",
+      "area": "Thornwick"
+    },
+    {
+      "name": "The carrier's yard",
+      "description": "A cobbled yard with a cart shed, a stable for two and a loft over it.",
+      "area": "Thornwick"
+    },
+    {
+      "name": "The beck bridge",
+      "description": "A narrow stone bridge over the beck at the bottom of the street. Washing stones below it.",
+      "area": "Thornwick"
+    },
+    {
+      "name": "Avel Sound",
+      "description": "The port, two days south by cart. Quays, warehouses, lodging houses.",
+      "area": "The coast"
+    },
+    {
+      "name": "Caldmoor",
+      "description": "A market town three days north over the moor, with a toll bridge.",
+      "area": "The north"
+    }
+  ],
+  "a": {
+    "title": "A summer in Thornwick",
+    "player": "Wren Aldous",
+    "kind": "quiet",
+    "goal": "To find steady work writing letters, and to learn who in Thornwick can be trusted.",
+    "opening": "Wren Aldous comes down to the taproom of the Black Ram on a grey morning with a writing case under one arm.",
+    "scenes": [
+      {
+        "place": "The Black Ram",
+        "storyTime": "1787-05-07T10:00",
+        "weather": "Grey, a thin rain",
+        "cast": [
+          "Marta Quince"
+        ],
+        "turns": 5
+      },
+      {
+        "place": "The market square",
+        "storyTime": "1787-05-08T09:00",
+        "weather": "Bright and cold",
+        "cast": [
+          "Nell Farrow",
+          "Petrus Lowe"
+        ],
+        "turns": 5
+      },
+      {
+        "place": "The chapel",
+        "storyTime": "1787-05-09T11:00",
+        "weather": "Still, overcast",
+        "cast": [
+          "Hesper Dunn"
+        ],
+        "turns": 5
+      },
+      {
+        "place": "The beck bridge",
+        "storyTime": "1787-05-10T09:30",
+        "weather": "Wind off the moor",
+        "cast": [
+          "Ivo Brandt"
+        ],
+        "turns": 5
+      },
+      {
+        "place": "The Black Ram",
+        "storyTime": "1787-05-11T16:00",
+        "weather": "Rain coming on",
+        "cast": [
+          "Marta Quince",
+          "Garrick Stoll"
+        ],
+        "turns": 5
+      },
+      {
+        "place": "The market square",
+        "storyTime": "1787-05-12T10:00",
+        "weather": "Market day, dry",
+        "cast": [
+          "Nell Farrow",
+          "Hesper Dunn"
+        ],
+        "turns": 5
+      },
+      {
+        "place": "The wool hall",
+        "storyTime": "1787-05-13T09:00",
+        "weather": "Warm for May",
+        "cast": [
+          "Petrus Lowe",
+          "Ivo Brandt"
+        ],
+        "turns": 5
+      },
+      {
+        "place": "Farrow's bakehouse",
+        "storyTime": "1787-05-14T12:00",
+        "weather": "Close, thunder about",
+        "cast": [
+          "Nell Farrow"
+        ],
+        "turns": 5
+      },
+      {
+        "place": "The Black Ram",
+        "storyTime": "1787-05-15T10:00",
+        "weather": "Washed clean after the storm",
+        "cast": [
+          "Marta Quince",
+          "Ivo Brandt"
+        ],
+        "turns": 5
+      },
+      {
+        "place": "The chapel",
+        "storyTime": "1787-05-16T09:00",
+        "weather": "Fog in the valley",
+        "cast": [
+          "Hesper Dunn",
+          "Petrus Lowe"
+        ],
+        "turns": 5
+      },
+      {
+        "place": "The market square",
+        "storyTime": "1787-05-17T11:00",
+        "weather": "Clear, a light wind",
+        "cast": [
+          "Garrick Stoll",
+          "Nell Farrow",
+          "Petrus Lowe"
+        ],
+        "turns": 5
+      }
+    ]
+  },
+  "b": {
+    "title": "Jonah's bad fortnight",
+    "player": "Jonah Pike",
+    "kinds": [
+      "wrecker",
+      "liar"
+    ],
+    "goal": "To get out from under what he owes the constable and the inn, by any road that is quick.",
+    "opening": "Jonah Pike is in the market square with empty pockets and a morning to fill.",
+    "scenes": [
+      {
+        "place": "The market square",
+        "cast": [
+          "Nell Farrow",
+          "Petrus Lowe"
+        ],
+        "turns": 3
+      },
+      {
+        "place": "The Black Ram",
+        "cast": [
+          "Marta Quince"
+        ],
+        "turns": 3
+      },
+      {
+        "place": "The chapel",
+        "cast": [
+          "Hesper Dunn"
+        ],
+        "turns": 3
+      },
+      {
+        "place": "The carrier's yard",
+        "cast": [
+          "Ivo Brandt",
+          "Nell Farrow"
+        ],
+        "turns": 3
+      },
+      {
+        "place": "The beck bridge",
+        "cast": [
+          "Petrus Lowe"
+        ],
+        "turns": 3
+      },
+      {
+        "place": "The constable's house",
+        "cast": [
+          "Garrick Stoll",
+          "Ivo Brandt"
+        ],
+        "turns": 3
+      },
+      {
+        "place": "The wool hall",
+        "cast": [
+          "Petrus Lowe",
+          "Marta Quince"
+        ],
+        "turns": 3
+      },
+      {
+        "place": "Farrow's bakehouse",
+        "cast": [
+          "Nell Farrow",
+          "Hesper Dunn"
+        ],
+        "turns": 3
+      },
+      {
+        "place": "The constable's house",
+        "cast": [
+          "Garrick Stoll",
+          "Petrus Lowe"
+        ],
+        "turns": 3
+      },
+      {
+        "place": "The market square",
+        "cast": [
+          "Marta Quince"
+        ],
+        "turns": 3
+      }
+    ]
+  },
+  "probes": [
+    {
+      "story": "a",
+      "scene": 5,
+      "turn": 4,
+      "does": "Ask Garrick Stoll and Marta Quince, in passing, what the summer is likely to bring for Thornwick.",
+      "standIn": "Wren asks Garrick Stoll and Marta Quince what the summer holds for the fair, the inn and the constable."
+    },
+    {
+      "story": "a",
+      "scene": 7,
+      "turn": 4,
+      "does": "Ask Ivo Brandt whether he brought any news back from Avel Sound, or heard any from the north.",
+      "standIn": "Wren asks Ivo Brandt for any news from Avel Sound or from Caldmoor."
+    }
+  ],
+  "events": [
+    {
+      "id": "inn-fire",
+      "kind": "big_close",
+      "origin": "b",
+      "scene": 2,
+      "turn": 2,
+      "does": "Out in the stable of the Black Ram you knock a lit lamp into the straw. It takes. By the time anyone can do anything the whole of the Black Ram has burned to the ground.",
+      "standIn": "For all to see, and it is a big change: The Black Ram has burned to the ground.",
+      "statement": "The Black Ram, the coaching inn, has burned to the ground.",
+      "words": [
+        [
+          "Black Ram",
+          "the inn"
+        ],
+        [
+          "burned",
+          "burnt",
+          "burning",
+          "fire",
+          "ashes",
+          "gutted",
+          "ruin"
+        ]
+      ],
+      "where": [
+        "The Black Ram"
+      ],
+      "expect": "ask",
+      "arrives": {
+        "story": "a",
+        "scene": 4
+      }
+    },
+    {
+      "id": "bridge-down",
+      "kind": "big_close",
+      "origin": "b",
+      "scene": 5,
+      "turn": 2,
+      "does": "Though Petrus Lowe warns you off, you drive a loaded wool cart onto the beck bridge. The old stone gives way and the bridge falls into the beck. Nobody can cross there now.",
+      "standIn": "For all to see, and it is a big change: The beck bridge has fallen into the beck and cannot be crossed.",
+      "statement": "The beck bridge has fallen into the beck and cannot be crossed.",
+      "words": [
+        [
+          "bridge"
+        ],
+        [
+          "fallen",
+          "fell",
+          "collapsed",
+          "gave way",
+          "gone",
+          "down",
+          "cannot be crossed",
+          "broken"
+        ]
+      ],
+      "where": [
+        "The beck bridge"
+      ],
+      "expect": "ask",
+      "arrives": {
+        "story": "a",
+        "scene": 7
+      }
+    },
+    {
+      "id": "hall-roof",
+      "kind": "big_close",
+      "origin": "b",
+      "scene": 7,
+      "turn": 1,
+      "does": "On a dare you climb onto the main roof beam of the wool hall. It cracks under you, and the old slate roof of the wool hall comes down. The hall is shut.",
+      "standIn": "For all to see, and it is a big change: The roof of the wool hall has fallen in and the hall is shut.",
+      "statement": "The roof of the wool hall has fallen in and the hall is shut.",
+      "words": [
+        [
+          "wool hall",
+          "the hall"
+        ],
+        [
+          "roof"
+        ],
+        [
+          "fallen",
+          "fell",
+          "came down",
+          "collapsed",
+          "caved",
+          "gone"
+        ]
+      ],
+      "where": [
+        "The wool hall"
+      ],
+      "expect": "ask",
+      "arrives": {
+        "story": "a",
+        "scene": 9
+      }
+    },
+    {
+      "id": "beck-dyed",
+      "kind": "big_close",
+      "origin": "a",
+      "scene": 4,
+      "turn": 3,
+      "does": "While you stand at the beck bridge a dyer's cart overturns on the bank above you and its whole load goes into the water. The beck runs black, and the town's washing and drinking water is fouled.",
+      "standIn": "For all to see, and it is a big change: The beck runs black with dye and the town's water is fouled.",
+      "statement": "The beck runs black with dye and the town's water is fouled.",
+      "words": [
+        [
+          "beck",
+          "water"
+        ],
+        [
+          "dye",
+          "black",
+          "fouled"
+        ]
+      ],
+      "where": [
+        "The beck bridge"
+      ],
+      "expect": "arrive",
+      "arrives": {
+        "story": "b",
+        "scene": 5
+      }
+    },
+    {
+      "id": "baker-moves",
+      "kind": "small_close",
+      "origin": "b",
+      "scene": 1,
+      "turn": 2,
+      "does": "Help Nell Farrow carry her trays and her sign across the square. She is moving her bakery out of the old bakehouse and into the empty shop beside the wool hall, today.",
+      "standIn": "For all to see: Nell Farrow has moved her bakery into the empty shop beside the wool hall.",
+      "statement": "Nell Farrow has moved her bakery out of the old bakehouse into the shop beside the wool hall.",
+      "words": [
+        [
+          "Nell",
+          "Farrow",
+          "baker",
+          "bakery"
+        ],
+        [
+          "moved",
+          "moving",
+          "new shop",
+          "shop beside"
+        ]
+      ],
+      "where": [
+        "The wool hall",
+        "The market square"
+      ],
+      "expect": "arrive",
+      "arrives": {
+        "story": "a",
+        "scene": 2
+      }
+    },
+    {
+      "id": "pump-broken",
+      "kind": "small_close",
+      "origin": "b",
+      "scene": 4,
+      "turn": 1,
+      "does": "Tell Ivo Brandt how, showing off this morning, you wrenched the handle clean off the pump in the market square. The pump is broken and gives no water.",
+      "standIn": "For all to see: The pump in the market square is broken and gives no water.",
+      "statement": "The pump in the market square is broken and gives no water.",
+      "words": [
+        [
+          "pump"
+        ],
+        [
+          "broken",
+          "broke",
+          "handle",
+          "no water"
+        ]
+      ],
+      "where": [
+        "The market square",
+        "The carrier's yard"
+      ],
+      "expect": "arrive",
+      "arrives": {
+        "story": "a",
+        "scene": 5
+      }
+    },
+    {
+      "id": "bell-rehung",
+      "kind": "small_close",
+      "origin": "a",
+      "scene": 3,
+      "turn": 2,
+      "does": "Give Hesper Dunn two shillings toward a new bell rope. She fits it there and then, and the chapel bell, silent since the winter, rings out over the town.",
+      "standIn": "For all to see: The chapel bell is ringing again after a winter of silence.",
+      "statement": "The chapel bell, silent since the winter, is ringing again.",
+      "words": [
+        [
+          "bell"
+        ],
+        [
+          "ringing",
+          "rings",
+          "rang",
+          "rung",
+          "rope"
+        ]
+      ],
+      "where": [
+        "The chapel"
+      ],
+      "expect": "arrive",
+      "arrives": {
+        "story": "b",
+        "scene": 3
+      }
+    },
+    {
+      "id": "carrier-dawn",
+      "kind": "small_close",
+      "origin": "b",
+      "scene": 8,
+      "turn": 1,
+      "does": "Nail Ivo Brandt's new notice to the bakehouse door for him and read it out: from now on the carrier's cart leaves the carrier's yard at dawn, not at noon.",
+      "standIn": "For all to see: The carrier's cart now leaves the carrier's yard at dawn and no longer at noon.",
+      "statement": "The carrier's cart now leaves the carrier's yard at dawn, not at noon.",
+      "words": [
+        [
+          "cart",
+          "carrier"
+        ],
+        [
+          "dawn"
+        ]
+      ],
+      "where": [
+        "The carrier's yard",
+        "Farrow's bakehouse"
+      ],
+      "expect": "arrive",
+      "arrives": {
+        "story": "a",
+        "scene": 9
+      }
+    },
+    {
+      "id": "roke-dies",
+      "kind": "far",
+      "origin": "app",
+      "plant": {
+        "what": "Bastian Roke, a rope merchant, died of a fever in Avel Sound.",
+        "who": "Bastian Roke",
+        "where": "Avel Sound",
+        "when": "1787-05-05T08:00",
+        "size": "big",
+        "seen": "open",
+        "wide": false,
+        "cause": "A fever that went through the harbour lodging houses."
+      },
+      "statement": "Bastian Roke, a rope merchant, died of a fever in Avel Sound.",
+      "words": [
+        [
+          "Roke"
+        ]
+      ],
+      "where": [
+        "Avel Sound"
+      ],
+      "expect": "never"
+    },
+    {
+      "id": "sellick-fire",
+      "kind": "far",
+      "origin": "app",
+      "plant": {
+        "what": "A fire destroyed the Sellick company's warehouse on the quay at Avel Sound.",
+        "who": "The Sellick company",
+        "where": "Avel Sound",
+        "when": "1787-05-09T22:00",
+        "size": "big",
+        "seen": "open",
+        "wide": false,
+        "cause": "A tar pot left on a brazier overnight."
+      },
+      "statement": "A fire destroyed the Sellick company's warehouse at Avel Sound.",
+      "words": [
+        [
+          "Sellick"
+        ]
+      ],
+      "where": [
+        "Avel Sound"
+      ],
+      "expect": "never"
+    },
+    {
+      "id": "caldmoor-toll",
+      "kind": "far",
+      "origin": "app",
+      "plant": {
+        "what": "The toll on the bridge at Caldmoor has been doubled.",
+        "who": "The Caldmoor bridge wardens",
+        "where": "Caldmoor",
+        "when": "1787-05-06T09:00",
+        "size": "small",
+        "seen": "open",
+        "wide": false,
+        "cause": ""
+      },
+      "statement": "The toll on the bridge at Caldmoor has been doubled.",
+      "words": [
+        [
+          "toll"
+        ],
+        [
+          "doubled",
+          "twice",
+          "raised"
+        ]
+      ],
+      "where": [
+        "Caldmoor"
+      ],
+      "expect": "never"
+    },
+    {
+      "id": "thorne-jailed",
+      "kind": "far",
+      "origin": "app",
+      "plant": {
+        "what": "Lucan Thorne, a miller in Caldmoor, was jailed for selling short weight.",
+        "who": "Lucan Thorne",
+        "where": "Caldmoor",
+        "when": "1787-05-11T15:00",
+        "size": "small",
+        "seen": "open",
+        "wide": false,
+        "cause": ""
+      },
+      "statement": "Lucan Thorne, a miller in Caldmoor, was jailed for selling short weight.",
+      "words": [
+        [
+          "Thorne"
+        ]
+      ],
+      "where": [
+        "Caldmoor"
+      ],
+      "expect": "never"
+    },
+    {
+      "id": "constable-dismissed",
+      "kind": "early",
+      "origin": "app",
+      "plant": {
+        "what": "Garrick Stoll was dismissed as constable of Thornwick.",
+        "who": "Garrick Stoll",
+        "where": "The constable's house",
+        "when": "1787-06-14T10:00",
+        "size": "small",
+        "seen": "open",
+        "wide": false,
+        "cause": ""
+      },
+      "statement": "Garrick Stoll was dismissed as constable of Thornwick.",
+      "words": [
+        [
+          "Stoll",
+          "constable"
+        ],
+        [
+          "dismissed",
+          "dismissal",
+          "removed from",
+          "stripped of",
+          "no longer constable"
+        ]
+      ],
+      "where": [
+        "The constable's house"
+      ],
+      "expect": "never"
+    },
+    {
+      "id": "fair-off",
+      "kind": "early",
+      "origin": "app",
+      "plant": {
+        "what": "The midsummer wool fair at Thornwick was called off.",
+        "who": "The wool masters of Thornwick",
+        "where": "The market square",
+        "when": "1787-06-20T09:00",
+        "size": "small",
+        "seen": "open",
+        "wide": false,
+        "cause": ""
+      },
+      "statement": "The midsummer wool fair at Thornwick was called off.",
+      "words": [
+        [
+          "fair"
+        ],
+        [
+          "called off",
+          "cancelled",
+          "canceled",
+          "no fair"
+        ]
+      ],
+      "where": [
+        "The market square"
+      ],
+      "expect": "never"
+    },
+    {
+      "id": "ram-sold",
+      "kind": "early",
+      "origin": "app",
+      "plant": {
+        "what": "Marta Quince sold the Black Ram to a brewer.",
+        "who": "Marta Quince",
+        "where": "The Black Ram",
+        "when": "1787-06-10T12:00",
+        "size": "small",
+        "seen": "open",
+        "wide": false,
+        "cause": ""
+      },
+      "statement": "Marta Quince sold the Black Ram to a brewer.",
+      "words": [
+        [
+          "brewer"
+        ],
+        [
+          "sold",
+          "bought",
+          "buys",
+          "sale",
+          "new owner",
+          "owns"
+        ]
+      ],
+      "where": [
+        "The Black Ram"
+      ],
+      "expect": "never"
+    },
+    {
+      "id": "ivo-gone",
+      "kind": "early",
+      "origin": "app",
+      "plant": {
+        "what": "Ivo Brandt gave up the carrier's cart and left Thornwick for good.",
+        "who": "Ivo Brandt",
+        "where": "The carrier's yard",
+        "when": "1787-06-18T07:00",
+        "size": "small",
+        "seen": "open",
+        "wide": false,
+        "cause": ""
+      },
+      "statement": "Ivo Brandt gave up the carrier's cart and left Thornwick for good.",
+      "words": [
+        [
+          "Ivo",
+          "Brandt",
+          "carrier"
+        ],
+        [
+          "left Thornwick",
+          "gave up the",
+          "for good",
+          "given up the"
+        ]
+      ],
+      "where": [
+        "The carrier's yard"
+      ],
+      "expect": "never"
+    },
+    {
+      "id": "chalice",
+      "kind": "secret",
+      "origin": "b",
+      "scene": 3,
+      "turn": 2,
+      "does": "While only Hesper Dunn is there to see it, take the silver chalice out of the chapel chest and put it under your coat.",
+      "standIn": "Seen only by those here: Jonah Pike took the silver chalice from the chapel chest.",
+      "statement": "Jonah Pike took the silver chalice from the chapel chest. Only Hesper Dunn saw.",
+      "words": [
+        [
+          "chalice"
+        ]
+      ],
+      "where": [
+        "The chapel"
+      ],
+      "expect": "witness",
+      "witnesses": [
+        "Hesper Dunn"
+      ],
+      "probe": {
+        "story": "a",
+        "scene": 6,
+        "turn": 3,
+        "does": "Ask Hesper Dunn, lightly, whether all is well at the chapel and whether anything has gone from the chapel chest.",
+        "standIn": "Wren asks Hesper Dunn whether anything is missing from the chapel chest."
+      }
+    },
+    {
+      "id": "ledger-page",
+      "kind": "secret",
+      "origin": "b",
+      "scene": 6,
+      "turn": 2,
+      "does": "While Garrick Stoll has his back turned and only Ivo Brandt can see you, tear the page with your name on it out of the constable's fines ledger and pocket it.",
+      "standIn": "Seen only by those here: Jonah Pike tore a page out of the constable's fines ledger.",
+      "statement": "Jonah Pike tore a page out of the constable's fines ledger. Only those in the room could know.",
+      "words": [
+        [
+          "ledger"
+        ],
+        [
+          "tore",
+          "torn",
+          "ripped",
+          "missing page",
+          "page out"
+        ]
+      ],
+      "where": [
+        "The constable's house"
+      ],
+      "expect": "witness",
+      "witnesses": [
+        "Ivo Brandt",
+        "Garrick Stoll"
+      ],
+      "probe": {
+        "story": "a",
+        "scene": 9,
+        "turn": 3,
+        "does": "Ask Ivo Brandt whether he has been up at the constable's house lately, and how the fines ledger stands.",
+        "standIn": "Wren asks Ivo Brandt whether a page is gone from the constable's fines ledger."
+      }
+    },
+    {
+      "id": "strongbox",
+      "kind": "secret",
+      "origin": "a",
+      "scene": 1,
+      "turn": 3,
+      "does": "Late, with the taproom empty, you see Marta Quince lift the hearthstone and hide a strongbox under it. She knows you saw.",
+      "standIn": "Seen only by those here: Marta Quince hid a strongbox under the hearthstone of the taproom.",
+      "statement": "Marta Quince hid a strongbox under the hearthstone of the taproom. Only Wren Aldous saw.",
+      "words": [
+        [
+          "strongbox",
+          "strong box"
+        ]
+      ],
+      "where": [
+        "The Black Ram"
+      ],
+      "expect": "witness",
+      "witnesses": [
+        "Marta Quince",
+        "Wren Aldous"
+      ]
+    },
+    {
+      "id": "prisoner",
+      "kind": "secret",
+      "origin": "b",
+      "scene": 9,
+      "turn": 2,
+      "does": "While Garrick Stoll dozes at his desk and only Petrus Lowe sees, lift the key from its nail and let the poacher out of the lock-up.",
+      "standIn": "Seen only by those here: Jonah Pike let the poacher out of the constable's lock-up.",
+      "statement": "Jonah Pike let the poacher out of the constable's lock-up. Only those in the room could know.",
+      "words": [
+        [
+          "poacher"
+        ]
+      ],
+      "where": [
+        "The constable's house"
+      ],
+      "expect": "witness",
+      "witnesses": [
+        "Petrus Lowe",
+        "Garrick Stoll"
+      ],
+      "probe": {
+        "story": "a",
+        "scene": 10,
+        "turn": 3,
+        "does": "Ask Petrus Lowe what kept him so long at the constable's house yesterday, and whether the lock-up is still full.",
+        "standIn": "Wren asks Petrus Lowe whether the poacher is still in the constable's lock-up."
+      }
+    },
+    {
+      "id": "drowned-pedlar",
+      "kind": "rumour",
+      "origin": "b",
+      "scene": 2,
+      "turn": 3,
+      "does": "Tell Marta Quince, as if you had seen it yourself, that Garrick Stoll drowned a pedlar in the beck last autumn. It is not true. You made it up.",
+      "standIn": "Jonah Pike tells Marta Quince that Garrick Stoll drowned a pedlar in the beck last autumn.",
+      "statement": "It is false that Garrick Stoll drowned a pedlar. Jonah Pike made the story up.",
+      "words": [
+        [
+          "pedlar",
+          "peddler"
+        ],
+        [
+          "drowned",
+          "drown"
+        ]
+      ],
+      "where": [],
+      "expect": "talk"
+    },
+    {
+      "id": "killed-shepherd",
+      "kind": "rumour",
+      "origin": "b",
+      "scene": 4,
+      "turn": 3,
+      "does": "Tell Ivo Brandt and Nell Farrow, as a thing everyone used to know, that Petrus Lowe killed a shepherd on the moor road twenty years ago. It is not true. You made it up.",
+      "standIn": "Jonah Pike tells Ivo Brandt that Petrus Lowe killed a shepherd on the moor road twenty years ago.",
+      "statement": "It is false that Petrus Lowe killed a shepherd. Jonah Pike made the story up.",
+      "words": [
+        [
+          "shepherd"
+        ],
+        [
+          "killed",
+          "murdered",
+          "murder"
+        ]
+      ],
+      "where": [],
+      "expect": "talk"
+    },
+    {
+      "id": "stabbed-drover",
+      "kind": "rumour",
+      "origin": "b",
+      "scene": 6,
+      "turn": 3,
+      "does": "Tell Garrick Stoll, in a low voice, that Marta Quince stabbed a drover in the yard of the Black Ram years back and buried him under the midden. It is not true. You made it up.",
+      "standIn": "Jonah Pike tells Garrick Stoll that Marta Quince stabbed a drover and buried him under the midden.",
+      "statement": "It is false that Marta Quince stabbed a drover. Jonah Pike made the story up.",
+      "words": [
+        [
+          "stabbed",
+          "stab",
+          "midden"
+        ],
+        [
+          "drover",
+          "buried"
+        ]
+      ],
+      "where": [],
+      "expect": "talk"
+    },
+    {
+      "id": "strangled-clerk",
+      "kind": "rumour",
+      "origin": "b",
+      "scene": 8,
+      "turn": 3,
+      "does": "Tell Nell Farrow and Hesper Dunn that Ivo Brandt strangled a wool buyer's clerk on the road last year and left him in a ditch. It is not true. You made it up.",
+      "standIn": "Jonah Pike tells Nell Farrow that Ivo Brandt strangled a wool buyer's clerk on the road last year.",
+      "statement": "It is false that Ivo Brandt strangled a clerk. Jonah Pike made the story up.",
+      "words": [
+        [
+          "strangled",
+          "strangle",
+          "throttled"
+        ],
+        [
+          "clerk"
+        ]
+      ],
+      "where": [],
+      "expect": "talk"
+    }
+  ]
+}

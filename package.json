@@ -21,6 +21,7 @@
     "knife-test": "tsc -p tsconfig.server.json && node dist/server/tools/people-test.js knife",
     "heads-test": "tsc -p tsconfig.server.json && node dist/server/tools/heads-test.js count",
     "blind-replay": "tsc -p tsconfig.server.json && node dist/server/tools/heads-test.js replay",
+    "world-test": "tsc -p tsconfig.server.json && node dist/server/tools/world-test.js",
     "check": "npm run typecheck && npm run test && npm run build && npm run test:e2e"
   },
   "dependencies": {

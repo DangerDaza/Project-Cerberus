@@ -73,6 +73,8 @@ interface HeardBody {
 /** A rumour as the engine sees it. */
 export interface RumourState extends Rumour {
   sealed: boolean;
+  /** For talk the app started from what a story showed said: that story. Null for one written by hand. */
+  storyId: number | null;
   /** How many replies each person's telling has been offered to the narrator in, by "version:person". */
   offers: Record<string, number>;
   /** For each time it was heard: the message that showed it. */
@@ -94,15 +96,18 @@ function shared(a: Iterable<string>, b: ReadonlySet<string>): number {
   return n;
 }
 
-/** Checks a rumour that came from outside and puts it in shape. Throws in plain words if it cannot be used. */
-export function checkRumour(world: WorldDb, raw: RumourInput): RumourInput {
+/**
+ * Checks a rumour that came from outside and puts it in shape. Throws in plain words if it cannot be used.
+ * `shown`: a story showed it said, so a character someone plays may be the one who started it.
+ */
+export function checkRumour(world: WorldDb, raw: RumourInput, opts: { shown?: boolean } = {}): RumourInput {
   const about = clean(raw?.about, 160);
   const text = clean(raw?.text, 300);
   if (!about) throw new UserError("Say what the rumour is about, in words that take no side.");
   if (!text) throw new UserError("Say how the rumour is told.");
   const known = new Map(world.listPeople().map((p) => [p.id, p]));
   const sourceId = typeof raw?.sourceId === "number" && known.has(raw.sourceId) ? raw.sourceId : null;
-  if (sourceId !== null && known.get(sourceId)?.role === "player") {
+  if (sourceId !== null && known.get(sourceId)?.role === "player" && !opts.shown) {
     throw new UserError("A character you play does not start a rumour by a rule. Say it in the story instead.");
   }
   const holderIds = [...new Set(Array.isArray(raw?.holderIds) ? raw.holderIds : [])].filter(
@@ -148,19 +153,21 @@ export function listRumours(ledger: Ledger, opts: ReadOptions = {}): RumourState
         holders,
       };
     });
-    return { id: e.id, about: b.about, text: b.text, truth: b.truth, sourceId: b.sourceId, sourceKnows: b.sourceKnows, versions, heard, sealed: e.sealed, offers, heardIn };
+    return { id: e.id, about: b.about, text: b.text, truth: b.truth, sourceId: b.sourceId, sourceKnows: b.sourceKnows, versions, heard, sealed: e.sealed, storyId: e.storyId, offers, heardIn };
   });
 }
 
 /** A rumour as a screen may be given it. Only ever built from the open door. */
 export function toRumour(r: RumourState): Rumour {
-  const { sealed: _sealed, offers: _offers, heardIn: _heardIn, ...rest } = r;
+  const { sealed: _sealed, storyId: _storyId, offers: _offers, heardIn: _heardIn, ...rest } = r;
   return rest;
 }
 
 /** Start a rumour. Written by hand it can be seen; made by the app it is sealed. */
-export function addRumour(world: WorldDb, raw: RumourInput, opts: { byHand: boolean; runId?: number }): number {
-  const input = checkRumour(world, raw);
+export function addRumour(world: WorldDb, raw: RumourInput, opts: { byHand: boolean; runId?: number; storyId?: number }): number {
+  // Written by hand, a played character cannot be made the source: that would put words in their mouth.
+  // One the app starts comes from what a story showed them say, and nobody played ever passes talk on by the dice.
+  const input = checkRumour(world, raw, { shown: !opts.byHand });
   const ledger = opts.byHand ? world.rules.open : world.rules.all;
   if (opts.byHand && listRumours(ledger).length >= MAX_RUMOURS) {
     throw new UserError(`A world can have ${MAX_RUMOURS} rumours written by hand. Take one away first.`);
@@ -169,7 +176,7 @@ export function addRumour(world: WorldDb, raw: RumourInput, opts: { byHand: bool
   return world.db.transaction(() => {
     const { holderIds, ...card } = input;
     // One the app started belongs to the reading of the reply that showed it said: undo the reply and it is gone.
-    const id = ledger.add({ kind: RUMOUR, personId: card.sourceId, runId: opts.runId ?? null, sealed, body: card });
+    const id = ledger.add({ kind: RUMOUR, personId: card.sourceId, storyId: opts.storyId ?? null, runId: opts.runId ?? null, sealed, body: card });
     const first: VersionBody = { text: card.text, from: null, bend: null };
     const versionId = ledger.add({ kind: VERSION, refId: id, sealed, body: first });
     // Whoever started it has it too, from nobody.
@@ -201,7 +208,7 @@ export function claimOf(note: string): string | null {
  * screen shows it; it is heard in a story or not at all.
  * Returns the rumour, or null when the note is not the makings of one.
  */
-export function startTalk(world: WorldDb, t: { runId: number; note: string; saidById: number; aboutIds: readonly number[]; knowerIds: readonly number[] }): number | null {
+export function startTalk(world: WorldDb, t: { storyId: number; runId: number; note: string; saidById: number; aboutIds: readonly number[]; knowerIds: readonly number[] }): number | null {
   const claim = claimOf(t.note);
   if (!claim) return null;
   const people = world.listPeople();
@@ -225,7 +232,7 @@ export function startTalk(world: WorldDb, t: { runId: number; note: string; said
         sourceKnows: false,
         holderIds: hearers,
       },
-      { byHand: false, runId: t.runId },
+      { byHand: false, runId: t.runId, storyId: t.storyId },
     );
   } catch {
     return null;

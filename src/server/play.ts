@@ -412,7 +412,9 @@ export class Play {
     // What the people here must and cannot do for now. The app has already
     // decided which condition acts; the narrator only hears the result.
     const present = presentIds.map((id) => people.find((p) => p.id === id)).filter((p) => p !== undefined);
-    const inForce = listConditions(world.rules.all).filter((c) => presentIds.includes(c.personId));
+    // With the stories cut apart, what another story did to someone does not follow them here.
+    const apart = !linked(world);
+    const inForce = listConditions(world.rules.all).filter((c) => presentIds.includes(c.personId) && !(apart && c.origin !== "player" && c.storyId !== null && c.storyId !== storyId));
     const conditions = conditionLines(present, inForce, story.player_id);
     const now = phaseLines(present, arcs);
     // What some of them answer about one matter. The narrator is given the
@@ -435,7 +437,8 @@ export class Play {
     const here = hereLines(people, hidden, moment);
     // Talk that someone here has heard and the player's character has not.
     // The narrator is told what one person heard, and never whether it is so.
-    const heard = heardLines(people, listRumours(opts.forScreen ? world.rules.open : world.rules.all), {
+    const goingRound = listRumours(opts.forScreen ? world.rules.open : world.rules.all).filter((r) => !(apart && r.storyId !== null && r.storyId !== storyId));
+    const heard = heardLines(people, goingRound, {
       storyId,
       playerId: story.player_id,
       presentIds,

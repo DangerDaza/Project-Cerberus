@@ -9,7 +9,7 @@ import { addDays, addHours, hasCome } from "../../src/shared/time.ts";
 import { standinHeard } from "../../src/server/ai/standin.ts";
 import { changesView, listHappenings, samePlace, toldByWords, toldIn, waitingChanges } from "../../src/server/rules/happenings.ts";
 import { addPlot, advancePlots, listPlots } from "../../src/server/rules/plots.ts";
-import { listRumours } from "../../src/server/rules/rumours.ts";
+import { addRumour, listRumours } from "../../src/server/rules/rumours.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
 
 describe("story dates", () => {
@@ -229,6 +229,15 @@ describe("what reaches a story", () => {
     expect(listRumours(t.world.rules.all)).toEqual([]);
   });
 
+  it("makes talk of what a played character tells someone, though nobody may write them down as a source by hand", async () => {
+    await say(a, "Sam Calloway tells Nine Coins that Walter Brask stole a horse from the fair.");
+    expect(listRumours(t.world.rules.all)).toMatchObject([{ text: "Walter Brask stole a horse from the fair.", sourceId: id("Sam Calloway"), sealed: true }]);
+    expect(listRumours(t.world.rules.all)[0]!.versions[0]!.holders.map((h) => h.personId).sort()).toEqual([id("Sam Calloway"), id("Nine Coins")].sort());
+    expect(() =>
+      addRumour(t.world, { about: "what is said about Walter Brask", text: "Walter Brask keeps two wives.", truth: "", sourceId: id("Sam Calloway"), sourceKnows: false, holderIds: [id("Nine Coins")] }, { byHand: true }),
+    ).toThrow(/character you play/);
+  });
+
   it("does not make talk out of what someone says about themselves", async () => {
     const b = await other({ place: "The end of the row", storyTime: "2026-03-03T10:00" }, ["Dawn Reyes"]);
     await say(b, "Callum Reyes says that he was at home all night.");
@@ -253,6 +262,20 @@ describe("what reaches a story", () => {
     await say(a, "Sam asks Callum about the spare key and Hollin's corner shop.");
     expect(everHanded()).not.toContain(SHUTS);
     expect(everHanded()).not.toContain("spare key under the low wall");
+  });
+
+  it("hears no talk from another story, and sees nothing it did to someone, once they are cut apart", async () => {
+    const b = await other({ place: "The end of the row", storyTime: "2026-03-03T10:00" }, ["Dawn Reyes"]);
+    await say(b, "Callum Reyes says that Walter Brask was found dead in his yard.");
+    await say(b, "Dawn Reyes is now hurt: a cut across the palm.");
+    await nextScene(a, "The end of the row", "2026-03-04T08:00", ["Dawn Reyes"]);
+    await say(a, "Sam says good morning.");
+    expect(handed()).toContain("found dead");
+    expect(handed()).toContain("a cut across the palm");
+    t.world.setMeta("stories_linked", "no");
+    await say(a, "Sam asks Dawn how she is.");
+    expect(handed()).not.toContain("found dead");
+    expect(handed()).not.toContain("a cut across the palm");
   });
 
   describe("a big change", () => {

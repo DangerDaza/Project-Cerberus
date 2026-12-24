@@ -259,7 +259,7 @@ export class Second {
         }
         for (let turn = 1; turn <= spec.turns; turn++) {
           const does = spec.moments?.find((m) => m.turn === turn)?.does;
-          const text = await this.move(world, storyId, plan, does);
+          const text = await this.moveFor(world, storyId, plan, does);
           this.play.send(world, storyId, { text, note: "" });
           await this.play.settled(world, storyId);
           const reply = this.play.getState(world, storyId).messages.filter((m) => m.role === "narrator").at(-1);
@@ -275,8 +275,11 @@ export class Second {
     }
   }
 
-  /** Ask the pretend player for its next message. */
-  private async move(world: WorldDb, storyId: number, plan: SecondPlan, does: string | undefined): Promise<string> {
+  /**
+   * Ask the pretend player for its next message in a story. The second story
+   * is played with it, and so is any story a test plays with no person in it.
+   */
+  async moveFor(world: WorldDb, storyId: number, plan: Pick<SecondPlan, "playerId" | "kind" | "goal">, does?: string): Promise<string> {
     const job = this.job();
     if (!job) throw new Error("No AI is set up for the pretend player. Choose one in Settings.");
     const state = this.play.getState(world, storyId);
