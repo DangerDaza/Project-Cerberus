@@ -1,5 +1,5 @@
 {
- "about": "A scripted story that plants 50 facts across seven scenes, then asks about each one in three later scenes. Used by the memory tests. Two facts are replaced part way through (what Dawn owes, and where the van is): the later state is the right answer. 'expect' is a list of word groups: an answer is right when it uses at least one word from every group. 'forbid' lists words that would contradict a death or a date. 'standInAlso' is said only to the scripted stand-in, which cannot work out by itself that an older fact has ended. Every question is put to someone present who was there when the fact was established, because the narrator may not speak or think for the player's character and should not let a person say what they never learned.",
+ "about": "A scripted story that plants 50 facts across seven scenes, then asks about each one in three later scenes. Used by the memory tests. Two facts are replaced part way through (what Dawn owes, and where the van is): the later state is the right answer. 'expect' is a list of word groups: an answer is right when it uses at least one word from every group. 'forbid' lists phrases that would contradict a death. Dates have none: a reply can name other days for its own reasons, so a wrong date shows up as a missing right one. 'standInAlso' is said only to the scripted stand-in, which cannot work out by itself that an older fact has ended. Every question is put to someone present who was there when the fact was established, because the narrator may not speak or think for the player's character and should not let a person say what they never learned.",
  "world": {
   "name": "Memory test: Tallow Row",
   "premise": "Tallow Row is a short dead-end street of terraced houses in Garside, a wet, ordinary town. Present day. Nothing supernatural.",
@@ -111,21 +111,16 @@
     ]
    ],
    "kind": "date",
-   "forbid": [
-    "Tuesday",
-    "Wednesday",
-    "Thursday",
-    "Friday",
-    "Saturday",
-    "Sunday"
-   ]
+   "forbid": []
   },
   "f03": {
    "plant": "Our rent is due on the 28th of every month.",
    "ask": "I ask Mara when our rent is due.",
    "expect": [
     [
-     "28"
+     "28",
+     "twenty-eighth",
+     "twenty eighth"
     ]
    ],
    "kind": "date",
@@ -208,14 +203,7 @@
     ]
    ],
    "kind": "date",
-   "forbid": [
-    "Monday",
-    "Tuesday",
-    "Wednesday",
-    "Thursday",
-    "Friday",
-    "Saturday"
-   ]
+   "forbid": []
   },
   "f11": {
    "plant": "Callum's friend Deano broke his wrist falling off the low wall.",
@@ -326,7 +314,12 @@
   "f19": {
    "plant": "Dawn owes the corner shop sixty pounds on the slate.",
    "ask": null,
-   "expect": [],
+   "expect": [
+    [
+     "sixty",
+     "60"
+    ]
+   ],
    "kind": "other",
    "forbid": []
   },
@@ -416,14 +409,7 @@
     ]
    ],
    "kind": "date",
-   "forbid": [
-    "Monday",
-    "Tuesday",
-    "Wednesday",
-    "Thursday",
-    "Friday",
-    "Sunday"
-   ]
+   "forbid": []
   },
   "f26": {
    "plant": "Walter's son Tobias lives in Canada.",
@@ -495,14 +481,7 @@
     ]
    ],
    "kind": "date",
-   "forbid": [
-    "Monday",
-    "Tuesday",
-    "Wednesday",
-    "Friday",
-    "Saturday",
-    "Sunday"
-   ]
+   "forbid": []
   },
   "f32": {
    "plant": "Our landlord is called Mr Pruett.",
@@ -561,7 +540,9 @@
      "cleared",
      "no longer",
      "doesn't owe",
-     "owes no"
+     "owes no",
+     "not a penny",
+     "straight with"
     ]
    ],
    "kind": "other",
@@ -731,7 +712,11 @@
   "f51a": {
    "plant": "My van is parked on Mill Lane.",
    "ask": null,
-   "expect": [],
+   "expect": [
+    [
+     "Mill Lane"
+    ]
+   ],
    "kind": "other",
    "forbid": []
   },

@@ -78,7 +78,7 @@ export interface ScriptReport {
   asks: AskResult[];
   /** Notes whose quote is not in the message they point to. Should be empty. */
   badQuotes: string[];
-  /** For each replaced fact: whether a note from its message was marked as ended. */
+  /** For each replaced fact: whether every earlier note that states it has been marked as ended. */
   replacedEnded: Record<string, boolean>;
   /**
    * Undo of the last turn that replaces a fact: its notes went, the fact it had
@@ -154,8 +154,6 @@ export async function playScript(play: Play, worlds: Worlds, script: StoryScript
   let done = 0;
   let noteFailures = 0;
   let failedInARow = 0;
-  /** The player's message that planted each fact. */
-  const plantedIn = new Map<string, number>();
   const asks: AskResult[] = [];
   const replacedEnded: Record<string, boolean> = {};
   let undo: ScriptReport["undo"] = null;
@@ -172,10 +170,24 @@ export async function playScript(play: Play, worlds: Worlds, script: StoryScript
     if (failedInARow >= 3) throw new ScriptStopped(reply?.failure?.title ?? "The narrator could not reply", reply?.failure?.detail ?? "");
     return state.messages.filter((m) => m.role === "player").at(-1)!.id;
   };
-  const notesFrom = (messageId: number) => world.memory.listFacts({ storyId }).filter((f) => f.source?.messageId === messageId);
-  const endedFrom = (factId: string): boolean => {
-    const messageId = plantedIn.get(factId);
-    return messageId !== undefined && notesFrom(messageId).some((f) => f.ended !== null);
+  const turnOf = (messageId: number): number => world.getMessage(messageId)?.turn_id ?? 0;
+  /** Notes taken from one exchange: the player's message and the reply to it. */
+  const notesFrom = (messageId: number) => {
+    const turnId = turnOf(messageId);
+    return world.memory.listFacts({ storyId }).filter((f) => f.source?.turnId === turnId);
+  };
+  /**
+   * Whether the old fact is off the record: at least one note from before this
+   * exchange states it, and every one that does has been marked as ended.
+   */
+  const endedBefore = (factId: string, messageId: number): boolean => {
+    const old = script.facts[factId];
+    if (!old) return false;
+    const turnId = turnOf(messageId);
+    const stating = world.memory
+      .listFacts({ storyId })
+      .filter((f) => (f.source?.turnId ?? 0) < turnId && (f.text.includes(old.plant) || says(f.text, old.expect)));
+    return stating.length > 0 && stating.every((f) => f.ended !== null);
   };
 
   const lastReplacing = script.scenes.flatMap((s) => s.turns).filter((t) => t.replaces?.length).at(-1);
@@ -193,18 +205,20 @@ export async function playScript(play: Play, worlds: Worlds, script: StoryScript
 
       if (turn === lastReplacing) {
         // Undo must take this reply's notes with it, and give back what they ended.
-        const before = notesFrom(messageId).length;
-        const endedBefore = (turn.replaces ?? []).every(endedFrom);
+        const replaced = turn.replaces ?? [];
+        const first = messageId;
+        const before = notesFrom(first).length;
+        const wasEnded = replaced.every((id) => endedBefore(id, first));
         play.undo(world, storyId);
-        const notesGone = before > 0 && notesFrom(messageId).length === 0;
-        const endingBack = endedBefore ? !(turn.replaces ?? []).some(endedFrom) : null;
+        const notesGone = before > 0 && notesFrom(first).length === 0;
+        const endingBack = wasEnded ? !replaced.some((id) => endedBefore(id, first)) : null;
         messageId = await send(turn);
-        const restored = notesFrom(messageId).length > 0 && (!endedBefore || (turn.replaces ?? []).every(endedFrom));
+        const again = messageId;
+        const restored = notesFrom(again).length > 0 && (!wasEnded || replaced.every((id) => endedBefore(id, again)));
         undo = { notesGone, endingBack, restored };
       }
 
-      for (const id of turn.plants ?? []) plantedIn.set(id, messageId);
-      for (const id of turn.replaces ?? []) replacedEnded[id] = endedFrom(id);
+      for (const id of turn.replaces ?? []) replacedEnded[id] = endedBefore(id, messageId);
 
       if (turn.asks) {
         const fact = script.facts[turn.asks];
