@@ -31,6 +31,7 @@ import { buildKeeperPrompt, keeperHasWork, readKeeper, type KeeperInput } from "
 import { listArcs, movePhase, triggersOf } from "../rules/phases.ts";
 import { coverOut, coversToCheck, listCovers, offeredCovers, recordDoubt, recordFound, recordTelling, strainFrom } from "../rules/covers.ts";
 import { anyRumours, buildBendPrompt, offeredRumours, passOn, recordHeard } from "../rules/rumours.ts";
+import { offerEnd, openQuests } from "../rules/quests.ts";
 import { buildHandPrompt, dueStep, knifeArcIds, listKnives, moveMasks, readHand, takeStep, type HandInput, type KnifeState, type KnifeStep } from "../rules/knife.ts";
 
 interface Job {
@@ -172,23 +173,30 @@ export class Notes {
     // Notes already taken from this same reply are about to be replaced, so they
     // are not "on record" for it. The ones changed or pinned by hand are carried
     // over, and are always shown so they are not written a second time.
-    const all = world.memory.listFacts();
+    // What an earlier reading of this reply ended is about to be judged again,
+    // so it still stands for this one.
+    const endedHere = new Set(world.memory.factsEndedBy(turn.id).map((f) => f.id));
+    const all = world.memory.listFacts().map((f) => (f.ended !== null && endedHere.has(f.id) ? { ...f, ended: null } : f));
     const carried = all.filter((f) => f.source?.turnId === turn.id && (f.edited || f.pinned) && !f.ended);
-    const onRecord = [
-      ...carried,
-      ...recallForNotes({
-        facts: all.filter((f) => f.source?.turnId !== turn.id),
-        storyId,
-        presentIds,
-        place: scene.place,
-        storyTime: scene.storyTime,
-        playerText: passage
-          .filter((p) => p.kind === "player")
-          .map((p) => p.text)
-          .join("\n"),
-        passageText: passage.map((p) => p.text).join("\n"),
-      }),
-    ];
+    // Every debt, promise and goal that is still open is put in front of the
+    // reader, whether or not the passage shares a word with it: one that is
+    // not shown can never be reported as finished.
+    const quests = openQuests(world, storyId, { turnId: turn.id, ignoreRuns: earlierRuns });
+    const questNotes = new Set(quests.flatMap((q) => q.memberIds));
+    const recalled = recallForNotes({
+      facts: all.filter((f) => f.source?.turnId !== turn.id),
+      storyId,
+      presentIds,
+      place: scene.place,
+      storyTime: scene.storyTime,
+      playerText: passage
+        .filter((p) => p.kind === "player")
+        .map((p) => p.text)
+        .join("\n"),
+      passageText: passage.map((p) => p.text).join("\n"),
+    });
+    const shown = new Set([...carried, ...recalled].map((f) => f.id));
+    const onRecord = [...carried, ...recalled, ...all.filter((f) => questNotes.has(f.id) && !shown.has(f.id))];
     return {
       people: world.listPeople().map((p) => ({ id: p.id, name: p.name })),
       places: world.listPlaces().map((p) => p.name),
@@ -203,6 +211,7 @@ export class Notes {
         .filter((c) => c.rank !== "always" && presentIds.includes(c.personId))
         .map((c) => ({ id: c.id, personId: c.personId, name: c.name, target: c.target, endsWhen: c.endsWhen })),
       triggers: triggersOf(listArcs(world, world.rules.open, { ignoreRuns: earlierRuns }), presentIds),
+      quests,
     };
   }
 
@@ -340,6 +349,8 @@ export class Notes {
           since: n.since || (scene?.storyTime ?? ""),
           foundBy: n.foundBy,
           saidById: n.saidById,
+          quest: n.quest,
+          questOf: n.questOf,
           origin: "notes",
         });
       }
@@ -361,6 +372,11 @@ export class Notes {
       }
       const clock = scene?.storyTime ?? "";
       const ignoreRuns = new Set(world.memory.runsOfTurn(reply.turn.id).filter((id) => id !== runId));
+      // A debt, a promise or a goal that the passage showed finished is not
+      // closed here. It is kept as a question for whoever is playing.
+      for (const q of checked.settled) {
+        offerEnd(world, { storyId, questId: q.questId, how: q.how, quote: q.quote, reason: q.reason, messageId: q.messageId, at: clock, runId, turnId: reply.turn.id, ignoreRuns });
+      }
       for (const o of checked.over) {
         endCondition(world.rules.open, o.conditionId, {
           reason: o.reason,

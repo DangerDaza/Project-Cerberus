@@ -80,6 +80,11 @@ export interface MemoryLine {
   fromStory: string;
   /** The name of the person whose word it rests on, if the story only showed them saying it. */
   saidBy?: string;
+  /**
+   * For a debt, a promise or a goal that the story has since shown over, while
+   * nobody has ruled on it yet: the line of the story that showed it.
+   */
+  shownSince?: string;
 }
 
 /** Parts that are written for one reply and never saved into the story. */
@@ -251,6 +256,7 @@ function memoryPart(input: PromptInput): PromptPart | null {
     if (m.knownBy.length === 0) bits.push("Nobody here knows this.");
     else if (m.knownBy.length >= m.presentCount) bits.push("Everyone here knows this.");
     else bits.push(`Here, only ${m.knownBy.join(" and ")} ${m.knownBy.length === 1 ? "knows" : "know"} this.`);
+    if (m.shownSince?.trim()) bits.push(`Since then the story has shown: "${m.shownSince.trim().replace(/"/g, "'")}" Go by that.`);
     return `- ${m.text.trim()} (${bits.join(" ")})`;
   });
   return { label: "From memory", text: `<memory>\n${out.join("\n")}\n</memory>` };

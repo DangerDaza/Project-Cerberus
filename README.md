@@ -9,16 +9,18 @@ repeating. Stories in the same world will affect each other.
 
 ## Where the build is
 
-Version 1 is built in six steps. Each one is finished and tested before the next.
+Version 1 is built in steps. Each one is finished and tested before the next.
 
 | Step | What it adds | State |
 | --- | --- | --- |
 | 1 | The play screen: a narrator you can talk to, with scenes, cast, dice, other versions of a reply, editing and undo | Built. Starts on Windows and reaches a real AI |
 | 2 | Memory you can read and fix | Built. Played three times with a real AI. The third run passed its own test: 50 of 50 answers marked right, three of them right for a story that had moved on, no death or date contradicted |
 | 3 | Conditions, phases, rules for liars, rumours, Insight, and one slow-burn Knife | Being built. Conditions, phases, what a person hides, what can be found about it, the Knife, rumours and Insight work, and both of the step's tests run, with a scripted stand-in only. Not yet played with a real AI |
+| 3b | Quests: debts, promises and goals, each asked about before it is closed | Built, with a scripted stand-in only. Not yet played with a real AI |
 | 4 | Evil and Chaos | Not started |
 | 5 | World rings, approval of big changes, and a simulated second story | Not started |
 | 6 | Reaching it from outside the house, with a login | Not started |
+| 7 | A new look for every screen | Not started |
 
 ## Start it
 
@@ -84,10 +86,12 @@ In Settings you can give the note-taker a cheaper or a local AI, switch it off,
 and choose how many scenes are sent word for word.
 
 **The long memory test.** `memory-test.bat` (or `npm run memory-test`) plays a
-scripted story of 89 turns with the AI you have set up. It plants 50 facts,
+scripted story of 95 turns with the AI you have set up. It plants 50 facts,
 asks about each one later, has the AI mark the answers against the fact and
-against what the story's own notes say happened to it since, and prints the score. It makes about
-240 requests and takes twenty minutes or more. `npm run memory-test -- --stand-in`
+against what the story's own notes say happened to it since, and prints the score.
+The same story plants nine debts, promises and goals and finishes four, and
+the test says whether each was listed as a quest and asked before it was closed. It makes about
+250 requests and takes twenty minutes or more. `npm run memory-test -- --stand-in`
 is a free dry run with no AI, and `npm run memory-test -- --replay` goes back
 over the last real run, also free, to see what today's code would remember.
 
@@ -128,6 +132,24 @@ about 130 to 170 requests to the AI from Settings, has the AI mark what was
 written, and prints counts only. Add `-- --stand-in` for a free dry run, and
 `-- --detail` to save every reply in full, which gives away what the story
 hides. They play in `data/people-test`, so Cerberus can stay open.
+
+## Quests
+
+This part has only been played with a scripted stand-in.
+
+A debt, a promise or a goal that comes up in the story becomes a quest. The
+flag at the top of the play screen shows how many are open and leads to a
+page that lists what is owed, promised and aimed for.
+
+The story never closes one. When a reply shows a debt paid, a promise kept
+or broken, or a goal reached or given up, a question appears above the
+message box with the line that shows it. Nothing is closed until you say
+yes, and Undo takes the question and your answer back with the reply. Any
+other fact that changes, such as a van being moved, is closed quietly, as
+before.
+
+On the page you can also write a quest by hand, change its words or its
+kind, close it, open it again, or take it off the list.
 
 ## Where your stories are
 

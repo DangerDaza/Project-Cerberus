@@ -2389,3 +2389,122 @@ fieldset.field > legend {
 a.icon-btn {
   text-decoration: none;
 }
+
+/* Quests: what is owed, promised and aimed for. */
+
+.quest-link {
+  position: relative;
+  width: auto;
+  min-width: 2rem;
+  gap: 0.25rem;
+  padding: 0 0.4rem;
+}
+
+.quest-count {
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.quest-link-asking {
+  color: var(--accent-strong);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.quest-link-asking .quest-count {
+  color: var(--accent-strong);
+}
+
+/* The question above the message box. It takes its own room, so the story is never covered. */
+.quest-ask-dock {
+  padding: 0.75rem 1.25rem 0;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.quest-ask-dock ~ .composer-wrap {
+  border-top: 0;
+}
+
+.quest-ask {
+  max-width: 44rem;
+  margin: 0 auto;
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.8rem 1rem;
+  background: var(--raised);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+}
+
+.quest-ask-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.quest-ask-text {
+  margin: 0;
+}
+
+.quest-ask .fact-quote,
+.quest-ask-inline .fact-quote {
+  margin: 0;
+}
+
+/* The same question on the Quests page, at the top of the quest it is about. */
+.quest-ask-inline {
+  display: grid;
+  gap: 0.45rem;
+  padding: 0.6rem 0.75rem;
+  margin-bottom: 0.6rem;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+}
+
+.quest-ask-question {
+  margin: 0;
+  font-weight: 600;
+}
+
+.quest-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.quest-columns .section {
+  margin: 0;
+}
+
+.quest-closed {
+  margin-top: 1.75rem;
+}
+
+.quest-closed > summary {
+  cursor: pointer;
+  font-weight: 600;
+  margin-bottom: 0.75rem;
+}
+
+.quest-earlier {
+  margin-top: 0.4rem;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.quest-earlier > summary {
+  cursor: pointer;
+}
+
+.quest-earlier ul {
+  margin: 0.3rem 0 0;
+  padding-left: 1.1rem;
+}
+
+.quest-replaced {
+  text-decoration: line-through;
+}

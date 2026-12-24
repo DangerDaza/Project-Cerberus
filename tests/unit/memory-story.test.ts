@@ -60,6 +60,51 @@ describe("a long story with 50 planted facts", () => {
     expect(report.undo).toEqual({ notesGone: true, endingBack: true, restored: true });
   });
 
+  // Step 3b. The story plants nine debts, promises and goals. Four are
+  // finished along the way: a debt paid, a promise kept, a goal reached and a
+  // promise that falls through.
+  describe("its debts, promises and goals", () => {
+    it("lists every planted one as a quest", () => {
+      expect(report.quests.planted).toHaveLength(9);
+      expect([...report.quests.listed].sort()).toEqual([...report.quests.planted].sort());
+    });
+
+    it("asks about each one the story finishes, on the turn that finishes it, with a line from that turn", () => {
+      const finishing = [...report.quests.finishing].sort();
+      expect(finishing).toEqual(["f19", "q01", "q02", "q04"]);
+      expect([...report.quests.asked].sort()).toEqual(finishing);
+      expect([...report.quests.realQuote].sort()).toEqual(finishing);
+      // Three were done and one fell through, and each question said which.
+      expect([...report.quests.rightHow].sort()).toEqual(finishing);
+    });
+
+    it("closes none of them before the yes, and each of them on it", () => {
+      expect(report.quests.closedWithoutYes).toEqual([]);
+      expect([...report.quests.closedOnYes].sort()).toEqual(["f19", "q01", "q02", "q04"]);
+    });
+
+    it("never asks about one that is not finished, and never about a plain fact that changed", () => {
+      // Callum paying half is a change, not an ending. The van being moved is not a quest at all.
+      expect(report.quests.askedUnfinished).toEqual([]);
+      expect(report.quests.plainChangesThatAsked).toBe(0);
+      expect(report.replacedEnded.f51a).toBe(true);
+    });
+
+    it("leaves the unfinished ones open, and keeps a part payment with the debt it belongs to", () => {
+      expect([...report.quests.stillOpen].sort()).toEqual(["f09", "f10", "f25", "f37", "q03"]);
+      const world = t.worlds.get(report.worldId)!;
+      const quests = t.play.quests(world, report.storyId);
+      const gate = quests.find((q) => q.notes.some((n) => n.text.includes("forty pounds")));
+      // One debt, two notes: what was agreed, and how it stands now.
+      expect(gate?.kind).toBe("debt");
+      expect(gate?.state).toBe("open");
+      expect(gate?.notes).toHaveLength(2);
+      expect(gate?.text).toContain("still owes twenty");
+      // Nothing the stand-in says is a quest unless it is one of the nine.
+      expect(report.quests.extra).toBe(0);
+    });
+  });
+
   // A real narrator moves the story on between a fact and the question about
   // it. Whoever marks the answer has to be shown that, or a right answer is
   // called wrong.

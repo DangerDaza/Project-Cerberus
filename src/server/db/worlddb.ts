@@ -251,6 +251,14 @@ const MIGRATIONS: Migration[] = [
       ALTER TABLE facts ADD COLUMN said_by INTEGER REFERENCES people(id);
     `,
   },
+  {
+    // Step 3b: quests. A quest is a note that is a debt, a promise or a goal,
+    // and a later note about the same one points back at the first. See quests.ts.
+    up: `
+      ALTER TABLE facts ADD COLUMN quest TEXT NOT NULL DEFAULT '';
+      ALTER TABLE facts ADD COLUMN quest_of INTEGER REFERENCES facts(id);
+    `,
+  },
 ];
 
 /** The upgrades a world file goes through, in order. Tests use it to build the file an older Cerberus wrote. */

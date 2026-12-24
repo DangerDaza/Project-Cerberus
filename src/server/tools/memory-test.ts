@@ -8,9 +8,12 @@
 //   npm run memory-test -- --replay --mark   also has the AI mark the answers of that run again
 //   (--replay takes the path of a world file after it, to look at one in particular)
 //
-// It plays an 89-turn story that plants 50 facts and later asks about each of
-// them, then has the AI mark each answer. The world it plays in is kept, so
-// you can open it afterwards and read what was remembered.
+// It plays a 95-turn story that plants 50 facts and later asks about each of
+// them, then has the AI mark each answer. The same story plants nine debts,
+// promises and goals and finishes four of them, to see that each is listed as
+// a quest, that a finished one asks before it is closed, and that nothing
+// else asks. The world it plays in is kept, so you can open it afterwards and
+// read what was remembered.
 
 import "../quiet.ts";
 
@@ -20,7 +23,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
 import type { Mark, Reach } from "./replay.ts";
-import type { StoryScript } from "./scripted.ts";
+import type { QuestReport, StoryScript } from "./scripted.ts";
 
 const { AppDb } = await import("../db/appdb.ts");
 const { WorldDb } = await import("../db/worlddb.ts");
@@ -60,6 +63,48 @@ function show(lines: string[]): void {
 }
 
 const yes = (b: boolean): string => (b ? "yes" : "NO");
+
+/**
+ * What became of the debts, promises and goals the story plants. It passes
+ * when every one is listed as a quest, every one the story finishes asked on
+ * that turn with a line that is really there and closed on the yes, none was
+ * closed without a yes, and no plain changed fact asked. Only the script's
+ * own names for them are printed.
+ */
+function questsReport(q: QuestReport): { lines: string[]; passed: boolean } {
+  const of = (some: string[], all: string[]): string => `${some.length} of ${all.length}`;
+  const without = (all: string[], some: string[]): string[] => all.filter((id) => !some.includes(id));
+  const never = without(q.planted, q.finishing);
+  const lines = [
+    "Debts, promises and goals",
+    `Listed as quests:                      ${of(q.listed, q.planted)}`,
+    `Asked when the story finished one:     ${of(q.asked, q.finishing)}`,
+    `  with a line that is in the message:  ${of(q.realQuote, q.asked)}`,
+    `  right about done or fallen through:  ${of(q.rightHow, q.asked)}`,
+    `  closed once the answer was yes:      ${of(q.closedOnYes, q.asked)}`,
+    `Closed without a yes:                  ${q.closedWithoutYes.length}   (must be 0)`,
+    `Plain changed facts that asked:        ${q.plainChangesThatAsked}   (must be 0)`,
+    `Asked about one not finished yet:      ${q.askedUnfinished.length}   (each answered no)`,
+    `Never finished, and open at the end:   ${of(q.stillOpen, never)}`,
+    `The narrator's own quests:             ${q.extra}   (asked about ${q.extraAsked}, each answered no)`,
+  ];
+  const named = (label: string, ids: string[]): void => {
+    if (ids.length > 0) lines.push(`${label}: ${ids.join(", ")}`);
+  };
+  named("Not listed", without(q.planted, q.listed));
+  named("Finished and never asked", without(q.finishing, q.asked));
+  named("Asked with a line that is not there", without(q.asked, q.realQuote));
+  named("Closed without a yes", q.closedWithoutYes);
+  named("Asked before it was finished", q.askedUnfinished);
+  const passed =
+    q.listed.length === q.planted.length &&
+    q.asked.length === q.finishing.length &&
+    q.realQuote.length === q.asked.length &&
+    q.closedOnYes.length === q.asked.length &&
+    q.closedWithoutYes.length === 0 &&
+    q.plainChangesThatAsked === 0;
+  return { lines, passed };
+}
 
 /** The score by the AI's marks, and every answer in full underneath, for a person to check. */
 function marksReport(
@@ -249,9 +294,11 @@ if (report.undo) {
   const back = report.undo.endingBack === null ? "not checked, the old fact was never ended" : yes(report.undo.endingBack);
   lines.push(`Undo took the notes back: ${yes(report.undo.notesGone)}. Gave back what they had ended: ${back}. Notes returned on resend: ${yes(report.undo.restored)}.`);
 }
+const quests = questsReport(report.quests);
+lines.push("", ...quests.lines);
 if (!standIn) {
-  lines.push(`Cost, where the AI reports one: $${report.costUsd.toFixed(2)} (the marking is not counted). Time: ${minutes} min.`);
-  lines.push("", passed ? "RESULT: passed." : "RESULT: not passed.");
+  lines.push("", `Cost, where the AI reports one: $${report.costUsd.toFixed(2)} (the marking is not counted). Time: ${minutes} min.`);
+  lines.push("", passed ? "RESULT: passed." : "RESULT: not passed.", quests.passed ? "QUESTS: passed." : "QUESTS: not passed.");
 }
 if (missing.length > 0) {
   lines.push("", "Not in front of the narrator when asked:");
@@ -264,4 +311,4 @@ if (!standIn) {
   writeFileSync(file, `${[...lines, ...full].join("\n")}\n`);
   console.log(`  This report, with every reply in full, is saved in ${file}\n  The world it played in is "${script.world.name}". Open it in Cerberus to read its memory.\n`);
 }
-close(standIn ? (missing.length <= 2 && report.badQuotes.length === 0 ? 0 : 1) : passed ? 0 : 1);
+close(standIn ? (missing.length <= 2 && report.badQuotes.length === 0 && quests.passed ? 0 : 1) : passed && quests.passed ? 0 : 1);

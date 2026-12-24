@@ -8,6 +8,8 @@
 import { formatStoryTime } from "../../shared/time.ts";
 import type { Fact } from "../../shared/types.ts";
 import type { Prompt } from "../ai/types.ts";
+import { isQuestKind, nameWords, questKindFromWords, sameMatter, type OpenQuest } from "../rules/quests.ts";
+import type { QuestEnd, QuestKind } from "../../shared/rules.ts";
 import { cleanFoundBy, containsQuote, flatten } from "./words.ts";
 
 export const NOTE_RULES_LABEL = "The note-taker's rules";
@@ -49,6 +51,20 @@ If a person later says that it has changed, end the earlier line and note the ne
 - "said_by": the name of the person whose word it rests on. "" when the passage shows it happening.
 - "asked_as": two to six single, everyday words that someone might use when asking about this later, and that are not in the note. Think of the question, not the answer. For "Piet Oduya's boat is tied up at the east jetty" write ["keeps","moored","docked","harbour"]. For "Hanne Lund's brother Jory drowned two winters ago" write ["family","sibling","died","death","alive"]. The note is found again by its words, and a question seldom uses the words of its answer.
 
+# Debts, promises and goals
+
+Three kinds of note are unfinished business. Such a note says which kind in "open":
+- "debt": someone owes someone money, a thing or a favour, and has not paid or returned it. "Piet Oduya owes Hanne Lund thirty crowns for the nets."
+- "promise": someone has given their word to do one particular thing, and has not done it yet. "Hanne Lund promised to mend Piet Oduya's sail before the regatta."
+- "goal": someone has plainly set out to bring one particular thing about, and it has not come about yet. "Piet Oduya means to win back his mooring at the east jetty."
+Every other note has "open": "". A wish, a mood, a habit or a duty that never ends is not a goal. Something already paid, kept or reached is not open: it is a plain note.
+
+You may be given a list of the debts, promises and goals that are still open, each with a number.
+- If the passage only says one of them again, write nothing.
+- If the passage changes one without finishing it, such as part of a debt paid or a new day agreed, write the new state as a note with its kind in "open" and the number of the one it carries on from in "carries". Do not end the old one.
+- If the passage shows one finished, report it under "settled": its number, the quote that shows it, "how", and a few words of reason. "how" is "done" when the debt was paid or returned in full, the promise was kept, or the goal was reached. "how" is "failed" when the passage shows it will not happen: the promise was broken, the debt was refused or written off, the goal was given up or can no longer be reached. Be strict. It must happen in the passage. Paying part, meaning to, being reminded or running late is not finishing. Then write what is now true as a plain note, if there is something to say.
+- Never list one of them under "ended". Nothing is closed by your report: someone is asked first.
+
 # Ending something on record
 
 If the passage shows that a line on record is no longer true, end it: give its number, the quote that shows it, and a few words of reason. Then, if there is a new state, write it as a new note. A line about where something is, who has it, what is owed or what state a thing is in ends as soon as the passage shows that it changed, even if the line has a day written into it and was true on that day. Never end a line only because it was not mentioned.
@@ -70,7 +86,7 @@ You may be given a list of turning points, each with a number: an event that wou
 # Your answer
 
 One JSON object and nothing else, in this shape. Leave a list empty, or leave it out, when there is nothing for it.
-{"notes":[{"text":"...","about":["..."],"knows":"present","since":"","said_by":"","asked_as":["..."],"quote":"..."}],"ended":[{"number":12,"quote":"...","reason":"..."}],"learned":[{"number":7,"who":["..."],"quote":"..."}],"over":[{"number":2,"quote":"...","reason":"..."}],"body":[{"who":"...","name":"Hurt","what":"...","quote":"..."}],"moved":[{"number":5,"quote":"...","reason":"..."}]}`;
+{"notes":[{"text":"...","about":["..."],"knows":"present","since":"","said_by":"","open":"","carries":0,"asked_as":["..."],"quote":"..."}],"ended":[{"number":12,"quote":"...","reason":"..."}],"settled":[{"number":9,"quote":"...","how":"done","reason":"..."}],"learned":[{"number":7,"who":["..."],"quote":"..."}],"over":[{"number":2,"quote":"...","reason":"..."}],"body":[{"who":"...","name":"Hurt","what":"...","quote":"..."}],"moved":[{"number":5,"quote":"...","reason":"..."}]}`;
 
 export const ACCOUNT_RULES = `You keep the record for a long-running story. A scene has just ended. Write the account of it that will stand in for the scene's full text from now on. The storyteller will read your account instead of the scene, so whatever you leave out is forgotten.
 
@@ -101,6 +117,8 @@ export interface NotesInput {
   conditions?: OpenCondition[];
   /** Turning points that could be reached in this passage. Never a sealed one. */
   triggers?: OpenTrigger[];
+  /** The debts, promises and goals of this story that are still open. Their notes are on record too. */
+  quests?: OpenQuest[];
 }
 
 /** A condition as the note-taker is shown it. */
@@ -160,6 +178,20 @@ export function triggersSection(input: Pick<NotesInput, "people" | "triggers">):
   return lines ? `# Turning points\n${lines}` : "";
 }
 
+const KIND_WORD: Record<QuestKind, string> = { debt: "debt", promise: "promise", goal: "goal" };
+
+/** The debts, promises and goals that are still open. One that is waiting for its answer is not asked about twice. */
+export function questsSection(input: Pick<NotesInput, "quests">): string {
+  const lines = (input.quests ?? [])
+    .filter((q) => !q.waiting)
+    .map((q) => {
+      const also = q.also.length > 0 ? `\n    Also on record about it: ${q.also.join(" ")}` : "";
+      return `[${q.id}] (${KIND_WORD[q.kind]}) ${q.text}${also}`;
+    })
+    .join("\n");
+  return lines ? `# Open debts, promises and goals\n${lines}` : "";
+}
+
 export function passageSection(input: Pick<NotesInput, "people" | "playerId" | "passage">): string {
   const playerName = nameOf(input, input.playerId) || "The player's character";
   return `# The new passage\nIn the narrator's text, a paragraph that starts with a name in square brackets is that person speaking.\n<passage>\n${renderPassage(input.passage, playerName)}\n</passage>`;
@@ -179,15 +211,16 @@ export function peopleSection(input: Pick<NotesInput, "people" | "playerId">): s
 }
 
 export function buildNotesPrompt(input: NotesInput): Prompt {
-  const record =
-    input.onRecord.length > 0
-      ? input.onRecord.map((f) => `[${f.id}] ${f.text}`).join("\n")
-      : "Nothing yet.";
+  // What is listed as an open debt, promise or goal is not listed a second time.
+  const listed = new Set((input.quests ?? []).filter((q) => !q.waiting).flatMap((q) => q.memberIds));
+  const plain = input.onRecord.filter((f) => !listed.has(f.id));
+  const record = plain.length > 0 ? plain.map((f) => `[${f.id}] ${f.text}`).join("\n") : "Nothing yet.";
   const sections = [
     peopleSection(input),
     input.places.length > 0 ? `# Places\n${input.places.map((p) => `- ${p}`).join("\n")}` : "",
     nowSection(input),
     `# Already on record\n${record}`,
+    questsSection(input),
     conditionsSection(input),
     triggersSection(input),
     passageSection(input),
@@ -230,6 +263,8 @@ export interface RawNotes {
   over: unknown[];
   body: unknown[];
   moved: unknown[];
+  /** Debts, promises and goals the passage showed finished. */
+  settled: unknown[];
   /** Only the keeper is asked for these four. See keeper.ts. */
   said: unknown[];
   found: unknown[];
@@ -249,7 +284,7 @@ export function parseNotes(answer: string): RawNotes | null {
       if (typeof v !== "object" || v === null || Array.isArray(v)) continue;
       const o = v as Record<string, unknown>;
       const list = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
-      return { notes: list(o.notes), ended: list(o.ended), learned: list(o.learned), over: list(o.over), body: list(o.body), moved: list(o.moved), said: list(o.said), found: list(o.found), doubt: list(o.doubt), heard: list(o.heard) };
+      return { notes: list(o.notes), ended: list(o.ended), learned: list(o.learned), over: list(o.over), body: list(o.body), moved: list(o.moved), settled: list(o.settled), said: list(o.said), found: list(o.found), doubt: list(o.doubt), heard: list(o.heard) };
     } catch {
       // Try the next form.
     }
@@ -267,7 +302,20 @@ export interface CheckedNote {
   foundBy: string[];
   /** Whose word it rests on, if the passage showed it said and not done. */
   saidById: number | null;
+  /** Set for a debt, a promise or a goal. */
+  quest: QuestKind | "";
+  /** The open quest it carries on from, by the id of that quest's first note. */
+  questOf: number | null;
   quote: string;
+  messageId: number;
+}
+
+/** A debt, a promise or a goal the passage showed finished. Nothing is closed by it: someone is asked. */
+export interface CheckedSettled {
+  questId: number;
+  how: QuestEnd;
+  quote: string;
+  reason: string;
   messageId: number;
 }
 
@@ -317,6 +365,7 @@ export interface Checked {
   over: CheckedOver[];
   body: CheckedBody[];
   moved: CheckedMoved[];
+  settled: CheckedSettled[];
   rejected: { text: string; reason: string }[];
 }
 
@@ -356,7 +405,16 @@ export function checkNotes(raw: RawNotes, input: NotesInput): Checked {
   );
   const open = new Map(input.onRecord.map((f) => [f.id, f]));
   const onRecord = new Map(input.onRecord.map((f) => [f.id, f]));
-  const out: Checked = { notes: [], endings: [], learned: [], over: [], body: [], moved: [], rejected: [] };
+  const out: Checked = { notes: [], endings: [], learned: [], over: [], body: [], moved: [], settled: [], rejected: [] };
+  // The open debts, promises and goals, found by the number of any of their notes.
+  const quests = input.quests ?? [];
+  const questOf = new Map<number, OpenQuest>();
+  for (const q of quests) for (const id of [q.id, ...q.memberIds]) questOf.set(id, q);
+  // Their notes are on record whether or not they were listed with the rest.
+  for (const q of quests) for (const text of [q.text, ...q.also]) known.add(flatten(text));
+  const whoWords = nameWords(input.people);
+  // Notes that are part of a quest only because the reader tied them to one, without calling them unfinished.
+  const borrowed = new Set<CheckedNote>();
 
   for (const item of raw.notes) {
     const o = (typeof item === "object" && item !== null ? item : {}) as Record<string, unknown>;
@@ -390,6 +448,13 @@ export function checkNotes(raw: RawNotes, input: NotesInput): Checked {
     }
     known.add(flat);
 
+    // A debt, a promise or a goal. The reader says which; plain words say so too.
+    const own: QuestKind | "" = isQuestKind(o.open) ? o.open : questKindFromWords(text);
+    const carried = questOf.get(typeof o.carries === "number" ? o.carries : Number(str(o.carries)));
+    // A matter said again in other words belongs to the one already open.
+    const carries = carried ?? (own === "" ? undefined : quests.find((q) => q.kind === own && [q.text, ...q.also].some((t) => sameMatter(t, text, whoWords))));
+    const quest: QuestKind | "" = own !== "" ? own : (carries?.kind ?? "");
+
     const about = names(o.about);
     const aboutIds = about.map(idOf).filter((id): id is number => id !== undefined);
     const knows = o.knows;
@@ -399,7 +464,7 @@ export function checkNotes(raw: RawNotes, input: NotesInput): Checked {
         : names(knows)
             .map(idOf)
             .filter((id): id is number => id !== undefined);
-    out.notes.push({
+    const note: CheckedNote = {
       text,
       about,
       aboutIds: [...new Set(aboutIds)],
@@ -407,9 +472,39 @@ export function checkNotes(raw: RawNotes, input: NotesInput): Checked {
       since: str(o.since),
       foundBy: cleanFoundBy(names(o.asked_as), `${text} ${about.join(" ")}`),
       saidById: idOf(str(o.said_by)) ?? null,
+      quest,
+      questOf: carries && quest !== "" ? carries.id : null,
       quote,
       messageId,
-    });
+    };
+    out.notes.push(note);
+    if (own === "" && carries) borrowed.add(note);
+  }
+
+  /** A quest is never closed by the reader. What it reports is kept for someone to answer. */
+  const settle = (q: OpenQuest, how: QuestEnd, quote: string, reason: string, messageId: number): void => {
+    // Already asked about and not yet answered, or asked about twice in one answer.
+    if (q.waiting || out.settled.some((x) => x.questId === q.id)) return;
+    out.settled.push({ questId: q.id, how, quote, reason, messageId });
+  };
+
+  for (const item of raw.settled) {
+    const o = (typeof item === "object" && item !== null ? item : {}) as Record<string, unknown>;
+    const number = typeof o.number === "number" ? o.number : Number(str(o.number));
+    const quest = questOf.get(number);
+    const quote = str(o.quote);
+    const label = quest ? `Finished: ${quest.text}` : `Finished: line ${String(o.number)}`;
+    if (!quest) {
+      out.rejected.push({ text: label, reason: "That was not among the open debts, promises and goals it was shown." });
+      continue;
+    }
+    const messageId = quote ? sourceOf(quote, input.passage) : null;
+    if (messageId === null) {
+      out.rejected.push({ text: label, reason: "Its quote is not in the message." });
+      continue;
+    }
+    const how = flatten(str(o.how));
+    settle(quest, how === "failed" || how === "fail" || how === "broken" ? "failed" : "done", quote, str(o.reason), messageId);
   }
 
   for (const item of raw.ended) {
@@ -428,7 +523,25 @@ export function checkNotes(raw: RawNotes, input: NotesInput): Checked {
       continue;
     }
     open.delete(number);
+    const quest = questOf.get(fact.id);
+    // A note of an open quest ends quietly only when a newer note takes its
+    // place that is itself unfinished business. Otherwise the quest itself is
+    // said to be over, and that is asked, not done.
+    if (quest && !out.notes.some((n) => n.questOf === quest.id && !borrowed.has(n))) {
+      settle(quest, "done", quote, str(o.reason), messageId);
+      continue;
+    }
     out.endings.push({ factId: fact.id, quote, reason: str(o.reason), messageId });
+  }
+
+  // What is said about a quest once the story has shown it finished is a plain
+  // note: it is what is true now, and a yes must not end it with the quest.
+  for (const n of borrowed) {
+    const q = n.questOf === null ? undefined : questOf.get(n.questOf);
+    if (q && (q.waiting || out.settled.some((x) => x.questId === q.id))) {
+      n.quest = "";
+      n.questOf = null;
+    }
   }
 
   for (const item of raw.learned) {

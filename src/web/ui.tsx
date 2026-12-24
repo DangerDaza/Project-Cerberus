@@ -118,6 +118,7 @@ const ICONS = {
     </>
   ),
   quote: <path d="M5 16V11a4 4 0 0 1 4-4M5 16h4v-5H5M14 16V11a4 4 0 0 1 4-4M14 16h4v-5h-4" />,
+  flag: <path d="M6 21V4M6 5h12l-3 4 3 4H6" />,
 } as const;
 
 export type IconName = keyof typeof ICONS;

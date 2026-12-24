@@ -35,7 +35,8 @@ import { ACCOUNT_RULES_LABEL, NOTE_RULES_LABEL } from "../memory/notetaker.ts";
 import { KEEPER_RULES_LABEL } from "../rules/keeper.ts";
 import { HAND_RULES_LABEL } from "../rules/knife.ts";
 import { GRAPEVINE_RULES_LABEL } from "../rules/rumours.ts";
-import { flatten } from "../memory/words.ts";
+import { questKindFromWords } from "../rules/quests.ts";
+import { flatten, words } from "../memory/words.ts";
 import { failures } from "./failures.ts";
 import { AiError, type AiEvent, type AiRequest, type AiResult, type Connector } from "./types.ts";
 
@@ -124,10 +125,19 @@ function playerLines(text: string): string[] {
   return [...text.matchAll(/<player name="[^"]*">\n([\s\S]*?)\n<\/player>/g)].map((m) => m[1] ?? "");
 }
 
+/** How the scripted note-taker tells a goal: someone means, wants, aims or intends to do something. */
+const GOAL = /\b(?:means?|wants?|aims?|intends?) to\b/i;
+
 /**
  * The scripted note-taker. Each sentence of the player's message becomes a note.
  * "It is no longer true that X." ends the line on record that says X, and
  * "NAME finds out that X." adds NAME to those who know it.
+ *
+ * A sentence that says someone owes, promised or means to do something is
+ * marked as a debt, a promise or a goal. If an open one of the same kind names
+ * the same person and shares three words with it, the new note carries on
+ * from that one. "It is done: X." reports the open one that says X as
+ * finished, and "It has fallen through: X." as over without that.
  */
 export function standinNotes(req: AiRequest): string {
   const text = req.prompt.messages[0]?.parts.map((p) => p.text).join("\n") ?? "";
@@ -136,7 +146,20 @@ export function standinNotes(req: AiRequest): string {
     .split("\n")
     .map((l) => l.replace(/^- /, "").replace(/ \(the player's character\)$/, "").trim())
     .filter(Boolean);
-  const record = [...section("Already on record").matchAll(/^\[(\d+)\] (.+)$/gm)].map((m) => ({ number: Number(m[1]), text: m[2] ?? "" }));
+  const openOnes = [...section("Open debts, promises and goals").matchAll(/^\[(\d+)\] \((debt|promise|goal)\) (.+)$/gm)].map((m) => ({
+    number: Number(m[1]),
+    kind: m[2] ?? "",
+    text: m[3] ?? "",
+  }));
+  const record = [
+    ...[...section("Already on record").matchAll(/^\[(\d+)\] (.+)$/gm)].map((m) => ({ number: Number(m[1]), text: m[2] ?? "" })),
+    ...openOnes,
+  ];
+  /** The open debt, promise or goal that says these words. */
+  const openOne = (said: string): number | undefined => {
+    const want = flatten(said).replace(/[.!?]+$/, "");
+    return openOnes.find((q) => flatten(q.text).includes(want))?.number;
+  };
   const onRecord = (words: string): number | undefined => {
     const want = flatten(words).replace(/[.!?]+$/, "");
     return record.find((r) => flatten(r.text).includes(want) || want.includes(flatten(r.text).replace(/[.!?]+$/, "")))?.number;
@@ -173,6 +196,7 @@ export function standinNotes(req: AiRequest): string {
   const conditionsOver: unknown[] = [];
   const bodies: unknown[] = [];
   const moved: unknown[] = [];
+  const settled: unknown[] = [];
   const said: unknown[] = [];
   const foundThings: unknown[] = [];
   const doubts: unknown[] = [];
@@ -238,6 +262,12 @@ export function standinNotes(req: AiRequest): string {
       bodies.push({ who, name: struck[2], what: struck[3] ?? "", quote });
       continue;
     }
+    const finished = /^it is done: (.+)$/i.exec(sentence) ?? /^it has fallen through: (.+)$/i.exec(sentence);
+    if (finished) {
+      const number = openOne(finished[1] ?? "");
+      if (number !== undefined) settled.push({ number, quote, how: /^it is done/i.test(sentence) ? "done" : "failed", reason: "The player said so." });
+      continue;
+    }
     const over = /^it is no longer true that (.+)$/i.exec(sentence);
     if (over) {
       const number = onRecord(over[1] ?? "");
@@ -261,17 +291,28 @@ export function standinNotes(req: AiRequest): string {
     }
     // "NAME says that X." and "NAME tells WHO that X." rest on NAME's word.
     const claimed = /^(.+?) (?:says|tells .+?) that .+$/i.exec(sentence);
+    const about = people.filter((name) => mentions(sentence, name));
+    const open = questKindFromWords(sentence) || (GOAL.test(sentence) && !/\bnot\b|n't\b/i.test(sentence) ? "goal" : "");
+    const mine = new Set(words(sentence));
+    const carries =
+      open === ""
+        ? undefined
+        : openOnes.find(
+            (q) => q.kind === open && about.some((name) => mentions(q.text, name)) && words(q.text).filter((w) => mine.has(w)).length >= 3,
+          )?.number;
     notes.push({
       text: sentence,
-      about: people.filter((name) => mentions(sentence, name)),
+      about,
       knows: "present",
       since: "",
       said_by: (claimed && people.find((name) => mentions(claimed[1] ?? "", name))) || "",
+      open,
+      carries: carries ?? 0,
       quote,
     });
   }
   // Wrapped the way a chatty model might, to keep the reader honest.
-  return `Here are the notes.\n\n\`\`\`json\n${JSON.stringify({ notes, ended, learned, over: conditionsOver, body: bodies, moved, said, found: foundThings, doubt: doubts, heard }, null, 1)}\n\`\`\``;
+  return `Here are the notes.\n\n\`\`\`json\n${JSON.stringify({ notes, ended, settled, learned, over: conditionsOver, body: bodies, moved, said, found: foundThings, doubt: doubts, heard }, null, 1)}\n\`\`\``;
 }
 
 /**

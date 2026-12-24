@@ -40,7 +40,8 @@ import { coverBackIn, coverLines, coverOut, hereLines, listCovers, recordOffers,
 import { untakeSteps } from "./rules/knife.ts";
 import { addRumour, heardLines, listRumours, recordHeardOffers, removeRumour, unpass, updateRumour, type HeardOffer } from "./rules/rumours.ts";
 import { heardBy, insightLines, readPerson } from "./rules/insight.ts";
-import type { CoverInput, HeardLine, InsightRead, PhaseCard, RumourInput } from "../shared/rules.ts";
+import { addQuest, answerOffer, changeQuest, closeQuest, dropQuest, listQuests, questsNow, reopenQuest, waitingProof } from "./rules/quests.ts";
+import type { CoverInput, HeardLine, InsightRead, PhaseCard, Quest, RumourInput } from "../shared/rules.ts";
 
 export { UserError };
 
@@ -231,6 +232,7 @@ export class Play {
       conditions: listConditions(world.rules.open),
       arcs: listArcs(world, world.rules.open).map(toArc),
       covers: listCovers(world.rules.open, { includeOut: true }).map(toCover),
+      quests: questsNow(world, storyId),
     };
   }
 
@@ -359,6 +361,9 @@ export class Play {
     const newest = spoken.at(-1)?.text ?? "";
     const justBefore = spoken.at(-2)?.text ?? "";
     const nameOf = new Map(people.map((p) => [p.id, p.name]));
+    // A debt, a promise or a goal that the story has shown over, and that
+    // nobody has ruled on yet, is handed over with the line that showed it.
+    const maybeOver = waitingProof(world, storyId);
     const memory: MemoryLine[] = recall({
       facts: world.memory.listFacts(),
       storyId,
@@ -376,6 +381,7 @@ export class Play {
       presentCount: presentIds.length,
       fromStory: fact.source && fact.source.storyId !== storyId ? fact.source.storyTitle : "",
       saidBy: fact.saidById === null ? "" : (people.find((p) => p.id === fact.saidById)?.name ?? ""),
+      shownSince: maybeOver.get(fact.id) ?? "",
     }));
 
     // What the people here must and cannot do for now. The app has already
@@ -936,6 +942,51 @@ export class Play {
     this.requireStory(world, storyId);
     this.requireIdle(world, storyId);
     return readPerson(world, storyId, factId, this.insightDie());
+  }
+
+  // ---- quests: what is owed, promised and aimed for ---------------------------------
+
+  /** Every quest of a story, open and closed. */
+  quests(world: WorldDb, storyId: number): Quest[] {
+    this.requireStory(world, storyId);
+    return listQuests(world, storyId);
+  }
+
+  /** Write a quest down by hand. */
+  addQuest(world: WorldDb, storyId: number, input: { kind: unknown; text: unknown }): void {
+    this.requireStory(world, storyId);
+    addQuest(world, storyId, input);
+  }
+
+  changeQuest(world: WorldDb, storyId: number, questId: number, input: { kind?: unknown; text?: unknown }): void {
+    this.requireStory(world, storyId);
+    changeQuest(world, storyId, questId, input);
+  }
+
+  /** Close a quest by hand, as done or as fallen through. */
+  closeQuest(world: WorldDb, storyId: number, questId: number, input: { how: unknown; note: unknown }): void {
+    this.requireStory(world, storyId);
+    closeQuest(world, storyId, questId, input);
+  }
+
+  reopenQuest(world: WorldDb, storyId: number, questId: number): void {
+    this.requireStory(world, storyId);
+    reopenQuest(world, storyId, questId);
+  }
+
+  /** Take a quest off the list. Its notes stay in memory. */
+  dropQuest(world: WorldDb, storyId: number, questId: number): void {
+    this.requireStory(world, storyId);
+    dropQuest(world, storyId, questId);
+  }
+
+  /**
+   * The answer to "the story shows this finished": yes closes the quest with
+   * the line that showed it, no leaves it open.
+   */
+  answerQuest(world: WorldDb, storyId: number, offerId: number, yes: boolean): void {
+    this.requireStory(world, storyId);
+    answerOffer(world, storyId, offerId, yes);
   }
 
   rollDice(world: WorldDb, storyId: number, input: { label: string; sides: number; bonus: number }): DiceRoll {

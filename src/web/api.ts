@@ -15,12 +15,13 @@ import type {
   PlaceInput,
   PlayState,
   PromptView,
+  QuestsView,
   SceneInput,
   WorldDetail,
   WorldInput,
   WorldSummary,
 } from "../shared/types.ts";
-import type { Arc, Condition, ConditionInput, Cover, CoverInput, HeardLine, InsightRead, LiarSkill, PhaseCard, Rumour, RumourInput } from "../shared/rules.ts";
+import type { Arc, Condition, ConditionInput, Cover, CoverInput, HeardLine, InsightRead, LiarSkill, PhaseCard, QuestEnd, QuestKind, Rumour, RumourInput } from "../shared/rules.ts";
 
 /** A request that failed, with a sentence a person can read. */
 export class ApiError extends Error {
@@ -172,6 +173,18 @@ export const api = {
   changeRumour: (worldId: string, rumourId: number, input: RumourInput) =>
     call<{ rumours: Rumour[] }>("PUT", `${worldPath(worldId)}/rumours/${rumourId}`, input),
   removeRumour: (worldId: string, rumourId: number) => call<{ rumours: Rumour[] }>("DELETE", `${worldPath(worldId)}/rumours/${rumourId}`),
+
+  quests: (worldId: string, storyId: number) => call<QuestsView>("GET", `${storyPath(worldId, storyId)}/quests`),
+  addQuest: (worldId: string, storyId: number, kind: QuestKind, text: string) => call<QuestsView>("POST", `${storyPath(worldId, storyId)}/quests`, { kind, text }),
+  changeQuest: (worldId: string, storyId: number, questId: number, input: { kind?: QuestKind; text?: string }) =>
+    call<QuestsView>("PUT", `${storyPath(worldId, storyId)}/quests/${questId}`, input),
+  closeQuest: (worldId: string, storyId: number, questId: number, how: QuestEnd, note: string) =>
+    call<QuestsView>("POST", `${storyPath(worldId, storyId)}/quests/${questId}/close`, { how, note }),
+  reopenQuest: (worldId: string, storyId: number, questId: number) => call<QuestsView>("POST", `${storyPath(worldId, storyId)}/quests/${questId}/reopen`, {}),
+  dropQuest: (worldId: string, storyId: number, questId: number) => call<QuestsView>("DELETE", `${storyPath(worldId, storyId)}/quests/${questId}`),
+  /** Yes or no to "the story shows this finished". */
+  answerQuest: (worldId: string, storyId: number, offerId: number, yes: boolean) =>
+    call<PlayState>("POST", `${storyPath(worldId, storyId)}/quests/offers/${offerId}`, { yes }),
 
   heard: (worldId: string, storyId: number) => call<{ heard: HeardLine[] }>("GET", `${storyPath(worldId, storyId)}/heard`),
   insight: (worldId: string, storyId: number, factId: number) =>

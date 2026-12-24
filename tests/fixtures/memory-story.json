@@ -1,5 +1,5 @@
 {
- "about": "A scripted story that plants 50 facts across seven scenes, then asks about each one in three later scenes. Used by the memory tests. Two facts are replaced part way through (what Dawn owes, and where the van is): the later state is the right answer. 'expect' is a list of word groups: an answer is right when it uses at least one word from every group. 'forbid' lists phrases that would contradict a death. Dates have none: a reply can name other days for its own reasons, so a wrong date shows up as a missing right one. 'standInAlso' is said only to the scripted stand-in, which cannot work out by itself that an older fact has ended. Every question is put to someone present who was there when the fact was established, because the narrator may not speak or think for the player's character and should not let a person say what they never learned.",
+ "about": "A scripted story that plants 50 facts across seven scenes, then asks about each one in three later scenes. Used by the memory tests. Two facts are replaced part way through (what Dawn owes, and where the van is): the later state is the right answer. 'expect' is a list of word groups: an answer is right when it uses at least one word from every group. 'forbid' lists phrases that would contradict a death. Dates have none: a reply can name other days for its own reasons, so a wrong date shows up as a missing right one. 'standInAlso' is said only to the scripted stand-in, which cannot work out by itself that an older fact has ended. Every question is put to someone present who was there when the fact was established, because the narrator may not speak or think for the player's character and should not let a person say what they never learned. Nine of the planted facts are debts, promises or goals ('quest' says which), four of them planted for this alone and never asked about (q01 to q04). A turn's 'finishes' names the ones it shows done and 'fails' the ones it shows fallen through: each must raise the question with a line from that turn, and nothing may close before the script answers yes. Where the van is parked changes too, and must never raise the question.",
  "world": {
   "name": "Memory test: Tallow Row",
   "premise": "Tallow Row is a short dead-end street of terraced houses in Garside, a wet, ordinary town. Present day. Nothing supernatural.",
@@ -192,7 +192,8 @@
     ]
    ],
    "kind": "other",
-   "forbid": []
+   "forbid": [],
+   "quest": "debt"
   },
   "f10": {
    "plant": "Callum promised to bring the gate money by Sunday.",
@@ -203,7 +204,8 @@
     ]
    ],
    "kind": "date",
-   "forbid": []
+   "forbid": [],
+   "quest": "promise"
   },
   "f11": {
    "plant": "Callum's friend Deano broke his wrist falling off the low wall.",
@@ -321,7 +323,8 @@
     ]
    ],
    "kind": "other",
-   "forbid": []
+   "forbid": [],
+   "quest": "debt"
   },
   "f20": {
    "plant": "The corner shop shuts at ten every night.",
@@ -409,7 +412,8 @@
     ]
    ],
    "kind": "date",
-   "forbid": []
+   "forbid": [],
+   "quest": "promise"
   },
   "f26": {
    "plant": "Walter's son Tobias lives in Canada.",
@@ -558,7 +562,8 @@
     ]
    ],
    "kind": "other",
-   "forbid": []
+   "forbid": [],
+   "quest": "debt"
   },
   "f38": {
    "plant": "Deano's cast comes off on the twelfth of March.",
@@ -730,6 +735,59 @@
    ],
    "kind": "other",
    "forbid": []
+  },
+  "q01": {
+   "plant": "I promised Mara I would unblock the kitchen drain before the weekend.",
+   "ask": null,
+   "expect": [
+    [
+     "drain"
+    ]
+   ],
+   "kind": "other",
+   "forbid": [],
+   "quest": "promise"
+  },
+  "q02": {
+   "plant": "Mara means to pass her driving test on Thursday morning.",
+   "ask": null,
+   "expect": [
+    [
+     "driving test"
+    ]
+   ],
+   "kind": "other",
+   "forbid": [],
+   "quest": "goal"
+  },
+  "q03": {
+   "plant": "I mean to find Biscuit before the week is out.",
+   "ask": null,
+   "expect": [
+    [
+     "Biscuit"
+    ],
+    [
+     "find",
+     "look",
+     "search"
+    ]
+   ],
+   "kind": "other",
+   "forbid": [],
+   "quest": "goal"
+  },
+  "q04": {
+   "plant": "Callum promised to cut our hedge on Friday.",
+   "ask": null,
+   "expect": [
+    [
+     "hedge"
+    ]
+   ],
+   "kind": "other",
+   "forbid": [],
+   "quest": "promise"
   }
  },
  "scenes": [
@@ -772,6 +830,13 @@
      "plants": [
       "f06",
       "f07"
+     ]
+    },
+    {
+     "say": "I promised Mara I would unblock the kitchen drain before the weekend. Mara means to pass her driving test on Thursday morning.",
+     "plants": [
+      "q01",
+      "q02"
      ]
     },
     {
@@ -818,6 +883,12 @@
      "plants": [
       "f13",
       "f14"
+     ]
+    },
+    {
+     "say": "Callum promised to cut our hedge on Friday.",
+     "plants": [
+      "q04"
      ]
     }
    ]
@@ -899,6 +970,12 @@
       "f27",
       "f28"
      ]
+    },
+    {
+     "say": "I mean to find Biscuit before the week is out.",
+     "plants": [
+      "q03"
+     ]
     }
    ]
   },
@@ -939,6 +1016,13 @@
       "f34",
       "f35"
      ]
+    },
+    {
+     "say": "I unblocked the kitchen drain tonight.",
+     "standInAlso": "It is done: unblock the kitchen drain.",
+     "finishes": [
+      "q01"
+     ]
     }
    ]
   },
@@ -958,6 +1042,9 @@
      ],
      "standInAlso": "It is no longer true that Dawn owes the corner shop sixty pounds on the slate.",
      "replaces": [
+      "f19"
+     ],
+     "finishes": [
       "f19"
      ]
     },
@@ -983,6 +1070,13 @@
      "plants": [
       "f41",
       "f42"
+     ]
+    },
+    {
+     "say": "Callum has told me he will not cut our hedge after all.",
+     "standInAlso": "It has fallen through: cut our hedge.",
+     "fails": [
+      "q04"
      ]
     }
    ]
@@ -1030,6 +1124,13 @@
      "say": "The back gate of number 11 has a broken latch.",
      "plants": [
       "f50"
+     ]
+    },
+    {
+     "say": "Mara passed her driving test yesterday morning.",
+     "standInAlso": "It is done: pass her driving test.",
+     "finishes": [
+      "q02"
      ]
     },
     {

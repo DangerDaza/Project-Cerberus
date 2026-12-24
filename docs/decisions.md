@@ -198,7 +198,7 @@ are opened with the setting that stops a doctored file from running anything
 of its own.
 
 **C27. The long memory test has two halves.** 2026-12-24.
-A scripted story of 89 turns plants 50 facts over seven scenes, replaces two of
+A scripted story of 89 turns (95 since C53) plants 50 facts over seven scenes, replaces two of
 them, and asks about each one in three later scenes
 (`tests/fixtures/memory-story.json`). Two things are measured. Whether the fact
 was in front of the narrator when it was asked about is decided by code, so it
@@ -697,6 +697,94 @@ gives a fresh note and a fresh throw; a read of "keeping something back" on
 a Knife can come before any step is found, and moves nothing; and a read is
 not yet a note in memory, so the narrator stops being told it once the
 person has left.
+
+## Step 3b: quests
+
+**C48. A quest is a note in memory, not a second list.** 2026-12-24.
+A debt, a promise or a goal is a memory note marked with which of the three it
+is (`facts.quest`). A later note about the same matter points back at the first
+(`facts.quest_of`), so a quest is its first note and everything said about it
+since. There is no table of quests. That leaves one record of what is true:
+the narrator is already told the note as memory, and Undo, Another version,
+the Memory page and the rule that a fact is ended and never rewritten (C20)
+all apply to it with nothing new written. Replaces a tracker kept beside
+memory, where the two can disagree, which is how a paid debt comes back.
+
+**C49. The reader marks them, and code keeps a floor under it.** 2026-12-24.
+The note-taker says of each note whether it is a debt, a promise or a goal,
+and which open one it carries on. A sentence that plainly says someone owes
+or promised is marked by code even where the reader did not
+(`questKindFromWords`); a question, a denial or a debt already paid is not.
+A goal rests on the reader alone, because "wants to" is in every other
+sentence of a story. A note that restates an open quest of the same kind in
+other words is joined to it when the people named do not differ and most of
+the words for what is owed or promised are the same, counted on the shorter
+of the two with the names left out (`sameMatter`). So a debt said again with
+a new sum stays one debt, and a second debt between the same two people
+stays a second. Every open quest, up to forty, is shown to the
+note-taker with every reply, in a section of its own, since it can only carry
+on or settle what it can see.
+
+**C50. The story never closes a quest. It asks.** 2026-12-24.
+When the reader reports an open one finished, with a line found in the
+message and whether it was done or fell through, nothing is ended. The same
+holds when it writes an ordinary ending on a quest's note. The claim is kept
+as a question in the rules store, bound to that reading of the reply, and the
+play screen shows it above the message box: what kind it is, its words, the
+line, and two buttons. Yes ends the quest's standing notes with that line, as
+part of the same reply, so Undo and Another version take the question and its
+answer back together. No leaves it open, and it is not asked again until a
+later reply shows it again. A quest has one question at a time.
+
+Two things are not questions. A changed fact that is not a quest ends quietly
+as before. And an ending on a quest's note that comes with a new note
+carrying the same quest, such as a part payment, is a change of state: the
+old note is replaced quietly and the quest stays open in its new words.
+
+What the reader writes down beside a finish, such as that the debt was paid
+in full, is kept as a plain note even where it tied that note to the quest.
+It is what is true now, and a yes must not end it along with the debt. Where
+the reader both reports a finish and writes an ending for the same quest,
+the report is the one that is asked, since it says how it ended.
+
+**C51. While a question waits, the narrator is told both halves.** 2026-12-24.
+The note still stands, so memory would go on saying the debt is owed. The
+line that raised the question is added to it for the narrator ("Since then
+the story has shown: ... Go by that."), so a debt paid on the page is not
+played as unpaid while nobody has answered. After a no, the note is plain
+again.
+
+**C52. Everything can be done by hand.** 2026-12-24.
+The Quests page of a story lists what is owed, promised and aimed for, with
+where each came from and what was said about it earlier, and the closed ones
+underneath with the line that closed them. A quest can be written by hand,
+have its words or its kind changed, be closed as done or as written off,
+broken or given up, and be opened again, which brings back only the notes
+that closing ended. Taking one off the list keeps its note in memory as an
+ordinary note. A quest's note ended on the Memory page shows here as ended
+there.
+
+**C53. The long story plants nine and finishes four.** 2026-12-24.
+The story of C27 grew from 89 turns to 95. It plants nine debts, promises and
+goals among its facts, finishes three, lets one fall through and leaves five
+open. The scripted player answers yes to a question about what that turn
+finished and no to every other. The test says how many were listed as
+quests, how many finished ones asked on the turn that finished them, with a
+line that is really in the message and the right word for how it ended, how
+many closed on the yes, how many closed without one, and whether a plain
+changed fact asked. It passes when all nine are listed, all four ask with a
+real line and close on the yes, none closes without a yes, and no plain
+change asks. The narrator's own debts and promises become quests too, and
+are counted apart.
+
+With the scripted stand-in it passes, and that is all that has been tried:
+no real AI has marked a quest or reported one finished yet. Known edges: a
+kind changed by hand on a note of the newest reply is lost if that reply's
+notes are taken again; taking a reply's notes again after a yes asks afresh;
+two promises between the same people about the same thing are taken for one;
+an ending the reader writes for a quest, in place of reporting it, always asks
+whether it was done, never whether it fell through; and a goal that the
+reader does not mark is not a quest.
 
 ## Assumed, not yet confirmed by the owner
 

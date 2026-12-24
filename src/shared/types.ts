@@ -160,8 +160,8 @@ export interface Scene {
 }
 
 export type { SceneEventData, CastEventData } from "./events.ts";
-import type { Arc, Condition, Cover } from "./rules.ts";
-export type { Arc, Condition, ConditionCard, ConditionInput, ConditionRank, Cover, CoverCard, CoverInput, LiarSkill, PhaseCard, PhaseMove, Seen, Telling } from "./rules.ts";
+import type { Arc, Condition, Cover, Quest, QuestKind, QuestsNow } from "./rules.ts";
+export type { Arc, Condition, ConditionCard, ConditionInput, ConditionRank, Cover, CoverCard, CoverInput, LiarSkill, PhaseCard, PhaseMove, Quest, QuestEnd, QuestKind, QuestNote, QuestOffer, QuestsNow, Seen, Telling } from "./rules.ts";
 
 export interface SceneInput {
   place: string;
@@ -300,6 +300,13 @@ export interface Fact {
    * showed them saying it, not that it is so. Null for what the story showed.
    */
   saidById: number | null;
+  /**
+   * Set when the note is unfinished business: something owed, something
+   * promised or something aimed for. Such a note is a quest. "" for any other.
+   */
+  quest: QuestKind | "";
+  /** For a later note about a quest already on record: the id of that quest's first note. */
+  questOf: number | null;
   /** Story time it became true, as the scene's clock read, or words. May be empty. */
   since: string;
   /** Set when it stopped being true. A fact is never rewritten, only ended. */
@@ -349,6 +356,8 @@ export interface FactInput {
   saidById?: number | null;
   /** The story it belongs to, if it was added while playing one. */
   storyId?: number | null;
+  /** Whether it is a debt, a promise or a goal. Left out, it stays as it is. */
+  quest?: QuestKind | "";
 }
 
 /** The short account of a finished scene that stands in for its messages. */
@@ -419,6 +428,19 @@ export interface PlayState {
   arcs: Arc[];
   /** What people hide and what they say instead, with what the story has shown them saying. Sealed ones are never in this list. */
   covers: Cover[];
+  /** How many quests are open in this story, and which ones the story has shown over and is asking about. */
+  quests: QuestsNow;
+}
+
+/** The Quests page of one story. */
+export interface QuestsView {
+  world: { id: string; name: string };
+  story: { id: number; title: string; playerId: number; opening: string };
+  people: Person[];
+  /** Every quest of the story, open and closed, oldest first. */
+  quests: Quest[];
+  /** The ones the story has shown over, waiting for a yes or a no. */
+  asking: QuestsNow["asking"];
 }
 
 /** What the narrator was sent for one reply, in a form a person can read. */

@@ -15,7 +15,7 @@
 //      reopened with Undo and then ended again, because the old account no
 //      longer covers what happened in it.
 
-import type { Fact, FactEnding, Failure, SceneNote, Usage } from "../../shared/types.ts";
+import type { Fact, FactEnding, Failure, QuestKind, SceneNote, Usage } from "../../shared/types.ts";
 import { now, type Db } from "./sqlite.ts";
 
 export interface NoteRunRow {
@@ -48,6 +48,8 @@ interface FactRow {
   about: string;
   found_by: string;
   said_by: number | null;
+  quest: string;
+  quest_of: number | null;
   quote: string;
   since: string;
   pinned: number;
@@ -87,6 +89,10 @@ export interface NewFact {
   foundBy?: string[];
   /** Whose word it rests on, if the story showed it said and not done. */
   saidById?: number | null;
+  /** Set for a debt, a promise or a goal. */
+  quest?: QuestKind | "";
+  /** The first note of the quest this one carries on from. */
+  questOf?: number | null;
 }
 
 export interface FactFilter {
@@ -255,8 +261,8 @@ export class MemoryDb {
   addFact(f: NewFact): number {
     return this.db.transaction(() => {
       const id = this.db.run(
-        `INSERT INTO facts (story_id, scene_id, run_id, message_id, text, about, found_by, said_by, quote, since, pinned, origin, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO facts (story_id, scene_id, run_id, message_id, text, about, found_by, said_by, quest, quest_of, quote, since, pinned, origin, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         f.storyId,
         f.sceneId,
         f.runId,
@@ -265,6 +271,8 @@ export class MemoryDb {
         JSON.stringify(f.about),
         JSON.stringify(f.foundBy ?? []),
         f.saidById ?? null,
+        f.quest ?? "",
+        f.questOf ?? null,
         f.quote,
         f.since.trim(),
         f.pinned ? 1 : 0,
@@ -313,6 +321,14 @@ export class MemoryDb {
       // From here on the list of who knows is the one you set by hand.
       this.db.run("DELETE FROM fact_learned WHERE fact_id = ?", id);
     });
+  }
+
+  /**
+   * Say by hand whether a note is a debt, a promise or a goal, or none of them.
+   * A note that is none of them carries on from nothing.
+   */
+  setQuest(id: number, quest: QuestKind | "", questOf: number | null = null): void {
+    this.db.run("UPDATE facts SET quest = ?, quest_of = ? WHERE id = ?", quest, quest === "" ? null : questOf, id);
   }
 
   setPinned(id: number, pinned: boolean): void {
@@ -401,7 +417,7 @@ export class MemoryDb {
     if (!filter.includeDead) conditions.push(LIVE);
     if (!filter.includeRemoved) conditions.push("f.removed_at IS NULL");
     const rows = this.db.all<FactRow>(
-      `SELECT f.id, f.story_id, f.scene_id, f.run_id, f.message_id, f.text, f.about, f.found_by, f.said_by, f.quote, f.since, f.pinned,
+      `SELECT f.id, f.story_id, f.scene_id, f.run_id, f.message_id, f.text, f.about, f.found_by, f.said_by, f.quest, f.quest_of, f.quote, f.since, f.pinned,
               f.origin, f.edited, f.removed_at, f.created_at,
               CASE WHEN ${LIVE} THEN 1 ELSE 0 END AS live,
               s.title AS story_title, sc.seq AS scene_seq, r.turn_id AS turn_id
@@ -451,6 +467,8 @@ export class MemoryDb {
       aboutIds: about.get(r.id) ?? [],
       knowerIds: knowers.get(r.id) ?? [],
       saidById: r.said_by,
+      quest: r.quest === "debt" || r.quest === "promise" || r.quest === "goal" ? r.quest : "",
+      questOf: r.quest_of,
       since: r.since,
       ended: endings.get(r.id) ?? null,
       pinned: r.pinned === 1,

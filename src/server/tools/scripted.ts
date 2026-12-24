@@ -11,8 +11,13 @@
 // It also checks the promises memory makes: every note quotes words that are
 // really in its message, a fact that was replaced is marked as ended, and
 // Undo takes a reply's notes back with it.
+//
+// And the promises quests make: every debt, promise and goal the script plants
+// is listed as a quest; each one the script finishes raises the question, with
+// a line that is really in that turn; nothing is closed before the script says
+// yes; and a plain fact that changes, such as where a van is parked, never asks.
 
-import type { PersonInput, PlaceInput, WorldInput } from "../../shared/types.ts";
+import type { PersonInput, PlaceInput, Quest, QuestEnd, QuestKind, WorldInput } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import type { Worlds } from "../db/worlds.ts";
 import { containsQuote } from "../memory/words.ts";
@@ -28,6 +33,8 @@ export interface ScriptFact {
   kind: "date" | "death" | "other";
   /** Words that would contradict it. */
   forbid: string[];
+  /** Set when it is a debt, a promise or a goal, which must be listed as a quest. */
+  quest?: QuestKind;
 }
 
 export interface ScriptTurn {
@@ -38,6 +45,10 @@ export interface ScriptTurn {
   replaces?: string[];
   /** Extra words for the scripted stand-in, which cannot work out by itself that a fact has ended. */
   standInAlso?: string;
+  /** Debts, promises and goals this turn shows done. */
+  finishes?: string[];
+  /** Debts, promises and goals this turn shows fallen through. */
+  fails?: string[];
 }
 
 export interface ScriptScene {
@@ -91,6 +102,37 @@ export interface ScriptReport {
   /** Replies whose notes could not be taken. */
   noteFailures: number;
   costUsd: number;
+  quests: QuestReport;
+}
+
+/** What became of the debts, promises and goals the script plants. Every list holds the script's own names for them. */
+export interface QuestReport {
+  /** Every one the script plants. */
+  planted: string[];
+  /** Of those, the ones that were part of a quest when the story ended. */
+  listed: string[];
+  /** The ones the script finishes, done or fallen through. */
+  finishing: string[];
+  /** Of those, the ones that raised the question on the turn that finished them. */
+  asked: string[];
+  /** Of those asked, the ones whose line is really in that turn's messages. */
+  realQuote: string[];
+  /** Of those asked, the ones that said rightly whether it was done or fell through. */
+  rightHow: string[];
+  /** Of those asked, the ones that were closed once the script said yes. */
+  closedOnYes: string[];
+  /** Quests found closed that the script never said yes to. Must be empty. */
+  closedWithoutYes: string[];
+  /** Planted ones that raised the question on a turn that did not finish them. Must be empty. */
+  askedUnfinished: string[];
+  /** Turns that only changed a plain fact and still raised a question. Must be 0. */
+  plainChangesThatAsked: number;
+  /** Planted ones the script never finishes that were still open at the end. */
+  stillOpen: string[];
+  /** Quests that nobody planted: the narrator's own. */
+  extra: number;
+  /** Questions raised about those. The script answers no to each. */
+  extraAsked: number;
 }
 
 export interface ScriptOptions {
@@ -224,6 +266,68 @@ export async function playScript(play: Play, worlds: Worlds, script: StoryScript
 
   const lastReplacing = script.scenes.flatMap((s) => s.turns).filter((t) => t.replaces?.length).at(-1);
 
+  // ---- quests ----
+  const plantedQuests = Object.entries(script.facts).filter(([, f]) => f.quest !== undefined);
+  /** Whether a note states a planted fact: in the script's own words, or with its telling words. */
+  const states = (text: string, f: ScriptFact): boolean => text.includes(f.plant) || says(text, f.expect);
+  /** The planted debts, promises and goals that a quest holds. */
+  const plantedIn = (q: Quest): string[] => plantedQuests.filter(([, f]) => q.notes.some((n) => states(n.text, f))).map(([id]) => id);
+  const questLog: QuestReport = {
+    planted: plantedQuests.map(([id]) => id),
+    listed: [],
+    finishing: script.scenes.flatMap((sc) => sc.turns).flatMap((t) => [...(t.finishes ?? []), ...(t.fails ?? [])]),
+    asked: [],
+    realQuote: [],
+    rightHow: [],
+    closedOnYes: [],
+    closedWithoutYes: [],
+    askedUnfinished: [],
+    plainChangesThatAsked: 0,
+    stillOpen: [],
+    extra: 0,
+    extraAsked: 0,
+  };
+  const saidYesTo = new Set<number>();
+  /**
+   * Plays the person at the screen after one turn: looks at what the story is
+   * asking, says yes to what the script finished on this turn and no to
+   * everything else, and writes down what it saw.
+   */
+  const answerQuestions = (turn: ScriptTurn, messageId: number): void => {
+    // Before any answer: nothing may be closed that the script did not say yes to.
+    for (const q of play.quests(world, storyId)) {
+      if (q.state !== "open" && !saidYesTo.has(q.id) && !questLog.closedWithoutYes.includes(q.text)) questLog.closedWithoutYes.push(q.text);
+    }
+    const expected = new Map<string, QuestEnd>([
+      ...(turn.finishes ?? []).map((id): [string, QuestEnd] => [id, "done"]),
+      ...(turn.fails ?? []).map((id): [string, QuestEnd] => [id, "failed"]),
+    ]);
+    const asking = play.getState(world, storyId).quests.asking;
+    const plainChange = (turn.replaces ?? []).length > 0 && (turn.replaces ?? []).every((id) => script.facts[id]?.quest === undefined);
+    if (plainChange && expected.size === 0 && asking.length > 0) questLog.plainChangesThatAsked += 1;
+    const turnId = turnOf(messageId);
+    for (const { quest, offer } of asking) {
+      const planted = plantedIn(quest);
+      const due = planted.filter((id) => expected.has(id));
+      if (due.length > 0) {
+        const line = offer.messageId === null ? undefined : world.getMessage(offer.messageId);
+        for (const id of due) {
+          questLog.asked.push(id);
+          if (line && line.turn_id === turnId && containsQuote(line.text, offer.quote)) questLog.realQuote.push(id);
+          if (offer.how === expected.get(id)) questLog.rightHow.push(id);
+        }
+        play.answerQuest(world, storyId, offer.id, true);
+        saidYesTo.add(quest.id);
+        const after = play.quests(world, storyId).find((q) => q.id === quest.id);
+        if (after && after.state !== "open") questLog.closedOnYes.push(...due);
+      } else {
+        if (planted.length > 0) questLog.askedUnfinished.push(...planted);
+        else questLog.extraAsked += 1;
+        play.answerQuest(world, storyId, offer.id, false);
+      }
+    }
+  };
+
   for (const [index, scene] of script.scenes.entries()) {
     if (index > 0) {
       play.endScene(world, storyId, {
@@ -249,6 +353,8 @@ export async function playScript(play: Play, worlds: Worlds, script: StoryScript
         const restored = notesFrom(again).length > 0 && (!wasEnded || replaced.every((id) => endedBefore(id, again)));
         undo = { notesGone, endingBack, restored };
       }
+
+      answerQuestions(turn, messageId);
 
       for (const id of turn.replaces ?? []) replacedEnded[id] = endedBefore(id, messageId);
 
@@ -284,6 +390,17 @@ export async function playScript(play: Play, worlds: Worlds, script: StoryScript
     if (!message || !containsQuote(message.text, f.source.quote)) badQuotes.push(f.text);
   }
 
+  const quests = play.quests(world, storyId);
+  for (const q of quests) {
+    const planted = plantedIn(q);
+    if (planted.length === 0) questLog.extra += 1;
+    for (const id of planted) {
+      if (!questLog.listed.includes(id)) questLog.listed.push(id);
+      if (q.state === "open" && !questLog.finishing.includes(id) && !questLog.stillOpen.includes(id)) questLog.stillOpen.push(id);
+    }
+    if (q.state !== "open" && !saidYesTo.has(q.id) && !questLog.closedWithoutYes.includes(q.text)) questLog.closedWithoutYes.push(q.text);
+  }
+
   return {
     worldId: world.id,
     storyId,
@@ -294,5 +411,6 @@ export async function playScript(play: Play, worlds: Worlds, script: StoryScript
     notesOnRecord: all.length,
     noteFailures: sender.noteFailures,
     costUsd: world.totalCostUsd() + world.memory.totalCostUsd(),
+    quests: questLog,
   };
 }

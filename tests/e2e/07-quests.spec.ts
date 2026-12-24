@@ -1,0 +1,175 @@
+import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import type { PlayState, QuestsView, WorldDetail } from "../../src/shared/types.ts";
+import { ensureConnected, finished, json, say } from "./helpers.ts";
+
+// Quests: what is owed, promised and aimed for. The stand-in note-taker marks
+// a sentence that says someone owes, promised or means to do something, and
+// reads "It is done: X." as the story showing the open one that says X
+// finished, and "It has fallen through: X." as it having failed.
+
+const DEBT = "Callum owes Walter forty pounds for the gate.";
+const PROMISE = "Walter promised to lend Sam his long ladder.";
+const GOAL = "Callum means to buy a moped by the summer.";
+const PAID = "It is done: Callum owes Walter forty pounds.";
+
+const popup = (page: Page) => page.getByRole("region", { name: "A quest may be finished" });
+const flag = (page: Page) => page.getByRole("link", { name: /^Quests: / });
+const column = (page: Page, kind: "debt" | "promise" | "goal" | "closed") => page.locator(`[data-quests="${kind}"]`);
+
+async function open(page: Page, request: APIRequestContext): Promise<{ worldId: string; storyId: number; base: string }> {
+  await ensureConnected(request);
+  const world = await json<WorldDetail>(await request.post("/api/worlds", { data: { starter: true } }));
+  const id = (name: string): number => world.people.find((p) => p.name === name)!.id;
+  const { storyId } = await json<{ storyId: number }>(
+    await request.post(`/api/worlds/${world.id}/stories`, {
+      data: {
+        title: "A quiet night",
+        playerId: id("Sam Calloway"),
+        scene: { place: "The end of the row", storyTime: "2026-03-03T19:40", weather: "Rain" },
+        castIds: [id("Walter Brask"), id("Callum Reyes")],
+        opening: "Sam gets home from a late shift.",
+      },
+    }),
+  );
+  await page.goto(`/#/world/${world.id}/story/${storyId}`);
+  await finished(page);
+  return { worldId: world.id, storyId, base: `/api/worlds/${world.id}/stories/${storyId}` };
+}
+
+test("a paid debt is asked about over the message box, and closes only on a yes", async ({ page, request }) => {
+  const { base } = await open(page, request);
+  await expect(flag(page)).toHaveAccessibleName("Quests: 0 open");
+
+  await say(page, `${DEBT} ${PROMISE} ${GOAL} The streetlight is out.`);
+  await expect(flag(page)).toHaveAccessibleName("Quests: 3 open");
+  await expect(popup(page)).toHaveCount(0);
+
+  // The story shows the debt paid. Nothing closes: the question is put, with the line.
+  await say(page, `Callum counted forty pounds into Walter's hand. ${PAID}`);
+  await expect(popup(page)).toBeVisible();
+  await expect(popup(page)).toContainText("Debt");
+  await expect(popup(page)).toContainText("The story shows this done. Mark it done?");
+  await expect(popup(page)).toContainText(DEBT);
+  await expect(popup(page).locator("blockquote")).toHaveText(PAID);
+  await expect(flag(page)).toHaveAccessibleName("Quests: 3 open, one is waiting for your answer");
+  const waiting = await json<QuestsView>(await request.get(`${base}/quests`));
+  expect(waiting.quests.find((q) => q.text === DEBT)).toMatchObject({ state: "open", closed: null, offer: { how: "done", quote: PAID } });
+
+  // Not yet: it stays open, and the question goes away.
+  await popup(page).getByRole("button", { name: "Not yet" }).click();
+  await expect(popup(page)).toHaveCount(0);
+  await expect(flag(page)).toHaveAccessibleName("Quests: 3 open");
+
+  // The story shows it again, and this time the answer is yes.
+  await say(page, `Walter folds the notes into his wallet. ${PAID}`);
+  await popup(page).getByRole("button", { name: "Mark done" }).click();
+  await expect(popup(page)).toHaveCount(0);
+  await expect(flag(page)).toHaveAccessibleName("Quests: 2 open");
+  const after = await json<QuestsView>(await request.get(`${base}/quests`));
+  expect(after.quests.find((q) => q.text === DEBT)).toMatchObject({ state: "done", offer: null, closed: { by: "story", quote: PAID } });
+
+  // Undo takes the reply back, and with it the question and the yes.
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(flag(page)).toHaveAccessibleName("Quests: 3 open");
+  const undone = await json<PlayState>(await request.get(base));
+  expect(undone.quests).toMatchObject({ open: 3, asking: [] });
+});
+
+test("a moved van asks nothing, and a promise that falls through says so", async ({ page, request }) => {
+  const { base } = await open(page, request);
+  await say(page, "Sam's van is parked on Mill Lane. Walter promised to mend the fence by Friday.");
+  await expect(flag(page)).toHaveAccessibleName("Quests: 1 open");
+
+  // An ordinary changed fact is closed quietly.
+  await say(page, "It is no longer true that Sam's van is parked on Mill Lane.");
+  await expect(popup(page)).toHaveCount(0);
+  const state = await json<PlayState>(await request.get(base));
+  expect(state.quests.asking).toEqual([]);
+  expect(state.notes.ended.map((f) => f.text)).toEqual(["Sam's van is parked on Mill Lane."]);
+
+  // A promise that will not be kept is asked about in its own words.
+  await say(page, "It has fallen through: mend the fence.");
+  await expect(popup(page)).toContainText("Promise");
+  await expect(popup(page)).toContainText("The story shows this broken. Close it as broken?");
+  await popup(page).getByRole("button", { name: "Mark broken" }).click();
+  await expect(popup(page)).toHaveCount(0);
+  await expect(flag(page)).toHaveAccessibleName("Quests: 0 open");
+});
+
+test("the Quests page lists what is owed, promised and aimed for, and lets you fix it by hand", async ({ page, request }) => {
+  const { base } = await open(page, request);
+  await say(page, `${DEBT} ${PROMISE} ${GOAL}`);
+  await say(page, `Callum counted forty pounds into Walter's hand. ${PAID}`);
+  await expect(popup(page)).toBeVisible();
+
+  await flag(page).click();
+  await expect(page.getByRole("heading", { name: "Quests", exact: true })).toBeVisible();
+  await expect(column(page, "debt").locator(".quest")).toHaveCount(1);
+  await expect(column(page, "debt")).toContainText(DEBT);
+  await expect(column(page, "debt")).toContainText("From scene 1");
+  await expect(column(page, "promise")).toContainText(PROMISE);
+  await expect(column(page, "goal")).toContainText(GOAL);
+
+  // The waiting question is shown on the quest it is about, and can be answered here.
+  const debt = column(page, "debt").locator(".quest");
+  await expect(debt.locator("[data-ask]")).toContainText("The story shows this done. Mark it done?");
+  await expect(debt.locator("[data-ask] blockquote")).toHaveText(PAID);
+  await debt.getByRole("button", { name: "Mark done" }).click();
+  await expect(column(page, "debt")).toContainText("Nothing is owed.");
+  await column(page, "closed").locator("summary").click();
+  const closed = column(page, "closed").locator(".quest");
+  await expect(closed).toContainText(DEBT);
+  await expect(closed).toContainText("Done");
+  await expect(closed).toContainText("Closed on your yes");
+  await expect(closed.locator("blockquote")).toHaveText(PAID);
+
+  // Opened again: it is owed once more.
+  await closed.getByRole("button", { name: "Open it again" }).click();
+  await expect(column(page, "debt")).toContainText(DEBT);
+  await expect(column(page, "closed")).toHaveCount(0);
+
+  // Written by hand.
+  await page.getByRole("button", { name: "Add one by hand" }).click();
+  const dialog = page.getByRole("dialog", { name: "A new quest" });
+  await dialog.getByLabel("What it is").selectOption("goal");
+  await dialog.getByLabel("In one sentence").fill("Sam means to repaint the van before the fair.");
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  const mine = column(page, "goal").locator(".quest", { hasText: "repaint the van" });
+  await expect(mine).toContainText("Written by you");
+
+  // Its words and its kind can be changed.
+  await mine.getByRole("button", { name: "Change" }).click();
+  const change = page.getByRole("dialog", { name: "Change a quest" });
+  await change.getByLabel("What it is").selectOption("promise");
+  await change.getByLabel("In one sentence").fill("Sam promised Walter to repaint the van before the fair.");
+  await change.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(column(page, "promise")).toContainText("Sam promised Walter to repaint the van before the fair.");
+  await expect(column(page, "goal")).not.toContainText("repaint the van");
+
+  // Closed by hand as given up, with a line saying how.
+  const goal = column(page, "goal").locator(".quest", { hasText: GOAL });
+  await goal.getByRole("button", { name: "Close it" }).click();
+  const close = page.getByRole("dialog", { name: "Close a quest" });
+  await close.getByRole("radio", { name: "Given up" }).check();
+  await close.getByLabel("How it ended, in a line").fill("He spent the money on the gate.");
+  await close.getByRole("button", { name: "Close it" }).click();
+  await expect(close).toBeHidden();
+  await column(page, "closed").locator("summary").click();
+  const givenUp = column(page, "closed").locator(".quest", { hasText: GOAL });
+  await expect(givenUp).toContainText("Given up");
+  await expect(givenUp).toContainText("Closed by you");
+
+  // Taken off the list: it stops being a quest, and its note stays in memory.
+  await column(page, "promise").locator(".quest", { hasText: PROMISE }).getByRole("button", { name: "Change" }).click();
+  await page.getByRole("dialog", { name: "Change a quest" }).getByRole("button", { name: "Take it off the list" }).click();
+  await expect(column(page, "promise")).not.toContainText(PROMISE);
+  const view = await json<QuestsView>(await request.get(`${base}/quests`));
+  expect(view.quests.map((q) => q.text)).not.toContain(PROMISE);
+  const state = await json<PlayState>(await request.get(base));
+  expect(state.quests.open).toBe(2);
+
+  // And the narrator is still told the promise, as an ordinary note.
+  await page.goto(`/#/world/${view.world.id}/memory`);
+  await expect(page.locator(".fact", { hasText: PROMISE })).toHaveCount(1);
+});

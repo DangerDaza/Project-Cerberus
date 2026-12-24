@@ -20,6 +20,7 @@ import type {
   PersonInput,
   PlaceInput,
   ReplyLength,
+  QuestsView,
   SceneInput,
   StreamEvent,
   SuggestedStory,
@@ -891,6 +892,51 @@ export function createApp(deps: AppDeps): Hono {
     const w = world(c);
     const read = play.insight(w, id(c, "story"), id(c, "fact"));
     return c.json({ read, heard: play.heard(w, id(c, "story")) });
+  });
+
+  // Quests: what is owed, promised and aimed for in a story. The list is a view
+  // of the story's notes, so every route answers with the list as it now stands.
+  const questsOf = (c: Context): QuestsView => {
+    const w = world(c);
+    const state = play.getState(w, id(c, "story"));
+    return { world: state.world, story: state.story, people: state.people, quests: play.quests(w, id(c, "story")), asking: state.quests.asking };
+  };
+
+  hono.get(`${base}/quests`, (c) => c.json(questsOf(c)));
+
+  hono.post(`${base}/quests`, async (c) => {
+    const b = await body(c);
+    play.addQuest(world(c), id(c, "story"), { kind: b.kind, text: b.text });
+    return c.json(questsOf(c));
+  });
+
+  hono.put(`${base}/quests/:id`, async (c) => {
+    const b = await body(c);
+    play.changeQuest(world(c), id(c, "story"), id(c, "id"), { ...(b.kind !== undefined ? { kind: b.kind } : {}), ...(b.text !== undefined ? { text: b.text } : {}) });
+    return c.json(questsOf(c));
+  });
+
+  hono.post(`${base}/quests/:id/close`, async (c) => {
+    const b = await body(c);
+    play.closeQuest(world(c), id(c, "story"), id(c, "id"), { how: b.how, note: b.note });
+    return c.json(questsOf(c));
+  });
+
+  hono.post(`${base}/quests/:id/reopen`, (c) => {
+    play.reopenQuest(world(c), id(c, "story"), id(c, "id"));
+    return c.json(questsOf(c));
+  });
+
+  hono.delete(`${base}/quests/:id`, (c) => {
+    play.dropQuest(world(c), id(c, "story"), id(c, "id"));
+    return c.json(questsOf(c));
+  });
+
+  /** The answer to "the story shows this finished". Nothing is closed without a yes sent here. */
+  hono.post(`${base}/quests/offers/:id`, async (c) => {
+    const w = world(c);
+    play.answerQuest(w, id(c, "story"), id(c, "id"), (await body(c)).yes === true);
+    return c.json(play.getState(w, id(c, "story")));
   });
 
   hono.all("/api/*", (c) => c.json({ error: "That address doesn't exist." }, 404));

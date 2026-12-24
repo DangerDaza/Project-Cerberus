@@ -405,3 +405,94 @@ export interface HeardLine {
    */
   canRead: boolean;
 }
+
+// ---- Quests -------------------------------------------------------------------
+//
+// A quest is unfinished business: something owed, something promised or
+// something aimed for. It is not a list of its own. It is a note in memory
+// that is marked as one of the three, together with any later notes about the
+// same matter. When the story shows one finished, nothing is closed: the app
+// asks, with the line that shows it, and waits for a yes.
+
+/** The three kinds of unfinished business that the tracker keeps. */
+export type QuestKind = "debt" | "promise" | "goal";
+
+export const QUEST_KINDS: readonly QuestKind[] = ["debt", "promise", "goal"];
+
+/**
+ * How a quest came to its end.
+ *   done    the debt was paid, the promise kept, the goal reached
+ *   failed  it is over without that: refused, broken, given up, written off
+ */
+export type QuestEnd = "done" | "failed";
+
+/** One note that belongs to a quest. */
+export interface QuestNote {
+  /** The note in memory. */
+  factId: number;
+  text: string;
+  /** The words of the story it was read from. Empty for one written by hand. */
+  quote: string;
+  /** The scene it was noted in, counted from 1. 0 if it was written outside a scene. */
+  sceneSeq: number;
+  /** Story time it became true, or words. May be empty. */
+  since: string;
+  /** False once a later note took its place, or the quest was closed. */
+  stands: boolean;
+}
+
+/** The story has shown a quest over, and nobody has said yes or no yet. */
+export interface QuestOffer {
+  id: number;
+  how: QuestEnd;
+  /** The line of the story that shows it. */
+  quote: string;
+  /** A few words on why, from the reader of the reply. */
+  reason: string;
+  /** The message the line is in. */
+  messageId: number | null;
+  /** Story time. */
+  at: string;
+}
+
+export interface Quest {
+  /** The id of its first note. */
+  id: number;
+  kind: QuestKind;
+  /** How it stands now: the newest note about it that still stands. */
+  text: string;
+  /** Ids of the people it is about, for those the world has a card for. */
+  aboutIds: number[];
+  /** Set when it rests on one person's word and nothing the story showed. */
+  saidById: number | null;
+  /** "notes" if the story gave rise to it, "player" if you wrote it down. */
+  origin: "notes" | "player";
+  /** Every note about it, the first one first. */
+  notes: QuestNote[];
+  /**
+   * open    still owed, promised or aimed for
+   * done    closed as paid, kept or reached
+   * failed  closed as fallen through
+   * ended   its notes were ended some other way, on the Memory page
+   */
+  state: "open" | QuestEnd | "ended";
+  /** How it was closed, if it was. */
+  closed: { quote: string; reason: string; at: string; by: "story" | "player" } | null;
+  /** Waiting for your yes or no. Never set on a quest that is not open. */
+  offer: QuestOffer | null;
+}
+
+/** What the play screen is told about quests: how many are open, and what is waiting for an answer. */
+export interface QuestsNow {
+  open: number;
+  /** One for each quest the story has shown over, oldest first. */
+  asking: { quest: Quest; offer: QuestOffer }[];
+}
+
+export const MAX_QUEST_TEXT = 300;
+
+/** What each kind is called on the screen. */
+export const QUEST_KIND_LABEL: Record<QuestKind, string> = { debt: "Debt", promise: "Promise", goal: "Goal" };
+
+/** How a quest that is over without being done is put, kind by kind. */
+export const QUEST_FAILED_LABEL: Record<QuestKind, string> = { debt: "Written off", promise: "Broken", goal: "Given up" };

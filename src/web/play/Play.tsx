@@ -5,6 +5,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { api } from "../api.ts";
 import { Brand, go, href, PageError, useApp } from "../App.tsx";
 import { cx } from "../lib.ts";
+import { QUEST_KIND_LABEL, type QuestsNow } from "../../shared/rules.ts";
+import { askWords } from "../screens/Quests.tsx";
 import { Button, Icon, IconButton, Loading, Notice } from "../ui.tsx";
 import { Composer, type Draft } from "./Composer.tsx";
 import { ReplyPanel } from "./ReplyPanel.tsx";
@@ -194,6 +196,15 @@ export function Play({ worldId, storyId }: { worldId: string; storyId: number })
           </span>
           <strong>{state.story.title}</strong>
         </nav>
+        <a
+          className={cx("icon-btn", "quest-link", state.quests.asking.length > 0 && "quest-link-asking")}
+          href={href.quests(state.world.id, state.story.id)}
+          aria-label={`Quests: ${state.quests.open} open${state.quests.asking.length > 0 ? ", one is waiting for your answer" : ""}`}
+          title="Quests: what is owed, promised and aimed for"
+        >
+          <Icon name="flag" />
+          {state.quests.open > 0 && <span className="quest-count">{state.quests.open}</span>}
+        </a>
         <a className="icon-btn" href={href.heard(state.world.id, state.story.id)} aria-label="What you have heard" title="What you have heard">
           <Icon name="quote" />
         </a>
@@ -232,6 +243,9 @@ export function Play({ worldId, storyId }: { worldId: string; storyId: number })
           </div>
 
           <div style={{ position: "relative" }}>
+            {state.quests.asking.length > 0 && (
+              <QuestAsk asking={state.quests.asking} onAnswer={(offerId, yes) => act(() => api.answerQuest(worldId, storyId, offerId, yes))} />
+            )}
             {away && busy && (
               <Button
                 small
@@ -283,6 +297,46 @@ export function Play({ worldId, storyId }: { worldId: string; storyId: number })
           <Notice onDismiss={play.clearNotice}>{play.notice}</Notice>
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * The pop-up above the message box: the story has shown a debt, a promise or a
+ * goal finished, and nothing is closed until this is answered. One at a time,
+ * the oldest first. It takes its own room, so it never covers the story.
+ */
+function QuestAsk({ asking, onAnswer }: { asking: QuestsNow["asking"]; onAnswer: (offerId: number, yes: boolean) => Promise<boolean> }) {
+  const [sent, setSent] = useState<number | null>(null);
+  const { quest, offer } = asking[0]!;
+  const words = askWords(quest.kind, offer.how);
+  const waiting = sent === offer.id;
+  /** One answer at a time. If it did not go through, the buttons come back. */
+  const answer = (yes: boolean): void => {
+    setSent(offer.id);
+    void onAnswer(offer.id, yes).then((ok) => {
+      if (!ok) setSent(null);
+    });
+  };
+  return (
+    <div className="quest-ask-dock">
+      <section className="quest-ask" aria-label="A quest may be finished" data-ask={offer.id}>
+        <div className="quest-ask-head">
+          <span className="badge badge-accent">{QUEST_KIND_LABEL[quest.kind]}</span>
+          <strong>{words.question}</strong>
+          {asking.length > 1 && <span className="fine">1 of {asking.length}</span>}
+        </div>
+        <p className="quest-ask-text">{quest.text}</p>
+        <blockquote className="fact-quote">{offer.quote}</blockquote>
+        <div className="row">
+          <Button small look="primary" disabled={waiting} onClick={() => answer(true)}>
+            {words.yes}
+          </Button>
+          <Button small disabled={waiting} onClick={() => answer(false)}>
+            Not yet
+          </Button>
+        </div>
+      </section>
     </div>
   );
 }
