@@ -8,7 +8,7 @@
 import { formatStoryTime } from "../../shared/time.ts";
 import type { Fact } from "../../shared/types.ts";
 import type { Prompt } from "../ai/types.ts";
-import { containsQuote, flatten } from "./words.ts";
+import { cleanFoundBy, containsQuote, flatten } from "./words.ts";
 
 export const NOTE_RULES_LABEL = "The note-taker's rules";
 export const ACCOUNT_RULES_LABEL = "The scene account rules";
@@ -22,13 +22,14 @@ You are given who is in the world, who is present, what is already on record, an
 - One concrete thing that is now true or that happened: who, what, and where or when if the passage says so. Write "Walter Brask's terrier Biscuit has been missing since Monday night", not "Walter is worried".
 - It must make sense read alone a month from now. Use names. Never write "he", "she", "they", "the neighbour" or "the player".
 - It must be something the story could later get wrong: a name, how two people are related, a promise, a debt, a plan with a day or time, an injury, a death, where someone or something is, who holds an object, a secret someone told, a rule of the place.
+- Where something is, who has it, what is owed and what state a thing is in can change later. Write such a note in the present tense with no day or time in its text: "Sam Calloway's van is parked on Mill Lane", not "... was parked on Mill Lane on Tuesday evening". If the passage gives a time, it goes in "since". A note with the day written into it can never be ended.
 - A passing mood, the weather, small talk, and anything already on record are not notes.
 - Never note that a feeling grew, a bond deepened or tension rose. If a feeling matters, note the act or the words that showed it.
 - Do not summarise the passage. If nothing new was established, return no notes. Most passages give zero to three.
 
 # The player's character
 
-The player's lines are marked with the character's name. What the character does, happens. What the character says about the past or the world is a claim until the narrator confirms it: note it as "<name> said that ...".
+The player's lines are marked with the character's name. What the character does, happens. What the character says about the past or the world is a claim until the narrator confirms it: note it as "<name> said that ...". If the character later says that it has changed, end the earlier line and note the new one.
 
 # Every note needs proof
 
@@ -36,10 +37,11 @@ The player's lines are marked with the character's name. What the character does
 - "about": the names of the people and places it is about, spelled as in the lists you are given. A new name is allowed if the passage introduces it.
 - "knows": who learns it from this passage. Write "present" if it was said or done openly in front of everyone present. Otherwise list the names of those who heard or saw it. Write [] if no character knows it, for example when only the narration states it.
 - "since": when it became true in story time, only if the passage gives a day or time other than now. Otherwise "".
+- "asked_as": two to six single, everyday words that someone might use when asking about this later, and that are not in the note. Think of the question, not the answer. For "Walter Brask was a signalman on the railway for thirty-one years" write ["job","work","trade","career","retired"]. For "Agnes Brask died three years ago" write ["wife","married","widower","family","alive"]. The note is found again by its words, and a question seldom uses the words of its answer.
 
 # Ending something on record
 
-If the passage shows that a line on record is no longer true, end it: give its number, the quote that shows it, and a few words of reason. Then, if there is a new state, write it as a new note. Never end a line only because it was not mentioned.
+If the passage shows that a line on record is no longer true, end it: give its number, the quote that shows it, and a few words of reason. Then, if there is a new state, write it as a new note. A line about where something is, who has it, what is owed or what state a thing is in ends as soon as the passage shows that it changed, even if the line has a day written into it and was true on that day. Never end a line only because it was not mentioned.
 
 # Someone finding out
 
@@ -48,7 +50,7 @@ If the passage shows someone learning a line that is already on record, because 
 # Your answer
 
 One JSON object and nothing else, in this shape. Leave a list empty when there is nothing for it.
-{"notes":[{"text":"...","about":["..."],"knows":"present","since":"","quote":"..."}],"ended":[{"number":12,"quote":"...","reason":"..."}],"learned":[{"number":7,"who":["..."],"quote":"..."}]}`;
+{"notes":[{"text":"...","about":["..."],"knows":"present","since":"","asked_as":["..."],"quote":"..."}],"ended":[{"number":12,"quote":"...","reason":"..."}],"learned":[{"number":7,"who":["..."],"quote":"..."}]}`;
 
 export const ACCOUNT_RULES = `You keep the record for a long-running story. A scene has just ended. Write the account of it that will stand in for the scene's full text from now on. The storyteller will read your account instead of the scene, so whatever you leave out is forgotten.
 
@@ -182,6 +184,8 @@ export interface CheckedNote {
   aboutIds: number[];
   knowerIds: number[];
   since: string;
+  /** Words it is also found by, beyond its own. */
+  foundBy: string[];
   quote: string;
   messageId: number;
 }
@@ -292,6 +296,7 @@ export function checkNotes(raw: RawNotes, input: NotesInput): Checked {
       aboutIds: [...new Set(aboutIds)],
       knowerIds: [...new Set(knowerIds)],
       since: str(o.since),
+      foundBy: cleanFoundBy(names(o.asked_as), `${text} ${about.join(" ")}`),
       quote,
       messageId,
     });

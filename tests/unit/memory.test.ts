@@ -4,6 +4,9 @@
 // The stand-in note-taker turns every sentence the player writes into one note,
 // so these tests can say exactly what should be on record at each point.
 
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Fact } from "../../src/shared/types.ts";
 import { containsQuote } from "../../src/server/memory/words.ts";
@@ -68,6 +71,32 @@ describe("taking notes after a reply", () => {
     // About the people it names, and known to everyone who was in the room.
     expect(key.aboutIds).toEqual([personId(t.world, "Walter Brask")]);
     expect(key.knowerIds.sort()).toEqual([personId(t.world, "Sam Calloway"), personId(t.world, "Nine Coins")].sort());
+  });
+
+  it("keeps the words a note is also found by, and a change by hand leaves them alone unless it gives new ones", async () => {
+    const storyId = await startStory(t);
+    await say(storyId, "Walter Brask was a signalman on the railway for thirty years. [asked as: job, Work, railway, trade, the]");
+
+    const note = facts().find((f) => f.text.startsWith("Walter Brask was a signalman"))!;
+    // "railway" is already in the note and "the" says nothing, so neither is kept.
+    expect(note.foundBy).toEqual(["job", "work", "trade"]);
+    expect(texts().some((x) => x.includes("asked as"))).toBe(false);
+
+    const same = { text: note.text, about: note.about, aboutIds: note.aboutIds, knowerIds: note.knowerIds, since: note.since, pinned: false };
+    t.world.memory.updateFact(note.id, same);
+    expect(t.world.memory.getFact(note.id)!.foundBy).toEqual(["job", "work", "trade"]);
+    t.world.memory.updateFact(note.id, { ...same, foundBy: ["career"] });
+    expect(t.world.memory.getFact(note.id)!.foundBy).toEqual(["career"]);
+  });
+
+  it("finds a note by those words when a later question uses none of the note's own", async () => {
+    const storyId = await startStory(t);
+    await say(storyId, "Walter Brask was a signalman on the railway for thirty years. [asked as: job, work, trade, retired]");
+    await nextScene(storyId, "The yard", "2026-03-04T08:00");
+    await nextScene(storyId, "The back lane", "2026-03-05T08:00");
+    await nextScene(storyId, "The corner shop", "2026-03-06T08:00");
+    await say(storyId, "What work did the old man do before he retired?");
+    expect(memoryBlock(storyId)).toContain("Walter Brask was a signalman on the railway for thirty years.");
   });
 
   it("keeps no note whose quote is not really in the message, and says why", async () => {
@@ -517,6 +546,29 @@ describe("a world as one file", () => {
     await say(storyId, "I drop a stone down the well.");
     expect(texts()).toHaveLength(2);
     expect(restored.memory.listFacts()).toHaveLength(1);
+  });
+
+  it("opens a world saved before notes had the words they are also found by", async () => {
+    const storyId = await startStory(t);
+    await say(storyId, "The well in the yard is forty feet deep.");
+    const backup = t.worlds.backup(t.world.id)!;
+
+    // Turn the backup into what an older Cerberus would have written: no such column, and one upgrade fewer on record.
+    const file = join(t.dir, "older.db");
+    writeFileSync(file, backup.bytes);
+    const older = new DatabaseSync(file);
+    const version = (older.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;
+    older.exec(`ALTER TABLE facts DROP COLUMN found_by; PRAGMA user_version = ${version - 1};`);
+    older.close();
+
+    const restored = t.worlds.restore(readFileSync(file));
+    const [fact] = restored.memory.listFacts();
+    expect(fact!.text).toBe("The well in the yard is forty feet deep.");
+    expect(fact!.foundBy).toEqual([]);
+    // And the upgraded world takes the new words like any other.
+    const { text, about, aboutIds, knowerIds, since, pinned } = fact!;
+    restored.memory.updateFact(fact!.id, { text, about, aboutIds, knowerIds, since, pinned, foundBy: ["depth", "water"] });
+    expect(restored.memory.listFacts()[0]!.foundBy).toEqual(["depth", "water"]);
   });
 
   it("refuses a file that is not a world", () => {

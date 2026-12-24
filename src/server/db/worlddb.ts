@@ -232,6 +232,12 @@ const MIGRATIONS: Migration[] = [
           AND (r.message_id IS NULL OR (m.undone_at IS NULL AND m.active_variant_id IS r.variant_id));
     `,
   },
+  {
+    // Words a note is also found by, beyond its own. See recall.ts.
+    up: `
+      ALTER TABLE facts ADD COLUMN found_by TEXT NOT NULL DEFAULT '[]';
+    `,
+  },
 ];
 
 // ---- row shapes ------------------------------------------------------------

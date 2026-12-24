@@ -283,6 +283,12 @@ export interface Fact {
   text: string;
   /** Names of the people, places or things it is about. */
   about: string[];
+  /**
+   * Words it is also found by: what someone might say when asking about it,
+   * where the note's own words would not match. "job" and "work" for a note
+   * that says someone was a signalman.
+   */
+  foundBy: string[];
   /** Ids of the people it is about, for those the world has a card for. */
   aboutIds: number[];
   /** Ids of the people who know it. */
@@ -330,6 +336,8 @@ export interface FactInput {
   knowerIds: number[];
   since: string;
   pinned?: boolean;
+  /** Words it is also found by. Left out, the ones it has are kept. */
+  foundBy?: string[];
   /** The story it belongs to, if it was added while playing one. */
   storyId?: number | null;
 }

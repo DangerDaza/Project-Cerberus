@@ -8,7 +8,8 @@
 
 import { describe, expect, it } from "vitest";
 import type { Fact } from "../../src/shared/types.ts";
-import { recall, recallForNotes } from "../../src/server/memory/recall.ts";
+import { MEMORY_LINES, recall, recallForNotes } from "../../src/server/memory/recall.ts";
+import { cleanFoundBy } from "../../src/server/memory/words.ts";
 
 const SAM = 1;
 const MARA = 2;
@@ -19,6 +20,7 @@ function fact(id: number, text: string, aboutIds: number[] = [], knowerIds: numb
     id,
     text,
     about: [],
+    foundBy: [],
     aboutIds,
     knowerIds,
     since: "2026-03-03T19:40",
@@ -161,5 +163,71 @@ describe("recall with hundreds of notes and a long reply before the question", (
       limit: 24,
     });
     expect(picked.map((p) => p.fact.id)).toContain(9);
+  });
+});
+
+// The second long test with a real narrator: "I ask Walter what work he did
+// before he retired" shares nothing but a name with "Walter Brask was a
+// signalman on the railway for thirty-one years". The note came 62nd and was
+// not handed over, and the narrator made up another trade.
+describe("a question that shares no words with its answer", () => {
+  const WALTER = 4;
+  const about = (from: number): Fact[] => {
+    const things = ["ladder", "torch", "gate", "bin", "lead", "slippers", "fence", "bucket", "brush", "step"];
+    const out: Fact[] = [];
+    for (let i = 0; i < 120; i++) {
+      out.push(fact(from + i, `Walter Brask stood by the ${things[i % things.length]} near the ${things[(i * 3 + 1) % things.length]} on day ${i}.`, [WALTER], [SAM, MARA, WALTER]));
+    }
+    return out;
+  };
+  const question = {
+    storyId: 1,
+    presentIds: [SAM, MARA, WALTER],
+    place: "The yard of number 11",
+    storyTime: "2026-03-08T16:00",
+    recentText: "I ask Walter what work he did before he retired.",
+    contextText: LONG_REPLY,
+    inViewMessageIds: new Set<number>(),
+    limit: MEMORY_LINES,
+  };
+  const job = fact(7, "Walter Brask was a signalman on the railway for thirty years.", [WALTER], [SAM, MARA, WALTER]);
+
+  it("is lost among the notes about the same person when the note has only its own words", () => {
+    const picked = recall({ ...question, facts: [job, ...about(100), ...crowd(400)] });
+    expect(picked.map((p) => p.fact.id)).not.toContain(7);
+  });
+
+  it("is found by the words someone would ask with", () => {
+    const found = { ...job, foundBy: ["job", "work", "trade", "career", "retired"] };
+    const picked = recall({ ...question, facts: [found, ...about(100), ...crowd(400)] });
+    expect(picked.map((p) => p.fact.id)).toContain(7);
+    const rank = [...picked].sort((a, b) => b.score - a.score).findIndex((p) => p.fact.id === 7);
+    expect(rank).toBeLessThan(3);
+  });
+
+  it("does not let those words pull a note in when the question is about something else", () => {
+    const found = { ...job, foundBy: ["job", "work", "trade", "career", "retired"] };
+    const picked = recall({ ...question, recentText: "I ask Walter where the torch is.", facts: [found, ...about(100), ...crowd(400)] });
+    const rank = [...picked].sort((a, b) => b.score - a.score).findIndex((p) => p.fact.id === 7);
+    expect(rank === -1 || rank > 10).toBe(true);
+  });
+});
+
+describe("the words a note is also found by", () => {
+  it("keeps single everyday words, each once, and at most eight", () => {
+    expect(cleanFoundBy(["Job", "work", "job", "old trade", "a", "career", "retired", "living", "employment", "wage", "pension"], "Walter Brask was a signalman.")).toEqual([
+      "job",
+      "work",
+      "old",
+      "trade",
+      "career",
+      "retired",
+      "living",
+      "employment",
+    ]);
+  });
+
+  it("drops a word the note already has, in any form, and words that carry no meaning", () => {
+    expect(cleanFoundBy(["railway", "railways", "worked", "the", "before", "signalman"], "Walter Brask worked as a signalman on the railway.")).toEqual([]);
   });
 });

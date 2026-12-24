@@ -80,3 +80,29 @@ export function containsQuote(text: string, quote: string): boolean {
   }
   return true;
 }
+
+/** How many extra words a note may be found by. */
+export const MAX_FOUND_BY = 8;
+
+/**
+ * The words a note is also found by, put in shape: single everyday words, lower
+ * case, each once, and none that the note's own words already give.
+ */
+export function cleanFoundBy(raw: readonly string[], noteText: string): string[] {
+  const own = new Set(words(noteText));
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of raw) {
+    for (const piece of item.toLowerCase().normalize("NFKC").split(/[^\p{L}\p{N}'-]+/u)) {
+      const word = piece.replace(/^['-]+|['-]+$/g, "");
+      if (word.length < 2 || word.length > 24) continue;
+      const key = words(word)[0];
+      // A word that carries no meaning, or that the note already has, adds nothing.
+      if (key === undefined || own.has(key) || seen.has(key)) continue;
+      seen.add(key);
+      out.push(word);
+      if (out.length >= MAX_FOUND_BY) return out;
+    }
+  }
+  return out;
+}

@@ -33,6 +33,7 @@ import { toConnectionInfo, type AppDb, type ConnectionRow } from "./db/appdb.ts"
 import { STARTER_WORLD } from "./db/starter.ts";
 import { parseJson, type WorldDb } from "./db/worlddb.ts";
 import { BackupError, type Worlds } from "./db/worlds.ts";
+import { cleanFoundBy } from "./memory/words.ts";
 import { Play, UserError } from "./play.ts";
 
 export interface AppDeps {
@@ -115,6 +116,7 @@ function factInput(b: Body): FactInput {
     knowerIds: intList(b, "knowerIds"),
     since: str(b, "since", 80).trim(),
     pinned: b.pinned === true,
+    ...(Array.isArray(b.foundBy) ? { foundBy: cleanFoundBy(strList(b, "foundBy", 24, 40), text) } : {}),
     storyId: typeof b.storyId === "number" ? Math.trunc(b.storyId) : null,
   };
 }
@@ -456,6 +458,7 @@ export function createApp(deps: AppDeps): Hono {
       since: input.since || (scene?.storyTime ?? ""),
       origin: "player",
       pinned: input.pinned === true,
+      foundBy: input.foundBy ?? [],
     });
     return c.json(memoryView(w));
   });
@@ -471,6 +474,7 @@ export function createApp(deps: AppDeps): Hono {
       knowerIds: realPeople(w, input.knowerIds),
       since: input.since,
       pinned: input.pinned === true,
+      ...(input.foundBy !== undefined ? { foundBy: input.foundBy } : {}),
     });
     return c.json(memoryView(w));
   });

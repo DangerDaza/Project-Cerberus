@@ -23,7 +23,7 @@ const SHOW: [MemoryShow, string][] = [
 function matches(fact: Fact, query: string): boolean {
   const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (terms.length === 0) return true;
-  const hay = `${fact.text} ${fact.about.join(" ")} ${fact.source?.quote ?? ""}`.toLowerCase();
+  const hay = `${fact.text} ${fact.about.join(" ")} ${fact.foundBy.join(" ")} ${fact.source?.quote ?? ""}`.toLowerCase();
   return terms.every((t) => hay.includes(t));
 }
 
@@ -367,6 +367,7 @@ function FactCard({
       )}
 
       <div className="fact-meta">
+        {f.foundBy.length > 0 && <span>Also found by: {f.foundBy.join(", ")}</span>}
         {f.since && <span>Since {formatStoryTime(f.since)}</span>}
         {f.ended && (
           <span>
@@ -442,6 +443,7 @@ function FactForm({
 }) {
   const [text, setText] = useState(fact?.text ?? "");
   const [about, setAbout] = useState((fact?.about ?? []).join(", "));
+  const [foundBy, setFoundBy] = useState((fact?.foundBy ?? []).join(", "));
   const [knowers, setKnowers] = useState<number[]>(fact?.knowerIds ?? []);
   const [since, setSince] = useState(fact?.since ?? "");
   const [pinned, setPinned] = useState(fact?.pinned ?? false);
@@ -460,6 +462,10 @@ function FactForm({
       knowerIds: knowers,
       since,
       pinned,
+      foundBy: foundBy
+        .split(",")
+        .map((x) => x.trim())
+        .filter(Boolean),
       storyId: storyId === "" ? null : storyId,
     });
     setBusy(false);
@@ -487,6 +493,12 @@ function FactForm({
         </Field>
         <Field label="Who or what it is about" hint="Names, with commas between them. People in this world are linked by name.">
           <input type="text" value={about} onChange={(e) => setAbout(e.target.value)} placeholder="Walter Brask, Number 11" />
+        </Field>
+        <Field
+          label="Also found by"
+          hint="Single words someone might use when asking about this, where the note's own words would not match. With commas between them."
+        >
+          <input type="text" value={foundBy} onChange={(e) => setFoundBy(e.target.value)} placeholder="job, work, trade" />
         </Field>
         <fieldset className="field">
           <legend className="field-label">Who knows it</legend>
