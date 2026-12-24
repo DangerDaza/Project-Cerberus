@@ -15,6 +15,7 @@
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "memory-test": "tsc -p tsconfig.server.json && node dist/server/tools/memory-test.js",
     "check": "npm run typecheck && npm run test && npm run build && npm run test:e2e"
   },
   "dependencies": {

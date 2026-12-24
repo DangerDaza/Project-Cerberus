@@ -1,9 +1,12 @@
 // Chooses which facts the narrator is reminded of for one reply.
 //
-// No AI is involved. A fact earns its place by being pinned, by being about
-// someone who is present or the place the scene is in, or by sharing uncommon
-// words with what was just said. Facts whose own message the narrator is about
-// to reread anyway are left out, so nothing is said twice.
+// No AI is involved. A fact earns its place by being pinned, by sharing words
+// with what was just said (uncommon words count for more), or by being about
+// someone who is present or the place the scene is in. What was just said
+// counts for most: a story about the same few people soon has more facts about
+// them than fit, and the ones that bear on this moment must not be crowded out.
+// Facts whose own message the narrator is about to reread anyway are left out,
+// so nothing is said twice.
 
 import { isLater } from "../../shared/time.ts";
 import type { Fact } from "../../shared/types.ts";
@@ -35,7 +38,8 @@ function rarity(factWords: Map<number, Set<string>>): Map<string, number> {
   for (const set of factWords.values()) for (const w of set) seen.set(w, (seen.get(w) ?? 0) + 1);
   const n = Math.max(1, factWords.size);
   const out = new Map<string, number>();
-  for (const [w, count] of seen) out.set(w, Math.log(1 + n / count));
+  // Never less than a half, so one shared word is enough when little is on record yet.
+  for (const [w, count] of seen) out.set(w, 0.5 + Math.log(1 + n / count));
   return out;
 }
 
@@ -66,12 +70,12 @@ export function recall(input: RecallInput): Recalled[] {
     const mine = factWords.get(f.id)!;
     let score = 0;
     if (f.pinned) score += 100;
-    score += Math.min(6, 3 * f.aboutIds.filter((id) => present.has(id)).length);
-    if (f.knowerIds.some((id) => present.has(id))) score += 0.5;
     let shared = 0;
     for (const w of mine) if (recent.has(w)) shared += weight.get(w) ?? 0;
-    score += Math.min(8, 1.5 * shared);
-    if (placeWords.size > 0 && [...placeWords].every((w) => mine.has(w))) score += 2;
+    score += Math.min(12, 2 * shared);
+    score += Math.min(3, 1.5 * f.aboutIds.filter((id) => present.has(id)).length);
+    if (f.knowerIds.some((id) => present.has(id))) score += 0.5;
+    if (placeWords.size > 0 && [...placeWords].every((w) => mine.has(w))) score += 1.5;
     if (score >= 1.5) scored.push({ fact: f, score });
   }
 

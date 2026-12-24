@@ -350,6 +350,7 @@ export interface SceneNote {
 }
 
 export interface MemoryView {
+  world: { id: string; name: string };
   facts: Fact[];
   sceneNotes: SceneNote[];
   people: Person[];

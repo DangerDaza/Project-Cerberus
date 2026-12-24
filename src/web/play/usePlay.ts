@@ -102,6 +102,9 @@ export function usePlay(worldId: string, storyId: number): PlayHandle {
       } else if (event.type === "end") {
         flush();
         void reload();
+      } else if (event.type === "notes") {
+        // The notes of a reply were written, or failed. The story itself did not change.
+        void reload();
       } else if (event.type === "idle") {
         if (liveRef.current || stateRef.current?.live) void reload();
       }

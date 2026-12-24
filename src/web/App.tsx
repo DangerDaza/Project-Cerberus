@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import type { AppState } from "../shared/types.ts";
 import { api, messageOf } from "./api.ts";
 import { Play } from "./play/Play.tsx";
+import { Memory } from "./screens/Memory.tsx";
 import { Settings } from "./screens/Settings.tsx";
 import { World } from "./screens/World.tsx";
 import { Worlds } from "./screens/Worlds.tsx";
@@ -15,6 +16,7 @@ import { Button, IconButton, Loading, Notice } from "./ui.tsx";
 export type Route =
   | { screen: "worlds" }
   | { screen: "world"; worldId: string }
+  | { screen: "memory"; worldId: string }
   | { screen: "play"; worldId: string; storyId: number }
   | { screen: "settings" };
 
@@ -26,6 +28,7 @@ function parseRoute(hash: string): Route {
     if (parts[2] === "story" && Number.isInteger(storyId) && storyId > 0) {
       return { screen: "play", worldId: parts[1], storyId };
     }
+    if (parts[2] === "memory") return { screen: "memory", worldId: parts[1] };
     return { screen: "world", worldId: parts[1] };
   }
   return { screen: "worlds" };
@@ -35,6 +38,7 @@ export const href = {
   worlds: (): string => "#/",
   world: (worldId: string): string => `#/world/${encodeURIComponent(worldId)}`,
   story: (worldId: string, storyId: number): string => `#/world/${encodeURIComponent(worldId)}/story/${storyId}`,
+  memory: (worldId: string): string => `#/world/${encodeURIComponent(worldId)}/memory`,
   settings: (): string => "#/settings",
 };
 
@@ -155,6 +159,7 @@ export function App() {
     <AppContext.Provider value={value}>
       {route.screen === "worlds" && <Worlds />}
       {route.screen === "world" && <World key={route.worldId} worldId={route.worldId} />}
+      {route.screen === "memory" && <Memory key={route.worldId} worldId={route.worldId} />}
       {route.screen === "play" && (
         <Play key={`${route.worldId}:${route.storyId}`} worldId={route.worldId} storyId={route.storyId} />
       )}

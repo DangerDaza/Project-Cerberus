@@ -63,6 +63,16 @@ export function World({ worldId }: { worldId: string }) {
             <h1 className="world-title">{world.name}</h1>
             {world.premise && <p>{world.premise}</p>}
           </div>
+          <div className="row">
+            <a className="btn btn-default" href={href.memory(world.id)}>
+              <Icon name="book" />
+              <span>Memory</span>
+            </a>
+            <a className="btn btn-default" href={api.backupUrl(world.id)} download title="Everything in this world as one file. AI keys are not in it.">
+              <Icon name="save" />
+              <span>Save a backup</span>
+            </a>
+          </div>
         </div>
 
         <div className="tabs" role="tablist">

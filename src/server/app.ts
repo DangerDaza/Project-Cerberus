@@ -415,6 +415,7 @@ export function createApp(deps: AppDeps): Hono {
   // memory
 
   const memoryView = (w: WorldDb): MemoryView => ({
+    world: { id: w.id, name: w.getMeta("name") || w.id },
     // Notes from replies that were undone or swapped out are left out; removed ones are sent, to be shown on request.
     facts: w.memory.listFacts({ includeRemoved: true }),
     sceneNotes: w.memory.listSceneNotes(),

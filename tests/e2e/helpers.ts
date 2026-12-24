@@ -1,0 +1,60 @@
+// What the browser tests share: making a story without the screen, and the
+// handful of things every test looks for.
+
+import { expect, type APIRequestContext, type Page } from "@playwright/test";
+import type { AppState, WorldDetail } from "../../src/shared/types.ts";
+
+export async function json<T>(res: { ok(): boolean; status(): number; json(): Promise<unknown> }): Promise<T> {
+  expect(res.ok(), `request failed with ${res.status()}`).toBe(true);
+  return (await res.json()) as T;
+}
+
+/** A fresh copy of the starter world with its first story begun, made without the screen. */
+export async function newStory(request: APIRequestContext): Promise<{ worldId: string; storyId: number; url: string }> {
+  const world = await json<WorldDetail>(await request.post("/api/worlds", { data: { starter: true } }));
+  const id = (name: string): number => world.people.find((p) => p.name === name)!.id;
+  const { storyId } = await json<{ storyId: number }>(
+    await request.post(`/api/worlds/${world.id}/stories`, {
+      data: {
+        title: "A quiet night",
+        playerId: id("Sam Calloway"),
+        scene: { place: "The kitchen at home", storyTime: "2026-03-03T19:40", weather: "Rain" },
+        castIds: [id("Nine Coins")],
+        opening: "Sam gets home from a late shift.",
+      },
+    }),
+  );
+  return { worldId: world.id, storyId, url: `/#/world/${world.id}/story/${storyId}` };
+}
+
+export async function setNarratorModel(request: APIRequestContext, model: string): Promise<void> {
+  const app = await json<AppState>(await request.get("/api/state"));
+  await json(await request.put("/api/narrator", { data: { ...app.narrator, model } }));
+}
+
+export const composer = (page: Page) => page.getByRole("textbox", { name: /does or says/ });
+export const replies = (page: Page) => page.locator('article[aria-label="Narrator"]');
+/** The buttons under the story only appear once the narrator has finished. */
+export const finished = (page: Page) => expect(page.getByRole("button", { name: "Another version" })).toBeVisible();
+
+/** Every test but the first-start one needs an AI connected; the stand-in will do. */
+export async function ensureConnected(request: APIRequestContext): Promise<void> {
+  const app = await json<AppState>(await request.get("/api/state"));
+  if (app.connections.length > 0) return;
+  await json(await request.post("/api/connections", { data: { name: "Stand-in", kind: "standin", baseUrl: "", apiKey: "", defaultModel: "" } }));
+}
+
+export async function openStory(page: Page, request: APIRequestContext): Promise<{ worldId: string; storyId: number }> {
+  await ensureConnected(request);
+  const story = await newStory(request);
+  await page.goto(story.url);
+  await finished(page);
+  return story;
+}
+
+export async function say(page: Page, text: string): Promise<void> {
+  await composer(page).fill(text);
+  await composer(page).press("Enter");
+  await expect(page.locator(".msg-player-text").last()).toHaveText(text);
+  await finished(page);
+}

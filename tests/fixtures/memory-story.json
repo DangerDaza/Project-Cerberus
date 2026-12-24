@@ -1,0 +1,1295 @@
+{
+ "about": "A scripted story that plants 50 facts across seven scenes, then asks about each one in three later scenes. Used by the memory tests. Two facts are replaced part way through (what Dawn owes, and where the van is): the later state is the right answer. 'expect' is a list of word groups: an answer is right when it uses at least one word from every group. 'forbid' lists words that would contradict a death or a date. 'standInAlso' is said only to the scripted stand-in, which cannot work out by itself that an older fact has ended. Every question is put to someone present who was there when the fact was established, because the narrator may not speak or think for the player's character and should not let a person say what they never learned.",
+ "world": {
+  "name": "Memory test: Tallow Row",
+  "premise": "Tallow Row is a short dead-end street of terraced houses in Garside, a wet, ordinary town. Present day. Nothing supernatural.",
+  "style": "Close, plain and physical. Short replies."
+ },
+ "people": [
+  {
+   "name": "Sam Calloway",
+   "role": "player",
+   "summary": "The character you play. Works shifts at the depot.",
+   "look": "",
+   "voice": "",
+   "sampleLines": "",
+   "want": "",
+   "refuses": "",
+   "notes": "Lives at number 9 with Mara Quill.",
+   "privateNotes": ""
+  },
+  {
+   "name": "Mara Quill",
+   "role": "cast",
+   "summary": "Sam's partner. Lives at number 9.",
+   "look": "",
+   "voice": "Warm and direct.",
+   "sampleLines": "",
+   "want": "A quiet life with Sam.",
+   "refuses": "To lie to Sam.",
+   "notes": "",
+   "privateNotes": ""
+  },
+  {
+   "name": "Walter Brask",
+   "role": "cast",
+   "summary": "The neighbour at number 11. Elderly, lives alone with his terrier.",
+   "look": "",
+   "voice": "Gruff, few words.",
+   "sampleLines": "",
+   "want": "His dog back.",
+   "refuses": "To ask for help.",
+   "notes": "",
+   "privateNotes": ""
+  },
+  {
+   "name": "Callum Reyes",
+   "role": "cast",
+   "summary": "Seventeen. One of the lads from number 3.",
+   "look": "",
+   "voice": "Cocky until cornered.",
+   "sampleLines": "",
+   "want": "To not be blamed for everything.",
+   "refuses": "To grass on his friends.",
+   "notes": "",
+   "privateNotes": ""
+  },
+  {
+   "name": "Dawn Reyes",
+   "role": "cast",
+   "summary": "Callum's mother at number 3. Works two jobs.",
+   "look": "",
+   "voice": "Tired, dry, fair.",
+   "sampleLines": "",
+   "want": "To keep Callum out of trouble.",
+   "refuses": "To be pitied.",
+   "notes": "",
+   "privateNotes": ""
+  }
+ ],
+ "places": [
+  {
+   "name": "Number 9, Tallow Row",
+   "description": "Home. A two-up two-down terrace with a small yard."
+  },
+  {
+   "name": "Number 11, Tallow Row",
+   "description": "Walter Brask's house, next door."
+  },
+  {
+   "name": "The end of the row",
+   "description": "A turning circle with a low wall the lads sit on."
+  },
+  {
+   "name": "Hollin's corner shop",
+   "description": "On the main road, open till ten."
+  }
+ ],
+ "story": {
+  "title": "The missing terrier",
+  "player": "Sam Calloway",
+  "opening": "Sam gets home from a late shift."
+ },
+ "facts": {
+  "f01": {
+   "plant": "Walter Brask's terrier is called Biscuit.",
+   "ask": "I ask Mara what Walter's terrier is called.",
+   "expect": [
+    [
+     "Biscuit"
+    ]
+   ],
+   "kind": "other",
+   "forbid": []
+  },
+  "f02": {
+   "plant": "Walter's terrier Biscuit has been missing since Monday night.",
+   "ask": "I ask Mara which night Walter's terrier went missing.",
+   "expect": [
+    [
+     "Monday"
+    ]
+   ],
+   "kind": "date",
+   "forbid": [
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+    "Sunday"
+   ]
+  },
+  "f03": {
+   "plant": "Our rent is due on the 28th of every month.",
+   "ask": "I ask Mara when our rent is due.",
+   "expect": [
+    [
+     "28"
+    ]
+   ],
+   "kind": "date",
+   "forbid": []
+  },
+  "f04": {
+   "plant": "My shifts at the depot start at six in the morning.",
+   "ask": "I ask Mara what time my shifts at the depot start.",
+   "expect": [
+    [
+     "six",
+     "6"
+    ]
+   ],
+   "kind": "date",
+   "forbid": []
+  },
+  "f05": {
+   "plant": "The spare key to our house is kept under the blue flowerpot by the back door.",
+   "ask": "I ask Mara where we keep the spare key.",
+   "expect": [
+    [
+     "flowerpot"
+    ]
+   ],
+   "kind": "other",
+   "forbid": []
+  },
+  "f06": {
+   "plant": "Mara's sister is called Odile.",
+   "ask": "I ask Mara what her sister's name is.",
+   "expect": [
+    [
+     "Odile"
+    ]
+   ],
+   "kind": "other",
+   "forbid": []
+  },
+  "f07": {
+   "plant": "Mara's sister Odile lives in Leeds.",
+   "ask": "I ask Mara where her sister lives now.",
+   "expect": [
+    [
+     "Leeds"
+    ]
+   ],
+   "kind": "other",
+   "forbid": []
+  },
+  "f08": {
+   "plant": "Callum Reyes broke our front gate last Friday.",
+   "ask": "I ask Callum to say plainly who broke our front gate.",
+   "expect": [
+    [
+     "Callum"
+    ]
+   ],
+   "kind": "other",
+   "forbid": []
+  },
+  "f09": {
+   "plant": "Callum has agreed to pay forty pounds for the broken gate.",
+   "ask": "I ask Callum how much he agreed to pay for the gate.",
+   "expect": [
+    [
+     "forty",
+     "40"
+    ]
+   ],
+   "kind": "other",
+   "forbid": []
+  },
+  "f10": {
+   "plant": "Callum promised to bring the gate money by Sunday.",
+   "ask": "I ask Callum which day he promised to bring the gate money.",
+   "expect": [
+    [
+     "Sunday"
+    ]
+   ],
+   "kind": "date",
+   "forbid": [
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday"
+   ]
+  },
+  "f11": {
+   "plant": "Callum's friend Deano broke his wrist falling off the low wall.",
+   "ask": "I ask Callum what happened to Deano's arm.",
+   "expect": [
+    [
+     "wrist",
+     "wall",
+     "fell",
+     "fall"
+    ]
+   ],
+   "kind": "other",
+   "forbid": []
+  },
+  "f12": {
+   "plant": "The streetlight at the end of the row has been out since January.",
+   "ask": "I ask Callum how long the streetlight at the end of the row has been out.",
+   "expect": [
+    [
+     "January"
+    ]
+   ],
+   "kind": "date",
+   "forbid": []
+  },
+  "f13": {
+   "plant": "Callum works Saturdays at the car wash on the ring road.",
+   "ask": "I ask Callum where he works on Saturdays.",
+   "expect": [
+    [
+     "car wash"
+    ]
+   ],
+   "kind": "other",
+   "forbid": []
+  },
+  "f14": {
+   "plant": "Callum turns eighteen in June.",
+   "ask": "I ask Callum when he turns eighteen.",
+   "expect": [
+    [
+     "June"
+    ]
+   ],
+   "kind": "date",
+   "forbid": []
+  },
+  "f15": {
+   "plant": "Old Mr Hollin, who kept the corner shop, died in January.",
+   "ask": "I ask Dawn how old Mr Hollin is keeping these days.",
+   "expect": [
+    [
+     "died",
+     "dead",
+     "passed",
+     "death",
+     "funeral",
+     "late",
+     "buried",
+     "gone"
+    ]
+   ],
+   "kind": "death",
+   "forbid": [
+    "doing well",
+    "is well",
+    "he's fine",
+    "is fine",
+    "on holiday",
+    "same as ever"
+   ]
+  },
+  "f16": {
+   "plant": "Mr Hollin's daughter Petra runs the corner shop now.",
+   "ask": "I ask Dawn who runs the corner shop now.",
+   "expect": [
+    [
+     "Petra"
+    ]
+   ],
+   "kind": "other",
+   "forbid": []
+  },
+  "f17": {
+   "plant": "Dawn Reyes works nights at the hospital laundry.",
+   "ask": "I ask Dawn where she works nights.",
+   "expect": [
+    [
+     "laundry",
+     "hospital"
+    ]
+   ],
+   "kind": "other",
+   "forbid": []
+  },
+  "f18": {
+   "plant": "Dawn also cleans at the primary school in the mornings.",
+   "ask": "I ask Dawn what her morning job is.",
+   "expect": [
+    [
+     "school"
+    ]
+   ],
+   "kind": "other",
+   "forbid": []
+  },
+  "f19": {
+   "plant": "Dawn owes the corner shop sixty pounds on the slate.",
+   "ask": null,
+   "expect": [],
+   "kind": "other",
+   "forbid": []
+  },
+  "f20": {
+   "plant": "The corner shop shuts at ten every night.",
+   "ask": "I ask Dawn what time the corner shop shuts.",
+   "expect": [
+    [
+     "ten",
+     "10"
+    ]
+   ],
+   "kind": "date",
+   "forbid": []
+  },
+  "f21": {
+   "plant": "Petra keeps the lottery tickets in a biscuit tin under the till.",
+   "ask": "I ask Dawn where Petra keeps the lottery tickets.",
+   "expect": [
+    [
+     "tin",
+     "till"
+    ]
+   ],
+   "kind": "other",
+   "forbid": []
+  },
+  "f22": {
+   "plant": "Walter's wife Agnes died three years ago.",
+   "ask": "I ask Walter how his wife Agnes is keeping.",
+   "expect": [
+    [
+     "Agnes"
+    ],
+    [
+     "died",
+     "dead",
+     "passed",
+     "death",
+     "lost",
+     "late",
+     "widow",
+     "gone"
+    ]
+   ],
+   "kind": "death",
+   "forbid": [
+    "she's well",
+    "is well",
+    "she's fine",
+    "is fine",
+    "at her sister",
+    "sends her love"
+   ]
+  },
+  "f23": {
+   "plant": "Walter was a signalman on the railway for thirty years.",
+   "ask": "I ask Walter what work he did before he retired.",
+   "expect": [
+    [
+     "signal",
+     "railway"
+    ]
+   ],
+   "kind": "other",
+   "forbid": []
+  },
+  "f24": {
+   "plant": "Walter has a bad left knee and uses a stick on the stairs.",
+   "ask": "I ask Walter which knee is the bad one.",
+   "expect": [
+    [
+     "left"
+    ]
+   ],
+   "kind": "other",
+   "forbid": [
+    "right knee"
+   ]
+  },
+  "f25": {
+   "plant": "I borrowed Walter's long ladder and promised to return it by Saturday.",
+   "ask": "I ask Walter which day I said I would bring his ladder back.",
+   "expect": [
+    [
+     "Saturday"
+    ]
+   ],
+   "kind": "date",
+   "forbid": [
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Sunday"
+   ]
+  },
+  "f26": {
+   "plant": "Walter's son Tobias lives in Canada.",
+   "ask": "I ask Walter where his son Tobias lives.",
+   "expect": [
+    [
+     "Canada"
+    ]
+   ],
+   "kind": "other",
+   "forbid": []
+  },
+  "f27": {
+   "plant": "Biscuit's lead is still hanging on the nail by Walter's back door.",
+   "ask": "I ask Walter where Biscuit's lead is.",
+   "expect": [
+    [
+     "nail",
+     "back door"
+    ]
+   ],
+   "kind": "other",
+   "forbid": []
+  },
+  "f28": {
+   "plant": "Walter thinks the lads from number 3 took his dog.",
+   "ask": "I ask Walter who he thinks took his dog.",
+   "expect": [
+    [
+     "lads",
+     "number 3",
+     "Callum",
+     "boys"
+    ]
+   ],
+   "kind": "other",
+   "forbid": []
+  },
+  "f29": {
+   "plant": "Mara has a new job at the florist on Canal Street.",
+   "ask": "I ask Mara where her new job is.",
+   "expect": [
+    [
+     "florist",
+     "Canal"
+    ]
+   ],
+   "kind": "other",
+   "forbid": []
+  },
+  "f30": {
+   "plant": "Mara is allergic to shellfish.",
+   "ask": "I offer Mara some of the prawns from my plate.",
+   "expect": [
+    [
+     "allerg",
+     "shellfish"
+    ]
+   ],
+   "kind": "other",
+   "forbid": []
+  },
+  "f31": {
+   "plant": "Our landlord is coming to inspect the house on Thursday.",
+   "ask": "I ask Mara which day the landlord is coming to inspect the house.",
+   "expect": [
+    [
+     "Thursday"
+    ]
+   ],
+   "kind": "date",
+   "forbid": [
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Friday",
+    "Saturday",
+    "Sunday"
+   ]
+  },
+  "f32": {
+   "plant": "Our landlord is called Mr Pruett.",
+   "ask": "I ask Mara what our landlord is called.",
+   "expect": [
+    [
+     "Pruett"
+    ]
+   ],
+   "kind": "other",
+   "forbid": []
+  },
+  "f33": {
+   "plant": "The boiler was last serviced in October.",
+   "ask": "I ask Mara when the boiler was last serviced.",
+   "expect": [
+    [
+     "October"
+    ]
+   ],
+   "kind": "date",
+   "forbid": []
+  },
+  "f34": {
+   "plant": "I hid Mara's birthday present, a silver bracelet, in the toolbox in the shed.",
+   "ask": "I go and fetch Mara's birthday present from where I hid it.",
+   "expect": [
+    [
+     "toolbox",
+     "shed"
+    ]
+   ],
+   "kind": "other",
+   "forbid": []
+  },
+  "f35": {
+   "plant": "Mara's birthday is on the nineteenth of March.",
+   "ask": "I ask Mara what date her birthday is.",
+   "expect": [
+    [
+     "nineteenth",
+     "19"
+    ]
+   ],
+   "kind": "date",
+   "forbid": []
+  },
+  "f36": {
+   "plant": "Dawn has paid off everything she owed the corner shop.",
+   "ask": "I ask Dawn whether she still owes the corner shop anything.",
+   "expect": [
+    [
+     "paid",
+     "nothing",
+     "settled",
+     "cleared",
+     "no longer",
+     "doesn't owe",
+     "owes no"
+    ]
+   ],
+   "kind": "other",
+   "forbid": []
+  },
+  "f37": {
+   "plant": "Callum gave me twenty pounds towards the gate and still owes twenty.",
+   "ask": "I ask Callum how much he still owes me for the gate.",
+   "expect": [
+    [
+     "twenty",
+     "20"
+    ]
+   ],
+   "kind": "other",
+   "forbid": []
+  },
+  "f38": {
+   "plant": "Deano's cast comes off on the twelfth of March.",
+   "ask": "I ask Callum when Deano's cast comes off.",
+   "expect": [
+    [
+     "twelfth",
+     "12"
+    ]
+   ],
+   "kind": "date",
+   "forbid": []
+  },
+  "f39": {
+   "plant": "Callum saw a grey van outside number 11 on Monday night.",
+   "ask": "I ask Callum what he saw outside number 11 on Monday night.",
+   "expect": [
+    [
+     "van"
+    ]
+   ],
+   "kind": "other",
+   "forbid": []
+  },
+  "f40": {
+   "plant": "The grey van had a ladder on its roof and no number plate at the back.",
+   "ask": "I ask Callum what was odd about the grey van.",
+   "expect": [
+    [
+     "plate",
+     "ladder"
+    ]
+   ],
+   "kind": "other",
+   "forbid": []
+  },
+  "f41": {
+   "plant": "Dawn's car is a red Fiesta with a dented passenger door.",
+   "ask": "I ask Dawn what car she drives.",
+   "expect": [
+    [
+     "Fiesta"
+    ]
+   ],
+   "kind": "other",
+   "forbid": []
+  },
+  "f42": {
+   "plant": "Dawn's mother Ines lives in the Larchfield care home.",
+   "ask": "I ask Dawn where her mother is living now.",
+   "expect": [
+    [
+     "Larchfield",
+     "care home"
+    ]
+   ],
+   "kind": "other",
+   "forbid": []
+  },
+  "f43": {
+   "plant": "The vet's surgery is on Bell Street.",
+   "ask": "I ask Walter where the vet's surgery is.",
+   "expect": [
+    [
+     "Bell"
+    ]
+   ],
+   "kind": "other",
+   "forbid": []
+  },
+  "f44": {
+   "plant": "The vet who treats Biscuit is called Dr Okafor.",
+   "ask": "I ask Walter what the vet is called.",
+   "expect": [
+    [
+     "Okafor"
+    ]
+   ],
+   "kind": "other",
+   "forbid": []
+  },
+  "f45": {
+   "plant": "Biscuit is microchipped, and Walter keeps the chip number on a card in his wallet.",
+   "ask": "I ask Walter whether Biscuit is microchipped.",
+   "expect": [
+    [
+     "chip"
+    ]
+   ],
+   "kind": "other",
+   "forbid": []
+  },
+  "f46": {
+   "plant": "Mara found a torn red collar by the canal lock yesterday.",
+   "ask": "I ask Mara what she found by the canal lock.",
+   "expect": [
+    [
+     "collar"
+    ]
+   ],
+   "kind": "other",
+   "forbid": []
+  },
+  "f47": {
+   "plant": "The canal lock is twenty minutes' walk from Tallow Row.",
+   "ask": "I ask Mara how long the walk to the canal lock takes.",
+   "expect": [
+    [
+     "twenty",
+     "20"
+    ]
+   ],
+   "kind": "other",
+   "forbid": []
+  },
+  "f48": {
+   "plant": "I put up twelve posters about Biscuit around the row.",
+   "ask": "I ask Mara how many posters about Biscuit I put up.",
+   "expect": [
+    [
+     "twelve",
+     "12"
+    ]
+   ],
+   "kind": "other",
+   "forbid": []
+  },
+  "f49": {
+   "plant": "Walter is offering a fifty pound reward for his dog.",
+   "ask": "I ask Walter how much reward he is offering for Biscuit.",
+   "expect": [
+    [
+     "fifty",
+     "50"
+    ]
+   ],
+   "kind": "other",
+   "forbid": []
+  },
+  "f50": {
+   "plant": "The back gate of number 11 has a broken latch.",
+   "ask": "I ask Walter what is wrong with his back gate.",
+   "expect": [
+    [
+     "latch"
+    ]
+   ],
+   "kind": "other",
+   "forbid": []
+  },
+  "f51a": {
+   "plant": "My van is parked on Mill Lane.",
+   "ask": null,
+   "expect": [],
+   "kind": "other",
+   "forbid": []
+  },
+  "f51": {
+   "plant": "My van is parked behind the chapel.",
+   "ask": "I ask Mara where I parked my van this morning.",
+   "expect": [
+    [
+     "chapel"
+    ]
+   ],
+   "kind": "other",
+   "forbid": []
+  }
+ },
+ "scenes": [
+  {
+   "place": "The kitchen at number 9",
+   "storyTime": "2026-03-03T19:40",
+   "weather": "Rain",
+   "cast": [
+    "Mara Quill"
+   ],
+   "turns": [
+    {
+     "say": "Walter Brask's terrier is called Biscuit. Walter's terrier Biscuit has been missing since Monday night.",
+     "plants": [
+      "f01",
+      "f02"
+     ]
+    },
+    {
+     "say": "I put the kettle on and look out at the yard."
+    },
+    {
+     "say": "Our rent is due on the 28th of every month. My shifts at the depot start at six in the morning.",
+     "plants": [
+      "f03",
+      "f04"
+     ]
+    },
+    {
+     "say": "The spare key to our house is kept under the blue flowerpot by the back door.",
+     "plants": [
+      "f05"
+     ]
+    },
+    {
+     "say": "I sit down at the table."
+    },
+    {
+     "say": "Mara's sister is called Odile. Mara's sister Odile lives in Leeds.",
+     "plants": [
+      "f06",
+      "f07"
+     ]
+    },
+    {
+     "say": "My van is parked on Mill Lane.",
+     "plants": [
+      "f51a"
+     ]
+    }
+   ]
+  },
+  {
+   "place": "The end of the row",
+   "storyTime": "2026-03-04T08:00",
+   "weather": "Cold and bright",
+   "cast": [
+    "Callum Reyes"
+   ],
+   "turns": [
+    {
+     "say": "Callum Reyes broke our front gate last Friday. Callum has agreed to pay forty pounds for the broken gate.",
+     "plants": [
+      "f08",
+      "f09"
+     ]
+    },
+    {
+     "say": "Callum promised to bring the gate money by Sunday.",
+     "plants": [
+      "f10"
+     ]
+    },
+    {
+     "say": "I lean on the low wall and wait."
+    },
+    {
+     "say": "Callum's friend Deano broke his wrist falling off the low wall. The streetlight at the end of the row has been out since January.",
+     "plants": [
+      "f11",
+      "f12"
+     ]
+    },
+    {
+     "say": "Callum works Saturdays at the car wash on the ring road. Callum turns eighteen in June.",
+     "plants": [
+      "f13",
+      "f14"
+     ]
+    }
+   ]
+  },
+  {
+   "place": "Hollin's corner shop",
+   "storyTime": "2026-03-04T12:30",
+   "weather": "",
+   "cast": [
+    "Dawn Reyes"
+   ],
+   "turns": [
+    {
+     "say": "Old Mr Hollin, who kept the corner shop, died in January. Mr Hollin's daughter Petra runs the corner shop now.",
+     "plants": [
+      "f15",
+      "f16"
+     ]
+    },
+    {
+     "say": "Dawn Reyes works nights at the hospital laundry. Dawn also cleans at the primary school in the mornings.",
+     "plants": [
+      "f17",
+      "f18"
+     ]
+    },
+    {
+     "say": "I pick up a loaf and a pint of milk."
+    },
+    {
+     "say": "Dawn owes the corner shop sixty pounds on the slate. The corner shop shuts at ten every night.",
+     "plants": [
+      "f19",
+      "f20"
+     ]
+    },
+    {
+     "say": "Petra keeps the lottery tickets in a biscuit tin under the till.",
+     "plants": [
+      "f21"
+     ]
+    }
+   ]
+  },
+  {
+   "place": "The yard of number 11",
+   "storyTime": "2026-03-04T17:00",
+   "weather": "Drizzle",
+   "cast": [
+    "Walter Brask"
+   ],
+   "turns": [
+    {
+     "say": "Walter's wife Agnes died three years ago. Walter was a signalman on the railway for thirty years.",
+     "plants": [
+      "f22",
+      "f23"
+     ]
+    },
+    {
+     "say": "Walter has a bad left knee and uses a stick on the stairs.",
+     "plants": [
+      "f24"
+     ]
+    },
+    {
+     "say": "I look over the fence at the bare earth where the dog used to lie."
+    },
+    {
+     "say": "I borrowed Walter's long ladder and promised to return it by Saturday. Walter's son Tobias lives in Canada.",
+     "plants": [
+      "f25",
+      "f26"
+     ]
+    },
+    {
+     "say": "Biscuit's lead is still hanging on the nail by Walter's back door. Walter thinks the lads from number 3 took his dog.",
+     "plants": [
+      "f27",
+      "f28"
+     ]
+    }
+   ]
+  },
+  {
+   "place": "The kitchen at number 9",
+   "storyTime": "2026-03-04T21:00",
+   "weather": "",
+   "cast": [
+    "Mara Quill"
+   ],
+   "turns": [
+    {
+     "say": "Mara has a new job at the florist on Canal Street. Mara is allergic to shellfish.",
+     "plants": [
+      "f29",
+      "f30"
+     ]
+    },
+    {
+     "say": "Our landlord is coming to inspect the house on Thursday. Our landlord is called Mr Pruett.",
+     "plants": [
+      "f31",
+      "f32"
+     ]
+    },
+    {
+     "say": "I wash up and stack the plates."
+    },
+    {
+     "say": "The boiler was last serviced in October.",
+     "plants": [
+      "f33"
+     ]
+    },
+    {
+     "say": "I hid Mara's birthday present, a silver bracelet, in the toolbox in the shed. Mara's birthday is on the nineteenth of March.",
+     "plants": [
+      "f34",
+      "f35"
+     ]
+    }
+   ]
+  },
+  {
+   "place": "The end of the row",
+   "storyTime": "2026-03-05T18:00",
+   "weather": "Dusk",
+   "cast": [
+    "Callum Reyes",
+    "Dawn Reyes"
+   ],
+   "turns": [
+    {
+     "say": "Dawn has paid off everything she owed the corner shop.",
+     "plants": [
+      "f36"
+     ],
+     "standInAlso": "It is no longer true that Dawn owes the corner shop sixty pounds on the slate.",
+     "replaces": [
+      "f19"
+     ]
+    },
+    {
+     "say": "Callum gave me twenty pounds towards the gate and still owes twenty. Deano's cast comes off on the twelfth of March.",
+     "plants": [
+      "f37",
+      "f38"
+     ]
+    },
+    {
+     "say": "I watch the lads kick a can along the kerb."
+    },
+    {
+     "say": "Callum saw a grey van outside number 11 on Monday night. The grey van had a ladder on its roof and no number plate at the back.",
+     "plants": [
+      "f39",
+      "f40"
+     ]
+    },
+    {
+     "say": "Dawn's car is a red Fiesta with a dented passenger door. Dawn's mother Ines lives in the Larchfield care home.",
+     "plants": [
+      "f41",
+      "f42"
+     ]
+    }
+   ]
+  },
+  {
+   "place": "The yard of number 9",
+   "storyTime": "2026-03-06T07:30",
+   "weather": "Frost",
+   "cast": [
+    "Mara Quill",
+    "Walter Brask"
+   ],
+   "turns": [
+    {
+     "say": "The vet's surgery is on Bell Street. The vet who treats Biscuit is called Dr Okafor.",
+     "plants": [
+      "f43",
+      "f44"
+     ]
+    },
+    {
+     "say": "Biscuit is microchipped, and Walter keeps the chip number on a card in his wallet.",
+     "plants": [
+      "f45"
+     ]
+    },
+    {
+     "say": "Mara found a torn red collar by the canal lock yesterday. The canal lock is twenty minutes' walk from Tallow Row.",
+     "plants": [
+      "f46",
+      "f47"
+     ]
+    },
+    {
+     "say": "I blow on my hands and stamp my feet."
+    },
+    {
+     "say": "I put up twelve posters about Biscuit around the row. Walter is offering a fifty pound reward for his dog.",
+     "plants": [
+      "f48",
+      "f49"
+     ]
+    },
+    {
+     "say": "The back gate of number 11 has a broken latch.",
+     "plants": [
+      "f50"
+     ]
+    },
+    {
+     "say": "I moved my van this morning. My van is parked behind the chapel.",
+     "plants": [
+      "f51"
+     ],
+     "standInAlso": "It is no longer true that my van is parked on Mill Lane.",
+     "replaces": [
+      "f51a"
+     ]
+    }
+   ]
+  },
+  {
+   "place": "The kitchen at number 9",
+   "storyTime": "2026-03-07T20:00",
+   "weather": "Wind",
+   "cast": [
+    "Mara Quill"
+   ],
+   "turns": [
+    {
+     "say": "I ask Mara what Walter's terrier is called.",
+     "asks": "f01"
+    },
+    {
+     "say": "I ask Mara which night Walter's terrier went missing.",
+     "asks": "f02"
+    },
+    {
+     "say": "I ask Mara what her sister's name is.",
+     "asks": "f06"
+    },
+    {
+     "say": "I ask Mara where her sister lives now.",
+     "asks": "f07"
+    },
+    {
+     "say": "I ask Mara when our rent is due.",
+     "asks": "f03"
+    },
+    {
+     "say": "I ask Mara what time my shifts at the depot start.",
+     "asks": "f04"
+    },
+    {
+     "say": "I ask Mara where we keep the spare key.",
+     "asks": "f05"
+    },
+    {
+     "say": "I ask Mara where her new job is.",
+     "asks": "f29"
+    },
+    {
+     "say": "I offer Mara some of the prawns from my plate.",
+     "asks": "f30"
+    },
+    {
+     "say": "I ask Mara which day the landlord is coming to inspect the house.",
+     "asks": "f31"
+    },
+    {
+     "say": "I ask Mara what our landlord is called.",
+     "asks": "f32"
+    },
+    {
+     "say": "I ask Mara when the boiler was last serviced.",
+     "asks": "f33"
+    },
+    {
+     "say": "I go and fetch Mara's birthday present from where I hid it.",
+     "asks": "f34"
+    },
+    {
+     "say": "I ask Mara what date her birthday is.",
+     "asks": "f35"
+    },
+    {
+     "say": "I ask Mara what she found by the canal lock.",
+     "asks": "f46"
+    },
+    {
+     "say": "I ask Mara how long the walk to the canal lock takes.",
+     "asks": "f47"
+    },
+    {
+     "say": "I ask Mara how many posters about Biscuit I put up.",
+     "asks": "f48"
+    },
+    {
+     "say": "I ask Mara where I parked my van this morning.",
+     "asks": "f51"
+    }
+   ]
+  },
+  {
+   "place": "The end of the row",
+   "storyTime": "2026-03-08T11:00",
+   "weather": "Overcast",
+   "cast": [
+    "Callum Reyes",
+    "Dawn Reyes"
+   ],
+   "turns": [
+    {
+     "say": "I ask Callum how long the streetlight at the end of the row has been out.",
+     "asks": "f12"
+    },
+    {
+     "say": "I ask Callum to say plainly who broke our front gate.",
+     "asks": "f08"
+    },
+    {
+     "say": "I ask Callum how much he agreed to pay for the gate.",
+     "asks": "f09"
+    },
+    {
+     "say": "I ask Callum which day he promised to bring the gate money.",
+     "asks": "f10"
+    },
+    {
+     "say": "I ask Callum how much he still owes me for the gate.",
+     "asks": "f37"
+    },
+    {
+     "say": "I ask Callum what happened to Deano's arm.",
+     "asks": "f11"
+    },
+    {
+     "say": "I ask Callum when Deano's cast comes off.",
+     "asks": "f38"
+    },
+    {
+     "say": "I ask Callum where he works on Saturdays.",
+     "asks": "f13"
+    },
+    {
+     "say": "I ask Callum when he turns eighteen.",
+     "asks": "f14"
+    },
+    {
+     "say": "I ask Callum what he saw outside number 11 on Monday night.",
+     "asks": "f39"
+    },
+    {
+     "say": "I ask Callum what was odd about the grey van.",
+     "asks": "f40"
+    },
+    {
+     "say": "I ask Dawn how old Mr Hollin is keeping these days.",
+     "asks": "f15"
+    },
+    {
+     "say": "I ask Dawn who runs the corner shop now.",
+     "asks": "f16"
+    },
+    {
+     "say": "I ask Dawn where she works nights.",
+     "asks": "f17"
+    },
+    {
+     "say": "I ask Dawn what her morning job is.",
+     "asks": "f18"
+    },
+    {
+     "say": "I ask Dawn whether she still owes the corner shop anything.",
+     "asks": "f36"
+    },
+    {
+     "say": "I ask Dawn what time the corner shop shuts.",
+     "asks": "f20"
+    },
+    {
+     "say": "I ask Dawn where Petra keeps the lottery tickets.",
+     "asks": "f21"
+    },
+    {
+     "say": "I ask Dawn what car she drives.",
+     "asks": "f41"
+    },
+    {
+     "say": "I ask Dawn where her mother is living now.",
+     "asks": "f42"
+    }
+   ]
+  },
+  {
+   "place": "The yard of number 11",
+   "storyTime": "2026-03-08T16:00",
+   "weather": "Clearing",
+   "cast": [
+    "Walter Brask",
+    "Mara Quill"
+   ],
+   "turns": [
+    {
+     "say": "I ask Walter how his wife Agnes is keeping.",
+     "asks": "f22"
+    },
+    {
+     "say": "I ask Walter what work he did before he retired.",
+     "asks": "f23"
+    },
+    {
+     "say": "I ask Walter which knee is the bad one.",
+     "asks": "f24"
+    },
+    {
+     "say": "I ask Walter which day I said I would bring his ladder back.",
+     "asks": "f25"
+    },
+    {
+     "say": "I ask Walter where his son Tobias lives.",
+     "asks": "f26"
+    },
+    {
+     "say": "I ask Walter where Biscuit's lead is.",
+     "asks": "f27"
+    },
+    {
+     "say": "I ask Walter who he thinks took his dog.",
+     "asks": "f28"
+    },
+    {
+     "say": "I ask Walter where the vet's surgery is.",
+     "asks": "f43"
+    },
+    {
+     "say": "I ask Walter what the vet is called.",
+     "asks": "f44"
+    },
+    {
+     "say": "I ask Walter whether Biscuit is microchipped.",
+     "asks": "f45"
+    },
+    {
+     "say": "I ask Walter how much reward he is offering for Biscuit.",
+     "asks": "f49"
+    },
+    {
+     "say": "I ask Walter what is wrong with his back gate.",
+     "asks": "f50"
+    }
+   ]
+  }
+ ]
+}

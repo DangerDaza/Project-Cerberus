@@ -95,6 +95,13 @@ function sentencesOf(text: string): string[] {
     .filter((x) => x.split(/\s+/).length >= 3);
 }
 
+/** Whether a sentence names someone, by their whole name or their first name alone. */
+function mentions(sentence: string, name: string): boolean {
+  if (sentence.toLowerCase().includes(name.toLowerCase())) return true;
+  const first = name.trim().split(/\s+/)[0] ?? "";
+  return first.length > 2 && new RegExp(`(^|[^\\p{L}])${first.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^\\p{L}]|$)`, "u").test(sentence);
+}
+
 function playerLines(text: string): string[] {
   return [...text.matchAll(/<player name="[^"]*">\n([\s\S]*?)\n<\/player>/g)].map((m) => m[1] ?? "");
 }
@@ -139,7 +146,7 @@ export function standinNotes(req: AiRequest): string {
     }
     notes.push({
       text: sentence,
-      about: people.filter((name) => sentence.toLowerCase().includes(name.toLowerCase())),
+      about: people.filter((name) => mentions(sentence, name)),
       knows: "present",
       since: "",
       quote,

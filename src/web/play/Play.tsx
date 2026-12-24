@@ -241,7 +241,15 @@ export function Play({ worldId, storyId }: { worldId: string; storyId: number })
         </main>
 
         <aside className={cx("side", "side-right", drawer === "right" && "open")} aria-label="Facts about the reply">
-          <ReplyPanel worldId={worldId} storyId={storyId} message={shown} isLatest={shownIsLatest} writing={busy} />
+          <ReplyPanel
+            worldId={worldId}
+            storyId={storyId}
+            message={shown}
+            isLatest={shownIsLatest}
+            writing={busy}
+            notes={state.notes}
+            onRetryNotes={() => void act(() => api.retryNotes(worldId, storyId))}
+          />
         </aside>
         <button
           type="button"

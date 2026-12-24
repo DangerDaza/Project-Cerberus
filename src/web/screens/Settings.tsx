@@ -1,7 +1,15 @@
-// Settings: which AIs Cerberus can reach, and which one does the narrator's job.
+// Settings: which AIs Cerberus can reach, and which one does each job.
 
 import { useEffect, useState } from "react";
-import type { ConnectionInfo, ConnectionTestResult, Effort, NarratorJob, ReplyLength } from "../../shared/types.ts";
+import type {
+  ConnectionInfo,
+  ConnectionTestResult,
+  Effort,
+  FullScenes,
+  NarratorJob,
+  NoteTakerJob,
+  ReplyLength,
+} from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
 import { Crumb, TopBar, useApp } from "../App.tsx";
 import { ConnectionForm, FailureView, kindLabel, PRESETS, type ConnectionPreset } from "../forms.tsx";
@@ -21,6 +29,12 @@ const LENGTHS: [ReplyLength, string][] = [
   ["short", "Short: a paragraph or two"],
   ["medium", "Medium: two to four paragraphs"],
   ["long", "Long: four to seven paragraphs"],
+];
+
+const FULL_SCENES: [FullScenes, string][] = [
+  ["previous", "This scene and the one before it"],
+  ["current", "Only the scene being played"],
+  ["all", "Every scene, however long the story gets"],
 ];
 
 export function Settings() {
@@ -76,6 +90,11 @@ export function Settings() {
         <section className="section">
           <h3>The narrator</h3>
           <NarratorJobForm key={`${app.narrator.connectionId}:${app.connections.length}`} />
+        </section>
+
+        <section className="section">
+          <h3>The note-taker</h3>
+          <NoteTakerJobForm key={`${app.noteTaker.connectionId}:${app.connections.length}`} />
         </section>
 
         <section className="section">
@@ -294,10 +313,7 @@ function NarratorJobForm() {
 
   return (
     <div className="card form">
-      <p className="muted">
-        The narrator writes the story. It is the only job so far. The note-taker and the two heads get their own
-        choices here in later steps.
-      </p>
+      <p className="muted">The narrator writes the story. The two heads get their own choices here in a later step.</p>
       <div className="form-two">
         <Field label="Which AI narrates">
           <select
@@ -353,6 +369,136 @@ function NarratorJobForm() {
           </select>
         </Field>
       </div>
+      <Field
+        label="Scenes sent word for word"
+        hint="Scenes further back are sent as the short account written when each one ended, with the facts that matter recalled from memory. A scene that has no account yet is always sent in full."
+      >
+        <select value={job.fullScenes} onChange={(e) => save({ ...job, fullScenes: e.target.value as FullScenes })}>
+          {FULL_SCENES.map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </Field>
+      {error && <Notice>{error}</Notice>}
+      <p className="fine">Changes are saved as you make them and apply from the next reply.</p>
+    </div>
+  );
+}
+
+function NoteTakerJobForm() {
+  const { app, setApp } = useApp();
+  const [job, setJob] = useState<NoteTakerJob>(app.noteTaker);
+  const [models, setModels] = useState<string[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const usedId = job.connectionId ?? app.narrator.connectionId;
+  const connection = app.connections.find((c) => c.id === usedId);
+
+  useEffect(() => {
+    let current = true;
+    setModels([]);
+    if (usedId === null) return;
+    api
+      .models(usedId)
+      .then((r) => current && setModels(r.models))
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, [usedId]);
+
+  function save(next: NoteTakerJob): void {
+    setJob(next);
+    setError(null);
+    api
+      .setNoteTaker(next)
+      .then(setApp)
+      .catch((err: unknown) => setError(messageOf(err)));
+  }
+
+  if (app.connections.length === 0) {
+    return (
+      <div className="card muted">
+        <p>Connect an AI above first. The note-taker uses the narrator's AI unless you choose another.</p>
+      </div>
+    );
+  }
+
+  const sameAsNarrator = usedId === app.narrator.connectionId;
+  const fallbackModel =
+    (sameAsNarrator && app.narrator.model) ||
+    connection?.defaultModel ||
+    (connection?.kind === "anthropic" ? "claude-opus-5-6" : connection?.kind === "standin" ? "stand-in" : "");
+
+  return (
+    <div className="card form">
+      <p className="muted">
+        After each reply the note-taker reads what was just written and notes down what must not be forgotten: names,
+        promises, where things are, who knows what. Every note has to quote the words it came from, and Cerberus throws
+        out any note whose quote isn't really in the message. When a scene ends it also writes the account that stands
+        in for that scene later. It works in the background and never holds up the story.
+      </p>
+      <label className="check">
+        <input type="checkbox" checked={job.enabled} onChange={(e) => save({ ...job, enabled: e.target.checked })} />
+        <span>
+          Take notes
+          <span className="field-hint" style={{ display: "block" }}>
+            Switched off, nothing is written down and every scene is sent to the narrator in full, which costs more as a
+            story grows.
+          </span>
+        </span>
+      </label>
+      <div className="form-two">
+        <Field label="Which AI takes the notes">
+          <select
+            value={job.connectionId ?? ""}
+            disabled={!job.enabled}
+            onChange={(e) => save({ ...job, connectionId: e.target.value === "" ? null : Number(e.target.value), model: "" })}
+          >
+            <option value="">The same as the narrator</option>
+            {app.connections.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field
+          label="Model"
+          hint={
+            fallbackModel
+              ? `Leave empty to use ${fallbackModel}. A smaller model such as claude-haiku-5-5 is cheaper and often enough.`
+              : "The model's name as the service lists it."
+          }
+        >
+          <input
+            type="text"
+            list="note-taker-models"
+            value={job.model}
+            disabled={!job.enabled}
+            onChange={(e) => setJob({ ...job, model: e.target.value })}
+            onBlur={() => job.model !== app.noteTaker.model && save(job)}
+            placeholder={fallbackModel}
+            spellCheck={false}
+            autoComplete="off"
+          />
+          <datalist id="note-taker-models">
+            {models.map((m) => (
+              <option key={m} value={m} />
+            ))}
+          </datalist>
+        </Field>
+      </div>
+      <Field label="Effort" hint="Low is usually enough for taking notes. Other AIs than Claude ignore this.">
+        <select value={job.effort} disabled={!job.enabled} onChange={(e) => save({ ...job, effort: e.target.value as Effort })}>
+          {EFFORTS.map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </Field>
       {error && <Notice>{error}</Notice>}
       <p className="fine">Changes are saved as you make them and apply from the next reply.</p>
     </div>
