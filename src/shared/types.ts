@@ -64,6 +64,10 @@ export interface AppState {
   noteTaker: NoteTakerJob;
   evil: HeadJob;
   chaos: HeadJob;
+  /** Which AI plays the pretend player of a second story. */
+  pretend: PretendJob;
+  /** True when that would be the very AI that narrates. */
+  pretendIsNarrator: boolean;
   /** The numbers the heads run on. */
   heads: HeadsTuning;
   lastPlayed: { worldId: string; storyId: number } | null;
@@ -173,6 +177,7 @@ export interface Scene {
 }
 
 export type { SceneEventData, CastEventData } from "./events.ts";
+import type { PretendJob } from "./world.ts";
 import type { Arc, Condition, Cover, HeadsNow, HeadsTuning, Quest, QuestKind, QuestsNow } from "./rules.ts";
 export type { Arc, Condition, ConditionCard, ConditionInput, ConditionRank, Cover, CoverCard, CoverInput, LiarSkill, PhaseCard, PhaseMove, Quest, QuestEnd, QuestKind, QuestNote, QuestOffer, QuestsNow, Seen, Telling } from "./rules.ts";
 

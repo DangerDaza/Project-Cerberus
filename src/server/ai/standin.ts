@@ -39,6 +39,7 @@ import { BLANK_RULES_LABEL, CHAOS_RULES_LABEL, EVIL_RULES_LABEL } from "../rules
 import { BEATS as BEAT_KINDS } from "../../shared/rules.ts";
 import { questKindFromWords } from "../rules/quests.ts";
 import { flatten, words } from "../memory/words.ts";
+import { PRETEND_RULES_LABEL } from "../pretend.ts";
 import { failures } from "./failures.ts";
 import { AiError, type AiEvent, type AiRequest, type AiResult, type Connector } from "./types.ts";
 
@@ -434,6 +435,17 @@ export function standinBend(req: AiRequest): string {
   return `${telling}, ${ending}.`;
 }
 
+/**
+ * The scripted pretend player. Told to do something, it types exactly that,
+ * so a plan written in the scripted note-taker's own phrases plays out word
+ * for word. Told nothing, it keeps to itself.
+ */
+export function standinPretend(req: AiRequest): string {
+  const text = req.prompt.messages[0]?.parts.map((p) => p.text).join("\n") ?? "";
+  const does = /# What your character does next\n([\s\S]*?)\n\nWrite your next message\./.exec(text)?.[1]?.trim();
+  return does || "I look about and keep to myself.";
+}
+
 /** The scripted account of a scene: what the player wrote in it, and nothing else. */
 export function standinAccount(req: AiRequest): string {
   const text = req.prompt.messages[0]?.parts.map((p) => p.text).join("\n") ?? "";
@@ -502,10 +514,12 @@ export class StandinConnector implements Connector {
       // Standing in for the note-taker, not the narrator.
       const job = req.prompt.system[0]?.label;
       const isHead = job === EVIL_RULES_LABEL || job === CHAOS_RULES_LABEL || job === BLANK_RULES_LABEL;
-      if (isHead || job === NOTE_RULES_LABEL || job === ACCOUNT_RULES_LABEL || job === KEEPER_RULES_LABEL || job === HAND_RULES_LABEL || job === GRAPEVINE_RULES_LABEL) {
+      if (isHead || job === NOTE_RULES_LABEL || job === ACCOUNT_RULES_LABEL || job === KEEPER_RULES_LABEL || job === HAND_RULES_LABEL || job === GRAPEVINE_RULES_LABEL || job === PRETEND_RULES_LABEL) {
         const answer =
           isHead
             ? standinHead(req)
+            : job === PRETEND_RULES_LABEL
+            ? standinPretend(req)
             : job === ACCOUNT_RULES_LABEL
             ? standinAccount(req)
             : job === GRAPEVINE_RULES_LABEL

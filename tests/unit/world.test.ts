@@ -2,11 +2,14 @@
 // and a gate decides what arrives. Would this reach the player's character?
 // If not, the story never hears of it.
 
+import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createApp } from "../../src/server/app.ts";
 import { addDays, addHours, hasCome } from "../../src/shared/time.ts";
 import { standinHeard } from "../../src/server/ai/standin.ts";
 import { changesView, listHappenings, samePlace, toldByWords, toldIn, waitingChanges } from "../../src/server/rules/happenings.ts";
 import { addPlot, advancePlots, listPlots } from "../../src/server/rules/plots.ts";
+import { listRumours } from "../../src/server/rules/rumours.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
 
 describe("story dates", () => {
@@ -205,12 +208,31 @@ describe("what reaches a story", () => {
     expect(handed()).toMatch(new RegExp(`<memory>[\\s\\S]*${TOOK.replace(/[.]/g, "\\.")} \\(.*Here, only Callum Reyes knows this\\.\\)`));
   });
 
-  it("keeps what someone only says out of the list of what happened", async () => {
+  it("keeps what someone only says out of the list of what happened: it is talk, and those who heard it may pass it on", async () => {
     const b = await other({ place: "The end of the row", storyTime: "2026-03-03T10:00" }, ["Dawn Reyes"]);
     await say(b, "Callum Reyes says that Walter Brask was found dead in his yard.");
     expect(listHappenings(t.world, t.world.rules.all)).toEqual([]);
     await say(a, "Sam asks after Walter Brask.");
     expect(everHanded()).not.toContain("<news>");
+    expect(everHanded()).not.toContain("found dead");
+    // The app keeps it as a rumour of its own, which no screen shows.
+    expect(listRumours(t.world.rules.open)).toEqual([]);
+    expect(listRumours(t.world.rules.all)).toMatchObject([{ text: "Walter Brask was found dead in his yard.", sourceId: id("Callum Reyes"), sealed: true }]);
+    // Someone who heard it can bring it up in the other story, as something heard.
+    await nextScene(a, "The end of the row", "2026-03-04T08:00", ["Dawn Reyes"]);
+    await say(a, "Sam says good morning.");
+    expect(handed()).toContain("- Dawn Reyes has heard this and takes it for true: Walter Brask was found dead in his yard. Dawn Reyes had it from Callum Reyes.");
+    expect(handed()).not.toContain("<news>");
+    expect(shown(a)).not.toContain("found dead");
+    // And it goes when the reply that showed it said is undone.
+    t.play.undo(t.world, b);
+    expect(listRumours(t.world.rules.all)).toEqual([]);
+  });
+
+  it("does not make talk out of what someone says about themselves", async () => {
+    const b = await other({ place: "The end of the row", storyTime: "2026-03-03T10:00" }, ["Dawn Reyes"]);
+    await say(b, "Callum Reyes says that he was at home all night.");
+    expect(listRumours(t.world.rules.all)).toEqual([]);
   });
 
   it("forgets it when the reply that showed it is undone", async () => {
@@ -460,5 +482,156 @@ describe("plots", () => {
     await nextScene("2026-03-05T09:00");
     const reply = await say(a, "Sam goes out for milk.");
     expect(reply).toContain("Word reaches you: A FOR SALE board has gone up");
+  });
+});
+
+describe("the second story", () => {
+  let t: TestApp;
+  let a: number;
+  let api: Hono;
+  beforeEach(async () => {
+    t = makeTestApp();
+    t.connect({});
+    standinHeard.length = 0;
+    a = await startStory(t);
+    api = createApp({ app: t.app, worlds: t.worlds, play: t.play, version: "test" });
+  });
+  afterEach(() => t.cleanup());
+
+  const id = (name: string): number => personId(t.world, name);
+  const call = async <T,>(method: string, path: string, body?: unknown): Promise<{ status: number; json: T }> => {
+    const res = await api.request(`http://localhost${path}`, {
+      method,
+      headers: { host: "localhost:42070", ...(body === undefined ? {} : { "content-type": "application/json" }) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    return { status: res.status, json: (await res.json()) as T };
+  };
+  const say = async (text: string): Promise<string> => {
+    t.play.send(t.world, a, { text, note: "" });
+    await t.play.settled(t.world, a);
+    return t.play.getState(t.world, a).messages.filter((m) => m.role === "narrator").at(-1)!.text;
+  };
+  /** End a scene of your own story, and wait for the second story to play the scene that matches it. */
+  const nextScene = async (storyTime: string, place = "The kitchen at home"): Promise<void> => {
+    t.play.endScene(t.world, a, { scene: { place, storyTime, weather: "" }, castIds: [id("Nine Coins")] });
+    await t.play.settled(t.world, a);
+    await t.play.second.settled(t.world);
+  };
+  const WALL = "The low wall at the turning circle has been knocked flat.";
+  const BURNED = "Hollin's corner shop burned down in the night.";
+  const begin = (): number =>
+    t.play.second.begin(t.world, {
+      title: "What Callum did",
+      playerId: id("Callum Reyes"),
+      kind: "wrecker",
+      goal: "To be feared on the row.",
+      opening: "Callum is out and about.",
+      followsStoryId: a,
+      scenes: [
+        { place: "The end of the row", castIds: [], turns: 2, moments: [{ turn: 2, does: `For all to see: ${WALL}` }] },
+        { place: "Hollin's corner shop", castIds: [id("Dawn Reyes")], turns: 1, moments: [{ turn: 1, does: `For all to see, and it is a big change: ${BURNED}` }] },
+      ],
+    });
+
+  it("is played by the app, a scene for each of yours, on the same story dates", async () => {
+    const b = begin();
+    await t.play.second.settled(t.world);
+    expect(t.play.moves(t.world).second).toEqual({ followsStoryId: a, replies: 0, playing: false, problem: "", opened: false });
+    expect(t.world.getStory(b)!.sealed).toBe(1);
+
+    await nextScene("2026-03-04T08:00");
+    expect(t.play.moves(t.world).second).toMatchObject({ replies: 2, problem: "" });
+    const played = t.play.getState(t.world, b);
+    expect(played.scene).toMatchObject({ place: "The end of the row", storyTime: "2026-03-03T19:40" });
+    expect(played.messages.filter((m) => m.role === "player").map((m) => m.text)).toEqual(["I look about and keep to myself.", `For all to see: ${WALL}`]);
+    // The pretend player is told who it is and what it wants, and never what is being tested.
+    const brief = standinHeard.filter((h) => h.job === "The pretend player's rules").at(-1)!.all;
+    expect(brief).toContain("Name: Callum Reyes");
+    expect(brief).toContain("What you want: To be feared on the row.");
+    expect(brief).toContain("You push until something gives.");
+    expect(brief).not.toMatch(/test|sealed|answer sheet/i);
+    // What it did is news in your story the next morning.
+    const reply = await say("Sam comes down for breakfast.");
+    expect(reply).toContain(`Word reaches you: ${WALL}`);
+
+    await nextScene("2026-03-05T08:00");
+    expect(t.play.getState(t.world, b).scene).toMatchObject({ place: "Hollin's corner shop", storyTime: "2026-03-04T08:00", seq: 2 });
+    expect(t.play.moves(t.world).second).toMatchObject({ replies: 3 });
+    // Its big change asks you when your next scene ends, and names nothing.
+    expect(t.play.getState(t.world, a).changes).toBe(0);
+    await nextScene("2026-03-06T08:00");
+    expect(t.play.changes(t.world, a).waiting).toMatchObject([{ what: BURNED, cause: "It happened in another story of this world.", canChange: false }]);
+    // With nothing more planned, it goes round its places again and keeps to itself.
+    expect(t.play.getState(t.world, b).scene).toMatchObject({ place: "The end of the row", seq: 3 });
+  });
+
+  it("is on no screen until it is opened", async () => {
+    const b = begin();
+    await nextScene("2026-03-04T08:00");
+    expect((await call("GET", `/api/worlds/${t.world.id}/stories/${b}`)).status).toBe(404);
+    expect((await call("POST", `/api/worlds/${t.world.id}/stories/${b}/send`, { text: "Hello.", note: "" })).status).toBe(404);
+    expect((await call("GET", `/api/worlds/${t.world.id}/stories/${b}/changes`)).status).toBe(404);
+    const world = await call<{ stories: { id: number }[] }>("GET", `/api/worlds/${t.world.id}`);
+    expect(world.json.stories.map((s) => s.id)).toEqual([a]);
+    const memory = await call<{ facts: { text: string; id: number }[]; sceneNotes: { storyId: number }[]; stories: { id: number }[] }>("GET", `/api/worlds/${t.world.id}/memory`);
+    expect(JSON.stringify(memory.json)).not.toContain("low wall");
+    expect(memory.json.sceneNotes.every((n) => n.storyId === a)).toBe(true);
+    const hidden = t.world.memory.listFacts().find((f) => f.text === WALL)!;
+    expect((await call("DELETE", `/api/worlds/${t.world.id}/memory/${hidden.id}`)).status).toBe(404);
+    const moves = await call<{ happenings: unknown[]; second: { replies: number } }>("GET", `/api/worlds/${t.world.id}/moves`);
+    expect(moves.json.happenings).toEqual([]);
+    expect(moves.json.second.replies).toBe(2);
+    // The file itself holds none of it in plain words either.
+    expect(JSON.stringify(t.world.db.all("SELECT body FROM entries WHERE kind IN ('happening', 'second_story')"))).not.toContain("low wall");
+  });
+
+  it("can be opened, and then it is a story like any other", async () => {
+    const b = begin();
+    await nextScene("2026-03-04T08:00");
+    const opened = await call<{ storyId: number; happenings: { what: string }[]; second: { opened: boolean } }>("POST", `/api/worlds/${t.world.id}/second/open`);
+    expect(opened.json).toMatchObject({ storyId: b, second: { opened: true }, happenings: [{ what: WALL }] });
+    expect((await call("GET", `/api/worlds/${t.world.id}/stories/${b}`)).status).toBe(200);
+    expect(t.world.listStories().map((s) => s.id).sort()).toEqual([a, b].sort());
+    // Opened, it no longer plays on.
+    await nextScene("2026-03-05T08:00");
+    expect(t.play.getState(t.world, b).scenes).toHaveLength(1);
+  });
+
+  it("stops and says why when its AI is missing, and your story carries on", async () => {
+    begin();
+    t.app.setPretend({ ...t.app.getPretend(), enabled: false });
+    await nextScene("2026-03-04T08:00");
+    expect(t.play.moves(t.world).second).toMatchObject({ replies: 0, problem: "No AI is set up for the pretend player. Choose one in Settings." });
+    expect(await say("Sam comes down for breakfast.")).toContain("Stand-in narrator");
+    t.app.setPretend({ ...t.app.getPretend(), enabled: true });
+    await call("POST", `/api/worlds/${t.world.id}/second/retry`);
+    await t.play.second.settled(t.world);
+    expect(t.play.moves(t.world).second).toMatchObject({ replies: 2, problem: "" });
+  });
+
+  it("can be started from a few choices on the world's page, and refuses a second one", async () => {
+    const started = await call<{ second: { followsStoryId: number } }>("POST", `/api/worlds/${t.world.id}/second`, {
+      playerId: id("Callum Reyes"),
+      kind: "quiet",
+      goal: "To get through the week without trouble.",
+      followsStoryId: a,
+      places: ["The end of the row", "Hollin's corner shop"],
+      turns: 1,
+    });
+    expect(started.json.second).toMatchObject({ followsStoryId: a });
+    const again = await call<{ error: string }>("POST", `/api/worlds/${t.world.id}/second`, { playerId: id("Dawn Reyes"), kind: "liar", goal: "x", followsStoryId: a, places: ["The end of the row"] });
+    expect(again.status).toBe(400);
+    expect(again.json.error).toContain("already running");
+    const self = t.play.second;
+    expect(() => self.begin(t.worlds.create({ name: "Elsewhere", premise: "", style: "" }), { title: "", playerId: 1, kind: "quiet", goal: "x", opening: "", followsStoryId: 99, scenes: [] })).toThrow(/keeps pace with/);
+    // Its opening is still being written. Let it finish before the world is put away.
+    await t.play.second.settled(t.world);
+  });
+
+  it("knows when the pretend player would be the narrator's own AI", () => {
+    expect(t.play.second.sameAsNarrator()).toBe(true);
+    t.app.setPretend({ ...t.app.getPretend(), model: "stand-in-slow" });
+    expect(t.play.second.sameAsNarrator()).toBe(false);
   });
 });

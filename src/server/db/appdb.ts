@@ -3,6 +3,7 @@
 
 import { DEFAULT_TUNING, TUNING_LIMITS, type HeadName, type HeadsTuning } from "../../shared/rules.ts";
 import type { ConnectionInfo, ConnectionInput, ConnectionKind, HeadJob, NarratorJob, NoteTakerJob } from "../../shared/types.ts";
+import type { PretendJob } from "../../shared/world.ts";
 import { openDb, now, type Db, type Migration } from "./sqlite.ts";
 
 const MIGRATIONS: Migration[] = [
@@ -57,6 +58,14 @@ export const DEFAULT_HEAD: HeadJob = {
   connectionId: null,
   model: "",
   effort: "medium",
+};
+
+/** The pretend player types short messages, so it needs little thought. */
+export const DEFAULT_PRETEND: PretendJob = {
+  enabled: true,
+  connectionId: null,
+  model: "",
+  effort: "low",
 };
 
 function keyHint(key: string): string {
@@ -135,6 +144,8 @@ export class AppDb {
       const own = this.getHead(head);
       if (own.connectionId === id) this.setHead(head, { ...own, connectionId: null });
     }
+    const pretend = this.getPretend();
+    if (pretend.connectionId === id) this.setPretend({ ...pretend, connectionId: null });
   }
 
   getSetting<T>(key: string, fallback: T): T {
@@ -177,6 +188,14 @@ export class AppDb {
 
   setHead(head: HeadName, job: HeadJob): void {
     this.setSetting(`job.${head}`, job);
+  }
+
+  getPretend(): PretendJob {
+    return { ...DEFAULT_PRETEND, ...this.getSetting<Partial<PretendJob>>("job.pretend", {}) };
+  }
+
+  setPretend(job: PretendJob): void {
+    this.setSetting("job.pretend", job);
   }
 
   /** The numbers the heads run on, kept inside their limits whatever was stored. */

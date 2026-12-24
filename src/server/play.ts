@@ -47,6 +47,7 @@ import type { CoverInput, HeardLine, InsightRead, PhaseCard, Quest, RumourInput 
 import type { ChangesView, WorldMoves } from "../shared/world.ts";
 import { addByHand, answerChange, changeByHand, changesView, factsReaching, linked, listHappenings, newsFor, raiseAsks, recordNewsGiven, removeHappening, storyArea, waitingChanges } from "./rules/happenings.ts";
 import { addPlot, advancePlots, changePlot, listPlots, removePlot } from "./rules/plots.ts";
+import { Second } from "./second.ts";
 
 export { UserError };
 
@@ -108,9 +109,19 @@ export class Play {
   /** The note-taker, which works in the background after each reply. */
   readonly notes: Notes;
 
+  /** The story the app plays beside yours, if a world has one. */
+  readonly second: Second;
+
   constructor(app: AppDb) {
     this.app = app;
     this.notes = new Notes(app, (world, storyId) => this.tell(world, storyId, { type: "notes" }));
+    this.second = new Second(app, this);
+    this.sceneEnded = (world, storyId) => this.second.onSceneEnd(world, storyId);
+  }
+
+  /** Have every screen that shows this story fetch it again. */
+  nudge(world: WorldDb, storyId: number): void {
+    this.tell(world, storyId, { type: "notes" });
   }
 
   /** Say something to every screen that has this story open. */
@@ -632,6 +643,7 @@ export class Play {
   stopAll(): void {
     for (const l of this.live.values()) l.abort.abort();
     this.notes.stopAll();
+    this.second.stopAll();
   }
 
   // ---- people the narrator brings in ------------------------------------------
@@ -952,8 +964,8 @@ export class Play {
   // ---- the world beyond the scene ------------------------------------------------------
 
   /** The dated list of what has happened and the plots, as a screen may see them. */
-  moves(world: WorldDb): Omit<WorldMoves, "second"> {
-    return { happenings: listHappenings(world, world.rules.open), plots: listPlots(world) };
+  moves(world: WorldDb): WorldMoves {
+    return { happenings: listHappenings(world, world.rules.open), plots: listPlots(world), second: this.second.status(world) };
   }
 
   addHappening(world: WorldDb, input: Record<string, unknown>): number {

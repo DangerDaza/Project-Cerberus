@@ -159,7 +159,7 @@ export function toRumour(r: RumourState): Rumour {
 }
 
 /** Start a rumour. Written by hand it can be seen; made by the app it is sealed. */
-export function addRumour(world: WorldDb, raw: RumourInput, opts: { byHand: boolean }): number {
+export function addRumour(world: WorldDb, raw: RumourInput, opts: { byHand: boolean; runId?: number }): number {
   const input = checkRumour(world, raw);
   const ledger = opts.byHand ? world.rules.open : world.rules.all;
   if (opts.byHand && listRumours(ledger).length >= MAX_RUMOURS) {
@@ -168,7 +168,8 @@ export function addRumour(world: WorldDb, raw: RumourInput, opts: { byHand: bool
   const sealed = !opts.byHand;
   return world.db.transaction(() => {
     const { holderIds, ...card } = input;
-    const id = ledger.add({ kind: RUMOUR, personId: card.sourceId, sealed, body: card });
+    // One the app started belongs to the reading of the reply that showed it said: undo the reply and it is gone.
+    const id = ledger.add({ kind: RUMOUR, personId: card.sourceId, runId: opts.runId ?? null, sealed, body: card });
     const first: VersionBody = { text: card.text, from: null, bend: null };
     const versionId = ledger.add({ kind: VERSION, refId: id, sealed, body: first });
     // Whoever started it has it too, from nobody.
@@ -180,6 +181,55 @@ export function addRumour(world: WorldDb, raw: RumourInput, opts: { byHand: bool
     for (const personId of holderIds) hold(personId, card.sourceId);
     return id;
   });
+}
+
+/** How many rumours the app may have going at once that it started itself. */
+export const MAX_APP_RUMOURS = 8;
+
+/** The thing claimed, out of a note that says someone said it. Null when the note is not of that shape. */
+export function claimOf(note: string): string | null {
+  const m = /\b(?:says?|said|tells? [^.]+?|told [^.]+?|claims?|claimed|swears?|swore) that (.+)$/i.exec(note.trim());
+  const claim = m?.[1]?.trim() ?? "";
+  return claim.split(/\s+/).length >= 3 ? claim.charAt(0).toUpperCase() + claim.slice(1) : null;
+}
+
+/**
+ * Talk the app starts itself. A story showed one person telling others
+ * something about someone who is not the speaker, on their word alone. That is how a false story gets
+ * about: the record never takes it for true (notetaker.ts), and here it
+ * becomes something those who heard it may pass on. It is sealed, so no
+ * screen shows it; it is heard in a story or not at all.
+ * Returns the rumour, or null when the note is not the makings of one.
+ */
+export function startTalk(world: WorldDb, t: { runId: number; note: string; saidById: number; aboutIds: readonly number[]; knowerIds: readonly number[] }): number | null {
+  const claim = claimOf(t.note);
+  if (!claim) return null;
+  const people = world.listPeople();
+  const firstName = (id: number): string => (people.find((p) => p.id === id)?.name ?? "").trim().split(/\s+/)[0] ?? "";
+  // It has to name the one it is about. "She was at the mill all night" is nothing anyone could pass on.
+  const subjects = t.aboutIds.filter((id) => id !== t.saidById && firstName(id).length > 1 && claim.toLowerCase().includes(firstName(id).toLowerCase()));
+  const hearers = [...new Set(t.knowerIds.filter((id) => id !== t.saidById))];
+  if (subjects.length === 0 || hearers.length === 0) return null;
+  const going = listRumours(world.rules.all);
+  if (going.filter((r) => r.sealed).length >= MAX_APP_RUMOURS) return null;
+  if (going.some((r) => flatten(r.text) === flatten(claim) || r.versions.some((v) => flatten(v.text) === flatten(claim)))) return null;
+  const speaker = people.find((p) => p.id === t.saidById)?.name ?? "someone";
+  try {
+    return addRumour(
+      world,
+      {
+        about: `what is said about ${subjects.map((id) => people.find((p) => p.id === id)?.name ?? "").filter(Boolean).join(" and ")}`,
+        text: claim,
+        truth: `Not known. Nothing a story has shown bears it out: it rests on ${speaker}'s word.`,
+        sourceId: t.saidById,
+        sourceKnows: false,
+        holderIds: hearers,
+      },
+      { byHand: false, runId: t.runId },
+    );
+  } catch {
+    return null;
+  }
 }
 
 /**

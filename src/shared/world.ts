@@ -146,6 +146,12 @@ export interface ChangesView {
   moved: MovedLine[];
 }
 
+/** The page of one story that lists them. */
+export interface ChangesPage extends ChangesView {
+  world: { id: string; name: string };
+  story: { id: number; title: string };
+}
+
 /**
  * How long news takes, in story time. Starting numbers.
  * Close by: the same part of the world. A tie: it is about someone the

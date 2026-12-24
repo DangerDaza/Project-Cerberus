@@ -580,6 +580,11 @@ export class WorldDb {
     return r ? toScene(r) : undefined;
   }
 
+  /** The story a scene belongs to. */
+  sceneStoryId(sceneId: number): number | undefined {
+    return this.db.get<{ story_id: number }>("SELECT story_id FROM scenes WHERE id = ?", sceneId)?.story_id;
+  }
+
   currentScene(storyId: number): Scene | undefined {
     const r = this.db.get<SceneRow>(
       "SELECT * FROM scenes WHERE story_id = ? AND status != 'undone' ORDER BY seq DESC LIMIT 1",

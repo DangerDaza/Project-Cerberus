@@ -35,7 +35,7 @@ import { endCondition, giveCondition, listConditions } from "../rules/conditions
 import { buildKeeperPrompt, keeperHasWork, readKeeper, type KeeperInput } from "../rules/keeper.ts";
 import { listArcs, movePhase, triggersOf } from "../rules/phases.ts";
 import { coverOut, coversToCheck, listCovers, offeredCovers, recordDoubt, recordFound, recordTelling, strainFrom } from "../rules/covers.ts";
-import { anyRumours, buildBendPrompt, offeredRumours, passOn, recordHeard } from "../rules/rumours.ts";
+import { anyRumours, buildBendPrompt, offeredRumours, passOn, recordHeard, startTalk } from "../rules/rumours.ts";
 import { nameWords, offerEnd, openQuests } from "../rules/quests.ts";
 import { isStoryDate } from "../../shared/time.ts";
 import { addHappening, factsReaching, findPlace, newsAsked, recordTold, toldByWords } from "../rules/happenings.ts";
@@ -240,7 +240,8 @@ export class Notes {
       conditions: listConditions(world.rules.open, { ignoreRuns: earlierRuns })
         .filter((c) => c.rank !== "always" && presentIds.includes(c.personId))
         .map((c) => ({ id: c.id, personId: c.personId, name: c.name, target: c.target, endsWhen: c.endsWhen })),
-      triggers: triggersOf(listArcs(world, world.rules.open, { ignoreRuns: earlierRuns }), presentIds),
+      // In a story nobody may read yet, nobody's phase turns: the turn would show on that person's page.
+      triggers: story.sealed === 1 ? [] : triggersOf(listArcs(world, world.rules.open, { ignoreRuns: earlierRuns }), presentIds),
       quests,
       // What a head had the narrator bring into this reply, so its reader can say whether it was.
       asked: askedOf(world.rules.open, storyId, turn.id)?.idea ?? "",
@@ -323,7 +324,9 @@ export class Notes {
       // The screen hears about the notes once, here. What the keeper does next is silent.
       this.notify(world, storyId);
     }
-    if (taken && (await this.keep(world, runId, job, taken.turn, taken.keeper))) {
+    // A story nobody may read yet has no keeper: what it found out about the
+    // things people hide would show on the world's own pages.
+    if (taken && world.getStory(storyId)?.sealed !== 1 && (await this.keep(world, runId, job, taken.turn, taken.keeper))) {
       // Only when something the screen can see was written down. A reading
       // that touched nothing but sealed things leaves no trace, not even this.
       this.notify(world, storyId);
@@ -476,6 +479,9 @@ export class Notes {
           questOf: n.questOf,
           origin: "notes",
         });
+        // What one person told others about someone else, on their word alone, is
+        // the makings of talk: those who heard it may pass it on.
+        if (n.saidById !== null) startTalk(world, { runId, note: n.text, saidById: n.saidById, aboutIds: n.aboutIds, knowerIds: n.knowerIds });
         // Something that changes the world outside the scene goes on the
         // world's dated list too, so other stories can come to know of it.
         // It belongs to this reading of the reply: undo the reply and it is gone.
@@ -503,7 +509,11 @@ export class Notes {
           });
         }
       }
+      // A story nobody may read yet changes only its own notes. What it does to
+      // the rest of the world goes through the dated list and its gate.
+      const own = (factId: number): boolean => story?.sealed !== 1 || world.memory.getFact(factId)?.source?.storyId === storyId;
       for (const e of checked.endings) {
+        if (!own(e.factId)) continue;
         world.memory.endFact({
           factId: e.factId,
           runId,
@@ -515,6 +525,7 @@ export class Notes {
         });
       }
       for (const l of checked.learned) {
+        if (!own(l.factId)) continue;
         for (const personId of l.personIds) {
           world.memory.addLearned({ factId: l.factId, personId, runId, messageId: l.messageId, quote: l.quote });
         }
@@ -542,7 +553,8 @@ export class Notes {
         if (!card) continue;
         const given = giveCondition(
           world,
-          { ...card, cause: b.quote, target: b.what, how: "", strength: 2, seen: "open", storyId },
+          // The narrator of any story plays it; no screen shows a line quoted from a story nobody may read yet.
+          { ...card, cause: b.quote, target: b.what, how: "", strength: 2, seen: story?.sealed === 1 ? "sealed" : "open", storyId },
           { personId: b.personId, origin: "notes", since: clock, runId, ignoreRuns },
         );
         if (!given) checked.rejected.push({ text: `${input.people.find((p) => p.id === b.personId)?.name ?? "Someone"} is now ${b.name}`, reason: "They already are, or are under as many conditions as a person can carry." });

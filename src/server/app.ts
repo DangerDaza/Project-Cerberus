@@ -4,7 +4,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { serveStatic } from "@hono/node-server/serve-static";
-import { Hono, type Context } from "hono";
+import { Hono, type Context, type MiddlewareHandler } from "hono";
 import { streamSSE } from "hono/streaming";
 import type {
   AppState,
@@ -35,6 +35,7 @@ import { STARTER_WORLD } from "./db/starter.ts";
 import { parseJson, type WorldDb } from "./db/worlddb.ts";
 import { BackupError, type Worlds } from "./db/worlds.ts";
 import { cleanFoundBy } from "./memory/words.ts";
+import type { ChangesPage } from "../shared/world.ts";
 import { Play, UserError } from "./play.ts";
 import type { ConditionInput, ConditionRank, ClueInput, CoverInput, HeadsTuning, MaterialView, PhaseCard, RumourInput, Seen } from "../shared/rules.ts";
 import { endCondition, giveCondition, listConditions, removeCondition } from "./rules/conditions.ts";
@@ -168,7 +169,7 @@ function personInput(b: Body): PersonInput {
 function placeInput(b: Body): PlaceInput {
   const name = str(b, "name", 120).trim();
   if (!name) throw new UserError("A place needs a name.");
-  return { name, description: str(b, "description", 4000) };
+  return { name, description: str(b, "description", 4000), area: str(b, "area", 120) };
 }
 
 function sceneInput(b: Body): SceneInput {
@@ -226,6 +227,18 @@ export function createApp(deps: AppDeps): Hono {
     return n;
   };
 
+  // A sealed story is played by the app. Until it is opened, no address reads
+  // it or touches it: to every screen it does not exist.
+  const unsealed: MiddlewareHandler = async (c, next) => {
+    const n = Number(c.req.param("story"));
+    if (Number.isInteger(n) && worlds.get(c.req.param("world") ?? "")?.getStory(n)?.sealed === 1) {
+      return c.json({ error: "That story doesn't exist in this world." }, 404);
+    }
+    await next();
+  };
+  hono.use("/api/worlds/:world/stories/:story", unsealed);
+  hono.use("/api/worlds/:world/stories/:story/*", unsealed);
+
   const state = (): AppState => ({
     version: deps.version,
     connections: appDb.listConnections().map(toConnectionInfo),
@@ -233,6 +246,8 @@ export function createApp(deps: AppDeps): Hono {
     noteTaker: appDb.getNoteTaker(),
     evil: appDb.getHead("evil"),
     chaos: appDb.getHead("chaos"),
+    pretend: appDb.getPretend(),
+    pretendIsNarrator: play.second.sameAsNarrator(),
     heads: appDb.getTuning(),
     lastPlayed: appDb.getSetting<AppState["lastPlayed"]>("lastPlayed", null),
     totalCostUsd: appDb.getSetting<number>("cost.total", 0),
@@ -360,6 +375,17 @@ export function createApp(deps: AppDeps): Hono {
     return c.json(state());
   });
 
+  /** Which AI plays the pretend player of a second story. */
+  hono.put("/api/pretend", async (c) => {
+    const b = await body(c);
+    const connectionId = b.connectionId === null || b.connectionId === undefined ? null : int(b, "connectionId");
+    if (connectionId !== null && !appDb.getConnection(connectionId)) {
+      throw new UserError("That connection doesn't exist.", 404);
+    }
+    appDb.setPretend({ enabled: b.enabled !== false, connectionId, model: str(b, "model", 200).trim(), effort: oneOf(b, "effort", EFFORTS, "low") });
+    return c.json(state());
+  });
+
   /** The numbers the heads run on. Only what is sent changes, and every number is kept inside its limits. */
   hono.put("/api/heads", async (c) => {
     const b = await body(c);
@@ -451,18 +477,22 @@ export function createApp(deps: AppDeps): Hono {
 
   // memory
 
-  const memoryView = (w: WorldDb): MemoryView => ({
-    world: { id: w.id, name: w.getMeta("name") || w.id },
-    // Notes from replies that were undone or swapped out are left out; removed ones are sent, to be shown on request.
-    facts: w.memory.listFacts({ includeRemoved: true }),
-    sceneNotes: w.memory.listSceneNotes(),
-    people: w.listPeople(),
-    stories: w.listStories().map((s) => ({ id: s.id, title: s.title })),
-  });
+  const memoryView = (w: WorldDb): MemoryView => {
+    // What a story nobody may read yet has noted is not shown.
+    const sealed = w.sealedStoryIds();
+    return {
+      world: { id: w.id, name: w.getMeta("name") || w.id },
+      // Notes from replies that were undone or swapped out are left out; removed ones are sent, to be shown on request.
+      facts: w.memory.listFacts({ includeRemoved: true }).filter((f) => f.source === null || !sealed.has(f.source.storyId)),
+      sceneNotes: w.memory.listSceneNotes().filter((n) => !sealed.has(n.storyId)),
+      people: w.listPeople(),
+      stories: w.listStories().map((s) => ({ id: s.id, title: s.title })),
+    };
+  };
 
   const fact = (c: Context, w: WorldDb) => {
     const f = w.memory.getFact(id(c, "fact"));
-    if (!f) throw new UserError("That note doesn't exist.", 404);
+    if (!f || (f.source !== null && w.getStory(f.source.storyId)?.sealed === 1)) throw new UserError("That note doesn't exist.", 404);
     return f;
   };
 
@@ -562,7 +592,7 @@ export function createApp(deps: AppDeps): Hono {
   hono.put("/api/worlds/:world/scenes/:scene/account", async (c) => {
     const w = world(c);
     const scene = w.getScene(id(c, "scene"));
-    if (!scene || scene.status !== "ended") throw new UserError("Only a finished scene has an account.", 404);
+    if (!scene || scene.status !== "ended" || w.sealedStoryIds().has(w.sceneStoryId(scene.id) ?? 0)) throw new UserError("Only a finished scene has an account.", 404);
     const text = str(await body(c), "text", 6000).trim();
     if (!text) throw new UserError("An account can't be empty. Without one, the whole scene would be forgotten.");
     w.memory.setSceneNote(scene.id, text, { runId: null, edited: true });
@@ -1035,6 +1065,85 @@ export function createApp(deps: AppDeps): Hono {
     const w = world(c);
     play.answerEarned(w, id(c, "story"), id(c, "id"), (await body(c)).yes === true);
     return c.json(play.getState(w, id(c, "story")));
+  });
+
+  // The world beyond the scene: what has happened, plots, and big changes.
+
+  hono.get("/api/worlds/:world/moves", (c) => c.json(play.moves(world(c))));
+
+  /** Add a line to the dated list by hand. */
+  hono.post("/api/worlds/:world/happenings", async (c) => {
+    const w = world(c);
+    play.addHappening(w, await body(c));
+    return c.json(play.moves(w));
+  });
+
+  hono.put("/api/worlds/:world/happenings/:id", async (c) => {
+    const w = world(c);
+    play.changeHappening(w, id(c, "id"), await body(c));
+    return c.json(play.moves(w));
+  });
+
+  hono.delete("/api/worlds/:world/happenings/:id", (c) => {
+    const w = world(c);
+    play.removeHappening(w, id(c, "id"));
+    return c.json(play.moves(w));
+  });
+
+  hono.post("/api/worlds/:world/plots", async (c) => {
+    const w = world(c);
+    play.addPlot(w, await body(c));
+    return c.json(play.moves(w));
+  });
+
+  hono.put("/api/worlds/:world/plots/:id", async (c) => {
+    const w = world(c);
+    play.changePlot(w, id(c, "id"), await body(c));
+    return c.json(play.moves(w));
+  });
+
+  hono.delete("/api/worlds/:world/plots/:id", (c) => {
+    const w = world(c);
+    play.removePlot(w, id(c, "id"));
+    return c.json(play.moves(w));
+  });
+
+  /** Start a story that the app plays beside one of yours. */
+  hono.post("/api/worlds/:world/second", async (c) => {
+    const w = world(c);
+    play.second.beginSimple(w, await body(c));
+    return c.json(play.moves(w));
+  });
+
+  /** Carry on after it stopped on a problem. */
+  hono.post("/api/worlds/:world/second/retry", (c) => {
+    const w = world(c);
+    play.second.retry(w);
+    return c.json(play.moves(w));
+  });
+
+  /** Open everything it kept sealed. There is no way back. */
+  hono.post("/api/worlds/:world/second/open", async (c) => {
+    const w = world(c);
+    const storyId = await play.second.open(w);
+    return c.json({ ...play.moves(w), storyId });
+  });
+
+  /** The big changes that wait for an answer in this story, and what else has moved. */
+  hono.get(`${base}/changes`, (c) => {
+    const w = world(c);
+    const storyId = id(c, "story");
+    const view: ChangesPage = { world: { id: w.id, name: w.getMeta("name") || w.id }, story: { id: storyId, title: w.getStory(storyId)?.title ?? "" }, ...play.changes(w, storyId) };
+    return c.json(view);
+  });
+
+  hono.post(`${base}/changes/:id`, async (c) => {
+    const w = world(c);
+    const b = await body(c);
+    const storyId = id(c, "story");
+    play.answerChange(w, storyId, id(c, "id"), b.choice, b.text);
+    const view: ChangesPage = { world: { id: w.id, name: w.getMeta("name") || w.id }, story: { id: storyId, title: w.getStory(storyId)?.title ?? "" }, ...play.changes(w, storyId) };
+    return c.json(view);
   });
 
   hono.all("/api/*", (c) => c.json({ error: "That address doesn't exist." }, 404));
