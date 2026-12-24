@@ -287,6 +287,16 @@ day or a different former trade is wrong whatever the record says, because
 nothing that happens later can change those. `--replay` prints the same lines
 without marking, so what the marker would be shown can be checked for free.
 
+**The third run.** 2026-12-24. Played on the code as C36 and C37 left it, the
+long test passed: 50 of 50 answers marked right, 3 of them right for a story
+that had moved on (a debt paid, a belief changed, a reward disowned), no
+death or date marked wrong, every one of 353 notes quoting words that are
+in its message. With those 3 left out it is 47, still over the pass mark.
+The note that was missed in the second run was found by its "also found by"
+words and answered right, and the van's first parking place was ended when
+the van moved. One run is one story: it shows the changes work, not that
+they always will.
+
 ## Step 3: people with rules
 
 **C29. One table for everything about people beyond their cards.** 2026-12-24.
