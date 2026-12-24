@@ -12,6 +12,9 @@
 // unless the player's message says "Nothing may happen now."
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { parseBlocks } from "../../src/shared/blocks.ts";
+import { cutBlock, markBlocks } from "../../src/shared/marks.ts";
+import { flatten } from "../../src/shared/quote.ts";
 import type { HeadIdea, HeadPiece, HeadsNow, HeadsTuning } from "../../src/shared/rules.ts";
 import { standinHeard } from "../../src/server/ai/standin.ts";
 import { NOTE_RULES, checkBrought, checkTension, type PassagePiece, type RawNotes } from "../../src/server/memory/notetaker.ts";
@@ -28,6 +31,7 @@ import {
   gainFor,
   readIdeas,
   restsOn,
+  shownIn,
   steers,
   type HeadAsk,
 } from "../../src/server/rules/heads.ts";
@@ -363,6 +367,62 @@ describe("the heads, in a story", () => {
     expect(view.messages.flatMap((m) => m.parts).find((p) => p.label === "What happens")?.text).toContain(IDEA);
   });
 
+  it("tells the screen which reply showed it and with which words, and nothing about a reply that no longer holds them", async () => {
+    wake();
+    t.play.addBlade(t.world, { personId: id("Walter Brask"), text: DEBT });
+    const storyId = await startStory(t, ["Walter Brask"]);
+    const state = () => t.play.getState(t.world, storyId);
+    const lastNarrator = () => state().messages.filter((m) => m.role === "narrator").at(-1)!;
+    await say(storyId, "I sit down.");
+    // Thought up, and not yet in any reply.
+    expect(state().marks).toEqual([]);
+    await say(storyId, "I wait.");
+    const reply = lastNarrator();
+    const quote = IDEA.split(/\s+/).slice(0, 12).join(" ");
+    const mark = { messageId: reply.id, eventId: state().heads.events[0]!.id, head: "evil", quote };
+    expect(state().marks).toEqual([mark]);
+
+    // A screen finds those words in the reply as it draws it, as whole sentences, and nowhere else.
+    const blocks = parseBlocks(reply.text, { knownNames: state().people.map((p) => p.name) });
+    const marked = markBlocks(blocks, state().marks);
+    expect(marked.lost).toBe(0);
+    const pieces = blocks.flatMap((b, i) => cutBlock(b.text, marked.spans[i]!));
+    const caused = pieces.filter((p) => p.head === "evil").map((p) => p.text);
+    expect(caused).toHaveLength(1);
+    expect(flatten(caused[0]!)).toContain(flatten(quote));
+    expect(pieces.some((p) => p.head === null && p.text.trim() !== "")).toBe(true);
+
+    // The story goes on, and the mark stays with its reply.
+    await say(storyId, "I wait some more.");
+    expect(state().marks).toEqual([mark]);
+    expect(lastNarrator().id).not.toBe(reply.id);
+
+    // The reply is changed by hand and the words are gone: at once there is nothing to set apart.
+    t.play.editMessage(t.world, storyId, reply.id, "Nothing stirs. The room is quiet.");
+    expect(state().marks).toEqual([]);
+    await t.play.settled(t.world, storyId);
+    expect(state().marks).toEqual([]);
+  });
+
+  it("moves the mark to the version of a reply that is showing, and takes it back with Undo", async () => {
+    wake();
+    t.play.addBlade(t.world, { personId: id("Walter Brask"), text: DEBT });
+    const storyId = await startStory(t, ["Walter Brask"]);
+    const state = () => t.play.getState(t.world, storyId);
+    await say(storyId, "I sit down.");
+    await say(storyId, "I wait.");
+    const first = state().marks;
+    expect(first).toHaveLength(1);
+    t.play.regenerate(t.world, storyId);
+    await t.play.settled(t.world, storyId);
+    const again = state().marks;
+    expect(again).toHaveLength(1);
+    expect(again[0]).toMatchObject({ messageId: first[0]!.messageId, eventId: first[0]!.eventId, head: "evil" });
+    expect(state().messages.find((m) => m.id === again[0]!.messageId)!.variantIndex).toBe(1);
+    t.play.undo(t.world, storyId);
+    expect(state().marks).toEqual([]);
+  });
+
   it("tells another version of the same reply the same thing, and takes it all back with Undo", async () => {
     wake();
     t.play.addBlade(t.world, { personId: id("Walter Brask"), text: DEBT });
@@ -416,6 +476,24 @@ describe("the heads, in a story", () => {
     expect(now.evil.points).toBe(6);
     await say(storyId, "I wait a third time.");
     expect(narrator().last).not.toContain("<happens>");
+    // Two replies were read for it and neither showed it, so no reply is marked.
+    expect(shownIn(t.world, storyId)).toEqual([]);
+    expect(t.play.getState(t.world, storyId).marks).toEqual([]);
+  });
+
+  it("marks no reply for words that reply does not hold, whatever is on record", async () => {
+    wake();
+    t.play.addBlade(t.world, { personId: id("Walter Brask"), text: DEBT });
+    const storyId = await startStory(t, ["Walter Brask"]);
+    await say(storyId, "I sit down.");
+    const event = heads(storyId).events[0]!;
+    // A record that says the reply showed it, with words that are in no reply.
+    t.world.rules.open.add({ kind: "head_result", storyId, turnId: event.turnId, refId: event.id, body: { shown: true, quote: "the roof comes down on all of them" } });
+    expect(shownIn(t.world, storyId)).toEqual([{ turnId: event.turnId, eventId: event.id, head: "evil", quote: "the roof comes down on all of them" }]);
+    expect(t.play.getState(t.world, storyId).marks).toEqual([]);
+    // A thing is shown once: a second record for the same thing adds nothing.
+    t.world.rules.open.add({ kind: "head_result", storyId, turnId: event.turnId, refId: event.id, body: { shown: true, quote: "the roof comes down again" } });
+    expect(shownIn(t.world, storyId)).toHaveLength(1);
   });
 
   it("lets a thing that was never told lapse when its scene ends", async () => {

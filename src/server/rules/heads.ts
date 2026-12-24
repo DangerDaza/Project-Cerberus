@@ -784,6 +784,25 @@ export function recordResult(ledger: Ledger, r: { storyId: number; turnId: numbe
   ledger.add({ kind: RESULT, storyId: r.storyId, turnId: r.turnId, runId: r.runId, refId: r.eventId, body: { shown: r.shown, quote: r.quote } satisfies ResultBody });
 }
 
+/**
+ * Every reply that showed what a head had brought in, with the words that showed
+ * it. A thing is shown once, so it is in one reply only.
+ */
+export function shownIn(world: WorldDb, storyId: number): { turnId: number; eventId: number; head: HeadName; quote: string }[] {
+  const ledger = world.rules.open;
+  const events = new Map(ledger.list<EventBody>(EVENT, { storyId }).map((e) => [e.id, e]));
+  const out: { turnId: number; eventId: number; head: HeadName; quote: string }[] = [];
+  const seen = new Set<number>();
+  for (const r of ledger.list<ResultBody>(RESULT, { storyId })) {
+    if (!r.body.shown || !r.body.quote || r.refId === null || r.turnId === null || seen.has(r.refId)) continue;
+    const event = events.get(r.refId);
+    if (!event || event.body.chosen === null) continue;
+    seen.add(r.refId);
+    out.push({ turnId: r.turnId, eventId: event.id, head: event.body.head, quote: r.body.quote });
+  }
+  return out;
+}
+
 /** Say what you made of something a head brought in, or with null take that back. */
 export function setVerdict(world: WorldDb, storyId: number, eventId: number, verdict: HeadVerdict | null): void {
   const ledger = world.rules.open;

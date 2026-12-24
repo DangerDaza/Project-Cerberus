@@ -40,46 +40,8 @@ export function words(text: string): string[] {
   return out;
 }
 
-/** Text made comparable: straight quotes, single spaces, lower case, no emphasis marks. */
-export function flatten(text: string): string {
-  return text
-    .normalize("NFKC")
-    .replace(/[\u2018\u2019\u201A\u201B\u2032]/g, "'")
-    .replace(/[\u201C\u201D\u201E\u201F\u2033]/g, '"')
-    .replace(/[\u2013\u2014\u2212]/g, "-")
-    .replace(/\u2026/g, "...")
-    .replace(/[*_]/g, "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .toLowerCase();
-}
-
-/**
- * Whether `quote` is really in `text`. Spacing, the style of quote marks, capitals
- * and marks at either end are forgiven. A quote that skips the middle with "..." is
- * accepted when every piece is there, in order. Anything shorter than two words is
- * refused, because it would be found in almost any message.
- */
-export function containsQuote(text: string, quote: string): boolean {
-  const hay = flatten(text);
-  const trim = (s: string): string => s.replace(/^[\s"'([\]).,;:!?-]+|[\s"'([\]).,;:!?-]+$/g, "");
-  const whole = trim(flatten(quote));
-  if (whole.split(" ").filter(Boolean).length < 2) return false;
-  if (hay.includes(whole)) return true;
-  const pieces = whole
-    .split("...")
-    .map(trim)
-    .filter(Boolean);
-  if (pieces.length < 2) return false;
-  let from = 0;
-  for (const piece of pieces) {
-    if (piece.split(" ").length < 2) return false;
-    const at = hay.indexOf(piece, from);
-    if (at < 0) return false;
-    from = at + piece.length;
-  }
-  return true;
-}
+// Making text comparable and finding a quote in it are shared with the screens.
+export { containsQuote, flatten } from "../../shared/quote.ts";
 
 /** How many extra words a note may be found by. */
 export const MAX_FOUND_BY = 8;

@@ -39,8 +39,9 @@ import { conditionLines, listConditions } from "./rules/conditions.ts";
 import { listArcs, movePhase, phaseLines, removeArc, setArc, takeBackMove, toArc } from "./rules/phases.ts";
 import { coverBackIn, coverLines, coverOut, hereLines, listCovers, recordOffers, removeCover, setCovers, strainFrom, toCover, touches, unplant } from "./rules/covers.ts";
 import { untakeSteps } from "./rules/knife.ts";
-import { addBlade, addCard, answerEarned, fixTension, happensFor, headsNow, listBlades, listCards, recordGiven, removeBlade, removeCard, setVerdict, updateBlade, updateCard } from "./rules/heads.ts";
-import type { HeadVerdict, MaterialView } from "../shared/rules.ts";
+import { addBlade, addCard, answerEarned, fixTension, happensFor, headsNow, listBlades, listCards, recordGiven, removeBlade, removeCard, setVerdict, shownIn, updateBlade, updateCard } from "./rules/heads.ts";
+import { containsQuote } from "../shared/quote.ts";
+import type { HeadMark, HeadVerdict, MaterialView } from "../shared/rules.ts";
 import { addRumour, heardLines, listRumours, recordHeardOffers, removeRumour, unpass, updateRumour, type HeardOffer } from "./rules/rumours.ts";
 import { heardBy, insightLines, readPerson } from "./rules/insight.ts";
 import { addQuest, answerOffer, changeQuest, closeQuest, dropQuest, listQuests, questsNow, reopenQuest, waitingProof } from "./rules/quests.ts";
@@ -250,6 +251,12 @@ export class Play {
       };
     });
 
+    // Which replies a head changed. A mark is sent only for a reply that still holds its words.
+    const marks: HeadMark[] = shownIn(world, storyId).flatMap((s) => {
+      const reply = messages.find((m) => m.role === "narrator" && m.turnId === s.turnId && containsQuote(m.text, s.quote));
+      return reply ? [{ messageId: reply.id, eventId: s.eventId, head: s.head, quote: s.quote }] : [];
+    });
+
     const live = this.live.get(this.key(world, storyId));
     const lastTurn = world.lastTurn(storyId);
     const pending = world.pendingEvents(storyId).length > 0;
@@ -274,6 +281,7 @@ export class Play {
       quests: questsNow(world, storyId),
       changes: waitingChanges(world, storyId),
       heads: headsNow(world, storyId, this.app.getTuning(), { evil: this.app.getHead("evil").enabled, chaos: this.app.getHead("chaos").enabled }, this.notes.headThinking(world, storyId)),
+      marks,
     };
   }
 

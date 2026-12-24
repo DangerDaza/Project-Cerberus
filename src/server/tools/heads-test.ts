@@ -260,6 +260,7 @@ const lines = [
   row("Replies that could not be written, both tellings:", String(counts.failed)),
   row("Times a head chose something, where they were awake:", String(counts.acted)),
   row("Of those, shown in the story:", String(counts.shown)),
+  row("Of those, found again in the reply by a screen:", String(counts.placed)),
 ];
 if (!standIn) lines.push("", `Cost, where the AI reports one: ${cost()}. Time: ${minutes()} min.`);
 if (worth || standIn) {

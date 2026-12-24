@@ -370,7 +370,7 @@ describe("the blind replay, played with the stand-in", () => {
     expect(on.turns[3]!.reply).toContain(event.idea);
     expect(on.turns.filter((x) => x.reply.includes("(Stand-in head)"))).toHaveLength(1);
     expect(event.quote).not.toBe("");
-    expect(replayCounts(pair)).toEqual({ acted: 1, shown: 1, failed: 0, turns: 10 });
+    expect(replayCounts(pair)).toEqual({ acted: 1, shown: 1, placed: 1, failed: 0, turns: 10 });
 
     // The narrator was told once, and no head was asked to think while they slept.
     const told = sent.filter((r) => r.label === NARRATOR_RULES_LABEL && r.all.includes("<happens>"));

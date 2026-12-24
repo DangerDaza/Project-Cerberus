@@ -669,6 +669,17 @@ export interface HeadEvent {
   verdict: HeadVerdict | "";
 }
 
+/** A reply in which the story showed what a head had brought in, with the words that showed it. */
+export interface HeadMark {
+  /** The narrator's reply the words are in. */
+  messageId: number;
+  /** The time the head looked that led to it: the id of a HeadEvent. */
+  eventId: number;
+  head: HeadName;
+  /** The words, as the reader of that reply quoted them. They are in the reply. */
+  quote: string;
+}
+
 /** A debt left unpaid or a promise broken, offered to Evil as a Knife. It is not used until you say yes. */
 export interface EarnedKnife {
   id: number;

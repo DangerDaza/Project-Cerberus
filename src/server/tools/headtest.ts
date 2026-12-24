@@ -16,6 +16,8 @@
 // Nothing here is part of playing a story. A head is asked directly, outside
 // any story, only by the count test.
 
+import { parseBlocks } from "../../shared/blocks.ts";
+import { markBlocks } from "../../shared/marks.ts";
 import { BEATS, type Beat, type HeadEventState, type HeadIdea, type HeadName, type HeadsTuning, type Luck } from "../../shared/rules.ts";
 import type { AppDb } from "../db/appdb.ts";
 import type { WorldDb } from "../db/worlddb.ts";
@@ -418,12 +420,19 @@ export async function playBlind(
   return { title: script.story.title, about: script.world.name, sides: dice(2) === 0 ? [on, off] : [off, on] };
 }
 
-/** What the replay shows without giving away which telling is which. */
-export function replayCounts(pair: BlindPair): { acted: number; shown: number; failed: number; turns: number } {
+/**
+ * What the replay shows without giving away which telling is which. `placed`
+ * is how many of the things the story showed a screen could find again in a
+ * reply, to set that part of the story apart.
+ */
+export function replayCounts(pair: BlindPair): { acted: number; shown: number; placed: number; failed: number; turns: number } {
   const on = pair.sides.find((s) => s.heads);
+  const shown = on?.events.filter((e) => e.state === "shown") ?? [];
+  const replies = on ? [on.opening, ...on.turns.map((t) => t.reply)] : [];
   return {
     acted: on?.events.filter((e) => e.idea !== "").length ?? 0,
-    shown: on?.events.filter((e) => e.state === "shown").length ?? 0,
+    shown: shown.length,
+    placed: shown.filter((e) => replies.some((r) => markBlocks(parseBlocks(r), [{ head: e.head, quote: e.quote }]).lost === 0)).length,
     failed: pair.sides.reduce((n, s) => n + s.turns.filter((t) => t.failed).length, 0),
     turns: pair.sides[0].turns.length,
   };

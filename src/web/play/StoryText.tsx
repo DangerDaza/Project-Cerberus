@@ -2,13 +2,13 @@
 // coloured block for each person who speaks.
 
 import { memo, type CSSProperties, type ReactNode } from "react";
-import { parseBlocks } from "../../shared/blocks.ts";
+import { EMPHASIS, parseBlocks } from "../../shared/blocks.ts";
 import { hueOf } from "../lib.ts";
 import { Portrait } from "../ui.tsx";
 
 /** Turns *emphasis* and **strong emphasis** into the real thing. Everything else is left as written. */
 function inline(text: string): ReactNode[] {
-  return text.split(/(\*\*[^*\n]+\*\*|\*[^*\n]+\*)/g).map((piece, i) => {
+  return text.split(new RegExp(`(${EMPHASIS})`, "g")).map((piece, i) => {
     if (piece.length > 4 && piece.startsWith("**") && piece.endsWith("**")) return <strong key={i}>{piece.slice(2, -2)}</strong>;
     if (piece.length > 2 && piece.startsWith("*") && piece.endsWith("*")) return <em key={i}>{piece.slice(1, -1)}</em>;
     return piece;

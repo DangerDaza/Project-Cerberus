@@ -20,7 +20,7 @@ Version 1 is built in steps. Each one is finished and tested before the next.
 | 4 | Evil and Chaos: two heads that change what happens, from material you wrote | Built, with a scripted stand-in only. Not yet played with a real AI |
 | 5 | A world that moves: news that travels in rings, plots, approval of big changes, and a second story the app plays | Built, with a scripted stand-in only. Not yet played with a real AI |
 | 6 | Playing from a phone or another computer: a tunnel, a login that locks out guessers, keys that stay on the PC | Built, with a script standing in for the tunnel program. Not yet tried with the real tunnel or a real phone |
-| 7 | A new look for every screen | Not started |
+| 7 | A new look for every screen | Begun. Designs are being chosen between. One part every design needs is built: the story text knows which of its words Evil or Chaos caused. No screen has changed yet |
 
 ## Start it
 

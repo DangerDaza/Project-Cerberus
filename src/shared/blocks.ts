@@ -12,6 +12,9 @@ export type Block =
   | { type: "narration"; text: string }
   | { type: "speech"; speaker: string; text: string };
 
+/** The pattern of *emphasis* and **strong emphasis**, as the narrator writes them. */
+export const EMPHASIS = String.raw`\*\*[^*\n]+\*\*|\*[^*\n]+\*`;
+
 const TAG = /^\[([^\]\n]{1,60})\]\s*/;
 const MAX_TAG = 62;
 

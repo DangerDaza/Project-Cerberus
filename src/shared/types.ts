@@ -182,7 +182,7 @@ export interface Scene {
 
 export type { SceneEventData, CastEventData } from "./events.ts";
 import type { PretendJob } from "./world.ts";
-import type { Arc, Condition, Cover, HeadsNow, HeadsTuning, Quest, QuestKind, QuestsNow } from "./rules.ts";
+import type { Arc, Condition, Cover, HeadMark, HeadsNow, HeadsTuning, Quest, QuestKind, QuestsNow } from "./rules.ts";
 export type { Arc, Condition, ConditionCard, ConditionInput, ConditionRank, Cover, CoverCard, CoverInput, LiarSkill, PhaseCard, PhaseMove, Quest, QuestEnd, QuestKind, QuestNote, QuestOffer, QuestsNow, Seen, Telling } from "./rules.ts";
 
 export interface SceneInput {
@@ -464,6 +464,12 @@ export interface PlayState {
   changes: number;
   /** Where the two heads stand in this story. */
   heads: HeadsNow;
+  /**
+   * Every reply on this screen in which a head's doing was shown, and the words that
+   * showed it, so that a screen can tell which part of the story a head caused. Never
+   * anything sealed, and never words that are not in the reply as it now reads.
+   */
+  marks: HeadMark[];
 }
 
 /** The Quests page of one story. */

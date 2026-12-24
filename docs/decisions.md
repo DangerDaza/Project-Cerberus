@@ -1281,6 +1281,43 @@ settings `CERBERUS_HOST` and `CERBERUS_ALLOWED_HOSTS` can still put the door
 that asks for no password on a network, which nobody should do now that
 there is a door that asks.
 
+## Step 7: the new front end
+
+**C91. The story text knows which part of it a head caused.** 2026-12-24.
+The owner decided what colour is for in the new look: every screen is black,
+white and grey until Evil or Chaos changes the story, and colour means a head
+acted. Whatever the screens come to look like, the story text then has to
+know which of its words a head caused. That part is built first, and no
+screen uses it yet. When a reply shows what a head brought in, its reader
+keeps the words that showed it (C60). The play state now carries those as
+`marks`: the reply, the head, and the words. The server sends words, not
+positions, because the screen cuts a reply into narration and speech (C6) and
+a position would tie the server to how a screen cuts it. A mark is sent only
+for a reply that still holds its words, and it is read from the open record
+only, so nothing sealed can ever cause one (C65). On the screen's side,
+`src/shared/quote.ts` finds the words by the very rules the notes use to
+check a quote (the check moved there, so there is one rule and not two), and
+`src/shared/marks.ts` turns them into stretches of each block: widened to
+whole sentences, because a reader often quotes half a sentence and half a
+sentence set apart reads as a fault; followed from one paragraph into the
+next; never taking in a speaker's name; never cutting a pair of emphasis
+marks in two. Words that cannot be found set nothing apart, and are counted.
+
+**C92. What the tests of it have and have not shown.** 2026-12-24.
+24 unit tests cover it, three of them by playing a story with the stand-in:
+a head's doing shown, its reply written again, changed by hand and undone,
+and a record whose words are in no reply. Six of its rules
+were each broken on purpose and every break failed a test. The blind replay
+(C66) now also prints how many of the things the story showed a screen could
+find again; in the dry run that is 1 of 1. With a real AI the number is not
+known yet. Known edges: a quote that its reader runs across two paragraphs
+without the speaker's name between them is not found, and nothing is set
+apart for it; where the same words are in a reply twice, the first place is
+taken; "I." ends no sentence, so a stretch can run one sentence long; text
+with capital Greek letters that end a word, or Korean written in separate
+parts, is not searched at all; and a mark exists only once the reply has
+been read, so it arrives a moment after the reply does.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from
