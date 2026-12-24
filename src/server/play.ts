@@ -44,6 +44,9 @@ import { addRumour, heardLines, listRumours, recordHeardOffers, removeRumour, un
 import { heardBy, insightLines, readPerson } from "./rules/insight.ts";
 import { addQuest, answerOffer, changeQuest, closeQuest, dropQuest, listQuests, questsNow, reopenQuest, waitingProof } from "./rules/quests.ts";
 import type { CoverInput, HeardLine, InsightRead, PhaseCard, Quest, RumourInput } from "../shared/rules.ts";
+import type { ChangesView, WorldMoves } from "../shared/world.ts";
+import { addByHand, answerChange, changeByHand, changesView, factsReaching, linked, listHappenings, newsFor, raiseAsks, recordNewsGiven, removeHappening, storyArea, waitingChanges } from "./rules/happenings.ts";
+import { addPlot, advancePlots, changePlot, listPlots, removePlot } from "./rules/plots.ts";
 
 export { UserError };
 
@@ -235,6 +238,7 @@ export class Play {
       arcs: listArcs(world, world.rules.open).map(toArc),
       covers: listCovers(world.rules.open, { includeOut: true }).map(toCover),
       quests: questsNow(world, storyId),
+      changes: waitingChanges(world, storyId),
       heads: headsNow(world, storyId, this.app.getTuning(), { evil: this.app.getHead("evil").enabled, chaos: this.app.getHead("chaos").enabled }, this.notes.headThinking(world, storyId)),
     };
   }
@@ -313,7 +317,7 @@ export class Play {
       /** Build it as the screen may see it: nothing sealed decides anything. */
       forScreen?: boolean;
     },
-  ): { prompt: Prompt; saved: SavedPrompt; offered: number[]; heardOffered: HeardOffer[]; happensId: number | null } {
+  ): { prompt: Prompt; saved: SavedPrompt; offered: number[]; heardOffered: HeardOffer[]; happensId: number | null; newsOffered: number[] } {
     const story = this.requireStory(world, storyId);
     const scenes = world.listScenes(storyId);
     const scene = scenes.at(-1)!;
@@ -367,8 +371,14 @@ export class Play {
     // A debt, a promise or a goal that the story has shown over, and that
     // nobody has ruled on yet, is handed over with the line that showed it.
     const maybeOver = waitingProof(world, storyId);
+    // What another story showed reaches this one through someone who was
+    // there, with two exceptions: a big change nobody has let through yet
+    // stays out, and so does everything when the stories of this world have
+    // been cut apart to compare.
+    const allFacts = world.memory.listFacts();
+    const sealedStories = world.sealedStoryIds();
     const memory: MemoryLine[] = recall({
-      facts: world.memory.listFacts(),
+      facts: factsReaching(world, storyId, allFacts),
       storyId,
       presentIds,
       place: scene.place,
@@ -383,6 +393,7 @@ export class Play {
       knownBy: presentIds.filter((id) => fact.knowerIds.includes(id)).map((id) => nameOf.get(id) ?? "").filter(Boolean),
       presentCount: presentIds.length,
       fromStory: fact.source && fact.source.storyId !== storyId ? fact.source.storyTitle : "",
+      hidden: fact.source !== null && fact.source.storyId !== storyId && sealedStories.has(fact.source.storyId),
       saidBy: fact.saidById === null ? "" : (people.find((p) => p.id === fact.saidById)?.name ?? ""),
       shownSince: maybeOver.get(fact.id) ?? "",
     }));
@@ -424,6 +435,8 @@ export class Play {
     // One thing a head has chosen to happen now. Nothing sealed is in it.
     const replyTurnId = world.getMessage(opts.beforeMessageId)?.turn_id ?? null;
     const happens = replyTurnId === null ? null : happensFor(world, storyId, replyTurnId, this.app.getTuning());
+    // What has changed in the world outside this story and has reached this scene.
+    const news = newsFor(world, storyId, replyTurnId, { facts: allFacts, recentText: [newest, opts.note].join("\n"), forScreen: opts.forScreen });
 
     const prompt = buildPrompt({
       world: world.getWorldInput(),
@@ -448,6 +461,7 @@ export class Play {
       insight,
       conditions,
       happens: happens?.text ?? "",
+      news,
     });
     const lastTurnParts = prompt.messages.at(-1)?.parts ?? [];
     const saved: SavedPrompt = {
@@ -457,7 +471,14 @@ export class Play {
         .filter((p) => FOR_THIS_REPLY.includes(p.label))
         .flatMap((p) => (p.shown === undefined ? [p] : p.shown === "" ? [] : [{ label: p.label, text: p.shown }])),
     };
-    return { prompt, saved, offered: opts.forScreen ? [] : here.offered, heardOffered: opts.forScreen ? [] : heard.offered, happensId: opts.forScreen ? null : (happens?.eventId ?? null) };
+    return {
+      prompt,
+      saved,
+      offered: opts.forScreen ? [] : here.offered,
+      heardOffered: opts.forScreen ? [] : heard.offered,
+      happensId: opts.forScreen ? null : (happens?.eventId ?? null),
+      newsOffered: opts.forScreen ? [] : news.offered,
+    };
   }
 
   // ---- writing a reply -------------------------------------------------------
@@ -468,7 +489,10 @@ export class Play {
     const job = this.app.getNarrator();
     const row = job.connectionId === null ? undefined : this.app.getConnection(job.connectionId);
     const action = turn.kind === "send" && this.turnHasPlayerText(world, turn.id) ? "send" : turn.kind === "opening" ? "opening" : "continue";
-    const { prompt, saved, offered, heardOffered, happensId } = this.buildFor(world, storyId, {
+    // The part of the world this story is in moves as story time passes, not
+    // only when a scene ends: a plot's step that has come due close by happens now.
+    if (linked(world)) advancePlots(world, world.currentScene(storyId)?.storyTime ?? "", { area: storyArea(world, storyId, world.listPlaces()) });
+    const { prompt, saved, offered, heardOffered, happensId, newsOffered } = this.buildFor(world, storyId, {
       beforeMessageId: message.id,
       action,
       note: turn.note,
@@ -479,6 +503,8 @@ export class Play {
     recordHeardOffers(world.rules.all, turn.id, heardOffered);
     // What a head had the narrator bring in is written down too, so its reader can check that it was.
     if (happensId !== null) recordGiven(world.rules.open, storyId, turn.id, happensId);
+    // And so is the news it was handed, so its reader can say whether the reply told it.
+    recordNewsGiven(world, storyId, turn.id, newsOffered);
     const model = row ? resolveModel(row, job.model) : "";
     const variant = world.addVariant({
       messageId: message.id,
@@ -910,7 +936,63 @@ export class Play {
       const data: SceneEventData = { sceneId: next.id, prevSceneId: current.id, presentAtStart: ids, start: startOf(next) };
       world.addMessage({ storyId, sceneId: next.id, turnId: null, role: "event", kind: "scene", data });
     });
+    // The wider world moves when a scene ends: every plot catches up with the
+    // story's clock, and a big change that would reach this story becomes a question.
+    if (linked(world)) {
+      advancePlots(world, world.currentScene(storyId)?.storyTime ?? "");
+      raiseAsks(world, storyId);
+    }
     this.notes.afterSceneEnd(world, storyId, current.id);
+    this.sceneEnded?.(world, storyId);
+  }
+
+  /** Called when a scene of any story has ended. The second story listens here, to keep pace. */
+  sceneEnded: ((world: WorldDb, storyId: number) => void) | null = null;
+
+  // ---- the world beyond the scene ------------------------------------------------------
+
+  /** The dated list of what has happened and the plots, as a screen may see them. */
+  moves(world: WorldDb): Omit<WorldMoves, "second"> {
+    return { happenings: listHappenings(world, world.rules.open), plots: listPlots(world) };
+  }
+
+  addHappening(world: WorldDb, input: Record<string, unknown>): number {
+    return addByHand(world, input);
+  }
+
+  changeHappening(world: WorldDb, id: number, input: Record<string, unknown>): void {
+    changeByHand(world, id, input);
+  }
+
+  removeHappening(world: WorldDb, id: number): void {
+    removeHappening(world, id);
+  }
+
+  addPlot(world: WorldDb, input: Record<string, unknown>): number {
+    return addPlot(world, input);
+  }
+
+  changePlot(world: WorldDb, id: number, input: Record<string, unknown>): void {
+    changePlot(world, id, input);
+  }
+
+  removePlot(world: WorldDb, id: number): void {
+    removePlot(world, id);
+  }
+
+  /** The big changes that wait for an answer in this story, those answered, and what else has moved. */
+  changes(world: WorldDb, storyId: number): ChangesView {
+    this.requireStory(world, storyId);
+    return changesView(world, storyId);
+  }
+
+  answerChange(world: WorldDb, storyId: number, askId: number, choice: unknown, text: unknown): void {
+    this.requireStory(world, storyId);
+    answerChange(world, storyId, askId, choice, text);
+    // A plot whose step was let through may have more that is already due.
+    advancePlots(world, world.currentScene(storyId)?.storyTime ?? "");
+    raiseAsks(world, storyId);
+    this.tell(world, storyId, { type: "notes" });
   }
 
   /** Take the latest reply's notes again, and write any scene account that is missing. */

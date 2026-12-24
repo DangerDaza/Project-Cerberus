@@ -259,6 +259,17 @@ const MIGRATIONS: Migration[] = [
       ALTER TABLE facts ADD COLUMN quest_of INTEGER REFERENCES facts(id);
     `,
   },
+  {
+    // Step 5: the world moves. A place says which part of the world it is in,
+    // so the app can tell what is close by. A story can be sealed: it is
+    // played by the app, and nobody may read it until it is opened. What has
+    // happened, plots and big changes are entries in the rules store. See
+    // happenings.ts, plots.ts and second.ts.
+    up: `
+      ALTER TABLE places ADD COLUMN area TEXT NOT NULL DEFAULT '';
+      ALTER TABLE stories ADD COLUMN sealed INTEGER NOT NULL DEFAULT 0;
+    `,
+  },
 ];
 
 /** The upgrades a world file goes through, in order. Tests use it to build the file an older Cerberus wrote. */
@@ -297,6 +308,8 @@ export interface StoryRow {
   opening: string;
   created_at: string;
   last_played_at: string | null;
+  /** 1 while the app plays this story and nobody may read it. */
+  sealed: number;
 }
 
 export interface TurnRow {
@@ -483,33 +496,38 @@ export class WorldDb {
   }
 
   listPlaces(): Place[] {
-    return this.db.all<Place>("SELECT id, name, description FROM places ORDER BY id");
+    return this.db.all<Place>("SELECT id, name, description, area FROM places ORDER BY id");
   }
 
   createPlace(p: PlaceInput): Place {
     const { lastId } = this.db.run(
-      "INSERT INTO places (name, description, created_at) VALUES (?, ?, ?)",
+      "INSERT INTO places (name, description, area, created_at) VALUES (?, ?, ?, ?)",
       p.name.trim(),
       p.description.trim(),
+      (p.area ?? "").trim(),
       now(),
     );
-    return this.db.get<Place>("SELECT id, name, description FROM places WHERE id = ?", lastId)!;
+    return this.db.get<Place>("SELECT id, name, description, area FROM places WHERE id = ?", lastId)!;
   }
 
   updatePlace(id: number, p: PlaceInput): Place | undefined {
-    this.db.run("UPDATE places SET name = ?, description = ? WHERE id = ?", p.name.trim(), p.description.trim(), id);
-    return this.db.get<Place>("SELECT id, name, description FROM places WHERE id = ?", id);
+    this.db.run("UPDATE places SET name = ?, description = ?, area = ? WHERE id = ?", p.name.trim(), p.description.trim(), (p.area ?? "").trim(), id);
+    return this.db.get<Place>("SELECT id, name, description, area FROM places WHERE id = ?", id);
   }
 
   // stories and scenes
 
-  listStories(): StorySummary[] {
+  /**
+   * The stories of this world. A sealed story is left out unless it is asked
+   * for: nothing that reaches a screen may list it.
+   */
+  listStories(opts: { sealed?: "hide" | "all" } = {}): StorySummary[] {
     return this.db
       .all<StoryRow & { scene_count: number; reply_count: number }>(
         `SELECT s.*,
            (SELECT COUNT(*) FROM scenes WHERE story_id = s.id AND status != 'undone') AS scene_count,
            (SELECT COUNT(*) FROM messages WHERE story_id = s.id AND role = 'narrator' AND undone_at IS NULL) AS reply_count
-         FROM stories s ORDER BY COALESCE(s.last_played_at, s.created_at) DESC`,
+         FROM stories s ${opts.sealed === "all" ? "" : "WHERE s.sealed = 0"} ORDER BY COALESCE(s.last_played_at, s.created_at) DESC`,
       )
       .map((r) => ({
         id: r.id,
@@ -535,6 +553,16 @@ export class WorldDb {
       now(),
     );
     return this.getStory(lastId)!;
+  }
+
+  /** Seal a story, or open it again. A sealed story is played by the app and listed nowhere. */
+  setStorySealed(id: number, sealed: boolean): void {
+    this.db.run("UPDATE stories SET sealed = ? WHERE id = ?", sealed ? 1 : 0, id);
+  }
+
+  /** The ids of the stories nobody may read yet. */
+  sealedStoryIds(): Set<number> {
+    return new Set(this.db.all<{ id: number }>("SELECT id FROM stories WHERE sealed = 1").map((r) => r.id));
   }
 
   touchStory(id: number): void {

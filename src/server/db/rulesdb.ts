@@ -221,6 +221,24 @@ export class Ledger {
     this.db.run("UPDATE entries SET body = ? WHERE id = ?", row.sealed === 1 ? this.scrambler().scramble(json) : json, id);
   }
 
+  /**
+   * Open a sealed entry for good: its body is written back in plain text and
+   * every screen may see it from now on. Only the door that sees sealed
+   * entries can do it. There is no way back.
+   */
+  unseal(id: number): void {
+    if (!this.seesSealed) throw new Error("A sealed entry cannot be opened through the open door.");
+    const row = this.select(["e.id = ?"], [id], true)[0];
+    if (!row || row.sealed !== 1) return;
+    this.db.run("UPDATE entries SET sealed = 0, body = ? WHERE id = ?", this.scrambler().unscramble(row.body), id);
+  }
+
+  /** Every sealed entry of one story, whatever its kind. For opening a story that was sealed. */
+  sealedOfStory(storyId: number): number[] {
+    if (!this.seesSealed) return [];
+    return this.db.all<{ id: number }>("SELECT id FROM entries WHERE sealed = 1 AND story_id = ? AND removed_at IS NULL", storyId).map((r) => r.id);
+  }
+
   /** Take an entry away for good, as if it had never been made. Returns whether it was there. */
   remove(id: number): boolean {
     if (!this.select(["e.id = ?"], [id], true)[0]) return false;

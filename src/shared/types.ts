@@ -111,9 +111,15 @@ export interface Place {
   id: number;
   name: string;
   description: string;
+  /**
+   * The part of the world it is in: a town, a district, a country. Places
+   * that share one are close to each other. Empty counts as one part of its own,
+   * so a world that never uses this is a single neighbourhood.
+   */
+  area: string;
 }
 
-export type PlaceInput = Omit<Place, "id">;
+export type PlaceInput = Omit<Place, "id" | "area"> & { area?: string };
 
 export interface StorySummary {
   id: number;
@@ -437,6 +443,8 @@ export interface PlayState {
   covers: Cover[];
   /** How many quests are open in this story, and which ones the story has shown over and is asking about. */
   quests: QuestsNow;
+  /** How many big changes in the world are waiting for your answer before they reach this story. */
+  changes: number;
   /** Where the two heads stand in this story. */
   heads: HeadsNow;
 }

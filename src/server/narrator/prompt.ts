@@ -67,6 +67,8 @@ export interface PromptInput {
   conditions?: { text: string; shown: string };
   /** One thing a head has chosen to happen in this reply, with the true thing it rests on. */
   happens?: string;
+  /** What has changed in the world outside this story and has reached this scene. */
+  news?: { text: string; shown: string };
 }
 
 /** One line from memory, as the narrator is told it. */
@@ -80,6 +82,11 @@ export interface MemoryLine {
   presentCount: number;
   /** Set when it comes from another story in the same world. */
   fromStory: string;
+  /**
+   * True when that other story is sealed: nobody may read it yet. The narrator
+   * is still told the line, without the story's name, and no screen is shown it.
+   */
+  hidden?: boolean;
   /** The name of the person whose word it rests on, if the story only showed them saying it. */
   saidBy?: string;
   /**
@@ -90,7 +97,7 @@ export interface MemoryLine {
 }
 
 /** Parts that are written for one reply and never saved into the story. */
-export const FOR_THIS_REPLY = ["Continue", "From memory", "Right now", "What they say", "What is here", "What is going round", "Insight", "Conditions", "What happens", "For this reply only"];
+export const FOR_THIS_REPLY = ["Continue", "From memory", "Right now", "What they say", "What is here", "What is going round", "What has changed", "Insight", "Conditions", "What happens", "For this reply only"];
 
 const LENGTHS: Record<ReplyLength, string> = {
   short: "Keep this reply short: one or two brief paragraphs, under about 90 words.",
@@ -250,18 +257,23 @@ function accountPart(scene: Scene, data: SceneEventData | null, account: string,
 function memoryPart(input: PromptInput): PromptPart | null {
   const lines = input.memory ?? [];
   if (lines.length === 0) return null;
-  const out = lines.map((m) => {
+  const render = (m: MemoryLine): string => {
     const bits: string[] = [];
     if (m.since.trim()) bits.push(`Since ${formatStoryTime(m.since)}.`);
-    if (m.fromStory.trim()) bits.push(`From another story in this world, "${m.fromStory.trim()}".`);
+    if (m.hidden) bits.push("From another story in this world.");
+    else if (m.fromStory.trim()) bits.push(`From another story in this world, "${m.fromStory.trim()}".`);
     if (m.saidBy?.trim()) bits.push(`${m.saidBy.trim()}'s word, not something the story has shown.`);
     if (m.knownBy.length === 0) bits.push("Nobody here knows this.");
     else if (m.knownBy.length >= m.presentCount) bits.push("Everyone here knows this.");
     else bits.push(`Here, only ${m.knownBy.join(" and ")} ${m.knownBy.length === 1 ? "knows" : "know"} this.`);
     if (m.shownSince?.trim()) bits.push(`Since then the story has shown: "${m.shownSince.trim().replace(/"/g, "'")}" Go by that.`);
     return `- ${m.text.trim()} (${bits.join(" ")})`;
-  });
-  return { label: "From memory", text: `<memory>\n${out.join("\n")}\n</memory>` };
+  };
+  const block = (ls: MemoryLine[]): string => (ls.length === 0 ? "" : `<memory>\n${ls.map(render).join("\n")}\n</memory>`);
+  const part: PromptPart = { label: "From memory", text: block(lines) };
+  // A line from a story nobody may read yet is sent and never shown.
+  if (lines.some((m) => m.hidden)) part.shown = block(lines.filter((m) => !m.hidden));
+  return part;
 }
 
 function directorPart(input: PromptInput): PromptPart {
@@ -348,6 +360,12 @@ export function buildPrompt(input: PromptInput): Prompt {
   if (heard?.text) {
     const part: PromptPart = { label: "What is going round", text: heard.text };
     if (heard.shown !== heard.text) part.shown = heard.shown;
+    push("user", part);
+  }
+  const news = input.news;
+  if (news?.text) {
+    const part: PromptPart = { label: "What has changed", text: news.text };
+    if (news.shown !== news.text) part.shown = news.shown;
     push("user", part);
   }
   const insight = input.insight;

@@ -225,7 +225,7 @@ export function setKnife(world: WorldDb, personId: number, raw: KnifeInput): { k
     }));
     const arc = setArc(world, personId, phases, { byHand: false });
     const from: Record<string, number> = {};
-    for (const s of world.listStories()) from[String(s.id)] = world.currentScene(s.id)?.seq ?? 1;
+    for (const s of world.listStories({ sealed: "all" })) from[String(s.id)] = world.currentScene(s.id)?.seq ?? 1;
     const body: KnifeBody = { nature: input.nature, coverId: cover.id, arcId: arc?.id ?? null, crackAt: input.crackAt, steps: input.steps, gap: input.gap, from };
     const knifeId = all.add({ kind: KNIFE, personId, sealed: true, body });
     return { knifeId, phases: arc !== null };

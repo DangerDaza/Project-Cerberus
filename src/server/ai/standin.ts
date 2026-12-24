@@ -112,6 +112,11 @@ export function standinReply(req: AiRequest, salt = 0): string {
   const happens = /<happens>\nThis happens in this reply: (.+)\n/.exec(last)?.[1]?.trim();
   if (happens && !last.includes("Nothing may happen now.")) parts.push(happens);
   else parts.push("Nothing else happens, because nobody is here to imagine it.");
+  // News from elsewhere is passed on word for word, a paragraph a line, unless
+  // the player's line says "No news may come now."
+  if (!last.includes("No news may come now.")) {
+    for (const m of last.matchAll(/^- New, [^:]+: (.+?) \(Where: /gm)) parts.push(`Word reaches you: ${m[1] ?? ""}`);
+  }
   return parts.join("\n\n");
 }
 
@@ -153,6 +158,10 @@ export function standinNotes(req: AiRequest): string {
   const people = section("People in this world")
     .split("\n")
     .map((l) => l.replace(/^- /, "").replace(/ \(the player's character\)$/, "").trim())
+    .filter(Boolean);
+  const places = section("Places")
+    .split("\n")
+    .map((l) => l.replace(/^- /, "").trim())
     .filter(Boolean);
   const openOnes = [...section("Open debts, promises and goals").matchAll(/^\[(\d+)\] \((debt|promise|goal)\) (.+)$/gm)].map((m) => ({
     number: Number(m[1]),
@@ -297,6 +306,28 @@ export function standinNotes(req: AiRequest): string {
       if (last) last.asked_as = (askedAs[1] ?? "").split(",").map((w) => w.trim());
       continue;
     }
+    // "For all to see: X." is something anyone could come to know of, and
+    // "Seen only by those here: X." something only those present could.
+    // "News for the whole world: X." travels everywhere. Each can go on
+    // ", and it is a big change" before the colon.
+    const spread = /^(For all to see|Seen only by those here|News for the whole world)(, and it is a big change)?: (.+)$/i.exec(sentence);
+    if (spread) {
+      const what = spread[3] ?? "";
+      notes.push({
+        text: what,
+        about: [...people.filter((name) => mentions(what, name)), ...places.filter((name) => what.toLowerCase().includes(name.toLowerCase()))],
+        knows: "present",
+        since: "",
+        said_by: "",
+        open: "",
+        carries: 0,
+        happened: /^seen only/i.test(spread[1] ?? "") ? "witnessed" : "open",
+        big: spread[2] !== undefined,
+        wide: /^news for/i.test(spread[1] ?? ""),
+        quote,
+      });
+      continue;
+    }
     // "NAME says that X." and "NAME tells WHO that X." rest on NAME's word.
     const claimed = /^(.+?) (?:says|tells .+?) that .+$/i.exec(sentence);
     const about = people.filter((name) => mentions(sentence, name));
@@ -329,8 +360,12 @@ export function standinNotes(req: AiRequest): string {
   // Whether the narrator brought in what it was asked to: only if its words are there.
   const askedFor = section("What the storyteller was asked to bring in").trim();
   const brought = askedFor ? { shown: flatten(told).includes(flatten(askedFor)), quote: askedFor.split(/\s+/).slice(0, 12).join(" ") } : undefined;
+  // News from elsewhere has arrived when the narrator's text has its words.
+  const arrived = [...section("News the storyteller was given").matchAll(/^\((\d+)\) (.+?) \(Where: /gm)]
+    .map((m) => ({ number: Number(m[1]), quote: m[2] ?? "" }))
+    .filter((n) => flatten(told).includes(flatten(n.quote)));
   // Wrapped the way a chatty model might, to keep the reader honest.
-  return `Here are the notes.\n\n\`\`\`json\n${JSON.stringify({ tension, brought, notes, ended, settled, learned, over: conditionsOver, body: bodies, moved, said, found: foundThings, doubt: doubts, heard }, null, 1)}\n\`\`\``;
+  return `Here are the notes.\n\n\`\`\`json\n${JSON.stringify({ tension, brought, notes, arrived, ended, settled, learned, over: conditionsOver, body: bodies, moved, said, found: foundThings, doubt: doubts, heard }, null, 1)}\n\`\`\``;
 }
 
 /**

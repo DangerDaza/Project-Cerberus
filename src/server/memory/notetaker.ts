@@ -10,7 +10,7 @@ import type { Fact } from "../../shared/types.ts";
 import type { Prompt } from "../ai/types.ts";
 import { isQuestKind, nameWords, questKindFromWords, sameMatter, type OpenQuest } from "../rules/quests.ts";
 import { BEATS, type Beat, type QuestEnd, type QuestKind } from "../../shared/rules.ts";
-import { cleanFoundBy, containsQuote, flatten } from "./words.ts";
+import { cleanFoundBy, containsQuote, flatten, words } from "./words.ts";
 
 export const NOTE_RULES_LABEL = "The note-taker's rules";
 export const ACCOUNT_RULES_LABEL = "The scene account rules";
@@ -65,6 +65,19 @@ You may be given a list of the debts, promises and goals that are still open, ea
 - If the passage shows one finished, report it under "settled": its number, the quote that shows it, "how", and a few words of reason. "how" is "done" when the debt was paid or returned in full, the promise was kept, or the goal was reached. "how" is "failed" when the passage shows it will not happen: the promise was broken, the debt was refused or written off, the goal was given up or can no longer be reached. Be strict. It must happen in the passage. Paying part, meaning to, being reminded or running late is not finishing. Then write what is now true as a plain note, if there is something to say.
 - Never list one of them under "ended". Nothing is closed by your report: someone is asked first.
 
+# What the rest of the world could come to know
+
+Some notes are about something that took place in this passage and changes the world outside this scene: someone died, was badly hurt, was taken away or left for good; someone changed where they live or work; a place was damaged, destroyed, closed, opened or changed hands; something was stolen, lost or found; people began or ended something that others will run into. Such a note says how far it could travel, in "happened":
+- "open": it took place where people who are not in this scene could see or hear it, or it leaves something that anyone who comes by afterwards would see or be told. A shop that has moved, a boat that has sunk at its mooring, a body found in the street.
+- "witnessed": only the people who were there could know of it. Something taken while nobody else was looking, something done behind a closed door.
+Every other note has "happened": "". Talk, feelings, plans and promises are never "happened". Neither is anything that rests on one person's word: when "said_by" is filled in, "happened" stays "".
+
+Such a note also says "big": true only when it is a death, a place destroyed or closed for good, open fighting between groups, or someone losing their office, their home or their freedom. And "wide": true only when people far away would hear of it as news: a war, a ruler, a disaster. Both are false for anything else.
+
+# News the storyteller was given
+
+You may be given a list of things that happened elsewhere, each with a number, which the storyteller was asked to let the player's character find out in this passage. For each one that the storyteller's own text tells or shows, report it under "arrived": its number and the quote that tells it. It counts only if what changed is told or shown. The place or the person being mentioned is not enough. You may still write what was learned as an ordinary note, with "happened": "": it happened elsewhere and earlier, not in this passage.
+
 # Ending something on record
 
 If the passage shows that a line on record is no longer true, end it: give its number, the quote that shows it, and a few words of reason. Then, if there is a new state, write it as a new note. A line about where something is, who has it, what is owed or what state a thing is in ends as soon as the passage shows that it changed, even if the line has a day written into it and was true on that day. Never end a line only because it was not mentioned.
@@ -100,7 +113,7 @@ You may be given one thing the storyteller was asked to make happen in this pass
 # Your answer
 
 One JSON object and nothing else, in this shape. Leave a list empty, or leave it out, when there is nothing for it. "tension" is always given. "brought" is given only when you were told what the storyteller was asked to bring in.
-{"tension":{"score":2,"beat":"quiet","quote":"..."},"brought":{"shown":true,"quote":"..."},"notes":[{"text":"...","about":["..."],"knows":"present","since":"","said_by":"","open":"","carries":0,"asked_as":["..."],"quote":"..."}],"ended":[{"number":12,"quote":"...","reason":"..."}],"settled":[{"number":9,"quote":"...","how":"done","reason":"..."}],"learned":[{"number":7,"who":["..."],"quote":"..."}],"over":[{"number":2,"quote":"...","reason":"..."}],"body":[{"who":"...","name":"Hurt","what":"...","quote":"..."}],"moved":[{"number":5,"quote":"...","reason":"..."}]}`;
+{"tension":{"score":2,"beat":"quiet","quote":"..."},"brought":{"shown":true,"quote":"..."},"notes":[{"text":"...","about":["..."],"knows":"present","since":"","said_by":"","open":"","carries":0,"happened":"","big":false,"wide":false,"asked_as":["..."],"quote":"..."}],"arrived":[{"number":3,"quote":"..."}],"ended":[{"number":12,"quote":"...","reason":"..."}],"settled":[{"number":9,"quote":"...","how":"done","reason":"..."}],"learned":[{"number":7,"who":["..."],"quote":"..."}],"over":[{"number":2,"quote":"...","reason":"..."}],"body":[{"who":"...","name":"Hurt","what":"...","quote":"..."}],"moved":[{"number":5,"quote":"...","reason":"..."}]}`;
 
 /** The rules with the list of beats written in, so the list is kept in one place. */
 export const NOTE_RULES = NOTE_RULES_TEXT.replace("__BEATS__", BEATS.join(", "));
@@ -138,6 +151,8 @@ export interface NotesInput {
   quests?: OpenQuest[];
   /** What the storyteller was asked to make happen in this reply, if anything. */
   asked?: string;
+  /** What has happened elsewhere that the storyteller was asked to let the player's character find out. */
+  news?: { id: number; text: string }[];
 }
 
 /** A condition as the note-taker is shown it. */
@@ -229,6 +244,12 @@ export function peopleSection(input: Pick<NotesInput, "people" | "playerId">): s
   return `# People in this world\n${people || "Nobody yet."}`;
 }
 
+/** What happened elsewhere and was handed to the storyteller for this reply. */
+export function newsSection(input: Pick<NotesInput, "news">): string {
+  const lines = (input.news ?? []).map((n) => `(${n.id}) ${n.text}`).join("\n");
+  return lines ? `# News the storyteller was given\n${lines}` : "";
+}
+
 export function buildNotesPrompt(input: NotesInput): Prompt {
   // What is listed as an open debt, promise or goal is not listed a second time.
   const listed = new Set((input.quests ?? []).filter((q) => !q.waiting).flatMap((q) => q.memberIds));
@@ -243,6 +264,7 @@ export function buildNotesPrompt(input: NotesInput): Prompt {
     conditionsSection(input),
     triggersSection(input),
     input.asked?.trim() ? `# What the storyteller was asked to bring in\n${input.asked.trim()}` : "",
+    newsSection(input),
     passageSection(input),
   ].filter(Boolean);
   return {
@@ -289,6 +311,8 @@ export interface RawNotes {
   tension?: unknown;
   /** Whether the passage showed what the storyteller was asked to bring in. */
   brought?: unknown;
+  /** News from elsewhere that the passage told. */
+  arrived?: unknown[];
   /** Only the keeper is asked for these four. See keeper.ts. */
   said: unknown[];
   found: unknown[];
@@ -308,7 +332,7 @@ export function parseNotes(answer: string): RawNotes | null {
       if (typeof v !== "object" || v === null || Array.isArray(v)) continue;
       const o = v as Record<string, unknown>;
       const list = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
-      return { notes: list(o.notes), ended: list(o.ended), learned: list(o.learned), over: list(o.over), body: list(o.body), moved: list(o.moved), settled: list(o.settled), said: list(o.said), found: list(o.found), doubt: list(o.doubt), heard: list(o.heard), tension: o.tension, brought: o.brought };
+      return { notes: list(o.notes), ended: list(o.ended), learned: list(o.learned), over: list(o.over), body: list(o.body), moved: list(o.moved), settled: list(o.settled), said: list(o.said), found: list(o.found), doubt: list(o.doubt), heard: list(o.heard), arrived: list(o.arrived), tension: o.tension, brought: o.brought };
     } catch {
       // Try the next form.
     }
@@ -330,6 +354,15 @@ export interface CheckedNote {
   quest: QuestKind | "";
   /** The open quest it carries on from, by the id of that quest's first note. */
   questOf: number | null;
+  /**
+   * Set when it took place in the passage and changes the world outside the
+   * scene: whether anyone could come to know of it, or only those who were there.
+   */
+  happened: "open" | "witnessed" | "";
+  /** A death, a destroyed place, a war: something that asks before it reaches another story. */
+  big: boolean;
+  /** News for the whole world. */
+  wide: boolean;
   quote: string;
   messageId: number;
 }
@@ -454,6 +487,37 @@ export function checkBrought(raw: RawNotes, input: Pick<NotesInput, "passage" | 
   return quote && sourceOf(quote, told) !== null ? { shown: true, quote } : { shown: false, quote: "" };
 }
 
+/** Words that make a happening a big change, whatever its reader called it. */
+const BIG_WORDS = /\b(?:died|is dead|was killed|were killed|has been killed|murdered|burned down|burnt down|burned to the ground|burnt to the ground|was destroyed|has been destroyed|razed)\b/i;
+
+/** Whether a note says again what a line of news said: most of the news line's words are in it. */
+function sameNews(news: string, note: string): boolean {
+  const mine = new Set(words(note));
+  const theirs = [...new Set(words(news.replace(/\(Where:.*$/s, "")))];
+  if (theirs.length < 2) return false;
+  return theirs.filter((w) => mine.has(w)).length >= Math.ceil(theirs.length * 0.7);
+}
+
+/**
+ * Which of the news the storyteller was given the passage really told. A
+ * number that was not handed over, or a quote that is not in the storyteller's
+ * own part of the passage, is thrown away.
+ */
+export function checkArrived(raw: RawNotes, input: Pick<NotesInput, "passage" | "news">): { happeningId: number; quote: string }[] {
+  const given = new Set((input.news ?? []).map((n) => n.id));
+  const told = input.passage.filter((p) => p.kind === "narrator");
+  const out: { happeningId: number; quote: string }[] = [];
+  for (const item of raw.arrived ?? []) {
+    const o = (typeof item === "object" && item !== null ? item : {}) as Record<string, unknown>;
+    const number = typeof o.number === "number" ? o.number : Number(str(o.number));
+    const quote = str(o.quote);
+    if (!given.has(number) || out.some((x) => x.happeningId === number)) continue;
+    if (!quote || sourceOf(quote, told) === null) continue;
+    out.push({ happeningId: number, quote });
+  }
+  return out;
+}
+
 /** Decides which of the note-taker's notes are kept. Nothing here trusts the AI. */
 export function checkNotes(raw: RawNotes, input: NotesInput): Checked {
   const byName = new Map(input.people.map((p) => [flatten(p.name), p.id]));
@@ -528,6 +592,14 @@ export function checkNotes(raw: RawNotes, input: NotesInput): Checked {
         : names(knows)
             .map(idOf)
             .filter((id): id is number => id !== undefined);
+    const saidById = idOf(str(o.said_by)) ?? null;
+    // What rests on one person's word never becomes something that happened:
+    // that is how a false story stays talk and the record keeps the truth.
+    // Unfinished business is not an event either, and neither is news of
+    // something that happened elsewhere, which this passage only passed on.
+    const marked = flatten(str(o.happened));
+    const passedOn = (input.news ?? []).some((n) => sameNews(n.text, text));
+    const happened: CheckedNote["happened"] = saidById !== null || quest !== "" || passedOn ? "" : marked === "open" ? "open" : marked === "witnessed" ? "witnessed" : "";
     const note: CheckedNote = {
       text,
       about,
@@ -535,9 +607,13 @@ export function checkNotes(raw: RawNotes, input: NotesInput): Checked {
       knowerIds: [...new Set(knowerIds)],
       since: str(o.since),
       foundBy: cleanFoundBy(names(o.asked_as), `${text} ${about.join(" ")}`),
-      saidById: idOf(str(o.said_by)) ?? null,
+      saidById,
       quest,
       questOf: carries && quest !== "" ? carries.id : null,
+      happened,
+      // The reader says so, and plain words say so too.
+      big: happened !== "" && (o.big === true || BIG_WORDS.test(text)),
+      wide: happened !== "" && o.wide === true,
       quote,
       messageId,
     };

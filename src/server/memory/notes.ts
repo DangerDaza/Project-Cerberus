@@ -19,6 +19,7 @@ import { parseJson, type MessageRow, type TurnRow, type WorldDb } from "../db/wo
 import {
   buildAccountPrompt,
   buildNotesPrompt,
+  checkArrived,
   checkBrought,
   checkNotes,
   checkTension,
@@ -36,6 +37,8 @@ import { listArcs, movePhase, triggersOf } from "../rules/phases.ts";
 import { coverOut, coversToCheck, listCovers, offeredCovers, recordDoubt, recordFound, recordTelling, strainFrom } from "../rules/covers.ts";
 import { anyRumours, buildBendPrompt, offeredRumours, passOn, recordHeard } from "../rules/rumours.ts";
 import { nameWords, offerEnd, openQuests } from "../rules/quests.ts";
+import { isStoryDate } from "../../shared/time.ts";
+import { addHappening, factsReaching, findPlace, newsAsked, recordTold, toldByWords } from "../rules/happenings.ts";
 import { buildHandPrompt, dueStep, knifeArcIds, listKnives, moveMasks, readHand, takeStep, type HandInput, type KnifeState, type KnifeStep } from "../rules/knife.ts";
 
 interface Job {
@@ -202,7 +205,8 @@ export class Notes {
     // What an earlier reading of this reply ended is about to be judged again,
     // so it still stands for this one.
     const endedHere = new Set(world.memory.factsEndedBy(turn.id).map((f) => f.id));
-    const all = world.memory.listFacts().map((f) => (f.ended !== null && endedHere.has(f.id) ? { ...f, ended: null } : f));
+    // What another story holds is on record here only as far as it may reach this story.
+    const all = factsReaching(world, storyId, world.memory.listFacts()).map((f) => (f.ended !== null && endedHere.has(f.id) ? { ...f, ended: null } : f));
     const carried = all.filter((f) => f.source?.turnId === turn.id && (f.edited || f.pinned) && !f.ended);
     // Every debt, promise and goal that is still open is put in front of the
     // reader, whether or not the passage shares a word with it: one that is
@@ -240,6 +244,8 @@ export class Notes {
       quests,
       // What a head had the narrator bring into this reply, so its reader can say whether it was.
       asked: askedOf(world.rules.open, storyId, turn.id)?.idea ?? "",
+      // And the news from elsewhere it was handed, so its reader can say what of it the reply told.
+      news: newsAsked(world, storyId, turn.id),
     };
   }
 
@@ -449,9 +455,11 @@ export class Notes {
     }
     const checked = checkNotes(raw, input);
     const scene = world.getScene(reply.turn.scene_id);
+    const story = world.getStory(storyId);
+    const listed = world.listPlaces();
     world.db.transaction(() => {
       for (const n of checked.notes) {
-        world.memory.addFact({
+        const factId = world.memory.addFact({
           storyId,
           sceneId: reply.turn.scene_id,
           runId,
@@ -468,6 +476,32 @@ export class Notes {
           questOf: n.questOf,
           origin: "notes",
         });
+        // Something that changes the world outside the scene goes on the
+        // world's dated list too, so other stories can come to know of it.
+        // It belongs to this reading of the reply: undo the reply and it is gone.
+        if (n.happened !== "") {
+          const where = n.about.map((name) => findPlace(listed, name)).find((p) => p !== undefined)?.name ?? scene?.place ?? "";
+          addHappening(world, {
+            what: n.text,
+            who: n.aboutIds.map((id) => input.people.find((p) => p.id === id)?.name ?? "").filter(Boolean).join(", "),
+            whoIds: n.aboutIds,
+            where,
+            when: isStoryDate(n.since) ? n.since : (scene?.storyTime ?? ""),
+            size: n.big ? "big" : "small",
+            seen: n.happened,
+            wide: n.wide,
+            cause: n.quote,
+            from: "story",
+            // A big change is true in its own story at once. Other stories are asked first.
+            state: n.big ? "waiting" : "true",
+            witnessIds: n.knowerIds,
+            sealed: story?.sealed === 1,
+            storyId,
+            runId,
+            factId,
+            messageId: n.messageId,
+          });
+        }
       }
       for (const e of checked.endings) {
         world.memory.endFact({
@@ -531,6 +565,15 @@ export class Notes {
       const asked = askedOf(world.rules.open, storyId, reply.turn.id);
       const brought = asked ? checkBrought(raw, input) : null;
       if (asked && brought) recordResult(world.rules.open, { storyId, turnId: reply.turn.id, runId, eventId: asked.eventId, ...brought });
+      // Which of the news from elsewhere the reply told. Its reader says so with a
+      // quote; plain words say so too, in case the reader missed one.
+      const arrived = checkArrived(raw, input);
+      const narrated = input.passage.filter((p) => p.kind === "narrator").map((p) => p.text).join("\n");
+      for (const n of input.news ?? []) {
+        const said = arrived.find((a) => a.happeningId === n.id);
+        if (said) recordTold(world, { storyId, turnId: reply.turn.id, runId, happeningId: n.id, quote: said.quote });
+        else if (toldByWords({ what: n.text.replace(/\(Where:.*$/s, ""), who: "", where: "" }, narrated)) recordTold(world, { storyId, turnId: reply.turn.id, runId, happeningId: n.id, quote: "" });
+      }
       world.memory.finishRun(runId, { status: "done", usage: answer.usage, costUsd, rejected: checked.rejected });
     });
     return { turn: reply.turn, keeper };

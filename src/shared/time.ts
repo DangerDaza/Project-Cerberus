@@ -57,3 +57,32 @@ export function isLater(a: string, b: string): boolean {
   const n = Math.min(a.trim().length, b.trim().length);
   return a.trim().slice(0, n) > b.trim().slice(0, n);
 }
+
+/** Whether the text is a story date this app can count with. */
+export function isStoryDate(storyTime: string): boolean {
+  return parse(storyTime) !== null;
+}
+
+/**
+ * Story time `hours` later, as "YYYY-MM-DDTHH:MM". Empty when the text is
+ * words and not a date, because nothing can be counted from words.
+ * A date with no time of day counts from its midnight.
+ */
+export function addHours(storyTime: string, hours: number): string {
+  const p = parse(storyTime);
+  if (!p) return "";
+  // Counted in UTC so no clock change in the real world moves a story's day.
+  const at = new Date(Date.UTC(p.year, p.month - 1, p.day, p.hour ?? 0, p.minute) + Math.round(hours * 60) * 60_000);
+  const two = (n: number): string => n.toString().padStart(2, "0");
+  return `${at.getUTCFullYear().toString().padStart(4, "0")}-${two(at.getUTCMonth() + 1)}-${two(at.getUTCDate())}T${two(at.getUTCHours())}:${two(at.getUTCMinutes())}`;
+}
+
+export function addDays(storyTime: string, days: number): string {
+  return addHours(storyTime, days * 24);
+}
+
+/** Whether story time `a` is at or after `b`. True when either is words: nothing can be held back by a date that is not one. */
+export function hasCome(a: string, now: string): boolean {
+  if (!parse(a) || !parse(now)) return true;
+  return !isLater(a, now);
+}

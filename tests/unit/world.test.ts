@@ -1,0 +1,464 @@
+// The world beyond the scene: what one story shows can be news in another,
+// and a gate decides what arrives. Would this reach the player's character?
+// If not, the story never hears of it.
+
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { addDays, addHours, hasCome } from "../../src/shared/time.ts";
+import { standinHeard } from "../../src/server/ai/standin.ts";
+import { changesView, listHappenings, samePlace, toldByWords, toldIn, waitingChanges } from "../../src/server/rules/happenings.ts";
+import { addPlot, advancePlots, listPlots } from "../../src/server/rules/plots.ts";
+import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
+
+describe("story dates", () => {
+  it("can be counted with", () => {
+    expect(addHours("2026-03-03T19:40", 6)).toBe("2026-03-04T01:40");
+    expect(addDays("2026-02-27T08:00", 3)).toBe("2026-03-02T08:00");
+    expect(addDays("2026-12-31", 1)).toBe("2027-01-01T00:00");
+    expect(addDays("the morning after", 1)).toBe("");
+  });
+
+  it("never hold anything back when they are words", () => {
+    expect(hasCome("2026-03-04T01:40", "2026-03-03T19:40")).toBe(false);
+    expect(hasCome("2026-03-03T19:40", "2026-03-03T19:40")).toBe(true);
+    expect(hasCome("some time later", "2026-03-03T19:40")).toBe(true);
+  });
+});
+
+describe("telling places and news apart", () => {
+  it("takes a room of a place for the place", () => {
+    expect(samePlace("Hollin's corner shop", "hollin's corner shop, at the till")).toBe(true);
+    expect(samePlace("Hollin's corner shop", "The end of the row")).toBe(false);
+    expect(samePlace("", "The end of the row")).toBe(false);
+  });
+
+  it("does not take a scene at the same place for news of what happened there", () => {
+    const h = { what: "Hollin's corner shop burned down in the night.", who: "", where: "Hollin's corner shop" };
+    expect(toldByWords(h, "You stop at Hollin's corner shop for milk. The till is quiet.")).toBe(false);
+    expect(toldByWords(h, "They say Hollin's corner shop burned down in the night.")).toBe(true);
+  });
+});
+
+describe("what reaches a story", () => {
+  let t: TestApp;
+  let a: number;
+  beforeEach(async () => {
+    t = makeTestApp();
+    t.connect({});
+    standinHeard.length = 0;
+    a = await startStory(t);
+  });
+  afterEach(() => t.cleanup());
+
+  const id = (name: string): number => personId(t.world, name);
+  /** A second story in the same world, played by someone else. */
+  const other = async (scene: { place: string; storyTime: string }, cast: string[] = []): Promise<number> => {
+    const storyId = t.play.createStory(t.world, {
+      title: "The other story",
+      playerId: id("Callum Reyes"),
+      scene: { ...scene, weather: "" },
+      castIds: cast.map(id),
+      opening: "Callum is out and about.",
+    });
+    await t.play.settled(t.world, storyId);
+    return storyId;
+  };
+  const say = async (storyId: number, text: string): Promise<string> => {
+    t.play.send(t.world, storyId, { text, note: "" });
+    await t.play.settled(t.world, storyId);
+    return t.play.getState(t.world, storyId).messages.filter((m) => m.role === "narrator").at(-1)!.text;
+  };
+  const nextScene = async (storyId: number, place: string, storyTime: string, cast: string[] = ["Nine Coins"]): Promise<void> => {
+    t.play.endScene(t.world, storyId, { scene: { place, storyTime, weather: "" }, castIds: cast.map(id) });
+    await t.play.settled(t.world, storyId);
+  };
+  const handed = (): string => standinHeard.filter((h) => h.job === "The narrator's rules").at(-1)!.last;
+  /** Everything the narrator of the first story was ever handed. The other story's narrator is not counted: it is told what its own player typed. */
+  const everHanded = (): string =>
+    standinHeard
+      .filter((h) => h.job === "The narrator's rules" && h.all.includes("Sam Calloway (the player)"))
+      .map((h) => h.last)
+      .join("\n");
+  const shown = (storyId: number): string => {
+    const last = t.play.getState(t.world, storyId).messages.filter((m) => m.role === "narrator").at(-1)!;
+    const view = t.play.promptView(t.world, storyId, last.id, last.variant!.id);
+    return view.messages.flatMap((m) => m.parts.map((p) => p.text)).join("\n");
+  };
+  const setArea = (name: string, area: string): void => {
+    const place = t.world.listPlaces().find((p) => p.name === name)!;
+    t.world.updatePlace(place.id, { ...place, area });
+  };
+  const SHUTS = "Hollin's corner shop now shuts at six.";
+
+  it("hears a small change close by as the talk of the place, a few hours on, and only once", async () => {
+    const b = await other({ place: "The end of the row", storyTime: "2026-03-03T10:00" });
+    await say(b, `For all to see: ${SHUTS}`);
+    expect(listHappenings(t.world, t.world.rules.open)).toMatchObject([{ what: SHUTS, where: "Hollin's corner shop", size: "small", seen: "open", state: "true", from: "story" }]);
+
+    const reply = await say(a, "Sam puts the kettle on.");
+    expect(handed()).toContain(`- New, as the talk of this part of the world: ${SHUTS} (Where: Hollin's corner shop. When: Tuesday 3 March 2026, 10:00 am.)`);
+    expect(reply).toContain(`Word reaches you: ${SHUTS}`);
+    expect(toldIn(t.world, a).map((x) => x.quote)).toEqual([SHUTS]);
+    // The story it happened in is never handed its own news back.
+    await say(b, "Callum kicks a can along the wall.");
+    expect(handed()).not.toContain("<news>");
+
+    // Told once, it is not pushed again, and comes back only when the talk touches it.
+    await say(a, "Sam looks out at the yard.");
+    expect(handed()).not.toContain("<news>");
+    await say(a, "Sam wonders whether Hollin's is still open.");
+    expect(handed()).toContain(`- Known to Sam Calloway already: ${SHUTS}`);
+    expect(handed()).not.toContain("- New,");
+  });
+
+  it("is offered again until the story has told it", async () => {
+    const b = await other({ place: "The end of the row", storyTime: "2026-03-03T10:00" });
+    await say(b, `For all to see: ${SHUTS}`);
+    const first = await say(a, "Sam is busy. No news may come now.");
+    expect(handed()).toContain("- New,");
+    expect(first).not.toContain("Word reaches you");
+    expect(toldIn(t.world, a)).toEqual([]);
+    const second = await say(a, "Sam sits down at last.");
+    expect(second).toContain(`Word reaches you: ${SHUTS}`);
+    expect(toldIn(t.world, a)).toHaveLength(1);
+  });
+
+  it("does not hear it before it could have got there", async () => {
+    const b = await other({ place: "The end of the row", storyTime: "2026-03-03T19:00" });
+    await say(b, `For all to see: ${SHUTS}`);
+    await say(a, "Sam puts the kettle on.");
+    expect(everHanded()).not.toContain(SHUTS);
+    await nextScene(a, "The kitchen at home", "2026-03-04T08:00");
+    await say(a, "Sam comes down for breakfast.");
+    expect(handed()).toContain(`- New, as the talk of this part of the world: ${SHUTS}`);
+  });
+
+  it("is never told what happens later than its own clock", async () => {
+    const b = await other({ place: "The end of the row", storyTime: "2026-04-03T10:00" });
+    await say(b, `For all to see: ${SHUTS}`);
+    await say(a, "Sam asks whether Hollin's corner shop is open.");
+    await nextScene(a, "Hollin's corner shop", "2026-03-20T08:00");
+    await say(a, "Sam buys milk.");
+    expect(everHanded()).not.toContain(SHUTS);
+    expect(changesView(t.world, a).moved).toEqual([]);
+  });
+
+  it("never hears of something far away that touches nobody it knows, until it goes there", async () => {
+    setArea("The end of the row", "Marle");
+    setArea("Number 9, Tallow Row", "Tallow Row");
+    setArea("Hollin's corner shop", "Tallow Row");
+    await nextScene(a, "Number 9, Tallow Row", "2026-03-04T08:00");
+    const b = await other({ place: "The end of the row", storyTime: "2026-03-03T10:00" });
+    const WALL = "The low wall at the turning circle has been knocked flat.";
+    await say(b, `For all to see: ${WALL}`);
+    await say(a, "Sam reads the paper.");
+    await nextScene(a, "Number 9, Tallow Row", "2026-06-01T08:00");
+    await say(a, "Sam reads the paper again.");
+    expect(everHanded()).not.toContain(WALL);
+    // Going there is another matter: it was true all along, and now it is in plain sight.
+    await nextScene(a, "The end of the row", "2026-06-02T08:00");
+    const reply = await say(a, "Sam walks up to the turning circle.");
+    expect(handed()).toContain(`- New, in plain sight here: ${WALL}`);
+    expect(reply).toContain(`Word reaches you: ${WALL}`);
+  });
+
+  it("is sent word of someone it knows, however far away, and it takes days", async () => {
+    setArea("The end of the row", "Marle");
+    setArea("Number 9, Tallow Row", "Tallow Row");
+    await nextScene(a, "Number 9, Tallow Row", "2026-03-04T08:00");
+    const b = await other({ place: "The end of the row", storyTime: "2026-03-04T09:00" });
+    const LEFT = "Nine Coins has taken a room above the chandler's in Marle.";
+    await say(b, `For all to see: ${LEFT}`);
+    await say(a, "Sam reads the paper.");
+    expect(everHanded()).not.toContain(LEFT);
+    await nextScene(a, "Number 9, Tallow Row", "2026-03-07T10:00");
+    await say(a, "Sam reads the post.");
+    expect(handed()).toContain(`- New, as word sent to Sam Calloway, the way it would come in life: ${LEFT}`);
+  });
+
+  it("hears news for the whole world about a week later, wherever it is", async () => {
+    setArea("The end of the row", "Marle");
+    setArea("Number 9, Tallow Row", "Tallow Row");
+    await nextScene(a, "Number 9, Tallow Row", "2026-03-04T08:00");
+    const b = await other({ place: "The end of the row", storyTime: "2026-03-04T09:00" });
+    const FLOOD = "The river at Marle has broken its banks and the lower town is under water.";
+    await say(b, `News for the whole world: ${FLOOD}`);
+    await nextScene(a, "Number 9, Tallow Row", "2026-03-09T10:00");
+    await say(a, "Sam reads the paper.");
+    expect(everHanded()).not.toContain(FLOOD);
+    await nextScene(a, "Number 9, Tallow Row", "2026-03-11T10:00");
+    await say(a, "Sam reads the paper.");
+    expect(handed()).toContain(`- New, as news from far away: ${FLOOD}`);
+  });
+
+  it("can only learn what one person saw from that person", async () => {
+    const b = await other({ place: "Hollin's corner shop", storyTime: "2026-03-03T10:00" });
+    const TOOK = "Callum Reyes took the cash box from under the till.";
+    await say(b, `Seen only by those here: ${TOOK}`);
+    await say(a, "Sam asks about the cash box at the till.");
+    await nextScene(a, "Hollin's corner shop", "2026-03-04T08:00");
+    await say(a, "Sam asks about the cash box at the till.");
+    expect(everHanded()).not.toContain(TOOK);
+    // With the one who did it in the room, memory hands it over, and says who here knows.
+    await nextScene(a, "The end of the row", "2026-03-04T18:00", ["Callum Reyes"]);
+    await say(a, "Sam asks Callum about the cash box at the till.");
+    expect(handed()).not.toContain("<news>");
+    expect(handed()).toMatch(new RegExp(`<memory>[\\s\\S]*${TOOK.replace(/[.]/g, "\\.")} \\(.*Here, only Callum Reyes knows this\\.\\)`));
+  });
+
+  it("keeps what someone only says out of the list of what happened", async () => {
+    const b = await other({ place: "The end of the row", storyTime: "2026-03-03T10:00" }, ["Dawn Reyes"]);
+    await say(b, "Callum Reyes says that Walter Brask was found dead in his yard.");
+    expect(listHappenings(t.world, t.world.rules.all)).toEqual([]);
+    await say(a, "Sam asks after Walter Brask.");
+    expect(everHanded()).not.toContain("<news>");
+  });
+
+  it("forgets it when the reply that showed it is undone", async () => {
+    const b = await other({ place: "The end of the row", storyTime: "2026-03-03T10:00" });
+    await say(b, `For all to see: ${SHUTS}`);
+    t.play.undo(t.world, b);
+    expect(listHappenings(t.world, t.world.rules.open)).toEqual([]);
+    await say(a, "Sam puts the kettle on.");
+    expect(everHanded()).not.toContain(SHUTS);
+  });
+
+  it("hears nothing from another story once the stories are cut apart", async () => {
+    const b = await other({ place: "The end of the row", storyTime: "2026-03-03T10:00" });
+    await say(b, `For all to see: ${SHUTS}`);
+    await say(b, "Seen only by those here: Callum Reyes hid a spare key under the low wall.");
+    t.world.setMeta("stories_linked", "no");
+    await nextScene(a, "The end of the row", "2026-03-04T18:00", ["Callum Reyes"]);
+    await say(a, "Sam asks Callum about the spare key and Hollin's corner shop.");
+    expect(everHanded()).not.toContain(SHUTS);
+    expect(everHanded()).not.toContain("spare key under the low wall");
+  });
+
+  describe("a big change", () => {
+    const BURNED = "Hollin's corner shop burned down in the night.";
+    let b: number;
+    beforeEach(async () => {
+      b = await other({ place: "The end of the row", storyTime: "2026-03-03T10:00" });
+      await say(b, `For all to see, and it is a big change: ${BURNED}`);
+    });
+
+    it("does not arrive by itself: it asks when a scene ends", async () => {
+      await say(a, "Sam walks past Hollin's corner shop.");
+      expect(everHanded()).not.toContain(BURNED);
+      expect(t.play.getState(t.world, a).changes).toBe(0);
+      await nextScene(a, "The kitchen at home", "2026-03-04T08:00");
+      expect(t.play.getState(t.world, a).changes).toBe(1);
+      const [ask] = t.play.changes(t.world, a).waiting;
+      expect(ask).toMatchObject({ what: BURNED, where: "Hollin's corner shop", canChange: false, answer: "" });
+      expect(ask!.cause).toContain('"The other story"');
+      expect(ask!.hears).toContain("talk of the place");
+      expect(ask!.touches).toEqual(expect.arrayContaining(["A quiet night", "The other story"]));
+      // Unanswered, it stays out, and it is not asked twice.
+      await say(a, "Sam walks past Hollin's corner shop.");
+      await nextScene(a, "The kitchen at home", "2026-03-05T08:00");
+      expect(everHanded()).not.toContain(BURNED);
+      expect(waitingChanges(t.world, a)).toBe(1);
+    });
+
+    it("is true for every story once it is let through", async () => {
+      await nextScene(a, "The kitchen at home", "2026-03-04T08:00");
+      const [ask] = t.play.changes(t.world, a).waiting;
+      t.play.answerChange(t.world, a, ask!.id, "let", "");
+      expect(t.play.getState(t.world, a).changes).toBe(0);
+      expect(t.play.changes(t.world, a).answered).toMatchObject([{ answer: "let" }]);
+      const reply = await say(a, "Sam goes out for milk.");
+      expect(reply).toContain(`Word reaches you: ${BURNED}`);
+    });
+
+    it("cannot be rewritten once another story has played it out", async () => {
+      await nextScene(a, "The kitchen at home", "2026-03-04T08:00");
+      const [ask] = t.play.changes(t.world, a).waiting;
+      expect(() => t.play.answerChange(t.world, a, ask!.id, "change", "It was only the awning.")).toThrow(/already shown this happen/);
+    });
+
+    it("stays out for good after Never, even through someone who was there", async () => {
+      await nextScene(a, "The kitchen at home", "2026-03-04T08:00");
+      const [ask] = t.play.changes(t.world, a).waiting;
+      t.play.answerChange(t.world, a, ask!.id, "never", "");
+      await nextScene(a, "Hollin's corner shop", "2026-03-06T08:00", ["Callum Reyes"]);
+      await say(a, "Sam asks Callum what happened to Hollin's corner shop.");
+      expect(everHanded()).not.toContain(BURNED);
+      expect(waitingChanges(t.world, a)).toBe(0);
+    });
+
+    it("comes back after Not now, two scenes on", async () => {
+      await nextScene(a, "The kitchen at home", "2026-03-04T08:00");
+      t.play.answerChange(t.world, a, t.play.changes(t.world, a).waiting[0]!.id, "not_now", "");
+      await nextScene(a, "The kitchen at home", "2026-03-05T08:00");
+      expect(waitingChanges(t.world, a)).toBe(0);
+      await say(a, "Sam walks past Hollin's corner shop.");
+      expect(everHanded()).not.toContain(BURNED);
+      await nextScene(a, "The kitchen at home", "2026-03-06T08:00");
+      expect(waitingChanges(t.world, a)).toBe(1);
+    });
+
+    it("is kept out of memory too while it waits", async () => {
+      await nextScene(a, "The end of the row", "2026-03-04T08:00", ["Callum Reyes"]);
+      await say(a, "Sam asks Callum about Hollin's corner shop.");
+      expect(everHanded()).not.toContain(BURNED);
+      t.play.answerChange(t.world, a, t.play.changes(t.world, a).waiting[0]!.id, "let", "");
+      await say(a, "Sam asks Callum about Hollin's corner shop again.");
+      expect(handed()).toContain(BURNED);
+    });
+  });
+
+  describe("a story nobody may read yet", () => {
+    let b: number;
+    beforeEach(async () => {
+      b = await other({ place: "The end of the row", storyTime: "2026-03-03T10:00" });
+      t.world.setStorySealed(b, true);
+    });
+
+    it("is listed nowhere", () => {
+      expect(t.world.listStories().map((s) => s.id)).toEqual([a]);
+      expect(t.world.listStories({ sealed: "all" }).map((s) => s.id).sort()).toEqual([a, b].sort());
+      expect(t.worlds.summaries().find((w) => w.id === t.world.id)!.storyCount).toBe(1);
+    });
+
+    it("still reaches the story you play, and no screen shows where from", async () => {
+      await say(b, `For all to see: ${SHUTS}`);
+      await say(b, "Seen only by those here: Callum Reyes hid a spare key under the low wall.");
+      expect(t.play.moves(t.world).happenings).toEqual([]);
+      const reply = await say(a, "Sam puts the kettle on.");
+      expect(handed()).toContain(`- New, as the talk of this part of the world: ${SHUTS}`);
+      expect(reply).toContain(`Word reaches you: ${SHUTS}`);
+      expect(shown(a)).not.toContain(SHUTS);
+      expect(t.play.changes(t.world, a).moved).toEqual([]);
+
+      await nextScene(a, "The end of the row", "2026-03-04T18:00", ["Callum Reyes"]);
+      await say(a, "Sam asks Callum about the spare key.");
+      expect(handed()).toContain("spare key under the low wall. (Since Tuesday 3 March 2026, 10:00 am. From another story in this world. Here, only Callum Reyes knows this.)");
+      expect(shown(a)).not.toContain("spare key under the low wall");
+      expect(handed()).not.toContain("The other story");
+    });
+
+    it("has its big changes asked about without being named", async () => {
+      await say(b, "For all to see, and it is a big change: Hollin's corner shop burned down in the night.");
+      await nextScene(a, "The kitchen at home", "2026-03-04T08:00");
+      const [ask] = t.play.changes(t.world, a).waiting;
+      expect(ask!.cause).toBe("It happened in another story of this world.");
+      expect(ask!.touches).toEqual(["A quiet night", "Another story in this world"]);
+    });
+
+    it("is simply told what the story you play has shown, big or not, because there is nobody in it to ask", async () => {
+      await say(a, "For all to see, and it is a big change: Number 11, Tallow Row burned down in the night.");
+      t.play.endScene(t.world, b, { scene: { place: "The end of the row", storyTime: "2026-03-04T10:00", weather: "" }, castIds: [] });
+      await t.play.settled(t.world, b);
+      const reply = await say(b, "Callum looks down the row.");
+      expect(reply).toContain("Word reaches you: Number 11, Tallow Row burned down in the night.");
+    });
+  });
+});
+
+describe("plots", () => {
+  let t: TestApp;
+  let a: number;
+  beforeEach(async () => {
+    t = makeTestApp();
+    t.connect({});
+    standinHeard.length = 0;
+    a = await startStory(t);
+  });
+  afterEach(() => t.cleanup());
+
+  const id = (name: string): number => personId(t.world, name);
+  const say = async (storyId: number, text: string): Promise<string> => {
+    t.play.send(t.world, storyId, { text, note: "" });
+    await t.play.settled(t.world, storyId);
+    return t.play.getState(t.world, storyId).messages.filter((m) => m.role === "narrator").at(-1)!.text;
+  };
+  const nextScene = async (storyTime: string, place = "The kitchen at home"): Promise<void> => {
+    t.play.endScene(t.world, a, { scene: { place, storyTime, weather: "" }, castIds: [id("Nine Coins")] });
+    await t.play.settled(t.world, a);
+  };
+  const plot = (over: Record<string, unknown> = {}): Record<string, unknown> => ({
+    title: "The shop changes hands",
+    who: "Dawn Reyes",
+    wants: "to buy Hollin's corner shop before anyone else hears it is for sale",
+    where: "Hollin's corner shop",
+    starts: "2026-03-03T08:00",
+    steps: [
+      { what: "A FOR SALE board has gone up over the door of Hollin's corner shop.", afterDays: 1, size: "small", seen: "open" },
+      { what: "Hollin's corner shop has shut for good and its windows are boarded.", afterDays: 2, size: "big", seen: "open" },
+      { what: "Dawn Reyes has opened the shop again under her own name.", afterDays: 3, size: "small", seen: "open" },
+    ],
+    ...over,
+  });
+
+  it("refuses a step that does not say what, who and where", () => {
+    expect(() => addPlot(t.world, plot({ who: "" }))).toThrow(/who is behind it/);
+    expect(() => addPlot(t.world, plot({ starts: "soon" }))).toThrow(/as a date/);
+    expect(() => addPlot(t.world, plot({ steps: [] }))).toThrow(/at least one step/);
+    expect(() => addPlot(t.world, plot({ steps: [{ what: "", afterDays: 1 }] }))).toThrow(/Step 1 does not say what changes/);
+    expect(() => addPlot(t.world, plot({ where: "", steps: [{ what: "Trouble.", afterDays: 1 }] }))).toThrow(/Step 1 does not say where/);
+    expect(() => addPlot(t.world, plot({ steps: [{ what: "Something.", afterDays: -2 }] }))).toThrow(/number of days/);
+  });
+
+  it("moves by the story's clock whether or not anyone is in the room", async () => {
+    t.play.addPlot(t.world, plot());
+    expect(listPlots(t.world)).toMatchObject([{ done: 0, state: "moving", dates: ["2026-03-04T08:00", "2026-03-06T08:00", "2026-03-09T08:00"] }]);
+    await say(a, "Sam puts the kettle on.");
+    expect(t.play.moves(t.world).happenings).toEqual([]);
+
+    // Close by, a step that has come due happens as story time passes, and is news at once where it is.
+    await nextScene("2026-03-04T12:00", "Hollin's corner shop");
+    expect(t.play.moves(t.world).happenings).toMatchObject([{ what: "A FOR SALE board has gone up over the door of Hollin's corner shop.", when: "2026-03-04T08:00", from: "plot", state: "true", who: "Dawn Reyes" }]);
+    const reply = await say(a, "Sam looks up at the shop front.");
+    expect(reply).toContain("Word reaches you: A FOR SALE board has gone up over the door of Hollin's corner shop.");
+  });
+
+  it("waits at a big step until it is answered, and Change it rewrites what happens", async () => {
+    t.play.addPlot(t.world, plot());
+    await nextScene("2026-03-10T08:00");
+    // The first step happened, the second is big and asks, the third waits behind it.
+    expect(listPlots(t.world)).toMatchObject([{ done: 2, state: "waiting" }]);
+    const [ask] = t.play.changes(t.world, a).waiting;
+    expect(ask).toMatchObject({ what: "Hollin's corner shop has shut for good and its windows are boarded.", when: "2026-03-06T08:00", canChange: true });
+    expect(ask!.cause).toContain('"The shop changes hands"');
+    expect(ask!.cause).toContain("Dawn Reyes");
+    t.play.answerChange(t.world, a, ask!.id, "change", "Hollin's corner shop has shut for a week while the roof is mended");
+    // Let through, the plot is never behind: the step that came due meanwhile happens too.
+    expect(listPlots(t.world)).toMatchObject([{ done: 3, state: "done" }]);
+    expect(t.play.moves(t.world).happenings.map((h) => h.what)).toEqual([
+      "Dawn Reyes has opened the shop again under her own name.",
+      "Hollin's corner shop has shut for a week while the roof is mended.",
+      "A FOR SALE board has gone up over the door of Hollin's corner shop.",
+    ]);
+  });
+
+  it("stops where a step was refused for good", async () => {
+    t.play.addPlot(t.world, plot());
+    await nextScene("2026-03-10T08:00");
+    t.play.answerChange(t.world, a, t.play.changes(t.world, a).waiting[0]!.id, "never", "");
+    await nextScene("2026-04-10T08:00");
+    expect(listPlots(t.world)).toMatchObject([{ done: 2, state: "stopped" }]);
+    expect(t.play.moves(t.world).happenings.filter((h) => h.state === "true")).toHaveLength(1);
+    await say(a, "Sam walks to Hollin's corner shop.");
+    expect(standinHeard.map((h) => h.last).join("\n")).not.toContain("shut for good");
+  });
+
+  it("does not ask about a big step nobody anyone plays would ever hear of: it happens", async () => {
+    for (const p of t.world.listPlaces()) t.world.updatePlace(p.id, { ...p, area: "Tallow Row" });
+    t.world.createPlace({ name: "The quay at Marle", description: "", area: "Marle" });
+    await nextScene("2026-03-03T20:00", "Number 9, Tallow Row");
+    addPlot(t.world, plot({ who: "The harbour board", where: "The quay at Marle", steps: [{ what: "The quay at Marle has been closed for good.", afterDays: 1, size: "big", seen: "open" }] }));
+    await nextScene("2026-03-10T08:00", "Number 9, Tallow Row");
+    expect(waitingChanges(t.world, a)).toBe(0);
+    expect(t.play.moves(t.world).happenings).toMatchObject([{ state: "true", size: "big" }]);
+    expect(listPlots(t.world)[0]).toMatchObject({ state: "done" });
+  });
+
+  it("keeps a sealed plot off every screen until its step is news", async () => {
+    addPlot(t.world, plot({ steps: [{ what: "A FOR SALE board has gone up over the door of Hollin's corner shop.", afterDays: 1, size: "small", seen: "open" }] }), { sealed: true });
+    expect(listPlots(t.world)).toEqual([]);
+    expect(advancePlots(t.world, "2026-03-05T08:00")).toBe(1);
+    expect(t.play.moves(t.world).happenings).toEqual([]);
+    await nextScene("2026-03-05T09:00");
+    const reply = await say(a, "Sam goes out for milk.");
+    expect(reply).toContain("Word reaches you: A FOR SALE board has gone up");
+  });
+});
