@@ -12,6 +12,7 @@ import type {
   CastMember,
   DiceRoll,
   Failure,
+  LiveNow,
   NewStoryInput,
   PlayState,
   PromptView,
@@ -124,8 +125,30 @@ export class Play {
     this.tell(world, storyId, { type: "notes" });
   }
 
+  /** A number for each story that moves whenever its saved state has changed. */
+  private readonly stamps = new Map<string, number>();
+  // It starts somewhere new each time the app starts, so a screen that was
+  // open before a restart can tell that it has to fetch the story again.
+  private readonly stampBase = Date.now();
+
+  private bump(key: string): void {
+    this.stamps.set(key, (this.stamps.get(key) ?? this.stampBase) + 1);
+  }
+
+  /** The reply being written right now, if any, and the story's change number. */
+  liveNow(world: WorldDb, storyId: number): LiveNow {
+    this.requireStory(world, storyId);
+    const key = this.key(world, storyId);
+    const live = this.live.get(key);
+    return {
+      live: live ? { messageId: live.messageId, variantId: live.variantId, text: live.text } : null,
+      stamp: this.stamps.get(key) ?? this.stampBase,
+    };
+  }
+
   /** Say something to every screen that has this story open. */
   private tell(world: WorldDb, storyId: number, e: StreamEvent): void {
+    this.bump(this.key(world, storyId));
     for (const l of this.waiting.get(this.key(world, storyId)) ?? []) {
       try {
         l(e);
@@ -542,6 +565,7 @@ export class Play {
     };
     this.live.set(key, live);
     const emit = (e: StreamEvent): void => {
+      if (e.type !== "delta") this.bump(key);
       for (const l of live.listeners) {
         try {
           l(e);

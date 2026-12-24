@@ -4,7 +4,7 @@ import type { ConnectionRow } from "../db/appdb.ts";
 import { AnthropicConnector } from "./anthropic.ts";
 import { OpenAiConnector } from "./openai.ts";
 import { StandinConnector } from "./standin.ts";
-import type { AiRequest, Connector } from "./types.ts";
+import { AiError, type AiRequest, type Connector } from "./types.ts";
 
 /**
  * A test tool may watch what every job is sent. What a reply was really sent
@@ -19,17 +19,62 @@ export function watchRequests(fn: ((req: AiRequest, connection: string) => void)
   watcher = fn;
 }
 
+/** Put in place of a key wherever one turns up in text that is about to be shown or saved. */
+export const KEY_HIDDEN = "[key hidden]";
+
+/**
+ * When a service refuses a request, its error message can repeat the key it
+ * was sent. That message is shown on the screen and saved with the reply, so
+ * the key is taken out of it first.
+ */
+export function hideKey(text: string, key: string): string {
+  return key.length >= 4 && text.includes(key) ? text.split(key).join(KEY_HIDDEN) : text;
+}
+
+function withoutKey(err: unknown, key: string): unknown {
+  if (err instanceof AiError) {
+    const f = err.failure;
+    const hidden = {
+      ...f,
+      title: hideKey(f.title, key),
+      detail: hideKey(f.detail, key),
+      raw: hideKey(f.raw, key),
+      tryThis: f.tryThis.map((t) => hideKey(t, key)),
+    };
+    return JSON.stringify(hidden) === JSON.stringify(f) ? err : new AiError(hidden);
+  }
+  if (err instanceof Error && err.message.includes(key)) {
+    const clean = new Error(hideKey(err.message, key));
+    clean.name = err.name;
+    return clean;
+  }
+  return err;
+}
+
 export function makeConnector(row: ConnectionRow): Connector {
   const connector = build(row);
   const watch = watcher;
-  if (!watch) return connector;
+  const key = row.api_key;
+  const guarded = async <T>(run: () => Promise<T>): Promise<T> => {
+    if (key.length < 4) return run();
+    try {
+      return await run();
+    } catch (err) {
+      throw withoutKey(err, key);
+    }
+  };
   return {
     name: connector.name,
     stream: (req, onEvent) => {
-      watch(req, row.name);
-      return connector.stream(req, onEvent);
+      watch?.(req, row.name);
+      return guarded(async () => {
+        const result = await connector.stream(req, onEvent);
+        return result.problemDetail && key.length >= 4
+          ? { ...result, problemDetail: hideKey(result.problemDetail, key) }
+          : result;
+      });
     },
-    listModels: () => connector.listModels(),
+    listModels: () => guarded(() => connector.listModels()),
   };
 }
 

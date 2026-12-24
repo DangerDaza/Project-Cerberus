@@ -4,7 +4,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { serveStatic } from "@hono/node-server/serve-static";
-import { Hono, type Context, type MiddlewareHandler } from "hono";
+import { Hono, type Context, type Handler, type MiddlewareHandler } from "hono";
+import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { streamSSE } from "hono/streaming";
 import type {
   AppState,
@@ -42,6 +43,8 @@ import { endCondition, giveCondition, listConditions, removeCondition } from "./
 import { listArcs, toArc } from "./rules/phases.ts";
 import { listCovers, toCover } from "./rules/covers.ts";
 import { listRumours, toRumour } from "./rules/rumours.ts";
+import type { DoorInfo, DoorKind, LoginResult } from "../shared/remote.ts";
+import { LONGEST_MS, type Remote } from "./remote/remote.ts";
 
 export interface AppDeps {
   app: AppDb;
@@ -52,7 +55,35 @@ export interface AppDeps {
   webDir?: string;
   /** Host names this server answers to, besides localhost. */
   allowedHosts?: string[];
+  /**
+   * Which door this server is. "local" (the default) is the PC's own browser.
+   * "outside" is every other device: nothing is answered without signing in,
+   * and what belongs to the PC alone cannot be reached at all.
+   */
+  door?: DoorKind;
+  /** The books of the door for other devices: its password, guesses and sign-ins. */
+  remote?: Remote;
 }
+
+/** What a browser may load and do on a Cerberus page: only Cerberus's own files, and no other site may frame it. */
+const CONTENT_RULES = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "connect-src 'self'",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join("; ");
+
+/** Headers that a tunnel or a proxy adds. The PC's own browser never sends them. */
+const FORWARDED = ["cf-connecting-ip", "cf-ray", "x-forwarded-for", "x-forwarded-host", "x-forwarded-proto", "forwarded"];
+
+const PC_ONLY = "That can only be done at the PC Cerberus runs on.";
+const LOCAL_DOOR: DoorInfo = { door: "local", signedIn: true, waitSeconds: 0, shut: false };
 
 // ---- reading what came in ---------------------------------------------------
 
@@ -188,27 +219,109 @@ export function createApp(deps: AppDeps): Hono {
   const { app: appDb, worlds, play } = deps;
   const hono = new Hono();
   const hosts = new Set(["localhost", "127.0.0.1", "[::1]", ...(deps.allowedHosts ?? [])].map((h) => h.toLowerCase()));
+  const outside = deps.door === "outside";
+  const remote = deps.remote;
+  if (outside && !remote) throw new Error("The outside door cannot be built without its books.");
 
-  // Only answer requests that were meant for this app. Without this, a web page
-  // open in the same browser could quietly talk to Cerberus behind your back.
-  hono.use("/api/*", async (c, next) => {
-    const host = (c.req.header("host") ?? "").toLowerCase().replace(/:\d+$/, "");
-    if (host && !hosts.has(host)) return c.json({ error: "This address is not allowed to use Cerberus." }, 403);
-    const origin = c.req.header("origin");
-    if (origin) {
-      let originHost = "";
-      try {
-        originHost = new URL(origin).hostname.toLowerCase();
-      } catch {
-        // leave empty
+  // Every answer, from either door.
+  hono.use("*", async (c, next) => {
+    await next();
+    c.header("X-Content-Type-Options", "nosniff");
+    c.header("Referrer-Policy", "no-referrer");
+    c.header("X-Frame-Options", "DENY");
+    c.header("Content-Security-Policy", CONTENT_RULES);
+    // Nothing a story holds should be kept by a browser or by anything in between.
+    if (c.req.path.startsWith("/api/")) c.header("Cache-Control", "no-store");
+  });
+
+  /** True when the request crossed the internet encrypted. The tunnel says so in a header. */
+  const overHttps = (c: Context): boolean =>
+    (c.req.header("x-forwarded-proto") ?? "").split(",")[0]?.trim().toLowerCase() === "https";
+  // Over https the cookie carries the "__Host-" mark, which stops any other site,
+  // even one whose address ends the same way, from planting a cookie of that name.
+  const cookieName = (c: Context): string => (overHttps(c) ? "__Host-cerberus" : "cerberus");
+  const cookieOf = (c: Context): string | undefined => getCookie(c, cookieName(c));
+
+  if (!outside) {
+    // Only answer requests that were meant for this app. Without this, a web page
+    // open in the same browser could quietly talk to Cerberus behind your back.
+    hono.use("/api/*", async (c, next) => {
+      const host = (c.req.header("host") ?? "").toLowerCase().replace(/:\d+$/, "");
+      if (host && !hosts.has(host)) return c.json({ error: "This address is not allowed to use Cerberus." }, 403);
+      // This door asks for no password, so it must never be the one a tunnel points at.
+      if (FORWARDED.some((h) => c.req.header(h) !== undefined)) {
+        return c.json({ error: "This door is for the PC itself. Other devices come in by the door that asks for a password." }, 403);
       }
-      const bare = originHost.includes(":") ? `[${originHost}]` : originHost;
-      if (!hosts.has(originHost) && !hosts.has(bare)) {
+      const origin = c.req.header("origin");
+      if (origin) {
+        let originHost = "";
+        try {
+          originHost = new URL(origin).hostname.toLowerCase();
+        } catch {
+          // leave empty
+        }
+        const bare = originHost.includes(":") ? `[${originHost}]` : originHost;
+        if (!hosts.has(originHost) && !hosts.has(bare)) {
+          return c.json({ error: "This page is not allowed to use Cerberus." }, 403);
+        }
+      }
+      await next();
+    });
+  } else if (remote) {
+    hono.use("*", async (c, next) => {
+      const path = c.req.path;
+      const isApi = path.startsWith("/api/");
+      const proto = (c.req.header("x-forwarded-proto") ?? "").split(",")[0]?.trim().toLowerCase();
+      const host = (c.req.header("x-forwarded-host") ?? c.req.header("host") ?? "").toLowerCase();
+
+      // Without https the password and the story would cross the internet for anyone to read.
+      if (proto === "http") {
+        if (isApi || !/^[a-z0-9.-]+(:\d+)?$/.test(host)) return c.json({ error: "Open this address with https:// in front." }, 400);
+        const url = new URL(c.req.url);
+        return c.redirect(`https://${host}${url.pathname}${url.search}`, 308);
+      }
+      if (proto === "https") c.header("Strict-Transport-Security", "max-age=86400");
+
+      // The screen's own files are the same for everyone and hold nothing private.
+      if (!isApi) return next();
+
+      // Only Cerberus's own page may ask. A page on any other site is turned away,
+      // even if the browser it runs in is signed in here.
+      const site = c.req.header("sec-fetch-site");
+      if (site && site !== "same-origin" && site !== "none") {
         return c.json({ error: "This page is not allowed to use Cerberus." }, 403);
       }
-    }
-    await next();
-  });
+      const origin = c.req.header("origin");
+      if (origin) {
+        let originHost = "";
+        try {
+          originHost = new URL(origin).host.toLowerCase();
+        } catch {
+          // leave empty
+        }
+        const direct = (c.req.header("host") ?? "").toLowerCase();
+        if (!originHost || (originHost !== host && originHost !== direct)) {
+          return c.json({ error: "This page is not allowed to use Cerberus." }, 403);
+        }
+      }
+
+      const open =
+        (c.req.method === "GET" && path === "/api/door") ||
+        (c.req.method === "POST" && (path === "/api/login" || path === "/api/logout"));
+      if (!open && !remote.session(cookieOf(c))) {
+        return c.json({ error: "Sign in to go on.", signIn: true }, 401);
+      }
+      await next();
+    });
+  }
+
+  /** What only the PC's own door does. Asked for from outside, it is refused, signed in or not. */
+  const atPc = (handler: Handler): Handler =>
+    outside
+      ? () => {
+          throw new UserError(PC_ONLY, 403);
+        }
+      : handler;
 
   hono.onError((err, c) => {
     if (err instanceof UserError) return c.json({ error: err.message }, err.status as 400);
@@ -241,7 +354,13 @@ export function createApp(deps: AppDeps): Hono {
 
   const state = (): AppState => ({
     version: deps.version,
-    connections: appDb.listConnections().map(toConnectionInfo),
+    door: outside ? "outside" : "local",
+    // Another device is told that an AI is connected and what it is called.
+    // Where it points, and the last letters of its key, stay on the PC.
+    connections: appDb
+      .listConnections()
+      .map(toConnectionInfo)
+      .map((info) => (outside ? { ...info, baseUrl: "", keyHint: "" } : info)),
     narrator: appDb.getNarrator(),
     noteTaker: appDb.getNoteTaker(),
     evil: appDb.getHead("evil"),
@@ -255,29 +374,130 @@ export function createApp(deps: AppDeps): Hono {
 
   hono.get("/api/state", (c) => c.json(state()));
 
+  // the door
+
+  /** Which door this is and whether the device is signed in. The one thing any screen may ask first. */
+  hono.get("/api/door", (c) => c.json(outside && remote ? remote.doorInfo(cookieOf(c)) : LOCAL_DOOR));
+
+  hono.post("/api/login", async (c) => {
+    if (!outside || !remote) return c.json({ ok: true } satisfies LoginResult);
+    const b = await body(c);
+    const password = typeof b.password === "string" ? b.password.slice(0, 2000) : "";
+    const { result, token } = await remote.login(password, c.req.header("user-agent"));
+    if (token) {
+      // The cookie cannot be read by any script, is sent only to this address,
+      // and never along with a request that another site started.
+      setCookie(c, cookieName(c), token, {
+        path: "/",
+        httpOnly: true,
+        secure: overHttps(c),
+        sameSite: "Strict",
+        maxAge: Math.floor(LONGEST_MS / 1000),
+      });
+    }
+    return c.json(result);
+  });
+
+  hono.post("/api/logout", (c) => {
+    if (outside && remote) {
+      remote.logout(cookieOf(c));
+      deleteCookie(c, cookieName(c), { path: "/", secure: overHttps(c) });
+    }
+    return c.json({ ok: true });
+  });
+
+  // Everything about the door is decided at the PC. From outside these addresses refuse.
+  if (remote) {
+    hono.get(
+      "/api/remote",
+      atPc((c) => c.json(remote.status())),
+    );
+    hono.get(
+      "/api/remote/suggest",
+      atPc((c) => c.json({ password: remote.suggest() })),
+    );
+    hono.put(
+      "/api/remote/password",
+      atPc(async (c) => {
+        await remote.setPassword(str(await body(c), "password", 2000));
+        return c.json(remote.status());
+      }),
+    );
+    hono.post(
+      "/api/remote/on",
+      atPc(async (c) => {
+        await remote.turn(true);
+        return c.json(remote.status());
+      }),
+    );
+    hono.post(
+      "/api/remote/off",
+      atPc(async (c) => {
+        await remote.turn(false);
+        return c.json(remote.status());
+      }),
+    );
+    hono.post(
+      "/api/remote/reopen",
+      atPc((c) => {
+        remote.reopen();
+        return c.json(remote.status());
+      }),
+    );
+    hono.post(
+      "/api/remote/tunnel",
+      atPc((c) => {
+        remote.restartTunnel();
+        return c.json(remote.status());
+      }),
+    );
+    hono.post(
+      "/api/remote/sign-out",
+      atPc(async (c) => {
+        const b = await body(c);
+        remote.signOut(typeof b.id === "string" ? b.id : undefined);
+        return c.json(remote.status());
+      }),
+    );
+  }
+
   // connections
+  //
+  // A connection holds a key. Changing where a connection points would send
+  // its saved key to the new address, and trying one out makes this PC call
+  // any address it is given. So connections are made and changed at the PC only.
 
-  hono.post("/api/connections", async (c) => {
-    const row = appDb.createConnection(connectionInput(await body(c)));
-    // The first connection becomes the narrator's, so a new player can start at once.
-    const job = appDb.getNarrator();
-    if (job.connectionId === null) appDb.setNarrator({ ...job, connectionId: row.id, model: "" });
-    return c.json(state());
-  });
+  hono.post(
+    "/api/connections",
+    atPc(async (c) => {
+      const row = appDb.createConnection(connectionInput(await body(c)));
+      // The first connection becomes the narrator's, so a new player can start at once.
+      const job = appDb.getNarrator();
+      if (job.connectionId === null) appDb.setNarrator({ ...job, connectionId: row.id, model: "" });
+      return c.json(state());
+    }),
+  );
 
-  hono.put("/api/connections/:id", async (c) => {
-    const row = appDb.updateConnection(id(c, "id"), connectionInput(await body(c)));
-    if (!row) throw new UserError("That connection doesn't exist.", 404);
-    return c.json(state());
-  });
+  hono.put(
+    "/api/connections/:id",
+    atPc(async (c) => {
+      const row = appDb.updateConnection(id(c, "id"), connectionInput(await body(c)));
+      if (!row) throw new UserError("That connection doesn't exist.", 404);
+      return c.json(state());
+    }),
+  );
 
-  hono.delete("/api/connections/:id", (c) => {
-    appDb.deleteConnection(id(c, "id"));
-    return c.json(state());
-  });
+  hono.delete(
+    "/api/connections/:id",
+    atPc((c) => {
+      appDb.deleteConnection(id(c, "id"));
+      return c.json(state());
+    }),
+  );
 
   /** Try a connection, saved or not, by asking it for one word. */
   hono.post("/api/connections/test", async (c) => {
+    if (outside) throw new UserError(PC_ONLY, 403);
     const b = await body(c);
     const input = connectionInput(b);
     const existing = typeof b.id === "number" ? appDb.getConnection(b.id) : undefined;
@@ -419,6 +639,8 @@ export function createApp(deps: AppDeps): Hono {
 
   /** Bring a world back from a backup file. It arrives as a new world; nothing is replaced. */
   hono.post("/api/worlds/restore", async (c) => {
+    // Reading in a file is something to do where the file can be trusted: at the PC.
+    if (outside) throw new UserError(PC_ONLY, 403);
     const declared = Number(c.req.header("content-length") ?? 0);
     if (declared > MAX_BACKUP_BYTES) throw new UserError("That file is too large to be a world backup.", 413);
     const bytes = new Uint8Array(await c.req.arrayBuffer());
@@ -867,6 +1089,13 @@ export function createApp(deps: AppDeps): Hono {
   const base = "/api/worlds/:world/stories/:story";
 
   hono.get(base, (c) => c.json(play.getState(world(c), id(c, "story"))));
+
+  /**
+   * Only what changes from moment to moment: the reply being written, and a
+   * number that moves whenever the saved story has changed. A screen that
+   * cannot keep the stream below open asks this again and again instead.
+   */
+  hono.get(`${base}/live`, (c) => c.json(play.liveNow(world(c), id(c, "story"))));
 
   hono.get(`${base}/stream`, (c) => {
     const w = world(c);

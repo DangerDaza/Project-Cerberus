@@ -1,6 +1,8 @@
 // Types shared by the server and the screen. Nothing here may import from
 // either side, so both can depend on it.
 
+import type { DoorKind } from "./remote.ts";
+
 export type ConnectionKind = "anthropic" | "openai" | "standin";
 
 /** A connection as the screen sees it. The key itself never leaves the PC. */
@@ -59,6 +61,8 @@ export type HeadJob = NoteTakerJob;
 
 export interface AppState {
   version: string;
+  /** Which door this screen came in by: the PC's own, or the one for other devices. */
+  door: DoorKind;
   connections: ConnectionInfo[];
   narrator: NarratorJob;
   noteTaker: NoteTakerJob;
@@ -293,6 +297,14 @@ export interface LiveInfo {
   messageId: number;
   variantId: number;
   text: string;
+}
+
+/** What a screen asks for, over and over, when it cannot keep a stream open. */
+export interface LiveNow {
+  /** The reply being written right now, with all its words so far. */
+  live: LiveInfo | null;
+  /** Moves whenever the saved story has changed. The screen then fetches the story again. */
+  stamp: number;
 }
 
 // ---- memory ----------------------------------------------------------------
