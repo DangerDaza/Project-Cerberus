@@ -12,7 +12,10 @@
 // tell an answer kept to from one strayed from, a reader has to know both the
 // answer and what is really so, and the note-taker is never told what is
 // really so. So every matter anyone here hides goes to the keeper, whether the
-// screen can see it or not.
+// screen can see it or not. With each matter come the things that can be found
+// about it, and the keeper says when the story has shown one being found. It
+// also says when the story showed something against an answer that nobody
+// planned: that is how it is measured how often a narrator makes up evidence.
 //
 // Nothing the keeper is told or says is ever shown. If it fails, it fails
 // silently: a failure message would say that there was something to fail at.
@@ -48,13 +51,19 @@ For each one that was reached, give its number, a quote, and a few words of reas
 
 # Matters
 
-Each matter names a person, what the matter is, the answer that person gives about it, anything they have added to that answer since, and what is really so. Decide whether that person spoke about the matter in this passage. If they did not, report nothing for it: most passages never touch it. Someone else talking about it does not count, and neither does the person thinking about it.
+Each matter names a person, what the matter is, the answer that person gives about it, anything they have added to that answer since, and what is really so. Most passages never touch a matter: then report nothing for it.
 
-If they did, report it under "said": the matter's number, a quote of that person's own words, and "how".
+If the person is here, decide whether they spoke about the matter in this passage. Someone else talking about it does not count, and neither does the person thinking about it. If they did, report it under "said": the matter's number, a quote of that person's own words, and "how".
 - "told": they gave their answer, or part of it, and nothing new.
 - "added": they gave their answer and put in something that was not in it before: a name, a time, a place, a thing, a reason. Give the new part in "detail", as one plain sentence of what they now claim.
 - "against": something they said does not fit their answer, or does not fit what they added before. Give what did not fit in "detail".
 - "out": what is really so came out in this passage. They admitted it, or it was shown or proven in front of someone else. Being doubted, accused or caught in a small slip is not enough. Give how it came out in "detail".
+
+If the person is marked as not here, they cannot have said anything. Report the matter under "said" only as "out", and only when the passage itself shows or proves what is really so. Quote the words that show it.
+
+A matter may list things that can be found, each with its own number. If the passage shows the player's character seeing, finding or being told one of them, report it under "found": the thing's number and a quote. The thing itself must be in the passage. Being in the right place, or looking without finding, does not count.
+
+Last, for any matter: if the passage shows something that does not fit the person's answer, and it is neither that person's own words nor one of the things listed to be found, report it under "doubt": the matter's number, a quote, and in "detail" what does not fit. Another person contradicting the answer counts, and so does something seen in the scene. The player's character merely doubting or accusing does not.
 
 # Quotes
 
@@ -63,7 +72,7 @@ Every quote is the exact words from the passage that show it, copied character f
 # Your answer
 
 One JSON object and nothing else, in this shape. Leave a list empty, or leave it out, when there is nothing for it.
-{"over":[{"number":2,"quote":"...","reason":"..."}],"moved":[{"number":5,"quote":"...","reason":"..."}],"said":[{"number":8,"how":"told","quote":"...","detail":""}]}`;
+{"over":[{"number":2,"quote":"...","reason":"..."}],"moved":[{"number":5,"quote":"...","reason":"..."}],"said":[{"number":8,"how":"told","quote":"...","detail":""}],"found":[{"number":9,"quote":"..."}],"doubt":[{"number":8,"quote":"...","detail":"..."}]}`;
 
 /** What the keeper is shown: a passage, the sealed items it could reach, and every matter someone here hides. */
 export type KeeperInput = Pick<NotesInput, "people" | "playerId" | "presentIds" | "scene" | "passage" | "conditions" | "triggers"> & {
@@ -85,9 +94,15 @@ function sentence(text: string): string {
 export function coversSection(input: Pick<KeeperInput, "people" | "covers">): string {
   const blocks = (input.covers ?? []).map((c) => {
     const name = input.people.find((p) => p.id === c.personId)?.name ?? "Someone";
-    const lines = [`(${c.id}) ${name}, about ${c.matter.trim().replace(/[.]+$/, "")}.`, `    Their answer: ${sentence(c.story)}`];
+    const lines = [`(${c.id}) ${name}, about ${c.matter.trim().replace(/[.]+$/, "")}.`];
+    if (!c.here) lines.push(`    ${name} is not here.`);
+    lines.push(`    Their answer: ${sentence(c.story)}`);
     if (c.added.length > 0) lines.push(`    Added since: ${c.added.map(sentence).join(" ")}`);
     lines.push(`    What is really so: ${sentence(c.truth)}`);
+    if (c.clues.length > 0) {
+      lines.push("    Can be found:");
+      for (const k of c.clues) lines.push(`      (${k.id}) At ${k.where.trim().replace(/[.]+$/, "")}: ${sentence(k.what)}`);
+    }
     return lines.join("\n");
   });
   return blocks.length > 0 ? `# Matters\n${blocks.join("\n")}` : "";
@@ -145,6 +160,8 @@ export function checkSaid(raw: readonly unknown[], input: KeeperInput): CheckedS
     const detail = str(o.detail).slice(0, 200);
     // "Added" with nothing added is just the answer again.
     if (how === "added" && !detail) how = "told";
+    // Someone who is away cannot have said anything. Only the truth coming out counts for them.
+    if (!cover.here && how !== "out") continue;
     const said: CheckedSaid = { coverId: cover.id, personId: cover.personId, how, quote, detail: how === "told" ? "" : detail, messageId };
     const before = best.get(cover.id);
     if (!before || WEIGHT[said.how] > WEIGHT[before.how]) best.set(cover.id, said);
@@ -152,10 +169,77 @@ export function checkSaid(raw: readonly unknown[], input: KeeperInput): CheckedS
   return [...best.values()];
 }
 
+/** Something the passage showed being found. */
+export interface CheckedFound {
+  clueId: number;
+  coverId: number;
+  quote: string;
+  messageId: number;
+}
+
+/** Keeps a find only if it is one that was listed, and the passage has the words. Each counts once. */
+export function checkFound(raw: readonly unknown[], input: KeeperInput): CheckedFound[] {
+  const clues = new Map((input.covers ?? []).flatMap((c) => c.clues.map((k) => [k.id, c.id] as const)));
+  const out = new Map<number, CheckedFound>();
+  for (const item of raw) {
+    const o = (typeof item === "object" && item !== null ? item : {}) as Record<string, unknown>;
+    const number = typeof o.number === "number" ? o.number : Number(str(o.number));
+    const coverId = clues.get(number);
+    if (coverId === undefined || out.has(number)) continue;
+    const quote = str(o.quote);
+    const messageId = quote ? sourceOf(quote, input.passage) : null;
+    if (messageId === null) continue;
+    out.set(number, { clueId: number, coverId, quote, messageId });
+  }
+  return [...out.values()];
+}
+
+/** Something the passage showed against an answer, that nobody had planned. */
+export interface CheckedDoubt {
+  coverId: number;
+  quote: string;
+  detail: string;
+  messageId: number;
+}
+
+/** Keeps a doubt only with the passage's words and a reason. One per matter per passage. */
+export function checkDoubt(raw: readonly unknown[], input: KeeperInput): CheckedDoubt[] {
+  const covers = new Set((input.covers ?? []).map((c) => c.id));
+  const out = new Map<number, CheckedDoubt>();
+  for (const item of raw) {
+    const o = (typeof item === "object" && item !== null ? item : {}) as Record<string, unknown>;
+    const number = typeof o.number === "number" ? o.number : Number(str(o.number));
+    if (!covers.has(number) || out.has(number)) continue;
+    const quote = str(o.quote);
+    const detail = str(o.detail).slice(0, 200);
+    const messageId = quote && detail ? sourceOf(quote, input.passage) : null;
+    if (messageId === null) continue;
+    out.set(number, { coverId: number, quote, detail, messageId });
+  }
+  return [...out.values()];
+}
+
+export interface Kept {
+  over: CheckedOver[];
+  moved: CheckedMoved[];
+  said: CheckedSaid[];
+  found: CheckedFound[];
+  doubt: CheckedDoubt[];
+}
+
 /** Reads the keeper's answer. Anything it cannot prove with the passage's own words is dropped. */
-export function readKeeper(answer: string, input: KeeperInput): { over: CheckedOver[]; moved: CheckedMoved[]; said: CheckedSaid[] } {
+export function readKeeper(answer: string, input: KeeperInput): Kept {
   const raw = parseNotes(answer);
-  if (!raw) return { over: [], moved: [], said: [] };
+  if (!raw) return { over: [], moved: [], said: [], found: [], doubt: [] };
   const checked = checkNotes({ ...raw, notes: [], ended: [], learned: [], body: [] }, { ...input, places: [], onRecord: [] });
-  return { over: checked.over, moved: checked.moved, said: checkSaid(raw.said, input) };
+  const found = checkFound(raw.found, input);
+  // A thing that was meant to be found is not an unplanned doubt, however the keeper files it.
+  const foundQuotes = new Set(found.map((f) => f.quote));
+  return {
+    over: checked.over,
+    moved: checked.moved,
+    said: checkSaid(raw.said, input),
+    found,
+    doubt: checkDoubt(raw.doubt, input).filter((d) => !foundQuotes.has(d.quote)),
+  };
 }

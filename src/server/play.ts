@@ -35,7 +35,7 @@ import { MEMORY_LINES, recall } from "./memory/recall.ts";
 import { buildPrompt, diceLine, FOR_THIS_REPLY, type MemoryLine } from "./narrator/prompt.ts";
 import { conditionLines, listConditions } from "./rules/conditions.ts";
 import { listArcs, movePhase, phaseLines, removeArc, setArc, takeBackMove, toArc } from "./rules/phases.ts";
-import { coverBackIn, coverLines, coverOut, listCovers, removeCover, setCovers, strainFrom, toCover } from "./rules/covers.ts";
+import { coverBackIn, coverLines, coverOut, hereLines, listCovers, removeCover, setCovers, strainFrom, toCover } from "./rules/covers.ts";
 import type { CoverInput, PhaseCard } from "../shared/rules.ts";
 
 export { UserError };
@@ -382,14 +382,19 @@ export class Play {
     const now = phaseLines(present, arcs);
     // What some of them answer about one matter. The narrator is given the
     // answer and never what is really so.
+    const hidden = listCovers(opts.forScreen ? world.rules.open : world.rules.all, { includeOut: true });
     const says = coverLines(
       present,
-      listCovers(opts.forScreen ? world.rules.open : world.rules.all).filter((c) => presentIds.includes(c.personId)),
+      hidden.filter((c) => presentIds.includes(c.personId)),
       {
         sent: (personId) => strainFrom(inForce, personId),
         shown: (personId) => strainFrom(inForce.filter((c) => c.seen !== "sealed"), personId),
       },
     );
+    // What there is to find where the story now is, and what cannot be
+    // settled here. Code decides both, because the narrator is never told
+    // what is really so and would otherwise have to make the evidence up.
+    const here = hereLines(people, hidden, { place: scene.place, presentIds, player: [newest, opts.note].join("\n"), before: justBefore });
 
     const prompt = buildPrompt({
       world: world.getWorldInput(),
@@ -409,6 +414,7 @@ export class Play {
       memory,
       now,
       says,
+      here,
       conditions,
     });
     const lastTurnParts = prompt.messages.at(-1)?.parts ?? [];

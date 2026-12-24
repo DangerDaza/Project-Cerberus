@@ -470,9 +470,42 @@ the story has shown", by code and not by the wording of the note, so a note
 changed by hand is marked too. The Memory page shows whose word a note
 rests on and lets it be changed or cleared. A promise, a threat, an offer
 or a plan is something done by saying it, and is noted plainly.
-Not done yet, and known: nothing stops the narrator from having a third
-person confirm or disprove such a line when its speaker is away. For what a
-person hides, that must be decided by code, and is the next piece.
+What stops a third person from confirming or disproving such a line while
+its speaker is away is in C43, for the things a person hides.
+
+**C43. What can be found is written down beforehand.** 2026-12-24.
+The narrator is never told what is really so (C38), so it cannot be left to
+decide what there is to find: anything it turned up would be made up, and
+could prove a cover story true, or break it before its time. So each hidden
+thing can list up to six things that can be found: what, where, and the
+ordinary explanation anyone would give. Code, not an AI, decides when the
+story is where one is (at least half the words of its place are in the
+scene, the people present or what the player just wrote), and only then is
+the narrator told of it, with its ordinary explanation and without what it
+means. Proof is a thing to find that has no ordinary explanation. The
+keeper says when the story has shown one found, quoting the passage; a
+found clue changes nothing, and found proof is what brings the truth out.
+Once the truth is out, by proof, by the person's own words or by hand, the
+narrator is told what came out, because from then on it has to play someone
+who knows it is known.
+
+Where nothing is listed, nothing turns up. When the talk comes to the matter
+while the person is away (two words of the matter, the answer or the truth,
+or one and their name), the narrator is told that nobody present saw for
+themselves and that nothing in this place shows it either way. The truth's
+own words are used for noticing this, and never appear in the line.
+
+The keeper now also reads for people who are away, when the passage comes
+near what they hide, and can report only the truth coming out for them. And
+it reports a "doubt": something the story showed against an answer that was
+neither the person's own words nor one of the things listed. A doubt changes
+nothing. It is kept so that it can be counted how often a narrator makes up
+evidence, which nothing here has measured with a real AI.
+
+Known limits: the match is by words, so a search phrased in none of the
+matter's words is not noticed; and a truth nobody has spoken of is guarded
+only against being settled, not against the narrator inventing a different
+public story about the same event.
 
 ## Assumed, not yet confirmed by the owner
 

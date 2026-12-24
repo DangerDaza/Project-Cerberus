@@ -1326,6 +1326,14 @@ textarea {
   margin: 0;
 }
 
+/* One thing that can be found about what a person hides. */
+.clue-card {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.7rem 0.8rem;
+  border-left: 2px solid var(--line);
+}
+
 /* What a person hides: one block per thing, and the list of what they have said about it. */
 .cover + .cover {
   margin-top: 1.4rem;

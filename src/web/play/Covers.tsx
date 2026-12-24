@@ -1,11 +1,12 @@
 // What a person hides, in the cast panel and on a person's page: what is
-// really so, what they say instead, and what the story has shown them say.
+// really so, what they say instead, what can be found about it, and what the
+// story has shown so far.
 //
 // Only what you wrote yourself is ever here. A person for whom the app has
 // sealed something looks exactly like a person who hides nothing.
 
 import { useState, type FormEvent } from "react";
-import { LIAR_SKILLS, MAX_COVERS, type Cover, type CoverInput, type LiarSkill, type Telling } from "../../shared/rules.ts";
+import { LIAR_SKILLS, MAX_CLUES, MAX_COVERS, type ClueInput, type Cover, type CoverInput, type LiarSkill, type Telling } from "../../shared/rules.ts";
 import type { Person } from "../../shared/types.ts";
 import { Button, Field, Modal, Notice } from "../ui.tsx";
 
@@ -15,7 +16,11 @@ export interface CoverActions {
   backIn: (coverId: number) => Promise<boolean>;
 }
 
-const BLANK: CoverInput = { matter: "", truth: "", because: "", story: "", admits: "" };
+/** A cover in the editor always carries its list of things to find, so that taking one off the list takes it away. */
+type Draft = CoverInput & { clues: ClueInput[] };
+
+const BLANK: Draft = { matter: "", truth: "", because: "", story: "", admits: "", clues: [] };
+const BLANK_CLUE: ClueInput = { what: "", where: "", innocent: "", proof: false };
 
 const SKILL_LABEL: Record<LiarSkill, string> = {
   clumsy: "Clumsy: gives the answer even when everyone can see otherwise",
@@ -131,6 +136,34 @@ function CoverDetails({ person, covers, actions, onClose, onEdit }: { person: Pe
           ) : (
             <p className="fine">The story has not shown them speak about it yet.</p>
           )}
+          {c.clues.length > 0 && (
+            <>
+              <p className="cover-heading">What can be found</p>
+              <ul className="cover-said">
+                {c.clues.map((k) => (
+                  <li key={k.id}>
+                    <span>
+                      {k.what} ({k.where}){k.proof ? " · proof" : ""}
+                    </span>
+                    {k.found ? <q>{k.found.quote}</q> : <span className="fine">Not found yet</span>}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {c.doubts.length > 0 && (
+            <>
+              <p className="cover-heading">What the story showed against it that nobody planned</p>
+              <ul className="cover-said">
+                {c.doubts.map((d) => (
+                  <li key={d.id} className="cover-slip">
+                    <span>{d.detail}</span>
+                    <q>{d.quote}</q>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
           {c.out ? (
             <Notice kind="info">
               The truth is out, so {person.name} no longer gives this answer.{" "}
@@ -154,7 +187,8 @@ function CoverDetails({ person, covers, actions, onClose, onEdit }: { person: Pe
       <p className="fine">
         The narrator is told what {person.name} answers about each of these, and never what is really so, so it has nothing to hint at. A
         second reader, which is told both, writes down what {person.name} says about it after each reply. Whatever they add to the answer,
-        they keep to. Your character does not know any of this.
+        they keep to. Since the narrator cannot know what there is to find, only what is listed here can turn up, and only where it is.
+        Finding proof brings the truth out. Your character does not know any of this.
       </p>
     </Modal>
   );
@@ -173,15 +207,27 @@ export function CoversEditor({
   /** Resolves true when it was saved. An empty list takes everything away. */
   onSave: (covers: CoverInput[], skill: LiarSkill) => Promise<boolean>;
 }) {
-  const [covers, setCovers] = useState<CoverInput[]>(
+  const [covers, setCovers] = useState<Draft[]>(
     existing.length > 0
-      ? existing.map((c) => ({ id: c.id, matter: c.matter, truth: c.truth, because: c.because, story: c.story, admits: c.admits }))
+      ? existing.map((c) => ({
+          id: c.id,
+          matter: c.matter,
+          truth: c.truth,
+          because: c.because,
+          story: c.story,
+          admits: c.admits,
+          clues: c.clues.map((k) => ({ id: k.id, what: k.what, where: k.where, innocent: k.innocent, proof: k.proof })),
+        }))
       : [{ ...BLANK }],
   );
   const [skill, setSkill] = useState<LiarSkill>(existing[0]?.skill ?? "ordinary");
   const [busy, setBusy] = useState(false);
-  const set = (index: number, key: Exclude<keyof CoverInput, "id">, value: string): void =>
+  const set = (index: number, key: "matter" | "truth" | "because" | "story" | "admits", value: string): void =>
     setCovers((old) => old.map((c, i) => (i === index ? { ...c, [key]: value } : c)));
+  const setClues = (index: number, change: (clues: ClueInput[]) => ClueInput[]): void =>
+    setCovers((old) => old.map((c, i) => (i === index ? { ...c, clues: change(c.clues) } : c)));
+  const setClue = (index: number, at: number, more: Partial<ClueInput>): void =>
+    setClues(index, (clues) => clues.map((k, j) => (j === at ? { ...k, ...more } : k)));
   const finish = (work: Promise<boolean>): void => {
     setBusy(true);
     void work.then((ok) => {
@@ -239,6 +285,40 @@ export function CoversEditor({
                 <input type="text" value={c.because} onChange={(e) => set(i, "because", e.target.value)} maxLength={240} />
               </Field>
             </div>
+            <p className="cover-heading">What can be found about it</p>
+            <p className="fine">
+              The narrator is never told what is really so, so it cannot decide what there is to find. Only what you list here can turn
+              up, and only when the story is at that place. With nothing listed, nothing turns up.
+            </p>
+            {c.clues.map((k, j) => (
+              <div key={k.id ?? `new-${j}`} className="clue-card">
+                <div className="form-two">
+                  <Field label={`What is found (${j + 1})`} hint="As the story would show it.">
+                    <input type="text" value={k.what} onChange={(e) => setClue(i, j, { what: e.target.value })} maxLength={300} required />
+                  </Field>
+                  <Field label={`Where it is (${j + 1})`} hint="A place, a person or a thing. The story has to be there.">
+                    <input type="text" value={k.where} onChange={(e) => setClue(i, j, { where: e.target.value })} maxLength={160} required />
+                  </Field>
+                </div>
+                {!k.proof && (
+                  <Field label={`The ordinary explanation (${j + 1})`} hint="What anyone would say it is. Every clue has one, or it is proof.">
+                    <input type="text" value={k.innocent} onChange={(e) => setClue(i, j, { innocent: e.target.value })} maxLength={300} required />
+                  </Field>
+                )}
+                <label className="check">
+                  <input type="checkbox" checked={k.proof} onChange={(e) => setClue(i, j, { proof: e.target.checked })} />
+                  <span>This is proof ({j + 1}): it has no ordinary explanation, and finding it brings the truth out</span>
+                </label>
+                <Button small icon="bin" onClick={() => setClues(i, (clues) => clues.filter((_, n) => n !== j))}>
+                  Remove what is found ({j + 1})
+                </Button>
+              </div>
+            ))}
+            {c.clues.length < MAX_CLUES && (
+              <Button small icon="plus" onClick={() => setClues(i, (clues) => [...clues, { ...BLANK_CLUE }])}>
+                Add something that can be found
+              </Button>
+            )}
             {covers.length > 1 && (
               <Button small icon="bin" onClick={() => setCovers((old) => old.filter((_, j) => j !== i))}>
                 Remove thing {i + 1}

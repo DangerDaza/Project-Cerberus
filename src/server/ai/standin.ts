@@ -20,7 +20,10 @@
 // by the same script, and for someone with something to hide: "NAME gives
 // their answer.", "NAME adds that DETAIL.", "NAME slips and says DETAIL." and
 // "The truth about NAME is out." (ending in "(about WORDS)" when NAME hides
-// more than one thing). Two more names try the note-taker's failures:
+// more than one thing). "WHO finds the WORDS." reports the thing to find whose
+// description has WORDS in it, and "Something does not fit NAME's answer:
+// DETAIL." reports a doubt nobody planned. Two more names try the note-taker's
+// failures:
 //   stand-in-bad-notes         quotes words that are not in the message
 //   stand-in-unreadable-notes  answers in a form the app cannot read
 
@@ -150,6 +153,7 @@ export function standinNotes(req: AiRequest): string {
     person: m[2] ?? "",
     matter: m[3] ?? "",
   }));
+  const finds = [...section("Matters").matchAll(/^\s+\((\d+)\) At (.+?): (.+)$/gm)].map((m) => ({ number: Number(m[1]), what: m[3] ?? "" }));
   /** The matter a sentence is about: the one it names in brackets, or that person's first. */
   const matterOf = (who: string, about: string | undefined): { number: number } | undefined => {
     const mine = matters.filter((m) => mentions(who, m.person));
@@ -163,6 +167,8 @@ export function standinNotes(req: AiRequest): string {
   const bodies: unknown[] = [];
   const moved: unknown[] = [];
   const said: unknown[] = [];
+  const foundThings: unknown[] = [];
+  const doubts: unknown[] = [];
   const bad = req.model === "stand-in-bad-notes";
   for (const sentence of playerLines(text).flatMap(sentencesOf)) {
     const quote = bad ? "words that were never said in this story" : sentence;
@@ -196,6 +202,19 @@ export function standinNotes(req: AiRequest): string {
         quote,
         detail: outed ? "The player said so." : ((added ?? slipped)?.[2] ?? ""),
       });
+      continue;
+    }
+    // "WHO finds the WORDS." is a find, if WORDS are in a thing listed to be found.
+    const came = /^.+? finds (?!out that )(?:the |a |an )?(.+?)[.!]?$/i.exec(sentence);
+    const thing = came && finds.find((f) => f.what.toLowerCase().includes((came[1] ?? "").toLowerCase()));
+    if (thing) {
+      foundThings.push({ number: thing.number, quote });
+      continue;
+    }
+    const unfit = /^Something does not fit (.+?)'s answer: (.+?)[.!]?$/i.exec(plain);
+    const doubted = unfit && matterOf(unfit[1] ?? "", which?.[2]);
+    if (unfit && doubted) {
+      doubts.push({ number: doubted.number, quote, detail: unfit[2] ?? "" });
       continue;
     }
     const struck = /^(.+?) is now (hurt|exhausted)(?:: (.+?))?[.!]?$/i.exec(sentence);
@@ -237,7 +256,7 @@ export function standinNotes(req: AiRequest): string {
     });
   }
   // Wrapped the way a chatty model might, to keep the reader honest.
-  return `Here are the notes.\n\n\`\`\`json\n${JSON.stringify({ notes, ended, learned, over: conditionsOver, body: bodies, moved, said }, null, 1)}\n\`\`\``;
+  return `Here are the notes.\n\n\`\`\`json\n${JSON.stringify({ notes, ended, learned, over: conditionsOver, body: bodies, moved, said, found: foundThings, doubt: doubts }, null, 1)}\n\`\`\``;
 }
 
 /** The scripted account of a scene: what the player wrote in it, and nothing else. */

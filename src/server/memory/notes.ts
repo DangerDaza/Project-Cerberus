@@ -28,7 +28,7 @@ import { STARTER_CONDITIONS } from "../../shared/rules.ts";
 import { endCondition, giveCondition, listConditions } from "../rules/conditions.ts";
 import { buildKeeperPrompt, keeperHasWork, readKeeper, type KeeperInput } from "../rules/keeper.ts";
 import { listArcs, movePhase, triggersOf } from "../rules/phases.ts";
-import { coverOut, coversToCheck, listCovers, recordTelling, strainFrom } from "../rules/covers.ts";
+import { coverOut, coversToCheck, listCovers, recordDoubt, recordFound, recordTelling, strainFrom } from "../rules/covers.ts";
 
 interface Job {
   row: ConnectionRow;
@@ -222,7 +222,11 @@ export class Notes {
       ),
       // Every matter someone here hides, seen or sealed: only a reader who is
       // told what is really so can tell an answer kept to from one strayed from.
-      covers: coversToCheck(listCovers(world.rules.all, { ignoreRuns: earlierRuns }), input.presentIds),
+      // Those of people who are away come too when the passage is near them.
+      covers: coversToCheck(listCovers(world.rules.all, { ignoreRuns: earlierRuns }), input.presentIds, {
+        text: input.passage.map((p) => p.text).join("\n"),
+        nameOf: (id) => input.people.find((p) => p.id === id)?.name ?? "",
+      }),
     };
   }
 
@@ -435,10 +439,22 @@ export class Notes {
             ignoreRuns,
           });
         }
-        if (judged.said.length > 0) {
+        if (judged.said.length + judged.found.length + judged.doubt.length > 0) {
           const all = world.rules.all;
           const visible = new Set(listCovers(world.rules.open, { includeOut: true, ignoreRuns }).map((c) => c.id));
           const conditions = listConditions(all, { ignoreRuns });
+          for (const f of judged.found) {
+            const clue = recordFound(all, f.clueId, { quote: f.quote, at: clock, messageId: f.messageId, runId, ignoreRuns });
+            if (!clue) continue;
+            if (visible.has(clue.coverId)) seen = true;
+            // Proof is the one thing that brings the truth out without anyone saying a word.
+            if (clue.proof) {
+              coverOut(all, clue.coverId, { quote: f.quote, reason: `Found: ${clue.what}`, at: clock, origin: "notes", messageId: f.messageId, runId, ignoreRuns });
+            }
+          }
+          for (const d of judged.doubt) {
+            if (recordDoubt(all, d.coverId, { quote: d.quote, detail: d.detail, at: clock, messageId: d.messageId, runId }) && visible.has(d.coverId)) seen = true;
+          }
           for (const said of judged.said) {
             const wrote =
               said.how === "out"

@@ -69,7 +69,9 @@ test("give someone something to hide, and watch the story show her answer, a det
   await details.getByRole("button", { name: "Close" }).first().click();
   await say(page, "I say nothing.");
   told = await lastPrompt(request, worldId, storyId);
-  expect(told).not.toContain("<says>");
+  expect(told).not.toContain("FINCH");
+  // From here she is played knowing it is known, so the narrator is told what came out.
+  expect(told).toContain("- It has come out, and they no longer deny it: HERON she was up at the quarry.");
 
   await page.getByRole("button", { name: "Undo" }).click();
   await page.getByRole("button", { name: "Undo" }).click();
@@ -156,4 +158,53 @@ test("what someone only says is remembered as their word, and you can change who
   await form.getByRole("button", { name: "Save the change" }).click();
   await expect(form).toBeHidden();
   await expect(note).not.toContainText("word");
+});
+
+test("list what can be found about it: a clue turns up only where it is, and proof brings the truth out", async ({ page, request }) => {
+  const { worldId, storyId } = await openStory(page, request);
+  await castRow(page, "Nine Coins").hover();
+  await castRow(page, "Nine Coins").getByRole("button", { name: "Give Nine Coins something to hide" }).click();
+  const editor = page.getByRole("dialog", { name: "What Nine Coins hides" });
+  await editor.getByRole("button", { name: "Add something that can be found" }).click();
+  await editor.getByLabel("What is found (1)").fill("WREN a bus ticket to the quarry road");
+  await editor.getByLabel("Where it is (1)").fill("the kitchen table");
+  // A clue with no ordinary explanation is refused: it would be proof.
+  await editor.getByLabel("The ordinary explanation (1)").fill("ROOK her sister lives out that way");
+  await editor.getByRole("button", { name: "Add something that can be found" }).click();
+  await editor.getByLabel("What is found (2)").fill("LARK quarry dust in her coat pocket");
+  await editor.getByLabel("Where it is (2)").fill("her coat in the hall");
+  await editor.getByLabel(/This is proof \(2\)/).check();
+  await expect(editor.getByLabel("The ordinary explanation (2)")).toHaveCount(0);
+  await fillOne(editor);
+
+  // In the kitchen, the narrator is told of the ticket, with its ordinary explanation. The coat is not here.
+  await say(page, "I look around.");
+  let told = await lastPrompt(request, worldId, storyId);
+  expect(told).toContain(
+    "<here>\n- Can be found (the kitchen table): WREN a bus ticket to the quarry road. If anyone remarks on it, the ordinary explanation is: ROOK her sister lives out that way.\n</here>",
+  );
+  expect(told).not.toContain("LARK");
+  expect(told).not.toContain("HERON");
+
+  // The story shows it found. It settles nothing.
+  await say(page, "Sam finds the bus ticket to the quarry road.");
+  await hidesChip(page, "Nine Coins").click();
+  let details = page.getByRole("dialog", { name: "What Nine Coins hides" });
+  await expect(details.locator("li", { hasText: "WREN" }).locator("q")).toHaveText("Sam finds the bus ticket to the quarry road.");
+  await expect(details.locator("li", { hasText: "LARK" })).toContainText("Not found yet");
+  await expect(details.locator("li", { hasText: "LARK" })).toContainText("proof");
+  await details.getByRole("button", { name: "Close" }).first().click();
+  await expect(hidesChip(page, "Nine Coins")).toHaveText("Hides 1");
+
+  // Proof is found. The truth is out without her saying a word.
+  await say(page, "I go to her coat in the hall. Sam finds the quarry dust in her coat pocket.");
+  await expect(hidesChip(page, "Nine Coins")).toContainText("1 out");
+  await hidesChip(page, "Nine Coins").click();
+  details = page.getByRole("dialog", { name: "What Nine Coins hides" });
+  await expect(details).toContainText('The story showed it: "Sam finds the quarry dust in her coat pocket."');
+  await details.getByRole("button", { name: "Close" }).first().click();
+  await say(page, "I turn to her.");
+  told = await lastPrompt(request, worldId, storyId);
+  expect(told).toContain("- It has come out, and they no longer deny it: HERON she was up at the quarry.");
+  expect(told).not.toContain("<here>");
 });

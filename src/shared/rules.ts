@@ -238,11 +238,52 @@ export interface CoverOut {
   origin: "player" | "notes";
 }
 
+/**
+ * Something that can be found and that bears on what a person hides. The
+ * narrator cannot make one up, because it is never told what is really so:
+ * what there is to find is written down beforehand, with where it is.
+ */
+export interface ClueCard {
+  /** What can be seen, found or heard, as the story would show it. */
+  what: string;
+  /** Where it is, or who has it. The story has to be there for it to be found. */
+  where: string;
+  /** The ordinary explanation anyone would give for it. Empty only when it settles the matter. */
+  innocent: string;
+  /** It settles the matter: once it is found, the truth is out. */
+  proof: boolean;
+}
+
+/** A clue as the editor sends it. With an id it changes that clue. */
+export interface ClueInput extends ClueCard {
+  id?: number;
+}
+
+export interface Clue extends ClueCard {
+  id: number;
+  /** Set once the story has shown the player's character finding it. */
+  found: { quote: string; at: string } | null;
+}
+
+/** Something the story showed that does not fit their answer, and that nobody planned. */
+export interface Doubt {
+  id: number;
+  /** The words of the story that showed it. */
+  quote: string;
+  /** What did not fit. */
+  detail: string;
+  at: string;
+}
+
 export interface Cover extends CoverCard {
   id: number;
   personId: number;
   skill: LiarSkill;
   tellings: Telling[];
+  /** What can be found that bears on it. */
+  clues: Clue[];
+  /** What the story showed against their answer without anyone planning it. */
+  doubts: Doubt[];
   /** Set once the truth has come out in the story. They stop giving their answer then. */
   out: CoverOut | null;
 }
@@ -250,6 +291,9 @@ export interface Cover extends CoverCard {
 /** A cover as the editor sends it. With an id it changes that cover and keeps what was told. */
 export interface CoverInput extends CoverCard {
   id?: number;
+  /** Left out, the clues it has stay as they are. */
+  clues?: ClueInput[];
 }
 
 export const MAX_COVERS = 3;
+export const MAX_CLUES = 6;

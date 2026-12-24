@@ -17,15 +17,54 @@
 //
 // After each reply a reader that may know the truth checks what was said
 // about each matter against the answer: told, added to, strayed from, or out.
+//
+// Because the narrator is never told what is really so, it cannot be left to
+// decide what there is to find. So that is written down beforehand: what can
+// be found, where, and the ordinary explanation anyone would give for it.
+// The narrator is told of one only when the story is at that place. Where
+// nothing is written, nothing turns up: while the person is away, nobody
+// present can settle the matter either way. Proof is a thing to find that has
+// no ordinary explanation, and finding it is what brings the truth out.
 
-import { LIAR_SKILLS, MAX_COVERS, type Cover, type CoverCard, type CoverInput, type CoverOut, type LiarSkill, type Telling } from "../../shared/rules.ts";
+import {
+  LIAR_SKILLS,
+  MAX_CLUES,
+  MAX_COVERS,
+  type Clue,
+  type ClueCard,
+  type ClueInput,
+  type Cover,
+  type CoverCard,
+  type CoverInput,
+  type CoverOut,
+  type Doubt,
+  type LiarSkill,
+  type Telling,
+} from "../../shared/rules.ts";
 import type { Entry, Ledger } from "../db/rulesdb.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
+import { words } from "../memory/words.ts";
 
 const COVER = "cover";
 const TELLING = "telling";
 const COVER_OUT = "cover_out";
+const CLUE = "clue";
+const CLUE_FOUND = "clue_found";
+const DOUBT = "doubt";
+
+interface FoundBody {
+  quote: string;
+  at: string;
+  messageId: number | null;
+}
+
+interface DoubtBody {
+  quote: string;
+  detail: string;
+  at: string;
+  messageId: number | null;
+}
 
 interface CoverBody extends CoverCard {
   skill: LiarSkill;
@@ -77,7 +116,26 @@ export function checkCovers(raw: readonly CoverInput[]): CoverInput[] {
     if (!card.matter) throw new UserError(`${which} needs to say what it is about, in words that give nothing away.`);
     if (!card.truth) throw new UserError(`${which} needs to say what is really so.`);
     if (!card.story) throw new UserError(`${which} needs the answer they give instead. Without one the narrator would have to make it up, and would make up a different one each time.`);
+    if (c?.clues !== undefined) card.clues = checkClues(c.clues);
     return card;
+  });
+}
+
+/** Checks what can be found about one hidden thing. Throws in plain words if it cannot be used. */
+export function checkClues(raw: readonly ClueInput[]): ClueInput[] {
+  if (!Array.isArray(raw)) throw new UserError("What can be found must be a list.");
+  if (raw.length > MAX_CLUES) throw new UserError(`At most ${MAX_CLUES} things can be found about one hidden thing.`);
+  return raw.map((c, i): ClueInput => {
+    const proof = c?.proof === true;
+    const clue: ClueInput = { what: clean(c?.what, 300), where: clean(c?.where, 160), innocent: proof ? "" : clean(c?.innocent, 300), proof };
+    if (typeof c?.id === "number") clue.id = c.id;
+    const which = raw.length > 1 ? `Thing to find ${i + 1}` : "The thing to find";
+    if (!clue.what) throw new UserError(`${which} needs to say what is found.`);
+    if (!clue.where) throw new UserError(`${which} needs to say where it is. Without a place the story can never come across it.`);
+    if (!proof && !clue.innocent) {
+      throw new UserError(`${which} needs an ordinary explanation. If it has none it settles the matter, so mark it as proof.`);
+    }
+    return clue;
   });
 }
 
@@ -96,6 +154,21 @@ function stateOf(ledger: Ledger, entry: Entry<CoverBody>, opts: ReadOptions): Co
     .filter((t) => !ignored(t))
     .map((t) => ({ id: t.id, how: t.body.how, quote: t.body.quote, detail: t.body.detail, toIds: t.body.toIds, at: t.body.at, forced: t.body.forced }));
   const out = ledger.list<OutBody>(COVER_OUT, { refId: entry.id }).find((o) => !ignored(o));
+  const clues: Clue[] = ledger.list<ClueCard>(CLUE, { refId: entry.id }).map((c) => {
+    const found = ledger.list<FoundBody>(CLUE_FOUND, { refId: c.id }).find((f) => !ignored(f));
+    return {
+      id: c.id,
+      what: c.body.what,
+      where: c.body.where,
+      innocent: c.body.innocent,
+      proof: c.body.proof === true,
+      found: found ? { quote: found.body.quote, at: found.body.at } : null,
+    };
+  });
+  const doubts: Doubt[] = ledger
+    .list<DoubtBody>(DOUBT, { refId: entry.id })
+    .filter((d) => !ignored(d))
+    .map((d) => ({ id: d.id, quote: d.body.quote, detail: d.body.detail, at: d.body.at }));
   const b = entry.body;
   return {
     id: entry.id,
@@ -107,6 +180,8 @@ function stateOf(ledger: Ledger, entry: Entry<CoverBody>, opts: ReadOptions): Co
     admits: b.admits,
     skill: checkSkill(b.skill),
     tellings,
+    clues,
+    doubts,
     out: out ? { quote: out.body.quote, reason: out.body.reason, at: out.body.at, origin: out.body.origin } : null,
     sealed: entry.sealed,
   };
@@ -146,15 +221,23 @@ export function setCovers(world: WorldDb, personId: number, raw: readonly CoverI
     .filter((e) => e.sealed === !opts.byHand);
   const keep = new Set<number>();
   for (const card of cards) {
-    const { id, ...fields } = card;
+    const { id, clues, ...fields } = card;
     const body: CoverBody = { ...fields, skill: level };
     const existing = id === undefined ? undefined : mine.find((e) => e.id === id);
-    if (existing) {
-      ledger.setBody(existing.id, body);
-      keep.add(existing.id);
-    } else {
-      keep.add(world.rules.all.add({ kind: COVER, personId, sealed: !opts.byHand, body }));
+    const coverId = existing ? existing.id : world.rules.all.add({ kind: COVER, personId, sealed: !opts.byHand, body });
+    if (existing) ledger.setBody(existing.id, body);
+    keep.add(coverId);
+    if (clues === undefined) continue;
+    // The same rule one level down: a clue sent with its id is changed and
+    // stays found if it was; one that is left out is taken away.
+    const had = ledger.list<ClueCard>(CLUE, { refId: coverId });
+    const kept = new Set<number>();
+    for (const { id: clueId, ...clue } of clues) {
+      const same = clueId === undefined ? undefined : had.find((e) => e.id === clueId);
+      if (same) ledger.setBody(same.id, clue);
+      kept.add(same ? same.id : world.rules.all.add({ kind: CLUE, personId, refId: coverId, sealed: !opts.byHand, body: clue }));
     }
+    for (const e of had) if (!kept.has(e.id)) ledger.remove(e.id);
   }
   for (const e of mine) if (!keep.has(e.id)) ledger.remove(e.id);
   return listCovers(ledger, { personId, includeOut: true }).filter((c) => c.sealed === !opts.byHand);
@@ -216,6 +299,66 @@ export function coverBackIn(ledger: Ledger, coverId: number): boolean {
   return out ? ledger.remove(out.id) : false;
 }
 
+export interface FoundInput {
+  quote: string;
+  at: string;
+  messageId: number | null;
+  runId: number | null;
+  ignoreRuns?: ReadonlySet<number>;
+}
+
+/**
+ * The story showed the player's character finding it. Returns which cover it
+ * belongs to and whether it settles the matter, or null if it was not there
+ * or had been found already.
+ */
+export function recordFound(ledger: Ledger, clueId: number, f: FoundInput): { coverId: number; proof: boolean; what: string } | null {
+  const entry = ledger.get<ClueCard>(clueId, CLUE);
+  if (!entry || !entry.live || entry.refId === null) return null;
+  const standing = ledger.list<FoundBody>(CLUE_FOUND, { refId: clueId }).filter((o) => !(o.runId !== null && f.ignoreRuns?.has(o.runId)));
+  if (standing.length > 0) return null;
+  const body: FoundBody = { quote: f.quote, at: f.at, messageId: f.messageId };
+  ledger.add({ kind: CLUE_FOUND, personId: entry.personId, refId: clueId, runId: f.runId, sealed: entry.sealed, body });
+  return { coverId: entry.refId, proof: entry.body.proof === true, what: entry.body.what };
+}
+
+/** The story showed something against their answer that was not among the things to find. */
+export function recordDoubt(ledger: Ledger, coverId: number, d: { quote: string; detail: string; at: string; messageId: number | null; runId: number | null }): boolean {
+  const entry = ledger.get<CoverBody>(coverId, COVER);
+  if (!entry || !entry.live) return false;
+  const body: DoubtBody = { quote: d.quote, detail: clean(d.detail, 200), at: d.at, messageId: d.messageId };
+  ledger.add({ kind: DOUBT, personId: entry.personId, refId: coverId, runId: d.runId, sealed: entry.sealed, body });
+  return true;
+}
+
+// ---- when the story comes near it -------------------------------------------------
+
+function shared(a: Iterable<string>, b: ReadonlySet<string>): number {
+  let n = 0;
+  for (const w of new Set(a)) if (b.has(w)) n++;
+  return n;
+}
+
+/**
+ * Whether a text touches what a cover is about: by two of its words, or by one
+ * of them and the person's name. What is really so counts among its words,
+ * because only code reads this, and a search for the truth should be noticed
+ * even when nobody has said a word of the answer yet.
+ */
+export function touches(c: CoverState, name: string, text: ReadonlySet<string>, context: ReadonlySet<string> = text): boolean {
+  const nameWords = new Set(words(name));
+  const own = words([c.matter, c.story, c.truth, ...addedTo(c)].join(" ")).filter((w) => !nameWords.has(w));
+  const n = shared(own, text);
+  if (n >= 2) return true;
+  return n >= 1 && [...nameWords].some((w) => text.has(w) || context.has(w));
+}
+
+/** Whether the story is where a clue is: at least half the words of its place are in play. */
+export function isAt(clue: ClueCard, scene: ReadonlySet<string>): boolean {
+  const place = new Set(words(clue.where));
+  return place.size > 0 && shared(place, scene) >= Math.ceil(place.size / 2);
+}
+
 // ---- what the readers are shown ---------------------------------------------------
 
 /** A cover as a reader that may know the truth is shown it. */
@@ -227,6 +370,10 @@ export interface OpenCover {
   /** Details they have added since, which they keep to. */
   added: string[];
   truth: string;
+  /** Whether the person is in the scene. Someone who is away cannot say anything about it. */
+  here: boolean;
+  /** What can still be found about it. */
+  clues: { id: number; what: string; where: string }[];
 }
 
 /** Details added to the answer in the story so far, oldest first, each once. */
@@ -243,11 +390,35 @@ function addedTo(c: Cover): string[] {
   return out;
 }
 
-/** The covers a passage could touch: those of the people present whose truth is not out. */
-export function coversToCheck(covers: readonly CoverState[], presentIds: readonly number[]): OpenCover[] {
+/**
+ * The covers a passage could touch, whose truth is not out: those of the
+ * people present, and those of people who are away when the passage comes
+ * near the matter or near something that can be found about it.
+ */
+export function coversToCheck(
+  covers: readonly CoverState[],
+  presentIds: readonly number[],
+  passage: { text: string; nameOf: (personId: number) => string } = { text: "", nameOf: () => "" },
+): OpenCover[] {
+  const said = new Set(words(passage.text));
   return covers
-    .filter((c) => c.out === null && presentIds.includes(c.personId))
-    .map((c) => ({ id: c.id, personId: c.personId, matter: c.matter, story: c.story, added: addedTo(c), truth: c.truth }));
+    .filter((c) => c.out === null)
+    .filter((c) => {
+      if (presentIds.includes(c.personId)) return true;
+      if (said.size === 0) return false;
+      if (touches(c, passage.nameOf(c.personId), said)) return true;
+      return c.clues.some((k) => k.found === null && shared(words(`${k.what} ${k.where}`), said) >= 2);
+    })
+    .map((c) => ({
+      id: c.id,
+      personId: c.personId,
+      matter: c.matter,
+      story: c.story,
+      added: addedTo(c),
+      truth: c.truth,
+      here: presentIds.includes(c.personId),
+      clues: c.clues.filter((k) => k.found === null).map((k) => ({ id: k.id, what: k.what, where: k.where })),
+    }));
 }
 
 // ---- what the narrator is told ----------------------------------------------------
@@ -281,7 +452,11 @@ export function strainFrom(conditions: readonly { personId: number; name: string
  * what to do when it can be checked. Never the truth, and never the word "lie".
  */
 export function coverLinesOf(name: string, c: Cover, strain: Strain): string {
-  const lines = [`${name}, about ${c.matter.trim().replace(/[.]+$/, "")}:`, `- Their answer: ${sentence(c.story)}`];
+  const head = `${name}, about ${c.matter.trim().replace(/[.]+$/, "")}:`;
+  // Once it is out there is no answer left to keep to, and the narrator has
+  // to know what came out to play the person from here.
+  if (c.out !== null) return `${head}\n- It has come out, and they no longer deny it: ${sentence(c.truth)}`;
+  const lines = [head, `- Their answer: ${sentence(c.story)}`];
   const added = addedTo(c);
   if (added.length > 0) lines.push(`- They have since added, and keep to it: ${added.map(sentence).join(" ")}`);
   if (c.skill === "clumsy" || strain.cornered) {
@@ -315,7 +490,7 @@ export function coverLines(
     const blocks: string[] = [];
     for (const p of people) {
       for (const c of visible) {
-        if (c.personId !== p.id || c.out !== null) continue;
+        if (c.personId !== p.id) continue;
         blocks.push(coverLinesOf(p.name, c, strainOf(p.id)));
       }
     }
@@ -324,4 +499,46 @@ export function coverLines(
   // What the screen may show is worked out from what the screen may know: a
   // sealed condition must not show through in how a visible answer is given.
   return { text: render(covers, strain.sent), shown: render(covers.filter((c) => !c.sealed), strain.shown) };
+}
+
+// ---- what the narrator is told about the place ------------------------------------
+
+/** Where the story is as a reply is about to be written. */
+export interface Moment {
+  place: string;
+  presentIds: readonly number[];
+  /** What the player just wrote, with their private note. */
+  player: string;
+  /** The reply before it, for the drift of the talk. */
+  before: string;
+}
+
+/**
+ * What this place holds that bears on something hidden. For each hidden thing
+ * whose truth is not out: a clue, if the story is where one is; otherwise, if
+ * the person is away and the talk has come to the matter, one line that says
+ * nobody here can settle it. Never what is really so.
+ */
+export function hereLines(people: readonly { id: number; name: string }[], covers: readonly CoverState[], m: Moment): CoverLines {
+  const nameOf = new Map(people.map((p) => [p.id, p.name]));
+  const player = new Set(words(m.player));
+  const before = new Set(words(m.before));
+  const scene = new Set(words([m.place, ...m.presentIds.map((id) => nameOf.get(id) ?? ""), m.player].join(" ")));
+  const render = (visible: readonly CoverState[]): string => {
+    const lines: string[] = [];
+    for (const c of visible) {
+      if (c.out !== null) continue;
+      const near = c.clues.filter((k) => k.found === null && isAt(k, scene));
+      for (const k of near) {
+        const rest = k.proof ? "There is no ordinary explanation for it." : `If anyone remarks on it, the ordinary explanation is: ${sentence(k.innocent)}`;
+        lines.push(`- Can be found (${k.where.trim().replace(/[.]+$/, "")}): ${sentence(k.what)} ${rest}`);
+      }
+      const name = nameOf.get(c.personId) ?? "";
+      if (near.length > 0 || !name || m.presentIds.includes(c.personId)) continue;
+      if (!touches(c, name, player, before)) continue;
+      lines.push(`- About ${c.matter.trim().replace(/[.]+$/, "")}: ${name} is not here. Nobody present saw for themselves, and nothing in this place shows it either way.`);
+    }
+    return lines.length > 0 ? `<here>\n${lines.join("\n")}\n</here>` : "";
+  };
+  return { text: render(covers), shown: render(covers.filter((c) => !c.sealed)) };
 }

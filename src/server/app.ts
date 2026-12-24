@@ -35,7 +35,7 @@ import { parseJson, type WorldDb } from "./db/worlddb.ts";
 import { BackupError, type Worlds } from "./db/worlds.ts";
 import { cleanFoundBy } from "./memory/words.ts";
 import { Play, UserError } from "./play.ts";
-import type { ConditionInput, ConditionRank, CoverInput, PhaseCard, Seen } from "../shared/rules.ts";
+import type { ConditionInput, ConditionRank, ClueInput, CoverInput, PhaseCard, Seen } from "../shared/rules.ts";
 import { endCondition, giveCondition, listConditions, removeCondition } from "./rules/conditions.ts";
 import { listArcs, toArc } from "./rules/phases.ts";
 import { listCovers, toCover } from "./rules/covers.ts";
@@ -669,6 +669,15 @@ export function createApp(deps: AppDeps): Hono {
         admits: str(o, "admits", 600),
       };
       if (typeof o.id === "number" && Number.isInteger(o.id)) card.id = o.id;
+      // Left out, the things to find stay as they are. Sent, the list replaces them.
+      if (Array.isArray(o.clues)) {
+        card.clues = o.clues.slice(0, 24).map((raw): ClueInput => {
+          const k = (raw && typeof raw === "object" ? raw : {}) as Body;
+          const clue: ClueInput = { what: str(k, "what", 600), where: str(k, "where", 300), innocent: str(k, "innocent", 600), proof: k.proof === true };
+          if (typeof k.id === "number" && Number.isInteger(k.id)) clue.id = k.id;
+          return clue;
+        });
+      }
       return card;
     });
   };

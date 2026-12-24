@@ -6,23 +6,35 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { Cover, CoverInput } from "../../src/shared/rules.ts";
+import type { Clue, ClueInput, Cover, CoverCard, CoverInput } from "../../src/shared/rules.ts";
 import { STARTER_CONDITIONS } from "../../src/shared/rules.ts";
 import { standinHeard } from "../../src/server/ai/standin.ts";
 import { giveCondition } from "../../src/server/rules/conditions.ts";
-import { checkCovers, coverLines, coverLinesOf, coversToCheck, listCovers, setCovers, strainFrom, type CoverState } from "../../src/server/rules/covers.ts";
-import { buildKeeperPrompt, checkSaid, keeperHasWork, type KeeperInput } from "../../src/server/rules/keeper.ts";
+import {
+  checkClues,
+  checkCovers,
+  coverLines,
+  coverLinesOf,
+  coversToCheck,
+  hereLines,
+  listCovers,
+  setCovers,
+  strainFrom,
+  type CoverState,
+  type Moment,
+} from "../../src/server/rules/covers.ts";
+import { buildKeeperPrompt, checkDoubt, checkFound, checkSaid, keeperHasWork, readKeeper, type KeeperInput } from "../../src/server/rules/keeper.ts";
 import { NARRATOR_RULES } from "../../src/server/narrator/rules.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
 
-const ONE: CoverInput = {
+const ONE: CoverCard = {
   matter: "MATTER-ONE where she was on Monday night",
   truth: "TRUTH-ONE she was somewhere she will not name",
   because: "BECAUSE-ONE it would cost her the house",
   story: "STORY-ONE she worked late and came straight home",
   admits: "ADMITS-ONE that she was out late",
 };
-const TWO: CoverInput = {
+const TWO: CoverCard = {
   matter: "MATTER-TWO the letter from the bank",
   truth: "TRUTH-TWO she opened it and burned it",
   because: "",
@@ -31,7 +43,7 @@ const TWO: CoverInput = {
 };
 
 function cover(more: Partial<CoverState> = {}): CoverState {
-  return { id: 1, personId: 1, ...ONE, skill: "ordinary", tellings: [], out: null, sealed: false, ...more };
+  return { id: 1, personId: 1, ...ONE, skill: "ordinary", tellings: [], clues: [], doubts: [], out: null, sealed: false, ...more };
 }
 
 const NONE = { wornDown: false, cornered: false };
@@ -127,8 +139,170 @@ describe("what a person hides, on paper", () => {
     expect(both.text.split("comes out different").length - 1).toBe(2);
     expect(both.shown).not.toContain("comes out different");
     expect(coverLines(people, [cover({ sealed: true })]).shown).toBe("");
-    // Once the truth is out there is no answer left to give.
-    expect(coverLines(people, [cover({ out: { quote: "", reason: "", at: "", origin: "player" } })]).text).toBe("");
+    // Once the truth is out there is no answer left to give, and the narrator is told what came out.
+    const out = coverLines(people, [cover({ out: { quote: "", reason: "", at: "", origin: "player" } })]).text;
+    expect(out).toBe("<says>\nNine Coins, about MATTER-ONE where she was on Monday night:\n- It has come out, and they no longer deny it: TRUTH-ONE she was somewhere she will not name.\n</says>");
+  });
+});
+
+const HINT: ClueInput = {
+  what: "WHAT-HINT a dress soaking in the tub",
+  where: "the wash-house behind the yard",
+  innocent: "INNOCENT-HINT she cut her hand gutting fish",
+  proof: false,
+};
+const PROOF: ClueInput = { what: "WHAT-PROOF the ledger shows the shop shut at six", where: "the shop ledger", innocent: "", proof: true };
+
+function clue(more: Partial<Clue> = {}): Clue {
+  return { id: 15, ...HINT, found: null, ...more };
+}
+
+describe("what can be found, on paper", () => {
+  const people = [
+    { id: 1, name: "Nine Coins" },
+    { id: 2, name: "Sam Calloway" },
+  ];
+  const at = (more: Partial<Moment> = {}): Moment => ({ place: "The yard", presentIds: [1, 2], player: "I look around.", before: "", ...more });
+
+  it("needs to say what is found and where, and an ordinary explanation unless it is proof", () => {
+    expect(() => checkClues([{ ...HINT, what: "" }])).toThrow(/what is found/);
+    expect(() => checkClues([{ ...HINT, where: " " }])).toThrow(/where it is/);
+    expect(() => checkClues([HINT, { ...HINT, innocent: "" }])).toThrow(/^Thing to find 2 needs an ordinary explanation/);
+    // Proof has none, by what the word means.
+    expect(checkClues([{ ...PROOF, innocent: "it is nothing" }])[0]).toMatchObject({ proof: true, innocent: "" });
+    expect(() => checkClues(Array.from({ length: 7 }, () => HINT))).toThrow(/At most 6/);
+    expect(checkCovers([{ ...ONE, clues: [HINT] }])[0]!.clues).toHaveLength(1);
+    expect(checkCovers([ONE])[0]!.clues).toBeUndefined();
+  });
+
+  it("tells the narrator of a thing to find only when the story is where it is", () => {
+    const c = cover({ clues: [clue()] });
+    // In the yard, with nothing said of the wash-house, it is not in play.
+    expect(hereLines(people, [c], at()).text).toBe("");
+    const there = hereLines(people, [c], at({ player: "I walk round to the wash-house." }));
+    expect(there.text).toBe(
+      "<here>\n- Can be found (the wash-house behind the yard): WHAT-HINT a dress soaking in the tub. If anyone remarks on it, the ordinary explanation is: INNOCENT-HINT she cut her hand gutting fish.\n</here>",
+    );
+    expect(there.shown).toBe(there.text);
+    // The scene itself being there is enough.
+    expect(hereLines(people, [c], at({ place: "The wash-house" })).text).toContain("WHAT-HINT");
+    // Once found it is not offered again, and once the truth is out nothing is.
+    expect(hereLines(people, [cover({ clues: [clue({ found: { quote: "", at: "" } })] })], at({ place: "The wash-house" })).text).toBe("");
+    expect(hereLines(people, [cover({ clues: [clue()], out: { quote: "", reason: "", at: "", origin: "notes" } })], at({ place: "The wash-house" })).text).toBe("");
+  });
+
+  it("says of proof that it has no ordinary explanation", () => {
+    const c = cover({ clues: [clue({ id: 16, ...PROOF })] });
+    expect(hereLines(people, [c], at({ player: "I open the shop ledger." })).text).toContain(
+      "- Can be found (the shop ledger): WHAT-PROOF the ledger shows the shop shut at six. There is no ordinary explanation for it.",
+    );
+  });
+
+  it("lets nobody settle the matter while the person is away, and says nothing when it is not touched", () => {
+    const c = cover();
+    const away = at({ presentIds: [2], player: "Was Nine Coins really working late on Monday?" });
+    expect(hereLines(people, [c], away).text).toBe(
+      "<here>\n- About MATTER-ONE where she was on Monday night: Nine Coins is not here. Nobody present saw for themselves, and nothing in this place shows it either way.\n</here>",
+    );
+    // Her name in the reply before, and one word of the matter now, is enough.
+    expect(hereLines(people, [c], at({ presentIds: [2], player: "Monday, then?", before: "Nine Coins? She comes and goes." })).text).toContain("Nine Coins is not here.");
+    // With her in the room it is hers to answer.
+    expect(hereLines(people, [c], { ...away, presentIds: [1, 2] }).text).toBe("");
+    expect(hereLines(people, [c], at({ presentIds: [2], player: "I put the kettle on." })).text).toBe("");
+    // A clue that is here says more than "nothing shows it", so the line gives way to it.
+    const both = hereLines(people, [cover({ clues: [clue()] })], { ...away, place: "The wash-house" }).text;
+    expect(both).toContain("Can be found");
+    expect(both).not.toContain("is not here");
+  });
+
+  it("notices a search for what is really so, and never says what that is", () => {
+    const c = cover({ truth: "TRUTH-ONE she was at the chapel with the lamp oil" });
+    const text = hereLines(people, [c], at({ presentIds: [2], player: "I ask who was seen near the chapel with lamp oil." })).text;
+    expect(text).toContain("About MATTER-ONE where she was on Monday night");
+    for (const word of ["TRUTH-ONE", "chapel", "lamp"]) expect(text).not.toContain(word);
+  });
+
+  it("leaves everything sealed out of the screen's copy", () => {
+    const sealed = cover({ sealed: true, clues: [clue()] });
+    const open = cover({ id: 2, ...TWO, clues: [clue({ id: 16, ...PROOF })] });
+    const both = hereLines(people, [sealed, open], at({ place: "The wash-house", player: "I open the shop ledger." }));
+    expect(both.text).toContain("WHAT-HINT");
+    expect(both.text).toContain("WHAT-PROOF");
+    expect(both.shown).toContain("WHAT-PROOF");
+    expect(both.shown).not.toContain("WHAT-HINT");
+    expect(hereLines(people, [sealed], at({ place: "The wash-house" })).shown).toBe("");
+  });
+});
+
+describe("the keeper's reading of what was found", () => {
+  const nameOf = (id: number): string => (id === 1 ? "Nine Coins" : "Sam Calloway");
+  const covers = [cover({ id: 7, clues: [clue(), clue({ id: 16, ...PROOF })] })];
+  const input: KeeperInput = {
+    people: [
+      { id: 1, name: "Nine Coins" },
+      { id: 2, name: "Sam Calloway" },
+    ],
+    playerId: 2,
+    presentIds: [2],
+    scene: { seq: 2, place: "The wash-house", storyTime: "" },
+    passage: [
+      { kind: "player", messageId: 20, text: "I lift the lid of the tub." },
+      { kind: "narrator", messageId: 21, text: "A dress is soaking in the tub, the water gone pink. Next door, Walter says she was on the bridge at nine." },
+    ],
+    covers: coversToCheck(covers, [2], { text: "I lift the lid of the tub. A dress is soaking in the tub.", nameOf }),
+  };
+
+  it("is shown the matter of someone who is away when the passage comes near it, with what can be found", () => {
+    // Away and nowhere near it: nothing to read for.
+    expect(coversToCheck(covers, [2], { text: "I put the kettle on.", nameOf })).toEqual([]);
+    expect(coversToCheck(covers, [2])).toEqual([]);
+    expect(input.covers).toMatchObject([{ id: 7, here: false, clues: [{ id: 15 }, { id: 16 }] }]);
+    const text = buildKeeperPrompt(input).messages[0]!.parts[0]!.text;
+    expect(text).toContain("(7) Nine Coins, about MATTER-ONE where she was on Monday night.\n    Nine Coins is not here.\n    Their answer:");
+    expect(text).toContain("    Can be found:\n      (15) At the wash-house behind the yard: WHAT-HINT a dress soaking in the tub.\n      (16) At the shop ledger: WHAT-PROOF");
+    // What was found already is not listed again.
+    const found = cover({ id: 7, clues: [clue({ found: { quote: "", at: "" } })] });
+    expect(coversToCheck([found], [1])[0]!.clues).toEqual([]);
+  });
+
+  it("keeps a find only if it was listed and the passage has the words", () => {
+    const found = checkFound(
+      [
+        { number: 15, quote: "A dress is soaking in the tub" },
+        { number: 15, quote: "the water gone pink" },
+        { number: 16, quote: "words that are not there" },
+        { number: 7, quote: "A dress is soaking in the tub" },
+      ],
+      input,
+    );
+    expect(found).toEqual([{ clueId: 15, coverId: 7, quote: "A dress is soaking in the tub", messageId: 21 }]);
+  });
+
+  it("keeps a doubt nobody planned only with the passage's words and what did not fit", () => {
+    expect(checkDoubt([{ number: 7, quote: "she was on the bridge at nine", detail: "Walter puts her on the bridge." }], input)).toEqual([
+      { coverId: 7, quote: "she was on the bridge at nine", detail: "Walter puts her on the bridge.", messageId: 21 },
+    ]);
+    expect(checkDoubt([{ number: 7, quote: "she was on the bridge at nine", detail: "" }], input)).toEqual([]);
+    expect(checkDoubt([{ number: 15, quote: "she was on the bridge at nine", detail: "x" }], input)).toEqual([]);
+    // The same words filed as both a find and a doubt are a find.
+    const both = readKeeper(
+      JSON.stringify({ found: [{ number: 15, quote: "A dress is soaking in the tub" }], doubt: [{ number: 7, quote: "A dress is soaking in the tub", detail: "blood" }] }),
+      input,
+    );
+    expect(both.found).toHaveLength(1);
+    expect(both.doubt).toEqual([]);
+  });
+
+  it("takes nothing as said by someone who is away, except the truth coming out", () => {
+    const said = checkSaid(
+      [
+        { number: 7, how: "told", quote: "A dress is soaking in the tub", detail: "" },
+        { number: 7, how: "against", quote: "the water gone pink", detail: "x" },
+      ],
+      input,
+    );
+    expect(said).toEqual([]);
+    expect(checkSaid([{ number: 7, how: "out", quote: "the water gone pink", detail: "Shown." }], input)).toMatchObject([{ coverId: 7, how: "out" }]);
   });
 });
 
@@ -289,8 +463,9 @@ describe("what a person hides, in a world", () => {
     await say(storyId, "The truth about Nine Coins is out.");
     expect(onScreen(storyId)[0]!.out).toMatchObject({ origin: "notes", quote: "The truth about Nine Coins is out." });
     await say(storyId, "I say nothing for a while.");
-    expect(narrator().last).not.toContain("<says>");
     expect(narrator().last).not.toContain("STORY-ONE");
+    // From here she is played knowing it is known, so the narrator is told what came out.
+    expect(narrator().last).toContain("- It has come out, and they no longer deny it: TRUTH-ONE");
     // Nothing is left for the keeper to watch.
     const before = keeperCalls().length;
     await say(storyId, "Nine Coins gives her answer.");
@@ -363,6 +538,95 @@ describe("what a person hides, in a world", () => {
     expect(() => t.play.setCovers(t.world, personId(t.world, "Sam Calloway"), [ONE], "ordinary")).toThrow(/character you play/);
     expect(() => t.play.setCovers(t.world, nine(), [ONE, TWO, ONE, TWO], "ordinary")).toThrow(/at most 3/);
     expect(engine()).toEqual([]);
+  });
+
+  const nextScene = async (storyId: number, place: string, cast: string[] = ["Nine Coins"]): Promise<void> => {
+    t.play.endScene(t.world, storyId, { scene: { place, storyTime: "2026-03-04T08:00", weather: "" }, castIds: cast.map((n) => personId(t.world, n)) });
+    await t.play.settled(t.world, storyId);
+  };
+
+  it("offers a thing to find only where it is, and writes down when the story shows it found", async () => {
+    const storyId = await startStory(t);
+    t.play.setCovers(t.world, nine(), [{ ...ONE, clues: [HINT] }], "ordinary");
+    expect(onScreen(storyId)[0]!.clues).toMatchObject([{ what: HINT.what, where: HINT.where, innocent: HINT.innocent, proof: false, found: null }]);
+    await say(storyId, "I sit down at the table.");
+    expect(narrator().last).not.toContain("<here>");
+
+    await nextScene(storyId, "The wash-house");
+    await say(storyId, "I look around.");
+    expect(narrator().last).toContain("<here>\n- Can be found (the wash-house behind the yard): WHAT-HINT a dress soaking in the tub. If anyone remarks on it");
+    expect(shown(storyId)).toContain("WHAT-HINT");
+    // Being there is not finding it.
+    expect(onScreen(storyId)[0]!.clues[0]!.found).toBeNull();
+
+    await say(storyId, "Sam finds the dress soaking in the tub.");
+    expect(onScreen(storyId)[0]!.clues[0]!.found).toMatchObject({ quote: "Sam finds the dress soaking in the tub.", at: "2026-03-04T08:00" });
+    // A hint settles nothing: her answer stands, and the thing is not offered again.
+    expect(onScreen(storyId)[0]!.out).toBeNull();
+    await say(storyId, "I say nothing.");
+    expect(narrator().last).toContain("- Their answer: STORY-ONE");
+    expect(narrator().last).not.toContain("Can be found");
+
+    // It follows the reply like everything else.
+    t.play.undo(t.world, storyId);
+    t.play.undo(t.world, storyId);
+    expect(onScreen(storyId)[0]!.clues[0]!.found).toBeNull();
+  });
+
+  it("brings the truth out when proof is found, and not before", async () => {
+    const storyId = await startStory(t);
+    t.play.setCovers(t.world, nine(), [{ ...ONE, clues: [HINT, PROOF] }], "ordinary");
+    await say(storyId, "Sam finds the dress soaking in the tub.");
+    expect(onScreen(storyId)[0]!.out).toBeNull();
+    await say(storyId, "Sam finds the ledger shows the shop shut at six.");
+    const c = onScreen(storyId)[0]!;
+    expect(c.clues.map((k) => k.found !== null)).toEqual([true, true]);
+    expect(c.out).toMatchObject({ origin: "notes", reason: "Found: WHAT-PROOF the ledger shows the shop shut at six", quote: "Sam finds the ledger shows the shop shut at six." });
+    await say(storyId, "I turn to her.");
+    expect(narrator().last).toContain("- It has come out, and they no longer deny it: TRUTH-ONE");
+    t.play.undo(t.world, storyId);
+    t.play.undo(t.world, storyId);
+    expect(onScreen(storyId)[0]!.out).toBeNull();
+  });
+
+  it("keeps what can be found when a cover is sent back without it, and changes it when it is sent", async () => {
+    const storyId = await startStory(t);
+    t.play.setCovers(t.world, nine(), [{ ...ONE, clues: [HINT, PROOF] }], "ordinary");
+    await say(storyId, "Sam finds the dress soaking in the tub.");
+    const before = onScreen(storyId)[0]!;
+    t.play.setCovers(t.world, nine(), [{ ...ONE, id: before.id, story: "STORY-REWRITTEN" }], "ordinary");
+    expect(onScreen(storyId)[0]!.clues.map((k) => k.id)).toEqual(before.clues.map((k) => k.id));
+    // Sent with its id a clue is the same one and stays found. The one left out goes.
+    t.play.setCovers(t.world, nine(), [{ ...ONE, id: before.id, clues: [{ ...HINT, id: before.clues[0]!.id, innocent: "INNOCENT-NEW" }] }], "ordinary");
+    const after = onScreen(storyId)[0]!;
+    expect(after.clues).toHaveLength(1);
+    expect(after.clues[0]).toMatchObject({ id: before.clues[0]!.id, innocent: "INNOCENT-NEW" });
+    expect(after.clues[0]!.found).not.toBeNull();
+  });
+
+  it("lets nobody settle it while she is away, and has the keeper watch for the truth all the same", async () => {
+    const storyId = await startStory(t);
+    t.play.setCovers(t.world, nine(), [ONE], "ordinary");
+    await nextScene(storyId, "The corner shop", ["Walter Brask"]);
+    await say(storyId, "I put my basket down.");
+    expect(narrator().last).not.toContain("<here>");
+    const calls = keeperCalls().length;
+
+    await say(storyId, "Was Nine Coins really working late on Monday?");
+    expect(narrator().last).toContain("<here>\n- About MATTER-ONE where she was on Monday night: Nine Coins is not here. Nobody present saw for themselves");
+    expect(narrator().all).not.toContain("TRUTH-ONE");
+    // The keeper reads this passage, and is told she is not there to say anything.
+    expect(keeperCalls().length).toBe(calls + 1);
+    expect(keeperCalls().at(-1)!.all).toContain("    Nine Coins is not here.");
+    await say(storyId, "Nine Coins gives her answer about working late on Monday.");
+    expect(onScreen(storyId)[0]!.tellings).toEqual([]);
+
+    await say(storyId, "Something does not fit Nine Coins's answer: Walter saw her on the bridge on Monday night.");
+    expect(onScreen(storyId)[0]!.doubts).toMatchObject([{ detail: "Walter saw her on the bridge on Monday night" }]);
+    expect(onScreen(storyId)[0]!.out).toBeNull();
+
+    await say(storyId, "The truth about Nine Coins and Monday night is out.");
+    expect(onScreen(storyId)[0]!.out).not.toBeNull();
   });
 
   describe("sealed", () => {
@@ -439,6 +703,29 @@ describe("what a person hides, in a world", () => {
       // The screen's copy is worked out as if the sealed condition were not there.
       expect(shown(storyId)).toContain("STORY-TWO");
       expect(shown(storyId)).not.toContain("in plain sight says otherwise");
+    });
+
+    it("can be found without any screen learning that there was something to find", async () => {
+      const storyId = await startStory(t);
+      seal([{ ...ONE, clues: [HINT, PROOF] }]);
+      await nextScene(storyId, "The wash-house");
+      await say(storyId, "Sam finds the dress soaking in the tub.");
+      expect(narrator().last).toContain("Can be found (the wash-house behind the yard)");
+      expect(engine()[0]!.clues[0]!.found).not.toBeNull();
+      await say(storyId, "Sam finds the ledger shows the shop shut at six.");
+      expect(engine()[0]!.out).toMatchObject({ reason: "Found: WHAT-PROOF the ledger shows the shop shut at six" });
+      await say(storyId, "I turn to her.");
+      // The narrator has to know what came out. No screen is told, before or after.
+      expect(narrator().last).toContain("- It has come out, and they no longer deny it: TRUTH-ONE");
+      const state = t.play.getState(t.world, storyId);
+      expect(state.covers).toEqual([]);
+      for (const word of ["WHAT-HINT", "INNOCENT-HINT", "WHAT-PROOF", "TRUTH-ONE", "wash-house behind"]) {
+        expect(JSON.stringify(state)).not.toContain(word);
+        expect(shown(storyId)).not.toContain(word);
+      }
+      expect(shown(storyId)).not.toContain("<here>");
+      const file = readFileSync(join(t.dir, "worlds", `${t.world.id}.db`)).toString("latin1");
+      for (const word of ["WHAT-HINT", "INNOCENT-HINT", "WHAT-PROOF", "TRUTH-ONE"]) expect(file).not.toContain(word);
     });
 
     it("says nothing when the keeper fails", async () => {
