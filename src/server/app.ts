@@ -35,9 +35,10 @@ import { parseJson, type WorldDb } from "./db/worlddb.ts";
 import { BackupError, type Worlds } from "./db/worlds.ts";
 import { cleanFoundBy } from "./memory/words.ts";
 import { Play, UserError } from "./play.ts";
-import type { ConditionInput, ConditionRank, PhaseCard, Seen } from "../shared/rules.ts";
+import type { ConditionInput, ConditionRank, CoverInput, PhaseCard, Seen } from "../shared/rules.ts";
 import { endCondition, giveCondition, listConditions, removeCondition } from "./rules/conditions.ts";
 import { listArcs, toArc } from "./rules/phases.ts";
+import { listCovers, toCover } from "./rules/covers.ts";
 
 export interface AppDeps {
   app: AppDb;
@@ -644,6 +645,56 @@ export function createApp(deps: AppDeps): Hono {
     const w = world(c);
     play.stayPut(w, id(c, "id"));
     return c.json(arcsOf(w));
+  });
+
+  // what people hide
+  //
+  // The same rule again: the open door only. What the app has sealed for a
+  // person is not listed, not counted against the limit and not touched here.
+
+  const coversOf = (w: WorldDb) => ({ covers: listCovers(w.rules.open, { includeOut: true }).map(toCover) });
+
+  const coversInput = (b: Body): CoverInput[] => {
+    const list = Array.isArray(b.covers) ? b.covers : [];
+    return list.slice(0, 12).map((item): CoverInput => {
+      const o = (item && typeof item === "object" ? item : {}) as Body;
+      const card: CoverInput = {
+        matter: str(o, "matter", 300),
+        truth: str(o, "truth", 800),
+        because: str(o, "because", 500),
+        story: str(o, "story", 800),
+        admits: str(o, "admits", 600),
+      };
+      if (typeof o.id === "number" && Number.isInteger(o.id)) card.id = o.id;
+      return card;
+    });
+  };
+
+  hono.get("/api/worlds/:world/covers", (c) => c.json(coversOf(world(c))));
+
+  hono.put("/api/worlds/:world/people/:id/covers", async (c) => {
+    const w = world(c);
+    const b = await body(c);
+    play.setCovers(w, id(c, "id"), coversInput(b), b.skill);
+    return c.json(coversOf(w));
+  });
+
+  hono.delete("/api/worlds/:world/covers/:id", (c) => {
+    const w = world(c);
+    play.removeCover(w, id(c, "id"));
+    return c.json(coversOf(w));
+  });
+
+  hono.post("/api/worlds/:world/stories/:story/covers/:id/out", async (c) => {
+    const w = world(c);
+    play.truthOut(w, id(c, "story"), id(c, "id"), str(await body(c), "reason", 300));
+    return c.json(coversOf(w));
+  });
+
+  hono.delete("/api/worlds/:world/covers/:id/out", (c) => {
+    const w = world(c);
+    play.truthBackIn(w, id(c, "id"));
+    return c.json(coversOf(w));
   });
 
   hono.post("/api/worlds/:world/stories", async (c) => {

@@ -1,0 +1,266 @@
+// What a person hides, in the cast panel and on a person's page: what is
+// really so, what they say instead, and what the story has shown them say.
+//
+// Only what you wrote yourself is ever here. A person for whom the app has
+// sealed something looks exactly like a person who hides nothing.
+
+import { useState, type FormEvent } from "react";
+import { LIAR_SKILLS, MAX_COVERS, type Cover, type CoverInput, type LiarSkill, type Telling } from "../../shared/rules.ts";
+import type { Person } from "../../shared/types.ts";
+import { Button, Field, Modal, Notice } from "../ui.tsx";
+
+export interface CoverActions {
+  write: (personId: number, covers: CoverInput[], skill: LiarSkill) => Promise<boolean>;
+  out: (coverId: number, reason: string) => Promise<boolean>;
+  backIn: (coverId: number) => Promise<boolean>;
+}
+
+const BLANK: CoverInput = { matter: "", truth: "", because: "", story: "", admits: "" };
+
+const SKILL_LABEL: Record<LiarSkill, string> = {
+  clumsy: "Clumsy: gives the answer even when everyone can see otherwise",
+  ordinary: "Ordinary: owns up to what can be checked on the spot",
+  skilled: "Skilled: owns up to what can be checked, and is harder to read",
+};
+
+/** How one telling reads in the list. */
+function tellingLine(t: Telling): string {
+  if (t.how === "added") return `Added: ${t.detail}`;
+  if (t.how === "against") return `Slipped: ${t.detail}${t.forced ? " (worn down or cornered at the time)" : ""}`;
+  return "Gave the answer";
+}
+
+/** The chip under one person's name: how many things they hide, or the button that gives them one. */
+export function CoverChip({ person, covers, busy, actions }: { person: Person; covers: Cover[]; busy: boolean; actions: CoverActions }) {
+  const [open, setOpen] = useState(false);
+  const [writing, setWriting] = useState(false);
+  const standing = covers.filter((c) => c.out === null).length;
+
+  return (
+    <div className="conditions">
+      {covers.length > 0 ? (
+        <button
+          type="button"
+          className="condition condition-phase"
+          onClick={() => setOpen(true)}
+          title={`What ${person.name} hides, and what they say instead. Your character does not know this.`}
+        >
+          Hides {standing}
+          {standing < covers.length && <span className="phase-count">{covers.length - standing} out</span>}
+        </button>
+      ) : (
+        <button type="button" className="condition condition-add" disabled={busy} onClick={() => setWriting(true)} aria-label={`Give ${person.name} something to hide`}>
+          + Hides
+        </button>
+      )}
+      {open && (
+        <CoverDetails
+          person={person}
+          covers={covers}
+          actions={actions}
+          onClose={() => setOpen(false)}
+          onEdit={() => {
+            setOpen(false);
+            setWriting(true);
+          }}
+        />
+      )}
+      {writing && (
+        <CoversEditor person={person} existing={covers} onClose={() => setWriting(false)} onSave={(list, skill) => actions.write(person.id, list, skill)} />
+      )}
+    </div>
+  );
+}
+
+function CoverDetails({ person, covers, actions, onClose, onEdit }: { person: Person; covers: Cover[]; actions: CoverActions; onClose: () => void; onEdit: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const run = (work: () => Promise<boolean>): void => {
+    setBusy(true);
+    void work().finally(() => setBusy(false));
+  };
+
+  return (
+    <Modal
+      wide
+      title={`What ${person.name} hides`}
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onEdit} disabled={busy} icon="pencil">
+            Edit
+          </Button>
+          <Button look="primary" onClick={onClose}>
+            Close
+          </Button>
+        </>
+      }
+    >
+      {covers.map((c) => (
+        <section key={c.id} className="cover">
+          <h3 className="cover-matter">About {c.matter}</h3>
+          <dl className="facts-list">
+            <dt>What is really so</dt>
+            <dd>{c.truth}</dd>
+            {c.because && (
+              <>
+                <dt>Why they hide it</dt>
+                <dd>{c.because}</dd>
+              </>
+            )}
+            <dt>What they say instead</dt>
+            <dd>{c.story}</dd>
+            {c.admits && (
+              <>
+                <dt>What they own up to</dt>
+                <dd>{c.admits}</dd>
+              </>
+            )}
+          </dl>
+          {c.tellings.length > 0 ? (
+            <>
+              <p className="cover-heading">What the story has shown them say</p>
+              <ol className="cover-said">
+                {c.tellings.map((t) => (
+                  <li key={t.id} className={t.how === "against" ? "cover-slip" : undefined}>
+                    <span>{tellingLine(t)}</span>
+                    <q>{t.quote}</q>
+                  </li>
+                ))}
+              </ol>
+            </>
+          ) : (
+            <p className="fine">The story has not shown them speak about it yet.</p>
+          )}
+          {c.out ? (
+            <Notice kind="info">
+              The truth is out, so {person.name} no longer gives this answer.{" "}
+              {c.out.origin === "player" ? `You marked it by hand: ${c.out.reason}` : `The story showed it: "${c.out.quote}"`}
+              {c.out.origin === "player" && (
+                <>
+                  {" "}
+                  <Button small onClick={() => run(() => actions.backIn(c.id))} disabled={busy}>
+                    Take that back
+                  </Button>
+                </>
+              )}
+            </Notice>
+          ) : (
+            <Button small onClick={() => run(() => actions.out(c.id, ""))} disabled={busy}>
+              The truth is out
+            </Button>
+          )}
+        </section>
+      ))}
+      <p className="fine">
+        The narrator is told what {person.name} answers about each of these, and never what is really so, so it has nothing to hint at. A
+        second reader, which is told both, writes down what {person.name} says about it after each reply. Whatever they add to the answer,
+        they keep to. Your character does not know any of this.
+      </p>
+    </Modal>
+  );
+}
+
+/** Write what a person hides, or change it. */
+export function CoversEditor({
+  person,
+  existing,
+  onClose,
+  onSave,
+}: {
+  person: Person;
+  existing: Cover[];
+  onClose: () => void;
+  /** Resolves true when it was saved. An empty list takes everything away. */
+  onSave: (covers: CoverInput[], skill: LiarSkill) => Promise<boolean>;
+}) {
+  const [covers, setCovers] = useState<CoverInput[]>(
+    existing.length > 0
+      ? existing.map((c) => ({ id: c.id, matter: c.matter, truth: c.truth, because: c.because, story: c.story, admits: c.admits }))
+      : [{ ...BLANK }],
+  );
+  const [skill, setSkill] = useState<LiarSkill>(existing[0]?.skill ?? "ordinary");
+  const [busy, setBusy] = useState(false);
+  const set = (index: number, key: Exclude<keyof CoverInput, "id">, value: string): void =>
+    setCovers((old) => old.map((c, i) => (i === index ? { ...c, [key]: value } : c)));
+  const finish = (work: Promise<boolean>): void => {
+    setBusy(true);
+    void work.then((ok) => {
+      if (ok) onClose();
+      else setBusy(false);
+    });
+  };
+
+  function submit(e: FormEvent): void {
+    e.preventDefault();
+    finish(onSave(covers, skill));
+  }
+
+  return (
+    <Modal
+      wide
+      title={`What ${person.name} hides`}
+      onClose={onClose}
+      footer={
+        <>
+          {existing.length > 0 && (
+            <Button onClick={() => finish(onSave([], skill))} disabled={busy} icon="bin">
+              Take all of it away
+            </Button>
+          )}
+          <Button onClick={onClose}>Cancel</Button>
+          <Button look="primary" type="submit" form="covers-form" disabled={busy || covers.length === 0}>
+            Save
+          </Button>
+        </>
+      }
+    >
+      <form id="covers-form" className="form" onSubmit={submit}>
+        <p className="muted">
+          Up to {MAX_COVERS} things {person.name} hides. About each one they give the same answer every time, and about everything else
+          they speak freely. The narrator is told the answer and never what is really so.
+        </p>
+        {covers.map((c, i) => (
+          <fieldset key={c.id ?? `new-${i}`} className="phase-card">
+            <legend>Thing {i + 1}</legend>
+            <Field label="What it is about" hint="In words that give nothing away, such as: where she was last night.">
+              <input type="text" value={c.matter} onChange={(e) => set(i, "matter", e.target.value)} maxLength={160} required />
+            </Field>
+            <Field label="What is really so" hint="Never sent to the narrator.">
+              <textarea value={c.truth} onChange={(e) => set(i, "truth", e.target.value)} rows={2} maxLength={400} required />
+            </Field>
+            <Field label="What they say instead" hint="One short, believable answer. They give it every time.">
+              <textarea value={c.story} onChange={(e) => set(i, "story", e.target.value)} rows={2} maxLength={400} required />
+            </Field>
+            <div className="form-two">
+              <Field label="What they own up to" hint="If the asker can see or check it on the spot. The harmless part, and no more.">
+                <input type="text" value={c.admits} onChange={(e) => set(i, "admits", e.target.value)} maxLength={300} />
+              </Field>
+              <Field label="Why they hide it" hint="For you. It is not sent to the narrator either.">
+                <input type="text" value={c.because} onChange={(e) => set(i, "because", e.target.value)} maxLength={240} />
+              </Field>
+            </div>
+            {covers.length > 1 && (
+              <Button small icon="bin" onClick={() => setCovers((old) => old.filter((_, j) => j !== i))}>
+                Remove thing {i + 1}
+              </Button>
+            )}
+          </fieldset>
+        ))}
+        {covers.length < MAX_COVERS && (
+          <Button icon="plus" onClick={() => setCovers((old) => [...old, { ...BLANK }])}>
+            Add something else they hide
+          </Button>
+        )}
+        <Field label="How well they keep it straight" hint="Ordinary and skilled differ only in how hard they are to read, and reading people is not built yet.">
+          <select value={skill} onChange={(e) => setSkill(e.target.value as LiarSkill)}>
+            {LIAR_SKILLS.map((s) => (
+              <option key={s} value={s}>
+                {SKILL_LABEL[s]}
+              </option>
+            ))}
+          </select>
+        </Field>
+      </form>
+    </Modal>
+  );
+}

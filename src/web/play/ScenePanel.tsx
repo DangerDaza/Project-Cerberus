@@ -7,9 +7,10 @@ import { PersonForm } from "../forms.tsx";
 import { cx } from "../lib.ts";
 import { PeoplePicker, SceneFields } from "../screens/World.tsx";
 import { Button, IconButton, Modal, Portrait } from "../ui.tsx";
-import type { Arc, Condition } from "../../shared/rules.ts";
+import type { Arc, Condition, Cover } from "../../shared/rules.ts";
 import { ConditionChips, type ConditionActions } from "./Conditions.tsx";
 import { PhaseChip, type PhaseActions } from "./Phases.tsx";
+import { CoverChip, type CoverActions } from "./Covers.tsx";
 
 export interface SceneActions {
   updateScene: (scene: SceneInput) => Promise<boolean>;
@@ -19,6 +20,7 @@ export interface SceneActions {
   reload: () => Promise<void>;
   conditions: ConditionActions;
   phases: PhaseActions;
+  covers: CoverActions;
 }
 
 export function ScenePanel({
@@ -103,6 +105,8 @@ export function ScenePanel({
                 conditionActions={actions.conditions}
                 arc={state.arcs.find((a) => a.personId === person.id)}
                 phaseActions={actions.phases}
+                covers={state.covers.filter((x) => x.personId === person.id)}
+                coverActions={actions.covers}
                 onState={(text) => void actions.setCast({ ...c, state: text })}
                 onLeave={() => void actions.setCast({ ...c, present: false })}
               />
@@ -200,6 +204,8 @@ function CastRow({
   conditionActions,
   arc,
   phaseActions,
+  covers,
+  coverActions,
   onState,
   onLeave,
 }: {
@@ -211,6 +217,8 @@ function CastRow({
   conditionActions: ConditionActions;
   arc: Arc | undefined;
   phaseActions: PhaseActions;
+  covers: Cover[];
+  coverActions: CoverActions;
   onState: (text: string) => void;
   onLeave: () => void;
 }) {
@@ -261,8 +269,11 @@ function CastRow({
             {member.state || (isPlayer ? "How are you right now?" : "How are they right now?")}
           </button>
         )}
-        {!isPlayer && <PhaseChip person={person} arc={arc} busy={busy} actions={phaseActions} />}
-        <ConditionChips person={person} isPlayer={isPlayer} conditions={conditions} busy={busy} actions={conditionActions} />
+        <div className="chip-row">
+          {!isPlayer && <PhaseChip person={person} arc={arc} busy={busy} actions={phaseActions} />}
+          {!isPlayer && <CoverChip person={person} covers={covers} busy={busy} actions={coverActions} />}
+          <ConditionChips person={person} isPlayer={isPlayer} conditions={conditions} busy={busy} actions={conditionActions} />
+        </div>
       </div>
       {!isPlayer && <IconButton icon="door" label={`${person.name} leaves the scene`} disabled={busy} onClick={onLeave} />}
     </li>

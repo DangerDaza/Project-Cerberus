@@ -223,6 +223,8 @@ export interface RawNotes {
   over: unknown[];
   body: unknown[];
   moved: unknown[];
+  /** Only the keeper is asked for this. See keeper.ts. */
+  said: unknown[];
 }
 
 /** Finds the JSON object in an answer, whatever was wrapped around it. Null if there is none. */
@@ -237,7 +239,7 @@ export function parseNotes(answer: string): RawNotes | null {
       if (typeof v !== "object" || v === null || Array.isArray(v)) continue;
       const o = v as Record<string, unknown>;
       const list = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
-      return { notes: list(o.notes), ended: list(o.ended), learned: list(o.learned), over: list(o.over), body: list(o.body), moved: list(o.moved) };
+      return { notes: list(o.notes), ended: list(o.ended), learned: list(o.learned), over: list(o.over), body: list(o.body), moved: list(o.moved), said: list(o.said) };
     } catch {
       // Try the next form.
     }
@@ -320,7 +322,7 @@ function names(v: unknown): string[] {
 }
 
 /** The message a quote is really in, or null if it is in none. */
-function sourceOf(quote: string, passage: PassagePiece[]): number | null {
+export function sourceOf(quote: string, passage: PassagePiece[]): number | null {
   for (const p of passage) {
     if (p.messageId !== null && containsQuote(p.text, quote)) return p.messageId;
   }

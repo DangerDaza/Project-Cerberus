@@ -9,7 +9,8 @@
 // Anything that changes often comes after anything that changes rarely, so the
 // unchanged start can be re-read by the AI at the cached price. Part 5 holds
 // what was recalled from memory for this moment, the phase each person is in,
-// what the people present must and cannot do for now, and the director's
+// what some of them answer about one matter, what the people present must
+// and cannot do for now, and the director's
 // lines; later steps add to it (a note from the heads) without touching the
 // order.
 //
@@ -54,6 +55,8 @@ export interface PromptInput {
   tails?: ReadonlyMap<number, number>;
   /** The phase each person present is in. Never an earlier or a later one. */
   now?: { text: string; shown: string };
+  /** What some of the people present answer about one matter. Never what is really so. */
+  says?: { text: string; shown: string };
   /** What the people present must and cannot do for now, already decided by the app. */
   conditions?: { text: string; shown: string };
 }
@@ -72,7 +75,7 @@ export interface MemoryLine {
 }
 
 /** Parts that are written for one reply and never saved into the story. */
-export const FOR_THIS_REPLY = ["Continue", "From memory", "Right now", "Conditions", "For this reply only"];
+export const FOR_THIS_REPLY = ["Continue", "From memory", "Right now", "What they say", "Conditions", "For this reply only"];
 
 const LENGTHS: Record<ReplyLength, string> = {
   short: "Keep this reply short: one or two brief paragraphs, under about 90 words.",
@@ -307,6 +310,12 @@ export function buildPrompt(input: PromptInput): Prompt {
   if (phases?.text) {
     const part: PromptPart = { label: "Right now", text: phases.text };
     if (phases.shown !== phases.text) part.shown = phases.shown;
+    push("user", part);
+  }
+  const says = input.says;
+  if (says?.text) {
+    const part: PromptPart = { label: "What they say", text: says.text };
+    if (says.shown !== says.text) part.shown = says.shown;
     push("user", part);
   }
   const conditions = input.conditions;

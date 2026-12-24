@@ -16,7 +16,10 @@
 // gives its note the words it is also found by. "NAME is now hurt: WHAT." puts
 // NAME under a condition, "NAME is no longer hurt." ends it, and "NAME reaches
 // a turning point." moves NAME on to their next phase. It reads for the keeper
-// by the same script. Two more names try the note-taker's failures:
+// by the same script, and for someone with something to hide: "NAME gives
+// their answer.", "NAME adds that DETAIL.", "NAME slips and says DETAIL." and
+// "The truth about NAME is out." (ending in "(about WORDS)" when NAME hides
+// more than one thing). Two more names try the note-taker's failures:
 //   stand-in-bad-notes         quotes words that are not in the message
 //   stand-in-unreadable-notes  answers in a form the app cannot read
 
@@ -140,12 +143,25 @@ export function standinNotes(req: AiRequest): string {
     person: m[2] ?? "",
   }));
 
+  // Only the keeper is shown these.
+  const matters = [...section("Matters").matchAll(/^\((\d+)\) (.+?), about (.+?)\.$/gm)].map((m) => ({
+    number: Number(m[1]),
+    person: m[2] ?? "",
+    matter: m[3] ?? "",
+  }));
+  /** The matter a sentence is about: the one it names in brackets, or that person's first. */
+  const matterOf = (who: string, about: string | undefined): { number: number } | undefined => {
+    const mine = matters.filter((m) => mentions(who, m.person));
+    return about ? mine.find((m) => m.matter.toLowerCase().includes(about.toLowerCase())) : mine[0];
+  };
+
   const notes: unknown[] = [];
   const ended: unknown[] = [];
   const learned: unknown[] = [];
   const conditionsOver: unknown[] = [];
   const bodies: unknown[] = [];
   const moved: unknown[] = [];
+  const said: unknown[] = [];
   const bad = req.model === "stand-in-bad-notes";
   for (const sentence of playerLines(text).flatMap(sentencesOf)) {
     const quote = bad ? "words that were never said in this story" : sentence;
@@ -161,6 +177,24 @@ export function standinNotes(req: AiRequest): string {
     const trigger = turned && triggers.find((t) => mentions(turned[1] ?? "", t.person));
     if (trigger) {
       moved.push({ number: trigger.number, quote, reason: "The player said so." });
+      continue;
+    }
+    // What someone says about a thing they hide. "(about WORDS)" at the end picks which thing.
+    const which = /^(.*?)(?: \(about (.+?)\))?[.!]?$/i.exec(sentence);
+    const plain = which?.[1] ?? sentence;
+    const gave = /^(.+?) gives (?:his|her|their) answer$/i.exec(plain);
+    const added = /^(.+?) adds that (.+)$/i.exec(plain);
+    const slipped = /^(.+?) slips and says (.+)$/i.exec(plain);
+    const outed = /^The truth about (.+?) is out$/i.exec(plain);
+    const spoke = gave ?? added ?? slipped ?? outed;
+    const matter = spoke && matterOf(spoke[1] ?? "", which?.[2]);
+    if (matter) {
+      said.push({
+        number: matter.number,
+        how: gave ? "told" : added ? "added" : slipped ? "against" : "out",
+        quote,
+        detail: outed ? "The player said so." : ((added ?? slipped)?.[2] ?? ""),
+      });
       continue;
     }
     const struck = /^(.+?) is now (hurt|exhausted)(?:: (.+?))?[.!]?$/i.exec(sentence);
@@ -199,7 +233,7 @@ export function standinNotes(req: AiRequest): string {
     });
   }
   // Wrapped the way a chatty model might, to keep the reader honest.
-  return `Here are the notes.\n\n\`\`\`json\n${JSON.stringify({ notes, ended, learned, over: conditionsOver, body: bodies, moved }, null, 1)}\n\`\`\``;
+  return `Here are the notes.\n\n\`\`\`json\n${JSON.stringify({ notes, ended, learned, over: conditionsOver, body: bodies, moved, said }, null, 1)}\n\`\`\``;
 }
 
 /** The scripted account of a scene: what the player wrote in it, and nothing else. */

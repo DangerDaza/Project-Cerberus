@@ -1,7 +1,7 @@
 // The forms used on more than one screen: an AI connection, and a person.
 
 import { useEffect, useState, type FormEvent } from "react";
-import type { Arc } from "../shared/rules.ts";
+import type { Arc, Cover } from "../shared/rules.ts";
 import type {
   AppState,
   ConnectionInfo,
@@ -15,6 +15,7 @@ import type {
 import { api, messageOf } from "./api.ts";
 import { seconds } from "./lib.ts";
 import { PhasesEditor } from "./play/Phases.tsx";
+import { CoversEditor } from "./play/Covers.tsx";
 import { Button, Field, Modal, Notice, Spinner } from "./ui.tsx";
 
 // ---- why something failed ---------------------------------------------------------
@@ -341,6 +342,32 @@ export function PersonForm({
       gone = true;
     };
   }, [worldId, existingId]);
+  // What they hide, if it is something you wrote. It saves by itself too.
+  const [covers, setCovers] = useState<Cover[]>([]);
+  const [writingCovers, setWritingCovers] = useState(false);
+  useEffect(() => {
+    if (existingId === undefined) return;
+    let gone = false;
+    void api
+      .covers(worldId)
+      .then((r) => {
+        if (!gone) setCovers(r.covers.filter((c) => c.personId === existingId));
+      })
+      .catch(() => {});
+    return () => {
+      gone = true;
+    };
+  }, [worldId, existingId]);
+  const saveCovers = async (work: () => Promise<{ covers: Cover[] }>): Promise<boolean> => {
+    try {
+      setCovers((await work()).covers.filter((c) => c.personId === existingId));
+      setError(null);
+      return true;
+    } catch (err) {
+      setError(messageOf(err));
+      return false;
+    }
+  };
   const savePhases = async (work: () => Promise<{ arcs: Arc[] }>): Promise<boolean> => {
     try {
       setArc((await work()).arcs.find((a) => a.personId === existingId));
@@ -439,8 +466,31 @@ export function PersonForm({
             </div>
           </div>
         )}
+        {existing && existing.role === "cast" && (
+          <div className="field">
+            <span className="field-label">What they hide</span>
+            <div className="row">
+              <span className="muted">
+                {covers.length > 0
+                  ? `${covers.length === 1 ? "One thing" : `${covers.length} things`}, each with the answer they give instead.`
+                  : "Nothing. They answer everything as this page says."}
+              </span>
+              <Button icon={covers.length > 0 ? "pencil" : "plus"} onClick={() => setWritingCovers(true)}>
+                {covers.length > 0 ? "Edit what they hide" : "Give them something to hide"}
+              </Button>
+            </div>
+          </div>
+        )}
         {error && <Notice>{error}</Notice>}
       </form>
+      {writingCovers && existing && (
+        <CoversEditor
+          person={existing}
+          existing={covers}
+          onClose={() => setWritingCovers(false)}
+          onSave={(list, skill) => saveCovers(() => api.setCovers(worldId, existing.id, list, skill))}
+        />
+      )}
       {writingPhases && existing && (
         <PhasesEditor
           person={existing}

@@ -388,6 +388,66 @@ them and nothing says that anything was there. The app never seals phases
 over a set written by hand. Refusing, or keeping both, would each have given
 the secret away.
 
+**C38. Someone with something to hide is never played as a liar.** 2026-12-24.
+(C36 and C37 belong to step 2, above.) A person can hide up to three things.
+For each, the narrator is told what that person answers about it, and is
+never told what is really so, or that the answer is not so. It cannot
+confess, hint at or smirk about a thing it was never given. About everything
+else the person is played from their card, so nothing else gets a lie.
+
+The owner's rule was that liars need rules or they give themselves away by
+being stupid, such as lying about something simple. The four questions a
+careful liar asks are answered by how this is built, not by asking an AI
+each time:
+
+1. *Would the truth hurt them?* Only on the matters written down.
+2. *Could the asker see or check it right now?* Then they own up to the
+   harmless part and no more. A clumsy one, or one who is Cornered, gives
+   the answer anyway.
+3. *Does it clash with what they said before?* There is one answer per
+   matter, and whatever they add to it is written down and kept to.
+4. *Can they leave it out?* They never raise it themselves.
+
+Someone who is Exhausted gets one small detail wrong. An earlier plan asked
+an AI those four questions before every reply that might hold a lie. This
+costs nothing per reply and cannot be skipped. Three is the limit because a
+person who lies about everything is not someone with a secret.
+
+**C39. The keeper keeps the record of what was said.** 2026-12-24.
+To tell an answer kept to from one strayed from, a reader has to know the
+answer and what is really so. The note-taker is never told what is really
+so, so this is the keeper's job (C34), for every matter of the people
+present, whether the screen can see it or not. After each reply it reports
+one of four things, with the person's own words quoted from the passage:
+they gave the answer, they added something to it, something they said did
+not fit it, or what is really so came out. Code keeps only what quotes the
+passage, and when a passage shows several, the worst one counts.
+
+What was added becomes part of the answer the narrator is given from then
+on. A slip is written down, with whether the person was worn down or
+cornered at the time, and is not added to the answer. Once the truth is out
+the narrator is no longer given the answer. All of it follows the reply:
+Undo and "Another version" take it back.
+
+A slip does not yet send the reply back to be written again. First it has
+to be measured how often a real narrator strays; nothing here has been
+played with a real AI.
+
+**C40. What you wrote and what is sealed stand side by side.** 2026-12-24.
+Phases are one set per person, so a set written by hand replaces a sealed
+one (C35). What a person hides is a list, so both can stand: up to three
+that you wrote and up to three sealed, neither counted against the other
+and neither able to touch the other. The screen's copy of what the narrator
+was sent is worked out as if no sealed condition were in force, so a sealed
+"Cornered" cannot be read off how a visible answer is given.
+
+**C41. Examples in the rules are about nobody.** 2026-12-24.
+The narrator's, note-taker's and keeper's rules use, as examples, only
+people who are in no world that ships with the app and in no test story.
+The narrator's format example had been a line from a starter-world card: it
+put that person into the rules of every world, and told the long memory
+test's narrator something about its story before it began (see C36).
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from

@@ -28,6 +28,7 @@ import { STARTER_CONDITIONS } from "../../shared/rules.ts";
 import { endCondition, giveCondition, listConditions } from "../rules/conditions.ts";
 import { buildKeeperPrompt, keeperHasWork, readKeeper, type KeeperInput } from "../rules/keeper.ts";
 import { listArcs, movePhase, triggersOf } from "../rules/phases.ts";
+import { coverOut, coversToCheck, listCovers, recordTelling, strainFrom } from "../rules/covers.ts";
 
 interface Job {
   row: ConnectionRow;
@@ -219,6 +220,9 @@ export class Notes {
         listArcs(world, world.rules.all, { ignoreRuns: earlierRuns }).filter((a) => a.sealed),
         input.presentIds,
       ),
+      // Every matter someone here hides, seen or sealed: only a reader who is
+      // told what is really so can tell an answer kept to from one strayed from.
+      covers: coversToCheck(listCovers(world.rules.all, { ignoreRuns: earlierRuns }), input.presentIds),
     };
   }
 
@@ -263,7 +267,11 @@ export class Notes {
       // The screen hears about the notes once, here. What the keeper does next is silent.
       this.notify(world, storyId);
     }
-    if (taken) await this.keep(world, runId, job, taken.turn, taken.keeper);
+    if (taken && (await this.keep(world, runId, job, taken.turn, taken.keeper))) {
+      // Only when something the screen can see was written down. A reading
+      // that touched nothing but sealed things leaves no trace, not even this.
+      this.notify(world, storyId);
+    }
   }
 
   /** Takes the notes of one reply. Returns what the keeper needs if they were taken. */
@@ -378,12 +386,14 @@ export class Notes {
   }
 
   /**
-   * The keeper's reading of the same reply, for what is sealed. It never
-   * throws and never reports: a failure here must not show that there was
-   * anything to read for.
+   * The keeper's reading of the same reply, for what is sealed and for what
+   * people say about the things they hide. It never throws and never reports:
+   * a failure here must not show that there was anything to read for.
+   * Returns whether it wrote down something the screen can see.
    */
-  private async keep(world: WorldDb, runId: number, job: Job, turn: TurnRow, input: KeeperInput): Promise<void> {
-    if (!keeperHasWork(input)) return;
+  private async keep(world: WorldDb, runId: number, job: Job, turn: TurnRow, input: KeeperInput): Promise<boolean> {
+    if (!keeperHasWork(input)) return false;
+    let seen = false;
     try {
       let answer: { text: string; usage: Usage | null; model: string } | null = null;
       for (let attempt = 0; attempt < 2 && answer === null; attempt++) {
@@ -393,7 +403,7 @@ export class Notes {
           // Once more, then let it go.
         }
       }
-      if (answer === null) return;
+      if (answer === null) return false;
       const costUsd = estimateCostUsd(answer.model, answer.usage);
       if (costUsd) this.app.addCost(costUsd);
       const judged = readKeeper(answer.text, input);
@@ -424,10 +434,33 @@ export class Notes {
             ignoreRuns,
           });
         }
+        if (judged.said.length > 0) {
+          const all = world.rules.all;
+          const visible = new Set(listCovers(world.rules.open, { includeOut: true, ignoreRuns }).map((c) => c.id));
+          const conditions = listConditions(all, { ignoreRuns });
+          for (const said of judged.said) {
+            const wrote =
+              said.how === "out"
+                ? coverOut(all, said.coverId, { quote: said.quote, reason: said.detail, at: clock, origin: "notes", messageId: said.messageId, runId, ignoreRuns })
+                : recordTelling(all, said.coverId, {
+                    how: said.how,
+                    quote: said.quote,
+                    detail: said.detail,
+                    toIds: input.presentIds.filter((id) => id !== said.personId),
+                    at: clock,
+                    // A slip made while worn down or cornered has a cause in the story.
+                    forced: said.how === "against" && Object.values(strainFrom(conditions, said.personId)).some(Boolean),
+                    messageId: said.messageId,
+                    runId,
+                  });
+            if (wrote && visible.has(said.coverId)) seen = true;
+          }
+        }
       });
     } catch {
       console.error("A background reading of a reply did not finish.");
     }
+    return seen;
   }
 
 

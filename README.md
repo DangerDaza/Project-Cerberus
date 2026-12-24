@@ -15,7 +15,7 @@ Version 1 is built in six steps. Each one is finished and tested before the next
 | --- | --- | --- |
 | 1 | The play screen: a narrator you can talk to, with scenes, cast, dice, other versions of a reply, editing and undo | Built. Starts on Windows and reaches a real AI |
 | 2 | Memory you can read and fix | Built. Played twice with a real AI. The second run did not pass its own test: 46 of 50 answers were marked right, one date was marked wrong, and one fact was truly forgotten. The fix for that is in and has not been played yet |
-| 3 | Conditions, phases, rules for liars, rumours, Insight, and one slow-burn Knife | Being built. Conditions and phases work, with a scripted stand-in only. Not yet played with a real AI |
+| 3 | Conditions, phases, rules for liars, rumours, Insight, and one slow-burn Knife | Being built. Conditions, phases and what a person hides work, with a scripted stand-in only. Not yet played with a real AI |
 | 4 | Evil and Chaos | Not started |
 | 5 | World rings, approval of big changes, and a simulated second story | Not started |
 | 6 | Reaching it from outside the house, with a login | Not started |

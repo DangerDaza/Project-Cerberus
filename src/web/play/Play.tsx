@@ -139,6 +139,11 @@ export function Play({ worldId, storyId }: { worldId: string; storyId: number })
         moveOn: (arcId) => act(() => api.moveOn(worldId, storyId, arcId).then(() => api.story(worldId, storyId))),
         stay: (arcId) => act(() => api.stayPut(worldId, arcId).then(() => api.story(worldId, storyId))),
       },
+      covers: {
+        write: (personId, covers, skill) => act(() => api.setCovers(worldId, personId, covers, skill).then(() => api.story(worldId, storyId))),
+        out: (coverId, reason) => act(() => api.truthOut(worldId, storyId, coverId, reason).then(() => api.story(worldId, storyId))),
+        backIn: (coverId) => act(() => api.truthBackIn(worldId, coverId).then(() => api.story(worldId, storyId))),
+      },
     }),
     [act, play.reload, worldId, storyId],
   );

@@ -35,7 +35,8 @@ import { MEMORY_LINES, recall } from "./memory/recall.ts";
 import { buildPrompt, diceLine, FOR_THIS_REPLY, type MemoryLine } from "./narrator/prompt.ts";
 import { conditionLines, listConditions } from "./rules/conditions.ts";
 import { listArcs, movePhase, phaseLines, removeArc, setArc, takeBackMove, toArc } from "./rules/phases.ts";
-import type { PhaseCard } from "../shared/rules.ts";
+import { coverBackIn, coverLines, coverOut, listCovers, removeCover, setCovers, strainFrom, toCover } from "./rules/covers.ts";
+import type { CoverInput, PhaseCard } from "../shared/rules.ts";
 
 export { UserError };
 
@@ -225,6 +226,7 @@ export class Play {
       notes: this.notes.status(world, storyId, lastNarrator),
       conditions: listConditions(world.rules.open),
       arcs: listArcs(world, world.rules.open).map(toArc),
+      covers: listCovers(world.rules.open, { includeOut: true }).map(toCover),
     };
   }
 
@@ -374,12 +376,19 @@ export class Play {
     // What the people here must and cannot do for now. The app has already
     // decided which condition acts; the narrator only hears the result.
     const present = presentIds.map((id) => people.find((p) => p.id === id)).filter((p) => p !== undefined);
-    const conditions = conditionLines(
-      present,
-      listConditions(world.rules.all).filter((c) => presentIds.includes(c.personId)),
-      story.player_id,
-    );
+    const inForce = listConditions(world.rules.all).filter((c) => presentIds.includes(c.personId));
+    const conditions = conditionLines(present, inForce, story.player_id);
     const now = phaseLines(present, arcs);
+    // What some of them answer about one matter. The narrator is given the
+    // answer and never what is really so.
+    const says = coverLines(
+      present,
+      listCovers(opts.forScreen ? world.rules.open : world.rules.all).filter((c) => presentIds.includes(c.personId)),
+      {
+        sent: (personId) => strainFrom(inForce, personId),
+        shown: (personId) => strainFrom(inForce.filter((c) => c.seen !== "sealed"), personId),
+      },
+    );
 
     const prompt = buildPrompt({
       world: world.getWorldInput(),
@@ -398,6 +407,7 @@ export class Play {
       tails,
       memory,
       now,
+      says,
       conditions,
     });
     const lastTurnParts = prompt.messages.at(-1)?.parts ?? [];
@@ -809,6 +819,32 @@ export class Play {
   /** Take back the move that is waiting for the scene to end. */
   stayPut(world: WorldDb, arcId: number): void {
     if (!takeBackMove(world, world.rules.open, arcId)) throw new UserError("No move is waiting for them.", 404);
+  }
+
+  // ---- what people hide ------------------------------------------------------------
+
+  /** Write by hand what a person hides and what they say instead, or replace it. */
+  setCovers(world: WorldDb, personId: number, covers: readonly CoverInput[], skill: unknown): void {
+    world.db.transaction(() => setCovers(world, personId, covers, skill, { byHand: true }));
+  }
+
+  removeCover(world: WorldDb, coverId: number): void {
+    if (!removeCover(world.rules.open, coverId)) throw new UserError("That isn't on record.", 404);
+  }
+
+  /** Say by hand that the truth has come out. From then on they stop giving their answer. */
+  truthOut(world: WorldDb, storyId: number, coverId: number, reason: string): void {
+    this.requireStory(world, storyId);
+    const scene = world.currentScene(storyId)!;
+    const done = coverOut(world.rules.open, coverId, { quote: "", reason: reason.trim() || "Marked by hand.", at: scene.storyTime, origin: "player" });
+    if (!done) throw new UserError("That isn't on record, or its truth is already out.", 409);
+  }
+
+  /** Take back "the truth is out", if it was said by hand. */
+  truthBackIn(world: WorldDb, coverId: number): void {
+    if (!coverBackIn(world.rules.open, coverId)) {
+      throw new UserError("That was not marked by hand. If the story showed it, undo the reply that did.", 409);
+    }
   }
 
   /** End the scene and open the next one. */

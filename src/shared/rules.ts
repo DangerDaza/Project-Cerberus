@@ -180,3 +180,76 @@ export interface Arc {
 
 export const MIN_PHASES = 2;
 export const MAX_PHASES = 6;
+
+// ---- what a person hides ------------------------------------------------------
+
+/**
+ * How well a person keeps a story straight. A clumsy one gives their answer
+ * even against what is in plain sight. It also sets how hard they are to read.
+ */
+export type LiarSkill = "clumsy" | "ordinary" | "skilled";
+
+export const LIAR_SKILLS: readonly LiarSkill[] = ["clumsy", "ordinary", "skilled"];
+
+/**
+ * One thing a person hides, and what they say instead. Everything else they
+ * are asked about gets a true answer: the narrator is never told that they
+ * lie, only what they answer on this one matter.
+ */
+export interface CoverCard {
+  /** What it is about, in words that give nothing away: "where he was on Monday night". */
+  matter: string;
+  /** What is really so. It is never sent to the narrator. */
+  truth: string;
+  /** What it would cost them if it came out. May be empty. */
+  because: string;
+  /** What they answer when asked. */
+  story: string;
+  /** What they own up to when the asker can see or check it on the spot. May be empty. */
+  admits: string;
+}
+
+/** One time the story showed them speaking about it. */
+export interface Telling {
+  id: number;
+  /**
+   * told     they gave their answer
+   * added    they gave it and added a detail, which they keep to from then on
+   * against  something they said did not fit what they had said before
+   */
+  how: "told" | "added" | "against";
+  /** Their words in the story. */
+  quote: string;
+  /** The detail that was added, or what did not fit. */
+  detail: string;
+  /** Who was there to hear it. */
+  toIds: number[];
+  /** Story time. */
+  at: string;
+  /** For "against": whether they were worn down or cornered at the time, so the slip had a cause. */
+  forced: boolean;
+}
+
+/** How the truth came out. */
+export interface CoverOut {
+  quote: string;
+  reason: string;
+  at: string;
+  origin: "player" | "notes";
+}
+
+export interface Cover extends CoverCard {
+  id: number;
+  personId: number;
+  skill: LiarSkill;
+  tellings: Telling[];
+  /** Set once the truth has come out in the story. They stop giving their answer then. */
+  out: CoverOut | null;
+}
+
+/** A cover as the editor sends it. With an id it changes that cover and keeps what was told. */
+export interface CoverInput extends CoverCard {
+  id?: number;
+}
+
+export const MAX_COVERS = 3;
