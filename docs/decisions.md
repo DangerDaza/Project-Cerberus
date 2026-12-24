@@ -115,6 +115,100 @@ folded away underneath. What had been written before the failure is kept.
 public prices. A subscription or a proxy is billed differently, and a model the
 table does not know shows "Not known" instead of a guess.
 
+## Step 2: memory
+
+**C17. Memory is the app's own dated notes, kept in the world's file.** 2026-12-24.
+No outside memory service and no separate search database. A note is one
+sentence with: who or what it is about, who knows it, the story time it became
+true, and the message and the exact words it came from. Why: the owner chose
+to build memory in the app instead of using a graph memory service, and a note
+that points at its own source can be read, checked and fixed by a person.
+
+**C18. A note has to quote its message.** 2026-12-24.
+The note-taker must give, for each note, a short run of words copied from the
+message. Code checks that those words are really there (ignoring only the
+style of quote marks, spacing and capitals, and allowing "..." between two
+pieces). A note that fails is thrown out and listed beside the reply with the
+reason. The same check applies when a note says an older fact has ended or that
+someone has found something out. Why: an AI that takes notes can invent. With
+this rule it can still misread a sentence, but it cannot remember something
+that nobody wrote.
+
+**C19. Notes belong to the reply that caused them.** 2026-12-24.
+Every set of notes is tied to one version of one reply. A note counts only
+while that version is the one showing and its turn has not been undone. So
+Undo, "Another version" and moving between versions need no clean-up: the
+notes go and come back with the words. Taking notes again replaces the earlier
+set only if the new attempt succeeds, and notes you changed or pinned by hand
+are carried over. Notes you add yourself belong to no reply and always count.
+
+**C20. A fact is never rewritten, only ended.** 2026-12-24.
+When the story makes something untrue, the old note stays on record with the
+date it ended and the words that ended it, and a new note says what is true
+now. Undo of that reply brings the old fact back. Why: "it used to be true"
+is itself something a world should remember, and nothing is lost if the
+note-taker ends the wrong fact.
+
+**C21. Each fact records who knows it.** 2026-12-24.
+By default, everyone present when it was said. The note-taker can name people
+instead, and can add someone later when the story shows them finding out. The
+narrator is told, for every line of memory, who among those present knows it,
+so a person is not written as knowing what they never learned. Known limit:
+someone who was absent but would obviously know (the owner of a missing dog)
+is only on record if the note-taker names them.
+
+**C22. Code chooses what to remind the narrator of.** 2026-12-24.
+Before each reply, code scores every fact that still counts: pinned ones
+first, then words shared with what was just said (uncommon words count for
+more), then being about someone present or about the place. The best 24 are
+sent, in the order they happened. Facts whose own message the narrator is about
+to reread are left out. Why not an AI call or a meaning search: it adds no
+wait and no cost to a reply, needs no model to download, and its choices can
+be explained and tested. Why not the database's own text search: it is not
+compiled into every copy of Node. The price: it matches words, not meanings.
+"Dog" will not find a note that only says "terrier". Replaces nothing; a
+meaning search can be added beside it later.
+
+**C23. Finished scenes are sent in short.** 2026-12-24.
+When a scene ends, a short account of it is written in the background. From
+then on the narrator is sent the account instead of the scene's full text,
+except for the newest scenes (the setting chooses: only the current scene, the
+current and the one before, or all of them). A scene with no account yet is
+sent in full, so nothing is ever missing. Undoing the end of a scene clears its
+account. You can rewrite any account by hand.
+
+**C24. Taking notes is its own job and can never hurt a reply.** 2026-12-24.
+One request after each finished reply, queued per story, in the background.
+If it fails, the reply is untouched and the failure is shown beside it with
+"Try again". It uses the narrator's connection and model at low effort unless
+Settings points it at another, such as a cheaper or local model. Its answer is
+read leniently, because models wrap JSON in all sorts of things.
+
+**C25. Stories in one world share memory through people.** 2026-12-24.
+A fact from another story of the same world reaches this one only if someone
+present knows it, and never if it happened later than this story's clock.
+The line is marked with the story it came from.
+
+**C26. A world backs up as one file.** 2026-12-24.
+"Save a backup" hands you a tidy copy of the world's file, safe to take while
+the world is being played. AI keys are not in it. "Restore a backup" checks
+that the file really is a world (its header, that it is undamaged, that the
+tables are there) and adds it as a new world beside the others. World files
+are opened with the setting that stops a doctored file from running anything
+of its own.
+
+**C27. The long memory test has two halves.** 2026-12-24.
+A scripted story of 89 turns plants 50 facts over seven scenes, replaces two of
+them, and asks about each one in three later scenes
+(`tests/fixtures/memory-story.json`). Two things are measured. Whether the fact
+was in front of the narrator when it was asked about is decided by code, so it
+runs with the unit tests and needs no AI. Whether the narrator then answered
+correctly needs a real AI: `npm run memory-test` plays the same story with the
+AI from Settings and marks the answers. The marking only looks for expected
+words, so the report prints every answer it marked wrong for a person to read.
+Each question is put to someone present who was there when the fact was
+established, because the narrator may not think for the player's character.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from
@@ -126,4 +220,6 @@ table does not know shows "Not known" instead of a guess.
 
 - Deleting a world, a story or a person from the screen.
 - A light theme.
-- Importing or exporting worlds and characters.
+- Importing or exporting characters. (A whole world can be saved and restored: C26.)
+- Finding a memory by meaning instead of by shared words (C22).
+- Joining two notes that say the same thing in different words.

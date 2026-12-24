@@ -13,8 +13,8 @@ Version 1 is built in six steps. Each one is finished and tested before the next
 
 | Step | What it adds | State |
 | --- | --- | --- |
-| 1 | The play screen: a narrator you can talk to, with scenes, cast, dice, other versions of a reply, editing and undo | Built, waiting to be tried with a real AI |
-| 2 | Memory you can read and fix | Not started |
+| 1 | The play screen: a narrator you can talk to, with scenes, cast, dice, other versions of a reply, editing and undo | Built. Starts on Windows and reaches a real AI |
+| 2 | Memory you can read and fix | Built. Its scored test with a real AI is still to run |
 | 3 | Conditions, phases, rules for liars, rumours, Insight, and one slow-burn Knife | Not started |
 | 4 | Evil and Chaos | Not started |
 | 5 | World rings, approval of big changes, and a simulated second story | Not started |
@@ -60,6 +60,33 @@ Two things to know about Claude with an API key:
   the story is not left with a hole. The reply is marked with the model that
   wrote it. You can turn this off on the connection.
 
+## Memory
+
+After every reply, a note-taker writes down what the reply established: one
+sentence per fact, who it is about, who knows it, when it became true in the
+story, and the words it came from. A note whose words are not really in the
+message is thrown out. The notes for the reply you are looking at are in the
+side panel, under "Remembered".
+
+Before each reply, the notes that bear on the moment are handed to the
+narrator: the ones about the people present, the place, and what was just said.
+When a scene ends, a short account of it is written, and older scenes are sent
+to the narrator as their accounts instead of word for word.
+
+Each world has a **Memory** page. There you can search the notes, change one,
+pin it so the narrator is always told, mark it as no longer true, remove it or
+put it back, add your own, and rewrite a scene's account. Undo and "Another
+version" take a reply's notes with them.
+
+In Settings you can give the note-taker a cheaper or a local AI, switch it off,
+and choose how many scenes are sent word for word.
+
+**The long memory test.** `memory-test.bat` (or `npm run memory-test`) plays a
+scripted story of 89 turns with the AI you have set up. It plants 50 facts,
+asks about each one later, and prints how many came back right. It makes about
+190 requests and takes half an hour or more. `npm run memory-test -- --stand-in`
+is a free dry run with no AI.
+
 ## Where your stories are
 
 Everything is saved in the `data` folder next to this file, on this PC only:
@@ -67,9 +94,11 @@ Everything is saved in the `data` folder next to this file, on this PC only:
 - `data/app.db` holds the settings and the AI connections, including any keys.
 - `data/worlds/` holds one file per world, with every story in it.
 
-Copy the folder to back it up. It is never added to the repository. An API key
-is kept in `app.db` and is never shown again after you save it. Only its last
-few characters are, so you can tell keys apart.
+Copy the folder to back it up, or use "Save a backup" on a world's page to get
+that one world as a single file. "Restore a backup" on the Worlds page adds
+such a file back as a new world. The folder is never added to the repository.
+An API key is kept in `app.db` and is never shown again after you save it. Only
+its last few characters are, so you can tell keys apart.
 
 Cerberus answers only on this PC. Nothing else on the network can reach it yet.
 
@@ -83,6 +112,7 @@ npm test             the unit tests
 npm run build        build what start.bat runs
 npm run test:e2e     the browser tests (needs a build first)
 npm run check        all of the above, in order
+npm run memory-test  the long memory test, with the AI from Settings (see Memory)
 ```
 
 While developing, the screen is at <http://localhost:5173> and talks to the
@@ -90,11 +120,12 @@ server on 42070.
 
 | Folder | What is in it |
 | --- | --- |
-| `src/server` | Saving, the AI connections, the narrator's prompt, and everything that can be done to a reply |
+| `src/server` | Saving, the AI connections, the narrator's prompt, memory, and everything that can be done to a reply |
 | `src/web` | The screens |
 | `src/shared` | The shapes both sides agree on |
 | `tests/unit` | Tests of the server, run against fake AI services |
 | `tests/e2e` | Tests that drive the real screens in a browser, with the stand-in narrating |
+| `tests/fixtures` | The scripted story used by the long memory test |
 | `docs/decisions.md` | Why it is built the way it is |
 
 Settings you can pass when starting, as environment variables:
