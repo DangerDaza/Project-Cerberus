@@ -32,10 +32,12 @@ import { parseJson, type MessageRow, type TurnRow, type VariantRow, type WorldDb
 import { UserError } from "./errors.ts";
 import { Notes } from "./memory/notes.ts";
 import { MEMORY_LINES, recall } from "./memory/recall.ts";
+import { words } from "./memory/words.ts";
 import { buildPrompt, diceLine, FOR_THIS_REPLY, type MemoryLine } from "./narrator/prompt.ts";
 import { conditionLines, listConditions } from "./rules/conditions.ts";
 import { listArcs, movePhase, phaseLines, removeArc, setArc, takeBackMove, toArc } from "./rules/phases.ts";
-import { coverBackIn, coverLines, coverOut, hereLines, listCovers, removeCover, setCovers, strainFrom, toCover } from "./rules/covers.ts";
+import { coverBackIn, coverLines, coverOut, hereLines, listCovers, recordOffers, removeCover, setCovers, strainFrom, toCover, touches, unplant } from "./rules/covers.ts";
+import { untakeSteps } from "./rules/knife.ts";
 import type { CoverInput, PhaseCard } from "../shared/rules.ts";
 
 export { UserError };
@@ -304,7 +306,7 @@ export class Play {
       /** Build it as the screen may see it: nothing sealed decides anything. */
       forScreen?: boolean;
     },
-  ): { prompt: Prompt; saved: SavedPrompt } {
+  ): { prompt: Prompt; saved: SavedPrompt; offered: number[] } {
     const story = this.requireStory(world, storyId);
     const scenes = world.listScenes(storyId);
     const scene = scenes.at(-1)!;
@@ -383,9 +385,12 @@ export class Play {
     // What some of them answer about one matter. The narrator is given the
     // answer and never what is really so.
     const hidden = listCovers(opts.forScreen ? world.rules.open : world.rules.all, { includeOut: true });
+    const moment = { place: scene.place, presentIds, player: [newest, opts.note].join("\n"), before: justBefore };
+    const talk = { now: new Set(words(moment.player)), before: new Set(words(moment.before)) };
     const says = coverLines(
       present,
-      hidden.filter((c) => presentIds.includes(c.personId)),
+      // A lesser thing someone hides is brought up only when the talk comes to it.
+      hidden.filter((c) => presentIds.includes(c.personId) && (!c.minor || touches(c, nameOf.get(c.personId) ?? "", talk.now, talk.before))),
       {
         sent: (personId) => strainFrom(inForce, personId),
         shown: (personId) => strainFrom(inForce.filter((c) => c.seen !== "sealed"), personId),
@@ -394,7 +399,7 @@ export class Play {
     // What there is to find where the story now is, and what cannot be
     // settled here. Code decides both, because the narrator is never told
     // what is really so and would otherwise have to make the evidence up.
-    const here = hereLines(people, hidden, { place: scene.place, presentIds, player: [newest, opts.note].join("\n"), before: justBefore });
+    const here = hereLines(people, hidden, moment);
 
     const prompt = buildPrompt({
       world: world.getWorldInput(),
@@ -425,7 +430,7 @@ export class Play {
         .filter((p) => FOR_THIS_REPLY.includes(p.label))
         .flatMap((p) => (p.shown === undefined ? [p] : p.shown === "" ? [] : [{ label: p.label, text: p.shown }])),
     };
-    return { prompt, saved };
+    return { prompt, saved, offered: opts.forScreen ? [] : here.offered };
   }
 
   // ---- writing a reply -------------------------------------------------------
@@ -436,11 +441,14 @@ export class Play {
     const job = this.app.getNarrator();
     const row = job.connectionId === null ? undefined : this.app.getConnection(job.connectionId);
     const action = turn.kind === "send" && this.turnHasPlayerText(world, turn.id) ? "send" : turn.kind === "opening" ? "opening" : "continue";
-    const { prompt, saved } = this.buildFor(world, storyId, {
+    const { prompt, saved, offered } = this.buildFor(world, storyId, {
       beforeMessageId: message.id,
       action,
       note: turn.note,
     });
+    // What comes by itself is offered for a couple of replies and then let go.
+    // Counted per turn, so "Another version" of the same reply does not use one up.
+    recordOffers(world.rules.all, turn.id, offered);
     const model = row ? resolveModel(row, job.model) : "";
     const variant = world.addVariant({
       messageId: message.id,
@@ -624,6 +632,9 @@ export class Play {
       if (!data || data.prevSceneId === null) return;
       world.setSceneStatus(data.sceneId, "undone");
       world.setSceneStatus(data.prevSceneId, "open");
+      // Whatever the app set in motion when that scene began never happened.
+      unplant(world.rules.all, data.sceneId);
+      untakeSteps(world.rules.all, data.sceneId);
       // The scene is open again, so the account of it no longer covers it.
       world.memory.clearSceneNote(data.prevSceneId);
     }

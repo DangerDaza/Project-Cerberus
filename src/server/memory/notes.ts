@@ -28,7 +28,8 @@ import { STARTER_CONDITIONS } from "../../shared/rules.ts";
 import { endCondition, giveCondition, listConditions } from "../rules/conditions.ts";
 import { buildKeeperPrompt, keeperHasWork, readKeeper, type KeeperInput } from "../rules/keeper.ts";
 import { listArcs, movePhase, triggersOf } from "../rules/phases.ts";
-import { coverOut, coversToCheck, listCovers, recordDoubt, recordFound, recordTelling, strainFrom } from "../rules/covers.ts";
+import { coverOut, coversToCheck, listCovers, offeredCovers, recordDoubt, recordFound, recordTelling, strainFrom } from "../rules/covers.ts";
+import { buildHandPrompt, dueStep, knifeArcIds, listKnives, moveMasks, readHand, takeStep, type HandInput, type KnifeState, type KnifeStep } from "../rules/knife.ts";
 
 interface Job {
   row: ConnectionRow;
@@ -216,8 +217,9 @@ export class Notes {
       conditions: listConditions(world.rules.all, { ignoreRuns: earlierRuns })
         .filter((c) => c.seen === "sealed" && c.rank !== "always" && input.presentIds.includes(c.personId))
         .map((c) => ({ id: c.id, personId: c.personId, name: c.name, target: c.target, endsWhen: c.endsWhen })),
+      // Phases that a Knife moves go by count, so nobody is asked to judge them.
       triggers: triggersOf(
-        listArcs(world, world.rules.all, { ignoreRuns: earlierRuns }).filter((a) => a.sealed),
+        listArcs(world, world.rules.all, { ignoreRuns: earlierRuns }).filter((a) => a.sealed && !knifeArcIds(world.rules.all).has(a.id)),
         input.presentIds,
       ),
       // Every matter someone here hides, seen or sealed: only a reader who is
@@ -226,6 +228,7 @@ export class Notes {
       covers: coversToCheck(listCovers(world.rules.all, { ignoreRuns: earlierRuns }), input.presentIds, {
         text: input.passage.map((p) => p.text).join("\n"),
         nameOf: (id) => input.people.find((p) => p.id === id)?.name ?? "",
+        offered: offeredCovers(world.rules.all, turn.id),
       }),
     };
   }
@@ -472,6 +475,8 @@ export class Notes {
                   });
             if (wrote && visible.has(said.coverId)) seen = true;
           }
+          // What was found, or came out, may be enough to move a mask.
+          moveMasks(world, { runId, sceneId: turn.scene_id, at: clock, ignoreRuns });
         }
       });
     } catch {
@@ -483,14 +488,90 @@ export class Notes {
 
   // ---- after a scene ---------------------------------------------------------------
 
-  /** Write the account of a finished scene, in the background. */
+  /** A scene has ended: write its account, and let a Knife take its next step, in the background. */
   afterSceneEnd(world: WorldDb, storyId: number, sceneId: number): void {
+    this.writeAccount(world, storyId, sceneId);
+    // Whether or not notes are taken. A world with no Knife is not touched.
+    if (listKnives(world.rules.all).length > 0) this.enqueue(world, storyId, () => this.runKnives(world, storyId, sceneId));
+  }
+
+  /** Write the account of a finished scene, in the background. */
+  private writeAccount(world: WorldDb, storyId: number, sceneId: number): void {
     const job = this.job();
     if (!job) return;
     const scene = world.getScene(sceneId);
     if (!scene || scene.status !== "ended") return;
     const runId = world.memory.startRun({ storyId, kind: "scene", sceneId, connectionName: job.row.name, model: job.model });
     this.enqueue(world, storyId, () => this.runScene(world, storyId, runId, job));
+  }
+
+  /** Who writes a Knife's step: whatever narrates, since it writes part of the story. */
+  private handJob(): Job | null {
+    const narrator = this.app.getNarrator();
+    if (narrator.connectionId === null) return null;
+    const row = this.app.getConnection(narrator.connectionId);
+    return row ? { row, model: resolveModel(row, narrator.model), effort: narrator.effort } : null;
+  }
+
+  private handInput(world: WorldDb, storyId: number, k: KnifeState, step: KnifeStep, begun: { place: string; storyTime: string }): HandInput {
+    const cover = listCovers(world.rules.all, { personId: k.personId, includeOut: true }).find((c) => c.id === k.coverId);
+    // Only what the story itself has shown or heard: the notes of this story that still stand.
+    const record = world.memory
+      .listFacts({ storyId })
+      .filter((f) => f.live && !f.removed && !f.ended)
+      .slice(-60)
+      .map((f) => ({ number: f.id, text: f.text }));
+    return {
+      person: world.getPerson(k.personId)?.name ?? "Someone",
+      nature: k.nature,
+      truth: cover?.truth ?? "",
+      step: { kind: step.kind, proof: step.proof, comes: step.comes },
+      done: k.taken.map((t) => ({ what: t.what, really: t.really })),
+      record,
+      scene: { place: begun.place, storyTime: begun.storyTime },
+    };
+  }
+
+  /**
+   * A Knife's next step, if one is due now that this scene has ended. Silent
+   * in every way: nothing is reported, and a failure leaves no trace.
+   */
+  private async runKnives(world: WorldDb, storyId: number, sceneId: number): Promise<void> {
+    try {
+      const ended = world.getScene(sceneId);
+      if (!ended || ended.status !== "ended") return;
+      const begun = world.listScenes(storyId).find((s) => s.seq === ended.seq + 1);
+      if (!begun) return;
+      for (const k of listKnives(world.rules.all)) {
+        const due = dueStep(world, k, storyId, ended.seq);
+        if (!due) continue;
+        let written = due.step.fixed;
+        let from: number | null = null;
+        if (!written) {
+          const job = this.handJob();
+          if (!job) continue;
+          const input = this.handInput(world, storyId, k, due.step, begun);
+          let answer: { text: string; usage: Usage | null; model: string };
+          try {
+            answer = await this.ask(job, buildHandPrompt(input), 1500);
+          } catch {
+            continue;
+          }
+          const costUsd = estimateCostUsd(answer.model, answer.usage);
+          if (costUsd) this.app.addCost(costUsd);
+          const read = readHand(answer.text, input);
+          // Nothing on record gave a reason. It is asked again when the next scene ends.
+          if (!read) continue;
+          written = read.written;
+          from = read.from;
+        }
+        // The scene may have been taken back while the step was being written.
+        if (world.getScene(sceneId)?.status !== "ended" || !world.listScenes(storyId).some((sc) => sc.id === begun.id)) return;
+        takeStep(world, k, due.index, written, { storyId, endedSeq: ended.seq, sceneId: begun.id, from });
+      }
+    } catch {
+      console.error("A background step did not finish.");
+    }
   }
 
   private async runScene(world: WorldDb, storyId: number, runId: number, job: Job): Promise<void> {
@@ -551,7 +632,7 @@ export class Notes {
   /** Take the latest reply's notes again, and write any scene account that is missing. */
   retry(world: WorldDb, storyId: number, lastTurnId: number | null): void {
     for (const n of world.memory.listSceneNotes(storyId)) {
-      if (n.status === "failed" || n.status === "missing") this.afterSceneEnd(world, storyId, n.sceneId);
+      if (n.status === "failed" || n.status === "missing") this.writeAccount(world, storyId, n.sceneId);
     }
     if (lastTurnId !== null) this.afterReply(world, storyId, lastTurnId);
   }

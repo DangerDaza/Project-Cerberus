@@ -507,6 +507,49 @@ matter's words is not noticed; and a truth nobody has spoken of is guarded
 only against being settled, not against the narrator inventing a different
 public story about the same event.
 
+**C44. The slow-burn Knife is run by counting, and fed from the record.**
+2026-12-24. The owner's example of a Knife that worked took hand-holding:
+the player had to steer the narrator from clue to clue. A Knife here is one
+person's sealed secret that the app runs from start to end. It is built from
+what was already there: a sealed thing they hide with the answer they give
+(C38), sealed phases of which the first is the mask (C33), and things that
+can be found (C43). What it adds is three rules, none of them left to an
+AI's judgement.
+
+*Pace.* A Knife has up to eight steps, each worse than the last. A step is
+taken when a scene ends and a set number of scenes has passed since the
+last one. Code counts.
+
+*Material.* A step that is not written out beforehand is written, when its
+time comes, by the same AI that narrates, from the notes of the story so
+far. It must give the number of a line on record that gives this person a
+reason to act, and what happens must happen to what that line names. Code
+refuses a step that points at no line it was shown, and one that has no
+ordinary explanation. With nothing on record that gives a reason, no step
+is taken and it is asked again after the next scene. This is the owner's
+principle of taking away the AI's options to be lazy: it cannot reach for
+a stock twist, because it has to build on what this story holds. Each step
+leaves one thing to find, and what the person says if asked about that one
+thing, which is brought up only when the talk comes to it.
+
+*The mask.* The phases of a Knife are moved by count: a middle phase begins
+when enough of what the person did has been found, and the last only when
+the truth is out. The last step is always proof, and only found proof, or
+the person's own words, brings the truth out. The keeper is not asked to
+judge these turning points at all.
+
+A step can wait where it is, or come by itself as word or as something
+seen. One that comes by itself is offered to the narrator in two replies
+and then let go, so that a narrator that passes it over is not nagged for
+ever. A reply that was offered anything is always read for it afterwards,
+whatever words the narrator used.
+
+Everything a Knife holds is sealed. A step goes when the scene it began
+with is taken back. For now a Knife is set from a file with `npm run
+knife`, which prints numbers only; nothing on any screen says that one
+exists. How well a real AI writes a step from the record is not known:
+only the scripted stand-in has played this.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from

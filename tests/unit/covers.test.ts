@@ -43,7 +43,7 @@ const TWO: CoverCard = {
 };
 
 function cover(more: Partial<CoverState> = {}): CoverState {
-  return { id: 1, personId: 1, ...ONE, skill: "ordinary", tellings: [], clues: [], doubts: [], out: null, sealed: false, ...more };
+  return { id: 1, personId: 1, ...ONE, skill: "ordinary", tellings: [], clues: [], doubts: [], out: null, sealed: false, minor: false, offers: {}, ...more };
 }
 
 const NONE = { wornDown: false, cornered: false };

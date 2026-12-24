@@ -22,13 +22,15 @@
 // "The truth about NAME is out." (ending in "(about WORDS)" when NAME hides
 // more than one thing). "WHO finds the WORDS." reports the thing to find whose
 // description has WORDS in it, and "Something does not fit NAME's answer:
-// DETAIL." reports a doubt nobody planned. Two more names try the note-taker's
-// failures:
+// DETAIL." reports a doubt nobody planned. Asked to write a Knife's step, it
+// builds one out of the newest line on record, and writes nothing when the
+// record is empty. Two more names try the note-taker's failures:
 //   stand-in-bad-notes         quotes words that are not in the message
 //   stand-in-unreadable-notes  answers in a form the app cannot read
 
 import { ACCOUNT_RULES_LABEL, NOTE_RULES_LABEL } from "../memory/notetaker.ts";
 import { KEEPER_RULES_LABEL } from "../rules/keeper.ts";
+import { HAND_RULES_LABEL } from "../rules/knife.ts";
 import { flatten } from "../memory/words.ts";
 import { failures } from "./failures.ts";
 import { AiError, type AiEvent, type AiRequest, type AiResult, type Connector } from "./types.ts";
@@ -259,6 +261,30 @@ export function standinNotes(req: AiRequest): string {
   return `Here are the notes.\n\n\`\`\`json\n${JSON.stringify({ notes, ended, learned, over: conditionsOver, body: bodies, moved, said, found: foundThings, doubt: doubts }, null, 1)}\n\`\`\``;
 }
 
+/**
+ * The scripted hand. It has no ideas of its own: the step it writes is the
+ * newest line on record with the step's kind in front of it.
+ */
+export function standinHand(req: AiRequest): string {
+  const text = req.prompt.messages[0]?.parts.map((p) => p.text).join("\n") ?? "";
+  const record = [...text.matchAll(/^\[(\d+)\] (.+)$/gm)].map((m) => ({ number: Number(m[1]), text: m[2] ?? "" }));
+  const proof = text.includes("This step is proof.");
+  const kind = /# What happens next\n(.+)/.exec(text)?.[1]?.trim() ?? "";
+  const place = /\nPlace: (.+?)\. Time:/.exec(text)?.[1]?.trim() ?? "";
+  const newest = record.at(-1);
+  if (!newest && !proof) return '{"nothing":true}';
+  const about = newest ? newest.text.replace(/[.!?]+$/, "") : "what was kept";
+  return JSON.stringify({
+    from: newest?.number ?? 0,
+    what: `(Stand-in hand) ${kind}: ${about}.`,
+    where: place && place !== "not given" ? place : "the yard",
+    innocent: proof ? "" : "The stand-in calls it an ordinary accident.",
+    really: "The stand-in's person did it.",
+    matter: proof ? "" : `what came of this: ${about}`,
+    answer: proof ? "" : "The stand-in has them say they know nothing about it.",
+  });
+}
+
 /** The scripted account of a scene: what the player wrote in it, and nothing else. */
 export function standinAccount(req: AiRequest): string {
   const text = req.prompt.messages[0]?.parts.map((p) => p.text).join("\n") ?? "";
@@ -326,11 +352,13 @@ export class StandinConnector implements Connector {
 
       // Standing in for the note-taker, not the narrator.
       const job = req.prompt.system[0]?.label;
-      if (job === NOTE_RULES_LABEL || job === ACCOUNT_RULES_LABEL || job === KEEPER_RULES_LABEL) {
+      if (job === NOTE_RULES_LABEL || job === ACCOUNT_RULES_LABEL || job === KEEPER_RULES_LABEL || job === HAND_RULES_LABEL) {
         const answer =
           job === ACCOUNT_RULES_LABEL
             ? standinAccount(req)
-            : req.model === "stand-in-unreadable-notes"
+            : job === HAND_RULES_LABEL
+              ? standinHand(req)
+              : req.model === "stand-in-unreadable-notes"
               ? "I read the passage, but I have nothing in the form you asked for."
               : standinNotes(req);
         return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };

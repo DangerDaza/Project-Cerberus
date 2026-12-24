@@ -68,7 +68,21 @@ interface DoubtBody {
 
 interface CoverBody extends CoverCard {
   skill: LiarSkill;
+  /**
+   * A lesser thing the same person hides, written by the app as the story
+   * went: what they say about one thing they did. It is only brought up when
+   * the talk comes to it. See knife.ts.
+   */
+  minor?: boolean;
+  /** The scene that had just begun when the app wrote it. Taking that scene back takes this back. */
+  scene?: number;
 }
+
+type ClueBody = ClueCard & { scene?: number };
+
+const CLUE_OFFER = "clue_offer";
+/** How many replies in a row a thing that comes by itself is offered to the narrator before it is let go. */
+export const MAX_OFFERS = 2;
 
 interface TellingBody {
   how: Telling["how"];
@@ -87,6 +101,10 @@ interface OutBody extends CoverOut {
 /** A cover as the engine sees it. */
 export interface CoverState extends Cover {
   sealed: boolean;
+  /** A lesser thing, brought up only when the talk comes to it. */
+  minor: boolean;
+  /** For things that come by themselves: how many replies each has been offered to the narrator in. */
+  offers: Record<number, number>;
 }
 
 function clean(text: unknown, max: number): string {
@@ -128,6 +146,7 @@ export function checkClues(raw: readonly ClueInput[]): ClueInput[] {
   return raw.map((c, i): ClueInput => {
     const proof = c?.proof === true;
     const clue: ClueInput = { what: clean(c?.what, 300), where: clean(c?.where, 160), innocent: proof ? "" : clean(c?.innocent, 300), proof };
+    if (c?.comes === true) clue.comes = true;
     if (typeof c?.id === "number") clue.id = c.id;
     const which = raw.length > 1 ? `Thing to find ${i + 1}` : "The thing to find";
     if (!clue.what) throw new UserError(`${which} needs to say what is found.`);
@@ -154,14 +173,17 @@ function stateOf(ledger: Ledger, entry: Entry<CoverBody>, opts: ReadOptions): Co
     .filter((t) => !ignored(t))
     .map((t) => ({ id: t.id, how: t.body.how, quote: t.body.quote, detail: t.body.detail, toIds: t.body.toIds, at: t.body.at, forced: t.body.forced }));
   const out = ledger.list<OutBody>(COVER_OUT, { refId: entry.id }).find((o) => !ignored(o));
-  const clues: Clue[] = ledger.list<ClueCard>(CLUE, { refId: entry.id }).map((c) => {
+  const offers: Record<number, number> = {};
+  const clues: Clue[] = ledger.list<ClueBody>(CLUE, { refId: entry.id }).map((c) => {
     const found = ledger.list<FoundBody>(CLUE_FOUND, { refId: c.id }).find((f) => !ignored(f));
+    if (c.body.comes === true) offers[c.id] = ledger.list(CLUE_OFFER, { refId: c.id }).length;
     return {
       id: c.id,
       what: c.body.what,
       where: c.body.where,
       innocent: c.body.innocent,
       proof: c.body.proof === true,
+      comes: c.body.comes === true,
       found: found ? { quote: found.body.quote, at: found.body.at } : null,
     };
   });
@@ -184,6 +206,8 @@ function stateOf(ledger: Ledger, entry: Entry<CoverBody>, opts: ReadOptions): Co
     doubts,
     out: out ? { quote: out.body.quote, reason: out.body.reason, at: out.body.at, origin: out.body.origin } : null,
     sealed: entry.sealed,
+    minor: b.minor === true,
+    offers,
   };
 }
 
@@ -197,7 +221,7 @@ export function listCovers(ledger: Ledger, opts: ReadOptions = {}): CoverState[]
 
 /** What the screen may be told of a cover. */
 export function toCover(c: CoverState): Cover {
-  const { sealed: _sealed, ...rest } = c;
+  const { sealed: _sealed, minor: _minor, offers: _offers, ...rest } = c;
   return rest;
 }
 
@@ -216,9 +240,10 @@ export function setCovers(world: WorldDb, personId: number, raw: readonly CoverI
   const cards = checkCovers(raw);
   const level = checkSkill(skill);
   const ledger = opts.byHand ? world.rules.open : world.rules.all;
+  // The lesser things the app writes as the story goes are not part of this list, and stay.
   const mine = ledger
     .list<CoverBody>(COVER, { personId })
-    .filter((e) => e.sealed === !opts.byHand);
+    .filter((e) => e.sealed === !opts.byHand && e.body.minor !== true);
   const keep = new Set<number>();
   for (const card of cards) {
     const { id, clues, ...fields } = card;
@@ -240,7 +265,72 @@ export function setCovers(world: WorldDb, personId: number, raw: readonly CoverI
     for (const e of had) if (!kept.has(e.id)) ledger.remove(e.id);
   }
   for (const e of mine) if (!keep.has(e.id)) ledger.remove(e.id);
-  return listCovers(ledger, { personId, includeOut: true }).filter((c) => c.sealed === !opts.byHand);
+  return listCovers(ledger, { personId, includeOut: true }).filter((c) => c.sealed === !opts.byHand && !c.minor);
+}
+
+/**
+ * For the app, as the story goes: one more thing that can be found about a
+ * hidden thing, and, if given, what the person says about that one thing.
+ * Both are sealed, and both go when the scene they were written after is
+ * taken back. Returns the new clue's id.
+ */
+export function plant(
+  all: Ledger,
+  coverId: number,
+  clue: ClueCard,
+  about: { matter: string; truth: string; story: string } | null,
+  sceneId: number,
+): { clueId: number; minorId: number | null } | null {
+  const entry = all.get<CoverBody>(coverId, COVER);
+  if (!entry || !entry.live || entry.personId === null) return null;
+  const [checked] = checkClues([clue]);
+  if (!checked) return null;
+  const body: ClueBody = { ...checked, scene: sceneId };
+  const clueId = all.add({ kind: CLUE, personId: entry.personId, refId: coverId, sealed: true, body });
+  let minorId: number | null = null;
+  if (about && clean(about.matter, 160) && clean(about.truth, 400) && clean(about.story, 400)) {
+    const minor: CoverBody = {
+      matter: clean(about.matter, 160),
+      truth: clean(about.truth, 400),
+      because: "",
+      story: clean(about.story, 400),
+      admits: "",
+      skill: checkSkill(entry.body.skill),
+      minor: true,
+      scene: sceneId,
+    };
+    minorId = all.add({ kind: COVER, personId: entry.personId, sealed: true, body: minor });
+  }
+  return { clueId, minorId };
+}
+
+/** Take back everything the app planted after a scene that has itself been taken back. */
+export function unplant(all: Ledger, sceneId: number): void {
+  for (const e of all.list<ClueBody>(CLUE)) if (e.body.scene === sceneId) all.remove(e.id);
+  for (const e of all.list<CoverBody>(COVER)) if (e.body.scene === sceneId) all.remove(e.id);
+}
+
+/**
+ * The covers that had something offered to the narrator for the reply of this
+ * turn. Whatever words the narrator then used, the reply is read for them.
+ */
+export function offeredCovers(all: Ledger, turnId: number): Set<number> {
+  const out = new Set<number>();
+  for (const o of all.list(CLUE_OFFER, { turnId })) {
+    const clue = o.refId === null ? undefined : all.get<ClueBody>(o.refId, CLUE);
+    if (clue?.refId != null) out.add(clue.refId);
+  }
+  return out;
+}
+
+/** Write down that these things were offered to the narrator for the reply of this turn. Once per turn. */
+export function recordOffers(all: Ledger, turnId: number, clueIds: readonly number[]): void {
+  for (const clueId of clueIds) {
+    const entry = all.get<ClueBody>(clueId, CLUE);
+    if (!entry || !entry.live) continue;
+    if (all.list(CLUE_OFFER, { refId: clueId, turnId }).length > 0) continue;
+    all.add({ kind: CLUE_OFFER, personId: entry.personId, refId: clueId, turnId, sealed: entry.sealed, body: {} });
+  }
 }
 
 /** Take one cover away as if it had never been written. */
@@ -398,13 +488,16 @@ function addedTo(c: Cover): string[] {
 export function coversToCheck(
   covers: readonly CoverState[],
   presentIds: readonly number[],
-  passage: { text: string; nameOf: (personId: number) => string } = { text: "", nameOf: () => "" },
+  passage: { text: string; nameOf: (personId: number) => string; offered?: ReadonlySet<number> } = { text: "", nameOf: () => "" },
 ): OpenCover[] {
   const said = new Set(words(passage.text));
   return covers
     .filter((c) => c.out === null)
     .filter((c) => {
-      if (presentIds.includes(c.personId)) return true;
+      // Something of it was put in front of the narrator for this very reply.
+      if (passage.offered?.has(c.id)) return true;
+      // A lesser thing is read for only when the passage comes to it.
+      if (presentIds.includes(c.personId)) return !c.minor || touches(c, passage.nameOf(c.personId), said);
       if (said.size === 0) return false;
       if (touches(c, passage.nameOf(c.personId), said)) return true;
       return c.clues.some((k) => k.found === null && shared(words(`${k.what} ${k.where}`), said) >= 2);
@@ -519,26 +612,42 @@ export interface Moment {
  * the person is away and the talk has come to the matter, one line that says
  * nobody here can settle it. Never what is really so.
  */
-export function hereLines(people: readonly { id: number; name: string }[], covers: readonly CoverState[], m: Moment): CoverLines {
+export function hereLines(
+  people: readonly { id: number; name: string }[],
+  covers: readonly CoverState[],
+  m: Moment,
+): CoverLines & { offered: number[] } {
   const nameOf = new Map(people.map((p) => [p.id, p.name]));
   const player = new Set(words(m.player));
   const before = new Set(words(m.before));
   const scene = new Set(words([m.place, ...m.presentIds.map((id) => nameOf.get(id) ?? ""), m.player].join(" ")));
-  const render = (visible: readonly CoverState[]): string => {
+  const offered: number[] = [];
+  const render = (visible: readonly CoverState[], note: boolean): string => {
     const lines: string[] = [];
     for (const c of visible) {
       if (c.out !== null) continue;
-      const near = c.clues.filter((k) => k.found === null && isAt(k, scene));
+      const open = c.clues.filter((k) => k.found === null);
+      const rest = (k: Clue): string =>
+        k.proof ? "There is no ordinary explanation for it." : `If anyone remarks on it, the ordinary explanation is: ${sentence(k.innocent)}`;
+      // What comes by itself is offered for a couple of replies, wherever the story is, and then let go.
+      const coming = open.filter((k) => k.comes === true && (c.offers[k.id] ?? 0) < MAX_OFFERS);
+      for (const k of coming) {
+        lines.push(`- Comes up (${k.where.trim().replace(/[.]+$/, "")}): ${sentence(k.what)} ${rest(k)}`);
+        if (note) offered.push(k.id);
+      }
+      const near = open.filter((k) => k.comes !== true && isAt(k, scene));
       for (const k of near) {
-        const rest = k.proof ? "There is no ordinary explanation for it." : `If anyone remarks on it, the ordinary explanation is: ${sentence(k.innocent)}`;
-        lines.push(`- Can be found (${k.where.trim().replace(/[.]+$/, "")}): ${sentence(k.what)} ${rest}`);
+        lines.push(`- Can be found (${k.where.trim().replace(/[.]+$/, "")}): ${sentence(k.what)} ${rest(k)}`);
+        if (note) offered.push(k.id);
       }
       const name = nameOf.get(c.personId) ?? "";
-      if (near.length > 0 || !name || m.presentIds.includes(c.personId)) continue;
+      if (coming.length + near.length > 0 || !name || m.presentIds.includes(c.personId)) continue;
       if (!touches(c, name, player, before)) continue;
-      lines.push(`- About ${c.matter.trim().replace(/[.]+$/, "")}: ${name} is not here. Nobody present saw for themselves, and nothing in this place shows it either way.`);
+      // A lesser thing is about something that happened, and must not name who is behind it.
+      const who = c.minor ? "" : `${name} is not here. `;
+      lines.push(`- About ${c.matter.trim().replace(/[.]+$/, "")}: ${who}Nobody present saw for themselves, and nothing in this place shows it either way.`);
     }
     return lines.length > 0 ? `<here>\n${lines.join("\n")}\n</here>` : "";
   };
-  return { text: render(covers), shown: render(covers.filter((c) => !c.sealed)) };
+  return { text: render(covers, true), shown: render(covers.filter((c) => !c.sealed), false), offered };
 }

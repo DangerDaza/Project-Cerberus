@@ -4,7 +4,8 @@
 // The narrator is never shown an earlier or a later one, so it cannot play
 // ahead, and cannot hint at what it was not told. Three rules:
 //
-//   1. Phases only go forward, one at a time.
+//   1. Phases only go forward, one at a time. (Only the app's own Knife may
+//      skip ahead, when the truth comes out before the middle was reached.)
 //   2. A move takes hold when the scene it happened in has ended. Until then
 //      the person carries on as they were.
 //   3. A person has one set of phases. Written by hand, it replaces a sealed
@@ -100,7 +101,8 @@ function stateOf(world: WorldDb, ledger: Ledger, entry: Entry<ArcBody>, opts: Re
         current = to;
         if (m.body.sceneId !== null) movedInScenes.push(m.body.sceneId);
       }
-    } else if (next === null) {
+    } else if (next === null || to > next.to) {
+      // If two are waiting, the one that goes furthest is where they will stand.
       next = { id: m.id, to, reason: m.body.reason, quote: m.body.quote, origin: m.body.origin };
     }
   }
@@ -174,6 +176,8 @@ export interface MoveOptions {
   /** Set when it was read out of a reply. */
   runId?: number | null;
   ignoreRuns?: ReadonlySet<number>;
+  /** The phase to move to, for the app's Knife. Left out: the next one. */
+  to?: number;
 }
 
 /**
@@ -184,9 +188,12 @@ export function movePhase(world: WorldDb, ledger: Ledger, arcId: number, m: Move
   const entry = ledger.get<ArcBody>(arcId, ARC);
   if (!entry || !entry.live) return false;
   const state = stateOf(world, ledger, entry, { ignoreRuns: m.ignoreRuns });
-  if (state.next !== null || state.current >= state.phases.length - 1) return false;
+  const to = Math.min(m.to ?? state.current + 1, state.phases.length - 1);
+  if (to <= state.current) return false;
+  // One move waits at a time, unless this one is told to go further than the one waiting.
+  if (state.next !== null && (m.to === undefined || to <= state.next.to)) return false;
   const body: MoveBody = {
-    to: state.current + 1,
+    to,
     reason: clean(m.reason, 300),
     quote: m.quote,
     origin: m.origin,

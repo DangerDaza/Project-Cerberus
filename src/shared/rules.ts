@@ -252,6 +252,11 @@ export interface ClueCard {
   innocent: string;
   /** It settles the matter: once it is found, the truth is out. */
   proof: boolean;
+  /**
+   * It reaches the player's character by itself, wherever they are: word from
+   * someone, a sight, a remark. Left out or false, it waits where it is.
+   */
+  comes?: boolean;
 }
 
 /** A clue as the editor sends it. With an id it changes that clue. */
