@@ -1916,14 +1916,16 @@ a.btn:hover {
 
 .memory-filters {
   display: grid;
-  grid-template-columns: minmax(200px, 1.6fr) repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.5rem;
   margin-top: 1.25rem;
 }
 
+/* The search box has a row to itself, so the four choices below it are wide enough to read. */
 .memory-search {
   position: relative;
   display: block;
+  grid-column: 1 / -1;
 }
 
 .memory-search .icon {
