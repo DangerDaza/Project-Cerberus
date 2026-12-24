@@ -2,7 +2,7 @@
 // want something and each refuse something. Nothing here is hidden from the
 // player. Hidden truths arrive with the slow-burn Knife in step 3.
 
-import type { NewStoryInput, PersonInput, PlaceInput, WorldInput } from "../../shared/types.ts";
+import type { PersonInput, PlaceInput, SuggestedStory, WorldInput } from "../../shared/types.ts";
 import type { WorldDb } from "./worlddb.ts";
 
 export const STARTER_WORLD: WorldInput = {
@@ -100,14 +100,6 @@ const PLACES: PlaceInput[] = [
     description: "On the main road, open till ten. Everything said at the till is known on the row by morning.",
   },
 ];
-
-export interface SuggestedStory {
-  title: string;
-  playerName: string;
-  scene: NewStoryInput["scene"];
-  castNames: string[];
-  opening: string;
-}
 
 const SUGGESTED: SuggestedStory = {
   title: "A quiet night",

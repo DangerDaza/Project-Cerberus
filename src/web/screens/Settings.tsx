@@ -1,0 +1,360 @@
+// Settings: which AIs Cerberus can reach, and which one does the narrator's job.
+
+import { useEffect, useState } from "react";
+import type { ConnectionInfo, ConnectionTestResult, Effort, NarratorJob, ReplyLength } from "../../shared/types.ts";
+import { api, messageOf } from "../api.ts";
+import { Crumb, TopBar, useApp } from "../App.tsx";
+import { ConnectionForm, FailureView, kindLabel, PRESETS, type ConnectionPreset } from "../forms.tsx";
+import { dollars, seconds } from "../lib.ts";
+import { Button, Field, Modal, Notice, Spinner } from "../ui.tsx";
+
+const EFFORTS: [Effort, string][] = [
+  ["default", "The model's own default"],
+  ["low", "Low: fastest and cheapest"],
+  ["medium", "Medium"],
+  ["high", "High"],
+  ["xhigh", "Extra high"],
+  ["max", "Maximum: slowest and dearest"],
+];
+
+const LENGTHS: [ReplyLength, string][] = [
+  ["short", "Short: a paragraph or two"],
+  ["medium", "Medium: two to four paragraphs"],
+  ["long", "Long: four to seven paragraphs"],
+];
+
+export function Settings() {
+  const { app, setApp } = useApp();
+  const [adding, setAdding] = useState<ConnectionPreset | "choose" | null>(null);
+  const [editing, setEditing] = useState<ConnectionInfo | null>(null);
+  const [removing, setRemoving] = useState<ConnectionInfo | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  return (
+    <>
+      <TopBar>
+        <Crumb>Settings</Crumb>
+      </TopBar>
+      <main className="page">
+        <div className="page-head">
+          <div>
+            <h1>Settings</h1>
+            <p>Everything here is saved on this PC, in the Cerberus data folder.</p>
+          </div>
+        </div>
+        {error && <Notice onDismiss={() => setError(null)}>{error}</Notice>}
+
+        <section className="section">
+          <div className="section-head">
+            <h3>AI connections</h3>
+            <Button icon="plus" onClick={() => setAdding("choose")}>
+              Add a connection
+            </Button>
+          </div>
+          {app.connections.length === 0 ? (
+            <div className="empty">
+              <p>No AI is connected yet. Cerberus needs one to write the story.</p>
+              <Button look="primary" icon="plus" onClick={() => setAdding("choose")}>
+                Connect an AI
+              </Button>
+            </div>
+          ) : (
+            <div className="card-list">
+              {app.connections.map((c) => (
+                <ConnectionCard
+                  key={c.id}
+                  connection={c}
+                  narrates={app.narrator.connectionId === c.id}
+                  onEdit={() => setEditing(c)}
+                  onRemove={() => setRemoving(c)}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="section">
+          <h3>The narrator</h3>
+          <NarratorJobForm key={`${app.narrator.connectionId}:${app.connections.length}`} />
+        </section>
+
+        <section className="section">
+          <h3>Spent so far</h3>
+          <div className="card">
+            <p>
+              <b>{dollars(app.totalCostUsd)}</b> <span className="muted">estimated, across every story.</span>
+            </p>
+            <p className="fine" style={{ marginTop: "0.4rem" }}>
+              Worked out from Anthropic's public prices for each reply's tokens. A subscription or a proxy is billed
+              differently, and replies from AIs whose prices Cerberus doesn't know are not counted.
+            </p>
+          </div>
+        </section>
+
+        <p className="fine" style={{ marginTop: "2.5rem" }}>
+          Cerberus {app.version}. Working title.
+        </p>
+      </main>
+
+      {adding === "choose" && (
+        <Modal title="Connect an AI" onClose={() => setAdding(null)}>
+          <div className="choice-grid" style={{ marginTop: 0 }}>
+            {PRESETS.map((c) => (
+              <button key={c.id} type="button" className="choice" onClick={() => setAdding(c.preset)}>
+                <strong>{c.title}</strong>
+                <span>{c.blurb}</span>
+              </button>
+            ))}
+          </div>
+        </Modal>
+      )}
+      {adding && adding !== "choose" && (
+        <ConnectionForm
+          preset={adding}
+          onClose={() => setAdding(null)}
+          onSaved={(next) => {
+            setApp(next);
+            setAdding(null);
+          }}
+        />
+      )}
+      {editing && (
+        <ConnectionForm
+          existing={editing}
+          onClose={() => setEditing(null)}
+          onSaved={(next) => {
+            setApp(next);
+            setEditing(null);
+          }}
+        />
+      )}
+      {removing && (
+        <Modal
+          title={`Delete ${removing.name}?`}
+          onClose={() => setRemoving(null)}
+          footer={
+            <>
+              <Button onClick={() => setRemoving(null)}>Keep it</Button>
+              <Button
+                look="danger"
+                onClick={() => {
+                  const id = removing.id;
+                  setRemoving(null);
+                  api
+                    .deleteConnection(id)
+                    .then(setApp)
+                    .catch((err: unknown) => setError(messageOf(err)));
+                }}
+              >
+                Delete the connection
+              </Button>
+            </>
+          }
+        >
+          <p>
+            The connection and its saved key are removed from this PC. Stories written with it are not touched.
+            {app.narrator.connectionId === removing.id && " The narrator will have no AI until you choose another."}
+          </p>
+        </Modal>
+      )}
+    </>
+  );
+}
+
+function ConnectionCard({
+  connection: c,
+  narrates,
+  onEdit,
+  onRemove,
+}: {
+  connection: ConnectionInfo;
+  narrates: boolean;
+  onEdit: () => void;
+  onRemove: () => void;
+}) {
+  const [testing, setTesting] = useState(false);
+  const [test, setTest] = useState<ConnectionTestResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function run(): Promise<void> {
+    setTesting(true);
+    setTest(null);
+    setError(null);
+    try {
+      setTest(
+        await api.testConnection({
+          id: c.id,
+          name: c.name,
+          kind: c.kind,
+          baseUrl: c.baseUrl,
+          apiKey: "",
+          defaultModel: c.defaultModel,
+          refusalFallback: c.refusalFallback,
+        }),
+      );
+    } catch (err) {
+      setError(messageOf(err));
+    } finally {
+      setTesting(false);
+    }
+  }
+
+  const where = c.kind === "standin" ? "No AI behind it" : c.baseUrl || "Anthropic's own service";
+  return (
+    <div className="card">
+      <div className="conn">
+        <div className="conn-main">
+          <div className="conn-name">
+            {c.name}
+            <span className="badge">{kindLabel(c.kind)}</span>
+            {narrates && <span className="badge badge-accent">Narrator</span>}
+          </div>
+          <div className="conn-detail">
+            {where}
+            {c.defaultModel && ` · ${c.defaultModel}`}
+            {c.hasKey && ` · key ${c.keyHint}`}
+          </div>
+        </div>
+        <div className="row">
+          <Button small onClick={() => void run()} disabled={testing}>
+            {testing ? "Testing…" : "Test"}
+          </Button>
+          <Button small icon="pencil" onClick={onEdit}>
+            Change
+          </Button>
+          <Button small look="danger" onClick={onRemove}>
+            Delete
+          </Button>
+        </div>
+      </div>
+      {(testing || test || error) && (
+        <div className="test-result" style={{ marginTop: "0.8rem" }}>
+          {testing && (
+            <div className="row muted">
+              <Spinner label="Testing the connection" /> Asking it for one word…
+            </div>
+          )}
+          {test?.ok && (
+            <Notice kind="ok">
+              It answered in {seconds(test.ms)} as <b>{test.model}</b>: “{test.sample}”
+            </Notice>
+          )}
+          {test && !test.ok && test.failure && (
+            <Notice>
+              <FailureView failure={test.failure} />
+            </Notice>
+          )}
+          {error && <Notice>{error}</Notice>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function NarratorJobForm() {
+  const { app, setApp } = useApp();
+  const [job, setJob] = useState<NarratorJob>(app.narrator);
+  const [models, setModels] = useState<string[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const connection = app.connections.find((c) => c.id === job.connectionId);
+
+  // Ask the chosen connection which models it offers, to suggest while typing.
+  useEffect(() => {
+    let current = true;
+    setModels([]);
+    if (job.connectionId === null) return;
+    api
+      .models(job.connectionId)
+      .then((r) => current && setModels(r.models))
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, [job.connectionId]);
+
+  function save(next: NarratorJob): void {
+    setJob(next);
+    setError(null);
+    api
+      .setNarrator(next)
+      .then(setApp)
+      .catch((err: unknown) => setError(messageOf(err)));
+  }
+
+  if (app.connections.length === 0) {
+    return (
+      <div className="card muted">
+        <p>Connect an AI above, and it will be given the narrator's job.</p>
+      </div>
+    );
+  }
+
+  const fallbackModel =
+    connection?.defaultModel || (connection?.kind === "anthropic" ? "claude-opus-5-6" : connection?.kind === "standin" ? "stand-in" : "");
+
+  return (
+    <div className="card form">
+      <p className="muted">
+        The narrator writes the story. It is the only job so far. The note-taker and the two heads get their own
+        choices here in later steps.
+      </p>
+      <div className="form-two">
+        <Field label="Which AI narrates">
+          <select
+            value={job.connectionId ?? ""}
+            onChange={(e) => save({ ...job, connectionId: e.target.value === "" ? null : Number(e.target.value), model: "" })}
+          >
+            {job.connectionId === null && <option value="">Choose a connection</option>}
+            {app.connections.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field
+          label="Model"
+          hint={fallbackModel ? `Leave empty to use ${fallbackModel}.` : "The model's name as the service lists it."}
+        >
+          <input
+            type="text"
+            list="narrator-models"
+            value={job.model}
+            onChange={(e) => setJob({ ...job, model: e.target.value })}
+            onBlur={() => job.model !== app.narrator.model && save(job)}
+            placeholder={fallbackModel}
+            spellCheck={false}
+            autoComplete="off"
+          />
+          <datalist id="narrator-models">
+            {models.map((m) => (
+              <option key={m} value={m} />
+            ))}
+          </datalist>
+        </Field>
+      </div>
+      <div className="form-two">
+        <Field label="Effort" hint="How hard a Claude model thinks before it writes. Other AIs ignore this.">
+          <select value={job.effort} onChange={(e) => save({ ...job, effort: e.target.value as Effort })}>
+            {EFFORTS.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Length of a reply">
+          <select value={job.replyLength} onChange={(e) => save({ ...job, replyLength: e.target.value as ReplyLength })}>
+            {LENGTHS.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </Field>
+      </div>
+      {error && <Notice>{error}</Notice>}
+      <p className="fine">Changes are saved as you make them and apply from the next reply.</p>
+    </div>
+  );
+}

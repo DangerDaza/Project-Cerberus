@@ -1,0 +1,116 @@
+// Every request the screen makes to the Cerberus server, in one place.
+
+import type {
+  AppState,
+  CastMember,
+  ConnectionInput,
+  ConnectionTestResult,
+  NarratorJob,
+  NewStoryInput,
+  Person,
+  PersonInput,
+  PlaceInput,
+  PlayState,
+  PromptView,
+  SceneInput,
+  WorldDetail,
+  WorldInput,
+  WorldSummary,
+} from "../shared/types.ts";
+
+/** A request that failed, with a sentence a person can read. */
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
+async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      method,
+      headers: body === undefined ? undefined : { "content-type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError("Cerberus isn't answering. Check that its window is still open on this PC.", 0);
+  }
+  let json: unknown = null;
+  try {
+    json = await res.json();
+  } catch {
+    // Not JSON: fall through to the generic message below.
+  }
+  if (!res.ok) {
+    const message =
+      json && typeof json === "object" && "error" in json && typeof json.error === "string"
+        ? json.error
+        : `Cerberus answered with an error (${res.status}).`;
+    throw new ApiError(message, res.status);
+  }
+  return json as T;
+}
+
+const worldPath = (worldId: string): string => `/api/worlds/${encodeURIComponent(worldId)}`;
+const storyPath = (worldId: string, storyId: number): string => `${worldPath(worldId)}/stories/${storyId}`;
+
+export const api = {
+  state: () => call<AppState>("GET", "/api/state"),
+
+  createConnection: (input: ConnectionInput) => call<AppState>("POST", "/api/connections", input),
+  updateConnection: (id: number, input: ConnectionInput) => call<AppState>("PUT", `/api/connections/${id}`, input),
+  deleteConnection: (id: number) => call<AppState>("DELETE", `/api/connections/${id}`),
+  testConnection: (input: ConnectionInput & { id?: number; model?: string }) =>
+    call<ConnectionTestResult>("POST", "/api/connections/test", input),
+  models: (id: number) => call<{ models: string[] }>("GET", `/api/connections/${id}/models`),
+  setNarrator: (job: NarratorJob) => call<AppState>("PUT", "/api/narrator", job),
+
+  worlds: () => call<{ worlds: WorldSummary[] }>("GET", "/api/worlds"),
+  world: (id: string) => call<WorldDetail>("GET", worldPath(id)),
+  createWorld: (input: WorldInput | { starter: true }) => call<WorldDetail>("POST", "/api/worlds", input),
+  updateWorld: (id: string, input: WorldInput) => call<WorldDetail>("PUT", worldPath(id), input),
+  createPerson: (worldId: string, input: PersonInput) =>
+    call<{ person: Person; world: WorldDetail }>("POST", `${worldPath(worldId)}/people`, input),
+  updatePerson: (worldId: string, id: number, input: PersonInput) =>
+    call<WorldDetail>("PUT", `${worldPath(worldId)}/people/${id}`, input),
+  createPlace: (worldId: string, input: PlaceInput) => call<WorldDetail>("POST", `${worldPath(worldId)}/places`, input),
+  updatePlace: (worldId: string, id: number, input: PlaceInput) =>
+    call<WorldDetail>("PUT", `${worldPath(worldId)}/places/${id}`, input),
+
+  createStory: (worldId: string, input: NewStoryInput) =>
+    call<{ storyId: number }>("POST", `${worldPath(worldId)}/stories`, input),
+  story: (worldId: string, storyId: number) => call<PlayState>("GET", storyPath(worldId, storyId)),
+  streamUrl: (worldId: string, storyId: number) => `${storyPath(worldId, storyId)}/stream`,
+  send: (worldId: string, storyId: number, text: string, note: string) =>
+    call<PlayState>("POST", `${storyPath(worldId, storyId)}/send`, { text, note }),
+  continueStory: (worldId: string, storyId: number, note: string) =>
+    call<PlayState>("POST", `${storyPath(worldId, storyId)}/continue`, { note }),
+  regenerate: (worldId: string, storyId: number) =>
+    call<PlayState>("POST", `${storyPath(worldId, storyId)}/regenerate`, {}),
+  stop: (worldId: string, storyId: number) => call<{ ok: boolean }>("POST", `${storyPath(worldId, storyId)}/stop`, {}),
+  undo: (worldId: string, storyId: number) =>
+    call<{ restored: { text: string; note: string }; state: PlayState }>("POST", `${storyPath(worldId, storyId)}/undo`, {}),
+  editMessage: (worldId: string, storyId: number, messageId: number, text: string) =>
+    call<PlayState>("PUT", `${storyPath(worldId, storyId)}/messages/${messageId}`, { text }),
+  chooseVersion: (worldId: string, storyId: number, messageId: number, index: number) =>
+    call<PlayState>("POST", `${storyPath(worldId, storyId)}/messages/${messageId}/version`, { index }),
+  prompt: (worldId: string, storyId: number, messageId: number, versionId: number) =>
+    call<PromptView>("GET", `${storyPath(worldId, storyId)}/messages/${messageId}/versions/${versionId}/prompt`),
+  updateScene: (worldId: string, storyId: number, scene: SceneInput) =>
+    call<PlayState>("PUT", `${storyPath(worldId, storyId)}/scene`, scene),
+  setCast: (worldId: string, storyId: number, member: CastMember) =>
+    call<PlayState>("POST", `${storyPath(worldId, storyId)}/scene/cast`, member),
+  endScene: (worldId: string, storyId: number, scene: SceneInput, castIds: number[]) =>
+    call<PlayState>("POST", `${storyPath(worldId, storyId)}/scene/end`, { ...scene, castIds }),
+  dice: (worldId: string, storyId: number, label: string, sides: number, bonus: number) =>
+    call<PlayState>("POST", `${storyPath(worldId, storyId)}/dice`, { label, sides, bonus }),
+};
+
+export function messageOf(err: unknown): string {
+  return err instanceof Error ? err.message : "Something went wrong.";
+}

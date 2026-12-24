@@ -17,4 +17,10 @@ export interface SceneEventData {
   prevSceneId: number | null;
   /** Who was there when it began, by person id. */
   presentAtStart: number[];
+  /**
+   * Where and when it began. Kept apart from the scene itself, which the
+   * player can change as time passes, so the story's record of how the scene
+   * opened never shifts under the narrator.
+   */
+  start?: { place: string; storyTime: string; weather: string };
 }

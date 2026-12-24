@@ -1,0 +1,347 @@
+// The left-hand panel: where and when the scene is, and who is in it.
+
+import { useState, type FormEvent } from "react";
+import { formatStoryTime } from "../../shared/time.ts";
+import type { CastMember, Person, PlayState, SceneInput } from "../../shared/types.ts";
+import { PersonForm } from "../forms.tsx";
+import { cx } from "../lib.ts";
+import { PeoplePicker, SceneFields } from "../screens/World.tsx";
+import { Button, IconButton, Modal, Portrait } from "../ui.tsx";
+
+export interface SceneActions {
+  updateScene: (scene: SceneInput) => Promise<boolean>;
+  setCast: (member: CastMember) => Promise<boolean>;
+  endScene: (scene: SceneInput, castIds: number[]) => Promise<boolean>;
+  /** Fetch the story again, for when the world changed but the scene could not. */
+  reload: () => Promise<void>;
+}
+
+export function ScenePanel({
+  state,
+  busy,
+  actions,
+  newFace,
+  onNewFaceDone,
+}: {
+  state: PlayState;
+  busy: boolean;
+  actions: SceneActions;
+  /** A name the narrator introduced that the player wants to add to the world. */
+  newFace: string | null;
+  onNewFaceDone: () => void;
+}) {
+  const [editingScene, setEditingScene] = useState(false);
+  const [bringing, setBringing] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [ending, setEnding] = useState(false);
+
+  const { scene, cast, people } = state;
+  const byId = new Map(people.map((p) => [p.id, p]));
+  const here = cast.filter((c) => c.present);
+  const gone = cast.filter((c) => !c.present);
+  const hereIds = new Set(here.map((c) => c.personId));
+  const absent = people.filter((p) => !hereIds.has(p.id));
+  const facts = [scene.storyTime ? formatStoryTime(scene.storyTime) : "", scene.weather].filter(Boolean);
+
+  async function bringIn(person: Person): Promise<void> {
+    const before = cast.find((c) => c.personId === person.id);
+    if (await actions.setCast({ personId: person.id, present: true, state: before?.state ?? "" })) setBringing(false);
+  }
+
+  return (
+    <>
+      <section className="side-section" aria-labelledby="scene-head">
+        <div className="side-head">
+          <h3 id="scene-head">Scene {scene.seq}</h3>
+          {!editingScene && <IconButton icon="pencil" label="Change the place, time or weather" onClick={() => setEditingScene(true)} />}
+        </div>
+        {editingScene ? (
+          <SceneEditor
+            places={state.places}
+            initial={scene}
+            onCancel={() => setEditingScene(false)}
+            onSave={async (next) => {
+              if (await actions.updateScene(next)) setEditingScene(false);
+            }}
+          />
+        ) : (
+          <>
+            <div className="scene-place">{scene.place || "Somewhere unnamed"}</div>
+            {facts.length > 0 && (
+              <div className="scene-facts">
+                {facts.map((f) => (
+                  <span key={f}>{f}</span>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+      </section>
+
+      <section className="side-section" aria-labelledby="cast-head">
+        <div className="side-head">
+          <h3 id="cast-head">In the scene</h3>
+        </div>
+        <ul className="cast-list">
+          {here.map((c) => {
+            const person = byId.get(c.personId);
+            if (!person) return null;
+            const isPlayer = person.id === state.story.playerId;
+            return (
+              <CastRow
+                key={c.personId}
+                person={person}
+                member={c}
+                isPlayer={isPlayer}
+                busy={busy}
+                onState={(text) => void actions.setCast({ ...c, state: text })}
+                onLeave={() => void actions.setCast({ ...c, present: false })}
+              />
+            );
+          })}
+        </ul>
+
+        {gone.length > 0 && (
+          <ul className="cast-list" aria-label="Left the scene">
+            {gone.map((c) => {
+              const person = byId.get(c.personId);
+              if (!person) return null;
+              return (
+                <li key={c.personId} className="cast-item cast-away">
+                  <Portrait name={person.name} size={30} />
+                  <div className="cast-main">
+                    <div className="cast-name">
+                      <span>{person.name}</span>
+                    </div>
+                    <span className="cast-state">Left the scene</span>
+                  </div>
+                  <IconButton icon="again" label={`Bring ${person.name} back`} disabled={busy} onClick={() => void bringIn(person)} />
+                </li>
+              );
+            })}
+          </ul>
+        )}
+
+        <div className="side-actions">
+          <Button small icon="plus" aria-expanded={bringing} onClick={() => setBringing(!bringing)} disabled={busy}>
+            Bring someone in
+          </Button>
+          {bringing && (
+            <div className="menu">
+              {absent.map((p) => (
+                <button key={p.id} type="button" className="menu-item" onClick={() => void bringIn(p)}>
+                  <Portrait name={p.name} size={26} />
+                  <span>
+                    {p.name}
+                    {p.summary && <small>{p.summary}</small>}
+                  </span>
+                </button>
+              ))}
+              <button
+                type="button"
+                className="menu-item"
+                onClick={() => {
+                  setBringing(false);
+                  setAdding(true);
+                }}
+              >
+                <Portrait name="+" size={26} />
+                <span>
+                  Someone new
+                  <small>Add a person to this world</small>
+                </span>
+              </button>
+            </div>
+          )}
+          <Button small icon="door" onClick={() => setEnding(true)} disabled={busy}>
+            End the scene
+          </Button>
+        </div>
+      </section>
+
+      {(adding || newFace !== null) && (
+        <PersonForm
+          worldId={state.world.id}
+          preset={newFace !== null ? { name: newFace } : undefined}
+          onClose={() => {
+            setAdding(false);
+            onNewFaceDone();
+          }}
+          onSaved={(person) => {
+            setAdding(false);
+            onNewFaceDone();
+            // They were added from the play screen, so they are wanted in the scene now.
+            void actions.setCast({ personId: person.id, present: true, state: "" }).then((ok) => {
+              if (!ok) void actions.reload();
+            });
+          }}
+        />
+      )}
+      {ending && <EndScene state={state} onClose={() => setEnding(false)} onEnd={actions.endScene} />}
+    </>
+  );
+}
+
+function CastRow({
+  person,
+  member,
+  isPlayer,
+  busy,
+  onState,
+  onLeave,
+}: {
+  person: Person;
+  member: CastMember;
+  isPlayer: boolean;
+  busy: boolean;
+  onState: (text: string) => void;
+  onLeave: () => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState(member.state);
+
+  function finish(save: boolean): void {
+    setEditing(false);
+    if (save && text.trim() !== member.state) onState(text.trim());
+    else setText(member.state);
+  }
+
+  return (
+    <li className="cast-item">
+      <Portrait name={person.name} size={34} />
+      <div className="cast-main">
+        <div className="cast-name">
+          <span>{person.name}</span>
+          {isPlayer && <span className="badge badge-accent">You</span>}
+        </div>
+        {editing ? (
+          <input
+            type="text"
+            className="cast-state-input"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onBlur={() => finish(true)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") finish(true);
+              if (e.key === "Escape") finish(false);
+            }}
+            aria-label={`How ${person.name} is right now`}
+            placeholder="Cheerful, cooking"
+            maxLength={200}
+            autoFocus
+          />
+        ) : (
+          <button
+            type="button"
+            className={cx("cast-state", !member.state && "unset")}
+            onClick={() => {
+              setText(member.state);
+              setEditing(true);
+            }}
+            disabled={busy}
+            title="How they are right now. Click to change."
+          >
+            {member.state || (isPlayer ? "How are you right now?" : "How are they right now?")}
+          </button>
+        )}
+      </div>
+      {!isPlayer && <IconButton icon="door" label={`${person.name} leaves the scene`} disabled={busy} onClick={onLeave} />}
+    </li>
+  );
+}
+
+function SceneEditor({
+  places,
+  initial,
+  onSave,
+  onCancel,
+}: {
+  places: PlayState["places"];
+  initial: SceneInput;
+  onSave: (scene: SceneInput) => Promise<void>;
+  onCancel: () => void;
+}) {
+  const [scene, setScene] = useState<SceneInput>({ place: initial.place, storyTime: initial.storyTime, weather: initial.weather });
+  const [saving, setSaving] = useState(false);
+
+  function submit(e: FormEvent): void {
+    e.preventDefault();
+    setSaving(true);
+    void onSave(scene).finally(() => setSaving(false));
+  }
+
+  return (
+    <form className="form" onSubmit={submit}>
+      <SceneFields places={places} value={scene} onChange={setScene} />
+      <p className="fine">Use this as time passes inside a scene. The narrator is told where things stand now.</p>
+      <div className="row">
+        <Button look="primary" small type="submit" disabled={saving}>
+          Save
+        </Button>
+        <Button small onClick={onCancel}>
+          Cancel
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function EndScene({
+  state,
+  onClose,
+  onEnd,
+}: {
+  state: PlayState;
+  onClose: () => void;
+  onEnd: (scene: SceneInput, castIds: number[]) => Promise<boolean>;
+}) {
+  const [scene, setScene] = useState<SceneInput>({
+    place: state.scene.place,
+    storyTime: state.scene.storyTime,
+    weather: state.scene.weather,
+  });
+  const others = state.people.filter((p) => p.id !== state.story.playerId);
+  const [castIds, setCastIds] = useState<number[]>(
+    state.cast.filter((c) => c.present && c.personId !== state.story.playerId).map((c) => c.personId),
+  );
+  const [busy, setBusy] = useState(false);
+
+  function submit(e: FormEvent): void {
+    e.preventDefault();
+    setBusy(true);
+    void onEnd(scene, castIds).then((ok) => {
+      if (ok) onClose();
+      else setBusy(false);
+    });
+  }
+
+  return (
+    <Modal
+      wide
+      title={`End scene ${state.scene.seq} and begin the next`}
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button look="primary" icon="door" type="submit" form="end-scene-form" disabled={busy}>
+            Begin scene {state.scene.seq + 1}
+          </Button>
+        </>
+      }
+    >
+      <form id="end-scene-form" className="form" onSubmit={submit}>
+        <p className="muted">
+          The scene so far stays in the story. Set where and when the next one opens, and who is there. You can take
+          this back with Undo.
+        </p>
+        <SceneFields places={state.places} value={scene} onChange={setScene} />
+        {others.length > 0 && (
+          <div className="field">
+            <span className="field-label">Who is there</span>
+            <PeoplePicker people={others} picked={castIds} onChange={setCastIds} />
+          </div>
+        )}
+      </form>
+    </Modal>
+  );
+}

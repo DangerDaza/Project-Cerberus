@@ -111,6 +111,20 @@ export interface World {
   stories: StorySummary[];
 }
 
+/** A ready-made first story a starter world can offer. */
+export interface SuggestedStory {
+  title: string;
+  playerName: string;
+  scene: SceneInput;
+  castNames: string[];
+  opening: string;
+}
+
+/** A world with everything its own page shows. */
+export interface WorldDetail extends World {
+  suggestedStory: SuggestedStory | null;
+}
+
 export interface WorldInput {
   name: string;
   premise: string;
@@ -221,9 +235,15 @@ export interface StoryMessage {
   role: MessageRole;
   kind: EventKind | null;
   text: string;
-  /** A private note to the narrator sent with this message. Never part of the story. */
+  /**
+   * A private note to the narrator sent with this message. Never part of the
+   * story. On a narrator reply it is set only when the player sent a note with
+   * no message of their own, so the note still has somewhere to be seen.
+   */
   note: string;
   dice: DiceRoll | null;
+  /** For the line that opens a scene: where and when it began. */
+  sceneStart: SceneInput | null;
   /** Which version is showing, counted from 0, and how many exist. */
   variantIndex: number;
   variantCount: number;
@@ -247,8 +267,13 @@ export interface PlayState {
   messages: StoryMessage[];
   live: LiveInfo | null;
   canUndo: boolean;
-  /** Message id of the narrator reply that can be rewritten, if any. */
+  /** Message id of the latest narrator reply, if any. */
   lastNarratorId: number | null;
+  /**
+   * Whether the latest reply can get another version. False once the scene it was
+   * written in has ended, because the narrator would now be told about the new scene.
+   */
+  canRewrite: boolean;
 }
 
 /** What the narrator was sent for one reply, in a form a person can read. */

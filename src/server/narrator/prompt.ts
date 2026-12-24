@@ -108,13 +108,37 @@ function names(ids: number[], input: PromptInput): string {
   return list.length > 0 ? list.join(", ") : "nobody";
 }
 
-function sceneLine(scene: Scene, data: SceneEventData | null, input: PromptInput): string {
+function whereAndWhen(s: { place: string; storyTime: string; weather: string }): string[] {
   const bits: string[] = [];
-  if (scene.place.trim()) bits.push(`Place: ${scene.place.trim()}.`);
-  if (scene.storyTime.trim()) bits.push(`Time: ${formatStoryTime(scene.storyTime)}.`);
-  if (scene.weather.trim()) bits.push(`Weather: ${scene.weather.trim()}.`);
+  if (s.place.trim()) bits.push(`Place: ${s.place.trim()}.`);
+  if (s.storyTime.trim()) bits.push(`Time: ${formatStoryTime(s.storyTime)}.`);
+  if (s.weather.trim()) bits.push(`Weather: ${s.weather.trim()}.`);
+  return bits;
+}
+
+function sceneLine(scene: Scene, data: SceneEventData | null, input: PromptInput): string {
+  // How the scene began, not how it stands now: this line is part of the saved
+  // story and must read the same every time it is sent.
+  const bits = whereAndWhen(data?.start ?? scene);
   if (data) bits.push(`Present: ${names(data.presentAtStart, input)}.`);
   return `<scene number="${scene.seq}">${bits.join(" ")}</scene>`;
+}
+
+/** If the player has moved the clock or the place since the scene began, where things stand now. */
+function sceneNow(input: PromptInput): string {
+  const scene = input.scenes.at(-1);
+  if (!scene) return "";
+  let start: SceneEventData["start"];
+  for (const m of input.history) {
+    if (m.kind !== "scene") continue;
+    const data = parseJson<SceneEventData>(m.data);
+    if (data?.sceneId === scene.id) start = data.start;
+  }
+  if (!start) return "";
+  const same = start.place === scene.place && start.storyTime === scene.storyTime && start.weather === scene.weather;
+  if (same) return "";
+  const bits = whereAndWhen(scene);
+  return bits.length > 0 ? `The scene has moved on since it began. Now: ${bits.join(" ")}` : "";
 }
 
 export function diceLine(d: DiceRoll): string {
@@ -160,7 +184,10 @@ function renderMessage(m: MessageRow, input: PromptInput): { role: "user" | "ass
 }
 
 function directorPart(input: PromptInput): PromptPart {
-  const lines = [`Present now: ${names(input.presentIds, input)}.`, LENGTHS[input.replyLength]];
+  const lines = [`Present now: ${names(input.presentIds, input)}.`];
+  const now = sceneNow(input);
+  if (now) lines.push(now);
+  lines.push(LENGTHS[input.replyLength]);
   if (input.note.trim()) lines.push(`From the player, privately: ${input.note.trim()}`);
   return { label: "For this reply only", text: `<director>\n${lines.join("\n")}\n</director>` };
 }

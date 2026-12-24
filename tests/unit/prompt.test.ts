@@ -91,6 +91,30 @@ describe("the narrator's prompt", () => {
     expect(promptOfLastReply(storyId).system[2]!.text).toContain("## Walter Brask");
   });
 
+  it("keeps the record of how a scene began, and tells the narrator separately when the clock has moved", async () => {
+    const storyId = await startStory(t);
+    t.play.updateScene(t.world, storyId, { place: "The kitchen at home", storyTime: "2026-03-03T21:15", weather: "Rain easing" });
+    t.play.send(t.world, storyId, { text: "I wash up.", note: "" });
+    await t.play.settled(t.world, storyId);
+    const view = promptOfLastReply(storyId);
+    // The saved story still opens at 7:40, so the cached start of the prompt has not changed.
+    expect(view.messages[0]!.parts[0]!.text).toContain("Time: Tuesday 3 March 2026, 7:40 pm.");
+    const director = view.messages.at(-1)!.parts.at(-1)!.text;
+    expect(director).toContain("Now: Place: The kitchen at home. Time: Tuesday 3 March 2026, 9:15 pm. Weather: Rain easing.");
+    // The scene line on the screen shows how it began too.
+    expect(t.play.getState(t.world, storyId).messages[0]!.sceneStart?.storyTime).toBe("2026-03-03T19:40");
+    expect(t.play.getState(t.world, storyId).scene.storyTime).toBe("2026-03-03T21:15");
+  });
+
+  it("shows a note that was sent with no message on the reply it shaped", async () => {
+    const storyId = await startStory(t);
+    t.play.continueStory(t.world, storyId, { note: "let the silence stretch" });
+    await t.play.settled(t.world, storyId);
+    const last = t.play.getState(t.world, storyId).messages.at(-1)!;
+    expect(last.role).toBe("narrator");
+    expect(last.note).toBe("let the silence stretch");
+  });
+
   it("starts with the player's side and never has two turns in a row from the same side", async () => {
     const storyId = await startStory(t);
     for (const text of ["One.", "Two.", "Three."]) {

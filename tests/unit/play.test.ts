@@ -158,9 +158,11 @@ describe("undo", () => {
     expect(t.play.getState(t.world, storyId).cast.some((c) => c.personId === brask && c.present)).toBe(true);
     expect(t.play.getState(t.world, storyId).canUndo).toBe(true);
     t.play.undo(t.world, storyId);
+    t.play.undo(t.world, storyId);
     const state = t.play.getState(t.world, storyId);
     expect(state.cast.some((c) => c.personId === brask)).toBe(false);
     expect(state.messages.map((m) => m.role)).toEqual(["event", "narrator"]);
+    expect(state.canUndo).toBe(false);
   });
 
   it("puts a person back as they were when the exchange that moved them is undone", async () => {
@@ -193,6 +195,50 @@ describe("undo", () => {
     expect(state.scenes).toHaveLength(1);
     expect(state.scene.place).toBe("The kitchen at home");
     expect(state.scene.status).toBe("open");
+  });
+
+  it("takes back things done since the last reply one at a time, newest first", async () => {
+    t.connect({});
+    const storyId = await startStory(t);
+    const brask = personId(t.world, "Walter Brask");
+    t.play.rollDice(t.world, storyId, { label: "Listening", sides: 20, bonus: 0 });
+    t.play.setCast(t.world, storyId, { personId: brask, present: true, state: "" });
+    const kinds = (): (string | null)[] =>
+      t.play
+        .getState(t.world, storyId)
+        .messages.filter((m) => m.role === "event")
+        .map((m) => m.kind);
+    expect(kinds()).toEqual(["scene", "dice", "cast"]);
+    t.play.undo(t.world, storyId);
+    expect(kinds()).toEqual(["scene", "dice"]);
+    expect(t.play.getState(t.world, storyId).cast.some((c) => c.personId === brask)).toBe(false);
+    t.play.undo(t.world, storyId);
+    expect(kinds()).toEqual(["scene"]);
+    expect(() => t.play.undo(t.world, storyId)).toThrow(/nothing to undo/);
+  });
+
+  it("won't rewrite a reply from a scene that has ended, until the scene change is undone", async () => {
+    t.connect({});
+    const storyId = await startStory(t);
+    const opening = narratorMessages(storyId)[0]!;
+    expect(t.play.getState(t.world, storyId).canRewrite).toBe(true);
+    t.play.endScene(t.world, storyId, {
+      scene: { place: "The end of the row", storyTime: "2026-03-04T08:10", weather: "Clear, cold" },
+      castIds: [],
+    });
+    const state = t.play.getState(t.world, storyId);
+    expect(state.lastNarratorId).toBe(opening.id);
+    expect(state.canRewrite).toBe(false);
+    expect(() => t.play.regenerate(t.world, storyId)).toThrow(/scene that has ended/);
+    expect(() => t.play.chooseVariant(t.world, storyId, opening.id, 0)).toThrow(/scene that has ended/);
+    // Fixing a word by hand is still fine.
+    t.play.editMessage(t.world, storyId, opening.id, "The kettle clicks off.");
+
+    t.play.undo(t.world, storyId);
+    expect(t.play.getState(t.world, storyId).canRewrite).toBe(true);
+    t.play.regenerate(t.world, storyId);
+    await t.play.settled(t.world, storyId);
+    expect(narratorMessages(storyId)[0]!.variantCount).toBe(3);
   });
 });
 

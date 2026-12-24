@@ -18,7 +18,8 @@ import type {
   ReplyLength,
   SceneInput,
   StreamEvent,
-  World,
+  SuggestedStory,
+  WorldDetail,
   WorldInput,
 } from "../shared/types.ts";
 import { makeConnector, resolveModel } from "./ai/connect.ts";
@@ -26,7 +27,7 @@ import { failures } from "./ai/failures.ts";
 import { AiError } from "./ai/types.ts";
 import { toConnectionInfo, type AppDb, type ConnectionRow } from "./db/appdb.ts";
 import { STARTER_WORLD } from "./db/starter.ts";
-import type { WorldDb } from "./db/worlddb.ts";
+import { parseJson, type WorldDb } from "./db/worlddb.ts";
 import type { Worlds } from "./db/worlds.ts";
 import { Play, UserError } from "./play.ts";
 
@@ -249,7 +250,8 @@ export function createApp(deps: AppDeps): Hono {
         },
         () => {},
       );
-      const sample = reply.text.trim().slice(0, 200);
+      const words = reply.text.trim().replace(/\s+/g, " ");
+      const sample = words.length > 120 ? `${words.slice(0, 120)}…` : words;
       if (reply.problem === "refusal") throw new AiError(failures.refusal(where, reply.problemDetail));
       if (!sample) throw new AiError(failures.empty(where, `Stop reason: ${reply.stopReason || "none given"}`));
       result = { ok: true, model: reply.model || model, ms: Date.now() - started, sample, failure: null };
@@ -285,13 +287,13 @@ export function createApp(deps: AppDeps): Hono {
 
   // worlds
 
-  const fullWorld = (w: WorldDb): World & { suggestedStory: unknown } => ({
+  const fullWorld = (w: WorldDb): WorldDetail => ({
     id: w.id,
     ...w.getWorldInput(),
     people: w.listPeople(),
     places: w.listPlaces(),
     stories: w.listStories(),
-    suggestedStory: w.getMeta("suggested_story") ? (JSON.parse(w.getMeta("suggested_story")) as unknown) : null,
+    suggestedStory: parseJson<SuggestedStory>(w.getMeta("suggested_story") || null),
   });
 
   hono.get("/api/worlds", (c) => c.json({ worlds: worlds.summaries() }));

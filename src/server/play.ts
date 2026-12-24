@@ -15,6 +15,7 @@ import type {
   NewStoryInput,
   PlayState,
   PromptView,
+  Scene,
   SceneInput,
   StoryMessage,
   StreamEvent,
@@ -74,6 +75,18 @@ function toVariantInfo(v: VariantRow): VariantInfo {
   };
 }
 
+/** Where and when a scene began, for the line that opens it. */
+function sceneStartOf(m: MessageRow, scenes: Scene[]): SceneInput | null {
+  const data = parseJson<SceneEventData>(m.data);
+  if (data?.start) return data.start;
+  const scene = scenes.find((s) => s.id === (data?.sceneId ?? m.scene_id));
+  return scene ? { place: scene.place, storyTime: scene.storyTime, weather: scene.weather } : null;
+}
+
+function startOf(scene: Scene): SceneInput {
+  return { place: scene.place, storyTime: scene.storyTime, weather: scene.weather };
+}
+
 export class Play {
   private readonly app: AppDb;
   private readonly live = new Map<string, Live>();
@@ -111,6 +124,20 @@ export class Play {
       .at(-1);
   }
 
+  /**
+   * A reply is written for the scene that is current when it is asked for. Once that
+   * scene has ended, a new version would be told about the next scene instead, so it
+   * is refused until the scene change is undone.
+   */
+  private requireSameScene(world: WorldDb, storyId: number, message: MessageRow): void {
+    if (message.scene_id !== world.currentScene(storyId)?.id) {
+      throw new UserError(
+        "That reply belongs to a scene that has ended. Press Undo to go back into that scene first, or carry on from here.",
+        409,
+      );
+    }
+  }
+
   getState(world: WorldDb, storyId: number): PlayState {
     const story = this.requireStory(world, storyId);
     const scenes = world.listScenes(storyId);
@@ -121,11 +148,17 @@ export class Play {
       .listMessages(storyId)
       .filter((m) => !(m.kind === "cast" && parseJson<CastEventData>(m.data)?.auto === true));
     const turnNotes = new Map<number, string>();
+    const noteOf = (turnId: number): string => {
+      if (!turnNotes.has(turnId)) turnNotes.set(turnId, world.getTurn(turnId)?.note ?? "");
+      return turnNotes.get(turnId) ?? "";
+    };
+    const turnsWithPlayerText = new Set(rows.filter((m) => m.role === "player" && m.turn_id !== null).map((m) => m.turn_id));
     const messages: StoryMessage[] = rows.map((m) => {
       let note = "";
-      if (m.role === "player" && m.turn_id !== null) {
-        if (!turnNotes.has(m.turn_id)) turnNotes.set(m.turn_id, world.getTurn(m.turn_id)?.note ?? "");
-        note = turnNotes.get(m.turn_id) ?? "";
+      if (m.turn_id !== null) {
+        if (m.role === "player") note = noteOf(m.turn_id);
+        // A note sent with no message of its own is shown on the reply it shaped.
+        else if (m.role === "narrator" && !turnsWithPlayerText.has(m.turn_id)) note = noteOf(m.turn_id);
       }
       let variantIndex = 0;
       let variantCount = 0;
@@ -147,6 +180,7 @@ export class Play {
         text: m.text,
         note,
         dice: m.kind === "dice" ? parseJson<DiceRoll>(m.data) : null,
+        sceneStart: m.kind === "scene" ? sceneStartOf(m, scenes) : null,
         variantIndex,
         variantCount,
         variant,
@@ -156,6 +190,7 @@ export class Play {
     const live = this.live.get(this.key(world, storyId));
     const lastTurn = world.lastTurn(storyId);
     const pending = world.pendingEvents(storyId).length > 0;
+    const lastNarrator = this.lastNarrator(world, storyId);
     return {
       world: { id: world.id, name: world.getMeta("name") || world.id },
       story: { id: story.id, title: story.title, playerId: story.player_id, opening: story.opening },
@@ -167,7 +202,8 @@ export class Play {
       messages,
       live: live ? { messageId: live.messageId, variantId: live.variantId, text: live.text } : null,
       canUndo: pending || (lastTurn !== undefined && lastTurn.kind !== "opening"),
-      lastNarratorId: this.lastNarrator(world, storyId)?.id ?? null,
+      lastNarratorId: lastNarrator?.id ?? null,
+      canRewrite: lastNarrator !== undefined && lastNarrator.scene_id === scene.id,
     };
   }
 
@@ -474,7 +510,7 @@ export class Play {
       const ids = [input.playerId, ...input.castIds.filter((id) => id !== input.playerId && world.getPerson(id))];
       for (const id of ids) world.setCastMember(scene.id, id, true, "");
       const turn = world.createTurn(story.id, scene.id, "opening", "");
-      const data: SceneEventData = { sceneId: scene.id, prevSceneId: null, presentAtStart: ids };
+      const data: SceneEventData = { sceneId: scene.id, prevSceneId: null, presentAtStart: ids, start: startOf(scene) };
       world.addMessage({ storyId: story.id, sceneId: scene.id, turnId: turn.id, role: "event", kind: "scene", data });
       const message = world.addMessage({ storyId: story.id, sceneId: scene.id, turnId: turn.id, role: "narrator" });
       this.startReply(world, story.id, message, turn);
@@ -517,6 +553,7 @@ export class Play {
     const message = this.lastNarrator(world, storyId);
     const turn = message?.turn_id ? world.getTurn(message.turn_id) : undefined;
     if (!message || !turn) throw new UserError("There is no reply to write another version of yet.");
+    this.requireSameScene(world, storyId, message);
     world.db.transaction(() => this.startReply(world, storyId, message, turn));
   }
 
@@ -526,6 +563,7 @@ export class Play {
     if (!last || last.id !== messageId) {
       throw new UserError("Only the latest reply can be switched to another version, because the story after it was written from this one.");
     }
+    this.requireSameScene(world, storyId, last);
     const variant = world.listVariants(messageId)[index];
     if (!variant) throw new UserError("That version doesn't exist.", 404);
     world.db.transaction(() => {
@@ -567,12 +605,12 @@ export class Play {
     this.requireStory(world, storyId);
     this.requireIdle(world, storyId);
     return world.db.transaction(() => {
-      const pending = world.pendingEvents(storyId);
-      if (pending.length > 0) {
-        for (const e of [...pending].reverse()) {
-          this.revertEvent(world, e);
-          world.markMessageUndone(e.id);
-        }
+      // Things done since the last reply (a roll, someone joining, a new scene) come
+      // off one at a time, newest first.
+      const latest = world.pendingEvents(storyId).at(-1);
+      if (latest) {
+        this.revertEvent(world, latest);
+        world.markMessageUndone(latest.id);
         return { text: "", note: "" };
       }
       const turn = world.lastTurn(storyId);
@@ -636,7 +674,7 @@ export class Play {
       const ids = [story.player_id, ...input.castIds.filter((id) => id !== story.player_id && world.getPerson(id))];
       const carried = new Map(world.listCast(current.id).map((c) => [c.personId, c.state]));
       for (const id of ids) world.setCastMember(next.id, id, true, carried.get(id) ?? "");
-      const data: SceneEventData = { sceneId: next.id, prevSceneId: current.id, presentAtStart: ids };
+      const data: SceneEventData = { sceneId: next.id, prevSceneId: current.id, presentAtStart: ids, start: startOf(next) };
       world.addMessage({ storyId, sceneId: next.id, turnId: null, role: "event", kind: "scene", data });
     });
   }
