@@ -141,3 +141,19 @@ test("what someone hides can be written on their page, and the rules are the ser
   await person.getByRole("button", { name: "Edit what they hide" }).click();
   await expect(page.getByRole("dialog", { name: "What Walter Brask hides" }).getByLabel("What it is about")).toHaveValue("the evening of the storm");
 });
+
+test("what someone only says is remembered as their word, and you can change whose word it is", async ({ page, request }) => {
+  const { worldId } = await openStory(page, request);
+  await say(page, "Nine Coins says that the shed is locked.");
+  await page.goto(`/#/world/${worldId}/memory`);
+  const note = page.locator(".fact", { hasText: "Nine Coins says that the shed is locked." });
+  await expect(note).toContainText("On Nine Coins's word");
+
+  await note.getByRole("button", { name: "Change" }).click();
+  const form = page.getByRole("dialog", { name: "Change this note" });
+  await expect(form.getByLabel("Whose word it rests on")).toHaveValue(/\d+/);
+  await form.getByLabel("Whose word it rests on").selectOption({ label: "Nobody's. The story showed it." });
+  await form.getByRole("button", { name: "Save the change" }).click();
+  await expect(form).toBeHidden();
+  await expect(note).not.toContainText("word");
+});

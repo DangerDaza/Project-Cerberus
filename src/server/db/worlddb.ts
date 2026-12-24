@@ -245,6 +245,12 @@ const MIGRATIONS: Migration[] = [
     // Step 3: people with rules. See rulesdb.ts.
     up: RULES_MIGRATION,
   },
+  {
+    // Who said it, for a note that rests on one person's word. See notetaker.ts.
+    up: `
+      ALTER TABLE facts ADD COLUMN said_by INTEGER REFERENCES people(id);
+    `,
+  },
 ];
 
 /** The upgrades a world file goes through, in order. Tests use it to build the file an older Cerberus wrote. */

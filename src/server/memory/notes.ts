@@ -326,6 +326,7 @@ export class Notes {
           quote: n.quote,
           since: n.since || (scene?.storyTime ?? ""),
           foundBy: n.foundBy,
+          saidById: n.saidById,
           origin: "notes",
         });
       }

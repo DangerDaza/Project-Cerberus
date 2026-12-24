@@ -124,6 +124,31 @@ describe("taking notes after a reply", () => {
     expect(t.world.memory.getFact(note.id)!.foundBy).toEqual(["career"]);
   });
 
+  it("marks a note that rests on one person's word, and leaves what the story showed unmarked", async () => {
+    const storyId = await startStory(t);
+    await say(storyId, "Nine Coins says that Walter Brask owes her forty pounds. The kettle is on the stove.");
+    const [claim, shown] = facts();
+    expect(claim!.text).toBe("Nine Coins says that Walter Brask owes her forty pounds.");
+    expect(claim!.saidById).toBe(personId(t.world, "Nine Coins"));
+    expect(shown!.saidById).toBeNull();
+    // It is found and handed over like any other note: that she said it is certain.
+    await nextScene(storyId, "The yard", "2026-03-04T08:00");
+    await nextScene(storyId, "The street", "2026-03-04T12:00");
+    await say(storyId, "I wonder what Walter owes.");
+    const block = memoryBlock(storyId);
+    const line = block.split("\n").find((l) => l.startsWith("- Nine Coins says that Walter Brask owes her forty pounds."))!;
+    expect(line).toContain("Nine Coins's word, not something the story has shown.");
+    // What the story showed carries no such mark.
+    expect(block.split("\n").filter((l) => l.includes("'s word, not something")).length).toBe(1);
+
+    // By hand it can be given to someone else, or to nobody. Left out, it stays.
+    const same = { text: claim!.text, about: claim!.about, aboutIds: claim!.aboutIds, knowerIds: claim!.knowerIds, since: claim!.since, pinned: false };
+    t.world.memory.updateFact(claim!.id, same);
+    expect(t.world.memory.getFact(claim!.id)!.saidById).toBe(personId(t.world, "Nine Coins"));
+    t.world.memory.updateFact(claim!.id, { ...same, saidById: null });
+    expect(t.world.memory.getFact(claim!.id)!.saidById).toBeNull();
+  });
+
   it("finds a note by those words when a later question uses none of the note's own", async () => {
     const storyId = await startStory(t);
     await say(storyId, "Walter Brask was a signalman on the railway for thirty years. [asked as: job, work, trade, retired]");

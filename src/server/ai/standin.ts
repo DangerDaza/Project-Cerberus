@@ -13,7 +13,8 @@
 // It can also stand in for the note-taker. It has no understanding, so it
 // follows a script anyone can predict: every sentence the player wrote becomes
 // one note, quoted word for word. "[asked as: job, work]" after a sentence
-// gives its note the words it is also found by. "NAME is now hurt: WHAT." puts
+// gives its note the words it is also found by, and "NAME says that X." makes
+// a note that rests on NAME's word. "NAME is now hurt: WHAT." puts
 // NAME under a condition, "NAME is no longer hurt." ends it, and "NAME reaches
 // a turning point." moves NAME on to their next phase. It reads for the keeper
 // by the same script, and for someone with something to hide: "NAME gives
@@ -224,11 +225,14 @@ export function standinNotes(req: AiRequest): string {
       if (last) last.asked_as = (askedAs[1] ?? "").split(",").map((w) => w.trim());
       continue;
     }
+    // "NAME says that X." and "NAME tells WHO that X." rest on NAME's word.
+    const claimed = /^(.+?) (?:says|tells .+?) that .+$/i.exec(sentence);
     notes.push({
       text: sentence,
       about: people.filter((name) => mentions(sentence, name)),
       knows: "present",
       since: "",
+      said_by: (claimed && people.find((name) => mentions(claimed[1] ?? "", name))) || "",
       quote,
     });
   }

@@ -371,6 +371,7 @@ export class Play {
       knownBy: presentIds.filter((id) => fact.knowerIds.includes(id)).map((id) => nameOf.get(id) ?? "").filter(Boolean),
       presentCount: presentIds.length,
       fromStory: fact.source && fact.source.storyId !== storyId ? fact.source.storyTitle : "",
+      saidBy: fact.saidById === null ? "" : (people.find((p) => p.id === fact.saidById)?.name ?? ""),
     }));
 
     // What the people here must and cannot do for now. The app has already

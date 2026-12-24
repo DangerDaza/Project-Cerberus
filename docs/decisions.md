@@ -458,6 +458,22 @@ The narrator's format example had been a line from a starter-world card: it
 put that person into the rules of every world, and told the long memory
 test's narrator something about its story before it began (see C36).
 
+**C42. What someone only says is kept as their word.** 2026-12-24.
+The note-taker used to write down what a person said about things nobody
+saw as if it were so: "she was at the mill all night" went on record as a
+fact, and came back to the narrator under the rule that every line is true.
+For someone who hides something that put their cover story on record as the
+truth. Now a note that rests on one person's word says who told whom, and
+carries that person as `said_by` (a new column, the fifth upgrade of a world
+file). The narrator's copy of the line is marked "X's word, not something
+the story has shown", by code and not by the wording of the note, so a note
+changed by hand is marked too. The Memory page shows whose word a note
+rests on and lets it be changed or cleared. A promise, a threat, an offer
+or a plan is something done by saying it, and is noted plainly.
+Not done yet, and known: nothing stops the narrator from having a third
+person confirm or disprove such a line when its speaker is away. For what a
+person hides, that must be decided by code, and is the next piece.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from

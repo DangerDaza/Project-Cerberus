@@ -121,6 +121,7 @@ function factInput(b: Body): FactInput {
     since: str(b, "since", 80).trim(),
     pinned: b.pinned === true,
     ...(Array.isArray(b.foundBy) ? { foundBy: cleanFoundBy(strList(b, "foundBy", 24, 40), text) } : {}),
+    ...(b.saidById === null ? { saidById: null } : typeof b.saidById === "number" ? { saidById: Math.trunc(b.saidById) } : {}),
     storyId: typeof b.storyId === "number" ? Math.trunc(b.storyId) : null,
   };
 }
@@ -463,6 +464,7 @@ export function createApp(deps: AppDeps): Hono {
       origin: "player",
       pinned: input.pinned === true,
       foundBy: input.foundBy ?? [],
+      saidById: realPeople(w, input.saidById == null ? [] : [input.saidById])[0] ?? null,
     });
     return c.json(memoryView(w));
   });
@@ -479,6 +481,7 @@ export function createApp(deps: AppDeps): Hono {
       since: input.since,
       pinned: input.pinned === true,
       ...(input.foundBy !== undefined ? { foundBy: input.foundBy } : {}),
+      ...(input.saidById !== undefined ? { saidById: realPeople(w, input.saidById === null ? [] : [input.saidById])[0] ?? null } : {}),
     });
     return c.json(memoryView(w));
   });

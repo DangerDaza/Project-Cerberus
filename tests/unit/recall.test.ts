@@ -21,6 +21,7 @@ function fact(id: number, text: string, aboutIds: number[] = [], knowerIds: numb
     text,
     about: [],
     foundBy: [],
+    saidById: null,
     aboutIds,
     knowerIds,
     since: "2026-03-03T19:40",

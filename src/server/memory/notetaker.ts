@@ -30,9 +30,15 @@ You are given who is in the world, who is present, what is already on record, an
 - Never note that a feeling grew, a bond deepened or tension rose. If a feeling matters, note the act or the words that showed it.
 - Do not summarise the passage. If nothing new was established, return no notes. Most passages give zero to three.
 
-# The player's character
+# What happened, and what was only said
 
-The player's lines are marked with the character's name. What the character does, happens. What the character says about the past or the world is a claim until the narrator confirms it: note it as "<name> said that ...". If the character later says that it has changed, end the earlier line and note the new one.
+What the narration shows happening, happened. So does what the player's character does: the player's lines are marked with that character's name.
+
+What a person says about something the passage does not show rests on their word alone: where they were, what they did before, what someone else did or is like, how things stand somewhere else. Note it as what was said, naming the speaker and who was told, as in "Hanne Lund told Piet Oduya that she was at the mill all night", and give the speaker's name in "said_by". This holds for the player's character as much as for anyone else. If the narration itself shows the thing, or a line on record already has it as a fact, it is a fact, and "said_by" stays "".
+
+A promise, a threat, an offer or a plan is something a person does by saying it. Note it plainly and leave "said_by" empty: "Piet Oduya promised to bring the boat round on Friday".
+
+If a person later says that it has changed, end the earlier line and note the new one.
 
 # Every note needs proof
 
@@ -40,6 +46,7 @@ The player's lines are marked with the character's name. What the character does
 - "about": the names of the people and places it is about, spelled as in the lists you are given. A new name is allowed if the passage introduces it.
 - "knows": who learns it from this passage. Write "present" if it was said or done openly in front of everyone present. Otherwise list the names of those who heard or saw it. Write [] if no character knows it, for example when only the narration states it.
 - "since": when it became true in story time, only if the passage gives a day or time other than now. Otherwise "".
+- "said_by": the name of the person whose word it rests on. "" when the passage shows it happening.
 - "asked_as": two to six single, everyday words that someone might use when asking about this later, and that are not in the note. Think of the question, not the answer. For "Piet Oduya's boat is tied up at the east jetty" write ["keeps","moored","docked","harbour"]. For "Hanne Lund's brother Jory drowned two winters ago" write ["family","sibling","died","death","alive"]. The note is found again by its words, and a question seldom uses the words of its answer.
 
 # Ending something on record
@@ -63,7 +70,7 @@ You may be given a list of turning points, each with a number: an event that wou
 # Your answer
 
 One JSON object and nothing else, in this shape. Leave a list empty, or leave it out, when there is nothing for it.
-{"notes":[{"text":"...","about":["..."],"knows":"present","since":"","asked_as":["..."],"quote":"..."}],"ended":[{"number":12,"quote":"...","reason":"..."}],"learned":[{"number":7,"who":["..."],"quote":"..."}],"over":[{"number":2,"quote":"...","reason":"..."}],"body":[{"who":"...","name":"Hurt","what":"...","quote":"..."}],"moved":[{"number":5,"quote":"...","reason":"..."}]}`;
+{"notes":[{"text":"...","about":["..."],"knows":"present","since":"","said_by":"","asked_as":["..."],"quote":"..."}],"ended":[{"number":12,"quote":"...","reason":"..."}],"learned":[{"number":7,"who":["..."],"quote":"..."}],"over":[{"number":2,"quote":"...","reason":"..."}],"body":[{"who":"...","name":"Hurt","what":"...","quote":"..."}],"moved":[{"number":5,"quote":"...","reason":"..."}]}`;
 
 export const ACCOUNT_RULES = `You keep the record for a long-running story. A scene has just ended. Write the account of it that will stand in for the scene's full text from now on. The storyteller will read your account instead of the scene, so whatever you leave out is forgotten.
 
@@ -255,6 +262,8 @@ export interface CheckedNote {
   since: string;
   /** Words it is also found by, beyond its own. */
   foundBy: string[];
+  /** Whose word it rests on, if the passage showed it said and not done. */
+  saidById: number | null;
   quote: string;
   messageId: number;
 }
@@ -394,6 +403,7 @@ export function checkNotes(raw: RawNotes, input: NotesInput): Checked {
       knowerIds: [...new Set(knowerIds)],
       since: str(o.since),
       foundBy: cleanFoundBy(names(o.asked_as), `${text} ${about.join(" ")}`),
+      saidById: idOf(str(o.said_by)) ?? null,
       quote,
       messageId,
     });

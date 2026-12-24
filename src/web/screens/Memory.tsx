@@ -367,6 +367,7 @@ function FactCard({
       )}
 
       <div className="fact-meta">
+        {f.saidById !== null && <span>On {names.get(f.saidById) ?? "someone"}'s word</span>}
         {f.foundBy.length > 0 && <span>Also found by: {f.foundBy.join(", ")}</span>}
         {f.since && <span>Since {formatStoryTime(f.since)}</span>}
         {f.ended && (
@@ -445,6 +446,7 @@ function FactForm({
   const [about, setAbout] = useState((fact?.about ?? []).join(", "));
   const [foundBy, setFoundBy] = useState((fact?.foundBy ?? []).join(", "));
   const [knowers, setKnowers] = useState<number[]>(fact?.knowerIds ?? []);
+  const [saidBy, setSaidBy] = useState<number | "">(fact?.saidById ?? "");
   const [since, setSince] = useState(fact?.since ?? "");
   const [pinned, setPinned] = useState(fact?.pinned ?? false);
   const [storyId, setStoryId] = useState<number | "">("");
@@ -466,6 +468,7 @@ function FactForm({
         .split(",")
         .map((x) => x.trim())
         .filter(Boolean),
+      saidById: saidBy === "" ? null : saidBy,
       storyId: storyId === "" ? null : storyId,
     });
     setBusy(false);
@@ -499,6 +502,16 @@ function FactForm({
           hint="Single words someone might use when asking about this, where the note's own words would not match. With commas between them."
         >
           <input type="text" value={foundBy} onChange={(e) => setFoundBy(e.target.value)} placeholder="job, work, trade" />
+        </Field>
+        <Field label="Whose word it rests on" hint="Pick someone if the story only showed them saying it, not that it is so.">
+          <select value={saidBy} onChange={(e) => setSaidBy(e.target.value === "" ? "" : Number(e.target.value))}>
+            <option value="">Nobody's. The story showed it.</option>
+            {people.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
         </Field>
         <fieldset className="field">
           <legend className="field-label">Who knows it</legend>

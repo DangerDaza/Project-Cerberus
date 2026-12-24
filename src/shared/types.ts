@@ -295,6 +295,11 @@ export interface Fact {
   aboutIds: number[];
   /** Ids of the people who know it. */
   knowerIds: number[];
+  /**
+   * Set when the note rests on one person's word: who said it. The story
+   * showed them saying it, not that it is so. Null for what the story showed.
+   */
+  saidById: number | null;
   /** Story time it became true, as the scene's clock read, or words. May be empty. */
   since: string;
   /** Set when it stopped being true. A fact is never rewritten, only ended. */
@@ -340,6 +345,8 @@ export interface FactInput {
   pinned?: boolean;
   /** Words it is also found by. Left out, the ones it has are kept. */
   foundBy?: string[];
+  /** Whose word it rests on, or null if the story showed it. Left out, it stays as it is. */
+  saidById?: number | null;
   /** The story it belongs to, if it was added while playing one. */
   storyId?: number | null;
 }

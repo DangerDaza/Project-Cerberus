@@ -72,6 +72,8 @@ export interface MemoryLine {
   presentCount: number;
   /** Set when it comes from another story in the same world. */
   fromStory: string;
+  /** The name of the person whose word it rests on, if the story only showed them saying it. */
+  saidBy?: string;
 }
 
 /** Parts that are written for one reply and never saved into the story. */
@@ -239,6 +241,7 @@ function memoryPart(input: PromptInput): PromptPart | null {
     const bits: string[] = [];
     if (m.since.trim()) bits.push(`Since ${formatStoryTime(m.since)}.`);
     if (m.fromStory.trim()) bits.push(`From another story in this world, "${m.fromStory.trim()}".`);
+    if (m.saidBy?.trim()) bits.push(`${m.saidBy.trim()}'s word, not something the story has shown.`);
     if (m.knownBy.length === 0) bits.push("Nobody here knows this.");
     else if (m.knownBy.length >= m.presentCount) bits.push("Everyone here knows this.");
     else bits.push(`Here, only ${m.knownBy.join(" and ")} ${m.knownBy.length === 1 ? "knows" : "know"} this.`);
