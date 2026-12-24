@@ -67,7 +67,9 @@ describe("playing a story", () => {
     stopLate();
 
     expect(early[1]).toMatchObject({ type: "start" });
-    expect(early.at(-1)).toEqual({ type: "end", ok: true });
+    // The reply ends first; word that its notes are ready follows by itself.
+    expect(early.at(-2)).toEqual({ type: "end", ok: true });
+    expect(early.at(-1)).toEqual({ type: "notes" });
     const saved = narratorMessages(storyId).at(-1)!.text;
     const streamed = early.filter((e) => e.type === "delta").map((e) => e.text).join("");
     expect(streamed).toBe(saved);

@@ -1,0 +1,81 @@
+// Chooses which facts the narrator is reminded of for one reply.
+//
+// No AI is involved. A fact earns its place by being pinned, by being about
+// someone who is present or the place the scene is in, or by sharing uncommon
+// words with what was just said. Facts whose own message the narrator is about
+// to reread anyway are left out, so nothing is said twice.
+
+import { isLater } from "../../shared/time.ts";
+import type { Fact } from "../../shared/types.ts";
+import { words } from "./words.ts";
+
+export interface RecallInput {
+  /** Facts that count right now. Ended and removed ones are skipped here. */
+  facts: Fact[];
+  storyId: number;
+  presentIds: number[];
+  place: string;
+  /** Where the story's clock stands, so a story set earlier is not told the future. */
+  storyTime: string;
+  /** What was just said: the player's newest message and the reply before it. */
+  recentText: string;
+  /** Messages the narrator will reread word for word in this prompt. */
+  inViewMessageIds: ReadonlySet<number>;
+  limit: number;
+}
+
+export interface Recalled {
+  fact: Fact;
+  score: number;
+}
+
+/** How rare each word is across the facts: rare words say more about relevance. */
+function rarity(factWords: Map<number, Set<string>>): Map<string, number> {
+  const seen = new Map<string, number>();
+  for (const set of factWords.values()) for (const w of set) seen.set(w, (seen.get(w) ?? 0) + 1);
+  const n = Math.max(1, factWords.size);
+  const out = new Map<string, number>();
+  for (const [w, count] of seen) out.set(w, Math.log(1 + n / count));
+  return out;
+}
+
+export function recall(input: RecallInput): Recalled[] {
+  const present = new Set(input.presentIds);
+  const candidates = input.facts.filter((f) => {
+    if (!f.live || f.removed || f.ended) return false;
+    if (f.pinned) return true;
+    if (f.source?.messageId != null && input.inViewMessageIds.has(f.source.messageId)) return false;
+    const fromHere = f.source === null || f.source.storyId === input.storyId;
+    if (!fromHere) {
+      // Another story's fact reaches this one only through someone who was there.
+      if (!f.knowerIds.some((id) => present.has(id))) return false;
+      if (isLater(f.since, input.storyTime)) return false;
+    }
+    return true;
+  });
+  if (candidates.length === 0) return [];
+
+  const factWords = new Map<number, Set<string>>();
+  for (const f of candidates) factWords.set(f.id, new Set(words(`${f.text} ${f.about.join(" ")}`)));
+  const weight = rarity(factWords);
+  const recent = new Set(words(input.recentText));
+  const placeWords = new Set(words(input.place));
+
+  const scored: Recalled[] = [];
+  for (const f of candidates) {
+    const mine = factWords.get(f.id)!;
+    let score = 0;
+    if (f.pinned) score += 100;
+    score += Math.min(6, 3 * f.aboutIds.filter((id) => present.has(id)).length);
+    if (f.knowerIds.some((id) => present.has(id))) score += 0.5;
+    let shared = 0;
+    for (const w of mine) if (recent.has(w)) shared += weight.get(w) ?? 0;
+    score += Math.min(8, 1.5 * shared);
+    if (placeWords.size > 0 && [...placeWords].every((w) => mine.has(w))) score += 2;
+    if (score >= 1.5) scored.push({ fact: f, score });
+  }
+
+  // The strongest first when choosing, then in the order they happened for reading.
+  scored.sort((a, b) => b.score - a.score || b.fact.id - a.fact.id);
+  return scored.slice(0, input.limit).sort((a, b) => a.fact.id - b.fact.id);
+}

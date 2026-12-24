@@ -4,12 +4,15 @@
 //   2. the world                   (changes when the world is edited)
 //   3. the cast of this story      (changes when someone new appears)
 //   4. the story so far            (only ever grows)
-//   5. instructions for this reply (different every time)
+//   5. for this reply only         (different every time)
 //
 // Anything that changes often comes after anything that changes rarely, so the
-// unchanged start can be re-read by the AI at the cached price. Later steps add
-// to 5 (facts in play, conditions, a note from the heads) without touching the
-// order.
+// unchanged start can be re-read by the AI at the cached price. Part 5 holds
+// what was recalled from memory for this moment and the director's lines; later
+// steps add to it (conditions, a note from the heads) without touching the order.
+//
+// A scene that has ended and has an account is sent as that account, not word
+// for word. That is how a long story stays small enough to send.
 
 import type { SceneEventData, CastEventData } from "../../shared/events.ts";
 import { formatStoryTime } from "../../shared/time.ts";
@@ -36,7 +39,27 @@ export interface PromptInput {
   /** The player's private note for this reply, if any. */
   note: string;
   replyLength: ReplyLength;
+  /** Finished scenes that are told in short, by scene id. Their messages are left out. */
+  accounts?: ReadonlyMap<number, string>;
+  /** What was recalled from memory for this reply. */
+  memory?: MemoryLine[];
 }
+
+/** One line from memory, as the narrator is told it. */
+export interface MemoryLine {
+  text: string;
+  /** Story time it became true. May be empty, or words. */
+  since: string;
+  /** Names of the people present who know it. */
+  knownBy: string[];
+  /** How many people are present, so "everyone here" can be said. */
+  presentCount: number;
+  /** Set when it comes from another story in the same world. */
+  fromStory: string;
+}
+
+/** Parts that are written for one reply and never saved into the story. */
+export const FOR_THIS_REPLY = ["Continue", "From memory", "For this reply only"];
 
 const LENGTHS: Record<ReplyLength, string> = {
   short: "Keep this reply short: one or two brief paragraphs, under about 90 words.",
@@ -183,6 +206,31 @@ function renderMessage(m: MessageRow, input: PromptInput): { role: "user" | "ass
   return [];
 }
 
+/** An earlier scene, told by its account. */
+function accountPart(scene: Scene, data: SceneEventData | null, account: string, input: PromptInput): PromptPart {
+  const bits = whereAndWhen(data?.start ?? scene);
+  if (data) bits.push(`Present: ${names(data.presentAtStart, input)}.`);
+  return {
+    label: `Scene ${scene.seq}, in short`,
+    text: `<scene number="${scene.seq}" told="in short">${bits.join(" ")}\n${account.trim()}\n</scene>`,
+  };
+}
+
+function memoryPart(input: PromptInput): PromptPart | null {
+  const lines = input.memory ?? [];
+  if (lines.length === 0) return null;
+  const out = lines.map((m) => {
+    const bits: string[] = [];
+    if (m.since.trim()) bits.push(`Since ${formatStoryTime(m.since)}.`);
+    if (m.fromStory.trim()) bits.push(`From another story in this world, "${m.fromStory.trim()}".`);
+    if (m.knownBy.length === 0) bits.push("Nobody here knows this.");
+    else if (m.knownBy.length >= m.presentCount) bits.push("Everyone here knows this.");
+    else bits.push(`Here, only ${m.knownBy.join(" and ")} ${m.knownBy.length === 1 ? "knows" : "know"} this.`);
+    return `- ${m.text.trim()} (${bits.join(" ")})`;
+  });
+  return { label: "From memory", text: `<memory>\n${out.join("\n")}\n</memory>` };
+}
+
 function directorPart(input: PromptInput): PromptPart {
   const lines = [`Present now: ${names(input.presentIds, input)}.`];
   const now = sceneNow(input);
@@ -206,7 +254,18 @@ export function buildPrompt(input: PromptInput): Prompt {
     if (last && last.role === role) last.parts.push(part);
     else messages.push({ role, parts: [part] });
   };
+  const accounts = input.accounts ?? new Map<number, string>();
   for (const m of input.history) {
+    const account = accounts.get(m.scene_id);
+    if (account !== undefined) {
+      // The account stands where the scene began; everything said in it is left out.
+      if (m.kind === "scene") {
+        const data = parseJson<SceneEventData>(m.data);
+        const scene = input.scenes.find((s) => s.id === m.scene_id);
+        if (scene && (data?.sceneId ?? m.scene_id) === m.scene_id) push("user", accountPart(scene, data, account, input));
+      }
+      continue;
+    }
     for (const r of renderMessage(m, input)) push(r.role, r.part);
   }
 
@@ -222,6 +281,8 @@ export function buildPrompt(input: PromptInput): Prompt {
       text: "<event>The player waits. Carry the scene on from where it stopped; the player's character does nothing new.</event>",
     });
   }
+  const memory = memoryPart(input);
+  if (memory) push("user", memory);
   push("user", directorPart(input));
 
   return { system, messages };

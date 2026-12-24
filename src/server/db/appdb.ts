@@ -1,7 +1,7 @@
 // Settings that belong to this PC and never travel with a world:
 // AI connections (with their keys) and which AI does which job.
 
-import type { ConnectionInfo, ConnectionInput, ConnectionKind, NarratorJob } from "../../shared/types.ts";
+import type { ConnectionInfo, ConnectionInput, ConnectionKind, NarratorJob, NoteTakerJob } from "../../shared/types.ts";
 import { openDb, now, type Db, type Migration } from "./sqlite.ts";
 
 const MIGRATIONS: Migration[] = [
@@ -40,6 +40,14 @@ export const DEFAULT_NARRATOR: NarratorJob = {
   model: "",
   effort: "medium",
   replyLength: "medium",
+  fullScenes: "previous",
+};
+
+export const DEFAULT_NOTE_TAKER: NoteTakerJob = {
+  enabled: true,
+  connectionId: null,
+  model: "",
+  effort: "low",
 };
 
 function keyHint(key: string): string {
@@ -112,6 +120,8 @@ export class AppDb {
     this.db.run("DELETE FROM connections WHERE id = ?", id);
     const job = this.getNarrator();
     if (job.connectionId === id) this.setNarrator({ ...job, connectionId: null });
+    const notes = this.getNoteTaker();
+    if (notes.connectionId === id) this.setNoteTaker({ ...notes, connectionId: null });
   }
 
   getSetting<T>(key: string, fallback: T): T {
@@ -138,6 +148,14 @@ export class AppDb {
 
   setNarrator(job: NarratorJob): void {
     this.setSetting("job.narrator", job);
+  }
+
+  getNoteTaker(): NoteTakerJob {
+    return { ...DEFAULT_NOTE_TAKER, ...this.getSetting<Partial<NoteTakerJob>>("job.noteTaker", {}) };
+  }
+
+  setNoteTaker(job: NoteTakerJob): void {
+    this.setSetting("job.noteTaker", job);
   }
 
   addCost(usd: number): void {

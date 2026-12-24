@@ -12,7 +12,11 @@ import type {
   ConnectionKind,
   ConnectionTestResult,
   Effort,
+  FactInput,
+  FullScenes,
+  MemoryView,
   NarratorJob,
+  NoteTakerJob,
   PersonInput,
   PlaceInput,
   ReplyLength,
@@ -28,7 +32,7 @@ import { AiError } from "./ai/types.ts";
 import { toConnectionInfo, type AppDb, type ConnectionRow } from "./db/appdb.ts";
 import { STARTER_WORLD } from "./db/starter.ts";
 import { parseJson, type WorldDb } from "./db/worlddb.ts";
-import type { Worlds } from "./db/worlds.ts";
+import { BackupError, type Worlds } from "./db/worlds.ts";
 import { Play, UserError } from "./play.ts";
 
 export interface AppDeps {
@@ -86,6 +90,34 @@ function oneOf<T extends string>(b: Body, key: string, allowed: readonly T[], fa
 const KINDS: readonly ConnectionKind[] = ["anthropic", "openai", "standin"];
 const EFFORTS: readonly Effort[] = ["default", "low", "medium", "high", "xhigh", "max"];
 const LENGTHS: readonly ReplyLength[] = ["short", "medium", "long"];
+const FULL_SCENES: readonly FullScenes[] = ["current", "previous", "all"];
+
+/** The largest world backup that can be restored. */
+const MAX_BACKUP_BYTES = 512 * 1024 * 1024;
+
+function strList(b: Body, key: string, maxItems: number, maxLength: number): string[] {
+  const v = b[key];
+  if (v === undefined || v === null) return [];
+  if (!Array.isArray(v)) throw new UserError(`"${key}" should be a list.`);
+  return v
+    .filter((x): x is string => typeof x === "string")
+    .map((x) => x.trim().slice(0, maxLength))
+    .filter(Boolean)
+    .slice(0, maxItems);
+}
+
+function factInput(b: Body): FactInput {
+  const text = str(b, "text", 600).trim();
+  if (!text) throw new UserError("Write what should be remembered.");
+  return {
+    text,
+    about: strList(b, "about", 12, 120),
+    knowerIds: intList(b, "knowerIds"),
+    since: str(b, "since", 80).trim(),
+    pinned: b.pinned === true,
+    storyId: typeof b.storyId === "number" ? Math.trunc(b.storyId) : null,
+  };
+}
 
 function connectionInput(b: Body): ConnectionInput {
   const kind = oneOf(b, "kind", KINDS, "anthropic");
@@ -189,6 +221,7 @@ export function createApp(deps: AppDeps): Hono {
     version: deps.version,
     connections: appDb.listConnections().map(toConnectionInfo),
     narrator: appDb.getNarrator(),
+    noteTaker: appDb.getNoteTaker(),
     lastPlayed: appDb.getSetting<AppState["lastPlayed"]>("lastPlayed", null),
     totalCostUsd: appDb.getSetting<number>("cost.total", 0),
   });
@@ -280,8 +313,25 @@ export function createApp(deps: AppDeps): Hono {
       model: str(b, "model", 200).trim(),
       effort: oneOf(b, "effort", EFFORTS, "medium"),
       replyLength: oneOf(b, "replyLength", LENGTHS, "medium"),
+      fullScenes: oneOf(b, "fullScenes", FULL_SCENES, appDb.getNarrator().fullScenes),
     };
     appDb.setNarrator(job);
+    return c.json(state());
+  });
+
+  hono.put("/api/note-taker", async (c) => {
+    const b = await body(c);
+    const connectionId = b.connectionId === null || b.connectionId === undefined ? null : int(b, "connectionId");
+    if (connectionId !== null && !appDb.getConnection(connectionId)) {
+      throw new UserError("That connection doesn't exist.", 404);
+    }
+    const job: NoteTakerJob = {
+      enabled: b.enabled !== false,
+      connectionId,
+      model: str(b, "model", 200).trim(),
+      effort: oneOf(b, "effort", EFFORTS, "low"),
+    };
+    appDb.setNoteTaker(job);
     return c.json(state());
   });
 
@@ -304,7 +354,33 @@ export function createApp(deps: AppDeps): Hono {
     return c.json(fullWorld(w));
   });
 
+  /** Bring a world back from a backup file. It arrives as a new world; nothing is replaced. */
+  hono.post("/api/worlds/restore", async (c) => {
+    const declared = Number(c.req.header("content-length") ?? 0);
+    if (declared > MAX_BACKUP_BYTES) throw new UserError("That file is too large to be a world backup.", 413);
+    const bytes = new Uint8Array(await c.req.arrayBuffer());
+    if (bytes.length > MAX_BACKUP_BYTES) throw new UserError("That file is too large to be a world backup.", 413);
+    try {
+      return c.json(fullWorld(worlds.restore(bytes)));
+    } catch (err) {
+      if (err instanceof BackupError) throw new UserError(err.message);
+      throw err;
+    }
+  });
+
   hono.get("/api/worlds/:world", (c) => c.json(fullWorld(world(c))));
+
+  /** The whole world as one file, to keep somewhere safe. */
+  hono.get("/api/worlds/:world/backup", (c) => {
+    const backup = worlds.backup(world(c).id);
+    if (!backup) throw new UserError("That world doesn't exist.", 404);
+    return c.body(backup.bytes as Uint8Array<ArrayBuffer>, 200, {
+      "content-type": "application/octet-stream",
+      "content-disposition": `attachment; filename="${backup.name}"`,
+      "content-length": String(backup.bytes.length),
+      "cache-control": "no-store",
+    });
+  });
 
   hono.put("/api/worlds/:world", async (c) => {
     const w = world(c);
@@ -334,6 +410,121 @@ export function createApp(deps: AppDeps): Hono {
     const w = world(c);
     if (!w.updatePlace(id(c, "id"), placeInput(await body(c)))) throw new UserError("That place doesn't exist.", 404);
     return c.json(fullWorld(w));
+  });
+
+  // memory
+
+  const memoryView = (w: WorldDb): MemoryView => ({
+    // Notes from replies that were undone or swapped out are left out; removed ones are sent, to be shown on request.
+    facts: w.memory.listFacts({ includeRemoved: true }),
+    sceneNotes: w.memory.listSceneNotes(),
+    people: w.listPeople(),
+    stories: w.listStories().map((s) => ({ id: s.id, title: s.title })),
+  });
+
+  const fact = (c: Context, w: WorldDb) => {
+    const f = w.memory.getFact(id(c, "fact"));
+    if (!f) throw new UserError("That note doesn't exist.", 404);
+    return f;
+  };
+
+  /** Names written in "about" that match someone in the world are linked to that person. */
+  const peopleNamed = (w: WorldDb, names: string[]): number[] => {
+    const byName = new Map(w.listPeople().map((p) => [p.name.trim().toLowerCase(), p.id]));
+    return [...new Set(names.map((n) => byName.get(n.trim().toLowerCase())).filter((x): x is number => x !== undefined))];
+  };
+  const realPeople = (w: WorldDb, ids: number[]): number[] => [...new Set(ids)].filter((x) => w.getPerson(x) !== undefined);
+
+  hono.get("/api/worlds/:world/memory", (c) => c.json(memoryView(world(c))));
+
+  hono.post("/api/worlds/:world/memory", async (c) => {
+    const w = world(c);
+    const input = factInput(await body(c));
+    const story = input.storyId ? w.getStory(input.storyId) : undefined;
+    const scene = story ? w.currentScene(story.id) : undefined;
+    w.memory.addFact({
+      storyId: story?.id ?? null,
+      sceneId: scene?.id ?? null,
+      runId: null,
+      messageId: null,
+      text: input.text,
+      about: input.about,
+      aboutIds: peopleNamed(w, input.about),
+      knowerIds: realPeople(w, input.knowerIds),
+      quote: "",
+      since: input.since || (scene?.storyTime ?? ""),
+      origin: "player",
+      pinned: input.pinned === true,
+    });
+    return c.json(memoryView(w));
+  });
+
+  hono.put("/api/worlds/:world/memory/:fact", async (c) => {
+    const w = world(c);
+    const f = fact(c, w);
+    const input = factInput(await body(c));
+    w.memory.updateFact(f.id, {
+      text: input.text,
+      about: input.about,
+      aboutIds: peopleNamed(w, input.about),
+      knowerIds: realPeople(w, input.knowerIds),
+      since: input.since,
+      pinned: input.pinned === true,
+    });
+    return c.json(memoryView(w));
+  });
+
+  hono.post("/api/worlds/:world/memory/:fact/pin", async (c) => {
+    const w = world(c);
+    w.memory.setPinned(fact(c, w).id, (await body(c)).pinned !== false);
+    return c.json(memoryView(w));
+  });
+
+  hono.delete("/api/worlds/:world/memory/:fact", (c) => {
+    const w = world(c);
+    w.memory.removeFact(fact(c, w).id);
+    return c.json(memoryView(w));
+  });
+
+  hono.post("/api/worlds/:world/memory/:fact/restore", (c) => {
+    const w = world(c);
+    w.memory.restoreFact(fact(c, w).id);
+    return c.json(memoryView(w));
+  });
+
+  /** Mark a note as no longer true. It stays in the history. */
+  hono.post("/api/worlds/:world/memory/:fact/end", async (c) => {
+    const w = world(c);
+    const f = fact(c, w);
+    const b = await body(c);
+    if (f.ended) throw new UserError("That note is already marked as no longer true.");
+    w.memory.endFact({
+      factId: f.id,
+      runId: null,
+      messageId: null,
+      until: str(b, "until", 80),
+      reason: str(b, "reason", 300),
+      quote: "",
+      origin: "player",
+    });
+    return c.json(memoryView(w));
+  });
+
+  hono.post("/api/worlds/:world/memory/:fact/reopen", (c) => {
+    const w = world(c);
+    w.memory.reopenFact(fact(c, w).id);
+    return c.json(memoryView(w));
+  });
+
+  /** Rewrite the account of a finished scene by hand. */
+  hono.put("/api/worlds/:world/scenes/:scene/account", async (c) => {
+    const w = world(c);
+    const scene = w.getScene(id(c, "scene"));
+    if (!scene || scene.status !== "ended") throw new UserError("Only a finished scene has an account.", 404);
+    const text = str(await body(c), "text", 6000).trim();
+    if (!text) throw new UserError("An account can't be empty. Without one, the whole scene would be forgotten.");
+    w.memory.setSceneNote(scene.id, text, { runId: null, edited: true });
+    return c.json(memoryView(w));
   });
 
   // stories
@@ -460,6 +651,12 @@ export function createApp(deps: AppDeps): Hono {
     const w = world(c);
     const b = await body(c);
     play.endScene(w, id(c, "story"), { scene: sceneInput(b), castIds: intList(b, "castIds") });
+    return c.json(play.getState(w, id(c, "story")));
+  });
+
+  hono.post(`${base}/notes/retry`, (c) => {
+    const w = world(c);
+    play.retryNotes(w, id(c, "story"));
     return c.json(play.getState(w, id(c, "story")));
   });
 

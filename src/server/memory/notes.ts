@@ -1,0 +1,391 @@
+// Runs the note-taker. After each reply it reads the new passage and writes
+// down what must not be forgotten; when a scene ends it writes the account that
+// will stand in for the scene's full text.
+//
+// All of it happens in the background, one job at a time per story, and none of
+// it can stop the story: if the note-taker fails, the reply is already saved and
+// the failure is shown beside the notes with a way to try again.
+
+import type { CastEventData, SceneEventData } from "../../shared/events.ts";
+import { formatStoryTime } from "../../shared/time.ts";
+import type { Effort, Failure, NotesStatus, Usage } from "../../shared/types.ts";
+import { makeConnector, resolveModel } from "../ai/connect.ts";
+import { failures } from "../ai/failures.ts";
+import { estimateCostUsd } from "../ai/pricing.ts";
+import { AiError, type Prompt } from "../ai/types.ts";
+import type { AppDb, ConnectionRow } from "../db/appdb.ts";
+import { parseJson, type MessageRow, type TurnRow, type WorldDb } from "../db/worlddb.ts";
+import {
+  buildAccountPrompt,
+  buildNotesPrompt,
+  checkNotes,
+  parseNotes,
+  type NotesInput,
+  type PassagePiece,
+} from "./notetaker.ts";
+import { recall } from "./recall.ts";
+
+interface Job {
+  row: ConnectionRow;
+  model: string;
+  effort: Effort;
+}
+
+/** How many lines of the record the note-taker is shown beside a passage. */
+const ON_RECORD_LIMIT = 40;
+const MAX_ACCOUNT_CHARS = 4000;
+
+function pieceOf(m: MessageRow, opening: string): PassagePiece | null {
+  const text = m.text.trim();
+  if (m.role === "player") return text ? { kind: "player", messageId: m.id, text } : null;
+  if (m.role === "narrator") return text ? { kind: "narrator", messageId: m.id, text } : null;
+  if (m.kind === "cast") {
+    const data = parseJson<CastEventData>(m.data);
+    // Someone the narrator brought in is already in the narrator's own words.
+    return data && !data.auto && text ? { kind: "event", messageId: null, text } : null;
+  }
+  if (m.kind === "dice") return text ? { kind: "event", messageId: null, text: `Dice: ${text}` } : null;
+  if (m.kind === "scene") {
+    const data = parseJson<SceneEventData>(m.data);
+    const bits: string[] = [];
+    if (data?.start?.place.trim()) bits.push(`Place: ${data.start.place.trim()}.`);
+    if (data?.start?.storyTime.trim()) bits.push(`Time: ${formatStoryTime(data.start.storyTime)}.`);
+    const first = data?.prevSceneId === null;
+    const lead = first ? `The story begins. ${opening.trim()}`.trim() : "A new scene begins.";
+    return { kind: "event", messageId: null, text: [lead, ...bits].join(" ") };
+  }
+  return null;
+}
+
+export class Notes {
+  private readonly app: AppDb;
+  /** Tells the screen that the notes of a story changed. */
+  private readonly notify: (world: WorldDb, storyId: number) => void;
+  private readonly queues = new Map<string, Promise<void>>();
+  private readonly aborts = new Set<AbortController>();
+
+  constructor(app: AppDb, notify: (world: WorldDb, storyId: number) => void) {
+    this.app = app;
+    this.notify = notify;
+  }
+
+  /** Which AI takes the notes: its own choice, or whatever the narrator uses. */
+  private job(): Job | null {
+    const own = this.app.getNoteTaker();
+    if (!own.enabled) return null;
+    const narrator = this.app.getNarrator();
+    const connectionId = own.connectionId ?? narrator.connectionId;
+    if (connectionId === null) return null;
+    const row = this.app.getConnection(connectionId);
+    if (!row) return null;
+    const sameAsNarrator = connectionId === narrator.connectionId;
+    return { row, model: resolveModel(row, own.model.trim() || (sameAsNarrator ? narrator.model : "")), effort: own.effort };
+  }
+
+  private enqueue(world: WorldDb, storyId: number, work: () => Promise<void>): void {
+    const key = `${world.id}:${storyId}`;
+    const next = (this.queues.get(key) ?? Promise.resolve()).then(work).catch((err: unknown) => {
+      console.error("The note-taker stopped unexpectedly:", err);
+    });
+    this.queues.set(key, next);
+    void next.then(() => {
+      if (this.queues.get(key) === next) this.queues.delete(key);
+    });
+  }
+
+  /** Wait until every note for this story has been written. Used by tests and on shutdown. */
+  async settled(world: WorldDb, storyId: number): Promise<void> {
+    const key = `${world.id}:${storyId}`;
+    for (let waiting = this.queues.get(key); waiting; waiting = this.queues.get(key)) await waiting;
+  }
+
+  isBusy(world: WorldDb, storyId: number): boolean {
+    return this.queues.has(`${world.id}:${storyId}`);
+  }
+
+  stopAll(): void {
+    for (const a of this.aborts) a.abort();
+  }
+
+  // ---- after a reply ---------------------------------------------------------------
+
+  /** The reply of a turn as it stands, if it is something notes can be taken from. */
+  private replyOf(world: WorldDb, turnId: number): { turn: TurnRow; message: MessageRow; variantId: number } | null {
+    const turn = world.getTurn(turnId);
+    if (!turn || turn.undone_at !== null) return null;
+    const message = world.turnMessages(turnId).find((m) => m.role === "narrator");
+    if (!message || message.active_variant_id === null || !message.text.trim()) return null;
+    const variant = world.getVariant(message.active_variant_id);
+    // A reply that failed half-way is about to be written again.
+    if (!variant || variant.status === "writing" || variant.status === "failed") return null;
+    return { turn, message, variantId: variant.id };
+  }
+
+  /**
+   * Take notes on the reply of this turn, in the background.
+   * With `onlyIfMissing`, do nothing when this version already has its notes.
+   */
+  afterReply(world: WorldDb, storyId: number, turnId: number, opts: { onlyIfMissing?: boolean } = {}): void {
+    const job = this.job();
+    if (!job) return;
+    const reply = this.replyOf(world, turnId);
+    if (!reply) return;
+    if (opts.onlyIfMissing) {
+      const earlier = world.memory.runForReply(turnId, reply.variantId);
+      if (earlier && earlier.status !== "failed") return;
+    }
+    const runId = world.memory.startRun({
+      storyId,
+      kind: "reply",
+      turnId,
+      messageId: reply.message.id,
+      variantId: reply.variantId,
+      connectionName: job.row.name,
+      model: job.model,
+    });
+    this.enqueue(world, storyId, () => this.runReply(world, storyId, runId, job));
+  }
+
+  private notesInput(world: WorldDb, storyId: number, turn: TurnRow): NotesInput | null {
+    const story = world.getStory(storyId);
+    const scene = world.getScene(turn.scene_id);
+    if (!story || !scene) return null;
+    const passage = world
+      .turnMessages(turn.id)
+      .map((m) => pieceOf(m, story.opening))
+      .filter((p): p is PassagePiece => p !== null);
+    const presentIds = world
+      .listCast(scene.id)
+      .filter((c) => c.present)
+      .map((c) => c.personId);
+    // Notes already taken from this same reply are about to be replaced, so they
+    // are not "on record" for it. The ones changed or pinned by hand are carried
+    // over, and are always shown so they are not written a second time.
+    const all = world.memory.listFacts();
+    const carried = all.filter((f) => f.source?.turnId === turn.id && (f.edited || f.pinned) && !f.ended);
+    const onRecord = [
+      ...carried,
+      ...recall({
+        facts: all.filter((f) => f.source?.turnId !== turn.id),
+        storyId,
+        presentIds,
+        place: scene.place,
+        storyTime: scene.storyTime,
+        recentText: passage.map((p) => p.text).join("\n"),
+        inViewMessageIds: new Set(),
+        limit: ON_RECORD_LIMIT,
+      }).map((r) => r.fact),
+    ];
+    return {
+      people: world.listPeople().map((p) => ({ id: p.id, name: p.name })),
+      places: world.listPlaces().map((p) => p.name),
+      playerId: story.player_id,
+      presentIds,
+      scene: { seq: scene.seq, place: scene.place, storyTime: scene.storyTime },
+      onRecord,
+      passage,
+    };
+  }
+
+  private async ask(job: Job, prompt: Prompt, maxTokens: number): Promise<{ text: string; usage: Usage | null; model: string }> {
+    const abort = new AbortController();
+    this.aborts.add(abort);
+    const where = { name: job.row.name, address: job.row.base_url, model: job.model };
+    try {
+      const result = await makeConnector(job.row).stream(
+        { prompt, model: job.model, effort: job.effort, maxTokens, signal: abort.signal },
+        () => {},
+      );
+      if (result.problem === "refusal") throw new AiError(failures.refusal(where, result.problemDetail));
+      if (!result.text.trim()) throw new AiError(failures.empty(where, `Stop reason: ${result.stopReason || "none given"}`));
+      return { text: result.text, usage: result.usage, model: result.model || job.model };
+    } catch (err) {
+      // The only thing that stops the note-taker half-way is the app closing.
+      if (err instanceof AiError) throw err.failure.kind === "stopped" ? new AiError(failures.notesInterrupted()) : err;
+      throw new AiError(failures.unknown(where, err instanceof Error ? (err.stack ?? err.message) : String(err)));
+    } finally {
+      this.aborts.delete(abort);
+    }
+  }
+
+  private fail(world: WorldDb, runId: number, err: unknown): void {
+    const failure: Failure =
+      err instanceof AiError
+        ? err.failure
+        : failures.unknown({ name: "The note-taker", address: "", model: "" }, err instanceof Error ? (err.stack ?? err.message) : String(err));
+    world.memory.finishRun(runId, { status: "failed", failure });
+  }
+
+  private async runReply(world: WorldDb, storyId: number, runId: number, job: Job): Promise<void> {
+    const run = world.memory.getRun(runId);
+    if (!run || run.status !== "writing" || run.turn_id === null) return;
+    try {
+      const reply = this.replyOf(world, run.turn_id);
+      // The reply was undone or swapped for another version while this waited its turn.
+      if (!reply || reply.variantId !== run.variant_id) {
+        world.memory.dropRun(runId);
+        return;
+      }
+      const input = this.notesInput(world, storyId, reply.turn);
+      if (!input) {
+        world.memory.dropRun(runId);
+        return;
+      }
+      const answer = await this.ask(job, buildNotesPrompt(input), 8000);
+      const costUsd = estimateCostUsd(answer.model, answer.usage);
+      if (costUsd) this.app.addCost(costUsd);
+      const raw = parseNotes(answer.text);
+      if (!raw) {
+        const where = { name: job.row.name, address: job.row.base_url, model: job.model };
+        world.memory.finishRun(runId, {
+          status: "failed",
+          usage: answer.usage,
+          costUsd,
+          failure: failures.unreadable(where, answer.text.slice(0, 2000)),
+        });
+        return;
+      }
+      const checked = checkNotes(raw, input);
+      const scene = world.getScene(reply.turn.scene_id);
+      world.db.transaction(() => {
+        for (const n of checked.notes) {
+          world.memory.addFact({
+            storyId,
+            sceneId: reply.turn.scene_id,
+            runId,
+            messageId: n.messageId,
+            text: n.text,
+            about: n.about,
+            aboutIds: n.aboutIds,
+            knowerIds: n.knowerIds,
+            quote: n.quote,
+            since: n.since || (scene?.storyTime ?? ""),
+            origin: "notes",
+          });
+        }
+        for (const e of checked.endings) {
+          world.memory.endFact({
+            factId: e.factId,
+            runId,
+            messageId: e.messageId,
+            until: scene?.storyTime ?? "",
+            reason: e.reason,
+            quote: e.quote,
+            origin: "notes",
+          });
+        }
+        for (const l of checked.learned) {
+          for (const personId of l.personIds) {
+            world.memory.addLearned({ factId: l.factId, personId, runId, messageId: l.messageId, quote: l.quote });
+          }
+        }
+        world.memory.finishRun(runId, { status: "done", usage: answer.usage, costUsd, rejected: checked.rejected });
+      });
+    } catch (err) {
+      this.fail(world, runId, err);
+    } finally {
+      this.notify(world, storyId);
+    }
+  }
+
+  // ---- after a scene ---------------------------------------------------------------
+
+  /** Write the account of a finished scene, in the background. */
+  afterSceneEnd(world: WorldDb, storyId: number, sceneId: number): void {
+    const job = this.job();
+    if (!job) return;
+    const scene = world.getScene(sceneId);
+    if (!scene || scene.status !== "ended") return;
+    const runId = world.memory.startRun({ storyId, kind: "scene", sceneId, connectionName: job.row.name, model: job.model });
+    this.enqueue(world, storyId, () => this.runScene(world, storyId, runId, job));
+  }
+
+  private async runScene(world: WorldDb, storyId: number, runId: number, job: Job): Promise<void> {
+    const run = world.memory.getRun(runId);
+    if (!run || run.status !== "writing" || run.scene_id === null) return;
+    const sceneId = run.scene_id;
+    try {
+      const story = world.getStory(storyId);
+      const scene = world.getScene(sceneId);
+      // The scene was reopened with Undo while this waited its turn.
+      if (!story || !scene || scene.status !== "ended") {
+        world.memory.dropRun(runId);
+        return;
+      }
+      const messages = world.listMessages(storyId).filter((m) => m.scene_id === sceneId);
+      const passage = messages.map((m) => pieceOf(m, story.opening)).filter((p): p is PassagePiece => p !== null);
+      if (!passage.some((p) => p.kind !== "event")) {
+        world.db.transaction(() => {
+          world.memory.setSceneNote(sceneId, "Nothing was played in this scene.", { runId, edited: false });
+          world.memory.finishRun(runId, { status: "done" });
+        });
+        return;
+      }
+      let presentAtStart: number[] = [];
+      for (const m of messages) {
+        if (m.kind !== "scene") continue;
+        const data = parseJson<SceneEventData>(m.data);
+        if (data?.sceneId === sceneId) presentAtStart = data.presentAtStart;
+      }
+      const answer = await this.ask(
+        job,
+        buildAccountPrompt({
+          people: world.listPeople().map((p) => ({ id: p.id, name: p.name })),
+          playerId: story.player_id,
+          presentAtStart,
+          scene: { seq: scene.seq, place: scene.place, storyTime: scene.storyTime },
+          passage,
+        }),
+        4000,
+      );
+      const costUsd = estimateCostUsd(answer.model, answer.usage);
+      if (costUsd) this.app.addCost(costUsd);
+      const text = answer.text.trim().slice(0, MAX_ACCOUNT_CHARS);
+      world.db.transaction(() => {
+        // If the scene was reopened while the account was being written, it is out of date already.
+        if (world.getScene(sceneId)?.status === "ended") world.memory.setSceneNote(sceneId, text, { runId, edited: false });
+        world.memory.finishRun(runId, { status: "done", usage: answer.usage, costUsd });
+      });
+    } catch (err) {
+      this.fail(world, runId, err);
+    } finally {
+      this.notify(world, storyId);
+    }
+  }
+
+  // ---- for the screen --------------------------------------------------------------
+
+  /** Take the latest reply's notes again, and write any scene account that is missing. */
+  retry(world: WorldDb, storyId: number, lastTurnId: number | null): void {
+    for (const n of world.memory.listSceneNotes(storyId)) {
+      if (n.status === "failed" || n.status === "missing") this.afterSceneEnd(world, storyId, n.sceneId);
+    }
+    if (lastTurnId !== null) this.afterReply(world, storyId, lastTurnId);
+  }
+
+  /** How note-taking stands for the latest reply of a story. */
+  status(world: WorldDb, storyId: number, last: MessageRow | undefined): NotesStatus {
+    const scenesWaiting = world.memory.listSceneNotes(storyId).filter((n) => n.status === "failed" || n.status === "missing").length;
+    const out: NotesStatus = {
+      state: this.job() ? "none" : "off",
+      facts: [],
+      ended: [],
+      rejected: [],
+      failure: null,
+      model: "",
+      costUsd: null,
+      scenesWaiting,
+    };
+    if (!last || last.turn_id === null || last.active_variant_id === null) return out;
+    out.facts = world.memory.listFacts({ turnId: last.turn_id });
+    out.ended = world.memory.factsEndedBy(last.turn_id);
+    const run = world.memory.runForReply(last.turn_id, last.active_variant_id);
+    if (!run) return out;
+    out.state = run.status;
+    out.rejected = parseJson<NotesStatus["rejected"]>(run.rejected) ?? [];
+    out.failure = parseJson<Failure>(run.failure);
+    out.model = run.model;
+    out.costUsd = run.cost_usd;
+    return out;
+  }
+}

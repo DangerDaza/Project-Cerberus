@@ -9,7 +9,15 @@
 //   stand-in-cut-off    stops at the length limit
 //   stand-in-empty      answers with nothing
 //   stand-in-fails      cannot be reached
+//
+// It can also stand in for the note-taker. It has no understanding, so it
+// follows a script anyone can predict: every sentence the player wrote becomes
+// one note, quoted word for word. Two more names try the note-taker's failures:
+//   stand-in-bad-notes         quotes words that are not in the message
+//   stand-in-unreadable-notes  answers in a form the app cannot read
 
+import { ACCOUNT_RULES_LABEL, NOTE_RULES_LABEL } from "../memory/notetaker.ts";
+import { flatten } from "../memory/words.ts";
 import { failures } from "./failures.ts";
 import { AiError, type AiEvent, type AiRequest, type AiResult, type Connector } from "./types.ts";
 
@@ -20,6 +28,8 @@ export const STANDIN_MODELS = [
   "stand-in-cut-off",
   "stand-in-empty",
   "stand-in-fails",
+  "stand-in-bad-notes",
+  "stand-in-unreadable-notes",
 ];
 
 const BEATS = [
@@ -78,6 +88,75 @@ export function standinReply(req: AiRequest, salt = 0): string {
   return parts.join("\n\n");
 }
 
+function sentencesOf(text: string): string[] {
+  return text
+    .split(/(?<=[.!?])\s+/)
+    .map((x) => x.trim())
+    .filter((x) => x.split(/\s+/).length >= 3);
+}
+
+function playerLines(text: string): string[] {
+  return [...text.matchAll(/<player name="[^"]*">\n([\s\S]*?)\n<\/player>/g)].map((m) => m[1] ?? "");
+}
+
+/**
+ * The scripted note-taker. Each sentence of the player's message becomes a note.
+ * "It is no longer true that X." ends the line on record that says X, and
+ * "NAME finds out that X." adds NAME to those who know it.
+ */
+export function standinNotes(req: AiRequest): string {
+  const text = req.prompt.messages[0]?.parts.map((p) => p.text).join("\n") ?? "";
+  const section = (title: string): string => new RegExp(`# ${title}\\n([\\s\\S]*?)(?:\\n\\n# |$)`).exec(text)?.[1] ?? "";
+  const people = section("People in this world")
+    .split("\n")
+    .map((l) => l.replace(/^- /, "").replace(/ \(the player's character\)$/, "").trim())
+    .filter(Boolean);
+  const record = [...section("Already on record").matchAll(/^\[(\d+)\] (.+)$/gm)].map((m) => ({ number: Number(m[1]), text: m[2] ?? "" }));
+  const onRecord = (words: string): number | undefined => {
+    const want = flatten(words).replace(/[.!?]+$/, "");
+    return record.find((r) => flatten(r.text).includes(want) || want.includes(flatten(r.text).replace(/[.!?]+$/, "")))?.number;
+  };
+
+  const notes: unknown[] = [];
+  const ended: unknown[] = [];
+  const learned: unknown[] = [];
+  const bad = req.model === "stand-in-bad-notes";
+  for (const sentence of playerLines(text).flatMap(sentencesOf)) {
+    const quote = bad ? "words that were never said in this story" : sentence;
+    const over = /^it is no longer true that (.+)$/i.exec(sentence);
+    if (over) {
+      const number = onRecord(over[1] ?? "");
+      if (number !== undefined) ended.push({ number, quote, reason: "The player said so." });
+      continue;
+    }
+    const found = /^(.+?) finds out that (.+)$/i.exec(sentence);
+    if (found) {
+      const number = onRecord(found[2] ?? "");
+      if (number !== undefined) {
+        learned.push({ number, who: [found[1]], quote });
+        continue;
+      }
+    }
+    notes.push({
+      text: sentence,
+      about: people.filter((name) => sentence.toLowerCase().includes(name.toLowerCase())),
+      knows: "present",
+      since: "",
+      quote,
+    });
+  }
+  // Wrapped the way a chatty model might, to keep the reader honest.
+  return `Here are the notes.\n\n\`\`\`json\n${JSON.stringify({ notes, ended, learned }, null, 1)}\n\`\`\``;
+}
+
+/** The scripted account of a scene: what the player wrote in it, and nothing else. */
+export function standinAccount(req: AiRequest): string {
+  const text = req.prompt.messages[0]?.parts.map((p) => p.text).join("\n") ?? "";
+  const said = playerLines(text).join(" ").replace(/\s+/g, " ").trim();
+  const body = said ? `The player wrote: ${said}` : "The player wrote nothing in this scene.";
+  return `(Stand-in account: scripted text, no AI.) ${body}`.slice(0, 900);
+}
+
 /** Counts replies since the app started, so "Another version" really gives another one. */
 let calls = 0;
 
@@ -110,6 +189,18 @@ export class StandinConnector implements Connector {
       }
       onEvent({ type: "thinking" });
       await sleep(delay * 4, req.signal);
+
+      // Standing in for the note-taker, not the narrator.
+      const job = req.prompt.system[0]?.label;
+      if (job === NOTE_RULES_LABEL || job === ACCOUNT_RULES_LABEL) {
+        const answer =
+          job === ACCOUNT_RULES_LABEL
+            ? standinAccount(req)
+            : req.model === "stand-in-unreadable-notes"
+              ? "I read the passage, but I have nothing in the form you asked for."
+              : standinNotes(req);
+        return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
+      }
 
       if (req.model === "stand-in-refuses") {
         return { text: "", stopReason: "refusal", problem: "refusal", problemDetail: "The stand-in was asked to refuse.", usage: usage(0), model: req.model };
