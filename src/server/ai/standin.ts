@@ -12,7 +12,8 @@
 //
 // It can also stand in for the note-taker. It has no understanding, so it
 // follows a script anyone can predict: every sentence the player wrote becomes
-// one note, quoted word for word. Two more names try the note-taker's failures:
+// one note, quoted word for word. "NAME is now hurt: WHAT." puts NAME under a
+// condition, and "NAME is no longer hurt." ends it. Two more names try the note-taker's failures:
 //   stand-in-bad-notes         quotes words that are not in the message
 //   stand-in-unreadable-notes  answers in a form the app cannot read
 
@@ -124,12 +125,34 @@ export function standinNotes(req: AiRequest): string {
     return record.find((r) => flatten(r.text).includes(want) || want.includes(flatten(r.text).replace(/[.!?]+$/, "")))?.number;
   };
 
+  const conditions = [...section("Conditions people are under").matchAll(/^\((\d+)\) (.+?) is (\S+?)[ .]/gm)].map((m) => ({
+    number: Number(m[1]),
+    person: m[2] ?? "",
+    name: m[3] ?? "",
+  }));
+
   const notes: unknown[] = [];
   const ended: unknown[] = [];
   const learned: unknown[] = [];
+  const conditionsOver: unknown[] = [];
+  const bodies: unknown[] = [];
   const bad = req.model === "stand-in-bad-notes";
   for (const sentence of playerLines(text).flatMap(sentencesOf)) {
     const quote = bad ? "words that were never said in this story" : sentence;
+    // "NAME is no longer CONDITION." ends that condition, and
+    // "NAME is now hurt: WHAT." or "NAME is now exhausted." starts one.
+    const done = /^(.+?) is no longer (\w+)[.!]?$/i.exec(sentence);
+    const condition = done && conditions.find((c) => mentions(done[1] ?? "", c.person) && c.name.toLowerCase() === (done[2] ?? "").toLowerCase());
+    if (condition) {
+      conditionsOver.push({ number: condition.number, quote, reason: "The player said so." });
+      continue;
+    }
+    const struck = /^(.+?) is now (hurt|exhausted)(?:: (.+?))?[.!]?$/i.exec(sentence);
+    const who = struck && people.find((name) => mentions(struck[1] ?? "", name));
+    if (struck && who) {
+      bodies.push({ who, name: struck[2], what: struck[3] ?? "", quote });
+      continue;
+    }
     const over = /^it is no longer true that (.+)$/i.exec(sentence);
     if (over) {
       const number = onRecord(over[1] ?? "");
@@ -153,7 +176,7 @@ export function standinNotes(req: AiRequest): string {
     });
   }
   // Wrapped the way a chatty model might, to keep the reader honest.
-  return `Here are the notes.\n\n\`\`\`json\n${JSON.stringify({ notes, ended, learned }, null, 1)}\n\`\`\``;
+  return `Here are the notes.\n\n\`\`\`json\n${JSON.stringify({ notes, ended, learned, over: conditionsOver, body: bodies }, null, 1)}\n\`\`\``;
 }
 
 /** The scripted account of a scene: what the player wrote in it, and nothing else. */

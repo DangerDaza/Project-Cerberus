@@ -45,10 +45,16 @@ If the passage shows that a line on record is no longer true, end it: give its n
 
 If the passage shows someone learning a line that is already on record, because they were told, shown or saw it, do not write the line again. Give its number, the names of those who now know, and the quote that shows it.
 
+# Conditions
+
+You may be given a list of conditions that people are under, each with a number and the event that ends it. If the passage shows that event happening, report it under "over": the condition's number, the quote that shows it, and a few words of reason. Be strict. The event must happen in the passage. Talking about it, wishing for it or planning it is not enough.
+
+If the passage shows someone newly injured, or worn out to the point of dropping, report it under "body": who, "Hurt" or "Exhausted", what exactly (the injured part, or what wore them out), and the quote. Nothing else belongs there, and never a feeling.
+
 # Your answer
 
-One JSON object and nothing else, in this shape. Leave a list empty when there is nothing for it.
-{"notes":[{"text":"...","about":["..."],"knows":"present","since":"","quote":"..."}],"ended":[{"number":12,"quote":"...","reason":"..."}],"learned":[{"number":7,"who":["..."],"quote":"..."}]}`;
+One JSON object and nothing else, in this shape. Leave a list empty, or leave it out, when there is nothing for it.
+{"notes":[{"text":"...","about":["..."],"knows":"present","since":"","quote":"..."}],"ended":[{"number":12,"quote":"...","reason":"..."}],"learned":[{"number":7,"who":["..."],"quote":"..."}],"over":[{"number":2,"quote":"...","reason":"..."}],"body":[{"who":"...","name":"Hurt","what":"...","quote":"..."}]}`;
 
 export const ACCOUNT_RULES = `You keep the record for a long-running story. A scene has just ended. Write the account of it that will stand in for the scene's full text from now on. The storyteller will read your account instead of the scene, so whatever you leave out is forgotten.
 
@@ -75,6 +81,17 @@ export interface NotesInput {
   /** Open facts that may bear on the passage, to avoid repeats and to allow endings. */
   onRecord: Fact[];
   passage: PassagePiece[];
+  /** Conditions that could end in this passage. Never a sealed one. */
+  conditions?: OpenCondition[];
+}
+
+/** A condition as the note-taker is shown it. */
+export interface OpenCondition {
+  id: number;
+  personId: number;
+  name: string;
+  target: string;
+  endsWhen: string;
 }
 
 function nameOf(input: { people: { id: number; name: string }[] }, id: number): string {
@@ -112,11 +129,18 @@ export function buildNotesPrompt(input: NotesInput): Prompt {
     input.onRecord.length > 0
       ? input.onRecord.map((f) => `[${f.id}] ${f.text}`).join("\n")
       : "Nothing yet.";
+  const conditions = (input.conditions ?? [])
+    .map((c) => {
+      const what = c.target.trim() ? ` (${c.target.trim()})` : "";
+      return `(${c.id}) ${nameOf(input, c.personId)} is ${c.name}${what}. It ends when: ${c.endsWhen.trim()}`;
+    })
+    .join("\n");
   const sections = [
     `# People in this world\n${people || "Nobody yet."}`,
     input.places.length > 0 ? `# Places\n${input.places.map((p) => `- ${p}`).join("\n")}` : "",
     `# Now\n${sceneNow(input, present)}`,
     `# Already on record\n${record}`,
+    conditions ? `# Conditions people are under\n${conditions}` : "",
     `# The new passage\nIn the narrator's text, a paragraph that starts with a name in square brackets is that person speaking.\n<passage>\n${renderPassage(input.passage, playerName)}\n</passage>`,
   ].filter(Boolean);
   return {
@@ -154,6 +178,8 @@ export interface RawNotes {
   notes: unknown[];
   ended: unknown[];
   learned: unknown[];
+  over: unknown[];
+  body: unknown[];
 }
 
 /** Finds the JSON object in an answer, whatever was wrapped around it. Null if there is none. */
@@ -168,7 +194,7 @@ export function parseNotes(answer: string): RawNotes | null {
       if (typeof v !== "object" || v === null || Array.isArray(v)) continue;
       const o = v as Record<string, unknown>;
       const list = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
-      return { notes: list(o.notes), ended: list(o.ended), learned: list(o.learned) };
+      return { notes: list(o.notes), ended: list(o.ended), learned: list(o.learned), over: list(o.over), body: list(o.body) };
     } catch {
       // Try the next form.
     }
@@ -200,10 +226,29 @@ export interface CheckedLearned {
   messageId: number;
 }
 
+/** A condition the passage showed coming to its end. */
+export interface CheckedOver {
+  conditionId: number;
+  quote: string;
+  reason: string;
+  messageId: number;
+}
+
+/** Someone the passage showed newly hurt or worn out. */
+export interface CheckedBody {
+  personId: number;
+  name: "Hurt" | "Exhausted";
+  what: string;
+  quote: string;
+  messageId: number;
+}
+
 export interface Checked {
   notes: CheckedNote[];
   endings: CheckedEnding[];
   learned: CheckedLearned[];
+  over: CheckedOver[];
+  body: CheckedBody[];
   rejected: { text: string; reason: string }[];
 }
 
@@ -243,7 +288,7 @@ export function checkNotes(raw: RawNotes, input: NotesInput): Checked {
   );
   const open = new Map(input.onRecord.map((f) => [f.id, f]));
   const onRecord = new Map(input.onRecord.map((f) => [f.id, f]));
-  const out: Checked = { notes: [], endings: [], learned: [], rejected: [] };
+  const out: Checked = { notes: [], endings: [], learned: [], over: [], body: [], rejected: [] };
 
   for (const item of raw.notes) {
     const o = (typeof item === "object" && item !== null ? item : {}) as Record<string, unknown>;
@@ -341,6 +386,47 @@ export function checkNotes(raw: RawNotes, input: NotesInput): Checked {
       ),
     ];
     if (personIds.length > 0) out.learned.push({ factId: fact.id, personIds, quote, messageId });
+  }
+
+  const conditions = new Map((input.conditions ?? []).map((c) => [c.id, c]));
+  const personName = (id: number): string => input.people.find((p) => p.id === id)?.name ?? "Someone";
+  for (const item of raw.over) {
+    const o = (typeof item === "object" && item !== null ? item : {}) as Record<string, unknown>;
+    const number = typeof o.number === "number" ? o.number : Number(str(o.number));
+    const condition = conditions.get(number);
+    const quote = str(o.quote);
+    const label = condition ? `${personName(condition.personId)} is no longer ${condition.name}` : `Condition ${String(o.number)} is over`;
+    if (!condition) {
+      out.rejected.push({ text: label, reason: "That condition was not on the list it was shown." });
+      continue;
+    }
+    const messageId = quote ? sourceOf(quote, input.passage) : null;
+    if (messageId === null) {
+      out.rejected.push({ text: label, reason: "Its quote is not in the message." });
+      continue;
+    }
+    conditions.delete(number);
+    out.over.push({ conditionId: condition.id, quote, reason: str(o.reason), messageId });
+  }
+
+  for (const item of raw.body) {
+    const o = (typeof item === "object" && item !== null ? item : {}) as Record<string, unknown>;
+    const who = str(o.who);
+    const name = flatten(str(o.name)) === "exhausted" ? "Exhausted" : flatten(str(o.name)) === "hurt" ? "Hurt" : null;
+    const quote = str(o.quote);
+    const label = `${who || "Someone"} is now ${str(o.name) || "under a condition"}`;
+    const personId = idOf(who);
+    if (name === null || personId === undefined) {
+      out.rejected.push({ text: label, reason: name === null ? "Only Hurt and Exhausted can be noted from a passage." : "Nobody of that name is in this world." });
+      continue;
+    }
+    const messageId = quote ? sourceOf(quote, input.passage) : null;
+    if (messageId === null) {
+      out.rejected.push({ text: label, reason: "Its quote is not in the message." });
+      continue;
+    }
+    if (out.body.some((b) => b.personId === personId && b.name === name)) continue;
+    out.body.push({ personId, name, what: str(o.what).slice(0, 160), quote, messageId });
   }
   return out;
 }

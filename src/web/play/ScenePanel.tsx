@@ -7,6 +7,8 @@ import { PersonForm } from "../forms.tsx";
 import { cx } from "../lib.ts";
 import { PeoplePicker, SceneFields } from "../screens/World.tsx";
 import { Button, IconButton, Modal, Portrait } from "../ui.tsx";
+import type { Condition } from "../../shared/rules.ts";
+import { ConditionChips, type ConditionActions } from "./Conditions.tsx";
 
 export interface SceneActions {
   updateScene: (scene: SceneInput) => Promise<boolean>;
@@ -14,6 +16,7 @@ export interface SceneActions {
   endScene: (scene: SceneInput, castIds: number[]) => Promise<boolean>;
   /** Fetch the story again, for when the world changed but the scene could not. */
   reload: () => Promise<void>;
+  conditions: ConditionActions;
 }
 
 export function ScenePanel({
@@ -94,6 +97,8 @@ export function ScenePanel({
                 member={c}
                 isPlayer={isPlayer}
                 busy={busy}
+                conditions={state.conditions.filter((x) => x.personId === person.id)}
+                conditionActions={actions.conditions}
                 onState={(text) => void actions.setCast({ ...c, state: text })}
                 onLeave={() => void actions.setCast({ ...c, present: false })}
               />
@@ -187,6 +192,8 @@ function CastRow({
   member,
   isPlayer,
   busy,
+  conditions,
+  conditionActions,
   onState,
   onLeave,
 }: {
@@ -194,6 +201,8 @@ function CastRow({
   member: CastMember;
   isPlayer: boolean;
   busy: boolean;
+  conditions: Condition[];
+  conditionActions: ConditionActions;
   onState: (text: string) => void;
   onLeave: () => void;
 }) {
@@ -244,6 +253,7 @@ function CastRow({
             {member.state || (isPlayer ? "How are you right now?" : "How are they right now?")}
           </button>
         )}
+        <ConditionChips person={person} isPlayer={isPlayer} conditions={conditions} busy={busy} actions={conditionActions} />
       </div>
       {!isPlayer && <IconButton icon="door" label={`${person.name} leaves the scene`} disabled={busy} onClick={onLeave} />}
     </li>

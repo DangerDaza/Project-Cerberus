@@ -24,6 +24,8 @@ import {
   type PassagePiece,
 } from "./notetaker.ts";
 import { recallForNotes } from "./recall.ts";
+import { STARTER_CONDITIONS } from "../../shared/rules.ts";
+import { endCondition, giveCondition, listConditions } from "../rules/conditions.ts";
 
 interface Job {
   row: ConnectionRow;
@@ -156,6 +158,9 @@ export class Notes {
       .listCast(scene.id)
       .filter((c) => c.present)
       .map((c) => c.personId);
+    // Earlier readings of this same reply still count until the new one is in,
+    // but the new one must not be shown what they concluded.
+    const earlierRuns = new Set(world.memory.runsOfTurn(turn.id));
     // Notes already taken from this same reply are about to be replaced, so they
     // are not "on record" for it. The ones changed or pinned by hand are carried
     // over, and are always shown so they are not written a second time.
@@ -184,6 +189,11 @@ export class Notes {
       scene: { seq: scene.seq, place: scene.place, storyTime: scene.storyTime },
       onRecord,
       passage,
+      // Only what the screen may know about, and only for those who are here.
+      // A condition this same reply started is about to be read again.
+      conditions: listConditions(world.rules.open, { ignoreRuns: earlierRuns })
+        .filter((c) => c.rank !== "always" && presentIds.includes(c.personId))
+        .map((c) => ({ id: c.id, personId: c.personId, name: c.name, target: c.target, endsWhen: c.endsWhen })),
     };
   }
 
@@ -278,6 +288,29 @@ export class Notes {
           for (const personId of l.personIds) {
             world.memory.addLearned({ factId: l.factId, personId, runId, messageId: l.messageId, quote: l.quote });
           }
+        }
+        const clock = scene?.storyTime ?? "";
+        const ignoreRuns = new Set(world.memory.runsOfTurn(reply.turn.id).filter((id) => id !== runId));
+        for (const o of checked.over) {
+          endCondition(world.rules.open, o.conditionId, {
+            reason: o.reason,
+            quote: o.quote,
+            until: clock,
+            origin: "notes",
+            messageId: o.messageId,
+            runId,
+            ignoreRuns,
+          });
+        }
+        for (const b of checked.body) {
+          const card = STARTER_CONDITIONS.find((c) => c.name === b.name);
+          if (!card) continue;
+          const given = giveCondition(
+            world,
+            { ...card, cause: b.quote, target: b.what, how: "", strength: 2, seen: "open", storyId },
+            { personId: b.personId, origin: "notes", since: clock, runId, ignoreRuns },
+          );
+          if (!given) checked.rejected.push({ text: `${input.people.find((p) => p.id === b.personId)?.name ?? "Someone"} is now ${b.name}`, reason: "They already are, or are under as many conditions as a person can carry." });
         }
         world.memory.finishRun(runId, { status: "done", usage: answer.usage, costUsd, rejected: checked.rejected });
       });

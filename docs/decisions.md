@@ -239,6 +239,56 @@ against 111). `npm run memory-test -- --replay` goes back over a finished run
 and works out what today's code would hand over at each question, with no AI,
 so recall can be changed and scored against real notes for free.
 
+## Step 3: people with rules
+
+**C29. One table for everything about people beyond their cards.** 2026-12-24.
+Conditions, and later phases, lies, rumours and the Knife, are entries in one
+table (`entries`, see `rulesdb.ts`). Every entry carries the reply that caused
+it: the turn if code decided it before the reply was written, the note-taking
+run if it was read out of the reply afterwards. So Undo and Another version
+take back, and give back, everything a reply caused, with one rule and no
+deleting. Replaces a table per kind, which would have needed the same undo
+rule written a dozen times.
+
+**C30. Sealed means the screen cannot ask for it.** 2026-12-24.
+There are two doors onto the entries. `open` is what a screen may be shown and
+cannot return a sealed entry, whatever it is asked. `all` is for the code that
+decides what happens. Every web route reads through `open`, and a test keeps
+it that way. A sealed entry's words are scrambled on disk with a key kept in
+the same file. That stops a spoiler from being read by accident. It is not a
+lock, and is not meant to be: a backup has to open on its own.
+
+The prompt view ("what the narrator was sent") would give a sealed line away,
+so each part of a prompt can carry a second rendering with nothing sealed in
+it, and that is the one the screen gets. The view is no longer always the
+exact words sent. It never says when something was left out, because that
+would say that something is there.
+
+**C31. The app decides which condition acts. The narrator hears the result.**
+2026-12-24.
+A person carries at most two conditions and two always-on ones, never the same
+one twice. Body acts before danger, danger before drive, drive before feeling;
+a tie goes to the stronger, then to the one given first; a person can have
+their own exceptions. The narrator gets one "must", every "cannot", and the
+always-on lines, as plain rules of behaviour: no condition is named and no
+cause is given, so it cannot leak a reason it was never told. Why not hand it
+the list: in one test of ranked rules the best model followed them 43% of the
+time. The starter set of ten and the five always-on ones are in
+`src/shared/rules.ts`.
+
+Still simple on purpose: the narrator is asked to do the "must" once in a
+scene and is trusted to see that it already has. Nothing yet records that it
+was done, so "the one that has waited longest" is the one given first.
+
+**C32. Conditions end by what the story shows.** 2026-12-24.
+The note-taker is shown the conditions of the people present, each with the
+event that ends it, and may report one as over only with words from the
+passage that show it. It may also note someone newly hurt or exhausted, and
+nothing else: never a feeling. A sealed condition is not shown to it. The
+cast panel never says which condition is acting and which is waiting, for
+anyone, because that would give away a sealed one that outranks them. Your
+own character can only be given conditions of the body.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from

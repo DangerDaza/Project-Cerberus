@@ -24,6 +24,7 @@ import type {
   WorldInput,
 } from "../../shared/types.ts";
 import { MemoryDb } from "./memorydb.ts";
+import { RULES_MIGRATION, RulesDb, Scrambler } from "./rulesdb.ts";
 import { openDb, now, type Db, type Migration } from "./sqlite.ts";
 
 const MIGRATIONS: Migration[] = [
@@ -232,6 +233,10 @@ const MIGRATIONS: Migration[] = [
           AND (r.message_id IS NULL OR (m.undone_at IS NULL AND m.active_variant_id IS r.variant_id));
     `,
   },
+  {
+    // Step 3: people with rules. See rulesdb.ts.
+    up: RULES_MIGRATION,
+  },
 ];
 
 // ---- row shapes ------------------------------------------------------------
@@ -353,11 +358,24 @@ export class WorldDb {
   readonly db: Db;
   /** What the world remembers. */
   readonly memory: MemoryDb;
+  /** Conditions, phases, what was said and what was true, and anything sealed. */
+  readonly rules: RulesDb;
 
   constructor(id: string, path: string) {
     this.id = id;
     this.db = openDb(path, MIGRATIONS);
     this.memory = new MemoryDb(this.db);
+    this.rules = new RulesDb(this.db, () => this.sealKey());
+  }
+
+  /** The key sealed entries are scrambled with. Made the first time it is needed. */
+  private sealKey(): string {
+    let key = this.getMeta("seal_key");
+    if (!key) {
+      key = Scrambler.newKey();
+      this.setMeta("seal_key", key);
+    }
+    return key;
   }
 
   close(): void {

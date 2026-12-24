@@ -8,8 +8,9 @@
 //
 // Anything that changes often comes after anything that changes rarely, so the
 // unchanged start can be re-read by the AI at the cached price. Part 5 holds
-// what was recalled from memory for this moment and the director's lines; later
-// steps add to it (conditions, a note from the heads) without touching the order.
+// what was recalled from memory for this moment, what the people present must
+// and cannot do for now, and the director's lines; later steps add to it (a
+// note from the heads) without touching the order.
 //
 // A scene that has ended and has an account is sent as that account, not word
 // for word. That is how a long story stays small enough to send.
@@ -43,6 +44,8 @@ export interface PromptInput {
   accounts?: ReadonlyMap<number, string>;
   /** What was recalled from memory for this reply. */
   memory?: MemoryLine[];
+  /** What the people present must and cannot do for now, already decided by the app. */
+  conditions?: { text: string; shown: string };
 }
 
 /** One line from memory, as the narrator is told it. */
@@ -59,7 +62,7 @@ export interface MemoryLine {
 }
 
 /** Parts that are written for one reply and never saved into the story. */
-export const FOR_THIS_REPLY = ["Continue", "From memory", "For this reply only"];
+export const FOR_THIS_REPLY = ["Continue", "From memory", "Conditions", "For this reply only"];
 
 const LENGTHS: Record<ReplyLength, string> = {
   short: "Keep this reply short: one or two brief paragraphs, under about 90 words.",
@@ -283,6 +286,12 @@ export function buildPrompt(input: PromptInput): Prompt {
   }
   const memory = memoryPart(input);
   if (memory) push("user", memory);
+  const conditions = input.conditions;
+  if (conditions?.text) {
+    const part: PromptPart = { label: "Conditions", text: conditions.text };
+    if (conditions.shown !== conditions.text) part.shown = conditions.shown;
+    push("user", part);
+  }
   push("user", directorPart(input));
 
   return { system, messages };

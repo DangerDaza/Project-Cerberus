@@ -160,6 +160,8 @@ export interface Scene {
 }
 
 export type { SceneEventData, CastEventData } from "./events.ts";
+import type { Condition } from "./rules.ts";
+export type { Condition, ConditionCard, ConditionInput, ConditionRank, Seen } from "./rules.ts";
 
 export interface SceneInput {
   place: string;
@@ -396,6 +398,8 @@ export interface PlayState {
   canRewrite: boolean;
   /** Note-taking for the latest reply. */
   notes: NotesStatus;
+  /** The conditions people in this world are under. Sealed ones are never in this list. */
+  conditions: Condition[];
 }
 
 /** What the narrator was sent for one reply, in a form a person can read. */

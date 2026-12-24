@@ -34,6 +34,8 @@ import { STARTER_WORLD } from "./db/starter.ts";
 import { parseJson, type WorldDb } from "./db/worlddb.ts";
 import { BackupError, type Worlds } from "./db/worlds.ts";
 import { Play, UserError } from "./play.ts";
+import type { ConditionInput, ConditionRank, Seen } from "../shared/rules.ts";
+import { endCondition, giveCondition, listConditions, removeCondition } from "./rules/conditions.ts";
 
 export interface AppDeps {
   app: AppDb;
@@ -529,6 +531,68 @@ export function createApp(deps: AppDeps): Hono {
   });
 
   // stories
+
+  // conditions
+  //
+  // Everything read here comes through the open door, so a sealed condition can
+  // be given by hand but never read back, ended or counted from the screen.
+
+  const RANKS: readonly ConditionRank[] = ["body", "danger", "drive", "feeling", "always"];
+  const SEEN: readonly Seen[] = ["open", "hidden", "sealed"];
+
+  const conditionInput = (b: Body): ConditionInput => {
+    const strength = int(b, "strength", 2);
+    return {
+      name: str(b, "name", 80),
+      rank: oneOf(b, "rank", RANKS, "feeling"),
+      must: str(b, "must", 400),
+      cant: str(b, "cant", 400),
+      endsWhen: str(b, "endsWhen", 400),
+      changes: str(b, "changes", 400),
+      cause: str(b, "cause", 600),
+      target: str(b, "target", 300),
+      how: str(b, "how", 400),
+      strength: strength === 1 || strength === 3 ? strength : 2,
+      seen: oneOf(b, "seen", SEEN, "open"),
+      storyId: typeof b.storyId === "number" ? Math.trunc(b.storyId) : null,
+    };
+  };
+
+  /** The story clock right now, if a story is being played. */
+  const clockOf = (w: WorldDb, storyId: number | null | undefined): string =>
+    storyId != null && w.getStory(storyId) ? (w.currentScene(storyId)?.storyTime ?? "") : "";
+
+  hono.get("/api/worlds/:world/conditions", (c) => {
+    const w = world(c);
+    return c.json({ conditions: listConditions(w.rules.open, { includeEnded: c.req.query("ended") === "1" }) });
+  });
+
+  hono.post("/api/worlds/:world/people/:id/conditions", async (c) => {
+    const w = world(c);
+    const input = conditionInput(await body(c));
+    giveCondition(w, input, { personId: id(c, "id"), origin: "player", since: clockOf(w, input.storyId) });
+    return c.json({ conditions: listConditions(w.rules.open) });
+  });
+
+  hono.post("/api/worlds/:world/conditions/:id/end", async (c) => {
+    const w = world(c);
+    const b = await body(c);
+    const storyId = typeof b.storyId === "number" ? Math.trunc(b.storyId) : null;
+    const ended = endCondition(w.rules.open, id(c, "id"), {
+      reason: str(b, "reason", 400).trim() || "Ended by hand.",
+      quote: "",
+      until: clockOf(w, storyId),
+      origin: "player",
+    });
+    if (!ended) throw new UserError("That condition doesn't exist, or has already ended.", 404);
+    return c.json({ conditions: listConditions(w.rules.open) });
+  });
+
+  hono.delete("/api/worlds/:world/conditions/:id", (c) => {
+    const w = world(c);
+    if (!removeCondition(w.rules.open, id(c, "id"))) throw new UserError("That condition doesn't exist.", 404);
+    return c.json({ conditions: listConditions(w.rules.open) });
+  });
 
   hono.post("/api/worlds/:world/stories", async (c) => {
     const w = world(c);

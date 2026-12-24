@@ -215,6 +215,11 @@ export class MemoryDb {
     );
   }
 
+  /** Every run that ever read a reply of this turn, whichever version it read. */
+  runsOfTurn(turnId: number): number[] {
+    return this.db.all<{ id: number }>("SELECT id FROM note_runs WHERE kind = 'reply' AND turn_id = ?", turnId).map((r) => r.id);
+  }
+
   runForScene(sceneId: number): NoteRunRow | undefined {
     return this.db.get<NoteRunRow>(
       "SELECT * FROM note_runs WHERE kind = 'scene' AND scene_id = ? ORDER BY id DESC LIMIT 1",

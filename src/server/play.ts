@@ -29,22 +29,13 @@ import { estimateCostUsd } from "./ai/pricing.ts";
 import { AiError, type Prompt } from "./ai/types.ts";
 import type { AppDb } from "./db/appdb.ts";
 import { parseJson, type MessageRow, type TurnRow, type VariantRow, type WorldDb } from "./db/worlddb.ts";
+import { UserError } from "./errors.ts";
 import { Notes } from "./memory/notes.ts";
 import { MEMORY_LINES, recall } from "./memory/recall.ts";
 import { buildPrompt, diceLine, FOR_THIS_REPLY, type MemoryLine } from "./narrator/prompt.ts";
+import { conditionLines, listConditions } from "./rules/conditions.ts";
 
-/** How many lines from memory the narrator is given for one reply, at most. */
-
-/** Something the player asked for that cannot be done, said in plain words. */
-export class UserError extends Error {
-  readonly status: number;
-
-  constructor(message: string, status = 400) {
-    super(message);
-    this.name = "UserError";
-    this.status = status;
-  }
-}
+export { UserError };
 
 interface Live {
   messageId: number;
@@ -223,6 +214,7 @@ export class Play {
       lastNarratorId: lastNarrator?.id ?? null,
       canRewrite: lastNarrator !== undefined && lastNarrator.scene_id === scene.id,
       notes: this.notes.status(world, storyId, lastNarrator),
+      conditions: listConditions(world.rules.open),
     };
   }
 
@@ -272,7 +264,10 @@ export class Play {
       role: m.role,
       parts: m.parts.map((p) => ({ label: p.label, text: p.text, cached: p.cache === true })),
     }));
-    const tail = saved.forThisReply.map((p) => ({ label: p.label, text: p.text, cached: false }));
+    // Anything sealed is left out: a part shows only what the screen may see of it.
+    const tail = saved.forThisReply
+      .filter((p) => p.shown !== "")
+      .map((p) => ({ label: p.label, text: p.shown ?? p.text, cached: false }));
     const last = messages.at(-1);
     if (last && last.role === "user") last.parts.push(...tail);
     else messages.push({ role: "user", parts: tail });
@@ -341,6 +336,15 @@ export class Play {
       fromStory: fact.source && fact.source.storyId !== storyId ? fact.source.storyTitle : "",
     }));
 
+    // What the people here must and cannot do for now. The app has already
+    // decided which condition acts; the narrator only hears the result.
+    const present = presentIds.map((id) => people.find((p) => p.id === id)).filter((p) => p !== undefined);
+    const conditions = conditionLines(
+      present,
+      listConditions(world.rules.all).filter((c) => presentIds.includes(c.personId)),
+      story.player_id,
+    );
+
     const prompt = buildPrompt({
       world: world.getWorldInput(),
       people,
@@ -356,6 +360,7 @@ export class Play {
       replyLength: job.replyLength,
       accounts,
       memory,
+      conditions,
     });
     const lastTurnParts = prompt.messages.at(-1)?.parts ?? [];
     const saved: SavedPrompt = {

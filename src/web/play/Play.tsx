@@ -128,6 +128,11 @@ export function Play({ worldId, storyId }: { worldId: string; storyId: number })
         return act(() => api.endScene(worldId, storyId, scene, castIds));
       },
       reload: play.reload,
+      conditions: {
+        give: (personId, input) => act(() => api.giveCondition(worldId, personId, { ...input, storyId }).then(() => api.story(worldId, storyId))),
+        end: (conditionId, reason) => act(() => api.endCondition(worldId, conditionId, reason, storyId).then(() => api.story(worldId, storyId))),
+        remove: (conditionId) => act(() => api.removeCondition(worldId, conditionId).then(() => api.story(worldId, storyId))),
+      },
     }),
     [act, play.reload, worldId, storyId],
   );

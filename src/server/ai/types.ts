@@ -8,6 +8,11 @@ export interface PromptPart {
   label: string;
   text: string;
   cache?: boolean;
+  /**
+   * Set when part of `text` is sealed: what the screen may show in its place.
+   * Empty means the screen shows nothing for this part. Never sent to an AI.
+   */
+  shown?: string;
 }
 
 export interface PromptMessage {

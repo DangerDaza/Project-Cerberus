@@ -20,6 +20,7 @@ import type {
   WorldInput,
   WorldSummary,
 } from "../shared/types.ts";
+import type { Condition, ConditionInput } from "../shared/rules.ts";
 
 /** A request that failed, with a sentence a person can read. */
 export class ApiError extends Error {
@@ -144,6 +145,13 @@ export const api = {
   retryNotes: (worldId: string, storyId: number) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/notes/retry`, {}),
   dice: (worldId: string, storyId: number, label: string, sides: number, bonus: number) =>
     call<PlayState>("POST", `${storyPath(worldId, storyId)}/dice`, { label, sides, bonus }),
+
+  giveCondition: (worldId: string, personId: number, input: ConditionInput) =>
+    call<{ conditions: Condition[] }>("POST", `${worldPath(worldId)}/people/${personId}/conditions`, input),
+  endCondition: (worldId: string, conditionId: number, reason: string, storyId: number | null) =>
+    call<{ conditions: Condition[] }>("POST", `${worldPath(worldId)}/conditions/${conditionId}/end`, { reason, storyId }),
+  removeCondition: (worldId: string, conditionId: number) =>
+    call<{ conditions: Condition[] }>("DELETE", `${worldPath(worldId)}/conditions/${conditionId}`),
 };
 
 export function messageOf(err: unknown): string {

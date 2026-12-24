@@ -1,0 +1,136 @@
+// People with rules. A card says who someone is; these say what they must do,
+// what they cannot do, and for how long. Shared by the server and the screen.
+//
+// Nothing sealed ever travels in these shapes to the screen: the server leaves
+// sealed rows out before it answers, and the screen has no way to ask for them.
+
+/**
+ * Which kind of condition gets to act when a person has more than one.
+ * Body beats danger, danger beats drive, drive beats feeling. "always" stands
+ * beside all of them and never ends by itself.
+ */
+export type ConditionRank = "body" | "danger" | "drive" | "feeling" | "always";
+
+/**
+ * Who may know about it.
+ *   open    everyone, your character included
+ *   hidden  you, but not your character
+ *   sealed  nobody on this side of the screen: not shown, not counted
+ */
+export type Seen = "open" | "hidden" | "sealed";
+
+/** What a condition is, apart from who has it. */
+export interface ConditionCard {
+  name: string;
+  rank: ConditionRank;
+  /** One thing they do while it lasts. Empty for an always-on condition. */
+  must: string;
+  /** One thing they are unable to do. */
+  cant: string;
+  /** The clear event that ends it. Empty for an always-on condition. */
+  endsWhen: string;
+  /** For an always-on condition: how it changes everything else they do. */
+  changes: string;
+}
+
+export interface ConditionEnding {
+  reason: string;
+  quote: string;
+  until: string;
+  origin: "player" | "notes" | "knife";
+}
+
+/** A condition one person has. */
+export interface Condition extends ConditionCard {
+  id: number;
+  personId: number;
+  /** What started it. */
+  cause: string;
+  /** Who or what it is aimed at. May be empty. */
+  target: string;
+  /** How this person does it. Without it every jealous character acts the same. */
+  how: string;
+  /** 1 mild, 2 strong, 3 overwhelming. Ties in rank go to the stronger one. */
+  strength: 1 | 2 | 3;
+  seen: Seen;
+  /** Story time it started. May be empty. */
+  since: string;
+  origin: "player" | "notes" | "knife";
+  /** The story it started in. It follows the person into other stories. */
+  storyId: number | null;
+  ended: ConditionEnding | null;
+}
+
+export interface ConditionInput extends ConditionCard {
+  cause: string;
+  target: string;
+  how: string;
+  strength: 1 | 2 | 3;
+  seen: Seen;
+  /** The story being played when it was given, if any. */
+  storyId?: number | null;
+}
+
+export const RANK_ORDER: readonly ConditionRank[] = ["body", "danger", "drive", "feeling", "always"];
+
+export const RANK_LABEL: Record<ConditionRank, string> = {
+  body: "Body",
+  danger: "Danger",
+  drive: "Drive",
+  feeling: "Feeling",
+  always: "Always on",
+};
+
+/** A person may carry this many at once. The same one never stacks with itself. */
+export const MAX_TEMPORARY = 2;
+export const MAX_ALWAYS_ON = 2;
+
+/**
+ * The starter set. Each is written as a rule of behaviour, not a mood: the
+ * narrator is told what the person does and cannot do, never how they feel.
+ */
+export const STARTER_CONDITIONS: readonly ConditionCard[] = [
+  { name: "Hurt", rank: "body", must: "Work around the injury", cant: "Use the injured part", endsWhen: "It is treated and has had time to heal", changes: "" },
+  { name: "Exhausted", rank: "body", must: "Make a mistake", cant: "Keep up an act for long", endsWhen: "They sleep", changes: "" },
+  {
+    name: "Frightened",
+    rank: "danger",
+    must: "Keep something between themselves and what frightens them",
+    cant: "Willingly go closer to it",
+    endsWhen: "What frightens them is gone or beaten",
+    changes: "",
+  },
+  { name: "Cornered", rank: "danger", must: "Lie, deflect or strike", cant: "Tell the whole truth", endsWhen: "They find a way out, or are exposed", changes: "" },
+  { name: "Vengeful", rank: "drive", must: "Take one real step against the target", cant: "Accept an apology", endsWhen: "They are even, or a real price is paid", changes: "" },
+  {
+    name: "Jealous",
+    rank: "drive",
+    must: "Find out more about the rival",
+    cant: "Admit to being jealous",
+    endsWhen: "They are chosen over the rival by an action, or the rival is gone",
+    changes: "",
+  },
+  {
+    name: "Suspicious",
+    rank: "drive",
+    must: "Test what is said now against what was said before",
+    cant: "Accept an excuse",
+    endsWhen: "They get proof either way",
+    changes: "",
+  },
+  { name: "Guilty", rank: "feeling", must: "Make it up to someone without saying why", cant: "Accept thanks", endsWhen: "They confess, or repair the harm", changes: "" },
+  { name: "Grieving", rank: "feeling", must: "Avoid one place or thing", cant: "Talk about it plainly", endsWhen: "They say goodbye in some way", changes: "" },
+  { name: "Smitten", rank: "feeling", must: "Do favours nobody asked for", cant: "Refuse a small request", endsWhen: "They are let down badly", changes: "" },
+  { name: "Secretive", rank: "always", must: "", cant: "", endsWhen: "", changes: "Never offers the reason for what they do, and dodges if asked" },
+  {
+    name: "Liar",
+    rank: "always",
+    must: "",
+    cant: "",
+    endsWhen: "",
+    changes: "Hides the reason behind a short, believable story, and is honest about everything harmless",
+  },
+  { name: "Proud", rank: "always", must: "", cant: "", endsWhen: "", changes: "Never asks for help or admits being hurt" },
+  { name: "Reckless", rank: "always", must: "", cant: "", endsWhen: "", changes: "Takes the fastest way, whatever the risk" },
+  { name: "Loyal", rank: "always", must: "", cant: "", endsWhen: "", changes: "Will not act against one named person" },
+];
