@@ -1,0 +1,666 @@
+// Playing a story: sending a message, the narrator's reply, and everything
+// that can be done to a reply afterwards.
+//
+// The reply is written on the server, not inside the request that asked for
+// it. The screen listens on a separate stream, so closing the tab or locking a
+// phone never stops a reply, and the screen can catch up when it comes back.
+
+import { randomInt } from "node:crypto";
+import { speakersIn } from "../shared/blocks.ts";
+import type { CastEventData, SceneEventData } from "../shared/events.ts";
+import type {
+  CastMember,
+  DiceRoll,
+  Failure,
+  NewStoryInput,
+  PlayState,
+  PromptView,
+  SceneInput,
+  StoryMessage,
+  StreamEvent,
+  Timing,
+  Usage,
+  VariantInfo,
+} from "../shared/types.ts";
+import { makeConnector, resolveModel } from "./ai/connect.ts";
+import { failures } from "./ai/failures.ts";
+import { estimateCostUsd } from "./ai/pricing.ts";
+import { AiError, type Prompt } from "./ai/types.ts";
+import type { AppDb } from "./db/appdb.ts";
+import { parseJson, type MessageRow, type TurnRow, type VariantRow, type WorldDb } from "./db/worlddb.ts";
+import { buildPrompt, diceLine } from "./narrator/prompt.ts";
+
+/** Something the player asked for that cannot be done, said in plain words. */
+export class UserError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status = 400) {
+    super(message);
+    this.name = "UserError";
+    this.status = status;
+  }
+}
+
+interface Live {
+  messageId: number;
+  variantId: number;
+  text: string;
+  listeners: Set<(e: StreamEvent) => void>;
+  abort: AbortController;
+  done: Promise<void>;
+}
+
+/** What is saved with each version so "what the narrator saw" can be shown later. */
+interface SavedPrompt {
+  system: Prompt["system"];
+  /** The last saved message that was part of the story when this was written. */
+  historyThrough: number;
+  /** The parts that were for this reply only. */
+  forThisReply: Prompt["messages"][number]["parts"];
+}
+
+function toVariantInfo(v: VariantRow): VariantInfo {
+  return {
+    id: v.id,
+    status: v.status,
+    edited: v.edited === 1,
+    connectionName: v.connection_name,
+    model: v.model,
+    stopReason: v.stop_reason,
+    usage: parseJson<Usage>(v.usage),
+    timing: parseJson<Timing>(v.timing),
+    costUsd: v.cost_usd,
+    failure: parseJson<Failure>(v.failure),
+  };
+}
+
+export class Play {
+  private readonly app: AppDb;
+  private readonly live = new Map<string, Live>();
+
+  constructor(app: AppDb) {
+    this.app = app;
+  }
+
+  private key(world: WorldDb, storyId: number): string {
+    return `${world.id}:${storyId}`;
+  }
+
+  private requireStory(world: WorldDb, storyId: number) {
+    const story = world.getStory(storyId);
+    if (!story) throw new UserError("That story doesn't exist in this world.", 404);
+    return story;
+  }
+
+  private requireIdle(world: WorldDb, storyId: number): void {
+    if (this.live.has(this.key(world, storyId))) {
+      throw new UserError("The narrator is still writing. Wait for it to finish, or press Stop.", 409);
+    }
+  }
+
+  isWriting(world: WorldDb, storyId: number): boolean {
+    return this.live.has(this.key(world, storyId));
+  }
+
+  // ---- reading -------------------------------------------------------------
+
+  private lastNarrator(world: WorldDb, storyId: number): MessageRow | undefined {
+    return world
+      .listMessages(storyId)
+      .filter((m) => m.role === "narrator")
+      .at(-1);
+  }
+
+  getState(world: WorldDb, storyId: number): PlayState {
+    const story = this.requireStory(world, storyId);
+    const scenes = world.listScenes(storyId);
+    const scene = scenes.at(-1);
+    if (!scene) throw new UserError("This story has no scene yet.", 500);
+    // People the narrator brought in by having them speak are bookkeeping, not story.
+    const rows = world
+      .listMessages(storyId)
+      .filter((m) => !(m.kind === "cast" && parseJson<CastEventData>(m.data)?.auto === true));
+    const turnNotes = new Map<number, string>();
+    const messages: StoryMessage[] = rows.map((m) => {
+      let note = "";
+      if (m.role === "player" && m.turn_id !== null) {
+        if (!turnNotes.has(m.turn_id)) turnNotes.set(m.turn_id, world.getTurn(m.turn_id)?.note ?? "");
+        note = turnNotes.get(m.turn_id) ?? "";
+      }
+      let variantIndex = 0;
+      let variantCount = 0;
+      let variant: VariantInfo | null = null;
+      if (m.role === "narrator") {
+        const variants = world.listVariants(m.id);
+        variantCount = variants.length;
+        const i = variants.findIndex((v) => v.id === m.active_variant_id);
+        variantIndex = i < 0 ? 0 : i;
+        const active = variants[variantIndex];
+        variant = active ? toVariantInfo(active) : null;
+      }
+      return {
+        id: m.id,
+        turnId: m.turn_id,
+        sceneId: m.scene_id,
+        role: m.role,
+        kind: m.kind,
+        text: m.text,
+        note,
+        dice: m.kind === "dice" ? parseJson<DiceRoll>(m.data) : null,
+        variantIndex,
+        variantCount,
+        variant,
+      };
+    });
+
+    const live = this.live.get(this.key(world, storyId));
+    const lastTurn = world.lastTurn(storyId);
+    const pending = world.pendingEvents(storyId).length > 0;
+    return {
+      world: { id: world.id, name: world.getMeta("name") || world.id },
+      story: { id: story.id, title: story.title, playerId: story.player_id, opening: story.opening },
+      scenes,
+      scene,
+      cast: world.listCast(scene.id),
+      people: world.listPeople(),
+      places: world.listPlaces(),
+      messages,
+      live: live ? { messageId: live.messageId, variantId: live.variantId, text: live.text } : null,
+      canUndo: pending || (lastTurn !== undefined && lastTurn.kind !== "opening"),
+      lastNarratorId: this.lastNarrator(world, storyId)?.id ?? null,
+    };
+  }
+
+  /** Listen to a story. Returns a function that stops listening. */
+  subscribe(world: WorldDb, storyId: number, listener: (e: StreamEvent) => void): () => void {
+    const live = this.live.get(this.key(world, storyId));
+    if (live) {
+      listener({ type: "start", messageId: live.messageId, variantId: live.variantId, text: live.text });
+      live.listeners.add(listener);
+    } else {
+      listener({ type: "idle" });
+    }
+    // A reply may start after the screen began listening.
+    const waiting = this.waiting.get(this.key(world, storyId)) ?? new Set();
+    waiting.add(listener);
+    this.waiting.set(this.key(world, storyId), waiting);
+    return () => {
+      waiting.delete(listener);
+      this.live.get(this.key(world, storyId))?.listeners.delete(listener);
+    };
+  }
+
+  private readonly waiting = new Map<string, Set<(e: StreamEvent) => void>>();
+
+  promptView(world: WorldDb, storyId: number, messageId: number, variantId: number): PromptView {
+    const variant = world.getVariant(variantId);
+    const message = world.getMessage(messageId);
+    if (!variant || !message || variant.message_id !== messageId || message.story_id !== storyId) {
+      throw new UserError("That version of the reply doesn't exist.", 404);
+    }
+    const saved = parseJson<SavedPrompt>(variant.prompt);
+    if (!saved) throw new UserError("Nothing was sent to an AI for this version. It was written or edited by hand.", 404);
+    const rebuilt = this.buildFor(world, storyId, {
+      beforeMessageId: messageId,
+      action: "send",
+      note: "",
+    });
+    // Rebuilding gives the story as it stands now. Keep the saved start and the
+    // saved instructions, which are exactly what was sent at the time.
+    const history = rebuilt.prompt.messages
+      .map((m) => ({
+        role: m.role,
+        parts: m.parts.filter((p) => p.label !== "For this reply only" && p.label !== "Continue"),
+      }))
+      .filter((m) => m.parts.length > 0);
+    const messages: PromptView["messages"] = history.map((m) => ({
+      role: m.role,
+      parts: m.parts.map((p) => ({ label: p.label, text: p.text, cached: p.cache === true })),
+    }));
+    const tail = saved.forThisReply.map((p) => ({ label: p.label, text: p.text, cached: false }));
+    const last = messages.at(-1);
+    if (last && last.role === "user") last.parts.push(...tail);
+    else messages.push({ role: "user", parts: tail });
+    return {
+      connectionName: variant.connection_name,
+      model: variant.model,
+      system: saved.system.map((p) => ({ label: p.label, text: p.text, cached: p.cache === true })),
+      messages,
+    };
+  }
+
+  // ---- building the prompt ---------------------------------------------------
+
+  private buildFor(
+    world: WorldDb,
+    storyId: number,
+    opts: { beforeMessageId: number; action: "opening" | "send" | "continue"; note: string },
+  ): { prompt: Prompt; saved: SavedPrompt } {
+    const story = this.requireStory(world, storyId);
+    const scenes = world.listScenes(storyId);
+    const scene = scenes.at(-1)!;
+    const history = world.listMessages(storyId).filter((m) => m.id < opts.beforeMessageId);
+    const job = this.app.getNarrator();
+    const prompt = buildPrompt({
+      world: world.getWorldInput(),
+      people: world.listPeople(),
+      places: world.listPlaces(),
+      storyCastIds: world.storyCastIds(storyId),
+      playerId: story.player_id,
+      opening: story.opening,
+      scenes,
+      history,
+      presentIds: world
+        .listCast(scene.id)
+        .filter((c) => c.present)
+        .map((c) => c.personId),
+      action: opts.action,
+      note: opts.note,
+      replyLength: job.replyLength,
+    });
+    const lastTurnParts = prompt.messages.at(-1)?.parts ?? [];
+    const saved: SavedPrompt = {
+      system: prompt.system,
+      historyThrough: history.at(-1)?.id ?? 0,
+      forThisReply: lastTurnParts.filter((p) => p.label === "For this reply only" || p.label === "Continue"),
+    };
+    return { prompt, saved };
+  }
+
+  // ---- writing a reply -------------------------------------------------------
+
+  /** Start the narrator on a new version of `message`. Returns at once. */
+  private startReply(world: WorldDb, storyId: number, message: MessageRow, turn: TurnRow): void {
+    const key = this.key(world, storyId);
+    const job = this.app.getNarrator();
+    const row = job.connectionId === null ? undefined : this.app.getConnection(job.connectionId);
+    const action = turn.kind === "send" && this.turnHasPlayerText(world, turn.id) ? "send" : turn.kind === "opening" ? "opening" : "continue";
+    const { prompt, saved } = this.buildFor(world, storyId, {
+      beforeMessageId: message.id,
+      action,
+      note: turn.note,
+    });
+    const model = row ? resolveModel(row, job.model) : "";
+    const variant = world.addVariant({
+      messageId: message.id,
+      status: "writing",
+      connectionName: row?.name ?? "",
+      model,
+      prompt: saved,
+    });
+    this.revertAutoCast(world, turn.id);
+    world.activateVariant(message.id, variant.id);
+    world.touchStory(storyId);
+    this.app.setSetting("lastPlayed", { worldId: world.id, storyId });
+
+    const live: Live = {
+      messageId: message.id,
+      variantId: variant.id,
+      text: "",
+      listeners: new Set(this.waiting.get(key) ?? []),
+      abort: new AbortController(),
+      done: Promise.resolve(),
+    };
+    this.live.set(key, live);
+    const emit = (e: StreamEvent): void => {
+      for (const l of live.listeners) {
+        try {
+          l(e);
+        } catch {
+          // A listener that has gone away must not stop the reply.
+        }
+      }
+    };
+    emit({ type: "start", messageId: message.id, variantId: variant.id, text: "" });
+
+    const finish = (f: {
+      status: VariantRow["status"];
+      stopReason?: string;
+      usage?: Usage | null;
+      timing: Timing;
+      failure?: Failure | null;
+      servedModel?: string;
+    }): void => {
+      const costUsd = estimateCostUsd(f.servedModel ?? model, f.usage ?? null);
+      world.db.transaction(() => {
+        world.finishVariant(variant.id, {
+          text: live.text,
+          status: f.status,
+          stopReason: f.stopReason,
+          usage: f.usage,
+          timing: f.timing,
+          costUsd,
+          failure: f.failure,
+        });
+        // Only move the story to this version if the player has not picked another meanwhile.
+        if (world.getMessage(message.id)?.active_variant_id === variant.id) {
+          world.setMessageText(message.id, live.text);
+          this.applyAutoCast(world, storyId, turn.id, live.text);
+        }
+      });
+      if (costUsd) this.app.addCost(costUsd);
+      this.live.delete(key);
+      emit({ type: "end", ok: f.status === "done" });
+    };
+
+    const started = Date.now();
+    let firstTextMs: number | null = null;
+    const timing = (): Timing => ({ firstTextMs, totalMs: Date.now() - started });
+
+    live.done = (async () => {
+      if (!row) {
+        finish({ status: "failed", timing: timing(), failure: failures.noConnection() });
+        return;
+      }
+      const where = { name: row.name, address: row.base_url, model };
+      try {
+        const connector = makeConnector(row);
+        const result = await connector.stream(
+          { prompt, model, effort: job.effort, maxTokens: null, signal: live.abort.signal },
+          (e) => {
+            if (e.type !== "text") return;
+            if (firstTextMs === null) firstTextMs = Date.now() - started;
+            live.text += e.text;
+            emit({ type: "delta", text: e.text });
+          },
+        );
+        // Trust the finished text over the pieces, in case any piece was missed.
+        if (result.text.length >= live.text.length) live.text = result.text;
+        const common = { stopReason: result.stopReason, usage: result.usage, timing: timing(), servedModel: result.model };
+        if (result.problem === "refusal") {
+          finish({ ...common, status: "failed", failure: failures.refusal(where, result.problemDetail) });
+        } else if (live.text.trim().length === 0) {
+          finish({ ...common, status: "failed", failure: failures.empty(where, `Stop reason: ${result.stopReason || "none given"}`) });
+        } else if (result.problem === "cut_off") {
+          finish({ ...common, status: "done", failure: failures.cutOff(`Stop reason: ${result.stopReason}`) });
+        } else {
+          finish({ ...common, status: "done" });
+        }
+      } catch (err) {
+        const failure =
+          err instanceof AiError ? err.failure : failures.unknown(where, err instanceof Error ? (err.stack ?? err.message) : String(err));
+        if (failure.kind === "stopped") {
+          finish({ status: "stopped", timing: timing(), failure: live.text.trim() ? null : failure });
+        } else {
+          finish({ status: "failed", timing: timing(), failure });
+        }
+      }
+    })();
+  }
+
+  private turnHasPlayerText(world: WorldDb, turnId: number): boolean {
+    return world.turnMessages(turnId).some((m) => m.role === "player" && m.text.trim().length > 0);
+  }
+
+  /** Wait for the reply in progress, if any. Used by tests and on shutdown. */
+  async settled(world: WorldDb, storyId: number): Promise<void> {
+    await this.live.get(this.key(world, storyId))?.done;
+  }
+
+  stop(world: WorldDb, storyId: number): void {
+    this.live.get(this.key(world, storyId))?.abort.abort();
+  }
+
+  stopAll(): void {
+    for (const l of this.live.values()) l.abort.abort();
+  }
+
+  // ---- people the narrator brings in ------------------------------------------
+
+  /** If the narrator had someone speak who is not in the scene, put them in it. */
+  private applyAutoCast(world: WorldDb, storyId: number, turnId: number, text: string): void {
+    const scene = world.currentScene(storyId);
+    const story = world.getStory(storyId);
+    if (!scene || !story) return;
+    const people = world.listPeople();
+    for (const name of speakersIn(text, people.map((p) => p.name))) {
+      const person = people.find((p) => p.name.toLowerCase() === name.toLowerCase());
+      if (!person || person.id === story.player_id) continue;
+      const before = world.getCastMember(scene.id, person.id);
+      if (before?.present) continue;
+      world.setCastMember(scene.id, person.id, true, before?.state ?? "");
+      const data: CastEventData = {
+        personId: person.id,
+        present: true,
+        before: before ? { present: before.present, state: before.state } : null,
+        auto: true,
+      };
+      world.addMessage({
+        storyId,
+        sceneId: scene.id,
+        turnId,
+        role: "event",
+        kind: "cast",
+        text: `${person.name} joins the scene.`,
+        data,
+      });
+    }
+  }
+
+  private revertAutoCast(world: WorldDb, turnId: number): void {
+    const events = world
+      .turnMessages(turnId)
+      .filter((m) => m.kind === "cast" && parseJson<CastEventData>(m.data)?.auto === true)
+      .reverse();
+    for (const e of events) {
+      this.revertEvent(world, e);
+      world.deleteMessage(e.id);
+    }
+  }
+
+  private revertEvent(world: WorldDb, m: MessageRow): void {
+    if (m.kind === "cast") {
+      const data = parseJson<CastEventData>(m.data);
+      if (!data) return;
+      if (data.before) world.setCastMember(m.scene_id, data.personId, data.before.present, data.before.state);
+      else world.removeCastMember(m.scene_id, data.personId);
+    } else if (m.kind === "scene") {
+      const data = parseJson<SceneEventData>(m.data);
+      if (!data || data.prevSceneId === null) return;
+      world.setSceneStatus(data.sceneId, "undone");
+      world.setSceneStatus(data.prevSceneId, "open");
+    }
+  }
+
+  // ---- what the player can do --------------------------------------------------
+
+  createStory(world: WorldDb, input: NewStoryInput): number {
+    const player = world.getPerson(input.playerId);
+    if (!player) throw new UserError("Choose who you play.");
+    if (!input.title.trim()) throw new UserError("Give the story a title.");
+    return world.db.transaction(() => {
+      const story = world.createStory(input.title, input.playerId, input.opening);
+      const scene = world.createScene(story.id, input.scene);
+      const ids = [input.playerId, ...input.castIds.filter((id) => id !== input.playerId && world.getPerson(id))];
+      for (const id of ids) world.setCastMember(scene.id, id, true, "");
+      const turn = world.createTurn(story.id, scene.id, "opening", "");
+      const data: SceneEventData = { sceneId: scene.id, prevSceneId: null, presentAtStart: ids };
+      world.addMessage({ storyId: story.id, sceneId: scene.id, turnId: turn.id, role: "event", kind: "scene", data });
+      const message = world.addMessage({ storyId: story.id, sceneId: scene.id, turnId: turn.id, role: "narrator" });
+      this.startReply(world, story.id, message, turn);
+      return story.id;
+    });
+  }
+
+  send(world: WorldDb, storyId: number, input: { text: string; note: string }): void {
+    this.requireStory(world, storyId);
+    this.requireIdle(world, storyId);
+    const text = input.text.trim();
+    const note = input.note.trim();
+    if (!text && !note) throw new UserError("Write what you do or say, or add a private note for the narrator.");
+    const scene = world.currentScene(storyId)!;
+    world.db.transaction(() => {
+      const turn = world.createTurn(storyId, scene.id, "send", note);
+      world.adoptPendingEvents(storyId, turn.id);
+      if (text) world.addMessage({ storyId, sceneId: scene.id, turnId: turn.id, role: "player", text });
+      const message = world.addMessage({ storyId, sceneId: scene.id, turnId: turn.id, role: "narrator" });
+      this.startReply(world, storyId, message, turn);
+    });
+  }
+
+  continueStory(world: WorldDb, storyId: number, input: { note: string }): void {
+    this.requireStory(world, storyId);
+    this.requireIdle(world, storyId);
+    const scene = world.currentScene(storyId)!;
+    world.db.transaction(() => {
+      const turn = world.createTurn(storyId, scene.id, "continue", input.note.trim());
+      world.adoptPendingEvents(storyId, turn.id);
+      const message = world.addMessage({ storyId, sceneId: scene.id, turnId: turn.id, role: "narrator" });
+      this.startReply(world, storyId, message, turn);
+    });
+  }
+
+  /** Another version of the last reply. The earlier versions are kept. */
+  regenerate(world: WorldDb, storyId: number): void {
+    this.requireStory(world, storyId);
+    this.requireIdle(world, storyId);
+    const message = this.lastNarrator(world, storyId);
+    const turn = message?.turn_id ? world.getTurn(message.turn_id) : undefined;
+    if (!message || !turn) throw new UserError("There is no reply to write another version of yet.");
+    world.db.transaction(() => this.startReply(world, storyId, message, turn));
+  }
+
+  chooseVariant(world: WorldDb, storyId: number, messageId: number, index: number): void {
+    this.requireIdle(world, storyId);
+    const last = this.lastNarrator(world, storyId);
+    if (!last || last.id !== messageId) {
+      throw new UserError("Only the latest reply can be switched to another version, because the story after it was written from this one.");
+    }
+    const variant = world.listVariants(messageId)[index];
+    if (!variant) throw new UserError("That version doesn't exist.", 404);
+    world.db.transaction(() => {
+      if (last.turn_id !== null) this.revertAutoCast(world, last.turn_id);
+      world.activateVariant(messageId, variant.id);
+      if (last.turn_id !== null) this.applyAutoCast(world, storyId, last.turn_id, variant.text);
+    });
+  }
+
+  editMessage(world: WorldDb, storyId: number, messageId: number, text: string): void {
+    this.requireIdle(world, storyId);
+    const message = world.getMessage(messageId);
+    if (!message || message.story_id !== storyId || message.undone_at !== null) {
+      throw new UserError("That message doesn't exist.", 404);
+    }
+    if (message.role === "event") throw new UserError("Events can't be edited. Use Undo to take one back.");
+    const clean = text.trim();
+    if (!clean) throw new UserError("A message can't be empty. Use Undo to take it back instead.");
+    world.db.transaction(() => {
+      if (message.role === "player") {
+        world.setMessageText(messageId, clean);
+        return;
+      }
+      // An edit is kept as its own version, so the narrator's original is never lost.
+      const variant = world.addVariant({ messageId, text: clean, status: "done", edited: true });
+      const isLast = this.lastNarrator(world, storyId)?.id === messageId;
+      if (isLast && message.turn_id !== null) this.revertAutoCast(world, message.turn_id);
+      world.activateVariant(messageId, variant.id);
+      if (isLast && message.turn_id !== null) this.applyAutoCast(world, storyId, message.turn_id, clean);
+    });
+  }
+
+  /**
+   * Take back the last thing that happened: events since the last reply if
+   * there are any, otherwise the last exchange. Returns what the player had
+   * written, so the screen can put it back in the box.
+   */
+  undo(world: WorldDb, storyId: number): { text: string; note: string } {
+    this.requireStory(world, storyId);
+    this.requireIdle(world, storyId);
+    return world.db.transaction(() => {
+      const pending = world.pendingEvents(storyId);
+      if (pending.length > 0) {
+        for (const e of [...pending].reverse()) {
+          this.revertEvent(world, e);
+          world.markMessageUndone(e.id);
+        }
+        return { text: "", note: "" };
+      }
+      const turn = world.lastTurn(storyId);
+      if (!turn || turn.kind === "opening") throw new UserError("There is nothing to undo. The opening of a story stays.");
+      const messages = world.turnMessages(turn.id);
+      for (const m of [...messages].reverse()) {
+        if (m.role === "event") this.revertEvent(world, m);
+      }
+      world.markTurnUndone(turn.id);
+      return { text: messages.find((m) => m.role === "player")?.text ?? "", note: turn.note };
+    });
+  }
+
+  updateScene(world: WorldDb, storyId: number, input: SceneInput): void {
+    this.requireStory(world, storyId);
+    const scene = world.currentScene(storyId)!;
+    world.updateScene(scene.id, input);
+  }
+
+  /** Bring someone into the scene, send them away, or change the line about how they are. */
+  setCast(world: WorldDb, storyId: number, input: CastMember): void {
+    const story = this.requireStory(world, storyId);
+    this.requireIdle(world, storyId);
+    const person = world.getPerson(input.personId);
+    if (!person) throw new UserError("That person isn't in this world.", 404);
+    if (person.id === story.player_id && !input.present) {
+      throw new UserError("Your own character can't leave the scene. End the scene instead.");
+    }
+    const scene = world.currentScene(storyId)!;
+    const before = world.getCastMember(scene.id, person.id);
+    world.db.transaction(() => {
+      world.setCastMember(scene.id, person.id, input.present, input.state);
+      const wasPresent = before?.present ?? false;
+      if (wasPresent === input.present) return;
+      const data: CastEventData = {
+        personId: person.id,
+        present: input.present,
+        before: before ? { present: before.present, state: before.state } : null,
+        auto: false,
+      };
+      world.addMessage({
+        storyId,
+        sceneId: scene.id,
+        turnId: null,
+        role: "event",
+        kind: "cast",
+        text: input.present ? `${person.name} joins the scene.` : `${person.name} leaves the scene.`,
+        data,
+      });
+    });
+  }
+
+  /** End the scene and open the next one. */
+  endScene(world: WorldDb, storyId: number, input: { scene: SceneInput; castIds: number[] }): void {
+    const story = this.requireStory(world, storyId);
+    this.requireIdle(world, storyId);
+    const current = world.currentScene(storyId)!;
+    world.db.transaction(() => {
+      world.setSceneStatus(current.id, "ended");
+      const next = world.createScene(storyId, input.scene);
+      const ids = [story.player_id, ...input.castIds.filter((id) => id !== story.player_id && world.getPerson(id))];
+      const carried = new Map(world.listCast(current.id).map((c) => [c.personId, c.state]));
+      for (const id of ids) world.setCastMember(next.id, id, true, carried.get(id) ?? "");
+      const data: SceneEventData = { sceneId: next.id, prevSceneId: current.id, presentAtStart: ids };
+      world.addMessage({ storyId, sceneId: next.id, turnId: null, role: "event", kind: "scene", data });
+    });
+  }
+
+  rollDice(world: WorldDb, storyId: number, input: { label: string; sides: number; bonus: number }): DiceRoll {
+    this.requireStory(world, storyId);
+    this.requireIdle(world, storyId);
+    const sides = Math.trunc(input.sides);
+    const bonus = Math.trunc(input.bonus);
+    if (!(sides >= 2 && sides <= 1000)) throw new UserError("A die needs between 2 and 1000 sides.");
+    if (!(Math.abs(bonus) <= 1000)) throw new UserError("That bonus is too large.");
+    // The app rolls, never the AI and never the browser.
+    const rolled = randomInt(1, sides + 1);
+    const roll: DiceRoll = { label: input.label.trim().slice(0, 120), sides, rolled, bonus, total: rolled + bonus };
+    const scene = world.currentScene(storyId)!;
+    world.addMessage({
+      storyId,
+      sceneId: scene.id,
+      turnId: null,
+      role: "event",
+      kind: "dice",
+      text: diceLine(roll),
+      data: roll,
+    });
+    return roll;
+  }
+}

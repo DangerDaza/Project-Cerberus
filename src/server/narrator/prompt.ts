@@ -1,0 +1,201 @@
+// Puts the narrator's prompt together, always in the same order:
+//
+//   1. the narrator's rules        (never change)
+//   2. the world                   (changes when the world is edited)
+//   3. the cast of this story      (changes when someone new appears)
+//   4. the story so far            (only ever grows)
+//   5. instructions for this reply (different every time)
+//
+// Anything that changes often comes after anything that changes rarely, so the
+// unchanged start can be re-read by the AI at the cached price. Later steps add
+// to 5 (facts in play, conditions, a note from the heads) without touching the
+// order.
+
+import type { SceneEventData, CastEventData } from "../../shared/events.ts";
+import { formatStoryTime } from "../../shared/time.ts";
+import type { DiceRoll, Person, Place, ReplyLength, Scene } from "../../shared/types.ts";
+import type { Prompt, PromptMessage, PromptPart } from "../ai/types.ts";
+import { parseJson, type MessageRow } from "../db/worlddb.ts";
+import { NARRATOR_RULES } from "./rules.ts";
+
+export interface PromptInput {
+  world: { name: string; premise: string; style: string };
+  people: Person[];
+  places: Place[];
+  /** Ids of everyone who has appeared in this story, in order of first appearance. */
+  storyCastIds: number[];
+  playerId: number;
+  opening: string;
+  scenes: Scene[];
+  /** The story so far, oldest first, not including the reply being written. */
+  history: MessageRow[];
+  /** Who is in the scene right now. */
+  presentIds: number[];
+  /** What kind of reply this is. */
+  action: "opening" | "send" | "continue";
+  /** The player's private note for this reply, if any. */
+  note: string;
+  replyLength: ReplyLength;
+}
+
+const LENGTHS: Record<ReplyLength, string> = {
+  short: "Keep this reply short: one or two brief paragraphs, under about 90 words.",
+  medium:
+    "Aim for two to four paragraphs, roughly 120 to 220 words. Go shorter when the moment is quick; one spoken line can be a whole reply.",
+  long: "Take your time: four to seven paragraphs, roughly 250 to 450 words, if the moment can carry it.",
+};
+
+function line(label: string, value: string): string {
+  const v = value.trim();
+  return v ? `${label}: ${v}\n` : "";
+}
+
+function personCard(p: Person, isPlayer: boolean): string {
+  let out = isPlayer
+    ? `## ${p.name} (the player's character; never write for them)\n`
+    : `## ${p.name}\n`;
+  out += line("Who", p.summary);
+  out += line("Look", p.look);
+  if (!isPlayer) {
+    out += line("Voice", p.voice);
+    if (p.sampleLines.trim()) {
+      out += `Sample lines, for the sound of their voice only. Do not reuse them word for word:\n${p.sampleLines.trim()}\n`;
+    }
+    out += line("Wants", p.want);
+    out += line("Will not", p.refuses);
+  }
+  out += line("Notes", p.notes);
+  return out.trimEnd();
+}
+
+function worldPart(input: PromptInput): string {
+  const cast = new Set(input.storyCastIds);
+  let out = `# The world: ${input.world.name}\n\n${input.world.premise.trim()}\n`;
+  if (input.world.style.trim()) out += `\nHow to write this world: ${input.world.style.trim()}\n`;
+  if (input.places.length > 0) {
+    out += "\n# Places\n";
+    for (const p of input.places) out += `- ${p.name}${p.description.trim() ? `: ${p.description.trim()}` : ""}\n`;
+  }
+  const others = input.people.filter((p) => !cast.has(p.id));
+  if (others.length > 0) {
+    out += "\n# Other people in this world\nThey are not in this story yet. If the story needs someone, use one of them before inventing a stranger.\n";
+    for (const p of others) out += `- ${p.name}${p.summary.trim() ? `: ${p.summary.trim()}` : ""}\n`;
+  }
+  return out.trimEnd();
+}
+
+function castPart(input: PromptInput): string {
+  const byId = new Map(input.people.map((p) => [p.id, p]));
+  const cards: string[] = [];
+  const player = byId.get(input.playerId);
+  if (player) cards.push(personCard(player, true));
+  for (const id of input.storyCastIds) {
+    const p = byId.get(id);
+    if (p && id !== input.playerId) cards.push(personCard(p, false));
+  }
+  return `# The cast of this story\n\n${cards.join("\n\n")}`;
+}
+
+function names(ids: number[], input: PromptInput): string {
+  const byId = new Map(input.people.map((p) => [p.id, p]));
+  const list = ids
+    .map((id) => {
+      const p = byId.get(id);
+      if (!p) return "";
+      return id === input.playerId ? `${p.name} (the player)` : p.name;
+    })
+    .filter(Boolean);
+  return list.length > 0 ? list.join(", ") : "nobody";
+}
+
+function sceneLine(scene: Scene, data: SceneEventData | null, input: PromptInput): string {
+  const bits: string[] = [];
+  if (scene.place.trim()) bits.push(`Place: ${scene.place.trim()}.`);
+  if (scene.storyTime.trim()) bits.push(`Time: ${formatStoryTime(scene.storyTime)}.`);
+  if (scene.weather.trim()) bits.push(`Weather: ${scene.weather.trim()}.`);
+  if (data) bits.push(`Present: ${names(data.presentAtStart, input)}.`);
+  return `<scene number="${scene.seq}">${bits.join(" ")}</scene>`;
+}
+
+export function diceLine(d: DiceRoll): string {
+  const bonus = d.bonus === 0 ? "" : d.bonus > 0 ? `, plus ${d.bonus}` : `, minus ${Math.abs(d.bonus)}`;
+  const label = d.label.trim() ? `${d.label.trim()}: ` : "";
+  return `${label}d${d.sides} rolled ${d.rolled}${bonus}, total ${d.total}`;
+}
+
+/** What one saved message looks like to the narrator, or null if it is not sent. */
+function renderMessage(m: MessageRow, input: PromptInput): { role: "user" | "assistant"; part: PromptPart }[] {
+  if (m.role === "narrator") {
+    return m.text.trim() ? [{ role: "assistant", part: { label: "Narrator", text: m.text.trim() } }] : [];
+  }
+  if (m.role === "player") {
+    return m.text.trim() ? [{ role: "user", part: { label: "Player", text: m.text.trim() } }] : [];
+  }
+  if (m.kind === "scene") {
+    const data = parseJson<SceneEventData>(m.data);
+    const scene = input.scenes.find((s) => s.id === (data?.sceneId ?? m.scene_id));
+    if (!scene) return [];
+    const out: { role: "user" | "assistant"; part: PromptPart }[] = [
+      { role: "user", part: { label: `Scene ${scene.seq}`, text: sceneLine(scene, data, input) } },
+    ];
+    if (scene.seq === 1) {
+      const opening = input.opening.trim() || "An ordinary moment in this place.";
+      out.push({
+        role: "user",
+        part: { label: "Opening", text: `<opening>Begin the story here. ${opening}</opening>` },
+      });
+    }
+    return out;
+  }
+  if (m.kind === "cast") {
+    const data = parseJson<CastEventData>(m.data);
+    // People the narrator brought in itself are already in its own words.
+    if (!data || data.auto) return [];
+    return [{ role: "user", part: { label: "Event", text: `<event>${m.text.trim()}</event>` } }];
+  }
+  if (m.kind === "dice") {
+    return [{ role: "user", part: { label: "Dice", text: `<dice>${m.text.trim()}</dice>` } }];
+  }
+  return [];
+}
+
+function directorPart(input: PromptInput): PromptPart {
+  const lines = [`Present now: ${names(input.presentIds, input)}.`, LENGTHS[input.replyLength]];
+  if (input.note.trim()) lines.push(`From the player, privately: ${input.note.trim()}`);
+  return { label: "For this reply only", text: `<director>\n${lines.join("\n")}\n</director>` };
+}
+
+export function buildPrompt(input: PromptInput): Prompt {
+  const system: PromptPart[] = [
+    { label: "The narrator's rules", text: NARRATOR_RULES },
+    { label: "The world", text: worldPart(input), cache: true },
+    { label: "The cast", text: castPart(input), cache: true },
+  ];
+
+  // The story so far. Neighbouring pieces from the same side are joined into one turn.
+  const messages: PromptMessage[] = [];
+  const push = (role: "user" | "assistant", part: PromptPart): void => {
+    const last = messages.at(-1);
+    if (last && last.role === role) last.parts.push(part);
+    else messages.push({ role, parts: [part] });
+  };
+  for (const m of input.history) {
+    for (const r of renderMessage(m, input)) push(r.role, r.part);
+  }
+
+  // Everything above this point is saved history and will be sent again,
+  // unchanged, with the next reply. Mark where it ends.
+  const lastSaved = messages.at(-1)?.parts.at(-1);
+  if (lastSaved) lastSaved.cache = true;
+
+  // Instructions for this reply only. They are never saved into the story.
+  if (input.action === "continue") {
+    push("user", {
+      label: "Continue",
+      text: "<event>The player waits. Carry the scene on from where it stopped; the player's character does nothing new.</event>",
+    });
+  }
+  push("user", directorPart(input));
+
+  return { system, messages };
+}

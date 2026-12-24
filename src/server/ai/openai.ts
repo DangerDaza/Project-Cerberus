@@ -1,0 +1,222 @@
+// Every AI that is not Claude. Ollama, LM Studio, KoboldCpp, llama.cpp and most
+// cloud services answer on the same OpenAI-style chat address, so one
+// connector covers them. Written against the wire format directly, because the
+// local servers differ in small ways an SDK would trip over.
+
+import type { Usage } from "../../shared/types.ts";
+import { failures, type Where } from "./failures.ts";
+import { AiError, type AiEvent, type AiRequest, type AiResult, type Connector, type Prompt } from "./types.ts";
+
+export interface OpenAiOptions {
+  name: string;
+  baseUrl: string;
+  apiKey: string;
+}
+
+/** Accepts "http://localhost:11434", ".../v1" or ".../v1/". */
+export function normalizeOpenAiBaseUrl(raw: string): string {
+  const trimmed = raw.trim().replace(/\/+$/, "");
+  if (!trimmed) return "";
+  try {
+    const url = new URL(trimmed);
+    if (url.pathname === "" || url.pathname === "/") return `${trimmed}/v1`;
+  } catch {
+    // Not a full address; leave it for the request to fail with a clear message.
+  }
+  return trimmed;
+}
+
+interface ChatMessage {
+  role: "system" | "user" | "assistant";
+  content: string;
+}
+
+export function toChatMessages(prompt: Prompt): ChatMessage[] {
+  const out: ChatMessage[] = [];
+  const system = prompt.system.map((p) => p.text).join("\n\n");
+  if (system) out.push({ role: "system", content: system });
+  for (const m of prompt.messages) {
+    out.push({ role: m.role, content: m.parts.map((p) => p.text).join("\n\n") });
+  }
+  return out;
+}
+
+interface Chunk {
+  choices?: { delta?: { content?: string | null; reasoning_content?: string | null; reasoning?: string | null }; finish_reason?: string | null }[];
+  usage?: {
+    prompt_tokens?: number;
+    completion_tokens?: number;
+    prompt_tokens_details?: { cached_tokens?: number } | null;
+  } | null;
+  model?: string;
+  error?: { message?: string } | string;
+}
+
+export class OpenAiConnector implements Connector {
+  readonly name: string;
+  private readonly base: string;
+  private readonly apiKey: string;
+
+  constructor(opts: OpenAiOptions) {
+    this.name = opts.name;
+    this.base = normalizeOpenAiBaseUrl(opts.baseUrl);
+    this.apiKey = opts.apiKey;
+  }
+
+  private headers(): Record<string, string> {
+    const h: Record<string, string> = { "content-type": "application/json" };
+    if (this.apiKey) h.authorization = `Bearer ${this.apiKey}`;
+    return h;
+  }
+
+  private where(model: string): Where {
+    return { name: this.name, address: this.base, model };
+  }
+
+  private async post(req: AiRequest, withUsage: boolean): Promise<Response> {
+    const body: Record<string, unknown> = {
+      model: req.model,
+      messages: toChatMessages(req.prompt),
+      stream: true,
+    };
+    if (withUsage) body.stream_options = { include_usage: true };
+    if (req.maxTokens) body.max_tokens = req.maxTokens;
+    return fetch(`${this.base}/chat/completions`, {
+      method: "POST",
+      headers: this.headers(),
+      body: JSON.stringify(body),
+      signal: req.signal,
+    });
+  }
+
+  async stream(req: AiRequest, onEvent: (e: AiEvent) => void): Promise<AiResult> {
+    const where = this.where(req.model);
+    if (!this.base) throw new AiError(failures.unreachable(where, "This connection has no address."));
+
+    let res: Response;
+    try {
+      res = await this.post(req, true);
+      if (res.status === 400) {
+        // A few older local servers reject the request for usage numbers.
+        const text = await res.text();
+        if (/stream_options|include_usage/i.test(text)) {
+          res = await this.post(req, false);
+        } else {
+          throw new AiError(failures.badRequest(where, text.slice(0, 2000)));
+        }
+      }
+    } catch (err) {
+      throw translate(err, where);
+    }
+
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      throw statusFailure(res.status, text.slice(0, 2000), where);
+    }
+    if (!res.body) throw new AiError(failures.empty(where, "The service sent no body."));
+
+    let text = "";
+    let finish = "";
+    let usage: Usage | null = null;
+    let served = req.model;
+    let announcedThinking = false;
+
+    const handle = (data: string): void => {
+      if (data === "[DONE]") return;
+      let chunk: Chunk;
+      try {
+        chunk = JSON.parse(data) as Chunk;
+      } catch {
+        return;
+      }
+      if (chunk.error) {
+        const message = typeof chunk.error === "string" ? chunk.error : (chunk.error.message ?? "unknown error");
+        throw new AiError(failures.unknown(where, message));
+      }
+      if (chunk.model) served = chunk.model;
+      const choice = chunk.choices?.[0];
+      const delta = choice?.delta;
+      if ((delta?.reasoning_content || delta?.reasoning) && !announcedThinking) {
+        announcedThinking = true;
+        onEvent({ type: "thinking" });
+      }
+      if (delta?.content) {
+        text += delta.content;
+        onEvent({ type: "text", text: delta.content });
+      }
+      if (choice?.finish_reason) finish = choice.finish_reason;
+      if (chunk.usage) {
+        const cached = chunk.usage.prompt_tokens_details?.cached_tokens ?? 0;
+        usage = {
+          inputTokens: Math.max(0, (chunk.usage.prompt_tokens ?? 0) - cached),
+          outputTokens: chunk.usage.completion_tokens ?? 0,
+          cacheReadTokens: cached,
+          cacheWriteTokens: 0,
+        };
+      }
+    };
+
+    try {
+      const decoder = new TextDecoder();
+      let buffer = "";
+      for await (const piece of res.body as unknown as AsyncIterable<Uint8Array>) {
+        buffer += decoder.decode(piece, { stream: true });
+        let nl: number;
+        while ((nl = buffer.indexOf("\n")) >= 0) {
+          const line = buffer.slice(0, nl).replace(/\r$/, "");
+          buffer = buffer.slice(nl + 1);
+          if (line.startsWith("data:")) handle(line.slice(5).trim());
+        }
+      }
+      const rest = buffer.trim();
+      if (rest.startsWith("data:")) handle(rest.slice(5).trim());
+    } catch (err) {
+      throw translate(err, where);
+    }
+
+    return {
+      text,
+      stopReason: finish,
+      problem: finish === "length" ? "cut_off" : finish === "content_filter" ? "refusal" : null,
+      problemDetail: "",
+      usage,
+      model: served,
+    };
+  }
+
+  async listModels(): Promise<string[]> {
+    if (!this.base) return [];
+    try {
+      const res = await fetch(`${this.base}/models`, { headers: this.headers(), signal: AbortSignal.timeout(8000) });
+      if (!res.ok) return [];
+      const body = (await res.json()) as { data?: { id?: string }[] };
+      return (body.data ?? []).map((m) => m.id ?? "").filter(Boolean);
+    } catch {
+      return [];
+    }
+  }
+}
+
+function statusFailure(status: number, raw: string, where: Where): AiError {
+  const text = `HTTP ${status}. ${raw}`.trim();
+  if (status === 401 || status === 403) return new AiError(failures.auth(where, text));
+  if (status === 404) return new AiError(failures.notFound(where, text));
+  if (status === 429) return new AiError(failures.rateLimit(where, text));
+  if (status === 400 || status === 422) return new AiError(failures.badRequest(where, text));
+  if (status >= 500) return new AiError(failures.overloaded(where, text));
+  return new AiError(failures.unknown(where, text));
+}
+
+function translate(err: unknown, where: Where): AiError {
+  if (err instanceof AiError) return err;
+  const raw = err instanceof Error ? err.message : String(err);
+  if (err instanceof Error && (err.name === "AbortError" || err.name === "TimeoutError")) {
+    return new AiError(err.name === "TimeoutError" ? failures.timeout(where, raw) : failures.stopped());
+  }
+  // Node reports a refused or unresolved connection as a TypeError from fetch.
+  if (err instanceof TypeError) {
+    const cause = err.cause instanceof Error ? ` (${err.cause.message})` : "";
+    return new AiError(failures.unreachable(where, raw + cause));
+  }
+  return new AiError(failures.unknown(where, raw));
+}

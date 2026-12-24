@@ -1,0 +1,663 @@
+// One world, one file. Everything a world knows lives here, so backing up a
+// world is copying its file.
+//
+// Every row that a reply causes carries that reply's turn id. Undo marks the
+// turn and everything tagged with it as undone; nothing is ever lost by
+// accident, and later steps (memory notes, conditions, the heads' points) hang
+// their own rows on the same turn id.
+
+import type {
+  CastMember,
+  EventKind,
+  Failure,
+  MessageRole,
+  Person,
+  PersonInput,
+  Place,
+  PlaceInput,
+  Scene,
+  SceneInput,
+  StorySummary,
+  Timing,
+  Usage,
+  VariantStatus,
+  WorldInput,
+} from "../../shared/types.ts";
+import { openDb, now, type Db, type Migration } from "./sqlite.ts";
+
+const MIGRATIONS: Migration[] = [
+  {
+    up: `
+      CREATE TABLE meta (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+      ) STRICT;
+
+      CREATE TABLE people (
+        id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL,
+        role TEXT NOT NULL DEFAULT 'cast' CHECK (role IN ('player','cast')),
+        summary TEXT NOT NULL DEFAULT '',
+        look TEXT NOT NULL DEFAULT '',
+        voice TEXT NOT NULL DEFAULT '',
+        sample_lines TEXT NOT NULL DEFAULT '',
+        want TEXT NOT NULL DEFAULT '',
+        refuses TEXT NOT NULL DEFAULT '',
+        notes TEXT NOT NULL DEFAULT '',
+        private_notes TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL
+      ) STRICT;
+
+      CREATE TABLE places (
+        id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL,
+        description TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL
+      ) STRICT;
+
+      CREATE TABLE stories (
+        id INTEGER PRIMARY KEY,
+        title TEXT NOT NULL,
+        player_id INTEGER NOT NULL REFERENCES people(id),
+        opening TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL,
+        last_played_at TEXT
+      ) STRICT;
+
+      CREATE TABLE scenes (
+        id INTEGER PRIMARY KEY,
+        story_id INTEGER NOT NULL REFERENCES stories(id),
+        seq INTEGER NOT NULL,
+        place TEXT NOT NULL DEFAULT '',
+        story_time TEXT NOT NULL DEFAULT '',
+        weather TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','ended','undone')),
+        started_at TEXT NOT NULL,
+        ended_at TEXT
+      ) STRICT;
+
+      CREATE TABLE scene_cast (
+        scene_id INTEGER NOT NULL REFERENCES scenes(id) ON DELETE CASCADE,
+        person_id INTEGER NOT NULL REFERENCES people(id),
+        present INTEGER NOT NULL DEFAULT 1,
+        state TEXT NOT NULL DEFAULT '',
+        PRIMARY KEY (scene_id, person_id)
+      ) STRICT;
+
+      CREATE TABLE turns (
+        id INTEGER PRIMARY KEY,
+        story_id INTEGER NOT NULL REFERENCES stories(id),
+        scene_id INTEGER NOT NULL REFERENCES scenes(id),
+        kind TEXT NOT NULL CHECK (kind IN ('opening','send','continue')),
+        note TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL,
+        undone_at TEXT
+      ) STRICT;
+
+      CREATE TABLE messages (
+        id INTEGER PRIMARY KEY,
+        story_id INTEGER NOT NULL REFERENCES stories(id),
+        scene_id INTEGER NOT NULL REFERENCES scenes(id),
+        turn_id INTEGER REFERENCES turns(id),
+        role TEXT NOT NULL CHECK (role IN ('player','narrator','event')),
+        kind TEXT CHECK (kind IN ('scene','cast','dice')),
+        text TEXT NOT NULL DEFAULT '',
+        data TEXT,
+        active_variant_id INTEGER,
+        created_at TEXT NOT NULL,
+        undone_at TEXT
+      ) STRICT;
+      CREATE INDEX messages_story ON messages (story_id, id);
+
+      CREATE TABLE variants (
+        id INTEGER PRIMARY KEY,
+        message_id INTEGER NOT NULL REFERENCES messages(id),
+        text TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL CHECK (status IN ('writing','done','stopped','failed')),
+        edited INTEGER NOT NULL DEFAULT 0,
+        connection_name TEXT NOT NULL DEFAULT '',
+        model TEXT NOT NULL DEFAULT '',
+        stop_reason TEXT NOT NULL DEFAULT '',
+        usage TEXT,
+        timing TEXT,
+        cost_usd REAL,
+        failure TEXT,
+        prompt TEXT,
+        created_at TEXT NOT NULL
+      ) STRICT;
+      CREATE INDEX variants_message ON variants (message_id, id);
+    `,
+  },
+];
+
+// ---- row shapes ------------------------------------------------------------
+
+interface PersonRow {
+  id: number;
+  name: string;
+  role: "player" | "cast";
+  summary: string;
+  look: string;
+  voice: string;
+  sample_lines: string;
+  want: string;
+  refuses: string;
+  notes: string;
+  private_notes: string;
+}
+
+interface SceneRow {
+  id: number;
+  story_id: number;
+  seq: number;
+  place: string;
+  story_time: string;
+  weather: string;
+  status: "open" | "ended" | "undone";
+}
+
+export interface StoryRow {
+  id: number;
+  title: string;
+  player_id: number;
+  opening: string;
+  created_at: string;
+  last_played_at: string | null;
+}
+
+export interface TurnRow {
+  id: number;
+  story_id: number;
+  scene_id: number;
+  kind: "opening" | "send" | "continue";
+  note: string;
+  created_at: string;
+  undone_at: string | null;
+}
+
+export interface MessageRow {
+  id: number;
+  story_id: number;
+  scene_id: number;
+  turn_id: number | null;
+  role: MessageRole;
+  kind: EventKind | null;
+  text: string;
+  data: string | null;
+  active_variant_id: number | null;
+  created_at: string;
+  undone_at: string | null;
+}
+
+export interface VariantRow {
+  id: number;
+  message_id: number;
+  text: string;
+  status: VariantStatus;
+  edited: number;
+  connection_name: string;
+  model: string;
+  stop_reason: string;
+  usage: string | null;
+  timing: string | null;
+  cost_usd: number | null;
+  failure: string | null;
+  prompt: string | null;
+  created_at: string;
+}
+
+function toPerson(r: PersonRow): Person {
+  return {
+    id: r.id,
+    name: r.name,
+    role: r.role,
+    summary: r.summary,
+    look: r.look,
+    voice: r.voice,
+    sampleLines: r.sample_lines,
+    want: r.want,
+    refuses: r.refuses,
+    notes: r.notes,
+    privateNotes: r.private_notes,
+  };
+}
+
+function toScene(r: SceneRow): Scene {
+  return {
+    id: r.id,
+    seq: r.seq,
+    place: r.place,
+    storyTime: r.story_time,
+    weather: r.weather,
+    status: r.status === "ended" ? "ended" : "open",
+  };
+}
+
+export function parseJson<T>(text: string | null): T | null {
+  if (!text) return null;
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    return null;
+  }
+}
+
+// ---- the world -------------------------------------------------------------
+
+export class WorldDb {
+  readonly id: string;
+  readonly db: Db;
+
+  constructor(id: string, path: string) {
+    this.id = id;
+    this.db = openDb(path, MIGRATIONS);
+  }
+
+  close(): void {
+    this.db.close();
+  }
+
+  // meta
+
+  getMeta(key: string): string {
+    return this.db.get<{ value: string }>("SELECT value FROM meta WHERE key = ?", key)?.value ?? "";
+  }
+
+  setMeta(key: string, value: string): void {
+    this.db.run(
+      "INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+      key,
+      value,
+    );
+  }
+
+  getWorldInput(): WorldInput {
+    return { name: this.getMeta("name"), premise: this.getMeta("premise"), style: this.getMeta("style") };
+  }
+
+  setWorldInput(input: WorldInput): void {
+    this.db.transaction(() => {
+      this.setMeta("name", input.name.trim());
+      this.setMeta("premise", input.premise.trim());
+      this.setMeta("style", input.style.trim());
+    });
+  }
+
+  // people and places
+
+  listPeople(): Person[] {
+    return this.db.all<PersonRow>("SELECT * FROM people ORDER BY id").map(toPerson);
+  }
+
+  getPerson(id: number): Person | undefined {
+    const r = this.db.get<PersonRow>("SELECT * FROM people WHERE id = ?", id);
+    return r ? toPerson(r) : undefined;
+  }
+
+  createPerson(p: PersonInput): Person {
+    const { lastId } = this.db.run(
+      `INSERT INTO people (name, role, summary, look, voice, sample_lines, want, refuses, notes, private_notes, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      p.name.trim(),
+      p.role,
+      p.summary.trim(),
+      p.look.trim(),
+      p.voice.trim(),
+      p.sampleLines.trim(),
+      p.want.trim(),
+      p.refuses.trim(),
+      p.notes.trim(),
+      p.privateNotes.trim(),
+      now(),
+    );
+    return this.getPerson(lastId)!;
+  }
+
+  updatePerson(id: number, p: PersonInput): Person | undefined {
+    this.db.run(
+      `UPDATE people SET name = ?, role = ?, summary = ?, look = ?, voice = ?, sample_lines = ?, want = ?, refuses = ?, notes = ?, private_notes = ?
+       WHERE id = ?`,
+      p.name.trim(),
+      p.role,
+      p.summary.trim(),
+      p.look.trim(),
+      p.voice.trim(),
+      p.sampleLines.trim(),
+      p.want.trim(),
+      p.refuses.trim(),
+      p.notes.trim(),
+      p.privateNotes.trim(),
+      id,
+    );
+    return this.getPerson(id);
+  }
+
+  listPlaces(): Place[] {
+    return this.db.all<Place>("SELECT id, name, description FROM places ORDER BY id");
+  }
+
+  createPlace(p: PlaceInput): Place {
+    const { lastId } = this.db.run(
+      "INSERT INTO places (name, description, created_at) VALUES (?, ?, ?)",
+      p.name.trim(),
+      p.description.trim(),
+      now(),
+    );
+    return this.db.get<Place>("SELECT id, name, description FROM places WHERE id = ?", lastId)!;
+  }
+
+  updatePlace(id: number, p: PlaceInput): Place | undefined {
+    this.db.run("UPDATE places SET name = ?, description = ? WHERE id = ?", p.name.trim(), p.description.trim(), id);
+    return this.db.get<Place>("SELECT id, name, description FROM places WHERE id = ?", id);
+  }
+
+  // stories and scenes
+
+  listStories(): StorySummary[] {
+    return this.db
+      .all<StoryRow & { scene_count: number; reply_count: number }>(
+        `SELECT s.*,
+           (SELECT COUNT(*) FROM scenes WHERE story_id = s.id AND status != 'undone') AS scene_count,
+           (SELECT COUNT(*) FROM messages WHERE story_id = s.id AND role = 'narrator' AND undone_at IS NULL) AS reply_count
+         FROM stories s ORDER BY COALESCE(s.last_played_at, s.created_at) DESC`,
+      )
+      .map((r) => ({
+        id: r.id,
+        title: r.title,
+        playerId: r.player_id,
+        createdAt: r.created_at,
+        lastPlayedAt: r.last_played_at,
+        sceneCount: r.scene_count,
+        replyCount: r.reply_count,
+      }));
+  }
+
+  getStory(id: number): StoryRow | undefined {
+    return this.db.get<StoryRow>("SELECT * FROM stories WHERE id = ?", id);
+  }
+
+  createStory(title: string, playerId: number, opening: string): StoryRow {
+    const { lastId } = this.db.run(
+      "INSERT INTO stories (title, player_id, opening, created_at) VALUES (?, ?, ?, ?)",
+      title.trim(),
+      playerId,
+      opening.trim(),
+      now(),
+    );
+    return this.getStory(lastId)!;
+  }
+
+  touchStory(id: number): void {
+    this.db.run("UPDATE stories SET last_played_at = ? WHERE id = ?", now(), id);
+  }
+
+  listScenes(storyId: number): Scene[] {
+    return this.db
+      .all<SceneRow>("SELECT * FROM scenes WHERE story_id = ? AND status != 'undone' ORDER BY seq", storyId)
+      .map(toScene);
+  }
+
+  getScene(id: number): Scene | undefined {
+    const r = this.db.get<SceneRow>("SELECT * FROM scenes WHERE id = ?", id);
+    return r ? toScene(r) : undefined;
+  }
+
+  currentScene(storyId: number): Scene | undefined {
+    const r = this.db.get<SceneRow>(
+      "SELECT * FROM scenes WHERE story_id = ? AND status != 'undone' ORDER BY seq DESC LIMIT 1",
+      storyId,
+    );
+    return r ? toScene(r) : undefined;
+  }
+
+  createScene(storyId: number, input: SceneInput): Scene {
+    const seq =
+      (this.db.get<{ m: number | null }>(
+        "SELECT MAX(seq) AS m FROM scenes WHERE story_id = ? AND status != 'undone'",
+        storyId,
+      )?.m ?? 0) + 1;
+    const { lastId } = this.db.run(
+      "INSERT INTO scenes (story_id, seq, place, story_time, weather, started_at) VALUES (?, ?, ?, ?, ?, ?)",
+      storyId,
+      seq,
+      input.place.trim(),
+      input.storyTime.trim(),
+      input.weather.trim(),
+      now(),
+    );
+    return this.getScene(lastId)!;
+  }
+
+  updateScene(id: number, input: SceneInput): void {
+    this.db.run(
+      "UPDATE scenes SET place = ?, story_time = ?, weather = ? WHERE id = ?",
+      input.place.trim(),
+      input.storyTime.trim(),
+      input.weather.trim(),
+      id,
+    );
+  }
+
+  setSceneStatus(id: number, status: "open" | "ended" | "undone"): void {
+    this.db.run(
+      "UPDATE scenes SET status = ?, ended_at = ? WHERE id = ?",
+      status,
+      status === "ended" ? now() : null,
+      id,
+    );
+  }
+
+  listCast(sceneId: number): CastMember[] {
+    return this.db
+      .all<{ person_id: number; present: number; state: string }>(
+        "SELECT person_id, present, state FROM scene_cast WHERE scene_id = ? ORDER BY rowid",
+        sceneId,
+      )
+      .map((r) => ({ personId: r.person_id, present: r.present === 1, state: r.state }));
+  }
+
+  getCastMember(sceneId: number, personId: number): CastMember | undefined {
+    return this.listCast(sceneId).find((c) => c.personId === personId);
+  }
+
+  setCastMember(sceneId: number, personId: number, present: boolean, state: string): void {
+    this.db.run(
+      `INSERT INTO scene_cast (scene_id, person_id, present, state) VALUES (?, ?, ?, ?)
+       ON CONFLICT (scene_id, person_id) DO UPDATE SET present = excluded.present, state = excluded.state`,
+      sceneId,
+      personId,
+      present ? 1 : 0,
+      state.trim(),
+    );
+  }
+
+  removeCastMember(sceneId: number, personId: number): void {
+    this.db.run("DELETE FROM scene_cast WHERE scene_id = ? AND person_id = ?", sceneId, personId);
+  }
+
+  /** Everyone who has ever been in a scene of this story, in order of first appearance. */
+  storyCastIds(storyId: number): number[] {
+    return this.db
+      .all<{ person_id: number }>(
+        `SELECT sc.person_id FROM scene_cast sc JOIN scenes s ON s.id = sc.scene_id
+         WHERE s.story_id = ? GROUP BY sc.person_id ORDER BY MIN(sc.rowid)`,
+        storyId,
+      )
+      .map((r) => r.person_id);
+  }
+
+  // turns, messages and versions
+
+  createTurn(storyId: number, sceneId: number, kind: TurnRow["kind"], note: string): TurnRow {
+    const { lastId } = this.db.run(
+      "INSERT INTO turns (story_id, scene_id, kind, note, created_at) VALUES (?, ?, ?, ?, ?)",
+      storyId,
+      sceneId,
+      kind,
+      note.trim(),
+      now(),
+    );
+    return this.getTurn(lastId)!;
+  }
+
+  getTurn(id: number): TurnRow | undefined {
+    return this.db.get<TurnRow>("SELECT * FROM turns WHERE id = ?", id);
+  }
+
+  lastTurn(storyId: number): TurnRow | undefined {
+    return this.db.get<TurnRow>(
+      "SELECT * FROM turns WHERE story_id = ? AND undone_at IS NULL ORDER BY id DESC LIMIT 1",
+      storyId,
+    );
+  }
+
+  addMessage(m: {
+    storyId: number;
+    sceneId: number;
+    turnId: number | null;
+    role: MessageRole;
+    kind?: EventKind | null;
+    text?: string;
+    data?: unknown;
+  }): MessageRow {
+    const { lastId } = this.db.run(
+      `INSERT INTO messages (story_id, scene_id, turn_id, role, kind, text, data, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      m.storyId,
+      m.sceneId,
+      m.turnId,
+      m.role,
+      m.kind ?? null,
+      m.text ?? "",
+      m.data === undefined ? null : JSON.stringify(m.data),
+      now(),
+    );
+    return this.getMessage(lastId)!;
+  }
+
+  getMessage(id: number): MessageRow | undefined {
+    return this.db.get<MessageRow>("SELECT * FROM messages WHERE id = ?", id);
+  }
+
+  /** The story as it stands: every message that has not been undone, oldest first. */
+  listMessages(storyId: number): MessageRow[] {
+    return this.db.all<MessageRow>(
+      "SELECT * FROM messages WHERE story_id = ? AND undone_at IS NULL ORDER BY id",
+      storyId,
+    );
+  }
+
+  turnMessages(turnId: number): MessageRow[] {
+    return this.db.all<MessageRow>("SELECT * FROM messages WHERE turn_id = ? AND undone_at IS NULL ORDER BY id", turnId);
+  }
+
+  /** Events that have happened since the last reply and belong to the next one. */
+  pendingEvents(storyId: number): MessageRow[] {
+    return this.db.all<MessageRow>(
+      "SELECT * FROM messages WHERE story_id = ? AND turn_id IS NULL AND undone_at IS NULL ORDER BY id",
+      storyId,
+    );
+  }
+
+  adoptPendingEvents(storyId: number, turnId: number): void {
+    this.db.run("UPDATE messages SET turn_id = ? WHERE story_id = ? AND turn_id IS NULL AND undone_at IS NULL", turnId, storyId);
+  }
+
+  setMessageText(id: number, text: string): void {
+    this.db.run("UPDATE messages SET text = ? WHERE id = ?", text, id);
+  }
+
+  markMessageUndone(id: number): void {
+    this.db.run("UPDATE messages SET undone_at = ? WHERE id = ?", now(), id);
+  }
+
+  deleteMessage(id: number): void {
+    this.db.run("DELETE FROM variants WHERE message_id = ?", id);
+    this.db.run("DELETE FROM messages WHERE id = ?", id);
+  }
+
+  markTurnUndone(id: number): void {
+    const t = now();
+    this.db.run("UPDATE turns SET undone_at = ? WHERE id = ?", t, id);
+    this.db.run("UPDATE messages SET undone_at = ? WHERE turn_id = ? AND undone_at IS NULL", t, id);
+  }
+
+  addVariant(v: {
+    messageId: number;
+    text?: string;
+    status: VariantStatus;
+    edited?: boolean;
+    connectionName?: string;
+    model?: string;
+    prompt?: unknown;
+  }): VariantRow {
+    const { lastId } = this.db.run(
+      `INSERT INTO variants (message_id, text, status, edited, connection_name, model, prompt, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      v.messageId,
+      v.text ?? "",
+      v.status,
+      v.edited ? 1 : 0,
+      v.connectionName ?? "",
+      v.model ?? "",
+      v.prompt === undefined ? null : JSON.stringify(v.prompt),
+      now(),
+    );
+    return this.getVariant(lastId)!;
+  }
+
+  getVariant(id: number): VariantRow | undefined {
+    return this.db.get<VariantRow>("SELECT * FROM variants WHERE id = ?", id);
+  }
+
+  listVariants(messageId: number): VariantRow[] {
+    return this.db.all<VariantRow>("SELECT * FROM variants WHERE message_id = ? ORDER BY id", messageId);
+  }
+
+  finishVariant(
+    id: number,
+    f: {
+      text: string;
+      status: VariantStatus;
+      stopReason?: string;
+      usage?: Usage | null;
+      timing?: Timing | null;
+      costUsd?: number | null;
+      failure?: Failure | null;
+    },
+  ): void {
+    this.db.run(
+      `UPDATE variants SET text = ?, status = ?, stop_reason = ?, usage = ?, timing = ?, cost_usd = ?, failure = ?
+       WHERE id = ?`,
+      f.text,
+      f.status,
+      f.stopReason ?? "",
+      f.usage ? JSON.stringify(f.usage) : null,
+      f.timing ? JSON.stringify(f.timing) : null,
+      f.costUsd ?? null,
+      f.failure ? JSON.stringify(f.failure) : null,
+      id,
+    );
+  }
+
+  /** Show this version of a narrator message. */
+  activateVariant(messageId: number, variantId: number): void {
+    const v = this.getVariant(variantId);
+    if (!v || v.message_id !== messageId) return;
+    this.db.run("UPDATE messages SET active_variant_id = ?, text = ? WHERE id = ?", variantId, v.text, messageId);
+  }
+
+  /** A reply that was still being written when the app stopped can never finish. */
+  failInterruptedVariants(failure: Failure): number {
+    const rows = this.db.all<{ id: number }>("SELECT id FROM variants WHERE status = 'writing'");
+    for (const r of rows) {
+      this.db.run("UPDATE variants SET status = 'failed', failure = ? WHERE id = ?", JSON.stringify(failure), r.id);
+    }
+    return rows.length;
+  }
+
+  totalCostUsd(): number {
+    return this.db.get<{ t: number | null }>("SELECT SUM(cost_usd) AS t FROM variants")?.t ?? 0;
+  }
+}
+

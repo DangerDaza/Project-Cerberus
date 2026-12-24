@@ -1,0 +1,63 @@
+// What every AI connection looks like to the rest of the app. The narrator,
+// and later the note-taker and the two heads, all talk through this.
+
+import type { Effort, Failure, Usage } from "../../shared/types.ts";
+
+/** One piece of a prompt. `cache` marks the end of a part that rarely changes. */
+export interface PromptPart {
+  label: string;
+  text: string;
+  cache?: boolean;
+}
+
+export interface PromptMessage {
+  role: "user" | "assistant";
+  parts: PromptPart[];
+}
+
+/** A prompt in a form no single AI service owns. Each connector translates it. */
+export interface Prompt {
+  system: PromptPart[];
+  messages: PromptMessage[];
+}
+
+export interface AiRequest {
+  prompt: Prompt;
+  model: string;
+  effort: Effort;
+  /** null lets the connector pick a sensible ceiling for its service. */
+  maxTokens: number | null;
+  signal: AbortSignal;
+}
+
+export type AiEvent = { type: "thinking" } | { type: "text"; text: string };
+
+export interface AiResult {
+  text: string;
+  /** The service's own word for why it stopped, kept for the details view. */
+  stopReason: string;
+  /** Set when the reply stopped for a reason the player should know about. */
+  problem: "cut_off" | "refusal" | null;
+  /** More about the problem from the service, if it gave any. */
+  problemDetail: string;
+  usage: Usage | null;
+  /** The model that actually answered, which can differ from the one asked for. */
+  model: string;
+}
+
+export interface Connector {
+  readonly name: string;
+  stream(req: AiRequest, onEvent: (e: AiEvent) => void): Promise<AiResult>;
+  listModels(): Promise<string[]>;
+}
+
+/** A failed AI call, already translated into plain words. */
+export class AiError extends Error {
+  readonly failure: Failure;
+
+  constructor(failure: Failure) {
+    super(failure.title);
+    this.name = "AiError";
+    this.failure = failure;
+  }
+}

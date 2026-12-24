@@ -1,0 +1,487 @@
+// The web address the screen talks to. Every route is thin: it checks what
+// came in, calls the part of the app that does the work, and sends back JSON.
+
+import { existsSync, readFileSync } from "node:fs";
+import { join, relative } from "node:path";
+import { serveStatic } from "@hono/node-server/serve-static";
+import { Hono, type Context } from "hono";
+import { streamSSE } from "hono/streaming";
+import type {
+  AppState,
+  ConnectionInput,
+  ConnectionKind,
+  ConnectionTestResult,
+  Effort,
+  NarratorJob,
+  PersonInput,
+  PlaceInput,
+  ReplyLength,
+  SceneInput,
+  StreamEvent,
+  World,
+  WorldInput,
+} from "../shared/types.ts";
+import { makeConnector, resolveModel } from "./ai/connect.ts";
+import { failures } from "./ai/failures.ts";
+import { AiError } from "./ai/types.ts";
+import { toConnectionInfo, type AppDb, type ConnectionRow } from "./db/appdb.ts";
+import { STARTER_WORLD } from "./db/starter.ts";
+import type { WorldDb } from "./db/worlddb.ts";
+import type { Worlds } from "./db/worlds.ts";
+import { Play, UserError } from "./play.ts";
+
+export interface AppDeps {
+  app: AppDb;
+  worlds: Worlds;
+  play: Play;
+  version: string;
+  /** Folder holding the built screen. Left out in tests. */
+  webDir?: string;
+  /** Host names this server answers to, besides localhost. */
+  allowedHosts?: string[];
+}
+
+// ---- reading what came in ---------------------------------------------------
+
+type Body = Record<string, unknown>;
+
+async function body(c: Context): Promise<Body> {
+  try {
+    const b: unknown = await c.req.json();
+    if (b && typeof b === "object" && !Array.isArray(b)) return b as Body;
+  } catch {
+    // fall through
+  }
+  throw new UserError("The request was not understood.");
+}
+
+function str(b: Body, key: string, max = 20_000): string {
+  const v = b[key];
+  if (v === undefined || v === null) return "";
+  if (typeof v !== "string") throw new UserError(`"${key}" should be text.`);
+  if (v.length > max) throw new UserError(`"${key}" is too long.`);
+  return v;
+}
+
+function int(b: Body, key: string, fallback?: number): number {
+  const v = b[key];
+  if (typeof v === "number" && Number.isFinite(v)) return Math.trunc(v);
+  if (fallback !== undefined && (v === undefined || v === null)) return fallback;
+  throw new UserError(`"${key}" should be a number.`);
+}
+
+function intList(b: Body, key: string): number[] {
+  const v = b[key];
+  if (v === undefined || v === null) return [];
+  if (!Array.isArray(v)) throw new UserError(`"${key}" should be a list.`);
+  return v.filter((x): x is number => typeof x === "number" && Number.isFinite(x)).map((x) => Math.trunc(x));
+}
+
+function oneOf<T extends string>(b: Body, key: string, allowed: readonly T[], fallback: T): T {
+  const v = b[key];
+  return typeof v === "string" && (allowed as readonly string[]).includes(v) ? (v as T) : fallback;
+}
+
+const KINDS: readonly ConnectionKind[] = ["anthropic", "openai", "standin"];
+const EFFORTS: readonly Effort[] = ["default", "low", "medium", "high", "xhigh", "max"];
+const LENGTHS: readonly ReplyLength[] = ["short", "medium", "long"];
+
+function connectionInput(b: Body): ConnectionInput {
+  const kind = oneOf(b, "kind", KINDS, "anthropic");
+  const name = str(b, "name", 80).trim();
+  if (!name) throw new UserError("Give the connection a name.");
+  const baseUrl = str(b, "baseUrl", 500).trim();
+  if (baseUrl && !/^https?:\/\//i.test(baseUrl)) {
+    throw new UserError("The address should start with http:// or https://.");
+  }
+  if (kind === "openai" && !baseUrl) throw new UserError("An OpenAI-style connection needs an address.");
+  return {
+    name,
+    kind,
+    baseUrl,
+    apiKey: str(b, "apiKey", 500),
+    defaultModel: str(b, "defaultModel", 200).trim(),
+    refusalFallback: b.refusalFallback === true,
+  };
+}
+
+function personInput(b: Body): PersonInput {
+  const name = str(b, "name", 80).trim();
+  if (!name) throw new UserError("A person needs a name.");
+  if (/[[\]\n]/.test(name)) throw new UserError("A name can't contain square brackets.");
+  return {
+    name,
+    role: oneOf(b, "role", ["player", "cast"] as const, "cast"),
+    summary: str(b, "summary", 300),
+    look: str(b, "look", 4000),
+    voice: str(b, "voice", 4000),
+    sampleLines: str(b, "sampleLines", 4000),
+    want: str(b, "want", 1000),
+    refuses: str(b, "refuses", 1000),
+    notes: str(b, "notes", 8000),
+    privateNotes: str(b, "privateNotes", 8000),
+  };
+}
+
+function placeInput(b: Body): PlaceInput {
+  const name = str(b, "name", 120).trim();
+  if (!name) throw new UserError("A place needs a name.");
+  return { name, description: str(b, "description", 4000) };
+}
+
+function sceneInput(b: Body): SceneInput {
+  return { place: str(b, "place", 200), storyTime: str(b, "storyTime", 40), weather: str(b, "weather", 120) };
+}
+
+function worldInput(b: Body): WorldInput {
+  const name = str(b, "name", 80).trim();
+  if (!name) throw new UserError("A world needs a name.");
+  return { name, premise: str(b, "premise", 8000), style: str(b, "style", 4000) };
+}
+
+// ---- the app ----------------------------------------------------------------
+
+export function createApp(deps: AppDeps): Hono {
+  const { app: appDb, worlds, play } = deps;
+  const hono = new Hono();
+  const hosts = new Set(["localhost", "127.0.0.1", "[::1]", ...(deps.allowedHosts ?? [])].map((h) => h.toLowerCase()));
+
+  // Only answer requests that were meant for this app. Without this, a web page
+  // open in the same browser could quietly talk to Cerberus behind your back.
+  hono.use("/api/*", async (c, next) => {
+    const host = (c.req.header("host") ?? "").toLowerCase().replace(/:\d+$/, "");
+    if (host && !hosts.has(host)) return c.json({ error: "This address is not allowed to use Cerberus." }, 403);
+    const origin = c.req.header("origin");
+    if (origin) {
+      let originHost = "";
+      try {
+        originHost = new URL(origin).hostname.toLowerCase();
+      } catch {
+        // leave empty
+      }
+      const bare = originHost.includes(":") ? `[${originHost}]` : originHost;
+      if (!hosts.has(originHost) && !hosts.has(bare)) {
+        return c.json({ error: "This page is not allowed to use Cerberus." }, 403);
+      }
+    }
+    await next();
+  });
+
+  hono.onError((err, c) => {
+    if (err instanceof UserError) return c.json({ error: err.message }, err.status as 400);
+    console.error(err);
+    return c.json({ error: `Something went wrong inside Cerberus: ${err.message}` }, 500);
+  });
+
+  const world = (c: Context): WorldDb => {
+    const w = worlds.get(c.req.param("world") ?? "");
+    if (!w) throw new UserError("That world doesn't exist.", 404);
+    return w;
+  };
+  const id = (c: Context, name: string): number => {
+    const n = Number(c.req.param(name));
+    if (!Number.isInteger(n) || n <= 0) throw new UserError("That address doesn't exist.", 404);
+    return n;
+  };
+
+  const state = (): AppState => ({
+    version: deps.version,
+    connections: appDb.listConnections().map(toConnectionInfo),
+    narrator: appDb.getNarrator(),
+    lastPlayed: appDb.getSetting<AppState["lastPlayed"]>("lastPlayed", null),
+    totalCostUsd: appDb.getSetting<number>("cost.total", 0),
+  });
+
+  hono.get("/api/state", (c) => c.json(state()));
+
+  // connections
+
+  hono.post("/api/connections", async (c) => {
+    const row = appDb.createConnection(connectionInput(await body(c)));
+    // The first connection becomes the narrator's, so a new player can start at once.
+    const job = appDb.getNarrator();
+    if (job.connectionId === null) appDb.setNarrator({ ...job, connectionId: row.id, model: "" });
+    return c.json(state());
+  });
+
+  hono.put("/api/connections/:id", async (c) => {
+    const row = appDb.updateConnection(id(c, "id"), connectionInput(await body(c)));
+    if (!row) throw new UserError("That connection doesn't exist.", 404);
+    return c.json(state());
+  });
+
+  hono.delete("/api/connections/:id", (c) => {
+    appDb.deleteConnection(id(c, "id"));
+    return c.json(state());
+  });
+
+  /** Try a connection, saved or not, by asking it for one word. */
+  hono.post("/api/connections/test", async (c) => {
+    const b = await body(c);
+    const input = connectionInput(b);
+    const existing = typeof b.id === "number" ? appDb.getConnection(b.id) : undefined;
+    const row: ConnectionRow = {
+      id: existing?.id ?? 0,
+      name: input.name,
+      kind: input.kind,
+      base_url: input.baseUrl,
+      api_key: input.apiKey?.trim() || existing?.api_key || "",
+      default_model: input.defaultModel,
+      refusal_fallback: input.refusalFallback ? 1 : 0,
+    };
+    const model = resolveModel(row, str(b, "model", 200));
+    const where = { name: row.name, address: row.base_url, model };
+    const started = Date.now();
+    let result: ConnectionTestResult;
+    try {
+      if (!model) throw new AiError(failures.notFound({ ...where, model: "(no model chosen)" }, "No model name was given."));
+      const connector = makeConnector(row);
+      const reply = await connector.stream(
+        {
+          prompt: {
+            system: [{ label: "Test", text: "This is a connection test from an app called Cerberus." }],
+            messages: [{ role: "user", parts: [{ label: "Test", text: "Reply with the single word: ready" }] }],
+          },
+          model,
+          effort: "default",
+          maxTokens: 2048,
+          signal: AbortSignal.timeout(60_000),
+        },
+        () => {},
+      );
+      const sample = reply.text.trim().slice(0, 200);
+      if (reply.problem === "refusal") throw new AiError(failures.refusal(where, reply.problemDetail));
+      if (!sample) throw new AiError(failures.empty(where, `Stop reason: ${reply.stopReason || "none given"}`));
+      result = { ok: true, model: reply.model || model, ms: Date.now() - started, sample, failure: null };
+    } catch (err) {
+      const failure =
+        err instanceof AiError ? err.failure : failures.unknown(where, err instanceof Error ? err.message : String(err));
+      result = { ok: false, model, ms: Date.now() - started, sample: "", failure };
+    }
+    return c.json(result);
+  });
+
+  hono.get("/api/connections/:id/models", async (c) => {
+    const row = appDb.getConnection(id(c, "id"));
+    if (!row) throw new UserError("That connection doesn't exist.", 404);
+    return c.json({ models: await makeConnector(row).listModels() });
+  });
+
+  hono.put("/api/narrator", async (c) => {
+    const b = await body(c);
+    const connectionId = b.connectionId === null ? null : int(b, "connectionId");
+    if (connectionId !== null && !appDb.getConnection(connectionId)) {
+      throw new UserError("That connection doesn't exist.", 404);
+    }
+    const job: NarratorJob = {
+      connectionId,
+      model: str(b, "model", 200).trim(),
+      effort: oneOf(b, "effort", EFFORTS, "medium"),
+      replyLength: oneOf(b, "replyLength", LENGTHS, "medium"),
+    };
+    appDb.setNarrator(job);
+    return c.json(state());
+  });
+
+  // worlds
+
+  const fullWorld = (w: WorldDb): World & { suggestedStory: unknown } => ({
+    id: w.id,
+    ...w.getWorldInput(),
+    people: w.listPeople(),
+    places: w.listPlaces(),
+    stories: w.listStories(),
+    suggestedStory: w.getMeta("suggested_story") ? (JSON.parse(w.getMeta("suggested_story")) as unknown) : null,
+  });
+
+  hono.get("/api/worlds", (c) => c.json({ worlds: worlds.summaries() }));
+
+  hono.post("/api/worlds", async (c) => {
+    const b = await body(c);
+    const w = b.starter === true ? worlds.create(STARTER_WORLD, { starter: true }) : worlds.create(worldInput(b));
+    return c.json(fullWorld(w));
+  });
+
+  hono.get("/api/worlds/:world", (c) => c.json(fullWorld(world(c))));
+
+  hono.put("/api/worlds/:world", async (c) => {
+    const w = world(c);
+    w.setWorldInput(worldInput(await body(c)));
+    return c.json(fullWorld(w));
+  });
+
+  hono.post("/api/worlds/:world/people", async (c) => {
+    const w = world(c);
+    const person = w.createPerson(personInput(await body(c)));
+    return c.json({ person, world: fullWorld(w) });
+  });
+
+  hono.put("/api/worlds/:world/people/:id", async (c) => {
+    const w = world(c);
+    if (!w.updatePerson(id(c, "id"), personInput(await body(c)))) throw new UserError("That person doesn't exist.", 404);
+    return c.json(fullWorld(w));
+  });
+
+  hono.post("/api/worlds/:world/places", async (c) => {
+    const w = world(c);
+    w.createPlace(placeInput(await body(c)));
+    return c.json(fullWorld(w));
+  });
+
+  hono.put("/api/worlds/:world/places/:id", async (c) => {
+    const w = world(c);
+    if (!w.updatePlace(id(c, "id"), placeInput(await body(c)))) throw new UserError("That place doesn't exist.", 404);
+    return c.json(fullWorld(w));
+  });
+
+  // stories
+
+  hono.post("/api/worlds/:world/stories", async (c) => {
+    const w = world(c);
+    const b = await body(c);
+    const sceneBody = b.scene && typeof b.scene === "object" ? (b.scene as Body) : {};
+    const storyId = play.createStory(w, {
+      title: str(b, "title", 200),
+      playerId: int(b, "playerId"),
+      scene: sceneInput(sceneBody),
+      castIds: intList(b, "castIds"),
+      opening: str(b, "opening", 8000),
+    });
+    return c.json({ storyId });
+  });
+
+  const base = "/api/worlds/:world/stories/:story";
+
+  hono.get(base, (c) => c.json(play.getState(world(c), id(c, "story"))));
+
+  hono.get(`${base}/stream`, (c) => {
+    const w = world(c);
+    const storyId = id(c, "story");
+    return streamSSE(c, async (stream) => {
+      const queue: StreamEvent[] = [];
+      let wake: (() => void) | null = null;
+      let closed = false;
+      const unsubscribe = play.subscribe(w, storyId, (e) => {
+        queue.push(e);
+        wake?.();
+      });
+      stream.onAbort(() => {
+        closed = true;
+        unsubscribe();
+        wake?.();
+      });
+      try {
+        while (!closed) {
+          while (queue.length > 0 && !closed) {
+            await stream.writeSSE({ data: JSON.stringify(queue.shift()) });
+          }
+          if (closed) break;
+          let timer: NodeJS.Timeout | undefined;
+          const timedOut = await new Promise<boolean>((resolve) => {
+            wake = () => resolve(false);
+            timer = setTimeout(() => resolve(true), 20_000);
+          });
+          clearTimeout(timer);
+          wake = null;
+          // A quiet line now and then stops anything in between from closing the stream.
+          if (timedOut && !closed) await stream.writeSSE({ event: "ping", data: "" });
+        }
+      } finally {
+        unsubscribe();
+      }
+    });
+  });
+
+  hono.post(`${base}/send`, async (c) => {
+    const w = world(c);
+    const b = await body(c);
+    play.send(w, id(c, "story"), { text: str(b, "text", 20_000), note: str(b, "note", 4000) });
+    return c.json(play.getState(w, id(c, "story")));
+  });
+
+  hono.post(`${base}/continue`, async (c) => {
+    const w = world(c);
+    const b = await body(c);
+    play.continueStory(w, id(c, "story"), { note: str(b, "note", 4000) });
+    return c.json(play.getState(w, id(c, "story")));
+  });
+
+  hono.post(`${base}/regenerate`, (c) => {
+    const w = world(c);
+    play.regenerate(w, id(c, "story"));
+    return c.json(play.getState(w, id(c, "story")));
+  });
+
+  hono.post(`${base}/stop`, (c) => {
+    play.stop(world(c), id(c, "story"));
+    return c.json({ ok: true });
+  });
+
+  hono.post(`${base}/undo`, (c) => {
+    const w = world(c);
+    const restored = play.undo(w, id(c, "story"));
+    return c.json({ restored, state: play.getState(w, id(c, "story")) });
+  });
+
+  hono.put(`${base}/messages/:message`, async (c) => {
+    const w = world(c);
+    const b = await body(c);
+    play.editMessage(w, id(c, "story"), id(c, "message"), str(b, "text", 40_000));
+    return c.json(play.getState(w, id(c, "story")));
+  });
+
+  hono.post(`${base}/messages/:message/version`, async (c) => {
+    const w = world(c);
+    const b = await body(c);
+    play.chooseVariant(w, id(c, "story"), id(c, "message"), int(b, "index"));
+    return c.json(play.getState(w, id(c, "story")));
+  });
+
+  hono.get(`${base}/messages/:message/versions/:version/prompt`, (c) =>
+    c.json(play.promptView(world(c), id(c, "story"), id(c, "message"), id(c, "version"))),
+  );
+
+  hono.put(`${base}/scene`, async (c) => {
+    const w = world(c);
+    play.updateScene(w, id(c, "story"), sceneInput(await body(c)));
+    return c.json(play.getState(w, id(c, "story")));
+  });
+
+  hono.post(`${base}/scene/cast`, async (c) => {
+    const w = world(c);
+    const b = await body(c);
+    play.setCast(w, id(c, "story"), { personId: int(b, "personId"), present: b.present !== false, state: str(b, "state", 200) });
+    return c.json(play.getState(w, id(c, "story")));
+  });
+
+  hono.post(`${base}/scene/end`, async (c) => {
+    const w = world(c);
+    const b = await body(c);
+    play.endScene(w, id(c, "story"), { scene: sceneInput(b), castIds: intList(b, "castIds") });
+    return c.json(play.getState(w, id(c, "story")));
+  });
+
+  hono.post(`${base}/dice`, async (c) => {
+    const w = world(c);
+    const b = await body(c);
+    play.rollDice(w, id(c, "story"), { label: str(b, "label", 200), sides: int(b, "sides", 20), bonus: int(b, "bonus", 0) });
+    return c.json(play.getState(w, id(c, "story")));
+  });
+
+  hono.all("/api/*", (c) => c.json({ error: "That address doesn't exist." }, 404));
+
+  // the screen itself
+
+  if (deps.webDir && existsSync(join(deps.webDir, "index.html"))) {
+    const webDir = deps.webDir;
+    hono.use("/*", serveStatic({ root: relative(process.cwd(), webDir) || "." }));
+    // Any other address is a page inside the app, which the screen works out itself.
+    hono.get("/*", (c) => c.html(readFileSync(join(webDir, "index.html"), "utf8")));
+  } else {
+    hono.get("/", (c) =>
+      c.text("Cerberus is running, but its screen has not been built yet. Run: npm run build"),
+    );
+  }
+
+  return hono;
+}
