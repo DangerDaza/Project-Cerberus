@@ -35,6 +35,8 @@ import { ACCOUNT_RULES_LABEL, NOTE_RULES_LABEL } from "../memory/notetaker.ts";
 import { KEEPER_RULES_LABEL } from "../rules/keeper.ts";
 import { HAND_RULES_LABEL } from "../rules/knife.ts";
 import { GRAPEVINE_RULES_LABEL } from "../rules/rumours.ts";
+import { BLANK_RULES_LABEL, CHAOS_RULES_LABEL, EVIL_RULES_LABEL } from "../rules/heads.ts";
+import { BEATS as BEAT_KINDS } from "../../shared/rules.ts";
 import { questKindFromWords } from "../rules/quests.ts";
 import { flatten, words } from "../memory/words.ts";
 import { failures } from "./failures.ts";
@@ -103,7 +105,13 @@ export function standinReply(req: AiRequest, salt = 0): string {
   const where = place ? place.charAt(0).toUpperCase() + place.slice(1) : "The room";
   const parts = ["(Stand-in narrator: scripted text, no AI.)", `${where} ${beat}`];
   if (speaker) parts.push(`[${speaker}] "${line}"`);
-  parts.push("Nothing else happens, because nobody is here to imagine it.");
+  // What a head chose to happen is brought in word for word, unless the
+  // player's line says "Nothing may happen now.", which is how a script gets
+  // a narrator that leaves it out.
+  const last = (req.prompt.messages.at(-1)?.parts ?? []).map((p) => p.text).join("\n");
+  const happens = /<happens>\nThis happens in this reply: (.+)\n/.exec(last)?.[1]?.trim();
+  if (happens && !last.includes("Nothing may happen now.")) parts.push(happens);
+  else parts.push("Nothing else happens, because nobody is here to imagine it.");
   return parts.join("\n\n");
 }
 
@@ -311,8 +319,18 @@ export function standinNotes(req: AiRequest): string {
       quote,
     });
   }
+  // How tense it was: 2, unless the player's message says "The tension is 7."
+  // The beat is "quiet" unless it says "The beat is threat."
+  const told = /<narrator>\n([\s\S]*?)\n<\/narrator>/.exec(text)?.[1] ?? "";
+  const scoreSaid = /\bThe tension is (\d+)\./.exec(text)?.[1];
+  const beatSaid = /\bThe beat is ([a-z]+)\./.exec(text)?.[1] ?? "";
+  const proof = sentencesOf(told)[0] ?? sentencesOf(playerLines(text).join(" "))[0] ?? "";
+  const tension = { score: scoreSaid ? Number(scoreSaid) : 2, beat: (BEAT_KINDS as readonly string[]).includes(beatSaid) ? beatSaid : "quiet", quote: proof };
+  // Whether the narrator brought in what it was asked to: only if its words are there.
+  const askedFor = section("What the storyteller was asked to bring in").trim();
+  const brought = askedFor ? { shown: flatten(told).includes(flatten(askedFor)), quote: askedFor.split(/\s+/).slice(0, 12).join(" ") } : undefined;
   // Wrapped the way a chatty model might, to keep the reader honest.
-  return `Here are the notes.\n\n\`\`\`json\n${JSON.stringify({ notes, ended, settled, learned, over: conditionsOver, body: bodies, moved, said, found: foundThings, doubt: doubts, heard }, null, 1)}\n\`\`\``;
+  return `Here are the notes.\n\n\`\`\`json\n${JSON.stringify({ tension, brought, notes, ended, settled, learned, over: conditionsOver, body: bodies, moved, said, found: foundThings, doubt: doubts, heard }, null, 1)}\n\`\`\``;
 }
 
 /**
@@ -337,6 +355,39 @@ export function standinHand(req: AiRequest): string {
     matter: proof ? "" : `what came of this: ${about}`,
     answer: proof ? "" : "The stand-in has them say they know nothing about it.",
   });
+}
+
+const HEAD_KINDS: [RegExp, string][] = [
+  [/\bowes?\b|\bdebt|\bunpaid|\brent\b/i, "demand"],
+  [/\barriv|\bvisitor|\bstranger|\bcomes back|\breturns?\b/i, "arrival"],
+  [/\bletter|\bnews\b|\bword from|\bmessage/i, "news"],
+  [/\bthreat|\benemy|\bgrudge|\bhates?\b|\bswore\b/i, "threat"],
+  [/\bfound\b|\bfinds?\b|\bhidden\b|\bturns up/i, "find"],
+  [/\bfair\b|\bwins?\b|\bcoins?\b|\bgift|\bprize/i, "windfall"],
+  [/\bstorm|\bfire\b|\bbreaks?\b|\baccident|\bflood|\bcollapses?\b/i, "accident"],
+  [/\bsecret|\blied\b/i, "secret"],
+  [/\bill\b|\bsick\b|\bfever/i, "illness"],
+];
+
+/**
+ * A scripted head. It has no ideas: for each piece it was handed it says the
+ * piece itself comes to a head now, and names the kind by the piece's words.
+ * A piece that says "(never fits)" is given no place. With a blank page it
+ * says the same thing every time, which is the point the test makes.
+ */
+export function standinHead(req: AiRequest): string {
+  if (req.prompt.system[0]?.label === BLANK_RULES_LABEL) {
+    return JSON.stringify({ ideas: [{ idea: "(Stand-in head with a blank page) A stranger arrives with bad news.", kind: "arrival", likely: 3 }] });
+  }
+  const text = req.prompt.messages[0]?.parts.map((p) => p.text).join("\n") ?? "";
+  const pieces = /# The pieces\n([\s\S]*?)(?:\n\n# |$)/.exec(text)?.[1] ?? "";
+  const ideas = [...pieces.matchAll(/^\[(\d+)\] (.+)$/gm)].map((m) => {
+    const piece = m[2] ?? "";
+    if (piece.includes("(never fits)")) return { piece: Number(m[1]), idea: "", kind: "other", likely: 0 };
+    const kind = HEAD_KINDS.find(([re]) => re.test(piece))?.[1] ?? "other";
+    return { piece: Number(m[1]), idea: `(Stand-in head) ${piece.replace(/[.!?]+$/, "")}. It comes to a head now.`, kind, likely: 3 };
+  });
+  return `My ideas.\n${JSON.stringify({ ideas })}`;
 }
 
 /** The scripted grapevine. It has no ear for talk: it tacks one fixed ending onto the telling it was given. */
@@ -415,9 +466,12 @@ export class StandinConnector implements Connector {
 
       // Standing in for the note-taker, not the narrator.
       const job = req.prompt.system[0]?.label;
-      if (job === NOTE_RULES_LABEL || job === ACCOUNT_RULES_LABEL || job === KEEPER_RULES_LABEL || job === HAND_RULES_LABEL || job === GRAPEVINE_RULES_LABEL) {
+      const isHead = job === EVIL_RULES_LABEL || job === CHAOS_RULES_LABEL || job === BLANK_RULES_LABEL;
+      if (isHead || job === NOTE_RULES_LABEL || job === ACCOUNT_RULES_LABEL || job === KEEPER_RULES_LABEL || job === HAND_RULES_LABEL || job === GRAPEVINE_RULES_LABEL) {
         const answer =
-          job === ACCOUNT_RULES_LABEL
+          isHead
+            ? standinHead(req)
+            : job === ACCOUNT_RULES_LABEL
             ? standinAccount(req)
             : job === GRAPEVINE_RULES_LABEL
               ? standinBend(req)

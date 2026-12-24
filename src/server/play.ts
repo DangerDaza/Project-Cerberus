@@ -38,6 +38,8 @@ import { conditionLines, listConditions } from "./rules/conditions.ts";
 import { listArcs, movePhase, phaseLines, removeArc, setArc, takeBackMove, toArc } from "./rules/phases.ts";
 import { coverBackIn, coverLines, coverOut, hereLines, listCovers, recordOffers, removeCover, setCovers, strainFrom, toCover, touches, unplant } from "./rules/covers.ts";
 import { untakeSteps } from "./rules/knife.ts";
+import { addBlade, addCard, answerEarned, fixTension, happensFor, headsNow, listBlades, listCards, recordGiven, removeBlade, removeCard, setVerdict, updateBlade, updateCard } from "./rules/heads.ts";
+import type { HeadVerdict, MaterialView } from "../shared/rules.ts";
 import { addRumour, heardLines, listRumours, recordHeardOffers, removeRumour, unpass, updateRumour, type HeardOffer } from "./rules/rumours.ts";
 import { heardBy, insightLines, readPerson } from "./rules/insight.ts";
 import { addQuest, answerOffer, changeQuest, closeQuest, dropQuest, listQuests, questsNow, reopenQuest, waitingProof } from "./rules/quests.ts";
@@ -233,6 +235,7 @@ export class Play {
       arcs: listArcs(world, world.rules.open).map(toArc),
       covers: listCovers(world.rules.open, { includeOut: true }).map(toCover),
       quests: questsNow(world, storyId),
+      heads: headsNow(world, storyId, this.app.getTuning(), { evil: this.app.getHead("evil").enabled, chaos: this.app.getHead("chaos").enabled }, this.notes.headThinking(world, storyId)),
     };
   }
 
@@ -310,7 +313,7 @@ export class Play {
       /** Build it as the screen may see it: nothing sealed decides anything. */
       forScreen?: boolean;
     },
-  ): { prompt: Prompt; saved: SavedPrompt; offered: number[]; heardOffered: HeardOffer[] } {
+  ): { prompt: Prompt; saved: SavedPrompt; offered: number[]; heardOffered: HeardOffer[]; happensId: number | null } {
     const story = this.requireStory(world, storyId);
     const scenes = world.listScenes(storyId);
     const scene = scenes.at(-1)!;
@@ -418,6 +421,9 @@ export class Play {
     });
     // What the player's character has judged about those who are here.
     const insight = insightLines(world, storyId, presentIds);
+    // One thing a head has chosen to happen now. Nothing sealed is in it.
+    const replyTurnId = world.getMessage(opts.beforeMessageId)?.turn_id ?? null;
+    const happens = replyTurnId === null ? null : happensFor(world, storyId, replyTurnId, this.app.getTuning());
 
     const prompt = buildPrompt({
       world: world.getWorldInput(),
@@ -441,6 +447,7 @@ export class Play {
       heard,
       insight,
       conditions,
+      happens: happens?.text ?? "",
     });
     const lastTurnParts = prompt.messages.at(-1)?.parts ?? [];
     const saved: SavedPrompt = {
@@ -450,7 +457,7 @@ export class Play {
         .filter((p) => FOR_THIS_REPLY.includes(p.label))
         .flatMap((p) => (p.shown === undefined ? [p] : p.shown === "" ? [] : [{ label: p.label, text: p.shown }])),
     };
-    return { prompt, saved, offered: opts.forScreen ? [] : here.offered, heardOffered: opts.forScreen ? [] : heard.offered };
+    return { prompt, saved, offered: opts.forScreen ? [] : here.offered, heardOffered: opts.forScreen ? [] : heard.offered, happensId: opts.forScreen ? null : (happens?.eventId ?? null) };
   }
 
   // ---- writing a reply -------------------------------------------------------
@@ -461,7 +468,7 @@ export class Play {
     const job = this.app.getNarrator();
     const row = job.connectionId === null ? undefined : this.app.getConnection(job.connectionId);
     const action = turn.kind === "send" && this.turnHasPlayerText(world, turn.id) ? "send" : turn.kind === "opening" ? "opening" : "continue";
-    const { prompt, saved, offered, heardOffered } = this.buildFor(world, storyId, {
+    const { prompt, saved, offered, heardOffered, happensId } = this.buildFor(world, storyId, {
       beforeMessageId: message.id,
       action,
       note: turn.note,
@@ -470,6 +477,8 @@ export class Play {
     // Counted per turn, so "Another version" of the same reply does not use one up.
     recordOffers(world.rules.all, turn.id, offered);
     recordHeardOffers(world.rules.all, turn.id, heardOffered);
+    // What a head had the narrator bring in is written down too, so its reader can check that it was.
+    if (happensId !== null) recordGiven(world.rules.open, storyId, turn.id, happensId);
     const model = row ? resolveModel(row, job.model) : "";
     const variant = world.addVariant({
       messageId: message.id,
@@ -987,6 +996,53 @@ export class Play {
   answerQuest(world: WorldDb, storyId: number, offerId: number, yes: boolean): void {
     this.requireStory(world, storyId);
     answerOffer(world, storyId, offerId, yes);
+  }
+
+  // ---- the two heads ---------------------------------------------------------------
+
+  material(world: WorldDb): MaterialView {
+    return { knives: listBlades(world.rules.open), cards: listCards(world.rules.open) };
+  }
+
+  addBlade(world: WorldDb, input: { personId: unknown; text: unknown }): void {
+    addBlade(world, input);
+  }
+
+  changeBlade(world: WorldDb, id: number, input: { text: unknown }): void {
+    if (!updateBlade(world, id, input)) throw new UserError("That isn't on record.", 404);
+  }
+
+  removeBlade(world: WorldDb, id: number): void {
+    if (!removeBlade(world.rules.open, id)) throw new UserError("That isn't on record.", 404);
+  }
+
+  addCard(world: WorldDb, input: { luck: unknown; text: unknown }): void {
+    addCard(world, input);
+  }
+
+  changeCard(world: WorldDb, id: number, input: { luck: unknown; text: unknown }): void {
+    if (!updateCard(world, id, input)) throw new UserError("That isn't on record.", 404);
+  }
+
+  removeCard(world: WorldDb, id: number): void {
+    if (!removeCard(world.rules.open, id)) throw new UserError("That isn't on record.", 404);
+  }
+
+  /** Set a reply's tension by hand, or with null give it back to its reader. */
+  fixTension(world: WorldDb, storyId: number, turnId: number, score: number | null): void {
+    this.requireStory(world, storyId);
+    fixTension(world, storyId, turnId, score);
+  }
+
+  /** Good, Stale or Too much, or null to take it back. */
+  judgeHead(world: WorldDb, storyId: number, eventId: number, verdict: string | null): void {
+    this.requireStory(world, storyId);
+    setVerdict(world, storyId, eventId, verdict as HeadVerdict | null);
+  }
+
+  answerEarned(world: WorldDb, storyId: number, earnedId: number, yes: boolean): void {
+    this.requireStory(world, storyId);
+    answerEarned(world, storyId, earnedId, yes);
   }
 
   rollDice(world: WorldDb, storyId: number, input: { label: string; sides: number; bonus: number }): DiceRoll {

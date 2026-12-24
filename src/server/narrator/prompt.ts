@@ -65,6 +65,8 @@ export interface PromptInput {
   insight?: { text: string; shown: string };
   /** What the people present must and cannot do for now, already decided by the app. */
   conditions?: { text: string; shown: string };
+  /** One thing a head has chosen to happen in this reply, with the true thing it rests on. */
+  happens?: string;
 }
 
 /** One line from memory, as the narrator is told it. */
@@ -88,7 +90,7 @@ export interface MemoryLine {
 }
 
 /** Parts that are written for one reply and never saved into the story. */
-export const FOR_THIS_REPLY = ["Continue", "From memory", "Right now", "What they say", "What is here", "What is going round", "Insight", "Conditions", "For this reply only"];
+export const FOR_THIS_REPLY = ["Continue", "From memory", "Right now", "What they say", "What is here", "What is going round", "Insight", "Conditions", "What happens", "For this reply only"];
 
 const LENGTHS: Record<ReplyLength, string> = {
   short: "Keep this reply short: one or two brief paragraphs, under about 90 words.",
@@ -360,6 +362,8 @@ export function buildPrompt(input: PromptInput): Prompt {
     if (conditions.shown !== conditions.text) part.shown = conditions.shown;
     push("user", part);
   }
+  // Last before the director, so it is the freshest thing the narrator has read.
+  if (input.happens?.trim()) push("user", { label: "What happens", text: input.happens.trim() });
   push("user", directorPart(input));
 
   return { system, messages };

@@ -7,6 +7,7 @@ import type {
   ConnectionTestResult,
   FactInput,
   MemoryView,
+  HeadJob,
   NarratorJob,
   NoteTakerJob,
   NewStoryInput,
@@ -21,7 +22,26 @@ import type {
   WorldInput,
   WorldSummary,
 } from "../shared/types.ts";
-import type { Arc, Condition, ConditionInput, Cover, CoverInput, HeardLine, InsightRead, LiarSkill, PhaseCard, QuestEnd, QuestKind, Rumour, RumourInput } from "../shared/rules.ts";
+import type {
+  Arc,
+  Condition,
+  ConditionInput,
+  Cover,
+  CoverInput,
+  HeadName,
+  HeadVerdict,
+  HeadsTuning,
+  HeardLine,
+  InsightRead,
+  LiarSkill,
+  Luck,
+  MaterialView,
+  PhaseCard,
+  QuestEnd,
+  QuestKind,
+  Rumour,
+  RumourInput,
+} from "../shared/rules.ts";
 
 /** A request that failed, with a sentence a person can read. */
 export class ApiError extends Error {
@@ -75,6 +95,9 @@ export const api = {
   models: (id: number) => call<{ models: string[] }>("GET", `/api/connections/${id}/models`),
   setNarrator: (job: NarratorJob) => call<AppState>("PUT", "/api/narrator", job),
   setNoteTaker: (job: NoteTakerJob) => call<AppState>("PUT", "/api/note-taker", job),
+  setHead: (head: HeadName, job: HeadJob) => call<AppState>("PUT", `/api/heads/${head}`, job),
+  /** Only what is sent changes. */
+  setTuning: (change: Partial<HeadsTuning>) => call<AppState>("PUT", "/api/heads", change),
 
   worlds: () => call<{ worlds: WorldSummary[] }>("GET", "/api/worlds"),
   world: (id: string) => call<WorldDetail>("GET", worldPath(id)),
@@ -185,6 +208,23 @@ export const api = {
   /** Yes or no to "the story shows this finished". */
   answerQuest: (worldId: string, storyId: number, offerId: number, yes: boolean) =>
     call<PlayState>("POST", `${storyPath(worldId, storyId)}/quests/offers/${offerId}`, { yes }),
+
+  material: (worldId: string) => call<MaterialView>("GET", `${worldPath(worldId)}/material`),
+  addKnife: (worldId: string, personId: number, text: string) => call<MaterialView>("POST", `${worldPath(worldId)}/knives`, { personId, text }),
+  changeKnife: (worldId: string, knifeId: number, text: string) => call<MaterialView>("PUT", `${worldPath(worldId)}/knives/${knifeId}`, { text }),
+  removeKnife: (worldId: string, knifeId: number) => call<MaterialView>("DELETE", `${worldPath(worldId)}/knives/${knifeId}`),
+  addCard: (worldId: string, luck: Luck, text: string) => call<MaterialView>("POST", `${worldPath(worldId)}/cards`, { luck, text }),
+  changeCard: (worldId: string, cardId: number, luck: Luck, text: string) => call<MaterialView>("PUT", `${worldPath(worldId)}/cards/${cardId}`, { luck, text }),
+  removeCard: (worldId: string, cardId: number) => call<MaterialView>("DELETE", `${worldPath(worldId)}/cards/${cardId}`),
+
+  /** Set a reply's tension by hand. Null gives it back to its reader. */
+  fixTension: (worldId: string, storyId: number, turnId: number, score: number | null) =>
+    call<PlayState>("PUT", `${storyPath(worldId, storyId)}/tension/${turnId}`, { score }),
+  /** Good, Stale or Too much. Null takes it back. */
+  judgeHead: (worldId: string, storyId: number, eventId: number, verdict: HeadVerdict | null) =>
+    call<PlayState>("POST", `${storyPath(worldId, storyId)}/heads/events/${eventId}/verdict`, { verdict }),
+  answerEarned: (worldId: string, storyId: number, earnedId: number, yes: boolean) =>
+    call<PlayState>("POST", `${storyPath(worldId, storyId)}/heads/earned/${earnedId}`, { yes }),
 
   heard: (worldId: string, storyId: number) => call<{ heard: HeardLine[] }>("GET", `${storyPath(worldId, storyId)}/heard`),
   insight: (worldId: string, storyId: number, factId: number) =>

@@ -19,19 +19,23 @@ import { parseJson, type MessageRow, type TurnRow, type WorldDb } from "../db/wo
 import {
   buildAccountPrompt,
   buildNotesPrompt,
+  checkBrought,
   checkNotes,
+  checkTension,
   parseNotes,
+  renderPassage,
   type NotesInput,
   type PassagePiece,
 } from "./notetaker.ts";
 import { recallForNotes } from "./recall.ts";
-import { STARTER_CONDITIONS } from "../../shared/rules.ts";
+import { STARTER_CONDITIONS, type HeadName, type Luck } from "../../shared/rules.ts";
+import { askedOf, buildHeadPrompt, drawIdea, drawMaterial, momentOf, readIdeas, recordEvent, recordResult, recordTension, refreshEarned, whoActs, type HeadAsk } from "../rules/heads.ts";
 import { endCondition, giveCondition, listConditions } from "../rules/conditions.ts";
 import { buildKeeperPrompt, keeperHasWork, readKeeper, type KeeperInput } from "../rules/keeper.ts";
 import { listArcs, movePhase, triggersOf } from "../rules/phases.ts";
 import { coverOut, coversToCheck, listCovers, offeredCovers, recordDoubt, recordFound, recordTelling, strainFrom } from "../rules/covers.ts";
 import { anyRumours, buildBendPrompt, offeredRumours, passOn, recordHeard } from "../rules/rumours.ts";
-import { offerEnd, openQuests } from "../rules/quests.ts";
+import { nameWords, offerEnd, openQuests } from "../rules/quests.ts";
 import { buildHandPrompt, dueStep, knifeArcIds, listKnives, moveMasks, readHand, takeStep, type HandInput, type KnifeState, type KnifeStep } from "../rules/knife.ts";
 
 interface Job {
@@ -41,6 +45,8 @@ interface Job {
 }
 
 const MAX_ACCOUNT_CHARS = 4000;
+/** How much of the story a head is shown: the newest exchange and the one before it, up to this many letters. */
+const MAX_HEAD_PASSAGE = 8000;
 
 function pieceOf(m: MessageRow, opening: string): PassagePiece | null {
   const text = m.text.trim();
@@ -70,8 +76,23 @@ export class Notes {
   private readonly notify: (world: WorldDb, storyId: number) => void;
   private readonly queues = new Map<string, Promise<void>>();
   private readonly aborts = new Set<AbortController>();
+  /** The stories in which a head is thinking right now. */
+  private readonly thinking = new Set<string>();
   /** The dice that decide how talk moves between people: a whole number from 0 up to, not including, n. Tests put loaded ones in. */
   dice: (n: number) => number = (n) => randomInt(0, n);
+  /**
+   * The dice the two heads use, kept apart from the dice for talk so that a
+   * test can load one set without the other. CERBERUS_HEAD_DICE=low makes
+   * every throw come up lowest, which is how the browser tests get the same
+   * story every time.
+   */
+  headDice: (n: number) => number = process.env.CERBERUS_HEAD_DICE === "low" ? () => 0 : (n) => randomInt(0, n);
+  /**
+   * Set by a test that measures something else, such as memory: the heads
+   * then do nothing in this process, whatever the app's own setting says, and
+   * that setting is left as it is.
+   */
+  headsAsleep = false;
 
   constructor(app: AppDb, notify: (world: WorldDb, storyId: number) => void) {
     this.app = app;
@@ -110,6 +131,11 @@ export class Notes {
 
   isBusy(world: WorldDb, storyId: number): boolean {
     return this.queues.has(`${world.id}:${storyId}`);
+  }
+
+  /** Whether a head is thinking about this story right now. */
+  headThinking(world: WorldDb, storyId: number): boolean {
+    return this.thinking.has(`${world.id}:${storyId}`);
   }
 
   stopAll(): void {
@@ -212,6 +238,8 @@ export class Notes {
         .map((c) => ({ id: c.id, personId: c.personId, name: c.name, target: c.target, endsWhen: c.endsWhen })),
       triggers: triggersOf(listArcs(world, world.rules.open, { ignoreRuns: earlierRuns }), presentIds),
       quests,
+      // What a head had the narrator bring into this reply, so its reader can say whether it was.
+      asked: askedOf(world.rules.open, storyId, turn.id)?.idea ?? "",
     };
   }
 
@@ -293,6 +321,93 @@ export class Notes {
       // Only when something the screen can see was written down. A reading
       // that touched nothing but sealed things leaves no trace, not even this.
       this.notify(world, storyId);
+    }
+    // The heads go last: they count on the score this reading gave the reply.
+    if (taken) await this.runHeads(world, storyId, runId, taken.turn);
+  }
+
+  // ---- the two heads ---------------------------------------------------------------
+
+  /** Which AI thinks for a head: its own choice, or whatever the narrator uses. Null when it is switched off. */
+  private headJob(head: HeadName): Job | null {
+    const own = this.app.getHead(head);
+    if (!own.enabled) return null;
+    const narrator = this.app.getNarrator();
+    const connectionId = own.connectionId ?? narrator.connectionId;
+    if (connectionId === null) return null;
+    const row = this.app.getConnection(connectionId);
+    if (!row) return null;
+    const sameAsNarrator = connectionId === narrator.connectionId;
+    return { row, model: resolveModel(row, own.model.trim() || (sameAsNarrator ? narrator.model : "")), effort: own.effort };
+  }
+
+  /**
+   * Asks a head's AI one question outside any story and gives back what it
+   * wrote. Only the heads test does this: in a story a head is asked by
+   * `runHeads`. Null when that head is switched off or has no AI.
+   */
+  async askHead(head: HeadName, prompt: Prompt): Promise<string | null> {
+    const job = this.headJob(head);
+    if (!job) return null;
+    const answer = await this.ask(job, prompt, 3000);
+    const costUsd = estimateCostUsd(answer.model, answer.usage);
+    if (costUsd) this.app.addCost(costUsd);
+    return answer.text;
+  }
+
+  /** The newest exchange and the one before it, as a head is shown them. */
+  private headPassage(world: WorldDb, storyId: number, turn: TurnRow): string {
+    const story = world.getStory(storyId);
+    if (!story) return "";
+    const turns = world.listTurns(storyId).filter((t) => t.id <= turn.id).slice(-2);
+    const pieces = turns.flatMap((t) => world.turnMessages(t.id)).map((m) => pieceOf(m, story.opening)).filter((p): p is PassagePiece => p !== null);
+    const text = renderPassage(pieces, world.getPerson(story.player_id)?.name ?? "The player");
+    return text.length > MAX_HEAD_PASSAGE ? text.slice(-MAX_HEAD_PASSAGE) : text;
+  }
+
+  /**
+   * Let a head look for something to do, if one may. Code decides whether one
+   * may and what it is handed; the AI only says how each piece could come in;
+   * code throws out what does not hold and dice pick. A failure here costs the
+   * story nothing: the head simply did not act.
+   */
+  private async runHeads(world: WorldDb, storyId: number, runId: number, turn: TurnRow): Promise<void> {
+    const key = `${world.id}:${storyId}`;
+    // The screen is told only when there is something new for it to show.
+    let changed = false;
+    try {
+      const tuning = this.app.getTuning();
+      if (!tuning.on || this.headsAsleep) return;
+      const jobs = { evil: this.headJob("evil"), chaos: this.headJob("chaos") };
+      if (!jobs.evil && !jobs.chaos) return;
+      changed = refreshEarned(world, storyId);
+      const { head, rolled } = whoActs(world, storyId, turn.id, tuning, { evil: jobs.evil !== null, chaos: jobs.chaos !== null }, this.headDice);
+      changed ||= rolled;
+      const job = head ? jobs[head] : null;
+      if (!head || !job) return;
+      changed = true;
+      const luck: Luck | "" = head === "chaos" ? (this.headDice(2) === 0 ? "good" : "bad") : "";
+      const pieces = drawMaterial(world, storyId, head, luck, tuning, this.headDice);
+      const base = { storyId, turnId: turn.id, runId, sceneId: turn.scene_id, head, luck, pieces };
+      if (pieces.length === 0) {
+        // Nothing to work from. It is written down so the screen can say so, and so the head waits before it looks again.
+        recordEvent(world, { ...base, ideas: [], chosen: null, draw: null });
+        return;
+      }
+      const ask: HeadAsk = { head, luck, ...momentOf(world, storyId, tuning), pieces, passage: this.headPassage(world, storyId, turn) };
+      this.thinking.add(key);
+      this.notify(world, storyId);
+      const answer = await this.ask(job, buildHeadPrompt(ask), 3000);
+      const costUsd = estimateCostUsd(answer.model, answer.usage);
+      if (costUsd) this.app.addCost(costUsd);
+      const ideas = readIdeas(answer.text, ask, nameWords(world.listPeople()));
+      const { chosen, draw } = drawIdea(ideas, this.headDice);
+      recordEvent(world, { ...base, ideas, chosen, draw });
+    } catch {
+      console.error("A head did not finish its thought.");
+    } finally {
+      this.thinking.delete(key);
+      if (changed) this.notify(world, storyId);
     }
   }
 
@@ -410,6 +525,12 @@ export class Notes {
           ignoreRuns,
         });
       }
+      // How tense the reply was, and whether it showed what a head had asked for.
+      const tension = checkTension(raw, input);
+      if (tension) recordTension(world.rules.open, { storyId, turnId: reply.turn.id, runId, ...tension });
+      const asked = askedOf(world.rules.open, storyId, reply.turn.id);
+      const brought = asked ? checkBrought(raw, input) : null;
+      if (asked && brought) recordResult(world.rules.open, { storyId, turnId: reply.turn.id, runId, eventId: asked.eventId, ...brought });
       world.memory.finishRun(runId, { status: "done", usage: answer.usage, costUsd, rejected: checked.rejected });
     });
     return { turn: reply.turn, keeper };

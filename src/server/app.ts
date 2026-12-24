@@ -36,7 +36,7 @@ import { parseJson, type WorldDb } from "./db/worlddb.ts";
 import { BackupError, type Worlds } from "./db/worlds.ts";
 import { cleanFoundBy } from "./memory/words.ts";
 import { Play, UserError } from "./play.ts";
-import type { ConditionInput, ConditionRank, ClueInput, CoverInput, PhaseCard, RumourInput, Seen } from "../shared/rules.ts";
+import type { ConditionInput, ConditionRank, ClueInput, CoverInput, HeadsTuning, MaterialView, PhaseCard, RumourInput, Seen } from "../shared/rules.ts";
 import { endCondition, giveCondition, listConditions, removeCondition } from "./rules/conditions.ts";
 import { listArcs, toArc } from "./rules/phases.ts";
 import { listCovers, toCover } from "./rules/covers.ts";
@@ -231,6 +231,9 @@ export function createApp(deps: AppDeps): Hono {
     connections: appDb.listConnections().map(toConnectionInfo),
     narrator: appDb.getNarrator(),
     noteTaker: appDb.getNoteTaker(),
+    evil: appDb.getHead("evil"),
+    chaos: appDb.getHead("chaos"),
+    heads: appDb.getTuning(),
     lastPlayed: appDb.getSetting<AppState["lastPlayed"]>("lastPlayed", null),
     totalCostUsd: appDb.getSetting<number>("cost.total", 0),
   });
@@ -341,6 +344,31 @@ export function createApp(deps: AppDeps): Hono {
       effort: oneOf(b, "effort", EFFORTS, "low"),
     };
     appDb.setNoteTaker(job);
+    return c.json(state());
+  });
+
+  /** Which AI thinks for Evil or for Chaos. */
+  hono.put("/api/heads/:head", async (c) => {
+    const head = c.req.param("head");
+    if (head !== "evil" && head !== "chaos") throw new UserError("That address doesn't exist.", 404);
+    const b = await body(c);
+    const connectionId = b.connectionId === null || b.connectionId === undefined ? null : int(b, "connectionId");
+    if (connectionId !== null && !appDb.getConnection(connectionId)) {
+      throw new UserError("That connection doesn't exist.", 404);
+    }
+    appDb.setHead(head, { enabled: b.enabled !== false, connectionId, model: str(b, "model", 200).trim(), effort: oneOf(b, "effort", EFFORTS, "medium") });
+    return c.json(state());
+  });
+
+  /** The numbers the heads run on. Only what is sent changes, and every number is kept inside its limits. */
+  hono.put("/api/heads", async (c) => {
+    const b = await body(c);
+    const change: Partial<HeadsTuning> = {};
+    if (typeof b.on === "boolean") change.on = b.on;
+    for (const key of ["evilAt", "chaosChance", "chaosCooldown", "rest"] as const) {
+      if (typeof b[key] === "number" && Number.isFinite(b[key])) change[key] = b[key];
+    }
+    appDb.setTuning(change);
     return c.json(state());
   });
 
@@ -747,6 +775,51 @@ export function createApp(deps: AppDeps): Hono {
     return c.json(rumoursOf(w));
   });
 
+  // What the heads work from: Knives written on people, and chance cards.
+
+  const materialOf = (w: WorldDb): MaterialView => play.material(w);
+
+  hono.get("/api/worlds/:world/material", (c) => c.json(materialOf(world(c))));
+
+  hono.post("/api/worlds/:world/knives", async (c) => {
+    const w = world(c);
+    const b = await body(c);
+    play.addBlade(w, { personId: b.personId, text: b.text });
+    return c.json(materialOf(w));
+  });
+
+  hono.put("/api/worlds/:world/knives/:id", async (c) => {
+    const w = world(c);
+    play.changeBlade(w, id(c, "id"), { text: (await body(c)).text });
+    return c.json(materialOf(w));
+  });
+
+  hono.delete("/api/worlds/:world/knives/:id", (c) => {
+    const w = world(c);
+    play.removeBlade(w, id(c, "id"));
+    return c.json(materialOf(w));
+  });
+
+  hono.post("/api/worlds/:world/cards", async (c) => {
+    const w = world(c);
+    const b = await body(c);
+    play.addCard(w, { luck: b.luck, text: b.text });
+    return c.json(materialOf(w));
+  });
+
+  hono.put("/api/worlds/:world/cards/:id", async (c) => {
+    const w = world(c);
+    const b = await body(c);
+    play.changeCard(w, id(c, "id"), { luck: b.luck, text: b.text });
+    return c.json(materialOf(w));
+  });
+
+  hono.delete("/api/worlds/:world/cards/:id", (c) => {
+    const w = world(c);
+    play.removeCard(w, id(c, "id"));
+    return c.json(materialOf(w));
+  });
+
   hono.post("/api/worlds/:world/stories", async (c) => {
     const w = world(c);
     const b = await body(c);
@@ -936,6 +1009,31 @@ export function createApp(deps: AppDeps): Hono {
   hono.post(`${base}/quests/offers/:id`, async (c) => {
     const w = world(c);
     play.answerQuest(w, id(c, "story"), id(c, "id"), (await body(c)).yes === true);
+    return c.json(play.getState(w, id(c, "story")));
+  });
+
+  // The heads, as one story sees them.
+
+  /** Set how tense a reply was by hand. Send no score to give it back to its reader. */
+  hono.put(`${base}/tension/:turn`, async (c) => {
+    const w = world(c);
+    const b = await body(c);
+    play.fixTension(w, id(c, "story"), id(c, "turn"), typeof b.score === "number" ? b.score : null);
+    return c.json(play.getState(w, id(c, "story")));
+  });
+
+  /** Good, Stale or Too much, about something a head brought in. Send no verdict to take one back. */
+  hono.post(`${base}/heads/events/:id/verdict`, async (c) => {
+    const w = world(c);
+    const b = await body(c);
+    play.judgeHead(w, id(c, "story"), id(c, "id"), typeof b.verdict === "string" ? b.verdict : null);
+    return c.json(play.getState(w, id(c, "story")));
+  });
+
+  /** Whether Evil may use something the story itself left hanging. */
+  hono.post(`${base}/heads/earned/:id`, async (c) => {
+    const w = world(c);
+    play.answerEarned(w, id(c, "story"), id(c, "id"), (await body(c)).yes === true);
     return c.json(play.getState(w, id(c, "story")));
   });
 

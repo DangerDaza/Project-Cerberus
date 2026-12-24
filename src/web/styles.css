@@ -2508,3 +2508,197 @@ a.icon-btn {
 .quest-replaced {
   text-decoration: line-through;
 }
+
+/* ---- The heads -------------------------------------------------------------- */
+
+.head-switch {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.head-tension p {
+  margin: 0 0 0.35rem;
+}
+
+.tension-marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-bottom: 0.4rem;
+}
+
+.tension-marks select.tension-mark {
+  flex: 0 0 auto;
+  width: 3.4rem;
+  min-width: 0;
+  padding: 0.15rem 0.3rem;
+  font-size: 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--raised);
+  color: var(--text);
+}
+
+.tension-mark-fixed {
+  border-color: var(--accent);
+}
+
+.head-row {
+  margin-top: 0.8rem;
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--line);
+}
+
+.head-row .fine {
+  margin: 0.3rem 0 0;
+}
+
+.head-name {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+}
+
+.head-name .muted {
+  font-size: 0.8rem;
+}
+
+.head-meter {
+  display: block;
+  width: 100%;
+  height: 6px;
+  margin-top: 0.35rem;
+  appearance: none;
+  border: 0;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--raised);
+}
+
+.head-meter::-webkit-progress-bar {
+  background: var(--raised);
+}
+
+.head-meter::-webkit-progress-value {
+  background: var(--accent);
+}
+
+.head-meter::-moz-progress-bar {
+  background: var(--accent);
+}
+
+.head-working {
+  margin-top: 0.6rem;
+}
+
+.heads .notice {
+  margin-top: 0.8rem;
+}
+
+.heads h4 {
+  margin: 0.9rem 0 0.3rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.head-event {
+  margin-top: 0.5rem;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 0.85rem;
+}
+
+.head-event > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.3rem 0.5rem;
+  cursor: pointer;
+}
+
+.head-event-title {
+  font-weight: 600;
+}
+
+.head-pieces,
+.head-ideas,
+.head-earned ul {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.head-ideas,
+.head-earned ul {
+  list-style: none;
+  padding-left: 0;
+}
+
+.head-ideas li,
+.head-earned li {
+  margin-bottom: 0.5rem;
+  padding-left: 0.6rem;
+  border-left: 2px solid var(--line);
+}
+
+.head-ideas li[data-fate="chosen"] {
+  border-left-color: var(--accent);
+}
+
+.head-ideas li[data-fate="rejected"] > p:first-child,
+.head-ideas li[data-fate="unfit"] > p:first-child {
+  color: var(--muted);
+}
+
+.head-ideas p,
+.head-earned p {
+  margin: 0 0 0.2rem;
+}
+
+.head-note {
+  margin: 0;
+  padding: 0.45rem 0.6rem;
+  border-radius: 6px;
+  background: var(--raised);
+  white-space: pre-wrap;
+}
+
+.head-verdicts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.5rem;
+}
+
+.head-verdicts .btn[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent-strong);
+  background: var(--accent-soft);
+}
+
+.head-tune {
+  margin: 0.9rem 0;
+  font-size: 0.85rem;
+}
+
+.head-tune > summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+
+.head-slider {
+  display: block;
+  margin-top: 0.6rem;
+}
+
+.head-slider input {
+  display: block;
+  width: 100%;
+  margin-top: 0.2rem;
+}

@@ -49,6 +49,8 @@ mkdirSync(dataDir, { recursive: true });
 const app = new AppDb(join(dataDir, "app.db"));
 const worlds = new Worlds(join(dataDir, "worlds"));
 const play = new Play(app);
+// This test is about memory. The heads would change the story it checks.
+play.notes.headsAsleep = true;
 const stamp = new Date().toISOString().slice(0, 16).replace(/[T:]/g, "-");
 
 function close(code: number): never {

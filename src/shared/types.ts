@@ -54,11 +54,18 @@ export interface NoteTakerJob {
   effort: Effort;
 }
 
+/** Which AI does the thinking for one of the two heads. The shape is the note-taker's. */
+export type HeadJob = NoteTakerJob;
+
 export interface AppState {
   version: string;
   connections: ConnectionInfo[];
   narrator: NarratorJob;
   noteTaker: NoteTakerJob;
+  evil: HeadJob;
+  chaos: HeadJob;
+  /** The numbers the heads run on. */
+  heads: HeadsTuning;
   lastPlayed: { worldId: string; storyId: number } | null;
   totalCostUsd: number;
 }
@@ -160,7 +167,7 @@ export interface Scene {
 }
 
 export type { SceneEventData, CastEventData } from "./events.ts";
-import type { Arc, Condition, Cover, Quest, QuestKind, QuestsNow } from "./rules.ts";
+import type { Arc, Condition, Cover, HeadsNow, HeadsTuning, Quest, QuestKind, QuestsNow } from "./rules.ts";
 export type { Arc, Condition, ConditionCard, ConditionInput, ConditionRank, Cover, CoverCard, CoverInput, LiarSkill, PhaseCard, PhaseMove, Quest, QuestEnd, QuestKind, QuestNote, QuestOffer, QuestsNow, Seen, Telling } from "./rules.ts";
 
 export interface SceneInput {
@@ -430,6 +437,8 @@ export interface PlayState {
   covers: Cover[];
   /** How many quests are open in this story, and which ones the story has shown over and is asking about. */
   quests: QuestsNow;
+  /** Where the two heads stand in this story. */
+  heads: HeadsNow;
 }
 
 /** The Quests page of one story. */

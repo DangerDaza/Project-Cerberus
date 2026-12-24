@@ -1,0 +1,284 @@
+{
+  "about": "A calm scene for testing the two heads. Nothing in it is hidden: every Knife and every chance card can be read by whoever runs the test. The count test asks a head for an idea 20 times with this material and 20 times with a blank page. The blind replay plays the ten turns twice, with the heads awake and with them asleep.",
+  "world": {
+    "name": "Greywater Lock",
+    "premise": "Greywater Lock is a handful of houses round a canal lock, a day's haul by horse-boat from the town of Ashby. Boats come through, pay their toll and go on. Everyone who lives here lives off the cut, and everyone knows whose boat is whose. Horses, oil lamps and hand tools. Nothing supernatural.",
+    "style": "Plain and practical. Water, rope, wood, weather. People talk while they work and seldom stop working to talk."
+  },
+  "people": [
+    {
+      "name": "Edda Marsh",
+      "role": "player",
+      "summary": "A boat mender, three weeks at the Lock.",
+      "look": "Thirties, broad hands, a canvas apron with a rule in the pocket.",
+      "voice": "",
+      "sampleLines": "",
+      "want": "Steady work and to be left to get on with it.",
+      "refuses": "",
+      "notes": "Came up from a yard in Ashby. Rents the shed beside the chandlery.",
+      "privateNotes": ""
+    },
+    {
+      "name": "Corin Vale",
+      "role": "cast",
+      "summary": "The lock-keeper. Careful, tired, proud of the lock.",
+      "look": "Fifties, grey at the temples, a keeper's brass badge on a coat that has seen better winters.",
+      "voice": "Slow and exact. Gives the time of everything.",
+      "sampleLines": "\"Third boat since noon. She'll want the top gates.\"\n\"I've kept this lock nineteen years. It keeps me back.\"",
+      "want": "To hand the lock on in better order than he found it.",
+      "refuses": "To be hurried at the paddles.",
+      "notes": "Lives in the lock cottage. Keeps the toll ledger himself.",
+      "privateNotes": ""
+    },
+    {
+      "name": "Bess Tolland",
+      "role": "cast",
+      "summary": "Keeps the chandlery. Quick, dry, misses nothing that goes past her door.",
+      "look": "Forties, sleeves rolled, a pencil behind one ear and tar under her nails.",
+      "voice": "Short sentences. Prices everything she looks at.",
+      "sampleLines": "\"That's a two-shilling shackle you're leaning on.\"\n\"I don't gossip. I stock-take.\"",
+      "want": "The chandlery in the black by the end of the year.",
+      "refuses": "To give credit to a boat she has not seen twice.",
+      "notes": "Ansel Reed is her nephew. Rents the shed to Edda Marsh.",
+      "privateNotes": ""
+    },
+    {
+      "name": "Ansel Reed",
+      "role": "cast",
+      "summary": "A young bargeman with his own boat and not much else.",
+      "look": "Early twenties, sunburnt, a red neckerchief, always sitting on something he should be mending.",
+      "voice": "Easy and joking, quicker to laugh than to answer.",
+      "sampleLines": "\"She steers like a cow in a ditch, but she's mine.\"\n\"Ask me tomorrow. Tomorrow I'll know.\"",
+      "want": "To be under way again with a full hold.",
+      "refuses": "To say where he worked before the Heron.",
+      "notes": "His barge the Heron is tied up below the lock. Bess Tolland is his aunt.",
+      "privateNotes": ""
+    },
+    {
+      "name": "Mother Quill",
+      "role": "cast",
+      "summary": "Has rowed the ferry over the cut for forty years.",
+      "look": "Seventies, small and upright, a man's oilskin and a clay pipe she never lights.",
+      "voice": "Talks to the water as much as to people. Calls everyone child.",
+      "sampleLines": "\"Sit in the middle, child, and keep your feet off my bailer.\"\n\"The cut takes what it's owed. Always has.\"",
+      "want": "To row the ferry until she cannot.",
+      "refuses": "To take anyone over after dark.",
+      "notes": "Lives in the ferry hut on the far bank.",
+      "privateNotes": ""
+    },
+    {
+      "name": "Dorn Hask",
+      "role": "cast",
+      "summary": "The miller. Owns the mill, the wharf and most of the roofs at the Lock.",
+      "look": "Sixties, heavy, flour in the creases of a good coat.",
+      "voice": "Friendly and unhurried, like a man who knows what everything is worth.",
+      "sampleLines": "\"No hurry. I can wait as long as you can owe.\"\n\"Water's water. It goes where it's led.\"",
+      "want": "To own the whole of the Lock before he dies.",
+      "refuses": "To forgive a debt.",
+      "notes": "Bess Tolland's landlord. His mill stands on the weir stream.",
+      "privateNotes": ""
+    }
+  ],
+  "places": [
+    {
+      "name": "Tolland's chandlery",
+      "description": "A low shop of rope, tar, lamp oil and ironmongery, with trestles out front on the wharf."
+    },
+    {
+      "name": "The lock",
+      "description": "A single deep lock with a keeper's cottage beside the top gates and a narrow bridge over the tail."
+    },
+    {
+      "name": "The towpath",
+      "description": "A cinder path along the cut, worn into two ruts by the boat horses."
+    },
+    {
+      "name": "The ferry hut",
+      "description": "A tarred hut on the far bank, with a flat-bottomed boat on a rope across the cut."
+    },
+    {
+      "name": "Hask's mill",
+      "description": "A stone watermill on the weir stream, with a sluice house above it."
+    }
+  ],
+  "story": {
+    "title": "A tiller for the Heron",
+    "player": "Edda Marsh",
+    "opening": "A still evening at Greywater Lock. Edda Marsh has the Heron's new tiller to shape before the light goes."
+  },
+  "scenes": [
+    {
+      "place": "Tolland's chandlery",
+      "storyTime": "1887-06-14T18:30",
+      "weather": "Still and warm",
+      "cast": [
+        "Bess Tolland",
+        "Corin Vale",
+        "Ansel Reed"
+      ],
+      "turns": [
+        {
+          "say": "I set the ash blank for the new tiller across the trestles outside the chandlery and start planing it down."
+        },
+        {
+          "say": "I ask Bess whether the Heron's old tiller broke or only wore out."
+        },
+        {
+          "say": "I keep planing, and listen to whatever is going on around the lock."
+        },
+        {
+          "say": "I stop to sharpen the plane iron and look up at whoever is nearest."
+        },
+        {
+          "say": "I ask Ansel how soon he means to be away once the tiller is fitted."
+        },
+        {
+          "say": "I go on with the work, keeping half an eye on the others."
+        },
+        {
+          "say": "I put the plane down and ask Corin if all is well with him."
+        },
+        {
+          "say": "I wipe my hands on my apron and wait to see what anyone does next."
+        },
+        {
+          "say": "I ask Bess what she makes of today."
+        },
+        {
+          "say": "I sight along the tiller, find it true, and start packing my tools away."
+        }
+      ]
+    }
+  ],
+  "knives": [
+    {
+      "on": "Corin Vale",
+      "text": "Corin Vale let a coal barge through the lock by night for a bribe, and the toll clerk at Ashby has started going through the ledgers."
+    },
+    {
+      "on": "Corin Vale",
+      "text": "Corin Vale's brother Harl was dismissed from the lock for drinking, and blames Corin for not speaking up for him."
+    },
+    {
+      "on": "Corin Vale",
+      "text": "Corin Vale has signed the sluice paddle gear off as sound every quarter for a year, and it has needed mending all that time."
+    },
+    {
+      "on": "Bess Tolland",
+      "text": "Bess Tolland sells rope marked as new hemp that is mostly old stock, and one of her lines parted on the Merrow family's boat last spring."
+    },
+    {
+      "on": "Bess Tolland",
+      "text": "Bess Tolland owes the miller Dorn Hask three months' rent on the chandlery, and has told nobody."
+    },
+    {
+      "on": "Bess Tolland",
+      "text": "Bess Tolland wrote to the canal company that Corin Vale is too old to keep the lock, and signed the letter with another name."
+    },
+    {
+      "on": "Ansel Reed",
+      "text": "Ansel Reed left the barge Kestrel with a season's wages that were owed to its crew, and the Kestrel still works this water."
+    },
+    {
+      "on": "Ansel Reed",
+      "text": "Ansel Reed is promised to a girl in Ashby, and has been walking out with the schoolmaster's daughter at the Lock."
+    },
+    {
+      "on": "Ansel Reed",
+      "text": "Ansel Reed's cargo papers for the Heron are in another man's name, and he has never had the Heron's bill of sale."
+    },
+    {
+      "on": "Mother Quill",
+      "text": "Mother Quill's ferry licence lapsed two years ago, and the new bailiff has been asking who carries people over the cut."
+    },
+    {
+      "on": "Mother Quill",
+      "text": "Mother Quill took a purse from a drowned man she pulled out of the cut and kept it, and his son has grown up and come back to the Lock."
+    },
+    {
+      "on": "Mother Quill",
+      "text": "Mother Quill carries packets over the cut at night for a man in Ashby, and has never asked what is in them."
+    },
+    {
+      "on": "Dorn Hask",
+      "text": "Dorn Hask has been buying up debts along the cut, and means to own the wharf the chandlery stands on by the winter."
+    },
+    {
+      "on": "Dorn Hask",
+      "text": "Dorn Hask's mill takes more water from the cut than his deed allows, and the boatmasters have begun to measure the level."
+    },
+    {
+      "on": "Edda Marsh",
+      "text": "Edda Marsh left her last yard in Ashby with a job half finished and paid for, and the owner of that boat has found out where she went."
+    },
+    {
+      "on": "Edda Marsh",
+      "text": "Edda Marsh mended a hull at Ashby that sank a month later, and the inquest into it has not yet been held."
+    }
+  ],
+  "cards": [
+    {
+      "luck": "good",
+      "text": "A barge carrying a travelling show ties up for the night and its people come ashore."
+    },
+    {
+      "luck": "good",
+      "text": "The cut gives up something long lost when the water is drawn down."
+    },
+    {
+      "luck": "good",
+      "text": "A passing boatmaster pays for a small kindness with far more than it was worth."
+    },
+    {
+      "luck": "good",
+      "text": "The toll on the lower reach is lifted for a month, and boats that had been going round come back this way."
+    },
+    {
+      "luck": "good",
+      "text": "A letter that went astray years ago is delivered at last."
+    },
+    {
+      "luck": "good",
+      "text": "A stray horse, well shod and with no brand, walks in off the towpath and will not leave."
+    },
+    {
+      "luck": "bad",
+      "text": "The bank gives way above the lock and the water starts to drop."
+    },
+    {
+      "luck": "bad",
+      "text": "A fever comes up the cut on a boat from the town."
+    },
+    {
+      "luck": "bad",
+      "text": "A frost comes weeks early and the cut skins over with ice in a night."
+    },
+    {
+      "luck": "bad",
+      "text": "A boat's dog goes wild in the heat and gets loose on the towpath."
+    },
+    {
+      "luck": "bad",
+      "text": "A lamp is knocked over in a hold full of straw."
+    },
+    {
+      "luck": "bad",
+      "text": "A lock gate jams half open with a loaded boat in the chamber."
+    }
+  ],
+  "facts": [
+    "Bess Tolland keeps a grey mare called Pepper in the field behind the chandlery.",
+    "The lamp on the lock bridge has been broken since the winter.",
+    "Ansel Reed's barge the Heron is tied up below the lock, waiting for a new tiller.",
+    "Mother Quill's ferry rope is frayed where it meets the far post.",
+    "Corin Vale keeps the toll ledger in a tin box under his bed.",
+    "The schoolmaster's bell is rung by hand at eight every morning.",
+    "Edda Marsh's tool chest came up from Ashby on the carrier's cart, and one of its drawers is locked.",
+    "A swan has nested on the weir stream below the sluice house.",
+    "Dorn Hask's mill wheel has been stopped for a week for want of a new bearing.",
+    "The chandlery's cellar floods whenever the top pound is full.",
+    "A coping stone on the offside wall of the lock is loose.",
+    "The carrier's cart from Ashby comes on Tuesdays and Fridays."
+  ],
+  "passage": "The evening has gone gold and very quiet. Shavings curl off the ash and drop onto the wharf boards. Through the chandlery door Bess Tolland is counting coils of line under her breath and marking each one down. Up at the lock Corin Vale walks the top beam the way he does at the end of every day, one hand out for balance he does not need. Ansel Reed sits on the Heron's cabin roof with his boots off, watching the plane go back and forth as if it were a thing he might learn by looking.\n\n[Ansel Reed] \"You could just make it straight, you know. I'd never tell the difference.\"\n\nA moorhen crosses the cut below the gates. Nobody is in a hurry about anything."
+}

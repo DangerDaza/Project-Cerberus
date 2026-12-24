@@ -6,10 +6,12 @@ import type {
   ConnectionTestResult,
   Effort,
   FullScenes,
+  HeadJob,
   NarratorJob,
   NoteTakerJob,
   ReplyLength,
 } from "../../shared/types.ts";
+import { HEAD_LABEL, type HeadName } from "../../shared/rules.ts";
 import { api, messageOf } from "../api.ts";
 import { Crumb, TopBar, useApp } from "../App.tsx";
 import { ConnectionForm, FailureView, kindLabel, PRESETS, type ConnectionPreset } from "../forms.tsx";
@@ -95,6 +97,18 @@ export function Settings() {
         <section className="section">
           <h3>The note-taker</h3>
           <NoteTakerJobForm key={`${app.noteTaker.connectionId}:${app.connections.length}`} />
+        </section>
+
+        <section className="section">
+          <h3>The two heads</h3>
+          <p className="muted" style={{ marginBottom: "0.9rem" }}>
+            Evil and Chaos change what happens in a story. Neither writes any of it, and neither makes anything up: each is handed things that are already true and says how one of them could arrive
+            now. They think in the background after the notes are taken, so they need the note-taker switched on. How often they act is set beside the story, under The heads.
+          </p>
+          <div className="form-two">
+            <HeadJobForm head="evil" key={`evil:${app.evil.connectionId}:${app.connections.length}`} />
+            <HeadJobForm head="chaos" key={`chaos:${app.chaos.connectionId}:${app.connections.length}`} />
+          </div>
         </section>
 
         <section className="section">
@@ -313,7 +327,7 @@ function NarratorJobForm() {
 
   return (
     <div className="card form">
-      <p className="muted">The narrator writes the story. The two heads get their own choices here in a later step.</p>
+      <p className="muted">The narrator writes the story. The two heads have their own choices further down.</p>
       <div className="form-two">
         <Field label="Which AI narrates">
           <select
@@ -383,6 +397,89 @@ function NarratorJobForm() {
       </Field>
       {error && <Notice>{error}</Notice>}
       <p className="fine">Changes are saved as you make them and apply from the next reply.</p>
+    </div>
+  );
+}
+
+const HEAD_BLURB: Record<HeadName, string> = {
+  evil: "Saves up points while the story is calm, then turns a Knife: something already true about a person that can be used against them.",
+  chaos: "Rolls after each reply. On a low roll it brings in luck, good as often as bad, from a chance card or from two unrelated things in memory.",
+};
+
+function HeadJobForm({ head }: { head: HeadName }) {
+  const { app, setApp } = useApp();
+  const [job, setJob] = useState<HeadJob>(app[head]);
+  const [error, setError] = useState<string | null>(null);
+  const usedId = job.connectionId ?? app.narrator.connectionId;
+  const connection = app.connections.find((c) => c.id === usedId);
+  const name = HEAD_LABEL[head];
+
+  function save(next: HeadJob): void {
+    setJob(next);
+    setError(null);
+    api
+      .setHead(head, next)
+      .then(setApp)
+      .catch((err: unknown) => setError(messageOf(err)));
+  }
+
+  if (app.connections.length === 0) {
+    return (
+      <div className="card muted">
+        <p>Connect an AI above first. {name} uses the narrator's AI unless you choose another.</p>
+      </div>
+    );
+  }
+
+  const sameAsNarrator = usedId === app.narrator.connectionId;
+  const fallbackModel =
+    (sameAsNarrator && app.narrator.model) ||
+    connection?.defaultModel ||
+    (connection?.kind === "anthropic" ? "claude-opus-5-6" : connection?.kind === "standin" ? "stand-in" : "");
+
+  return (
+    <div className="card form" data-head-job={head}>
+      <p className="muted">{HEAD_BLURB[head]}</p>
+      <label className="check">
+        <input type="checkbox" checked={job.enabled} onChange={(e) => save({ ...job, enabled: e.target.checked })} />
+        <span>Let {name} act</span>
+      </label>
+      <Field label={`Which AI thinks for ${name}`}>
+        <select
+          value={job.connectionId ?? ""}
+          disabled={!job.enabled}
+          onChange={(e) => save({ ...job, connectionId: e.target.value === "" ? null : Number(e.target.value), model: "" })}
+        >
+          <option value="">The same as the narrator</option>
+          {app.connections.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field label="Model" hint={fallbackModel ? `Leave empty to use ${fallbackModel}.` : "The model's name as the service lists it."}>
+        <input
+          type="text"
+          value={job.model}
+          disabled={!job.enabled}
+          onChange={(e) => setJob({ ...job, model: e.target.value })}
+          onBlur={() => job.model !== app[head].model && save(job)}
+          placeholder={fallbackModel}
+          spellCheck={false}
+          autoComplete="off"
+        />
+      </Field>
+      <Field label="Effort" hint="How hard a Claude model thinks first. Other AIs ignore this.">
+        <select value={job.effort} disabled={!job.enabled} onChange={(e) => save({ ...job, effort: e.target.value as Effort })}>
+          {EFFORTS.map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </Field>
+      {error && <Notice>{error}</Notice>}
     </div>
   );
 }

@@ -654,6 +654,11 @@ export class WorldDb {
     return this.db.get<TurnRow>("SELECT * FROM turns WHERE id = ?", id);
   }
 
+  /** Every turn of a story that has not been undone, oldest first. */
+  listTurns(storyId: number): TurnRow[] {
+    return this.db.all<TurnRow>("SELECT * FROM turns WHERE story_id = ? AND undone_at IS NULL ORDER BY id", storyId);
+  }
+
   lastTurn(storyId: number): TurnRow | undefined {
     return this.db.get<TurnRow>(
       "SELECT * FROM turns WHERE story_id = ? AND undone_at IS NULL ORDER BY id DESC LIMIT 1",

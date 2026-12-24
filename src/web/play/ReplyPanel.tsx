@@ -1,14 +1,16 @@
-// The right-hand panel. Until the two heads wake in step 4, it shows the plain
-// facts about a reply: which AI wrote it, how long it took, what it cost,
-// exactly what the narrator was sent, and what was written down from it.
+// The right-hand panel: the plain facts about a reply (which AI wrote it, how
+// long it took, what it cost, exactly what the narrator was sent, and what was
+// written down from it), and below them the two heads.
 
 import { useEffect, useState } from "react";
-import type { NotesStatus, PromptView, StoryMessage } from "../../shared/types.ts";
+import type { HeadsNow } from "../../shared/rules.ts";
+import type { NotesStatus, PlayState, PromptView, StoryMessage } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
 import { href, useApp } from "../App.tsx";
 import { FailureView } from "../forms.tsx";
 import { count, dollars, seconds } from "../lib.ts";
 import { Button, Icon, Loading, Modal, Notice, Spinner } from "../ui.tsx";
+import { HeadsPanel } from "./HeadsPanel.tsx";
 
 export function ReplyPanel({
   worldId,
@@ -18,6 +20,8 @@ export function ReplyPanel({
   writing,
   notes,
   onRetryNotes,
+  heads,
+  act,
 }: {
   worldId: string;
   storyId: number;
@@ -28,6 +32,10 @@ export function ReplyPanel({
   /** Note-taking for the latest reply. */
   notes: NotesStatus;
   onRetryNotes: () => void;
+  /** Where the two heads stand in this story. */
+  heads: HeadsNow;
+  /** Runs a request that answers with the story as it now stands. */
+  act: (request: () => Promise<PlayState>) => Promise<boolean>;
 }) {
   const { app } = useApp();
   const [showPrompt, setShowPrompt] = useState(false);
@@ -117,25 +125,7 @@ export function ReplyPanel({
 
       <NotesSection worldId={worldId} notes={notes} isLatest={isLatest} writing={writing} onRetry={onRetryNotes} />
 
-      <section className="side-section" aria-labelledby="heads-head">
-        <div className="side-head">
-          <h3 id="heads-head">The heads</h3>
-        </div>
-        <div className="asleep">
-          <div className="asleep-heads">
-            <span className="asleep-head">
-              <Icon name="moon" size={14} /> Evil
-            </span>
-            <span className="asleep-head">
-              <Icon name="moon" size={14} /> Chaos
-            </span>
-          </div>
-          <p>
-            Both are asleep until step 4 of the build. For now the narrator works alone, so what you read is the plain
-            AI, which is the thing the heads will be measured against.
-          </p>
-        </div>
-      </section>
+      <HeadsPanel worldId={worldId} storyId={storyId} heads={heads} act={act} />
 
       <section className="side-section" aria-labelledby="total-head">
         <div className="side-head">

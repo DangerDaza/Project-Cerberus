@@ -9,7 +9,7 @@ import { formatStoryTime } from "../../shared/time.ts";
 import type { Fact } from "../../shared/types.ts";
 import type { Prompt } from "../ai/types.ts";
 import { isQuestKind, nameWords, questKindFromWords, sameMatter, type OpenQuest } from "../rules/quests.ts";
-import type { QuestEnd, QuestKind } from "../../shared/rules.ts";
+import { BEATS, type Beat, type QuestEnd, type QuestKind } from "../../shared/rules.ts";
 import { cleanFoundBy, containsQuote, flatten } from "./words.ts";
 
 export const NOTE_RULES_LABEL = "The note-taker's rules";
@@ -18,7 +18,7 @@ export const ACCOUNT_RULES_LABEL = "The scene account rules";
 // The examples in these rules are about people who are in no world that ships
 // with the app and in no test story. An example that is also a fact the long
 // memory test plants would let the test pass by being told the answer.
-export const NOTE_RULES = `You keep the record for a long-running story. After each exchange you read the new passage and write down what a careful reader would need to remember weeks later, so that the storyteller never contradicts it.
+const NOTE_RULES_TEXT = `You keep the record for a long-running story. After each exchange you read the new passage and write down what a careful reader would need to remember weeks later, so that the storyteller never contradicts it.
 
 You are given who is in the world, who is present, what is already on record, and the new passage. Write notes only from the new passage.
 
@@ -83,10 +83,27 @@ If the passage shows someone newly injured, or worn out to the point of dropping
 
 You may be given a list of turning points, each with a number: an event that would change how one person carries on from here. If the passage shows that event happening, report it under "moved": the number, the quote that shows it, and a few words of reason. Be as strict as with conditions. The event itself must happen in the passage, in front of that person or to them. Coming close does not count, and neither does someone talking about it.
 
+# How tense the passage is
+
+Whatever else you find, score the new passage from 1 to 10 for how much is at stake in it, right now, for the people in it:
+- 1 or 2: nothing pressing. Routine, rest, idle talk, a walk somewhere.
+- 3 or 4: friction or unease. A disagreement, an awkward question, a small worry, something slightly off.
+- 5 or 6: a real problem is in the room. A quarrel that matters, a threat made, something lost or at risk.
+- 7 or 8: danger or a turning point is under way. A fight, a chase, a betrayal coming to light.
+- 9 or 10: a life, or something a person cannot bear to lose, hangs on the next moment.
+Score what the passage shows, not what might come of it. A quiet passage in a dangerous story is still quiet. Give it under "tension": the "score", the "quote" that earned it, copied from the passage as for a note, and in "beat" the one word from this list that says what mainly happened: __BEATS__. Use "quiet" when nothing did. A score whose quote is not found in the passage is thrown away.
+
+# What the storyteller was asked to bring in
+
+You may be given one thing the storyteller was asked to make happen in this passage. Say under "brought" whether the passage shows it happening: "shown" true or false, and the quote that shows it. It counts only if it happens in the passage. A hint that it might, or someone only talking about it, does not.
+
 # Your answer
 
-One JSON object and nothing else, in this shape. Leave a list empty, or leave it out, when there is nothing for it.
-{"notes":[{"text":"...","about":["..."],"knows":"present","since":"","said_by":"","open":"","carries":0,"asked_as":["..."],"quote":"..."}],"ended":[{"number":12,"quote":"...","reason":"..."}],"settled":[{"number":9,"quote":"...","how":"done","reason":"..."}],"learned":[{"number":7,"who":["..."],"quote":"..."}],"over":[{"number":2,"quote":"...","reason":"..."}],"body":[{"who":"...","name":"Hurt","what":"...","quote":"..."}],"moved":[{"number":5,"quote":"...","reason":"..."}]}`;
+One JSON object and nothing else, in this shape. Leave a list empty, or leave it out, when there is nothing for it. "tension" is always given. "brought" is given only when you were told what the storyteller was asked to bring in.
+{"tension":{"score":2,"beat":"quiet","quote":"..."},"brought":{"shown":true,"quote":"..."},"notes":[{"text":"...","about":["..."],"knows":"present","since":"","said_by":"","open":"","carries":0,"asked_as":["..."],"quote":"..."}],"ended":[{"number":12,"quote":"...","reason":"..."}],"settled":[{"number":9,"quote":"...","how":"done","reason":"..."}],"learned":[{"number":7,"who":["..."],"quote":"..."}],"over":[{"number":2,"quote":"...","reason":"..."}],"body":[{"who":"...","name":"Hurt","what":"...","quote":"..."}],"moved":[{"number":5,"quote":"...","reason":"..."}]}`;
+
+/** The rules with the list of beats written in, so the list is kept in one place. */
+export const NOTE_RULES = NOTE_RULES_TEXT.replace("__BEATS__", BEATS.join(", "));
 
 export const ACCOUNT_RULES = `You keep the record for a long-running story. A scene has just ended. Write the account of it that will stand in for the scene's full text from now on. The storyteller will read your account instead of the scene, so whatever you leave out is forgotten.
 
@@ -119,6 +136,8 @@ export interface NotesInput {
   triggers?: OpenTrigger[];
   /** The debts, promises and goals of this story that are still open. Their notes are on record too. */
   quests?: OpenQuest[];
+  /** What the storyteller was asked to make happen in this reply, if anything. */
+  asked?: string;
 }
 
 /** A condition as the note-taker is shown it. */
@@ -223,6 +242,7 @@ export function buildNotesPrompt(input: NotesInput): Prompt {
     questsSection(input),
     conditionsSection(input),
     triggersSection(input),
+    input.asked?.trim() ? `# What the storyteller was asked to bring in\n${input.asked.trim()}` : "",
     passageSection(input),
   ].filter(Boolean);
   return {
@@ -265,6 +285,10 @@ export interface RawNotes {
   moved: unknown[];
   /** Debts, promises and goals the passage showed finished. */
   settled: unknown[];
+  /** How tense the passage was. Only the note-taker is asked. */
+  tension?: unknown;
+  /** Whether the passage showed what the storyteller was asked to bring in. */
+  brought?: unknown;
   /** Only the keeper is asked for these four. See keeper.ts. */
   said: unknown[];
   found: unknown[];
@@ -284,7 +308,7 @@ export function parseNotes(answer: string): RawNotes | null {
       if (typeof v !== "object" || v === null || Array.isArray(v)) continue;
       const o = v as Record<string, unknown>;
       const list = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
-      return { notes: list(o.notes), ended: list(o.ended), learned: list(o.learned), over: list(o.over), body: list(o.body), moved: list(o.moved), settled: list(o.settled), said: list(o.said), found: list(o.found), doubt: list(o.doubt), heard: list(o.heard) };
+      return { notes: list(o.notes), ended: list(o.ended), learned: list(o.learned), over: list(o.over), body: list(o.body), moved: list(o.moved), settled: list(o.settled), said: list(o.said), found: list(o.found), doubt: list(o.doubt), heard: list(o.heard), tension: o.tension, brought: o.brought };
     } catch {
       // Try the next form.
     }
@@ -388,6 +412,46 @@ export function sourceOf(quote: string, passage: PassagePiece[]): number | null 
     if (p.messageId !== null && containsQuote(p.text, quote)) return p.messageId;
   }
   return null;
+}
+
+/** How tense a reply was, as its reader judged it. */
+export interface CheckedTension {
+  score: number;
+  beat: Beat;
+  quote: string;
+}
+
+/**
+ * The score of a passage, if it can be trusted: a whole number from 1 to 10
+ * with words behind it that are really in the passage. Anything else is no
+ * score at all, and a missing score changes nothing.
+ */
+export function checkTension(raw: RawNotes, input: Pick<NotesInput, "passage">): CheckedTension | null {
+  const t = raw.tension;
+  if (typeof t !== "object" || t === null) return null;
+  const o = t as Record<string, unknown>;
+  const score = typeof o.score === "number" ? o.score : typeof o.score === "string" && o.score.trim() ? Number(o.score) : Number.NaN;
+  if (!Number.isInteger(score) || score < 1 || score > 10) return null;
+  const quote = str(o.quote);
+  if (!quote || sourceOf(quote, input.passage) === null) return null;
+  const beat = str(o.beat).toLowerCase();
+  return { score, beat: (BEATS as readonly string[]).includes(beat) ? (beat as Beat) : "other", quote };
+}
+
+/**
+ * Whether the passage showed what the storyteller was asked to bring in.
+ * Null when nothing was asked or the reader did not say. A yes needs words
+ * from the storyteller's own part of the passage, or it is a no.
+ */
+export function checkBrought(raw: RawNotes, input: Pick<NotesInput, "passage" | "asked">): { shown: boolean; quote: string } | null {
+  if (!input.asked?.trim()) return null;
+  const b = raw.brought;
+  if (typeof b !== "object" || b === null) return null;
+  const o = b as Record<string, unknown>;
+  if (o.shown !== true) return { shown: false, quote: "" };
+  const quote = str(o.quote);
+  const told = input.passage.filter((p) => p.kind === "narrator");
+  return quote && sourceOf(quote, told) !== null ? { shown: true, quote } : { shown: false, quote: "" };
 }
 
 /** Decides which of the note-taker's notes are kept. Nothing here trusts the AI. */

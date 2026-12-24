@@ -23,6 +23,8 @@ export interface TestApp {
 
 export function makeTestApp(): TestApp {
   process.env.CERBERUS_STANDIN_DELAY_MS = "0";
+  // The heads sleep unless a test wakes them: their dice would change stories that are checked word for word.
+  process.env.CERBERUS_HEADS = "off";
   const dir = mkdtempSync(join(tmpdir(), "cerberus-test-"));
   const app = new AppDb(join(dir, "app.db"));
   const worlds = new Worlds(join(dir, "worlds"));

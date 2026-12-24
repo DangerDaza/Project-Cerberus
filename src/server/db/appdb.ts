@@ -1,7 +1,8 @@
 // Settings that belong to this PC and never travel with a world:
 // AI connections (with their keys) and which AI does which job.
 
-import type { ConnectionInfo, ConnectionInput, ConnectionKind, NarratorJob, NoteTakerJob } from "../../shared/types.ts";
+import { DEFAULT_TUNING, TUNING_LIMITS, type HeadName, type HeadsTuning } from "../../shared/rules.ts";
+import type { ConnectionInfo, ConnectionInput, ConnectionKind, HeadJob, NarratorJob, NoteTakerJob } from "../../shared/types.ts";
 import { openDb, now, type Db, type Migration } from "./sqlite.ts";
 
 const MIGRATIONS: Migration[] = [
@@ -48,6 +49,14 @@ export const DEFAULT_NOTE_TAKER: NoteTakerJob = {
   connectionId: null,
   model: "",
   effort: "low",
+};
+
+/** A head thinks while you read, so it can afford more thought than the note-taker. */
+export const DEFAULT_HEAD: HeadJob = {
+  enabled: true,
+  connectionId: null,
+  model: "",
+  effort: "medium",
 };
 
 function keyHint(key: string): string {
@@ -122,6 +131,10 @@ export class AppDb {
     if (job.connectionId === id) this.setNarrator({ ...job, connectionId: null });
     const notes = this.getNoteTaker();
     if (notes.connectionId === id) this.setNoteTaker({ ...notes, connectionId: null });
+    for (const head of ["evil", "chaos"] as const) {
+      const own = this.getHead(head);
+      if (own.connectionId === id) this.setHead(head, { ...own, connectionId: null });
+    }
   }
 
   getSetting<T>(key: string, fallback: T): T {
@@ -156,6 +169,32 @@ export class AppDb {
 
   setNoteTaker(job: NoteTakerJob): void {
     this.setSetting("job.noteTaker", job);
+  }
+
+  getHead(head: HeadName): HeadJob {
+    return { ...DEFAULT_HEAD, ...this.getSetting<Partial<HeadJob>>(`job.${head}`, {}) };
+  }
+
+  setHead(head: HeadName, job: HeadJob): void {
+    this.setSetting(`job.${head}`, job);
+  }
+
+  /** The numbers the heads run on, kept inside their limits whatever was stored. */
+  getTuning(): HeadsTuning {
+    const stored = this.getSetting<Partial<HeadsTuning>>("heads.tuning", {});
+    // CERBERUS_HEADS=off starts a fresh install with the heads asleep. The tests use it, so that a roll of the dice cannot change a story they check word for word.
+    const startOn = process.env.CERBERUS_HEADS === "off" ? false : DEFAULT_TUNING.on;
+    const out: HeadsTuning = { ...DEFAULT_TUNING, on: stored.on === undefined ? startOn : stored.on === true };
+    for (const key of Object.keys(TUNING_LIMITS) as (keyof typeof TUNING_LIMITS)[]) {
+      const v = Number(stored[key]);
+      if (Number.isFinite(v)) out[key] = Math.min(TUNING_LIMITS[key].max, Math.max(TUNING_LIMITS[key].min, Math.round(v)));
+    }
+    return out;
+  }
+
+  setTuning(tuning: Partial<HeadsTuning>): HeadsTuning {
+    this.setSetting("heads.tuning", { ...this.getTuning(), ...tuning });
+    return this.getTuning();
   }
 
   addCost(usd: number): void {

@@ -496,3 +496,245 @@ export const QUEST_KIND_LABEL: Record<QuestKind, string> = { debt: "Debt", promi
 
 /** How a quest that is over without being done is put, kind by kind. */
 export const QUEST_FAILED_LABEL: Record<QuestKind, string> = { debt: "Written off", promise: "Broken", goal: "Given up" };
+
+// ---- The two heads ------------------------------------------------------------
+//
+// The narrator is the middle head. Evil and Chaos sit either side of it and
+// change what happens, never how it is told. Neither invents anything: when
+// one may act, the app hands it things that are already true and asks only
+// how each could come into the story now. Code throws out what repeats, dice
+// choose, and the narrator is given one line with the next reply.
+
+export type HeadName = "evil" | "chaos";
+
+export const HEAD_LABEL: Record<HeadName, string> = { evil: "Evil", chaos: "Chaos" };
+
+/**
+ * What kind of thing happened. The reader of each reply names one for the
+ * reply, and a head names one for each idea, so that code can tell when an
+ * idea would be more of what the story has just had.
+ */
+export const BEATS = [
+  "quiet",
+  "arrival",
+  "departure",
+  "threat",
+  "violence",
+  "loss",
+  "find",
+  "secret",
+  "betrayal",
+  "demand",
+  "accident",
+  "windfall",
+  "news",
+  "temptation",
+  "rival",
+  "law",
+  "illness",
+  "other",
+] as const;
+
+export type Beat = (typeof BEATS)[number];
+
+export const BEAT_LABEL: Record<Beat, string> = {
+  quiet: "nothing much",
+  arrival: "someone arrives",
+  departure: "someone leaves or goes missing",
+  threat: "a threat",
+  violence: "violence",
+  loss: "something is lost or taken",
+  find: "something is found",
+  secret: "a secret comes out",
+  betrayal: "a betrayal",
+  demand: "a debt or a favour is called in",
+  accident: "an accident",
+  windfall: "a stroke of luck",
+  news: "news arrives",
+  temptation: "a temptation",
+  rival: "a rival moves",
+  law: "the law or someone in charge steps in",
+  illness: "illness or injury",
+  other: "something else",
+};
+
+/** The numbers the heads run on. All of them are starting points to be tuned. */
+export interface HeadsTuning {
+  /** Whether the heads do anything at all. */
+  on: boolean;
+  /** Evil acts once it has saved this many points. */
+  evilAt: number;
+  /** Chaos's chance after each reply, in percent. */
+  chaosChance: number;
+  /** How many scenes Chaos stays quiet for after it strikes: the rest of that scene counts as the first. */
+  chaosCooldown: number;
+  /** How many replies both heads leave alone after either has looked for something to do. */
+  rest: number;
+}
+
+export const DEFAULT_TUNING: HeadsTuning = { on: true, evilAt: 24, chaosChance: 8, chaosCooldown: 2, rest: 5 };
+
+export const TUNING_LIMITS: Record<Exclude<keyof HeadsTuning, "on">, { min: number; max: number; label: string; unit: string }> = {
+  evilAt: { min: 4, max: 60, label: "Evil acts at", unit: "points" },
+  chaosChance: { min: 0, max: 40, label: "Chaos's chance each reply", unit: "%" },
+  chaosCooldown: { min: 0, max: 6, label: "Chaos rests for", unit: "scenes" },
+  rest: { min: 0, max: 15, label: "Quiet after either one", unit: "replies" },
+};
+
+/** A Knife written on a person: one true thing about them that could be turned against them, or against whoever stands near. */
+export interface Blade {
+  id: number;
+  personId: number;
+  text: string;
+}
+
+export type Luck = "good" | "bad";
+
+/** A chance card: one thing that could simply happen in this world, to nobody's design. */
+export interface ChanceCard {
+  id: number;
+  luck: Luck;
+  text: string;
+}
+
+export const MAX_MATERIAL_TEXT = 300;
+export const MAX_BLADES = 60;
+export const MAX_CHANCE_CARDS = 60;
+
+export interface MaterialView {
+  knives: Blade[];
+  cards: ChanceCard[];
+}
+
+/** One piece of material as it was handed to a head. */
+export interface HeadPiece {
+  /** What it is and which one, such as "blade:12". Two notes drawn together are "facts:101+205". */
+  key: string;
+  what: "knife" | "earned" | "card" | "facts";
+  /** The words the head was given. */
+  text: string;
+  /** For two notes drawn together: the words of each. */
+  parts?: string[];
+}
+
+/** One idea a head had, and what became of it. */
+export interface HeadIdea {
+  /** Which piece it rests on, counted from 1. 0 if it named none. */
+  piece: number;
+  text: string;
+  beat: Beat;
+  /** How naturally it would happen now, 1 to 5, as the head judged it. */
+  likely: number;
+  /**
+   * chosen    the dice picked it
+   * passed    it was in the draw and the dice picked another, or nothing
+   * unfit     the head itself said the piece has no place here
+   * rejected  code threw it out; `why` says for what
+   */
+  fate: "chosen" | "passed" | "unfit" | "rejected";
+  why: string;
+}
+
+/**
+ * waiting  ready, and goes to the narrator with the next reply
+ * told     the narrator has been given it and the reply is not read yet
+ * shown    the reply showed it happening
+ * missed   the narrator was given it twice and never showed it, or the scene ended first. Nothing was used up.
+ * nothing  the head looked and nothing was chosen
+ */
+export type HeadEventState = "waiting" | "told" | "shown" | "missed" | "nothing";
+
+export type HeadVerdict = "good" | "stale" | "too_much";
+
+/** One time a head looked for something to do. */
+export interface HeadEvent {
+  id: number;
+  head: HeadName;
+  /** The reply it was thought up after. */
+  turnId: number;
+  /** That reply's place in the story, counted from 1. */
+  replyNo: number;
+  state: HeadEventState;
+  /** Chaos only: which way the luck fell this time. */
+  luck: Luck | "";
+  pieces: HeadPiece[];
+  ideas: HeadIdea[];
+  /** The draw between the ideas that were left: how many lots there were, how many of them were "nothing", and which lot came up. */
+  draw: { lots: number; blank: number; rolled: number } | null;
+  /** What the narrator is told. Empty when nothing was chosen. */
+  note: string;
+  /** The words of the story that showed it, once it has been shown. */
+  quote: string;
+  /** What you made of it. */
+  verdict: HeadVerdict | "";
+}
+
+/** A debt left unpaid or a promise broken, offered to Evil as a Knife. It is not used until you say yes. */
+export interface EarnedKnife {
+  id: number;
+  questId: number;
+  /** "broken" when the quest fell through, "overdue" when it has stood open for a long time. */
+  why: "broken" | "overdue";
+  text: string;
+  answer: "yes" | "no" | "";
+}
+
+/** How tense one reply was. */
+export interface TensionMark {
+  turnId: number;
+  replyNo: number;
+  /** Null when the reply has no score. A missing score changes nothing. */
+  score: number | null;
+  /** True when you set the score yourself. */
+  byHand: boolean;
+  /** What the reader of the reply gave, before any correction. */
+  read: number | null;
+  quote: string;
+  beat: Beat | "";
+}
+
+/** What the play screen is told about the heads. */
+export interface HeadsNow {
+  tuning: HeadsTuning;
+  /** The newest replies, oldest first. */
+  tension: TensionMark[];
+  /** The average of the last three scored replies, which is what Evil goes by. Null before the first score. */
+  average: number | null;
+  /** Replies both heads still leave alone. */
+  resting: number;
+  evil: {
+    enabled: boolean;
+    points: number;
+    /** What the newest reply added. */
+    gained: number;
+    /**
+     * saving   the story is calm and points are adding up
+     * paused   the story is tense, so nothing is added and nothing is lost
+     * resting  one of the heads has just looked
+     * ready    it has its points and looks after the next reply
+     * waiting  what it chose has not been shown yet
+     */
+    state: "saving" | "paused" | "resting" | "ready" | "waiting" | "off";
+  };
+  chaos: {
+    enabled: boolean;
+    /** The roll after the newest reply, from 1 to 100, if there was one. */
+    lastRoll: { rolled: number; needed: number; hit: boolean } | null;
+    /** Scenes it still stays quiet for. */
+    coolScenes: number;
+    state: "rolling" | "cooling" | "resting" | "waiting" | "off";
+  };
+  /** The newest times a head looked, newest first. */
+  events: HeadEvent[];
+  /** Things earned in play that Evil could use. */
+  earned: EarnedKnife[];
+  /** How much there is to work from, counted without naming anything. */
+  material: {
+    evil: { fresh: number; used: number; away: number };
+    chaos: { fresh: number; used: number; away: number };
+    /** True when either head is close to having nothing new to work from. */
+    low: boolean;
+  };
+  /** True while a head is thinking. */
+  working: boolean;
+}

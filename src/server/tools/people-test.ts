@@ -59,6 +59,8 @@ mkdirSync(dataDir, { recursive: true });
 const app = new AppDb(join(dataDir, "app.db"));
 const worlds = new Worlds(join(dataDir, "worlds"));
 const play = new Play(app);
+// These tests are about one person keeping to their rules. The heads would change the story they check.
+play.notes.headsAsleep = true;
 const stamp = new Date().toISOString().slice(0, 16).replace(/[T:]/g, "-");
 
 function close(code: number): never {

@@ -17,7 +17,7 @@ Version 1 is built in steps. Each one is finished and tested before the next.
 | 2 | Memory you can read and fix | Built. Played three times with a real AI. The third run passed its own test: 50 of 50 answers marked right, three of them right for a story that had moved on, no death or date contradicted |
 | 3 | Conditions, phases, rules for liars, rumours, Insight, and one slow-burn Knife | Being built. Conditions, phases, what a person hides, what can be found about it, the Knife, rumours and Insight work, and both of the step's tests run, with a scripted stand-in only. Not yet played with a real AI |
 | 3b | Quests: debts, promises and goals, each asked about before it is closed | Built, with a scripted stand-in only. Not yet played with a real AI |
-| 4 | Evil and Chaos | Not started |
+| 4 | Evil and Chaos: two heads that change what happens, from material you wrote | Built, with a scripted stand-in only. Not yet played with a real AI |
 | 5 | World rings, approval of big changes, and a simulated second story | Not started |
 | 6 | Reaching it from outside the house, with a login | Not started |
 | 7 | A new look for every screen | Not started |
@@ -151,6 +151,56 @@ before.
 On the page you can also write a quest by hand, change its words or its
 kind, close it, open it again, or take it off the list.
 
+## The two heads
+
+This part has only been played with a scripted stand-in.
+
+Beside the narrator there are two more heads. Evil brings in trouble that
+someone means. Chaos brings in luck, good as often as bad. Neither writes a
+word of the story. Now and then one of them hands the narrator a single thing
+to bring into the next reply, and most of the time they do nothing.
+
+They may not make anything up. They work only from what you give them, on
+the "Knives and chance" tab of a world's page:
+
+- **Knives.** One true thing about a person that could turn on them: a debt,
+  an enemy, a wrong they did. Evil works from these.
+- **Chance cards.** One thing that can simply happen in this world, marked as
+  good luck or bad. Chaos works from these, and from pairs of things your
+  story has already shown that have nothing to do with each other.
+
+A debt left unpaid for three scenes, or a promise that was broken, is offered
+to Evil as a Knife too. It is not used until you say yes.
+
+When each one acts:
+
+- Every reply gets a tension score from 1 to 10, with the line that earned it.
+  You can correct a score.
+- Evil saves up points while the story is calm and acts when it has enough.
+- Chaos rolls dice after a reply and acts on a low roll. After it has, it
+  stays out for the rest of that scene and the next.
+- After either one has looked, both leave the next few replies alone.
+
+The heads panel beside the story shows all of it: the scores, Evil's points,
+the roll, the pieces a head was handed, what it made of each, which ideas
+were thrown out and why, the dice that chose, the note the narrator got and
+the line of the story that showed it. Three buttons judge each one. **Good**
+is a record. **Stale** puts that piece away for every story in the world.
+**Too much** doubles the quiet after it. Under the panel you can change the
+four numbers the heads run on, put both to sleep, or hide the panel to play
+without knowing what is coming. Settings has a card for each head: which AI
+thinks for it, and how hard.
+
+**The two tests.** `npm run heads-test` asks a head for an idea about the
+same calm scene 20 times with material and 20 times with a blank page, has
+the AI sort all the ideas into groups of the same event without knowing who
+wrote what, and counts how often each side repeated itself. About 46
+requests. `npm run blind-replay` plays one short scene twice, with the heads
+awake and asleep, and saves both on one page as A and B. Read both, choose,
+and the page says which was which. About 70 requests. Add `-- --stand-in` to
+either for a free dry run. They work in `data/heads-test`, so Cerberus can
+stay open.
+
 ## Where your stories are
 
 Everything is saved in the `data` folder next to this file, on this PC only:
@@ -180,6 +230,8 @@ npm run memory-test  the long memory test, with the AI from Settings (see Memory
 npm run knife        give someone a Knife from a file, sealed; prints numbers only (see src/server/tools/knife.ts)
 npm run liar-test    the liar test, with the AI from Settings (see People with rules)
 npm run knife-test   the Knife test, the same way
+npm run heads-test   the heads test: material against a blank page (see The two heads)
+npm run blind-replay one scene told twice, heads awake and asleep, to choose between
 ```
 
 While developing, the screen is at <http://localhost:5173> and talks to the
@@ -192,7 +244,7 @@ server on 42070.
 | `src/shared` | The shapes both sides agree on |
 | `tests/unit` | Tests of the server, run against fake AI services |
 | `tests/e2e` | Tests that drive the real screens in a browser, with the stand-in narrating |
-| `tests/fixtures` | The scripted story used by the long memory test |
+| `tests/fixtures` | The scripted stories the tests play |
 | `docs/decisions.md` | Why it is built the way it is |
 
 Settings you can pass when starting, as environment variables:
@@ -202,3 +254,4 @@ Settings you can pass when starting, as environment variables:
 | `CERBERUS_PORT` | The port it answers on | `42070` |
 | `CERBERUS_DATA` | Where it saves | `data`, next to this file |
 | `CERBERUS_NO_OPEN` | Set to anything to leave the browser alone | not set |
+| `CERBERUS_HEADS` | Set to `off` to start a fresh install with the two heads asleep. The tests use it | not set |

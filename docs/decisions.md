@@ -786,6 +786,162 @@ an ending the reader writes for a quest, in place of reporting it, always asks
 whether it was done, never whether it fell through; and a goal that the
 reader does not mark is not a quest.
 
+## Step 4: Evil and Chaos
+
+**C54. Tension is read by the note-taker, with a line to show for it.** 2026-12-24.
+The request that takes a reply's notes also says how tense the passage was,
+from 1 to 10, which one of eighteen kinds of thing it mainly was (an arrival,
+a threat, a loss, news and so on, or quiet), and the line that earned the
+score. Code keeps the score only when it is a whole number from 1 to 10 and
+the line is really in the passage. A reply with no score changes nothing. The
+score can be corrected by hand on the play screen: the correction is kept
+beside the reading, outlives the notes being taken again, and goes with the
+reply on Undo. What the heads go by is the average of the last three scored
+replies. One reader and one reading, at no extra request, in place of a
+separate tension tracker.
+
+**C55. Evil's points are worked out from the story, never stored.** 2026-12-24.
+Each reply adds 3 points when that average is 2 or under, 2 when it is 3 or
+under, 1 when it is under 5, and nothing from 5 up: Evil saves while the
+story is calm and stops saving once it is tense. The points stop at the
+number Evil acts at (24 to begin with, so eight replies at the calmest) and
+go back to nothing when something of Evil's counts. They are worked out by
+walking the story's replies every time they are needed. So Undo, Another
+version and a corrected score move them with nothing to keep in step.
+
+**C56. Chaos is dice, with a cooldown counted in scenes.** 2026-12-24.
+After a reply, Chaos rolls once out of 100 and strikes on 8 or under. The
+roll is written down with the reply, so another version of the same reply
+does not get a new one. It does not roll on a reply where Evil acts: Evil
+goes first. Whether the luck is good or bad is a coin. After Chaos strikes it
+sits out the rest of that scene and the whole of the next, as the owner
+asked: a cooldown, counted in scenes.
+
+**C57. One thing at a time, and quiet after either head has looked.** 2026-12-24.
+While something a head chose is waiting to reach the story, neither head
+looks again. After any look, even one that came to nothing, both leave the
+next five replies alone. The heads are meant to be quiet most of the time,
+and a story needs room to answer what happened before more happens.
+
+**C58. A head is handed material and may use nothing else.** 2026-12-24.
+This is the rule the step exists for: take away the option to invent, because
+free invention is where the same few twists come from. Evil is handed
+Knives: true things written on a person, on the world's page, one sentence
+each. Chaos is handed chance cards, which are things that can simply happen
+in that world, marked good or bad, and pairs of notes this story holds that
+have nothing to do with each other. Up to five pieces are drawn by dice.
+Evil's draw leans towards people in the room, then people in the story, then
+anyone. Chaos gets up to three cards of the luck that fell and fills the hand
+with pairs. A head with nothing to draw does nothing, and that is written
+down. Material that something counted used is spent for that story. The
+screen says when either head is down to its last few pieces.
+
+**C59. The AI says how each piece could come in. Code throws out, and dice choose.** 2026-12-24.
+The head's AI is asked one thing: for each piece, the single event by which
+it could come into the story at this very point, the kind of thing that is,
+and from 1 to 5 how naturally it would happen now, or 0 for no place here.
+Code then throws out an idea that names no piece it was handed, runs past
+500 letters, is the kind of thing the story has just had (the last six
+replies and the last three things the heads brought in), says what the
+player's character does, or does not rest on its piece: it must share a name,
+or two other words, with every part of it. What is left goes into a draw.
+Each idea has as many lots as its likelihood, and two lots say that nothing
+happens. So a head that may act still sometimes does not, and never because
+an AI felt like restraint.
+
+**C60. The narrator gets one private note, and the reader checks that it happened.** 2026-12-24.
+What the dice chose goes with the next reply as a `<happens>` block: what
+happens in this reply, and the true thing it rests on. The narrator writes
+it its own way. The note-taker is then asked whether the reply brought it in,
+with a line from the narrator's own part to show for it. If it did not, the
+narrator is told once more. If it still did not, or the scene ended first,
+the thing is marked as missed and nothing is used up: the points are back,
+the material is back, no cooldown starts.
+
+**C61. What a head chose belongs to the reading of the reply it came after.** 2026-12-24.
+It is kept in the rules store bound to that reply and to that reading of it.
+Undo, Another version and taking the notes again all take it back, the same
+way they take back the notes. That a reply was handed something is bound to
+the reply it was handed to.
+
+**C62. What the story leaves hanging becomes a Knife, once you say yes.** 2026-12-24.
+A quest that fell through, and a debt or a promise that has stood open for
+three scenes, is offered to Evil. The panel asks, with the quest's own words.
+Only a yes makes it something Evil can be handed, as the owner asked for
+while testing, and it stops being one if the debt is paid or the promise
+kept after all. A goal that is only still open is never offered: not having
+what you want yet is not a wrong done to anyone.
+
+**C63. The panel shows everything, and three buttons judge.** 2026-12-24.
+The play screen shows the last scores with their corrections, Evil's points,
+Chaos's last roll and cooldown, and for every look a head took: what it was
+handed, what it made of each piece, why code threw an idea out, the draw,
+the note the narrator got, and the line that showed it. Good is a record.
+Stale puts the piece that was used away for every story in that world until
+the verdict is taken back. Too much doubles the quiet after that one. Under
+the panel are the four numbers, as sliders, and a switch that puts both heads
+to sleep. The whole panel can be hidden behind one button, for playing
+without knowing what is coming: the owner sees the heads for now, and whether
+players ever do is not decided.
+
+**C64. Each head has its own job in Settings.** 2026-12-24.
+Evil and Chaos can each be switched off and given their own connection,
+model and effort. To begin with both use the narrator's connection at medium
+effort. They need the note-taker switched on, since they go by its score. A
+head that fails costs the story nothing: it did not act. Three switches exist
+for tests and tools. `CERBERUS_HEADS=off` starts a fresh install with the
+heads asleep, `CERBERUS_HEAD_DICE=low` makes their dice always come up
+lowest, and the memory and people tests keep the heads asleep for their own
+run without touching anyone's settings.
+
+**C65. What the heads leave alone, on purpose.** 2026-12-24.
+The slow-burn Knife (C44) keeps its own clock and is not Evil's to press: it
+is sealed, and nothing sealed is ever material, because the panel shows
+material. Spent material is not handed out again in the same story. A head
+never ends a scene, never closes a quest and never changes a note: all it
+can do is hand the narrator one thing to bring in.
+
+**C66. The step's two tests.** 2026-12-24.
+Both use one calm scene written for them (`tests/fixtures/heads-story.json`:
+six people, sixteen Knives, twelve chance cards, twelve notes, ten lines for
+the player that leave room and name none of the trouble). Nothing in it is
+hidden.
+
+`npm run heads-test` asks a head for an idea about the same calm moment 20
+times with material and 20 times with a blank page: ten times as Evil and ten
+as Chaos on each side, with good and bad luck by turns. With material every
+ask gets its own hand by dice and nothing is used up between asks, because
+every ask is the same scene over again. The blank page is asked what the app
+never asks in play: to think of something. One idea is drawn from each
+answer. All the ideas then go into one shuffled list, and the AI sorts the
+list into groups of the same event without being told which side wrote
+what. An idea that lands in a group its own side already has is a repeat. The
+sorting is done three times and the middle count stands. It passes when
+material repeated a smaller share of its ideas than the blank page did, with
+at least 15 ideas a side. It also counts, by code, how many different pieces
+and kinds of thing each side came to.
+
+`npm run blind-replay` plays the ten lines twice, with the heads awake and
+asleep, each in a world of its own, and saves both on one page as A and B in
+an order the dice chose. The page holds both tellings, asks which was better,
+and says which was which, and what the heads did, only once a choice is made.
+The command prints counts. For a story this short the heads are set so that
+Evil has its points after four calm replies and the quiet afterwards is four,
+which is one thing near the start and time to answer it. When nothing a head
+chose reached the story, no page is saved, since there would be nothing to
+compare.
+
+With the scripted stand-in both run, and that is all that has been tried: no
+real AI has thought for a head yet. A dry run of the count test comes to a
+few repeats in 20 with material (3 the first time) and always 19 in 20 with a
+blank page, which says only that the counting works, since the stand-in's
+blank page says the same thing every time. Known limits: the scripted lines cannot answer what a head brings in,
+so the telling with the heads awake has a player who carries on regardless;
+how often material repeats in this test depends on how much of it there is,
+which is the point of material but is also a number the script chose; the
+sorter is an AI and can sort wrongly; and one reader choosing between two
+tellings once is a first look, not a measurement.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from
@@ -800,3 +956,9 @@ reader does not mark is not a quest.
 - Importing or exporting characters. (A whole world can be saved and restored: C26.)
 - Finding a memory by meaning instead of by shared words (C22).
 - Joining two notes that say the same thing in different words.
+- Evil pressing the slow-burn Knife, or anything else that is sealed (C65).
+- Knives and chance cards made by the app. Everything a head works from is
+  written by hand or earned in play.
+- Handing spent material out again later in the same story.
+- A record of blind replay choices. The page tells the reader, and the reader
+  tells whoever is tuning.

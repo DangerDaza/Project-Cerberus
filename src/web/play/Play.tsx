@@ -282,6 +282,8 @@ export function Play({ worldId, storyId }: { worldId: string; storyId: number })
             writing={busy}
             notes={state.notes}
             onRetryNotes={() => void act(() => api.retryNotes(worldId, storyId))}
+            heads={state.heads}
+            act={act}
           />
         </aside>
         <button
