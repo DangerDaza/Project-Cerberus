@@ -8,7 +8,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { Fact } from "../../src/shared/types.ts";
-import { recall } from "../../src/server/memory/recall.ts";
+import { recall, recallForNotes } from "../../src/server/memory/recall.ts";
 
 const SAM = 1;
 const MARA = 2;
@@ -116,6 +116,35 @@ describe("recall with hundreds of notes and a long reply before the question", (
     const rank = [...shown].sort((a, b) => b.score - a.score).findIndex((p) => p.fact.id === debt.id);
     expect(rank).toBeGreaterThanOrEqual(0);
     expect(rank).toBeLessThan(5);
+  });
+
+  it("shows the note-taker an old fact the player's own words have replaced, under a long reply", () => {
+    // From the first test with a real AI: the old note came 83rd when the list
+    // was chosen by the whole passage, and was never ended.
+    const old = fact(7, "Sam Calloway has a van, which Sam Calloway said was parked on Mill Lane on the evening of Tuesday 3 March 2026.", [SAM]);
+    const otherVans = [
+      fact(8, "Callum Reyes saw a grey van outside number 11 on Monday night.", [DAWN]),
+      fact(9, "The grey van had a ladder on its roof and no number plate at the back.", []),
+    ];
+    const playerText = "I moved my van this morning. My van is parked behind the chapel.";
+    const reply =
+      "Mara looks up from the collar. Walter has both hands round his mug and is watching the fence, where the frost has not " +
+      "lifted from the yard. She says the towpath by the canal lock was white over, and that one of the posters had come down " +
+      "off the shed and blown against the kettle of fish that is the back lane. Nobody says anything about the reward. " +
+      "Walter asks whether the plates were washed, and whether anybody walked the canal as far as the lock.";
+    const shown = recallForNotes({
+      facts: [old, ...otherVans, ...crowd(100)],
+      storyId: 1,
+      presentIds: [SAM, MARA],
+      place: "The yard of number 9",
+      storyTime: "2026-03-06T07:30",
+      playerText,
+      passageText: `${playerText}\n${reply}`,
+    });
+    expect(shown.length).toBeLessThanOrEqual(40);
+    expect(shown.map((f) => f.id)).toContain(7);
+    // In the order they happened, as the note-taker reads them.
+    expect(shown.map((f) => f.id)).toEqual([...shown.map((f) => f.id)].sort((a, b) => a - b));
   });
 
   it("always includes a pinned note, however little it shares", () => {

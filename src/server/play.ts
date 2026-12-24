@@ -30,11 +30,10 @@ import { AiError, type Prompt } from "./ai/types.ts";
 import type { AppDb } from "./db/appdb.ts";
 import { parseJson, type MessageRow, type TurnRow, type VariantRow, type WorldDb } from "./db/worlddb.ts";
 import { Notes } from "./memory/notes.ts";
-import { recall } from "./memory/recall.ts";
+import { MEMORY_LINES, recall } from "./memory/recall.ts";
 import { buildPrompt, diceLine, FOR_THIS_REPLY, type MemoryLine } from "./narrator/prompt.ts";
 
 /** How many lines from memory the narrator is given for one reply, at most. */
-const MEMORY_LINES = 24;
 
 /** Something the player asked for that cannot be done, said in plain words. */
 export class UserError extends Error {

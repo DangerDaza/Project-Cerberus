@@ -124,8 +124,9 @@ if (replaying) {
   if (lost.length > 0) {
     lines.push("", "Not among the notes this code would hand over:");
     for (const a of lost) {
-      const why = !a.noted ? "no note states it" : a.rank === null ? "a note states it, but it scored nothing" : `a note states it, ranked ${a.rank}`;
+      const why = !a.noted ? "no note states it" : a.rank === null ? "the notes that state it were not in the running" : `a note states it, ranked ${a.rank}`;
       lines.push(`  ${a.id}  ${script.facts[a.id]?.plant ?? ""}   (${why}${a.now === "account" ? "; a scene's account has it" : ""})`);
+      for (const n of a.stating) lines.push(`      "${n.text}"${n.ended ? "   [ended]" : ""}${n.onPage ? "   [its message is still on the page]" : ""}`);
     }
   }
   lines.push("", "Facts the story replaced:");
@@ -133,8 +134,7 @@ if (replaying) {
     lines.push(`  ${r.plant}`);
     if (r.notes.length === 0) lines.push("      no earlier note states it");
     for (const n of r.notes) {
-      const shown = n.rankForNoteTaker === null ? "would not be shown to the note-taker" : `place ${n.rankForNoteTaker} on the note-taker's list (it is shown 40)`;
-      lines.push(`      "${n.text}"   ended: ${yes(n.ended)}; ${shown}`);
+      lines.push(`      "${n.text}"   ended in the run: ${yes(n.ended)}; shown to the note-taker by this code: ${yes(n.shown)}`);
     }
   }
 

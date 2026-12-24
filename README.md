@@ -83,9 +83,10 @@ and choose how many scenes are sent word for word.
 
 **The long memory test.** `memory-test.bat` (or `npm run memory-test`) plays a
 scripted story of 89 turns with the AI you have set up. It plants 50 facts,
-asks about each one later, and prints how many came back right. It makes about
-190 requests and takes half an hour or more. `npm run memory-test -- --stand-in`
-is a free dry run with no AI.
+asks about each one later, has the AI mark the answers, and prints the score. It makes about
+240 requests and takes twenty minutes or more. `npm run memory-test -- --stand-in`
+is a free dry run with no AI, and `npm run memory-test -- --replay` goes back
+over the last real run, also free, to see what today's code would remember.
 
 ## Where your stories are
 

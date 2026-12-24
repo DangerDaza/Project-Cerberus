@@ -23,7 +23,7 @@ import {
   type NotesInput,
   type PassagePiece,
 } from "./notetaker.ts";
-import { recall } from "./recall.ts";
+import { recallForNotes } from "./recall.ts";
 
 interface Job {
   row: ConnectionRow;
@@ -31,8 +31,6 @@ interface Job {
   effort: Effort;
 }
 
-/** How many lines of the record the note-taker is shown beside a passage. */
-const ON_RECORD_LIMIT = 40;
 const MAX_ACCOUNT_CHARS = 4000;
 
 function pieceOf(m: MessageRow, opening: string): PassagePiece | null {
@@ -165,16 +163,18 @@ export class Notes {
     const carried = all.filter((f) => f.source?.turnId === turn.id && (f.edited || f.pinned) && !f.ended);
     const onRecord = [
       ...carried,
-      ...recall({
+      ...recallForNotes({
         facts: all.filter((f) => f.source?.turnId !== turn.id),
         storyId,
         presentIds,
         place: scene.place,
         storyTime: scene.storyTime,
-        recentText: passage.map((p) => p.text).join("\n"),
-        inViewMessageIds: new Set(),
-        limit: ON_RECORD_LIMIT,
-      }).map((r) => r.fact),
+        playerText: passage
+          .filter((p) => p.kind === "player")
+          .map((p) => p.text)
+          .join("\n"),
+        passageText: passage.map((p) => p.text).join("\n"),
+      }),
     ];
     return {
       people: world.listPeople().map((p) => ({ id: p.id, name: p.name })),

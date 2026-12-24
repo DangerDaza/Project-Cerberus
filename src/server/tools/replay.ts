@@ -13,7 +13,7 @@ import type { Prompt } from "../ai/types.ts";
 import { makeConnector, resolveModel } from "../ai/connect.ts";
 import type { AppDb } from "../db/appdb.ts";
 import type { MessageRow, WorldDb } from "../db/worlddb.ts";
-import { recall } from "../memory/recall.ts";
+import { MEMORY_LINES, ON_RECORD_LIMIT, recall, recallForNotes } from "../memory/recall.ts";
 import type { Play } from "../play.ts";
 import type { Fact } from "../../shared/types.ts";
 import { says, type ScriptFact, type StoryScript } from "./scripted.ts";
@@ -32,14 +32,16 @@ export interface ReplayAsk {
   noted: boolean;
   /** Where the best such note ranks among all notes today (1 is first), if there is one. */
   rank: number | null;
+  /** The notes that state it, for working out why one was not handed over. */
+  stating: { text: string; ended: boolean; onPage: boolean }[];
   reply: string;
 }
 
 export interface ReplayReplaced {
   id: string;
   plant: string;
-  /** Every earlier note that states the old fact. */
-  notes: { text: string; ended: boolean; rankForNoteTaker: number | null }[];
+  /** Every earlier note that states the old fact, and whether today's code would show it to the note-taker. */
+  notes: { text: string; ended: boolean; shown: boolean }[];
 }
 
 export interface ReplayReport {
@@ -48,9 +50,6 @@ export interface ReplayReport {
   asks: ReplayAsk[];
   replaced: ReplayReplaced[];
 }
-
-const MEMORY_LINES = 24;
-const ON_RECORD_LIMIT = 40;
 
 function lines(text: string): string[] {
   return text.split("\n").filter((l) => l.trim());
@@ -143,6 +142,10 @@ export function replay(play: Play, world: WorldDb, script: StoryScript): ReplayR
       then,
       noted: known.some((f) => states(f.text)),
       rank: place >= 0 ? place + 1 : null,
+      stating: known
+        .filter((f) => states(f.text))
+        .slice(0, 4)
+        .map((f) => ({ text: f.text, ended: f.ended !== null, onPage: f.source?.messageId != null && inView.has(f.source.messageId) })),
       reply: reply?.text ?? "",
     });
   }
@@ -156,26 +159,28 @@ export function replay(play: Play, world: WorldDb, script: StoryScript): ReplayR
       const scene = sceneOf.get(sent.scene_id);
       if (!scene) continue;
       const known = before(sent.turn_id);
-      const passage = messages.filter((m) => m.turn_id === sent.turn_id && m.role !== "event").map((m) => m.text);
-      const order = ranked({
-        facts: known,
-        storyId,
-        presentIds: present(scene.id),
-        place: scene.place,
-        storyTime: scene.storyTime,
-        recentText: passage.join("\n"),
-        inViewMessageIds: new Set(),
-        limit: ON_RECORD_LIMIT,
-      });
+      const exchange = messages.filter((m) => m.turn_id === sent.turn_id && m.role !== "event");
+      // An ended fact is no longer offered for ending, so look at the record as it was: nothing ended yet.
+      const shown = new Set(
+        recallForNotes({
+          facts: known.map((f) => ({ ...f, ended: null })),
+          storyId,
+          presentIds: present(scene.id),
+          place: scene.place,
+          storyTime: scene.storyTime,
+          playerText: exchange
+            .filter((m) => m.role === "player")
+            .map((m) => m.text)
+            .join("\n"),
+          passageText: exchange.map((m) => m.text).join("\n"),
+        }).map((f) => f.id),
+      );
       replaced.push({
         id,
         plant: old.plant,
         notes: known
           .filter((f) => f.text.includes(old.plant) || says(f.text, old.expect))
-          .map((f) => {
-            const at = order.findIndex((r) => r.fact.id === f.id);
-            return { text: f.text, ended: f.ended !== null, rankForNoteTaker: at >= 0 ? at + 1 : null };
-          }),
+          .map((f) => ({ text: f.text, ended: f.ended !== null, shown: shown.has(f.id) })),
       });
     }
   }

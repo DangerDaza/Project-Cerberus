@@ -161,13 +161,13 @@ is only on record if the note-taker names them.
 Before each reply, code scores every fact that still counts: pinned ones
 first, then words shared with what was just said (uncommon words count for
 more), then being about someone present or about the place. The best 24 are
-sent, in the order they happened. Facts whose own message the narrator is about
+sent (32 since C28), in the order they happened. Facts whose own message the narrator is about
 to reread are left out. Why not an AI call or a meaning search: it adds no
 wait and no cost to a reply, needs no model to download, and its choices can
 be explained and tested. Why not the database's own text search: it is not
 compiled into every copy of Node. The price: it matches words, not meanings.
 "Dog" will not find a note that only says "terrier". Replaces nothing; a
-meaning search can be added beside it later.
+meaning search can be added beside it later. Amended by C28.
 
 **C23. Finished scenes are sent in short.** 2026-12-24.
 When a scene ends, a short account of it is written in the background. From
@@ -208,6 +208,36 @@ AI from Settings and marks the answers. The marking only looks for expected
 words, so the report prints every answer it marked wrong for a person to read.
 Each question is put to someone present who was there when the fact was
 established, because the narrator may not think for the player's character.
+
+**C28. What the first test with a real AI changed.** 2026-12-24.
+The long test was played once with a real narrator and note-taker. Read in
+full, 48 of its 50 answers were right, the other two were right for a story
+that had since changed the fact (a debt part-paid, a lead taken off its nail),
+and no death or date was contradicted. But it showed three things the scripted
+stand-in could not:
+
+- *Recall was being crowded out.* A real reply is a thousand characters and
+  shares words with a great many notes, where the stand-in's is three canned
+  lines. The score for shared words was capped and ties went to newer notes, so
+  notes about the last thing talked about took the places, and only 28 of the
+  50 asked-about facts were among the notes handed over. (The narrator still
+  answered, mostly from the scene accounts.) Now the newest message decides,
+  with no cap, and the message before it can add only about one uncommon
+  word's worth. Gone back over with the same real notes, 47 of 50 are handed
+  over. The number of notes handed over went from 24 to 32.
+- *The note-taker was not always shown the fact it should have ended.* Its list
+  of what is on record was chosen by the whole passage, and the old note that
+  the player had just made untrue came 83rd. The list is now chosen twice, by
+  the player's own words and by the whole passage, and joined.
+- *Marking by expected words is too blunt.* It marked "the twenty-eighth" wrong
+  for 28 and called "Thursday. It's Saturday now" a contradiction. The answers
+  are now marked by the AI against each fact, and every reply is saved in full
+  so a person can check the marking.
+
+A real note-taker also wrote three times as many notes as the stand-in (363
+against 111). `npm run memory-test -- --replay` goes back over a finished run
+and works out what today's code would hand over at each question, with no AI,
+so recall can be changed and scored against real notes for free.
 
 ## Assumed, not yet confirmed by the owner
 

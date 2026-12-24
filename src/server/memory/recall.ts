@@ -16,6 +16,13 @@ import { isLater } from "../../shared/time.ts";
 import type { Fact } from "../../shared/types.ts";
 import { words } from "./words.ts";
 
+/** How many notes the narrator is handed for one reply. */
+export const MEMORY_LINES = 32;
+/** How many lines of the record the note-taker is shown beside a passage. */
+export const ON_RECORD_LIMIT = 40;
+/** How many of those are chosen by the player's own words alone. */
+const ON_RECORD_BY_PLAYER = 16;
+
 export interface RecallInput {
   /** Facts that count right now. Ended and removed ones are skipped here. */
   facts: Fact[];
@@ -97,4 +104,28 @@ export function recall(input: RecallInput): Recalled[] {
   // Pinned ones first, then the strongest, when choosing. Then in the order they happened, for reading.
   scored.sort((a, b) => Number(b.fact.pinned) - Number(a.fact.pinned) || b.score - a.score || b.fact.id - a.fact.id);
   return scored.slice(0, input.limit).sort((a, b) => a.fact.id - b.fact.id);
+}
+
+/**
+ * The part of the record the note-taker is shown beside a passage, so it can say
+ * which older facts the passage has ended and avoid writing one twice.
+ *
+ * It is chosen twice over: once by the player's own words, once by the whole
+ * passage. The narrator's reply is many times longer than the player's message
+ * and shares words with a great many notes. Chosen by the passage alone, the
+ * note that the player has just made untrue ("my van is parked behind the
+ * chapel", against an old note that it is on Mill Lane) came 83rd in the first
+ * test with a real AI, was never shown, and so was never ended.
+ */
+export function recallForNotes(input: Omit<RecallInput, "recentText" | "contextText" | "inViewMessageIds" | "limit"> & { playerText: string; passageText: string }): Fact[] {
+  const base = { ...input, inViewMessageIds: new Set<number>() };
+  const byPlayer = input.playerText.trim() ? recall({ ...base, recentText: input.playerText, limit: ON_RECORD_BY_PLAYER }) : [];
+  const picked = new Map(byPlayer.map((r) => [r.fact.id, r.fact]));
+  for (const r of recall({ ...base, recentText: input.passageText, limit: Number.MAX_SAFE_INTEGER }).sort(
+    (a, b) => Number(b.fact.pinned) - Number(a.fact.pinned) || b.score - a.score || b.fact.id - a.fact.id,
+  )) {
+    if (picked.size >= ON_RECORD_LIMIT) break;
+    picked.set(r.fact.id, r.fact);
+  }
+  return [...picked.values()].sort((a, b) => a.id - b.id);
 }
