@@ -319,10 +319,10 @@ export class Play {
     // What memory holds that bears on this moment. Facts whose own message is
     // about to be reread anyway are left out.
     const inView = new Set(history.filter((m) => !accounts.has(m.scene_id)).map((m) => m.id));
-    const lastWords = history
-      .filter((m) => m.role !== "event")
-      .slice(-2)
-      .map((m) => m.text);
+    // The newest message is what recall answers to. The one before it only gives the drift.
+    const spoken = history.filter((m) => m.role !== "event");
+    const newest = spoken.at(-1)?.text ?? "";
+    const justBefore = spoken.at(-2)?.text ?? "";
     const nameOf = new Map(people.map((p) => [p.id, p.name]));
     const memory: MemoryLine[] = recall({
       facts: world.memory.listFacts(),
@@ -330,7 +330,8 @@ export class Play {
       presentIds,
       place: scene.place,
       storyTime: scene.storyTime,
-      recentText: [...lastWords, opts.note].join("\n"),
+      recentText: [newest, opts.note].join("\n"),
+      contextText: justBefore,
       inViewMessageIds: inView,
       limit: MEMORY_LINES,
     }).map(({ fact }) => ({

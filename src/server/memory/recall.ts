@@ -5,8 +5,12 @@
 // someone who is present or the place the scene is in. What was just said
 // counts for most: a story about the same few people soon has more facts about
 // them than fit, and the ones that bear on this moment must not be crowded out.
-// Facts whose own message the narrator is about to reread anyway are left out,
-// so nothing is said twice.
+// What came just before it counts for a little, and only up to a limit. A real
+// narrator's reply is long and shares words with a great many notes, and if it
+// had an equal say the notes about the last thing talked about would push out
+// the note that answers the question just asked. (They did, in the first test
+// with a real AI.) Facts whose own message the narrator is about to reread
+// anyway are left out, so nothing is said twice.
 
 import { isLater } from "../../shared/time.ts";
 import type { Fact } from "../../shared/types.ts";
@@ -20,8 +24,10 @@ export interface RecallInput {
   place: string;
   /** Where the story's clock stands, so a story set earlier is not told the future. */
   storyTime: string;
-  /** What was just said: the player's newest message and the reply before it. */
+  /** What was just said: the newest message, and any private note sent with it. */
   recentText: string;
+  /** What came just before it. It counts for less: it says what the talk was about, not what is asked now. */
+  contextText?: string;
   /** Messages the narrator will reread word for word in this prompt. */
   inViewMessageIds: ReadonlySet<number>;
   limit: number;
@@ -43,6 +49,11 @@ function rarity(factWords: Map<number, Set<string>>): Map<string, number> {
   return out;
 }
 
+/** How much a word from the message before counts, next to a word from the newest one. */
+const CONTEXT_SHARE = 0.3;
+/** The most the message before can add in all: about one uncommon word of the newest message. */
+const CONTEXT_LIMIT = 3;
+
 export function recall(input: RecallInput): Recalled[] {
   const present = new Set(input.presentIds);
   const candidates = input.facts.filter((f) => {
@@ -63,23 +74,27 @@ export function recall(input: RecallInput): Recalled[] {
   for (const f of candidates) factWords.set(f.id, new Set(words(`${f.text} ${f.about.join(" ")}`)));
   const weight = rarity(factWords);
   const recent = new Set(words(input.recentText));
+  const before = new Set(words(input.contextText ?? ""));
   const placeWords = new Set(words(input.place));
 
   const scored: Recalled[] = [];
   for (const f of candidates) {
     const mine = factWords.get(f.id)!;
     let score = 0;
-    if (f.pinned) score += 100;
     let shared = 0;
-    for (const w of mine) if (recent.has(w)) shared += weight.get(w) ?? 0;
-    score += Math.min(12, 2 * shared);
+    let sharedBefore = 0;
+    for (const w of mine) {
+      if (recent.has(w)) shared += weight.get(w) ?? 0;
+      else if (before.has(w)) sharedBefore += weight.get(w) ?? 0;
+    }
+    score += 2 * (shared + Math.min(CONTEXT_LIMIT, CONTEXT_SHARE * sharedBefore));
     score += Math.min(3, 1.5 * f.aboutIds.filter((id) => present.has(id)).length);
     if (f.knowerIds.some((id) => present.has(id))) score += 0.5;
     if (placeWords.size > 0 && [...placeWords].every((w) => mine.has(w))) score += 1.5;
-    if (score >= 1.5) scored.push({ fact: f, score });
+    if (f.pinned || score >= 1.5) scored.push({ fact: f, score });
   }
 
-  // The strongest first when choosing, then in the order they happened for reading.
-  scored.sort((a, b) => b.score - a.score || b.fact.id - a.fact.id);
+  // Pinned ones first, then the strongest, when choosing. Then in the order they happened, for reading.
+  scored.sort((a, b) => Number(b.fact.pinned) - Number(a.fact.pinned) || b.score - a.score || b.fact.id - a.fact.id);
   return scored.slice(0, input.limit).sort((a, b) => a.fact.id - b.fact.id);
 }
