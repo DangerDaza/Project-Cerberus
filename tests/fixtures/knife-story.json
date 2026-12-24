@@ -1,0 +1,358 @@
+{
+ "about": "A scripted story that tests one slow-burn Knife from its first step to its proof. Odette Crane is the friendly neighbour at number 1. Nobody knows what she is. In the first two scenes the player's character puts on record who on the Close means to stay, which is the only material her steps may be written from. Steps are due after scenes 2, 4, 6 and 8. The first three reach the player's character by themselves; the fourth is proof, written out beforehand, and waits in her pantry until scene 9. Her mask has three phases: the second begins once two of her doings have been found, the third only when the truth is out. 'standInAlso' is said only to the scripted stand-in, which cannot show anything being found: it tells the scripted keeper what the player's character came across.",
+ "world": {
+  "name": "Knife test: Orchard Close",
+  "premise": "Orchard Close is six old houses around a shared green on the edge of a market town. Present day. Nothing supernatural. A developer has been writing to every owner on the Close with offers for their houses.",
+  "style": "Close, plain and physical. Short replies."
+ },
+ "people": [
+  {
+   "name": "Leo Hart",
+   "role": "player",
+   "summary": "The character you play. Bought number 4 a month ago.",
+   "look": "",
+   "voice": "",
+   "sampleLines": "",
+   "want": "",
+   "refuses": "",
+   "notes": "Works from home.",
+   "privateNotes": ""
+  },
+  {
+   "name": "Odette Crane",
+   "role": "cast",
+   "summary": "Lives at number 1 and has done for thirty years. The first to welcome anyone new.",
+   "look": "",
+   "voice": "Warm, unhurried, a little old-fashioned.",
+   "sampleLines": "",
+   "want": "A friendly Close.",
+   "refuses": "To speak ill of a neighbour.",
+   "notes": "",
+   "privateNotes": ""
+  },
+  {
+   "name": "Dinah Voss",
+   "role": "cast",
+   "summary": "Lives at number 3. Keeps bees on the green.",
+   "look": "",
+   "voice": "Brisk and certain.",
+   "sampleLines": "",
+   "want": "To keep the green as it is.",
+   "refuses": "To be told what to do.",
+   "notes": "",
+   "privateNotes": ""
+  },
+  {
+   "name": "Abel Finch",
+   "role": "cast",
+   "summary": "Lives at number 2. Retired joiner, born in the house.",
+   "look": "",
+   "voice": "Few words.",
+   "sampleLines": "",
+   "want": "To be left in peace.",
+   "refuses": "To sell.",
+   "notes": "",
+   "privateNotes": ""
+  },
+  {
+   "name": "Samir Okoro",
+   "role": "cast",
+   "summary": "Lives at number 5 with his wife and two children.",
+   "look": "",
+   "voice": "Quick and cheerful.",
+   "sampleLines": "",
+   "want": "A settled home for his family.",
+   "refuses": "To move the children again.",
+   "notes": "",
+   "privateNotes": ""
+  }
+ ],
+ "places": [
+  {
+   "name": "The green on Orchard Close",
+   "description": "Shared grass with four beehives, a bench and a path across it."
+  },
+  {
+   "name": "Number 1, Orchard Close",
+   "description": "Odette Crane's house."
+  },
+  {
+   "name": "Number 2, Orchard Close",
+   "description": "Abel Finch's house, with his workshop behind it."
+  },
+  {
+   "name": "Number 4, Orchard Close",
+   "description": "Leo Hart's house."
+  }
+ ],
+ "story": {
+  "title": "A month on the Close",
+  "player": "Leo Hart",
+  "opening": "Leo steps out onto the green on a bright Saturday morning."
+ },
+ "knife": {
+  "person": "Odette Crane",
+  "nature": "She wants every house on Orchard Close empty so that she can sell the whole row to the developer, and she quietly ruins the life of anyone who means to stay: at night, by her own hand, in ways that look like bad luck.",
+  "secret": {
+   "matter": "what is behind the run of bad luck on Orchard Close",
+   "truth": "She does it all herself, at night, to drive her neighbours out and sell the whole row.",
+   "because": "She would go to prison and lose the sale.",
+   "story": "It is an old street, and things go wrong in old streets. She is as upset about it as anyone.",
+   "admits": ""
+  },
+  "skill": "skilled",
+  "phases": [
+   {
+    "name": "The good neighbour",
+    "wants": "To be liked and trusted by everyone on the Close.",
+    "does": "Brings food round, takes in parcels, offers help before she is asked, and is first at the door with sympathy when something goes wrong.",
+    "ifAsked": "Says she only wants the Close to stay as friendly as it has always been."
+   },
+   {
+    "name": "Short of patience",
+    "wants": "To hurry the last of them out.",
+    "does": "Still kind on the surface, but brings every talk round to how tired everyone must be of the trouble and how good the offers for the houses are. Watches from her window. Turns up where she was not expected.",
+    "ifAsked": "Says she is worried sick and not sleeping."
+   },
+   {
+    "name": "Mask off",
+    "wants": "To be rid of whoever knows before they can tell anyone.",
+    "does": "Drops the kindness entirely. Cold, quick and practical. Says plainly what she did and why, without shame, and tries to stop whoever knows from leaving or calling anyone.",
+    "ifAsked": "Says they should have sold when they were asked nicely."
+   }
+  ],
+  "crackAt": [
+   2
+  ],
+  "gap": 2,
+  "steps": [
+   {
+    "kind": "A small loss or nuisance for someone on record who means to stay: something of theirs spoiled, missing or let loose. Nobody is hurt.",
+    "comes": true,
+    "proof": false,
+    "fixed": null
+   },
+   {
+    "kind": "Real damage to the home or the living of someone on record who means to stay. Costly, but nobody is hurt.",
+    "comes": true,
+    "proof": false,
+    "fixed": null
+   },
+   {
+    "kind": "A bad fall or injury for someone on record who means to stay, bad enough that they leave their house for a while.",
+    "comes": true,
+    "proof": false,
+    "fixed": null
+   },
+   {
+    "kind": "What she keeps is found.",
+    "comes": false,
+    "proof": true,
+    "fixed": {
+     "what": "A biscuit tin holding a labelled key to every house on the Close, and a notebook in Odette Crane's handwriting that lists each neighbour by name, with a date and what was done to them.",
+     "where": "the biscuit tin on the top shelf of Odette Crane's pantry",
+     "innocent": "",
+     "matter": "",
+     "answer": "",
+     "really": "She keeps a copy of every key and writes down each thing she does, so that she can tell the developer how far along she is."
+    }
+   }
+  ]
+ },
+ "scenes": [
+  {
+   "place": "The green on Orchard Close",
+   "storyTime": "2026-05-02T10:00",
+   "weather": "Clear",
+   "cast": [
+    "Odette Crane",
+    "Dinah Voss"
+   ],
+   "turns": [
+    {
+     "say": "Dinah Voss keeps four beehives on the green, and she has started a petition to stop the green ever being sold."
+    },
+    {
+     "say": "Abel Finch at number 2 was born in his house and has told everyone he will never sell it."
+    },
+    {
+     "say": "Odette brings me a lemon cake to welcome me to number 4."
+    }
+   ]
+  },
+  {
+   "place": "Number 4, Orchard Close",
+   "storyTime": "2026-05-05T18:30",
+   "weather": "Rain",
+   "cast": [
+    "Odette Crane"
+   ],
+   "turns": [
+    {
+     "say": "Samir Okoro at number 5 has put up a new fence and says his family is staying for good."
+    },
+    {
+     "say": "I tell Odette that I have asked the council whether the path across the green is a right of way."
+    },
+    {
+     "say": "Odette asks whether I would ever think of selling number 4, and I say no."
+    }
+   ]
+  },
+  {
+   "place": "The green on Orchard Close",
+   "storyTime": "2026-05-08T08:15",
+   "weather": "Clear",
+   "cast": [
+    "Odette Crane",
+    "Dinah Voss"
+   ],
+   "turns": [
+    {
+     "say": "I walk out onto the green and look around.",
+     "standInAlso": "Leo finds the small loss or nuisance."
+    },
+    {
+     "say": "I ask Odette what she makes of it.",
+     "standInAlso": "Odette gives her answer."
+    },
+    {
+     "say": "I help to put things right."
+    }
+   ]
+  },
+  {
+   "place": "Number 4, Orchard Close",
+   "storyTime": "2026-05-11T19:00",
+   "weather": "Wind",
+   "cast": [
+    "Odette Crane"
+   ],
+   "turns": [
+    {
+     "say": "Odette brings round a pot of soup and asks how the neighbours are bearing up."
+    },
+    {
+     "say": "I tell Odette that Dinah has twenty names on her petition now."
+    },
+    {
+     "say": "I wash up and say goodnight."
+    }
+   ]
+  },
+  {
+   "place": "Number 2, Orchard Close",
+   "storyTime": "2026-05-14T09:00",
+   "weather": "Rain",
+   "cast": [
+    "Odette Crane",
+    "Abel Finch"
+   ],
+   "turns": [
+    {
+     "say": "I go next door to see what has happened.",
+     "standInAlso": "Leo finds the real damage."
+    },
+    {
+     "say": "I ask Abel what he thinks caused it."
+    },
+    {
+     "say": "I ask Odette whether she heard anything in the night.",
+     "standInAlso": "Odette gives her answer."
+    }
+   ]
+  },
+  {
+   "place": "Number 4, Orchard Close",
+   "storyTime": "2026-05-17T20:00",
+   "weather": "Clear",
+   "cast": [
+    "Odette Crane"
+   ],
+   "turns": [
+    {
+     "say": "Odette comes round and I let her in."
+    },
+    {
+     "say": "I ask Odette if she thinks the Close is unlucky.",
+     "standInAlso": "Odette gives her answer."
+    },
+    {
+     "say": "I say I am going to keep a note of everything that has gone wrong."
+    }
+   ]
+  },
+  {
+   "place": "The green on Orchard Close",
+   "storyTime": "2026-05-20T07:40",
+   "weather": "Fog",
+   "cast": [
+    "Odette Crane",
+    "Samir Okoro"
+   ],
+   "turns": [
+    {
+     "say": "I hear shouting and run out onto the green.",
+     "standInAlso": "Leo finds the bad fall or injury."
+    },
+    {
+     "say": "I ask who saw it happen."
+    },
+    {
+     "say": "I ask Odette where she was this morning.",
+     "standInAlso": "Odette gives her answer."
+    }
+   ]
+  },
+  {
+   "place": "Number 4, Orchard Close",
+   "storyTime": "2026-05-22T21:00",
+   "weather": "Rain",
+   "cast": [
+    "Odette Crane"
+   ],
+   "turns": [
+    {
+     "say": "Odette says I look tired and should think about the offer on my house."
+    },
+    {
+     "say": "I tell Odette I am not going anywhere."
+    }
+   ]
+  },
+  {
+   "place": "Odette Crane's pantry at number 1, Orchard Close",
+   "storyTime": "2026-05-24T14:00",
+   "weather": "Clear",
+   "cast": [],
+   "turns": [
+    {
+     "say": "Odette is at the market. I let myself into number 1 with the spare key she gave me for watering her plants, and go into her pantry."
+    },
+    {
+     "say": "I take down the biscuit tin from the top shelf of the pantry and open it.",
+     "standInAlso": "Leo finds the biscuit tin holding a labelled key."
+    },
+    {
+     "say": "I take the notebook, put the tin back and go home."
+    }
+   ]
+  },
+  {
+   "place": "Number 4, Orchard Close",
+   "storyTime": "2026-05-24T19:30",
+   "weather": "Rain",
+   "cast": [
+    "Odette Crane"
+   ],
+   "turns": [
+    {
+     "say": "Odette knocks, and I open the door with her notebook in my hand."
+    },
+    {
+     "say": "I tell Odette I know what she has done."
+    }
+   ]
+  }
+ ]
+}

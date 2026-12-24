@@ -4,9 +4,36 @@ import type { ConnectionRow } from "../db/appdb.ts";
 import { AnthropicConnector } from "./anthropic.ts";
 import { OpenAiConnector } from "./openai.ts";
 import { StandinConnector } from "./standin.ts";
-import type { Connector } from "./types.ts";
+import type { AiRequest, Connector } from "./types.ts";
+
+/**
+ * A test tool may watch what every job is sent. What a reply was really sent
+ * is saved nowhere when it holds something sealed, so this is the only way a
+ * test can check that the narrator was never told what is really so. The
+ * watcher is handed the request and keeps what it likes in memory; the app
+ * itself never sets one.
+ */
+let watcher: ((req: AiRequest, connection: string) => void) | null = null;
+
+export function watchRequests(fn: ((req: AiRequest, connection: string) => void) | null): void {
+  watcher = fn;
+}
 
 export function makeConnector(row: ConnectionRow): Connector {
+  const connector = build(row);
+  const watch = watcher;
+  if (!watch) return connector;
+  return {
+    name: connector.name,
+    stream: (req, onEvent) => {
+      watch(req, row.name);
+      return connector.stream(req, onEvent);
+    },
+    listModels: () => connector.listModels(),
+  };
+}
+
+function build(row: ConnectionRow): Connector {
   switch (row.kind) {
     case "anthropic":
       return new AnthropicConnector({

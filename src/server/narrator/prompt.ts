@@ -261,9 +261,12 @@ function directorPart(input: PromptInput): PromptPart {
   return { label: "For this reply only", text: `<director>\n${lines.join("\n")}\n</director>` };
 }
 
+/** The label of the narrator's rules, which says a request is for a reply in the story. */
+export const NARRATOR_RULES_LABEL = "The narrator's rules";
+
 export function buildPrompt(input: PromptInput): Prompt {
   const system: PromptPart[] = [
-    { label: "The narrator's rules", text: NARRATOR_RULES },
+    { label: NARRATOR_RULES_LABEL, text: NARRATOR_RULES },
     { label: "The world", text: worldPart(input), cache: true },
     { label: "The cast", text: castPart(input), cache: true },
   ];

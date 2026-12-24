@@ -17,6 +17,8 @@
     "test:e2e": "playwright test",
     "memory-test": "tsc -p tsconfig.server.json && node dist/server/tools/memory-test.js",
     "knife": "tsc -p tsconfig.server.json && node dist/server/tools/knife.js",
+    "liar-test": "tsc -p tsconfig.server.json && node dist/server/tools/people-test.js liar",
+    "knife-test": "tsc -p tsconfig.server.json && node dist/server/tools/people-test.js knife",
     "check": "npm run typecheck && npm run test && npm run build && npm run test:e2e"
   },
   "dependencies": {

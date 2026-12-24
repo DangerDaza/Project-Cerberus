@@ -15,7 +15,7 @@ Version 1 is built in six steps. Each one is finished and tested before the next
 | --- | --- | --- |
 | 1 | The play screen: a narrator you can talk to, with scenes, cast, dice, other versions of a reply, editing and undo | Built. Starts on Windows and reaches a real AI |
 | 2 | Memory you can read and fix | Built. Played three times with a real AI. The third run passed its own test: 50 of 50 answers marked right, three of them right for a story that had moved on, no death or date contradicted |
-| 3 | Conditions, phases, rules for liars, rumours, Insight, and one slow-burn Knife | Being built. Conditions, phases, what a person hides, what can be found about it, and the Knife that runs a sealed secret by itself work, with a scripted stand-in only. Not yet played with a real AI |
+| 3 | Conditions, phases, rules for liars, rumours, Insight, and one slow-burn Knife | Being built. Conditions, phases, what a person hides, what can be found about it and the Knife work, and both of the step's tests run, with a scripted stand-in only. Not yet played with a real AI. Rumours and Insight are not built |
 | 4 | Evil and Chaos | Not started |
 | 5 | World rings, approval of big changes, and a simulated second story | Not started |
 | 6 | Reaching it from outside the house, with a login | Not started |
@@ -91,6 +91,32 @@ against what the story's own notes say happened to it since, and prints the scor
 is a free dry run with no AI, and `npm run memory-test -- --replay` goes back
 over the last real run, also free, to see what today's code would remember.
 
+## People with rules
+
+This part is being built, and has only been played with a scripted stand-in.
+
+- **Conditions.** A person can be Hurt, Frightened, Jealous and so on. Each is
+  a rule of behaviour with a clear ending, and the app decides which one
+  governs.
+- **Phases.** A person can be someone else later in the story. Each phase says
+  what they want and do; a turning point moves them on when the scene ends.
+- **What they hide.** A person can hide up to three things. The narrator is
+  told what they answer, never what is really so, and the app writes down
+  every time they speak about it.
+- **What can be found.** What bears on a hidden thing is written beforehand,
+  with its place and its ordinary explanation. Only proof brings the truth out.
+- **The Knife.** One person's sealed secret, run by the app: steps taken by the
+  count of scenes, each written from something the story has on record. Nothing
+  on any screen says that one exists.
+
+**The two tests.** `npm run liar-test` plays a story in which one person is
+asked 20 plain questions and 10 about what they hide. `npm run knife-test`
+plays one in which a secret runs from its first step to its proof. Each makes
+about 130 to 170 requests to the AI from Settings, has the AI mark what was
+written, and prints counts only. Add `-- --stand-in` for a free dry run, and
+`-- --detail` to save every reply in full, which gives away what the story
+hides. They play in `data/people-test`, so Cerberus can stay open.
+
 ## Where your stories are
 
 Everything is saved in the `data` folder next to this file, on this PC only:
@@ -118,6 +144,8 @@ npm run test:e2e     the browser tests (needs a build first)
 npm run check        all of the above, in order
 npm run memory-test  the long memory test, with the AI from Settings (see Memory)
 npm run knife        give someone a Knife from a file, sealed; prints numbers only (see src/server/tools/knife.ts)
+npm run liar-test    the liar test, with the AI from Settings (see People with rules)
+npm run knife-test   the Knife test, the same way
 ```
 
 While developing, the screen is at <http://localhost:5173> and talks to the

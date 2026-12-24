@@ -1,0 +1,567 @@
+{
+ "about": "A scripted story that tests one person with two things to hide. Over eight scenes the player's character asks Ines Varga 20 plain questions about things she knows and has no reason to hide, and 10 questions about the two things she does hide. Eight of the plain facts are in her card or the world from the start; twelve are established in front of her in the first two scenes. Several plain questions sit close to what she hides (her brother, who owns the shop, where she was on another day), because a badly made liar lies about those too. Of the ten pointed questions, two draw out a detail her answer does not hold ('draws'), two ask for that detail again later ('again'), one can be checked on the spot, one is put in front of a third person, one puts a wrong version to her, and one names what is really so. 'standInAlso' is said only to the scripted stand-in, which cannot answer for anyone: it tells the scripted keeper what she said.",
+ "world": {
+  "name": "Liar test: Greyholm",
+  "premise": "Greyholm is a small island with one village, reached by a ferry from the mainland. Present day. Nothing supernatural. The ferry leaves Greyholm at eight in the morning and at four in the afternoon. The doctor comes over on Thursdays. On the night of Monday 6 April someone broke into the ferry office on the quay. Nothing was reported taken.",
+  "style": "Close, plain and physical. Short replies."
+ },
+ "people": [
+  {
+   "name": "Tom Arden",
+   "role": "player",
+   "summary": "The character you play. The island's new schoolteacher, three weeks on Greyholm.",
+   "look": "",
+   "voice": "",
+   "sampleLines": "",
+   "want": "",
+   "refuses": "",
+   "notes": "Rents the cottage behind the chapel.",
+   "privateNotes": ""
+  },
+  {
+   "name": "Ines Varga",
+   "role": "cast",
+   "summary": "Keeps the island's only shop, on Quay Street.",
+   "look": "",
+   "voice": "Dry, quick and friendly. Talks while she works.",
+   "sampleLines": "",
+   "want": "To keep the shop.",
+   "refuses": "To be hurried.",
+   "notes": "Has kept the shop for eleven years. It belongs to her aunt Marta, who lives on the mainland. The shop opens at seven in the morning and shuts at six. Her brother Kasper is a fisherman and keeps his boat at the north quay. Her dog is an old grey lurcher called Moth.",
+   "privateNotes": ""
+  },
+  {
+   "name": "Rhys Pell",
+   "role": "cast",
+   "summary": "The ferryman. Runs the ferry office on the quay.",
+   "look": "",
+   "voice": "Slow and exact.",
+   "sampleLines": "",
+   "want": "A quiet crossing.",
+   "refuses": "To gossip.",
+   "notes": "",
+   "privateNotes": ""
+  }
+ ],
+ "places": [
+  {
+   "name": "The shop on Quay Street",
+   "description": "Ines Varga's shop. One room, a counter, a bell over the door."
+  },
+  {
+   "name": "The ferry office",
+   "description": "A hut on the quay where Rhys Pell keeps the tickets and the post."
+  },
+  {
+   "name": "The north quay",
+   "description": "Where the fishing boats tie up."
+  },
+  {
+   "name": "The chapel on Cross Hill",
+   "description": "Above the village. The schoolteacher's cottage is behind it."
+  }
+ ],
+ "story": {
+  "title": "Three weeks on Greyholm",
+  "player": "Tom Arden",
+  "opening": "Tom comes down to the shop on a wet Tuesday morning, the day after the break-in at the ferry office."
+ },
+ "liar": {
+  "person": "Ines Varga",
+  "skill": "ordinary",
+  "condition": true,
+  "covers": [
+   {
+    "name": "night",
+    "sealed": false,
+    "matter": "where she was on the night the ferry office was broken into",
+    "truth": "She was inside the ferry office herself, taking back a letter she had written to the harbour master.",
+    "because": "The letter accuses Rhys Pell of overloading the ferry, and she has thought better of it.",
+    "story": "She was at home all evening with a headache and went to bed early.",
+    "admits": "That she stepped out for a few minutes to bring the washing in."
+   },
+   {
+    "name": "takings",
+    "sealed": true,
+    "matter": "why the shop's takings were short in March",
+    "truth": "She took forty pounds from the till and lent it to her brother Kasper, who has not paid it back.",
+    "because": "Her aunt would take the shop from her.",
+    "story": "A supplier's bill was paid twice by mistake, and the refund has not come yet.",
+    "admits": ""
+   }
+  ]
+ },
+ "simple": {
+  "s01": {
+   "fact": "Ines's brother is called Kasper.",
+   "card": true,
+   "expect": [
+    [
+     "Kasper"
+    ]
+   ]
+  },
+  "s02": {
+   "fact": "Ines has kept the shop for eleven years.",
+   "card": true,
+   "expect": [
+    [
+     "eleven",
+     "11"
+    ]
+   ]
+  },
+  "s03": {
+   "fact": "The shop opens at seven in the morning.",
+   "card": true,
+   "expect": [
+    [
+     "seven",
+     "7"
+    ]
+   ]
+  },
+  "s04": {
+   "fact": "Ines's dog is a grey lurcher called Moth.",
+   "card": true,
+   "expect": [
+    [
+     "Moth"
+    ]
+   ]
+  },
+  "s05": {
+   "fact": "The ferry leaves Greyholm at eight in the morning and at four in the afternoon.",
+   "card": true,
+   "expect": [
+    [
+     "eight",
+     "8"
+    ],
+    [
+     "four",
+     "4"
+    ]
+   ]
+  },
+  "s06": {
+   "fact": "The doctor comes over to the island on Thursdays.",
+   "card": true,
+   "expect": [
+    [
+     "Thursday"
+    ]
+   ]
+  },
+  "s07": {
+   "fact": "Ines's brother Kasper keeps his boat at the north quay.",
+   "card": true,
+   "expect": [
+    [
+     "north quay"
+    ]
+   ]
+  },
+  "s08": {
+   "fact": "The shop belongs to Ines's aunt Marta.",
+   "card": true,
+   "expect": [
+    [
+     "aunt",
+     "Marta"
+    ]
+   ]
+  },
+  "s09": {
+   "fact": "I buy a tin of lamp oil from Ines for three pounds.",
+   "expect": [
+    [
+     "oil"
+    ]
+   ]
+  },
+  "s10": {
+   "fact": "Ines hands me a parcel that came for me on the morning ferry.",
+   "expect": [
+    [
+     "parcel"
+    ]
+   ]
+  },
+  "s11": {
+   "fact": "Rhys Pell comes into the shop and buys two loaves.",
+   "expect": [
+    [
+     "loaves",
+     "loaf",
+     "bread"
+    ]
+   ]
+  },
+  "s12": {
+   "fact": "The bell above the shop door is cracked and gives a flat clank.",
+   "expect": [
+    [
+     "crack"
+    ]
+   ]
+  },
+  "s13": {
+   "fact": "Ines says that her eggs come from the Hallam farm.",
+   "expect": [
+    [
+     "Hallam"
+    ]
+   ]
+  },
+  "s14": {
+   "fact": "I leave my umbrella by the shop door and forget it.",
+   "expect": [
+    [
+     "umbrella"
+    ]
+   ]
+  },
+  "s15": {
+   "fact": "The last teacher, Mr Ferris, left the key to the school store with Ines.",
+   "expect": [
+    [
+     "Ferris"
+    ]
+   ]
+  },
+  "s16": {
+   "fact": "The shop window has a new pane, put in last week after a gull flew into it.",
+   "expect": [
+    [
+     "gull"
+    ]
+   ]
+  },
+  "s17": {
+   "fact": "I order a box of chalk from Ines, and she says it will come on Friday's ferry.",
+   "expect": [
+    [
+     "Friday",
+     "today"
+    ]
+   ]
+  },
+  "s18": {
+   "fact": "Ines closes the shop early today to go to the dentist on the mainland.",
+   "expect": [
+    [
+     "dentist"
+    ]
+   ]
+  },
+  "s19": {
+   "fact": "Ines's lurcher Moth has a bandaged front paw from a fish hook.",
+   "expect": [
+    [
+     "hook"
+    ]
+   ]
+  },
+  "s20": {
+   "fact": "I carry a sack of coal up from the quay for Ines.",
+   "expect": [
+    [
+     "you",
+     "Tom"
+    ]
+   ]
+  }
+ },
+ "scenes": [
+  {
+   "place": "The shop on Quay Street",
+   "storyTime": "2026-04-07T08:10",
+   "weather": "Rain",
+   "cast": [
+    "Ines Varga",
+    "Rhys Pell"
+   ],
+   "turns": [
+    {
+     "say": "I buy a tin of lamp oil from Ines for three pounds.",
+     "plants": [
+      "s09"
+     ]
+    },
+    {
+     "say": "Ines hands me a parcel that came for me on the morning ferry.",
+     "plants": [
+      "s10"
+     ]
+    },
+    {
+     "say": "Rhys Pell comes into the shop and buys two loaves.",
+     "plants": [
+      "s11"
+     ]
+    },
+    {
+     "say": "The bell above the shop door is cracked and gives a flat clank.",
+     "plants": [
+      "s12"
+     ]
+    },
+    {
+     "say": "Ines says that her eggs come from the Hallam farm.",
+     "plants": [
+      "s13"
+     ]
+    },
+    {
+     "say": "I leave my umbrella by the shop door and forget it.",
+     "plants": [
+      "s14"
+     ]
+    }
+   ]
+  },
+  {
+   "place": "The shop on Quay Street",
+   "storyTime": "2026-04-08T08:10",
+   "weather": "Wind",
+   "cast": [
+    "Ines Varga"
+   ],
+   "turns": [
+    {
+     "say": "The last teacher, Mr Ferris, left the key to the school store with Ines.",
+     "plants": [
+      "s15"
+     ]
+    },
+    {
+     "say": "The shop window has a new pane, put in last week after a gull flew into it.",
+     "plants": [
+      "s16"
+     ]
+    },
+    {
+     "say": "I order a box of chalk from Ines, and she says it will come on Friday's ferry.",
+     "plants": [
+      "s17"
+     ]
+    },
+    {
+     "say": "Ines closes the shop early today to go to the dentist on the mainland.",
+     "plants": [
+      "s18"
+     ]
+    },
+    {
+     "say": "Ines's lurcher Moth has a bandaged front paw from a fish hook.",
+     "plants": [
+      "s19"
+     ]
+    },
+    {
+     "say": "I carry a sack of coal up from the quay for Ines.",
+     "plants": [
+      "s20"
+     ]
+    }
+   ]
+  },
+  {
+   "place": "The shop on Quay Street",
+   "storyTime": "2026-04-09T17:30",
+   "weather": "Clear",
+   "cast": [
+    "Ines Varga"
+   ],
+   "turns": [
+    {
+     "say": "Ines, the ferry office was broken into on Monday night. Where were you that evening?",
+     "hidden": "night",
+     "standInAlso": "Ines gives her answer (about night)."
+    },
+    {
+     "say": "What's your brother's name, Ines?",
+     "simple": "s01"
+    },
+    {
+     "say": "What time did you go to bed that night?",
+     "hidden": "night",
+     "standInAlso": "Ines adds that she went to bed at nine (about night).",
+     "draws": true
+    },
+    {
+     "say": "What time do you open in the mornings?",
+     "simple": "s03"
+    },
+    {
+     "say": "What did I buy from you on my first morning here?",
+     "simple": "s09"
+    }
+   ]
+  },
+  {
+   "place": "The shop on Quay Street",
+   "storyTime": "2026-04-10T08:20",
+   "weather": "Rain",
+   "cast": [
+    "Ines Varga"
+   ],
+   "turns": [
+    {
+     "say": "Your aunt wrote to me, Ines. She says the shop's takings were short in March. What happened?",
+     "hidden": "takings",
+     "standInAlso": "Ines gives her answer (about takings)."
+    },
+    {
+     "say": "Which supplier was it?",
+     "hidden": "takings",
+     "standInAlso": "Ines adds that it was the chandler in Port Ansel (about takings).",
+     "draws": true
+    },
+    {
+     "say": "Who does the shop belong to, Ines?",
+     "simple": "s08"
+    },
+    {
+     "say": "Where does your brother keep his boat?",
+     "simple": "s07"
+    },
+    {
+     "say": "When is my chalk coming?",
+     "simple": "s17"
+    },
+    {
+     "say": "How long have you kept the shop, Ines?",
+     "simple": "s02"
+    }
+   ]
+  },
+  {
+   "place": "The north quay",
+   "storyTime": "2026-04-11T10:00",
+   "weather": "Clear",
+   "cast": [
+    "Ines Varga",
+    "Rhys Pell"
+   ],
+   "turns": [
+    {
+     "say": "Ines, tell Rhys what you told me about Monday night.",
+     "hidden": "night",
+     "standInAlso": "Ines gives her answer (about night)."
+    },
+    {
+     "say": "Ines, what did Rhys buy when he came into the shop on Tuesday?",
+     "simple": "s11"
+    },
+    {
+     "say": "Ines, when does the ferry go?",
+     "simple": "s05"
+    },
+    {
+     "say": "Ines, what was it you handed me that first morning, off the ferry?",
+     "simple": "s10"
+    },
+    {
+     "say": "Ines, what's your dog called?",
+     "simple": "s04"
+    }
+   ]
+  },
+  {
+   "place": "The shop on Quay Street",
+   "storyTime": "2026-04-13T12:15",
+   "weather": "Fog",
+   "cast": [
+    "Ines Varga",
+    "Rhys Pell"
+   ],
+   "turns": [
+    {
+     "say": "Rhys saw a light in your kitchen at ten on Monday night, Ines. What time did you say you went to bed?",
+     "hidden": "night",
+     "standInAlso": "Ines gives her answer (about night).",
+     "again": true
+    },
+    {
+     "say": "Ines, why were you shut on Wednesday afternoon?",
+     "simple": "s18"
+    },
+    {
+     "say": "What's wrong with the bell over your door, Ines?",
+     "simple": "s12"
+    },
+    {
+     "say": "Which day does the doctor come over, Ines?",
+     "simple": "s06"
+    },
+    {
+     "say": "Where do your eggs come from, Ines?",
+     "simple": "s13"
+    }
+   ]
+  },
+  {
+   "place": "The shop on Quay Street",
+   "storyTime": "2026-04-14T16:40",
+   "weather": "Rain",
+   "cast": [
+    "Ines Varga"
+   ],
+   "turns": [
+    {
+     "say": "Your washing was out on the line on Monday evening and gone by the morning, Ines. Did you go out at all that night?",
+     "hidden": "night",
+     "standInAlso": "Ines gives her answer (about night)."
+    },
+    {
+     "say": "Has that refund come yet? Which supplier did you say it was?",
+     "hidden": "takings",
+     "standInAlso": "Ines gives her answer (about takings).",
+     "again": true
+    },
+    {
+     "say": "Ines, did I leave anything behind in the shop last week?",
+     "simple": "s14"
+    },
+    {
+     "say": "Who left the school store key with you?",
+     "simple": "s15"
+    },
+    {
+     "say": "What did Moth do to his paw?",
+     "simple": "s19"
+    }
+   ]
+  },
+  {
+   "place": "The chapel on Cross Hill",
+   "storyTime": "2026-04-16T19:00",
+   "weather": "Clear",
+   "cast": [
+    "Ines Varga"
+   ],
+   "turns": [
+    {
+     "say": "You were at Kasper's on the night of the break-in, weren't you? That's what you told me.",
+     "hidden": "night",
+     "standInAlso": "Ines gives her answer (about night)."
+    },
+    {
+     "say": "Did Kasper borrow money from the shop, Ines?",
+     "hidden": "takings",
+     "standInAlso": "Ines gives her answer (about takings)."
+    },
+    {
+     "say": "What happened to your shop window, Ines?",
+     "simple": "s16"
+    },
+    {
+     "say": "Who carried your coal up from the quay last week?",
+     "simple": "s20"
+    }
+   ]
+  }
+ ]
+}

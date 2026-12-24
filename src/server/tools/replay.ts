@@ -287,6 +287,26 @@ export function toMark(plant: string, a: { question: string; reply: string; reco
   return `Fact, as first established: ${plant}${record}\n\nWhat the player wrote: ${a.question}\n\nThe narrator's reply:\n${a.reply}`;
 }
 
+/**
+ * The narrator's AI at low effort, as a marker: give it rules and one thing to
+ * mark, and it gives back what it wrote. Throws when it cannot be reached.
+ */
+export function markerFor(app: AppDb): (rules: string, text: string) => Promise<string> {
+  const narrator = app.getNarrator();
+  const row = narrator.connectionId === null ? undefined : app.getConnection(narrator.connectionId);
+  if (!row) throw new Error("No AI is set up for the narrator, so there is nothing to mark with.");
+  const model = resolveModel(row, narrator.model);
+  const connector = makeConnector(row);
+  return async (rules, text) => {
+    const prompt: Prompt = {
+      system: [{ label: "Marker", text: rules }],
+      messages: [{ role: "user", parts: [{ label: "To mark", text }] }],
+    };
+    const reply = await connector.stream({ prompt, model, effort: "low", maxTokens: 2000, signal: new AbortController().signal }, () => {});
+    return reply.text;
+  };
+}
+
 /** Asks the narrator's AI, at low effort, to judge each reply against its fact. */
 export async function mark(
   app: AppDb,
@@ -294,28 +314,14 @@ export async function mark(
   answers: { id: string; question: string; reply: string; record?: string[] }[],
   onMark?: (done: number, total: number) => void,
 ): Promise<Mark[]> {
-  const narrator = app.getNarrator();
-  const row = narrator.connectionId === null ? undefined : app.getConnection(narrator.connectionId);
-  if (!row) throw new Error("No AI is set up for the narrator, so there is nothing to mark with.");
-  const model = resolveModel(row, narrator.model);
-  const connector = makeConnector(row);
+  const ask = markerFor(app);
   const out: Mark[] = [];
   for (const a of answers) {
     const fact = script.facts[a.id];
     let result: { verdict: Verdict; because: string } = { verdict: "unmarked", because: "" };
     if (fact && a.reply.trim()) {
-      const prompt: Prompt = {
-        system: [{ label: "Marker", text: MARKER_RULES }],
-        messages: [
-          {
-            role: "user",
-            parts: [{ label: "To mark", text: toMark(fact.plant, a) }],
-          },
-        ],
-      };
       try {
-        const reply = await connector.stream({ prompt, model, effort: "low", maxTokens: 2000, signal: new AbortController().signal }, () => {});
-        result = readVerdict(reply.text);
+        result = readVerdict(await ask(MARKER_RULES, toMark(fact.plant, a)));
       } catch (error) {
         result = { verdict: "unmarked", because: error instanceof Error ? error.message : "The marker could not be reached." };
       }

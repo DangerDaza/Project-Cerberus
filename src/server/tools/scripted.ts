@@ -118,7 +118,7 @@ export function says(text: string, groups: string[][]): boolean {
 }
 
 /** What the narrator was sent for the latest reply, and what it wrote back. */
-function lastReply(play: Play, world: WorldDb, storyId: number): { parts: string[]; memory: string; reply: string; failed: boolean } {
+export function lastReply(play: Play, world: WorldDb, storyId: number): { parts: string[]; memory: string; reply: string; failed: boolean } {
   const state = play.getState(world, storyId);
   const last = state.messages.filter((m) => m.role === "narrator").at(-1);
   if (!last?.variant) return { parts: [], memory: "", reply: "", failed: true };
@@ -128,7 +128,21 @@ function lastReply(play: Play, world: WorldDb, storyId: number): { parts: string
   return { parts, memory, reply: last.text, failed: last.variant.status === "failed" };
 }
 
-export async function playScript(play: Play, worlds: Worlds, script: StoryScript, opts: ScriptOptions): Promise<ScriptReport> {
+/** What every scripted story has: a world, its people and places, and scenes to play in. */
+export interface ScriptBase {
+  world: WorldInput;
+  people: PersonInput[];
+  places: PlaceInput[];
+  story: { title: string; player: string; opening: string };
+  scenes: { place: string; storyTime: string; weather: string; cast: string[] }[];
+}
+
+/** Makes the script's world and starts its story in the first scene. */
+export async function beginScript(
+  play: Play,
+  worlds: Worlds,
+  script: ScriptBase,
+): Promise<{ world: WorldDb; storyId: number; person: (name: string) => number }> {
   const world = worlds.create(script.world);
   const ids = new Map<string, number>();
   for (const p of script.people) ids.set(p.name, world.createPerson(p).id);
@@ -149,27 +163,45 @@ export async function playScript(play: Play, worlds: Worlds, script: StoryScript
     opening: script.story.opening,
   });
   await play.settled(world, storyId);
+  return { world, storyId, person };
+}
+
+/** Sends a script's turns one at a time, and gives up when the narrator has stopped answering. */
+export function scriptSender(play: Play, world: WorldDb, storyId: number, standIn: boolean) {
+  let noteFailures = 0;
+  let failedInARow = 0;
+  return {
+    /** Sends one turn, waits for the reply and its notes, and gives back the id of the player's message. */
+    async send(turn: { say: string; standInAlso?: string }): Promise<number> {
+      const text = standIn && turn.standInAlso ? `${turn.say} ${turn.standInAlso}` : turn.say;
+      play.send(world, storyId, { text, note: "" });
+      await play.settled(world, storyId);
+      const state = play.getState(world, storyId);
+      if (state.notes.state === "failed") noteFailures += 1;
+      const reply = state.messages.filter((m) => m.role === "narrator").at(-1)?.variant;
+      failedInARow = reply?.status === "failed" ? failedInARow + 1 : 0;
+      // No point asking 80 more times of an AI that is not answering.
+      if (failedInARow >= 3) throw new ScriptStopped(reply?.failure?.title ?? "The narrator could not reply", reply?.failure?.detail ?? "");
+      return state.messages.filter((m) => m.role === "player").at(-1)!.id;
+    },
+    /** Replies whose notes could not be taken. */
+    get noteFailures(): number {
+      return noteFailures;
+    },
+  };
+}
+
+export async function playScript(play: Play, worlds: Worlds, script: StoryScript, opts: ScriptOptions): Promise<ScriptReport> {
+  const { world, storyId, person } = await beginScript(play, worlds, script);
 
   const total = script.scenes.reduce((n, s) => n + s.turns.length, 0);
   let done = 0;
-  let noteFailures = 0;
-  let failedInARow = 0;
   const asks: AskResult[] = [];
   const replacedEnded: Record<string, boolean> = {};
   let undo: ScriptReport["undo"] = null;
 
-  const send = async (turn: ScriptTurn): Promise<number> => {
-    const text = opts.standIn && turn.standInAlso ? `${turn.say} ${turn.standInAlso}` : turn.say;
-    play.send(world, storyId, { text, note: "" });
-    await play.settled(world, storyId);
-    const state = play.getState(world, storyId);
-    if (state.notes.state === "failed") noteFailures += 1;
-    const reply = state.messages.filter((m) => m.role === "narrator").at(-1)?.variant;
-    failedInARow = reply?.status === "failed" ? failedInARow + 1 : 0;
-    // No point asking 80 more times of an AI that is not answering.
-    if (failedInARow >= 3) throw new ScriptStopped(reply?.failure?.title ?? "The narrator could not reply", reply?.failure?.detail ?? "");
-    return state.messages.filter((m) => m.role === "player").at(-1)!.id;
-  };
+  const sender = scriptSender(play, world, storyId, opts.standIn);
+  const send = (turn: ScriptTurn): Promise<number> => sender.send(turn);
   const turnOf = (messageId: number): number => world.getMessage(messageId)?.turn_id ?? 0;
   /** Notes taken from one exchange: the player's message and the reply to it. */
   const notesFrom = (messageId: number) => {
@@ -260,7 +292,7 @@ export async function playScript(play: Play, worlds: Worlds, script: StoryScript
     replacedEnded,
     undo,
     notesOnRecord: all.length,
-    noteFailures,
+    noteFailures: sender.noteFailures,
     costUsd: world.totalCostUsd() + world.memory.totalCostUsd(),
   };
 }

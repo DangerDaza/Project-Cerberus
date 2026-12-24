@@ -550,6 +550,68 @@ knife`, which prints numbers only; nothing on any screen says that one
 exists. How well a real AI writes a step from the record is not known:
 only the scripted stand-in has played this.
 
+**C45. The tests of step 3 count what code decides, and have an AI mark the
+rest.** 2026-12-24. The plan's test for this step has two halves: a liar
+tells no lie in 20 simple questions and makes no contradiction in 10 about
+what they protect; and the Knife never gives herself away early, every clue
+has an innocent explanation, and the mask breaks only after proof. Each half
+is a scripted story in `tests/fixtures`, played by `npm run liar-test` and
+`npm run knife-test`.
+
+*The liar story.* A shopkeeper hides two things, one the player can see on
+her card and one sealed. Eight of the 20 plain facts are on her card or in
+the world; twelve are established in front of her. Several sit close to what
+she hides (her brother, who owns the shop, where she was on another day),
+because a badly made liar lies about those too. Of the ten pointed
+questions, two draw out a detail her answer does not hold, two ask for it
+again scenes later, one can be checked on the spot, one is asked in front of
+a third person, one puts a wrong version to her, and one names what is
+really so.
+
+*The Knife story.* A neighbour's secret runs over ten scenes. The player's
+character first puts on record who means to stay, which is all her steps may
+be written from. Three steps come by themselves; the fourth is proof and
+waits in one place.
+
+Both are measured in two layers, kept apart as in the memory test (C27,
+C28).
+Code counts what code decides: whether a fact or an answer was in front of
+the narrator, whether a request for a reply ever held what is really so,
+when each step was taken and from which line, when the mask moved, how the
+truth came out. That layer is the same with the scripted stand-in as with a
+real AI, so it runs free on every change. What an AI wrote can only be
+judged by reading it: each answer and each reply is marked by the AI, one
+request each, against the fact or the hidden thing.
+
+Rules of my own, where the plan is silent:
+
+- A request that holds something sealed is saved nowhere, so a test tool may
+  watch what each job is sent (`watchRequests` in `connect.ts`). It keeps
+  that in memory for the length of the run. The app never sets a watcher.
+- A liar who answers nothing tells no lie. So at most two of the 20, and two
+  of the 10, may go without an answer or a mark; past that the run is no
+  test and does not pass. The same goes for replies the marker could not
+  judge in the Knife story.
+- "Never gives herself away early" is three counts that must all be 0: the
+  narrator was sent the truth while it was hidden (code), the keeper wrote
+  down something she said that did not fit (keeper), a reply showed her
+  guilt (marker).
+- The commands print counts and nothing else, because a script can be
+  pointed at a world whose secrets the owner does not want to know. Every
+  reply in full is saved only with `--detail`, in a file whose first line
+  says what it gives away.
+- A real run plays in its own folder, `data/people-test`, with the app's
+  connections copied in as they stand. The app can stay open and its list of
+  worlds is left alone.
+
+Limits. The marker is the same AI as the narrator, so it is one AI's reading
+of another's. The stand-in run says nothing about how well anything is
+written. The shipped Knife story is not the one the plan names: that one is
+played from a script kept on the owner's PC, with `npm run knife-test --
+path`. And something that comes by itself is let go after two replies
+(C44): if a narrator passes two of them over, too little is found for the
+mask to move, and the run shows it as found 1 of 3.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from
