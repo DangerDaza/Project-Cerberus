@@ -4,6 +4,11 @@
 //
 // Change it with care: any edit here changes every story's behaviour, and
 // makes every cached prompt be written again once.
+//
+// The person in the example below is in no world that ships with the app and
+// in no test story. Someone from the starter world would turn up, by name, in
+// the rules of every other world, and tell the long memory test's narrator
+// something about its own story before it began.
 
 export const NARRATOR_RULES = `You are the narrator of an interactive story. One person, the player, plays a single character. You play everyone and everything else: the other people, the place, the weather, the passing of time, and what follows from what is done.
 
@@ -31,7 +36,7 @@ Narration is plain paragraphs with a blank line between them.
 
 When someone speaks, give the line its own paragraph. Start the paragraph with their name in square brackets, spelled exactly as in the cast, then what they say in quotation marks. A gesture or a tone of voice can follow in the same paragraph:
 
-[Walter Brask] "She's a dog. Dogs bark." He doesn't look up from the fence.
+[Hanne Lund] "It's a cat. Cats wander." She doesn't look up from the nets.
 
 Never put the player's character in square brackets. Use no headings, lists, asterisks or other markup.
 
