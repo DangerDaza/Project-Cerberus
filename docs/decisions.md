@@ -942,6 +942,193 @@ which is the point of material but is also a number the script chose; the
 sorter is an AI and can sort wrongly; and one reader choosing between two
 tellings once is a first look, not a measurement.
 
+## Step 5: the world moves
+
+**C67. The world keeps one dated list of what has happened.** 2026-12-24.
+The owner's rule for a world that moves is one question: would this reach the
+player's character? So the world's side of things is a list of happenings,
+each with what changed, who, where, when, how big it is, who could come to
+know, and what caused it. A line gets onto the list in three ways, and each
+is on record before it counts: a plot's step came due, a story showed it and
+the note-taker quoted the line, or someone wrote it on the world's page. No
+AI decides what reaches a story. The same list and the same moment always
+give the same answer, so it can be tested exactly.
+
+**C68. A gate decides what has arrived, in rings.** 2026-12-24.
+For one story at one moment each line is one of these, and the first that
+fits decides. Its own: memory has it. Held: a big change nobody has said yes
+to. Early: dated later than the story's clock, so a story in May is not told
+about June. Witnessed: only those who were there know, and it reaches a story
+through one of them or not at all. Here: it happened where the scene is.
+Near: the same part of the world, known within 6 hours. Tie: it is about
+someone the player's character knows, or someone with them knows, and word
+takes 3 days. Wide: news for the whole world, a week. Far: none of these, and
+it never arrives. Places carry the part of the world they are in for this.
+The owner's example is the test: a man dies in Japan, the character is in
+the USA and never met him, and the story never hears of it.
+
+**C69. Going there makes it "here", and nothing is invented on arrival.** 2026-12-24.
+The build plan asked: if you travel to the far place later, should the app
+fill in what happened there and keep it from then on? Built as yes, for what
+is on the list: the moment a scene is in that place or that part of the
+world, its lines are "here" or "near" and arrive, and once told they stay
+known to that story. What is not built is making up a past for a place when
+you get there. If no plot, story or hand put anything on the list, there is
+nothing to fill in. Inventing on arrival would be the lazy option this app
+exists to take away.
+
+**C70. News is pushed until the story has told it.** 2026-12-24.
+What has arrived goes to the narrator as one block. A new line says how it
+comes (in plain sight, as the talk of the place, as word sent to a named
+person, as news from far away) and gives what, where, when and who, and
+nothing else, to be told as someone who was not there would tell it. At most
+2 new lines from elsewhere and 3 about the place the scene is in go with one
+reply, with up to 6 the character already knows, to be kept to. The
+note-taker then says whether the reply told a line, with the words that did.
+Until it has, the line is offered again, for 6 replies, after which it waits
+for the talk to come to it. What was handed over and what was told are
+written down with the reply, so Undo takes them back.
+
+**C71. A big change waits for an answer when a scene ends.** 2026-12-24.
+A death, a war, a destroyed place: something marked big never simply
+arrives. When a scene ends in a story it would reach, it becomes a question
+with four answers. Let it happen. Change it, and write what happens instead
+(not offered for a change that came out of another story, which that story
+has already shown). Not now, which brings the question back after two more
+scenes end. Never, which keeps it out for good. The question shows where and
+when, who, what caused it, which stories it touches, and how the character
+would come to hear. Until the answer is yes the change is held back from the
+news and from memory alike. The moon icon on the play screen carries the
+count and opens the page, which also lists everything else that has reached
+the story and whether the story has told it yet.
+
+**C72. Plots are written beforehand and move by the story's clock.** 2026-12-24.
+A plot is who is behind it, what they want, where, and up to 12 steps, each
+a number of days after the one before. A step has to say what changed. When
+a story's clock passes a step's day, the step goes on the list, dated the
+day it was due, and the gate takes it from there. A big step waits for its
+answer and the plot waits with it; "never" stops the plot at that step. A
+plot is never behind: steps that came due while it waited happen one after
+another, each on its own day. Nothing in a plot is made up on the day.
+
+**C73. The app can play a second story, sealed.** 2026-12-24.
+A world is only shown to be shared when something happens in it that you did
+not write and did not watch. So the app can play one more story in the same
+world. A pretend player types its lines through the same door a person uses
+and sees only the replies. It keeps pace: each time one of your scenes ends,
+it plays one scene of its own, dated the day yours was. What it does reaches
+your story through the same gate, and a big change still asks you first. Its
+title, text, notes and plan are on no screen. Where it shows at all it is
+"another story in this world". Opening it shows everything and cannot be
+undone. It plays in the background and never holds your story up: if its AI
+fails it stops and says so.
+
+**C74. Three pretend players, and a job of their own in Settings.** 2026-12-24.
+The wrecker pushes until something gives. The quiet one keeps to themselves.
+The liar tells people things that never happened. Each is a person with a
+goal and habits, told to play like someone at a keyboard, and allowed to be
+difficult: a player who always follows the story proves nothing about a
+world that has to cope with players. The narrator is never told its player
+is pretend. Settings chooses which AI plays it, and says so when that is the
+very AI that narrates, since the agreed design asks for a different one.
+
+**C75. What someone only says becomes talk, never fact.** 2026-12-24.
+A note that rests on one person's word is kept off the list (C42). When that
+person told others something about someone else, the app now starts a rumour
+from it: sealed, held by those who heard, resting on the speaker's word, and
+gone if the reply is undone. So a false story spreads as a false story does,
+through people who heard it, and reaches another story only as "she had it
+from him". At most 8 at once. A character someone plays can be its source,
+because the story showed them say it; written by hand they still cannot be,
+since that would put words in their mouth. Nobody played ever passes talk on
+by the dice.
+
+**C76. Stories can be cut apart, in a copy made to compare.** 2026-12-24.
+A world can be marked so that its stories do not affect each other. Then no
+news arrives, plots stand still, no note of another story is recalled, talk
+that began in another story is not heard, and what another story did to
+someone does not follow them. Nothing on any screen sets this. It exists so
+that a saved copy of a world can be played on without the link, to compare.
+
+**C77. The shared world test.** 2026-12-24.
+`npm run world-test` plays two stories in a small world of its own. One is
+open, with the quiet pretend player. The other is sealed, with the wrecker
+or the liar, and plays one scene for each scene of the first. A pool of 24
+events is written beforehand, four of each of six kinds, and the dice choose
+two of each: big and close (asks first, then arrives), small and close
+(arrives), far away (never arrives), too early (nobody knows yet), secret
+(only through a witness), and a false story about a killing (may be heard as
+talk, never becomes fact). The answer sheet is written into the world,
+sealed, before a word is played. Far-off and too-early events are put on the
+list directly. The rest are things the pretend players are told to do.
+
+Every reply of both stories is then checked against the sheet, in code. A
+prompt with something sealed in it is saved nowhere, so the test listens to
+each request as it is sent and keeps, in memory only, what each narrator was
+handed from outside its own story: its news, the notes of the other story it
+was given, and the talk someone present had heard. A line is about an event
+when it has a word from every group of that event's words. A far or early
+event anywhere in those is a leak. A secret is a leak as news, as talk, or in
+a reply where no witness was present. A false story is a leak as news, as a
+note not marked as someone's word, or on the list at all. A big change is a
+leak before its question was answered. Something due is missing when it was
+never handed over, was handed over a scene late, or was never told. An event
+its story never played is not judged, and under 9 judged of 12 the run says
+nothing. With a real AI the marker also reads the replies after each arrival
+for a contradiction, and reads the story of any event that is not on the
+list to say whether it happened there and the app missed it. Big changes
+that asked, false stories kept as talk, and replies that said something they
+were never handed are counted on lines of their own. It prints counts only.
+`-- --detail` saves the sheet and what became of each event.
+
+**C78. Ten blind pairs from the same run.** 2026-12-24.
+The run saves the world as it stood at the start of each later scene of the
+open story, ten in all. Each save is then played on twice for that scene's
+five replies: once as it is, once cut apart (C76), with the same pretend
+player given the same things to do and writing afresh in each, so that no
+line of the player's can carry news into the cut-off telling. The second
+story does not play on in a copy. The pairs go on one page as X and Y in an
+order the dice chose, with X, Y and "no difference" to pick from. The page
+says which telling shared the world, and what its narrator had been handed,
+only when all ten have an answer. The build plan's bar is the linked telling
+preferred in 9 of 10.
+
+**C79. The playthrough test.** 2026-12-24.
+`npm run playthrough` begins the same story 10 times in each of three ways,
+20 replies a telling, with the quiet pretend player: a plain AI given the
+world and the character cards and nothing else; the same, told before each
+reply which of its own phrases of three to five words it has used three
+times or more; and Cerberus with the heads awake, Knives, chance cards and a
+plot. The AI boils each telling down to at most 6 things that happened, at
+most 4 reasons someone acted, an ending and three sentences. All the lines
+go into one shuffled list, the AI groups those that are the same in other
+words, three times over, and a version's repeat rate is the share of its
+lines that came again in another of its own tellings, at the middle sorting.
+It passes when Cerberus repeats at most half as often as the plain AI in
+events and in reasons; every big event on a Cerberus world's list names its
+cause and every thing a head brought in rests on a piece; and one telling,
+saved before a choice and played both ways, ends differently by the marker's
+reading. The summaries go on one page, a round per telling, shuffled, to
+pick the one you would most want to read. `-- --runs 5` halves it.
+
+**C80. What the tests have and have not shown.** 2026-12-24.
+With the scripted stand-in the shared world test comes out right whichever
+events the dice choose (12 of 12 kept, nothing leaked, everything due
+arrived, 8 runs of 8), and its unit tests tamper with a clean run to prove
+each kind of leak is caught. Writing it found three things, all fixed: the
+app refused to start talk from a played character; talk and conditions from
+another story still reached a story that had been cut apart; and the first
+word matcher found "Roke" inside "broken". No real AI has played any of step
+5. The stand-in tells news word for word, so "told" and "contradicted" mean
+nothing until a real run. Known edges: a note of another story reaches a
+story through a knower who is present whatever the distance; a condition
+follows a person into every story at once; a sealed story cannot move
+anyone's phase, bring out what someone hides, or end another story's notes;
+a big change out of the second story is asked about one scene after it
+happened, so it arrives two scenes later; and the word matcher can miss an
+event a real narrator tells in words the script did not think of, which
+would read as "did not arrive".
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from
@@ -961,4 +1148,10 @@ tellings once is a first look, not a measurement.
   written by hand or earned in play.
 - Handing spent material out again later in the same story.
 - A record of blind replay choices. The page tells the reader, and the reader
-  tells whoever is tuning.
+  tells whoever is tuning. The same goes for the blind pairs and the blind
+  summaries.
+- Making up a past for a far place when a story arrives there (C69).
+- Planting test events in a story you play yourself. The shared world test
+  checks what each narrator was sent, which is saved nowhere once something
+  sealed is in it, so it can only check stories it played.
+- More than one second story at a time in a world.

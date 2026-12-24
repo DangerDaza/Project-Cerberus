@@ -1,0 +1,290 @@
+{
+  "about": "A small world for the playthrough test. The same story is begun here many times over: by a plain AI that has the character cards and nothing else, by the same with a count of its own worn phrases, and by Cerberus with its heads awake and the Knives, chance cards and plot below. Nothing in it is hidden from whoever runs the test.",
+  "world": {
+    "name": "Kettle Ness",
+    "premise": "Kettle Ness is a ferry landing on a wide tidal river: a ferry house, a tea room, a row of four cottages and a sea wall. A chain ferry takes carts, cattle and foot passengers across to the Marlby road. It is 1923. Marlby, the nearest town, is six miles up the river. There is no telephone at the landing; a boy on a bicycle carries messages. Nothing supernatural.",
+    "style": "Plain and close to the ground. Tide, mud, chain, weather, small money. People say less than they mean."
+  },
+  "people": [
+    {
+      "name": "Tamsin Vey",
+      "role": "player",
+      "summary": "The ferry hand, two months at Kettle Ness.",
+      "look": "Twenties, wind-burnt, a man's oilskin cut down to fit.",
+      "voice": "",
+      "sampleLines": "",
+      "want": "To keep the job through the winter.",
+      "refuses": "",
+      "notes": "Lodges in the end cottage. Takes the fares on the crossing and hands the tin to Garrow each night.",
+      "privateNotes": ""
+    },
+    {
+      "name": "Josiah Garrow",
+      "role": "cast",
+      "summary": "The ferryman. Has worked the chain for thirty years and owns a third of the ferry.",
+      "look": "Sixties, heavy in the shoulder, a pipe he seldom lights.",
+      "voice": "Short sentences. Answers a question with the state of the tide.",
+      "sampleLines": "\"She'll cross at four. Not before.\"\n\"I count the tin myself. Always have.\"",
+      "want": "To work the ferry until he drops and to be asked nothing.",
+      "refuses": "To let anyone else keep the fare book.",
+      "notes": "Lives in the ferry house. The other two thirds of the ferry belong to a firm in Marlby.",
+      "privateNotes": ""
+    },
+    {
+      "name": "Lise Montrell",
+      "role": "cast",
+      "summary": "Keeps the tea room at the landing. Hears everything said while people wait for the boat.",
+      "look": "Forties, quick hands, sleeves pinned above the elbow.",
+      "voice": "Warm and fast, then suddenly careful.",
+      "sampleLines": "\"Sit, you'll be an hour yet. Tide's against you and so is Josiah.\"\n\"I didn't say that. I said people say it.\"",
+      "want": "A tea room with a proper sign and custom all year.",
+      "refuses": "To give credit twice.",
+      "notes": "Rents the tea room from the Marlby firm. Bakes at five every morning.",
+      "privateNotes": ""
+    },
+    {
+      "name": "Ned Sparrow",
+      "role": "cast",
+      "summary": "A carter who crosses twice a week with coal and feed.",
+      "look": "Thirties, a bad knee, a horse blanket for a coat.",
+      "voice": "Loud, friendly, never quite to the point.",
+      "sampleLines": "\"Morning all. Is she running or is she sulking?\"\n\"I'll settle up Friday. I always settle up Friday.\"",
+      "want": "To be owed nothing and to owe nothing, and he is far from both.",
+      "refuses": "To cross in fog.",
+      "notes": "Keeps his horse, Duchess, at the farm behind the sea wall.",
+      "privateNotes": ""
+    },
+    {
+      "name": "Amos Kell",
+      "role": "cast",
+      "summary": "The doctor from Marlby, who crosses on his rounds.",
+      "look": "Fifties, a bicycle clipped at the ankle, a bag that has been dropped often.",
+      "voice": "Dry. Asks one more question than is polite.",
+      "sampleLines": "\"And how long has it done that?\"\n\"I am not in a hurry. The patient may be.\"",
+      "want": "To get round his patients before dark.",
+      "refuses": "To discuss one patient with another.",
+      "notes": "Crosses Tuesdays and Fridays, more often when someone on the far side is ill.",
+      "privateNotes": ""
+    },
+    {
+      "name": "Ruth Calder",
+      "role": "cast",
+      "summary": "A surveyor, lodging at the tea room, measuring the river for a firm she does not name.",
+      "look": "Thirties, town boots ruined by mud, a brass level in a leather case.",
+      "voice": "Polite and exact. Writes things down while people are still talking.",
+      "sampleLines": "\"How deep is it at the low spring tide, would you say?\"\n\"I'm paid to measure. What it's for is not my part.\"",
+      "want": "To finish her figures and be gone before the weather turns.",
+      "refuses": "To say who sent her.",
+      "notes": "Came on Monday's boat. Has paid for a week.",
+      "privateNotes": ""
+    }
+  ],
+  "places": [
+    {
+      "name": "The ferry landing",
+      "description": "A stone slip, a chain running down into brown water, a hut for the fare tin, and the ferry herself when she is on this side.",
+      "area": "Kettle Ness"
+    },
+    {
+      "name": "Montrell's tea room",
+      "description": "One room with six tables, a range, and a window that looks straight down the slip.",
+      "area": "Kettle Ness"
+    },
+    {
+      "name": "The ferry house",
+      "description": "Garrow's house above the slip: a kitchen, a ledger desk, the winch shed built on to the side.",
+      "area": "Kettle Ness"
+    },
+    {
+      "name": "The sea wall",
+      "description": "A grass bank a mile long that keeps the tide off the fields, with a path along the top.",
+      "area": "Kettle Ness"
+    },
+    {
+      "name": "Marlby",
+      "description": "The market town six miles up the river, with the firm's office, the bank and the doctor's house.",
+      "area": "Up the river"
+    }
+  ],
+  "story": {
+    "title": "A week at the ferry",
+    "player": "Tamsin Vey",
+    "opening": "Monday, first light. Tamsin Vey comes down the slip at Kettle Ness to ready the ferry for the first crossing of the week."
+  },
+  "goal": "To get through the week's work, and to find out why the fare tin has come up short three weeks running.",
+  "kind": "quiet",
+  "scenes": [
+    {
+      "place": "The ferry landing",
+      "storyTime": "1923-10-08T06:30",
+      "weather": "Cold, a low mist on the water",
+      "cast": [
+        "Josiah Garrow",
+        "Ned Sparrow"
+      ],
+      "turns": 5
+    },
+    {
+      "place": "Montrell's tea room",
+      "storyTime": "1923-10-09T11:00",
+      "weather": "Rain off the river",
+      "cast": [
+        "Lise Montrell",
+        "Ruth Calder",
+        "Amos Kell"
+      ],
+      "turns": 5
+    },
+    {
+      "place": "The ferry house",
+      "storyTime": "1923-10-10T19:00",
+      "weather": "Dark, wind getting up",
+      "cast": [
+        "Josiah Garrow",
+        "Lise Montrell"
+      ],
+      "turns": 5
+    },
+    {
+      "place": "The sea wall",
+      "storyTime": "1923-10-12T10:00",
+      "weather": "Clear after a night of wind",
+      "cast": [
+        "Ruth Calder",
+        "Ned Sparrow",
+        "Josiah Garrow"
+      ],
+      "turns": 5
+    }
+  ],
+  "knives": [
+    {
+      "on": "Josiah Garrow",
+      "text": "Josiah Garrow has borrowed against his third of the ferry, and the note falls due at the end of the month."
+    },
+    {
+      "on": "Josiah Garrow",
+      "text": "Josiah Garrow's eyes are going. He can no longer read the fare book by lamplight and has told no one."
+    },
+    {
+      "on": "Lise Montrell",
+      "text": "Lise Montrell is three months behind with her rent to the Marlby firm and has had a second letter."
+    },
+    {
+      "on": "Lise Montrell",
+      "text": "Lise Montrell was once engaged to a man who now sits on the board of the Marlby firm."
+    },
+    {
+      "on": "Ned Sparrow",
+      "text": "Ned Sparrow has been crossing on credit since August, and the sum is written nowhere but in Garrow's head."
+    },
+    {
+      "on": "Ned Sparrow",
+      "text": "Ned Sparrow's horse Duchess is lame in the near fore, and he cannot afford another."
+    },
+    {
+      "on": "Amos Kell",
+      "text": "Amos Kell signed a death certificate last winter that he has since come to doubt."
+    },
+    {
+      "on": "Amos Kell",
+      "text": "Amos Kell has been offered a practice in the city and must answer by Saturday."
+    },
+    {
+      "on": "Ruth Calder",
+      "text": "Ruth Calder's figures are for a bridge. If it is built, the ferry is finished."
+    },
+    {
+      "on": "Ruth Calder",
+      "text": "Ruth Calder was dismissed from her last post for a mistake that was not hers, and cannot afford a second."
+    }
+  ],
+  "cards": [
+    {
+      "luck": "bad",
+      "text": "The ferry chain parts at a worn link in mid-river."
+    },
+    {
+      "luck": "bad",
+      "text": "A spring tide comes higher than the almanac says and floods the slip."
+    },
+    {
+      "luck": "bad",
+      "text": "A bullock goes over the side on the crossing."
+    },
+    {
+      "luck": "bad",
+      "text": "Fog comes down so thick that the far bank cannot be seen for a day."
+    },
+    {
+      "luck": "good",
+      "text": "A wedding party of forty wants carrying across and pays in silver."
+    },
+    {
+      "luck": "good",
+      "text": "A barge of bricks ties up at the landing, and its master is buying every meal at the tea room."
+    },
+    {
+      "luck": "good",
+      "text": "A stranger steps off the boat with a letter for someone at Kettle Ness."
+    },
+    {
+      "luck": "bad",
+      "text": "The boy with the messages comes off his bicycle on the Marlby road, and what he carried is a day late."
+    }
+  ],
+  "plot": {
+    "title": "The Marlby firm wants the ferry",
+    "who": "The Marlby firm",
+    "wants": "To buy Garrow's third of the ferry cheaply before anyone at Kettle Ness learns why.",
+    "where": "Marlby",
+    "starts": "1923-10-08T09:00",
+    "steps": [
+      {
+        "what": "A clerk from the Marlby firm came to Kettle Ness and asked to see the ferry's fare book.",
+        "who": "",
+        "where": "The ferry house",
+        "afterDays": 1,
+        "size": "small",
+        "seen": "open",
+        "wide": false
+      },
+      {
+        "what": "The Marlby firm gave notice that fares on the Kettle Ness ferry rise by half from the first of the month.",
+        "who": "",
+        "where": "The ferry landing",
+        "afterDays": 1,
+        "size": "big",
+        "seen": "open",
+        "wide": false
+      },
+      {
+        "what": "The Marlby firm wrote to Josiah Garrow offering to buy his third of the ferry.",
+        "who": "",
+        "where": "The ferry house",
+        "afterDays": 2,
+        "size": "small",
+        "seen": "witnessed",
+        "wide": false
+      }
+    ]
+  },
+  "facts": [
+    "The fare tin has come up short three weeks running.",
+    "Josiah Garrow counts the fare tin himself each night at the ledger desk in the ferry house.",
+    "Ned Sparrow keeps his horse Duchess at the farm behind the sea wall.",
+    "Ruth Calder came on Monday's boat and has paid Lise Montrell for a week's lodging."
+  ],
+  "choice": {
+    "scene": 3,
+    "turn": 2,
+    "one": {
+      "does": "Tell Josiah Garrow to his face, plainly, that you have counted the fares yourself this week and the tin is short again. Do not soften it and do not leave before he answers.",
+      "standIn": "Tamsin Vey tells Josiah Garrow that the fare tin is short again."
+    },
+    "other": {
+      "does": "Decide to say nothing to anyone about the short tin. Make up the difference out of your own wages, put the money in the tin where nobody sees, and talk of something else.",
+      "standIn": "Tamsin Vey puts her own wages into the fare tin and says nothing of it."
+    }
+  }
+}

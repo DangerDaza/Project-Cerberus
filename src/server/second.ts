@@ -24,7 +24,7 @@ import type { Entry } from "./db/rulesdb.ts";
 import type { WorldDb } from "./db/worlddb.ts";
 import { UserError } from "./errors.ts";
 import type { Play } from "./play.ts";
-import { buildPretendPrompt, readMove } from "./pretend.ts";
+import { buildPretendPrompt, readMove, type PretendAsk } from "./pretend.ts";
 
 const SECOND = "second_story";
 
@@ -280,12 +280,10 @@ export class Second {
    * is played with it, and so is any story a test plays with no person in it.
    */
   async moveFor(world: WorldDb, storyId: number, plan: Pick<SecondPlan, "playerId" | "kind" | "goal">, does?: string): Promise<string> {
-    const job = this.job();
-    if (!job) throw new Error("No AI is set up for the pretend player. Choose one in Settings.");
     const state = this.play.getState(world, storyId);
     const person = world.getPerson(plan.playerId);
     const name = (id: number): string => state.people.find((p) => p.id === id)?.name ?? "";
-    const prompt = buildPretendPrompt({
+    return this.moveFrom({
       name: person?.name ?? "",
       who: person?.summary ?? "",
       kind: plan.kind,
@@ -300,6 +298,13 @@ export class Second {
         .map((m) => ({ from: m.role === "player" ? ("you" as const) : ("story" as const), text: m.text })),
       ...(does ? { does } : {}),
     });
+  }
+
+  /** The same, for a story told outside the app: a test that plays a plain AI with nothing of Cerberus around it. */
+  async moveFrom(ask: PretendAsk): Promise<string> {
+    const job = this.job();
+    if (!job) throw new Error("No AI is set up for the pretend player. Choose one in Settings.");
+    const prompt = buildPretendPrompt(ask);
     const abort = new AbortController();
     this.aborts.add(abort);
     try {

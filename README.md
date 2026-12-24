@@ -18,7 +18,7 @@ Version 1 is built in steps. Each one is finished and tested before the next.
 | 3 | Conditions, phases, rules for liars, rumours, Insight, and one slow-burn Knife | Being built. Conditions, phases, what a person hides, what can be found about it, the Knife, rumours and Insight work, and both of the step's tests run, with a scripted stand-in only. Not yet played with a real AI |
 | 3b | Quests: debts, promises and goals, each asked about before it is closed | Built, with a scripted stand-in only. Not yet played with a real AI |
 | 4 | Evil and Chaos: two heads that change what happens, from material you wrote | Built, with a scripted stand-in only. Not yet played with a real AI |
-| 5 | World rings, approval of big changes, and a simulated second story | Not started |
+| 5 | A world that moves: news that travels in rings, plots, approval of big changes, and a second story the app plays | Built, with a scripted stand-in only. Not yet played with a real AI |
 | 6 | Reaching it from outside the house, with a login | Not started |
 | 7 | A new look for every screen | Not started |
 
@@ -201,6 +201,59 @@ and the page says which was which. About 70 requests. Add `-- --stand-in` to
 either for a free dry run. They work in `data/heads-test`, so Cerberus can
 stay open.
 
+## A world that moves
+
+This part has only been played with a scripted stand-in.
+
+A world keeps one dated list of what has happened in it, on the "What has
+happened" tab of its page. A line gets there in three ways: a story showed
+it, a plot's step came due, or you wrote it. For each story the app then
+asks one question: would this reach your character?
+
+- It happened where the scene is: it is in plain sight.
+- It happened in the same part of the world: it is the talk of the place
+  within hours.
+- It is about someone your character knows, or someone with them knows: word
+  is sent, and takes days.
+- It is news for the whole world: about a week.
+- It is dated later than your story's clock, or only those who were there
+  know, or it is none of the above: it does not arrive. A secret can still
+  reach you through someone who was there.
+
+Give each place the part of the world it is in, on the Places tab. Go to a
+far place and what happened there is in front of you. The app does not make
+up a past for a place when you arrive.
+
+**Plots.** On the Plots tab you write what is moving whether or not anyone
+is in the room: who is behind it, what they want, and its steps, each a
+number of days after the one before. A step happens when your story's clock
+passes its day.
+
+**Big changes.** A death, a war, a destroyed place: anything marked big
+waits. When a scene ends, the moon icon on the play screen shows a count.
+Each one says where and when, who, what caused it, which stories it touches
+and how your character would hear, and has four answers: let it happen,
+change it, not now, never.
+
+**A story the app plays.** Under a world's stories you can start a second
+story that the app plays by itself, with a pretend player: the wrecker, the
+quiet one or the liar. It plays one scene each time one of yours ends. You
+cannot read it. What it does reaches your story the way anything else does.
+"Open everything" shows it all and cannot be undone. Settings chooses which
+AI is the pretend player.
+
+**The two tests.** `npm run world-test` plays two stories in one small
+world, one of them sealed, with 12 events planted between them by the dice
+and an answer sheet sealed before anything is played. It then checks that
+nothing secret, far off or too early leaked and that everything due arrived,
+and saves ten moments, each told twice, with the stories linked and cut
+apart, on one page to choose between blind. About 730 requests.
+`npm run playthrough` begins one story 10 times each as a plain AI, a plain
+AI with a count of its worn phrases, and Cerberus, and counts how much each
+repeats itself. About 1,750 requests, or half with `-- --runs 5`. Add
+`-- --stand-in` to either for a free dry run. They work in `data/world-test`
+and `data/playthrough`, so Cerberus can stay open.
+
 ## Where your stories are
 
 Everything is saved in the `data` folder next to this file, on this PC only:
@@ -232,6 +285,8 @@ npm run liar-test    the liar test, with the AI from Settings (see People with r
 npm run knife-test   the Knife test, the same way
 npm run heads-test   the heads test: material against a blank page (see The two heads)
 npm run blind-replay one scene told twice, heads awake and asleep, to choose between
+npm run world-test   two stories in one world with planted events, and ten blind pairs (see A world that moves)
+npm run playthrough  the same story begun many times, plain against Cerberus
 ```
 
 While developing, the screen is at <http://localhost:5173> and talks to the
