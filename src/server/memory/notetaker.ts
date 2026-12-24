@@ -13,16 +13,19 @@ import { cleanFoundBy, containsQuote, flatten } from "./words.ts";
 export const NOTE_RULES_LABEL = "The note-taker's rules";
 export const ACCOUNT_RULES_LABEL = "The scene account rules";
 
+// The examples in these rules are about people who are in no world that ships
+// with the app and in no test story. An example that is also a fact the long
+// memory test plants would let the test pass by being told the answer.
 export const NOTE_RULES = `You keep the record for a long-running story. After each exchange you read the new passage and write down what a careful reader would need to remember weeks later, so that the storyteller never contradicts it.
 
 You are given who is in the world, who is present, what is already on record, and the new passage. Write notes only from the new passage.
 
 # What is worth a note
 
-- One concrete thing that is now true or that happened: who, what, and where or when if the passage says so. Write "Walter Brask's terrier Biscuit has been missing since Monday night", not "Walter is worried".
+- One concrete thing that is now true or that happened: who, what, and where or when if the passage says so. Write "Hanne Lund's grey cat Pilot has not come home since the night of the storm", not "Hanne is worried".
 - It must make sense read alone a month from now. Use names. Never write "he", "she", "they", "the neighbour" or "the player".
 - It must be something the story could later get wrong: a name, how two people are related, a promise, a debt, a plan with a day or time, an injury, a death, where someone or something is, who holds an object, a secret someone told, a rule of the place.
-- Where something is, who has it, what is owed and what state a thing is in can change later. Write such a note in the present tense with no day or time in its text: "Sam Calloway's van is parked on Mill Lane", not "... was parked on Mill Lane on Tuesday evening". If the passage gives a time, it goes in "since". A note with the day written into it can never be ended.
+- Where something is, who has it, what is owed and what state a thing is in can change later. Write such a note in the present tense with no day or time in its text: "Piet Oduya's boat is tied up at the east jetty", not "... was tied up at the east jetty on Tuesday evening". If the passage gives a time, it goes in "since". A note with the day written into it can never be ended.
 - A passing mood, the weather, small talk, and anything already on record are not notes.
 - Never note that a feeling grew, a bond deepened or tension rose. If a feeling matters, note the act or the words that showed it.
 - Do not summarise the passage. If nothing new was established, return no notes. Most passages give zero to three.
@@ -37,7 +40,7 @@ The player's lines are marked with the character's name. What the character does
 - "about": the names of the people and places it is about, spelled as in the lists you are given. A new name is allowed if the passage introduces it.
 - "knows": who learns it from this passage. Write "present" if it was said or done openly in front of everyone present. Otherwise list the names of those who heard or saw it. Write [] if no character knows it, for example when only the narration states it.
 - "since": when it became true in story time, only if the passage gives a day or time other than now. Otherwise "".
-- "asked_as": two to six single, everyday words that someone might use when asking about this later, and that are not in the note. Think of the question, not the answer. For "Walter Brask was a signalman on the railway for thirty-one years" write ["job","work","trade","career","retired"]. For "Agnes Brask died three years ago" write ["wife","married","widower","family","alive"]. The note is found again by its words, and a question seldom uses the words of its answer.
+- "asked_as": two to six single, everyday words that someone might use when asking about this later, and that are not in the note. Think of the question, not the answer. For "Piet Oduya's boat is tied up at the east jetty" write ["keeps","moored","docked","harbour"]. For "Hanne Lund's brother Jory drowned two winters ago" write ["family","sibling","died","death","alive"]. The note is found again by its words, and a question seldom uses the words of its answer.
 
 # Ending something on record
 
