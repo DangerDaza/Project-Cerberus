@@ -19,7 +19,7 @@ Version 1 is built in steps. Each one is finished and tested before the next.
 | 3b | Quests: debts, promises and goals, each asked about before it is closed | Built, with a scripted stand-in only. Not yet played with a real AI |
 | 4 | Evil and Chaos: two heads that change what happens, from material you wrote | Built, with a scripted stand-in only. Not yet played with a real AI |
 | 5 | A world that moves: news that travels in rings, plots, approval of big changes, and a second story the app plays | Built, with a scripted stand-in only. Not yet played with a real AI |
-| 6 | Reaching it from outside the house, with a login | Not started |
+| 6 | Playing from a phone or another computer: a tunnel, a login that locks out guessers, keys that stay on the PC | Built, with a script standing in for the tunnel program. Not yet tried with the real tunnel or a real phone |
 | 7 | A new look for every screen | Not started |
 
 ## Start it
@@ -254,6 +254,55 @@ repeats itself. About 1,750 requests, or half with `-- --runs 5`. Add
 `-- --stand-in` to either for a free dry run. They work in `data/world-test`
 and `data/playthrough`, so Cerberus can stay open.
 
+## Playing from another device
+
+Cerberus runs on one PC and stays there, with your keys and your worlds. It
+can also be opened from a phone or another computer, through a free tunnel
+from Cloudflare. All of it is set up in **Settings**, under **Playing from
+other devices**, and only on the PC itself.
+
+1. Get Cloudflare's tunnel program, `cloudflared`. On Windows, download the
+   64-bit installer (the `.msi` file) from
+   [Cloudflare's downloads page](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/)
+   and run it. Cerberus does not download it for you.
+2. In Settings, set a password of at least 15 characters, or press **Make one
+   for me**. Keep it somewhere safe: Cerberus cannot show it again.
+3. Press **Switch on**. After a few seconds an address ending in
+   `trycloudflare.com` appears. Open it on the other device and sign in.
+
+What keeps it safe:
+
+- Nothing is answered without the password. Five wrong ones in a row start a
+  wait of a minute, each one after that doubles it up to an hour, and the
+  twentieth shuts the door until you open it again at the PC. Settings shows
+  every wrong try.
+- Keys never leave the PC. Another device is told that an AI is connected,
+  not its key or where it points, and connections can only be added, changed
+  or tried out at the PC.
+- A device stays signed in for a week without use and a month at most. The PC
+  lists the devices that are signed in and can sign any of them out.
+- A reply is written on the PC. If the phone locks or loses its signal half
+  way, the reply is finished and saved all the same, and the phone shows it
+  when it comes back.
+
+What to know about the tunnel, all from
+[Cloudflare's own page](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/):
+
+- The address is a new random one every time the tunnel starts. Send it to
+  your phone before you leave the PC. If the PC restarts while you are out,
+  the new address is on a screen you cannot see.
+- Cloudflare makes no promise that a free tunnel stays up, and means it for
+  trying things out, not for a public site.
+- It does not work while a `config.yml` file sits in the `.cloudflared`
+  folder of your user folder. Cerberus says so if that is the reason.
+- It does not carry the live stream the play screen normally uses, so on the
+  other device a reply appears a few words at a time, a little less smoothly
+  than on the PC.
+
+On the PC itself, the door for other devices also answers at
+<http://localhost:42071> while it is switched on. That is a way to see what
+another device sees without a tunnel.
+
 ## Where your stories are
 
 Everything is saved in the `data` folder next to this file, on this PC only:
@@ -307,6 +356,8 @@ Settings you can pass when starting, as environment variables:
 | Name | What it does | Default |
 | --- | --- | --- |
 | `CERBERUS_PORT` | The port it answers on | `42070` |
+| `CERBERUS_OUTSIDE_PORT` | The port of the door for other devices, which the tunnel points at | `42071` |
+| `CERBERUS_CLOUDFLARED` | Where Cloudflare's tunnel program is, if it is not installed the usual way | not set |
 | `CERBERUS_DATA` | Where it saves | `data`, next to this file |
 | `CERBERUS_NO_OPEN` | Set to anything to leave the browser alone | not set |
 | `CERBERUS_HEADS` | Set to `off` to start a fresh install with the two heads asleep. The tests use it | not set |

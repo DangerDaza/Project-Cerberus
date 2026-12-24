@@ -1129,6 +1129,158 @@ happened, so it arrives two scenes later; and the word matcher can miss an
 event a real narrator tells in words the script did not think of, which
 would read as "did not arrive".
 
+## Step 6: playing from other devices
+
+**C81. Other devices come in by a second door.** 2026-12-24.
+The PC's own browser keeps its door, port 42070, which asks for no password.
+It answers only requests addressed to `localhost` (C11), and from now on it
+also refuses anything that carries the headers a tunnel or a proxy adds, so
+it can never be the door a tunnel points at, even one told to call itself
+`localhost`. Everything else comes in by a second port, 42071. That port also
+listens on this PC only, so the one thing that can reach it is a program
+running here, which is what the tunnel is. Whatever arrives there has to be
+signed in, whatever its headers say. Two ports, because everything that comes
+through a tunnel arrives from this PC itself and headers can be set by
+whoever configures the tunnel; a port cannot be mistaken for another. The
+second door is closed until a password is set and it is switched on, and both
+can only be done at the PC.
+
+**C82. One password, long, saved as a hash.** 2026-12-24.
+There is one player, so there is one password and no user name. It needs at
+least 15 characters and may have up to 128, with no rule about which
+characters: that is what
+[NIST SP 800-63B-4](https://pages.nist.gov/800-63-4/sp800-63b/authenticators)
+asks of a password that is the only lock, and the
+[OWASP Authentication Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html)
+says the same. A few long passwords that anyone would try first are refused.
+Settings can make one by chance: five made-up words, one of about ten billion
+billion. What is saved is the password run through scrypt with N=2^17, r=8,
+p=1 and a fresh 16-byte salt, the least the
+[OWASP Password Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)
+accepts, and it is compared in constant time. scrypt is built into Node, so
+nothing was added to the app for it. Cerberus cannot show the password again.
+Setting a new one signs every device out.
+
+**C83. Wrong guesses are counted for the door, not for the guesser.** 2026-12-24.
+Four wrong passwords in a row cost nothing. The fifth starts a wait of one
+minute. Each one after that doubles the wait, up to an hour. The twentieth
+shuts the door, and only the PC opens it again. While a wait lasts no
+password is looked at, right or wrong, so hammering neither counts nor makes
+the wait longer. A right password or the PC sets the count back to nothing;
+time alone never does, so a patient guesser gets twenty guesses in all, not
+four a day for ever. The count belongs to the door because OWASP says to
+count for the account and not for where a guess came from, and because here
+every guess comes from the same place: the tunnel. NIST allows at most 100
+wrong tries in a row; this stops at 20. The cost is that anyone who finds
+the address can shut the door from outside. The address is random, shutting
+it lets nobody in, and the PC opens it with one press, so that is accepted.
+Each check takes about 128 MB while it runs, so checks run one after another
+and at most three may wait.
+
+**C84. A signed-in device holds a cookie, and only its hash is saved.** 2026-12-24.
+Signing in gives the device 32 random bytes in a cookie. The app saves their
+SHA-256 and nothing else, so the settings file cannot be used to sign in.
+The cookie cannot be read by scripts, is never sent with a request another
+site started (`SameSite=Strict`), and over https is `Secure` and carries the
+`__Host-` mark, which stops another site whose address ends the same way
+from planting one. That follows the
+[OWASP Session Management Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html).
+A device signs in again after a week without use and after a month whatever
+happens. OWASP's own idle times are minutes, which suit a bank on a shared
+computer. This is one person's own phone, and the step's test needs a phone
+that was locked to still be signed in when it wakes, so the times are long
+on purpose. The PC lists who is signed in and can sign any device out. A
+device is remembered as one of a few fixed names such as "iPhone", never by
+the text its browser sent. Up to eight devices.
+
+**C85. Only Cerberus's own page may ask.** 2026-12-24.
+At the outside door a request is turned away when the browser says another
+site's page sent it (the `Origin` and `Sec-Fetch-Site` headers), signed in
+or not. Plain http is refused for anything but the page itself, which is
+sent on to https, because the password and the story would otherwise cross
+the internet in the clear. No answer from either door may be kept by a
+browser, framed by another site, or load anything that is not Cerberus's
+own. Before signing in, a request may be 8 KB; after, 2 MB.
+
+**C86. Keys and connections stay with the PC.** 2026-12-24.
+"Keys never leave the PC" is made of six things. A key is never sent to any
+screen (C12), and another device does not get its last letters or the
+connection's address either: it is told that an AI is connected and what it
+is called. Connections cannot be made, changed, tried or deleted from
+another device, because pointing a saved connection somewhere else would
+send its key there, and trying one out makes the PC call whatever address it
+is given. A key that a service repeats in an error message is taken out
+before the message is shown or saved. A world backup is the world's file and
+holds no key. A world file can only be brought in at the PC. And everything
+about the door itself is set at the PC. Which connection and model does each
+job can still be chosen from anywhere.
+
+**C87. A reply is written on the PC, whoever is watching.** 2026-12-24.
+A reply never depended on the screen that asked for it (C4): the PC writes
+it to the end and saves it. What was missing was a screen that finds its way
+back. Cloudflare's free tunnel does not carry Server-Sent Events, which is
+how the words reach the screen, so there is now a small address that gives a
+reply's words so far and a number that moves when the saved story changes.
+The screen listens to the stream when one gets through. When nothing arrives
+within three seconds it asks that address instead: every 0.7 seconds while a
+reply is written, less often otherwise. When a phone unlocks, a tab comes
+back or the signal returns, the screen fetches the story and listens afresh.
+A stream that has been silent for longer than the server ever is gets opened
+again, and a fetch that could not reach the PC is tried again every three
+seconds. The browser test found the reason for that last one: the end of a
+reply arrived while the phone was offline, the fetch that follows it failed,
+and the screen showed Stop for ever.
+
+**C88. The tunnel is Cloudflare's quick tunnel, and the app starts it.** 2026-12-24.
+The owner asked for a SillyTavern-style Cloudflare tunnel. SillyTavern's
+`Remote-Link.cmd` downloads Cloudflare's `cloudflared` program and runs
+`cloudflared tunnel --url localhost:8000`, and
+[its own guide](https://docs.sillytavern.app/administration/remote-connections.md)
+says it has no limit on wrong passwords and that its basic sign-in is weak,
+which is why C82 to C85 exist. Cerberus runs the same program the same way,
+pointed at the outside door, when playing from other devices is switched on.
+It reads the address the program prints, shows it in Settings, and stops the
+program when it is switched off or closed. It does not download the program:
+it looks where `CERBERUS_CLOUDFLARED` says, then beside Cerberus, then where
+the PC keeps its programs, and if it is nowhere it says how to get it from
+[Cloudflare's downloads page](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/).
+[Cloudflare's page on quick tunnels](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/)
+sets the limits: a new random address at every start, no promise that it
+stays up, 200 requests at once, no Server-Sent Events, meant for trying
+things out and not for a public site, and not available while a `config.yml`
+sits in the `.cloudflared` folder. The same docs say the program does not
+update itself on Windows. The address changing is the one that matters: if
+the PC restarts while you are out, the new address is on a screen you cannot
+see. A named tunnel on a domain of your own would keep one address. That is
+not built.
+
+**C89. The screens were left as they are.** 2026-12-24.
+Every screen already folds to the width of a phone, and pictures of each at
+that width showed nothing cut off, so step 6 added only the sign-in page and
+the part of Settings about the door. A layout made for a phone is step 7.
+
+**C90. What the tests have and have not shown.** 2026-12-24.
+55 unit tests cover the password, the lockout, the cookie, the two doors as
+a browser meets them, every address that could hand out a key, a reply cut
+off half way, and the tunnel. Eight safeguards were each broken on purpose
+and every break failed a test. Six browser tests play it through with a
+second browser dressed as an iPhone coming in by the outside door: wrong
+passwords locked out, a reply finished while the phone was offline and shown
+when it came back, a reply followed with the stream held back, keys and
+connections out of reach. In all of them a script stands in for Cloudflare's
+program. The real program has not been run, no tunnel has been opened and no
+real phone has been used. Two things about the real tunnel are therefore
+assumed and handled both ways: which header carries the address the phone
+typed (both are compared), and whether the stream comes through late, in
+bursts or not at all (the screen asks whenever the stream is silent). Known
+edges: if Cerberus is killed instead of closed, the tunnel program can go on
+running, pointing at a closed port, until it is ended by hand or the PC
+restarts; two phones of the same kind look alike in the list of devices; a
+forgotten password cannot be recovered, only replaced at the PC; and the old
+settings `CERBERUS_HOST` and `CERBERUS_ALLOWED_HOSTS` can still put the door
+that asks for no password on a network, which nobody should do now that
+there is a door that asks.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from
@@ -1155,3 +1307,7 @@ would read as "did not arrive".
   checks what each narrator was sent, which is saved nowhere once something
   sealed is in it, so it can only check stories it played.
 - More than one second story at a time in a world.
+- A tunnel that keeps one address (a named Cloudflare tunnel on a domain of
+  your own), and a second lock in front of the door (C88).
+- A picture code to get the address onto a phone. It is copied by hand.
+- More than one player, each with a password of their own (C82).
