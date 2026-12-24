@@ -5,6 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono, type Context, type Handler, type MiddlewareHandler } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { streamSSE } from "hono/streaming";
 import type {
@@ -83,6 +84,10 @@ const CONTENT_RULES = [
 const FORWARDED = ["cf-connecting-ip", "cf-ray", "x-forwarded-for", "x-forwarded-host", "x-forwarded-proto", "forwarded"];
 
 const PC_ONLY = "That can only be done at the PC Cerberus runs on.";
+/** The most another device may send in one request. Nothing it is allowed to do needs more. */
+const OUTSIDE_MAX_BYTES = 2 * 1024 * 1024;
+/** The most anyone may send before they have signed in: a password and nothing else. */
+const LOGIN_MAX_BYTES = 8 * 1024;
 const LOCAL_DOOR: DoorInfo = { door: "local", signedIn: true, waitSeconds: 0, shut: false };
 
 // ---- reading what came in ---------------------------------------------------
@@ -268,6 +273,12 @@ export function createApp(deps: AppDeps): Hono {
       await next();
     });
   } else if (remote) {
+    // Nobody outside gets to fill this PC's memory with one enormous request.
+    const tooBig = (c: Context): Response => c.json({ error: "That is more than Cerberus takes in one go." }, 413);
+    hono.use("/api/login", bodyLimit({ maxSize: LOGIN_MAX_BYTES, onError: tooBig }));
+    hono.use("/api/logout", bodyLimit({ maxSize: LOGIN_MAX_BYTES, onError: tooBig }));
+    hono.use("/api/*", bodyLimit({ maxSize: OUTSIDE_MAX_BYTES, onError: tooBig }));
+
     hono.use("*", async (c, next) => {
       const path = c.req.path;
       const isApi = path.startsWith("/api/");

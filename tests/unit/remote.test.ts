@@ -450,13 +450,28 @@ describe("the two doors", () => {
     expect((await phone<LoginResult>("POST", "/api/login", { password: PASSWORD })).json.ok).toBe(true);
   });
 
-  it("refuses an odd sign-in request without counting it against anyone", async () => {
+  it("takes an odd sign-in request for a wrong guess like any other", async () => {
     const none = await phone<LoginResult>("POST", "/api/login", {});
     expect(none.json).toMatchObject({ ok: false, reason: "wrong" });
     const notText = await phone<LoginResult>("POST", "/api/login", { password: ["a"] });
     expect(notText.json.ok).toBe(false);
-    const huge = await phone<LoginResult>("POST", "/api/login", { password: "x".repeat(100_000) });
-    expect(huge.json.ok).toBe(false);
+    const long = await phone<LoginResult>("POST", "/api/login", { password: "x".repeat(4000) });
+    expect(long.json.ok).toBe(false);
+    expect(remote.status().devices).toHaveLength(0);
+    expect(remote.status().wrong).toBe(3);
+  });
+
+  it("takes no enormous request from outside, signed in or not", async () => {
+    const huge = await phone<{ error: string }>("POST", "/api/login", { password: "x".repeat(100_000) });
+    expect(huge.status).toBe(413);
+    expect(remote.status().wrong).toBe(0);
+    await signIn();
+    const big = await phone<{ error: string }>("POST", `/api/worlds/${t.world.id}/people`, { name: "Big", notes: "x".repeat(3 * 1024 * 1024) });
+    expect(big.status).toBe(413);
+    expect(t.world.listPeople().some((p) => p.name === "Big")).toBe(false);
+    // The PC's own door is not held to that: a world backup can be far larger.
+    const home = await pc("POST", `/api/worlds/${t.world.id}/people`, { name: "Big", notes: "x".repeat(3 * 1024 * 1024) });
+    expect(home.status).not.toBe(413);
   });
 
   it("will not carry a password or a story over plain http", async () => {
