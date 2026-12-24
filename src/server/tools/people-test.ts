@@ -11,7 +11,9 @@
 // Without --detail, nothing this prints or saves says what anyone hides: only
 // counts. A real run plays in its own folder, data/people-test, with the
 // connections copied from the app's settings as they stand, so Cerberus can
-// stay open while it runs and its list of worlds is left alone.
+// stay open while it runs and its list of worlds is left alone. Run from a
+// second copy of the code, set CERBERUS_SETTINGS_FROM to the data folder of
+// the copy the app runs from, and the connections are taken from there.
 
 import "../quiet.ts";
 
@@ -73,10 +75,14 @@ function show(lines: string[]): void {
 const yes = (b: boolean): string => (b ? "yes" : "NO");
 const row = (label: string, value: string): string => `${label.padEnd(58)} ${value}`;
 
+/** The data folder whose settings a real run copies. Null: none, the folder it plays in has its own. */
+const settingsFrom = process.env.CERBERUS_SETTINGS_FROM ? resolve(process.env.CERBERUS_SETTINGS_FROM) : process.env.CERBERUS_DATA ? null : mainDir;
+
 /** Copies the app's connections and its choice of AI for each job into this folder, as they stand now. */
 function borrowSettings(): void {
-  const mainFile = join(mainDir, "app.db");
-  if (process.env.CERBERUS_DATA || !existsSync(mainFile) || resolve(dataDir) === mainDir) return;
+  if (settingsFrom === null || settingsFrom === resolve(dataDir)) return;
+  const mainFile = join(settingsFrom, "app.db");
+  if (!existsSync(mainFile)) return;
   const main = new AppDb(mainFile);
   try {
     for (const c of app.listConnections()) app.deleteConnection(c.id);
