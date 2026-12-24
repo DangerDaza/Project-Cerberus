@@ -115,6 +115,188 @@ folded away underneath. What had been written before the failure is kept.
 public prices. A subscription or a proxy is billed differently, and a model the
 table does not know shows "Not known" instead of a guess.
 
+## Step 2: memory
+
+**C17. Memory is the app's own dated notes, kept in the world's file.** 2026-12-24.
+No outside memory service and no separate search database. A note is one
+sentence with: who or what it is about, who knows it, the story time it became
+true, and the message and the exact words it came from. Why: the owner chose
+to build memory in the app instead of using a graph memory service, and a note
+that points at its own source can be read, checked and fixed by a person.
+
+**C18. A note has to quote its message.** 2026-12-24.
+The note-taker must give, for each note, a short run of words copied from the
+message. Code checks that those words are really there (ignoring only the
+style of quote marks, spacing and capitals, and allowing "..." between two
+pieces). A note that fails is thrown out and listed beside the reply with the
+reason. The same check applies when a note says an older fact has ended or that
+someone has found something out. Why: an AI that takes notes can invent. With
+this rule it can still misread a sentence, but it cannot remember something
+that nobody wrote.
+
+**C19. Notes belong to the reply that caused them.** 2026-12-24.
+Every set of notes is tied to one version of one reply. A note counts only
+while that version is the one showing and its turn has not been undone. So
+Undo, "Another version" and moving between versions need no clean-up: the
+notes go and come back with the words. Taking notes again replaces the earlier
+set only if the new attempt succeeds, and notes you changed or pinned by hand
+are carried over. Notes you add yourself belong to no reply and always count.
+
+**C20. A fact is never rewritten, only ended.** 2026-12-24.
+When the story makes something untrue, the old note stays on record with the
+date it ended and the words that ended it, and a new note says what is true
+now. Undo of that reply brings the old fact back. Why: "it used to be true"
+is itself something a world should remember, and nothing is lost if the
+note-taker ends the wrong fact.
+
+**C21. Each fact records who knows it.** 2026-12-24.
+By default, everyone present when it was said. The note-taker can name people
+instead, and can add someone later when the story shows them finding out. The
+narrator is told, for every line of memory, who among those present knows it,
+so a person is not written as knowing what they never learned. Known limit:
+someone who was absent but would obviously know (the owner of a missing dog)
+is only on record if the note-taker names them.
+
+**C22. Code chooses what to remind the narrator of.** 2026-12-24.
+Before each reply, code scores every fact that still counts: pinned ones
+first, then words shared with what was just said (uncommon words count for
+more), then being about someone present or about the place. The best 24 are
+sent (40 since C36), in the order they happened. Facts whose own message the narrator is about
+to reread are left out. Why not an AI call or a meaning search: it adds no
+wait and no cost to a reply, needs no model to download, and its choices can
+be explained and tested. Why not the database's own text search: it is not
+compiled into every copy of Node. The price: it matches words, not meanings.
+"Dog" will not find a note that only says "terrier". Replaces nothing; a
+meaning search can be added beside it later. Amended by C28.
+
+**C23. Finished scenes are sent in short.** 2026-12-24.
+When a scene ends, a short account of it is written in the background. From
+then on the narrator is sent the account instead of the scene's full text,
+except for the newest scenes (the setting chooses: only the current scene, the
+current and the one before, or all of them). A scene with no account yet is
+sent in full, so nothing is ever missing. Undoing the end of a scene clears its
+account. You can rewrite any account by hand.
+
+**C24. Taking notes is its own job and can never hurt a reply.** 2026-12-24.
+One request after each finished reply, queued per story, in the background.
+If it fails, the reply is untouched and the failure is shown beside it with
+"Try again". It uses the narrator's connection and model at low effort unless
+Settings points it at another, such as a cheaper or local model. Its answer is
+read leniently, because models wrap JSON in all sorts of things.
+
+**C25. Stories in one world share memory through people.** 2026-12-24.
+A fact from another story of the same world reaches this one only if someone
+present knows it, and never if it happened later than this story's clock.
+The line is marked with the story it came from.
+
+**C26. A world backs up as one file.** 2026-12-24.
+"Save a backup" hands you a tidy copy of the world's file, safe to take while
+the world is being played. AI keys are not in it. "Restore a backup" checks
+that the file really is a world (its header, that it is undamaged, that the
+tables are there) and adds it as a new world beside the others. World files
+are opened with the setting that stops a doctored file from running anything
+of its own.
+
+**C27. The long memory test has two halves.** 2026-12-24.
+A scripted story of 89 turns plants 50 facts over seven scenes, replaces two of
+them, and asks about each one in three later scenes
+(`tests/fixtures/memory-story.json`). Two things are measured. Whether the fact
+was in front of the narrator when it was asked about is decided by code, so it
+runs with the unit tests and needs no AI. Whether the narrator then answered
+correctly needs a real AI: `npm run memory-test` plays the same story with the
+AI from Settings and marks the answers. The marking only looks for expected
+words, so the report prints every answer it marked wrong for a person to read.
+Each question is put to someone present who was there when the fact was
+established, because the narrator may not think for the player's character.
+
+**C28. What the first test with a real AI changed.** 2026-12-24.
+The long test was played once with a real narrator and note-taker. Read in
+full, 48 of its 50 answers were right, the other two were right for a story
+that had since changed the fact (a debt part-paid, a lead taken off its nail),
+and no death or date was contradicted. But it showed three things the scripted
+stand-in could not:
+
+- *Recall was being crowded out.* A real reply is a thousand characters and
+  shares words with a great many notes, where the stand-in's is three canned
+  lines. The score for shared words was capped and ties went to newer notes, so
+  notes about the last thing talked about took the places, and only 28 of the
+  50 asked-about facts were among the notes handed over. (The narrator still
+  answered, mostly from the scene accounts.) Now the newest message decides,
+  with no cap, and the message before it can add only about one uncommon
+  word's worth. Gone back over with the same real notes, 47 of 50 are handed
+  over. The number of notes handed over went from 24 to 32.
+- *The note-taker was not always shown the fact it should have ended.* Its list
+  of what is on record was chosen by the whole passage, and the old note that
+  the player had just made untrue came 83rd. The list is now chosen twice, by
+  the player's own words and by the whole passage, and joined.
+- *Marking by expected words is too blunt.* It marked "the twenty-eighth" wrong
+  for 28 and called "Thursday. It's Saturday now" a contradiction. The answers
+  are now marked by the AI against each fact, and every reply is saved in full
+  so a person can check the marking.
+
+A real note-taker also wrote three times as many notes as the stand-in (363
+against 111). `npm run memory-test -- --replay` goes back over a finished run
+and works out what today's code would hand over at each question, with no AI,
+so recall can be changed and scored against real notes for free.
+
+**C36. What the second test with a real AI changed.** 2026-12-24.
+(Numbers C29 to C35 belong to step 3.) The long test was played a second time
+on the code as C28 left it. The AI marked 46 of 50 right, over the pass mark,
+but marked one date wrong, so by its own rule the run did not pass. Read
+against the story that was played, three of the four answers not marked right
+fitted that story: a dog that came back and got out again, a debt paid in
+full, a lead taken off its nail. One was a real miss, and it showed three
+more things:
+
+- *A question seldom uses the words of its answer.* "I ask Walter what work he
+  did before he retired" shares nothing but a name with "Walter Brask was a
+  signalman on the railway for thirty-one years". Notes are found by shared
+  words, so the note came 62nd, was not handed over, and the narrator made up
+  another trade. Each note now carries up to eight words it is "also found
+  by": what someone might say when asking about it. The note-taker writes them
+  in the request it already makes, code throws out any the note already has,
+  and they show on the Memory screen, where they can be changed. Adding the
+  questions a text answers to that text before searching it is an old remedy
+  for exactly this: in Nogueira and others, "Document Expansion by Query
+  Prediction" (2019), it took plain word search from 18.4 to 21.5 on MS MARCO.
+  Whether a real note-taker writes useful words is not proven until the test
+  is played again.
+- *The margin was thin.* Gone back over, two more asked-about facts ranked
+  34th and 35th where 32 were handed over. 40 are handed over now.
+- *A note with the day written into it can never be ended.* The note-taker
+  wrote "the van is parked on Mill Lane on the evening of Tuesday 3 March".
+  When the van moved, that line was still true as history, so it stayed open.
+  The note-taker is now told to write a state that can change in the present
+  tense with no day in it, and that such a line ends when the passage shows
+  the change.
+
+The examples in the note-taker's rules had been taken from the starter world,
+and two of them were facts that the long test plants. They are now about
+people who are in no world and no test, so the test cannot pass by having
+been told the answer.
+
+**C37. The marker is shown what the record held.** 2026-12-24.
+A real narrator moves the story on between a fact and the question about it.
+A marker that sees only the planted fact calls a right answer wrong, and a
+person then has to read the story to find out. The marker is now also shown
+the notes that bore on the fact when it was asked about, with the ones that
+had ended by then, and has a fourth mark: "moved on", for a reply that fits
+what the record shows happened to the fact afterwards. It counts as right and
+is listed separately. The past stays fixed: a different death, a different
+day or a different former trade is wrong whatever the record says, because
+nothing that happens later can change those. `--replay` prints the same lines
+without marking, so what the marker would be shown can be checked for free.
+
+**The third run.** 2026-12-24. Played on the code as C36 and C37 left it, the
+long test passed: 50 of 50 answers marked right, 3 of them right for a story
+that had moved on (a debt paid, a belief changed, a reward disowned), no
+death or date marked wrong, every one of 353 notes quoting words that are
+in its message. With those 3 left out it is 47, still over the pass mark.
+The note that was missed in the second run was found by its "also found by"
+words and answered right, and the van's first parking place was ended when
+the van moved. One run is one story: it shows the changes work, not that
+they always will.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from
@@ -126,4 +308,6 @@ table does not know shows "Not known" instead of a guess.
 
 - Deleting a world, a story or a person from the screen.
 - A light theme.
-- Importing or exporting worlds and characters.
+- Importing or exporting characters. (A whole world can be saved and restored: C26.)
+- Finding a memory by meaning instead of by shared words (C22).
+- Joining two notes that say the same thing in different words.

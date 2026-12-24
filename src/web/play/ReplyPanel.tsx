@@ -1,13 +1,14 @@
 // The right-hand panel. Until the two heads wake in step 4, it shows the plain
-// facts about a reply: which AI wrote it, how long it took, what it cost, and
-// exactly what the narrator was sent.
+// facts about a reply: which AI wrote it, how long it took, what it cost,
+// exactly what the narrator was sent, and what was written down from it.
 
 import { useEffect, useState } from "react";
-import type { PromptView, StoryMessage } from "../../shared/types.ts";
+import type { NotesStatus, PromptView, StoryMessage } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
-import { useApp } from "../App.tsx";
+import { href, useApp } from "../App.tsx";
+import { FailureView } from "../forms.tsx";
 import { count, dollars, seconds } from "../lib.ts";
-import { Button, Icon, Loading, Modal, Notice } from "../ui.tsx";
+import { Button, Icon, Loading, Modal, Notice, Spinner } from "../ui.tsx";
 
 export function ReplyPanel({
   worldId,
@@ -15,6 +16,8 @@ export function ReplyPanel({
   message,
   isLatest,
   writing,
+  notes,
+  onRetryNotes,
 }: {
   worldId: string;
   storyId: number;
@@ -22,6 +25,9 @@ export function ReplyPanel({
   message: StoryMessage | null;
   isLatest: boolean;
   writing: boolean;
+  /** Note-taking for the latest reply. */
+  notes: NotesStatus;
+  onRetryNotes: () => void;
 }) {
   const { app } = useApp();
   const [showPrompt, setShowPrompt] = useState(false);
@@ -109,6 +115,8 @@ export function ReplyPanel({
         )}
       </section>
 
+      <NotesSection worldId={worldId} notes={notes} isLatest={isLatest} writing={writing} onRetry={onRetryNotes} />
+
       <section className="side-section" aria-labelledby="heads-head">
         <div className="side-head">
           <h3 id="heads-head">The heads</h3>
@@ -142,6 +150,116 @@ export function ReplyPanel({
         <PromptModal worldId={worldId} storyId={storyId} messageId={message.id} versionId={v.id} onClose={() => setShowPrompt(false)} />
       )}
     </>
+  );
+}
+
+/** What the note-taker wrote down from the latest reply, and what it threw out. */
+function NotesSection({
+  worldId,
+  notes,
+  isLatest,
+  writing,
+  onRetry,
+}: {
+  worldId: string;
+  notes: NotesStatus;
+  isLatest: boolean;
+  writing: boolean;
+  onRetry: () => void;
+}) {
+  const nothing = notes.facts.length === 0 && notes.ended.length === 0;
+  return (
+    <section className="side-section" aria-labelledby="notes-head">
+      <div className="side-head">
+        <h3 id="notes-head">Remembered</h3>
+        <a className="side-link" href={href.memory(worldId)}>
+          All memory
+        </a>
+      </div>
+
+      {!isLatest ? (
+        <p className="muted">Shown for the latest reply. Everything on record is under All memory.</p>
+      ) : writing ? (
+        <p className="muted">Notes are taken once the reply is finished.</p>
+      ) : (
+        <>
+          {notes.state === "writing" && (
+            <div className="row muted" role="status">
+              <Spinner label="Taking notes" /> Reading the reply for things to remember…
+            </div>
+          )}
+          {notes.state === "off" && nothing && (
+            <p className="muted">
+              The note-taker is switched off or has no AI to use, so nothing is being written down.{" "}
+              <a href={href.settings()}>Change that in Settings.</a>
+            </p>
+          )}
+          {notes.state === "none" && nothing && <p className="muted">No notes have been taken from this reply.</p>}
+          {notes.state === "done" && nothing && <p className="muted">Nothing new to remember from this reply.</p>}
+
+          {notes.facts.length > 0 && (
+            <ul className="note-list">
+              {notes.facts.map((f) => (
+                <li key={f.id}>
+                  <span>{f.text}</span>
+                  {f.source?.quote && <q>{f.source.quote}</q>}
+                </li>
+              ))}
+            </ul>
+          )}
+          {notes.ended.length > 0 && (
+            <ul className="note-list note-list-ended">
+              {notes.ended.map((f) => (
+                <li key={f.id}>
+                  <span>
+                    <b>No longer true:</b> {f.text}
+                  </span>
+                  {f.ended?.quote && <q>{f.ended.quote}</q>}
+                </li>
+              ))}
+            </ul>
+          )}
+          {notes.rejected.length > 0 && (
+            <details className="note-rejected">
+              <summary>
+                {notes.rejected.length === 1 ? "1 note was thrown out" : `${notes.rejected.length} notes were thrown out`}
+              </summary>
+              <ul>
+                {notes.rejected.map((r, i) => (
+                  <li key={i}>
+                    {r.text}
+                    <small>{r.reason}</small>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+          {notes.state === "failed" && notes.failure && (
+            <Notice>
+              <FailureView failure={notes.failure} />
+            </Notice>
+          )}
+          {notes.scenesWaiting > 0 && notes.state !== "writing" && (
+            <p className="fine">
+              {notes.scenesWaiting === 1
+                ? "1 finished scene has no account yet, so it is still sent to the narrator in full."
+                : `${notes.scenesWaiting} finished scenes have no account yet, so they are still sent to the narrator in full.`}
+            </p>
+          )}
+          {notes.state !== "writing" && notes.state !== "off" && (notes.state !== "done" || notes.scenesWaiting > 0) && (
+            <Button small icon="again" onClick={onRetry}>
+              {notes.state === "failed" || notes.state === "none" ? "Try again" : "Write them now"}
+            </Button>
+          )}
+          {notes.state === "done" && notes.costUsd !== null && notes.costUsd > 0 && (
+            <p className="fine">
+              Taking these notes cost about {dollars(notes.costUsd)}
+              {notes.model && ` (${notes.model})`}.
+            </p>
+          )}
+        </>
+      )}
+    </section>
   );
 }
 

@@ -29,7 +29,11 @@ import { estimateCostUsd } from "./ai/pricing.ts";
 import { AiError, type Prompt } from "./ai/types.ts";
 import type { AppDb } from "./db/appdb.ts";
 import { parseJson, type MessageRow, type TurnRow, type VariantRow, type WorldDb } from "./db/worlddb.ts";
-import { buildPrompt, diceLine } from "./narrator/prompt.ts";
+import { Notes } from "./memory/notes.ts";
+import { MEMORY_LINES, recall } from "./memory/recall.ts";
+import { buildPrompt, diceLine, FOR_THIS_REPLY, type MemoryLine } from "./narrator/prompt.ts";
+
+/** How many lines from memory the narrator is given for one reply, at most. */
 
 /** Something the player asked for that cannot be done, said in plain words. */
 export class UserError extends Error {
@@ -90,9 +94,23 @@ function startOf(scene: Scene): SceneInput {
 export class Play {
   private readonly app: AppDb;
   private readonly live = new Map<string, Live>();
+  /** The note-taker, which works in the background after each reply. */
+  readonly notes: Notes;
 
   constructor(app: AppDb) {
     this.app = app;
+    this.notes = new Notes(app, (world, storyId) => this.tell(world, storyId, { type: "notes" }));
+  }
+
+  /** Say something to every screen that has this story open. */
+  private tell(world: WorldDb, storyId: number, e: StreamEvent): void {
+    for (const l of this.waiting.get(this.key(world, storyId)) ?? []) {
+      try {
+        l(e);
+      } catch {
+        // A listener that has gone away must not stop anything.
+      }
+    }
   }
 
   private key(world: WorldDb, storyId: number): string {
@@ -204,6 +222,7 @@ export class Play {
       canUndo: pending || (lastTurn !== undefined && lastTurn.kind !== "opening"),
       lastNarratorId: lastNarrator?.id ?? null,
       canRewrite: lastNarrator !== undefined && lastNarrator.scene_id === scene.id,
+      notes: this.notes.status(world, storyId, lastNarrator),
     };
   }
 
@@ -246,7 +265,7 @@ export class Play {
     const history = rebuilt.prompt.messages
       .map((m) => ({
         role: m.role,
-        parts: m.parts.filter((p) => p.label !== "For this reply only" && p.label !== "Continue"),
+        parts: m.parts.filter((p) => !FOR_THIS_REPLY.includes(p.label)),
       }))
       .filter((m) => m.parts.length > 0);
     const messages: PromptView["messages"] = history.map((m) => ({
@@ -277,28 +296,72 @@ export class Play {
     const scene = scenes.at(-1)!;
     const history = world.listMessages(storyId).filter((m) => m.id < opts.beforeMessageId);
     const job = this.app.getNarrator();
+    const people = world.listPeople();
+    const presentIds = world
+      .listCast(scene.id)
+      .filter((c) => c.present)
+      .map((c) => c.personId);
+
+    // Scenes that ended a while ago are told by their account instead of word
+    // for word. A scene with no account yet is still sent in full, so nothing
+    // is lost while the note-taker is behind or switched off.
+    const replyScene = scenes.find((s) => s.id === world.getMessage(opts.beforeMessageId)?.scene_id) ?? scene;
+    const through = scenes.filter((s) => s.seq <= replyScene.seq);
+    const inFull = job.fullScenes === "all" ? through.length : job.fullScenes === "current" ? 1 : 2;
+    const accounts = new Map<number, string>();
+    for (const s of through.slice(0, Math.max(0, through.length - inFull))) {
+      if (s.status !== "ended") continue;
+      const account = world.memory.sceneNoteText(s.id);
+      if (account) accounts.set(s.id, account.text);
+    }
+
+    // What memory holds that bears on this moment. Facts whose own message is
+    // about to be reread anyway are left out.
+    const inView = new Set(history.filter((m) => !accounts.has(m.scene_id)).map((m) => m.id));
+    // The newest message is what recall answers to. The one before it only gives the drift.
+    const spoken = history.filter((m) => m.role !== "event");
+    const newest = spoken.at(-1)?.text ?? "";
+    const justBefore = spoken.at(-2)?.text ?? "";
+    const nameOf = new Map(people.map((p) => [p.id, p.name]));
+    const memory: MemoryLine[] = recall({
+      facts: world.memory.listFacts(),
+      storyId,
+      presentIds,
+      place: scene.place,
+      storyTime: scene.storyTime,
+      recentText: [newest, opts.note].join("\n"),
+      contextText: justBefore,
+      inViewMessageIds: inView,
+      limit: MEMORY_LINES,
+    }).map(({ fact }) => ({
+      text: fact.text,
+      since: fact.since,
+      knownBy: presentIds.filter((id) => fact.knowerIds.includes(id)).map((id) => nameOf.get(id) ?? "").filter(Boolean),
+      presentCount: presentIds.length,
+      fromStory: fact.source && fact.source.storyId !== storyId ? fact.source.storyTitle : "",
+    }));
+
     const prompt = buildPrompt({
       world: world.getWorldInput(),
-      people: world.listPeople(),
+      people,
       places: world.listPlaces(),
       storyCastIds: world.storyCastIds(storyId),
       playerId: story.player_id,
       opening: story.opening,
       scenes,
       history,
-      presentIds: world
-        .listCast(scene.id)
-        .filter((c) => c.present)
-        .map((c) => c.personId),
+      presentIds,
       action: opts.action,
       note: opts.note,
       replyLength: job.replyLength,
+      accounts,
+      memory,
     });
     const lastTurnParts = prompt.messages.at(-1)?.parts ?? [];
     const saved: SavedPrompt = {
       system: prompt.system,
       historyThrough: history.at(-1)?.id ?? 0,
-      forThisReply: lastTurnParts.filter((p) => p.label === "For this reply only" || p.label === "Continue"),
+      forThisReply: lastTurnParts.filter((p) => FOR_THIS_REPLY.includes(p.label)),
     };
     return { prompt, saved };
   }
@@ -376,6 +439,8 @@ export class Play {
       });
       if (costUsd) this.app.addCost(costUsd);
       this.live.delete(key);
+      // The reply is saved. Note-taking starts now and never holds the story up.
+      if (world.getMessage(message.id)?.active_variant_id === variant.id) this.notes.afterReply(world, storyId, turn.id);
       emit({ type: "end", ok: f.status === "done" });
     };
 
@@ -428,9 +493,10 @@ export class Play {
     return world.turnMessages(turnId).some((m) => m.role === "player" && m.text.trim().length > 0);
   }
 
-  /** Wait for the reply in progress, if any. Used by tests and on shutdown. */
+  /** Wait for the reply in progress, if any, and for its notes. Used by tests and on shutdown. */
   async settled(world: WorldDb, storyId: number): Promise<void> {
     await this.live.get(this.key(world, storyId))?.done;
+    await this.notes.settled(world, storyId);
   }
 
   stop(world: WorldDb, storyId: number): void {
@@ -439,6 +505,7 @@ export class Play {
 
   stopAll(): void {
     for (const l of this.live.values()) l.abort.abort();
+    this.notes.stopAll();
   }
 
   // ---- people the narrator brings in ------------------------------------------
@@ -495,6 +562,8 @@ export class Play {
       if (!data || data.prevSceneId === null) return;
       world.setSceneStatus(data.sceneId, "undone");
       world.setSceneStatus(data.prevSceneId, "open");
+      // The scene is open again, so the account of it no longer covers it.
+      world.memory.clearSceneNote(data.prevSceneId);
     }
   }
 
@@ -571,6 +640,8 @@ export class Play {
       world.activateVariant(messageId, variant.id);
       if (last.turn_id !== null) this.applyAutoCast(world, storyId, last.turn_id, variant.text);
     });
+    // Each version keeps its own notes. Take them now if this one has none yet.
+    if (last.turn_id !== null) this.notes.afterReply(world, storyId, last.turn_id, { onlyIfMissing: true });
   }
 
   editMessage(world: WorldDb, storyId: number, messageId: number, text: string): void {
@@ -594,6 +665,8 @@ export class Play {
       world.activateVariant(messageId, variant.id);
       if (isLast && message.turn_id !== null) this.applyAutoCast(world, storyId, message.turn_id, clean);
     });
+    // The words changed, so the notes taken from them are taken again.
+    if (message.turn_id !== null) this.notes.afterReply(world, storyId, message.turn_id);
   }
 
   /**
@@ -677,6 +750,13 @@ export class Play {
       const data: SceneEventData = { sceneId: next.id, prevSceneId: current.id, presentAtStart: ids, start: startOf(next) };
       world.addMessage({ storyId, sceneId: next.id, turnId: null, role: "event", kind: "scene", data });
     });
+    this.notes.afterSceneEnd(world, storyId, current.id);
+  }
+
+  /** Take the latest reply's notes again, and write any scene account that is missing. */
+  retryNotes(world: WorldDb, storyId: number): void {
+    this.requireStory(world, storyId);
+    this.notes.retry(world, storyId, this.lastNarrator(world, storyId)?.turn_id ?? null);
   }
 
   rollDice(world: WorldDb, storyId: number, input: { label: string; sides: number; bonus: number }): DiceRoll {

@@ -49,3 +49,11 @@ export function formatStoryTime(storyTime: string, opts: { short?: boolean } = {
   if (opts.short) return `${weekday}${time}`;
   return `${weekday} ${p.day} ${MONTHS[p.month - 1]} ${p.year}${time}`;
 }
+
+/** Whether story time `a` is later than `b`. False when either is words, not a date. */
+export function isLater(a: string, b: string): boolean {
+  if (!parse(a) || !parse(b)) return false;
+  // The format sorts as text, once both are cut to the same length.
+  const n = Math.min(a.trim().length, b.trim().length);
+  return a.trim().slice(0, n) > b.trim().slice(0, n);
+}

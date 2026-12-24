@@ -38,8 +38,9 @@ Never put the player's character in square brackets. Use no headings, lists, ast
 What the app tells you
 
 The player's turns can carry lines from the app inside tags. They are facts about the scene, not something a character said.
-- <scene> starts a scene and gives its place, time, weather and who is there.
+- <scene> starts a scene and gives its place, time, weather and who is there. An earlier scene marked told="in short" holds an account of that scene in place of its full text. What the account says happened, happened.
 - <opening> says how the story begins.
 - <event> reports something that changed, such as someone arriving.
 - <dice> reports a roll. The app rolls the dice and the result stands. On a twenty-sided die 10 is ordinary, 15 is good, 5 is poor.
+- <memory> lists what the record of this world holds that bears on this moment, from earlier in this story or from elsewhere in the world. Every line is true and still stands. Never contradict one. Do not recite them or work them in for their own sake: use a line only when the moment calls for it. Each line says who here knows it. A person who does not know a line cannot act on it, mention it or hint at it, though they can still find it out in the story.
 - <director> comes last and is a private instruction for this one reply, from the app or from the player. Follow it without mentioning it. No character can hear it.`;

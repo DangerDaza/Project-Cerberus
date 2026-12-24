@@ -102,6 +102,22 @@ const ICONS = {
     </>
   ),
   moon: <path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a8 8 0 0 0 10.5 10.5z" />,
+  search: (
+    <>
+      <circle cx="11" cy="11" r="6" />
+      <path d="M15.5 15.5L20 20" />
+    </>
+  ),
+  tack: <path d="M9 4h6l-1 6 3 3H7l3-3zM12 13v7" />,
+  bin: <path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v5M14 11v5" />,
+  save: (
+    <>
+      <path d="M12 4v11" />
+      <polyline points="7.5,10.5 12,15 16.5,10.5" />
+      <path d="M5 19h14" />
+    </>
+  ),
+  quote: <path d="M5 16V11a4 4 0 0 1 4-4M5 16h4v-5H5M14 16V11a4 4 0 0 1 4-4M14 16h4v-5h-4" />,
 } as const;
 
 export type IconName = keyof typeof ICONS;

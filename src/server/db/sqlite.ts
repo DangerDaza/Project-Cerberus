@@ -31,7 +31,9 @@ class NodeSqliteDb implements Db {
     this.db = new DatabaseSync(path);
     // One file per world: keep the plain rollback journal so a world at rest
     // is a single file that can be copied as a backup.
-    this.db.exec("PRAGMA journal_mode = DELETE; PRAGMA foreign_keys = ON;");
+    // trusted_schema is off because a world file can come from someone else
+    // (a restored backup): views and triggers inside it get no special powers.
+    this.db.exec("PRAGMA journal_mode = DELETE; PRAGMA foreign_keys = ON; PRAGMA trusted_schema = OFF;");
   }
 
   private prepare(sql: string): StatementSync {
@@ -83,6 +85,11 @@ class NodeSqliteDb implements Db {
     this.statements.clear();
     this.db.close();
   }
+}
+
+/** Open a database file as it is, without bringing it up to date. For looking before trusting. */
+export function openAsIs(path: string): Db {
+  return new NodeSqliteDb(path);
 }
 
 /** Open a database file (or ":memory:") and bring it up to date. */

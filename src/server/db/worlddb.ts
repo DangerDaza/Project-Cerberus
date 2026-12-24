@@ -23,6 +23,7 @@ import type {
   VariantStatus,
   WorldInput,
 } from "../../shared/types.ts";
+import { MemoryDb } from "./memorydb.ts";
 import { openDb, now, type Db, type Migration } from "./sqlite.ts";
 
 const MIGRATIONS: Migration[] = [
@@ -126,6 +127,115 @@ const MIGRATIONS: Migration[] = [
         created_at TEXT NOT NULL
       ) STRICT;
       CREATE INDEX variants_message ON variants (message_id, id);
+    `,
+  },
+  {
+    // Step 2: what the world remembers. See memorydb.ts.
+    up: `
+      CREATE TABLE note_runs (
+        id INTEGER PRIMARY KEY,
+        story_id INTEGER NOT NULL REFERENCES stories(id),
+        kind TEXT NOT NULL CHECK (kind IN ('reply','scene')),
+        turn_id INTEGER REFERENCES turns(id),
+        message_id INTEGER REFERENCES messages(id),
+        variant_id INTEGER REFERENCES variants(id),
+        scene_id INTEGER REFERENCES scenes(id),
+        status TEXT NOT NULL CHECK (status IN ('writing','done','failed')),
+        connection_name TEXT NOT NULL DEFAULT '',
+        model TEXT NOT NULL DEFAULT '',
+        usage TEXT,
+        cost_usd REAL,
+        failure TEXT,
+        rejected TEXT,
+        superseded_at TEXT,
+        created_at TEXT NOT NULL,
+        finished_at TEXT
+      ) STRICT;
+      CREATE INDEX note_runs_turn ON note_runs (turn_id);
+
+      CREATE TABLE facts (
+        id INTEGER PRIMARY KEY,
+        story_id INTEGER REFERENCES stories(id),
+        scene_id INTEGER REFERENCES scenes(id),
+        run_id INTEGER REFERENCES note_runs(id),
+        message_id INTEGER REFERENCES messages(id),
+        text TEXT NOT NULL,
+        about TEXT NOT NULL DEFAULT '[]',
+        quote TEXT NOT NULL DEFAULT '',
+        since TEXT NOT NULL DEFAULT '',
+        pinned INTEGER NOT NULL DEFAULT 0,
+        origin TEXT NOT NULL CHECK (origin IN ('notes','player')),
+        edited INTEGER NOT NULL DEFAULT 0,
+        original_text TEXT,
+        removed_at TEXT,
+        created_at TEXT NOT NULL
+      ) STRICT;
+      CREATE INDEX facts_story ON facts (story_id, id);
+      CREATE INDEX facts_run ON facts (run_id);
+
+      CREATE TABLE fact_people (
+        fact_id INTEGER NOT NULL REFERENCES facts(id) ON DELETE CASCADE,
+        person_id INTEGER NOT NULL REFERENCES people(id),
+        PRIMARY KEY (fact_id, person_id)
+      ) STRICT;
+
+      CREATE TABLE fact_knowers (
+        fact_id INTEGER NOT NULL REFERENCES facts(id) ON DELETE CASCADE,
+        person_id INTEGER NOT NULL REFERENCES people(id),
+        PRIMARY KEY (fact_id, person_id)
+      ) STRICT;
+
+      -- Someone finding out later what was already on record.
+      CREATE TABLE fact_learned (
+        id INTEGER PRIMARY KEY,
+        fact_id INTEGER NOT NULL REFERENCES facts(id) ON DELETE CASCADE,
+        person_id INTEGER NOT NULL REFERENCES people(id),
+        run_id INTEGER REFERENCES note_runs(id),
+        message_id INTEGER REFERENCES messages(id),
+        quote TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL
+      ) STRICT;
+      CREATE INDEX fact_learned_fact ON fact_learned (fact_id);
+
+      CREATE TABLE fact_endings (
+        id INTEGER PRIMARY KEY,
+        fact_id INTEGER NOT NULL REFERENCES facts(id) ON DELETE CASCADE,
+        run_id INTEGER REFERENCES note_runs(id),
+        message_id INTEGER REFERENCES messages(id),
+        until TEXT NOT NULL DEFAULT '',
+        reason TEXT NOT NULL DEFAULT '',
+        quote TEXT NOT NULL DEFAULT '',
+        origin TEXT NOT NULL CHECK (origin IN ('notes','player')),
+        removed_at TEXT,
+        created_at TEXT NOT NULL
+      ) STRICT;
+      CREATE INDEX fact_endings_fact ON fact_endings (fact_id);
+
+      CREATE TABLE scene_notes (
+        scene_id INTEGER PRIMARY KEY REFERENCES scenes(id),
+        run_id INTEGER REFERENCES note_runs(id),
+        text TEXT NOT NULL DEFAULT '',
+        edited INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      ) STRICT;
+
+      -- A run's notes count only while the reply they were read from stands:
+      -- not undone, not swapped for another version, not taken again since.
+      CREATE VIEW live_runs AS
+        SELECT r.id FROM note_runs r
+        LEFT JOIN turns t ON t.id = r.turn_id
+        LEFT JOIN messages m ON m.id = r.message_id
+        WHERE r.status = 'done'
+          AND r.superseded_at IS NULL
+          AND (r.turn_id IS NULL OR t.undone_at IS NULL)
+          AND (r.message_id IS NULL OR (m.undone_at IS NULL AND m.active_variant_id IS r.variant_id));
+    `,
+  },
+  {
+    // Words a note is also found by, beyond its own. See recall.ts.
+    up: `
+      ALTER TABLE facts ADD COLUMN found_by TEXT NOT NULL DEFAULT '[]';
     `,
   },
 ];
@@ -247,10 +357,13 @@ export function parseJson<T>(text: string | null): T | null {
 export class WorldDb {
   readonly id: string;
   readonly db: Db;
+  /** What the world remembers. */
+  readonly memory: MemoryDb;
 
   constructor(id: string, path: string) {
     this.id = id;
     this.db = openDb(path, MIGRATIONS);
+    this.memory = new MemoryDb(this.db);
   }
 
   close(): void {

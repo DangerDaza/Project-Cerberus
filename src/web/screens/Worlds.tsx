@@ -1,6 +1,6 @@
 // The first screen: your worlds, and on a fresh install, connecting an AI.
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { WorldSummary } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
 import { go, href, PageError, TopBar, useApp } from "../App.tsx";
@@ -14,6 +14,24 @@ export function Worlds() {
   const [error, setError] = useState<string | null>(null);
   const [connecting, setConnecting] = useState<ConnectionPreset | null>(null);
   const [creating, setCreating] = useState(false);
+  const [restoring, setRestoring] = useState(false);
+  const [restoreError, setRestoreError] = useState<string | null>(null);
+  const filePicker = useRef<HTMLInputElement>(null);
+
+  async function restore(file: File | undefined): Promise<void> {
+    if (!file) return;
+    setRestoring(true);
+    setRestoreError(null);
+    try {
+      const world = await api.restoreWorld(file);
+      go(href.world(world.id));
+    } catch (err) {
+      setRestoreError(messageOf(err));
+    } finally {
+      setRestoring(false);
+      if (filePicker.current) filePicker.current.value = "";
+    }
+  }
 
   const load = useCallback(async () => {
     try {
@@ -79,7 +97,21 @@ export function Worlds() {
             <h1>Your worlds</h1>
             <p>Each world is saved as one file on this PC. Stories set in the same world share its people and places.</p>
           </div>
+          <div className="row">
+            <input
+              ref={filePicker}
+              type="file"
+              className="sr-only"
+              aria-label="Choose a world backup file"
+              tabIndex={-1}
+              onChange={(e) => void restore(e.target.files?.[0])}
+            />
+            <Button icon="undo" disabled={restoring} onClick={() => filePicker.current?.click()}>
+              {restoring ? "Restoring…" : "Restore a backup"}
+            </Button>
+          </div>
         </div>
+        {restoreError && <Notice onDismiss={() => setRestoreError(null)}>{restoreError}</Notice>}
 
         {!worlds ? (
           <Loading what="your worlds" />

@@ -1,0 +1,266 @@
+// Plays a story from a script and reports what the world remembered.
+//
+// The script plants facts in its early scenes and asks about each one later.
+// For every question two things are measured:
+//
+//   reached   whether the planted fact was in front of the narrator when the
+//             question was asked. Costs nothing to check and needs no AI.
+//   answered  whether the narrator's reply got it right. Only means something
+//             with a real AI behind the narrator.
+//
+// It also checks the promises memory makes: every note quotes words that are
+// really in its message, a fact that was replaced is marked as ended, and
+// Undo takes a reply's notes back with it.
+
+import type { PersonInput, PlaceInput, WorldInput } from "../../shared/types.ts";
+import type { WorldDb } from "../db/worlddb.ts";
+import type { Worlds } from "../db/worlds.ts";
+import { containsQuote } from "../memory/words.ts";
+import type { Play } from "../play.ts";
+
+export interface ScriptFact {
+  /** The sentence the player writes to establish it. */
+  plant: string;
+  /** What the player writes later to ask about it. Null for a fact that gets replaced. */
+  ask: string | null;
+  /** Word groups: a right answer uses at least one word from every group. */
+  expect: string[][];
+  kind: "date" | "death" | "other";
+  /** Words that would contradict it. */
+  forbid: string[];
+}
+
+export interface ScriptTurn {
+  say: string;
+  plants?: string[];
+  asks?: string;
+  /** Facts this turn makes untrue. */
+  replaces?: string[];
+  /** Extra words for the scripted stand-in, which cannot work out by itself that a fact has ended. */
+  standInAlso?: string;
+}
+
+export interface ScriptScene {
+  place: string;
+  storyTime: string;
+  weather: string;
+  cast: string[];
+  turns: ScriptTurn[];
+}
+
+export interface StoryScript {
+  about: string;
+  world: WorldInput;
+  people: PersonInput[];
+  places: PlaceInput[];
+  story: { title: string; player: string; opening: string };
+  facts: Record<string, ScriptFact>;
+  scenes: ScriptScene[];
+}
+
+export interface AskResult {
+  id: string;
+  kind: ScriptFact["kind"];
+  question: string;
+  /** "memory": recalled from the notes. "in view": its own message was still being reread. */
+  reached: "memory" | "in view" | "missing";
+  answered: boolean;
+  /** A forbidden word that turned up in the reply, if any. */
+  contradicted: string | null;
+  /** The reply could not be written at all. */
+  failed: boolean;
+  reply: string;
+}
+
+export interface ScriptReport {
+  worldId: string;
+  storyId: number;
+  asks: AskResult[];
+  /** Notes whose quote is not in the message they point to. Should be empty. */
+  badQuotes: string[];
+  /** For each replaced fact: whether every earlier note that states it has been marked as ended. */
+  replacedEnded: Record<string, boolean>;
+  /**
+   * Undo of the last turn that replaces a fact: its notes went, the fact it had
+   * ended counted again, and the notes returned when the turn was sent again.
+   * `endingBack` is null when the note-taker never ended the old fact, so there
+   * was nothing to give back.
+   */
+  undo: { notesGone: boolean; endingBack: boolean | null; restored: boolean } | null;
+  notesOnRecord: number;
+  /** Replies whose notes could not be taken. */
+  noteFailures: number;
+  costUsd: number;
+}
+
+export interface ScriptOptions {
+  /** Say the stand-in's extra words, and match recalled notes by their exact sentence. */
+  standIn: boolean;
+  onTurn?: (done: number, total: number, said: string) => void;
+}
+
+/** The narrator failed three times running, so the run was given up. */
+export class ScriptStopped extends Error {
+  readonly detail: string;
+  constructor(title: string, detail: string) {
+    super(title);
+    this.detail = detail;
+  }
+}
+
+function has(text: string, word: string): boolean {
+  return text.toLowerCase().includes(word.toLowerCase());
+}
+
+/** Whether a text uses at least one word from every group. */
+export function says(text: string, groups: string[][]): boolean {
+  return groups.length > 0 && groups.every((g) => g.some((w) => has(text, w)));
+}
+
+/** What the narrator was sent for the latest reply, and what it wrote back. */
+function lastReply(play: Play, world: WorldDb, storyId: number): { parts: string[]; memory: string; reply: string; failed: boolean } {
+  const state = play.getState(world, storyId);
+  const last = state.messages.filter((m) => m.role === "narrator").at(-1);
+  if (!last?.variant) return { parts: [], memory: "", reply: "", failed: true };
+  const view = play.promptView(world, storyId, last.id, last.variant.id);
+  const parts = view.messages.flatMap((m) => m.parts.map((p) => p.text));
+  const memory = /<memory>[\s\S]*?<\/memory>/.exec(parts.join("\n"))?.[0] ?? "";
+  return { parts, memory, reply: last.text, failed: last.variant.status === "failed" };
+}
+
+export async function playScript(play: Play, worlds: Worlds, script: StoryScript, opts: ScriptOptions): Promise<ScriptReport> {
+  const world = worlds.create(script.world);
+  const ids = new Map<string, number>();
+  for (const p of script.people) ids.set(p.name, world.createPerson(p).id);
+  for (const p of script.places) world.createPlace(p);
+  const person = (name: string): number => {
+    const id = ids.get(name);
+    if (id === undefined) throw new Error(`The script names ${name}, who is not among its people.`);
+    return id;
+  };
+
+  const first = script.scenes[0];
+  if (!first) throw new Error("The script has no scenes.");
+  const storyId = play.createStory(world, {
+    title: script.story.title,
+    playerId: person(script.story.player),
+    scene: { place: first.place, storyTime: first.storyTime, weather: first.weather },
+    castIds: first.cast.map(person),
+    opening: script.story.opening,
+  });
+  await play.settled(world, storyId);
+
+  const total = script.scenes.reduce((n, s) => n + s.turns.length, 0);
+  let done = 0;
+  let noteFailures = 0;
+  let failedInARow = 0;
+  const asks: AskResult[] = [];
+  const replacedEnded: Record<string, boolean> = {};
+  let undo: ScriptReport["undo"] = null;
+
+  const send = async (turn: ScriptTurn): Promise<number> => {
+    const text = opts.standIn && turn.standInAlso ? `${turn.say} ${turn.standInAlso}` : turn.say;
+    play.send(world, storyId, { text, note: "" });
+    await play.settled(world, storyId);
+    const state = play.getState(world, storyId);
+    if (state.notes.state === "failed") noteFailures += 1;
+    const reply = state.messages.filter((m) => m.role === "narrator").at(-1)?.variant;
+    failedInARow = reply?.status === "failed" ? failedInARow + 1 : 0;
+    // No point asking 80 more times of an AI that is not answering.
+    if (failedInARow >= 3) throw new ScriptStopped(reply?.failure?.title ?? "The narrator could not reply", reply?.failure?.detail ?? "");
+    return state.messages.filter((m) => m.role === "player").at(-1)!.id;
+  };
+  const turnOf = (messageId: number): number => world.getMessage(messageId)?.turn_id ?? 0;
+  /** Notes taken from one exchange: the player's message and the reply to it. */
+  const notesFrom = (messageId: number) => {
+    const turnId = turnOf(messageId);
+    return world.memory.listFacts({ storyId }).filter((f) => f.source?.turnId === turnId);
+  };
+  /**
+   * Whether the old fact is off the record: at least one note from before this
+   * exchange states it, and every one that does has been marked as ended.
+   */
+  const endedBefore = (factId: string, messageId: number): boolean => {
+    const old = script.facts[factId];
+    if (!old) return false;
+    const turnId = turnOf(messageId);
+    const stating = world.memory
+      .listFacts({ storyId })
+      .filter((f) => (f.source?.turnId ?? 0) < turnId && (f.text.includes(old.plant) || says(f.text, old.expect)));
+    return stating.length > 0 && stating.every((f) => f.ended !== null);
+  };
+
+  const lastReplacing = script.scenes.flatMap((s) => s.turns).filter((t) => t.replaces?.length).at(-1);
+
+  for (const [index, scene] of script.scenes.entries()) {
+    if (index > 0) {
+      play.endScene(world, storyId, {
+        scene: { place: scene.place, storyTime: scene.storyTime, weather: scene.weather },
+        castIds: scene.cast.map(person),
+      });
+      await play.settled(world, storyId);
+    }
+    for (const turn of scene.turns) {
+      let messageId = await send(turn);
+
+      if (turn === lastReplacing) {
+        // Undo must take this reply's notes with it, and give back what they ended.
+        const replaced = turn.replaces ?? [];
+        const first = messageId;
+        const before = notesFrom(first).length;
+        const wasEnded = replaced.every((id) => endedBefore(id, first));
+        play.undo(world, storyId);
+        const notesGone = before > 0 && notesFrom(first).length === 0;
+        const endingBack = wasEnded ? !replaced.some((id) => endedBefore(id, first)) : null;
+        messageId = await send(turn);
+        const again = messageId;
+        const restored = notesFrom(again).length > 0 && (!wasEnded || replaced.every((id) => endedBefore(id, again)));
+        undo = { notesGone, endingBack, restored };
+      }
+
+      for (const id of turn.replaces ?? []) replacedEnded[id] = endedBefore(id, messageId);
+
+      if (turn.asks) {
+        const fact = script.facts[turn.asks];
+        if (!fact) throw new Error(`The script asks about ${turn.asks}, which it never defines.`);
+        const { parts, memory, reply, failed } = lastReply(play, world, storyId);
+        // Still being reread word for word: the message itself, not a scene's short account of it.
+        const planted = script.scenes.flatMap((s) => s.turns).find((t) => t.plants?.includes(turn.asks!));
+        const inView = planted !== undefined && parts.some((p) => !p.includes('told="in short"') && p.includes(planted.say));
+        const recalled = opts.standIn ? memory.includes(fact.plant) : says(memory, fact.expect);
+        asks.push({
+          id: turn.asks,
+          kind: fact.kind,
+          question: turn.say,
+          reached: recalled ? "memory" : inView ? "in view" : "missing",
+          answered: !failed && says(reply, fact.expect),
+          contradicted: fact.forbid.find((w) => has(reply, w)) ?? null,
+          failed,
+          reply,
+        });
+      }
+      done += 1;
+      opts.onTurn?.(done, total, turn.say);
+    }
+  }
+
+  const badQuotes: string[] = [];
+  const all = world.memory.listFacts({ storyId });
+  for (const f of all) {
+    if (f.origin !== "notes" || f.source?.messageId == null) continue;
+    const message = world.getMessage(f.source.messageId);
+    if (!message || !containsQuote(message.text, f.source.quote)) badQuotes.push(f.text);
+  }
+
+  return {
+    worldId: world.id,
+    storyId,
+    asks,
+    badQuotes,
+    replacedEnded,
+    undo,
+    notesOnRecord: all.length,
+    noteFailures,
+    costUsd: world.totalCostUsd() + world.memory.totalCostUsd(),
+  };
+}

@@ -28,19 +28,37 @@ export interface ConnectionInput {
 export type Effort = "default" | "low" | "medium" | "high" | "xhigh" | "max";
 export type ReplyLength = "short" | "medium" | "long";
 
-/** Which AI does the narrator's job, and how. Other jobs arrive in later steps. */
+/**
+ * How much of a story the narrator rereads word for word. Scenes older than
+ * this are sent as the notes that were taken on them.
+ */
+export type FullScenes = "current" | "previous" | "all";
+
+/** Which AI does the narrator's job, and how. */
 export interface NarratorJob {
   connectionId: number | null;
   /** Empty means "use the connection's default model". */
   model: string;
   effort: Effort;
   replyLength: ReplyLength;
+  fullScenes: FullScenes;
+}
+
+/** Which AI takes the notes after each reply. */
+export interface NoteTakerJob {
+  enabled: boolean;
+  /** null means "the same connection as the narrator". */
+  connectionId: number | null;
+  /** Empty means the narrator's model when the connection is shared, otherwise the connection's default. */
+  model: string;
+  effort: Effort;
 }
 
 export interface AppState {
   version: string;
   connections: ConnectionInfo[];
   narrator: NarratorJob;
+  noteTaker: NoteTakerJob;
   lastPlayed: { worldId: string; storyId: number } | null;
   totalCostUsd: number;
 }
@@ -195,6 +213,7 @@ export type FailureKind =
   | "timeout"
   | "stopped"
   | "interrupted"
+  | "unreadable"
   | "unknown";
 
 /** Why a reply failed, in plain words, with what to try next. */
@@ -256,6 +275,115 @@ export interface LiveInfo {
   text: string;
 }
 
+// ---- memory ----------------------------------------------------------------
+
+/** One thing the world remembers. */
+export interface Fact {
+  id: number;
+  text: string;
+  /** Names of the people, places or things it is about. */
+  about: string[];
+  /**
+   * Words it is also found by: what someone might say when asking about it,
+   * where the note's own words would not match. "job" and "work" for a note
+   * that says someone was a signalman.
+   */
+  foundBy: string[];
+  /** Ids of the people it is about, for those the world has a card for. */
+  aboutIds: number[];
+  /** Ids of the people who know it. */
+  knowerIds: number[];
+  /** Story time it became true, as the scene's clock read, or words. May be empty. */
+  since: string;
+  /** Set when it stopped being true. A fact is never rewritten, only ended. */
+  ended: FactEnding | null;
+  pinned: boolean;
+  /** "notes" if the note-taker wrote it, "player" if you added it by hand. */
+  origin: "notes" | "player";
+  /** You changed the note-taker's words. */
+  edited: boolean;
+  removed: boolean;
+  /**
+   * False when the reply it came from has been undone or swapped for another
+   * version. It is kept, and comes back if the reply does.
+   */
+  live: boolean;
+  source: FactSource | null;
+  createdAt: string;
+}
+
+export interface FactEnding {
+  id: number;
+  until: string;
+  reason: string;
+  quote: string;
+  origin: "notes" | "player";
+}
+
+/** Where a fact came from: the exact words, and the message they are in. */
+export interface FactSource {
+  storyId: number;
+  storyTitle: string;
+  sceneSeq: number;
+  messageId: number | null;
+  turnId: number | null;
+  quote: string;
+}
+
+export interface FactInput {
+  text: string;
+  about: string[];
+  knowerIds: number[];
+  since: string;
+  pinned?: boolean;
+  /** Words it is also found by. Left out, the ones it has are kept. */
+  foundBy?: string[];
+  /** The story it belongs to, if it was added while playing one. */
+  storyId?: number | null;
+}
+
+/** The short account of a finished scene that stands in for its messages. */
+export interface SceneNote {
+  sceneId: number;
+  storyId: number;
+  storyTitle: string;
+  sceneSeq: number;
+  place: string;
+  storyTime: string;
+  text: string;
+  edited: boolean;
+  /** "missing" means no account exists yet, so the scene is still sent word for word. */
+  status: "ready" | "writing" | "failed" | "missing";
+  failure: Failure | null;
+}
+
+export interface MemoryView {
+  world: { id: string; name: string };
+  facts: Fact[];
+  sceneNotes: SceneNote[];
+  people: Person[];
+  stories: { id: number; title: string }[];
+}
+
+export type MemoryShow = "true" | "ended" | "removed" | "all";
+
+/** How note-taking went for the latest reply. */
+export interface NotesStatus {
+  /** "off" means the note-taker is switched off or has no AI to use. */
+  state: "none" | "writing" | "done" | "failed" | "off";
+  /** The notes kept from this reply. */
+  facts: Fact[];
+  /** Older notes this reply showed to be no longer true. */
+  ended: Fact[];
+  /** Notes thrown out, each with the reason, such as a quote that was not in the message. */
+  rejected: { text: string; reason: string }[];
+  failure: Failure | null;
+  model: string;
+  costUsd: number | null;
+  /** Finished scenes that have no account yet, so they are still sent word for word. */
+  scenesWaiting: number;
+}
+
 export interface PlayState {
   world: { id: string; name: string };
   story: { id: number; title: string; playerId: number; opening: string };
@@ -274,6 +402,8 @@ export interface PlayState {
    * written in has ended, because the narrator would now be told about the new scene.
    */
   canRewrite: boolean;
+  /** Note-taking for the latest reply. */
+  notes: NotesStatus;
 }
 
 /** What the narrator was sent for one reply, in a form a person can read. */
@@ -288,4 +418,6 @@ export type StreamEvent =
   | { type: "start"; messageId: number; variantId: number; text: string }
   | { type: "delta"; text: string }
   | { type: "end"; ok: boolean }
-  | { type: "idle" };
+  | { type: "idle" }
+  /** Note-taking started, finished or failed: the screen should fetch the story again. */
+  | { type: "notes" };

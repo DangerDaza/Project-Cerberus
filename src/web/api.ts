@@ -5,7 +5,10 @@ import type {
   CastMember,
   ConnectionInput,
   ConnectionTestResult,
+  FactInput,
+  MemoryView,
   NarratorJob,
+  NoteTakerJob,
   NewStoryInput,
   Person,
   PersonInput,
@@ -69,6 +72,7 @@ export const api = {
     call<ConnectionTestResult>("POST", "/api/connections/test", input),
   models: (id: number) => call<{ models: string[] }>("GET", `/api/connections/${id}/models`),
   setNarrator: (job: NarratorJob) => call<AppState>("PUT", "/api/narrator", job),
+  setNoteTaker: (job: NoteTakerJob) => call<AppState>("PUT", "/api/note-taker", job),
 
   worlds: () => call<{ worlds: WorldSummary[] }>("GET", "/api/worlds"),
   world: (id: string) => call<WorldDetail>("GET", worldPath(id)),
@@ -81,6 +85,36 @@ export const api = {
   createPlace: (worldId: string, input: PlaceInput) => call<WorldDetail>("POST", `${worldPath(worldId)}/places`, input),
   updatePlace: (worldId: string, id: number, input: PlaceInput) =>
     call<WorldDetail>("PUT", `${worldPath(worldId)}/places/${id}`, input),
+
+  backupUrl: (worldId: string) => `${worldPath(worldId)}/backup`,
+  /** Send a backup file as it is. It comes back as a new world. */
+  restoreWorld: async (file: Blob): Promise<WorldDetail> => {
+    let res: Response;
+    try {
+      res = await fetch("/api/worlds/restore", { method: "POST", headers: { "content-type": "application/octet-stream" }, body: file });
+    } catch {
+      throw new ApiError("Cerberus isn't answering. Check that its window is still open on this PC.", 0);
+    }
+    const json = (await res.json().catch(() => null)) as { error?: string } | WorldDetail | null;
+    if (!res.ok) {
+      throw new ApiError(json && "error" in json && json.error ? json.error : `Cerberus answered with an error (${res.status}).`, res.status);
+    }
+    return json as WorldDetail;
+  },
+
+  memory: (worldId: string) => call<MemoryView>("GET", `${worldPath(worldId)}/memory`),
+  addFact: (worldId: string, input: FactInput) => call<MemoryView>("POST", `${worldPath(worldId)}/memory`, input),
+  updateFact: (worldId: string, factId: number, input: FactInput) =>
+    call<MemoryView>("PUT", `${worldPath(worldId)}/memory/${factId}`, input),
+  pinFact: (worldId: string, factId: number, pinned: boolean) =>
+    call<MemoryView>("POST", `${worldPath(worldId)}/memory/${factId}/pin`, { pinned }),
+  removeFact: (worldId: string, factId: number) => call<MemoryView>("DELETE", `${worldPath(worldId)}/memory/${factId}`),
+  restoreFact: (worldId: string, factId: number) => call<MemoryView>("POST", `${worldPath(worldId)}/memory/${factId}/restore`, {}),
+  endFact: (worldId: string, factId: number, until: string, reason: string) =>
+    call<MemoryView>("POST", `${worldPath(worldId)}/memory/${factId}/end`, { until, reason }),
+  reopenFact: (worldId: string, factId: number) => call<MemoryView>("POST", `${worldPath(worldId)}/memory/${factId}/reopen`, {}),
+  setAccount: (worldId: string, sceneId: number, text: string) =>
+    call<MemoryView>("PUT", `${worldPath(worldId)}/scenes/${sceneId}/account`, { text }),
 
   createStory: (worldId: string, input: NewStoryInput) =>
     call<{ storyId: number }>("POST", `${worldPath(worldId)}/stories`, input),
@@ -107,6 +141,7 @@ export const api = {
     call<PlayState>("POST", `${storyPath(worldId, storyId)}/scene/cast`, member),
   endScene: (worldId: string, storyId: number, scene: SceneInput, castIds: number[]) =>
     call<PlayState>("POST", `${storyPath(worldId, storyId)}/scene/end`, { ...scene, castIds }),
+  retryNotes: (worldId: string, storyId: number) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/notes/retry`, {}),
   dice: (worldId: string, storyId: number, label: string, sides: number, bonus: number) =>
     call<PlayState>("POST", `${storyPath(worldId, storyId)}/dice`, { label, sides, bonus }),
 };

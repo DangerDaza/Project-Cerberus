@@ -149,6 +149,26 @@ export const failures = {
       ["Press Another version to ask again."],
     ),
 
+  notesInterrupted: (): Failure =>
+    f(
+      "interrupted",
+      "Cerberus closed while these notes were being written",
+      "The notes were not finished. The story itself is not affected.",
+      ["Press Try again next to the notes."],
+    ),
+
+  unreadable: (w: Where, raw: string): Failure =>
+    f(
+      "unreadable",
+      "The note-taker's answer couldn't be read",
+      `${w.name} answered, but not in the form the notes need, so nothing was written down from this reply. The story itself is not affected.`,
+      [
+        "Press Try again next to the notes.",
+        "If it keeps happening, pick a more capable model for the note-taker in Settings.",
+      ],
+      raw,
+    ),
+
   unknown: (w: Where, raw: string): Failure =>
     f(
       "unknown",
