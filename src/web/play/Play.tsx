@@ -205,6 +205,16 @@ export function Play({ worldId, storyId }: { worldId: string; storyId: number })
           <Icon name="flag" />
           {state.quests.open > 0 && <span className="quest-count">{state.quests.open}</span>}
         </a>
+        <a
+          className={cx("icon-btn", "quest-link", state.changes > 0 && "quest-link-asking")}
+          href={href.changes(state.world.id, state.story.id)}
+          aria-label={state.changes > 0 ? `What has changed: ${state.changes} big ${state.changes === 1 ? "change is" : "changes are"} waiting for your answer` : "What has changed in the world"}
+          title="What has changed in the world"
+          data-changes-link
+        >
+          <Icon name="moon" />
+          {state.changes > 0 && <span className="quest-count">{state.changes}</span>}
+        </a>
         <a className="icon-btn" href={href.heard(state.world.id, state.story.id)} aria-label="What you have heard" title="What you have heard">
           <Icon name="quote" />
         </a>

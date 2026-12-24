@@ -6,11 +6,12 @@ import { api, messageOf } from "../api.ts";
 import { Crumb, go, href, PageError, TopBar, useApp } from "../App.tsx";
 import { PersonForm } from "../forms.tsx";
 import { Material } from "./Material.tsx";
+import { Happened, Plots, SecondStory } from "./Moves.tsx";
 import { Rumours } from "./Rumours.tsx";
 import { ago, isPickerTime } from "../lib.ts";
 import { Button, Field, Icon, Loading, Modal, Notice, Portrait } from "../ui.tsx";
 
-type Tab = "stories" | "people" | "places" | "talk" | "material" | "about";
+type Tab = "stories" | "people" | "places" | "happened" | "plots" | "talk" | "material" | "about";
 
 export function World({ worldId }: { worldId: string }) {
   const [world, setWorld] = useState<WorldDetail | null>(null);
@@ -51,6 +52,8 @@ export function World({ worldId }: { worldId: string }) {
     ["stories", "Stories", world.stories.length],
     ["people", "People", world.people.length],
     ["places", "Places", world.places.length],
+    ["happened", "What has happened", null],
+    ["plots", "Plots", null],
     ["talk", "What people are saying", null],
     ["material", "Knives and chance", null],
     ["about", "About this world", null],
@@ -88,7 +91,14 @@ export function World({ worldId }: { worldId: string }) {
           ))}
         </div>
 
-        {tab === "stories" && <Stories world={world} />}
+        {tab === "stories" && (
+          <>
+            <Stories world={world} />
+            {world.stories.length > 0 && <SecondStory world={world} />}
+          </>
+        )}
+        {tab === "happened" && <Happened world={world} />}
+        {tab === "plots" && <Plots world={world} />}
         {tab === "people" && <People world={world} onChange={() => void load()} />}
         {tab === "places" && <Places world={world} onChange={setWorld} />}
         {tab === "talk" && <Rumours world={world} />}
@@ -435,7 +445,10 @@ function Places({ world, onChange }: { world: WorldDetail; onChange: (w: WorldDe
             <button key={p.id} type="button" className="list-row" onClick={() => setEditing(p)}>
               <Icon name="pin" size={20} />
               <div className="list-row-main">
-                <div className="list-row-title">{p.name}</div>
+                <div className="list-row-title">
+                  {p.name}
+                  {p.area && <span className="fine"> in {p.area}</span>}
+                </div>
                 <div className="list-row-sub">{p.description || "No description yet."}</div>
               </div>
               <Icon name="pencil" />
@@ -446,6 +459,7 @@ function Places({ world, onChange }: { world: WorldDetail; onChange: (w: WorldDe
       {editing && (
         <PlaceForm
           worldId={world.id}
+          areas={[...new Set(world.places.map((p) => p.area).filter(Boolean))]}
           existing={editing === "new" ? undefined : editing}
           onClose={() => setEditing(null)}
           onSaved={(w) => {
@@ -460,17 +474,21 @@ function Places({ world, onChange }: { world: WorldDetail; onChange: (w: WorldDe
 
 function PlaceForm({
   worldId,
+  areas,
   existing,
   onSaved,
   onClose,
 }: {
   worldId: string;
+  /** The parts of the world already in use, offered while typing. */
+  areas: string[];
   existing?: Place;
   onSaved: (w: WorldDetail) => void;
   onClose: () => void;
 }) {
   const [name, setName] = useState(existing?.name ?? "");
   const [description, setDescription] = useState(existing?.description ?? "");
+  const [area, setArea] = useState(existing?.area ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -478,7 +496,7 @@ function PlaceForm({
     e.preventDefault();
     setBusy(true);
     try {
-      const input = { name, description };
+      const input = { name, description, area };
       onSaved(existing ? await api.updatePlace(worldId, existing.id, input) : await api.createPlace(worldId, input));
     } catch (err) {
       setError(messageOf(err));
@@ -506,6 +524,17 @@ function PlaceForm({
         <Field label="What it is like" hint="What someone standing there would notice. The narrator reads this before every reply.">
           <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={4} />
         </Field>
+        <Field
+          label="The part of the world it is in"
+          hint="A town, a district, a country. Places that share one are close: what happens in one is the talk of the others within hours. Leave it empty and the place counts as part of one neighbourhood with every other place left empty."
+        >
+          <input type="text" list="place-areas" value={area} onChange={(e) => setArea(e.target.value)} maxLength={120} />
+        </Field>
+        <datalist id="place-areas">
+          {areas.map((a) => (
+            <option key={a} value={a} />
+          ))}
+        </datalist>
         {error && <Notice>{error}</Notice>}
       </form>
     </Modal>

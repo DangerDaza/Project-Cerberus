@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import type { AppState } from "../shared/types.ts";
 import { api, messageOf } from "./api.ts";
 import { Play } from "./play/Play.tsx";
+import { Changes } from "./screens/Changes.tsx";
 import { Heard } from "./screens/Heard.tsx";
 import { Quests } from "./screens/Quests.tsx";
 import { Memory } from "./screens/Memory.tsx";
@@ -22,6 +23,7 @@ export type Route =
   | { screen: "play"; worldId: string; storyId: number }
   | { screen: "heard"; worldId: string; storyId: number }
   | { screen: "quests"; worldId: string; storyId: number }
+  | { screen: "changes"; worldId: string; storyId: number }
   | { screen: "settings" };
 
 function parseRoute(hash: string): Route {
@@ -30,7 +32,8 @@ function parseRoute(hash: string): Route {
   if (parts[0] === "world" && parts[1]) {
     const storyId = Number(parts[3]);
     if (parts[2] === "story" && Number.isInteger(storyId) && storyId > 0) {
-      return { screen: parts[4] === "heard" ? "heard" : parts[4] === "quests" ? "quests" : "play", worldId: parts[1], storyId };
+      const screen = parts[4] === "heard" || parts[4] === "quests" || parts[4] === "changes" ? parts[4] : "play";
+      return { screen, worldId: parts[1], storyId };
     }
     if (parts[2] === "memory") return { screen: "memory", worldId: parts[1] };
     return { screen: "world", worldId: parts[1] };
@@ -44,6 +47,7 @@ export const href = {
   story: (worldId: string, storyId: number): string => `#/world/${encodeURIComponent(worldId)}/story/${storyId}`,
   heard: (worldId: string, storyId: number): string => `#/world/${encodeURIComponent(worldId)}/story/${storyId}/heard`,
   quests: (worldId: string, storyId: number): string => `#/world/${encodeURIComponent(worldId)}/story/${storyId}/quests`,
+  changes: (worldId: string, storyId: number): string => `#/world/${encodeURIComponent(worldId)}/story/${storyId}/changes`,
   memory: (worldId: string): string => `#/world/${encodeURIComponent(worldId)}/memory`,
   settings: (): string => "#/settings",
 };
@@ -171,6 +175,7 @@ export function App() {
       )}
       {route.screen === "heard" && <Heard key={`${route.worldId}:${route.storyId}`} worldId={route.worldId} storyId={route.storyId} />}
       {route.screen === "quests" && <Quests key={`${route.worldId}:${route.storyId}`} worldId={route.worldId} storyId={route.storyId} />}
+      {route.screen === "changes" && <Changes key={`${route.worldId}:${route.storyId}`} worldId={route.worldId} storyId={route.storyId} />}
       {route.screen === "settings" && <Settings />}
     </AppContext.Provider>
   );

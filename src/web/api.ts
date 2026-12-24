@@ -42,6 +42,18 @@ import type {
   Rumour,
   RumourInput,
 } from "../shared/rules.ts";
+import type { ChangeChoice, ChangesPage, HappeningInput, PlotInput, PretendJob, PretendKind, WorldMoves } from "../shared/world.ts";
+
+/** What is chosen to start a story the app plays by itself. */
+export interface SecondInput {
+  playerId: number;
+  kind: PretendKind;
+  goal: string;
+  opening: string;
+  followsStoryId: number;
+  places: string[];
+  turns: number;
+}
 
 /** A request that failed, with a sentence a person can read. */
 export class ApiError extends Error {
@@ -96,6 +108,7 @@ export const api = {
   setNarrator: (job: NarratorJob) => call<AppState>("PUT", "/api/narrator", job),
   setNoteTaker: (job: NoteTakerJob) => call<AppState>("PUT", "/api/note-taker", job),
   setHead: (head: HeadName, job: HeadJob) => call<AppState>("PUT", `/api/heads/${head}`, job),
+  setPretend: (job: PretendJob) => call<AppState>("PUT", "/api/pretend", job),
   /** Only what is sent changes. */
   setTuning: (change: Partial<HeadsTuning>) => call<AppState>("PUT", "/api/heads", change),
 
@@ -225,6 +238,22 @@ export const api = {
     call<PlayState>("POST", `${storyPath(worldId, storyId)}/heads/events/${eventId}/verdict`, { verdict }),
   answerEarned: (worldId: string, storyId: number, earnedId: number, yes: boolean) =>
     call<PlayState>("POST", `${storyPath(worldId, storyId)}/heads/earned/${earnedId}`, { yes }),
+
+  moves: (worldId: string) => call<WorldMoves>("GET", `${worldPath(worldId)}/moves`),
+  addHappening: (worldId: string, input: HappeningInput) => call<WorldMoves>("POST", `${worldPath(worldId)}/happenings`, input),
+  changeHappening: (worldId: string, id: number, input: HappeningInput) => call<WorldMoves>("PUT", `${worldPath(worldId)}/happenings/${id}`, input),
+  removeHappening: (worldId: string, id: number) => call<WorldMoves>("DELETE", `${worldPath(worldId)}/happenings/${id}`),
+  addPlot: (worldId: string, input: PlotInput) => call<WorldMoves>("POST", `${worldPath(worldId)}/plots`, input),
+  changePlot: (worldId: string, id: number, input: PlotInput) => call<WorldMoves>("PUT", `${worldPath(worldId)}/plots/${id}`, input),
+  removePlot: (worldId: string, id: number) => call<WorldMoves>("DELETE", `${worldPath(worldId)}/plots/${id}`),
+  startSecond: (worldId: string, input: SecondInput) => call<WorldMoves>("POST", `${worldPath(worldId)}/second`, input),
+  retrySecond: (worldId: string) => call<WorldMoves>("POST", `${worldPath(worldId)}/second/retry`, {}),
+  /** Unseals the second story and everything it left behind. It cannot be sealed again. */
+  openSecond: (worldId: string) => call<WorldMoves & { storyId: number }>("POST", `${worldPath(worldId)}/second/open`, {}),
+
+  changes: (worldId: string, storyId: number) => call<ChangesPage>("GET", `${storyPath(worldId, storyId)}/changes`),
+  answerChange: (worldId: string, storyId: number, askId: number, choice: ChangeChoice, text = "") =>
+    call<ChangesPage>("POST", `${storyPath(worldId, storyId)}/changes/${askId}`, { choice, text }),
 
   heard: (worldId: string, storyId: number) => call<{ heard: HeardLine[] }>("GET", `${storyPath(worldId, storyId)}/heard`),
   insight: (worldId: string, storyId: number, factId: number) =>

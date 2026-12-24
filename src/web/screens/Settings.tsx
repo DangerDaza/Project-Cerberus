@@ -12,6 +12,7 @@ import type {
   ReplyLength,
 } from "../../shared/types.ts";
 import { HEAD_LABEL, type HeadName } from "../../shared/rules.ts";
+import type { PretendJob } from "../../shared/world.ts";
 import { api, messageOf } from "../api.ts";
 import { Crumb, TopBar, useApp } from "../App.tsx";
 import { ConnectionForm, FailureView, kindLabel, PRESETS, type ConnectionPreset } from "../forms.tsx";
@@ -109,6 +110,15 @@ export function Settings() {
             <HeadJobForm head="evil" key={`evil:${app.evil.connectionId}:${app.connections.length}`} />
             <HeadJobForm head="chaos" key={`chaos:${app.chaos.connectionId}:${app.connections.length}`} />
           </div>
+        </section>
+
+        <section className="section">
+          <h3>The pretend player</h3>
+          <p className="muted" style={{ marginBottom: "0.9rem" }}>
+            The app can play a second story in a world by itself, to test that what happens in one story reaches another the way it should. The pretend player writes that story's player lines. It
+            is told a person, a goal and some habits, and nothing about what is being tested. You start one from a world's page.
+          </p>
+          <PretendJobForm key={`pretend:${app.pretend.connectionId}:${app.connections.length}`} />
         </section>
 
         <section className="section">
@@ -479,6 +489,87 @@ function HeadJobForm({ head }: { head: HeadName }) {
           ))}
         </select>
       </Field>
+      {error && <Notice>{error}</Notice>}
+    </div>
+  );
+}
+
+function PretendJobForm() {
+  const { app, setApp } = useApp();
+  const [job, setJob] = useState<PretendJob>(app.pretend);
+  const [error, setError] = useState<string | null>(null);
+  const usedId = job.connectionId ?? app.narrator.connectionId;
+  const connection = app.connections.find((c) => c.id === usedId);
+
+  function save(next: PretendJob): void {
+    setJob(next);
+    setError(null);
+    api
+      .setPretend(next)
+      .then(setApp)
+      .catch((err: unknown) => setError(messageOf(err)));
+  }
+
+  if (app.connections.length === 0) {
+    return (
+      <div className="card muted">
+        <p>Connect an AI above first.</p>
+      </div>
+    );
+  }
+
+  const sameAsNarrator = usedId === app.narrator.connectionId;
+  const fallbackModel =
+    (sameAsNarrator && app.narrator.model) ||
+    connection?.defaultModel ||
+    (connection?.kind === "anthropic" ? "claude-opus-5-6" : connection?.kind === "standin" ? "stand-in" : "");
+
+  return (
+    <div className="card form" data-pretend-job>
+      <label className="check">
+        <input type="checkbox" checked={job.enabled} onChange={(e) => save({ ...job, enabled: e.target.checked })} />
+        <span>Let the app play a second story</span>
+      </label>
+      <Field label="Which AI plays the pretend player">
+        <select
+          value={job.connectionId ?? ""}
+          disabled={!job.enabled}
+          onChange={(e) => save({ ...job, connectionId: e.target.value === "" ? null : Number(e.target.value), model: "" })}
+        >
+          <option value="">The same as the narrator</option>
+          {app.connections.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field label="Model" hint={fallbackModel ? `Leave empty to use ${fallbackModel}.` : "The model's name as the service lists it."}>
+        <input
+          type="text"
+          value={job.model}
+          disabled={!job.enabled}
+          onChange={(e) => setJob({ ...job, model: e.target.value })}
+          onBlur={() => job.model !== app.pretend.model && save(job)}
+          placeholder={fallbackModel}
+          spellCheck={false}
+          autoComplete="off"
+        />
+      </Field>
+      <Field label="Effort" hint="How hard a Claude model thinks first. Other AIs ignore this.">
+        <select value={job.effort} disabled={!job.enabled} onChange={(e) => save({ ...job, effort: e.target.value as Effort })}>
+          {EFFORTS.map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </Field>
+      {job.enabled && app.pretendIsNarrator && (
+        <Notice kind="info">
+          The pretend player is the same AI and model as the narrator. It works, but an AI playing against itself goes easy on itself. A different model here makes a harder test.
+        </Notice>
+      )}
       {error && <Notice>{error}</Notice>}
     </div>
   );
