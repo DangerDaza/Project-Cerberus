@@ -161,7 +161,7 @@ is only on record if the note-taker names them.
 Before each reply, code scores every fact that still counts: pinned ones
 first, then words shared with what was just said (uncommon words count for
 more), then being about someone present or about the place. The best 24 are
-sent (32 since C28), in the order they happened. Facts whose own message the narrator is about
+sent (40 since C36), in the order they happened. Facts whose own message the narrator is about
 to reread are left out. Why not an AI call or a meaning search: it adds no
 wait and no cost to a reply, needs no model to download, and its choices can
 be explained and tested. Why not the database's own text search: it is not
@@ -238,6 +238,49 @@ A real note-taker also wrote three times as many notes as the stand-in (363
 against 111). `npm run memory-test -- --replay` goes back over a finished run
 and works out what today's code would hand over at each question, with no AI,
 so recall can be changed and scored against real notes for free.
+
+**C36. What the second test with a real AI changed.** 2026-12-24.
+(Numbers C29 to C35 belong to step 3.) The long test was played a second time
+on the code as C28 left it. The AI marked 46 of 50 right, over the pass mark,
+but marked one date wrong, so by its own rule the run did not pass. Read
+against the story that was played, three of the four answers not marked right
+fitted that story: a dog that came back and got out again, a debt paid in
+full, a lead taken off its nail. One was a real miss, and it showed three
+more things:
+
+- *A question seldom uses the words of its answer.* "I ask Walter what work he
+  did before he retired" shares nothing but a name with "Walter Brask was a
+  signalman on the railway for thirty-one years". Notes are found by shared
+  words, so the note came 62nd, was not handed over, and the narrator made up
+  another trade. Each note now carries up to eight words it is "also found
+  by": what someone might say when asking about it. The note-taker writes them
+  in the request it already makes, code throws out any the note already has,
+  and they show on the Memory screen, where they can be changed. Adding the
+  questions a text answers to that text before searching it is an old remedy
+  for exactly this: in Nogueira and others, "Document Expansion by Query
+  Prediction" (2019), it took plain word search from 18.4 to 21.5 on MS MARCO.
+  Whether a real note-taker writes useful words is not proven until the test
+  is played again.
+- *The margin was thin.* Gone back over, two more asked-about facts ranked
+  34th and 35th where 32 were handed over. 40 are handed over now.
+- *A note with the day written into it can never be ended.* The note-taker
+  wrote "the van is parked on Mill Lane on the evening of Tuesday 3 March".
+  When the van moved, that line was still true as history, so it stayed open.
+  The note-taker is now told to write a state that can change in the present
+  tense with no day in it, and that such a line ends when the passage shows
+  the change.
+
+**C37. The marker is shown what the record held.** 2026-12-24.
+A real narrator moves the story on between a fact and the question about it.
+A marker that sees only the planted fact calls a right answer wrong, and a
+person then has to read the story to find out. The marker is now also shown
+the notes that bore on the fact when it was asked about, with the ones that
+had ended by then, and has a fourth mark: "moved on", for a reply that fits
+what the record shows happened to the fact afterwards. It counts as right and
+is listed separately. The past stays fixed: a different death, a different
+day or a different former trade is wrong whatever the record says, because
+nothing that happens later can change those. `--replay` prints the same lines
+without marking, so what the marker would be shown can be checked for free.
 
 ## Assumed, not yet confirmed by the owner
 
