@@ -4,10 +4,48 @@
 // The stand-in note-taker turns every sentence the player writes into one note,
 // so these tests can say exactly what should be on record at each point.
 
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Fact } from "../../src/shared/types.ts";
 import { containsQuote } from "../../src/server/memory/words.ts";
+import { WORLD_MIGRATIONS } from "../../src/server/db/worlddb.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
+
+/**
+ * Turns a world file into what a Cerberus that knew only the first `count`
+ * upgrades would have written: nothing in it that came later, and that many
+ * upgrades on record. What came later is worked out from the upgrades
+ * themselves, so this keeps working as more are added.
+ */
+function asWrittenBy(file: string, count: number): void {
+  type Thing = { type: string; name: string };
+  const things = (db: DatabaseSync): Thing[] =>
+    db.prepare("SELECT type, name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'").all() as unknown as Thing[];
+  const columns = (db: DatabaseSync, table: string): string[] =>
+    (db.prepare(`PRAGMA table_info("${table}")`).all() as unknown as { name: string }[]).map((c) => c.name);
+
+  const then = new DatabaseSync(":memory:");
+  for (const m of WORLD_MIGRATIONS.slice(0, count)) then.exec(m.up);
+  const known = new Set(things(then).map((o) => `${o.type} ${o.name}`));
+
+  const older = new DatabaseSync(file);
+  older.exec("PRAGMA foreign_keys = OFF");
+  for (const type of ["view", "trigger", "index", "table"]) {
+    for (const o of things(older)) {
+      if (o.type === type && !known.has(`${o.type} ${o.name}`)) older.exec(`DROP ${type.toUpperCase()} IF EXISTS "${o.name}"`);
+    }
+  }
+  for (const o of things(then)) {
+    if (o.type !== "table") continue;
+    const had = new Set(columns(then, o.name));
+    for (const c of columns(older, o.name)) if (!had.has(c)) older.exec(`ALTER TABLE "${o.name}" DROP COLUMN "${c}"`);
+  }
+  older.exec(`PRAGMA user_version = ${count}`);
+  then.close();
+  older.close();
+}
 
 let t: TestApp;
 beforeEach(() => {
@@ -68,6 +106,32 @@ describe("taking notes after a reply", () => {
     // About the people it names, and known to everyone who was in the room.
     expect(key.aboutIds).toEqual([personId(t.world, "Walter Brask")]);
     expect(key.knowerIds.sort()).toEqual([personId(t.world, "Sam Calloway"), personId(t.world, "Nine Coins")].sort());
+  });
+
+  it("keeps the words a note is also found by, and a change by hand leaves them alone unless it gives new ones", async () => {
+    const storyId = await startStory(t);
+    await say(storyId, "Walter Brask was a signalman on the railway for thirty years. [asked as: job, Work, railway, trade, the]");
+
+    const note = facts().find((f) => f.text.startsWith("Walter Brask was a signalman"))!;
+    // "railway" is already in the note and "the" says nothing, so neither is kept.
+    expect(note.foundBy).toEqual(["job", "work", "trade"]);
+    expect(texts().some((x) => x.includes("asked as"))).toBe(false);
+
+    const same = { text: note.text, about: note.about, aboutIds: note.aboutIds, knowerIds: note.knowerIds, since: note.since, pinned: false };
+    t.world.memory.updateFact(note.id, same);
+    expect(t.world.memory.getFact(note.id)!.foundBy).toEqual(["job", "work", "trade"]);
+    t.world.memory.updateFact(note.id, { ...same, foundBy: ["career"] });
+    expect(t.world.memory.getFact(note.id)!.foundBy).toEqual(["career"]);
+  });
+
+  it("finds a note by those words when a later question uses none of the note's own", async () => {
+    const storyId = await startStory(t);
+    await say(storyId, "Walter Brask was a signalman on the railway for thirty years. [asked as: job, work, trade, retired]");
+    await nextScene(storyId, "The yard", "2026-03-04T08:00");
+    await nextScene(storyId, "The back lane", "2026-03-05T08:00");
+    await nextScene(storyId, "The corner shop", "2026-03-06T08:00");
+    await say(storyId, "What work did the old man do before he retired?");
+    expect(memoryBlock(storyId)).toContain("Walter Brask was a signalman on the railway for thirty years.");
   });
 
   it("keeps no note whose quote is not really in the message, and says why", async () => {
@@ -517,6 +581,37 @@ describe("a world as one file", () => {
     await say(storyId, "I drop a stone down the well.");
     expect(texts()).toHaveLength(2);
     expect(restored.memory.listFacts()).toHaveLength(1);
+  });
+
+  it("opens a world saved by the first memory build, and plays on in it", async () => {
+    const storyId = await startStory(t);
+    await say(storyId, "The well in the yard is forty feet deep.");
+    const backup = t.worlds.backup(t.world.id)!;
+
+    // That build knew the first two upgrades. Worlds it saved are on a real disk.
+    const file = join(t.dir, "older.db");
+    writeFileSync(file, backup.bytes);
+    asWrittenBy(file, 2);
+    const look = new DatabaseSync(file);
+    const noteColumns = (look.prepare('PRAGMA table_info("facts")').all() as unknown as { name: string }[]).map((c) => c.name);
+    const tables = (look.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as unknown as { name: string }[]).map((x) => x.name);
+    look.close();
+    expect(noteColumns).not.toContain("found_by");
+    expect(tables).not.toContain("entries");
+
+    const restored = t.worlds.restore(readFileSync(file));
+    const [fact] = restored.memory.listFacts();
+    expect(fact!.text).toBe("The well in the yard is forty feet deep.");
+    expect(fact!.foundBy).toEqual([]);
+    // The upgraded world takes the new words like any other.
+    const { text, about, aboutIds, knowerIds, since, pinned } = fact!;
+    restored.memory.updateFact(fact!.id, { text, about, aboutIds, knowerIds, since, pinned, foundBy: ["depth", "water"] });
+    expect(restored.memory.listFacts()[0]!.foundBy).toEqual(["depth", "water"]);
+    // And the story in it carries on, notes and all.
+    const story = restored.listStories()[0]!;
+    t.play.send(restored, story.id, { text: "The bucket on the well is new.", note: "" });
+    await t.play.settled(restored, story.id);
+    expect(restored.memory.listFacts().map((f) => f.text)).toContain("The bucket on the well is new.");
   });
 
   it("refuses a file that is not a world", () => {

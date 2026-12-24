@@ -46,6 +46,7 @@ interface FactRow {
   message_id: number | null;
   text: string;
   about: string;
+  found_by: string;
   quote: string;
   since: string;
   pinned: number;
@@ -81,6 +82,8 @@ export interface NewFact {
   since: string;
   origin: "notes" | "player";
   pinned?: boolean;
+  /** Words it is also found by, beyond its own. */
+  foundBy?: string[];
 }
 
 export interface FactFilter {
@@ -249,14 +252,15 @@ export class MemoryDb {
   addFact(f: NewFact): number {
     return this.db.transaction(() => {
       const id = this.db.run(
-        `INSERT INTO facts (story_id, scene_id, run_id, message_id, text, about, quote, since, pinned, origin, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO facts (story_id, scene_id, run_id, message_id, text, about, found_by, quote, since, pinned, origin, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         f.storyId,
         f.sceneId,
         f.runId,
         f.messageId,
         f.text.trim(),
         JSON.stringify(f.about),
+        JSON.stringify(f.foundBy ?? []),
         f.quote,
         f.since.trim(),
         f.pinned ? 1 : 0,
@@ -278,7 +282,7 @@ export class MemoryDb {
   /** Change a fact by hand. The note-taker's own words are kept beside it the first time. */
   updateFact(
     id: number,
-    f: { text: string; about: string[]; aboutIds: number[]; knowerIds: number[]; since: string; pinned: boolean },
+    f: { text: string; about: string[]; aboutIds: number[]; knowerIds: number[]; since: string; pinned: boolean; foundBy?: string[] },
   ): void {
     this.db.transaction(() => {
       const before = this.db.get<{ text: string; origin: string; edited: number }>("SELECT text, origin, edited FROM facts WHERE id = ?", id);
@@ -299,6 +303,7 @@ export class MemoryDb {
         before.text,
         id,
       );
+      if (f.foundBy !== undefined) this.db.run("UPDATE facts SET found_by = ? WHERE id = ?", JSON.stringify(f.foundBy), id);
       this.setPeople(id, f.aboutIds, f.knowerIds);
       // From here on the list of who knows is the one you set by hand.
       this.db.run("DELETE FROM fact_learned WHERE fact_id = ?", id);
@@ -391,7 +396,7 @@ export class MemoryDb {
     if (!filter.includeDead) conditions.push(LIVE);
     if (!filter.includeRemoved) conditions.push("f.removed_at IS NULL");
     const rows = this.db.all<FactRow>(
-      `SELECT f.id, f.story_id, f.scene_id, f.run_id, f.message_id, f.text, f.about, f.quote, f.since, f.pinned,
+      `SELECT f.id, f.story_id, f.scene_id, f.run_id, f.message_id, f.text, f.about, f.found_by, f.quote, f.since, f.pinned,
               f.origin, f.edited, f.removed_at, f.created_at,
               CASE WHEN ${LIVE} THEN 1 ELSE 0 END AS live,
               s.title AS story_title, sc.seq AS scene_seq, r.turn_id AS turn_id
@@ -437,6 +442,7 @@ export class MemoryDb {
       id: r.id,
       text: r.text,
       about: parseList(r.about),
+      foundBy: parseList(r.found_by),
       aboutIds: about.get(r.id) ?? [],
       knowerIds: knowers.get(r.id) ?? [],
       since: r.since,

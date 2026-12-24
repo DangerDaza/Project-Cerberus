@@ -234,10 +234,21 @@ const MIGRATIONS: Migration[] = [
     `,
   },
   {
+    // Words a note is also found by, beyond its own. See recall.ts.
+    // This one came with step 2 and worlds saved by step 2 have had it, so it
+    // stays ahead of everything step 3 adds.
+    up: `
+      ALTER TABLE facts ADD COLUMN found_by TEXT NOT NULL DEFAULT '[]';
+    `,
+  },
+  {
     // Step 3: people with rules. See rulesdb.ts.
     up: RULES_MIGRATION,
   },
 ];
+
+/** The upgrades a world file goes through, in order. Tests use it to build the file an older Cerberus wrote. */
+export const WORLD_MIGRATIONS: readonly Migration[] = MIGRATIONS;
 
 // ---- row shapes ------------------------------------------------------------
 

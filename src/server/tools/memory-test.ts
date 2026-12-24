@@ -27,7 +27,7 @@ const { WorldDb } = await import("../db/worlddb.ts");
 const { Worlds } = await import("../db/worlds.ts");
 const { Play } = await import("../play.ts");
 const { playScript, ScriptStopped } = await import("./scripted.ts");
-const { replay, mark } = await import("./replay.ts");
+const { replay, mark, recordAbout } = await import("./replay.ts");
 
 const PASS_MARK = 45;
 const here = dirname(fileURLToPath(import.meta.url));
@@ -62,14 +62,22 @@ function show(lines: string[]): void {
 const yes = (b: boolean): string => (b ? "yes" : "NO");
 
 /** The score by the AI's marks, and every answer in full underneath, for a person to check. */
-function marksReport(marks: Mark[], answers: { id: string; question: string; reply: string }[]): { lines: string[]; full: string[]; right: number; wrong: Mark[] } {
-  const right = marks.filter((m) => m.verdict === "right").length;
+function marksReport(
+  marks: Mark[],
+  answers: { id: string; question: string; reply: string; record?: string[] }[],
+): { lines: string[]; full: string[]; right: number; wrong: Mark[] } {
+  const movedOn = marks.filter((m) => m.verdict === "moved on");
+  const right = marks.filter((m) => m.verdict === "right").length + movedOn.length;
   const wrong = marks.filter((m) => m.verdict === "wrong");
-  const notRight = marks.filter((m) => m.verdict !== "right");
+  const notRight = marks.filter((m) => m.verdict !== "right" && m.verdict !== "moved on");
   const lines = [
-    `Answered right, as marked by the AI:   ${right} of ${marks.length}   (pass mark ${PASS_MARK})`,
+    `Answered right, as marked by the AI:   ${right} of ${marks.length}   (pass mark ${PASS_MARK}${movedOn.length > 0 ? `; ${movedOn.length} of them right for a story that had moved on` : ""})`,
     `Deaths or dates answered wrongly:      ${wrong.filter((m) => script.facts[m.id]?.kind !== "other").length}   (must be 0)`,
   ];
+  if (movedOn.length > 0) {
+    lines.push("", "Right for a story that had moved on:");
+    for (const m of movedOn) lines.push(`  ${m.id}  ${m.because}`, `      fact: ${script.facts[m.id]?.plant ?? ""}`);
+  }
   if (notRight.length > 0) {
     lines.push("", "Not marked right:");
     for (const m of notRight) lines.push(`  ${m.id}  ${m.verdict}: ${m.because}`, `      fact: ${script.facts[m.id]?.plant ?? ""}`);
@@ -79,6 +87,7 @@ function marksReport(marks: Mark[], answers: { id: string; question: string; rep
     const m = marks.find((x) => x.id === a.id);
     full.push(`${a.id}  ${a.question}`, `fact: ${script.facts[a.id]?.plant ?? ""}`);
     if (m) full.push(`marked: ${m.verdict}. ${m.because}`);
+    if ((a.record ?? []).length > 0) full.push("on record when asked:", ...(a.record ?? []).map((l) => `  - ${l}`));
     full.push("reply:", a.reply.trim(), "", "----", "");
   }
   return { lines, full, right, wrong };
@@ -138,7 +147,7 @@ if (replaying) {
     }
   }
 
-  const answers = report.asks.map((a) => ({ id: a.id, question: a.question, reply: a.reply }));
+  const answers = report.asks.map((a) => ({ id: a.id, question: a.question, reply: a.reply, record: recordAbout(world, script, a.id) }));
   let full: string[] = ["", "Every question and reply, in full", ""];
   if (args.has("--mark")) {
     console.log(`\n  Marking ${answers.length} answers with the AI...`);
@@ -147,7 +156,11 @@ if (replaying) {
     lines.push("", ...marked.lines);
     full = marked.full;
   } else {
-    for (const a of answers) full.push(`${a.id}  ${a.question}`, `fact: ${script.facts[a.id]?.plant ?? ""}`, "reply:", a.reply.trim(), "", "----", "");
+    for (const a of answers) {
+      full.push(`${a.id}  ${a.question}`, `fact: ${script.facts[a.id]?.plant ?? ""}`);
+      if (a.record.length > 0) full.push("on record when asked:", ...a.record.map((l) => `  - ${l}`));
+      full.push("reply:", a.reply.trim(), "", "----", "");
+    }
   }
   show(lines);
   const file = join(dataDir, `memory-test-replay-${stamp}.txt`);
@@ -208,7 +221,8 @@ try {
 const minutes = Math.round((Date.now() - started) / 60000);
 const reached = report.asks.filter((a) => a.reached !== "missing");
 const missing = report.asks.filter((a) => a.reached === "missing");
-const answers = report.asks.map((a) => ({ id: a.id, question: a.question, reply: a.reply }));
+const played = worlds.get(report.worldId);
+const answers = report.asks.map((a) => ({ id: a.id, question: a.question, reply: a.reply, record: played ? recordAbout(played, script, a.id) : [] }));
 
 const lines: string[] = ["The long memory test", ""];
 let full: string[] = [];

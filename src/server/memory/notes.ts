@@ -317,6 +317,7 @@ export class Notes {
           knowerIds: n.knowerIds,
           quote: n.quote,
           since: n.since || (scene?.storyTime ?? ""),
+          foundBy: n.foundBy,
           origin: "notes",
         });
       }

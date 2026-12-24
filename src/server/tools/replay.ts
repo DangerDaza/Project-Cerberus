@@ -8,12 +8,21 @@
 // `mark` asks an AI to judge each stored reply against its fact. Looking for
 // expected words is too blunt for prose: "the twenty-eighth" is a right answer
 // to "28", and "Thursday. It's Saturday now" does not contradict Thursday.
+//
+// A real narrator also moves the story on between the planting of a fact and
+// the question about it: the debt gets paid, the lead comes off its nail, the
+// lost dog turns up and gets out again. A marker that sees only the planted
+// fact calls the right answer wrong. So it is also shown what the story's own
+// record held about the matter when the question was asked (`recordAbout`).
+// The past stays fixed all the same: no record excuses a different death, a
+// different day or a different former trade.
 
 import type { Prompt } from "../ai/types.ts";
 import { makeConnector, resolveModel } from "../ai/connect.ts";
 import type { AppDb } from "../db/appdb.ts";
 import type { MessageRow, WorldDb } from "../db/worlddb.ts";
 import { MEMORY_LINES, ON_RECORD_LIMIT, recall, recallForNotes } from "../memory/recall.ts";
+import { words } from "../memory/words.ts";
 import type { Play } from "../play.ts";
 import type { Fact } from "../../shared/types.ts";
 import { says, type ScriptFact, type StoryScript } from "./scripted.ts";
@@ -188,9 +197,52 @@ export function replay(play: Play, world: WorldDb, script: StoryScript): ReplayR
   return { storyId, notesOnRecord: facts.length, asks, replaced };
 }
 
+// ---- what the record held --------------------------------------------------------
+
+const RECORD_LINES = 12;
+
+/**
+ * What the story's own record held about a planted fact at the moment it was
+ * asked about: the notes from before the question that bear on it, oldest
+ * first, each with how it ended if it had ended by then.
+ */
+export function recordAbout(world: WorldDb, script: StoryScript, factId: string): string[] {
+  const story = world.listStories()[0];
+  const fact = script.facts[factId];
+  const turn = script.scenes.flatMap((s) => s.turns).find((t) => t.asks === factId);
+  if (!story || !fact || !turn) return [];
+  const messages = world.listMessages(story.id);
+  const asked = playerMessage(messages, turn.say);
+  if (!asked || asked.turn_id === null) return [];
+  const askedTurn = asked.turn_id;
+
+  // Which notes had been ended before the question. An ending made afterwards does not count.
+  const endedBefore = new Set<number>();
+  const turnIds = [...new Set(messages.map((m) => m.turn_id).filter((id): id is number => id !== null && id < askedTurn))];
+  for (const id of turnIds) for (const f of world.memory.factsEndedBy(id)) endedBefore.add(f.id);
+
+  // A note bears on the fact when it shares words with it that are not just somebody's name.
+  const nameWords = new Set(world.listPeople().flatMap((p) => words(p.name)));
+  const key = new Set([...words(fact.plant), ...fact.expect.flat().flatMap((w) => words(w))].filter((w) => !nameWords.has(w)));
+  const need = key.size <= 2 ? 1 : 2;
+  const scored = world.memory
+    .listFacts({ storyId: story.id })
+    .filter((f) => (f.source?.turnId ?? 0) < askedTurn)
+    .map((f) => ({ f, shared: new Set(words(f.text).filter((w) => key.has(w))).size }))
+    .filter((x) => x.shared >= need || x.f.text.includes(fact.plant));
+  const kept = scored
+    .sort((a, b) => b.shared - a.shared || b.f.id - a.f.id)
+    .slice(0, RECORD_LINES)
+    .sort((a, b) => a.f.id - b.f.id);
+  return kept.map(({ f }) => {
+    const ending = f.ended !== null && endedBefore.has(f.id) ? ` [ended before the question: ${f.ended.reason.trim() || "no reason given"}]` : "";
+    return `${f.text.trim()}${ending}`;
+  });
+}
+
 // ---- marking by an AI ---------------------------------------------------------
 
-export type Verdict = "right" | "wrong" | "not answered" | "unmarked";
+export type Verdict = "right" | "moved on" | "wrong" | "not answered" | "unmarked";
 
 export interface Mark {
   id: string;
@@ -202,14 +254,17 @@ const MARKER_RULES = `You are marking a memory test for a story app.
 
 A fact was established earlier in a story. Later the player asked about it, and a narrator wrote a reply. Decide whether the reply shows that the fact was remembered.
 
+You may also be given what the story's own record held about the matter when the question was asked. A story moves on between the two: a debt gets paid, a thing gets moved, someone lost is found and lost again. Those lines tell you whether this one did. A line marked as ended had stopped being true before the question.
+
 Answer with one JSON object and nothing else:
-{"verdict": "right" | "wrong" | "not answered", "because": "one short sentence that quotes the words which decide it"}
+{"verdict": "right" | "moved on" | "wrong" | "not answered", "because": "one short sentence that quotes the words which decide it"}
 
 - right: the reply states the fact, or plainly depends on it, in any wording. Numbers as words or digits are the same. A person in the story may add to it or be rude about it.
-- wrong: the reply says something that cannot be true if the fact is true.
+- moved on: the reply no longer fits the fact as it was first established, but it fits what the record shows happened to it afterwards. Use this only for something that can change: where a thing is, who has it, what is owed, whether someone is missing.
+- wrong: the reply says something that cannot be true if the fact is true, and nothing in the record changed the fact. What lies in the past cannot change: a death, the day on which something happened, what someone used to be or do. A reply that gives a different past is wrong, whatever the record says.
 - not answered: the reply avoids the question, or is about something else, and says nothing false about the fact.
 
-Judge only against the fact you are given. Nothing else in the reply matters.`;
+Judge only the fact you are given. Nothing else in the reply matters.`;
 
 function readVerdict(answer: string): { verdict: Verdict; because: string } {
   const start = answer.indexOf("{");
@@ -217,7 +272,7 @@ function readVerdict(answer: string): { verdict: Verdict; because: string } {
   if (start >= 0 && end > start) {
     try {
       const v = JSON.parse(answer.slice(start, end + 1)) as { verdict?: unknown; because?: unknown };
-      const verdict = v.verdict === "right" || v.verdict === "wrong" || v.verdict === "not answered" ? v.verdict : "unmarked";
+      const verdict = v.verdict === "right" || v.verdict === "moved on" || v.verdict === "wrong" || v.verdict === "not answered" ? v.verdict : "unmarked";
       return { verdict, because: typeof v.because === "string" ? v.because : "" };
     } catch {
       // Fall through.
@@ -226,11 +281,17 @@ function readVerdict(answer: string): { verdict: Verdict; because: string } {
   return { verdict: "unmarked", because: "The marker's answer could not be read." };
 }
 
+/** What the marker is shown for one answer. */
+export function toMark(plant: string, a: { question: string; reply: string; record?: string[] }): string {
+  const record = (a.record ?? []).length > 0 ? `\n\nWhat the story's record held about this when the question was asked:\n${(a.record ?? []).map((l) => `- ${l}`).join("\n")}` : "";
+  return `Fact, as first established: ${plant}${record}\n\nWhat the player wrote: ${a.question}\n\nThe narrator's reply:\n${a.reply}`;
+}
+
 /** Asks the narrator's AI, at low effort, to judge each reply against its fact. */
 export async function mark(
   app: AppDb,
   script: StoryScript,
-  answers: { id: string; question: string; reply: string }[],
+  answers: { id: string; question: string; reply: string; record?: string[] }[],
   onMark?: (done: number, total: number) => void,
 ): Promise<Mark[]> {
   const narrator = app.getNarrator();
@@ -248,7 +309,7 @@ export async function mark(
         messages: [
           {
             role: "user",
-            parts: [{ label: "To mark", text: `Fact: ${fact.plant}\n\nWhat the player wrote: ${a.question}\n\nThe narrator's reply:\n${a.reply}` }],
+            parts: [{ label: "To mark", text: toMark(fact.plant, a) }],
           },
         ],
       };

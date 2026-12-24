@@ -9,6 +9,7 @@
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { playScript, type ScriptReport, type StoryScript } from "../../src/server/tools/scripted.ts";
+import { recordAbout, toMark } from "../../src/server/tools/replay.ts";
 import { makeTestApp, type TestApp } from "../helpers/app.ts";
 
 const script = JSON.parse(readFileSync(new URL("../fixtures/memory-story.json", import.meta.url), "utf8")) as StoryScript;
@@ -57,5 +58,31 @@ describe("a long story with 50 planted facts", () => {
 
   it("takes a reply's notes back on undo, and gives back what they had ended", () => {
     expect(report.undo).toEqual({ notesGone: true, endingBack: true, restored: true });
+  });
+
+  // A real narrator moves the story on between a fact and the question about
+  // it. Whoever marks the answer has to be shown that, or a right answer is
+  // called wrong.
+  it("can show the marker what the record held about a fact when it was asked about", () => {
+    const world = t.worlds.get(report.worldId)!;
+    const van = recordAbout(world, script, "f51");
+    // The first place the van was parked, and that it had ended before the question.
+    const old = van.find((l) => l.startsWith("My van is parked on Mill Lane."));
+    expect(old, van.join("\n")).toBeDefined();
+    expect(old).toContain("[ended before the question:");
+    // And where it is now, which had not ended.
+    expect(van).toContain("My van is parked behind the chapel.");
+    expect(van.length).toBeLessThanOrEqual(12);
+
+    // A fact nothing happened to: its own note, and nothing marked as ended.
+    const rent = recordAbout(world, script, "f03");
+    expect(rent.some((l) => l.includes("28th"))).toBe(true);
+    expect(rent.some((l) => l.includes("[ended"))).toBe(false);
+
+    const shown = toMark(script.facts.f51!.plant, { question: script.facts.f51!.ask!, reply: "Behind the chapel.", record: van });
+    expect(shown).toContain("Fact, as first established: My van is parked behind the chapel.");
+    expect(shown).toContain("What the story's record held about this when the question was asked:\n- ");
+    // With nothing on record the marker is shown no empty heading.
+    expect(toMark("A fact.", { question: "A question?", reply: "A reply." })).not.toContain("record");
   });
 });

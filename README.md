@@ -14,7 +14,7 @@ Version 1 is built in six steps. Each one is finished and tested before the next
 | Step | What it adds | State |
 | --- | --- | --- |
 | 1 | The play screen: a narrator you can talk to, with scenes, cast, dice, other versions of a reply, editing and undo | Built. Starts on Windows and reaches a real AI |
-| 2 | Memory you can read and fix | Built. Played once with a real AI: 48 of 50 planted facts came back right, none wrong |
+| 2 | Memory you can read and fix | Built. Played twice with a real AI. The second run did not pass its own test: 46 of 50 answers were marked right, one date was marked wrong, and one fact was truly forgotten. The fix for that is in and has not been played yet |
 | 3 | Conditions, phases, rules for liars, rumours, Insight, and one slow-burn Knife | Being built. Conditions and phases work, with a scripted stand-in only. Not yet played with a real AI |
 | 4 | Evil and Chaos | Not started |
 | 5 | World rings, approval of big changes, and a simulated second story | Not started |
@@ -70,6 +70,8 @@ side panel, under "Remembered".
 
 Before each reply, the notes that bear on the moment are handed to the
 narrator: the ones about the people present, the place, and what was just said.
+A question seldom uses the words of its answer, so each note also carries a few
+words it is "also found by", which the note-taker writes and you can change.
 When a scene ends, a short account of it is written, and older scenes are sent
 to the narrator as their accounts instead of word for word.
 
@@ -83,7 +85,8 @@ and choose how many scenes are sent word for word.
 
 **The long memory test.** `memory-test.bat` (or `npm run memory-test`) plays a
 scripted story of 89 turns with the AI you have set up. It plants 50 facts,
-asks about each one later, has the AI mark the answers, and prints the score. It makes about
+asks about each one later, has the AI mark the answers against the fact and
+against what the story's own notes say happened to it since, and prints the score. It makes about
 240 requests and takes twenty minutes or more. `npm run memory-test -- --stand-in`
 is a free dry run with no AI, and `npm run memory-test -- --replay` goes back
 over the last real run, also free, to see what today's code would remember.

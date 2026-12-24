@@ -2,7 +2,13 @@
 //
 // No AI is involved. A fact earns its place by being pinned, by sharing words
 // with what was just said (uncommon words count for more), or by being about
-// someone who is present or the place the scene is in. What was just said
+// someone who is present or the place the scene is in. A fact's words are its
+// own, the names it is about, and the words it is "found by": what someone
+// might say when asking about it. Those were written by the note-taker when it
+// took the note, because a question rarely uses the words of its answer. (In
+// the second test with a real AI, "what work did he do before he retired"
+// shared nothing but a name with "was a signalman on the railway", and the
+// note came 62nd.) What was just said
 // counts for most: a story about the same few people soon has more facts about
 // them than fit, and the ones that bear on this moment must not be crowded out.
 // What came just before it counts for a little, and only up to a limit. A real
@@ -17,7 +23,7 @@ import type { Fact } from "../../shared/types.ts";
 import { words } from "./words.ts";
 
 /** How many notes the narrator is handed for one reply. */
-export const MEMORY_LINES = 32;
+export const MEMORY_LINES = 40;
 /** How many lines of the record the note-taker is shown beside a passage. */
 export const ON_RECORD_LIMIT = 40;
 /** How many of those are chosen by the player's own words alone. */
@@ -78,7 +84,7 @@ export function recall(input: RecallInput): Recalled[] {
   if (candidates.length === 0) return [];
 
   const factWords = new Map<number, Set<string>>();
-  for (const f of candidates) factWords.set(f.id, new Set(words(`${f.text} ${f.about.join(" ")}`)));
+  for (const f of candidates) factWords.set(f.id, new Set(words(`${f.text} ${f.about.join(" ")} ${f.foundBy.join(" ")}`)));
   const weight = rarity(factWords);
   const recent = new Set(words(input.recentText));
   const before = new Set(words(input.contextText ?? ""));

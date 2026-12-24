@@ -12,10 +12,11 @@
 //
 // It can also stand in for the note-taker. It has no understanding, so it
 // follows a script anyone can predict: every sentence the player wrote becomes
-// one note, quoted word for word. "NAME is now hurt: WHAT." puts NAME under a
-// condition, "NAME is no longer hurt." ends it, and "NAME reaches a turning
-// point." moves NAME on to their next phase. It reads for the keeper by the
-// same script. Two more names try the note-taker's failures:
+// one note, quoted word for word. "[asked as: job, work]" after a sentence
+// gives its note the words it is also found by. "NAME is now hurt: WHAT." puts
+// NAME under a condition, "NAME is no longer hurt." ends it, and "NAME reaches
+// a turning point." moves NAME on to their next phase. It reads for the keeper
+// by the same script. Two more names try the note-taker's failures:
 //   stand-in-bad-notes         quotes words that are not in the message
 //   stand-in-unreadable-notes  answers in a form the app cannot read
 
@@ -181,6 +182,13 @@ export function standinNotes(req: AiRequest): string {
         learned.push({ number, who: [found[1]], quote });
         continue;
       }
+    }
+    // "[asked as: job, work]" gives the note before it the words it is also found by.
+    const askedAs = /^\[asked as: (.+)\][.!]?$/i.exec(sentence);
+    if (askedAs) {
+      const last = notes.at(-1) as { asked_as?: string[] } | undefined;
+      if (last) last.asked_as = (askedAs[1] ?? "").split(",").map((w) => w.trim());
+      continue;
     }
     notes.push({
       text: sentence,
