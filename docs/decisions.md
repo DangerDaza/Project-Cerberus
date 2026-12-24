@@ -270,6 +270,11 @@ more things:
   tense with no day in it, and that such a line ends when the passage shows
   the change.
 
+The examples in the note-taker's rules had been taken from the starter world,
+and two of them were facts that the long test plants. They are now about
+people who are in no world and no test, so the test cannot pass by having
+been told the answer.
+
 **C37. The marker is shown what the record held.** 2026-12-24.
 A real narrator moves the story on between a fact and the question about it.
 A marker that sees only the planted fact calls a right answer wrong, and a
