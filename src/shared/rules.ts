@@ -302,3 +302,106 @@ export interface CoverInput extends CoverCard {
 
 export const MAX_COVERS = 3;
 export const MAX_CLUES = 6;
+
+// ---- what is going round ------------------------------------------------------
+
+/** How a telling changed when it was passed on. The app picks which; an AI only words it. */
+export type BendKind = "bigger" | "blame" | "detail";
+
+/**
+ * Something people are saying. What is really so is kept beside it and is
+ * never sent to the narrator, who is told only what one person has heard.
+ */
+export interface RumourCard {
+  /** What it is about, in words that take no side: "what happened to the hives on the green". */
+  about: string;
+  /** How it is first told, as someone would say it. */
+  text: string;
+  /** What is really so. Empty when the first telling is simply true. */
+  truth: string;
+  /** Who started it. Null when nobody knows. */
+  sourceId: number | null;
+  /** The one who started it knows it is not so. */
+  sourceKnows: boolean;
+}
+
+/** A rumour as the editor sends it. */
+export interface RumourInput extends RumourCard {
+  /** Who has heard it as it is first told, besides the one who started it. */
+  holderIds: number[];
+}
+
+/** One way a rumour is told. The first telling grew out of nothing. */
+export interface RumourVersion {
+  id: number;
+  text: string;
+  /** The telling it grew out of. */
+  fromVersionId: number | null;
+  /** How it changed from that one. */
+  bend: BendKind | null;
+  /**
+   * How it stands against what is really so. "bent": it began true and has
+   * changed on the way. A telling never gets truer by being passed on.
+   */
+  standing: "true" | "bent" | "false";
+  /**
+   * Who has heard it this way, and who each of them had it from. `passed` is
+   * set when it reached them in a story, when a scene ended, and not by the
+   * author's hand.
+   */
+  holders: { personId: number; fromId: number | null; passed: boolean }[];
+}
+
+/** The story showed the player's character being told it. */
+export interface RumourHeard {
+  storyId: number;
+  versionId: number;
+  fromId: number | null;
+  /** The words of the story that showed it. */
+  quote: string;
+  /** Story time. */
+  at: string;
+}
+
+export interface Rumour extends RumourCard {
+  id: number;
+  /** Every way it is told so far, the first telling first. */
+  versions: RumourVersion[];
+  heard: RumourHeard[];
+}
+
+export const MAX_RUMOURS = 12;
+
+// ---- Insight ------------------------------------------------------------------
+
+/**
+ * What a roll of Insight read in the one who said something. It reads the
+ * person, never the thing said: someone passing on a false rumour in good
+ * faith reads as sincere.
+ *   sincere  they believe what they said
+ *   hiding   they are keeping something back about it
+ *   unclear  the roll failed, and nothing could be told either way
+ */
+export type InsightRead = "sincere" | "hiding" | "unclear";
+
+/** Something the player's character was told, as "What you have heard" lists it. */
+export interface HeardLine {
+  /** The note in memory that holds it. */
+  factId: number;
+  text: string;
+  /** Who said it. */
+  saidById: number;
+  /** Story time it was said, or words. May be empty. */
+  since: string;
+  /** The scene it was said in, counted from 1. */
+  sceneSeq: number;
+  /** The words of the story that showed it. */
+  quote: string;
+  /** The one read made of whoever said it, if any. */
+  read: InsightRead | null;
+  /**
+   * Whether a read can be made now. A person is read as they speak: only in
+   * the scene it was said in, while they are still there, and once.
+   */
+  canRead: boolean;
+}

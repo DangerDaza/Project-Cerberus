@@ -20,7 +20,7 @@ import type {
   WorldInput,
   WorldSummary,
 } from "../shared/types.ts";
-import type { Arc, Condition, ConditionInput, Cover, CoverInput, LiarSkill, PhaseCard } from "../shared/rules.ts";
+import type { Arc, Condition, ConditionInput, Cover, CoverInput, HeardLine, InsightRead, LiarSkill, PhaseCard, Rumour, RumourInput } from "../shared/rules.ts";
 
 /** A request that failed, with a sentence a person can read. */
 export class ApiError extends Error {
@@ -166,6 +166,16 @@ export const api = {
   truthOut: (worldId: string, storyId: number, coverId: number, reason: string) =>
     call<{ covers: Cover[] }>("POST", `${storyPath(worldId, storyId)}/covers/${coverId}/out`, { reason }),
   truthBackIn: (worldId: string, coverId: number) => call<{ covers: Cover[] }>("DELETE", `${worldPath(worldId)}/covers/${coverId}/out`),
+
+  rumours: (worldId: string) => call<{ rumours: Rumour[] }>("GET", `${worldPath(worldId)}/rumours`),
+  addRumour: (worldId: string, input: RumourInput) => call<{ rumours: Rumour[] }>("POST", `${worldPath(worldId)}/rumours`, input),
+  changeRumour: (worldId: string, rumourId: number, input: RumourInput) =>
+    call<{ rumours: Rumour[] }>("PUT", `${worldPath(worldId)}/rumours/${rumourId}`, input),
+  removeRumour: (worldId: string, rumourId: number) => call<{ rumours: Rumour[] }>("DELETE", `${worldPath(worldId)}/rumours/${rumourId}`),
+
+  heard: (worldId: string, storyId: number) => call<{ heard: HeardLine[] }>("GET", `${storyPath(worldId, storyId)}/heard`),
+  insight: (worldId: string, storyId: number, factId: number) =>
+    call<{ read: InsightRead; heard: HeardLine[] }>("POST", `${storyPath(worldId, storyId)}/heard/${factId}/insight`, {}),
 };
 
 export function messageOf(err: unknown): string {

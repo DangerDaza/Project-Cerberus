@@ -6,6 +6,7 @@
 // it can stop the story: if the note-taker fails, the reply is already saved and
 // the failure is shown beside the notes with a way to try again.
 
+import { randomInt } from "node:crypto";
 import type { CastEventData, SceneEventData } from "../../shared/events.ts";
 import { formatStoryTime } from "../../shared/time.ts";
 import type { Effort, Failure, NotesStatus, Usage } from "../../shared/types.ts";
@@ -29,6 +30,7 @@ import { endCondition, giveCondition, listConditions } from "../rules/conditions
 import { buildKeeperPrompt, keeperHasWork, readKeeper, type KeeperInput } from "../rules/keeper.ts";
 import { listArcs, movePhase, triggersOf } from "../rules/phases.ts";
 import { coverOut, coversToCheck, listCovers, offeredCovers, recordDoubt, recordFound, recordTelling, strainFrom } from "../rules/covers.ts";
+import { anyRumours, buildBendPrompt, offeredRumours, passOn, recordHeard } from "../rules/rumours.ts";
 import { buildHandPrompt, dueStep, knifeArcIds, listKnives, moveMasks, readHand, takeStep, type HandInput, type KnifeState, type KnifeStep } from "../rules/knife.ts";
 
 interface Job {
@@ -67,6 +69,8 @@ export class Notes {
   private readonly notify: (world: WorldDb, storyId: number) => void;
   private readonly queues = new Map<string, Promise<void>>();
   private readonly aborts = new Set<AbortController>();
+  /** The dice that decide how talk moves between people: a whole number from 0 up to, not including, n. Tests put loaded ones in. */
+  dice: (n: number) => number = (n) => randomInt(0, n);
 
   constructor(app: AppDb, notify: (world: WorldDb, storyId: number) => void) {
     this.app = app;
@@ -230,6 +234,8 @@ export class Notes {
         nameOf: (id) => input.people.find((p) => p.id === id)?.name ?? "",
         offered: offeredCovers(world.rules.all, turn.id),
       }),
+      // The talk the narrator was handed for this reply, from those who are here.
+      rumours: offeredRumours(world.rules.all, turn.id).filter((r) => input.presentIds.includes(r.personId)),
     };
   }
 
@@ -478,6 +484,20 @@ export class Notes {
           // What was found, or came out, may be enough to move a mask.
           moveMasks(world, { runId, sceneId: turn.scene_id, at: clock, ignoreRuns });
         }
+        for (const h of judged.heard) {
+          const wrote = recordHeard(world.rules.all, {
+            versionId: h.versionId,
+            fromId: h.personId,
+            storyId: turn.story_id,
+            playerId: input.playerId,
+            quote: h.quote,
+            at: clock,
+            messageId: h.messageId,
+            runId,
+            ignoreRuns,
+          });
+          if (wrote?.visible) seen = true;
+        }
       });
     } catch {
       console.error("A background reading of a reply did not finish.");
@@ -493,6 +513,8 @@ export class Notes {
     this.writeAccount(world, storyId, sceneId);
     // Whether or not notes are taken. A world with no Knife is not touched.
     if (listKnives(world.rules.all).length > 0) this.enqueue(world, storyId, () => this.runKnives(world, storyId, sceneId));
+    // The same for talk: a world where nothing is going round is not touched.
+    if (anyRumours(world.rules.all)) this.enqueue(world, storyId, () => this.runRumours(world, storyId, sceneId));
   }
 
   /** Write the account of a finished scene, in the background. */
@@ -569,6 +591,37 @@ export class Notes {
         if (world.getScene(sceneId)?.status !== "ended" || !world.listScenes(storyId).some((sc) => sc.id === begun.id)) return;
         takeStep(world, k, due.index, written, { storyId, endedSeq: ended.seq, sceneId: begun.id, from });
       }
+    } catch {
+      console.error("A background step did not finish.");
+    }
+  }
+
+  /**
+   * Talk moves on now that this scene has ended: each rumour passes from one
+   * person to another, and may bend. Dice decide who and how; an AI only
+   * words a bent telling. Silent in every way, like a Knife's step.
+   */
+  private async runRumours(world: WorldDb, storyId: number, sceneId: number): Promise<void> {
+    try {
+      const ended = world.getScene(sceneId);
+      if (!ended || ended.status !== "ended") return;
+      const begun = world.listScenes(storyId).find((s) => s.seq === ended.seq + 1);
+      if (!begun) return;
+      await passOn(world, {
+        storyId,
+        sceneId: begun.id,
+        roll: (n) => this.dice(n),
+        reword: async (ask) => {
+          const job = this.handJob();
+          if (!job) return null;
+          const answer = await this.ask(job, buildBendPrompt(ask), 600);
+          const costUsd = estimateCostUsd(answer.model, answer.usage);
+          if (costUsd) this.app.addCost(costUsd);
+          return answer.text;
+        },
+        // The scene may have been taken back while a telling was being worded.
+        stillStands: () => world.getScene(sceneId)?.status === "ended" && world.listScenes(storyId).some((sc) => sc.id === begun.id),
+      });
     } catch {
       console.error("A background step did not finish.");
     }

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { api } from "../api.ts";
 import { Brand, go, href, PageError, useApp } from "../App.tsx";
 import { cx } from "../lib.ts";
-import { Button, IconButton, Loading, Notice } from "../ui.tsx";
+import { Button, Icon, IconButton, Loading, Notice } from "../ui.tsx";
 import { Composer, type Draft } from "./Composer.tsx";
 import { ReplyPanel } from "./ReplyPanel.tsx";
 import { ScenePanel, type SceneActions } from "./ScenePanel.tsx";
@@ -194,6 +194,9 @@ export function Play({ worldId, storyId }: { worldId: string; storyId: number })
           </span>
           <strong>{state.story.title}</strong>
         </nav>
+        <a className="icon-btn" href={href.heard(state.world.id, state.story.id)} aria-label="What you have heard" title="What you have heard">
+          <Icon name="quote" />
+        </a>
         <IconButton
           icon="info"
           label="Facts about the reply"

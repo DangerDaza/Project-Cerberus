@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import type { AppState } from "../shared/types.ts";
 import { api, messageOf } from "./api.ts";
 import { Play } from "./play/Play.tsx";
+import { Heard } from "./screens/Heard.tsx";
 import { Memory } from "./screens/Memory.tsx";
 import { Settings } from "./screens/Settings.tsx";
 import { World } from "./screens/World.tsx";
@@ -18,6 +19,7 @@ export type Route =
   | { screen: "world"; worldId: string }
   | { screen: "memory"; worldId: string }
   | { screen: "play"; worldId: string; storyId: number }
+  | { screen: "heard"; worldId: string; storyId: number }
   | { screen: "settings" };
 
 function parseRoute(hash: string): Route {
@@ -26,7 +28,7 @@ function parseRoute(hash: string): Route {
   if (parts[0] === "world" && parts[1]) {
     const storyId = Number(parts[3]);
     if (parts[2] === "story" && Number.isInteger(storyId) && storyId > 0) {
-      return { screen: "play", worldId: parts[1], storyId };
+      return { screen: parts[4] === "heard" ? "heard" : "play", worldId: parts[1], storyId };
     }
     if (parts[2] === "memory") return { screen: "memory", worldId: parts[1] };
     return { screen: "world", worldId: parts[1] };
@@ -38,6 +40,7 @@ export const href = {
   worlds: (): string => "#/",
   world: (worldId: string): string => `#/world/${encodeURIComponent(worldId)}`,
   story: (worldId: string, storyId: number): string => `#/world/${encodeURIComponent(worldId)}/story/${storyId}`,
+  heard: (worldId: string, storyId: number): string => `#/world/${encodeURIComponent(worldId)}/story/${storyId}/heard`,
   memory: (worldId: string): string => `#/world/${encodeURIComponent(worldId)}/memory`,
   settings: (): string => "#/settings",
 };
@@ -163,6 +166,7 @@ export function App() {
       {route.screen === "play" && (
         <Play key={`${route.worldId}:${route.storyId}`} worldId={route.worldId} storyId={route.storyId} />
       )}
+      {route.screen === "heard" && <Heard key={`${route.worldId}:${route.storyId}`} worldId={route.worldId} storyId={route.storyId} />}
       {route.screen === "settings" && <Settings />}
     </AppContext.Provider>
   );

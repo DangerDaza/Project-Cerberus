@@ -59,6 +59,10 @@ export interface PromptInput {
   says?: { text: string; shown: string };
   /** What can be found in this place, and what cannot be settled in it. */
   here?: { text: string; shown: string };
+  /** Talk that someone present has heard and the player's character has not. Never whether it is so. */
+  heard?: { text: string; shown: string };
+  /** What the player's character has judged about someone present, from a roll the app made. */
+  insight?: { text: string; shown: string };
   /** What the people present must and cannot do for now, already decided by the app. */
   conditions?: { text: string; shown: string };
 }
@@ -79,7 +83,7 @@ export interface MemoryLine {
 }
 
 /** Parts that are written for one reply and never saved into the story. */
-export const FOR_THIS_REPLY = ["Continue", "From memory", "Right now", "What they say", "What is here", "Conditions", "For this reply only"];
+export const FOR_THIS_REPLY = ["Continue", "From memory", "Right now", "What they say", "What is here", "What is going round", "Insight", "Conditions", "For this reply only"];
 
 const LENGTHS: Record<ReplyLength, string> = {
   short: "Keep this reply short: one or two brief paragraphs, under about 90 words.",
@@ -330,6 +334,18 @@ export function buildPrompt(input: PromptInput): Prompt {
   if (here?.text) {
     const part: PromptPart = { label: "What is here", text: here.text };
     if (here.shown !== here.text) part.shown = here.shown;
+    push("user", part);
+  }
+  const heard = input.heard;
+  if (heard?.text) {
+    const part: PromptPart = { label: "What is going round", text: heard.text };
+    if (heard.shown !== heard.text) part.shown = heard.shown;
+    push("user", part);
+  }
+  const insight = input.insight;
+  if (insight?.text) {
+    const part: PromptPart = { label: "Insight", text: insight.text };
+    if (insight.shown !== insight.text) part.shown = insight.shown;
     push("user", part);
   }
   const conditions = input.conditions;

@@ -22,15 +22,19 @@
 // "The truth about NAME is out." (ending in "(about WORDS)" when NAME hides
 // more than one thing). "WHO finds the WORDS." reports the thing to find whose
 // description has WORDS in it, and "Something does not fit NAME's answer:
-// DETAIL." reports a doubt nobody planned. Asked to write a Knife's step, it
-// builds one out of the newest line on record, and writes nothing when the
-// record is empty. Two more names try the note-taker's failures:
+// DETAIL." reports a doubt nobody planned. "NAME passes on what they heard."
+// reports that NAME told the talk they were handed for that reply. Asked to
+// write a Knife's step, it builds one out of the newest line on record, and
+// writes nothing when the record is empty. Asked to word a bent telling, it
+// tacks a fixed ending onto the old one. Two more names try the note-taker's
+// failures:
 //   stand-in-bad-notes         quotes words that are not in the message
 //   stand-in-unreadable-notes  answers in a form the app cannot read
 
 import { ACCOUNT_RULES_LABEL, NOTE_RULES_LABEL } from "../memory/notetaker.ts";
 import { KEEPER_RULES_LABEL } from "../rules/keeper.ts";
 import { HAND_RULES_LABEL } from "../rules/knife.ts";
+import { GRAPEVINE_RULES_LABEL } from "../rules/rumours.ts";
 import { flatten } from "../memory/words.ts";
 import { failures } from "./failures.ts";
 import { AiError, type AiEvent, type AiRequest, type AiResult, type Connector } from "./types.ts";
@@ -156,6 +160,7 @@ export function standinNotes(req: AiRequest): string {
     matter: m[3] ?? "",
   }));
   const finds = [...section("Matters").matchAll(/^\s+\((\d+)\) At (.+?): (.+)$/gm)].map((m) => ({ number: Number(m[1]), what: m[3] ?? "" }));
+  const talk = [...section("Talk").matchAll(/^\((\d+)\) (.+?) has heard: /gm)].map((m) => ({ number: Number(m[1]), person: m[2] ?? "" }));
   /** The matter a sentence is about: the one it names in brackets, or that person's first. */
   const matterOf = (who: string, about: string | undefined): { number: number } | undefined => {
     const mine = matters.filter((m) => mentions(who, m.person));
@@ -171,6 +176,7 @@ export function standinNotes(req: AiRequest): string {
   const said: unknown[] = [];
   const foundThings: unknown[] = [];
   const doubts: unknown[] = [];
+  const heard: unknown[] = [];
   const bad = req.model === "stand-in-bad-notes";
   for (const sentence of playerLines(text).flatMap(sentencesOf)) {
     const quote = bad ? "words that were never said in this story" : sentence;
@@ -219,6 +225,13 @@ export function standinNotes(req: AiRequest): string {
       doubts.push({ number: doubted.number, quote, detail: unfit[2] ?? "" });
       continue;
     }
+    // "NAME passes on what they heard." tells the talk NAME was handed for this reply.
+    const passed = /^(.+?) passes on what (?:he|she|they) heard[.!]?$/i.exec(sentence);
+    const told = passed && talk.find((t) => mentions(passed[1] ?? "", t.person));
+    if (told) {
+      heard.push({ number: told.number, quote });
+      continue;
+    }
     const struck = /^(.+?) is now (hurt|exhausted)(?:: (.+?))?[.!]?$/i.exec(sentence);
     const who = struck && people.find((name) => mentions(struck[1] ?? "", name));
     if (struck && who) {
@@ -258,7 +271,7 @@ export function standinNotes(req: AiRequest): string {
     });
   }
   // Wrapped the way a chatty model might, to keep the reader honest.
-  return `Here are the notes.\n\n\`\`\`json\n${JSON.stringify({ notes, ended, learned, over: conditionsOver, body: bodies, moved, said, found: foundThings, doubt: doubts }, null, 1)}\n\`\`\``;
+  return `Here are the notes.\n\n\`\`\`json\n${JSON.stringify({ notes, ended, learned, over: conditionsOver, body: bodies, moved, said, found: foundThings, doubt: doubts, heard }, null, 1)}\n\`\`\``;
 }
 
 /**
@@ -283,6 +296,15 @@ export function standinHand(req: AiRequest): string {
     matter: proof ? "" : `what came of this: ${about}`,
     answer: proof ? "" : "The stand-in has them say they know nothing about it.",
   });
+}
+
+/** The scripted grapevine. It has no ear for talk: it tacks one fixed ending onto the telling it was given. */
+export function standinBend(req: AiRequest): string {
+  const text = req.prompt.messages[0]?.parts.map((p) => p.text).join("\n") ?? "";
+  const telling = (/^How the teller has it: (.+)$/m.exec(text)?.[1] ?? "").replace(/[.!?]+$/, "");
+  const how = /^How it changes: (\w+)(?:\. The name: (.+))?$/m.exec(text);
+  const ending = how?.[1] === "blame" ? `and ${how[2] ?? "someone"} was behind it` : how?.[1] === "detail" ? "though it was a day later than first said" : "and it was worse than first said";
+  return `${telling}, ${ending}.`;
 }
 
 /** The scripted account of a scene: what the player wrote in it, and nothing else. */
@@ -352,10 +374,12 @@ export class StandinConnector implements Connector {
 
       // Standing in for the note-taker, not the narrator.
       const job = req.prompt.system[0]?.label;
-      if (job === NOTE_RULES_LABEL || job === ACCOUNT_RULES_LABEL || job === KEEPER_RULES_LABEL || job === HAND_RULES_LABEL) {
+      if (job === NOTE_RULES_LABEL || job === ACCOUNT_RULES_LABEL || job === KEEPER_RULES_LABEL || job === HAND_RULES_LABEL || job === GRAPEVINE_RULES_LABEL) {
         const answer =
           job === ACCOUNT_RULES_LABEL
             ? standinAccount(req)
+            : job === GRAPEVINE_RULES_LABEL
+              ? standinBend(req)
             : job === HAND_RULES_LABEL
               ? standinHand(req)
               : req.model === "stand-in-unreadable-notes"

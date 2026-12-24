@@ -5,10 +5,11 @@ import type { Person, Place, WorldDetail } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
 import { Crumb, go, href, PageError, TopBar, useApp } from "../App.tsx";
 import { PersonForm } from "../forms.tsx";
+import { Rumours } from "./Rumours.tsx";
 import { ago, isPickerTime } from "../lib.ts";
 import { Button, Field, Icon, Loading, Modal, Notice, Portrait } from "../ui.tsx";
 
-type Tab = "stories" | "people" | "places" | "about";
+type Tab = "stories" | "people" | "places" | "talk" | "about";
 
 export function World({ worldId }: { worldId: string }) {
   const [world, setWorld] = useState<WorldDetail | null>(null);
@@ -49,6 +50,7 @@ export function World({ worldId }: { worldId: string }) {
     ["stories", "Stories", world.stories.length],
     ["people", "People", world.people.length],
     ["places", "Places", world.places.length],
+    ["talk", "What people are saying", null],
     ["about", "About this world", null],
   ];
 
@@ -87,6 +89,7 @@ export function World({ worldId }: { worldId: string }) {
         {tab === "stories" && <Stories world={world} />}
         {tab === "people" && <People world={world} onChange={() => void load()} />}
         {tab === "places" && <Places world={world} onChange={setWorld} />}
+        {tab === "talk" && <Rumours world={world} />}
         {tab === "about" && <About world={world} onChange={setWorld} />}
       </main>
     </>

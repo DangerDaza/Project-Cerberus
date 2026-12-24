@@ -35,10 +35,11 @@ import { parseJson, type WorldDb } from "./db/worlddb.ts";
 import { BackupError, type Worlds } from "./db/worlds.ts";
 import { cleanFoundBy } from "./memory/words.ts";
 import { Play, UserError } from "./play.ts";
-import type { ConditionInput, ConditionRank, ClueInput, CoverInput, PhaseCard, Seen } from "../shared/rules.ts";
+import type { ConditionInput, ConditionRank, ClueInput, CoverInput, PhaseCard, RumourInput, Seen } from "../shared/rules.ts";
 import { endCondition, giveCondition, listConditions, removeCondition } from "./rules/conditions.ts";
 import { listArcs, toArc } from "./rules/phases.ts";
 import { listCovers, toCover } from "./rules/covers.ts";
+import { listRumours, toRumour } from "./rules/rumours.ts";
 
 export interface AppDeps {
   app: AppDb;
@@ -709,6 +710,42 @@ export function createApp(deps: AppDeps): Hono {
     return c.json(coversOf(w));
   });
 
+  // what is going round
+  //
+  // The open door again. A rumour the app made is not listed and not touched
+  // here: all anyone sees of it is what someone says out loud in the story.
+
+  const rumoursOf = (w: WorldDb) => ({ rumours: listRumours(w.rules.open).map(toRumour) });
+
+  const rumourInput = (b: Body): RumourInput => ({
+    about: str(b, "about", 300),
+    text: str(b, "text", 600),
+    truth: str(b, "truth", 800),
+    sourceId: typeof b.sourceId === "number" && Number.isInteger(b.sourceId) ? b.sourceId : null,
+    sourceKnows: b.sourceKnows === true,
+    holderIds: Array.isArray(b.holderIds) ? b.holderIds.filter((x): x is number => typeof x === "number" && Number.isInteger(x)).slice(0, 50) : [],
+  });
+
+  hono.get("/api/worlds/:world/rumours", (c) => c.json(rumoursOf(world(c))));
+
+  hono.post("/api/worlds/:world/rumours", async (c) => {
+    const w = world(c);
+    play.addRumour(w, rumourInput(await body(c)));
+    return c.json(rumoursOf(w));
+  });
+
+  hono.put("/api/worlds/:world/rumours/:id", async (c) => {
+    const w = world(c);
+    play.changeRumour(w, id(c, "id"), rumourInput(await body(c)));
+    return c.json(rumoursOf(w));
+  });
+
+  hono.delete("/api/worlds/:world/rumours/:id", (c) => {
+    const w = world(c);
+    play.removeRumour(w, id(c, "id"));
+    return c.json(rumoursOf(w));
+  });
+
   hono.post("/api/worlds/:world/stories", async (c) => {
     const w = world(c);
     const b = await body(c);
@@ -845,6 +882,15 @@ export function createApp(deps: AppDeps): Hono {
     const b = await body(c);
     play.rollDice(w, id(c, "story"), { label: str(b, "label", 200), sides: int(b, "sides", 20), bonus: int(b, "bonus", 0) });
     return c.json(play.getState(w, id(c, "story")));
+  });
+
+  // What the player's character has been told, and the one read they may make of whoever said it.
+  hono.get(`${base}/heard`, (c) => c.json({ heard: play.heard(world(c), id(c, "story")) }));
+
+  hono.post(`${base}/heard/:fact/insight`, (c) => {
+    const w = world(c);
+    const read = play.insight(w, id(c, "story"), id(c, "fact"));
+    return c.json({ read, heard: play.heard(w, id(c, "story")) });
   });
 
   hono.all("/api/*", (c) => c.json({ error: "That address doesn't exist." }, 404));

@@ -15,7 +15,7 @@ Version 1 is built in six steps. Each one is finished and tested before the next
 | --- | --- | --- |
 | 1 | The play screen: a narrator you can talk to, with scenes, cast, dice, other versions of a reply, editing and undo | Built. Starts on Windows and reaches a real AI |
 | 2 | Memory you can read and fix | Built. Played three times with a real AI. The third run passed its own test: 50 of 50 answers marked right, three of them right for a story that had moved on, no death or date contradicted |
-| 3 | Conditions, phases, rules for liars, rumours, Insight, and one slow-burn Knife | Being built. Conditions, phases, what a person hides, what can be found about it and the Knife work, and both of the step's tests run, with a scripted stand-in only. Not yet played with a real AI. Rumours and Insight are not built |
+| 3 | Conditions, phases, rules for liars, rumours, Insight, and one slow-burn Knife | Being built. Conditions, phases, what a person hides, what can be found about it, the Knife, rumours and Insight work, and both of the step's tests run, with a scripted stand-in only. Not yet played with a real AI |
 | 4 | Evil and Chaos | Not started |
 | 5 | World rings, approval of big changes, and a simulated second story | Not started |
 | 6 | Reaching it from outside the house, with a login | Not started |
@@ -108,6 +108,18 @@ This part is being built, and has only been played with a scripted stand-in.
 - **The Knife.** One person's sealed secret, run by the app: steps taken by the
   count of scenes, each written from something the story has on record. Nothing
   on any screen says that one exists.
+
+- **What people are saying.** On a world's page you write a rumour: how it is
+  told, what is really so, who started it and who has heard it. Each time a
+  scene ends it passes to one more person, and dice decide whether it grows,
+  gains someone to blame or changes a detail on the way. The page shows every
+  form it has taken and who has which. The narrator is told only what one
+  person has heard, never whether it is so.
+- **What you have heard.** The quote mark at the top of the play screen lists
+  everything someone told your character, under their name. You can read each
+  person once, as they say it: the app rolls a die you never see and tells you
+  whether they seem to believe it or are keeping something back. It reads the
+  person, not the thing said.
 
 **The two tests.** `npm run liar-test` plays a story in which one person is
 asked 20 plain questions and 10 about what they hide. `npm run knife-test`

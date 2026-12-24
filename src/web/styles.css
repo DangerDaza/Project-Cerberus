@@ -2364,3 +2364,28 @@ fieldset.field > legend {
 .side-link {
   white-space: nowrap;
 }
+
+/* What people are saying: each form a rumour has taken, under the rumour. */
+.rumour-versions {
+  list-style: none;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+
+.rumour-version {
+  display: grid;
+  gap: 0.3rem;
+  padding-left: 0.75rem;
+  border-left: 2px solid var(--line);
+}
+
+.rumour-version .fact-badges {
+  justify-content: flex-start;
+  max-width: none;
+}
+
+a.icon-btn {
+  text-decoration: none;
+}

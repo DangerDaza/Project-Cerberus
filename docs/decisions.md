@@ -612,6 +612,92 @@ path`. And something that comes by itself is let go after two replies
 (C44): if a narrator passes two of them over, too little is found for the
 mask to move, and the run shows it as found 1 of 3.
 
+**C46. A rumour is a record of who has heard which telling, and dice move
+it.** 2026-12-24. The owner wants false rumours and people who misremember,
+on one condition: it is tracked. So a rumour is not a mood handed to the
+narrator. It says what it is about, how it was first told, what is really
+so, who started it and whether they know better. Under it sits every form it
+has taken, and for each form who has heard it and from whom
+(`src/server/rules/rumours.ts`).
+
+*How it moves.* When a scene ends, each rumour passes from one person in the
+story who has heard it to one who has not. Dice pick both. Dice also decide
+whether it bends on the way (one time in two, at most twice along one chain
+of tellers) and in which of three ways: it grows, it gains someone to blame,
+or one detail turns into a near neighbour of itself. For blame, the dice
+pick the name too, and never someone the app keeps a sealed secret for:
+right or wrong, that would point the story at them. An AI is asked only to
+word the bent telling, in a request that holds the old telling and the one
+change and nothing else. Code refuses wording that is the same telling
+again, that shares fewer than two key words with the old one, or that lays
+blame without the name it was given; then the telling passes on as it was.
+A telling never gets truer by being passed on: one bent out of a true
+telling is marked as changed, never as true. The player's character is
+never handed a rumour by this. They hear it in the story or not at all.
+Undoing the scene change takes the passing back.
+
+*What the narrator is told.* For one reply, that one person present has
+heard one thing and from whom, or says it as their own if they started it.
+Never what is really so and never how the telling stands against it, with a
+rule that nothing in the scene settles it. Out of the blue, one person is
+handed a telling the player's character has not had in that form, for two
+replies, and then it rests. When the talk itself comes to a rumour, everyone
+present who has heard it is listed with their own telling, told before or
+not: asked about it, each answers as the record has them and not as the
+narrator would guess. The same thing in another form, from someone else, is
+still news. Hearing it two ways is how anyone learns that talk changes.
+
+*What is written down.* The keeper is shown the tellings that were handed
+out for a reply, without what is really so, and reports with a quote when
+the story showed one being told to the player's character. That is kept per
+telling and teller. What was said also reaches memory the ordinary way, as a
+note that rests on the teller's word (C42).
+
+A rumour written by hand can be seen and changed on the world's page, under
+"What people are saying", with every form it has taken. One the app makes is
+sealed. Nothing makes one yet: that waits for the two heads (step 4) and for
+stories that affect each other (step 5), as does talk crossing from one
+story to another. Limits: only the scripted stand-in has worded a bent
+telling, and the check that a telling is "still about the same thing" counts
+shared words, so a real AI could pass it with a telling that drifts.
+
+**C47. Insight reads the person, not the fact, and the roll is hidden.**
+2026-12-24. The owner asked that a character can roll Insight on what they
+are told. A roll that answered "is this true?" would make every secret one
+click deep, and would have the app vouch for things nobody in the story
+could know. So the roll answers what one person watching another could
+really tell: does the one who said this believe it, or are they keeping
+something back (`src/server/rules/insight.ts`)? Someone passing on a false
+rumour in good faith reads as sincere. This is my reading of the owner's
+words and is theirs to overrule, as is hiding the roll.
+
+Code decides which it is, from the record. A person is keeping something
+back if what they said is their answer about a matter they hide and the
+truth is not out, or if it is talk they started themselves knowing it was
+not so. This is read through the door that sees sealed things, since a
+sealed secret is still a secret someone is keeping. Then the app throws a
+twenty-sided die against 8, 12 or 16 by how well the person lies, 4 lower
+when they are worn down or cornered; someone with nothing to hide reads at
+6. A throw that fails reads nothing. It never reads the wrong way. Only the
+read is kept: the throw, and the number it had to reach, are stored nowhere,
+because the number alone would say what the app knows.
+
+A person is read as they speak: in the scene the thing was said in, while
+they are still there, and once for each thing said. That keeps it a choice
+made in the moment, and there is no second throw. "What you have heard", a
+page reached from the play screen, lists everything someone told the
+player's character in that story under the teller's name, from the notes
+that rest on one person's word, with the button and the read.
+
+The narrator is told a read that told something, while that person is
+present, as the player's character's private impression, with a rule that it
+changes nothing in how the person behaves and is never narrated or
+confirmed. Known edges: a read is tied to the note, so a reply written again
+gives a fresh note and a fresh throw; a read of "keeping something back" on
+a Knife can come before any step is found, and moves nothing; and a read is
+not yet a note in memory, so the narrator stops being told it once the
+person has left.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from

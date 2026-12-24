@@ -38,7 +38,9 @@ import { conditionLines, listConditions } from "./rules/conditions.ts";
 import { listArcs, movePhase, phaseLines, removeArc, setArc, takeBackMove, toArc } from "./rules/phases.ts";
 import { coverBackIn, coverLines, coverOut, hereLines, listCovers, recordOffers, removeCover, setCovers, strainFrom, toCover, touches, unplant } from "./rules/covers.ts";
 import { untakeSteps } from "./rules/knife.ts";
-import type { CoverInput, PhaseCard } from "../shared/rules.ts";
+import { addRumour, heardLines, listRumours, recordHeardOffers, removeRumour, unpass, updateRumour, type HeardOffer } from "./rules/rumours.ts";
+import { heardBy, insightLines, readPerson } from "./rules/insight.ts";
+import type { CoverInput, HeardLine, InsightRead, PhaseCard, RumourInput } from "../shared/rules.ts";
 
 export { UserError };
 
@@ -306,7 +308,7 @@ export class Play {
       /** Build it as the screen may see it: nothing sealed decides anything. */
       forScreen?: boolean;
     },
-  ): { prompt: Prompt; saved: SavedPrompt; offered: number[] } {
+  ): { prompt: Prompt; saved: SavedPrompt; offered: number[]; heardOffered: HeardOffer[] } {
     const story = this.requireStory(world, storyId);
     const scenes = world.listScenes(storyId);
     const scene = scenes.at(-1)!;
@@ -400,6 +402,16 @@ export class Play {
     // settled here. Code decides both, because the narrator is never told
     // what is really so and would otherwise have to make the evidence up.
     const here = hereLines(people, hidden, moment);
+    // Talk that someone here has heard and the player's character has not.
+    // The narrator is told what one person heard, and never whether it is so.
+    const heard = heardLines(people, listRumours(opts.forScreen ? world.rules.open : world.rules.all), {
+      storyId,
+      playerId: story.player_id,
+      presentIds,
+      player: moment.player,
+    });
+    // What the player's character has judged about those who are here.
+    const insight = insightLines(world, storyId, presentIds);
 
     const prompt = buildPrompt({
       world: world.getWorldInput(),
@@ -420,6 +432,8 @@ export class Play {
       now,
       says,
       here,
+      heard,
+      insight,
       conditions,
     });
     const lastTurnParts = prompt.messages.at(-1)?.parts ?? [];
@@ -430,7 +444,7 @@ export class Play {
         .filter((p) => FOR_THIS_REPLY.includes(p.label))
         .flatMap((p) => (p.shown === undefined ? [p] : p.shown === "" ? [] : [{ label: p.label, text: p.shown }])),
     };
-    return { prompt, saved, offered: opts.forScreen ? [] : here.offered };
+    return { prompt, saved, offered: opts.forScreen ? [] : here.offered, heardOffered: opts.forScreen ? [] : heard.offered };
   }
 
   // ---- writing a reply -------------------------------------------------------
@@ -441,7 +455,7 @@ export class Play {
     const job = this.app.getNarrator();
     const row = job.connectionId === null ? undefined : this.app.getConnection(job.connectionId);
     const action = turn.kind === "send" && this.turnHasPlayerText(world, turn.id) ? "send" : turn.kind === "opening" ? "opening" : "continue";
-    const { prompt, saved, offered } = this.buildFor(world, storyId, {
+    const { prompt, saved, offered, heardOffered } = this.buildFor(world, storyId, {
       beforeMessageId: message.id,
       action,
       note: turn.note,
@@ -449,6 +463,7 @@ export class Play {
     // What comes by itself is offered for a couple of replies and then let go.
     // Counted per turn, so "Another version" of the same reply does not use one up.
     recordOffers(world.rules.all, turn.id, offered);
+    recordHeardOffers(world.rules.all, turn.id, heardOffered);
     const model = row ? resolveModel(row, job.model) : "";
     const variant = world.addVariant({
       messageId: message.id,
@@ -635,6 +650,7 @@ export class Play {
       // Whatever the app set in motion when that scene began never happened.
       unplant(world.rules.all, data.sceneId);
       untakeSteps(world.rules.all, data.sceneId);
+      unpass(world.rules.all, data.sceneId);
       // The scene is open again, so the account of it no longer covers it.
       world.memory.clearSceneNote(data.prevSceneId);
     }
@@ -886,6 +902,40 @@ export class Play {
   retryNotes(world: WorldDb, storyId: number): void {
     this.requireStory(world, storyId);
     this.notes.retry(world, storyId, this.lastNarrator(world, storyId)?.turn_id ?? null);
+  }
+
+  // ---- what is going round ---------------------------------------------------------
+
+  /** Write a rumour by hand: what is said, what is really so, and who has heard it. */
+  addRumour(world: WorldDb, input: RumourInput): number {
+    return addRumour(world, input, { byHand: true });
+  }
+
+  changeRumour(world: WorldDb, rumourId: number, input: RumourInput): void {
+    if (!updateRumour(world, rumourId, input)) throw new UserError("That isn't on record.", 404);
+  }
+
+  removeRumour(world: WorldDb, rumourId: number): void {
+    if (!removeRumour(world.rules.open, rumourId)) throw new UserError("That isn't on record.", 404);
+  }
+
+  /** One throw of a twenty-sided die, for a read of someone. Tests put a loaded one in. */
+  insightDie: () => number = () => randomInt(1, 21);
+
+  /** Everything the player's character has been told in this story, with the read made of each. */
+  heard(world: WorldDb, storyId: number): HeardLine[] {
+    this.requireStory(world, storyId);
+    return heardBy(world, storyId);
+  }
+
+  /**
+   * Read the one who said something: do they believe it, or are they keeping
+   * something back? The app rolls, and only the read is ever shown or kept.
+   */
+  insight(world: WorldDb, storyId: number, factId: number): InsightRead {
+    this.requireStory(world, storyId);
+    this.requireIdle(world, storyId);
+    return readPerson(world, storyId, factId, this.insightDie());
   }
 
   rollDice(world: WorldDb, storyId: number, input: { label: string; sides: number; bonus: number }): DiceRoll {

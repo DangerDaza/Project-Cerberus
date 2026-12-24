@@ -230,10 +230,11 @@ export interface RawNotes {
   over: unknown[];
   body: unknown[];
   moved: unknown[];
-  /** Only the keeper is asked for these three. See keeper.ts. */
+  /** Only the keeper is asked for these four. See keeper.ts. */
   said: unknown[];
   found: unknown[];
   doubt: unknown[];
+  heard: unknown[];
 }
 
 /** Finds the JSON object in an answer, whatever was wrapped around it. Null if there is none. */
@@ -248,7 +249,7 @@ export function parseNotes(answer: string): RawNotes | null {
       if (typeof v !== "object" || v === null || Array.isArray(v)) continue;
       const o = v as Record<string, unknown>;
       const list = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
-      return { notes: list(o.notes), ended: list(o.ended), learned: list(o.learned), over: list(o.over), body: list(o.body), moved: list(o.moved), said: list(o.said), found: list(o.found), doubt: list(o.doubt) };
+      return { notes: list(o.notes), ended: list(o.ended), learned: list(o.learned), over: list(o.over), body: list(o.body), moved: list(o.moved), said: list(o.said), found: list(o.found), doubt: list(o.doubt), heard: list(o.heard) };
     } catch {
       // Try the next form.
     }
