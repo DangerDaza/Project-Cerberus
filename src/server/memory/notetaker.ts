@@ -51,10 +51,14 @@ You may be given a list of conditions that people are under, each with a number 
 
 If the passage shows someone newly injured, or worn out to the point of dropping, report it under "body": who, "Hurt" or "Exhausted", what exactly (the injured part, or what wore them out), and the quote. Nothing else belongs there, and never a feeling.
 
+# Turning points
+
+You may be given a list of turning points, each with a number: an event that would change how one person carries on from here. If the passage shows that event happening, report it under "moved": the number, the quote that shows it, and a few words of reason. Be as strict as with conditions. The event itself must happen in the passage, in front of that person or to them. Coming close does not count, and neither does someone talking about it.
+
 # Your answer
 
 One JSON object and nothing else, in this shape. Leave a list empty, or leave it out, when there is nothing for it.
-{"notes":[{"text":"...","about":["..."],"knows":"present","since":"","quote":"..."}],"ended":[{"number":12,"quote":"...","reason":"..."}],"learned":[{"number":7,"who":["..."],"quote":"..."}],"over":[{"number":2,"quote":"...","reason":"..."}],"body":[{"who":"...","name":"Hurt","what":"...","quote":"..."}]}`;
+{"notes":[{"text":"...","about":["..."],"knows":"present","since":"","quote":"..."}],"ended":[{"number":12,"quote":"...","reason":"..."}],"learned":[{"number":7,"who":["..."],"quote":"..."}],"over":[{"number":2,"quote":"...","reason":"..."}],"body":[{"who":"...","name":"Hurt","what":"...","quote":"..."}],"moved":[{"number":5,"quote":"...","reason":"..."}]}`;
 
 export const ACCOUNT_RULES = `You keep the record for a long-running story. A scene has just ended. Write the account of it that will stand in for the scene's full text from now on. The storyteller will read your account instead of the scene, so whatever you leave out is forgotten.
 
@@ -83,6 +87,8 @@ export interface NotesInput {
   passage: PassagePiece[];
   /** Conditions that could end in this passage. Never a sealed one. */
   conditions?: OpenCondition[];
+  /** Turning points that could be reached in this passage. Never a sealed one. */
+  triggers?: OpenTrigger[];
 }
 
 /** A condition as the note-taker is shown it. */
@@ -92,6 +98,13 @@ export interface OpenCondition {
   name: string;
   target: string;
   endsWhen: string;
+}
+
+/** What would move a person on to their next phase, as the note-taker is shown it. */
+export interface OpenTrigger {
+  id: number;
+  personId: number;
+  movesOnWhen: string;
 }
 
 function nameOf(input: { people: { id: number; name: string }[] }, id: number): string {
@@ -118,30 +131,54 @@ function sceneNow(input: { scene: NotesInput["scene"] }, present: string): strin
   return bits.join(" ");
 }
 
-export function buildNotesPrompt(input: NotesInput): Prompt {
-  const playerName = nameOf(input, input.playerId) || "The player's character";
-  const people = input.people.map((p) => `- ${p.name}${p.id === input.playerId ? " (the player's character)" : ""}`).join("\n");
-  const present = input.presentIds
-    .map((id) => nameOf(input, id))
-    .filter(Boolean)
-    .join(", ");
-  const record =
-    input.onRecord.length > 0
-      ? input.onRecord.map((f) => `[${f.id}] ${f.text}`).join("\n")
-      : "Nothing yet.";
-  const conditions = (input.conditions ?? [])
+/** The lines about conditions, shared by the note-taker and the keeper. */
+export function conditionsSection(input: Pick<NotesInput, "people" | "conditions">): string {
+  const lines = (input.conditions ?? [])
     .map((c) => {
       const what = c.target.trim() ? ` (${c.target.trim()})` : "";
       return `(${c.id}) ${nameOf(input, c.personId)} is ${c.name}${what}. It ends when: ${c.endsWhen.trim()}`;
     })
     .join("\n");
+  return lines ? `# Conditions people are under\n${lines}` : "";
+}
+
+/** The lines about turning points, shared by the note-taker and the keeper. */
+export function triggersSection(input: Pick<NotesInput, "people" | "triggers">): string {
+  const lines = (input.triggers ?? []).map((t) => `(${t.id}) ${nameOf(input, t.personId)} reaches a turning point when: ${t.movesOnWhen.trim()}`).join("\n");
+  return lines ? `# Turning points\n${lines}` : "";
+}
+
+export function passageSection(input: Pick<NotesInput, "people" | "playerId" | "passage">): string {
+  const playerName = nameOf(input, input.playerId) || "The player's character";
+  return `# The new passage\nIn the narrator's text, a paragraph that starts with a name in square brackets is that person speaking.\n<passage>\n${renderPassage(input.passage, playerName)}\n</passage>`;
+}
+
+export function nowSection(input: Pick<NotesInput, "people" | "presentIds" | "scene">): string {
+  const present = input.presentIds
+    .map((id) => nameOf(input, id))
+    .filter(Boolean)
+    .join(", ");
+  return `# Now\n${sceneNow(input, present)}`;
+}
+
+export function peopleSection(input: Pick<NotesInput, "people" | "playerId">): string {
+  const people = input.people.map((p) => `- ${p.name}${p.id === input.playerId ? " (the player's character)" : ""}`).join("\n");
+  return `# People in this world\n${people || "Nobody yet."}`;
+}
+
+export function buildNotesPrompt(input: NotesInput): Prompt {
+  const record =
+    input.onRecord.length > 0
+      ? input.onRecord.map((f) => `[${f.id}] ${f.text}`).join("\n")
+      : "Nothing yet.";
   const sections = [
-    `# People in this world\n${people || "Nobody yet."}`,
+    peopleSection(input),
     input.places.length > 0 ? `# Places\n${input.places.map((p) => `- ${p}`).join("\n")}` : "",
-    `# Now\n${sceneNow(input, present)}`,
+    nowSection(input),
     `# Already on record\n${record}`,
-    conditions ? `# Conditions people are under\n${conditions}` : "",
-    `# The new passage\nIn the narrator's text, a paragraph that starts with a name in square brackets is that person speaking.\n<passage>\n${renderPassage(input.passage, playerName)}\n</passage>`,
+    conditionsSection(input),
+    triggersSection(input),
+    passageSection(input),
   ].filter(Boolean);
   return {
     system: [{ label: NOTE_RULES_LABEL, text: NOTE_RULES, cache: true }],
@@ -180,6 +217,7 @@ export interface RawNotes {
   learned: unknown[];
   over: unknown[];
   body: unknown[];
+  moved: unknown[];
 }
 
 /** Finds the JSON object in an answer, whatever was wrapped around it. Null if there is none. */
@@ -194,7 +232,7 @@ export function parseNotes(answer: string): RawNotes | null {
       if (typeof v !== "object" || v === null || Array.isArray(v)) continue;
       const o = v as Record<string, unknown>;
       const list = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
-      return { notes: list(o.notes), ended: list(o.ended), learned: list(o.learned), over: list(o.over), body: list(o.body) };
+      return { notes: list(o.notes), ended: list(o.ended), learned: list(o.learned), over: list(o.over), body: list(o.body), moved: list(o.moved) };
     } catch {
       // Try the next form.
     }
@@ -243,12 +281,21 @@ export interface CheckedBody {
   messageId: number;
 }
 
+/** A turning point the passage showed being reached. */
+export interface CheckedMoved {
+  arcId: number;
+  quote: string;
+  reason: string;
+  messageId: number;
+}
+
 export interface Checked {
   notes: CheckedNote[];
   endings: CheckedEnding[];
   learned: CheckedLearned[];
   over: CheckedOver[];
   body: CheckedBody[];
+  moved: CheckedMoved[];
   rejected: { text: string; reason: string }[];
 }
 
@@ -288,7 +335,7 @@ export function checkNotes(raw: RawNotes, input: NotesInput): Checked {
   );
   const open = new Map(input.onRecord.map((f) => [f.id, f]));
   const onRecord = new Map(input.onRecord.map((f) => [f.id, f]));
-  const out: Checked = { notes: [], endings: [], learned: [], over: [], body: [], rejected: [] };
+  const out: Checked = { notes: [], endings: [], learned: [], over: [], body: [], moved: [], rejected: [] };
 
   for (const item of raw.notes) {
     const o = (typeof item === "object" && item !== null ? item : {}) as Record<string, unknown>;
@@ -427,6 +474,26 @@ export function checkNotes(raw: RawNotes, input: NotesInput): Checked {
     }
     if (out.body.some((b) => b.personId === personId && b.name === name)) continue;
     out.body.push({ personId, name, what: str(o.what).slice(0, 160), quote, messageId });
+  }
+
+  const triggers = new Map((input.triggers ?? []).map((t) => [t.id, t]));
+  for (const item of raw.moved) {
+    const o = (typeof item === "object" && item !== null ? item : {}) as Record<string, unknown>;
+    const number = typeof o.number === "number" ? o.number : Number(str(o.number));
+    const trigger = triggers.get(number);
+    const quote = str(o.quote);
+    const label = trigger ? `${personName(trigger.personId)} reached a turning point` : `Turning point ${String(o.number)} was reached`;
+    if (!trigger) {
+      out.rejected.push({ text: label, reason: "That turning point was not on the list it was shown." });
+      continue;
+    }
+    const messageId = quote ? sourceOf(quote, input.passage) : null;
+    if (messageId === null) {
+      out.rejected.push({ text: label, reason: "Its quote is not in the message." });
+      continue;
+    }
+    triggers.delete(number);
+    out.moved.push({ arcId: trigger.id, quote, reason: str(o.reason), messageId });
   }
   return out;
 }

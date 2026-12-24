@@ -26,6 +26,8 @@ import {
 import { recallForNotes } from "./recall.ts";
 import { STARTER_CONDITIONS } from "../../shared/rules.ts";
 import { endCondition, giveCondition, listConditions } from "../rules/conditions.ts";
+import { buildKeeperPrompt, keeperHasWork, readKeeper, type KeeperInput } from "../rules/keeper.ts";
+import { listArcs, movePhase, triggersOf } from "../rules/phases.ts";
 
 interface Job {
   row: ConnectionRow;
@@ -194,6 +196,29 @@ export class Notes {
       conditions: listConditions(world.rules.open, { ignoreRuns: earlierRuns })
         .filter((c) => c.rank !== "always" && presentIds.includes(c.personId))
         .map((c) => ({ id: c.id, personId: c.personId, name: c.name, target: c.target, endsWhen: c.endsWhen })),
+      triggers: triggersOf(listArcs(world, world.rules.open, { ignoreRuns: earlierRuns }), presentIds),
+    };
+  }
+
+  /**
+   * The same passage with only the sealed items in front of it, for the keeper.
+   * Nothing in here may reach a screen, a log or a failure message.
+   */
+  private keeperInput(world: WorldDb, turn: TurnRow, input: NotesInput): KeeperInput {
+    const earlierRuns = new Set(world.memory.runsOfTurn(turn.id));
+    return {
+      people: input.people,
+      playerId: input.playerId,
+      presentIds: input.presentIds,
+      scene: input.scene,
+      passage: input.passage,
+      conditions: listConditions(world.rules.all, { ignoreRuns: earlierRuns })
+        .filter((c) => c.seen === "sealed" && c.rank !== "always" && input.presentIds.includes(c.personId))
+        .map((c) => ({ id: c.id, personId: c.personId, name: c.name, target: c.target, endsWhen: c.endsWhen })),
+      triggers: triggersOf(
+        listArcs(world, world.rules.all, { ignoreRuns: earlierRuns }).filter((a) => a.sealed),
+        input.presentIds,
+      ),
     };
   }
 
@@ -229,70 +254,154 @@ export class Notes {
   private async runReply(world: WorldDb, storyId: number, runId: number, job: Job): Promise<void> {
     const run = world.memory.getRun(runId);
     if (!run || run.status !== "writing" || run.turn_id === null) return;
+    let taken: { turn: TurnRow; keeper: KeeperInput } | null = null;
     try {
-      const reply = this.replyOf(world, run.turn_id);
-      // The reply was undone or swapped for another version while this waited its turn.
-      if (!reply || reply.variantId !== run.variant_id) {
-        world.memory.dropRun(runId);
-        return;
+      taken = await this.takeNotes(world, storyId, runId, run.turn_id, run.variant_id, job);
+    } catch (err) {
+      this.fail(world, runId, err);
+    } finally {
+      // The screen hears about the notes once, here. What the keeper does next is silent.
+      this.notify(world, storyId);
+    }
+    if (taken) await this.keep(world, runId, job, taken.turn, taken.keeper);
+  }
+
+  /** Takes the notes of one reply. Returns what the keeper needs if they were taken. */
+  private async takeNotes(
+    world: WorldDb,
+    storyId: number,
+    runId: number,
+    turnId: number,
+    variantId: number | null,
+    job: Job,
+  ): Promise<{ turn: TurnRow; keeper: KeeperInput } | null> {
+    const reply = this.replyOf(world, turnId);
+    // The reply was undone or swapped for another version while this waited its turn.
+    if (!reply || reply.variantId !== variantId) {
+      world.memory.dropRun(runId);
+      return null;
+    }
+    const input = this.notesInput(world, storyId, reply.turn);
+    if (!input) {
+      world.memory.dropRun(runId);
+      return null;
+    }
+    // Read before the notes change anything, so both readers judge the same moment.
+    const keeper = this.keeperInput(world, reply.turn, input);
+    const answer = await this.ask(job, buildNotesPrompt(input), 8000);
+    const costUsd = estimateCostUsd(answer.model, answer.usage);
+    if (costUsd) this.app.addCost(costUsd);
+    const raw = parseNotes(answer.text);
+    if (!raw) {
+      const where = { name: job.row.name, address: job.row.base_url, model: job.model };
+      world.memory.finishRun(runId, {
+        status: "failed",
+        usage: answer.usage,
+        costUsd,
+        failure: failures.unreadable(where, answer.text.slice(0, 2000)),
+      });
+      return null;
+    }
+    const checked = checkNotes(raw, input);
+    const scene = world.getScene(reply.turn.scene_id);
+    world.db.transaction(() => {
+      for (const n of checked.notes) {
+        world.memory.addFact({
+          storyId,
+          sceneId: reply.turn.scene_id,
+          runId,
+          messageId: n.messageId,
+          text: n.text,
+          about: n.about,
+          aboutIds: n.aboutIds,
+          knowerIds: n.knowerIds,
+          quote: n.quote,
+          since: n.since || (scene?.storyTime ?? ""),
+          origin: "notes",
+        });
       }
-      const input = this.notesInput(world, storyId, reply.turn);
-      if (!input) {
-        world.memory.dropRun(runId);
-        return;
+      for (const e of checked.endings) {
+        world.memory.endFact({
+          factId: e.factId,
+          runId,
+          messageId: e.messageId,
+          until: scene?.storyTime ?? "",
+          reason: e.reason,
+          quote: e.quote,
+          origin: "notes",
+        });
       }
-      const answer = await this.ask(job, buildNotesPrompt(input), 8000);
+      for (const l of checked.learned) {
+        for (const personId of l.personIds) {
+          world.memory.addLearned({ factId: l.factId, personId, runId, messageId: l.messageId, quote: l.quote });
+        }
+      }
+      const clock = scene?.storyTime ?? "";
+      const ignoreRuns = new Set(world.memory.runsOfTurn(reply.turn.id).filter((id) => id !== runId));
+      for (const o of checked.over) {
+        endCondition(world.rules.open, o.conditionId, {
+          reason: o.reason,
+          quote: o.quote,
+          until: clock,
+          origin: "notes",
+          messageId: o.messageId,
+          runId,
+          ignoreRuns,
+        });
+      }
+      for (const b of checked.body) {
+        const card = STARTER_CONDITIONS.find((c) => c.name === b.name);
+        if (!card) continue;
+        const given = giveCondition(
+          world,
+          { ...card, cause: b.quote, target: b.what, how: "", strength: 2, seen: "open", storyId },
+          { personId: b.personId, origin: "notes", since: clock, runId, ignoreRuns },
+        );
+        if (!given) checked.rejected.push({ text: `${input.people.find((p) => p.id === b.personId)?.name ?? "Someone"} is now ${b.name}`, reason: "They already are, or are under as many conditions as a person can carry." });
+      }
+      for (const m of checked.moved) {
+        movePhase(world, world.rules.open, m.arcId, {
+          reason: m.reason,
+          quote: m.quote,
+          origin: "notes",
+          messageId: m.messageId,
+          sceneId: reply.turn.scene_id,
+          at: clock,
+          runId,
+          ignoreRuns,
+        });
+      }
+      world.memory.finishRun(runId, { status: "done", usage: answer.usage, costUsd, rejected: checked.rejected });
+    });
+    return { turn: reply.turn, keeper };
+  }
+
+  /**
+   * The keeper's reading of the same reply, for what is sealed. It never
+   * throws and never reports: a failure here must not show that there was
+   * anything to read for.
+   */
+  private async keep(world: WorldDb, runId: number, job: Job, turn: TurnRow, input: KeeperInput): Promise<void> {
+    if (!keeperHasWork(input)) return;
+    try {
+      let answer: { text: string; usage: Usage | null; model: string } | null = null;
+      for (let attempt = 0; attempt < 2 && answer === null; attempt++) {
+        try {
+          answer = await this.ask(job, buildKeeperPrompt(input), 2000);
+        } catch {
+          // Once more, then let it go.
+        }
+      }
+      if (answer === null) return;
       const costUsd = estimateCostUsd(answer.model, answer.usage);
       if (costUsd) this.app.addCost(costUsd);
-      const raw = parseNotes(answer.text);
-      if (!raw) {
-        const where = { name: job.row.name, address: job.row.base_url, model: job.model };
-        world.memory.finishRun(runId, {
-          status: "failed",
-          usage: answer.usage,
-          costUsd,
-          failure: failures.unreadable(where, answer.text.slice(0, 2000)),
-        });
-        return;
-      }
-      const checked = checkNotes(raw, input);
-      const scene = world.getScene(reply.turn.scene_id);
+      const judged = readKeeper(answer.text, input);
+      const scene = world.getScene(turn.scene_id);
+      const clock = scene?.storyTime ?? "";
+      const ignoreRuns = new Set(world.memory.runsOfTurn(turn.id).filter((id) => id !== runId));
       world.db.transaction(() => {
-        for (const n of checked.notes) {
-          world.memory.addFact({
-            storyId,
-            sceneId: reply.turn.scene_id,
-            runId,
-            messageId: n.messageId,
-            text: n.text,
-            about: n.about,
-            aboutIds: n.aboutIds,
-            knowerIds: n.knowerIds,
-            quote: n.quote,
-            since: n.since || (scene?.storyTime ?? ""),
-            origin: "notes",
-          });
-        }
-        for (const e of checked.endings) {
-          world.memory.endFact({
-            factId: e.factId,
-            runId,
-            messageId: e.messageId,
-            until: scene?.storyTime ?? "",
-            reason: e.reason,
-            quote: e.quote,
-            origin: "notes",
-          });
-        }
-        for (const l of checked.learned) {
-          for (const personId of l.personIds) {
-            world.memory.addLearned({ factId: l.factId, personId, runId, messageId: l.messageId, quote: l.quote });
-          }
-        }
-        const clock = scene?.storyTime ?? "";
-        const ignoreRuns = new Set(world.memory.runsOfTurn(reply.turn.id).filter((id) => id !== runId));
-        for (const o of checked.over) {
-          endCondition(world.rules.open, o.conditionId, {
+        for (const o of judged.over) {
+          endCondition(world.rules.all, o.conditionId, {
             reason: o.reason,
             quote: o.quote,
             until: clock,
@@ -302,24 +411,24 @@ export class Notes {
             ignoreRuns,
           });
         }
-        for (const b of checked.body) {
-          const card = STARTER_CONDITIONS.find((c) => c.name === b.name);
-          if (!card) continue;
-          const given = giveCondition(
-            world,
-            { ...card, cause: b.quote, target: b.what, how: "", strength: 2, seen: "open", storyId },
-            { personId: b.personId, origin: "notes", since: clock, runId, ignoreRuns },
-          );
-          if (!given) checked.rejected.push({ text: `${input.people.find((p) => p.id === b.personId)?.name ?? "Someone"} is now ${b.name}`, reason: "They already are, or are under as many conditions as a person can carry." });
+        for (const m of judged.moved) {
+          movePhase(world, world.rules.all, m.arcId, {
+            reason: m.reason,
+            quote: m.quote,
+            origin: "notes",
+            messageId: m.messageId,
+            sceneId: turn.scene_id,
+            at: clock,
+            runId,
+            ignoreRuns,
+          });
         }
-        world.memory.finishRun(runId, { status: "done", usage: answer.usage, costUsd, rejected: checked.rejected });
       });
-    } catch (err) {
-      this.fail(world, runId, err);
-    } finally {
-      this.notify(world, storyId);
+    } catch {
+      console.error("A background reading of a reply did not finish.");
     }
   }
+
 
   // ---- after a scene ---------------------------------------------------------------
 

@@ -7,8 +7,9 @@ import { PersonForm } from "../forms.tsx";
 import { cx } from "../lib.ts";
 import { PeoplePicker, SceneFields } from "../screens/World.tsx";
 import { Button, IconButton, Modal, Portrait } from "../ui.tsx";
-import type { Condition } from "../../shared/rules.ts";
+import type { Arc, Condition } from "../../shared/rules.ts";
 import { ConditionChips, type ConditionActions } from "./Conditions.tsx";
+import { PhaseChip, type PhaseActions } from "./Phases.tsx";
 
 export interface SceneActions {
   updateScene: (scene: SceneInput) => Promise<boolean>;
@@ -17,6 +18,7 @@ export interface SceneActions {
   /** Fetch the story again, for when the world changed but the scene could not. */
   reload: () => Promise<void>;
   conditions: ConditionActions;
+  phases: PhaseActions;
 }
 
 export function ScenePanel({
@@ -99,6 +101,8 @@ export function ScenePanel({
                 busy={busy}
                 conditions={state.conditions.filter((x) => x.personId === person.id)}
                 conditionActions={actions.conditions}
+                arc={state.arcs.find((a) => a.personId === person.id)}
+                phaseActions={actions.phases}
                 onState={(text) => void actions.setCast({ ...c, state: text })}
                 onLeave={() => void actions.setCast({ ...c, present: false })}
               />
@@ -194,6 +198,8 @@ function CastRow({
   busy,
   conditions,
   conditionActions,
+  arc,
+  phaseActions,
   onState,
   onLeave,
 }: {
@@ -203,6 +209,8 @@ function CastRow({
   busy: boolean;
   conditions: Condition[];
   conditionActions: ConditionActions;
+  arc: Arc | undefined;
+  phaseActions: PhaseActions;
   onState: (text: string) => void;
   onLeave: () => void;
 }) {
@@ -253,6 +261,7 @@ function CastRow({
             {member.state || (isPlayer ? "How are you right now?" : "How are they right now?")}
           </button>
         )}
+        {!isPlayer && <PhaseChip person={person} arc={arc} busy={busy} actions={phaseActions} />}
         <ConditionChips person={person} isPlayer={isPlayer} conditions={conditions} busy={busy} actions={conditionActions} />
       </div>
       {!isPlayer && <IconButton icon="door" label={`${person.name} leaves the scene`} disabled={busy} onClick={onLeave} />}

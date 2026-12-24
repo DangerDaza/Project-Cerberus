@@ -1,6 +1,7 @@
 // The forms used on more than one screen: an AI connection, and a person.
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import type { Arc } from "../shared/rules.ts";
 import type {
   AppState,
   ConnectionInfo,
@@ -13,6 +14,7 @@ import type {
 } from "../shared/types.ts";
 import { api, messageOf } from "./api.ts";
 import { seconds } from "./lib.ts";
+import { PhasesEditor } from "./play/Phases.tsx";
 import { Button, Field, Modal, Notice, Spinner } from "./ui.tsx";
 
 // ---- why something failed ---------------------------------------------------------
@@ -322,6 +324,33 @@ export function PersonForm({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const set = <K extends keyof PersonInput>(key: K, value: PersonInput[K]): void => setP((old) => ({ ...old, [key]: value }));
+  // Their phases, if they have any you can see. Kept apart from the card: they save by themselves.
+  const [arc, setArc] = useState<Arc | undefined>(undefined);
+  const [writingPhases, setWritingPhases] = useState(false);
+  const existingId = existing?.id;
+  useEffect(() => {
+    if (existingId === undefined) return;
+    let gone = false;
+    void api
+      .arcs(worldId)
+      .then((r) => {
+        if (!gone) setArc(r.arcs.find((a) => a.personId === existingId));
+      })
+      .catch(() => {});
+    return () => {
+      gone = true;
+    };
+  }, [worldId, existingId]);
+  const savePhases = async (work: () => Promise<{ arcs: Arc[] }>): Promise<boolean> => {
+    try {
+      setArc((await work()).arcs.find((a) => a.personId === existingId));
+      setError(null);
+      return true;
+    } catch (err) {
+      setError(messageOf(err));
+      return false;
+    }
+  };
 
   async function save(e: FormEvent): Promise<void> {
     e.preventDefault();
@@ -395,8 +424,32 @@ export function PersonForm({
         <Field label="Your own notes" hint="Never sent to any AI.">
           <textarea value={p.privateNotes} onChange={(e) => set("privateNotes", e.target.value)} rows={2} />
         </Field>
+        {existing && existing.role === "cast" && (
+          <div className="field">
+            <span className="field-label">Phases</span>
+            <div className="row">
+              <span className="muted">
+                {arc
+                  ? `${arc.phases.length} phases. Now in "${arc.phases[arc.current]?.name ?? ""}".`
+                  : "None. They stay who this page says they are for the whole story."}
+              </span>
+              <Button icon={arc ? "pencil" : "plus"} onClick={() => setWritingPhases(true)}>
+                {arc ? "Edit phases" : "Write phases"}
+              </Button>
+            </div>
+          </div>
+        )}
         {error && <Notice>{error}</Notice>}
       </form>
+      {writingPhases && existing && (
+        <PhasesEditor
+          person={existing}
+          existing={arc?.phases}
+          onClose={() => setWritingPhases(false)}
+          onSave={(phases) => savePhases(() => api.setPhases(worldId, existing.id, phases))}
+          onClear={arc ? () => savePhases(() => api.removePhases(worldId, existing.id)) : undefined}
+        />
+      )}
     </Modal>
   );
 }

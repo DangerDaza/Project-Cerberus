@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { STARTER_CONDITIONS, type Condition, type ConditionCard, type ConditionInput } from "../../src/shared/rules.ts";
 import { conditionLines, endCondition, giveCondition, listConditions, standing, standingLines } from "../../src/server/rules/conditions.ts";
-import { parseJson } from "../../src/server/db/worlddb.ts";
+import { standinHeard } from "../../src/server/ai/standin.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
 
 function card(name: string): ConditionCard {
@@ -114,12 +114,8 @@ describe("conditions in a world", () => {
     giveCondition(t.world, input(name, more), { personId: personId(t.world, who), origin: "player", since: "" });
   const names = (who: string): string[] =>
     listConditions(t.world.rules.open, { personId: personId(t.world, who) }).map((c) => c.name);
-  /** What was really sent for the last reply, sealed parts included. */
-  const sent = (storyId: number): string => {
-    const last = t.play.getState(t.world, storyId).messages.filter((m) => m.role === "narrator").at(-1)!;
-    const saved = parseJson<{ forThisReply: { text: string }[] }>(t.world.getVariant(last.variant!.id)!.prompt);
-    return saved!.forThisReply.map((p) => p.text).join("\n");
-  };
+  /** What the narrator was really sent for the last reply, sealed parts included. */
+  const sent = (_storyId: number): string => standinHeard.filter((h) => h.job === "The narrator's rules").at(-1)?.last ?? "";
   /** What the screen shows of it. */
   const shown = (storyId: number): string => {
     const last = t.play.getState(t.world, storyId).messages.filter((m) => m.role === "narrator").at(-1)!;
@@ -186,6 +182,9 @@ describe("conditions in a world", () => {
     expect(rows.length).toBe(1);
     expect(rows[0]!.body).not.toContain("CANARY");
     expect(rows[0]!.body.startsWith("s1:")).toBe(true);
+    // The prompt saved with the reply does not hold them either.
+    const prompts = t.world.db.all<{ prompt: string | null }>("SELECT prompt FROM variants");
+    expect(prompts.map((r) => r.prompt ?? "").join("\n")).not.toContain("CANARY");
   });
 
   it("cannot end or remove a sealed condition from the screen's side", () => {

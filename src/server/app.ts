@@ -34,8 +34,9 @@ import { STARTER_WORLD } from "./db/starter.ts";
 import { parseJson, type WorldDb } from "./db/worlddb.ts";
 import { BackupError, type Worlds } from "./db/worlds.ts";
 import { Play, UserError } from "./play.ts";
-import type { ConditionInput, ConditionRank, Seen } from "../shared/rules.ts";
+import type { ConditionInput, ConditionRank, PhaseCard, Seen } from "../shared/rules.ts";
 import { endCondition, giveCondition, listConditions, removeCondition } from "./rules/conditions.ts";
+import { listArcs, toArc } from "./rules/phases.ts";
 
 export interface AppDeps {
   app: AppDb;
@@ -592,6 +593,53 @@ export function createApp(deps: AppDeps): Hono {
     const w = world(c);
     if (!removeCondition(w.rules.open, id(c, "id"))) throw new UserError("That condition doesn't exist.", 404);
     return c.json({ conditions: listConditions(w.rules.open) });
+  });
+
+  // phases
+  //
+  // The same rule: read through the open door only. Phases written by hand
+  // replace a sealed set without saying that one was there.
+
+  const arcsOf = (w: WorldDb) => ({ arcs: listArcs(w, w.rules.open).map(toArc) });
+
+  const phasesInput = (b: Body): PhaseCard[] => {
+    const list = Array.isArray(b.phases) ? b.phases : [];
+    return list.slice(0, 12).map((item): PhaseCard => {
+      const o = (item && typeof item === "object" ? item : {}) as Body;
+      return {
+        name: str(o, "name", 80),
+        wants: str(o, "wants", 400),
+        does: str(o, "does", 600),
+        ifAsked: str(o, "ifAsked", 400),
+        movesOnWhen: str(o, "movesOnWhen", 400),
+      };
+    });
+  };
+
+  hono.get("/api/worlds/:world/arcs", (c) => c.json(arcsOf(world(c))));
+
+  hono.put("/api/worlds/:world/people/:id/phases", async (c) => {
+    const w = world(c);
+    play.setPhases(w, id(c, "id"), phasesInput(await body(c)));
+    return c.json(arcsOf(w));
+  });
+
+  hono.delete("/api/worlds/:world/people/:id/phases", (c) => {
+    const w = world(c);
+    play.removePhases(w, id(c, "id"));
+    return c.json(arcsOf(w));
+  });
+
+  hono.post("/api/worlds/:world/stories/:story/arcs/:id/move", (c) => {
+    const w = world(c);
+    play.moveOn(w, id(c, "story"), id(c, "id"));
+    return c.json(arcsOf(w));
+  });
+
+  hono.delete("/api/worlds/:world/arcs/:id/move", (c) => {
+    const w = world(c);
+    play.stayPut(w, id(c, "id"));
+    return c.json(arcsOf(w));
   });
 
   hono.post("/api/worlds/:world/stories", async (c) => {

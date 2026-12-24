@@ -8,12 +8,15 @@
 //
 // Anything that changes often comes after anything that changes rarely, so the
 // unchanged start can be re-read by the AI at the cached price. Part 5 holds
-// what was recalled from memory for this moment, what the people present must
-// and cannot do for now, and the director's lines; later steps add to it (a
-// note from the heads) without touching the order.
+// what was recalled from memory for this moment, the phase each person is in,
+// what the people present must and cannot do for now, and the director's
+// lines; later steps add to it (a note from the heads) without touching the
+// order.
 //
 // A scene that has ended and has an account is sent as that account, not word
-// for word. That is how a long story stays small enough to send.
+// for word. That is how a long story stays small enough to send. It is also how
+// a person who has moved on to a new phase stops being outvoted by pages of
+// their own earlier lines.
 
 import type { SceneEventData, CastEventData } from "../../shared/events.ts";
 import { formatStoryTime } from "../../shared/time.ts";
@@ -44,6 +47,13 @@ export interface PromptInput {
   accounts?: ReadonlyMap<number, string>;
   /** What was recalled from memory for this reply. */
   memory?: MemoryLine[];
+  /**
+   * For a scene told in short: how many of its last spoken messages are still
+   * sent word for word after the account, so the story flows into the next scene.
+   */
+  tails?: ReadonlyMap<number, number>;
+  /** The phase each person present is in. Never an earlier or a later one. */
+  now?: { text: string; shown: string };
   /** What the people present must and cannot do for now, already decided by the app. */
   conditions?: { text: string; shown: string };
 }
@@ -62,7 +72,7 @@ export interface MemoryLine {
 }
 
 /** Parts that are written for one reply and never saved into the story. */
-export const FOR_THIS_REPLY = ["Continue", "From memory", "Conditions", "For this reply only"];
+export const FOR_THIS_REPLY = ["Continue", "From memory", "Right now", "Conditions", "For this reply only"];
 
 const LENGTHS: Record<ReplyLength, string> = {
   short: "Keep this reply short: one or two brief paragraphs, under about 90 words.",
@@ -258,16 +268,23 @@ export function buildPrompt(input: PromptInput): Prompt {
     else messages.push({ role, parts: [part] });
   };
   const accounts = input.accounts ?? new Map<number, string>();
+  // The last few spoken messages of a scene told in short that are kept word for word.
+  const kept = new Set<number>();
+  for (const [sceneId, count] of input.tails ?? []) {
+    if (!accounts.has(sceneId) || count <= 0) continue;
+    const spoken = input.history.filter((m) => m.scene_id === sceneId && m.role !== "event" && m.text.trim());
+    for (const m of spoken.slice(-count)) kept.add(m.id);
+  }
   for (const m of input.history) {
     const account = accounts.get(m.scene_id);
     if (account !== undefined) {
-      // The account stands where the scene began; everything said in it is left out.
+      // The account stands where the scene began; what was said in it is left out.
       if (m.kind === "scene") {
         const data = parseJson<SceneEventData>(m.data);
         const scene = input.scenes.find((s) => s.id === m.scene_id);
         if (scene && (data?.sceneId ?? m.scene_id) === m.scene_id) push("user", accountPart(scene, data, account, input));
       }
-      continue;
+      if (!kept.has(m.id)) continue;
     }
     for (const r of renderMessage(m, input)) push(r.role, r.part);
   }
@@ -286,6 +303,12 @@ export function buildPrompt(input: PromptInput): Prompt {
   }
   const memory = memoryPart(input);
   if (memory) push("user", memory);
+  const phases = input.now;
+  if (phases?.text) {
+    const part: PromptPart = { label: "Right now", text: phases.text };
+    if (phases.shown !== phases.text) part.shown = phases.shown;
+    push("user", part);
+  }
   const conditions = input.conditions;
   if (conditions?.text) {
     const part: PromptPart = { label: "Conditions", text: conditions.text };

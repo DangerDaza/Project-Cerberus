@@ -13,11 +13,14 @@
 // It can also stand in for the note-taker. It has no understanding, so it
 // follows a script anyone can predict: every sentence the player wrote becomes
 // one note, quoted word for word. "NAME is now hurt: WHAT." puts NAME under a
-// condition, and "NAME is no longer hurt." ends it. Two more names try the note-taker's failures:
+// condition, "NAME is no longer hurt." ends it, and "NAME reaches a turning
+// point." moves NAME on to their next phase. It reads for the keeper by the
+// same script. Two more names try the note-taker's failures:
 //   stand-in-bad-notes         quotes words that are not in the message
 //   stand-in-unreadable-notes  answers in a form the app cannot read
 
 import { ACCOUNT_RULES_LABEL, NOTE_RULES_LABEL } from "../memory/notetaker.ts";
+import { KEEPER_RULES_LABEL } from "../rules/keeper.ts";
 import { flatten } from "../memory/words.ts";
 import { failures } from "./failures.ts";
 import { AiError, type AiEvent, type AiRequest, type AiResult, type Connector } from "./types.ts";
@@ -131,11 +134,17 @@ export function standinNotes(req: AiRequest): string {
     name: m[3] ?? "",
   }));
 
+  const triggers = [...section("Turning points").matchAll(/^\((\d+)\) (.+?) reaches a turning point when:/gm)].map((m) => ({
+    number: Number(m[1]),
+    person: m[2] ?? "",
+  }));
+
   const notes: unknown[] = [];
   const ended: unknown[] = [];
   const learned: unknown[] = [];
   const conditionsOver: unknown[] = [];
   const bodies: unknown[] = [];
+  const moved: unknown[] = [];
   const bad = req.model === "stand-in-bad-notes";
   for (const sentence of playerLines(text).flatMap(sentencesOf)) {
     const quote = bad ? "words that were never said in this story" : sentence;
@@ -145,6 +154,12 @@ export function standinNotes(req: AiRequest): string {
     const condition = done && conditions.find((c) => mentions(done[1] ?? "", c.person) && c.name.toLowerCase() === (done[2] ?? "").toLowerCase());
     if (condition) {
       conditionsOver.push({ number: condition.number, quote, reason: "The player said so." });
+      continue;
+    }
+    const turned = /^(.+?) reaches a turning point[.!]?$/i.exec(sentence);
+    const trigger = turned && triggers.find((t) => mentions(turned[1] ?? "", t.person));
+    if (trigger) {
+      moved.push({ number: trigger.number, quote, reason: "The player said so." });
       continue;
     }
     const struck = /^(.+?) is now (hurt|exhausted)(?:: (.+?))?[.!]?$/i.exec(sentence);
@@ -176,7 +191,7 @@ export function standinNotes(req: AiRequest): string {
     });
   }
   // Wrapped the way a chatty model might, to keep the reader honest.
-  return `Here are the notes.\n\n\`\`\`json\n${JSON.stringify({ notes, ended, learned, over: conditionsOver, body: bodies }, null, 1)}\n\`\`\``;
+  return `Here are the notes.\n\n\`\`\`json\n${JSON.stringify({ notes, ended, learned, over: conditionsOver, body: bodies, moved }, null, 1)}\n\`\`\``;
 }
 
 /** The scripted account of a scene: what the player wrote in it, and nothing else. */
@@ -189,6 +204,23 @@ export function standinAccount(req: AiRequest): string {
 
 /** Counts replies since the app started, so "Another version" really gives another one. */
 let calls = 0;
+
+/** One request the stand-in was sent. */
+export interface Heard {
+  /** The label of the rules it was given, which says whose job it was standing in for. */
+  job: string;
+  /** Everything it was sent. */
+  all: string;
+  /** The last turn it was sent: the newest message and what was added for this reply only. */
+  last: string;
+}
+
+/**
+ * The last few requests the stand-in was sent, newest last. Nothing is saved
+ * from a prompt that holds something sealed, so this is how a test sees what
+ * an AI was really told.
+ */
+export const standinHeard: Heard[] = [];
 
 export class StandinConnector implements Connector {
   readonly name: string;
@@ -213,6 +245,13 @@ export class StandinConnector implements Connector {
       cacheWriteTokens: 0,
     });
 
+    standinHeard.push({
+      job: req.prompt.system[0]?.label ?? "",
+      all: [...req.prompt.system, ...req.prompt.messages.flatMap((m) => m.parts)].map((p) => p.text).join("\n"),
+      last: (req.prompt.messages.at(-1)?.parts ?? []).map((p) => p.text).join("\n"),
+    });
+    if (standinHeard.length > 40) standinHeard.splice(0, standinHeard.length - 40);
+
     try {
       if (req.model === "stand-in-fails") {
         throw new AiError(failures.unreachable(where, "The stand-in was asked to fail."));
@@ -222,7 +261,7 @@ export class StandinConnector implements Connector {
 
       // Standing in for the note-taker, not the narrator.
       const job = req.prompt.system[0]?.label;
-      if (job === NOTE_RULES_LABEL || job === ACCOUNT_RULES_LABEL) {
+      if (job === NOTE_RULES_LABEL || job === ACCOUNT_RULES_LABEL || job === KEEPER_RULES_LABEL) {
         const answer =
           job === ACCOUNT_RULES_LABEL
             ? standinAccount(req)

@@ -160,8 +160,8 @@ export interface Scene {
 }
 
 export type { SceneEventData, CastEventData } from "./events.ts";
-import type { Condition } from "./rules.ts";
-export type { Condition, ConditionCard, ConditionInput, ConditionRank, Seen } from "./rules.ts";
+import type { Arc, Condition } from "./rules.ts";
+export type { Arc, Condition, ConditionCard, ConditionInput, ConditionRank, PhaseCard, PhaseMove, Seen } from "./rules.ts";
 
 export interface SceneInput {
   place: string;
@@ -400,6 +400,8 @@ export interface PlayState {
   notes: NotesStatus;
   /** The conditions people in this world are under. Sealed ones are never in this list. */
   conditions: Condition[];
+  /** The phases people in this world have, and where each stands. Sealed ones are never in this list. */
+  arcs: Arc[];
 }
 
 /** What the narrator was sent for one reply, in a form a person can read. */

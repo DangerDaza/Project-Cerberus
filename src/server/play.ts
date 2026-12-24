@@ -34,6 +34,8 @@ import { Notes } from "./memory/notes.ts";
 import { MEMORY_LINES, recall } from "./memory/recall.ts";
 import { buildPrompt, diceLine, FOR_THIS_REPLY, type MemoryLine } from "./narrator/prompt.ts";
 import { conditionLines, listConditions } from "./rules/conditions.ts";
+import { listArcs, movePhase, phaseLines, removeArc, setArc, takeBackMove, toArc } from "./rules/phases.ts";
+import type { PhaseCard } from "../shared/rules.ts";
 
 export { UserError };
 
@@ -51,9 +53,16 @@ interface SavedPrompt {
   system: Prompt["system"];
   /** The last saved message that was part of the story when this was written. */
   historyThrough: number;
-  /** The parts that were for this reply only. */
+  /**
+   * The parts that were for this reply only, as the screen may see them. A part
+   * with something sealed in it is saved without it, so the world's file never
+   * holds a sealed line in plain words.
+   */
   forThisReply: Prompt["messages"][number]["parts"];
 }
+
+/** After someone moves on, this many of the last spoken messages of the scene before are still sent in full. */
+const KEPT_AFTER_A_TURN = 2;
 
 function toVariantInfo(v: VariantRow): VariantInfo {
   return {
@@ -215,6 +224,7 @@ export class Play {
       canRewrite: lastNarrator !== undefined && lastNarrator.scene_id === scene.id,
       notes: this.notes.status(world, storyId, lastNarrator),
       conditions: listConditions(world.rules.open),
+      arcs: listArcs(world, world.rules.open).map(toArc),
     };
   }
 
@@ -251,6 +261,7 @@ export class Play {
       beforeMessageId: messageId,
       action: "send",
       note: "",
+      forScreen: true,
     });
     // Rebuilding gives the story as it stands now. Keep the saved start and the
     // saved instructions, which are exactly what was sent at the time.
@@ -284,7 +295,13 @@ export class Play {
   private buildFor(
     world: WorldDb,
     storyId: number,
-    opts: { beforeMessageId: number; action: "opening" | "send" | "continue"; note: string },
+    opts: {
+      beforeMessageId: number;
+      action: "opening" | "send" | "continue";
+      note: string;
+      /** Build it as the screen may see it: nothing sealed decides anything. */
+      forScreen?: boolean;
+    },
   ): { prompt: Prompt; saved: SavedPrompt } {
     const story = this.requireStory(world, storyId);
     const scenes = world.listScenes(storyId);
@@ -308,6 +325,24 @@ export class Play {
       if (s.status !== "ended") continue;
       const account = world.memory.sceneNoteText(s.id);
       if (account) accounts.set(s.id, account.text);
+    }
+
+    // The phase each person here is in. Someone who has moved on is no longer
+    // shown their old self at length: every scene up to the one they moved on
+    // in is told by its account, whatever the setting says. The scene just
+    // before this one keeps its last exchange, so the story still flows.
+    const arcs = listArcs(world, opts.forScreen ? world.rules.open : world.rules.all).filter((a) => presentIds.includes(a.personId));
+    const turnedIn = new Set(arcs.flatMap((a) => a.movedInScenes));
+    const lastTurned = through.filter((s) => s.seq < replyScene.seq && turnedIn.has(s.id)).at(-1);
+    const tails = new Map<number, number>();
+    if (lastTurned) {
+      for (const s of through) {
+        if (s.seq > lastTurned.seq || s.status !== "ended" || accounts.has(s.id)) continue;
+        const account = world.memory.sceneNoteText(s.id);
+        if (!account) continue;
+        accounts.set(s.id, account.text);
+        if (s.seq === replyScene.seq - 1) tails.set(s.id, KEPT_AFTER_A_TURN);
+      }
     }
 
     // What memory holds that bears on this moment. Facts whose own message is
@@ -344,6 +379,7 @@ export class Play {
       listConditions(world.rules.all).filter((c) => presentIds.includes(c.personId)),
       story.player_id,
     );
+    const now = phaseLines(present, arcs);
 
     const prompt = buildPrompt({
       world: world.getWorldInput(),
@@ -359,14 +395,18 @@ export class Play {
       note: opts.note,
       replyLength: job.replyLength,
       accounts,
+      tails,
       memory,
+      now,
       conditions,
     });
     const lastTurnParts = prompt.messages.at(-1)?.parts ?? [];
     const saved: SavedPrompt = {
       system: prompt.system,
       historyThrough: history.at(-1)?.id ?? 0,
-      forThisReply: lastTurnParts.filter((p) => FOR_THIS_REPLY.includes(p.label)),
+      forThisReply: lastTurnParts
+        .filter((p) => FOR_THIS_REPLY.includes(p.label))
+        .flatMap((p) => (p.shown === undefined ? [p] : p.shown === "" ? [] : [{ label: p.label, text: p.shown }])),
     };
     return { prompt, saved };
   }
@@ -739,6 +779,36 @@ export class Play {
         data,
       });
     });
+  }
+
+  // ---- phases ---------------------------------------------------------------------
+
+  /** Write a person's phases by hand, or replace the ones they have. */
+  setPhases(world: WorldDb, personId: number, phases: readonly PhaseCard[]): void {
+    world.db.transaction(() => setArc(world, personId, phases, { byHand: true }));
+  }
+
+  removePhases(world: WorldDb, personId: number): void {
+    if (!removeArc(world.rules.open, personId)) throw new UserError("That person has no phases.", 404);
+  }
+
+  /** Move someone on to their next phase by hand. It takes hold when the scene of this story ends. */
+  moveOn(world: WorldDb, storyId: number, arcId: number): void {
+    this.requireStory(world, storyId);
+    const scene = world.currentScene(storyId)!;
+    const moved = movePhase(world, world.rules.open, arcId, {
+      reason: "Moved on by hand.",
+      quote: "",
+      origin: "player",
+      sceneId: scene.id,
+      at: scene.storyTime,
+    });
+    if (!moved) throw new UserError("They are already in their last phase, or a move is already waiting for the scene to end.", 409);
+  }
+
+  /** Take back the move that is waiting for the scene to end. */
+  stayPut(world: WorldDb, arcId: number): void {
+    if (!takeBackMove(world, world.rules.open, arcId)) throw new UserError("No move is waiting for them.", 404);
   }
 
   /** End the scene and open the next one. */

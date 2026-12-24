@@ -134,3 +134,49 @@ export const STARTER_CONDITIONS: readonly ConditionCard[] = [
   { name: "Reckless", rank: "always", must: "", cant: "", endsWhen: "", changes: "Takes the fastest way, whatever the risk" },
   { name: "Loyal", rank: "always", must: "", cant: "", endsWhen: "", changes: "Will not act against one named person" },
 ];
+
+// ---- phases -------------------------------------------------------------------
+
+/**
+ * One phase of a person: who they are for a stretch of the story. It says what
+ * they do, not what mood they are in, so the narrator has something to play.
+ */
+export interface PhaseCard {
+  name: string;
+  /** What they want now. */
+  wants: string;
+  /** What they do while this phase lasts. */
+  does: string;
+  /** What they answer when asked what is wrong, or why they act as they do. */
+  ifAsked: string;
+  /** The event that moves them to the next phase. Empty for the last one. */
+  movesOnWhen: string;
+}
+
+/** A move to the next phase that waits for the scene to end. */
+export interface PhaseMove {
+  id: number;
+  /** Index of the phase it leads to. */
+  to: number;
+  reason: string;
+  /** The words of the story that showed it, if it was read from a reply. */
+  quote: string;
+  origin: "player" | "notes" | "knife";
+}
+
+/**
+ * A person's phases, in order, and where they stand in them. Phases only go
+ * forward, and a move takes hold when the scene it happened in has ended.
+ */
+export interface Arc {
+  id: number;
+  personId: number;
+  phases: PhaseCard[];
+  /** Index of the phase in force. */
+  current: number;
+  /** The move that takes hold when the scene ends, if there is one. */
+  next: PhaseMove | null;
+}
+
+export const MIN_PHASES = 2;
+export const MAX_PHASES = 6;

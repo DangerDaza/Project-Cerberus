@@ -289,6 +289,57 @@ cast panel never says which condition is acting and which is waiting, for
 anyone, because that would give away a sealed one that outranks them. Your
 own character can only be given conditions of the body.
 
+**C33. A person with phases is played from the phase they are in, and nothing else.**
+2026-12-24.
+A phase says what the person wants now, what they do, and what they answer
+when asked what is wrong. It does not name a mood: "angry" leaves the
+narrator to invent why, and what it invents is always the same. The narrator
+is sent the current phase with every reply, in the part that is never saved
+into the story, so when a person moves on nothing of the old phase is left in
+front of it. It is never sent an earlier or a later phase, or what moves the
+person on. Phases go forward only, one at a time.
+
+A move takes hold when the scene it happened in has ended, never in the
+middle of one. Every scene up to that one is then told to the narrator by its
+account, whatever the setting for full scenes says, because pages of how a
+person used to talk outweigh one new instruction. The last two spoken
+messages before the new scene are kept word for word so the story still
+flows. A move belongs to the reply that showed it, like everything else
+(C29): undo the reply, or reopen the scene, and the move is undone or waits
+again.
+
+A person has one set of phases. Your own character cannot have any.
+
+**C34. The keeper: a second reader for what is sealed.** 2026-12-24.
+The note-taker is never shown anything sealed, because what it writes goes
+on the screen. But a sealed condition still has to end, and a person with
+sealed phases still has to move on, when the story shows it. So after the
+note-taker, a second call reads the same passage with only the sealed items
+in front of it and reports which of them were reached, each with words from
+the passage. The same checks apply: no quote, no effect. It is asked only
+when someone present has something sealed, and it is not asked at all when
+the note-taker is switched off.
+
+It fails silently, after one retry. A failure message would say that there
+was something to fail at. Its cost is added to the running total and to
+nothing else. Known gap: an extra call can still be noticed by someone
+watching the total closely.
+
+**C35. Nothing sealed is saved in plain words, and the player's hand wins.**
+2026-12-24.
+The prompt saved with each reply now holds only the rendering the screen may
+see (C30). Before this, a sealed line was scrambled where it was kept but sat
+in plain words in the saved prompt. Tests read what an AI was really sent
+from the stand-in's own record of its requests, not from the world's file.
+
+The view of a prompt is also built as if nothing sealed had decided anything:
+a scene told in short because of a sealed move shows in full there.
+
+If you write phases by hand for someone who has sealed ones, yours replace
+them and nothing says that anything was there. The app never seals phases
+over a set written by hand. Refusing, or keeping both, would each have given
+the secret away.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from

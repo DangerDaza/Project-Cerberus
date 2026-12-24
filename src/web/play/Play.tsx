@@ -133,6 +133,12 @@ export function Play({ worldId, storyId }: { worldId: string; storyId: number })
         end: (conditionId, reason) => act(() => api.endCondition(worldId, conditionId, reason, storyId).then(() => api.story(worldId, storyId))),
         remove: (conditionId) => act(() => api.removeCondition(worldId, conditionId).then(() => api.story(worldId, storyId))),
       },
+      phases: {
+        write: (personId, phases) => act(() => api.setPhases(worldId, personId, phases).then(() => api.story(worldId, storyId))),
+        clear: (personId) => act(() => api.removePhases(worldId, personId).then(() => api.story(worldId, storyId))),
+        moveOn: (arcId) => act(() => api.moveOn(worldId, storyId, arcId).then(() => api.story(worldId, storyId))),
+        stay: (arcId) => act(() => api.stayPut(worldId, arcId).then(() => api.story(worldId, storyId))),
+      },
     }),
     [act, play.reload, worldId, storyId],
   );

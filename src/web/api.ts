@@ -20,7 +20,7 @@ import type {
   WorldInput,
   WorldSummary,
 } from "../shared/types.ts";
-import type { Condition, ConditionInput } from "../shared/rules.ts";
+import type { Arc, Condition, ConditionInput, PhaseCard } from "../shared/rules.ts";
 
 /** A request that failed, with a sentence a person can read. */
 export class ApiError extends Error {
@@ -152,6 +152,13 @@ export const api = {
     call<{ conditions: Condition[] }>("POST", `${worldPath(worldId)}/conditions/${conditionId}/end`, { reason, storyId }),
   removeCondition: (worldId: string, conditionId: number) =>
     call<{ conditions: Condition[] }>("DELETE", `${worldPath(worldId)}/conditions/${conditionId}`),
+
+  arcs: (worldId: string) => call<{ arcs: Arc[] }>("GET", `${worldPath(worldId)}/arcs`),
+  setPhases: (worldId: string, personId: number, phases: PhaseCard[]) =>
+    call<{ arcs: Arc[] }>("PUT", `${worldPath(worldId)}/people/${personId}/phases`, { phases }),
+  removePhases: (worldId: string, personId: number) => call<{ arcs: Arc[] }>("DELETE", `${worldPath(worldId)}/people/${personId}/phases`),
+  moveOn: (worldId: string, storyId: number, arcId: number) => call<{ arcs: Arc[] }>("POST", `${storyPath(worldId, storyId)}/arcs/${arcId}/move`, {}),
+  stayPut: (worldId: string, arcId: number) => call<{ arcs: Arc[] }>("DELETE", `${worldPath(worldId)}/arcs/${arcId}/move`),
 };
 
 export function messageOf(err: unknown): string {
