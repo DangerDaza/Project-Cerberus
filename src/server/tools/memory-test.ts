@@ -8,6 +8,10 @@
 //   npm run memory-test -- --replay --mark   also has the AI mark the answers of that run again
 //   (--replay takes the path of a world file after it, to look at one in particular)
 //
+// Run from a second copy of the code, set CERBERUS_SETTINGS_FROM to the data
+// folder of the copy that is in use: its connections are copied in, and that
+// folder is left as it is.
+//
 // It plays a 95-turn story that plants 50 facts and later asks about each of
 // them, then has the AI mark each answer. The same story plants nine debts,
 // promises and goals and finishes four of them, to see that each is listed as
@@ -31,6 +35,7 @@ const { Worlds } = await import("../db/worlds.ts");
 const { Play } = await import("../play.ts");
 const { playScript, ScriptStopped } = await import("./scripted.ts");
 const { replay, mark, recordAbout } = await import("./replay.ts");
+const { borrowSettings } = await import("./toolkit.ts");
 
 const PASS_MARK = 45;
 const here = dirname(fileURLToPath(import.meta.url));
@@ -47,6 +52,9 @@ const turns = script.scenes.reduce((n, s) => n + s.turns.length, 0);
 const dataDir = standIn ? mkdtempSync(join(tmpdir(), "cerberus-memory-test-")) : resolve(process.env.CERBERUS_DATA ?? join(root, "data"));
 mkdirSync(dataDir, { recursive: true });
 const app = new AppDb(join(dataDir, "app.db"));
+// A second copy of the code has no connections of its own: it borrows them, as the other tests do.
+const settingsFrom = !standIn && process.env.CERBERUS_SETTINGS_FROM ? resolve(process.env.CERBERUS_SETTINGS_FROM) : null;
+if (settingsFrom !== null && settingsFrom !== dataDir && existsSync(join(settingsFrom, "app.db"))) borrowSettings(app, join(settingsFrom, "app.db"));
 const worlds = new Worlds(join(dataDir, "worlds"));
 const play = new Play(app);
 // This test is about memory. The heads would change the story it checks.

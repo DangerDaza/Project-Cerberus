@@ -88,7 +88,7 @@ export function openBench(name: string, opts: { standIn: boolean; heads: boolean
 }
 
 /** Copies the app's connections and its choice of AI for each job into this folder, as they stand now. */
-function borrowSettings(app: AppDb, mainFile: string): void {
+export function borrowSettings(app: AppDb, mainFile: string): void {
   const main = new AppDb(mainFile);
   try {
     for (const c of app.listConnections()) app.deleteConnection(c.id);
