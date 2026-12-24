@@ -49,6 +49,19 @@ const server = serve({ fetch: hono.fetch, port, hostname: host }, (info) => {
   console.log(`\n  Cerberus is running.\n  Open http://localhost:${info.port} in your browser.\n  Your worlds are saved in ${dataDir}\n  Press Ctrl+C to stop.\n`);
 });
 
+server.on("error", (error: NodeJS.ErrnoException) => {
+  if (error.code === "EADDRINUSE") {
+    console.error(
+      `\n  Port ${port} is already in use, so Cerberus can't start.\n` +
+        `  If Cerberus is already running, open http://localhost:${port} in your browser.\n` +
+        `  Otherwise close the program that uses the port, or pick another by setting CERBERUS_PORT.\n`,
+    );
+  } else {
+    console.error(`\n  Cerberus couldn't start: ${error.message}\n`);
+  }
+  process.exit(1);
+});
+
 function shutdown(): void {
   play.stopAll();
   server.close();

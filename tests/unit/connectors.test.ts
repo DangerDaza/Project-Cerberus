@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { AnthropicConnector, normalizeAnthropicBaseUrl } from "../../src/server/ai/anthropic.ts";
+import { makeConnector } from "../../src/server/ai/connect.ts";
 import { normalizeOpenAiBaseUrl, OpenAiConnector } from "../../src/server/ai/openai.ts";
 import { estimateCostUsd } from "../../src/server/ai/pricing.ts";
 import { AiError, type AiEvent, type AiRequest } from "../../src/server/ai/types.ts";
@@ -121,6 +122,15 @@ describe("Claude connection", () => {
     expect(sent.headers["anthropic-beta"]).toContain("server-side-fallback-2026-07-01");
     expect(sent.body.fallbacks).toBe("default");
     // And it is off unless asked for: see the "nothing Claude rejects" test above.
+  });
+
+  it("never sends the fallback field to a custom address, even if the saved connection has it on", async () => {
+    server = await fakeAnthropic({ text: ["ok"] });
+    const saved = { id: 1, name: "My proxy", kind: "anthropic" as const, base_url: server.url, api_key: "", default_model: "", refusal_fallback: 1 };
+    await makeConnector(saved).stream(request(), () => {});
+    const sent = server.requests[0]!;
+    expect(sent.headers["anthropic-beta"]).toBeUndefined();
+    expect(sent.body.fallbacks).toBeUndefined();
   });
 
   it("reports a declined reply instead of pretending it is a story", async () => {

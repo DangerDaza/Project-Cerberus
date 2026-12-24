@@ -13,7 +13,8 @@ export function makeConnector(row: ConnectionRow): Connector {
         name: row.name,
         baseUrl: row.base_url,
         apiKey: row.api_key,
-        refusalFallback: row.refusal_fallback === 1,
+        // Only Anthropic's own address is known to understand the fallback field.
+        refusalFallback: row.refusal_fallback === 1 && row.base_url.trim() === "",
       });
     case "openai":
       return new OpenAiConnector({ name: row.name, baseUrl: row.base_url, apiKey: row.api_key });
