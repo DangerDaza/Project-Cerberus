@@ -1,11 +1,13 @@
 // Every request the screen makes to the Cerberus server, in one place.
 
+import type { DoorInfo, LoginResult, RemoteStatus } from "../shared/remote.ts";
 import type {
   AppState,
   CastMember,
   ConnectionInput,
   ConnectionTestResult,
   FactInput,
+  LiveNow,
   MemoryView,
   HeadJob,
   NarratorJob,
@@ -66,6 +68,15 @@ export class ApiError extends Error {
   }
 }
 
+/** Said by the server when a device has to sign in (again) before anything else. */
+export const SIGN_IN_EVENT = "cerberus:sign-in";
+
+let away = false;
+/** Tell the request code that this screen is on another device than the PC, so it words things rightly. */
+export function setAway(value: boolean): void {
+  away = value;
+}
+
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
@@ -75,13 +86,21 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
-    throw new ApiError("Cerberus isn't answering. Check that its window is still open on this PC.", 0);
+    throw new ApiError(
+      away
+        ? "Cerberus isn't answering. Check this device's connection, and that Cerberus is still running on the PC."
+        : "Cerberus isn't answering. Check that its window is still open on this PC.",
+      0,
+    );
   }
   let json: unknown = null;
   try {
     json = await res.json();
   } catch {
     // Not JSON: fall through to the generic message below.
+  }
+  if (res.status === 401 && json && typeof json === "object" && "signIn" in json) {
+    window.dispatchEvent(new Event(SIGN_IN_EVENT));
   }
   if (!res.ok) {
     const message =
@@ -98,6 +117,22 @@ const storyPath = (worldId: string, storyId: number): string => `${worldPath(wor
 
 export const api = {
   state: () => call<AppState>("GET", "/api/state"),
+
+  // The door: which one this screen came in by, and signing in at the one for other devices.
+  door: () => call<DoorInfo>("GET", "/api/door"),
+  login: (password: string) => call<LoginResult>("POST", "/api/login", { password }),
+  logout: () => call<{ ok: true }>("POST", "/api/logout", {}),
+
+  // Playing from other devices, as the PC sets it up.
+  remote: () => call<RemoteStatus>("GET", "/api/remote"),
+  suggestPassword: () => call<{ password: string }>("GET", "/api/remote/suggest"),
+  setRemotePassword: (password: string) => call<RemoteStatus>("PUT", "/api/remote/password", { password }),
+  remoteOn: () => call<RemoteStatus>("POST", "/api/remote/on", {}),
+  remoteOff: () => call<RemoteStatus>("POST", "/api/remote/off", {}),
+  remoteReopen: () => call<RemoteStatus>("POST", "/api/remote/reopen", {}),
+  remoteTunnel: () => call<RemoteStatus>("POST", "/api/remote/tunnel", {}),
+  /** Sign one device out, or every device when no id is given. */
+  remoteSignOut: (id?: string) => call<RemoteStatus>("POST", "/api/remote/sign-out", id === undefined ? {} : { id }),
 
   createConnection: (input: ConnectionInput) => call<AppState>("POST", "/api/connections", input),
   updateConnection: (id: number, input: ConnectionInput) => call<AppState>("PUT", `/api/connections/${id}`, input),
@@ -158,6 +193,8 @@ export const api = {
     call<{ storyId: number }>("POST", `${worldPath(worldId)}/stories`, input),
   story: (worldId: string, storyId: number) => call<PlayState>("GET", storyPath(worldId, storyId)),
   streamUrl: (worldId: string, storyId: number) => `${storyPath(worldId, storyId)}/stream`,
+  /** The reply being written right now, for a screen that cannot keep the stream open. */
+  live: (worldId: string, storyId: number) => call<LiveNow>("GET", `${storyPath(worldId, storyId)}/live`),
   send: (worldId: string, storyId: number, text: string, note: string) =>
     call<PlayState>("POST", `${storyPath(worldId, storyId)}/send`, { text, note }),
   continueStory: (worldId: string, storyId: number, note: string) =>

@@ -2,11 +2,13 @@
 // all of them need to know (which AIs are connected, who narrates).
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import type { DoorInfo } from "../shared/remote.ts";
 import type { AppState } from "../shared/types.ts";
-import { api, messageOf } from "./api.ts";
+import { api, messageOf, setAway, SIGN_IN_EVENT } from "./api.ts";
 import { Play } from "./play/Play.tsx";
 import { Changes } from "./screens/Changes.tsx";
 import { Heard } from "./screens/Heard.tsx";
+import { Login } from "./screens/Login.tsx";
 import { Quests } from "./screens/Quests.tsx";
 import { Memory } from "./screens/Memory.tsx";
 import { Settings } from "./screens/Settings.tsx";
@@ -125,9 +127,21 @@ export function App() {
   const route = useRoute();
   const [app, setApp] = useState<AppState | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Set while this device still has to sign in. Never set at the PC itself.
+  const [signIn, setSignIn] = useState<DoorInfo | null>(null);
 
   const refreshApp = useCallback(async () => {
     try {
+      // First: which door is this, and is this device signed in?
+      const door = await api.door();
+      setAway(door.door === "outside");
+      if (!door.signedIn) {
+        setSignIn(door);
+        setApp(null);
+        setError(null);
+        return;
+      }
+      setSignIn(null);
       setApp(await api.state());
       setError(null);
     } catch (err) {
@@ -139,7 +153,16 @@ export function App() {
     void refreshApp();
   }, [refreshApp]);
 
+  // Any request may be told "sign in first", for example when the PC signed this device out.
+  useEffect(() => {
+    const onSignIn = (): void => void refreshApp();
+    window.addEventListener(SIGN_IN_EVENT, onSignIn);
+    return () => window.removeEventListener(SIGN_IN_EVENT, onSignIn);
+  }, [refreshApp]);
+
   const value = useMemo(() => (app ? { app, setApp, refreshApp } : null), [app, refreshApp]);
+
+  if (signIn) return <Login door={signIn} onSignedIn={() => void refreshApp()} />;
 
   if (!value) {
     return (

@@ -2,12 +2,24 @@
 // reply being written right now.
 //
 // The story comes from ordinary requests. The words of a reply in progress
-// come only from the stream, in order, so nothing is ever shown twice or
+// come from the stream, in order, or, where no stream gets through, from
+// asking for all the words so far. Either way nothing is ever shown twice or
 // missed, even if the connection drops and comes back half way through.
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { LiveInfo, PlayState, StreamEvent } from "../../shared/types.ts";
-import { api, messageOf } from "../api.ts";
+import { api, ApiError, messageOf } from "../api.ts";
+
+/** How long a newly opened stream gets to say its first words before the screen asks instead. */
+const STREAM_PROOF_MS = 3000;
+/** How often the screen asks while a reply is being written, while notes are being taken, and otherwise. */
+const ASK_WRITING_MS = 700;
+const ASK_NOTES_MS = 1500;
+const ASK_IDLE_MS = 4000;
+/** How long it waits before asking again after getting no answer. */
+const ASK_LOST_MS = 3000;
+/** The server says something on an open stream at least every 20 seconds. Silent for this long, the stream is taken for dead. */
+const STREAM_SILENT_MS = 50_000;
 
 export interface PlayHandle {
   state: PlayState | null;
@@ -52,26 +64,58 @@ export function usePlay(worldId: string, storyId: number): PlayHandle {
     if (!next.live) setLive(null);
   }, []);
 
+  const again = useRef<number | undefined>(undefined);
+  const gone = useRef(false);
+
   const reload = useCallback(async (): Promise<void> => {
     const n = ++sent.current;
+    window.clearTimeout(again.current);
     try {
       use(n, await api.story(worldId, storyId));
       setLoadError(null);
     } catch (err) {
       if (stateRef.current) setNotice(messageOf(err));
       else setLoadError(messageOf(err));
+      // The server could not be reached at all, as when a phone has no signal for
+      // a moment. What it missed may be the end of a reply, so it keeps trying.
+      if (err instanceof ApiError && err.status === 0 && !gone.current) {
+        setConnected(false);
+        window.clearTimeout(again.current);
+        again.current = window.setTimeout(() => void reload(), ASK_LOST_MS);
+      }
     }
   }, [worldId, storyId, use]);
 
   useEffect(() => {
+    gone.current = false;
     void reload();
+    return () => {
+      gone.current = true;
+      window.clearTimeout(again.current);
+    };
   }, [reload]);
 
-  // The stream of the reply being written.
+  // Keeping up with the reply being written.
+  //
+  // The best way is a stream: the server sends each word as it is written.
+  // Some paths between a device and the PC do not let a stream through
+  // (Cloudflare's free tunnel is one), and a phone that locks its screen cuts
+  // the stream off. The reply itself is written on the PC whatever happens
+  // here. So when the stream is silent, the screen asks instead: every moment
+  // or so it fetches the reply's words so far, and a number that moves when
+  // the saved story has changed.
   useEffect(() => {
-    const source = new EventSource(api.streamUrl(worldId, storyId));
+    let closed = false;
+    let source: EventSource | null = null;
+    let asking = false;
+    let proof: number | undefined;
+    let asker: number | undefined;
+    let stamp: number | null = null;
+    let fetchedFor: number | null = null;
+    let heard = Date.now();
     let pending = "";
     let frame = 0;
+
     const flush = (): void => {
       frame = 0;
       if (!pending) return;
@@ -80,16 +124,7 @@ export function usePlay(worldId: string, storyId: number): PlayHandle {
       setLive((l) => (l ? { ...l, text: l.text + add } : l));
     };
 
-    source.onopen = () => setConnected(true);
-    source.onerror = () => setConnected(false);
-    source.onmessage = (e: MessageEvent<string>) => {
-      let event: StreamEvent;
-      try {
-        event = JSON.parse(e.data) as StreamEvent;
-      } catch {
-        return;
-      }
-      setConnected(true);
+    const onEvent = (event: StreamEvent): void => {
       if (event.type === "start") {
         pending = "";
         setLive({ messageId: event.messageId, variantId: event.variantId, text: event.text });
@@ -109,8 +144,132 @@ export function usePlay(worldId: string, storyId: number): PlayHandle {
         if (liveRef.current || stateRef.current?.live) void reload();
       }
     };
+
+    const stopAsking = (): void => {
+      asking = false;
+      window.clearTimeout(asker);
+    };
+
+    const ask = async (): Promise<void> => {
+      if (closed || !asking) return;
+      let wait = ASK_IDLE_MS;
+      try {
+        const now = await api.live(worldId, storyId);
+        if (closed || !asking) return;
+        setConnected(true);
+        if (now.live) {
+          // All the words so far come each time, so nothing can be shown twice or missed.
+          pending = "";
+          setLive(now.live);
+          if (fetchedFor !== now.live.messageId && !stateRef.current?.messages.some((m) => m.id === now.live?.messageId)) {
+            fetchedFor = now.live.messageId;
+            void reload();
+          }
+          wait = ASK_WRITING_MS;
+        }
+        if (stamp !== null && now.stamp !== stamp) void reload();
+        else if (!now.live && (liveRef.current || stateRef.current?.live)) void reload();
+        stamp = now.stamp;
+        if (!now.live && (stateRef.current?.notes.state === "writing" || stateRef.current?.heads.working)) wait = ASK_NOTES_MS;
+      } catch {
+        if (closed || !asking) return;
+        setConnected(false);
+        wait = ASK_LOST_MS;
+      }
+      // A hidden page asks nothing. It starts again the moment it is looked at.
+      if (!document.hidden) asker = window.setTimeout(() => void ask(), wait);
+    };
+
+    const startAsking = (): void => {
+      if (closed || asking) return;
+      asking = true;
+      // A stream that never spoke is closed, so it does not sit open for nothing.
+      source?.close();
+      source = null;
+      void ask();
+    };
+
+    const openStream = (): void => {
+      window.clearTimeout(proof);
+      source?.close();
+      const s = new EventSource(api.streamUrl(worldId, storyId));
+      source = s;
+      heard = Date.now();
+      let spoken = false;
+      // The server says where the story stands the moment a stream opens.
+      // If nothing has come by now, something on the way is holding it back.
+      proof = window.setTimeout(() => {
+        if (!spoken && source === s) startAsking();
+      }, STREAM_PROOF_MS);
+      // A quiet line the server sends now and then, to show the stream is alive.
+      s.addEventListener("ping", () => {
+        if (source === s) heard = Date.now();
+      });
+      s.onmessage = (e: MessageEvent<string>) => {
+        if (source !== s) return;
+        heard = Date.now();
+        let event: StreamEvent;
+        try {
+          event = JSON.parse(e.data) as StreamEvent;
+        } catch {
+          return;
+        }
+        // Whenever a stream begins or begins again, its first words are the whole
+        // reply so far, so it is safe to go back to listening at that moment.
+        if (!spoken || asking) {
+          spoken = true;
+          window.clearTimeout(proof);
+          stopAsking();
+        }
+        setConnected(true);
+        onEvent(event);
+      };
+      s.onerror = () => {
+        if (source !== s) return;
+        // The browser tries a broken stream again by itself, and until it is back the screen asks.
+        // An answer that is no stream at all is never tried again, so that one is let go.
+        if (s.readyState === EventSource.CLOSED) {
+          startAsking();
+        } else if (!asking) {
+          asking = true;
+          void ask();
+        }
+      };
+    };
+
+    // A phone that was locked, a tab that was in the background, or a device
+    // that had no signal comes back to a stream that may have died quietly.
+    // Fetch the story and listen afresh.
+    const onVisible = (): void => {
+      if (document.hidden || closed) return;
+      void reload();
+      stopAsking();
+      openStream();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("pageshow", onVisible);
+    window.addEventListener("online", onVisible);
+
+    // A stream can die without the browser noticing. One that has said nothing
+    // for longer than the server ever stays silent is opened afresh.
+    const watch = window.setInterval(() => {
+      if (!document.hidden && source && !asking && Date.now() - heard > STREAM_SILENT_MS) {
+        void reload();
+        openStream();
+      }
+    }, 10_000);
+
+    openStream();
+
     return () => {
-      source.close();
+      closed = true;
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("pageshow", onVisible);
+      window.removeEventListener("online", onVisible);
+      window.clearInterval(watch);
+      window.clearTimeout(proof);
+      stopAsking();
+      source?.close();
       if (frame) cancelAnimationFrame(frame);
     };
   }, [worldId, storyId, reload]);

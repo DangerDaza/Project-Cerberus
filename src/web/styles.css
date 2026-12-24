@@ -2781,3 +2781,114 @@ a.icon-btn {
 .plot-step-form:disabled {
   opacity: 0.6;
 }
+
+/* ---- signing in from another device ---- */
+
+.login {
+  max-width: 26rem;
+  display: grid;
+  gap: 1rem;
+  padding-top: 3rem;
+}
+
+.login-form {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.login-form input[type="password"],
+.login-form input[type="text"] {
+  /* Below 16px, a phone zooms the page in when the box is tapped. */
+  font-size: 1rem;
+}
+
+/* ---- playing from other devices, in Settings ---- */
+
+.remote {
+  display: grid;
+  gap: 1rem;
+}
+
+.remote-form {
+  display: grid;
+  gap: 0.8rem;
+}
+
+.remote-form input {
+  font-family: var(--font-mono);
+}
+
+.remote-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.remote-address {
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  background: var(--raised);
+}
+
+.remote-address-line {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.remote-address-line code {
+  font-family: var(--font-mono);
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.remote-steps {
+  margin: 0.6rem 0 0;
+  padding-left: 1.3rem;
+  display: grid;
+  gap: 0.3rem;
+}
+
+.remote-list {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.remote-list summary {
+  cursor: pointer;
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.remote-list ul {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.remote-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.remote-list ul.remote-notes {
+  list-style: disc;
+  padding-left: 1.2rem;
+  color: var(--muted);
+}
+
+.remote-list ul.remote-notes li {
+  display: list-item;
+}

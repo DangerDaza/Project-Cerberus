@@ -18,6 +18,7 @@ import { Crumb, TopBar, useApp } from "../App.tsx";
 import { ConnectionForm, FailureView, kindLabel, PRESETS, type ConnectionPreset } from "../forms.tsx";
 import { dollars, seconds } from "../lib.ts";
 import { Button, Field, Modal, Notice, Spinner } from "../ui.tsx";
+import { RemoteSection } from "./Remote.tsx";
 
 const EFFORTS: [Effort, string][] = [
   ["default", "The model's own default"],
@@ -41,11 +42,13 @@ const FULL_SCENES: [FullScenes, string][] = [
 ];
 
 export function Settings() {
-  const { app, setApp } = useApp();
+  const { app, setApp, refreshApp } = useApp();
   const [adding, setAdding] = useState<ConnectionPreset | "choose" | null>(null);
   const [editing, setEditing] = useState<ConnectionInfo | null>(null);
   const [removing, setRemoving] = useState<ConnectionInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // True on a phone or any other device than the PC Cerberus runs on.
+  const away = app.door === "outside";
 
   return (
     <>
@@ -56,7 +59,7 @@ export function Settings() {
         <div className="page-head">
           <div>
             <h1>Settings</h1>
-            <p>Everything here is saved on this PC, in the Cerberus data folder.</p>
+            <p>{away ? "Everything here is saved on the PC Cerberus runs on. Nothing is kept on this device." : "Everything here is saved on this PC, in the Cerberus data folder."}</p>
           </div>
         </div>
         {error && <Notice onDismiss={() => setError(null)}>{error}</Notice>}
@@ -64,16 +67,25 @@ export function Settings() {
         <section className="section">
           <div className="section-head">
             <h3>AI connections</h3>
-            <Button icon="plus" onClick={() => setAdding("choose")}>
-              Add a connection
-            </Button>
+            {!away && (
+              <Button icon="plus" onClick={() => setAdding("choose")}>
+                Add a connection
+              </Button>
+            )}
           </div>
+          {away && (
+            <p className="muted" style={{ marginBottom: "0.75rem" }}>
+              Connections hold keys, and keys never leave the PC. They can only be added, changed or tried out there. From here you can still choose which connection does each job.
+            </p>
+          )}
           {app.connections.length === 0 ? (
             <div className="empty">
               <p>No AI is connected yet. Cerberus needs one to write the story.</p>
-              <Button look="primary" icon="plus" onClick={() => setAdding("choose")}>
-                Connect an AI
-              </Button>
+              {!away && (
+                <Button look="primary" icon="plus" onClick={() => setAdding("choose")}>
+                  Connect an AI
+                </Button>
+              )}
             </div>
           ) : (
             <div className="card-list">
@@ -82,6 +94,7 @@ export function Settings() {
                   key={c.id}
                   connection={c}
                   narrates={app.narrator.connectionId === c.id}
+                  away={away}
                   onEdit={() => setEditing(c)}
                   onRemove={() => setRemoving(c)}
                 />
@@ -119,6 +132,29 @@ export function Settings() {
             is told a person, a goal and some habits, and nothing about what is being tested. You start one from a world's page.
           </p>
           <PretendJobForm key={`pretend:${app.pretend.connectionId}:${app.connections.length}`} />
+        </section>
+
+        <section className="section">
+          <h3>Playing from other devices</h3>
+          {away ? (
+            <div className="card">
+              <p>You are playing from another device than the PC Cerberus runs on. The story and its keys stay on that PC.</p>
+              <p style={{ marginTop: "0.7rem" }}>
+                <Button
+                  onClick={() => {
+                    api
+                      .logout()
+                      .then(() => refreshApp())
+                      .catch((err: unknown) => setError(messageOf(err)));
+                  }}
+                >
+                  Sign out on this device
+                </Button>
+              </p>
+            </div>
+          ) : (
+            <RemoteSection />
+          )}
         </section>
 
         <section className="section">
@@ -207,11 +243,14 @@ export function Settings() {
 function ConnectionCard({
   connection: c,
   narrates,
+  away,
   onEdit,
   onRemove,
 }: {
   connection: ConnectionInfo;
   narrates: boolean;
+  /** True on another device than the PC: the connection is shown, and that is all. */
+  away: boolean;
   onEdit: () => void;
   onRemove: () => void;
 }) {
@@ -242,7 +281,7 @@ function ConnectionCard({
     }
   }
 
-  const where = c.kind === "standin" ? "No AI behind it" : c.baseUrl || "Anthropic's own service";
+  const where = c.kind === "standin" ? "No AI behind it" : away ? "Set up on the PC" : c.baseUrl || "Anthropic's own service";
   return (
     <div className="card">
       <div className="conn">
@@ -255,20 +294,22 @@ function ConnectionCard({
           <div className="conn-detail">
             {where}
             {c.defaultModel && ` · ${c.defaultModel}`}
-            {c.hasKey && ` · key ${c.keyHint}`}
+            {c.hasKey && (away ? " · has a key" : ` · key ${c.keyHint}`)}
           </div>
         </div>
-        <div className="row">
-          <Button small onClick={() => void run()} disabled={testing}>
-            {testing ? "Testing…" : "Test"}
-          </Button>
-          <Button small icon="pencil" onClick={onEdit}>
-            Change
-          </Button>
-          <Button small look="danger" onClick={onRemove}>
-            Delete
-          </Button>
-        </div>
+        {!away && (
+          <div className="row">
+            <Button small onClick={() => void run()} disabled={testing}>
+              {testing ? "Testing…" : "Test"}
+            </Button>
+            <Button small icon="pencil" onClick={onEdit}>
+              Change
+            </Button>
+            <Button small look="danger" onClick={onRemove}>
+              Delete
+            </Button>
+          </div>
+        )}
       </div>
       {(testing || test || error) && (
         <div className="test-result" style={{ marginTop: "0.8rem" }}>
