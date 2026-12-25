@@ -18,6 +18,7 @@ import { CheckAskCard, CheckForm, RulebookContext } from "../rulebook/Check.tsx"
 import { AttackForm } from "../rulebook/Attack.tsx";
 import { CastForm } from "../rulebook/Cast.tsx";
 import { FightForm, FightNow } from "../rulebook/Fight.tsx";
+import { RestForm } from "../rulebook/Rest.tsx";
 import { HitPointsForm } from "../rulebook/Full.tsx";
 import { ReadingNotice, ReadingScope } from "../voice/Listen.tsx";
 import { Composer, type Draft } from "./Composer.tsx";
@@ -26,6 +27,7 @@ import { NotesSection, ReplyFacts } from "./ReplyPanel.tsx";
 import { ScenePanel, type SceneActions } from "./ScenePanel.tsx";
 import { NowLine } from "./Tracker.tsx";
 import { Now } from "../screens/Now.tsx";
+import { Time } from "../screens/Time.tsx";
 import { Transcript, type TranscriptActions } from "./Transcript.tsx";
 import { usePlay } from "./usePlay.ts";
 
@@ -93,6 +95,7 @@ export function Play({
   const [attacking, setAttacking] = useState(false);
   const [fighting, setFighting] = useState(false);
   const [casting, setCasting] = useState(false);
+  const [resting, setResting] = useState(false);
   const atStory = section === null;
 
   // Stay at the newest words unless the player has scrolled up to read.
@@ -386,6 +389,7 @@ export function Play({
                   setAttacking(false);
                   setFighting(false);
                   setCasting(false);
+                  setResting(false);
                 }}
                 disabled={busy}
               >
@@ -403,6 +407,7 @@ export function Play({
                   setHurting(false);
                   setFighting(false);
                   setCasting(false);
+                  setResting(false);
                 }}
                 disabled={busy}
               >
@@ -416,6 +421,7 @@ export function Play({
                 aria-pressed={casting}
                 onClick={() => {
                   setCasting(!casting);
+                  setResting(false);
                   setChecking(false);
                   setAttacking(false);
                   setHurting(false);
@@ -437,6 +443,7 @@ export function Play({
                   setAttacking(false);
                   setFighting(false);
                   setCasting(false);
+                  setResting(false);
                 }}
                 disabled={busy}
               >
@@ -454,10 +461,29 @@ export function Play({
                   setAttacking(false);
                   setHurting(false);
                   setCasting(false);
+                  setResting(false);
                 }}
                 disabled={busy}
               >
                 Fight
+              </Button>
+            )}
+            {book?.standing && (
+              <Button
+                look="quiet"
+                small
+                aria-pressed={resting}
+                onClick={() => {
+                  setResting(!resting);
+                  setChecking(false);
+                  setAttacking(false);
+                  setHurting(false);
+                  setFighting(false);
+                  setCasting(false);
+                }}
+                disabled={busy}
+              >
+                Rest
               </Button>
             )}
           </Composer>
@@ -469,6 +495,16 @@ export function Play({
               onDo={(input) => {
                 stick.current = true;
                 return act(() => api.bookFight(worldId, storyId, input));
+              }}
+            />
+          )}
+          {book?.standing && resting && !busy && (
+            <RestForm
+              book={book}
+              onClose={() => setResting(false)}
+              onRest={(input) => {
+                stick.current = true;
+                return act(() => api.bookRest(worldId, storyId, input));
               }}
             />
           )}
@@ -557,6 +593,7 @@ export function Play({
       word("heard", "What you have heard"),
       word("heads", "The two heads"),
       word("changes", "The world", changeNote),
+      word("time", "Time and cost"),
       word("settings", "Settings"),
     ],
     [
@@ -615,6 +652,7 @@ export function Play({
       )}
       {section === "now" && <Now worldId={worldId} storyId={storyId} stamp={`${state.messages.length} ${state.notes.state} ${state.scene.id} ${state.scene.storyTime} ${state.scene.place}`} />}
       {section === "changes" && <Changes worldId={worldId} storyId={storyId} onChanged={() => void play.reload()} />}
+      {section === "time" && <Time worldId={worldId} storyId={storyId} stamp={`${state.messages.length} ${state.notes.state}`} />}
       {section === "settings" && <Settings />}
       {toasts}
     </Frame>
