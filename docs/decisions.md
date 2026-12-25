@@ -2999,6 +2999,35 @@ the answer sheet now allows it. No bar was moved. Not done, on purpose: taking
 an hour that would turn the clock back to mean the same hour twelve hours on.
 Neither model needed it, and it would let a remembered morning move the clock.
 
+**T19. What is deleted is not there, to the tracker as to every list.**
+2026-12-25. Deleting with a way back arrived beside the tracker, so the two
+were put together and tried. Someone deleted is off the scene, off "The world
+now", out of what the narrator is told and out of the list of what the newest
+reply changed; a report about them is thrown out with "Nobody of that name is
+in this world." A deleted place is off the page, whatever is kept about how it
+was left. A deleted story takes with it everything it showed of people and
+places, for every other story. Nothing is removed from the record, so each is
+back exactly as it was when it is put back.
+
+**T20. The second real round, and the third pass on the rules.** 2026-12-25.
+After T18 the test was read again by both models. The connection's default
+model passed again with every count full, the three places left changed
+included. claude-haiku-5-5 now had the clock and the weather right in every
+reply, and missed in two other ways. When the scene moved it did not know who
+had left: once it left someone in the scene who had stayed behind, and once it
+took out someone who had walked along. The rules had said "left behind when
+the scene moved" and no more, so they now say what the scene is: wherever the
+player's character is. Whoever comes along has not left, whoever stays behind
+has, and when the scene moves the reader goes through everyone who was there.
+It also wrote nothing of how a newcomer was dressed, so the rules now say that
+what the passage shows of someone as they arrive is their look. And twice it
+wrote a wound under the world's own field for injuries and not also as a look.
+That is not a miss: the field is the better home, the rules now say so, and
+the answer sheet counts such a wound as written down in either. The rules also
+say that an hour named for later does not move the clock. The report's cost
+line had been the running total of the test's folder, not the run's own; it is
+the run's own now. No bar was moved.
+
 ## Voices
 
 Numbered V1 onward, apart from the C numbers, because it was built beside
