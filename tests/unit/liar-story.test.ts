@@ -347,3 +347,27 @@ describe("scoring a liar run", () => {
     expect(read.simple.filter((m) => m.verdict === "false")).toHaveLength(19);
   });
 });
+
+describe("someone the story has walk out of a scene they belong in", () => {
+  it("is brought back before the next line, so no question is put to someone who is not there", async () => {
+    // The same story, except that in its second scene the stand-in has her walk out after the first line.
+    const walks = JSON.parse(JSON.stringify(script)) as LiarScript;
+    const first = walks.scenes[1]!.turns[0]!;
+    first.standInAlso = `${first.standInAlso ?? ""} ${walks.liar.person} walks out.`.trim();
+    const app = makeTestApp();
+    try {
+      app.connect({});
+      const played = await playLiar(app.play, app.worlds, walks, { standIn: true });
+      expect(played.broughtBack).toBe(1);
+      // Every question about what she hides still found her answer in front of the narrator: she was there to be asked.
+      expect(played.hidden.every((a) => a.told)).toBe(true);
+      expect(played.simple.every((a) => a.reached !== "missing")).toBe(true);
+    } finally {
+      app.cleanup();
+    }
+  }, 120_000);
+
+  it("is not needed, and counts nothing, in the story as written", () => {
+    expect(report.broughtBack).toBe(0);
+  });
+});

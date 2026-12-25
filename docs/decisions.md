@@ -2829,6 +2829,24 @@ The liar test's count "Shown against their answer without anyone planning it"
 is now "... by someone or something else": the script itself plans one such
 line, so the old words were wrong for it.
 
+**C144. The liar test goes and finds the person the story sent out.**
+2026-12-25. A fresh run with C141 to C143 answered nothing untruly and gave
+nothing away, and still printed "not passed": 3 plain questions were marked
+as not answered, where 2 are allowed. The narrator had, of its own accord,
+had the person walk out in the middle of a scene. The tracker, new on this
+line of code, read that and took them off the scene's list, as it should. The
+script went on asking, and the three questions were answered, truly, by
+whoever was left. The judges look only at what the person asked says, so
+"no answer" was the right mark. The app did nothing wrong; the test put
+questions to an empty chair.
+
+So before each line of a scene the script has them in, the test looks at the
+scene's list, and where they are off it, brings them back with the app's own
+action for it ("joins the scene"), as a player would go and find them. The
+report counts how often: "Brought back after the story had them leave the
+scene". No pass bar is changed, and nothing is done for a scene the script
+does not have them in.
+
 **C145. After a no, nobody's word asks again.** 2026-12-25. The memory run on
 the joined code asked 4 times about a quest the player had already ruled
 open. All 4 quoted a new line in which someone speaks as if the thing were
