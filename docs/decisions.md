@@ -3348,8 +3348,84 @@ one read, the clock never backwards, and no reply left unmarked. Looks, what
 people are doing and the world's own fields are judged only as "written and
 not shown", never as missed: what counts as a look worth keeping is too much
 a matter of taste for a panel to agree on. The note-taker beside the tracker
-is the stand-in, since its notes are not what is tested. Not yet played with
-a real AI.
+is the stand-in, since its notes are not what is tested.
+
+Its first real run, the same day at 84c1c2e (the narrator and the tracker on
+the connection's default model, all four judges, 6.2 minutes, $0.83 before
+the judges): passed. 24 of 24 replies read, 96 changes written down, 0 found
+not shown by more than half, 0 replies with a plain change missed, the clock
+never backwards, 0 thrown out. Six ties, two against two, in replies 19 to
+23, all of one kind: a long line (a look, a hurt, how a place has been left)
+that carried earlier details forward with the new one.
+
+**T23. What the second test's first run showed: lines that grow.**
+2026-12-25. My choice. A line about a person, a field or a place takes the
+place of the line before, so the reader rightly repeats what still holds.
+Over a night in which a great deal happened to one person the line grew with
+every reply until it met its length (160 letters) and was cut at the end of a
+word: "scratches bleeding down both". Four of the six tied lines were cut
+like that. Two mends in the app. A line that runs over is ended after its
+last whole clause (`cutLine`), and only a line with no such place in its
+second half is cut at a word. And the rules now say what was only implied:
+a line takes the place of the one that stood, is written whole, stays under
+25 words, and lets the smallest details go when more has piled up than fits.
+The length itself stays: a longer line would only grow to the new length.
+One mend in the test: the judges were shown how the time, place, weather and
+company stood before a passage, and not the lines, so they could not tell a
+carried detail from an invented one. They are now shown the lines the tracker
+held before the passage and told not to judge what a line carries over; a
+line is wrong only when something in it is neither in the lines as they stood
+nor in the passage.
+
+Both tests were run again on these rules the same day, at 3aeea2e. The second
+test passed again (the narrator and the tracker on the default model, all four
+judges, 5.6 minutes, $0.77 before the judges): 24 of 24 read, 82 changes
+written down, 0 found not shown, 0 replies with a plain change missed, the
+clock never backwards, and no tie where there had been six. One report was
+thrown out by the app because it would have turned the clock back. No line
+ended in the middle of a phrase. Four lines of 59, all about how one place had
+been left, ran to 26 to 29 words, so the reader holds the length roughly and
+not to the letter; nothing was done about that. The first test, read by the
+default model, passed a fourth time with every count full (1.6 seconds a
+reading, $0.29). Read by claude-haiku-5-5 it did not pass: one reply of 42, in
+which it took the light leaving a window for the weather, with a true quote,
+and the wrong weather stood to the end of that scene (scene ends 14 of 15).
+That is the slip of its first round. The rule against it ("Light and dark are
+the hour, not the weather") was not touched between the round it passed and
+this one, so what changed is chance, or a rules text that had grown by one
+paragraph. Either way the small model passes this test in one round and
+misses a reply in the next, and the default model has not missed in four.
+
+**T24. Replies the tracker has not read can be read late.** 2026-12-25. My
+choice, not asked for. A reply goes unread when the tracker was switched off,
+when its AI gave no answer twice, or when the story was begun before there
+was a tracker, which on the morning the tracker arrives is every story the
+owner has. Until now the only way back was to take the notes of the newest
+reply again. "Who is here" now counts the unread replies of the scene and
+offers to read them. Why it is safe to read late at all: nothing the tracker
+finds is copied into the scene (T5), and every entry says where in the story
+it belongs, so a reading that arrives late is laid at its own reply's place
+and never overrules what was set after it. Picks made while building:
+- Oldest first, one reply at a time, each a request of its own, exactly as in
+  play. Several replies in one request would be cheaper and would be a way of
+  reading the tests have never seen.
+- A late reading is written down under the notes its reply already has, so
+  it counts for exactly as long as they do. A reply with no notes is not
+  counted and not read: there is nothing for the reading to belong to, and
+  writing notes of its own for it would take the place of real ones.
+- Only the scene the story is in. Earlier scenes are over; what they left
+  behind was carried forward when they ended.
+- It takes its turn with the note-taker between two replies, so a story can
+  be played while it reads.
+- It stops after three replies running with no usable answer, so a
+  connection that is down is not asked a hundred times.
+- A scene from before the tracker whose time, place or weather differs from
+  how the scene began, with no record of the change, was changed by hand at a
+  moment nobody wrote down. That fact is written down as changed by hand now
+  (not fixed), before anything is read: the hour the story spent earlier is
+  not then added on top of a clock that was already put right.
+Not built: reading the scenes that are over, and reading late by itself
+without being asked.
 
 ## Voices
 

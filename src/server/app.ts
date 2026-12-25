@@ -1769,6 +1769,19 @@ export function createApp(deps: AppDeps): Hono {
     return c.json(play.getState(w, id(c, "story")));
   });
 
+  // The replies of the scene the tracker has not read: read them now, or stop reading them.
+  hono.post(`${base}/track/behind`, (c) => {
+    const w = world(c);
+    play.readBehind(w, id(c, "story"));
+    return c.json(play.getState(w, id(c, "story")));
+  });
+
+  hono.delete(`${base}/track/behind`, (c) => {
+    const w = world(c);
+    play.stopReadingBehind(w, id(c, "story"));
+    return c.json(play.getState(w, id(c, "story")));
+  });
+
   hono.get(`${base}/now`, (c) => c.json(play.worldNow(world(c), id(c, "story"))));
 
   hono.get("/api/worlds/:world/tracker-fields", (c) => c.json(play.trackerFields(world(c))));

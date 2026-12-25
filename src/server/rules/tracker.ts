@@ -47,6 +47,8 @@ import {
   type WorldNow,
 } from "../../shared/tracker.ts";
 import type { CastMember, Scene, SceneInput } from "../../shared/types.ts";
+import type { SceneEventData } from "../../shared/events.ts";
+import type { UnreadReply } from "../db/trackdb.ts";
 import type { MessageRow, TurnRow, WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import type { PassagePiece } from "../memory/notetaker.ts";
@@ -229,6 +231,51 @@ export function recordReading(world: WorldDb, storyId: number, reading: { runId:
   );
 }
 
+// ---- replies read late ---------------------------------------------------------------
+
+/** The replies of the scene the story is in that have their notes and that the tracker has not read, oldest first. */
+export function unreadReplies(world: WorldDb, storyId: number): UnreadReply[] {
+  const scene = world.currentScene(storyId);
+  return scene ? world.track.unread(storyId, scene.id) : [];
+}
+
+/** Where and when a scene began, as the story's own record of its opening has it. */
+function sceneBegan(world: WorldDb, sceneId: number): SceneInput | null {
+  const row = world.db.get<{ data: string | null }>("SELECT data FROM messages WHERE scene_id = ? AND kind = 'scene' ORDER BY id LIMIT 1", sceneId);
+  try {
+    const start = row?.data ? (JSON.parse(row.data) as SceneEventData).start : undefined;
+    return start && typeof start.place === "string" && typeof start.storyTime === "string" && typeof start.weather === "string" ? start : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Called before replies from earlier in a scene are read late. A fact that
+ * the scene holds differently from how the scene began, with no record of
+ * when it was changed, was changed by hand before such records were kept.
+ * Nothing says where in the scene that was, so it is written down as changed
+ * now: it stands over everything read from earlier in the scene, and only a
+ * reply after this moment moves it. Gives back the facts it did that for.
+ */
+export function holdUnrecorded(world: WorldDb, storyId: number): SceneFact[] {
+  const scene = world.currentScene(storyId);
+  const row = scene ? world.rawScene(scene.id) : undefined;
+  const began = scene ? sceneBegan(world, scene.id) : null;
+  if (!scene || !row || !began) return [];
+  const known = world.track.byHand(storyId, scene.id);
+  const held: SceneFact[] = [];
+  world.db.transaction(() => {
+    for (const fact of SCENE_FACTS) {
+      const key = FACT_KEY[fact];
+      if (known.has(fact) || row[key].trim() === began[key].trim()) continue;
+      world.track.handFact(storyId, scene.id, fact, { value: row[key], rowWas: began[key], locked: false });
+      held.push(fact);
+    }
+  });
+  return held;
+}
+
 // ---- the scene view -------------------------------------------------------------------
 
 function minutesWords(minutes: number): string {
@@ -307,6 +354,8 @@ export function sceneNow(world: WorldDb, storyId: number): SceneNow | null {
     stands: standsAt(world, storyId, facts.place),
     people,
     read: readOf(world, storyId, fields),
+    // Whether they are being read right now is known to whoever does the reading, and added there.
+    behind: { unread: world.track.unread(storyId, scene.id).length, reading: null, said: "" },
   };
 }
 

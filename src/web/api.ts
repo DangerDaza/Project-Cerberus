@@ -316,6 +316,8 @@ export const api = {
   // The tracker: a line written by hand, a fact or a line fixed, the world view, and the fields of a world's own.
   setTrackLine: (worldId: string, storyId: number, input: LineInput) => call<PlayState>("PUT", `${storyPath(worldId, storyId)}/track/line`, input),
   setTrackLock: (worldId: string, storyId: number, input: LockInput) => call<PlayState>("PUT", `${storyPath(worldId, storyId)}/track/lock`, input),
+  readBehind: (worldId: string, storyId: number) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/track/behind`, {}),
+  stopReadingBehind: (worldId: string, storyId: number) => call<PlayState>("DELETE", `${storyPath(worldId, storyId)}/track/behind`),
   worldNow: (worldId: string, storyId: number) => call<WorldNow>("GET", `${storyPath(worldId, storyId)}/now`),
   trackerFields: (worldId: string) => call<OwnField[]>("GET", `${worldPath(worldId)}/tracker-fields`),
   setTrackerFields: (worldId: string, fields: Partial<OwnField>[]) => call<OwnField[]>("PUT", `${worldPath(worldId)}/tracker-fields`, { fields }),

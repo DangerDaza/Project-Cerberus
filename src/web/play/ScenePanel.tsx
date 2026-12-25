@@ -13,7 +13,7 @@ import { PhaseChip, type PhaseActions } from "./Phases.tsx";
 import { CoverChip, type CoverActions } from "./Covers.tsx";
 import type { PersonNow, SceneNow } from "../../shared/tracker.ts";
 import { href } from "../App.tsx";
-import { OwnFieldsForm, TrackFacts, TrackLines, TrackReadList, type TrackActions } from "./Tracker.tsx";
+import { OwnFieldsForm, TrackBehindNote, TrackFacts, TrackLines, TrackReadList, type TrackActions } from "./Tracker.tsx";
 
 export interface SceneActions {
   updateScene: (scene: SceneInput) => Promise<boolean>;
@@ -182,7 +182,8 @@ export function ScenePanel({ state, busy, actions }: { state: PlayState; busy: b
         </div>
       </section>
 
-      {now && <TrackReadList read={now.read} notes={state.notes} writing={busy} />}
+      {now && <TrackBehindNote behind={now.behind} busy={busy} actions={actions.track} />}
+      {now && <TrackReadList read={now.read} notes={state.notes} writing={busy} behind={now.behind} />}
       {fieldsOpen && <OwnFieldsForm worldId={state.world.id} onClose={() => setFieldsOpen(false)} onSaved={() => void actions.reload()} />}
 
       {adding && (
