@@ -16,6 +16,8 @@ import type {
   Effort,
   FactInput,
   FullScenes,
+  MeaningJob,
+  MemoryAlike,
   MemoryView,
   NarratorJob,
   NoteTakerJob,
@@ -37,6 +39,8 @@ import { STARTER_WORLD } from "./db/starter.ts";
 import { parseJson, type WorldDb } from "./db/worlddb.ts";
 import { addRulebookRoutes } from "./rulebook/routes.ts";
 import { BackupError, type Worlds } from "./db/worlds.ts";
+import { MeaningError } from "./memory/embedder.ts";
+import { MEANING_RULE, SEARCH_LINES, standingOut } from "./memory/meaning.ts";
 import { cleanFoundBy } from "./memory/words.ts";
 import type { ChangesPage } from "../shared/world.ts";
 import { Play, UserError } from "./play.ts";
@@ -48,6 +52,8 @@ import { listRumours, toRumour } from "./rules/rumours.ts";
 import type { DoorInfo, DoorKind, LoginResult } from "../shared/remote.ts";
 import { PICTURE_MAX_BYTES, pictureKind } from "./picture.ts";
 import { LONGEST_MS, type Remote } from "./remote/remote.ts";
+import { WINDOW_DEFAULTS, type ServicesView, type ShellKind, type WindowChoices } from "../shared/services.ts";
+import type { Services } from "./services.ts";
 
 export interface AppDeps {
   app: AppDb;
@@ -66,6 +72,12 @@ export interface AppDeps {
   door?: DoorKind;
   /** The books of the door for other devices: its password, guesses and sign-ins. */
   remote?: Remote;
+  /** Everything that runs in the background, for the Settings page to list. Left out in tests. */
+  services?: Services;
+  /** How this Cerberus is shown to its player: its own window, or a console and a browser. */
+  shell?: ShellKind;
+  /** Made up at every start. Tells this running Cerberus from any other on the PC. */
+  instance?: string;
 }
 
 /** What a browser may load and do on a Cerberus page: only Cerberus's own files, and no other site may frame it. */
@@ -478,6 +490,34 @@ export function createApp(deps: AppDeps): Hono {
     );
   }
 
+  // what runs in the background
+  //
+  // None of it has a window, so this is where the PC sees it. Another device
+  // has no use for it, and the ports and the tunnel's state are the PC's own.
+
+  const windowChoices = (): WindowChoices => ({ ...WINDOW_DEFAULTS, ...appDb.getSetting<Partial<WindowChoices>>("window.choices", {}) });
+  const servicesView = (): ServicesView => ({
+    shell: deps.shell ?? "console",
+    instance: deps.instance ?? "",
+    since: (deps.services?.since ?? new Date(0)).toISOString(),
+    services: deps.services?.list() ?? [],
+    window: windowChoices(),
+  });
+
+  hono.get(
+    "/api/services",
+    atPc((c) => c.json(servicesView())),
+  );
+  hono.put(
+    "/api/window",
+    atPc(async (c) => {
+      const b = await body(c);
+      if (typeof b.stayForDevices !== "boolean") throw new UserError('"stayForDevices" should be true or false.');
+      appDb.setSetting("window.choices", { ...windowChoices(), stayForDevices: b.stayForDevices });
+      return c.json(servicesView());
+    }),
+  );
+
   // connections
   //
   // A connection holds a key. Changing where a connection points would send
@@ -598,6 +638,44 @@ export function createApp(deps: AppDeps): Hono {
     appDb.setNoteTaker(job);
     return c.json(state());
   });
+
+  // Search by meaning: a small model that finds memory notes by what they
+  // mean, behind the word search. How it stands is asked for by itself,
+  // because it changes while a model is being fetched.
+  hono.get("/api/meaning", async (c) => c.json(await play.meaning.status()));
+
+  hono.put("/api/meaning", async (c) => {
+    const b = await body(c);
+    const connectionId = b.connectionId === null || b.connectionId === undefined ? null : int(b, "connectionId");
+    if (connectionId !== null && !appDb.getConnection(connectionId)) {
+      throw new UserError("That connection doesn't exist.", 404);
+    }
+    const before = appDb.getMeaning();
+    const job: MeaningJob = {
+      enabled: b.enabled === true,
+      engine: oneOf(b, "engine", ["builtin", "connection"] as const, before.engine),
+      builtinModel: b.builtinModel === undefined ? before.builtinModel : str(b, "builtinModel", 200).trim(),
+      connectionId,
+      connectionModel: str(b, "connectionModel", 200).trim(),
+    };
+    appDb.setMeaning(job);
+    return c.json(await play.meaning.status());
+  });
+
+  /** Fetch a built-in model's files. Only ever from the PC itself, and only when asked. */
+  hono.post(
+    "/api/meaning/download",
+    atPc(async (c) => {
+      const b = await body(c);
+      try {
+        play.meaning.startDownload(str(b, "model", 200));
+      } catch (err) {
+        if (err instanceof MeaningError) throw new UserError(err.message);
+        throw err;
+      }
+      return c.json(await play.meaning.status());
+    }),
+  );
 
   /** Which AI thinks for Evil or for Chaos. */
   hono.put("/api/heads/:head", async (c) => {
@@ -773,6 +851,25 @@ export function createApp(deps: AppDeps): Hono {
   const realPeople = (w: WorldDb, ids: number[]): number[] => [...new Set(ids)].filter((x) => w.getPerson(x) !== undefined);
 
   hono.get("/api/worlds/:world/memory", (c) => c.json(memoryView(world(c))));
+
+  /**
+   * For the search box on the Memory page: the notes that stand out as close
+   * in meaning to what was typed, closest first. Empty when search by meaning
+   * is off or has nothing to say. It only ever names notes this page may show.
+   */
+  hono.post("/api/worlds/:world/memory/alike", async (c) => {
+    const w = world(c);
+    const text = str(await body(c), "text", 2000).trim();
+    const on = appDb.getMeaning().enabled;
+    const closeness = on && text.length >= 3 ? await play.meaning.search(w, text) : null;
+    if (!closeness) return c.json({ on, ids: [] } satisfies MemoryAlike);
+    const among = new Map<number, number>();
+    for (const f of memoryView(w).facts) {
+      const near = closeness.get(f.id);
+      if (near !== undefined) among.set(f.id, near);
+    }
+    return c.json({ on, ids: standingOut(among, new Set(), { lines: SEARCH_LINES, standsOut: MEANING_RULE.standsOut }) } satisfies MemoryAlike);
+  });
 
   hono.post("/api/worlds/:world/memory", async (c) => {
     const w = world(c);
@@ -1185,19 +1282,24 @@ export function createApp(deps: AppDeps): Hono {
   hono.post(`${base}/send`, async (c) => {
     const w = world(c);
     const b = await body(c);
-    play.send(w, id(c, "story"), { text: str(b, "text", 20_000), note: str(b, "note", 4000) });
+    const said = { text: str(b, "text", 20_000), note: str(b, "note", 4000) };
+    await play.prepare(w, id(c, "story"), { action: "send", ...said });
+    play.send(w, id(c, "story"), said);
     return c.json(play.getState(w, id(c, "story")));
   });
 
   hono.post(`${base}/continue`, async (c) => {
     const w = world(c);
     const b = await body(c);
-    play.continueStory(w, id(c, "story"), { note: str(b, "note", 4000) });
+    const note = str(b, "note", 4000);
+    await play.prepare(w, id(c, "story"), { action: "continue", note });
+    play.continueStory(w, id(c, "story"), { note });
     return c.json(play.getState(w, id(c, "story")));
   });
 
-  hono.post(`${base}/regenerate`, (c) => {
+  hono.post(`${base}/regenerate`, async (c) => {
     const w = world(c);
+    await play.prepare(w, id(c, "story"), { action: "regenerate" });
     play.regenerate(w, id(c, "story"));
     return c.json(play.getState(w, id(c, "story")));
   });

@@ -1,0 +1,17 @@
+// The few messages the app window and its hidden story server send each other.
+
+/** From the story server to the window. */
+export type FromService =
+  | { type: "ready"; port: number; instance: string; dataDir: string }
+  | {
+      type: "failed";
+      /** "port": its port is taken. "running": another Cerberus already works on these worlds, at `port`. */
+      code: "port" | "running" | "other";
+      port: number;
+      /** A sentence for the player. */
+      message: string;
+    }
+  | { type: "stopped" };
+
+/** From the window to the story server. */
+export type ToService = { type: "stop" };

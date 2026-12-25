@@ -1,0 +1,125 @@
+# Tries Cerberus as an app on a real Windows machine of GitHub's, and makes
+# the Windows installer there.
+#
+# The app window is written and tested on Linux. This is where it meets
+# Windows: the story server as a hidden process, the window, closing and
+# quitting, and the installer. It runs when the app window's own code is
+# pushed, or when started by hand from the Actions page.
+
+name: App window on Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - claude/one-window
+    paths:
+      - "src/desktop/**"
+      - "src/server/start.ts"
+      - "src/server/service.ts"
+      - "src/server/running.ts"
+      - "src/server/services.ts"
+      - "scripts/**"
+      - "tests/app/**"
+      - "tests/unit/one-window.test.ts"
+      - "tests/unit/no-console.test.ts"
+      - "electron-builder.yml"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/app-window.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-window-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Fetch the packages
+        run: npm ci --no-audit --no-fund
+      - name: Check the types
+        run: npm run typecheck
+      - name: Build
+        run: npm run build
+      - name: The parts that need no window
+        run: npx vitest run tests/unit/one-window.test.ts tests/unit/no-console.test.ts
+      - name: Fetch the window's own program
+        run: node node_modules/electron/install.js
+      - name: The app window itself
+        run: npm run test:app
+      - name: The launcher a player double-clicks
+        shell: cmd
+        run: node scripts\app.mjs --wait --check
+        env:
+          CERBERUS_DATA: ${{ runner.temp }}\cerberus-launcher
+          CERBERUS_PORT: "42360"
+          CERBERUS_OUTSIDE_PORT: "42361"
+      # The starter left a shortcut. Opened from it, the only window Windows may
+      # show is Cerberus's own: the script looks at the screen the whole time,
+      # also while the window rebuilds itself after a change to the code.
+      - name: From the shortcut, no console appears
+        shell: pwsh
+        run: ./tests/app/no-console.ps1 -Data "${{ runner.temp }}\cerberus-launcher" -Port 42360
+      - name: Make the installer
+        run: npx --yes electron-builder@26.18.0 --win nsis --publish never
+      # The installer is run the way a player would run it, and the installed
+      # Cerberus is opened once: no Node.js of its own to lean on, its worlds
+      # in the place an installed copy keeps them, nothing written beside the
+      # program itself.
+      - name: Install it, and open what was installed
+        shell: pwsh
+        env:
+          CERBERUS_PORT: "42380"
+          CERBERUS_OUTSIDE_PORT: "42381"
+        run: |
+          $setup = Get-ChildItem release -Filter "Cerberus Setup *.exe" | Where-Object { $_.Name -notlike "*uninstaller*" } | Select-Object -First 1
+          if (-not $setup) { throw "No installer was made." }
+          Write-Host "Installer: $($setup.Name), $([math]::Round($setup.Length / 1MB)) MB"
+          $install = Start-Process -FilePath $setup.FullName -ArgumentList "/S" -PassThru
+          if (-not $install.WaitForExit(300000)) { $install.Kill(); throw "The installer did not finish in five minutes." }
+          if ($install.ExitCode -ne 0) { throw "The installer ended with $($install.ExitCode)." }
+          $app = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter Cerberus.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $app) { throw "The installer left no Cerberus.exe." }
+          Write-Host "Installed in $($app.DirectoryName)"
+          $run = Start-Process -FilePath $app.FullName -ArgumentList "--check" -PassThru
+          if (-not $run.WaitForExit(120000)) { $run.Kill(); throw "The installed Cerberus did not finish its check in two minutes." }
+          $kept = Join-Path $env:APPDATA "Cerberus"
+          Get-Content (Join-Path $kept "logs\cerberus.log") -ErrorAction SilentlyContinue
+          if ($run.ExitCode -ne 0) { throw "The installed Cerberus did not pass its own check: it ended with $($run.ExitCode)." }
+          if (-not (Test-Path (Join-Path $kept "app.db"))) { throw "The installed Cerberus did not keep its settings in $kept." }
+          if (Test-Path (Join-Path $app.DirectoryName "resources\app\data")) { throw "The installed Cerberus wrote beside its own program." }
+          Write-Host "The installed Cerberus opened, showed its screen, and kept its worlds in its own folder for this user."
+      - name: Keep the installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: cerberus-windows-installer
+          path: release/*.exe
+          if-no-files-found: error
+          retention-days: 14
+      # The logs lie in three places on two drives; one folder is easier to keep.
+      - name: Gather what the failed steps left
+        if: failure()
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force what-failed | Out-Null
+          foreach ($from in "test-results", "${{ runner.temp }}\cerberus-launcher\logs", "$env:APPDATA\Cerberus\logs") {
+            if (Test-Path $from) { Copy-Item $from (Join-Path what-failed ($from -replace '[:\\/]+', '_')) -Recurse -Force }
+          }
+      - name: Keep what the failed steps left
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: what-failed
+          path: what-failed/
+          if-no-files-found: ignore
+          retention-days: 7
