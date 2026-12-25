@@ -104,7 +104,13 @@ export function Play({
     const el = scroller.current;
     if (el) el.scrollTo({ top: el.scrollHeight, behavior: smooth ? "smooth" : "instant" });
   }, []);
+  // Coming back to the story from one of its other pages, it opens at its newest words, however far up
+  // it was left. Said here, before the page is painted: the story is fetched afresh on the way back, but
+  // when nothing in it has changed there is nothing new to draw, and nothing else would move the page.
+  const wasAtStory = useRef(atStory);
   useLayoutEffect(() => {
+    if (atStory && !wasAtStory.current) stick.current = true;
+    wasAtStory.current = atStory;
     if (stick.current) toBottom(false);
   }, [state, live?.text, atStory, draft.text, toBottom]);
 

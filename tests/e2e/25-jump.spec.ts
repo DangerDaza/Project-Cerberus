@@ -76,6 +76,37 @@ for (const size of [
   });
 }
 
+for (const size of [
+  { name: "PC", width: 1280, height: 720 },
+  { name: "phone", width: 390, height: 780 },
+]) {
+  test(`${size.name}: a story left scrolled up opens at its newest words again after a look at another page`, async ({ page, request }) => {
+    await page.setViewportSize({ width: size.width, height: size.height });
+    const { url } = await someStory(request, 8);
+    await page.goto(url);
+    await expect(replies(page)).toHaveCount(9);
+    expect(await under(page)).toBeLessThan(NEAR);
+
+    // Read a long way up, then go to another page without touching the line (which would bring the foot back by itself).
+    await lift(page, size.height * 3);
+    await expect(jump(page)).toBeVisible();
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    if (size.name === "PC") {
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("heading", { name: "Who is here" })).toBeVisible();
+      await page.keyboard.press("Escape");
+    } else {
+      await page.getByRole("link", { name: "Everything else" }).click();
+      await page.getByRole("link", { name: "The story", exact: true }).click();
+    }
+
+    // Nothing in the story changed meanwhile, so nothing is drawn anew. It is at its newest words all the same, not at its top.
+    await expect(composer(page)).toBeInViewport();
+    expect(await under(page)).toBeLessThan(NEAR);
+    await expect(jump(page)).toHaveCount(0);
+  });
+}
+
 test("pressed while a reply is being written, the page lands on the newest words and follows them to the end", async ({ page, request }) => {
   const { url } = await someStory(request, 3);
   await setNarratorModel(request, "stand-in-slow");

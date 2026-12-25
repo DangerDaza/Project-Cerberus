@@ -2706,6 +2706,18 @@ down to 4 ms on the slowed phone, 5 ms down to under 1 ms on a PC. What is
 left with everything shown (about 70 ms a letter on the slowed phone) is the
 browser painting a very long page, and was left alone.
 
+**P20. A story left scrolled up opens at its newest words again.** 2026-12-25.
+A bug, found while building the next piece. Scroll up a story to read, go to
+one of its other pages without touching the line (on a phone, the word
+"Everything else"; on a PC, Tab with nothing chosen), come back, and the
+story stood at its very top. Coming back has always meant "at its newest
+words": the page lets go of where it was and the story is fetched afresh.
+But the move itself was left to the fresh story being drawn, and since the
+page learned to keep what has not changed (the fresh-eyes review, so that a
+long story is not drawn again for nothing) a story in which nothing changed
+draws nothing, and nothing moved the page. It is now moved as the story's
+page comes back, before it is painted.
+
 ## How a note is worded
 
 Numbering goes on from C123, which is on another branch (another AI behind
@@ -4186,7 +4198,7 @@ read on the screen; nobody else has read it. The owner has seen none of this.
   running.
 - Nobody asked for a way back from Undo, for long stories to open at their
   newest part, or for the small mends P10 to P14. They were found by playing
-  it every day and are picks made while building (P10 to P19): how many lines
+  it every day and are picks made while building (P10 to P20): how many lines
   a long story opens with (a hundred), the words "Show earlier", "Show all"
   and "Put it back", that the start of a new scene cannot be put back, and
   that "Jump to the newest words" is offered from more than a screen up.
