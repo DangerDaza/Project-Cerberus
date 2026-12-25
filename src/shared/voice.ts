@@ -2,7 +2,7 @@
 // the kinds of voice service, what a picked voice is, and which words of a
 // reply are said. Nothing here reaches a service; see src/server/voice.
 
-import type { Block } from "./blocks.ts";
+import { drawnLabel, type Block } from "./blocks.ts";
 
 /**
  * elevenlabs: ElevenLabs' own service.
@@ -217,6 +217,17 @@ export function piecesOf(spoken: string, max = PIECE_MAX): string[] {
 }
 
 /**
+ * What is said for one paragraph of a reply. Something written inside the
+ * story (a message, a letter, a note, a sign) is said the way the screen
+ * shows it: the few words that say what it is, then its own words.
+ */
+export function saidOf(block: Block): string {
+  if (block.type !== "drawn") return spokenText(block.text);
+  const words = spokenText(block.text);
+  return words ? `${drawnLabel(block)}. ${words}` : "";
+}
+
+/**
  * The paragraphs that are read when someone asks to listen from one of them:
  * that paragraph and every one after it to the end of the reply, leaving out
  * any with nothing to say. Answers with their places in the list of blocks.
@@ -224,7 +235,7 @@ export function piecesOf(spoken: string, max = PIECE_MAX): string[] {
 export function readFrom(blocks: readonly Block[], from: number): number[] {
   const out: number[] = [];
   for (let i = Math.max(0, from); i < blocks.length; i++) {
-    if (spokenText(blocks[i]!.text)) out.push(i);
+    if (saidOf(blocks[i]!)) out.push(i);
   }
   return out;
 }

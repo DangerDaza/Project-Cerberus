@@ -17,6 +17,7 @@ import {
   piecesOf,
   readFrom,
   readPick,
+  saidOf,
   spokenText,
   type PersonVoices,
   type VoiceOption,
@@ -156,6 +157,17 @@ describe("which words are said", () => {
     expect(readFrom(blocks, 1)).toEqual([1, 3]);
     expect(readFrom(blocks, 2)).toEqual([3]);
     expect(readFrom(blocks, 9)).toEqual([]);
+  });
+
+  it("says something written inside the story the way the screen shows it: what it is, then its words", () => {
+    const blocks = parseBlocks("Her phone lights up.\n\n[text from Hanne Lund]\nRunning late.\nStart *without* me.\n\n[sign]\n\n[letter]\n***");
+    expect(blocks.map((b) => b.type)).toEqual(["narration", "drawn", "drawn", "drawn"]);
+    expect(saidOf(blocks[0]!)).toBe("Her phone lights up.");
+    expect(saidOf(blocks[1]!)).toBe("Message from Hanne Lund. Running late. Start without me.");
+    // A written thing with no words in it is not read for its heading alone.
+    expect(saidOf(blocks[2]!)).toBe("");
+    expect(saidOf(blocks[3]!)).toBe("");
+    expect(readFrom(blocks, 0)).toEqual([0, 1]);
   });
 
   it("takes a picked voice only when it is one", () => {
@@ -473,6 +485,20 @@ describe("only the words a narrator's reply shows are sent to a voice service", 
     expect(voice!.texts()).toEqual(["Rain ticks against the window.", '"You slept through the night."', '"Did I?"']);
     // Nine Coins in her own voice. Narration, and someone with no voice, in the Narrator's.
     expect(voice!.spoken().map((r) => r.url.split("?")[0])).toEqual(["/v1/text-to-speech/voice-narrator", "/v1/text-to-speech/voice-nine", "/v1/text-to-speech/voice-narrator"]);
+  });
+
+  it("reads a message or a letter in the Narrator's voice, under the words that say what it is", async () => {
+    await setUp();
+    await switchOn();
+    const s = await story();
+    const nine = personId(t.world, "Nine Coins");
+    const serviceId = listVoiceServices(t.app)[0]!.id;
+    await call("PUT", `/api/worlds/${t.world.id}/people/${nine}/voice`, { pick: { service: serviceId, voice: "voice-nine", label: "Hers" } });
+    await rewrite(s, "Sam's phone lights up on the table.\n\n[text from Nine Coins]\nWhere are you?\nI made dinner.");
+    expect((await call("POST", `${s.base}/speak`, { message: s.reply.id, block: 1 })).status).toBe(200);
+    expect(voice!.texts()).toEqual(["Message from Nine Coins. Where are you? I made dinner."]);
+    // She wrote it, but nobody is speaking: it is read by the Narrator.
+    expect(voice!.spoken()[0]!.url).toContain("/v1/text-to-speech/voice-narrator");
   });
 
   it("takes no words from the screen: only where they are", async () => {
