@@ -2244,6 +2244,196 @@ known by whom, which story, true now or not) apply to both lists, and a
 note from a story that has been cut apart to compare is never named. One
 unit test and one browser test.
 
+## Presets
+
+**P1. A preset holds taste, never the narrator's job.** 2026-12-25.
+The owner asked for presets, and for SillyTavern's to work here if that does
+not make stories more alike: "my main goal is story quality and if being ST
+compatable means being more samey then we should just make our own". A
+SillyTavern preset is
+[a list of blocks of text, their order, which are switched on and where in the prompt each goes](https://docs.sillytavern.app/usage/prompts/prompt-manager/).
+It also gives the AI its job. Here the order of the prompt is fixed (C7), and
+memory, what is sealed and the two heads rest on it, so a preset from there
+cannot be loaded as it is. A preset here is a way of writing that a world is
+set to: `src/shared/presets.ts`. Its words go with the world, in the part of
+the prompt that is re-read at the cached price, under the heading the
+narrator's rules already speak of ("the notes on this world's style"), so
+the rules themselves were not changed. The world's own "How it should be
+written" box follows it and is said to win.
+
+**P2. The standard panel is switches, and each says what to do.** 2026-12-25.
+The owner: "Should we just make a long list of toggles you can flip to change
+things like a preset would?" A switch is one thing a reader would notice in a
+reply (`SWITCHES`). When it is on, the narrator reads one plain sentence that
+says what to do. Anthropic's guide says to
+[tell the model what to do instead of what not to do, that a prompt's style rubs off on the reply, and that heavy emphasis makes newer models overdo a rule](https://platform.claude.com/en/docs/build-with-claude/prompt-engineering/claude-prompting-best-practices),
+and the owner had seen the same with banned phrases: a new one takes the old
+one's place. Two choices that would pull against each other (a lot of talk,
+little talk) are one pick list, so no two switches can contradict. A new
+switch is one line in that list.
+
+**P3. Any standard patch can be swapped for your own, and you can add more.** 2026-12-25.
+The owner: "our toggles are the cerberus brand patches that are pretty
+standard. but you dont have to use the standard." Every switch can carry the
+person's own wording, which is read in the standard sentence's place. A
+preset also holds patches of the person's own, each with a name, an on and
+off, and a place: with the lasting notes, or last, in the line for one
+reply. Last weighs the most and is paid for on every reply, since that line
+is never cached. Text that looks as if it would pull against the app (asks
+for made-up events, markup, a block of data) gets a word of caution and is
+still allowed. The caution is a guess from the words.
+
+**P4. The whole panel can be taken out.** 2026-12-25.
+The owner: "I want the whole toggle system to be able to be removed and a
+user interact with the injections directly if they want". "Take the panel
+out" turns everything the panel was sending into entries, in the order it
+was sent, so the narrator is told exactly what it was told before
+(`withoutPanel`; a test holds it to that). From then on the entries, in
+their order, are everything the preset sends. A map beside them shows where
+they land among the app's own parts, which are named and never shown, since
+some hold what is sealed.
+
+**P5. A SillyTavern preset is brought over, not loaded.** 2026-12-25.
+`src/shared/stpreset.ts` reads the file where it was opened; nothing is
+sent anywhere. Every block that is switched on is shown with a guess at
+whether it fits, is already done here, or would clash, and why. The person
+ticks what they want, and each block kept becomes a patch of its own, with
+the panel (switches the file's words ask for are flipped) or without it.
+The file's layout is read as a format. No preset's text is in this
+repository: the one in the tests is made up.
+
+**P6. Temperature and the numbers like it go only where they are taken.** 2026-12-25.
+A preset can carry temperature, top P, top K, min P and a repeat penalty.
+They are sent by the connector for other AIs under the names
+[llama.cpp's server documents](https://www.mintlify.com/ggml-org/llama.cpp/api/rest/chat-completions),
+and never by the Claude connector: Anthropic's
+[guide for Opus 5.6](https://platform.claude.com/docs/en/models/opus-5-6/migration-guide)
+says a request that carries them can be refused. If a service answers that
+one of them is the trouble, the reply is asked for again without them. Only
+the narrator's request carries them.
+
+**P7. What has and has not been checked.** 2026-12-25.
+40 unit tests and 5 browser tests, with the stand-in and pretend services.
+Nothing here has been played with a real AI. Whether a preset makes stories
+better, or more alike, can only be shown by real replies side by side, and
+that has not been run. The two presets that ship are a place to start from,
+written for the app, and unproven in the same way. Still locked: the
+narrator's rules. The owner has since asked for every prompt to be editable
+in Settings with a way back to the default; that is E1 to E7 below.
+
+## Every prompt, open to change
+
+**E1. Every prompt the app runs on can be changed in Settings, and put
+back.** 2026-12-25. The owner asked for it in these words: "I want all
+prompts and injections to be editable in the settings. but we need a restore
+defaults button". Nine texts are listed (`src/server/promptlist.ts`): the
+narrator's rules, the note-taker's, the scene account's, the keeper's, the
+two heads', the slow secret's, the grapevine's and the pretend player's. The
+narrator's rules are no longer locked. Each one can be restored alone, or all
+at once, and a card says whether it is the default or the person's version.
+Saving the default's own words is the same as restoring it. The injections a
+preset makes were already open to change (P1 to P5).
+
+**E2. A plain warning stands in front of them.** 2026-12-25. The owner's
+words for it: "You can seriously fuck your shit up here". That is the
+warning's heading. Under it: what a bad edit can do, and that restoring a
+prompt does not undo what a story already wrote, remembered or gave away
+with it. The two buttons are "Let me in" and "Get me out of here". Nothing is
+read from the app until the first is pressed, and it is asked again each time
+Settings is opened.
+
+**E3. The app's code is not made tolerant of an edited prompt; the person is
+told what the code leans on.** 2026-12-25. My choice. Several jobs answer in
+a set shape that code then reads (the note-taker's, the keeper's and the
+heads' answers by key, a quote word for word, the narrator's rules naming
+blocks that code writes and that sealed things rest on). Each prompt's card
+says in a sentence or two what must stay for the app to keep working. An
+answer the code can't read is already handled as before: that job's work is
+dropped for that turn and the story goes on. The name each prompt is sent
+under is not editable, because the app tells the jobs apart by it.
+
+**E4. An edit is in force only in the running app.** 2026-12-25. Each job
+asks `edited(id, default)` (`src/server/edited.ts`), and only `createApp`
+puts anything in, at the start and when Settings saves. The tools that play
+a test story never do, so a test always measures the defaults, even when it
+borrows its connections from settings that hold an edit. Unit tests read the
+default texts themselves.
+
+**E5. An update never writes over the person's version.** 2026-12-25. A
+saved version carries a mark of the default it was made from. When an update
+ships a different default, the person's version stays in use and its card
+says the default has been rewritten since; restoring shows the new one.
+There is no merge of the two.
+
+**E6. Only at the PC.** 2026-12-25. My choice. The prompts can be neither
+read nor changed from another device, signed in or not, like connections.
+Nothing sealed is in them: they are the instructions as written in the code,
+never a world's content.
+
+**E7. What has and has not been checked.** 2026-12-25. 10 unit tests, one
+more beside the two doors' tests, and 2 browser tests, with the stand-in.
+No edited prompt has been played with a real AI.
+
+## The AI's own switches
+
+**A1. Every setting a service lets a request carry can be set, for each
+job.** 2026-12-25. The owner's words: "We also need toggles for the ai itself
+any switch we have access to the user should be able to flip". Five jobs each
+have a set of their own (`src/shared/aioptions.ts`): the narrator, the
+note-taker (with the keeper and the scene's account, which it also does), the
+two heads and the pretend player. The switches: the longest answer,
+temperature, top P, top K, min P, repeat penalty, frequency and presence
+penalty, seed, where to stop writing, thinking, fast mode, how long a prompt
+is kept ready, sending the effort to other AIs, and a box of further request
+fields written as JSON for anything not listed or newer than the list.
+Nothing is set as shipped and a setting that is not set is not sent, so each
+service's own default stands. "Restore defaults" clears one job or all.
+
+**A2. Only what the job's service and model take is offered, and what is not
+says why.** 2026-12-25. Anthropic has removed settings from its newer models
+and refuses a request that carries one, so the list follows its own tables
+(the Claude API skill's thinking and effort table, cached 2026-12-10, and the
+[migration guide](https://platform.claude.com/docs/en/models/opus-5-6/migration-guide)):
+the sampling numbers are gone from Opus 4.7 on, Sonnet 5 on, Haiku 5.5 and
+every Fable; asking for no thinking is refused by Opus 5.5 and 5.6, Sonnet 5.5
+and 5.6 and every Fable, and by Opus 5 and Haiku 5.5 above high effort; fast
+mode is on Opus 5.5 and Fable 5.2 only. The connector goes by the same
+answer as the screen, so a setting kept from an earlier model is not sent to
+one that would refuse it. A model whose name the app does not know (a
+proxy's own name) is offered everything of Claude's, with a caution. The
+other AIs share one connector across many services, so all of theirs are
+offered and each says which services know it, from
+[llama.cpp's server documentation](https://www.mintlify.com/ggml-org/llama.cpp/api/rest/chat-completions)
+and [OpenAI's reasoning guide](https://developers.openai.com/api/docs/guides/reasoning).
+What costs more is marked: fast mode, the hour-long cache, and effort on a
+reasoning model.
+
+**A3. A preset's numbers win over the job's for the narrator.** 2026-12-25.
+My choice. A world's preset is the narrower choice, so where both set
+temperature, the preset's is sent. A preset's numbers still go only to the
+other AIs (P6); the job's own reach Claude where the model takes them.
+
+**A4. A refused request is shown, not quietly mended.** 2026-12-25. My
+choice. If a service refuses a request because of a switch the person set,
+the failure says so in the service's words and the person changes the
+switch. The one quiet retry that remains is the preset's (P6).
+
+**A5. The longest answer replaces what a job asked for.** 2026-12-25. Several
+jobs ask for a short answer (a keeper's check, a bent rumour). When "longest
+answer" is set for that job it is used instead, and the screen says so.
+
+**A6. In force only in the running app, and only at the PC.** 2026-12-25.
+Like the person's own prompts (E4, E6): the tools that play a test story
+never load them, so a test measures the services as they come. The box of
+further fields cannot set the fields the app sets itself (model, messages,
+system, stream, tools).
+
+**A7. What has and has not been checked.** 2026-12-25. 21 unit tests, one
+beside the two doors' tests, and 2 browser tests, against pretend services
+that record what they were sent. No switch has been sent to a real service,
+Claude's included, so that a real model accepts each offered one is taken
+from the documentation and not shown.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from

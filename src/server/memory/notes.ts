@@ -11,6 +11,8 @@ import type { CastEventData, SceneEventData } from "../../shared/events.ts";
 import { formatStoryTime } from "../../shared/time.ts";
 import type { Effort, Failure, NotesStatus, Usage } from "../../shared/types.ts";
 import { makeConnector, resolveModel } from "../ai/connect.ts";
+import { aiOptions } from "../ai/inforce.ts";
+import type { AiJobId } from "../../shared/aioptions.ts";
 import { failures } from "../ai/failures.ts";
 import { estimateCostUsd } from "../ai/pricing.ts";
 import { AiError, type Prompt } from "../ai/types.ts";
@@ -45,6 +47,8 @@ interface Job {
   row: ConnectionRow;
   model: string;
   effort: Effort;
+  /** Whose switches of the AI's own go with the request. Left out, the note-taker's. */
+  kind?: AiJobId;
 }
 
 const MAX_ACCOUNT_CHARS = 4000;
@@ -289,7 +293,7 @@ export class Notes {
     const where = { name: job.row.name, address: job.row.base_url, model: job.model };
     try {
       const result = await makeConnector(job.row).stream(
-        { prompt, model: job.model, effort: job.effort, maxTokens, signal: abort.signal },
+        { prompt, model: job.model, effort: job.effort, maxTokens, signal: abort.signal, options: aiOptions(job.kind ?? "noteTaker") },
         () => {},
       );
       if (result.problem === "refusal") throw new AiError(failures.refusal(where, result.problemDetail));
@@ -347,7 +351,7 @@ export class Notes {
     const row = this.app.getConnection(connectionId);
     if (!row) return null;
     const sameAsNarrator = connectionId === narrator.connectionId;
-    return { row, model: resolveModel(row, own.model.trim() || (sameAsNarrator ? narrator.model : "")), effort: own.effort };
+    return { row, model: resolveModel(row, own.model.trim() || (sameAsNarrator ? narrator.model : "")), effort: own.effort, kind: head };
   }
 
   /**
@@ -724,7 +728,7 @@ export class Notes {
     const narrator = this.app.getNarrator();
     if (narrator.connectionId === null) return null;
     const row = this.app.getConnection(narrator.connectionId);
-    return row ? { row, model: resolveModel(row, narrator.model), effort: narrator.effort } : null;
+    return row ? { row, model: resolveModel(row, narrator.model), effort: narrator.effort, kind: "narrator" } : null;
   }
 
   private handInput(world: WorldDb, storyId: number, k: KnifeState, step: KnifeStep, begun: { place: string; storyTime: string }): HandInput {
