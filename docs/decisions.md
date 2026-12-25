@@ -2459,7 +2459,7 @@ an extra that is off until switched on, so it can be kept or dropped.
   picked. It is the job that already writes player lines. Its own switches
   apply.
 - **I6. Its rules are one of the prompts that can be changed** in Settings,
-  with Restore default, like the other nine.
+  with Restore default, like the others.
 - **I7. Each press is one request and nothing is asked unpressed.** An answer
   that can't be read is said so; nothing is retried by itself.
 
