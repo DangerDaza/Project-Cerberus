@@ -316,7 +316,7 @@ const RESULTS = `# Playing by the rule book
 
 This world is played by a rule book. The app keeps every sheet and throws every die. You never roll, never decide a roll's result and never make one up.
 
-A <dice> line that begins "Check" or "Saving throw" reports one roll made by those rules: who rolled, what it was for, how hard it was, and whether it succeeded or failed. The result is final. Succeeded means the thing was done. Failed means it was not, and something follows from that. Write what that outcome looks like in the story and carry on from it. Do not turn a failure into a success or a success into a failure, and do not undo either in the same reply. The story itself never mentions dice, numbers, difficulty or rules.`;
+A <dice> line that begins "Check" or "Saving throw" reports one roll made by those rules: who rolled, what it was for, how hard it was, and whether it succeeded or failed. The result is final. Succeeded means the thing was done. Failed means it was not, and something follows from that. Write what that outcome looks like in the story and carry on from it. Do not turn a failure into a success or a success into a failure, and do not undo either in the same reply. The story itself never speaks of dice, of a roll or its total, of how hard something was rated, or of rules.`;
 
 const ASKING = `Asking for a roll
 
