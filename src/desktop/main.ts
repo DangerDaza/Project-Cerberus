@@ -41,6 +41,12 @@ if (isWindows) app.setAppUserModelId("app.cerberus.desktop");
 const log = openLog(places.logFile);
 const stateFile = join(places.profile, "window.json");
 const preferredPort = Number(process.env.CERBERUS_PORT ?? 42070);
+/**
+ * `--check`: open, make sure the window really shows Cerberus, and close
+ * again. Ends with 0 when it did and 1 when it did not. A quick way to find
+ * out whether the app works on a PC without playing anything.
+ */
+const checking = process.argv.includes("--check");
 
 let win: BrowserWindow | null = null;
 let tray: Tray | null = null;
@@ -142,13 +148,36 @@ async function connect(): Promise<void> {
       }
     }
     await win?.loadURL(appUrl());
+    if (checking) await check();
   } catch (err) {
     showFailed(err instanceof Error ? err.message : String(err));
   }
 }
 
+/** For `--check`: is Cerberus's own screen really in the window? Says so and ends. */
+async function check(): Promise<void> {
+  let drawn = false;
+  for (let tries = 0; tries < 100 && !drawn && win && !win.isDestroyed(); tries++) {
+    drawn = (await win.webContents.executeJavaScript("(document.querySelector('#root')?.childElementCount ?? 0) > 0").catch(() => false)) === true;
+    if (!drawn) await new Promise((done) => setTimeout(done, 100));
+  }
+  const view = await servicesNow();
+  const parts = view?.services.map((s) => `${s.id} ${s.state}`).join(", ") ?? "the story server did not say";
+  const line = drawn
+    ? `Check passed: the window shows Cerberus from port ${port}. Running in the background: ${parts}.`
+    : "Check failed: the window opened, but Cerberus's screen never appeared in it.";
+  log.say(line);
+  console.log(line);
+  await quit(drawn ? 0 : 1);
+}
+
 function showFailed(message: string): void {
   log.say(`Could not start: ${message}`);
+  if (checking) {
+    console.log(`Check failed: ${message}`);
+    void quit(1);
+    return;
+  }
   void win?.loadURL(asUrl(failedPage({ message, lines: log.tail(12), logFile: log.file })));
 }
 
@@ -334,7 +363,7 @@ async function closing(): Promise<void> {
   }
 }
 
-async function quit(): Promise<void> {
+async function quit(code = 0): Promise<void> {
   if (quitting) return;
   quitting = true;
   saveState();
@@ -342,7 +371,7 @@ async function quit(): Promise<void> {
   // The story server saves what it has and closes the worlds before anything else goes.
   if (owned) await supervisor?.stop();
   tray?.destroy();
-  app.exit(0);
+  app.exit(code);
 }
 
 // ---- start -----------------------------------------------------------------------
