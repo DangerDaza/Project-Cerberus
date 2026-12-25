@@ -22,6 +22,7 @@ test.beforeAll(async ({ request }) => {
 });
 
 test.afterAll(async ({ request }) => {
+  await request.put("/api/seeds", { data: { on: false } });
   await request.post("/api/remote/off", { data: {} });
   await request.put("/api/word", { data: { on: false } });
 });
@@ -84,6 +85,8 @@ test("a signed-in phone can open every page, is refused nothing, and can press e
   const api = `/api/worlds/${worldId}`;
   const settled = (): Promise<void> => expect.poll(async () => (await json<LiveNow>(await request.get(`${api}/stories/${storyId}/live`))).live).toBeNull();
   await settled();
+  // Pages that are only listed once they are switched on are opened too.
+  await json(await request.put("/api/seeds", { data: { on: true } }));
   // A world with something on its pages: played by the rule book in full, and a story with a turn in it.
   await json(await request.put(`${api}/rulebook`, { data: { mode: "full" } }));
   // A page that is only listed once it is switched on is opened too.
@@ -127,6 +130,7 @@ test("a signed-in phone can open every page, is refused nothing, and can press e
   const ofStory = await linksIn(page, ".frame-index");
   expect(guide.length, "chapters of the guide").toBeGreaterThan(15);
   expect(ofWorld.length, "pages of a world").toBeGreaterThan(8);
+  expect(ofWorld).toContain(`${world}/start`);
   expect(ofStory.length, "pages of a story").toBeGreaterThan(8);
   expect(ofStory).toContain(`${story}/word`);
 

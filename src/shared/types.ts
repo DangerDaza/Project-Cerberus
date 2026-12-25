@@ -135,6 +135,8 @@ export interface AppState {
   narrator: NarratorJob;
   noteTaker: NoteTakerJob;
   tracker: TrackerJob;
+  /** Whether a world's page offers material to start from. Off until switched on in Settings. */
+  seeds: boolean;
   /** Whether people the narrator makes up are kept as people of the world. Off until switched on in Settings. */
   newcomers: boolean;
   /** Whether the narrator is told what the people in a scene could have heard of the player's character. Off until switched on in Settings. */

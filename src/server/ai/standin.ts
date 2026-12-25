@@ -51,6 +51,7 @@ import { flatten, words } from "../memory/words.ts";
 import { PRETEND_RULES_LABEL } from "../pretend.ts";
 import { TRACKER_RULES_LABEL } from "../rules/tracker-reader.ts";
 import { NEWCOMER_RULES_LABEL } from "../newcomers/newcomers.ts";
+import { SEED_RULES_LABEL } from "../seeds/seeds.ts";
 import { SUGGEST_RULES_LABEL } from "../suggest.ts";
 import { MOMENTS, STOCK_RULES_LABEL, WAYS_EACH } from "../fresh/stock.ts";
 import { failures } from "./failures.ts";
@@ -696,6 +697,10 @@ export class StandinConnector implements Connector {
         const answer = req.model === "stand-in-unreadable-notes" ? "I have no ideas in the form you asked for." : standinIdeas(req);
         return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
       }
+      if (job === SEED_RULES_LABEL) {
+        const answer = standinSeeds(req);
+        return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
+      }
       const isHead = job === EVIL_RULES_LABEL || job === CHAOS_RULES_LABEL || job === BLANK_RULES_LABEL;
       if (isHead || job === NOTE_RULES_LABEL || job === ACCOUNT_RULES_LABEL || job === KEEPER_RULES_LABEL || job === HAND_RULES_LABEL || job === GRAPEVINE_RULES_LABEL || job === PRETEND_RULES_LABEL || job === TRACKER_RULES_LABEL || job === NEWCOMER_RULES_LABEL || job === STOCK_RULES_LABEL) {
         const answer =
@@ -757,6 +762,40 @@ export class StandinConnector implements Connector {
   async listModels(): Promise<string[]> {
     return [...STANDIN_MODELS];
   }
+}
+
+/**
+ * Starting material, for the stand-in: people named from the letters it was
+ * dealt, and one piece that names someone the world already has, as an AI
+ * that ignored the rules would write, so the reader's throwing-away is tried.
+ */
+export function standinSeeds(req: AiRequest): string {
+  if (req.model === "stand-in-unreadable-notes") return "I read about the world, but I have nothing in the form you asked for.";
+  const text = req.prompt.messages.at(-1)?.parts.map((p) => p.text).join("\n") ?? "";
+  const letters = (/names start with: ([A-Z, ]+)\./.exec(text)?.[1] ?? "A, B").split(", ");
+  const have = /# People the world already has\n(.+)/.exec(text)?.[1] ?? "";
+  const first = have.startsWith("Nobody") ? "" : (have.split(", ")[0] ?? "");
+  const plots = !text.includes("No plots:");
+  const names = letters.map((l, i) => `${l}${["arrow", "ell", "inder", "ostrum"][i % 4]} ${["Vane", "Quill", "Marsh", "Holt"][i % 4]}`);
+  return "```json\n" + JSON.stringify({
+    people: [
+      ...names.map((name, i) => ({ name, summary: `${name}, who keeps the ${["ferry", "lamp", "ledger", "gate"][i % 4]}.`, look: "A grey coat, mended twice.", voice: "Short sentences.", want: `Wants ${names[(i + 1) % names.length]} gone by spring.`, refuses: "Will not ask twice." })),
+      ...(first ? [{ name: first, summary: "Someone the world already has.", look: "", voice: "", want: "", refuses: "" }] : []),
+    ],
+    places: [
+      { name: "The ferry stage", description: "Wet boards and a bell on a post. The far bank is a line in the fog.", area: "The river" },
+      { name: "The lamp room", description: "A stair, a lens, and a logbook nobody else may write in.", area: "The river" },
+    ],
+    knives: [
+      { on: names[0], text: `${names[0]} let the bell go unrung the night the barge was lost.` },
+      { on: "Nobody Atall", text: "A Knife on someone who is not here." },
+    ],
+    cards: [
+      { luck: "good", text: "The fog lifts for an hour." },
+      { luck: "bad", text: "The ferry rope parts." },
+    ],
+    plots: plots ? [{ title: "The stage changes hands", who: names[0], wants: "To own the ferry stage outright.", where: "The ferry stage", steps: [{ what: "The old lease is quietly bought up.", afterDays: 2 }, { what: "The toll doubles.", afterDays: 5 }] }] : [],
+  }) + "\n```";
 }
 
 /**

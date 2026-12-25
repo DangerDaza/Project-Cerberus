@@ -19,6 +19,7 @@ import { WorldRulebook } from "../rulebook/WorldRulebook.tsx";
 import { ago, isPickerTime } from "../lib.ts";
 import { Button, Field, Loading, Modal, Notice } from "../ui.tsx";
 import { KeptLine } from "../starters.tsx";
+import { Start } from "./Start.tsx";
 import { storyBegunHere } from "../voice/byItself.ts";
 
 /**
@@ -31,6 +32,7 @@ const SECTION_WORDS: [WorldSection, string][][] = [
     ["people", "People"],
     ["places", "Places"],
     ["lore", "Lorebooks"],
+    ["start", "Material to start from"],
   ],
   [
     ["happened", "What has happened"],
@@ -70,6 +72,7 @@ export function World({
   /** On a narrow screen: the list of those pages alone. */
   atIndex: boolean;
 }) {
+  const { app } = useApp();
   const [world, setWorld] = useState<WorldDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -94,7 +97,10 @@ export function World({
   }, [world]);
 
   const words: IndexWord[][] = [
-    ...SECTION_WORDS.map((group) => group.map(([id, word]) => ({ to: href.world(worldId, id), word, current: section === id }))),
+    // Material to start from is listed once it is switched on.
+    ...SECTION_WORDS.map((group) =>
+      group.filter(([id]) => id !== "start" || app.seeds || section === "start").map(([id, word]) => ({ to: href.world(worldId, id), word, current: section === id })),
+    ),
     [
       { to: api.backupUrl(worldId), word: "Save a backup", download: true, title: "Everything in this world as one file. AI keys are not in it." },
       { to: href.worlds(), word: "All worlds" },
@@ -134,6 +140,7 @@ export function World({
           {section === "talk" && <Rumours world={world} />}
           {section === "material" && <Material world={world} />}
           {section === "rulebook" && <WorldRulebook world={world} />}
+          {section === "start" && <Start world={world} onChange={setWorld} />}
           {section === "about" && <About world={world} onChange={setWorld} />}
         </main>
       )}

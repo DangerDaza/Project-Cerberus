@@ -25,6 +25,7 @@ test("Settings lists its parts at the top in five groups, and draws them in that
     "The note-taker",
     "The tracker",
     "People the narrator makes up",
+    "Material to start from",
     "Search by meaning",
     "The two heads",
     "The pretend player",
