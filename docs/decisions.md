@@ -3077,6 +3077,25 @@ report counts how often: "Brought back after the story had them leave the
 scene". No pass bar is changed, and nothing is done for a scene the script
 does not have them in.
 
+**C156. One malformed note does not cost a reply all of its notes.**
+2026-12-25. In a real run with a small model taking the notes, one reply
+lost every note it should have had. The reader's answer was a whole JSON
+object with four notes, complete to its closing brace, and one of the four
+had a stray string between two keys. JSON has no "nearly": nothing could be
+read, the reading was marked as failed, and three good notes went with the
+bad one. Now an answer that cannot be read whole is read piece by piece:
+the object's keys are walked by hand, each list is read one item at a time,
+and only the items that cannot be read are left out. Brackets are matched
+outside strings and nothing inside an item is guessed or repaired, so what
+is kept is exactly what was written, and every kept item still goes through
+the same checks as before (its quote must be in the message). The Memory
+page lists what was left out with the rest of what the app threw out: "One
+item of the answer. It could not be read as it was written, and was left
+out. The rest was kept." Where not one item can be read the reading fails
+as it did, so that it can be tried again. The keeper reads its answer the
+same way and stays silent about it. (C149 to C155 are in pull requests that
+are still open.)
+
 ## The tracker
 
 **T1. One tracker, two views.** 2026-12-25. The owner's words: "I forgot a

@@ -651,6 +651,13 @@ export class Notes {
       return null;
     }
     const checked = checkNotes(raw, input);
+    // An answer that was broken in one place: what could be read was kept, and the page says what was not.
+    if (raw.unread) {
+      checked.rejected.push({
+        text: raw.unread === 1 ? "One item of the answer" : `${raw.unread} items of the answer`,
+        reason: "It could not be read as it was written, and was left out. The rest was kept.",
+      });
+    }
     const scene = world.getScene(reply.turn.scene_id);
     const story = world.getStory(storyId);
     const listed = world.listPlaces();

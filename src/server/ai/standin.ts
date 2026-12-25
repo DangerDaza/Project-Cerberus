@@ -39,6 +39,7 @@
 // failures:
 //   stand-in-bad-notes         quotes words that are not in the message
 //   stand-in-unreadable-notes  answers in a form the app cannot read
+//   stand-in-one-bad-note      writes one malformed note among the others
 
 import { ACCOUNT_RULES_LABEL, NOTE_RULES_LABEL } from "../memory/notetaker.ts";
 import { KEEPER_RULES_LABEL } from "../rules/keeper.ts";
@@ -65,7 +66,11 @@ export const STANDIN_MODELS = [
   "stand-in-fails",
   "stand-in-bad-notes",
   "stand-in-unreadable-notes",
+  "stand-in-one-bad-note",
 ];
+
+/** The notes with one malformed item put in front: a stray string between two keys, as a small model once wrote. */
+const spoilOne = (answer: string): string => answer.replace(/"notes"\s*:\s*\[/, (list) => `${list}{"text":"A note that was spoiled in the writing.","","quote":"none"},`);
 
 const BEATS = [
   "holds still for a moment, the way a room does when someone has just stopped talking.",
@@ -712,7 +717,9 @@ export class StandinConnector implements Connector {
               ? standinHand(req)
               : req.model === "stand-in-unreadable-notes"
               ? "I read the passage, but I have nothing in the form you asked for."
-              : standinNotes(req);
+              : req.model === "stand-in-one-bad-note"
+                ? spoilOne(standinNotes(req))
+                : standinNotes(req);
         return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
       }
 
