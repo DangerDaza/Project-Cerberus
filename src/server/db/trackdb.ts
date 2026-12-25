@@ -66,6 +66,12 @@ export interface HereBody {
   here: boolean;
   quote: string;
   messageId: number | null;
+  /**
+   * Set when the reader found that someone who speaks in the reply is only
+   * heard, over a telephone or the like, and is not where the scene is. The
+   * reply had put them in the scene for speaking; this takes that back.
+   */
+  apart?: boolean;
 }
 
 export interface ReadBody {
@@ -126,6 +132,20 @@ interface CastEvent {
   id: number;
   turnId: number | null;
   auto: boolean;
+  /** Whether they were in the scene before this event. Null when they were not on its list at all. */
+  was: boolean | null;
+  /** The coming or going of the same person in the same scene before this one. */
+  prev?: CastEvent;
+}
+
+/** Who stands where in one scene, once what the reader found is laid over the story's own record. */
+interface Standing {
+  /** The story's own newest coming or going of each person, without those the reader found were only a voice. */
+  events: Map<number, CastEvent>;
+  /** The newest coming or going the reader found for each person. */
+  newest: Map<number, Entry<HereBody>>;
+  /** People a reply put in the scene for speaking, who were only heard: whether they were in it before. Null: not on its list. */
+  onlyHeard: Map<number, boolean | null>;
 }
 
 interface StoryTrack {
@@ -209,7 +229,10 @@ export class TrackDb {
       }
       if (!data || typeof data.personId !== "number") continue;
       const scene = castEvents.get(m.scene_id) ?? new Map<number, CastEvent>();
-      scene.set(data.personId, { id: m.id, turnId: m.turn_id, auto: data.auto === true });
+      const prev = scene.get(data.personId);
+      const event: CastEvent = { id: m.id, turnId: m.turn_id, auto: data.auto === true, was: data.before ? data.before.present === true : null };
+      if (prev) event.prev = prev;
+      scene.set(data.personId, event);
       castEvents.set(m.scene_id, scene);
     }
     const loaded: StoryTrack = { version, changes, here, reads, castEvents };
@@ -275,25 +298,64 @@ export class TrackDb {
   }
 
   /**
+   * The comings and goings of one scene, the story's own and the reader's,
+   * with one thing settled first: someone a reply put in the scene because
+   * they speak in it, whom the reader found to be only a voice, was never
+   * brought in by that reply. With `before`, as things stood just before that
+   * place in the story.
+   */
+  private standing(t: StoryTrack, sceneId: number, before?: number): Standing {
+    const events = new Map(t.castEvents.get(sceneId));
+    const newest = new Map<number, Entry<HereBody>>();
+    const voices = new Map<number, Set<number>>();
+    for (const e of t.here.get(sceneId) ?? []) {
+      if (e.personId === null || (before !== undefined && e.body.at >= before)) continue;
+      if (e.body.apart) {
+        const turns = voices.get(e.personId) ?? new Set<number>();
+        turns.add(e.body.turn);
+        voices.set(e.personId, turns);
+      } else newest.set(e.personId, e);
+    }
+    const onlyHeard = new Map<number, boolean | null>();
+    for (const [personId, turns] of voices) {
+      let event = events.get(personId);
+      let was: boolean | null | undefined;
+      // Each reply that had them speak from afar is set aside, back to the last thing that really happened.
+      while (event && event.auto && event.turnId !== null && turns.has(event.turnId)) {
+        was = event.was;
+        event = event.prev;
+      }
+      if (was === undefined) continue;
+      if (event) events.set(personId, event);
+      else events.delete(personId);
+      onlyHeard.set(personId, was);
+    }
+    return { events, newest, onlyHeard };
+  }
+
+  /**
    * Who is in a scene: its own record, and over it what the tracker read of
    * people coming and going. Whichever is later in the story holds. Someone
    * the tracker read arriving, who is not on the scene's record, is added.
+   * Someone who was only heard is not there for having spoken.
    */
   cast(storyId: number, sceneId: number, rows: readonly CastMember[], before?: number): CastMember[] {
     const t = this.load(storyId);
-    const read = t.here.get(sceneId) ?? [];
-    if (read.length === 0) return [...rows];
-    const events = t.castEvents.get(sceneId);
-    const newest = new Map<number, Entry<HereBody>>();
-    for (const e of read) {
-      if (e.personId === null || (before !== undefined && e.body.at >= before)) continue;
-      newest.set(e.personId, e);
+    if ((t.here.get(sceneId) ?? []).length === 0) return [...rows];
+    const { events, newest, onlyHeard } = this.standing(t, sceneId, before);
+    const out: CastMember[] = [];
+    for (const r of rows) {
+      let row = r;
+      if (onlyHeard.has(r.personId)) {
+        const was = onlyHeard.get(r.personId);
+        // Not on the scene's list before they were heard: not on it now, unless the reader has since seen them come.
+        if (was === null || was === undefined) continue;
+        row = { ...r, present: was };
+      }
+      const k = newest.get(row.personId);
+      out.push(k && holds(events, k) ? { ...row, present: k.body.here } : row);
     }
-    const out = rows.map((r) => {
-      const k = newest.get(r.personId);
-      return k && holds(events, k) ? { ...r, present: k.body.here } : r;
-    });
-    const listed = new Set(rows.map((r) => r.personId));
+    const listed = new Set(out.map((r) => r.personId));
     for (const [personId, k] of newest) {
       // Someone the story showed arriving is in the scene's list from then on, and away once it showed them going.
       if (!listed.has(personId) && holds(events, k)) out.push({ personId, present: k.body.here, state: "" });
@@ -303,13 +365,19 @@ export class TrackDb {
 
   /** The newest coming or going the tracker read for each person in a scene, where it still holds. */
   moves(storyId: number, sceneId: number): Map<number, { here: boolean; quote: string; at: number }> {
-    const t = this.load(storyId);
+    const { events, newest } = this.standing(this.load(storyId), sceneId);
     const out = new Map<number, { here: boolean; quote: string; at: number }>();
-    const events = t.castEvents.get(sceneId);
-    for (const e of t.here.get(sceneId) ?? []) {
-      if (e.personId === null) continue;
-      if (holds(events, e)) out.set(e.personId, { here: e.body.here, quote: e.body.quote, at: e.body.at });
-      else out.delete(e.personId);
+    for (const [personId, e] of newest) {
+      if (holds(events, e)) out.set(personId, { here: e.body.here, quote: e.body.quote, at: e.body.at });
+    }
+    return out;
+  }
+
+  /** The people a reply put in a scene because they speak in it, in the order it did. */
+  joinedIn(storyId: number, sceneId: number, turnId: number): number[] {
+    const out: number[] = [];
+    for (const [personId, event] of this.load(storyId).castEvents.get(sceneId) ?? []) {
+      if (event.auto && event.turnId === turnId) out.push(personId);
     }
     return out;
   }
@@ -320,9 +388,10 @@ export class TrackDb {
    * `byTracker` says which. Null when neither says they left.
    */
   leftAt(storyId: number, sceneId: number, personId: number): { at: number; byTracker: boolean } | null {
-    const move = this.moves(storyId, sceneId).get(personId);
-    if (move) return move.here ? null : { at: move.at, byTracker: true };
-    const event = this.load(storyId).castEvents.get(sceneId)?.get(personId);
+    const { events, newest } = this.standing(this.load(storyId), sceneId);
+    const move = newest.get(personId);
+    if (move && holds(events, move)) return move.body.here ? null : { at: move.body.at, byTracker: true };
+    const event = events.get(personId);
     return event ? { at: event.id, byTracker: false } : null;
   }
 
@@ -330,7 +399,7 @@ export class TrackDb {
   arrivals(storyId: number): number[] {
     const out: number[] = [];
     for (const list of this.load(storyId).here.values()) {
-      for (const e of list) if (e.body.here && e.personId !== null && !out.includes(e.personId)) out.push(e.personId);
+      for (const e of list) if (e.body.here && !e.body.apart && e.personId !== null && !out.includes(e.personId)) out.push(e.personId);
     }
     return out;
   }
@@ -389,7 +458,7 @@ export class TrackDb {
       facts: { fact: SceneFact; value: string; move?: TimeMove; quote: string; messageId: number | null }[];
       /** `personId` null is a line about the scene itself. */
       lines: { personId: number | null; line: string; text: string; quote: string; messageId: number | null }[];
-      here: { personId: number; here: boolean; quote: string; messageId: number | null }[];
+      here: { personId: number; here: boolean; quote: string; messageId: number | null; apart?: boolean }[];
       rejected: { text: string; reason: string }[];
     },
   ): void {
@@ -407,6 +476,7 @@ export class TrackDb {
     }
     for (const h of found.here) {
       const body: HereBody = { sceneId: reading.sceneId, at, turn: reading.turnId, here: h.here, quote: h.quote, messageId: h.messageId };
+      if (h.apart) body.apart = true;
       ledger.add({ ...base, kind: TRACK_HERE, personId: h.personId, body });
     }
     const read: ReadBody = { sceneId: reading.sceneId, at, rejected: found.rejected };

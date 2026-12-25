@@ -56,8 +56,10 @@ import type {
   RumourInput,
 } from "../shared/rules.ts";
 import type { ChangeChoice, ChangesPage, HappeningInput, PlotInput, PretendJob, PretendKind, WorldMoves } from "../shared/world.ts";
+import type { Theme } from "../shared/themes.ts";
 import type { RuleEntry, RuleEntryView, RuleHit, RuleKind, RuleSectionView, RulebookInfo } from "../shared/rulebook.ts";
 import type { CheckInput, RulebookSetting, RulebookWorldView, Sheet } from "../shared/rulebook-play.ts";
+import type { AttackRequest } from "../shared/rulebook-attack.ts";
 import type { HpRequest } from "../shared/rulebook-full.ts";
 
 /** What is chosen to start a story the app plays by itself. */
@@ -160,6 +162,14 @@ export const api = {
   testConnection: (input: ConnectionInput & { id?: number; model?: string }) =>
     call<ConnectionTestResult>("POST", "/api/connections/test", input),
   models: (id: number) => call<{ models: string[] }>("GET", `/api/connections/${id}/models`),
+  // The look: which theme is on, and the themes made on this PC.
+  chooseTheme: (id: string) => call<AppState>("PUT", "/api/look", { chosen: id }),
+  /** Keep a theme made on the screen. With the id of one that is already here, it takes that one's place. */
+  saveTheme: (theme: Theme, choose: boolean) => call<{ id: string; app: AppState }>("POST", "/api/look/themes", { theme, choose }),
+  /** Bring one in from the text of a theme's file. */
+  bringInTheme: (file: string) => call<{ id: string; app: AppState }>("POST", "/api/look/themes", { file }),
+  deleteTheme: (id: string) => call<AppState>("DELETE", `/api/look/themes/${encodeURIComponent(id)}`),
+  themeFileUrl: (id: string) => `/api/look/themes/${encodeURIComponent(id)}/file`,
   setNarrator: (job: NarratorJob) => call<AppState>("PUT", "/api/narrator", job),
   setNoteTaker: (job: NoteTakerJob) => call<AppState>("PUT", "/api/note-taker", job),
   setTracker: (job: TrackerJob) => call<AppState>("PUT", "/api/tracker", job),
@@ -181,6 +191,7 @@ export const api = {
   /** Which notes are close in meaning to what was typed in the Memory page's search box. */
   memoryAlike: (worldId: string, text: string) => call<MemoryAlike>("POST", `/api/worlds/${worldId}/memory/alike`, { text }),
   setHead: (head: HeadName, job: HeadJob) => call<AppState>("PUT", `/api/heads/${head}`, job),
+  setIdeas: (on: boolean) => call<AppState>("PUT", "/api/ideas", { on }),
   setPretend: (job: PretendJob) => call<AppState>("PUT", "/api/pretend", job),
   /** Only what is sent changes. */
   setTuning: (change: Partial<HeadsTuning>) => call<AppState>("PUT", "/api/heads", change),
@@ -278,6 +289,7 @@ export const api = {
   worldNow: (worldId: string, storyId: number) => call<WorldNow>("GET", `${storyPath(worldId, storyId)}/now`),
   trackerFields: (worldId: string) => call<OwnField[]>("GET", `${worldPath(worldId)}/tracker-fields`),
   setTrackerFields: (worldId: string, fields: Partial<OwnField>[]) => call<OwnField[]>("PUT", `${worldPath(worldId)}/tracker-fields`, { fields }),
+  ideas: (worldId: string, storyId: number) => call<{ ideas: string[] }>("POST", `${storyPath(worldId, storyId)}/ideas`, {}),
   dice: (worldId: string, storyId: number, label: string, sides: number, bonus: number) =>
     call<PlayState>("POST", `${storyPath(worldId, storyId)}/dice`, { label, sides, bonus }),
 
@@ -298,6 +310,8 @@ export const api = {
     call<PlayState>("POST", `${storyPath(worldId, storyId)}/check/asks/${askId}/skip`, {}),
   /** Damage, healing, a Death Saving Throw and the rest, in a world played the Full way. */
   bookHp: (worldId: string, storyId: number, input: HpRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/hp`, input),
+  /** One attack by someone in the scene on someone else in it, rolled by the app. */
+  bookAttack: (worldId: string, storyId: number, input: AttackRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/attack`, input),
 
   giveCondition: (worldId: string, personId: number, input: ConditionInput) =>
     call<{ conditions: Condition[] }>("POST", `${worldPath(worldId)}/people/${personId}/conditions`, input),

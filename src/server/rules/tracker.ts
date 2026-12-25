@@ -126,6 +126,7 @@ export function trackerInput(world: WorldDb, storyId: number, turn: TurnRow, mes
     }
     before.set(about, out);
   }
+  const joined = world.track.joinedIn(storyId, row.id, turn.id).filter((id) => id !== story.player_id);
   return {
     people: world.listPeople().map((p) => ({ id: p.id, name: p.name })),
     places: world.listPlaces().map((p) => p.name),
@@ -135,10 +136,12 @@ export function trackerInput(world: WorldDb, storyId: number, turn: TurnRow, mes
       place: facts.place,
       storyTime: facts.storyTime,
       weather: facts.weather,
+      // Whoever this reply put in the scene for speaking was not there before it. The reader is told so, and asked whether they really came.
       presentIds: world.track
         .cast(storyId, row.id, world.rawCast(row.id), message.id)
-        .filter((c) => c.present)
+        .filter((c) => c.present && !joined.includes(c.personId))
         .map((c) => c.personId),
+      joinedIds: joined,
       lines: before,
     },
     locked: world.track.facts(storyId, row.id, row).locked,
@@ -180,7 +183,7 @@ function readOf(world: WorldDb, storyId: number, fields: readonly OwnField[]): T
     else if (isLine(b.field)) out.push({ about: name(c.personId), text: `${LINE_LABEL[b.field]}: ${b.value}`, quote: b.quote });
     else if (fieldName(b.field)) out.push({ about: c.personId === null ? fieldName(b.field) : name(c.personId), text: c.personId === null ? b.value : `${fieldName(b.field)}: ${b.value}`, quote: b.quote });
   }
-  for (const h of here) out.push({ about: name(h.personId), text: h.body.here ? "Came into the scene." : "Left the scene.", quote: h.body.quote });
+  for (const h of here) out.push({ about: name(h.personId), text: h.body.apart ? "Only heard, not in the scene." : h.body.here ? "Came into the scene." : "Left the scene.", quote: h.body.quote });
   return { state: "read", changes: out, rejected: read.rejected };
 }
 

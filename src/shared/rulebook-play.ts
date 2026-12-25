@@ -8,6 +8,7 @@
 
 import type { ConditionCard } from "./rules.ts";
 import type { Ability } from "./rulebook.ts";
+import type { Attack } from "./rulebook-attack.ts";
 import type { StandingView, Vitals } from "./rulebook-full.ts";
 
 // ---- the switch -------------------------------------------------------------------
@@ -191,6 +192,11 @@ export interface Sheet {
    * that says nothing about it.
    */
   vitals?: Vitals;
+  /**
+   * What they attack with, beyond the Unarmed Strike everyone has. Used only
+   * in a world played the Full way, and left out of a sheet that has none.
+   */
+  attacks?: Attack[];
 }
 
 export const SCORE_MIN = 1;
