@@ -3701,6 +3701,23 @@ An extra built on the owner's overnight words ("research and build things we mig
 - **N8. Its rules are one more editable prompt** ("The rules for a newcomer's card").
 - **Not yet done.** Never played with a real AI. A name the narrator writes two ways with no word in common makes two people. Someone only described, who never speaks, is never kept.
 
+## Days of their own
+
+An extra built on the owner's overnight words ("id rather you do some research and build things we might not need than play for hours"), not asked for by name. Off until switched on in Settings. Every pick here is Claude's and easy to change.
+
+- **D1. Why.** The owner asked for a world that moves while you play. Plots, Knives and news move it, but its people did not: they stood where a story last left them, at any hour, and nothing told the narrator that a forge is dark at three in the morning. Found by search on 25 December 2026: in the paper that began this line of work, people run by an AI without a plan for their day were judged less believable, and one of them ate lunch at 12, at 12:30 and at 1 (Generative Agents, <https://arxiv.org/abs/2304.03442>). Companion apps now sell the same thing for one character: Linger's have a job, friends and a daily schedule in a time zone of their own (<https://theresanaiforthat.com/ai/linger>). A comparison of AI role-playing games read the same day names no daily routines in any of them, which is not proof that none has them.
+- **D2. Written once, worked out by code.** The paper asks an AI to plan every person's every day. Here a day is a few lines that stay as they are, and where someone is at an hour is a sum. So it costs nothing while you play, the same hour gives the same answer, and it can be read and put right on a page.
+- **D3. A line is days, two hours, a place and what they are at.** Twelve to a person at most. An end before its beginning runs past midnight, and the line belongs to the day it began on. Where two lines cover the same hour, the one for fewer days counts, then the shorter, then the one written later: so a Sunday lies on top of every day and a noon meal on top of the working day, with nobody having to cut a line in two. An hour with no line is left to the story.
+- **D4. Habit, not fact.** The block the narrator is given says that whatever the story has shown wins, that most replies need one touch of it or none, and that nobody recites their day. It never puts anyone in a scene: they are named as someone who may be close by.
+- **D5. Said a few times, then left.** Each thing is handed over in three replies of a scene (that someone must soon leave, in two). Where someone just spoken of would be is told every time, since that is when it is asked for. At most four people here, three who might come in and three spoken of. Another version of a reply is handed the same and uses nothing up, and Undo gives it back.
+- **D6. Who it is silent about.** The person you play, someone who has left the scene, someone put on hold by hand ("ill, away, in hiding"), someone the world's record says is dead by the story's own hour (a death another story has shown counts here once it is let through, and until then they keep their day), and someone in the middle of another open story within three hours of it, who cannot be in two places. A story whose clock is in words, or has no time of day, is told nothing, and the page says why.
+- **D7. Nothing sealed.** Neither the block nor the pages read a sealed story or a sealed line. Someone who died where nobody may look keeps their day, because a day that stopped would give it away.
+- **D8. An empty place is said only where people are by day.** "Nobody is here at this hour" is told only of a place that is on somebody's day, and only when no one's day has them there. Of a place on nobody's day the app knows nothing and says nothing.
+- **D9. The button asks once, and saves nothing.** Writing a dozen days by hand is work, so the note-taker's AI can draft them: one request for up to twelve people, however many are ticked, which the page says beside the button. It is sent what their cards say and the world's places, never a private note. What comes back is checked line by line and shown, and is kept only when someone presses Keep.
+- **D10. A line in the scene forms, and nobody ticked unasked.** When a story or a scene is begun, the page says whose day has them at that place then. Ticking them is one press. Doing it unasked would put people in a scene the player had wanted empty.
+- **D11. Its instructions are two more editable prompts** ("What people are at, at this hour" and "The rules for writing someone's day").
+- **Not yet done.** Never played with a real AI: whether the narrator uses it well, too often or not at all is not known, and no real AI has written a day. Days do not change by themselves when somebody moves or loses their work; the page asks for it to be put right by hand. A place is known by its name, so a scene set in words that share nothing with the place on someone's day is not matched to it.
+
 ## A SillyTavern chat, brought in as a story
 
 Built overnight on the coordinator's note, not on the owner's own words: now
@@ -4979,6 +4996,11 @@ would mend it.
   (B2), that people come in with a name only (B4), the reading of quotation
   marks (B5), scenes of 30 exchanges under a stand-in account (B6), and that
   old lines are read for notes alone (B7) are picks made while building.
+- "Days of their own" was built overnight on the owner's words about research
+  and things we might not need, not on a request for it. All of it is a pick:
+  that it is worth having (D1), that a day is written once and not planned
+  afresh (D2), which line counts when two meet (D3), how often the narrator is
+  told (D5), and that nobody is put in a scene unasked (D10).
 - Lorebooks were built overnight on one sentence from the owner, who asked
   not to be asked anything that night. Picked while building, and not yet
   seen by the owner: books live in each world's file and not in a library
@@ -5035,6 +5057,9 @@ would mend it.
 
 ## Not built yet, on purpose
 
+- Days that change by themselves as a story or a plot moves, days that come
+  with the ready-made worlds, opening hours for a place that is on nobody's
+  day, and days by the month or the season (D2, D8).
 - A file of what the world remembers (people, notes, quests) beside the
   story's own file, and a choice of what goes into either (S2).
 - Opening a kept starter world's secrets later (F6). The world is made again

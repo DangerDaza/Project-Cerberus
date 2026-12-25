@@ -31,6 +31,7 @@ import { ScenePanel, type SceneActions } from "./ScenePanel.tsx";
 import { NowLine } from "./Tracker.tsx";
 import { Now } from "../screens/Now.tsx";
 import { Time } from "../screens/Time.tsx";
+import { Hour } from "../days/Hour.tsx";
 import { Transcript, type TranscriptActions } from "./Transcript.tsx";
 import { useDraft } from "./useDraft.ts";
 import { usePlay } from "./usePlay.ts";
@@ -617,7 +618,13 @@ export function Play({
   // In four groups: where the story stands, what has been kept from it, what
   // works behind it, and the ways out.
   const words: IndexWord[][] = [
-    [word("who", "Who is here"), word("now", "The world now"), word("changes", "Big changes", changeNote)],
+    [
+      word("who", "Who is here"),
+      word("now", "The world now"),
+      // Listed only when it is switched on, so that nobody who never asked for it meets it.
+      ...(app.days ? [word("hour", "At this hour")] : []),
+      word("changes", "Big changes", changeNote),
+    ],
     [word("memory", "Memory"), word("quests", "Owed and promised", questNote), word("heard", "What you have heard"), word("find", "Find in the story")],
     [word("heads", "The two heads"), word("reply", "The last reply"), word("time", "Time and cost")],
     [
@@ -676,6 +683,7 @@ export function Play({
         </main>
       )}
       {section === "now" && <Now worldId={worldId} storyId={storyId} stamp={`${state.messages.length} ${state.notes.state} ${state.scene.id} ${state.scene.storyTime} ${state.scene.place}`} />}
+      {section === "hour" && <Hour worldId={worldId} storyId={storyId} stamp={`${state.messages.length} ${state.notes.state} ${state.scene.id} ${state.scene.storyTime} ${state.scene.place} ${state.cast.length}`} />}
       {section === "changes" && <Changes worldId={worldId} storyId={storyId} onChanged={() => void play.reload()} />}
       {section === "find" && <Find worldId={worldId} storyId={storyId} state={state} onShow={showFound} />}
       {section === "time" && <Time worldId={worldId} storyId={storyId} stamp={`${state.messages.length} ${state.notes.state}`} />}

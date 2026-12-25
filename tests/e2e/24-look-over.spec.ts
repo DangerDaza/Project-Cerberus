@@ -29,6 +29,7 @@ test("Settings lists its parts at the top in five groups, and draws them in that
     "The two heads",
     "The pretend player",
     "Ideas",
+    "Days of their own",
     "Voices",
     "Other devices",
     "Running in the background",

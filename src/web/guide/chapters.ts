@@ -305,6 +305,29 @@ export const GUIDE: GuideGroup[] = [
         ],
       },
       {
+        id: "days",
+        title: "Days of their own",
+        line: "Where people usually are, hour by hour. Off until you switch it on.",
+        body: [
+          { p: "Left to itself, a story leaves its people standing where you last saw them. With this on, each of them can have a day: a few lines of where they are and what they are at, by the hour and the day of the week." },
+          { p: "The app works out who would be where at the hour your story has come to, and tells the narrator what bears on the scene:" },
+          {
+            list: [
+              "who here is at their own work, and until when;",
+              "who here has somewhere else to be, now or within the hour;",
+              "who might walk in, because their day has them here;",
+              "that a place is empty at this hour, and who is there next;",
+              "where someone you have just spoken of would be.",
+            ],
+          },
+          { p: "It is habit and not fact: what the story shows always wins. When somebody moves house or loses their work, change their day yourself. It does not change on its own." },
+          { p: "You can write the days by hand. Or tick some people and have them written for you, which makes one request to the note-taker's AI each time you press the button. You see what came back first, and nothing is saved until you keep it. Nothing else here asks an AI anything; it adds a few lines to what the narrator is sent with a reply." },
+          { p: "When you begin a story or a scene, a line under *Who is there* says whose day has them at that place then. Press it to tick them." },
+          { where: "The switch is in *Settings*, under *Days of their own*. Once it is on, a world has a page *Their days*, and a story has *At this hour*." },
+          { young: STAND_IN },
+        ],
+      },
+      {
         id: "plots",
         title: "Plots and big changes",
         line: "What is moving whether or not anyone is in the room.",
