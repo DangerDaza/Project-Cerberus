@@ -91,7 +91,7 @@ export function Changes({
       <main className="page">
         <div className="page-head">
           <div>
-            <h1>The world</h1>
+            <h1>Big changes</h1>
             <p>
               The world keeps moving while you play. A big change, such as a death or a place destroyed, never breaks into a scene. It waits here until the scene has ended, and it is not true for your
               story until you say so. Smaller things simply happen, and reach your character the way they would in life.
