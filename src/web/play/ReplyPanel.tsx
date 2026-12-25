@@ -145,7 +145,7 @@ export function NotesSection({ notes, writing, onRetry }: { notes: NotesStatus; 
           {notes.state === "off" && nothing && (
             <p className="muted">
               The note-taker is switched off or has no AI to use, so nothing is being written down.{" "}
-              <a href={settings}>Change that in Settings.</a>
+              <a href={`${settings}/notes`}>Change that in Settings.</a>
             </p>
           )}
           {notes.state === "none" && nothing && <p className="muted">No notes have been taken from this reply.</p>}

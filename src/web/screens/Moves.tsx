@@ -276,7 +276,7 @@ export function Plots({ world }: { world: WorldDetail }) {
                 </Button>
               </div>
               <div className="fact-meta">
-                {p.who} wants: {p.wants}
+                Behind it: {p.who}. What they want: {p.wants}
               </div>
               <ol className="plot-steps">
                 {p.steps.map((s, i) => {
