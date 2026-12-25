@@ -494,6 +494,42 @@ describe("a world played by the rule book", () => {
     expect(openAsk(t.world, storyId)).toBeNull();
   });
 
+  it("takes a reply that is nothing but a request: it becomes a roll to make, and no markup is left in the story", async () => {
+    const storyId = await startStory(t);
+    setSetting(t.world, { mode: "light" });
+    setSheet(t.world, sam(), { scores: { dex: 14 }, skills: ["sleight-of-hand"] });
+    await say(storyId, "I try the lock. This needs only a roll: Dexterity (Sleight of Hand), hard.");
+    const reply = lastReply(storyId);
+    expect(reply.text).toBe("");
+    expect(reply.variant?.status).toBe("done");
+    expect(reply.variant?.failure ?? null).toBeNull();
+    const asked = openAsk(t.world, storyId);
+    expect(asked).toMatchObject({ personId: sam(), kind: "check", ability: "dex", skill: "sleight-of-hand", dc: 20, why: "what was just tried" });
+
+    // Rolled, the story goes on, and the narrator is sent the roll and no empty line of its own.
+    bookDice.d20 = dieOf(16);
+    rollCheck(t.world, storyId, { askId: asked!.id }, { writing: false });
+    t.play.continueStory(t.world, storyId, { note: "" });
+    await t.play.settled(t.world, storyId);
+    expect(lastReply(storyId).text).toContain("Sam Calloway manages it.");
+    const sent = promptOf(storyId);
+    const parts = sent.messages.flatMap((m) => m.parts);
+    expect(parts.every((p) => p.text.trim() !== "")).toBe(true);
+    expect(parts.some((p) => p.text.includes("<check"))).toBe(false);
+    expect(parts.some((p) => p.text.includes("<dice>Check for Sam Calloway, Dexterity (Sleight of Hand), for: what was just tried. Difficulty: hard (20). d20 rolled 16, plus 4, total 20. Succeeded.</dice>"))).toBe(true);
+  });
+
+  it("leaves a bare request as written when it cannot be made into a roll, rather than leave nothing at all", async () => {
+    const storyId = await startStory(t);
+    setSetting(t.world, { mode: "light" });
+    await say(storyId, "I wait. This needs only a roll: Dexterity, hard, for Nobody Here.");
+    expect(lastReply(storyId).text).toBe('<check ability="Dexterity" difficulty="hard" who="Nobody Here">what was just tried</check>');
+    expect(openAsk(t.world, storyId)).toBeNull();
+    // Stopped half way through, a bare request is no request either.
+    const text = '<check ability="Dexterity" difficulty="hard">crossing</check>';
+    expect(takeAsk(t.world, storyId, { turnId: 1, messageId: 1, variantId: 1, status: "stopped", text })).toBe(text);
+  });
+
   it("lets the player wave a request away, and forgets a request with its reply", async () => {
     const storyId = await startStory(t);
     setSetting(t.world, { mode: "light" });

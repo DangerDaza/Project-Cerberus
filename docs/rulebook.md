@@ -185,9 +185,16 @@ How it is held together:
 - The narrator names a difficulty; the app does the arithmetic. It never
   reports a number of its own.
 
-Known edges, left as they are for now: a reply that is nothing but a request
-is kept as written and no card is shown; and nothing stops a narrator from
-asking too often or not at all, which only a real AI can show (R7).
+- A narrator may write the request and nothing else, when the player's own
+  line was the attempt and there is no more story to tell before the roll.
+  The request still becomes a card, and the reply, which then has no words of
+  its own, shows as "The narrator stopped here and asked for a roll." Only
+  when such a request cannot be made into a roll are the narrator's words
+  left as written, since an empty reply with nothing to do about it would be
+  worse.
+
+Known edge, left as it is for now: nothing stops a narrator from asking too
+often or not at all, which only a real AI can show (R7).
 
 ## R15. A page to read the book on
 
