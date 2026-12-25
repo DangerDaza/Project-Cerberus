@@ -6,6 +6,9 @@
 //   ... -- --preset path/to/file.json         adds a preset of your own, saved from Settings, as a third kind
 //   ... -- --st path/to/sillytavern.json      adds a SillyTavern preset as it is: every block that is switched
 //                                             on, in its order, and nothing of Cerberus's own panel
+//   ... -- --fresh                            compares fresh material in place of presets: a longer story told with
+//                                             it off, with worn phrases cut from what the narrator rereads, with
+//                                             each person's own ways dealt out, and with both (2 tellings of each)
 //   ... -- --runs 5                           that many tellings of each, in place of 3
 //   ... -- --stand-in                         a free dry run with no AI, in a throwaway folder
 //   ... -- --yes                              without asking first
@@ -30,14 +33,18 @@ const { digest, digestByWords, groupByWords, groupItems } = await import("./play
 const { addPicks, blindPage, countByCode, middleRate, PICK_RULES, pickText, rounds, tell } = await import("./presettest.ts");
 const { ScriptStopped } = await import("./scripted.ts");
 const { confirm, openBench, projectRoot, row, show } = await import("./toolkit.ts");
+const { setFresh } = await import("../fresh/freshening.ts");
+const { wearOf } = await import("../fresh/worn.ts");
 
 const argv = process.argv.slice(2);
 const args = new Set(argv);
 const standIn = args.has("--stand-in");
 const detail = args.has("--detail");
 const valueOf = (flag: string): string | undefined => (argv.indexOf(flag) >= 0 ? argv[argv.indexOf(flag) + 1] : undefined);
-const runs = valueOf("--runs") ? Math.max(2, Math.min(10, Math.floor(Number(valueOf("--runs"))) || 3)) : 3;
-const title = "The preset test";
+const freshMode = args.has("--fresh");
+const runs = valueOf("--runs") ? Math.max(2, Math.min(10, Math.floor(Number(valueOf("--runs"))) || 3)) : freshMode ? 2 : 3;
+const title = freshMode ? "The fresh material test" : "The preset test";
+const stem = freshMode ? "fresh-test" : "preset-test";
 
 const fail = (message: string): never => {
   console.error(`\n  ${message}\n`);
@@ -55,7 +62,7 @@ const readJson = (flag: string): unknown => {
   }
 };
 
-const script = JSON.parse(readFileSync(join(projectRoot, "tests", "fixtures", "preset-story.json"), "utf8")) as PresetScript;
+const script = JSON.parse(readFileSync(join(projectRoot, "tests", "fixtures", freshMode ? "fresh-story.json" : "preset-story.json"), "utf8")) as PresetScript;
 // One reply to each of the player's lines, and the one that opens the story.
 const each = script.scenes.reduce((n, s) => n + s.says.length, 0) + 1;
 
@@ -65,18 +72,25 @@ const own = ownFile === undefined ? null : (presetFromFile(ownFile) ?? fail("The
 const stFile = readJson("--st");
 const stRead = stFile === undefined ? null : (readStPreset(stFile) ?? fail("The file given with --st is not a SillyTavern preset."));
 
-const bench = openBench("preset-test", { standIn, heads: false });
+const bench = openBench(stem, { standIn, heads: false });
 const { app, play, worlds, dataDir } = bench;
 
 const shipped = BUILTIN_PRESETS[0]!;
-const arms: Arm[] = [
-  { id: "none", label: "No preset", presetId: "" },
-  { id: "shipped", label: `The preset that ships ("${shipped.name}")`, presetId: shipped.id },
-];
+const arms: Arm[] = freshMode
+  ? [
+      { id: "off", label: "Fresh material off", presetId: shipped.id, fresh: { trim: false, stock: false } },
+      { id: "trim", label: "Worn phrases cut from what is reread", presetId: shipped.id, fresh: { trim: true, stock: false } },
+      { id: "stock", label: "Each person's own ways dealt out", presetId: shipped.id, fresh: { trim: false, stock: true } },
+      { id: "both", label: "Both", presetId: shipped.id, fresh: { trim: true, stock: true } },
+    ]
+  : [
+      { id: "none", label: "No preset", presetId: "" },
+      { id: "shipped", label: `The preset that ships ("${shipped.name}")`, presetId: shipped.id },
+    ];
 const keep = (input: Parameters<typeof app.savePreset>[1]): string => app.savePreset(null, input)?.id ?? fail("The preset could not be kept in the test's folder.");
-if (own) arms.push({ id: "own", label: "Your own preset", presetId: keep(own) });
+if (own && !freshMode) arms.push({ id: "own", label: "Your own preset", presetId: keep(own) });
 let stNote = "";
-if (stRead) {
+if (stRead && !freshMode) {
   const made = presetFromSt(
     stRead,
     stRead.blocks.map((b) => b.id),
@@ -100,7 +114,7 @@ if (!standIn) {
       `  It tells the same story ${runs} times in each of ${arms.length} ways with "${bench.narrator!.name}" (${bench.narratorModel}):\n` +
       arms.map((a) => `    ${a.label}\n`).join("") +
       `  ${each} replies a telling, the player's lines the same every time: ${arms.length * runs * each} replies in all.\n` +
-      `  With Cerberus's notes and the marking by the judges, that is about ${telling + marking} requests to your AI.\n` +
+      `  With Cerberus's notes${freshMode ? ", the writing of each person's own ways" : ""} and the marking by the judges, that is about ${telling + marking + (freshMode ? runs * 2 * (script.people.length - 1) : 0)} requests to your AI.\n` +
       `  It works in its own folder:\n  ${dataDir}\n  Cerberus can stay open.\n`,
   );
   if (!(await confirm(args))) bench.close(0);
@@ -121,10 +135,11 @@ const onTurn = (): void => {
   turn += 1;
   if (!standIn && turn % 5 === 0) console.log(`  reply [${String(turn).padStart(3)}/${total}]`);
 };
-const saved = join(dataDir, `preset-test-${bench.stamp}.tellings.json`);
+const saved = join(dataDir, `${stem}-${bench.stamp}.tellings.json`);
 // One telling of each in turn, so that a run cut short still has the same number of each.
 for (let run = 1; run <= runs; run++) {
   for (const arm of arms) {
+    setFresh(app, arm.fresh ?? { trim: false, stock: false });
     const made = await tell(play, worlds, script, arm, run, onTurn).catch(stopped);
     tellings.push(made.telling);
     // Kept as it goes, so that a run cut short still leaves what was told.
@@ -135,6 +150,16 @@ for (let run = 1; run <= runs; run++) {
 // ---- by code ----
 const names = script.people.map((p) => p.name);
 const byCode = new Map(arms.map((a) => [a.id, countByCode(tellings.filter((t) => t.arm === a.id), names)]));
+
+// How worn each telling is in itself: phrases its narration has in three or more of its replies.
+const theirs = script.people.flatMap((p) => [p.voice, p.sampleLines]);
+const wear = new Map(
+  arms.map((a) => {
+    const each = tellings.filter((t) => t.arm === a.id).map((t) => wearOf([t.opening, ...t.turns.map((x) => x.reply)], { names, theirs }));
+    const mean = (pick: (w: { phrases: number; perThousand: number }) => number): number => (each.length ? each.reduce((n, w) => n + pick(w), 0) / each.length : 0);
+    return [a.id, { phrases: mean((w) => w.phrases), perThousand: mean((w) => w.perThousand) }];
+  }),
+);
 
 // ---- by the judges ----
 const panel = standIn ? null : await panelFor(app);
@@ -196,6 +221,7 @@ const lines = [
   ...per("Four-word phrases that turned up in more than one telling:", (a) => percent(byCode.get(a.id)!.shared)),
   ...per("Of the player's own words, how much came straight back:", (a) => percent(byCode.get(a.id)!.echo)),
   ...per("Long dashes for every thousand words:", (a) => byCode.get(a.id)!.dashes.toFixed(1)),
+  ...per("Phrases worn out inside one telling (in three or more of its replies), on average, and for every thousand words of narration:", (a) => `${wear.get(a.id)!.phrases.toFixed(1)}, ${wear.get(a.id)!.perThousand.toFixed(1)}`),
   "",
   "BY THE JUDGES",
   ...per("What happened that came again in another telling of the same kind:", (a) => rate(eventSorts, eventLines, a)),
@@ -215,7 +241,7 @@ const lines = [
 ];
 show(lines);
 
-const page = join(dataDir, `preset-test-${bench.stamp}.html`);
+const page = join(dataDir, `${stem}-${bench.stamp}.html`);
 writeFileSync(page, blindPage(`${script.story.title} (${script.world.name})`, all, arms));
 if (!standIn || detail) {
   const full: string[] = [];
@@ -223,7 +249,7 @@ if (!standIn || detail) {
     for (const a of arms) full.push("", `${a.label}: four-word phrases in the most tellings`, ...byCode.get(a.id)!.worn.map((w) => `  ${w.tellings} tellings: ${w.phrase}`));
     if (reasons.length > 0) full.push("", "What set the best apart, by judge", ...reasons.map((r) => `  ${r}`));
   }
-  const out = join(dataDir, `preset-test-${bench.stamp}.txt`);
+  const out = join(dataDir, `${stem}-${bench.stamp}.txt`);
   writeFileSync(out, `${[...lines, ...full].join("\n")}\n`);
   console.log(`  This report${detail ? ", with the worn phrases and the judges' reasons," : ""} is saved in ${out}\n`);
 }

@@ -135,6 +135,8 @@ export interface AppState {
   narrator: NarratorJob;
   noteTaker: NoteTakerJob;
   tracker: TrackerJob;
+  /** Fresh material: whether worn phrases are cut from what the narrator rereads, and whether each person's own ways are dealt out. Both off until switched on. */
+  fresh: { trim: boolean; stock: boolean };
   evil: HeadJob;
   chaos: HeadJob;
   /** Which AI plays the pretend player of a second story. */
