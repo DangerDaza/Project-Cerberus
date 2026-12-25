@@ -1,0 +1,577 @@
+[
+ {
+  "id": "feats",
+  "title": "Feats",
+  "level": 1,
+  "page": 87,
+  "parent": null,
+  "chapter": "Feats",
+  "blocks": []
+ },
+ {
+  "id": "feats/feat-descriptions",
+  "title": "Feat Descriptions",
+  "level": 2,
+  "page": 87,
+  "parent": "feats",
+  "chapter": "Feats",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "The feats that follow are organized by category—Origin, General, Fighting Style, or Epic Boon—and alphabetized in each category.",
+    "page": 87
+   }
+  ]
+ },
+ {
+  "id": "feats/feat-descriptions/parts-of-a-feat",
+  "title": "Parts of a Feat",
+  "level": 3,
+  "page": 87,
+  "parent": "feats/feat-descriptions",
+  "chapter": "Feats",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "The description of a feat contains the following parts, which are presented after the feat’s name.",
+    "page": 87
+   },
+   {
+    "type": "p",
+    "text": "***Category.*** A feat is a member of a category, which is noted in the feat. If you’re instructed to choose a feat from a specific category, such as the Origin category, that category must appear under the feat’s name. If you’re instructed to choose a feat and no category is specified, you can choose from any category.",
+    "page": 87
+   },
+   {
+    "type": "p",
+    "text": "***Prerequisite.*** To take a feat, you must meet any prerequisite in its description unless a feature allows you to take the feat without the prerequisite. If a prerequisite includes a class, you must have at least 1 level in that class to take the feat.",
+    "page": 87
+   },
+   {
+    "type": "p",
+    "text": "***Benefit.*** The benefits of a feat are detailed after any prerequisites are listed. If you have a feat, you gain its benefits.",
+    "page": 87
+   },
+   {
+    "type": "p",
+    "text": "***Repeatable.*** A feat can be taken only once unless its description states otherwise in a “Repeatable” subsection.",
+    "page": 87
+   }
+  ]
+ },
+ {
+  "id": "feats/feat-descriptions/origin-feats",
+  "title": "Origin Feats",
+  "level": 3,
+  "page": 87,
+  "parent": "feats/feat-descriptions",
+  "chapter": "Feats",
+  "blocks": []
+ },
+ {
+  "id": "feats/feat-descriptions/origin-feats/alert",
+  "title": "Alert",
+  "level": 4,
+  "page": 87,
+  "parent": "feats/feat-descriptions/origin-feats",
+  "chapter": "Feats",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "*Origin Feat*",
+    "page": 87
+   },
+   {
+    "type": "p",
+    "text": "You gain the following benefits.",
+    "page": 87
+   },
+   {
+    "type": "p",
+    "text": "***Initiative Proficiency.*** When you roll Initiative, you can add your Proficiency Bonus to the roll.",
+    "page": 87
+   },
+   {
+    "type": "p",
+    "text": "***Initiative Swap.*** Immediately after you roll Initiative, you can swap your Initiative with the Initiative of one willing ally in the same combat. You can’t make this swap if you or the ally has the Incapacitated condition.",
+    "page": 87
+   }
+  ]
+ },
+ {
+  "id": "feats/feat-descriptions/origin-feats/magic-initiate",
+  "title": "Magic Initiate",
+  "level": 4,
+  "page": 87,
+  "parent": "feats/feat-descriptions/origin-feats",
+  "chapter": "Feats",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "*Origin Feat*",
+    "page": 87
+   },
+   {
+    "type": "p",
+    "text": "You gain the following benefits.",
+    "page": 87
+   },
+   {
+    "type": "p",
+    "text": "***Two Cantrips.*** You learn two cantrips of your choice from the Cleric, Druid, or Wizard spell list. Intelligence, Wisdom, or Charisma is your spellcasting ability for this feat’s spells (choose when you select this feat).",
+    "page": 87
+   },
+   {
+    "type": "p",
+    "text": "***Level 1 Spell.*** Choose a level 1 spell from the same list you selected for this feat’s cantrips. You always have that spell prepared. You can cast it once without a spell slot, and you regain the ability to cast it in that way when you finish a Long Rest. You can also cast the spell using any spell slots you have.",
+    "page": 87
+   },
+   {
+    "type": "p",
+    "text": "***Spell Change.*** Whenever you gain a new level, you can replace one of the spells you chose for this feat with a different spell of the same level from the chosen spell list.",
+    "page": 87
+   },
+   {
+    "type": "p",
+    "text": "***Repeatable.*** You can take this feat more than once, but you must choose a different spell list each time.",
+    "page": 87
+   }
+  ]
+ },
+ {
+  "id": "feats/feat-descriptions/origin-feats/savage-attacker",
+  "title": "Savage Attacker",
+  "level": 4,
+  "page": 87,
+  "parent": "feats/feat-descriptions/origin-feats",
+  "chapter": "Feats",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "*Origin Feat*",
+    "page": 87
+   },
+   {
+    "type": "p",
+    "text": "You’ve trained to deal particularly damaging strikes. Once per turn when you hit a target with a weapon, you can roll the weapon’s damage dice twice and use either roll against the target.",
+    "page": 87
+   }
+  ]
+ },
+ {
+  "id": "feats/feat-descriptions/origin-feats/skilled",
+  "title": "Skilled",
+  "level": 4,
+  "page": 87,
+  "parent": "feats/feat-descriptions/origin-feats",
+  "chapter": "Feats",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "*Origin Feat*",
+    "page": 87
+   },
+   {
+    "type": "p",
+    "text": "You gain proficiency in any combination of three skills or tools of your choice.",
+    "page": 87
+   },
+   {
+    "type": "p",
+    "text": "***Repeatable.*** You can take this feat more than once.",
+    "page": 87
+   }
+  ]
+ },
+ {
+  "id": "feats/feat-descriptions/general-feats",
+  "title": "General Feats",
+  "level": 3,
+  "page": 87,
+  "parent": "feats/feat-descriptions",
+  "chapter": "Feats",
+  "blocks": []
+ },
+ {
+  "id": "feats/feat-descriptions/general-feats/ability-score-improvement",
+  "title": "Ability Score Improvement",
+  "level": 4,
+  "page": 87,
+  "parent": "feats/feat-descriptions/general-feats",
+  "chapter": "Feats",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "*General Feat (Prerequisite: Level 4+)*",
+    "page": 87
+   },
+   {
+    "type": "p",
+    "text": "Increase one ability score of your choice by 2, or increase two ability scores of your choice by 1. This feat can’t increase an ability score above 20.",
+    "page": 87
+   },
+   {
+    "type": "p",
+    "text": "***Repeatable.*** You can take this feat more than once.",
+    "page": 87
+   }
+  ]
+ },
+ {
+  "id": "feats/feat-descriptions/general-feats/grappler",
+  "title": "Grappler",
+  "level": 4,
+  "page": 87,
+  "parent": "feats/feat-descriptions/general-feats",
+  "chapter": "Feats",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "*General Feat (Prerequisite: Level 4+, Strength or Dexterity 13+)*",
+    "page": 87
+   },
+   {
+    "type": "p",
+    "text": "You gain the following benefits.",
+    "page": 87
+   },
+   {
+    "type": "p",
+    "text": "***Ability Score Increase.*** Increase your Strength or Dexterity score by 1, to a maximum of 20.",
+    "page": 87
+   },
+   {
+    "type": "p",
+    "text": "***Punch and Grab.*** When you hit a creature with an Unarmed Strike as part of the Attack action on your turn, you can use both the Damage and the Grapple option. You can use this benefit only once per turn.",
+    "page": 87
+   },
+   {
+    "type": "p",
+    "text": "***Attack Advantage.*** You have Advantage on attack rolls against a creature Grappled by you.",
+    "page": 87
+   },
+   {
+    "type": "p",
+    "text": "***Fast Wrestler.*** You don’t have to spend extra movement to move a creature Grappled by you if the creature is your size or smaller.",
+    "page": 87
+   }
+  ]
+ },
+ {
+  "id": "feats/feat-descriptions/fighting-style-feats",
+  "title": "Fighting Style Feats",
+  "level": 3,
+  "page": 87,
+  "parent": "feats/feat-descriptions",
+  "chapter": "Feats",
+  "blocks": []
+ },
+ {
+  "id": "feats/feat-descriptions/fighting-style-feats/archery",
+  "title": "Archery",
+  "level": 4,
+  "page": 87,
+  "parent": "feats/feat-descriptions/fighting-style-feats",
+  "chapter": "Feats",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "*Fighting Style Feat (Prerequisite: Fighting Style Feature)*",
+    "page": 87
+   },
+   {
+    "type": "p",
+    "text": "You gain a +2 bonus to attack rolls you make with Ranged weapons.",
+    "page": 87
+   }
+  ]
+ },
+ {
+  "id": "feats/feat-descriptions/fighting-style-feats/defense",
+  "title": "Defense",
+  "level": 4,
+  "page": 88,
+  "parent": "feats/feat-descriptions/fighting-style-feats",
+  "chapter": "Feats",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "*Fighting Style Feat (Prerequisite: Fighting Style Feature)*",
+    "page": 88
+   },
+   {
+    "type": "p",
+    "text": "While you’re wearing Light, Medium, or Heavy armor, you gain a +1 bonus to Armor Class.",
+    "page": 88
+   }
+  ]
+ },
+ {
+  "id": "feats/feat-descriptions/fighting-style-feats/great-weapon-fighting",
+  "title": "Great Weapon Fighting",
+  "level": 4,
+  "page": 88,
+  "parent": "feats/feat-descriptions/fighting-style-feats",
+  "chapter": "Feats",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "*Fighting Style Feat (Prerequisite: Fighting Style Feature)*",
+    "page": 88
+   },
+   {
+    "type": "p",
+    "text": "When you roll damage for an attack you make with a Melee weapon that you are holding with two hands, you can treat any 1 or 2 on a damage die as a 3. The weapon must have the Two-Handed or Versatile property to gain this benefit.",
+    "page": 88
+   }
+  ]
+ },
+ {
+  "id": "feats/feat-descriptions/fighting-style-feats/two-weapon-fighting",
+  "title": "Two-Weapon Fighting",
+  "level": 4,
+  "page": 88,
+  "parent": "feats/feat-descriptions/fighting-style-feats",
+  "chapter": "Feats",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "*Fighting Style Feat (Prerequisite: Fighting Style Feature)*",
+    "page": 88
+   },
+   {
+    "type": "p",
+    "text": "When you make an extra attack as a result of using a weapon that has the Light property, you can add your ability modifier to the damage of that attack if you aren’t already adding it to the damage.",
+    "page": 88
+   }
+  ]
+ },
+ {
+  "id": "feats/feat-descriptions/epic-boon-feats",
+  "title": "Epic Boon Feats",
+  "level": 3,
+  "page": 88,
+  "parent": "feats/feat-descriptions",
+  "chapter": "Feats",
+  "blocks": []
+ },
+ {
+  "id": "feats/feat-descriptions/epic-boon-feats/boon-of-combat-prowess",
+  "title": "Boon of Combat Prowess",
+  "level": 4,
+  "page": 88,
+  "parent": "feats/feat-descriptions/epic-boon-feats",
+  "chapter": "Feats",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "*Epic Boon Feat (Prerequisite: Level 19+)*",
+    "page": 88
+   },
+   {
+    "type": "p",
+    "text": "You gain the following benefits.",
+    "page": 88
+   },
+   {
+    "type": "p",
+    "text": "***Ability Score Increase.*** Increase one ability score of your choice by 1, to a maximum of 30.",
+    "page": 88
+   },
+   {
+    "type": "p",
+    "text": "***Peerless Aim.*** When you miss with an attack roll, you can hit instead. Once you use this benefit, you can’t use it again until the start of your next turn.",
+    "page": 88
+   }
+  ]
+ },
+ {
+  "id": "feats/feat-descriptions/epic-boon-feats/boon-of-dimensional-travel",
+  "title": "Boon of Dimensional Travel",
+  "level": 4,
+  "page": 88,
+  "parent": "feats/feat-descriptions/epic-boon-feats",
+  "chapter": "Feats",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "*Epic Boon Feat (Prerequisite: Level 19+)*",
+    "page": 88
+   },
+   {
+    "type": "p",
+    "text": "You gain the following benefits.",
+    "page": 88
+   },
+   {
+    "type": "p",
+    "text": "***Ability Score Increase.*** Increase one ability score of your choice by 1, to a maximum of 30.",
+    "page": 88
+   },
+   {
+    "type": "p",
+    "text": "***Blink Steps.*** Immediately after you take the Attack action or the Magic action, you can teleport up to 30 feet to an unoccupied space you can see.",
+    "page": 88
+   }
+  ]
+ },
+ {
+  "id": "feats/feat-descriptions/epic-boon-feats/boon-of-fate",
+  "title": "Boon of Fate",
+  "level": 4,
+  "page": 88,
+  "parent": "feats/feat-descriptions/epic-boon-feats",
+  "chapter": "Feats",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "*Epic Boon Feat (Prerequisite: Level 19+)*",
+    "page": 88
+   },
+   {
+    "type": "p",
+    "text": "You gain the following benefits.",
+    "page": 88
+   },
+   {
+    "type": "p",
+    "text": "***Ability Score Increase.*** Increase one ability score of your choice by 1, to a maximum of 30.",
+    "page": 88
+   },
+   {
+    "type": "p",
+    "text": "***Improve Fate.*** When you or another creature within 60 feet of you succeeds on or fails a D20 Test, you can roll 2d4 and apply the total rolled as a bonus or penalty to the d20 roll. Once you use this benefit, you can’t use it again until you roll Initiative or finish a Short or Long Rest.",
+    "page": 88
+   }
+  ]
+ },
+ {
+  "id": "feats/feat-descriptions/epic-boon-feats/boon-of-irresistible-offense",
+  "title": "Boon of Irresistible Offense",
+  "level": 4,
+  "page": 88,
+  "parent": "feats/feat-descriptions/epic-boon-feats",
+  "chapter": "Feats",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "*Epic Boon Feat (Prerequisite: Level 19+)*",
+    "page": 88
+   },
+   {
+    "type": "p",
+    "text": "You gain the following benefits.",
+    "page": 88
+   },
+   {
+    "type": "p",
+    "text": "***Ability Score Increase.*** Increase your Strength or Dexterity score by 1, to a maximum of 30.",
+    "page": 88
+   },
+   {
+    "type": "p",
+    "text": "***Overcome Defenses.*** The Bludgeoning, Piercing, and Slashing damage you deal always ignores Resistance.",
+    "page": 88
+   },
+   {
+    "type": "p",
+    "text": "***Overwhelming Strike.*** When you roll a 20 on the d20 for an attack roll, you can deal extra damage to the target equal to the ability score increased by this feat. The extra damage’s type is the same as the attack’s type.",
+    "page": 88
+   }
+  ]
+ },
+ {
+  "id": "feats/feat-descriptions/epic-boon-feats/boon-of-spell-recall",
+  "title": "Boon of Spell Recall",
+  "level": 4,
+  "page": 88,
+  "parent": "feats/feat-descriptions/epic-boon-feats",
+  "chapter": "Feats",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "*Epic Boon Feat (Prerequisite: Level 19+, Spellcasting Feature)*",
+    "page": 88
+   },
+   {
+    "type": "p",
+    "text": "You gain the following benefits.",
+    "page": 88
+   },
+   {
+    "type": "p",
+    "text": "***Ability Score Increase.*** Increase your Intelligence, Wisdom, or Charisma score by 1, to a maximum of 30.",
+    "page": 88
+   },
+   {
+    "type": "p",
+    "text": "***Free Casting.*** Whenever you cast a spell with a level 1–4 spell slot, roll 1d4. If the number you roll is the same as the slot’s level, the slot isn’t expended.",
+    "page": 88
+   }
+  ]
+ },
+ {
+  "id": "feats/feat-descriptions/epic-boon-feats/boon-of-the-night-spirit",
+  "title": "Boon of the Night Spirit",
+  "level": 4,
+  "page": 88,
+  "parent": "feats/feat-descriptions/epic-boon-feats",
+  "chapter": "Feats",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "*Epic Boon Feat (Prerequisite: Level 19+)*",
+    "page": 88
+   },
+   {
+    "type": "p",
+    "text": "You gain the following benefits.",
+    "page": 88
+   },
+   {
+    "type": "p",
+    "text": "***Ability Score Increase.*** Increase one ability score of your choice by 1, to a maximum of 30.",
+    "page": 88
+   },
+   {
+    "type": "p",
+    "text": "***Merge with Shadows.*** While within Dim Light or Darkness, you can give yourself the Invisible condition as a Bonus Action. The condition ends on you immediately after you take an action, a Bonus Action, or a Reaction.",
+    "page": 88
+   },
+   {
+    "type": "p",
+    "text": "***Shadowy Form.*** While within Dim Light or Darkness, you have Resistance to all damage except Psychic and Radiant.",
+    "page": 88
+   }
+  ]
+ },
+ {
+  "id": "feats/feat-descriptions/epic-boon-feats/boon-of-truesight",
+  "title": "Boon of Truesight",
+  "level": 4,
+  "page": 88,
+  "parent": "feats/feat-descriptions/epic-boon-feats",
+  "chapter": "Feats",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "*Epic Boon Feat (Prerequisite: Level 19+)*",
+    "page": 88
+   },
+   {
+    "type": "p",
+    "text": "You gain the following benefits.",
+    "page": 88
+   },
+   {
+    "type": "p",
+    "text": "***Ability Score Increase.*** Increase one ability score of your choice by 1, to a maximum of 30.",
+    "page": 88
+   },
+   {
+    "type": "p",
+    "text": "***Truesight.*** You have Truesight with a range of 60 feet.",
+    "page": 88
+   }
+  ]
+ }
+]

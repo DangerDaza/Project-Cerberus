@@ -505,6 +505,48 @@ A real run of the liar, Knife or world test also leaves a file ending in
 encoded so that opening it gives nothing away by accident. It is what
 `--remark` reads, and what a tie is settled from.
 
+## The rule book
+
+Cerberus carries the System Reference Document 5.2.1, the 2024 tabletop rules
+that anyone may use: every class, spell, creature, magic item and rule, all 364
+pages, in `rulebooks/srd-5.2.1`. "Rule book" in the index opens it to read and
+search.
+
+No world plays by it unless you turn that on. A world's own "Rule book" page
+has the switch, and it starts off. Turned on ("Light"), the app keeps a sheet
+for each person (six ability scores, a Proficiency Bonus, the skills and saving
+throws they are proficient in, any skill they have Expertise in, and the tools
+they are proficient with), which
+can be typed in, filled from one of the book's 336 stat blocks by name, or
+started from a class, a level, a background and a species the way the book
+makes a character,
+and rolls ability checks and saving throws by
+the book: against its difficulties, with Advantage and Disadvantage, with
+the book's fifteen conditions counted in, and with one of its thirty-seven
+tools where a thing is done with one. "Check" under the line you write on
+makes a roll; the result goes into the story and the narrator has to write
+from it. The narrator may also stop and ask for a roll, which you can make or
+turn down. Classes, levels, hit points, fights and spells are not played by
+the app. Turned off again, a story goes on exactly as it did before.
+
+All of this has been played with the scripted stand-in only, not yet with a
+real AI. `docs/rulebook.md` says why each part is built the way it is.
+
+Look something up without starting the app:
+
+```
+npm run rulebook -- fireball
+npm run rulebook -- --kind creature dragon
+```
+
+The running app answers the same questions at `/api/rulebook/search?q=fireball`.
+
+This work includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.
+
+That licence covers the files in `rulebooks/srd-5.2.1` only. How they were made
+from the publisher's PDF, and how it was checked that nothing was lost, is in
+that folder's own README.
+
 ## Working on the code
 
 ```
