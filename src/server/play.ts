@@ -12,6 +12,7 @@ import type {
   CastMember,
   DiceRoll,
   Failure,
+  KeptDraft,
   LiveNow,
   NewStoryInput,
   PlayState,
@@ -63,6 +64,7 @@ import { spellLines } from "./rulebook/cast.ts";
 import { bookPartRest, playViewRest } from "./rulebook/rest.ts";
 import { fightLines } from "./rulebook/fight.ts";
 import { takeAsk } from "./rulebook/light.ts";
+import { draftOf, dropDraft, keepDraft } from "./drafts.ts";
 import { canPutBack, keepStack, standing, undoneStack, type CastBefore, type Undone } from "./putback.ts";
 
 export { UserError };
@@ -325,6 +327,7 @@ export class Play {
       live: live ? { messageId: live.messageId, variantId: live.variantId, text: live.text } : null,
       canUndo: pending || (lastTurn !== undefined && lastTurn.kind !== "opening"),
       canRedo: !live && canPutBack(world, storyId),
+      draft: draftOf(world, storyId),
       lastNarratorId: lastNarrator?.id ?? null,
       canRewrite: lastNarrator !== undefined && lastNarrator.scene_id === scene.id,
       notes: this.notes.status(world, storyId, lastNarrator),
@@ -951,8 +954,16 @@ export class Play {
       world.adoptPendingEvents(storyId, turn.id);
       if (text) world.addMessage({ storyId, sceneId: scene.id, turnId: turn.id, role: "player", text });
       const message = world.addMessage({ storyId, sceneId: scene.id, turnId: turn.id, role: "narrator" });
+      // What was being written is in the story now, whichever device it was sent from.
+      dropDraft(world, storyId);
       this.startReply(world, storyId, message, turn);
     });
+  }
+
+  /** Keeps the line being written, so that another device opening the story finds it. */
+  keepDraft(world: WorldDb, storyId: number, line: { text: string; note: string }): KeptDraft {
+    this.requireStory(world, storyId);
+    return keepDraft(world, storyId, line);
   }
 
   continueStory(world: WorldDb, storyId: number, input: { note: string }): void {

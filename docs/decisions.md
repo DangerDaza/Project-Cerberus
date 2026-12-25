@@ -2751,6 +2751,41 @@ to the list as it was left.
 The second of the larger ideas built on its own branch. Dropping it is one
 word out of the list of pages.
 
+**P22. A half-written line follows you from one device to the next.**
+2026-12-25. P4 kept the line in the browser it was typed in, "on that device
+only": start a line on the PC, pick up the phone, and it was not there. The
+server now keeps a copy for each story (`draft:<story>`, one line of the
+world file's own notes, beside what Undo took off), and hands it to every
+screen with the story. A moment after you stop typing, the line goes up
+(700 ms; at once when the line is emptied, and when the page is put away).
+- The copy carries a number that goes up with every change and never goes
+  back. A device remembers the number it is in step with, and whether what
+  is on its line has gone up yet. From those two, in `src/web/play/draft.ts`
+  (pure): words typed here during this visit are never replaced by anything
+  that arrives; a line this device was in step with and has not touched
+  follows the server; words the server never had (typed with no connection,
+  or kept by a Cerberus from before this) are kept and go up when the server
+  holds nothing, and give way when the server holds words written since.
+  Nothing is merged. The last device to write wins, and that is the one in
+  your hand.
+- Sending a line drops the copy in the same step that puts the line in the
+  story, on whichever device it was sent from, so no other device goes on
+  offering the same words to be sent a second time. This also closes P4's
+  known edge for every device but the one whose window was closed.
+- Another device learns of a change when it fetches the story: on opening
+  it, after anything that happens in it, and when its page or its connection
+  comes back. Two devices open side by side do not mirror each other letter
+  by letter; nobody types on two at once.
+- The copy is in the world's file, so a backup keeps what was being written,
+  and whoever is given that file is given the line too. It is the player's
+  own words, as the lines already in the story are.
+- No switch. It changes nothing about how a story is played, and on one
+  device nothing can be seen of it.
+The third of the larger ideas built on its own branch. To drop it, hand
+`null` in place of `state?.draft` where the story's page asks for its line:
+nothing that arrives is then ever taken, and the line is the device's own, as
+before.
+
 ## How a note is worded
 
 Numbering goes on from C123, which is on another branch (another AI behind
@@ -4395,12 +4430,14 @@ current set-up, and the answer had to be dug out of a world's file by hand.
   running.
 - Nobody asked for a way back from Undo, for long stories to open at their
   newest part, or for the small mends P10 to P14. They were found by playing
-  it every day and are picks made while building (P10 to P21): how many lines
+  it every day and are picks made while building (P10 to P22): how many lines
   a long story opens with (a hundred), the words "Show earlier", "Show all"
   and "Put it back", that the start of a new scene cannot be put back, and
   that "Jump to the newest words" is offered from more than a screen up, and
   the whole of "Find in the story": that it lists the newest first, reads
-  only what the screen shows, and never a private note.
+  only what the screen shows, and never a private note; and that a
+  half-written line follows you between devices, with the last device to
+  write winning and nothing merged.
 - The owner asked for deleting with a clear warning and a way back. That a
   deleted story leaves what the world learned from it in place (P6), that a
   deleted world waits until it is deleted for good and is never cleared by

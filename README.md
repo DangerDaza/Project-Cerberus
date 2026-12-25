@@ -236,6 +236,11 @@ at the foot of the window takes you back down.
 a word, a name or a few words in a row, the newest first. Press one and the
 story opens at that line, with the words marked in it.
 
+**A line you have begun and not sent is kept.** It is still on the line after
+the window is closed, and it follows you: a line begun on the PC is on the
+phone when you open the story there, and sending it from either takes it off
+both.
+
 **Undo** under the story takes back the last thing that happened: something
 you did since the last reply, or else the last exchange, and it hands your
 words back to the line. **Put it back** beside it is the way back from a slip

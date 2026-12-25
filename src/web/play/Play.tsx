@@ -32,39 +32,10 @@ import { NowLine } from "./Tracker.tsx";
 import { Now } from "../screens/Now.tsx";
 import { Time } from "../screens/Time.tsx";
 import { Transcript, type TranscriptActions } from "./Transcript.tsx";
+import { useDraft } from "./useDraft.ts";
 import { usePlay } from "./usePlay.ts";
 
 const EMPTY: Draft = { text: "", note: "" };
-
-/**
- * What you were writing is kept per story, on this device, until it is sent or
- * wiped out by hand. It outlives a refresh, and it outlives closing the window
- * too: a line half written when Cerberus is shut is there the next day.
- */
-function useDraft(worldId: string, storyId: number): [Draft, (next: Draft) => void] {
-  const key = `cerberus.draft.${worldId}.${storyId}`;
-  const [draft, setDraft] = useState<Draft>(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(key) ?? "null") as Partial<Draft> | null;
-      return { text: typeof saved?.text === "string" ? saved.text : "", note: typeof saved?.note === "string" ? saved.note : "" };
-    } catch {
-      return EMPTY;
-    }
-  });
-  const set = useCallback(
-    (next: Draft): void => {
-      setDraft(next);
-      try {
-        if (next.text || next.note) localStorage.setItem(key, JSON.stringify(next));
-        else localStorage.removeItem(key);
-      } catch {
-        // Storage can be full or switched off. The draft still works for this visit.
-      }
-    },
-    [key],
-  );
-  return [draft, set];
-}
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
@@ -87,7 +58,7 @@ export function Play({
   // The names the story's rows are split by. Reading aloud splits a reply the same way.
   const people = state?.people;
   const names = useMemo(() => (people ?? []).map((p) => p.name), [people]);
-  const [draft, setDraft] = useDraft(worldId, storyId);
+  const [draft, setDraft] = useDraft(worldId, storyId, state?.draft ?? null);
   /** The reply whose facts "The last reply" shows. Null is the newest. */
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [editing, setEditing] = useState<number | null>(null);
