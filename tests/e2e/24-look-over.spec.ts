@@ -121,7 +121,7 @@ test("a story's other pages are listed in four groups, and the page of big chang
   const groups = elseList(page).locator(".frame-words");
   await expect(groups).toHaveCount(4);
   await expect(groups.nth(0).getByRole("link")).toHaveText(["Who is here", "The world now", "Big changes"]);
-  await expect(groups.nth(1).getByRole("link")).toHaveText([/^Memory/, /^Owed and promised/, "What you have heard"]);
+  await expect(groups.nth(1).getByRole("link")).toHaveText([/^Memory/, /^Owed and promised/, "What you have heard", "Find in the story"]);
   await expect(groups.nth(2).getByRole("link")).toHaveText(["The two heads", "The last reply", "Time and cost"]);
   await expect(groups.nth(3).getByRole("link")).toHaveText(["Settings", "Guide", "Leave the story"]);
   // Nothing is called "The world" beside "The world now" any more.

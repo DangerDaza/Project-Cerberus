@@ -30,3 +30,16 @@ export function firstDrawn(total: number, held: number): number {
   if (held <= 0) return 0;
   return total - held >= SPARE ? held : heldAtOpen(total);
 }
+
+/** How many lines are read before a line that was looked for, so that it is not the very first thing drawn. */
+export const LEAD = 6;
+
+/**
+ * How many of a story's first lines are held back when it opens at a line that
+ * was looked for, which may be far above its newest hundred. Never more than
+ * it would hold back anyway, and never so few that showing them all is as cheap.
+ */
+export function heldToShow(total: number, at: number): number {
+  const before = Math.max(0, at - LEAD);
+  return before >= SPARE ? Math.min(before, heldAtOpen(total)) : 0;
+}
