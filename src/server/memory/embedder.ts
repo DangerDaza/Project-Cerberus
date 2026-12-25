@@ -25,6 +25,7 @@ import { existsSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { normalizeOpenAiBaseUrl } from "../ai/openai.ts";
+import { shutUnlessDownloading, whileDownloading } from "../engine-internet.ts";
 import { unit } from "./meaning.ts";
 import { words } from "./words.ts";
 
@@ -129,7 +130,7 @@ interface LoadOptions {
   cache_dir: string;
   progress_callback?: (info: { status: string; file?: string; loaded?: number; total?: number }) => void;
 }
-interface Runtime {
+export interface MeaningRuntime {
   env: { allowRemoteModels: boolean; allowLocalModels: boolean; localModelPath: string; cacheDir: string | null };
   AutoTokenizer: { from_pretrained(id: string, options: LoadOptions): Promise<(texts: string[], options: { padding: boolean; truncation: boolean }) => Record<string, Tensor>> };
   AutoModel: {
@@ -137,14 +138,14 @@ interface Runtime {
   };
 }
 
-let runtime: Promise<Runtime | null> | null = null;
+let runtime: Promise<MeaningRuntime | null> | null = null;
 
 /** The package that runs models, or null if this install came without it. */
-function loadRuntime(): Promise<Runtime | null> {
+function loadRuntime(): Promise<MeaningRuntime | null> {
   // A name the bundler and the type checker cannot follow, on purpose: the package is optional.
   const name = RUNTIME;
   runtime ??= import(name).then(
-    (lib: unknown) => lib as Runtime,
+    (lib: unknown) => lib as MeaningRuntime,
     () => null,
   );
   return runtime;
@@ -178,9 +179,13 @@ export class BuiltinEmbedder implements Embedder {
   // One piece of work at a time: the model is small and the PC has other things to do.
   private queue: Promise<unknown> = Promise.resolve();
 
-  constructor(opts: { model: BuiltinModel; modelsDir: string }) {
+  private readonly getRuntime: () => Promise<MeaningRuntime | null>;
+
+  /** `runtime` stands in for the package that runs models. For tests. */
+  constructor(opts: { model: BuiltinModel; modelsDir: string; runtime?: () => Promise<MeaningRuntime | null> }) {
     this.model = opts.model;
     this.dir = opts.modelsDir;
+    this.getRuntime = opts.runtime ?? loadRuntime;
   }
 
   get id(): string {
@@ -211,7 +216,7 @@ export class BuiltinEmbedder implements Embedder {
 
   private load(download: ((p: DownloadProgress) => void) | null): NonNullable<BuiltinEmbedder["loaded"]> {
     return (async () => {
-      const lib = await loadRuntime();
+      const lib = await this.getRuntime();
       if (!lib) {
         throw new MeaningError(
           "The part of Cerberus that runs the built-in model is not installed. Run \"npm install\" in the Cerberus folder, or choose a connection for search by meaning instead.",
@@ -219,10 +224,11 @@ export class BuiltinEmbedder implements Embedder {
       }
       // Models are looked for in Cerberus's own folder and nowhere else. The
       // internet is asked only while a download you started is running.
+      // The switch for the internet is shared with Cerberus's own voice, so it
+      // is counted and not set: see engine-internet.ts.
       lib.env.allowLocalModels = true;
       lib.env.localModelPath = this.dir;
       lib.env.cacheDir = this.dir;
-      lib.env.allowRemoteModels = download !== null;
       const sizes = new Map<string, { loaded: number; total: number }>();
       const options: LoadOptions = {
         // The version matters only to a download: a folder holds one version.
@@ -251,7 +257,7 @@ export class BuiltinEmbedder implements Embedder {
       if (from === null) {
         throw new MeaningError(`The built-in model "${this.model.label}" is not on this PC yet. Download it in Settings, under Search by meaning.`);
       }
-      try {
+      const start = async (): Promise<Awaited<NonNullable<BuiltinEmbedder["loaded"]>>> => {
         const tokenizer = await lib.AutoTokenizer.from_pretrained(from, options);
         const model = await lib.AutoModel.from_pretrained(from, { ...options, dtype: this.model.dtype });
         if (download !== null && this.folder() === null) {
@@ -261,6 +267,11 @@ export class BuiltinEmbedder implements Embedder {
           tokenize: (texts: string[]) => tokenizer(texts, { padding: true, truncation: true }),
           run: (inputs: Record<string, Tensor>) => model(inputs),
         };
+      };
+      try {
+        if (download !== null) return await whileDownloading(lib.env, start);
+        shutUnlessDownloading(lib.env);
+        return await start();
       } catch (err) {
         if (err instanceof MeaningError) throw err;
         const raw = err instanceof Error ? err.message : String(err);
@@ -272,8 +283,6 @@ export class BuiltinEmbedder implements Embedder {
           throw new MeaningError("The model could not be downloaded: the place its files come from did not answer. Close Cerberus, start it again, and try once more.");
         }
         throw new MeaningError(`The model could not be downloaded: ${raw.slice(0, 300)}`);
-      } finally {
-        lib.env.allowRemoteModels = false;
       }
     })();
   }

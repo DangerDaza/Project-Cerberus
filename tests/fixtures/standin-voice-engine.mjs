@@ -3,6 +3,11 @@
 // would keep the model, and hums in place of speech. Nothing is fetched from
 // anywhere, so no test ever downloads the real model or reaches the internet.
 //
+// The real program also runs search by meaning's model, and both share its
+// one switch for the internet, which it reads anew for every file. So this
+// stand-in reads its switch for every file too, and can stand in for search
+// by meaning's model as well (the two "Auto" loaders at the bottom).
+//
 // The unit tests make engines of their own with `makeEngine`. The browser
 // tests start Cerberus with CERBERUS_VOICE_ENGINE pointing here, and get the
 // one made at the bottom of this file.
@@ -35,6 +40,7 @@ const wait = (ms) => new Promise((done) => setTimeout(done, ms));
  *   failVoices?: number,    the voices' own files are answered with this status
  *   failSaying?: string,    making a line throws this
  *   skipFile?: string,      this file never arrives, though the fetch says it finished
+ *   meaningFiles?: string[], the files search by meaning's model is made of, when this engine runs that too
  * }} opts
  */
 export function makeEngine(opts = {}) {
@@ -46,6 +52,8 @@ export function makeEngine(opts = {}) {
     /** Every address the voices' files were asked of. */
     fetched: [],
     disposed: 0,
+    /** Every time search by meaning's model was asked for: which half, by what, and whether the internet was allowed just then. */
+    meaning: [],
   };
   const env = { allowRemoteModels: false, allowLocalModels: true, localModelPath: "", cacheDir: null };
 
@@ -75,9 +83,10 @@ export function makeEngine(opts = {}) {
       if (!existsSync(join(model, "config.json"))) throw new Error(`Unable to load the model from ${model}`);
       return synth;
     }
-    if (!env.allowRemoteModels) throw new Error("Remote models are not allowed.");
     const base = join(options.cache_dir, model, options.revision);
     for (const [file, size] of MODEL_FILES) {
+      // As the real program does: the switch is read anew for every file.
+      if (!env.allowRemoteModels) throw new Error(`\`env.allowRemoteModels=false\`, but attempted to load a remote file: ${file}.`);
       if (opts.failAt === file) throw new Error(opts.failWith ?? "fetch failed");
       if (opts.fileMs) await wait(opts.fileMs);
       options.progress_callback?.({ status: "progress", file, loaded: Math.round(size / 2), total: size });
@@ -99,7 +108,41 @@ export function makeEngine(opts = {}) {
     return new Response(new Float32Array(8).fill(mark).buffer);
   }
 
-  return { env, pipeline, fetch: fetchVoice, calls };
+  // ---- search by meaning's model, run by the same program ----
+
+  /** Looks for some of a model's files: in its folder when it is asked for by one, else from "the internet", under the same switch. */
+  async function meaningFiles(what, files, model, options) {
+    calls.meaning.push({ what, model, localOnly: options.local_files_only, remoteAllowed: env.allowRemoteModels });
+    if (options.local_files_only) {
+      for (const file of files) if (!existsSync(join(model, file))) throw new Error(`\`local_files_only=true\` and file was not found locally at "${join(model, file)}".`);
+      return;
+    }
+    const base = join(options.cache_dir, model, options.revision);
+    for (const file of files) {
+      if (!env.allowRemoteModels) throw new Error(`\`env.allowRemoteModels=false\`, but attempted to load a remote file: ${file}.`);
+      if (opts.fileMs) await wait(opts.fileMs);
+      const to = join(base, file);
+      mkdirSync(dirname(to), { recursive: true });
+      writeFileSync(to, `stand-in for ${file}`);
+      options.progress_callback?.({ status: "progress", file, loaded: 1000, total: 1000 });
+    }
+  }
+  const all = opts.meaningFiles ?? [];
+  const AutoTokenizer = {
+    async from_pretrained(model, options) {
+      await meaningFiles("tokenizer", all.filter((f) => !f.startsWith("onnx/")), model, options);
+      return () => ({});
+    },
+  };
+  const AutoModel = {
+    async from_pretrained(model, options) {
+      await meaningFiles("model", all.filter((f) => f.startsWith("onnx/")), model, options);
+      // One fingerprint for each text, ready made.
+      return async () => ({ sentence_embedding: { dims: [1, 2], data: [1, 0] } });
+    },
+  };
+
+  return { env, pipeline, fetch: fetchVoice, AutoTokenizer, AutoModel, calls };
 }
 
 // The one the browser tests' Cerberus gets: each file takes a moment, so the screen is seen downloading.
