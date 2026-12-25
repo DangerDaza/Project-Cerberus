@@ -3197,12 +3197,148 @@ drawn there has not been looked at; no screen reader; and whether the red and
 the blue can be told apart by someone who does not see colour in the usual
 way was reasoned from the numbers, never tried with such a reader.
 
+## Lorebooks
+
+**L1. A lorebook is what was written before; memory is what happened since.** 2026-12-25.
+The owner: "we need a fully functional lore book system witha layout like
+the one in DES". The app already had memory, so the first question was how
+the two sit side by side without saying opposite things. A book says how the
+world stood before any story began; a memory note says what a story showed.
+So lore is told ahead of memory in every prompt, under a heading that says
+the story is right wherever the two differ, and nothing ever writes from one
+into the other. Under an entry, the page lists the memory notes that mention
+its keywords, so a book that has fallen behind the story can be seen and
+changed by hand. Code: `src/server/lore`, `src/shared/lore.ts`.
+
+**L2. Books live in the world's own file, and a folder is where a book is in use.** 2026-12-25.
+A backup of a world is its one file (C26), so the books are tables in that
+file and travel with it. There is no library across worlds: a book is copied
+into another world instead, where people an entry names are matched by name.
+A book is put to use for the whole world, for one story, or for one person,
+in which case it is told while they are in the scene. A book in use for
+nothing is on the shelf. Those places are the folders of the page's first
+panel, which is how the screen this was laid out after sorts its books too.
+The tables are made the first time a world's lore is asked for, with no
+numbered step, because several branches were adding numbered steps the same
+night.
+
+**L3. Lore never rewrites the story so far.** 2026-12-25.
+SillyTavern can place an entry
+[at a depth inside the chat, as a system, user or assistant message](https://docs.sillytavern.app/usage/core-concepts/worldinfo/).
+Here the story so far is sent exactly as it was sent last time, because the
+AI service re-reads an unchanged start of a prompt at a fraction of the
+price, and
+[a change at any point throws away everything cached after it](https://platform.claude.com/docs/en/build-with-claude/prompt-caching.md).
+So an entry has one of three places. "With the world's description" is kept
+for entries that are told with every reply, to everyone, with no dice, group
+or timing: those stand between the world and the cast and carry no cache
+mark of their own, so changing a book costs one re-read of the cast and
+nothing more. Everything else is told with the notes for this reply, ahead
+of memory, or last of all before the narrator writes, where a prompt is
+heard loudest. An entry that came in with a depth of 0 or 1 is put last; any
+other depth is told with the notes. The depth, the position and the role are
+kept and go back out with the book.
+
+**L4. Every setting that decides whether an entry is told works as it does in SillyTavern.** 2026-12-25.
+Keywords and patterns, the second list with its four ways of counting,
+order, chance, groups with weight, "highest order wins" and scoring, entries
+that stay, rest or wait, entries bringing in entries with their three
+switches and levels, looking further back until enough is told, how many
+messages are looked at, whole words and capitals, a limit on room with
+entries that ignore it, and the kinds of reply an entry is for: each is
+built to
+[the behaviour SillyTavern documents](https://docs.sillytavern.app/usage/core-concepts/worldinfo/),
+including that a limit on rounds and "look further back" cannot be used
+together and that an entry that is staying does not roll its chance again.
+Staying, resting and waiting are counted in messages. They are worked out
+from a record of what each reply was told, so Undo and "Another version"
+take them back, which SillyTavern's own stored timers also do for a swipe.
+`src/server/lore/match.ts` is the whole of it and asks nothing of anyone, so
+it is tested by itself (64 tests).
+
+**L5. An entry can say who knows it, and who has to be there.** 2026-12-25.
+The owner's rule for everything else in the app is that a secret must not be
+said by someone who cannot know it. An entry is known to anyone, to the
+people ticked, or to nobody in the story. The narrator is told which, in a
+line after the entry, and for "nobody" that it is there to shape what happens
+and that no one may say it. Apart from that, an entry can be kept to replies
+in which one of some people is in the scene, or none of them is, which is
+what SillyTavern's character filter becomes here. Names in a file that are
+nobody in this world are kept, shown, and written back out.
+
+**L6. Found by meaning as well as by keyword.** 2026-12-25.
+Search by meaning already reads memory notes (M1 and after). The same model
+reads the entries, and an entry whose meaning stands out against what was
+just said is told with no keyword in common. It can only add, at most four
+entries to a reply by default, and never an entry whose dice, group or
+timing would have held it back. A world chooses whether every entry, only
+the marked ones, or none may be found this way; it does nothing until search
+by meaning is switched on in Settings. SillyTavern says of its own version
+that [its results are hard to predict and keywords are the dependable way](https://docs.sillytavern.app/usage/core-concepts/worldinfo/),
+so keywords stay first and meaning needs several entries to compare before
+one can stand out.
+
+**L7. Only what an entry says is sent.** 2026-12-25.
+The title is for finding an entry again and is never sent, as in
+SillyTavern. In the text, the player's name, the character's name, random
+choices and dice are filled in; any other mark is sent as written and listed
+when the file comes in. "The character" is the person the book is in use
+for, or failing that the one other person in the scene. Text that changes
+from reply to reply is never left with the world's description, for the
+reason in L3.
+
+**L8. A file comes in whole and goes back out whole.** 2026-12-25.
+The owner asked that SillyTavern books "work"; the coordinator added that
+nothing should be lost silently. "Bring in a file" takes a lorebook file or
+a character card that carries a book, as text or inside a picture. Each
+entry keeps the record it came in as. Saving the book as a file starts from
+that record and changes only what was changed here, so a book that was not
+touched goes back out exactly as it came in, including settings Cerberus has
+never heard of. What Cerberus has and SillyTavern lacks (who knows an entry)
+is written where SillyTavern keeps what it does not know, so it survives a
+trip there and back. What Cerberus does differently is said in whole
+sentences when the file comes in, with how many entries each touches, and
+stays on the book's panel: entries placed at a depth, in the author's note,
+with the example messages or in an outlet; automation IDs; filters by tag;
+entries for kinds of request the app never makes, which come in switched
+off. Importing the character on a card as a person is another piece of work
+and reads the same file.
+
+**L9. Room is counted by a rule of thumb.** 2026-12-25.
+Every AI counts tokens its own way and none can be asked for free, so an
+entry's size is its letters divided by four. It is only used to share out
+room, 4,000 tokens of lore to a reply unless changed, never to bill. When
+more comes up than fits, entries told with every reply go first and then the
+highest order, as in SillyTavern.
+
+**L10. The page is three panels and saves as you type.** 2026-12-25.
+Books, the picked book's entries, the picked entry: the layout the owner
+asked for, in the look of step 7. The page needs the whole width, so the
+list of a world's pages is a page of its own here at every width, as it
+already is on a narrow screen. On a tall enough screen the page is exactly
+as high as the screen and each panel is read down by itself, so a long book
+does not carry the entry out of sight. Under 1180 pixels there are two
+panels, under 760 one. Which book and which entry are open is in the
+address, so the browser's Back goes from an entry to its book; the app reads
+all of those addresses as one page, so the red does not cross the screen
+between two entries. What is typed is written 600 thousandths of a second
+after the last keystroke, changes to one entry are laid over each other
+while they wait, and requests go one after another, so an older copy cannot
+land on a newer one. Deleting a book or an entry asks first.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from
   the Dooms Enhancement Suite. No licence has been chosen, so all rights are
   reserved for now.
 - "Cerberus" is a working title.
+- Lorebooks were built overnight on one sentence from the owner, who asked
+  not to be asked anything that night. Picked while building, and not yet
+  seen by the owner: books live in each world's file and not in a library
+  across worlds (L2); the three places an entry can be told, and no entry
+  inside the story so far (L3); who knows an entry (L5); every entry may be
+  found by meaning unless a world says otherwise (L6); the Lorebooks page
+  hides the list of a world's pages to have the whole width (L10).
 - The owner asked for one window with everything else running hidden. That it
   is Electron's window (W1), that closing it stops Cerberus except while other
   devices can play (W5), and that `start.bat` and the browser way stay beside
@@ -3239,6 +3375,11 @@ way was reasoned from the numbers, never tried with such a reader.
 - The app window's two own pages ("Starting" and "Cerberus has been updated")
   in the chosen theme. They are black whatever is on.
 - Importing or exporting characters. (A whole world can be saved and restored: C26.)
+- For lorebooks: an entry placed inside the story so far (L3), outlets,
+  automation IDs and filters by tag (kept, not acted on: L8), dragging
+  entries into another order (they move one line at a time), a book put to
+  use for several worlds at once (it is copied), and writing an entry from
+  what a story established.
 - Joining two notes that say the same thing in different words.
 - Evil pressing the slow-burn Knife, or anything else that is sealed (C65).
 - Knives and chance cards made by the app. Everything a head works from is

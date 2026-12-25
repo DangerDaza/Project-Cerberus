@@ -8,6 +8,7 @@ import { ConfirmDelete, DeletedList } from "../deleting.tsx";
 import { Frame, go, href, PageError, useApp, useSettingsHref, type IndexWord, type WorldSection } from "../App.tsx";
 import { PersonForm } from "../forms.tsx";
 import { shrinkPicture } from "../pictures.tsx";
+import { LorePage } from "../lore/LorePage.tsx";
 import { Material } from "./Material.tsx";
 import { Memory } from "./Memory.tsx";
 import { Happened, Plots, SecondStory } from "./Moves.tsx";
@@ -25,6 +26,7 @@ const SECTION_WORDS: [WorldSection, string][] = [
   ["talk", "What people are saying"],
   ["material", "Knives and chance"],
   ["rulebook", "Rule book"],
+  ["lore", "Lorebooks"],
   ["about", "About this world"],
   ["memory", "Memory"],
 ];
@@ -73,7 +75,7 @@ export function World({
   ];
 
   return (
-    <Frame name={world?.name ?? "This world"} indexWord="All pages" words={words} indexAt={href.worldPages(worldId)} atIndex={atIndex}>
+    <Frame name={world?.name ?? "This world"} indexWord="All pages" words={words} indexAt={href.worldPages(worldId)} atIndex={atIndex} wide={section === "lore"}>
       {error ? (
         <PageError message={error} onRetry={() => void load()} />
       ) : !world ? (
@@ -82,6 +84,8 @@ export function World({
         </main>
       ) : section === "memory" ? (
         <Memory worldId={worldId} />
+      ) : section === "lore" ? (
+        <LorePage worldId={worldId} />
       ) : (
         <main className="page">
           <div className="page-head">

@@ -130,6 +130,9 @@ export async function call<T>(method: string, path: string, body?: unknown): Pro
   return json as T;
 }
 
+/** The same request, for a page that keeps its own addresses beside it (lore/api.ts). */
+export const request = call;
+
 const worldPath = (worldId: string): string => `/api/worlds/${encodeURIComponent(worldId)}`;
 const storyPath = (worldId: string, storyId: number): string => `${worldPath(worldId)}/stories/${storyId}`;
 
