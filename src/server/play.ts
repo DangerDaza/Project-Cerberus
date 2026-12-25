@@ -59,7 +59,8 @@ import { carryOver, changeScene, ownFields, sceneNow, setLine, setLock, setOwnFi
 import type { LineInput, LockInput, OwnField, WorldNow } from "../shared/tracker.ts";
 import { aiOptions } from "./ai/inforce.ts";
 import { hurtLines } from "./rulebook/full.ts";
-import { bookPartSpells, playViewSpells, spellLines } from "./rulebook/cast.ts";
+import { spellLines } from "./rulebook/cast.ts";
+import { bookPartRest, playViewRest } from "./rulebook/rest.ts";
 import { fightLines } from "./rulebook/fight.ts";
 import { takeAsk } from "./rulebook/light.ts";
 import { canPutBack, keepStack, standing, undoneStack, type CastBefore, type Undone } from "./putback.ts";
@@ -335,7 +336,7 @@ export class Play {
       heads: headsNow(world, storyId, this.app.getTuning(), { evil: this.app.getHead("evil").enabled, chaos: this.app.getHead("chaos").enabled }, this.notes.headThinking(world, storyId)),
       marks,
       now: this.notes.trackerOn() ? sceneNow(world, storyId) : null,
-      rulebook: playViewSpells(world, storyId),
+      rulebook: playViewRest(world, storyId),
     };
   }
 
@@ -628,7 +629,7 @@ export class Play {
       news,
       lore: lore?.prompt,
       standing: this.notes.trackerOn() ? standingLines(world, storyId) : "",
-      rulebook: bookPartSpells(world),
+      rulebook: bookPartRest(world),
       hurt: hurtLines(world, storyId),
       fight: fightLines(world, storyId),
       fresh: freshWays,

@@ -4364,6 +4364,39 @@ whether their plots, Knives and secrets make a better story than an empty
 world is not known. The guide was written from the code and the README and
 read on the screen; nobody else has read it. The owner has seen none of this.
 
+## Time and cost
+
+Built unasked, on the night the owner said to research and build extras rather
+than sit idle. The owner had asked once what the response time is with the
+current set-up, and the answer had to be dug out of a world's file by hand.
+
+- **U1. A page of a story's own, added up from what is already saved.** Every
+  reply keeps how long its first word and its whole took and what was sent and
+  written (`variants.timing`, `variants.usage`, `variants.cost_usd`); every
+  taking of notes keeps what it used and when it began and ended
+  (`note_runs`). The page reads those and saves nothing new, so no world file
+  changes shape and a story played before the page existed is counted too.
+- **U2. The middle one and the slowest, not an average.** One reply that sat
+  for a minute would drag an average far from what playing feels like. The
+  middle one says what a reply usually takes, the slowest says how bad it
+  got, and "out of" says how many there were to go by.
+- **U3. Only what came back whole is timed, and everything is counted.** A
+  reply that was stopped was cut short and one that failed never wrote, so
+  neither says how long a reply takes. What they used is added up all the
+  same, and so is a reply that was undone or written again: it was asked for.
+- **U4. It says what it leaves out.** The tracker, the two heads and the
+  pretend player do not save what they use. The page names them as not
+  counted. Making them save it means a change to the world file's shape,
+  which is left for when the night's branches are one.
+- **U5. Cost is the list price, and says so.** It is the same estimate each
+  reply already shows, summed, with the number of requests whose model has no
+  known price beside it. What the owner really pays depends on their plan, and
+  the page says that in so many words.
+- **U6. Greys only.** The bars are three greys: the wait for the first word,
+  the rest of the writing, the notes. No colour, since colour means a head
+  changed the story.
+
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from
@@ -4422,6 +4455,8 @@ read on the screen; nobody else has read it. The owner has seen none of this.
 - Sealing a starter world's Knives and chance cards (F7).
 - Choosing who to play in a starter world from more than the one person
   written as its player. Anyone can still be added on its People page.
+- What the tracker, the two heads and the pretend player use, on the Time and
+  cost page (U4), and the same sums for a whole world.
 - Things in the tracker (who holds what) and 0 to 100 bars (T1), a
   character's thoughts (T7), and a place's state changing by itself as time
   passes or as a plot moves (T17).
