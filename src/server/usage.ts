@@ -1,16 +1,18 @@
 // Time and cost of one story, read out of its world's file.
 //
-// Nothing new is saved for this: every reply already keeps what it used and
-// how long it took (`variants`), and so does every taking of notes
-// (`note_runs`). This reads those rows and hands them to the sums in
-// shared/usage.ts. A reply that was undone, or a version that was written
-// again, is counted all the same: it was asked for and it used what it used.
+// Every reply keeps what it used and how long it took (`variants`), and so
+// does every taking of notes (`note_runs`). The helpers around a story keep
+// theirs request by request (used.ts). This reads all three and hands them to
+// the sums in shared/usage.ts. A reply that was undone, or a version that was
+// written again, is counted all the same: it was asked for and it used what
+// it used.
 
 import type { Context, Hono } from "hono";
 import { summariseUsage, type StoryUsage, type UsageRow } from "../shared/usage.ts";
 import type { Timing, Usage } from "../shared/types.ts";
 import { parseJson, type WorldDb } from "./db/worlddb.ts";
 import { UserError } from "./errors.ts";
+import { listUses } from "./used.ts";
 
 interface VariantUse {
   id: number;
@@ -39,7 +41,7 @@ export function between(from: string, to: string | null): number | null {
   return Number.isFinite(a) && Number.isFinite(b) && b >= a ? b - a : null;
 }
 
-/** Every request this story has made that saved what it used: its replies oldest first, then its notes oldest first. */
+/** Every request this story has made that saved what it used: its replies oldest first, then its notes, then its helpers'. */
 export function usageRows(world: WorldDb, storyId: number): UsageRow[] {
   // A version nothing was sent for (written or changed by hand) has neither a time nor a count, and is no request.
   const variants = world.db.all<VariantUse>(
@@ -80,6 +82,21 @@ export function usageRows(world: WorldDb, storyId: number): UsageRow[] {
       totalMs: between(n.created_at, n.finished_at),
       at: n.created_at,
       variantId: n.variant_id,
+    });
+  }
+  for (const { body, at } of listUses(world, storyId)) {
+    // A silent helper's row carries what it used and nothing else, whatever was saved with it.
+    const beside = body.beside === true;
+    rows.push({
+      job: body.job,
+      ok: beside ? true : body.ok === true,
+      usage: body.usage ?? null,
+      costUsd: body.costUsd ?? null,
+      firstTextMs: null,
+      totalMs: beside ? null : (body.ms ?? null),
+      at,
+      variantId: null,
+      ...(beside ? { beside: true } : {}),
     });
   }
   return rows;

@@ -276,12 +276,18 @@ accounts. It says what share of what was sent was re-read at the cheap rate,
 and what it all cost at each model's list price where Cerberus knows the
 price. The newest thirty replies are drawn one bar each, on one scale.
 
-Nothing new is saved for it: every reply and every taking of notes already
-keeps what it used and how long it took, and the page adds those up. So it
-works for stories played before the page existed, and it counts a reply you
-undid or had written again, since that was asked for too. The tracker, the
-two heads and the pretend player do not keep what they use yet, so they are
-not in its numbers, and the page says so.
+Every reply and every taking of notes keeps what it used and how long it
+took, and the page adds those up. So it works for stories played before the
+page existed, and it counts a reply you undid or had written again, since
+that was asked for too. The helpers around a story keep what they use as
+well: the tracker, the two heads, the pretend player, ideas for what to do
+next and newcomers' cards each get a line of their own once they have asked
+for something, and the tracker's reading has a row among the times. Those
+are counted from the version that learned to, so an older story shows less
+for them than they used. What is read from a reply besides its notes, and
+what is done when a scene ends besides its account, is counted in the notes'
+line and the scene accounts' line. Not counted: what belongs to no one story,
+such as fresh material written for a person, and reading aloud.
 
 ## Themes
 

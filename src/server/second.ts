@@ -26,6 +26,7 @@ import { UserError } from "./errors.ts";
 import type { Play } from "./play.ts";
 import { aiOptions } from "./ai/inforce.ts";
 import { buildPretendPrompt, readMove, type PretendAsk } from "./pretend.ts";
+import { useOf, type Keep } from "./used.ts";
 
 const SECOND = "second_story";
 
@@ -286,38 +287,46 @@ export class Second {
     const state = this.play.getState(world, storyId);
     const person = world.getPerson(plan.playerId);
     const name = (id: number): string => state.people.find((p) => p.id === id)?.name ?? "";
-    return this.moveFrom({
-      name: person?.name ?? "",
-      who: person?.summary ?? "",
-      kind: plan.kind,
-      goal: plan.goal,
-      scene: {
-        place: state.scene.place,
-        storyTime: state.scene.storyTime,
-        present: state.cast.filter((c) => c.present && c.personId !== plan.playerId).map((c) => name(c.personId)).filter(Boolean),
+    return this.moveFrom(
+      {
+        name: person?.name ?? "",
+        who: person?.summary ?? "",
+        kind: plan.kind,
+        goal: plan.goal,
+        scene: {
+          place: state.scene.place,
+          storyTime: state.scene.storyTime,
+          present: state.cast.filter((c) => c.present && c.personId !== plan.playerId).map((c) => name(c.personId)).filter(Boolean),
+        },
+        seen: state.messages
+          .filter((m) => (m.role === "player" || m.role === "narrator") && m.text.trim())
+          .map((m) => ({ from: m.role === "player" ? ("you" as const) : ("story" as const), text: m.text })),
+        ...(does ? { does } : {}),
       },
-      seen: state.messages
-        .filter((m) => (m.role === "player" || m.role === "narrator") && m.text.trim())
-        .map((m) => ({ from: m.role === "player" ? ("you" as const) : ("story" as const), text: m.text })),
-      ...(does ? { does } : {}),
-    });
+      { world, storyId, as: "pretend" },
+    );
   }
 
   /** The same, for a story told outside the app: a test that plays a plain AI with nothing of Cerberus around it. */
-  async moveFrom(ask: PretendAsk): Promise<string> {
+  async moveFrom(ask: PretendAsk, keep?: Keep): Promise<string> {
     const job = this.job();
     if (!job) throw new Error("No AI is set up for the pretend player. Choose one in Settings.");
     const prompt = buildPretendPrompt(ask);
     const abort = new AbortController();
     this.aborts.add(abort);
+    const used = useOf(keep);
     try {
       const result = await makeConnector(job.row).stream({ prompt, model: job.model, effort: job.effort, maxTokens: 1500, signal: abort.signal, options: aiOptions("pretend") }, () => {});
       const costUsd = estimateCostUsd(result.model || job.model, result.usage);
       if (costUsd) this.app.addCost(costUsd);
+      const text = result.problem === "refusal" ? "" : readMove(result.text);
+      used(text !== "", result.model || job.model, result.usage);
       if (result.problem === "refusal") throw new Error("The pretend player's AI declined to write its message.");
-      const text = readMove(result.text);
       if (!text) throw new Error("The pretend player's AI wrote nothing.");
       return text;
+    } catch (err) {
+      used(false, job.model, null);
+      throw err;
     } finally {
       this.aborts.delete(abort);
     }

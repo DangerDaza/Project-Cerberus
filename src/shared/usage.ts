@@ -4,14 +4,30 @@
 // Pure: rows in, sums out. The server reads the rows out of a world's file
 // (server/usage.ts) and a screen shows the sums (web/screens/Time.tsx).
 //
-// Only requests that save what they used can be counted: the narrator's
-// replies, the notes taken after a reply, and a scene's account. The page says
-// so, and names nothing it cannot count.
+// Only requests that save what they used can be counted. The narrator's
+// replies, the notes taken after a reply and a scene's account keep it with
+// the reply or the notes themselves. The helpers around a story (the tracker,
+// the two heads, the pretend player, ideas for what to do next, newcomers'
+// cards) keep it request by request (server/used.ts). The page says what it
+// counts, and names nothing it cannot count.
+//
+// Some helpers work in silence: whether they had anything to do must not show.
+// Their rows come marked `beside`. Such a row adds its tokens and its cost to
+// the line of the job it works beside and is no request there: it has no
+// count, no time and no line of its own, so the sums are whole and say
+// nothing about whether it ran.
 
 import type { Usage } from "./types.ts";
 
-/** Who asked the AI: the narrator for a reply, the note-taker after a reply, or the note-taker for a scene's account. */
-export type UsageJob = "reply" | "notes" | "scene";
+/**
+ * Who asked the AI: the narrator for a reply, the note-taker after a reply,
+ * the note-taker for a scene's account, or one of the helpers around a story.
+ */
+export type UsageJob = "reply" | "notes" | "scene" | "tracker" | "heads" | "pretend" | "ideas" | "newcomers";
+
+/** The helpers, in the order a page lists them. Each has a line only once it has asked for something. */
+export const HELPER_JOBS = ["tracker", "heads", "pretend", "ideas", "newcomers"] as const satisfies readonly UsageJob[];
+export type HelperJob = (typeof HELPER_JOBS)[number];
 
 /** One request to an AI, as it was saved. */
 export interface UsageRow {
@@ -29,6 +45,11 @@ export interface UsageRow {
   at: string;
   /** For notes: the version of the reply they were taken from. For a reply: its own version. */
   variantId: number | null;
+  /**
+   * Set for a silent helper: its tokens and cost join the line of `job`, and
+   * it is no request there. It carries no time.
+   */
+  beside?: boolean;
 }
 
 /** The middle and the slowest of a set of times, and how many there were. */
@@ -64,6 +85,11 @@ export interface StoryUsage {
   reply: UsageLine;
   notes: UsageLine;
   scene: UsageLine;
+  tracker: UsageLine;
+  heads: UsageLine;
+  pretend: UsageLine;
+  ideas: UsageLine;
+  newcomers: UsageLine;
   all: UsageLine;
   /** Of everything sent, the share that was re-read at the cheap rate, from 0 to 1. Null when nothing was sent. */
   reread: number | null;
@@ -105,13 +131,16 @@ function lineOf(rows: readonly UsageRow[]): UsageLine {
       tokens.cacheWriteTokens += whole(r.usage.cacheWriteTokens);
     }
     if (typeof r.costUsd === "number" && Number.isFinite(r.costUsd) && r.costUsd >= 0) costUsd += r.costUsd;
-    else if (r.usage && sent(r.usage) + whole(r.usage.outputTokens) > 0) unpriced += 1;
+    // A silent helper is no request, so it is not a request with no known price either.
+    else if (!r.beside && r.usage && sent(r.usage) + whole(r.usage.outputTokens) > 0) unpriced += 1;
   }
+  // A silent helper adds what it used and nothing else: no count, and no time.
+  const own = rows.filter((r) => !r.beside);
   // Only what came back whole says how long a request takes: a stopped reply was cut short and a failed one never wrote.
-  const cameBack = rows.filter((r) => r.ok);
+  const cameBack = own.filter((r) => r.ok);
   return {
-    requests: rows.length,
-    failed: rows.length - cameBack.length,
+    requests: own.length,
+    failed: own.length - cameBack.length,
     tokens,
     costUsd,
     unpriced,
@@ -125,8 +154,29 @@ export function sent(u: Usage): number {
   return whole(u.inputTokens) + whole(u.cacheReadTokens) + whole(u.cacheWriteTokens);
 }
 
+/**
+ * Puts each silent helper's row on a line that has requests of its own: the
+ * job it works beside, or else the notes, or else the replies. A line with
+ * tokens and no request would say that something ran there unseen, so a row
+ * never makes one; with no line to join it is left out of every sum.
+ */
+function atHome(given: readonly UsageRow[]): UsageRow[] {
+  const has = (job: UsageJob): boolean => given.some((r) => r.job === job && !r.beside);
+  const out: UsageRow[] = [];
+  for (const r of given) {
+    if (!r.beside) {
+      out.push(r);
+      continue;
+    }
+    const home = ([r.job, "notes", "reply"] as const).find(has);
+    if (home) out.push({ ...r, job: home, firstTextMs: null, totalMs: null });
+  }
+  return out;
+}
+
 /** Adds up one story's requests. */
-export function summariseUsage(rows: readonly UsageRow[]): StoryUsage {
+export function summariseUsage(given: readonly UsageRow[]): StoryUsage {
+  const rows = atHome(given);
   const of = (job: UsageJob): UsageRow[] => rows.filter((r) => r.job === job);
   const all = lineOf(rows);
   const everything = sent(all.tokens);
@@ -134,10 +184,10 @@ export function summariseUsage(rows: readonly UsageRow[]): StoryUsage {
   const notesOf = new Map<number, number>();
   for (const r of of("notes")) {
     const ms = time(r.totalMs);
-    if (r.ok && r.variantId !== null && ms !== null) notesOf.set(r.variantId, ms);
+    if (!r.beside && r.ok && r.variantId !== null && ms !== null) notesOf.set(r.variantId, ms);
   }
   const recent = of("reply")
-    .filter((r) => r.ok && time(r.totalMs) !== null)
+    .filter((r) => !r.beside && r.ok && time(r.totalMs) !== null)
     .slice(-RECENT_REPLIES)
     .map((r) => ({
       at: r.at,
@@ -149,6 +199,11 @@ export function summariseUsage(rows: readonly UsageRow[]): StoryUsage {
     reply: lineOf(of("reply")),
     notes: lineOf(of("notes")),
     scene: lineOf(of("scene")),
+    tracker: lineOf(of("tracker")),
+    heads: lineOf(of("heads")),
+    pretend: lineOf(of("pretend")),
+    ideas: lineOf(of("ideas")),
+    newcomers: lineOf(of("newcomers")),
     all,
     reread: everything === 0 ? null : whole(all.tokens.cacheReadTokens) / everything,
     recent,

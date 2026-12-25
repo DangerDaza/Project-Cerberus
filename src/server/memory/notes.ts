@@ -15,6 +15,7 @@ import { aiOptions } from "../ai/inforce.ts";
 import type { AiJobId } from "../../shared/aioptions.ts";
 import { failures } from "../ai/failures.ts";
 import { estimateCostUsd } from "../ai/pricing.ts";
+import { useOf, type Keep } from "../used.ts";
 import { AiError, type Prompt } from "../ai/types.ts";
 import type { AppDb, ConnectionRow } from "../db/appdb.ts";
 import { parseJson, type MessageRow, type TurnRow, type WorldDb } from "../db/worlddb.ts";
@@ -294,19 +295,27 @@ export class Notes {
     };
   }
 
-  private async ask(job: Job, prompt: Prompt, maxTokens: number): Promise<{ text: string; usage: Usage | null; model: string }> {
+  /**
+   * One request to an AI. The note-taker's own requests keep what they used
+   * with their run; a helper has no run of its own, so it says where its use
+   * is kept (`keep`), and it is kept whether or not the answer can be used.
+   */
+  private async ask(job: Job, prompt: Prompt, maxTokens: number, keep?: Keep): Promise<{ text: string; usage: Usage | null; model: string }> {
     const abort = new AbortController();
     this.aborts.add(abort);
     const where = { name: job.row.name, address: job.row.base_url, model: job.model };
+    const used = useOf(keep);
     try {
       const result = await makeConnector(job.row).stream(
         { prompt, model: job.model, effort: job.effort, maxTokens, signal: abort.signal, options: aiOptions(job.kind ?? "noteTaker") },
         () => {},
       );
+      used(result.problem !== "refusal" && result.text.trim() !== "", result.model || job.model, result.usage);
       if (result.problem === "refusal") throw new AiError(failures.refusal(where, result.problemDetail));
       if (!result.text.trim()) throw new AiError(failures.empty(where, `Stop reason: ${result.stopReason || "none given"}`));
       return { text: result.text, usage: result.usage, model: result.model || job.model };
     } catch (err) {
+      used(false, job.model, null);
       // The only thing that stops the note-taker half-way is the app closing.
       if (err instanceof AiError) throw err.failure.kind === "stopped" ? new AiError(failures.notesInterrupted()) : err;
       throw new AiError(failures.unknown(where, err instanceof Error ? (err.stack ?? err.message) : String(err)));
@@ -403,7 +412,7 @@ export class Notes {
       if (!input) return null;
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
-          const answer = await this.ask(own, buildTrackerPrompt(input), 3000);
+          const answer = await this.ask(own, buildTrackerPrompt(input), 3000, { world, storyId, as: "tracker" });
           const costUsd = estimateCostUsd(answer.model, answer.usage);
           if (costUsd) this.app.addCost(costUsd);
           const found = readTracker(answer.text, input);
@@ -489,7 +498,7 @@ export class Notes {
       const ask: HeadAsk = { head, luck, ...momentOf(world, storyId, tuning), pieces, passage: this.headPassage(world, storyId, turn) };
       this.thinking.add(key);
       this.notify(world, storyId);
-      const answer = await this.ask(job, buildHeadPrompt(ask), 3000);
+      const answer = await this.ask(job, buildHeadPrompt(ask), 3000, { world, storyId, as: "heads" });
       const costUsd = estimateCostUsd(answer.model, answer.usage);
       if (costUsd) this.app.addCost(costUsd);
       const ideas = readIdeas(answer.text, ask, nameWords(world.listPeople()));
@@ -693,7 +702,7 @@ export class Notes {
       let answer: { text: string; usage: Usage | null; model: string } | null = null;
       for (let attempt = 0; attempt < 2 && answer === null; attempt++) {
         try {
-          answer = await this.ask(job, buildKeeperPrompt(input), 2000);
+          answer = await this.ask(job, buildKeeperPrompt(input), 2000, { world, storyId: turn.story_id, as: "notes", beside: true });
         } catch {
           // Once more, then let it go.
         }
@@ -857,7 +866,7 @@ export class Notes {
           const input = this.handInput(world, storyId, k, due.step, begun);
           let answer: { text: string; usage: Usage | null; model: string };
           try {
-            answer = await this.ask(job, buildHandPrompt(input), 1500);
+            answer = await this.ask(job, buildHandPrompt(input), 1500, { world, storyId, as: "scene", beside: true });
           } catch {
             continue;
           }
@@ -896,7 +905,7 @@ export class Notes {
         reword: async (ask) => {
           const job = this.handJob();
           if (!job) return null;
-          const answer = await this.ask(job, buildBendPrompt(ask), 600);
+          const answer = await this.ask(job, buildBendPrompt(ask), 600, { world, storyId, as: "scene", beside: true });
           const costUsd = estimateCostUsd(answer.model, answer.usage);
           if (costUsd) this.app.addCost(costUsd);
           return answer.text;
