@@ -27,7 +27,7 @@
 
 import { MAX_RUMOURS, type BendKind, type Rumour, type RumourCard, type RumourHeard, type RumourInput, type RumourVersion } from "../../shared/rules.ts";
 import type { Prompt } from "../ai/types.ts";
-import type { Ledger } from "../db/rulesdb.ts";
+import type { Entry, Ledger } from "../db/rulesdb.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { flatten, words } from "../memory/words.ts";
@@ -125,18 +125,27 @@ export function checkRumour(world: WorldDb, raw: RumourInput, opts: { shown?: bo
 interface ReadOptions {
   /** Read as if these note-taking runs had never happened. */
   ignoreRuns?: ReadonlySet<number>;
+  /**
+   * Read as if this note-taking run, which is still being written, were
+   * already in. What a run writes counts for nothing until the run is done,
+   * so one reading that starts three pieces of talk would otherwise count
+   * the room three times over without seeing its own.
+   */
+  withRun?: number;
 }
 
 /** What is going round, through one of the two doors. Through the open door, sealed ones are not there at all. */
 export function listRumours(ledger: Ledger, opts: ReadOptions = {}): RumourState[] {
+  /** What the run still being written has put down of one kind, which no ordinary reading sees yet. */
+  const unfinished = <T>(kind: string): Entry<T>[] => (opts.withRun === undefined ? [] : ledger.list<T>(kind, { runId: opts.withRun, includeDead: true }).filter((e) => !e.live));
   // Talk that has died down is no longer going round: nobody passes it on or brings it up.
   const resting = new Set(
-    ledger
-      .list(REST)
+    [...ledger.list(REST), ...unfinished(REST)]
       .filter((e) => !(e.runId !== null && opts.ignoreRuns?.has(e.runId)))
       .map((e) => e.refId),
   );
-  return ledger.list<RumourCard & { grave?: boolean }>(RUMOUR).filter((e) => !resting.has(e.id)).map((e) => {
+  type Card = RumourCard & { grave?: boolean };
+  return [...ledger.list<Card>(RUMOUR), ...unfinished<Card>(RUMOUR)].filter((e) => !resting.has(e.id)).map((e) => {
     const b = e.body;
     const base: RumourVersion["standing"] = b.truth.trim() ? "false" : "true";
     const offers: Record<string, number> = {};
@@ -255,7 +264,8 @@ export function startTalk(
   const hearers = [...new Set(t.knowerIds.filter((id) => id !== t.saidById))];
   if (subjects.length === 0 || hearers.length === 0) return null;
   const all = world.rules.all;
-  const going = listRumours(all);
+  // With what this same reading has already started or let die down: none of that counts yet for anyone else.
+  const going = listRumours(all, { withRun: t.runId });
   if (going.some((r) => flatten(r.text) === flatten(claim) || r.versions.some((v) => flatten(v.text) === flatten(claim)))) return null;
   const grave = t.grave === true || graveByWords(claim);
   const own = going.filter((r) => r.sealed && r.storyId !== null);

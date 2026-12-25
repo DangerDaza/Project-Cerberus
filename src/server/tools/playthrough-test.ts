@@ -21,7 +21,7 @@ import type { Digest, Fork, Item, PlayScript, Told, Version } from "./playthroug
 
 const { Worlds } = await import("../db/worlds.ts");
 const { REPLAY_TUNING, realDice } = await import("./headtest.ts");
-const { markerFor } = await import("./replay.ts");
+const { decide, panelFor, panelLines } = await import("./judges.ts");
 const { ScriptStopped } = await import("./scripted.ts");
 const { confirm, openBench, projectRoot, row, show } = await import("./toolkit.ts");
 const { choiceLeftAMark, digest, digestByWords, groupByWords, groupItems, middleRates, MIN_SHARE, playOther, rounds, scorePlay, summariesPage, tellCerberus, tellPlain, VERSION_LABEL, VERSIONS } = await import("./playthrough.ts");
@@ -116,28 +116,43 @@ if (fork) {
   forks.closeAll();
 }
 
-// Boiling each telling down, then grouping what they hold.
-const ask = standIn ? null : markerFor(app);
+// Boiling each telling down, then grouping what they hold. Boiling down is not a mark: one judge does it, and
+// the next is asked only when the first cannot be read. The sorting and the verdict on the choice are every judge's.
+const panel = standIn ? null : await panelFor(app);
 const digests = new Map<Told, Digest>();
-if (ask) console.log("\n  Reading every telling...");
+if (panel) console.log("\n  Reading every telling...");
 for (const told of tellings) {
-  const d = ask ? await digest(ask, told) : digestByWords(told);
+  let d: Digest | null = panel ? null : digestByWords(told);
+  for (const judge of panel?.each ?? []) {
+    d = await digest(judge.ask, told);
+    if (d) break;
+  }
   if (d) digests.set(told, d);
 }
 const items = (pick: (d: Digest) => string[]): Item[] => tellings.flatMap((t) => (digests.get(t) ? pick(digests.get(t)!).map((text) => ({ version: t.version, run: t.run, text })) : []));
 const eventItems = items((d) => d.events);
 const motiveItems = items((d) => d.motives);
 const sortings = async (list: Item[], what: "events" | "motives"): Promise<(number[][] | null)[]> => {
-  if (!ask) return [groupByWords(list)];
+  if (!panel) return [groupByWords(list)];
   const out: (number[][] | null)[] = [];
-  // Three sortings, each of a fresh shuffle, and the middle one counts.
-  for (let i = 0; i < 3; i++) out.push(await groupItems(ask, list, what, realDice));
+  // Three sortings by every judge, each of a fresh shuffle, and the middle of them all counts.
+  for (let i = 0; i < 3; i++) for (const judge of panel.each) out.push(await groupItems(judge.ask, list, what, realDice));
   return out;
 };
-if (ask) console.log("  Sorting what happened in them...");
+if (panel) console.log("  Sorting what happened in them...");
 const events = middleRates(await sortings(eventItems, "events"), eventItems);
 const motives = motiveItems.length > 0 ? middleRates(await sortings(motiveItems, "motives"), motiveItems) : null;
-const choice = fork && other.length > 0 ? (ask ? await choiceLeftAMark(ask, script, fork.after, other) : { differs: fork.after.map((t) => t.say).join("\n") !== other.map((t) => t.say).join("\n"), what: "" }) : null;
+/** Whether the choice left a mark: by more than half of the judges. Split, or unread, it is not known. */
+let choiceSplit = false;
+const judgedChoice = async (after: Fork["after"]): Promise<{ differs: boolean; what: string } | null> => {
+  const read: ({ differs: boolean; what: string } | null)[] = [];
+  for (const judge of panel?.each ?? []) read.push(await choiceLeftAMark(judge.ask, script, after, other));
+  const found = decide(read.map((r) => (r === null ? null : r.differs)));
+  choiceSplit = found === "tie";
+  if (found === "tie" || found === "unmarked") return null;
+  return { differs: found, what: read.find((r) => r?.differs === found)?.what ?? "" };
+};
+const choice = fork && other.length > 0 ? (panel ? await judgedChoice(fork.after) : { differs: fork.after.map((t) => t.say).join("\n") !== other.map((t) => t.say).join("\n"), what: "" }) : null;
 const s = scorePlay(tellings, digests, events, motives, choice, runs);
 
 const percent = (rate: number): string => `${Math.round(rate * 100)}%`;
@@ -160,7 +175,8 @@ const lines = [
   row("  Big events on the world's record, and traced to a cause:", `${s.causes.big} and ${s.causes.bigTraced}`),
   row("  Things a head brought in, and resting on a Knife, card or note:", `${s.causes.heads} and ${s.causes.headsTraced}`),
   row("  Steps of the plot that came due:", String(s.causes.plotSteps)),
-  row("  One telling played both ways from a choice: did it leave a mark:", s.choice === null ? "not played" : s.choice.differs ? "yes" : "no"),
+  row("  One telling played both ways from a choice: did it leave a mark:", choiceSplit ? "the judges were split" : s.choice === null ? "not played, or could not be read" : s.choice.differs ? "yes" : "no"),
+  ...(panel ? ["", ...panelLines(panel)] : []),
 ];
 if (!standIn) {
   const enough = VERSIONS.every((v: Version) => s.digested[v] >= Math.ceil(runs * MIN_SHARE));

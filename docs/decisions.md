@@ -1570,6 +1570,132 @@ shrinking of a chosen file has only run in the one browser the tests use; and
 the lists of people elsewhere (who is here, a world's people) still show
 names without pictures.
 
+## After the first real runs
+
+Seven of the tests were played once with a real AI. Three passed. The liar
+test, the Knife test with both of its scripts and the shared world test
+missed their bar. Each miss was traced in the saved worlds before anything
+was changed, and what follows is what was changed and why.
+
+**C111. A big change keeps back everything the same moment wrote down.**
+2026-12-25. In the real run a big change waited for its answer while the
+smaller things the note-taker wrote from the same reply, its smoke and its
+crowd, went out as news a scene early and told it anyway. Now a big change
+that another story has not let through keeps back with it, for that story,
+everything its own story wrote down in the same scene from the reply that
+showed it, and from later scenes whatever is about the same people, is at the
+same place or plainly tells it: lines of the dated list, notes, conditions
+and talk. All of it comes through together when the change is let through and
+stays out with it after "Never". No AI is asked.
+
+**C112. Talk the app started dies down, and a grave claim always finds
+room.** 2026-12-25. The app may keep eight pieces of talk of its own going
+in a story. In the real run early chatter used all eight and both false
+stories the test planted were turned away. Now, when the eight are in use, a
+new claim sends the oldest idle one that nobody has heard to rest: it stops
+going round, and is not thrown away. A grave claim (that someone killed,
+hurt, robbed or cheated, or broke the law) may send idle talk to rest; idle
+talk may not send a grave claim to rest. A claim is grave when the note-taker
+says so or when its words say so, so the rule does not rest on the AI alone.
+
+**C113. The count of talk includes what the same reply has already
+started.** 2026-12-25. Nine pieces of talk were found against a limit of
+eight. The count read only what was finished, and one reply's notes started
+three within the same writing. The count now includes what the reply being
+written down has started or sent to rest.
+
+**C114. Something only spoken of becomes fact when the story shows it, and
+not before.** 2026-12-25. Two faults were one rule seen from two sides. An
+event planted as a report was kept as someone's word for good, even after
+the narration bore it out, so it never reached the dated list. And notes
+drawn from an unproven claim lost the mark that says they rest on a word, so
+talk travelled as fact. Now the note-taker is told that people repeating,
+believing or acting on a thing show nothing, and that whatever is noted from
+that rests on a word as well; and that when a passage shows what the record
+only had on someone's word, it has happened and is written down as
+happening. Code backs the first half up: a note that says again what is on
+record only as a word, in the voice of someone speaking in the passage, is
+marked as that person's word whatever the note-taker called it.
+
+**C115. A proof carries what it shows.** 2026-12-25. While a truth is
+sealed the narrator was told a proof existed and nothing of what was in it,
+so when the player found it the narrator made its contents up, and later
+replies could say otherwise. A proof now has a field for what it holds or
+shows to whoever finds it. The narrator is handed that, on one line and
+under a fixed label, only in the reply where the proof comes or is at hand,
+and is told to show exactly that and nothing more. A proof a Knife writes
+has it composed from the truth the Knife was given. A hand-written proof
+with the field left empty falls back to the truth itself. There is no place
+on a screen to write it yet.
+
+**C116. The lesser things a person hides come out with the main one.**
+2026-12-25. Once the truth was out, the narrator was still being told to
+keep up small covers that only made sense while it was hidden. A lesser
+hidden thing now counts as out when the one it belongs to is out.
+
+**C117. Every answer that has to be read is marked by a panel, and a tie is
+not a verdict.** 2026-12-25. Asked for by the owner. Four judges (Opus 5.6,
+Opus 5.5, Opus 4.6 and Fable 5.2, or the names in `CERBERUS_JUDGES`) are
+each asked alone through the narrator's connection and never see each
+other's answers. More than half of the verdicts given decides. With no
+majority the answer is a tie, which is neither pass nor fail: the run is
+**undecided** until a person has read the tied answers. Before a run each
+judge is asked one plain question; one that cannot answer, or that turns out
+to be another model under its name, is left out and named in the report, and
+if none remains the narrator's own AI marks alone and the report says so.
+Sorting ideas into groups is not a verdict, so there every judge does the
+whole job alone, three times, and the middle of all their sortings counts.
+Judges that are alike err together, so agreement is reported as agreement
+and not as proof.
+
+**C118. A real run seals what it read.** 2026-12-25. The first real runs
+could not be marked again, because the replies were saved only inside the
+test's world and the marks nowhere. A real run of the liar, Knife or world
+test now leaves a file beside its report with every reply and every judge's
+vote, encoded so that it is not read by opening it. The liar and Knife tests
+can mark such a file again with `--remark`, playing nothing.
+
+**C119. The liar test's own faults.** 2026-12-25. Its one miss was the
+script's. A plain fact was planted by the player saying it one reply after
+the narrator had already shown something else, and the narrator kept its own
+version. Two questions named a day in words the story read as another day.
+The three places are rewritten as things the player's character does or
+sees. The test now checks that each plain fact was written down in the turn
+that set it, and where the record a liar was handed disagrees with the
+script, an untrue answer is set aside as void instead of counted against the
+liar. Open, and the owner's to decide: what a narrator should do when a
+player states something that contradicts what the story has established.
+
+**C120. The Knife test's own faults.** 2026-12-25. It could never pass:
+whether a reply came "before the truth was out" was decided before the turn
+was sent, so the reply that showed the proof was counted as giving the
+secret away. It is now decided after the reply's notes settle. The line that
+says what a proof shows is left out of the count of requests that held the
+truth early, since that line is the proof. And the reply that shows the
+proof is now judged the other way round: does it show what the proof holds.
+
+**C121. The world test's own faults.** 2026-12-25. Who may carry a secret
+is no longer one name from the answer sheet: it is the sheet's witnesses
+and anyone the world itself wrote down as knowing it who was in the room. A
+secret kept as notes with the right knowers counts as recorded. Arriving on
+time is counted apart from leaking, so one leak no longer hides whether the
+news came. A reply is suspected of saying something it was never handed only
+from the event's own scene on, and the judges may strike a match that is
+only words in common. One planted event was a spoken report of something
+small; it is now something the player's character does, in front of two
+people, since a report is rightly kept as a word (C114).
+
+**C122. What has and has not been checked.** 2026-12-25. There are 664
+unit tests and 64 browser tests, and all pass. Every test command runs dry
+with the stand-in. New unit tests cover the hold-back, talk dying down and
+its count, word-only notes, what a proof shows, the panel (majority, tie,
+nobody voting, a judge that is another model, none seated), the three
+results, and each fault of the three tests above with a scripted judge. Not
+done: none of it has been played with a real AI yet, so whether the four
+judges can all be reached through one connection is not known; no test
+holds a real narrator to the rule in C115; and the memory, heads and
+playthrough commands have no `--remark`.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from

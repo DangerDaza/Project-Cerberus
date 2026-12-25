@@ -58,6 +58,12 @@ export interface Panel {
   alone: boolean;
   /** Puts one thing to every judge at once. Each is asked by itself and never sees another's answer. */
   ask(rules: string, text: string): Promise<Answer[]>;
+  /**
+   * Each judge by itself, giving back what it wrote as it wrote it: for work
+   * that is not a verdict, such as sorting a list into groups, where every
+   * judge does the whole job alone. Throws when the judge fails or refuses.
+   */
+  each: { judge: string; ask: (rules: string, text: string) => Promise<string> }[];
 }
 
 export type Decided<V> = V | "tie" | "unmarked";
@@ -192,6 +198,14 @@ function panelOf(judges: readonly Judge[], absent: Panel["absent"], alone: boole
     absent,
     alone,
     ask: (rules, text) => Promise.all(judges.map(async (j) => ({ judge: j.model, object: await hear(j, rules, text) }))),
+    each: judges.map((j) => ({
+      judge: j.model,
+      ask: async (rules, text) => {
+        const reply = await j.ask(rules, text);
+        if (reply.refused) throw new Error(`${j.model} refused.`);
+        return reply.text;
+      },
+    })),
   };
 }
 
@@ -206,15 +220,20 @@ export async function rollCall(judges: readonly Judge[]): Promise<Panel> {
   const absent: Panel["absent"] = [];
   const outcome = await Promise.all(
     judges.map(async (judge): Promise<string | null> => {
-      try {
-        const reply = await judge.ask(ROLL_RULES, ROLL_TEXT);
-        if (reply.refused) return "It refused a plain question.";
-        if (reply.model.trim() && !sameModel(judge.model, reply.model)) return `Another model answered in its place: ${reply.model}.`;
-        if (readObject(reply.text)?.verdict !== "yes") return "Its answer to a plain question could not be read.";
-        return null;
-      } catch (error) {
-        return whyNot(error);
+      // A judge left out here is out for the whole run, so one failure to reach it is tried once more.
+      let why = "It could not be reached.";
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        try {
+          const reply = await judge.ask(ROLL_RULES, ROLL_TEXT);
+          if (reply.refused) return "It refused a plain question.";
+          if (reply.model.trim() && !sameModel(judge.model, reply.model)) return `Another model answered in its place: ${reply.model}.`;
+          if (readObject(reply.text)?.verdict !== "yes") return "Its answer to a plain question could not be read.";
+          return null;
+        } catch (error) {
+          why = whyNot(error);
+        }
       }
+      return why;
     }),
   );
   for (const [i, judge] of judges.entries()) {
