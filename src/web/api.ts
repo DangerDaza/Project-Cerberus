@@ -226,6 +226,8 @@ export const api = {
   deleteWorldForGood: (worldId: string) => call<{ worlds: DeletedWorld[] }>("DELETE", `/api/deleted-worlds/${encodeURIComponent(worldId)}`),
 
   backupUrl: (worldId: string) => `${worldPath(worldId)}/backup`,
+  /** The address of a story as a file to keep. */
+  storyFileUrl: (worldId: string, storyId: number) => `${worldPath(worldId)}/stories/${storyId}/file`,
   /** Send a backup file as it is. It comes back as a new world. */
   restoreWorld: async (file: Blob): Promise<WorldDetail> => {
     let res: Response;
