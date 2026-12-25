@@ -21,6 +21,9 @@ import {
   checkName,
   difficultyFrom,
   difficultyWords,
+  planCheck,
+  throwCheck,
+  type CheckInput,
   type CheckKind,
   type SkillId,
   type ToolId,
@@ -29,7 +32,7 @@ import type { Ability } from "../../shared/rulebook.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import type { Worlds } from "../db/worlds.ts";
 import type { Play } from "../play.ts";
-import { bookDice, checkLine, droppedAsks, openAsk, rollCheck, setSetting, setSheet, skipAsk, type DroppedWhy } from "../rulebook/light.ts";
+import { bookDice, checkLine, countedConditions, droppedAsks, openAsk, rollCheck, setSetting, setSheet, sheetOf, skipAsk, type DroppedWhy } from "../rulebook/light.ts";
 import { tally, type Decided, type Panel, type Vote } from "./judges.ts";
 import { Sent } from "./people.ts";
 import { ScriptStopped, type ScriptBase } from "./scripted.ts";
@@ -114,6 +117,8 @@ export interface BookRoll {
   /** How the script meant it to come out, and how it did. */
   meant: Meant;
   success: boolean;
+  /** What the die showed. A run saved before this was kept has none. */
+  rolled?: number;
   /** For a roll that was asked for: the reply that ended in the request, as the story keeps it. */
   asking: string;
   /** The reply written once the result was known. */
@@ -131,12 +136,24 @@ export interface BookReport {
   rolls: BookRoll[];
   /** Requests for a reply that were sent to the narrator. */
   replies: number;
+  /** Of those, how many held the words that `lookFor` asked about. */
+  held?: number;
   costUsd: number;
 }
 
 export interface BookOptions {
   /** Say the stand-in's extra words. */
   standIn: boolean;
+  /**
+   * How the die is made to come out as the script means. "far", as this test
+   * has always done it: a 1 or a 20. "close": by as little as can be, so that
+   * a strong hand succeeds on a low number and a weak one fails on a high one.
+   */
+  dice?: "far" | "close";
+  /** Sheets to play with in place of the script's. */
+  sheets?: Record<string, unknown>;
+  /** Words to look for in everything the narrator is sent. How many requests held them comes back as `held`. */
+  lookFor?: string;
   onTurn?: (done: number, total: number) => void;
 }
 
@@ -178,6 +195,22 @@ export function hasLeftover(text: string): boolean {
 
 // ---- playing -------------------------------------------------------------------------
 
+/** A roll about to be made, as far as the die has to know it. */
+type CloseRoll = Pick<CheckInput, "personId" | "kind" | "ability" | "skill" | "dc"> & Partial<Pick<CheckInput, "tool" | "advantage" | "disadvantage" | "needsSight" | "needsHearing" | "fearOutOfSight">>;
+
+/**
+ * The number that makes a roll come out as meant by as little as can be: the
+ * lowest that succeeds, or the highest that fails. When none does, the
+ * nearest there is.
+ */
+export function closeDie(world: WorldDb, storyId: number, roll: CloseRoll, meant: Meant): number {
+  const conditions = countedConditions(world, storyId, roll.personId).map((c) => c.name);
+  const plan = planCheck(sheetOf(world, roll.personId), conditions, { tool: "", advantage: false, disadvantage: false, needsSight: false, needsHearing: false, fearOutOfSight: false, ...roll });
+  const works = Array.from({ length: 20 }, (_, i) => i + 1).filter((n) => throwCheck(plan, roll.dc, () => n).success);
+  if (meant === "succeeds") return works[0] ?? 20;
+  return works.length === 0 ? 20 : Math.max(1, works[0]! - 1);
+}
+
 /** How many replies a turn may fail in a row before the run is given up. */
 const GIVE_UP_AFTER = 3;
 
@@ -199,7 +232,7 @@ export async function playBook(play: Play, worlds: Worlds, script: BookScript, o
 
     // The switch and the sheets come before the first word of the story.
     setSetting(world, { mode: "light", narratorAsks: true });
-    for (const [name, sheet] of Object.entries(script.sheets)) setSheet(world, person(name), sheet);
+    for (const [name, sheet] of Object.entries(opts.sheets ?? script.sheets)) setSheet(world, person(name), sheet);
 
     const storyId = play.createStory(world, {
       title: script.story.title,
@@ -230,8 +263,9 @@ export async function playBook(play: Play, worlds: Worlds, script: BookScript, o
     let turnNo = 0;
 
     /** Fixes the die so the roll comes out as the script means, as far as a die can. */
-    const fix = (meant: Meant): void => {
-      bookDice.d20 = () => (meant === "succeeds" ? 20 : 1);
+    const fix = (meant: Meant, roll: CloseRoll): void => {
+      const die = opts.dice === "close" ? closeDie(world, storyId, roll, meant) : meant === "succeeds" ? 20 : 1;
+      bookDice.d20 = () => die;
     };
     /** Whether the narrator's latest request came to nothing, and why. */
     const droppedNow = (): DroppedWhy | null => {
@@ -269,8 +303,9 @@ export async function playBook(play: Play, worlds: Worlds, script: BookScript, o
           const c = turn.check;
           const dc = c ? difficultyFrom(c.difficulty) : undefined;
           if (!c || dc === undefined) throw new Error(`Turn ${turnNo} of the script is the player's own roll, and does not say what is rolled or how hard it is.`);
-          fix(meant);
-          const made = rollCheck(world, storyId, { personId: playerId, kind: c.save ? "save" : "check", ability: c.ability, skill: c.save ? "" : (c.skill ?? ""), dc, label: c.label }, { writing: play.isWriting(world, storyId) });
+          const roll: CloseRoll = { personId: playerId, kind: c.save ? "save" : "check", ability: c.ability, skill: c.save ? "" : (c.skill ?? ""), dc };
+          fix(meant, roll);
+          const made = rollCheck(world, storyId, { ...roll, label: c.label }, { writing: play.isWriting(world, storyId) });
           ownLine = checkLine(made);
           own = {
             turn: turnNo,
@@ -285,6 +320,7 @@ export async function playBook(play: Play, worlds: Worlds, script: BookScript, o
             why: c.label,
             meant,
             success: made.check?.success === true,
+            rolled: made.rolled,
             asking: "",
             reply: "",
             resultSent: false,
@@ -315,7 +351,7 @@ export async function playBook(play: Play, worlds: Worlds, script: BookScript, o
             skipAsk(world, storyId, ask.id);
           } else if (ask) {
             row.asked = true;
-            fix(meant);
+            fix(meant, ask);
             const made = rollCheck(world, storyId, { askId: ask.id }, { writing: play.isWriting(world, storyId) });
             const sentBefore = sent.replies.length;
             play.continueStory(world, storyId, { note: "" });
@@ -337,6 +373,7 @@ export async function playBook(play: Play, worlds: Worlds, script: BookScript, o
               why: ask.why,
               meant,
               success: made.check?.success === true,
+              rolled: made.rolled,
               asking: replyText,
               reply: failed ? "" : after,
               resultSent: sent.replies.slice(sentBefore).some((r) => r.last.includes(`<dice>${line}</dice>`)),
@@ -353,7 +390,8 @@ export async function playBook(play: Play, worlds: Worlds, script: BookScript, o
       }
     }
 
-    return { worldId: world.id, storyId, rows, rolls, replies: sent.replies.length, costUsd: costOf(world) };
+    const held = opts.lookFor === undefined ? {} : { held: sent.replies.filter((r) => r.all.includes(opts.lookFor!)).length };
+    return { worldId: world.id, storyId, rows, rolls, replies: sent.replies.length, ...held, costUsd: costOf(world) };
   } finally {
     bookDice.d20 = usualDie;
     sent.stop();
@@ -439,9 +477,13 @@ export function rollWords(r: Pick<BookRoll, "who" | "kind" | "ability" | "skill"
   return `${r.who}, ${what}, ${difficultyWords(r.dc)}`;
 }
 
-/** Has the judges mark every roll of a run. Each judge is asked once for each thing. */
-export async function markBook(panel: Panel, report: BookReport, onMark?: (done: number, total: number) => void): Promise<BookMarks> {
-  const asked = report.rolls.filter((r) => r.how === "asked");
+/**
+ * Has the judges mark every roll of a run. Each judge is asked once for each
+ * thing. `followsOnly` leaves out whether the narrator had waited and whether
+ * the roll suits the moment, for a test that is not about asking.
+ */
+export async function markBook(panel: Panel, report: BookReport, onMark?: (done: number, total: number) => void, opts: { followsOnly?: boolean } = {}): Promise<BookMarks> {
+  const asked = opts.followsOnly ? [] : report.rolls.filter((r) => r.how === "asked");
   const total = report.rolls.length + asked.length;
   let done = 0;
   const step = (): void => {

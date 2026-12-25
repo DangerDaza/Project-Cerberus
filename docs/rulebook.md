@@ -327,6 +327,27 @@ code as it stood before tools (R20) and a sheet from a class (R21) were
 brought into this branch, so a roll with a tool has not been asked for by a
 real narrator; the test now tells the judges which tool a roll was made with.
 
+**A second question for the same story: one sentence, with and without.**
+The narrator's rules, which every world shares, read a roll by its die: "On a
+twenty-sided die 10 is ordinary, 15 is good, 5 is poor." A world played by the
+rule book reads a roll by its result and by nothing else. The two part when a
+strong hand succeeds on a 4, or a weak one fails on a 16. The test above could
+never show whether that does harm, because it only throws a 1 or a 20, where
+they agree. `npm run dice-test` plays the story twice with the same narrator,
+once as the rules are and once without the sentence, with sheets and dice that
+make the two part on every roll the stand-in asks for (14 of 14; how many it
+will be with a real narrator depends on how hard it rates things, and fewer
+than six in either run gives no verdict). The judges mark only whether each
+reply wrote the outcome the dice gave. Leaving the sentence out does no harm
+when no more results are missed without it than with it, counting every mark
+the judges were split on against it. The run changes nobody's rules: the
+shortened ones are in force in the test's own process, and only for the second
+story. What would follow from "no harm" is to leave the sentence out in worlds
+played by the rule book, and only there: a plain roll in any other world still
+needs it. That is not done, and waits on the run and on the owner. The code is
+`src/server/tools/dice-line.ts`. It has been played with the scripted stand-in
+and with a pretend AI service only.
+
 ## R19. A sheet from one of the book's stat blocks, and Expertise
 
 Typing six scores and a list of skills for everyone in a world is slow, and
