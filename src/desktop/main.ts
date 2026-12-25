@@ -9,20 +9,23 @@
 // this PC, exactly as a browser would get it. Nothing in the screen knows or
 // needs to know that it is inside an app.
 
+import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { app, BrowserWindow, Menu, nativeImage, screen, session, shell, Tray, utilityProcess } from "electron";
 import type { MenuItemConstructorOptions } from "electron";
 import { cerberusAnswers, instanceAt } from "../server/running.ts";
 import type { ServicesView } from "../shared/services.ts";
 import { WINDOW_DEFAULTS } from "../shared/services.ts";
 import type { FromService } from "../shared/shell.ts";
+import { settingsFromArgs } from "./args.ts";
 import { onClose } from "./closing.ts";
 import { openLog } from "./log.ts";
-import { actionOf, asUrl, failedPage, startingPage, type PageAction } from "./pages.ts";
+import { actionOf, asUrl, failedPage, needsPackagesPage, startingPage, type PageAction } from "./pages.ts";
 import { placesFor } from "./places.ts";
 import { ServiceFailure, Supervisor, type ServiceChild } from "./supervisor.ts";
+import { update, type Stale } from "./update.ts";
 import { parseState, placeOn, SMALLEST } from "./windowState.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -30,6 +33,10 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..", "..");
 const isWindows = process.platform === "win32";
 const isMac = process.platform === "darwin";
+
+// A shortcut cannot set the environment, so it writes the ports and the
+// folder after the program's name. From here on they are settings like any other.
+Object.assign(process.env, settingsFromArgs(process.argv));
 
 app.setName("Cerberus");
 const places = placesFor({ root, packaged: app.isPackaged, appData: app.getPath("appData"), env: process.env });
@@ -106,6 +113,96 @@ async function servicesNow(): Promise<ServicesView | null> {
     return reply.ok ? ((await reply.json()) as ServicesView) : null;
   } catch {
     return null;
+  }
+}
+
+// ---- a newer version of the code -------------------------------------------------
+//
+// Opened from its shortcut there is no console and no starter script, so the
+// window itself looks whether the code is newer than what was built, and has
+// it built out of sight. See update.ts for the deciding.
+
+/** Asks the starter's own code what is out of date, so there is one answer and not two. */
+async function whatIsStale(): Promise<Stale> {
+  const prepare = (await import(pathToFileURL(join(root, "scripts", "prepare.mjs")).href)) as { stale(): Stale };
+  return prepare.stale();
+}
+
+/** Builds with no window of its own. What it prints goes to the log. */
+function buildHidden(): Promise<number> {
+  return new Promise((done) => {
+    const child = spawn(process.execPath, [join(root, "scripts", "ready.mjs")], {
+      cwd: root,
+      // The app's own program runs the script as plain Node, and every step it starts stays hidden too.
+      env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", CERBERUS_HIDDEN: "1" },
+      windowsHide: true,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    child.stdout.on("data", (chunk: Buffer) => log.write(chunk));
+    child.stderr.on("data", (chunk: Buffer) => log.write(chunk));
+    child.on("error", (err) => {
+      log.say(`The build could not be started: ${err.message}`);
+      done(1);
+    });
+    child.on("exit", (code) => done(code ?? 1));
+  });
+}
+
+/** Ends this run and starts the app over, so it runs what was just built. */
+function startOver(): void {
+  log.say("Built. Starting again with the new version.");
+  app.relaunch({ args: [...process.argv.slice(1).filter((arg) => arg !== "--updated"), "--updated"] });
+  void quit();
+}
+
+/**
+ * Fetching packages replaces the window's own program, which cannot be done
+ * while it is open. So the window closes and Cerberus.bat does it in a
+ * console, where the fetching can be watched, and opens the window again.
+ */
+function handOver(): void {
+  if (!isWindows) return;
+  log.say("Handing over to Cerberus.bat to fetch what the new version needs.");
+  // One line for the shell, quoted as a whole, since the path may hold spaces.
+  const line = `""${join(root, "Cerberus.bat")}" --after=${process.pid}"`;
+  spawn(process.env.ComSpec ?? "cmd.exe", ["/d", "/s", "/c", line], {
+    cwd: root,
+    detached: true,
+    stdio: "ignore",
+    windowsVerbatimArguments: true,
+  }).unref();
+  void quit();
+}
+
+/** What runs when the app opens, and again when "Try again" is pressed. */
+async function start(): Promise<void> {
+  if (!win) return;
+  await win.loadURL(asUrl(startingPage()));
+  const result = await update({
+    fromCode: !app.isPackaged,
+    justRebuilt: process.argv.includes("--updated"),
+    off: process.env.CERBERUS_NO_UPDATE === "1",
+    stale: whatIsStale,
+    tell: (what) => {
+      log.say(what);
+      void win?.loadURL(asUrl(startingPage(what)));
+    },
+    build: buildHidden,
+  });
+  if (result.kind === "rebuilt") {
+    startOver();
+  } else if (result.kind === "failed") {
+    showFailed(result.message);
+  } else if (result.kind === "packages") {
+    log.say("The code wants packages that are not fetched yet.");
+    if (checking) {
+      console.log("Check failed: the code wants packages that are not fetched yet. Run the starter once.");
+      void quit(1);
+      return;
+    }
+    await win.loadURL(asUrl(needsPackagesPage({ canFetch: isWindows })));
+  } else {
+    await connect();
   }
 }
 
@@ -188,8 +285,11 @@ function showFailed(message: string): void {
 }
 
 function act(action: PageAction): void {
-  if (action === "again") void connect();
+  if (action === "again") void start();
   else if (action === "quit") void quit();
+  else if (action === "fetch") handOver();
+  // "Not now": what is built still fits the packages that are here.
+  else if (action === "old") void connect();
   else shell.showItemInFolder(log.file);
 }
 
@@ -394,5 +494,5 @@ async function begin(): Promise<void> {
   makeMenu();
   win = makeWindow();
   tray = makeTray();
-  await connect();
+  await start();
 }

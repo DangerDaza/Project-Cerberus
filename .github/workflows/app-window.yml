@@ -63,6 +63,12 @@ jobs:
           CERBERUS_DATA: ${{ runner.temp }}\cerberus-launcher
           CERBERUS_PORT: "42360"
           CERBERUS_OUTSIDE_PORT: "42361"
+      # The starter left a shortcut. Opened from it, the only window Windows may
+      # show is Cerberus's own: the script looks at the screen the whole time,
+      # also while the window rebuilds itself after a change to the code.
+      - name: From the shortcut, no console appears
+        shell: pwsh
+        run: ./tests/app/no-console.ps1 -Data "${{ runner.temp }}\cerberus-launcher" -Port 42360
       - name: Make the installer
         run: npx --yes electron-builder@26.18.0 --win nsis --publish never
       # The installer is run the way a player would run it, and the installed

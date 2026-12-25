@@ -34,6 +34,9 @@ export function envFor(data: string, port: number, more: Record<string, string> 
     CERBERUS_OUTSIDE_PORT: String(port + 1),
     CERBERUS_CLOUDFLARED: standInTunnel,
     CERBERUS_STANDIN_DELAY_MS: "8",
+    // These tests run what is built. A window that rebuilt by itself whenever a
+    // file had been touched would pull the build out from under them.
+    CERBERUS_NO_UPDATE: "1",
     ...more,
   };
 }

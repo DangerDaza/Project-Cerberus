@@ -1,7 +1,8 @@
 // Cerberus as an app: one window, and everything else hidden behind it.
 
 import { spawn, type ChildProcess } from "node:child_process";
-import { mkdirSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync } from "node:fs";
+import { createRequire } from "node:module";
 import { join } from "node:path";
 import { expect, test, type ElectronApplication } from "@playwright/test";
 import { answers, closeWindow, emptyData, envFor, launch, note, open, root, services, until } from "./helpers.ts";
@@ -263,4 +264,44 @@ test("the window fetches nothing from the internet by itself", async () => {
   expect(asked.some((url) => url.startsWith("http://127.0.0.1:42318/"))).toBe(true);
   const away = asked.filter((url) => /^(https?|wss?):/i.test(url) && !/^(https?|wss?):\/\/(127\.0\.0\.1|localhost)[:/]/i.test(url));
   expect(away).toEqual([]);
+});
+
+test("the settings a shortcut carries are read from the command line, and win", async () => {
+  const data = emptyData();
+  // The environment says one port and folder; the words after the program's name say another.
+  const { app, win } = await launch(42330, emptyData(), {}, ["--cerberus-port=42320", "--cerberus-outside-port=42321", `--cerberus-data=${data}`]);
+  apps.push(app);
+
+  await win.waitForURL("http://127.0.0.1:42320/**");
+  await win.getByRole("heading", { name: "Worlds" }).first().waitFor();
+  expect(note(data)?.port).toBe(42320);
+  expect(await answers(42330)).toBe(false);
+});
+
+// Last in this file on purpose: it builds Cerberus again, which the tests above should not have happen under them.
+test("opened with no starter and newer code, the window rebuilds itself out of sight and starts over", async () => {
+  test.setTimeout(300_000);
+  const data = emptyData();
+  const env = envFor(data, 42324);
+  // The other tests switch this off. Here it is the thing being tested.
+  delete env.CERBERUS_NO_UPDATE;
+  const logFile = join(data, "logs", "cerberus.log");
+  const said = (): string => (existsSync(logFile) ? readFileSync(logFile, "utf8") : "");
+
+  // A file of the code is now newer than the last build, as after an update.
+  const touched = new Date();
+  utimesSync(join(root, "src", "shared", "shell.ts"), touched, touched);
+
+  // Started the way a shortcut starts it: the window's program and this copy, nothing before it.
+  const program = createRequire(import.meta.url)("electron") as string;
+  const child = spawn(program, [...(process.platform === "linux" ? ["--no-sandbox"] : []), root, "--check"], { cwd: root, env, stdio: "ignore" });
+  others.push(child);
+
+  // The first run builds and starts the app over; the second passes the check and ends.
+  expect(await until(() => said().includes("Check passed"), 240_000), said()).toBe(true);
+  expect(said()).toContain("Getting the new version ready");
+  expect(said()).toContain("Built. Starting again with the new version.");
+  expect(said()).toContain("Check passed: the window shows Cerberus from port 42324");
+  expect(statSync(join(root, "dist", ".built")).mtimeMs).toBeGreaterThanOrEqual(touched.getTime() - 2000);
+  expect(await until(async () => !(await answers(42324)) && note(data) === null)).toBe(true);
 });

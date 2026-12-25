@@ -1,17 +1,19 @@
-// The two pages the window shows by itself: while Cerberus is starting, and
-// when it could not. Everything else in the window is Cerberus's own screen.
+// The pages the window shows by itself: while Cerberus is starting, when it
+// could not, and when the code has been updated and wants packages fetched.
+// Everything else in the window is Cerberus's own screen.
 //
 // They are plain pages with no script. A link on them goes to a made-up
 // address under ACTIONS, which the window catches before anything is loaded.
 
 /** No such site exists; the window never lets a page go there. */
 export const ACTIONS = "https://window.cerberus.invalid/";
-export type PageAction = "again" | "quit" | "log";
+export type PageAction = "again" | "quit" | "log" | "fetch" | "old";
+const ACTION_WORDS: readonly PageAction[] = ["again", "quit", "log", "fetch", "old"];
 
 export function actionOf(url: string): PageAction | null {
   if (!url.startsWith(ACTIONS)) return null;
   const word = url.slice(ACTIONS.length).replace(/[?#].*$/, "");
-  return word === "again" || word === "quit" || word === "log" ? word : null;
+  return ACTION_WORDS.find((known) => known === word) ?? null;
 }
 
 function esc(text: string): string {
@@ -50,6 +52,25 @@ export function failedPage(input: { message: string; lines: string[]; logFile: s
      ${lines}
      <p><a href="${ACTIONS}again">Try again</a><a href="${ACTIONS}log">Show the log file</a><a href="${ACTIONS}quit">Quit</a></p>
      <p class="grey">Your worlds are not touched by this. The log is kept in ${esc(input.logFile)}</p>`,
+  );
+}
+
+/**
+ * The code was updated and wants different packages. Fetching them replaces
+ * the window's own program, so the window cannot do it while it is open.
+ */
+export function needsPackagesPage(input: { canFetch: boolean }): string {
+  const how = input.canFetch
+    ? `<p><a href="${ACTIONS}fetch">Fetch them now</a><a href="${ACTIONS}old">Not now</a><a href="${ACTIONS}quit">Quit</a></p>
+       <p class="grey">Fetching closes this window, shows a console for about a minute while it works, and opens Cerberus again by itself. "Not now" opens the version from before the update.</p>`
+    : `<p>Close this window and run <code>node scripts/app.mjs</code> once.</p>
+       <p><a href="${ACTIONS}old">Not now</a><a href="${ACTIONS}quit">Quit</a></p>
+       <p class="grey">"Not now" opens the version from before the update.</p>`;
+  return page(
+    "Cerberus",
+    `<h1>Cerberus has been updated</h1>
+     <p>The new version needs parts that are not on this PC yet. Fetching them replaces the window's own program, which cannot be done while the window is open.</p>
+     ${how}`,
   );
 }
 

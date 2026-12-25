@@ -52,27 +52,30 @@ function run(what, args) {
   // npm is a .cmd file on Windows, which only starts through the shell. There
   // the whole command goes as one line, which is what the shell is given
   // anyway; every word of it is written in this file, none comes from outside.
-  const options = { cwd: root, stdio: "inherit" };
+  // Run from the app window there is no console, and without this each step
+  // would open one of its own.
+  const options = { cwd: root, stdio: "inherit", windowsHide: process.env.CERBERUS_HIDDEN === "1" };
   const result = process.platform === "win32" ? spawnSync(["npm", ...args].join(" "), { ...options, shell: true }) : spawnSync("npm", args, options);
   if (result.error || result.status !== 0) {
-    stop([`${what} didn't finish. The lines above say why.`, "If it was the internet connection, run this again."]);
+    stop([
+      `${what} didn't finish. The lines above say why.`,
+      "If it was the internet connection, run this again.",
+      "If Cerberus is open, close it first: its files cannot be replaced while it runs.",
+    ]);
   }
 }
 
-/** Fetches the packages when there are none yet, or when the code now wants different ones. */
-export function fetchPackages() {
+function packagesStale() {
   // npm writes node_modules/.package-lock.json when it installs, so a newer
   // package-lock.json means the code was updated and wants different packages.
   const lock = join(root, "package-lock.json");
   const installed = join(root, "node_modules", ".package-lock.json");
-  if (existsSync(installed) && modified(lock) <= modified(installed)) return;
-  say("Fetching what Cerberus needs. This takes a minute the first time.");
-  run("Fetching the packages", ["ci", "--no-audit", "--no-fund"]);
+  return !(existsSync(installed) && modified(lock) <= modified(installed));
 }
 
-/** Builds the app when it has never been built, or when the code is newer than the last build. */
-export function build() {
-  const stamp = join(root, "dist", ".built");
+const stamp = join(root, "dist", ".built");
+
+function buildStale() {
   const sources = Math.max(
     newestIn(join(root, "src")),
     modified(join(root, "package.json")),
@@ -84,7 +87,24 @@ export function build() {
     existsSync(join(root, "dist", "server", "main.js")) &&
     existsSync(join(root, "dist", "desktop", "main.js")) &&
     existsSync(join(root, "dist", "web", "index.html"));
-  if (built && sources <= modified(stamp)) return;
+  return !(built && sources <= modified(stamp));
+}
+
+/** What is out of date, without doing anything about it. The app window asks this when it opens. */
+export function stale() {
+  return { packages: packagesStale(), build: buildStale() };
+}
+
+/** Fetches the packages when there are none yet, or when the code now wants different ones. */
+export function fetchPackages() {
+  if (!packagesStale()) return;
+  say("Fetching what Cerberus needs. This takes a minute the first time.");
+  run("Fetching the packages", ["ci", "--no-audit", "--no-fund"]);
+}
+
+/** Builds the app when it has never been built, or when the code is newer than the last build. */
+export function build() {
+  if (!buildStale()) return;
   say("Building Cerberus. This takes a few seconds.");
   run("The build", ["run", "build", "--silent"]);
   mkdirSync(join(root, "dist"), { recursive: true });

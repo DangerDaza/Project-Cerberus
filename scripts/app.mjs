@@ -10,16 +10,40 @@
 // starts the app, and ends. Pass --wait to stay until the app is closed.
 // Pass --wait --check to open it, make sure its window shows Cerberus, and
 // close it again: it ends with 0 when it did.
+//
+// On Windows it also leaves a shortcut, "Cerberus", beside this copy. The
+// shortcut opens the window with no console at all, so this script is only
+// needed the first time and when the window itself asks for it.
 
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { build, checkNode, fetchPackages, root, say, stop } from "./prepare.mjs";
+import { makeShortcut, SHORTCUT } from "./shortcut.mjs";
 
 const wait = process.argv.includes("--wait");
-const passOn = process.argv.slice(2).filter((arg) => arg !== "--wait");
+const after = Number(process.argv.find((arg) => arg.startsWith("--after="))?.slice("--after=".length) ?? 0);
+const passOn = process.argv.slice(2).filter((arg) => arg !== "--wait" && !arg.startsWith("--after="));
 
 checkNode();
+
+// The window hands over to this script when packages have to be fetched,
+// and names itself with --after. Its files cannot be replaced while it is
+// still closing, so this waits until it has gone.
+if (after > 0) {
+  say("Waiting for the Cerberus window to close.");
+  const gone = () => {
+    try {
+      process.kill(after, 0);
+      return false;
+    } catch {
+      return true;
+    }
+  };
+  for (let waited = 0; waited < 30_000 && !gone(); waited += 200) await new Promise((done) => setTimeout(done, 200));
+}
+
 fetchPackages();
 build();
 
@@ -53,10 +77,21 @@ if (!program) {
   }
 }
 
+// ---- the shortcut -----------------------------------------------------------------
+
+// The settings this start was given (its ports, its folder) go on the app's
+// own command line too, so the shortcut opens the very same Cerberus.
+const { argsFromSettings } = await import(pathToFileURL(join(root, "dist", "desktop", "args.js")).href);
+const settings = argsFromSettings(process.env);
+const shortcut = existsSync(join(root, SHORTCUT));
+if (makeShortcut({ root, program, settings }) && !shortcut) {
+  say(`From now on, open Cerberus with the shortcut "Cerberus" in this folder. It shows no console.`);
+}
+
 // ---- start -----------------------------------------------------------------------
 
 // Started on its own, so closing this console does not close Cerberus.
-const child = spawn(program, [root, ...passOn], {
+const child = spawn(program, [root, ...settings, ...passOn], {
   cwd: root,
   stdio: wait ? "inherit" : "ignore",
   detached: !wait,
