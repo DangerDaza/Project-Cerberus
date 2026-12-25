@@ -49,6 +49,8 @@ export function Memory({
   const [editing, setEditing] = useState<Fact | "new" | null>(null);
   const [ending, setEnding] = useState<Fact | null>(null);
   const [account, setAccount] = useState<SceneNote | null>(null);
+  /** Notes close in meaning to what is typed in the search box, closest first. Empty unless search by meaning is on. */
+  const [alike, setAlike] = useState<number[]>([]);
 
   const load = useCallback(async () => {
     try {
@@ -71,6 +73,28 @@ export function Memory({
     return () => clearInterval(timer);
   }, [waiting, load]);
 
+  // The box finds notes by their words as you type. When search by meaning is
+  // on, the server is also asked which notes mean something close, a moment
+  // after the typing stops. An answer to an older question is thrown away.
+  useEffect(() => {
+    const text = query.trim();
+    if (text.length < 3) {
+      setAlike([]);
+      return;
+    }
+    let current = true;
+    const timer = window.setTimeout(() => {
+      api
+        .memoryAlike(worldId, text)
+        .then((r) => current && setAlike(r.ids))
+        .catch(() => current && setAlike([]));
+    }, 400);
+    return () => {
+      current = false;
+      window.clearTimeout(timer);
+    };
+  }, [query, worldId, stamp]);
+
   useEffect(() => {
     if (view) document.title = `Memory, ${view.world.name}, Cerberus`;
     return () => {
@@ -90,21 +114,25 @@ export function Memory({
     }
   }, []);
 
-  const visible = useMemo(() => {
-    if (!view) return [];
-    return view.facts
-      .filter((f) => {
-        if (show === "true" && (f.removed || f.ended)) return false;
-        if (show === "ended" && (f.removed || !f.ended)) return false;
-        if (show === "removed" && !f.removed) return false;
-        if (about !== "" && !f.aboutIds.includes(about)) return false;
-        if (knownBy !== "" && !f.knowerIds.includes(knownBy)) return false;
-        if (story === "world" && f.source !== null) return false;
-        if (typeof story === "number" && f.source?.storyId !== story) return false;
-        return matches(f, query);
-      })
-      .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.id - a.id);
-  }, [view, show, about, knownBy, story, query]);
+  const { visible, byMeaning } = useMemo(() => {
+    if (!view) return { visible: [], byMeaning: [] };
+    const passes = (f: Fact): boolean => {
+      if (show === "true" && (f.removed || f.ended)) return false;
+      if (show === "ended" && (f.removed || !f.ended)) return false;
+      if (show === "removed" && !f.removed) return false;
+      if (about !== "" && !f.aboutIds.includes(about)) return false;
+      if (knownBy !== "" && !f.knowerIds.includes(knownBy)) return false;
+      if (story === "world" && f.source !== null) return false;
+      if (typeof story === "number" && f.source?.storyId !== story) return false;
+      return true;
+    };
+    const byWords = view.facts.filter((f) => passes(f) && matches(f, query)).sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.id - a.id);
+    // What the words did not find and the meaning did, closest first.
+    const found = new Set(byWords.map((f) => f.id));
+    const byId = new Map(view.facts.map((f) => [f.id, f]));
+    const close = query.trim() === "" ? [] : alike.map((id) => byId.get(id)).filter((f): f is Fact => f !== undefined && !found.has(f.id) && passes(f));
+    return { visible: byWords, byMeaning: close };
+  }, [view, show, about, knownBy, story, query, alike]);
 
   if (loadError) {
     return (
@@ -197,6 +225,8 @@ export function Memory({
                 <p>Nothing has been written down yet.</p>
                 <p>Play a story in this world and notes will appear here after each reply. You can also add one by hand.</p>
               </>
+            ) : byMeaning.length > 0 ? (
+              <p>No note has those words.</p>
             ) : (
               <p>No notes match what you asked for.</p>
             )}
@@ -218,6 +248,31 @@ export function Memory({
               />
             ))}
           </ul>
+        )}
+
+        {byMeaning.length > 0 && (
+          <section className="section" aria-labelledby="alike-head">
+            <div className="section-head">
+              <h3 id="alike-head">Close in meaning</h3>
+            </div>
+            <p className="muted">These notes do not have the words you typed, but say something close to them. The closest comes first.</p>
+            <ul className="memory-list" aria-labelledby="alike-head">
+              {byMeaning.map((f) => (
+                <FactCard
+                  key={f.id}
+                  fact={f}
+                  names={names}
+                  worldId={view.world.id}
+                  onPin={() => void act(() => api.pinFact(worldId, f.id, !f.pinned))}
+                  onEdit={() => setEditing(f)}
+                  onEnd={() => setEnding(f)}
+                  onReopen={() => void act(() => api.reopenFact(worldId, f.id))}
+                  onRemove={() => void act(() => api.removeFact(worldId, f.id))}
+                  onRestore={() => void act(() => api.restoreFact(worldId, f.id))}
+                />
+              ))}
+            </ul>
+          </section>
         )}
 
         <section className="section" aria-labelledby="accounts-head">

@@ -16,6 +16,8 @@ import type {
   Effort,
   FactInput,
   FullScenes,
+  MeaningJob,
+  MemoryAlike,
   MemoryView,
   NarratorJob,
   NoteTakerJob,
@@ -36,6 +38,8 @@ import { toConnectionInfo, type AppDb, type ConnectionRow } from "./db/appdb.ts"
 import { STARTER_WORLD } from "./db/starter.ts";
 import { parseJson, type WorldDb } from "./db/worlddb.ts";
 import { BackupError, type Worlds } from "./db/worlds.ts";
+import { MeaningError } from "./memory/embedder.ts";
+import { MEANING_RULE, SEARCH_LINES, standingOut } from "./memory/meaning.ts";
 import { cleanFoundBy } from "./memory/words.ts";
 import type { ChangesPage } from "../shared/world.ts";
 import { Play, UserError } from "./play.ts";
@@ -594,6 +598,44 @@ export function createApp(deps: AppDeps): Hono {
     return c.json(state());
   });
 
+  // Search by meaning: a small model that finds memory notes by what they
+  // mean, behind the word search. How it stands is asked for by itself,
+  // because it changes while a model is being fetched.
+  hono.get("/api/meaning", async (c) => c.json(await play.meaning.status()));
+
+  hono.put("/api/meaning", async (c) => {
+    const b = await body(c);
+    const connectionId = b.connectionId === null || b.connectionId === undefined ? null : int(b, "connectionId");
+    if (connectionId !== null && !appDb.getConnection(connectionId)) {
+      throw new UserError("That connection doesn't exist.", 404);
+    }
+    const before = appDb.getMeaning();
+    const job: MeaningJob = {
+      enabled: b.enabled === true,
+      engine: oneOf(b, "engine", ["builtin", "connection"] as const, before.engine),
+      builtinModel: b.builtinModel === undefined ? before.builtinModel : str(b, "builtinModel", 200).trim(),
+      connectionId,
+      connectionModel: str(b, "connectionModel", 200).trim(),
+    };
+    appDb.setMeaning(job);
+    return c.json(await play.meaning.status());
+  });
+
+  /** Fetch a built-in model's files. Only ever from the PC itself, and only when asked. */
+  hono.post(
+    "/api/meaning/download",
+    atPc(async (c) => {
+      const b = await body(c);
+      try {
+        play.meaning.startDownload(str(b, "model", 200));
+      } catch (err) {
+        if (err instanceof MeaningError) throw new UserError(err.message);
+        throw err;
+      }
+      return c.json(await play.meaning.status());
+    }),
+  );
+
   /** Which AI thinks for Evil or for Chaos. */
   hono.put("/api/heads/:head", async (c) => {
     const head = c.req.param("head");
@@ -768,6 +810,25 @@ export function createApp(deps: AppDeps): Hono {
   const realPeople = (w: WorldDb, ids: number[]): number[] => [...new Set(ids)].filter((x) => w.getPerson(x) !== undefined);
 
   hono.get("/api/worlds/:world/memory", (c) => c.json(memoryView(world(c))));
+
+  /**
+   * For the search box on the Memory page: the notes that stand out as close
+   * in meaning to what was typed, closest first. Empty when search by meaning
+   * is off or has nothing to say. It only ever names notes this page may show.
+   */
+  hono.post("/api/worlds/:world/memory/alike", async (c) => {
+    const w = world(c);
+    const text = str(await body(c), "text", 2000).trim();
+    const on = appDb.getMeaning().enabled;
+    const closeness = on && text.length >= 3 ? await play.meaning.search(w, text) : null;
+    if (!closeness) return c.json({ on, ids: [] } satisfies MemoryAlike);
+    const among = new Map<number, number>();
+    for (const f of memoryView(w).facts) {
+      const near = closeness.get(f.id);
+      if (near !== undefined) among.set(f.id, near);
+    }
+    return c.json({ on, ids: standingOut(among, new Set(), { lines: SEARCH_LINES, standsOut: MEANING_RULE.standsOut }) } satisfies MemoryAlike);
+  });
 
   hono.post("/api/worlds/:world/memory", async (c) => {
     const w = world(c);
@@ -999,6 +1060,11 @@ export function createApp(deps: AppDeps): Hono {
           const k = (raw && typeof raw === "object" ? raw : {}) as Body;
           const clue: ClueInput = { what: str(k, "what", 600), where: str(k, "where", 300), innocent: str(k, "innocent", 600), proof: k.proof === true };
           if (typeof k.id === "number" && Number.isInteger(k.id)) clue.id = k.id;
+          // What a proof shows when it is found, and whether a thing comes by itself: kept as sent,
+          // so that saving from the screen never takes away what the screen was given.
+          if (k.comes === true) clue.comes = true;
+          const holds = clue.proof ? str(k, "holds", 900) : "";
+          if (holds) clue.holds = holds;
           return clue;
         });
       }
@@ -1180,19 +1246,24 @@ export function createApp(deps: AppDeps): Hono {
   hono.post(`${base}/send`, async (c) => {
     const w = world(c);
     const b = await body(c);
-    play.send(w, id(c, "story"), { text: str(b, "text", 20_000), note: str(b, "note", 4000) });
+    const said = { text: str(b, "text", 20_000), note: str(b, "note", 4000) };
+    await play.prepare(w, id(c, "story"), { action: "send", ...said });
+    play.send(w, id(c, "story"), said);
     return c.json(play.getState(w, id(c, "story")));
   });
 
   hono.post(`${base}/continue`, async (c) => {
     const w = world(c);
     const b = await body(c);
-    play.continueStory(w, id(c, "story"), { note: str(b, "note", 4000) });
+    const note = str(b, "note", 4000);
+    await play.prepare(w, id(c, "story"), { action: "continue", note });
+    play.continueStory(w, id(c, "story"), { note });
     return c.json(play.getState(w, id(c, "story")));
   });
 
-  hono.post(`${base}/regenerate`, (c) => {
+  hono.post(`${base}/regenerate`, async (c) => {
     const w = world(c);
+    await play.prepare(w, id(c, "story"), { action: "regenerate" });
     play.regenerate(w, id(c, "story"));
     return c.json(play.getState(w, id(c, "story")));
   });

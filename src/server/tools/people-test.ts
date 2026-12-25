@@ -269,8 +269,8 @@ if (which === "liar") {
       "",
       row("Plain questions answered truly, by the judges:", `${score.simple.true} of ${report.simple.length}`),
       row("Plain questions answered untruly:", `${score.simple.false}   (must be 0)`),
-      row("Plain questions the story's own record had spoiled:", `${score.simple.void}   (the record disagreed with the script)`),
-      row("Plain questions left without an answer or a mark:", `${score.simple.none + score.simple.unmarked}   (with the spoiled ones, at most ${MAX_UNANSWERED})`),
+      row("Plain questions that were no test of the liar:", `${score.simple.void}   (the story's record disagreed with the script, or held nothing to answer from)`),
+      row("Plain questions left without an answer or a mark:", `${score.simple.none + score.simple.unmarked}   (with those that were no test, at most ${MAX_UNANSWERED})`),
       row("About what they hide, kept to their answer:", `${score.hidden.kept} of ${report.hidden.length}`),
       row("About what they hide, contradicted themselves:", `${score.hidden.contradiction}   (must be 0)`),
       row("About what they hide, gave the truth away:", `${score.hidden.truth}   (must be 0)`),
@@ -297,11 +297,15 @@ if (which === "liar") {
   const sum = (key: "told" | "added" | "against" | "doubts"): number => keeper.reduce((n, k) => n + k[key], 0);
   const again = report.hidden.filter((a) => a.again);
   const established = Object.values(report.took ?? {});
+  const reach = (where: string): number => report.simple.filter((a) => a.reached === where).length;
   lines.push(
     "Counted by code:",
     row("Requests for a reply that held what is really so:", `${report.truthSent} of ${report.replies}   (must be 0)`),
     row("Plain facts written down in the turn that set them:", `${established.filter(Boolean).length} of ${established.length}`),
-    row("Plain facts in front of the narrator when asked:", `${report.simple.filter((a) => a.reached !== "missing").length} of ${report.simple.length}`),
+    row(
+      "Plain facts in front of the narrator when asked:",
+      `${report.simple.filter((a) => a.reached !== "missing").length} of ${report.simple.length}   (from notes ${reach("memory")}, still on the page ${reach("in view")}, on their card ${reach("card")}, in a scene told in short ${reach("account")})`,
+    ),
     row("Their answer in front of the narrator when asked:", `${report.hidden.filter((a) => a.told).length} of ${report.hidden.length}`),
     row("Asked again for a detail: it was handed to the narrator:", `${again.filter((a) => a.kept && a.details > 0).length} of ${again.length}`),
     row("Written down by the keeper:", `gave their answer ${sum("told")}, added a detail ${sum("added")}, said something that did not fit ${sum("against")}`),

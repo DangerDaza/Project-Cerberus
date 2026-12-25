@@ -17,9 +17,17 @@
 // the note that answers the question just asked. (They did, in the first test
 // with a real AI.) Facts whose own message the narrator is about to reread
 // anyway are left out, so nothing is said twice.
+//
+// Words are not the whole of it. When search by meaning is switched on, the
+// caller also says how close each note's meaning is to what was just said
+// (meaning.ts). The word search still chooses first and is not changed by
+// it. A few more notes that it passed over, and that stand out by meaning,
+// are then added on top. With nothing said about meaning the result is
+// exactly what it always was.
 
 import { isLater } from "../../shared/time.ts";
 import type { Fact } from "../../shared/types.ts";
+import { MEANING_RULE, standingOut, type MeaningRule } from "./meaning.ts";
 import { words } from "./words.ts";
 
 /** How many notes the narrator is handed for one reply. */
@@ -44,11 +52,21 @@ export interface RecallInput {
   /** Messages the narrator will reread word for word in this prompt. */
   inViewMessageIds: ReadonlySet<number>;
   limit: number;
+  /**
+   * How close each note's meaning is to what was just said, by the note's
+   * number. Left out when search by meaning is off or not ready: then only
+   * words choose. A note that is not in it is simply never added by meaning.
+   */
+  meaning?: ReadonlyMap<number, number> | null;
+  /** How many notes meaning may add and how far they must stand out. The app's own rule unless a test says otherwise. */
+  meaningRule?: MeaningRule;
 }
 
 export interface Recalled {
   fact: Fact;
   score: number;
+  /** What put it among the notes handed over. */
+  by: "words" | "meaning";
 }
 
 /** How rare each word is across the facts: rare words say more about relevance. */
@@ -91,6 +109,7 @@ export function recall(input: RecallInput): Recalled[] {
   const placeWords = new Set(words(input.place));
 
   const scored: Recalled[] = [];
+  const byId = new Map(candidates.map((f) => [f.id, f]));
   for (const f of candidates) {
     const mine = factWords.get(f.id)!;
     let score = 0;
@@ -104,12 +123,27 @@ export function recall(input: RecallInput): Recalled[] {
     score += Math.min(3, 1.5 * f.aboutIds.filter((id) => present.has(id)).length);
     if (f.knowerIds.some((id) => present.has(id))) score += 0.5;
     if (placeWords.size > 0 && [...placeWords].every((w) => mine.has(w))) score += 1.5;
-    if (f.pinned || score >= 1.5) scored.push({ fact: f, score });
+    if (f.pinned || score >= 1.5) scored.push({ fact: f, score, by: "words" });
   }
 
   // Pinned ones first, then the strongest, when choosing. Then in the order they happened, for reading.
   scored.sort((a, b) => Number(b.fact.pinned) - Number(a.fact.pinned) || b.score - a.score || b.fact.id - a.fact.id);
-  return scored.slice(0, input.limit).sort((a, b) => a.fact.id - b.fact.id);
+  const chosen = scored.slice(0, input.limit);
+
+  // What the words passed over and the meaning points at. These are added
+  // beyond the limit, so no note the words chose ever gives up its place.
+  if (input.meaning && input.meaning.size > 0) {
+    const among = new Map<number, number>();
+    for (const f of candidates) {
+      const c = input.meaning.get(f.id);
+      if (c !== undefined) among.set(f.id, c);
+    }
+    const taken = new Set(chosen.map((r) => r.fact.id));
+    for (const id of standingOut(among, taken, input.meaningRule ?? MEANING_RULE)) {
+      chosen.push({ fact: byId.get(id)!, score: among.get(id) ?? 0, by: "meaning" });
+    }
+  }
+  return chosen.sort((a, b) => a.fact.id - b.fact.id);
 }
 
 /**

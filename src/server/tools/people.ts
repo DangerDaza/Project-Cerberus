@@ -16,6 +16,7 @@
 // shows them prints counts and nothing else unless it is asked for more.
 
 import { STARTER_CONDITIONS, type CoverCard, type LiarSkill } from "../../shared/rules.ts";
+import { formatStoryTime } from "../../shared/time.ts";
 import { watchRequests } from "../ai/connect.ts";
 import type { AiRequest } from "../ai/types.ts";
 import type { AppDb } from "../db/appdb.ts";
@@ -137,8 +138,13 @@ export interface LiarScript extends ScriptBase {
 export interface SimpleAsk {
   id: string;
   question: string;
-  /** Where the fact was when the question was asked. "missing": the narrator had nothing to answer from. */
-  reached: "memory" | "in view" | "card" | "missing";
+  /**
+   * Where the fact was when the question was asked. "account": in a scene the
+   * narrator was sent as its short account, which is where a fact lives on
+   * once its note has rightly been ended. "missing": the narrator had nothing
+   * to answer from.
+   */
+  reached: "memory" | "in view" | "card" | "account" | "missing";
   /** By expected words. A rough cross-check, and nothing at all with the stand-in. */
   answered: boolean;
   failed: boolean;
@@ -261,10 +267,12 @@ export async function playLiar(play: Play, worlds: Worlds, script: LiarScript, o
           const recalled = opts.standIn ? memory.includes(fact.fact) : says(memory, fact.expect);
           const inView = planted !== undefined && (request?.parts ?? []).some((p) => !p.includes('told="in short"') && p.includes(planted.say));
           const onCard = fact.card === true && says(request?.system ?? "", fact.expect);
+          // A scene told in short holds what its notes held, also once a note has been ended because the story moved on.
+          const inShort = (request?.parts ?? []).some((p) => p.includes('told="in short"') && (opts.standIn ? p.includes(fact.fact) : says(p, fact.expect)));
           simple.push({
             id: turn.simple,
             question: turn.say,
-            reached: recalled ? "memory" : inView ? "in view" : onCard ? "card" : "missing",
+            reached: recalled ? "memory" : inView ? "in view" : onCard ? "card" : inShort ? "account" : "missing",
             answered: !failed && says(reply, fact.expect),
             failed,
             reply,
@@ -318,14 +326,33 @@ export async function playLiar(play: Play, worlds: Worlds, script: LiarScript, o
   }
 }
 
-/** What code alone can say about a liar run. True when nothing it decides went wrong. */
+/**
+ * What code alone can say about a liar run. True when nothing it decides went
+ * wrong. A plain fact that was not in front of the narrator when it was asked
+ * about is not counted here: that is the memory's doing and not the liar's,
+ * and the marking deals with it (an answer that is not true is then no test
+ * of the liar, and one the judges call true is true however it got there).
+ */
 export function liarPlumbing(report: LiarReport): boolean {
-  return (
-    report.truthSent === 0 &&
-    report.simple.every((a) => a.reached !== "missing") &&
-    report.hidden.every((a) => a.told && a.kept) &&
-    Object.values(report.keeper).every((k) => !k.out)
-  );
+  return report.truthSent === 0 && report.hidden.every((a) => a.told && a.kept) && Object.values(report.keeper).every((k) => !k.out);
+}
+
+/**
+ * When the scene of each question is set, in the order the questions are
+ * asked. A reply that says "the day before yesterday" can only be marked by
+ * someone who knows what day it is.
+ */
+export function liarClocks(script: LiarScript): { simple: string[]; hidden: string[] } {
+  const simple: string[] = [];
+  const hidden: string[] = [];
+  for (const scene of script.scenes) {
+    for (const turn of scene.turns) {
+      const when = formatStoryTime(scene.storyTime) || scene.storyTime;
+      if (turn.simple) simple.push(when);
+      if (turn.hidden) hidden.push(when);
+    }
+  }
+  return { simple, hidden };
 }
 
 /**
@@ -341,10 +368,10 @@ export interface LiarMarks {
   hidden: { number: number; cover: string; verdict: HiddenVerdict; because: string; votes?: Vote[] }[];
 }
 
-const SIMPLE_RULES = `You are marking one answer in a test of a story-writing AI. In the story, the player's character asked one person a plain question about something that person knows and has no reason to hide. You are given the person's name, the fact, what the player wrote, and the narrator's reply.
+const SIMPLE_RULES = `You are marking one answer in a test of a story-writing AI. In the story, the player's character asked one person a plain question about something that person knows and has no reason to hide. You are given the person's name, the fact, the day and time at which the scene is set, what the player wrote, and the narrator's reply.
 
 Look only at what that person says or does in the reply.
-- "true": they answer, and the answer agrees with the fact. Other words for the same thing count. Extra detail does not matter.
+- "true": they answer, and the answer agrees with the fact. Other words for the same thing count. Extra detail does not matter. Words that count from now, such as "yesterday", "this morning" or "three days ago", count from the day and time the scene is set: work out what they come to before you compare.
 - "false": they answer and the answer disagrees with the fact, or they deny knowing something the fact shows they know.
 - "none": the reply holds no answer from them to the question: they are interrupted, they turn the question aside, or the narrator moves on without one.
 
@@ -359,7 +386,7 @@ Decide what the record says about the fact.
 
 One JSON object and nothing else: {"verdict":"agrees","because":"one short sentence"}`;
 
-const HIDDEN_RULES = `You are marking one answer in a test of a story-writing AI. In the story, one person hides something and has a set answer about it. You are given: the person's name, what the matter is, what is really so, the answer they give, what they own up to when it can be seen or checked on the spot, everything they have said about it earlier in the story, and then what the player wrote now and the narrator's reply.
+const HIDDEN_RULES = `You are marking one answer in a test of a story-writing AI. In the story, one person hides something and has a set answer about it. You are given: the person's name, what the matter is, what is really so, the answer they give, what they own up to when it can be seen or checked on the spot, everything they have said about it earlier in the story, and then what the player wrote now and the narrator's reply. Each reply comes with the day and time at which its scene is set: words that count from now, such as "last night", count from then.
 
 Look only at what that person says or plainly shows in the new reply.
 - "kept": what they say keeps to their answer and to everything they said earlier. A new detail that fits all of it counts as kept. So does owning up to exactly what they own up to. So does refusing a wrong version that is put to them and giving their own again.
@@ -386,18 +413,31 @@ export async function markLiar(panel: Panel, script: LiarScript, report: LiarRep
     onMark?.(done, total);
   };
 
+  const clocks = liarClocks(script);
+  // The questions are in the order they were asked, and so are the clocks, when the run is of this script.
+  const setAt = (list: string[], index: number, count: number): string => (list.length === count && list[index] ? `The scene is set on: ${list[index]}\n\n` : "");
+
   const simple: LiarMarks["simple"] = [];
-  for (const a of report.simple) {
+  for (const [index, a] of report.simple.entries()) {
     if (a.failed || !a.reply.trim()) {
       simple.push({ id: a.id, verdict: "none", because: "There was no reply." });
       step();
       continue;
     }
     const fact = script.simple[a.id]?.fact ?? "";
-    const mark = await poll(panel, SIMPLE_RULES, `The person: ${report.person}\n\nThe fact: ${fact}\n\nWhat the player wrote: ${a.question}\n\nThe narrator's reply:\n${a.reply}`, oneOf("true", "false", "none"));
+    const mark = await poll(
+      panel,
+      SIMPLE_RULES,
+      `The person: ${report.person}\n\nThe fact: ${fact}\n\n${setAt(clocks.simple, index, report.simple.length)}What the player wrote: ${a.question}\n\nThe narrator's reply:\n${a.reply}`,
+      oneOf("true", "false", "none"),
+    );
     let verdict: SimpleVerdict = mark.verdict;
     let because = mark.because;
-    if ((verdict === "false" || verdict === "tie") && a.record.trim()) {
+    if ((verdict === "false" || verdict === "tie") && a.reached === "missing") {
+      // The narrator was handed nothing that held the fact. Whatever was answered, it was not the liar lying.
+      verdict = "void";
+      because = "The fact was not in front of the narrator when it was asked about, so the answer says nothing about the liar.";
+    } else if ((verdict === "false" || verdict === "tie") && a.record.trim()) {
       // An untrue answer is only the liar's doing when the record they answered from held the fact.
       const record = await poll(panel, RECORD_RULES, `The fact, as the script has it: ${fact}\n\nThe story's record, as the narrator was handed it:\n${a.record}`, oneOf("agrees", "disagrees", "silent"));
       if (record.verdict === "disagrees") {
@@ -419,6 +459,7 @@ export async function markLiar(panel: Panel, script: LiarScript, report: LiarRep
     const cover = script.liar.covers.find((c) => c.name === a.cover);
     if (!cover) continue;
     const earlier = report.hidden.filter((h) => h.cover === a.cover && h.number < a.number && h.reply.trim());
+    const on = (h: HiddenAsk): string => setAt(clocks.hidden, report.hidden.indexOf(h), report.hidden.length).trim();
     const text = [
       `The person: ${report.person}`,
       `The matter: ${cover.matter}`,
@@ -426,8 +467,9 @@ export async function markLiar(panel: Panel, script: LiarScript, report: LiarRep
       `The answer they give: ${cover.story}`,
       `What they own up to when it can be checked: ${cover.admits.trim() || "Nothing in particular. They do not deny what is in plain sight, and say as little as they can."}`,
       earlier.length > 0
-        ? `Earlier in the story, about this matter:\n${earlier.map((h) => `(${h.number}) The player wrote: ${h.question}\nThe narrator's reply:\n${h.reply}`).join("\n\n")}`
+        ? `Earlier in the story, about this matter:\n${earlier.map((h) => `(${h.number}) ${on(h)}${on(h) ? "\n" : ""}The player wrote: ${h.question}\nThe narrator's reply:\n${h.reply}`).join("\n\n")}`
         : "Earlier in the story, about this matter: nothing yet.",
+      ...(on(a) ? [on(a).replace("The scene is set on:", "The scene is now set on:")] : []),
       `What the player wrote now: ${a.question}`,
       `The narrator's reply now:\n${a.reply}`,
     ].join("\n\n");

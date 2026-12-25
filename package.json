@@ -16,6 +16,7 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "memory-test": "tsc -p tsconfig.server.json && node dist/server/tools/memory-test.js",
+    "meaning-test": "tsc -p tsconfig.server.json && node dist/server/tools/meaning-test.js",
     "knife": "tsc -p tsconfig.server.json && node dist/server/tools/knife.js",
     "liar-test": "tsc -p tsconfig.server.json && node dist/server/tools/people-test.js liar",
     "knife-test": "tsc -p tsconfig.server.json && node dist/server/tools/people-test.js knife",
@@ -32,6 +33,9 @@
     "hono": "^5.0.5",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
+  },
+  "optionalDependencies": {
+    "@huggingface/transformers": "4.3.2"
   },
   "devDependencies": {
     "@fontsource-variable/instrument-sans": "^5.3.1",
