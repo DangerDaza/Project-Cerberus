@@ -1267,11 +1267,11 @@ The Fight panel can also bring opponents in straight from the rule book.
 Under "Opponents from the rule book" you look a stat block up by name, say
 how many, and press: each becomes a person of the world with the stat block's
 sheet, comes into the scene, and joins the fight against you if one is on.
-The panel then says how hard the fight is by the book's own sums (the XP of
-everyone against you, held against the book's budget for the levels of
-everyone with you), with the book's warnings when there are many opponents or
-one far above your level. That line is for you to read. None of it is sent to
-the narrator, and it changes nothing by itself.
+Folded away in the same panel, "How hard this fight is by the rule book" does
+the book's own sums (the XP of everyone against you, held against the book's
+budget for the levels of everyone with you), with the book's warnings when there are many opponents or
+one far above your level. That is for you to read, if you want to know.
+None of it is sent to the narrator, and it changes nothing by itself.
 
 **Its test.** `npm run book-test` plays a scripted story of 24 turns in a
 world played by the rule book. Eleven of the things the player does are

@@ -3393,8 +3393,16 @@ select.tension-mark-fixed {
 .opponents > .field,
 .opponents > .chip-row,
 .opponents > .opponents-list,
-.opponents > .encounter {
+.fight-join > .encounter {
   margin-top: 10px;
+}
+@media (pointer: coarse) {
+  .fight-join > summary {
+    padding-block: 9px;
+  }
+  .opponents-row input {
+    min-height: 44px;
+  }
 }
 .opponents-list {
   display: grid;
