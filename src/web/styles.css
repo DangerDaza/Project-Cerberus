@@ -1075,9 +1075,26 @@ details[open] > summary {
   flex-direction: column;
 }
 
+/* The rows are stacked plainly. As a column of flex items inside the page's
+   own columns, every row was measured again for each letter typed. Each row
+   still keeps its own margins inside itself, as a flex item does, so nothing
+   sits a hair higher or lower than it did. */
 .transcript-inner {
+  display: block;
+}
+
+:where(.transcript-inner) > :where(*) {
+  display: flow-root;
+}
+
+/* A long story is drawn from its newest part: this row says how much is above. */
+.earlier {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--words);
+  font-size: var(--small);
+  color: var(--k3);
 }
 
 /* The story is rows, as the Doom scroll is: narration, or one person speaking

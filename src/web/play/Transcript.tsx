@@ -11,12 +11,13 @@ import { formatStoryTime } from "../../shared/time.ts";
 import type { LiveInfo, Person, PlayState, SceneInput, StoryMessage } from "../../shared/types.ts";
 import { useSettingsHref } from "../App.tsx";
 import { FailureView } from "../forms.tsx";
-import { cx } from "../lib.ts";
+import { count, cx } from "../lib.ts";
 import { Face } from "../pictures.tsx";
 import { CheckLine, useRulebook } from "../rulebook/Check.tsx";
 import { BookLine } from "../rulebook/Full.tsx";
 import { Button, Spinner, WordButton } from "../ui.tsx";
 import { useReadingAloud } from "../voice/Listen.tsx";
+import { firstDrawn, heldAfterMore, heldAtOpen } from "./earlier.ts";
 import { StoryText } from "./StoryText.tsx";
 
 /** These must keep the same identity between draws, or every message is redrawn for every word that arrives. */
@@ -95,9 +96,51 @@ export function Transcript({
     return next;
   }, [state.marks]);
 
+  // A long story is drawn from its newest part. The rest waits behind "Show earlier".
+  const total = state.messages.length;
+  const [held, setHeld] = useState(() => heldAtOpen(total));
+  const from = firstDrawn(total, held);
+  if (from !== held) setHeld(from);
+  const drawn = useMemo(() => (from > 0 ? state.messages.slice(from) : state.messages), [state.messages, from]);
+  const repliesBefore = useMemo(() => {
+    let replies = 0;
+    for (let i = 0; i < from; i++) if (state.messages[i]!.role === "narrator") replies++;
+    return replies;
+  }, [state.messages, from]);
+
+  // Rows added above must not move the row being read: it keeps its distance from the foot of the page.
+  const inner = useRef<HTMLDivElement>(null);
+  const fromFoot = useRef<number | null>(null);
+  const showFrom = (next: number): void => {
+    const page = inner.current?.closest(".story");
+    fromFoot.current = page ? page.scrollHeight - page.scrollTop : null;
+    setHeld(next);
+  };
+  useLayoutEffect(() => {
+    const page = inner.current?.closest(".story");
+    if (page && fromFoot.current !== null) page.scrollTop = page.scrollHeight - fromFoot.current;
+    fromFoot.current = null;
+  }, [from]);
+
   return (
-    <div className="transcript-inner" data-speaking={readingAloud ? "" : undefined}>
-      {state.messages.map((m) => {
+    <div className="transcript-inner" ref={inner} data-speaking={readingAloud ? "" : undefined}>
+      {from > 0 && (
+        <div className="beat earlier" data-earlier={from}>
+          <span>
+            {repliesBefore > 0
+              ? `${count(repliesBefore)} earlier ${repliesBefore === 1 ? "reply is" : "replies are"} not shown`
+              : "The start of this story is not shown"}
+            , which keeps a long story quick.
+          </span>
+          <Button small onClick={() => showFrom(heldAfterMore(from))}>
+            Show earlier
+          </Button>
+          <Button small onClick={() => showFrom(0)}>
+            Show all
+          </Button>
+        </div>
+      )}
+      {drawn.map((m) => {
         const age = ages.get(m.id) ?? 9;
         if (m.role === "event") return <EventMessage key={m.id} message={m} seq={sceneSeq.get(m.sceneId) ?? 1} age={age} />;
         if (m.role === "player") {
