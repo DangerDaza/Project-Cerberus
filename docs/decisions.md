@@ -1318,6 +1318,148 @@ with capital Greek letters that end a word, or Korean written in separate
 parts, is not searched at all; and a mark exists only once the reply has
 been read, so it arrives a moment after the reply does.
 
+**C93. The look is "Only the words", and these are its rules.** 2026-12-25.
+The owner was shown three drawn designs and picked the one called "Only the
+words". Every screen is rebuilt in it. Its rules are written here so that a
+screen added later can be made to match. The ground is true black. Text is one
+of six greys, from near white for the newest words down to a floor grey,
+`#767676`, which is 4.6 to 1 against black; nothing that can be read or used
+is dimmer than that, and only a word that cannot be used right now is. There
+are no boxes, cards, shadows, fills, icons, portraits, pills, labels in
+capitals or facts joined by dots. The only line is a hairline. A bright
+underlined word does something. A grey word is there if you want it. The one
+thing a page is mainly for is heavier. Danger and errors are not red, because
+colour means one thing only (C91): an error is a notice with a bright rule
+down its left side. A dialog is a whole black sheet, not a box over the page.
+A field is an underline that turns bright and thick while you are in it. A
+tick box is a small square that fills. Nothing moves except the caret and a
+head's colour arriving, and neither moves for someone whose device asks for
+less motion. Under a finger every word is a target at least 44 pixels high.
+Red, at 6.3 to 1, and blue, at 11.2 to 1, are kept for the heads; their paler
+forms are 5.7 and 8.4 to 1.
+
+**C94. The story is one column, and you write on its last line.** 2026-12-25.
+The story is a single column, at most 620 pixels wide, that fills from the
+bottom. A person's speech begins with their name in heavier letters, run in
+with the words, and your own lines are in italics behind a hanging mark.
+There are no bubbles and no colour per person: the owner decided that
+characters lose their colours (C91), so a name is what tells them apart.
+Text dims by how many replies ago it was written, to keep the eye on the
+newest words. Dim text is not there to be hard to read, so scrolling up
+brings all of it back to a reading brightness. A scene's start is a
+sentence in the column, not a banner. There is no message box. The line you
+write on has no border; while it is empty a drawn block caret stands on it,
+blinking only while the line has the keyboard, steady and dim when it does
+not, and gone while the narrator is writing. Under it is one quiet row of
+words for what can be done next. The words for one message, such as Edit and
+Facts, sit in the right margin and show when the message is pointed at or
+has the keyboard; on a narrow screen they sit under the message that has it.
+
+**C95. Everything else is behind one key, and each page has an address.**
+2026-12-25. While playing, nothing is on the screen but the story. Tab, from
+the line or from nowhere, opens the story's other pages at the one last used
+(the first time: who is here). Esc comes back, unless a dialog is open or
+the caret is in a field, where Esc already means something. A letter typed
+while nothing is chosen goes to the line. The cost is that Tab from the line
+no longer steps to the next control, which is what Tab does everywhere else.
+Three things pay for it: the words under the line come before it in the
+page's order, so Shift+Tab reaches them; the hint at the bottom left is a
+link that does what Tab does, so nothing can be reached by that key alone;
+and inside the other pages Tab steps as usual. Below 1,020 pixels the hint
+goes and one word, "Everything else", stays at the top right. The other
+pages each have their own address under the story's, so the browser's back
+button works and a page can be reloaded or kept open. The story stays
+loaded behind them, and is fetched afresh whenever the page changes, since
+the other pages change what the story shows: who is here, what is owed.
+
+**C96. One frame for every list of pages.** 2026-12-25.
+The list of worlds and settings, a world's pages and a story's other pages
+are all drawn by one frame: an index of words on the left, the page beside
+it. At 760 pixels and below the index is a page of its own, and a top row
+leads back to it and, in a story, back to the story. A world's parts
+(stories, people, places, what has happened, plots, what people are saying,
+Knives and chance, about, memory) used to be tabs with no address. Each is
+now a page with its own address, and the word for the page you are on is
+marked as the current page for a screen reader, not only by its brightness.
+
+**C97. Words, not icons.** 2026-12-25.
+Every button that was an icon is a word, and the round letter portraits are
+gone. A count that sat on an icon moved into words: how many quests are open
+and how many big changes wait are notes beside their words in the story's
+index, and a waiting change is also one sentence under the story, since Tab
+may never be pressed. The names of some pages changed to say what is on
+them: "Owed and promised" for quests, "The world" for the changes that
+wait, "Who is here" for the cast.
+
+**C98. A head's colour shows even while the heads are hidden.** 2026-12-25.
+"Hide what the heads are doing" still hides the scores, the pieces and the
+notes on the heads' page. The colour in the story does not obey it. That is
+a gap left open on purpose, not a choice: whether a player sees the heads at
+all in the finished app is the owner's question and has not been answered.
+If the answer is no, colour has to become a setting. A sealed thing never
+causes colour either way (C91).
+
+**C99. The typeface comes with the app.** 2026-12-25.
+The letters are Instrument Sans, in its variable form, taken from the npm
+package `@fontsource-variable/instrument-sans` 5.3.1 and built into the app
+with everything else. Nothing is fetched from a font service while playing,
+so the app looks the same with no internet and no outside service learns
+that a story is open. The typeface is under the SIL Open Font License 1.1,
+which lets it be bundled with software as long as its copyright notice and
+the licence go with it; both are in the package's `LICENSE` file. The
+repository holds no copy of the font, only the name of the package. If the
+app is ever handed out already built, that file has to go into the bundle.
+Where the typeface is missing the screens fall back to the system's own.
+
+**C100. The order of the words at the foot of a dialog is decided once.**
+2026-12-25. About 28 dialogs each listed their own buttons, in whatever
+order they were written. One function in `src/web/ui.tsx` now orders every
+foot the same way: the thing the dialog is for, then the way out, then
+anything else. It knows the way out as the button whose action is the
+dialog's own closing. Known edge: a dialog whose "Cancel" does something
+more than close is sorted with "anything else".
+
+**C101. A story's Memory page loads again when the notes land.** 2026-12-25.
+The note-taker finishes after the reply does. The story's Memory page, which
+now also holds what was remembered from the last reply, used to load once
+and could show the list from before the notes arrived. It is now told which
+notes the play state holds and loads again when that changes.
+
+**C102. Which browser tests changed, and why.** 2026-12-25.
+The tests find things the way a player does, by the words on them, so
+moving or renaming a control changes a test. No check of what the app does
+was dropped. What changed, by file: `helpers.ts` gained the ways to get
+about (open one of the other pages, come back to the story, say something
+or undo from another page). `01-play`: the cast and the reply's facts are
+checked on their own pages; the test of side panels turning into drawers on
+a narrow screen became a test that one word opens everything else a page at
+a time; a new test covers Tab, Esc and typing at nothing. `02-memory`: the
+last reply's notes are looked for on the story's Memory page, and the link
+to "all memory" went, because it is the same page. `03-conditions`,
+`04-phases`, `05-covers`: the cast work happens on "Who is here". `06-heard`
+and `07-quests`: tabs became links, the heading "Quests" became "Owed and
+promised", and the count is read from the index word. `08-heads`: the
+heads' page is opened by its word; new checks that Evil's and Chaos's words
+are set apart in the story and that nothing is before a head acts; a new
+test that the colour is full on the newest reply, paler after, and still
+there after a reload. `09-world`: tabs became links with addresses; the
+count of waiting changes is read from the sentence under the story and the
+index word. `10-remote` did not change. There were 54 browser tests before
+the rebuild and there are 56 now.
+
+**C103. What has and has not been checked.** 2026-12-25.
+586 unit tests and 56 browser tests pass on the rebuilt screens, and the
+types check. Every screen was looked at in pictures taken by a script, at
+1,440 by 900 and at 390 by 844, with the stand-in narrating, and what looked
+wrong was fixed and looked at again. Not done: the owner has not seen the
+built screens, and step 7 passes only when the owner signs them off; no real
+phone has shown them; no screen reader has read them; and with a real AI it
+is not yet known how often a head's words can be found again to colour
+(C92). Known leftovers: while a reply is being edited with the private note
+open, the note's line can sit below the edge of the window until scrolled
+to; and an empty "Owed and promised" page says that nothing is owed in two
+ways.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from

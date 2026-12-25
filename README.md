@@ -20,7 +20,7 @@ Version 1 is built in steps. Each one is finished and tested before the next.
 | 4 | Evil and Chaos: two heads that change what happens, from material you wrote | Built, with a scripted stand-in only. Not yet played with a real AI |
 | 5 | A world that moves: news that travels in rings, plots, approval of big changes, and a second story the app plays | Built, with a scripted stand-in only. Not yet played with a real AI |
 | 6 | Playing from a phone or another computer: a tunnel, a login that locks out guessers, keys that stay on the PC | Built, with a script standing in for the tunnel program. Not yet tried with the real tunnel or a real phone |
-| 7 | A new look for every screen | Begun. Designs are being chosen between. One part every design needs is built: the story text knows which of its words Evil or Chaos caused. No screen has changed yet |
+| 7 | A new look for every screen, on a PC and on a phone | Every screen is rebuilt in the look the owner picked, "Only the words", and every test passes on it. The owner has not yet looked at the rebuilt screens and signed them off |
 
 ## Start it
 
@@ -62,13 +62,33 @@ Two things to know about Claude with an API key:
   the story is not left with a hole. The reply is marked with the model that
   wrote it. You can turn this off on the connection.
 
+## The screens
+
+A story is one column of words on black. Each person's speech starts with
+their name; your own lines are in italics. There is no message box: you
+write on the last line of the story. Older text is dimmer, and brightens
+when you scroll up to read it.
+
+Everything else is one key away. **Tab** opens the other pages of a story,
+at the one you last used: who is here, the last reply, memory, owed and
+promised, what you have heard, the two heads, the world, settings. **Esc**
+comes back. Typing while nothing is chosen goes to the line. On a phone, or
+in a narrow window, one word at the top right does what Tab does.
+
+The app is black, white and grey. Colour means one thing: a head changed the
+story. Words Evil caused are red and words Chaos caused are blue, at full
+strength while that reply is the newest and paler after.
+
+A word that is underlined does something. A grey word is there if you want
+it. Nothing is an icon.
+
 ## Memory
 
 After every reply, a note-taker writes down what the reply established: one
 sentence per fact, who it is about, who knows it, when it became true in the
 story, and the words it came from. A note whose words are not really in the
-message is thrown out. The notes for the reply you are looking at are in the
-side panel, under "Remembered".
+message is thrown out. The notes from the newest reply are on the story's
+Memory page, under "Remembered from the last reply".
 
 Before each reply, the notes that bear on the moment are handed to the
 narrator: the ones about the people present, the place, and what was just said.
@@ -119,8 +139,8 @@ This part is being built, and has only been played with a scripted stand-in.
   gains someone to blame or changes a detail on the way. The page shows every
   form it has taken and who has which. The narrator is told only what one
   person has heard, never whether it is so.
-- **What you have heard.** The quote mark at the top of the play screen lists
-  everything someone told your character, under their name. You can read each
+- **What you have heard.** A page of that name, among a story's other pages,
+  lists everything someone told your character, under their name. You can read each
   person once, as they say it: the app rolls a die you never see and tells you
   whether they seem to believe it or are keeping something back. It reads the
   person, not the thing said.
@@ -138,12 +158,12 @@ hides. They play in `data/people-test`, so Cerberus can stay open.
 This part has only been played with a scripted stand-in.
 
 A debt, a promise or a goal that comes up in the story becomes a quest. The
-flag at the top of the play screen shows how many are open and leads to a
-page that lists what is owed, promised and aimed for.
+page "Owed and promised", among a story's other pages, lists what is owed,
+promised and aimed for, and its word in the list says how many are open.
 
 The story never closes one. When a reply shows a debt paid, a promise kept
 or broken, or a goal reached or given up, a question appears above the
-message box with the line that shows it. Nothing is closed until you say
+line you write on, with the line of the story that shows it. Nothing is closed until you say
 yes, and Undo takes the question and your answer back with the reply. Any
 other fact that changes, such as a van being moved, is closed quietly, as
 before.
@@ -161,7 +181,7 @@ word of the story. Now and then one of them hands the narrator a single thing
 to bring into the next reply, and most of the time they do nothing.
 
 They may not make anything up. They work only from what you give them, on
-the "Knives and chance" tab of a world's page:
+a world's "Knives and chance" page:
 
 - **Knives.** One true thing about a person that could turn on them: a debt,
   an enemy, a wrong they did. Evil works from these.
@@ -181,15 +201,18 @@ When each one acts:
   stays out for the rest of that scene and the next.
 - After either one has looked, both leave the next few replies alone.
 
-The heads panel beside the story shows all of it: the scores, Evil's points,
+The page "The two heads", among a story's other pages, shows all of it: the
+scores, Evil's points,
 the roll, the pieces a head was handed, what it made of each, which ideas
 were thrown out and why, the dice that chose, the note the narrator got and
-the line of the story that showed it. Three buttons judge each one. **Good**
+the line of the story that showed it. Three words judge each one. **Good**
 is a record. **Stale** puts that piece away for every story in the world.
-**Too much** doubles the quiet after it. Under the panel you can change the
-four numbers the heads run on, put both to sleep, or hide the panel to play
-without knowing what is coming. Settings has a card for each head: which AI
-thinks for it, and how hard.
+**Too much** doubles the quiet after it. On the same page you can change the
+four numbers the heads run on, put both to sleep, or hide what they are doing
+to play without knowing what is coming. In the story itself the words a head
+caused are in its colour, and for now they are coloured even while the rest
+is hidden. Settings has a part for each head: which AI thinks for it, and how
+hard.
 
 **The two tests.** `npm run heads-test` asks a head for an idea about the
 same calm scene 20 times with material and 20 times with a blank page, has
@@ -205,8 +228,8 @@ stay open.
 
 This part has only been played with a scripted stand-in.
 
-A world keeps one dated list of what has happened in it, on the "What has
-happened" tab of its page. A line gets there in three ways: a story showed
+A world keeps one dated list of what has happened in it, on its "What has
+happened" page. A line gets there in three ways: a story showed
 it, a plot's step came due, or you wrote it. For each story the app then
 asks one question: would this reach your character?
 
@@ -220,17 +243,18 @@ asks one question: would this reach your character?
   know, or it is none of the above: it does not arrive. A secret can still
   reach you through someone who was there.
 
-Give each place the part of the world it is in, on the Places tab. Go to a
+Give each place the part of the world it is in, on the Places page. Go to a
 far place and what happened there is in front of you. The app does not make
 up a past for a place when you arrive.
 
-**Plots.** On the Plots tab you write what is moving whether or not anyone
+**Plots.** On the Plots page you write what is moving whether or not anyone
 is in the room: who is behind it, what they want, and its steps, each a
 number of days after the one before. A step happens when your story's clock
 passes its day.
 
 **Big changes.** A death, a war, a destroyed place: anything marked big
-waits. When a scene ends, the moon icon on the play screen shows a count.
+waits. When a scene ends, a line under the story says how many are waiting,
+and so does the word "The world" among the story's other pages.
 Each one says where and when, who, what caused it, which stories it touches
 and how your character would hear, and has four answers: let it happen,
 change it, not now, never.
@@ -361,3 +385,9 @@ Settings you can pass when starting, as environment variables:
 | `CERBERUS_DATA` | Where it saves | `data`, next to this file |
 | `CERBERUS_NO_OPEN` | Set to anything to leave the browser alone | not set |
 | `CERBERUS_HEADS` | Set to `off` to start a fresh install with the two heads asleep. The tests use it | not set |
+
+The typeface is [Instrument Sans](https://github.com/Instrument/instrument-sans),
+under the SIL Open Font License 1.1. It is fetched with the other packages
+and built into the app, so nothing is fetched from a font service while you
+play. Its licence is in `node_modules/@fontsource-variable/instrument-sans/LICENSE`
+once the packages are fetched.
