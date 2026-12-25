@@ -153,7 +153,7 @@ test("on a phone, a spellcaster's steps fit the screen and their spells reach th
   await expect(maker.locator("[data-maker-species-skill] option")).toHaveText(["Not chosen yet", "Insight", "Perception", "Survival"]);
   await expect(maker.locator("[data-maker-open]")).toContainText("Spells: 3 more spells of level 1 to 2.");
 
-  // Nothing runs off the side of the screen, and what is pressed is tall enough for a finger.
+  // Nothing runs off the side of the screen.
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(wide).toBeLessThanOrEqual(0);
   for (const part of [maker.locator('[data-maker-step="scores"]'), maker.locator('[data-maker-step="spells"]'), maker.locator('[data-maker-step="result"]'), maker.locator("[data-maker-take]")]) {
@@ -210,4 +210,40 @@ test("in a world played Light the steps ask for no equipment and no spells, and 
   expect([...saved.tools].sort()).toEqual(["calligraphers-supplies", "drum", "flute", "lute"]);
   expect(saved.features).toEqual(["jack-of-all-trades"]);
   expect(saved.attacks ?? []).toEqual([]);
+});
+
+test.describe("on a small touch screen", () => {
+  test.use({ viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true });
+
+  test("every box to tick, fold to open and button in the steps is tall enough for a finger, and nothing runs off the side", async ({ page, request }) => {
+    const { worldId } = await openStory(page, request);
+    await json(await request.put(`/api/worlds/${worldId}/rulebook`, { data: { mode: "full" } }));
+    // A Cleric of level 3 has boxes to tick, equipment to pick one of, and spells folded by level.
+    const { maker } = await openSteps(page, worldId, { cls: "Cleric", level: "3", background: "Acolyte", species: "Human" });
+    await expect(maker.locator("[data-maker-skill]").first()).toBeVisible();
+    await expect(maker.locator("[data-maker-equipment]").first()).toBeVisible();
+    await expect(maker.locator("[data-maker-spell-level] > summary").first()).toBeVisible();
+
+    const found = await maker.evaluate((el) => {
+      const side = document.documentElement.clientWidth;
+      const short: string[] = [];
+      const over: string[] = [];
+      let pressed = 0;
+      for (const part of Array.from(el.querySelectorAll<HTMLElement>("label, summary, button"))) {
+        const box = part.getBoundingClientRect();
+        if (box.width === 0 && box.height === 0) continue;
+        // A label takes the finger only where it holds a box to tick or a choice of one.
+        if (part.tagName === "LABEL" && !part.querySelector('input[type="checkbox"], input[type="radio"]')) continue;
+        pressed += 1;
+        const words = (part.textContent ?? "").trim().slice(0, 40);
+        if (box.height < 44) short.push(`${words}: ${Math.round(box.height)}`);
+        if (box.left < -0.5 || box.right > side + 0.5) over.push(words);
+      }
+      return { pressed, short, over, wide: document.documentElement.scrollWidth - side };
+    });
+    expect(found.pressed).toBeGreaterThan(20);
+    expect(found.short).toEqual([]);
+    expect(found.over).toEqual([]);
+    expect(found.wide).toBeLessThanOrEqual(0);
+  });
 });
