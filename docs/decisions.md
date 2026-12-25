@@ -3559,6 +3559,128 @@ whether their plots, Knives and secrets make a better story than an empty
 world is not known. The guide was written from the code and the README and
 read on the screen; nobody else has read it. The owner has seen none of this.
 
+## The look-over
+
+**O1. What it was, and what it left alone.** 2026-12-25.
+In one night eight pieces of work each added screens without seeing the
+others': the tracker, lorebooks, fights and sheets, presets and prompts, the
+AI's own switches, voices, deleting, character cards, drawn messages, themes
+and the first launch. The look-over read all of it as one app. A test copy
+was filled so that every part had something to show (a story with replies, a
+message, a letter and a sign, the rule book on with sheets, three lorebooks,
+a voice service, deleted things waiting, a world with its secrets kept), and
+every screen was pictured at 1180 by 860 and at 390 by 844, in Black first and
+then in Candle, Teletype, Bone and Carbon: 37 screens, and in Black 19 more
+forms and panels that open on a press. It changed order, grouping, wording and style. It
+changed nothing about how a feature works: no address that worked before
+stopped working, nothing is saved differently, and no AI is told anything
+different.
+
+**O2. Settings in five groups, with a list at its top.** 2026-12-25.
+Settings had grown to sixteen parts, each added where its work happened to
+end, more than nine screens long on a PC and thirteen on a phone. They now stand
+in the order a player meets them: to begin with (connections, the look);
+how the story is written (the narrator, presets, the AI's own switches, the
+prompts); what the app keeps (the note-taker, the tracker, search by meaning);
+more in a story (the two heads, the pretend player, ideas, voices); this PC
+(other devices, running in the background, spent so far). Each group has a
+heading, and a list at the top of the page names every part and leads to it.
+The order is one small file, `src/web/screens/settingsOrder.ts`, and a unit
+test fails if the page and the list differ. Where one part speaks of another
+as "above" or "further down", the new order keeps that true.
+
+**O3. Every part of Settings stays open.** 2026-12-25. My choice.
+The page could have been made short by folding each part shut until it is
+pressed. It was not: a player looking for a setting would have to open parts
+to find it, every part's state (on, off, which AI) would be hidden at a
+glance, and the story's own Settings page is the same page. The list at the
+top is the remedy for length, with "To the top" at each group's heading. Not
+built: a list that stays in sight while the page scrolls.
+
+**O4. Each part of Settings has an address.** 2026-12-25.
+`#/settings/voices`, and inside a story the story's Settings address with
+`/voices` after it. To the rest of the app it is the same page whichever part
+is named, so no red crosses the screen between two parts. Opened at a part,
+the page looks again a few times while the parts above it fill in, and stops
+the moment the player scrolls. The five links that send a player to Settings
+for one thing (no AI connected, a reply that failed for want of one, the
+note-taker switched off, a world's preset, search by meaning on the Lorebooks
+page) now lead to that part. A part that does not exist opens the page at its
+top.
+
+**O5. The words under the line, in three groups.** 2026-12-25.
+There were twelve in one run, in the order they had been added: Send, Another
+version, Edit, Continue, Undo, Check, Attack, Hit Points, Fight, Private note
+to narrator, Dice, Ideas. They are the same words, in three groups: the story
+as it stands (Send and what can be done to the last reply), which keeps the
+first row to itself; what you add to your own line (the private note, ideas);
+and what is rolled (Dice, with the rule book's own rolls beside it, where
+they had been apart). The gap between two groups is twice the gap between two
+words. Nothing was renamed and nothing was removed.
+
+**O6. "Big changes", not "The world".** 2026-12-25. My choice.
+C97 named the story's page of waiting changes "The world". The tracker then
+added "The world now" beside it, and the two could not be told apart in the
+list. The page of changes is now "Big changes", which is what the tracker's
+page, the line under the story and this file already called what is on it.
+Its address is unchanged.
+
+**O7. Lists of pages come in groups.** 2026-12-25. My choice.
+A story's other pages: where the story stands (who is here, the world now,
+big changes); what has been kept (memory, owed and promised, what you have
+heard); what works behind it (the two heads, the last reply); then settings,
+the guide and the way out. A world's pages: what it is made of (stories,
+people, places, lorebooks); what is moving (what has happened, plots, what
+people are saying, memory); how it is run (Knives and chance, the rule book,
+about this world); then the backup, all worlds, the guide and settings. That
+moves Lorebooks up beside People and Places, and Memory beside What has
+happened. The list beside a page stays put while the page scrolls, so in a
+window too short for all of it the last words could not be reached: there it
+now draws closer together, and scrolls by itself if that is not enough.
+
+**O8. Smaller mends.** 2026-12-25.
+On the list of worlds a description is cut at three lines; the world's own
+page has all of it (the two new worlds' descriptions ran to eight lines each).
+A plot's line reads "Behind it: ... What they want: ...", as the same plot
+does on the page of what has happened. The mark beside your own name is "you"
+everywhere (one page had "You"). On a row of a list the words that act on it
+keep to the right whatever the length of the row's own words (in the AI's own
+switches and the presets they had dropped under a long description and stayed
+right of a short one). On a phone the Lorebooks page's top is set as every
+other page's is. Text shown as typed has one face and size, named in the
+theme's list (`--type-code`, `--size-code`), where a prompt being edited had
+its own. The line that marks whose turn it is in a fight, and one underline
+on the Lorebooks page, take their thickness from the theme.
+
+**O9. Two warnings, in plain letters.** 2026-12-25. My choice.
+The warnings before restoring every prompt and every AI switch said the
+changes "will be annihilated", in an ornamental alphabet. Those are
+mathematical symbols, not letters: a phone with no font for them shows empty
+boxes, and a screen reader spells them out or skips them. Both now say the
+changes go "for good", the words every other warning uses. A unit test keeps
+such symbols out of the screens. The blunt heading the owner asked for on the
+prompts page is untouched.
+
+**O10. Looked at and left as it is.** 2026-12-25.
+The Lorebooks page on a PC has a frame of its own, with the list of pages
+behind one word (L10): it needs the width. The headings over deleted things
+are quieter than other headings, on purpose. Messages, letters and signs
+drawn in a story keep their own typefaces in every theme (W1): they are
+meant to look like the thing. Forms open at two widths, the wider for the
+preset and theme editors. A rumour is listed by what it is about, written as
+its form asks ("what happened to the hives on the green"), so it starts in
+lower case. Ideas and one of the rule book's panels can be open at once. No colour was found written outside
+the theme, and no screen is wider than a phone in any of the five themes.
+
+**O11. What has and has not been shown.** 2026-12-25.
+Shown: every test passes, with seven new browser tests (the order of
+Settings and its list, its addresses, the same inside a story, the grouped
+words, the grouped lists of pages) and six new unit tests. Every screen was
+pictured before and after in a test browser. Not shown: no real phone, no
+Windows PC, no screen reader, and nobody but the builder has looked. The
+order of Settings, the groups and the name "Big changes" are picks, easy to
+change: the order is one file.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from
@@ -3598,6 +3720,12 @@ read on the screen; nobody else has read it. The owner has seen none of this.
   Knives stay open with a second wording for the few that would give a secret
   away (F7), and the guide's chapters and where "Guide" sits (F8) are picks
   made while building. The owner has seen none of it.
+- A look-over of every screen was asked for while the owner was away. The
+  order of Settings and its five groups (O2), that every part stays open
+  rather than folded (O3), the three groups of words under the line (O5), the
+  name "Big changes" for the story page that was "The world" (O6), the groups
+  of a story's and a world's pages (O7), and two warnings reworded in plain
+  letters (O9) are picks made while looking. The owner has seen none of it.
 
 ## Not built yet, on purpose
 

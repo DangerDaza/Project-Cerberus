@@ -294,7 +294,7 @@
 .lore .lore-fold > summary {
   padding: 4px 0;
   text-decoration: underline;
-  text-decoration-thickness: 1px;
+  text-decoration-thickness: var(--underline);
   text-underline-offset: 4px;
   text-decoration-color: var(--edge);
 }
@@ -452,6 +452,16 @@
     display: flex;
     align-items: center;
     min-height: 44px;
+  }
+
+  /* With no panels to make room for, the top of the page is set as every other page's is. */
+  .lore .lore-top {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .lore .lore-top p {
+    font-size: var(--size);
   }
 
   /* Deep in a book the page's own heading has been read already. */
