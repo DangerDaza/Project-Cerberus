@@ -3528,7 +3528,49 @@ and never overrules what was set after it. Picks made while building:
   (not fixed), before anything is read: the hour the story spent earlier is
   not then added on top of a clock that was already put right.
 Not built: reading the scenes that are over, and reading late by itself
-without being asked.
+without being asked. Beside the chat import: a chat that was brought in has
+no notes, so it has nothing for the tracker either; reading its old lines
+into memory takes their notes without asking the tracker, and after that the
+open scene can be read late like any other.
+
+**T25. The hour is not the weather, in code as well as in the rules.**
+2026-12-25. My choice. In two of its four real rounds the small model took
+daylight leaving a window for the weather ("Night, window black"), with a
+quote that really is in the reply, so the quote check has nothing to catch.
+The rules had said since T18 that light and dark are the hour. They now also
+say what weather is (what the air is doing: rain, snow, wind, fog, cloud, a
+clear sky, heat, cold, a storm), because a rule that only says what something
+is not leaves a small model to guess what it is. And the app throws out a
+weather of two shapes, with the reason "That is the hour, not the weather.":
+one that is nothing but words for the time of day and its light ("Dark now"),
+and one that opens with a part of the day and names nothing the air is doing
+("Evening, lamps lit"). A weather that names any weather is left alone
+whatever else it says ("Night fog", "Cold morning, clear"), and a weather in
+words the app does not know is doubted only when a part of the day comes
+first. What that costs: a made-up world's own weather written as "Night,
+sporefall" would be thrown out, shown with its reason and quote under what
+the last reply changed, and can be set by hand. The other way round, a
+"weather" such as "Window black" that opens with no part of the day is not
+caught. English only, like the rest of the reader. Not yet played with a real
+AI when this was written.
+
+Its real round, 2026-12-25 14:00 UTC, on the owner's PC with the mend in
+place. First test, default model, once: passed, every count full, nothing
+thrown out, a reading 1.5 s, $0.29. First test, claude-haiku-5-5, three
+times: passed all three, each with the weather turning 5 of 5, no weather
+changed that the story's did not, every scene's end 15 of 15 and comings and
+goings 16 of 16; the one count below full marks was a changed look, 4 of 5
+in one run, at its bar. Second test, once: passed, 24 of 24 read, 89 changes
+written down, none that more than half the judges found the passage did not
+show, no plain change missed, the clock never backwards, one report thrown
+out by the app (someone who was in the scene reported as only heard). Two
+lines split the judges two against two, a place and a leaving, neither about
+weather; they were not read by a person, and counted against the run they
+would still leave it inside its bar of four. What the round does not show:
+the new check in code never fired in the small model's three runs, because
+the slip itself did not happen. Before the mend that model passed one round
+in four, so three in three is better than chance alone would make likely,
+and is still only three.
 
 ## Voices
 

@@ -936,6 +936,16 @@ four with every count full. A passing run is one story, not proof it always
 passes; and both rounds of sharpening were made after seeing this very story,
 so a story it has not seen is the fairer test (the second test, below).
 
+A fifth round followed a mend for that slip (T25): the rules now say what
+weather is, and the app throws out a weather that is only the hour. The
+default model passed again with every count full. The small model was played
+three times and passed all three: the weather was right throughout and every
+scene's end was right, and the one count below full marks in any of them was
+a changed look written down four times of five, inside its bar. The app's new
+check never had to act in those three, because the slip did not happen: the
+sentence in the rules may be what did it, or three rounds may have been lucky,
+and the check is there for the round where the sentence is not enough.
+
 **Its second test.** `npm run tracker-live` is the other half. The first test
 knows what every reply changed because its replies are written beforehand; a
 narrator's own prose is longer and looser than that, and nobody has read it
@@ -973,6 +983,14 @@ it would have turned the clock back. No line ended in the middle of a phrase.
 The reader does not hold the 25 words to the letter: four lines of 59, all of
 them about how the boat had been left, ran to between 26 and 29. Two runs of
 one script are not proof it always passes.
+
+Its third real run, the same day with the weather mend in place (6 minutes,
+$0.80 before the judges), passed as well: all 24 replies read, 89 changes
+written down, none found not shown, no plain change missed, the clock never
+backwards. The app threw out one report, of someone who was in the scene
+being only heard. Two lines split the judges two against two, a place and a
+leaving; nobody has read those two, and counted against the run they would
+still leave it inside its bar.
 
 It has also been timed over a scene of 1,000 replies and over a world of six
 stories (with the stand-in, in the build's own workspace, not on a PC). What
