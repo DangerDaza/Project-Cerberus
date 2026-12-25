@@ -1749,10 +1749,21 @@ runs with each. That run found two things the build machine could not, since
 it cannot reach the place the models come from: a downloaded model would not
 start again in a later sitting (M6, mended), and the tests that play through
 the app take three to five seconds each on a Windows disk, so one ran past
-the usual five-second limit (the limit for that file is now thirty).
+the usual five-second limit (the limit for that file is now thirty). With
+both mended, the same folder was checked again: every test of search by
+meaning passes there, the one with a real model included, and each model
+starts in a fresh run with nothing fetched, in four tenths of a second.
+Inside the app window (W1, on another branch): the two branches were put
+together in a scratch copy on the build machine, on Linux, and the real
+model ran in the hidden story server, found a note by meaning, and showed
+under "Running in the background" as one more part; the first search took
+half a second, waking included, and there was still one window. That copy
+is on no branch; the two changes it needs are small and are named in the
+pull request.
 Not done, and said plainly: the Download button itself has not been pressed
-in the app on a real PC, only its code run from the test tool; nothing has
-run inside the app window; no real-AI story has been played with it on. Not
+in the app on a real PC, only its code run from the test tool; the app
+window with a model in it has not run on Windows; no real-AI story has been
+played with it on. Not
 built: the note-taker's list of what is on record still goes by words; the
 page that shows what the narrator saw does not yet mark which notes came by
 meaning; and both models are English only. The story the app plays by itself
