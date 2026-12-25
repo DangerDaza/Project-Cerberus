@@ -5045,6 +5045,69 @@ Windows PC, no screen reader, and nobody but the builder has looked. The
 order of Settings, the groups and the name "Big changes" are picks, easy to
 change: the order is one file.
 
+## The same person, played in two stories
+
+**C147. What your character was there for is never news to them.** 2026-12-25.
+Found while measuring what the narrator is told. With one person played in
+two stories of a world, the second story handed the narrator what they had
+done themselves in the first as something "as the talk of this part of the
+world" or "as word sent to" them, to be told "as someone who was not there
+would tell it". The app already kept who was there, and did not look. The
+gate (C68) has one more step now, after "early" and before "witnessed": if
+the player's character was among those there, it is not news. It is not lost
+either. Memory brings it, as it brings anything someone present knows. The
+same holds when they only stood by in a story someone else is played in. A
+note corrected by hand to say they did not know is believed over the list of
+who was there: then it is news to them again.
+
+*Later stays later.* The step comes after "early", so a deed of a story set
+later is neither news nor a memory in one set earlier. One way round it was open
+and is closed: a note that gives its time in words ("just after breakfast"),
+or one that is pinned, was recalled whatever the clock said, and the person
+played in both stories is always there to carry it. The dated list knows the
+day of every such thing, so memory now goes by that as well. This holds for
+anyone's deeds, not only the player's.
+
+*From when they came to know it.* A thing found out on the 9th can have begun
+on the 3rd. In a story on the 5th they knew nothing of it yet, so there it
+can still come as news, and is no memory of theirs. The app goes by the day
+on the list, or by the clock of the scene that showed it when that is later.
+Where the note has another day than the list, someone has put it right by
+hand, and the note is believed.
+
+*Told again is not twice.* The note-taker takes down what a character tells
+of their other story, and could mark it as something that has just happened.
+Before, the app only knew better when it had handed over the same thing as
+news for that reply, and now it no longer hands this over. So code compares
+each such note with what is on the world's list from other stories, and that
+someone here was there for or knows of, or that this story was given as news.
+If the note says no more than the list does, it stays a note and nothing new
+goes on the list: no second line on the world's page and no second question.
+When in doubt it is something new ("the mill has been rebuilt since it
+burned"), because a thing told twice is a nuisance, and a death taken for the
+fire it happened in would be lost to every other story. So another name, one
+word in the place of another, something only meant or nearly done, or the same
+thing the other way round all count as new. The comparing is done by code
+alone. Neither the note-taker nor a screen is told of it. One limit: the same
+thing in the same words long after, a second broken arm the next winter, is
+taken for the first one told again. It stays a note in its own story, and the
+other stories do not hear of it.
+
+*Big changes still ask first* (C71). The question says "NAME was there when
+it happened". It is now asked however far away it was: before, a far-off one
+that touched nobody they know was never asked about, though they had been
+there, so it could never be let through and they could never remember it.
+
+*Sealed stories.* What happened in one is not handed over as news
+either when the person was there, which tells less than before and not more.
+A question about a big change of its own never says that they were there,
+because "was there when it happened" on a screen would say who is in that
+story.
+
+Seen and left alone: a thing heard as news in one story is told as news again
+in the next story of the same person. Checked with the scripted stand-in
+only. No real AI has tried it.
+
 ## Every page, from a signed-in phone
 
 **H1. The story's page has no heading, and a check must not wait for one.** 2026-12-25.

@@ -297,6 +297,7 @@ export const GUIDE: GuideGroup[] = [
               "It is about someone your character knows, or someone with them knows: word is sent, and takes days.",
               "It is news for the whole world: about a week.",
               "It is dated later than your story's clock, or only those who were there know: it does not arrive. A secret can still reach you through someone who was there.",
+              "Your character was there, in another story you played as them: it is not news. They know it already, and their memory brings it along.",
             ],
           },
           { p: "So the far side of the world can burn and your story hears nothing, until the day it would. Give each place the part of the world it is in, on the *Places* page: that is how the app knows what is near." },
