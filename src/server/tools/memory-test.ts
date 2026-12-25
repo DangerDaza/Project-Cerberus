@@ -26,6 +26,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
+import type { WorldDb as World } from "../db/worlddb.ts";
 import type { Mark, Reach } from "./replay.ts";
 import type { QuestReport, StoryScript } from "./scripted.ts";
 
@@ -35,6 +36,7 @@ const { Worlds } = await import("../db/worlds.ts");
 const { Play } = await import("../play.ts");
 const { playScript, ScriptStopped } = await import("./scripted.ts");
 const { replay, mark, recordAbout } = await import("./replay.ts");
+const { wordingOf, wordingLines } = await import("./wording.ts");
 const { agreementLines, panelFor, panelLines } = await import("./judges.ts");
 const { borrowSettings } = await import("./toolkit.ts");
 
@@ -153,6 +155,14 @@ function marksReport(
   return { lines, full, right, wrong, ties, openTies };
 }
 
+/** The words of every note the note-taker wrote in a story and that still stands. */
+function notesOf(world: World, storyId: number): string[] {
+  return world.memory
+    .listFacts({ storyId })
+    .filter((f) => f.origin === "notes" && f.live && !f.removed)
+    .map((f) => f.text);
+}
+
 // ---- going back over a finished run --------------------------------------------
 
 if (replaying) {
@@ -189,6 +199,7 @@ if (replaying) {
     `In front of the narrator, as sent then:  ${line("then")}`,
     `In front of the narrator, by this code:  ${line("now")}`,
   ];
+  lines.push("", ...wordingLines(wordingOf(notesOf(world, report.storyId), world.listPeople())));
   const lost = report.asks.filter((a) => a.now !== "memory" && a.now !== "in view");
   if (lost.length > 0) {
     lines.push("", "Not among the notes this code would hand over:");
@@ -309,6 +320,7 @@ lines.push(`In front of the narrator when asked:   ${reached.length} of ${report
 lines.push(`Notes on record:                       ${report.notesOnRecord}`);
 lines.push(`Notes with a quote not in the message: ${report.badQuotes.length}   (must be 0)`);
 lines.push(`Replies whose notes failed:            ${report.noteFailures}`);
+if (played) lines.push(...wordingLines(wordingOf(notesOf(played, report.storyId), played.listPeople())));
 for (const [id, ended] of Object.entries(report.replacedEnded)) {
   lines.push(`Replaced fact marked as ended (${script.facts[id]?.plant ?? id}): ${yes(ended)}`);
 }

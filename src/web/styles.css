@@ -958,6 +958,12 @@ dialog.modal::backdrop {
   border-left: 1px solid var(--hair);
 }
 
+/* What you have heard: under the words as they were said, what the story kept of them. */
+.heard-claim {
+  font-size: var(--small);
+  color: var(--k2);
+}
+
 .fact-actions {
   display: flex;
   flex-wrap: wrap;
@@ -1229,6 +1235,53 @@ details[open] > summary {
   flex-direction: column;
 }
 
+/*
+ * Something written inside the story: a message, a letter, a note, a sign.
+ * Still only the words: a hair of grey down its left side, a few grey words
+ * that say what it is, and its own words in another hand. No box, no fill.
+ */
+.beat-drawn {
+  padding-left: 18px;
+}
+
+.beat-drawn::after {
+  content: "";
+  position: absolute;
+  top: 19px;
+  bottom: 19px;
+  left: 0;
+  border-left: 1px solid var(--edge);
+}
+
+.drawn-label {
+  font-size: var(--small);
+  color: var(--floor);
+  margin-bottom: 4px;
+}
+
+.drawn-words {
+  white-space: pre-line;
+}
+
+.drawn-text .drawn-words {
+  font-family: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+  font-size: 0.92em;
+}
+
+.drawn-letter .drawn-words,
+.drawn-note .drawn-words {
+  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  font-style: italic;
+  font-size: 1.04em;
+}
+
+.drawn-sign .drawn-words {
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font-weight: 600;
+  font-size: 0.9em;
+}
+
 .story-text em {
   font-style: italic;
 }
@@ -1365,6 +1418,9 @@ details[open] > summary {
 .edit-box textarea {
   font-size: inherit;
   line-height: 1.6;
+  /* As tall as its words, by itself. There is nothing to drag and nothing to scroll. */
+  resize: none;
+  overflow: hidden;
 }
 
 /* The line you write on. No box: it is the next row of the story. */
@@ -1563,19 +1619,19 @@ details[open] > summary {
   padding: 6px 12px;
 }
 
-.banner {
-  font-size: var(--small);
-  color: var(--now);
-}
-
+/* What went wrong, or that Cerberus has stopped answering: a strip across the top of
+   the window, in the story's own column, over whatever part of the story is showing. */
 .toasts {
   position: fixed;
-  left: 50%;
-  top: 30px;
-  transform: translateX(-50%);
-  width: min(var(--column), calc(100vw - 48px));
+  left: 0;
+  right: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   background: var(--ground);
-  padding: 10px 0;
+  border-bottom: 1px solid var(--hair);
+  padding: 30px max(24px, calc((100vw - var(--column)) / 2)) 14px;
   font-size: 17px;
   line-height: 1.55;
   z-index: 5;
@@ -2206,6 +2262,56 @@ select.tension-mark-fixed {
 
 .story-title {
   overflow-wrap: anywhere;
+}
+
+/* A story's line: the story itself to press, and beside it the word that renames or deletes it. */
+.story-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px var(--words);
+}
+
+.story-row > .list-row {
+  flex: 1 1 16em;
+  width: auto;
+  min-width: 0;
+}
+
+.story-row > .btn {
+  flex: none;
+}
+
+/* ---- deleting, and putting back -------------------------------------------------------- */
+
+/* What the question says before anything is deleted: a few short paragraphs. */
+.confirm-words {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* What was deleted is listed quietly, under the list it came from. */
+.section.deleted,
+.section.delete-world {
+  margin-top: 34px;
+  gap: 8px;
+}
+
+.deleted h3,
+.delete-world h3 {
+  font-weight: 400;
+  color: var(--k2);
+}
+
+.deleted-name {
+  color: var(--k2);
+  overflow-wrap: anywhere;
+}
+
+.deleted-row > .row {
+  flex: none;
 }
 
 /* ---- settings ------------------------------------------------------------------------- */
@@ -2992,6 +3098,178 @@ ol.rule-list {
   font-weight: 600;
 }
 
+/* ---- the tracker: how things stand ---------------------------------------------- */
+
+/* The one line with the story: when, where, the weather, who is here. It goes to the scene. */
+.now-line {
+  padding-bottom: 10px;
+  font-size: var(--small);
+  color: var(--k3);
+}
+
+.now-line a {
+  text-decoration: none;
+}
+
+.now-line a:hover {
+  color: var(--now);
+}
+
+/* What the tracker keeps: a name for the line, what it says, and a word to fix it. */
+.track-rows {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.track-row {
+  display: grid;
+  grid-template-columns: 5.5em minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0 14px;
+}
+
+.track-label {
+  font-size: var(--small);
+  color: var(--floor);
+}
+
+.track-value {
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  color: var(--k2);
+  overflow-wrap: anywhere;
+}
+
+.track-value.unset {
+  color: var(--floor);
+}
+
+button.track-value:hover {
+  color: var(--now);
+}
+
+.track-fix {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: var(--small);
+}
+
+.track-row .track-input {
+  padding: 0;
+}
+
+.track-changes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: var(--k2);
+}
+
+.track-about {
+  color: var(--now);
+  font-weight: 600;
+}
+
+.track-rejected {
+  font-size: var(--small);
+  color: var(--k3);
+}
+
+.track-rejected summary {
+  cursor: pointer;
+}
+
+.track-rejected .track-changes {
+  padding-top: 8px;
+  color: var(--k3);
+}
+
+.own-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--hair);
+}
+
+/* The world now: places as a list, whoever was last seen there under each. */
+.now-here {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.now-places,
+.now-people,
+.now-plots {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.now-places {
+  gap: 18px;
+}
+
+.now-people,
+.now-plots {
+  gap: 6px;
+}
+
+.now-place {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.now-place-name,
+.now-name {
+  font-weight: 600;
+}
+
+.now-gone {
+  font-weight: 400;
+  color: var(--k3);
+}
+
+.now-doing {
+  color: var(--k2);
+}
+
+.now-lately {
+  color: var(--k3);
+}
+
+@media (max-width: 560px) {
+  .track-row {
+    grid-template-columns: 4.5em minmax(0, 1fr);
+  }
+
+  .track-fix {
+    grid-column: 2;
+  }
+}
+
+@media (pointer: coarse) {
+  .track-value,
+  .now-line a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
 .prompt-edit {
   width: 100%;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -3006,4 +3284,71 @@ ol.rule-list {
 .ai-missing ul {
   margin: 0.5rem 0 0;
   padding-left: 1.2rem;
+}
+
+/* ---- voices: reading a story aloud ----------------------------------------------- */
+
+/* "Listen" sits on the hair of grey over a row, at its right end: the corner
+   of the line it reads from. Like a line's other words it is there when you
+   are on the row, and it says "Stop" for as long as that row is being read.
+   The band of ground behind it is only as tall as the word, so that under a
+   finger, where the word is given more room, it covers none of the story. */
+.listen {
+  position: absolute;
+  top: 0;
+  right: 0;
+  transform: translateY(-50%);
+  padding-left: 12px;
+  background: linear-gradient(var(--ground), var(--ground)) center / 100% 1.5em no-repeat;
+  line-height: 1.2;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.beat:hover > .listen,
+.beat > .listen:focus-visible,
+.msg-selected .listen,
+.listen[data-on] {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.listen[data-on] {
+  color: var(--now);
+}
+
+/* While a reply is read aloud, the row being read is as bright as anything
+   gets, and the rest of the story steps back. No colour: colour is the heads'. */
+.transcript-inner[data-speaking] .msg,
+.transcript-inner[data-speaking] .event-line {
+  color: var(--k4);
+}
+
+.transcript-inner[data-speaking] .beat[data-speaking] {
+  color: var(--now);
+}
+
+.listen-notice {
+  margin-top: 17px;
+}
+
+.voices,
+.voice-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.voice-pick {
+  gap: 8px;
+}
+
+/* A name and the words after it (what kind it is, "Narrator") stand apart,
+   here and on an AI connection's card. */
+.conn-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
 }

@@ -395,7 +395,12 @@ export type InsightRead = "sincere" | "hiding" | "unclear";
 export interface HeardLine {
   /** The note in memory that holds it. */
   factId: number;
+  /** The note as it is kept: who said it, and what. */
   text: string;
+  /** What was said, without the words that say who said it. The whole note when it is not of that shape. */
+  claim: string;
+  /** Whether the quote is this person's own spoken line in the story, and not narration or someone else's words. */
+  spoken: boolean;
   /** Who said it. */
   saidById: number;
   /** Story time it was said, or words. May be empty. */

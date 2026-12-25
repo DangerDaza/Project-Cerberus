@@ -207,6 +207,28 @@ export class Ledger {
     return this.select(where, params, filter.includeDead === true).map((r) => this.read<T>(r));
   }
 
+  /**
+   * Every entry of these kinds that belongs to one story and still counts,
+   * oldest first. It answers the same question as `list`, for a caller that
+   * asks it very often: an entry is looked up against the reply that caused
+   * it one at a time, so the cost goes with this story's entries and not with
+   * every entry in the world.
+   */
+  listOfStory<T>(kinds: readonly string[], storyId: number): Entry<T>[] {
+    if (kinds.length === 0) return [];
+    const rows = this.db.all<EntryRow>(
+      `SELECT e.*, 1 AS live FROM entries e
+       WHERE e.kind IN (${kinds.map(() => "?").join(", ")}) AND e.story_id = ? AND e.removed_at IS NULL
+         ${this.seesSealed ? "" : "AND e.sealed = 0"}
+         AND (e.turn_id IS NULL OR EXISTS (SELECT 1 FROM turns t WHERE t.id = e.turn_id AND t.undone_at IS NULL))
+         AND (e.run_id IS NULL OR EXISTS (SELECT 1 FROM live_runs r WHERE r.id = e.run_id))
+       ORDER BY e.id`,
+      ...kinds,
+      storyId,
+    );
+    return rows.map((r) => this.read<T>(r));
+  }
+
   get<T>(id: number, kind?: string): Entry<T> | undefined {
     const row = this.select(["e.id = ?"], [id], true)[0];
     if (!row || (kind !== undefined && row.kind !== kind)) return undefined;

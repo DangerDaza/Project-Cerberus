@@ -9,6 +9,7 @@ import type {
   CastMember,
   ConnectionInput,
   ConnectionTestResult,
+  DeletedWorld,
   FactInput,
   LiveNow,
   MeaningJob,
@@ -28,10 +29,12 @@ import type {
   PromptView,
   QuestsView,
   SceneInput,
+  TrackerJob,
   WorldDetail,
   WorldInput,
   WorldSummary,
 } from "../shared/types.ts";
+import type { LineInput, LockInput, OwnField, WorldNow } from "../shared/tracker.ts";
 import type {
   Arc,
   Condition,
@@ -89,7 +92,7 @@ export function setAway(value: boolean): void {
   away = value;
 }
 
-async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+export async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
     // A file goes as it is. Everything else goes as JSON.
@@ -160,6 +163,7 @@ export const api = {
   models: (id: number) => call<{ models: string[] }>("GET", `/api/connections/${id}/models`),
   setNarrator: (job: NarratorJob) => call<AppState>("PUT", "/api/narrator", job),
   setNoteTaker: (job: NoteTakerJob) => call<AppState>("PUT", "/api/note-taker", job),
+  setTracker: (job: TrackerJob) => call<AppState>("PUT", "/api/tracker", job),
   prompts: () => call<{ prompts: PromptEdit[] }>("GET", "/api/prompts"),
   setPrompt: (id: string, text: string) => call<{ prompts: PromptEdit[] }>("PUT", `/api/prompts/${encodeURIComponent(id)}`, { text }),
   restorePrompt: (id: string) => call<{ prompts: PromptEdit[] }>("DELETE", `/api/prompts/${encodeURIComponent(id)}`),
@@ -197,6 +201,19 @@ export const api = {
   createPlace: (worldId: string, input: PlaceInput) => call<WorldDetail>("POST", `${worldPath(worldId)}/places`, input),
   updatePlace: (worldId: string, id: number, input: PlaceInput) =>
     call<WorldDetail>("PUT", `${worldPath(worldId)}/places/${id}`, input),
+
+  // Deleting, and putting back. Only deleteWorldForGood destroys anything.
+  renameStory: (worldId: string, storyId: number, title: string) => call<WorldDetail>("PUT", storyPath(worldId, storyId), { title }),
+  deleteStory: (worldId: string, storyId: number) => call<WorldDetail>("DELETE", storyPath(worldId, storyId)),
+  restoreStory: (worldId: string, storyId: number) => call<WorldDetail>("POST", `${storyPath(worldId, storyId)}/restore`, {}),
+  deletePerson: (worldId: string, id: number) => call<WorldDetail>("DELETE", `${worldPath(worldId)}/people/${id}`),
+  restorePerson: (worldId: string, id: number) => call<WorldDetail>("POST", `${worldPath(worldId)}/people/${id}/restore`, {}),
+  deletePlace: (worldId: string, id: number) => call<WorldDetail>("DELETE", `${worldPath(worldId)}/places/${id}`),
+  restorePlace: (worldId: string, id: number) => call<WorldDetail>("POST", `${worldPath(worldId)}/places/${id}/restore`, {}),
+  deleteWorld: (worldId: string) => call<{ worlds: DeletedWorld[] }>("DELETE", worldPath(worldId)),
+  deletedWorlds: () => call<{ worlds: DeletedWorld[] }>("GET", "/api/deleted-worlds"),
+  restoreDeletedWorld: (worldId: string) => call<WorldDetail>("POST", `/api/deleted-worlds/${encodeURIComponent(worldId)}/restore`, {}),
+  deleteWorldForGood: (worldId: string) => call<{ worlds: DeletedWorld[] }>("DELETE", `/api/deleted-worlds/${encodeURIComponent(worldId)}`),
 
   backupUrl: (worldId: string) => `${worldPath(worldId)}/backup`,
   /** Send a backup file as it is. It comes back as a new world. */
@@ -256,6 +273,12 @@ export const api = {
   endScene: (worldId: string, storyId: number, scene: SceneInput, castIds: number[]) =>
     call<PlayState>("POST", `${storyPath(worldId, storyId)}/scene/end`, { ...scene, castIds }),
   retryNotes: (worldId: string, storyId: number) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/notes/retry`, {}),
+  // The tracker: a line written by hand, a fact or a line fixed, the world view, and the fields of a world's own.
+  setTrackLine: (worldId: string, storyId: number, input: LineInput) => call<PlayState>("PUT", `${storyPath(worldId, storyId)}/track/line`, input),
+  setTrackLock: (worldId: string, storyId: number, input: LockInput) => call<PlayState>("PUT", `${storyPath(worldId, storyId)}/track/lock`, input),
+  worldNow: (worldId: string, storyId: number) => call<WorldNow>("GET", `${storyPath(worldId, storyId)}/now`),
+  trackerFields: (worldId: string) => call<OwnField[]>("GET", `${worldPath(worldId)}/tracker-fields`),
+  setTrackerFields: (worldId: string, fields: Partial<OwnField>[]) => call<OwnField[]>("PUT", `${worldPath(worldId)}/tracker-fields`, { fields }),
   dice: (worldId: string, storyId: number, label: string, sides: number, bonus: number) =>
     call<PlayState>("POST", `${storyPath(worldId, storyId)}/dice`, { label, sides, bonus }),
 

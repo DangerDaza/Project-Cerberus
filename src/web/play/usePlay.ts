@@ -74,11 +74,15 @@ export function usePlay(worldId: string, storyId: number): PlayHandle {
       use(n, await api.story(worldId, storyId));
       setLoadError(null);
     } catch (err) {
-      if (stateRef.current) setNotice(messageOf(err));
-      else setLoadError(messageOf(err));
+      const unreachable = err instanceof ApiError && err.status === 0;
+      // With the story already on screen, "lost touch, trying again" says it, and goes
+      // by itself when Cerberus answers. A notice beside it would say the same thing
+      // twice, and would stay after it stopped being true.
+      if (!stateRef.current) setLoadError(messageOf(err));
+      else if (!unreachable) setNotice(messageOf(err));
       // The server could not be reached at all, as when a phone has no signal for
       // a moment. What it missed may be the end of a reply, so it keeps trying.
-      if (err instanceof ApiError && err.status === 0 && !gone.current) {
+      if (unreachable && !gone.current) {
         setConnected(false);
         window.clearTimeout(again.current);
         again.current = window.setTimeout(() => void reload(), ASK_LOST_MS);

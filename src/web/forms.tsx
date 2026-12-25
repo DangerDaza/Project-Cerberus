@@ -15,6 +15,7 @@ import type {
 import { api, messageOf } from "./api.ts";
 import { seconds } from "./lib.ts";
 import { Face, shrinkPicture } from "./pictures.tsx";
+import { PersonVoiceField } from "./voice/VoicePicker.tsx";
 import { PhasesEditor } from "./play/Phases.tsx";
 import { CoversEditor } from "./play/Covers.tsx";
 import { Button, Field, Modal, Notice, Spinner } from "./ui.tsx";
@@ -314,6 +315,7 @@ export function PersonForm({
   preset,
   onSaved,
   onClose,
+  onDelete,
 }: {
   worldId: string;
   existing?: Person;
@@ -321,6 +323,8 @@ export function PersonForm({
   /** Called with the saved person once the world has them. */
   onSaved: (person: Person) => void;
   onClose: () => void;
+  /** Given where this person can be deleted from: asks first, so nothing is deleted by pressing it. */
+  onDelete?: () => void;
 }) {
   const [p, setP] = useState<PersonInput>({ ...EMPTY_PERSON, ...preset, ...(existing ?? {}) });
   const [saving, setSaving] = useState(false);
@@ -435,6 +439,7 @@ export function PersonForm({
           <Button look="primary" type="submit" form="person-form" disabled={saving || !p.name.trim()}>
             {saving ? "Saving…" : "Save"}
           </Button>
+          {existing && onDelete && <Button onClick={onDelete}>Delete this person</Button>}
         </>
       }
     >
@@ -493,6 +498,7 @@ export function PersonForm({
         <Field label="A few lines in their voice" hint="For the sound of them only. The narrator is told not to reuse these word for word.">
           <textarea value={p.sampleLines} onChange={(e) => set("sampleLines", e.target.value)} rows={3} />
         </Field>
+        {existing && <PersonVoiceField worldId={worldId} personId={existing.id} />}
         <div className="form-two">
           <Field label="What they want">
             <textarea value={p.want} onChange={(e) => set("want", e.target.value)} rows={2} />

@@ -3,7 +3,7 @@
 // speaker's face beside what they say. How bright a row is says how long ago
 // it was written.
 
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { speakersIn } from "../../shared/blocks.ts";
 import { withoutCheckTag } from "../../shared/rulebook-play.ts";
 import type { HeadMark } from "../../shared/rules.ts";
@@ -17,6 +17,7 @@ import { CheckLine, useRulebook } from "../rulebook/Check.tsx";
 import { AttackLine } from "../rulebook/Attack.tsx";
 import { BookLine } from "../rulebook/Full.tsx";
 import { Button, Spinner, WordButton } from "../ui.tsx";
+import { useReadingAloud } from "../voice/Listen.tsx";
 import { StoryText } from "./StoryText.tsx";
 
 /** These must keep the same identity between draws, or every message is redrawn for every word that arrives. */
@@ -61,6 +62,8 @@ export function Transcript({
   const playerName = player?.name ?? "You";
   const sceneSeq = useMemo(() => new Map(state.scenes.map((s) => [s.id, s.seq])), [state.scenes]);
   const canAct = !busy && editing === null;
+  // While a reply is read aloud, the line being read stays bright and the rest dims.
+  const readingAloud = useReadingAloud();
 
   // How many replies have been written since each line. The newest reply is 0,
   // and so is whatever you wrote to get it.
@@ -94,7 +97,7 @@ export function Transcript({
   }, [state.marks]);
 
   return (
-    <div className="transcript-inner">
+    <div className="transcript-inner" data-speaking={readingAloud ? "" : undefined}>
       {state.messages.map((m) => {
         const age = ages.get(m.id) ?? 9;
         if (m.role === "event") return <EventMessage key={m.id} message={m} seq={sceneSeq.get(m.sceneId) ?? 1} age={age} />;
@@ -301,6 +304,15 @@ function EditBox({
   const [text, setText] = useState(initial);
   const [saving, setSaving] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
+  // The box is as tall as its words, however they wrap, so the end of a long
+  // reply is never hidden below its edge. It grows as more is written.
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight + 2}px`;
+  }, [text]);
   // The box is taller than the text it replaces, so bring Save and Cancel into view.
   useEffect(() => {
     wrap.current?.scrollIntoView({ block: "nearest" });
@@ -308,6 +320,7 @@ function EditBox({
   return (
     <div className="edit-box" ref={wrap}>
       <textarea
+        ref={box}
         value={text}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
@@ -315,7 +328,7 @@ function EditBox({
         }}
         aria-label="Edit the text"
         autoFocus
-        rows={Math.min(18, Math.max(3, text.split("\n").length + 1))}
+        rows={3}
       />
       {hint && <p className="fine">{hint}</p>}
       <div className="row">
@@ -418,7 +431,7 @@ const NarratorMessage = memo(function NarratorMessage({
           <Spinner label="The narrator is writing" />
         </div>
       ) : text.trim() ? (
-        <StoryText text={text} worldId={worldId} people={people} knownNames={knownNames} streaming={writing} marks={marks} />
+        <StoryText text={text} worldId={worldId} people={people} knownNames={knownNames} streaming={writing} marks={marks} listen={writing || failed ? undefined : m.id} />
       ) : (
         // In a world played by the rule book, a reply can be a request for a roll and not a word more.
         asks && !writing && !failed && (
