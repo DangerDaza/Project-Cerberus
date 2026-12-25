@@ -17,6 +17,7 @@ import { Rumours } from "./Rumours.tsx";
 import { WorldRulebook } from "../rulebook/WorldRulebook.tsx";
 import { ago, isPickerTime } from "../lib.ts";
 import { Button, Field, Loading, Modal, Notice } from "../ui.tsx";
+import { KeptLine } from "../starters.tsx";
 
 const SECTION_WORDS: [WorldSection, string][] = [
   ["stories", "Stories"],
@@ -85,6 +86,7 @@ export function World({
     [
       { to: api.backupUrl(worldId), word: "Save a backup", download: true, title: "Everything in this world as one file. AI keys are not in it." },
       { to: href.worlds(), word: "All worlds" },
+      { to: href.guide(), word: "Guide" },
       { to: href.settings(), word: "Settings" },
     ],
   ];
@@ -151,6 +153,8 @@ function Stories({ world, onChange }: { world: WorldDetail; onChange: (w: WorldD
           No AI is connected yet, so nothing can narrate. <a href={settings}>Connect one in Settings</a> first.
         </Notice>
       )}
+
+      <KeptLine kept={world.kept} />
 
       {world.stories.length === 0 ? (
         <div className="empty">

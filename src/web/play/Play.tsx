@@ -507,7 +507,10 @@ export function Play({
       word("changes", "The world", changeNote),
       word("settings", "Settings"),
     ],
-    [{ to: href.world(worldId), word: "Leave the story" }],
+    [
+      { to: href.world(worldId), word: "Leave the story" },
+      { to: href.guide(), word: "Guide" },
+    ],
   ];
   const shown = state.messages.find((m) => m.id === (selectedId ?? state.lastNarratorId)) ?? null;
   const shownIsLatest = shown?.id === state.lastNarratorId;
