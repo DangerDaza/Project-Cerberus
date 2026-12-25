@@ -334,17 +334,6 @@ export function momentOf(world: WorldDb, storyId: number, facts: readonly Fact[]
   };
 }
 
-/**
- * The notes a screen may go by: the world's own, and those of the stories
- * that may be read. A moment made from these says how something is reached as
- * far as anyone looking at the screen can know it. What the narrator is
- * handed goes by all of them.
- */
-function openNotes(world: WorldDb, facts: readonly Fact[]): readonly Fact[] {
-  const sealed = world.sealedStoryIds();
-  return sealed.size === 0 ? facts : facts.filter((f) => f.source === null || !sealed.has(f.source.storyId));
-}
-
 export type Ring = "own" | "early" | "witness" | "unseen" | "here" | "near" | "tie" | "wide" | "far";
 
 const DELAY_HOURS: Record<"here" | "near" | "tie" | "wide", number> = {
@@ -636,6 +625,17 @@ function hearsText(ring: Ring, m: Moment): string {
   return `${m.playerName} could hear it from someone who was there.`;
 }
 
+/**
+ * The notes a screen may go by: the world's own, and those of the stories
+ * that may be read. A moment made from these says how something is reached as
+ * far as anyone looking at the screen can know it. What the narrator is
+ * handed goes by all of them.
+ */
+function openNotes(world: WorldDb, facts: readonly Fact[]): readonly Fact[] {
+  const sealed = world.sealedStoryIds();
+  return sealed.size === 0 ? facts : facts.filter((f) => f.source === null || !sealed.has(f.source.storyId));
+}
+
 /** Where something goes no further: it does not come to this story. */
 const NO_WAY: ReadonlySet<Ring> = new Set<Ring>(["own", "early", "unseen", "far"]);
 
@@ -759,7 +759,7 @@ export function changesView(world: WorldDb, storyId: number): ChangesView {
       // How it came is said as far as this screen can know. What it cannot account for is listed once the story has told it.
       const plain = reachOf(h, seen, places);
       if (!plain.reaches && !told.has(h.id)) continue;
-      moved.push({ what: h.body.what, where: h.body.where, when: h.body.when, how: HOW[(plain.reaches ? plain.ring : reach.ring) as "here"](m), told: told.has(h.id) });
+      moved.push({ what: h.body.what, where: h.body.where, when: h.body.when, how: plain.reaches ? HOW[plain.ring as "here"](m) : "as the story told it", told: told.has(h.id) });
     }
   }
   moved.sort((a, b) => (a.when < b.when ? 1 : a.when > b.when ? -1 : 0));

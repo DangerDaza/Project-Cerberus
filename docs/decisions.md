@@ -1176,7 +1176,9 @@ change how stories already begun play on.
 
 Checked with the scripted stand-in: 13 tests, eight of which fail without the
 change; the other five hold that what should be known, asked and carried on
-still is. No real AI has tried it.
+still is. No real AI has tried it. A world saved with this opens and plays on
+in the version from before it, and comes back: nothing of a new kind is
+written into it.
 
 ## Step 6: playing from other devices
 

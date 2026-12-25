@@ -138,7 +138,7 @@ describe("stories of one world that touch the same person", () => {
       expect(page(a).moved).toEqual([]);
       t.connect({});
       await say(a, "Sam reads the post again.");
-      expect(page(a).moved).toMatchObject([{ what: BOAT, told: true }]);
+      expect(page(a).moved).toMatchObject([{ what: BOAT, how: "as the story told it", told: true }]);
       // Known to them now, and nobody has to wonder how.
       await say(a, "Sam thinks about Ned Ropewalk.");
       expect(shown(a)).toContain(`- Known to Sam Calloway already: ${BOAT}`);
