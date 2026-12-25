@@ -5,6 +5,10 @@
 // request out. It stops at once when told to. A piece that fails ends the
 // reading with a sentence; nothing is ever asked for twice by itself.
 //
+// Where it is asked to, it reads on from the end of one reply into the next,
+// and the first paragraph of that reply is fetched while the last of this one
+// plays, so there is no wait between replies either.
+//
 // Everything that shows what is being read watches this, so two places can
 // never disagree, and starting one reading always ends the other.
 
@@ -44,6 +48,8 @@ interface Session {
 let session: Session | null = null;
 let audio: HTMLAudioElement | null = null;
 let silence: string | null = null;
+/** True once this page has played something. From then on the browser lets it play without a press. */
+let allowed = false;
 
 function element(): HTMLAudioElement {
   if (!audio) {
@@ -88,9 +94,14 @@ function prime(): void {
   const el = element();
   try {
     el.src = silentUrl();
-    void el.play().catch(() => {
-      // Replaced by the real sound before it finished, or refused: the real sound says so if it is refused too.
-    });
+    void el.play().then(
+      () => {
+        allowed = true;
+      },
+      () => {
+        // Replaced by the real sound before it finished, or refused: the real sound says so if it is refused too.
+      },
+    );
   } catch {
     // No sound on this device at all. The first real piece will say so.
   }
@@ -112,16 +123,20 @@ function quiet(): void {
   }
 }
 
-function begin(): Session {
+/** `pressed` is false for a reading that starts by itself: there is no press to borrow, so nothing is played ahead of the sound. */
+function begin(pressed = true): Session {
   quiet();
   const s: Session = { alive: true, abort: new AbortController(), urls: [] };
   session = s;
-  prime();
+  if (pressed) prime();
   return s;
 }
 
+const REFUSED = "This browser would not play sound yet. Press Listen once more.";
+const REFUSED_BY_ITSELF = "This browser would not read the new reply by itself yet. Press Listen on it once, and from then on it will.";
+
 /** Plays one piece to its end. Ends at once, without complaint, when the reading is stopped. */
-function play(s: Session, sound: Blob, speed: number): Promise<void> {
+function play(s: Session, sound: Blob, speed: number, refused = REFUSED): Promise<void> {
   const el = element();
   const url = URL.createObjectURL(sound);
   s.urls.push(url);
@@ -146,12 +161,17 @@ function play(s: Session, sound: Blob, speed: number): Promise<void> {
     el.src = url;
     el.defaultPlaybackRate = speed;
     el.playbackRate = speed;
-    el.play().catch((err: unknown) => {
-      clean();
-      if (!s.alive) done();
-      else if (err instanceof DOMException && err.name === "NotAllowedError") failed(new Error("This browser would not play sound yet. Press Listen once more."));
-      else failed(new Error("This browser could not play the sound the voice service sent."));
-    });
+    el.play().then(
+      () => {
+        allowed = true;
+      },
+      (err: unknown) => {
+        clean();
+        if (!s.alive) done();
+        else if (err instanceof DOMException && err.name === "NotAllowedError") failed(new Error(refused));
+        else failed(new Error("This browser could not play the sound the voice service sent."));
+      },
+    );
   });
 }
 
@@ -167,29 +187,51 @@ function finish(s: Session): void {
   set(IDLE);
 }
 
-export interface StoryTarget {
+/** Some paragraphs of one reply, in the order they are read, by their place in the reply. */
+export interface ReplyPart {
+  messageId: number;
+  blocks: readonly number[];
+}
+
+export interface StoryTarget extends ReplyPart {
   worldId: string;
   storyId: number;
-  messageId: number;
-  /** The paragraphs to read, in order, by their place in the reply. */
-  blocks: readonly number[];
   speed: number;
+  /**
+   * With reading on: the reply read after the one given, or null at the
+   * story's newest words. Asked when a reply's last paragraph is on its way.
+   */
+  next?: (after: number) => ReplyPart | null;
+  /** Told of each paragraph as it is first asked of the voice service. */
+  asking?: (messageId: number, block: number) => void;
+  /** True when no press started this reading. */
+  byItself?: boolean;
 }
 
 interface Cursor {
+  reply: ReplyPart;
   at: number;
   part: number;
 }
 
-async function fetchAt(s: Session, target: StoryTarget, cursor: Cursor): Promise<{ heard: Heard; block: number; next: Cursor } | null> {
-  const block = target.blocks[cursor.at];
-  if (block === undefined) return null;
-  const heard = await voiceApi.speak(target.worldId, target.storyId, target.messageId, block, cursor.part, s.abort.signal);
-  return { heard, block, next: heard.more ? { at: cursor.at, part: cursor.part + 1 } : { at: cursor.at + 1, part: 0 } };
+/** Where reading goes after the piece at the cursor: the rest of a long paragraph, the next paragraph, the next reply, or nowhere. */
+function after(target: StoryTarget, cursor: Cursor, more: boolean): Cursor | null {
+  if (more) return { ...cursor, part: cursor.part + 1 };
+  if (cursor.at + 1 < cursor.reply.blocks.length) return { reply: cursor.reply, at: cursor.at + 1, part: 0 };
+  const reply = target.next?.(cursor.reply.messageId) ?? null;
+  return reply && reply.blocks.length > 0 ? { reply, at: 0, part: 0 } : null;
+}
+
+async function fetchAt(s: Session, target: StoryTarget, cursor: Cursor | null): Promise<{ heard: Heard; at: Cursor; next: Cursor | null } | null> {
+  const block = cursor?.reply.blocks[cursor.at];
+  if (!cursor || block === undefined) return null;
+  if (cursor.part === 0) target.asking?.(cursor.reply.messageId, block);
+  const heard = await voiceApi.speak(target.worldId, target.storyId, cursor.reply.messageId, block, cursor.part, s.abort.signal);
+  return { heard, at: cursor, next: after(target, cursor, heard.more) };
 }
 
 async function readStory(s: Session, target: StoryTarget): Promise<void> {
-  let pending = fetchAt(s, target, { at: 0, part: 0 });
+  let pending = fetchAt(s, target, { reply: target, at: 0, part: 0 });
   for (;;) {
     const got = await pending;
     if (!s.alive) return;
@@ -198,8 +240,8 @@ async function readStory(s: Session, target: StoryTarget): Promise<void> {
     pending = fetchAt(s, target, got.next);
     pending.catch(() => {});
     if (got.heard.sound) {
-      set({ ...now, block: got.block });
-      await play(s, got.heard.sound, target.speed);
+      set({ ...now, messageId: got.at.reply.messageId, block: got.at.reply.blocks[got.at.at]! });
+      await play(s, got.heard.sound, target.speed, target.byItself ? REFUSED_BY_ITSELF : REFUSED);
       if (!s.alive) return;
     }
   }
@@ -216,10 +258,14 @@ export const reader = {
 
   now: (): Reading => now,
 
-  /** Reads a reply aloud from one paragraph on. Call it from a press, so the browser allows the sound. */
+  /**
+   * Reads a reply aloud from one paragraph on. Call it from a press, so the
+   * browser allows the sound. A reading that starts by itself says so in the
+   * target: it only sounds where this page has made sound before.
+   */
   listen(target: StoryTarget): void {
     if (target.blocks.length === 0) return;
-    const s = begin();
+    const s = begin(target.byItself !== true);
     set({ what: "story", messageId: target.messageId, block: target.blocks[0]!, sample: null, error: null });
     readStory(s, target).catch((err: unknown) => fail(s, err));
   },
@@ -242,6 +288,21 @@ export const reader = {
   stop(): void {
     quiet();
     if (now.what !== null) set({ ...IDLE, error: now.error });
+  },
+
+  /**
+   * Makes the page ready to play sound later without a press. Call it from a
+   * press or a key: a moment of nothing is played, once, and only while
+   * nothing is being read. After that it does nothing.
+   */
+  ready(): void {
+    if (allowed || session) return;
+    prime();
+  },
+
+  /** Says something in the place where a reading that ended early says why. Never over a reading that is going on. */
+  tell(sentence: string): void {
+    if (now.what === null) set({ ...IDLE, error: sentence });
   },
 
   /** Takes away the sentence about why the last reading ended. */

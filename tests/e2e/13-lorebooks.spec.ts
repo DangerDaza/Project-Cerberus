@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
-import type { LoreBookView, LoreEntry, LoreFields, LoreLink, LoreView } from "../../src/shared/lore.ts";
+import type { LoreBookView, LoreEntry, LoreFields, LoreLink, LoreSince, LoreView } from "../../src/shared/lore.ts";
 import type { PlayState, PromptView } from "../../src/shared/types.ts";
-import { ensureConnected, json, newStory, say } from "./helpers.ts";
+import { ensureConnected, finished, json, newStory, say } from "./helpers.ts";
 
 // The Lorebooks page, used the way a player would: a book is made and an
 // entry is written, the narrator is told it when its keyword comes up, a
@@ -273,12 +273,82 @@ test("an entry is switched off from its line, moved to another book, and deleted
   // The book's own page: renamed, and put to use for one person only.
   await book(page).getByRole("button", { name: "This book" }).click();
   const own = page.getByRole("dialog");
-  await own.getByLabel("Name").fill("Renamed book");
+  // The box, and not the list of worlds to copy into, whose label says "matched by name".
+  await own.getByRole("textbox", { name: /^Name/ }).fill("Renamed book");
   await own.getByRole("checkbox", { name: /^The whole world/ }).uncheck();
   await own.getByRole("checkbox", { name: /^Nine Coins/ }).check();
   await own.getByRole("button", { name: "Save" }).click();
   await expect(book(page).getByRole("heading", { name: "Renamed book" })).toBeVisible();
   await expect(book(page).getByText("In use for Nine Coins.")).toBeVisible();
+});
+
+test("switched on, an entry keeps up with the story: a line by hand and a note from memory are told with it, and can be taken away", async ({ page, request }) => {
+  await ensureConnected(request);
+  const story = await newStory(request);
+  const made = await makeBook(request, story.worldId, "The river", [{ kind: "world" }], [
+    { title: "The footbridge", keys: ["footbridge"], content: "The footbridge behind the mill is the one way over the river." },
+  ]);
+  const bridge = made.entries[0]!;
+  const since = (page: Page) => entry(page).getByRole("region", { name: "Since then" });
+  const memory = (page: Page) => entry(page).getByRole("region", { name: "What memory says" });
+  const toldOf = async (): Promise<string> => {
+    const state = await json<PlayState>(await request.get(`/api/worlds/${story.worldId}/stories/${story.storyId}`));
+    const reply = state.messages.filter((m) => m.role === "narrator").at(-1)!;
+    const prompt = await json<PromptView>(
+      await request.get(`/api/worlds/${story.worldId}/stories/${story.storyId}/messages/${reply.id}/versions/${reply.variant!.id}/prompt`),
+    );
+    return prompt.messages.at(-1)!.parts.find((p) => p.label === "From the lorebooks")?.text ?? "";
+  };
+
+  // The story says something of the footbridge, so memory has a note that mentions it.
+  await page.goto(story.url);
+  await finished(page);
+  await say(page, "Sam hears that the footbridge was washed away in the night.");
+
+  // Until the world switches it on, an entry has no such part.
+  await page.goto(`/#/world/${story.worldId}/lore/${made.id}/${bridge.id}`);
+  await expect(memory(page)).toContainText("the footbridge was washed away");
+  await expect(since(page)).toHaveCount(0);
+  await expect(memory(page).getByRole("button", { name: /Since then/ })).toHaveCount(0);
+
+  await books(page).getByText("How books are read").click();
+  await books(page).getByLabel("Entries keep up with the story").check();
+  await expect(since(page)).toBeVisible();
+  await expect(since(page).getByText("Nothing yet.")).toBeVisible();
+
+  // A line by hand, with the day it holds from.
+  await since(page).getByLabel("What has changed").fill("A rope ferry runs where the footbridge stood.");
+  await since(page).getByLabel(/^Since when/).fill("2026-03-01T09:00");
+  await since(page).getByRole("button", { name: "Add this line" }).click();
+  await expect(since(page).locator("[data-since]")).toHaveCount(1);
+  await expect(since(page).locator("[data-since]").first()).toContainText("A rope ferry runs where the footbridge stood.");
+  await expect(since(page).locator("[data-since]").first()).toContainText("Since Sunday 1 March 2026, 9:00 am");
+  await expect(since(page).getByLabel("What has changed")).toHaveValue("");
+
+  // A note from the story, put under the entry with its own button.
+  await memory(page).getByRole("button", { name: /Since then/ }).first().click();
+  await expect(since(page).locator("[data-since]")).toHaveCount(2);
+  await expect(since(page).locator("[data-since]").nth(1)).toContainText("washed away");
+  await expect(since(page).locator("[data-since]").nth(1)).toContainText("From “A quiet night”");
+  await expect(memory(page).getByText("It is under “Since then”.").first()).toBeVisible();
+
+  // The next reply that brings the entry in is told the lines with it, as the newer word.
+  await page.goto(story.url);
+  await say(page, "Sam walks down to where the footbridge was.");
+  const told = await toldOf();
+  expect(told).toContain("The footbridge behind the mill is the one way over the river.");
+  expect(told).toContain("Since that was written, the story has shown otherwise.");
+  expect(told).toContain("- Since Sunday 1 March 2026, 9:00 am: A rope ferry runs where the footbridge stood.");
+  expect(told).toContain("washed away");
+
+  // A line is taken away without touching the entry or the note.
+  await page.goto(`/#/world/${story.worldId}/lore/${made.id}/${bridge.id}`);
+  await expect(since(page).locator("[data-since]")).toHaveCount(2);
+  await since(page).locator("[data-since]").first().getByRole("button", { name: "Take this line away" }).click();
+  await expect(since(page).locator("[data-since]")).toHaveCount(1);
+  const left = await json<{ since: LoreSince[] }>(await request.get(`${at(story.worldId)}/entries/${bridge.id}/touches`));
+  expect(left.since.map((x) => x.factId !== null)).toEqual([true]);
+  await expect(entry(page).getByLabel("What it says")).toHaveValue("The footbridge behind the mill is the one way over the river.");
 });
 
 test.describe("on a phone", () => {

@@ -79,6 +79,9 @@ export function Play({
   const { refreshApp, app } = useApp();
   const play = usePlay(worldId, storyId);
   const { state, live, busy, act } = play;
+  // The names the story's rows are split by. Reading aloud splits a reply the same way.
+  const people = state?.people;
+  const names = useMemo(() => (people ?? []).map((p) => p.name), [people]);
   const [draft, setDraft] = useDraft(worldId, storyId);
   /** The reply whose facts "The last reply" shows. Null is the newest. */
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -200,6 +203,17 @@ export function Play({
     [act, play.undo, worldId, storyId, setDraft],
   );
 
+  // The way back from Undo. Undo handed what you wrote to the line; it is in the story again, so it comes off the line, unless you have changed it since.
+  const redo = play.redo;
+  const putBack = useCallback((): void => {
+    stick.current = true;
+    void redo().then((back) => {
+      const now = draftRef.current;
+      if (!back || !(back.text || back.note) || now.text !== back.text) return;
+      setDraft({ text: "", note: now.note === back.note ? "" : now.note });
+    });
+  }, [redo, setDraft]);
+
   const sceneActions = useMemo<SceneActions>(
     () => ({
       updateScene: (scene) => act(() => api.updateScene(worldId, storyId, scene)),
@@ -292,7 +306,7 @@ export function Play({
           Everything else
         </a>
         <main className="story-col">
-          <ReadingScope worldId={worldId} storyId={storyId} busy={busy}>
+          <ReadingScope worldId={worldId} storyId={storyId} busy={busy} messages={state.messages} names={names} asked={play.asked}>
             <Transcript worldId={worldId} state={state} live={live} busy={busy} editing={editing} setEditing={setEditing} actions={transcriptActions} />
           </ReadingScope>
           <ReadingNotice />
@@ -443,6 +457,11 @@ export function Play({
             {canAct && state.canUndo && state.messages.length > 0 && (
               <Button look="quiet" small onClick={transcriptActions.undo}>
                 Undo
+              </Button>
+            )}
+            {canAct && state.canRedo && (
+              <Button look="quiet" small onClick={putBack}>
+                Put it back
               </Button>
             )}
           </Composer>
