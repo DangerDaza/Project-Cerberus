@@ -760,6 +760,49 @@ describe("where everyone was last seen", () => {
     expect(sceneNow(t.world, later)!.stands).toBeNull();
   });
 
+  it("leaves out whoever and whatever has been deleted, and has them back when they are put back", async () => {
+    await say("We go to Hollin's corner shop. Walter is busy with the till. This place is now shutters torn off.");
+    await say("We go to The end of the row.");
+    const walter = id("Walter Brask");
+    // A person: off the scene, off the page, and out of what the newest reply changed.
+    await say("Walter now wears a wet oilskin.");
+    t.world.setDeleted("people", walter, true);
+    expect(sceneNow(t.world, a)!.people.map((p) => p.name)).not.toContain("Walter Brask");
+    expect(sceneNow(t.world, a)!.read.changes).toEqual([]);
+    expect(lastSeen(t.world, a).has(walter)).toBe(false);
+    expect(standingLines(t.world, a)).not.toContain("Walter");
+    // The story goes on being read without them.
+    await say("20 minutes pass. Walter walks out.");
+    expect(sceneNow(t.world, a)!.read).toMatchObject({ state: "read", rejected: [{ text: "Walter left", reason: "Nobody of that name is in this world." }] });
+    t.world.setDeleted("people", walter, false);
+    expect(sceneNow(t.world, a)!.people.find((p) => p.name === "Walter Brask")).toMatchObject({ present: true, lines: { doing: { text: "Busy with the till." }, look: { text: "Wears a wet oilskin." } } });
+
+    // A place: what is kept about it is not shown while it is off the list.
+    const shop = t.world.listPlaces().find((p) => p.name === "Hollin's corner shop")!;
+    const named = (): string[] => [...worldNow(t.world, a)!.near, ...worldNow(t.world, a)!.far].map((p) => p.name);
+    t.world.setDeleted("places", shop.id, true);
+    expect(named()).not.toContain("Hollin's corner shop");
+    t.world.setDeleted("places", shop.id, false);
+    expect([...worldNow(t.world, a)!.near, ...worldNow(t.world, a)!.far].find((p) => p.name === "Hollin's corner shop")?.state).toBe("shutters torn off");
+
+    // A story: what it showed of people and places is gone with it, for every other story.
+    const b = t.play.createStory(t.world, {
+      title: "Two days on",
+      playerId: id("Callum Reyes"),
+      scene: { place: "Hollin's corner shop", storyTime: "2026-03-05T10:00", weather: "" },
+      castIds: [],
+      opening: "Callum goes for milk.",
+    });
+    await t.play.settled(t.world, b);
+    expect(sceneNow(t.world, b)!.stands?.text).toBe("shutters torn off");
+    expect(lastSeen(t.world, b).get(id("Nine Coins"))?.place).toBe("The end of the row");
+    t.world.setDeleted("stories", a, true);
+    expect(sceneNow(t.world, b)!.stands).toBeNull();
+    expect(lastSeen(t.world, b).has(id("Nine Coins"))).toBe(false);
+    t.world.setDeleted("stories", a, false);
+    expect(sceneNow(t.world, b)!.stands?.text).toBe("shutters torn off");
+  });
+
   it("keeps a sealed story's tracker sealed", async () => {
     const b = t.play.createStory(t.world, {
       title: "The other story",

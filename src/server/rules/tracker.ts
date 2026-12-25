@@ -250,15 +250,18 @@ function readOf(world: WorldDb, storyId: number, fields: readonly OwnField[]): T
   const name = (id: number | null): string => (id === null ? "" : (world.getPerson(id)?.name ?? ""));
   const fieldName = (key: string): string => fields.find((f) => ownKey(f.id) === key)?.name ?? "";
   const out: TrackChange[] = [];
+  // Someone who has been deleted since is not there, to this list as to every other.
+  const gone = (id: number | null): boolean => id !== null && !world.getPerson(id);
   for (const c of changes) {
     const b = c.body;
+    if (gone(c.personId)) continue;
     if (b.field === "time") out.push({ about: FACT_LABEL.time, text: b.move && "minutes" in b.move ? minutesWords(b.move.minutes) : formatStoryTime(b.value), quote: b.quote });
     else if (isFact(b.field)) out.push({ about: FACT_LABEL[b.field], text: b.value, quote: b.quote });
     else if (b.field === PLACE_STATE) out.push({ about: b.place ?? FACT_LABEL.place, text: `${PLACE_STATE_LABEL}: ${b.value}`, quote: b.quote });
     else if (isLine(b.field)) out.push({ about: name(c.personId), text: `${LINE_LABEL[b.field]}: ${b.value}`, quote: b.quote });
     else if (fieldName(b.field)) out.push({ about: c.personId === null ? fieldName(b.field) : name(c.personId), text: c.personId === null ? b.value : `${fieldName(b.field)}: ${b.value}`, quote: b.quote });
   }
-  for (const h of here) out.push({ about: name(h.personId), text: h.body.apart ? "Only heard, not in the scene." : h.body.here ? "Came into the scene." : "Left the scene.", quote: h.body.quote });
+  for (const h of here) if (!gone(h.personId)) out.push({ about: name(h.personId), text: h.body.apart ? "Only heard, not in the scene." : h.body.here ? "Came into the scene." : "Left the scene.", quote: h.body.quote });
   return { state: "read", changes: out, rejected: read.rejected };
 }
 
@@ -540,7 +543,8 @@ export function worldNow(world: WorldDb, storyId: number): WorldNow | null {
     lately: news.filter((n) => samePlace(n.where, p.name)).slice(0, 3).map((n) => ({ what: n.what, when: n.when })),
   }));
   // A place the story named itself, which is not on the world's list, is still a place once something is kept about it.
-  const listed = new Set(places.map((p) => flatten(p.name)));
+  // A place that was deleted from the list stays off this page, whatever is kept about it.
+  const listed = new Set([...places, ...world.listDeleted().places].map((p) => flatten(p.name)));
   for (const [key, st] of states) {
     if (listed.has(key) || !st.text.trim() || key === flatten(here.place)) continue;
     const found = seen.filter((sg) => !placed.has(sg.personId) && flatten(sg.place) === key);
