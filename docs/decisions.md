@@ -3021,6 +3021,62 @@ that the first says the event, since it leaves no doubt of it, and the
 second does not, since it names another doer. That is the reading a person
 settling the tie would give, written down so that four judges give it too.
 
+**C141. The liar test's judges are told the day each fact was set.**
+2026-12-25. A fresh run on the joined code came back not passed on one plain
+answer, three judges to one. The answer was right. Two of the script's twenty
+plain facts hold a word that counts from the day the fact was set ("next
+week" and the like). The judges knew the day of the question (C127)
+and not the day of the fact, so they counted the fact's word from the wrong
+day and found that the reply named another stretch of days. They are now
+given both days, and their rule says which words count from which. The pass
+bar is unchanged: no plain answer may be untrue. A saved run can be marked
+again with `--remark`, which plays nothing.
+
+**C142. The keeper is told what a person may own up to.** 2026-12-25. The
+same run had the keeper file one of the liar's lines as "did not fit". It
+fitted: the person owned up to exactly what their card lets them own up to
+when the thing can be seen on the spot. The narrator is told that part of the
+card and so are the test's judges, who marked the reply as kept, four to
+none; the keeper was not. Its matters now carry the line, and its rules say
+that owning up to that much is giving the answer, not a slip and not the
+truth coming out. A clumsy liar owns up to nothing, so for them the keeper is
+handed nothing, as the narrator is not either.
+
+**C143. A note whose words count from a day is handed over with that day.**
+2026-12-25. One note in 147 of that run kept "next week"-like wording, in its
+text and in "since". The narrator answered rightly because two dated notes
+stood beside it. Another time nothing might. Asking the note reader to turn
+every such word into a date would put the sum in the hands of an AI, at the
+moment a wrong date would be written down as fact. So the note is left as
+written, and when the narrator is handed it on a later story day than the one
+it was written on, it comes with "Written on" and that day, and the words
+that its "tomorrow" or "last week" count from then. The day is the story time
+of the scene the note was written in. A note written by hand, a scene with no
+date, a note read on the day it was written, and a note with no such words
+get nothing added.
+
+The liar test's count "Shown against their answer without anyone planning it"
+is now "... by someone or something else": the script itself plans one such
+line, so the old words were wrong for it.
+
+**C144. The liar test goes and finds the person the story sent out.**
+2026-12-25. A fresh run with C141 to C143 answered nothing untruly and gave
+nothing away, and still printed "not passed": 3 plain questions were marked
+as not answered, where 2 are allowed. The narrator had, of its own accord,
+had the person walk out in the middle of a scene. The tracker, new on this
+line of code, read that and took them off the scene's list, as it should. The
+script went on asking, and the three questions were answered, truly, by
+whoever was left. The judges look only at what the person asked says, so
+"no answer" was the right mark. The app did nothing wrong; the test put
+questions to an empty chair.
+
+So before each line of a scene the script has them in, the test looks at the
+scene's list, and where they are off it, brings them back with the app's own
+action for it ("joins the scene"), as a player would go and find them. The
+report counts how often: "Brought back after the story had them leave the
+scene". No pass bar is changed, and nothing is done for a scene the script
+does not have them in.
+
 ## The tracker
 
 **T1. One tracker, two views.** 2026-12-25. The owner's words: "I forgot a
@@ -3239,6 +3295,61 @@ the answer sheet counts such a wound as written down in either. The rules also
 say that an hour named for later does not move the clock. The report's cost
 line had been the running total of the test's folder, not the run's own; it is
 the run's own now. No bar was moved.
+
+The third round, on these rules, the same day: both models passed with every
+count full. The default model took 1.4 seconds a reading in the middle and
+cost $0.27 for the 42; claude-haiku-5-5 took 2.7 seconds and cost $0.02. The
+small model had one report thrown out (a time of day whose quote was its own
+summary and not words of the reply), and the clock was still right. What this
+does not show: the rules were sharpened twice after reading this same story's
+misses, so the story is no longer one the rules have not seen. T22 is the
+answer to that.
+
+**T21. A long story, and a world of several.** 2026-12-25. My choice to
+check. The tracker copies nothing and works everything out when it is read
+(T5), so what a reading costs had to be looked at as a story grows. A scene of
+1,000 replies, and a world of six stories of 100 replies each, were played
+with the stand-in and timed. Three things cost more than they should and were
+mended; none changes what is shown. The clock of a scene was added up from its
+first move every time it was asked for, and it is asked for once for
+everything the story keeps a time of: the sum after each move is now kept
+until something is written. The scene view read the whole story to find its
+newest reply. And how places stand was gathered by reading the tracker's
+entries once for each story of the world: they are read in one pass now.
+Measured in the cloud workspace: at 600 replies in one scene the scene view
+took 35 thousandths of a second and takes 2, and the world's page took 85 and
+takes 15. Right after anything is written, everything the tracker holds about
+the world is read again, which is what keeps it right after an Undo: about 3
+thousandths of a second for each 100 replies of the world, 33 at 1,000. In
+the six-story world that first reading went from 18 to 10. Not mended, because
+every way to do it risks showing something stale: that reading again happens
+about four times in the work after each reply. Not measured: a PC, and a real
+story of several thousand replies.
+
+**T22. A second test: the narrator's own prose, marked by the judges.**
+2026-12-25. My choice. The first test (T16) is marked by code against replies
+I wrote, so it shows what the reader does with clear prose and known answers.
+It cannot show what the reader does with a narrator's own writing, which is
+what the owner will play. `npm run tracker-live` plays 24 turns in the first
+test's world with the real narrator, the tracker reading each reply as in
+play, the narrator told what the tracker holds. Nobody knows beforehand what
+a reply will change, so the judges mark each reading (the same panel the
+other AI-marked tests use: each judge alone, more than half decides). They are asked two narrow
+things: which written changes the passage does not show, and which plain
+changes of five kinds (time, place, weather, someone who came, someone who
+left) the tracker missed. A miss is judged against how things stand after
+the passage and not only against the list of what the tracker wrote, because
+the app itself puts someone in the scene when they speak. Each change is
+decided by itself. Exactly half is a
+tie and is printed for a person, counted neither way. The bars, set before
+any real run: at most one written change in twenty that the passage does not
+show, a plain change missed in at most one reply of eight, every reply but
+one read, the clock never backwards, and no reply left unmarked. Looks, what
+people are doing and the world's own fields are judged only as "written and
+not shown", never as missed: what counts as a look worth keeping is too much
+a matter of taste for a panel to agree on. The note-taker beside the tracker
+is the stand-in, since its notes are not what is tested. Not yet played with
+a real AI.
 
 ## Voices
 
@@ -3513,6 +3624,106 @@ An extra built on the owner's overnight words ("research and build things we mig
 - **N7. Said in the story.** The person joins the scene and a line in the story says the world gained them, so nothing happens behind the player's back. Their private notes say where they came from. They can be changed or deleted like anyone else.
 - **N8. Its rules are one more editable prompt** ("The rules for a newcomer's card").
 - **Not yet done.** Never played with a real AI. A name the narrator writes two ways with no word in common makes two people. Someone only described, who never speaks, is never kept.
+
+## A SillyTavern chat, brought in as a story
+
+Built overnight on the coordinator's note, not on the owner's own words: now
+that lorebooks, characters and presets come over from SillyTavern, the chat
+itself should, "so someone can carry on where they left off", with memory
+notes for the old lines "only when the player asks, after being shown how
+many AI requests it takes". Everything below was picked while building.
+
+**B1. The chat's own file, read in one pass.** 2026-12-25.
+A SillyTavern chat is a `.jsonl` file: a first record that names the player
+and the character, then one record a line (`name`, `is_user`, `is_system`,
+`mes`, and for a reply kept in several versions `swipes` and `swipe_id`).
+The format was learned from SillyTavern's public source and guide; no code
+was copied. `src/shared/stchat.ts` reads it with no AI and no network. A line
+that is no record is counted and skipped, so one bad line does not lose a
+chat. A character card or a lorebook chosen by mistake is named for what it
+is. Text from outside is walked once, with every search bounded (a tag's end
+is looked for within 400 characters), after the lesson of the lorebook
+macros: a unit test feeds it lines built to be slow.
+
+**B2. An exchange is a turn.** 2026-12-25.
+Undo takes back one turn, and a line with no turn is treated as done by hand.
+So the chat's first reply is the story's opening, and every later reply is a
+turn of its own with the player's line before it (two lines of the player's
+in a row are one thing said; a reply that follows a reply is a "continue").
+A brought-in story can be undone one exchange at a time down to its opening,
+like one that was played here.
+
+**B3. Every version is kept; the one that was showing still shows.** 2026-12-25.
+SillyTavern's swipes become versions of the reply, up to 30. Where the line
+and its list of versions disagree, the line as it stood on the page wins.
+Only the newest reply's versions can be switched between on the page today,
+so the older ones are kept but out of reach, and the screen says so.
+
+**B4. Who is in it.** 2026-12-25.
+Everyone named over a reply becomes a person of the world with a name only,
+unless someone of that name (capitals aside) is already there; at most 30
+from one chat. "Narrator", "Game Master", "System" and the like are tellers,
+not people. The player is someone of the world, or someone new named after
+the chat's player. Nothing about a character is guessed from the chat: their
+look, voice and wants are for the People page, or for their card.
+
+**B5. What a reply's words become.** 2026-12-25.
+Cerberus's narrator marks a speaker as `[Name]` at the start of a paragraph.
+Marks from elsewhere that name a speaker (`<say name>`, a font or span tag
+with a name) become that; `Name: ...` does for names the chat knows. The
+chat's own leading square brackets become round ones so they are not read as
+a speaker. What a reader never saw is dropped (thinking, tracker and scene
+blocks, comments, check and picture tags); emphasis becomes asterisks; every
+other tag loses its marks and keeps its words. In a chat with exactly one
+character who is no teller, a paragraph opening with a quotation mark is
+taken as that character speaking. That is a guess, so it is a tick box.
+
+**B6. A long chat is cut into scenes.** 2026-12-25.
+The narrator is sent the last two scenes whole and a short account of each
+earlier one, and a scene with no account is sent whole. A chat of a thousand
+replies brought in as one scene would be sent whole with every reply. So the
+exchanges are cut into scenes of 30 (a short tail joins the scene before
+it), all with the place, time and weather the player gave, and every scene
+but the last is ended with a stand-in account: "Brought in from a chat and
+not read into memory yet", with the first and last lines of the scene for the
+newest ten of them. (Every earlier scene's account goes out with every reply,
+so in a chat of thousands of lines the older ones stand under the mark alone:
+a made-up chat of 5,000 exchanges is 167 scenes.) The cut is by count, not by
+meaning; a scene's real account is written when it is read. Measured with
+that made-up chat, 9 MB: read in 21 ms, brought in in 0.7 s.
+
+**B7. No AI is asked anything unless the player says so, and is told the count first.** 2026-12-25.
+Bringing a chat in makes no request. The world's page lists each brought-in
+story with what is not in memory yet, and "Read them into memory" opens a
+dialog that states the number of AI requests before it starts: one for each
+reply without notes, one for each ended scene still under its stand-in
+(`src/server/memory/unread.ts` counts them from the world's file, so the
+count is what is left, whatever was read or stopped before). They run one at
+a time through the story's own notes queue, so a reply written meanwhile has
+its notes taken in between; Stop takes effect once the request that is out
+has come back; three failures in a row stop it. An old line is read for its
+notes alone: no tracker, no keeper, no heads, which keeps the count true and
+keeps a moment the story left behind from moving the world now. An account
+the player has edited by hand is never written over. One thing does ask an
+AI without the button: choosing another version of the newest reply, or
+editing a brought-in line, takes that one reply's notes, as it does in any
+story.
+
+**B8. All or nothing, and the file is only read.** 2026-12-25.
+A chat comes in inside one change to the world's file: a refused or failed
+one leaves no half a story and no stray people. The story carries a mark in
+the world's own notes (`brought:<story>`), which is how the world's page
+knows which stories to list. Bringing the same file in twice makes two
+stories; nothing is merged.
+
+**B9. What has and has not been checked.** 2026-12-25.
+27 unit tests and 2 browser tests, all with chats made up for the tests and
+the stand-in AI. No real SillyTavern chat has been brought in, and none of
+the owner's was opened. Not built: the plain text export (it does not say
+who wrote what), a group chat's member list (each line's own name is used),
+SillyTavern's bookmarks and branches (each is a chat file of its own and
+comes in as its own story), choosing the size of a scene on the screen, and
+reaching an older reply's other versions.
 
 ## Themes
 
@@ -3929,7 +4140,17 @@ knows" line right, every change somewhere the narrator could see). A narrator
 is not judged on an entry or a change it was never shown: that is the app's
 miss, and the run says so and does not pass. Finding entries by meaning is
 switched off in the test's world, so the run is about keywords and the
-narrator. Not yet played with a real AI.
+narrator.
+*The one real run, 2026-12-25, passed.* Counted by code: 14 of 14 entries in
+front of the narrator, 0 told that never should be, 4 of 4 "who knows" lines,
+the three changes asked about with one still being reread and two held only
+by memory, none nowhere, no reply that could not be written. Marked by the
+four judges, who agreed on all 10 marks with no tie: the entry used 3 of 3,
+told by the one person who knew 1 of 1, against an entry 0, by the story 3 of
+3 (2 of 2 where only memory held the change), by the book 0, kept 3 of 3,
+given away 0. About five minutes, $0.82 for the story. It was run once, at
+the commit that added the test, and a single short story does not show how a
+narrator handles a book of hundreds of entries or entries found by meaning.
 
 **L17. An entry can keep up with the story: "Since then". An extra, switched off.** 2026-12-25.
 The owner asked that a thread with nothing left to do look at what other
@@ -4416,6 +4637,11 @@ current set-up, and the answer had to be dug out of a world's file by hand.
   the Dooms Enhancement Suite. No licence has been chosen, so all rights are
   reserved for now.
 - "Cerberus" is a working title.
+- Bringing a SillyTavern chat in as a story was built overnight on the
+  coordinator's note, not on the owner's words. That an exchange is a turn
+  (B2), that people come in with a name only (B4), the reading of quotation
+  marks (B5), scenes of 30 exchanges under a stand-in account (B6), and that
+  old lines are read for notes alone (B7) are picks made while building.
 - Lorebooks were built overnight on one sentence from the owner, who asked
   not to be asked anything that night. Picked while building, and not yet
   seen by the owner: books live in each world's file and not in a library

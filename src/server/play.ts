@@ -503,9 +503,17 @@ export class Play {
       meaning: closeness,
     });
     if (closeness) this.meaning.used(recalled.filter((r) => r.by === "meaning").length);
+    // The story day each note was written on, for a note whose words count from that day.
+    const scenesOf = new Map<number, Scene[]>();
+    const writtenOn = (source: { storyId: number; sceneSeq: number } | null): string => {
+      if (!source) return "";
+      if (!scenesOf.has(source.storyId)) scenesOf.set(source.storyId, world.listScenes(source.storyId));
+      return scenesOf.get(source.storyId)?.find((s) => s.seq === source.sceneSeq)?.storyTime ?? "";
+    };
     const memory: MemoryLine[] = recalled.map(({ fact }) => ({
       text: fact.text,
       since: fact.since,
+      writtenOn: writtenOn(fact.source),
       knownBy: presentIds.filter((id) => fact.knowerIds.includes(id)).map((id) => nameOf.get(id) ?? "").filter(Boolean),
       presentCount: presentIds.length,
       fromStory: fact.source && fact.source.storyId !== storyId ? fact.source.storyTitle : "",

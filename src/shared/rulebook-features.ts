@@ -1,0 +1,205 @@
+// Playing by the rule book: the features of a class, a species or a stat
+// block that are always on and change a roll.
+//
+// Only features that need no choice in the moment are here: nothing that is
+// spent, nothing that depends on what a saving throw is against, and nothing
+// that needs to know where people stand. Each is one sentence of the book,
+// named beside it, and a test holds the list against those sentences and
+// against each class's own table of features.
+//
+// A sheet lists the ones its person has, by id. This file holds no rule of
+// its own: the check, the attack, Initiative and a casting each read the
+// list where the feature's sentence touches them.
+
+export interface Feature {
+  id: string;
+  name: string;
+  /** Where it comes from, in a few words. */
+  from: string;
+  /** The class and level that give it, when a class does. */
+  cls?: { id: string; level: number };
+  /** The species that gives it. */
+  species?: string;
+  /** Where the book says it. Empty for a stat block's trait, which is printed in each stat block that has it. */
+  section: string;
+  /** What it does to a roll, in a line, for the sheet. */
+  does: string;
+  /** It touches only what a world played the Full way has: Initiative, an attack's Critical Hit, a spell's saving throw. */
+  full?: boolean;
+}
+
+export const FEATURES = [
+  {
+    id: "jack-of-all-trades",
+    name: "Jack of All Trades",
+    from: "Bard, level 2",
+    cls: { id: "bard", level: 2 },
+    section: "classes/bard/bard-class-features/level-2-jack-of-all-trades",
+    does: "Half the Proficiency Bonus, rounded down, on an ability check with a skill they are not proficient in.",
+  },
+  {
+    id: "reliable-talent",
+    name: "Reliable Talent",
+    from: "Rogue, level 7",
+    cls: { id: "rogue", level: 7 },
+    section: "classes/rogue/rogue-class-features/level-7-reliable-talent",
+    does: "On an ability check with a skill or tool they are proficient in, a 9 or lower on the d20 counts as 10.",
+  },
+  {
+    id: "danger-sense",
+    name: "Danger Sense",
+    from: "Barbarian, level 2",
+    cls: { id: "barbarian", level: 2 },
+    section: "classes/barbarian/barbarian-class-features/level-2-danger-sense",
+    does: "Advantage on Dexterity saving throws, unless Incapacitated.",
+  },
+  {
+    id: "feral-instinct",
+    name: "Feral Instinct",
+    from: "Barbarian, level 7",
+    cls: { id: "barbarian", level: 7 },
+    section: "classes/barbarian/barbarian-class-features/level-7-feral-instinct",
+    does: "Advantage on Initiative rolls.",
+    full: true,
+  },
+  {
+    id: "indomitable-might",
+    name: "Indomitable Might",
+    from: "Barbarian, level 18",
+    cls: { id: "barbarian", level: 18 },
+    section: "classes/barbarian/barbarian-class-features/level-18-indomitable-might",
+    does: "A Strength check or Strength saving throw that totals less than their Strength score counts as the score.",
+  },
+  {
+    id: "aura-of-protection",
+    name: "Aura of Protection",
+    from: "Paladin, level 6",
+    cls: { id: "paladin", level: 6 },
+    section: "classes/paladin/paladin-class-features/level-6-aura-of-protection",
+    does: "Their Charisma modifier, at least +1, on their own saving throws, unless Incapacitated.",
+  },
+  {
+    id: "evasion",
+    name: "Evasion",
+    from: "Monk or Rogue, level 7",
+    section: "classes/rogue/rogue-class-features/level-7-evasion",
+    does: "Where a spell's Dexterity saving throw halves its damage: none on a success and half on a failure, unless Incapacitated.",
+    full: true,
+  },
+  {
+    id: "remarkable-athlete",
+    name: "Remarkable Athlete",
+    from: "Fighter (Champion), level 3",
+    section: "classes/fighter/fighter-subclass-champion/level-3-remarkable-athlete",
+    does: "Advantage on Initiative rolls and on Strength (Athletics) checks.",
+  },
+  {
+    id: "improved-critical",
+    name: "Improved Critical",
+    from: "Fighter (Champion), level 3",
+    section: "classes/fighter/fighter-subclass-champion/level-3-improved-critical",
+    does: "An attack with a weapon or an Unarmed Strike that hits on a 19 or 20 is a Critical Hit.",
+    full: true,
+  },
+  {
+    id: "superior-critical",
+    name: "Superior Critical",
+    from: "Fighter (Champion), level 15",
+    section: "classes/fighter/fighter-subclass-champion/level-15-superior-critical",
+    does: "An attack with a weapon or an Unarmed Strike that hits on an 18, 19 or 20 is a Critical Hit.",
+    full: true,
+  },
+  {
+    id: "gnomish-cunning",
+    name: "Gnomish Cunning",
+    from: "Gnome",
+    species: "gnome",
+    section: "character-origins/character-species/species-descriptions/gnome",
+    does: "Advantage on Intelligence, Wisdom and Charisma saving throws.",
+  },
+  {
+    id: "luck",
+    name: "Luck",
+    from: "Halfling",
+    species: "halfling",
+    section: "character-origins/character-species/species-descriptions/halfling",
+    does: "A 1 on the d20 of a check, a saving throw or an attack roll is rolled again, and the new roll stands.",
+  },
+  {
+    id: "magic-resistance",
+    name: "Magic Resistance",
+    from: "A stat block's trait",
+    section: "",
+    does: "Advantage on a saving throw against a spell.",
+    full: true,
+  },
+] as const satisfies readonly Feature[];
+
+export type FeatureId = (typeof FEATURES)[number]["id"];
+
+export const FEATURES_MOST = FEATURES.length;
+
+const BY_ID: ReadonlyMap<string, Feature> = new Map(FEATURES.map((f) => [f.id, f]));
+
+export function featureOf(id: string): Feature | undefined {
+  return BY_ID.get(id);
+}
+
+/** Whether a sheet's list names a feature. */
+export function hasFeature(features: readonly string[] | undefined, id: FeatureId): boolean {
+  return features?.includes(id) ?? false;
+}
+
+/** A list of features from outside put in shape, in the book's order and each once, or what is wrong with it. */
+export function readFeatures(raw: unknown): { features: FeatureId[] } | { problem: string } {
+  if (raw === undefined || raw === null) return { features: [] };
+  if (!Array.isArray(raw)) return { problem: "A sheet's features should be a list." };
+  for (const one of raw) {
+    if (typeof one !== "string" || !BY_ID.has(one)) return { problem: `"${String(one)}" is not a feature the app knows.` };
+  }
+  return { features: FEATURES.filter((f) => raw.includes(f.id)).map((f) => f.id) };
+}
+
+/** The features a class at a level and a species give for certain. A subclass's are left to the player. */
+export function featuresFor(classId: string, level: number, speciesId: string | null | undefined): FeatureId[] {
+  const out: FeatureId[] = [];
+  for (const f of FEATURES as readonly Feature[]) {
+    const fromClass = f.cls && f.cls.id === classId && level >= f.cls.level;
+    const evasion = f.id === "evasion" && (classId === "monk" || classId === "rogue") && level >= 7;
+    const fromSpecies = f.species && f.species === speciesId;
+    if (fromClass || evasion || fromSpecies) out.push(f.id as FeatureId);
+  }
+  return out;
+}
+
+/** The features a stat block's own traits name: Magic Resistance and Evasion are the two the book prints. */
+export function featuresFromStatBlock(block: { sections: readonly { entries: readonly { name: string }[] }[] } | null | undefined): FeatureId[] {
+  const names = new Set((block?.sections ?? []).flatMap((s) => s.entries.map((e) => e.name.replace(/\s*\(.*$/, "").trim())));
+  const out: FeatureId[] = [];
+  if (names.has("Evasion")) out.push("evasion");
+  if (names.has("Magic Resistance")) out.push("magic-resistance");
+  return out;
+}
+
+/** "Jack of All Trades, Luck." for a list of sheets. */
+export function featureWords(features: readonly string[] | undefined): string {
+  const names = (FEATURES as readonly Feature[]).filter((f) => features?.includes(f.id)).map((f) => f.name);
+  return names.length > 0 ? `Features: ${names.join(", ")}.` : "";
+}
+
+/**
+ * The d20 of someone with Luck: "When you roll a 1 on the d20 of a D20 Test,
+ * you can reroll the die, and you must use the new roll"
+ * (character-origins/character-species/species-descriptions/halfling). Each
+ * die that came up 1 is thrown once more, and a line says so.
+ */
+export function withLuck(d20: () => number, lucky: boolean, notes: string[]): () => number {
+  if (!lucky) return d20;
+  return () => {
+    const first = d20();
+    if (first !== 1) return first;
+    const second = d20();
+    notes.push(`Luck: a 1 on the die was rolled again, and came up ${second}.`);
+    return second;
+  };
+}

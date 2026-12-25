@@ -78,7 +78,7 @@ const falls = (...numbers: number[]): (() => number) => {
 describe("an attack roll, by the book", () => {
   it("hits when it equals or exceeds the Armor Class", () => {
     expect(words("playing-the-game/d20-tests/attack-rolls")).toContain("An attack roll hits if the roll equals or exceeds the target's Armor Class");
-    expect(throwAttack(plan(sword), falls(8))).toEqual({ dice: [8], used: 8, total: 13, hit: true, crit: false });
+    expect(throwAttack(plan(sword), falls(8))).toEqual({ dice: [8], used: 8, total: 13, hit: true, crit: false, notes: [] });
     expect(throwAttack(plan(sword), falls(7))).toMatchObject({ total: 12, hit: false, crit: false });
   });
 
@@ -104,7 +104,7 @@ describe("an attack roll, by the book", () => {
     expect(throwAttack(plan(sword, { cover: "half" }), falls(9))).toMatchObject({ total: 14, hit: false });
     const none = plan(sword, { cover: "total" });
     expect(none.cannot).toMatch(/total cover/);
-    expect(throwAttack(none, falls(20))).toEqual({ dice: [], used: 0, total: 0, hit: false, crit: false });
+    expect(throwAttack(none, falls(20))).toEqual({ dice: [], used: 0, total: 0, hit: false, crit: false, notes: [] });
   });
 
   it("rolls two dice with Advantage or Disadvantage, and one when there is some of each", () => {
