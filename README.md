@@ -701,8 +701,10 @@ block, or worked out from a class and level), and "Hit Points" under the line
 you write on deals damage and healing by the book, with falling at 0, Death
 Saving Throws and dying as written. Your own character is not killed by a die
 unless you tick that the dice may. The narrator is told who is hurt, down or
-dead in words, never a number. Attacks, turns in a fight, spells and rests
-are not played by the app yet.
+dead in words, never a number. "Attack" beside it rolls an attack against
+Armor Class and, on a hit, its damage: a sheet lists what someone strikes
+with, taken from a stat block, from the book's weapons, or typed. Turns in a
+fight, spells and rests are not played by the app yet.
 
 **Its test.** `npm run book-test` plays a scripted story of 24 turns in a
 world played by the rule book. Eleven of the things the player does are

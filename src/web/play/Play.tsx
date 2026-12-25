@@ -15,6 +15,7 @@ import { askWords, Quests } from "../screens/Quests.tsx";
 import { Settings } from "../screens/Settings.tsx";
 import { Button, Loading, Notice } from "../ui.tsx";
 import { CheckAskCard, CheckForm, RulebookContext } from "../rulebook/Check.tsx";
+import { AttackForm } from "../rulebook/Attack.tsx";
 import { HitPointsForm } from "../rulebook/Full.tsx";
 import { ReadingNotice, ReadingScope } from "../voice/Listen.tsx";
 import { Composer, type Draft } from "./Composer.tsx";
@@ -84,6 +85,7 @@ export function Play({
   /** The form that rolls a check is open. Only ever in a world played by the rule book. */
   const [checking, setChecking] = useState(false);
   const [hurting, setHurting] = useState(false);
+  const [attacking, setAttacking] = useState(false);
   const atStory = section === null;
 
   // Stay at the newest words unless the player has scrolled up to read.
@@ -358,6 +360,7 @@ export function Play({
                 onClick={() => {
                   setChecking(!checking);
                   setHurting(false);
+                  setAttacking(false);
                 }}
                 disabled={busy}
               >
@@ -368,10 +371,26 @@ export function Play({
               <Button
                 look="quiet"
                 small
+                aria-pressed={attacking}
+                onClick={() => {
+                  setAttacking(!attacking);
+                  setChecking(false);
+                  setHurting(false);
+                }}
+                disabled={busy}
+              >
+                Attack
+              </Button>
+            )}
+            {book?.standing && (
+              <Button
+                look="quiet"
+                small
                 aria-pressed={hurting}
                 onClick={() => {
                   setHurting(!hurting);
                   setChecking(false);
+                  setAttacking(false);
                 }}
                 disabled={busy}
               >
@@ -379,6 +398,16 @@ export function Play({
               </Button>
             )}
           </Composer>
+          {book?.standing && attacking && !busy && (
+            <AttackForm
+              book={book}
+              onClose={() => setAttacking(false)}
+              onAttack={(input) => {
+                stick.current = true;
+                return act(() => api.bookAttack(worldId, storyId, input));
+              }}
+            />
+          )}
           {book?.standing && hurting && !busy && (
             <HitPointsForm
               book={book}

@@ -320,6 +320,7 @@ export interface Scene {
 
 export type { SceneEventData, CastEventData } from "./events.ts";
 import type { CheckRoll, RulebookPlay } from "./rulebook-play.ts";
+import type { AttackRoll } from "./rulebook-attack.ts";
 import type { BookEvent, Stood } from "./rulebook-full.ts";
 import type { PretendJob } from "./world.ts";
 import type { Arc, Condition, Cover, HeadMark, HeadsNow, HeadsTuning, Quest, QuestKind, QuestsNow } from "./rules.ts";
@@ -416,6 +417,8 @@ export interface DiceRoll {
   book?: BookEvent;
   /** Beside `book`: how they stood before and after, for the screen. The story is never read from it. */
   stood?: Stood;
+  /** Set when the roll was an attack made by the rule book. A hit that did damage carries `book` and `stood` as well. */
+  attack?: AttackRoll;
 }
 
 export interface StoryMessage {
