@@ -100,12 +100,12 @@ Mark two things.
 
 "wrong": the numbers of the changes it wrote down that the passage does not show. A change is right when the passage states it, or plainly shows it happening now in the scene the player's character is in. It is wrong when the passage only has it remembered, planned, dreamed, feared or said of somewhere else, or does not say it at all. The tracker's wording need not match the passage: judge what it means. A clock moved by 15 minutes or less across a passage that names no time is right. Lines about what someone is doing, how they look or how they seem are right when the passage shows it.
 
-"missed": changes of these five kinds that the passage plainly shows and the tracker did not write down. Use exactly these forms.
-- "time": the passage says what hour it now is, or says outright that more than half an hour has gone by, and the tracker's clock moved by nothing like that.
-- "place": at the end of the passage the player's character is somewhere else than before it, and the tracker left the place as it was.
-- "weather": the passage shows the weather turn into something else, and the tracker left it as it was.
-- "came: NAME": someone on the list of the world's people, who was not with the player's character before, is in their company at the end of the passage, and the tracker did not write that they came. Someone only heard over a telephone is not in their company.
-- "left: NAME": someone who was with the player's character before is no longer with them at the end of the passage, and the tracker did not write that they left.
+"missed": changes of these five kinds that the passage plainly shows and that are not in how things stand after it. The app itself puts someone in the scene when they speak, so go by how things stand after the passage, not only by the list of what the tracker wrote. Use exactly these forms.
+- "time": the passage says what hour it now is, or says outright that more than half an hour has gone by, and the clock after it shows nothing like that.
+- "place": at the end of the passage the player's character is somewhere else than before it, and the place after it is still the old one. The same place under another wording is no miss.
+- "weather": the passage shows the weather turn into something else, and the weather after it still says the old.
+- "came: NAME": someone on the list of the world's people, who was not with the player's character before, is in their company at the end of the passage, and is not listed with them after it. Someone only heard over a telephone is not in their company.
+- "left: NAME": someone who was with the player's character before is no longer with them at the end of the passage, and is still listed with them after it.
 Only what a careful reader would call plain. When you are unsure, leave it out. People who are not on the list of the world's people are never counted.
 
 One JSON object and nothing else:

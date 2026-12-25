@@ -3128,6 +3128,15 @@ say that an hour named for later does not move the clock. The report's cost
 line had been the running total of the test's folder, not the run's own; it is
 the run's own now. No bar was moved.
 
+The third round, on these rules, the same day: both models passed with every
+count full. The default model took 1.4 seconds a reading in the middle and
+cost $0.27 for the 42; claude-haiku-5-5 took 2.7 seconds and cost $0.02. The
+small model had one report thrown out (a time of day whose quote was its own
+summary and not words of the reply), and the clock was still right. What this
+does not show: the rules were sharpened twice after reading this same story's
+misses, so the story is no longer one the rules have not seen. T22 is the
+answer to that.
+
 **T21. A long story, and a world of several.** 2026-12-25. My choice to
 check. The tracker copies nothing and works everything out when it is read
 (T5), so what a reading costs had to be looked at as a story grows. A scene of
@@ -3160,7 +3169,10 @@ a reply will change, so the judges mark each reading (the same panel the
 other AI-marked tests use: each judge alone, more than half decides). They are asked two narrow
 things: which written changes the passage does not show, and which plain
 changes of five kinds (time, place, weather, someone who came, someone who
-left) the tracker missed. Each change is decided by itself. Exactly half is a
+left) the tracker missed. A miss is judged against how things stand after
+the passage and not only against the list of what the tracker wrote, because
+the app itself puts someone in the scene when they speak. Each change is
+decided by itself. Exactly half is a
 tie and is printed for a person, counted neither way. The bars, set before
 any real run: at most one written change in twenty that the passage does not
 show, a plain change missed in at most one reply of eight, every reply but
