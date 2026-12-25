@@ -21,6 +21,10 @@
 //   held      it is a big change nobody has said yes to.
 //   early     it happened later than this story's clock stands. A story set
 //             in May is not told about June.
+//   there     the player's character was there. The same person can be
+//             played in two stories, and what they did or saw in one is
+//             never news to them in the other: memory has it, because they
+//             know it. From the time they came to know it, and no earlier.
 //   witness   only those who were there know. It can reach this story
 //             through one of them and no other way; memory does that
 //             carrying (recall.ts), never the news.
@@ -303,6 +307,8 @@ export interface Moment {
   castIds: ReadonlySet<number>;
   /** Everyone the player's character knows, or someone with them knows. */
   ties: ReadonlySet<number>;
+  /** Whether the player's character was there for something in another story, and knew of it by the hour this one has come to. */
+  wasThere(h: Entry<HappeningBody>): boolean;
   playerName: string;
 }
 
@@ -317,7 +323,9 @@ export function momentOf(world: WorldDb, storyId: number, facts: readonly Fact[]
   const castIds = new Set([...world.storyCastIds(storyId), story.player_id]);
   const close = new Set([...presentIds, story.player_id]);
   const ties = new Set(castIds);
+  const notes = new Map<number, Fact>();
   for (const f of facts) {
+    notes.set(f.id, f);
     if (!f.live || f.removed || f.ended) continue;
     if (f.knowerIds.some((id) => close.has(id))) for (const id of f.aboutIds) ties.add(id);
   }
@@ -330,11 +338,18 @@ export function momentOf(world: WorldDb, storyId: number, facts: readonly Fact[]
     presentIds,
     castIds,
     ties,
+    wasThere: (h) => {
+      if (!h.body.witnessIds.includes(story.player_id)) return false;
+      const note = h.body.factId === undefined ? undefined : notes.get(h.body.factId);
+      // Someone may have corrected the note since, to say that they did not know.
+      if (note && !note.knowerIds.includes(story.player_id)) return false;
+      return !isLater(knownFrom(world, h, note), scene.storyTime);
+    },
     playerName: world.getPerson(story.player_id)?.name ?? "the player's character",
   };
 }
 
-export type Ring = "own" | "early" | "witness" | "unseen" | "here" | "near" | "tie" | "wide" | "far";
+export type Ring = "own" | "early" | "there" | "witness" | "unseen" | "here" | "near" | "tie" | "wide" | "far";
 
 const DELAY_HOURS: Record<"here" | "near" | "tie" | "wide", number> = {
   here: 0,
@@ -343,8 +358,36 @@ const DELAY_HOURS: Record<"here" | "near" | "tie" | "wide", number> = {
   wide: REACH.wideDays * 24,
 };
 
+/** The clock of the scene that showed a happening, as it stood with that reply. Empty when no reply did. */
+function shownAt(world: WorldDb, h: Entry<HappeningBody>): string {
+  const shown = h.body.messageId === undefined ? undefined : world.getMessage(h.body.messageId);
+  const row = shown ? world.rawScene(shown.scene_id) : undefined;
+  return shown && row ? world.track.clockAt(shown.story_id, shown.scene_id, row, shown.id) : "";
+}
+
+/**
+ * The story time from which those who were there know of a happening. What is
+ * found out on the 9th can have begun on the 3rd, and on the 5th they knew
+ * nothing of it: so it is the day on the list, or the clock of the scene that
+ * showed it if that is later. The note begins with the day on the list. When
+ * it has another, someone has put it right by hand, and they are believed.
+ */
+function knownFrom(world: WorldDb, h: Entry<HappeningBody>, note: Pick<Fact, "since"> | undefined): string {
+  const day = h.body.when;
+  if (note && isStoryDate(note.since) && note.since.trim() !== day.trim()) return note.since;
+  const shown = shownAt(world, h);
+  return isLater(shown, day) ? shown : day;
+}
+
 /** Which ring a happening is in for a story, whatever its state. */
 export function ringOf(h: Entry<HappeningBody>, m: Moment, places: readonly Place[]): Ring {
+  const ring = wayTo(h, m, places);
+  // What they did in a story set later is still ahead of them in this one.
+  return ring !== "own" && ring !== "early" && m.wasThere(h) ? "there" : ring;
+}
+
+/** How it would come to someone who was not there: the ring by time, place and people alone. */
+function wayTo(h: Entry<HappeningBody>, m: Moment, places: readonly Place[]): Ring {
   const b = h.body;
   if (h.storyId === m.storyId) return "own";
   if (isLater(b.when, m.clock)) return "early";
@@ -386,7 +429,7 @@ export function reachOf(h: Entry<HappeningBody>, m: Moment, places: readonly Pla
 // ---- what waits with a big change ---------------------------------------------------
 
 /** What of a note the gate looks at. */
-export type HeldNote = Pick<Fact, "source" | "text" | "about" | "aboutIds">;
+export type HeldNote = Pick<Fact, "id" | "source" | "text" | "about" | "aboutIds" | "since">;
 
 /** What is kept back from one story along with the big changes it has not let through. */
 export interface Held {
@@ -467,13 +510,24 @@ export function heldBack(world: WorldDb, storyId: number): Held {
 
 /**
  * The notes that may be recalled in a story. Its own and the world's always.
- * Another story's only while the stories are linked, and never one that is
- * kept back with a big change nobody has let through.
+ * Another story's only while the stories are linked, never one that is kept
+ * back with a big change nobody has let through, and never one of something
+ * that happens, or comes to light, later than this story's clock stands. The
+ * dated list knows the day even when the note gives it in words ("just after
+ * breakfast"), and someone played in both stories is always there to carry
+ * the note across.
  */
 export function factsReaching<T extends HeldNote>(world: WorldDb, storyId: number, all: readonly T[]): T[] {
   if (!linked(world)) return all.filter((f) => f.source === null || f.source.storyId === storyId);
   const held = heldBack(world, storyId);
-  return all.filter((f) => f.source === null || f.source.storyId === storyId || !held.note(f));
+  const clock = world.currentScene(storyId)?.storyTime ?? "";
+  const notes = new Map(all.map((f) => [f.id, f]));
+  const ahead = new Set<number>();
+  for (const h of world.rules.all.list<HappeningBody>(HAPPENING)) {
+    const note = h.storyId === storyId || h.body.factId === undefined ? undefined : notes.get(h.body.factId);
+    if (note && isLater(knownFrom(world, h, note), clock)) ahead.add(note.id);
+  }
+  return all.filter((f) => f.source === null || f.source.storyId === storyId || !(ahead.has(f.id) || held.note(f)));
 }
 
 // ---- what the narrator is handed ---------------------------------------------------------
@@ -551,8 +605,10 @@ export function newsFor(world: WorldDb, storyId: number, turnId: number | null, 
     .slice(-NEWS_KNOWN);
   if (pushed.length === 0 && known.length === 0) return none;
 
+  // A new line is on the screen's copy once the screen can account for it. Before that, the reply is where it is read.
+  const seen = momentOf(world, storyId, openNotes(world, opts.facts), places) ?? m;
   const lines = [
-    ...pushed.map((x) => ({ sealed: x.h.sealed, text: `- New, ${HOW[x.reach.ring as "here"](m)}: ${x.h.body.what} (${facts(x.h.body)})` })),
+    ...pushed.map((x) => ({ sealed: x.h.sealed || !reachOf(x.h, seen, places).reaches, text: `- New, ${HOW[x.reach.ring as "here"](m)}: ${x.h.body.what} (${facts(x.h.body)})` })),
     ...known.map((x) => ({ sealed: x.h.sealed, text: `- Known to ${m.playerName} already: ${x.h.body.what} (${facts(x.h.body)})` })),
   ];
   const block = (ls: typeof lines): string => (ls.length === 0 ? "" : `<news>\n${ls.map((l) => l.text).join("\n")}\n</news>`);
@@ -596,6 +652,31 @@ export function toldByWords(h: { what: string; who: string; where: string }, pas
   return hit >= 2 && hit >= Math.ceil(change.length * 0.75);
 }
 
+/**
+ * What has happened elsewhere that can come up in this story as something
+ * already on the list: what someone here was there for or knows of, and what
+ * this story has been handed as news. Telling it again is not a second event.
+ *
+ * For code to compare with, and for nothing else. It holds what sealed
+ * stories did too, so it must never reach a request, a screen or a log.
+ */
+export function onTheListAlready(world: WorldDb, storyId: number, hereIds: readonly number[], facts: readonly Fact[]): { what: string; who: string; where: string }[] {
+  if (!linked(world)) return [];
+  const all = world.rules.all;
+  const clock = world.currentScene(storyId)?.storyTime ?? "";
+  const here = new Set(hereIds);
+  const handed = new Set([...all.list(GIVEN, { storyId }), ...all.list(TOLD, { storyId })].map((e) => e.refId));
+  const knowers = new Map(facts.map((f) => [f.id, f.knowerIds]));
+  return all
+    .list<HappeningBody>(HAPPENING)
+    .filter(({ id, storyId: from, body: b }) => {
+      // What another story shows tomorrow cannot be what is told here today.
+      if (from === storyId || isLater(b.when, clock)) return false;
+      return handed.has(id) || [...b.witnessIds, ...((b.factId !== undefined && knowers.get(b.factId)) || [])].some((p) => here.has(p));
+    })
+    .map(({ body: b }) => ({ what: b.what, who: b.who, where: b.where }));
+}
+
 /** The story has told it. Belongs to that reading of the reply. */
 export function recordTold(world: WorldDb, t: { storyId: number; turnId: number; runId: number; happeningId: number; quote: string }): void {
   const all = world.rules.all;
@@ -616,11 +697,38 @@ export function toldIn(world: WorldDb, storyId: number): { happeningId: number; 
 // ---- big changes ---------------------------------------------------------------------
 
 function hearsText(ring: Ring, m: Moment): string {
+  if (ring === "there") return `${m.playerName} was there when it happened.`;
   if (ring === "here") return `${m.playerName} would see it: it is where your story is now.`;
   if (ring === "near") return `It would be the talk of the place ${m.playerName} is in, within hours.`;
   if (ring === "tie") return `Word would be sent to ${m.playerName}, because it is about someone they know. It would take a few days.`;
   if (ring === "wide") return `It would reach ${m.playerName} as news, about a week after it happened.`;
   return `${m.playerName} could hear it from someone who was there.`;
+}
+
+/**
+ * The notes a screen may go by: the world's own, and those of the stories
+ * that may be read. A moment made from these says how something is reached as
+ * far as anyone looking at the screen can know it. What the narrator is
+ * handed goes by all of them.
+ */
+function openNotes(world: WorldDb, facts: readonly Fact[]): readonly Fact[] {
+  const sealed = world.sealedStoryIds();
+  return sealed.size === 0 ? facts : facts.filter((f) => f.source === null || !sealed.has(f.source.storyId));
+}
+
+/** Where something goes no further: it does not come to this story. */
+const NO_WAY: ReadonlySet<Ring> = new Set<Ring>(["own", "early", "unseen", "far"]);
+
+/**
+ * How a big change would come to the player's character, as the question says
+ * it. The question is on a screen, so its words go by what a screen may know:
+ * `seen` is the moment made from the open notes, and who saw something in a
+ * story nobody may read yet is left out. Where that accounts for none of it,
+ * the question says no more than that it could come.
+ */
+function hearsAsShown(lines: readonly Entry<HappeningBody>[], seen: Moment, places: readonly Place[]): string {
+  const ring = lines.map((h) => ringOf(h.sealed ? { ...h, body: { ...h.body, witnessIds: [] } } : h, seen, places)).find((r) => !NO_WAY.has(r));
+  return ring === undefined ? `It could find its way to ${seen.playerName}.` : hearsText(ring, seen);
 }
 
 function causeText(world: WorldDb, h: Entry<HappeningBody>): string {
@@ -650,28 +758,35 @@ export function raiseAsks(world: WorldDb, storyId: number): number {
   const m = momentOf(world, storyId, allFacts, places);
   if (!m) return 0;
   const seq = world.currentScene(storyId)?.seq ?? 0;
-  const played = world
+  const open = openNotes(world, allFacts);
+  const seen = momentOf(world, storyId, open, places) ?? m;
+  const stories = world
     .listStories()
-    .map((s) => ({ title: s.title, m: momentOf(world, s.id, allFacts, places) }))
-    .filter((x): x is { title: string; m: Moment } => x.m !== null);
+    .map((s) => ({ title: s.title, m: momentOf(world, s.id, allFacts, places), seen: momentOf(world, s.id, open, places) }))
+    .filter((x): x is { title: string; m: Moment; seen: Moment } => x.m !== null && x.seen !== null);
   const asked = world.rules.open.list<AskBody>(ASK, { storyId });
   const list = all.list<HappeningBody>(HAPPENING);
   const held = heldBack(world, storyId);
-  const comes = (r: Ring): boolean => arrives(r) || r === "witness";
+  const comes = (r: Ring): boolean => arrives(r) || r === "witness" || r === "there";
+  // The question is on a screen. Where a story nobody may read yet is behind
+  // it, it is asked, and worded, as if nobody you play had been there.
+  const ringFor = (h: Entry<HappeningBody>, x: Moment): Ring => (h.sealed ? wayTo(h, x, places) : ringOf(h, x, places));
   let raised = 0;
   for (const h of list) {
     const b = h.body;
     if (b.size !== "big" || h.storyId === storyId) continue;
+    // The question names the stories it touches, again as far as a screen may know.
+    const played = stories.map((x) => ({ title: x.title, m: x.m.storyId === storyId ? x.m : h.sealed ? { ...x.seen, castIds: new Set<number>() } : x.seen }));
     if (b.state === "not_now") {
       if (!b.again || b.again.storyId !== storyId || seq <= b.again.afterSeq) continue;
     } else if (b.state !== "waiting") continue;
     // It asks when it would arrive, and also when something that waits with it
     // would: the smoke can be seen from further off than the fire.
-    const own = ringOf(h, m, places);
-    const ring = comes(own) ? own : (list.filter((x) => held.lines.get(x.id) === h.id).map((x) => ringOf(x, m, places)).find(comes) ?? own);
+    const own = ringFor(h, m);
+    const ring = comes(own) ? own : (list.filter((x) => held.lines.get(x.id) === h.id).map((x) => ringFor(x, m)).find(comes) ?? own);
     if (comes(ring)) {
       if (asked.some((a) => a.refId === h.id && a.body.answer === "")) continue;
-      const touches = played.filter((x) => x.m.storyId === h.storyId || arrives(ringOf(h, x.m, places)) || ringOf(h, x.m, places) === "witness").map((x) => x.title);
+      const touches = played.filter((x) => x.m.storyId === h.storyId || comes(ringFor(h, x.m))).map((x) => x.title);
       if (h.storyId !== null && !played.some((x) => x.m.storyId === h.storyId)) touches.push("Another story in this world");
       const body: AskBody = {
         what: b.what,
@@ -680,14 +795,14 @@ export function raiseAsks(world: WorldDb, storyId: number): number {
         when: b.when,
         cause: causeText(world, h),
         touches,
-        hears: hearsText(ring, m),
+        hears: hearsAsShown([h, ...list.filter((x) => held.lines.get(x.id) === h.id)], seen, places),
         canChange: b.from !== "story",
         answer: "",
         changedTo: "",
       };
       world.rules.open.add({ kind: ASK, storyId, refId: h.id, body });
       raised++;
-    } else if (b.from !== "story" && played.every((x) => ["far", "unseen", "own"].includes(ringOf(h, x.m, places)))) {
+    } else if (b.from !== "story" && stories.every((x) => ["far", "unseen", "own"].includes(ringOf(h, x.m, places)))) {
       all.setBody(h.id, { ...b, state: "true" } satisfies HappeningBody);
     }
   }
@@ -713,16 +828,21 @@ export function waitingChanges(world: WorldDb, storyId: number): number {
 export function changesView(world: WorldDb, storyId: number): ChangesView {
   const asks = world.rules.open.list<AskBody>(ASK, { storyId }).filter((a) => standing(world, a));
   const places = world.listPlaces();
-  const m = momentOf(world, storyId, world.memory.listFacts(), places);
+  const notes = world.memory.listFacts();
+  const m = momentOf(world, storyId, notes, places);
+  const seen = momentOf(world, storyId, openNotes(world, notes), places);
   const moved: MovedLine[] = [];
-  if (m && linked(world)) {
+  if (m && seen && linked(world)) {
     // Only what a screen may see. Something sealed is found out in the story or not at all.
     const told = toldIds(world.rules.open, storyId);
     const held = heldBack(world, storyId);
     for (const h of world.rules.open.list<HappeningBody>(HAPPENING)) {
       const reach = reachOf(h, m, places);
       if (!reach.reaches || held.lines.has(h.id)) continue;
-      moved.push({ what: h.body.what, where: h.body.where, when: h.body.when, how: HOW[reach.ring as "here"](m), told: told.has(h.id) });
+      // How it came is said as far as this screen can know. What it cannot account for is listed once the story has told it.
+      const plain = reachOf(h, seen, places);
+      if (!plain.reaches && !told.has(h.id)) continue;
+      moved.push({ what: h.body.what, where: h.body.where, when: h.body.when, how: plain.reaches ? HOW[plain.ring as "here"](m) : "as the story told it", told: told.has(h.id) });
     }
   }
   moved.sort((a, b) => (a.when < b.when ? 1 : a.when > b.when ? -1 : 0));

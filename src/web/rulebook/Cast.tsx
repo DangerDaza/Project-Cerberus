@@ -79,7 +79,9 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
   const open = caster.slots.filter((s) => s.left > 0 && spell && s.level >= spell.level);
   const levels = [...new Set(open.map((s) => s.level))].sort((a, b) => a - b);
   const slotLevel = bySlot ? (levels.includes(slot) ? slot : (levels[0] ?? 0)) : spell ? spell.asLevel || spell.level : 0;
-  const effect = spell && !plain ? spell.effect : null;
+  // A saving throw the spell asks for later is not made at the casting: it waits for "It is already cast".
+  const later = !!spell?.effect && spell.effect.when !== "cast" && !again;
+  const effect = spell && !plain && !later ? spell.effect : null;
   const dice = effect && spell ? effectDice(effect, { above: spell.level > 0 ? Math.max(0, slotLevel - spell.level) : 0, casterLevel: caster.level, modifier: caster.modifier }) : { damage: [], heal: null };
   const will = effectWords(effect, dice, { dc: caster.dc, bonus: caster.bonus });
   const aimed = targets.filter((t) => people.some((p) => p.personId === t) && !(effect?.attack && t === caster.personId));
@@ -222,9 +224,11 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
             <span className="fine">
               {will
                 ? "Anything else the spell does is in its own words, which the narrator is given."
-                : "What the spell does is in its own words, which the narrator is given. Deal any damage from Hit Points."}{" "}
+                : later && !plain
+                  ? `Its saving throw comes ${spell.effect?.when === "end" ? "when the spell ends" : "later, in the moment the spell names"}: tick "It is already cast" then. What the spell does is in its own words, which the narrator is given.`
+                  : "What the spell does is in its own words, which the narrator is given. Deal any damage from Hit Points."}{" "}
             </span>
-            {spell.concentration && !again && (
+            {spell.concentration && !again && !(spell.freeFrom > 0 && slotLevel >= spell.freeFrom) && (
               <span className="fine">
                 It needs Concentration{caster.holding && caster.holding !== spell.name ? `, so ${caster.holding} ends` : ""}.{" "}
               </span>
