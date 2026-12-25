@@ -651,7 +651,7 @@ describe("the two doors", () => {
       const backup = await packed(outside, `/api/worlds/${t.world.id}/backup`, asPhone());
       expect(backup.status).toBe(200);
       expect(backup.headers.get("content-encoding")).toBeNull();
-      expect(Buffer.from(await backup.arrayBuffer()).subarray(0, 15).toString("latin1")).toBe("SQLite format 3");
+      expect(Buffer.from(await backup.arrayBuffer()).subarray(0, 14).toString("latin1")).toBe("Cerberus world");
     });
 
     it("is not packed at the PC's own door, where nothing is in between", async () => {
