@@ -460,6 +460,11 @@ export interface RulebookPlay {
   narratorAsks: boolean;
   /** The sheet of everyone who has one, by person id. Anyone else rolls as plainSheet(). */
   sheets: Record<number, Sheet>;
+  /**
+   * For everyone in the scene who is under one of the book's conditions: the
+   * names of those that count for their rolls in this story. Never a sealed one.
+   */
+  counted: Record<number, string[]>;
   /** A roll the narrator asked for in the latest reply, still unanswered. */
   ask: CheckAsk | null;
 }

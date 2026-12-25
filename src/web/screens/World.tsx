@@ -9,6 +9,7 @@ import { Material } from "./Material.tsx";
 import { Memory } from "./Memory.tsx";
 import { Happened, Plots, SecondStory } from "./Moves.tsx";
 import { Rumours } from "./Rumours.tsx";
+import { WorldRulebook } from "../rulebook/WorldRulebook.tsx";
 import { ago, isPickerTime } from "../lib.ts";
 import { Button, Field, Loading, Modal, Notice } from "../ui.tsx";
 
@@ -20,6 +21,7 @@ const SECTION_WORDS: [WorldSection, string][] = [
   ["plots", "Plots"],
   ["talk", "What people are saying"],
   ["material", "Knives and chance"],
+  ["rulebook", "Rule book"],
   ["about", "About this world"],
   ["memory", "Memory"],
 ];
@@ -95,6 +97,7 @@ export function World({
           {section === "places" && <Places world={world} onChange={setWorld} />}
           {section === "talk" && <Rumours world={world} />}
           {section === "material" && <Material world={world} />}
+          {section === "rulebook" && <WorldRulebook world={world} />}
           {section === "about" && <About world={world} onChange={setWorld} />}
         </main>
       )}

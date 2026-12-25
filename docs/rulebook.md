@@ -15,9 +15,9 @@ be fetched again when a later part of the app needs it. The 2014 rules
 ## R2. A book to look things up in, not the way the game is played
 
 Bringing the book in changes nothing about how a story is told. No world plays
-by these rules because they are here. Playing by them is meant to be a choice
-made per world, off unless it is turned on, and that part is not built yet:
-see R7.
+by these rules because they are here. Playing by them is a choice made per
+world, off unless it is turned on: see R9 for the choice and R7 for how much
+of it is built.
 
 ## R3. Converted from the publisher's own PDF, and from nothing else
 
@@ -54,15 +54,15 @@ tell different stories.
 
 ## R7. What is not built
 
-- **A world that plays by these rules.** Character sheets, ability checks
-  against a difficulty, hit points, spell slots, turns in a fight. This waits
-  until the parts of the app it leans on have been played with a real AI.
-- **A page to read the rule book on.** The server answers
-  (`/api/rulebook/...`) and `npm run rulebook -- fireball` looks things up from
-  the command line, but no screen shows it yet. The screens are being rebuilt,
-  and a new one belongs in the new look.
-- **Telling the narrator what a rule says.** Nothing from the rule book goes
-  into a prompt yet.
+- **The rest of the book in play.** A world can be played by the rule book's
+  checks and conditions (R9 to R17). Classes, levels, hit points, turns in a
+  fight, spells and their slots, rests and gear are not played by the app:
+  that is a fuller position of the same switch, and nothing of it is built.
+- **Telling the narrator what a rule says.** The narrator is told how a roll
+  came out. No passage of the rule book goes into a prompt.
+- **A try with a real AI.** Everything in R9 to R17 has been played with the
+  scripted stand-in only. Whether a real narrator asks for rolls at the right
+  moments, and writes a failure as a failure, is not known.
 
 ## R8. The name of the game is not used as a label
 
@@ -70,3 +70,153 @@ The licence asks for its one credit line and no other mention of the publisher
 as a credit, and allows saying "compatible with fifth edition". So the app
 calls this "the rule book" and "SRD 5.2.1", and uses no logo or trade name as
 a badge.
+
+## R9. One switch on a world, off unless it is turned on
+
+Playing by the rule book is not the way Cerberus is played. It is a setting on
+a world's own page, "Rule book", and it starts at "Without the rule book". The
+only other position built is **Light**. A fuller one is planned for and has a
+place in the code (`RULEBOOK_MODES`), so adding it is a new word on a list and
+not a second switch.
+
+Off means off, and a test holds it to that: with the switch off the narrator
+is sent, letter for letter, what it was sent before any of this existed. No
+sheet, no word about rolls, nothing. Turning it on, using it and turning it
+off again leaves the next prompt the same as if it had never been on.
+
+The switch and the sheets are kept in the world's own file, in places that
+were already there (the world's settings and the rules store), so a world file
+from before opens unchanged and needs nothing converted.
+
+## R10. What Light is
+
+Light is the part of the book that fits a story told in words:
+
+- **A sheet for a person**: six ability scores, a Proficiency Bonus, and the
+  skills and saving throws they are proficient in. Someone with no sheet rolls
+  as the book's average, 10 in everything and trained in nothing, so a world
+  can be switched on before anyone has been written up.
+- **Ability checks and saving throws** against a Difficulty Class: the book's
+  six named difficulties (5, 10, 15, 20, 25, 30) or a number of your own. The
+  roll succeeds when the total equals or exceeds the difficulty, as the book
+  has it.
+- **Advantage and Disadvantage**, which cancel each other out and never stack.
+- **The book's fifteen conditions**, for what they do to those rolls.
+
+Every number here was read from the rule book's data in this repository, and
+the unit tests check the modifier for each score from 1 to 30 against the
+book's table.
+
+Left out on purpose: a 20 or a 1 on the die means nothing special, because the
+book gives them a meaning for attack rolls only and Light has no attacks.
+
+## R11. A check is a line of dice in the story
+
+The app already had dice the narrator must honour. A check is one of those: an
+event in the story that carries who rolled, for what, against what, the die
+and the total. The narrator is told the same line in plain words and has to
+write from how it came out. It decides nothing about the roll.
+
+The d20 is rolled on the server and nowhere else. The screen shows what will
+be rolled before it is (the bonus, where it comes from, anything that leans
+on it) and the numbers after.
+
+## R12. A sealed condition never moves a die you can see
+
+A person may carry a condition the player is not allowed to know about. If
+such a condition changed a roll, the numbers on the screen would give it away.
+So only conditions the player can already see count towards a roll, and where
+a story is cut apart from another, only that story's.
+
+The narrator's line gives the numbers and the outcome, never the name of a
+condition that leaned on the roll. The reasons are shown to the player beside
+the roll, on the screen only.
+
+## R13. The book's conditions, as cards
+
+The fifteen are offered where conditions are given, under "From the rule
+book". The names are the book's; the words on each card are this app's, in the
+form every condition here takes (what the person cannot do, and when it ends).
+What each does to a roll:
+
+| Condition | In Light |
+| --- | --- |
+| Blinded | A check that needs sight fails without a roll |
+| Deafened | A check that needs hearing fails without a roll |
+| Exhaustion | 2 off every roll for each level, levels 1 to 5 |
+| Frightened | Disadvantage on checks while what frightens them is in sight |
+| Poisoned | Disadvantage on checks |
+| Restrained | Disadvantage on Dexterity saving throws |
+| Paralyzed, Petrified, Stunned, Unconscious | Strength and Dexterity saving throws fail without a roll |
+| Charmed, Grappled, Incapacitated, Invisible, Prone | No change to a check or saving throw; the card's words do the work |
+
+The rest of what the book says about each (speed, attacks, turns) has nothing
+to act on in Light and reaches the story through the card's words.
+
+Three limits that were here before are kept:
+
+- **A person carries two passing conditions at most**, and the same name does
+  not stack. So a level of Exhaustion is part of the name ("Exhaustion 3") and
+  a new level replaces the old one.
+- **Exhaustion stops at 5.** At 6 the book says the person dies, and the app
+  does not let dice kill anyone in Light.
+- **The player's own character takes conditions of the body only.** That rule
+  is older than the rule book. Charmed and Frightened are of the mind, so they
+  are not offered for the player's character. Whether the rule book should be
+  an exception is an open question (R17).
+
+## R14. The narrator may ask for a roll
+
+With this on (it has its own tick box and starts ticked once Light is on), the
+narrator is told that when something uncertain is attempted it may stop there
+and end its reply with one request: which ability, which skill if any, how
+hard, and for what. The app takes the request out of the reply before anyone
+reads it and shows a card: Roll, Roll then I write, or Not now.
+
+How it is held together:
+
+- The request belongs to the reply it came in. Another version of that reply,
+  an undo, or the story moving on closes it; nothing is left behind.
+- A roll that answers a request takes who rolls, what and how hard from the
+  request, not from the screen, so a request cannot be answered with an easier
+  roll than was asked.
+- A request for someone who is not in the scene is dropped.
+- The narrator names a difficulty; the app does the arithmetic. It never
+  reports a number of its own.
+
+Known edges, left as they are for now: a reply that is nothing but a request
+is kept as written and no card is shown; and nothing stops a narrator from
+asking too often or not at all, which only a real AI can show (R7).
+
+## R15. A page to read the book on
+
+"Rule book" in the index opens the whole book: a search across everything, the
+chapters, each heading with its text, and each spell, creature and item on a
+page of its own. It is there whether or not any world plays by it. A long
+chapter is shown as its headings, a short one in full.
+
+The credit line the licence asks for is printed on every page that shows the
+book's words or names, taken from the book's own record so it cannot drift.
+
+## R16. Questions answered without their owner, so they stay easy to change
+
+The plan put five questions to the project's owner. The build went ahead on
+the recommended answers, and each is one small place in the code:
+
+1. One switch with Light and a fuller position in mind; only Light built
+   (`RULEBOOK_MODES`).
+2. The narrator may ask for a roll and the app rolls it, with its own on and
+   off (`rulebook_asks`, R14).
+3. A check is shown with its numbers. The hidden roll that reads a person
+   stays hidden and is untouched.
+4. The player's character cannot die by these dice. That is a question for
+   the fuller position.
+5. The book gets a page in the new look (R15).
+
+## R17. Open
+
+- Should the book's Charmed and Frightened be allowed on the player's own
+  character while a world plays by the book (R13)?
+- Nothing here has been tried with a real AI (R7).
+- A sheet is typed in by hand. Filling one from a creature's stat block in the
+  book would be a small addition and is not built.

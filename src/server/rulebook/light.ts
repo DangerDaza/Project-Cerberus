@@ -31,6 +31,7 @@ import {
   SCORE_MAX,
   SCORE_MIN,
   SKILLS,
+  bookCondition,
   checkName,
   difficultyWords,
   plainSheet,
@@ -241,9 +242,9 @@ export function checkLine(roll: DiceRoll): string {
   const purpose = roll.label.trim() ? `, ${c.kind === "save" ? "against" : "for"}: ${roll.label.trim()}` : "";
   const head = `${what} for ${c.who}, ${checkName(c.ability, c.skill)}${purpose}. Difficulty: ${difficultyWords(c.dc)}.`;
   if (c.dice.length === 0) return `${head} No roll was needed. Failed.`;
-  const two = c.dice.length === 2 ? `the ${c.mode === "advantage" ? "higher" : "lower"} of ${c.dice[0]} and ${c.dice[1]}, ` : "";
+  const two = c.dice.length === 2 ? ` (the ${c.mode === "advantage" ? "higher" : "lower"} of ${c.dice[0]} and ${c.dice[1]})` : "";
   const bonus = roll.bonus === 0 ? "" : roll.bonus > 0 ? `, plus ${roll.bonus}` : `, minus ${Math.abs(roll.bonus)}`;
-  return `${head} d20 rolled ${two}${roll.rolled}${bonus}, total ${roll.total}. ${c.success ? "Succeeded" : "Failed"}.`;
+  return `${head} d20 rolled ${roll.rolled}${two}${bonus}, total ${roll.total}. ${c.success ? "Succeeded" : "Failed"}.`;
 }
 
 /**
@@ -439,7 +440,17 @@ export function skipAsk(world: WorldDb, storyId: number, askId: number): void {
 export function playView(world: WorldDb, storyId: number): RulebookPlay | null {
   const setting = getSetting(world);
   if (setting.mode === "off") return null;
-  return { mode: setting.mode, narratorAsks: setting.narratorAsks, sheets: listSheets(world), ask: openAsk(world, storyId) };
+  const story = world.getStory(storyId);
+  const scene = world.currentScene(storyId);
+  const counted: Record<number, string[]> = {};
+  if (story && scene) {
+    const here = [story.player_id, ...world.listCast(scene.id).filter((c) => c.present).map((c) => c.personId)];
+    for (const personId of new Set(here)) {
+      const names = countedConditions(world, storyId, personId).map((c) => c.name).filter((name) => bookCondition(name) !== undefined);
+      if (names.length > 0) counted[personId] = names;
+    }
+  }
+  return { mode: setting.mode, narratorAsks: setting.narratorAsks, sheets: listSheets(world), counted, ask: openAsk(world, storyId) };
 }
 
 export type { Ability, SkillId };

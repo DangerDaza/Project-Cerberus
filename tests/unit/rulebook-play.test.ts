@@ -57,8 +57,16 @@ const dieOf = (...numbers: number[]): (() => number) => {
 describe("the book's numbers", () => {
   it("turns a score into a modifier as the book's table does", () => {
     // playing-the-game/the-six-abilities/ability-modifiers
-    const table: [number, number][] = [[1, -5], [2, -4], [3, -4], [4, -3], [5, -3], [8, -1], [9, -1], [10, 0], [11, 0], [12, 1], [13, 1], [15, 2], [18, 4], [20, 5], [21, 5], [29, 9], [30, 10]];
-    for (const [score, modifier] of table) expect(abilityModifier(score), `score ${score}`).toBe(modifier);
+    // The table's sixteen rows, each a run of scores and what they add.
+    const table: [number, number, number][] = [
+      [1, 1, -5], [2, 3, -4], [4, 5, -3], [6, 7, -2], [8, 9, -1], [10, 11, 0], [12, 13, 1], [14, 15, 2],
+      [16, 17, 3], [18, 19, 4], [20, 21, 5], [22, 23, 6], [24, 25, 7], [26, 27, 8], [28, 29, 9], [30, 30, 10],
+    ];
+    let checked = 0;
+    for (const [from, to, modifier] of table) {
+      for (let score = from; score <= to; score++, checked++) expect(abilityModifier(score), `score ${score}`).toBe(modifier);
+    }
+    expect(checked).toBe(30);
   });
 
   it("has the book's six difficulties and reads them by name or number", () => {
@@ -390,7 +398,7 @@ describe("a world played by the rule book", () => {
     expect(roll.rolled).toBe(3);
     expect(roll.check!.because.join(" ")).toContain("Poisoned");
     const line = checkLine(roll);
-    expect(line).toBe("Check for Nine Coins, Strength. Difficulty: easy (10). d20 rolled the lower of 18 and 3, 3, total 3. Failed.");
+    expect(line).toBe("Check for Nine Coins, Strength. Difficulty: easy (10). d20 rolled 3 (the lower of 18 and 3), total 3. Failed.");
     expect(line).not.toContain("Poisoned");
 
     give(nine(), "Exhaustion 2");

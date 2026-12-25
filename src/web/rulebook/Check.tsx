@@ -1,0 +1,399 @@
+// Playing by the rule book, on the play screen: the form that rolls a check,
+// the line a check leaves in the story, and the card that shows a roll the
+// narrator asked for. None of it is on screen in a world that is not played by
+// the book.
+
+import { createContext, useContext, useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  ABILITIES,
+  ABILITY_NAME,
+  DC_MAX,
+  DC_MIN,
+  DIFFICULTIES,
+  SKILLS,
+  abilityModifier,
+  bookCondition,
+  checkName,
+  difficultyWords,
+  plainSheet,
+  planCheck,
+  signed,
+  skillOf,
+  type CheckAsk,
+  type CheckInput,
+  type CheckKind,
+  type RulebookPlay,
+  type Sheet,
+  type SkillId,
+} from "../../shared/rulebook-play.ts";
+import type { Ability } from "../../shared/rulebook.ts";
+import type { DiceRoll, PlayState } from "../../shared/types.ts";
+import { href } from "../App.tsx";
+import { Button, Field } from "../ui.tsx";
+
+/** The rule book's part of the story being played, or null in a world that is not played by it. */
+export const RulebookContext = createContext<RulebookPlay | null>(null);
+
+export function useRulebook(): RulebookPlay | null {
+  return useContext(RulebookContext);
+}
+
+type Edge = "none" | "advantage" | "disadvantage";
+
+/** What is sent to roll: everything the form holds, or just the narrator's request and how the moment leans. */
+export type CheckRequest = Partial<CheckInput>;
+
+const sheetFor = (book: RulebookPlay, personId: number): Sheet => book.sheets[personId] ?? plainSheet();
+
+/** Which of the three things a condition can ask about applies to this person. */
+function asksOf(book: RulebookPlay, personId: number): { sight: boolean; hearing: boolean; fear: boolean } {
+  const keys = (book.counted[personId] ?? []).map((name) => bookCondition(name)?.key);
+  return { sight: keys.includes("blinded"), hearing: keys.includes("deafened"), fear: keys.includes("frightened") };
+}
+
+/**
+ * What a roll is made of before the die is thrown, in words: "d20 +3
+ * (Dexterity 16) +2 (proficient)". The server works the roll out again by
+ * itself; this is only so that nothing about the result is a surprise.
+ */
+function PlanWords({
+  book,
+  personId,
+  input,
+}: {
+  book: RulebookPlay;
+  personId: number;
+  input: Pick<CheckInput, "kind" | "ability" | "skill" | "advantage" | "disadvantage" | "needsSight" | "needsHearing" | "fearOutOfSight">;
+}) {
+  const sheet = sheetFor(book, personId);
+  const plan = planCheck(sheet, book.counted[personId] ?? [], input);
+  const dice = plan.fails ? "No roll" : plan.mode === "advantage" ? "The higher of two d20" : plan.mode === "disadvantage" ? "The lower of two d20" : "d20";
+  return (
+    <p className="check-plan" data-check-plan>
+      {dice}
+      {!plan.fails && (
+        <>
+          {" "}
+          {signed(plan.modifier)} ({ABILITY_NAME[input.ability]} {sheet.scores[input.ability]})
+          {plan.proficiency > 0 && ` ${signed(plan.proficiency)} (proficient)`}
+          {plan.penalty > 0 && ` ${signed(-plan.penalty)}`}
+        </>
+      )}
+      .
+      {plan.because.map((line) => (
+        <small key={line}>{line}</small>
+      ))}
+      {!book.sheets[personId] && <small>They have no sheet, so they roll as someone average at everything.</small>}
+    </p>
+  );
+}
+
+// ---- the form ---------------------------------------------------------------------------
+
+/** Roll a check or a saving throw for someone in the scene. It opens under the line, like the dice. */
+export function CheckForm({
+  state,
+  book,
+  onRoll,
+  onClose,
+}: {
+  state: PlayState;
+  book: RulebookPlay;
+  /** Answers whether the roll went through. */
+  onRoll: (input: CheckRequest) => Promise<boolean>;
+  onClose: () => void;
+}) {
+  const here = [state.story.playerId, ...state.cast.filter((c) => c.present && c.personId !== state.story.playerId).map((c) => c.personId)]
+    .map((id) => state.people.find((p) => p.id === id))
+    .filter((p) => p !== undefined);
+  const [personId, setPersonId] = useState(state.story.playerId);
+  const [kind, setKind] = useState<CheckKind>("check");
+  const [ability, setAbility] = useState<Ability>("dex");
+  const [skill, setSkill] = useState<SkillId | "">("");
+  const [level, setLevel] = useState<string>("15");
+  const [own, setOwn] = useState("15");
+  const [edge, setEdge] = useState<Edge>("none");
+  const [needsSight, setNeedsSight] = useState(false);
+  const [needsHearing, setNeedsHearing] = useState(false);
+  const [fearOutOfSight, setFearOutOfSight] = useState(false);
+  const [label, setLabel] = useState("");
+  const [rolling, setRolling] = useState(false);
+  const ref = useRef<HTMLFormElement>(null);
+
+  useEffect(() => {
+    ref.current?.scrollIntoView({ block: "nearest" });
+    const onKey = (e: globalThis.KeyboardEvent): void => {
+      if (e.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const who = here.find((p) => p.id === personId) ?? here[0];
+  const asks = asksOf(book, personId);
+  const dc = level === "own" ? Number.parseInt(own, 10) : Number(level);
+  const dcOk = Number.isInteger(dc) && dc >= DC_MIN && dc <= DC_MAX;
+  const input = {
+    kind,
+    ability,
+    skill: kind === "check" ? skill : ("" as const),
+    advantage: edge === "advantage",
+    disadvantage: edge === "disadvantage",
+    needsSight: asks.sight && needsSight,
+    needsHearing: asks.hearing && needsHearing,
+    fearOutOfSight: asks.fear && fearOutOfSight,
+  };
+
+  function submit(e: FormEvent): void {
+    e.preventDefault();
+    if (!dcOk) return;
+    setRolling(true);
+    void onRoll({ ...input, personId, dc, label, askId: null }).then((ok) => {
+      if (ok) onClose();
+      else setRolling(false);
+    });
+  }
+
+  return (
+    <form ref={ref} className="popover form check-form" aria-label="Roll a check" onSubmit={submit}>
+      <div className="form-two">
+        <Field label="Who rolls">
+          <select value={personId} onChange={(e) => setPersonId(Number(e.target.value))}>
+            {here.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="What kind of roll" hint="A check is something attempted. A saving throw is something withstood.">
+          <select value={kind} onChange={(e) => setKind(e.target.value === "save" ? "save" : "check")}>
+            <option value="check">An ability check</option>
+            <option value="save">A saving throw</option>
+          </select>
+        </Field>
+      </div>
+      <div className="form-two">
+        {kind === "check" && (
+          <Field label="Skill" hint="Picking a skill picks the ability it usually goes with. You can change the ability after.">
+            <select
+              value={skill}
+              onChange={(e) => {
+                const picked = skillOf(e.target.value);
+                setSkill(picked?.id ?? "");
+                if (picked) setAbility(picked.ability);
+              }}
+            >
+              <option value="">No skill</option>
+              {SKILLS.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
+        <Field label="Ability">
+          <select value={ability} onChange={(e) => setAbility(ABILITIES.find((a) => a === e.target.value) ?? "dex")}>
+            {ABILITIES.map((a) => (
+              <option key={a} value={a}>
+                {ABILITY_NAME[a]}
+              </option>
+            ))}
+          </select>
+        </Field>
+      </div>
+      <div className="form-two">
+        <Field label="How hard it is">
+          <select value={level} onChange={(e) => setLevel(e.target.value)}>
+            {DIFFICULTIES.map((d) => (
+              <option key={d.id} value={d.dc}>
+                {d.name} ({d.dc})
+              </option>
+            ))}
+            <option value="own">Another number</option>
+          </select>
+        </Field>
+        {level === "own" && (
+          <Field label="The number to reach">
+            <input type="number" value={own} onChange={(e) => setOwn(e.target.value)} min={DC_MIN} max={DC_MAX} step={1} />
+          </Field>
+        )}
+      </div>
+      <Field label="How the moment leans" hint="Advantage rolls two dice and keeps the higher. Disadvantage keeps the lower.">
+        <select value={edge} onChange={(e) => setEdge(e.target.value as Edge)}>
+          <option value="none">Neither way</option>
+          <option value="advantage">Advantage</option>
+          <option value="disadvantage">Disadvantage</option>
+        </select>
+      </Field>
+      {kind === "check" && asks.sight && (
+        <label className="check">
+          <input type="checkbox" checked={needsSight} onChange={(e) => setNeedsSight(e.target.checked)} />
+          <span>This needs sight, and {who?.name} cannot see</span>
+        </label>
+      )}
+      {kind === "check" && asks.hearing && (
+        <label className="check">
+          <input type="checkbox" checked={needsHearing} onChange={(e) => setNeedsHearing(e.target.checked)} />
+          <span>This needs hearing, and {who?.name} cannot hear</span>
+        </label>
+      )}
+      {kind === "check" && asks.fear && (
+        <label className="check">
+          <input type="checkbox" checked={fearOutOfSight} onChange={(e) => setFearOutOfSight(e.target.checked)} />
+          <span>What {who?.name} fears is out of sight</span>
+        </label>
+      )}
+      <Field label="What the roll is for" hint="Optional. The narrator sees this with the result.">
+        <input type="text" value={label} onChange={(e) => setLabel(e.target.value)} maxLength={120} placeholder="Crossing the yard unseen" />
+      </Field>
+      <PlanWords book={book} personId={personId} input={input} />
+      <p className="fine">
+        The app rolls, by the rule book, from the sheet. The result goes into the story and the narrator has to work with it. Sheets are written on{" "}
+        <a href={href.world(state.world.id, "rulebook")}>the world's Rule book page</a>.
+      </p>
+      <div className="row">
+        <Button look="primary" type="submit" disabled={rolling || !dcOk}>
+          Roll
+        </Button>
+        <Button onClick={onClose}>Cancel</Button>
+      </div>
+    </form>
+  );
+}
+
+// ---- the narrator asks ---------------------------------------------------------------------
+
+/**
+ * The narrator stopped the story at something uncertain and asked for a roll.
+ * It sits between the story and the line, like a quest that may be finished,
+ * and nothing is rolled until this is answered.
+ */
+export function CheckAskCard({
+  state,
+  book,
+  ask,
+  onRoll,
+  onSkip,
+}: {
+  state: PlayState;
+  book: RulebookPlay;
+  ask: CheckAsk;
+  /** Roll it. With `goOn`, the narrator then carries on from the result. */
+  onRoll: (input: CheckRequest, goOn: boolean) => Promise<boolean>;
+  onSkip: () => Promise<boolean>;
+}) {
+  const [edge, setEdge] = useState<Edge>("none");
+  const [fearOutOfSight, setFearOutOfSight] = useState(false);
+  const [sent, setSent] = useState(false);
+  const who = state.people.find((p) => p.id === ask.personId)?.name ?? "Someone";
+  const asks = asksOf(book, ask.personId);
+  const input = {
+    kind: ask.kind,
+    ability: ask.ability,
+    skill: ask.skill,
+    advantage: edge === "advantage",
+    disadvantage: edge === "disadvantage",
+    needsSight: ask.needsSight,
+    needsHearing: ask.needsHearing,
+    fearOutOfSight: asks.fear && fearOutOfSight,
+  };
+  /** One answer at a time. If it did not go through, the words come back. */
+  const answer = (work: () => Promise<boolean>): void => {
+    setSent(true);
+    void work().then((ok) => {
+      if (!ok) setSent(false);
+    });
+  };
+  const roll = (goOn: boolean): void =>
+    answer(() => onRoll({ askId: ask.id, advantage: input.advantage, disadvantage: input.disadvantage, fearOutOfSight: input.fearOutOfSight }, goOn));
+
+  return (
+    <section className="quest-ask check-ask" aria-label="The narrator asks for a roll" data-check-ask={ask.id}>
+      <div className="quest-ask-head">
+        <strong>The narrator asks for a roll</strong>
+        <span className="badge">By the rule book</span>
+      </div>
+      <p className="quest-ask-text">
+        {who}: {checkName(ask.ability, ask.skill)}
+        {ask.kind === "save" ? " saving throw" : ""}, {difficultyWords(ask.dc)}
+        {ask.why && `, for ${ask.why}`}.
+      </p>
+      <PlanWords book={book} personId={ask.personId} input={input} />
+      <div className="row">
+        <label className="check-lean">
+          <span className="sr-only">How the moment leans</span>
+          <select value={edge} onChange={(e) => setEdge(e.target.value as Edge)} disabled={sent}>
+            <option value="none">As it stands</option>
+            <option value="advantage">With Advantage</option>
+            <option value="disadvantage">With Disadvantage</option>
+          </select>
+        </label>
+        {ask.kind === "check" && asks.fear && (
+          <label className="check">
+            <input type="checkbox" checked={fearOutOfSight} onChange={(e) => setFearOutOfSight(e.target.checked)} disabled={sent} />
+            <span>What {who} fears is out of sight</span>
+          </label>
+        )}
+      </div>
+      <div className="row">
+        <Button look="primary" disabled={sent} onClick={() => roll(true)} title="Rolls, and the narrator writes what happens.">
+          Roll
+        </Button>
+        <Button disabled={sent} onClick={() => roll(false)} title="Rolls, and leaves the next line to you.">
+          Roll, then I write
+        </Button>
+        <Button disabled={sent} onClick={() => answer(onSkip)} title="No roll. The story goes on without one.">
+          Not now
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+// ---- the line a check leaves ----------------------------------------------------------------
+
+/** A check as the story shows it: who, what, how hard, the numbers, and how it came out. */
+export function CheckLine({ roll }: { roll: DiceRoll }) {
+  const c = roll.check;
+  if (!c) return null;
+  const what = `${checkName(c.ability, c.skill)}${c.kind === "save" ? " saving throw" : ""}`;
+  const two = c.dice.length === 2;
+  return (
+    <>
+      {c.who}, {what} against {difficultyWords(c.dc)}
+      {roll.label && `, ${roll.label}`}:{" "}
+      {c.dice.length === 0 ? (
+        "no roll was needed."
+      ) : (
+        <>
+          d20 rolled <b>{roll.rolled}</b>
+          {two && ` (the ${c.mode === "advantage" ? "higher" : "lower"} of ${c.dice[0]} and ${c.dice[1]})`}
+          {roll.bonus !== 0 && (roll.bonus > 0 ? ` plus ${roll.bonus}` : ` minus ${Math.abs(roll.bonus)}`)}, total <b>{roll.total}</b>.
+        </>
+      )}{" "}
+      <b data-check-result>{c.success ? "Succeeded." : "Failed."}</b>
+      {c.because.map((line) => (
+        <small key={line} className="check-why">
+          {line}
+        </small>
+      ))}
+    </>
+  );
+}
+
+/** A sheet in one line: "Strength 8 (−1), Dexterity 16 (+3) ... Proficiency +3. Proficient in Stealth. Saving throws: Dexterity." */
+export function sheetWords(sheet: Sheet): string {
+  const scores = ABILITIES.map((a) => `${ABILITY_NAME[a]} ${sheet.scores[a]} (${signed(abilityModifier(sheet.scores[a]))})`).join(", ");
+  const skills = sheet.skills.map((id) => skillOf(id)?.name ?? id);
+  const saves = sheet.saves.map((a) => ABILITY_NAME[a]);
+  return [
+    `${scores}.`,
+    `Proficiency Bonus ${signed(sheet.proficiency)}.`,
+    skills.length > 0 ? `Proficient in ${skills.join(", ")}.` : "",
+    saves.length > 0 ? `Saving throws: ${saves.join(", ")}.` : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}

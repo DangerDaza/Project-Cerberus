@@ -7,6 +7,7 @@ import type { DoorInfo } from "../shared/remote.ts";
 import type { AppState } from "../shared/types.ts";
 import { api, messageOf, setAway, SIGN_IN_EVENT } from "./api.ts";
 import { Play } from "./play/Play.tsx";
+import { RulebookPage } from "./rulebook/RulebookPage.tsx";
 import { Login } from "./screens/Login.tsx";
 import { Settings } from "./screens/Settings.tsx";
 import { World } from "./screens/World.tsx";
@@ -17,7 +18,7 @@ import { WIPE_COVER_MS, WIPE_REVEAL_MS } from "./wipe.ts";
 // ---- which screen -------------------------------------------------------------
 
 /** The pages of a world. */
-export const WORLD_SECTIONS = ["stories", "people", "places", "happened", "plots", "talk", "material", "about", "memory"] as const;
+export const WORLD_SECTIONS = ["stories", "people", "places", "happened", "plots", "talk", "material", "rulebook", "about", "memory"] as const;
 export type WorldSection = (typeof WORLD_SECTIONS)[number];
 
 /** Everything a story has besides its words. */
@@ -27,6 +28,8 @@ export type StorySection = (typeof STORY_SECTIONS)[number];
 export type Route =
   | { screen: "worlds" }
   | { screen: "settings" }
+  /** The rule book, to read. `at` is where in it: nothing for the front, "section/<id>" or "entry/<id>". */
+  | { screen: "rulebook"; at: string }
   /** `index` is the list of a world's pages alone, which a narrow screen shows as a page of its own. */
   | { screen: "world"; worldId: string; section: WorldSection; index: boolean }
   /** `section` null is the story itself. */
@@ -35,6 +38,7 @@ export type Route =
 function parseRoute(hash: string): Route {
   const parts = hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
   if (parts[0] === "settings") return { screen: "settings" };
+  if (parts[0] === "rulebook") return { screen: "rulebook", at: parts.slice(1).join("/") };
   if (parts[0] === "world" && parts[1]) {
     const worldId = parts[1];
     const storyId = Number(parts[3]);
@@ -64,6 +68,8 @@ export const href = {
   quests: (worldId: string, storyId: number): string => `${world(worldId)}/story/${storyId}/quests`,
   changes: (worldId: string, storyId: number): string => `${world(worldId)}/story/${storyId}/changes`,
   settings: (): string => "#/settings",
+  /** The rule book, or one part of it: "section/<id>" or "entry/<id>". */
+  rulebook: (at = ""): string => (at ? `#/rulebook/${at.split("/").map(encodeURIComponent).join("/")}` : "#/rulebook"),
 };
 
 export function go(to: string): void {
@@ -245,10 +251,11 @@ export function Frame({
 }
 
 /** The words down the left of the pages that belong to no world. */
-function rootWords(at: "worlds" | "settings"): IndexWord[][] {
+function rootWords(at: "worlds" | "settings" | "rulebook"): IndexWord[][] {
   return [
     [
       { to: href.worlds(), word: "Worlds", current: at === "worlds" },
+      { to: href.rulebook(), word: "Rule book", current: at === "rulebook" },
       { to: href.settings(), word: "Settings", current: at === "settings" },
     ],
   ];
@@ -322,6 +329,11 @@ export function App() {
       {route.screen === "settings" && (
         <Frame name="Cerberus" words={rootWords("settings")}>
           <Settings />
+        </Frame>
+      )}
+      {route.screen === "rulebook" && (
+        <Frame name="Cerberus" words={rootWords("rulebook")}>
+          <RulebookPage at={route.at} />
         </Frame>
       )}
       {route.screen === "world" && <World key={route.worldId} worldId={route.worldId} section={route.section} atIndex={route.index} />}

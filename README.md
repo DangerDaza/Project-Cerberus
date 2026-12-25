@@ -358,9 +358,22 @@ Cerberus answers only on this PC. Nothing else on the network can reach it yet.
 
 Cerberus carries the System Reference Document 5.2.1, the 2024 tabletop rules
 that anyone may use: every class, spell, creature, magic item and rule, all 364
-pages, in `rulebooks/srd-5.2.1`. For now it is a book to look things up in. No
-world plays by it unless that is turned on for the world, and that part is not
-built yet (`docs/rulebook.md` says why and what comes next).
+pages, in `rulebooks/srd-5.2.1`. "Rule book" in the index opens it to read and
+search.
+
+No world plays by it unless you turn that on. A world's own "Rule book" page
+has the switch, and it starts off. Turned on ("Light"), the app keeps a sheet
+for each person (six ability scores, a Proficiency Bonus, the skills and saving
+throws they are proficient in) and rolls ability checks and saving throws by
+the book: against its difficulties, with Advantage and Disadvantage, and with
+the book's fifteen conditions counted in. "Check" under the line you write on
+makes a roll; the result goes into the story and the narrator has to write
+from it. The narrator may also stop and ask for a roll, which you can make or
+turn down. Classes, levels, hit points, fights and spells are not played by
+the app. Turned off again, a story goes on exactly as it did before.
+
+All of this has been played with the scripted stand-in only, not yet with a
+real AI. `docs/rulebook.md` says why each part is built the way it is.
 
 Look something up without starting the app:
 

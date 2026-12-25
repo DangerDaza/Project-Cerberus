@@ -1,0 +1,300 @@
+// A world's "Rule book" page: whether this world is played by the rule book,
+// and the sheet of everyone in it. A world starts with the switch off, and
+// with it off nothing here reaches a story.
+
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  ABILITIES,
+  ABILITY_NAME,
+  PROFICIENCY_MAX,
+  PROFICIENCY_MIN,
+  SCORE_MAX,
+  SCORE_MIN,
+  SKILLS,
+  abilityModifier,
+  plainSheet,
+  signed,
+  type RulebookWorldView,
+  type Sheet,
+  type SkillId,
+} from "../../shared/rulebook-play.ts";
+import type { Ability } from "../../shared/rulebook.ts";
+import type { Person, WorldDetail } from "../../shared/types.ts";
+import { api, messageOf } from "../api.ts";
+import { href } from "../App.tsx";
+import { Button, Field, Loading, Modal, Notice } from "../ui.tsx";
+import { sheetWords } from "./Check.tsx";
+import { Credit } from "./RulebookPage.tsx";
+
+export function WorldRulebook({ world }: { world: WorldDetail }) {
+  const [view, setView] = useState<RulebookWorldView | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState<Person | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      setView(await api.worldRulebook(world.id));
+      setError(null);
+    } catch (err) {
+      setError(messageOf(err));
+    }
+  }, [world.id]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const change = (work: () => Promise<RulebookWorldView>): void => {
+    setBusy(true);
+    void work()
+      .then((next) => {
+        setView(next);
+        setError(null);
+      })
+      .catch((err: unknown) => setError(messageOf(err)))
+      .finally(() => setBusy(false));
+  };
+
+  if (!view) {
+    return <section className="section">{error ? <Notice>{error}</Notice> : <Loading what="the rule book setting" />}</section>;
+  }
+  const on = view.setting.mode !== "off";
+
+  return (
+    <>
+      <section className="section">
+        <div className="section-head">
+          <h3>Playing by the rule book</h3>
+        </div>
+        <p className="muted">
+          A world is played without the rule book unless you turn it on here. Turned on, the app keeps a sheet for each person and rolls checks by the
+          book's rules, and the narrator has to write what the roll decided. Turned off again, stories go on exactly as they did before, and the sheets
+          are kept for next time.
+        </p>
+        {error && <Notice>{error}</Notice>}
+        <div className="form">
+          <Field label="How this world is played">
+            <select
+              value={view.setting.mode}
+              disabled={busy}
+              onChange={(e) => change(() => api.setWorldRulebook(world.id, { mode: e.target.value === "light" ? "light" : "off" }))}
+            >
+              <option value="off">Without the rule book</option>
+              <option value="light">By the rule book: Light</option>
+            </select>
+          </Field>
+          {on && (
+            <>
+              <p className="muted">
+                Light is ability scores, proficiencies, checks and saving throws against the book's difficulties, Advantage and Disadvantage, and the
+                book's fifteen conditions. It has no classes, levels, hit points, fights or spells: those belong to a fuller way of playing that is
+                not built.
+              </p>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={view.setting.narratorAsks}
+                  disabled={busy}
+                  onChange={(e) => change(() => api.setWorldRulebook(world.id, { narratorAsks: e.target.checked }))}
+                />
+                <span>
+                  The narrator may ask for a roll
+                  <span className="field-hint" style={{ display: "block" }}>
+                    When something uncertain is attempted, the narrator stops there and asks. You roll, or say not now. With this off, a roll is made
+                    only when you make one, from Check under the line you write on.
+                  </span>
+                </span>
+              </label>
+            </>
+          )}
+        </div>
+      </section>
+
+      <section className="section">
+        <div className="section-head">
+          <h3>Sheets</h3>
+        </div>
+        {!on && <p className="muted">Sheets are used only while this world is played by the rule book. They can be written beforehand.</p>}
+        {world.people.length === 0 ? (
+          <div className="empty">
+            <p>Nobody lives here yet. Add people on the People page first.</p>
+          </div>
+        ) : (
+          <div className="card-list">
+            {world.people.map((p) => {
+              const sheet = view.sheets[p.id];
+              return (
+                <button key={p.id} type="button" className="list-row" data-sheet-of={p.name} onClick={() => setEditing(p)}>
+                  <div className="list-row-main">
+                    <div className="list-row-title">{p.name}</div>
+                    <div className="list-row-sub">{sheet ? sheetWords(sheet) : "No sheet. They roll as someone average at everything, trained in nothing."}</div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      <section className="section">
+        <p className="muted">
+          The rules themselves can be read and searched on <a href={href.rulebook()}>the Rule book page</a>.
+        </p>
+        <Credit />
+      </section>
+
+      {editing && (
+        <SheetForm
+          worldId={world.id}
+          person={editing}
+          existing={view.sheets[editing.id]}
+          onClose={() => setEditing(null)}
+          onSaved={(next) => {
+            setView(next);
+            setEditing(null);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+/** One person's sheet: six scores, a Proficiency Bonus, and what they are proficient in. */
+function SheetForm({
+  worldId,
+  person,
+  existing,
+  onSaved,
+  onClose,
+}: {
+  worldId: string;
+  person: Person;
+  existing: Sheet | undefined;
+  onSaved: (view: RulebookWorldView) => void;
+  onClose: () => void;
+}) {
+  const start = existing ?? plainSheet();
+  // Numbers are kept as typed, so a box can be emptied on the way to another number.
+  const [scores, setScores] = useState<Record<Ability, string>>(
+    () => Object.fromEntries(ABILITIES.map((a) => [a, String(start.scores[a])])) as Record<Ability, string>,
+  );
+  const [proficiency, setProficiency] = useState(String(start.proficiency));
+  const [skills, setSkills] = useState<SkillId[]>(start.skills);
+  const [saves, setSaves] = useState<Ability[]>(start.saves);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const numberOf = (text: string): number => (/^\d+$/.test(text.trim()) ? Number(text.trim()) : Number.NaN);
+
+  function save(e: FormEvent): void {
+    e.preventDefault();
+    setBusy(true);
+    const sheet: Sheet = {
+      scores: Object.fromEntries(ABILITIES.map((a) => [a, numberOf(scores[a])])) as Record<Ability, number>,
+      proficiency: numberOf(proficiency),
+      skills,
+      saves,
+    };
+    api
+      .setSheet(worldId, person.id, sheet)
+      .then(onSaved)
+      .catch((err: unknown) => {
+        setError(messageOf(err));
+        setBusy(false);
+      });
+  }
+
+  function remove(): void {
+    setBusy(true);
+    api
+      .clearSheet(worldId, person.id)
+      .then(onSaved)
+      .catch((err: unknown) => {
+        setError(messageOf(err));
+        setBusy(false);
+      });
+  }
+
+  return (
+    <Modal
+      wide
+      title={`${person.name}'s sheet`}
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button look="primary" type="submit" form="sheet-form" disabled={busy}>
+            Save
+          </Button>
+          {existing && (
+            <Button onClick={remove} disabled={busy}>
+              Take the sheet away
+            </Button>
+          )}
+        </>
+      }
+    >
+      <form id="sheet-form" className="form" onSubmit={save}>
+        <p className="muted">
+          A score runs from {SCORE_MIN} to {SCORE_MAX}. In the book's words: 2 to 9 is a weak capability, 10 and 11 are the human average, 12 to 19 is
+          a strong capability, 20 is the highest an adventurer's score goes, and anything above is extraordinary. The number in brackets is what the
+          score adds to a roll.
+        </p>
+        <div className="sheet-scores" role="group" aria-label="Ability scores">
+          {ABILITIES.map((a) => {
+            const n = numberOf(scores[a]);
+            return (
+              <Field key={a} label={ABILITY_NAME[a]} hint={Number.isNaN(n) ? " " : `(${signed(abilityModifier(n))})`}>
+                <input
+                  type="number"
+                  value={scores[a]}
+                  onChange={(e) => setScores({ ...scores, [a]: e.target.value })}
+                  min={SCORE_MIN}
+                  max={SCORE_MAX}
+                  step={1}
+                  required
+                />
+              </Field>
+            );
+          })}
+        </div>
+        <Field
+          label="Proficiency Bonus"
+          hint={`Added to a roll they are proficient in. The book runs it from ${signed(PROFICIENCY_MIN)}, where everyone starts, to ${signed(PROFICIENCY_MAX)}, for the most dangerous creatures there are.`}
+        >
+          <input type="number" value={proficiency} onChange={(e) => setProficiency(e.target.value)} min={PROFICIENCY_MIN} max={PROFICIENCY_MAX} step={1} required />
+        </Field>
+        <div className="field" role="group" aria-label="Skills they are proficient in">
+          <span className="field-label">Skills they are proficient in</span>
+          <div className="sheet-picks">
+            {SKILLS.map((s) => (
+              <label key={s.id} className="pick">
+                <input
+                  type="checkbox"
+                  checked={skills.includes(s.id)}
+                  onChange={(e) => setSkills(e.target.checked ? [...skills, s.id] : skills.filter((x) => x !== s.id))}
+                />
+                <span className="pick-name">
+                  {s.name} <span className="fine">{ABILITY_NAME[s.ability]}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </div>
+        <div className="field" role="group" aria-label="Saving throws they are proficient in">
+          <span className="field-label">Saving throws they are proficient in</span>
+          <div className="sheet-picks">
+            {ABILITIES.map((a) => (
+              <label key={a} className="pick">
+                <input type="checkbox" checked={saves.includes(a)} onChange={(e) => setSaves(e.target.checked ? [...saves, a] : saves.filter((x) => x !== a))} />
+                <span className="pick-name">{ABILITY_NAME[a]}</span>
+              </label>
+            ))}
+          </div>
+        </div>
+        {error && <Notice>{error}</Notice>}
+      </form>
+    </Modal>
+  );
+}
