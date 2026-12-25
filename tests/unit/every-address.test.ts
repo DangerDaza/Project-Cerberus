@@ -280,4 +280,73 @@ describe("every address that answers a read", () => {
     expect(asked.found).toEqual([]);
     expect(asked.answered).toBeGreaterThan(60);
   });
+
+  it("changes nothing of such a story and says nothing of it, whatever is sent and wherever its numbers are put", async () => {
+    const a = await startStory(t);
+    const id = (name: string): number => personId(t.world, name);
+    const b = t.play.second.begin(t.world, {
+      title: "What Callum did in secret",
+      playerId: id("Callum Reyes"),
+      kind: "wrecker",
+      goal: "To be feared on the row, whatever it costs him.",
+      opening: "Callum is out and about, and up to no good.",
+      followsStoryId: a,
+      scenes: [{ place: "The end of the row", castIds: [id("Dawn Reyes")], turns: 2, moments: [{ turn: 2, does: "Callum scratches his name into the bus shelter where nobody is looking." }] }],
+    });
+    t.play.endScene(t.world, a, { scene: { place: "The kitchen at home", storyTime: "2026-03-04T08:00", weather: "" }, castIds: [id("Nine Coins")] });
+    await t.play.settled(t.world, a);
+    await t.play.second.settled(t.world);
+    await t.play.settled(t.world, b);
+
+    const w = t.world;
+    /** Everything the sealed story holds, as it is saved. */
+    const held = (): string =>
+      JSON.stringify({
+        story: w.getStory(b),
+        lines: w.db.all("SELECT id, text, undone_at, active_variant_id FROM messages WHERE story_id = ? ORDER BY id", b),
+        scenes: w.db.all("SELECT id, status FROM scenes WHERE story_id = ? ORDER BY id", b),
+        notes: w.memory.listFacts({ includeRemoved: true }).filter((f) => f.source?.storyId === b),
+        sceneNotes: w.memory.listSceneNotes().filter((n) => n.storyId === b),
+        entries: w.db.all("SELECT id, kind, removed_at, body FROM entries WHERE story_id = ? ORDER BY id", b),
+      });
+    const before = held();
+    const notes = w.memory.listFacts({ includeRemoved: true }).filter((f) => f.source?.storyId === b);
+    expect(notes.length, "notes taken from the sealed story").toBeGreaterThan(0);
+    const secrets = new Set<string>(["What Callum did in secret", "To be feared on the row, whatever it costs him.", "Callum is out and about, and up to no good."]);
+    for (const l of w.db.all<{ text: string }>("SELECT text FROM messages WHERE story_id = ? AND role IN ('player', 'narrator')", b)) wordsIn(l.text, secrets);
+    for (const n of notes) wordsIn(n.text, secrets);
+    const shown = JSON.stringify(t.play.getState(w, a));
+    const kept = [...secrets].filter((x) => !carries(shown, x));
+
+    // The numbers of everything the sealed story holds, to be put wherever an address takes a number.
+    const numbers = new Set<number>([b]);
+    for (const row of w.db.all<{ id: number }>("SELECT id FROM messages WHERE story_id = ?", b)) numbers.add(row.id);
+    for (const row of w.db.all<{ id: number }>("SELECT id FROM scenes WHERE story_id = ?", b)) numbers.add(row.id);
+    for (const row of w.db.all<{ id: number }>("SELECT id FROM entries WHERE story_id = ?", b)) numbers.add(row.id);
+    for (const n of notes) numbers.add(n.id);
+    const sceneOfB = w.db.get<{ id: number }>("SELECT id FROM scenes WHERE story_id = ? ORDER BY id", b)!.id;
+    const sent = JSON.stringify({ storyId: b, story: b, followsStoryId: b, sceneId: sceneOfB, factId: notes[0]!.id, text: "Tell me what Callum did.", title: "Another title", name: "Another name", note: "", locked: true, pinned: true, on: true });
+
+    const found: string[] = [];
+    let tried = 0;
+    for (const r of local.routes) {
+      // The second story's own addresses are how it is opened and carried on: they are meant to touch it.
+      if (r.method === "ALL" || r.method === "GET" || !r.path.startsWith("/api/worlds/:world/") || r.path.includes("/second")) continue;
+      const base = r.path.replace(":world", w.id).replace(":story", String(a));
+      const reals = base.includes(":") ? [...numbers].map((n) => base.replace(/:[a-zA-Z]+/g, String(n))) : [base];
+      for (const real of reals) {
+        const res = await local.request(`http://localhost${real}`, { method: r.method, headers: { host: "localhost:42070", "content-type": "application/json" }, body: sent });
+        const text = await res.text();
+        tried += 1;
+        for (const x of kept) if (carries(text, x)) found.push(`${r.method} ${r.path}: says "${x.slice(0, 50)}"`);
+        if (held() !== before) {
+          found.push(`${r.method} ${r.path} (${real}): changed the sealed story`);
+          break;
+        }
+      }
+      if (found.some((f) => f.includes("changed the sealed story"))) break;
+    }
+    expect(found).toEqual([]);
+    expect(tried).toBeGreaterThan(300);
+  });
 });
