@@ -21,6 +21,7 @@ import { Button, Field, Modal, Notice, Spinner } from "../ui.tsx";
 import { MeaningSection } from "./Meaning.tsx";
 import { PresetsSection } from "./Presets.tsx";
 import { RemoteSection } from "./Remote.tsx";
+import { ServicesSection } from "./Services.tsx";
 
 const EFFORTS: [Effort, string][] = [
   ["default", "The model's own default"],
@@ -158,6 +159,13 @@ export function Settings() {
             <RemoteSection />
           )}
         </section>
+
+        {!away && (
+          <section className="section">
+            <h3>Running in the background</h3>
+            <ServicesSection />
+          </section>
+        )}
 
         <section className="section">
           <h3>Spent so far</h3>
