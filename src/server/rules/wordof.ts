@@ -49,7 +49,7 @@ import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { edited } from "../edited.ts";
 import { UserError } from "../errors.ts";
 import { flatten, words } from "../memory/words.ts";
-import { findPlace, HAPPENING, heldBack, linked, samePlace, storyArea, type HappeningBody } from "./happenings.ts";
+import { findPlace, HAPPENING, heldBack, linked, momentOf, reachOf, samePlace, storyArea, type HappeningBody } from "./happenings.ts";
 
 export const getWord = (app: AppDb): boolean => app.getSetting<boolean>("word.on", false) === true;
 export const setWord = (app: AppDb, on: boolean): void => app.setSetting("word.on", on);
@@ -345,12 +345,45 @@ export function recordWordGiven(world: WorldDb, storyId: number, turnId: number,
 
 // ---- the page -------------------------------------------------------------------------
 
-/** Everything the page "Word of you" shows. It reads through the open door only. */
+/**
+ * Whether the player's character could know of a line, which is what the page
+ * may show. The world's list also holds what others did about them where they
+ * could not see it: someone in another story went to the police, or a plot
+ * against them moved. To list that the moment it is saved would give it away
+ * before word of it has come to anyone here.
+ */
+function playerCouldKnow(world: WorldDb, storyId: number, playerId: number, facts: readonly Fact[], knowers: Knowers): (h: Entry<HappeningBody>) => boolean {
+  const places = world.listPlaces();
+  const moment = momentOf(world, storyId, facts, places);
+  /** Whether the player's character was in the scene a line was read from, by that scene. */
+  const wasThere = new Map<number, boolean>();
+  const inScene = (sceneId: number): boolean => {
+    const known = wasThere.get(sceneId);
+    if (known !== undefined) return known;
+    const there = world.listCast(sceneId).some((c) => c.present && c.personId === playerId);
+    wasThere.set(sceneId, there);
+    return there;
+  };
+  return (h) => {
+    // They read it in this very story, or wrote it on the world's page themselves.
+    if (h.storyId === storyId || h.body.from === "hand") return true;
+    if (firstHand(h.body, knowers).has(playerId)) return true;
+    if (h.storyId !== null && world.getStory(h.storyId)?.player_id === playerId) return true;
+    const shown = h.body.messageId === undefined ? undefined : world.getMessage(h.body.messageId);
+    if (shown && inScene(shown.scene_id)) return true;
+    // Otherwise it has to have come to them, the way any news does.
+    return moment !== null && reachOf(h, moment, places).reaches;
+  };
+}
+
+/** Everything the page "Word of you" shows. It reads through the open door only, and leaves out what the player's character could not know of yet. */
 export function wordView(world: WorldDb, storyId: number, on: boolean): WordView {
   const facts = world.memory.listFacts();
   const seen = lookAround(world, storyId, facts);
   if (!seen) return { on, playerName: "", clock: "", here: [], about: [], quiet: [], unnamed: [], allNear: false };
-  const { player, lines, held, knowers, known, clock } = seen;
+  const { player, held, knowers, known, clock } = seen;
+  const couldKnow = playerCouldKnow(world, storyId, player.id, facts, knowers);
+  const lines = seen.lines.filter(couldKnow);
   const names = new Map(world.listPeople().map((p) => [p.id, p.name]));
   const title = (id: number | null): string => (id === null || id === storyId ? "" : (world.getStory(id)?.title ?? ""));
   const line = (h: Entry<HappeningBody>): WordLine => ({
@@ -382,6 +415,7 @@ export function wordView(world: WorldDb, storyId: number, on: boolean): WordView
     .list<HappeningBody>(HAPPENING)
     .filter((h) => (h.storyId === storyId || linked(world)) && h.body.seen === "open" && !isLater(h.body.when, clock))
     .filter((h) => !h.body.whoIds.includes(player.id) && h.body.factId !== undefined && (about.get(h.body.factId) ?? []).includes(player.id))
+    .filter(couldKnow)
     .sort(newestFirst)
     .map((h) => ({ id: h.id, what: h.body.what, where: h.body.where, when: h.body.when }));
   return {

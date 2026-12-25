@@ -66,7 +66,7 @@ export interface WordUnnamed {
   when: string;
 }
 
-/** The page "Word of you". Nothing sealed is in it. */
+/** The page "Word of you". Nothing sealed is in it, and nothing the player's character could not know of yet. */
 export interface WordView {
   /** Whether the narrator is told any of this. */
   on: boolean;
