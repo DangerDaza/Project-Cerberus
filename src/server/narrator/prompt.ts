@@ -74,6 +74,8 @@ export interface PromptInput {
   happens?: string;
   /** What has changed in the world outside this story and has reached this scene. */
   news?: { text: string; shown: string };
+  /** What the tracker holds about the people here: what each is doing and how they look. Nothing sealed. */
+  standing?: string;
   /** How a world played by the rule book has its rolls made. Empty or left out in every other world, which then adds nothing. */
   rulebook?: string;
 }
@@ -104,7 +106,7 @@ export interface MemoryLine {
 }
 
 /** Parts that are written for one reply and never saved into the story. */
-export const FOR_THIS_REPLY = ["Continue", "From memory", "Right now", "What they say", "What is here", "What is going round", "What has changed", "Insight", "Conditions", "How they stand", "What happens", "For this reply only"];
+export const FOR_THIS_REPLY = ["Continue", "From memory", "Right now", "As things stand", "What they say", "What is here", "What is going round", "What has changed", "Insight", "Conditions", "How they stand", "What happens", "For this reply only"];
 
 const LENGTHS: Record<ReplyLength, string> = {
   short: "Keep this reply short: one or two brief paragraphs, under about 90 words.",
@@ -362,6 +364,12 @@ export function buildPrompt(input: PromptInput): Prompt {
     const part: PromptPart = { label: "Right now", text: phases.text };
     if (phases.shown !== phases.text) part.shown = phases.shown;
     push("user", part);
+  }
+  if (input.standing?.trim()) {
+    push("user", {
+      label: "As things stand",
+      text: `<standing>\nHow the people here are at this moment, kept from what the story has shown so far. Carry on from it. The story may change any of it, and then it changes here too.\n${input.standing.trim()}\n</standing>`,
+    });
   }
   const says = input.says;
   if (says?.text) {

@@ -58,6 +58,16 @@ export interface NoteTakerJob {
   effort: Effort;
 }
 
+/** Which AI keeps the tracker up to date after each reply. It reads beside the note-taker, so it rests when the note-taker is off. */
+export interface TrackerJob {
+  enabled: boolean;
+  /** null means "the same connection as the note-taker". */
+  connectionId: number | null;
+  /** Empty means the note-taker's model when the connection is shared, otherwise the connection's default. */
+  model: string;
+  effort: Effort;
+}
+
 /**
  * Finding memory notes by what they mean, behind the word search. Off until
  * switched on. It asks no AI anything: a small model turns each note into a
@@ -123,6 +133,7 @@ export interface AppState {
   connections: ConnectionInfo[];
   narrator: NarratorJob;
   noteTaker: NoteTakerJob;
+  tracker: TrackerJob;
   evil: HeadJob;
   chaos: HeadJob;
   /** Which AI plays the pretend player of a second story. */
@@ -284,6 +295,7 @@ import type { CheckRoll, RulebookPlay } from "./rulebook-play.ts";
 import type { BookEvent, Stood } from "./rulebook-full.ts";
 import type { PretendJob } from "./world.ts";
 import type { Arc, Condition, Cover, HeadMark, HeadsNow, HeadsTuning, Quest, QuestKind, QuestsNow } from "./rules.ts";
+import type { SceneNow } from "./tracker.ts";
 export type { Arc, Condition, ConditionCard, ConditionInput, ConditionRank, Cover, CoverCard, CoverInput, LiarSkill, PhaseCard, PhaseMove, Quest, QuestEnd, QuestKind, QuestNote, QuestOffer, QuestsNow, Seen, Telling } from "./rules.ts";
 
 export interface SceneInput {
@@ -577,6 +589,8 @@ export interface PlayState {
    * anything sealed, and never words that are not in the reply as it now reads.
    */
   marks: HeadMark[];
+  /** The tracker's scene view: how things stand where the story is. Null when the tracker is switched off. */
+  now: SceneNow | null;
   /** Sheets and a waiting roll, in a world played by the rule book. Null or left out in every other world. */
   rulebook?: RulebookPlay | null;
 }

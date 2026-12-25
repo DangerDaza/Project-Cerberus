@@ -21,6 +21,7 @@ Version 1 is built in steps. Each one is finished and tested before the next.
 | 5 | A world that moves: news that travels in rings, plots, approval of big changes, and a second story the app plays | Built. The shared world test was played once with a real AI and missed its bar. It found real faults, which are fixed: the aftermath of a big change got out before the change was allowed, talk the app started was crowded out by chatter, and something only spoken of was never made fact when the story showed it. It waits to be played again |
 | 6 | Playing from a phone or another computer: a tunnel, a login that locks out guessers, keys that stay on the PC | Built, with a script standing in for the tunnel program. Not yet tried with the real tunnel or a real phone |
 | 7 | A new look for every screen, on a PC and on a phone | Every screen is rebuilt in the look the owner picked, "Only the words", and every test passes on it. The owner looked at pictures of it and asked for two changes, which are built: the story in rows with each speaker's picture, and a red wipe between pages. The owner has not yet tried it running and signed it off |
+| The tracker | The scene kept up to date from what the story shows: the time, the place, the weather, who is here and what can be seen of each person. One more page for the whole world | Built. Played with the scripted stand-in only, not yet with a real AI |
 | One window | Cerberus as one window of its own, opened from a shortcut with no console. The story server, the door for other devices, the tunnel and search by meaning run hidden behind it, and start and stop with it | Built. Its tests pass on Linux, and on a Windows machine of GitHub's, where the installer was also made, installed and opened. Opened once on the owner's PC, as a separate copy with empty worlds. Not yet played there |
 
 ## Start it
@@ -400,6 +401,58 @@ AI with a count of its worn phrases, and Cerberus, and counts how much each
 repeats itself. About 1,750 requests, or half with `-- --runs 5`. Add
 `-- --stand-in` to either for a free dry run. They work in `data/world-test`
 and `data/playthrough`, so Cerberus can stay open.
+
+## The tracker
+
+A scene used to stand still unless you moved it: the clock, the place and the
+weather changed only when you typed them, and nobody left unless you said so.
+The tracker keeps them from what the story shows.
+
+After every reply a reader of its own goes over what was just written and
+reports only what changed: how much time went by, where the story is now, the
+weather, who came and who went, and for each person there what they are doing,
+how they look and how they seem. Every change has to quote the words of the
+story that show it, and Cerberus throws out a change whose quote is not really
+there. The clock is never handed over as a date. The reader says "40 minutes"
+or "the next morning", the app does the sum, and it never turns the clock
+back. A few minutes may pass without a quote; more than that needs one.
+
+It has two views.
+
+- **With the story.** One grey line above the line you write on says when,
+  where, the weather and who is here. It leads to "Who is here", where every
+  line the tracker keeps is set out, with what the newest reply changed, the
+  words that showed it, and anything the reader reported that was not
+  believed and why.
+- **"The world now".** A page of its own: the scene, the places close by and
+  further off with whoever was last seen there and what has happened there
+  lately, the people no story has shown yet, the plots and how far along each
+  is, and the news that has reached this story.
+
+Anything it keeps can be written over by hand. A change by hand stands until a
+later reply shows otherwise. "Fix" keeps a line as it is, so the tracker leaves
+it alone until you let it go. Undo and "Another version" take a reply's changes
+with it, because nothing is copied into the scene: how things stand is worked
+out from the replies that are still in the story.
+
+A world can have the tracker keep more, under "Fields of your own" on the same
+page: the moon, a wound, what is left in the purse. Each is a name, whether it
+is kept for the scene or for each person in it, and a few words on what belongs
+in it.
+
+The narrator is told with every reply what each person here is doing and how
+they look, so someone who took a coat off does not have it on again three
+replies later. How someone seems is shown to you and not sent, so the narrator
+writes a mood from the story and not from a label. Nothing on here is anyone's
+thoughts, and nothing sealed is ever shown: a story the app plays by itself is
+tracked too, but out of sight.
+
+The tracker reads beside the note-taker and never holds up the story. It uses
+the note-taker's AI unless you give it another in Settings, where it can also
+be switched off. Its rules are on the page of prompts and its switches are with
+the other jobs'. It rests while the note-taker is switched off.
+
+It has been played with the scripted stand-in only, not yet with a real AI.
 
 ## Playing from another device
 

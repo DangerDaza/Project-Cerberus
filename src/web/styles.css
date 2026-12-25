@@ -3019,6 +3019,178 @@ ol.rule-list {
   font-weight: 600;
 }
 
+/* ---- the tracker: how things stand ---------------------------------------------- */
+
+/* The one line with the story: when, where, the weather, who is here. It goes to the scene. */
+.now-line {
+  padding-bottom: 10px;
+  font-size: var(--small);
+  color: var(--k3);
+}
+
+.now-line a {
+  text-decoration: none;
+}
+
+.now-line a:hover {
+  color: var(--now);
+}
+
+/* What the tracker keeps: a name for the line, what it says, and a word to fix it. */
+.track-rows {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.track-row {
+  display: grid;
+  grid-template-columns: 5.5em minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0 14px;
+}
+
+.track-label {
+  font-size: var(--small);
+  color: var(--floor);
+}
+
+.track-value {
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  color: var(--k2);
+  overflow-wrap: anywhere;
+}
+
+.track-value.unset {
+  color: var(--floor);
+}
+
+button.track-value:hover {
+  color: var(--now);
+}
+
+.track-fix {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: var(--small);
+}
+
+.track-row .track-input {
+  padding: 0;
+}
+
+.track-changes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: var(--k2);
+}
+
+.track-about {
+  color: var(--now);
+  font-weight: 600;
+}
+
+.track-rejected {
+  font-size: var(--small);
+  color: var(--k3);
+}
+
+.track-rejected summary {
+  cursor: pointer;
+}
+
+.track-rejected .track-changes {
+  padding-top: 8px;
+  color: var(--k3);
+}
+
+.own-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--hair);
+}
+
+/* The world now: places as a list, whoever was last seen there under each. */
+.now-here {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.now-places,
+.now-people,
+.now-plots {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.now-places {
+  gap: 18px;
+}
+
+.now-people,
+.now-plots {
+  gap: 6px;
+}
+
+.now-place {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.now-place-name,
+.now-name {
+  font-weight: 600;
+}
+
+.now-gone {
+  font-weight: 400;
+  color: var(--k3);
+}
+
+.now-doing {
+  color: var(--k2);
+}
+
+.now-lately {
+  color: var(--k3);
+}
+
+@media (max-width: 560px) {
+  .track-row {
+    grid-template-columns: 4.5em minmax(0, 1fr);
+  }
+
+  .track-fix {
+    grid-column: 2;
+  }
+}
+
+@media (pointer: coarse) {
+  .track-value,
+  .now-line a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
 .prompt-edit {
   width: 100%;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;

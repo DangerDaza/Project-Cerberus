@@ -2556,6 +2556,114 @@ nothing and set beside the next real run. Checked without AI: every rule
 example, the claim taken out of both shapes, talk started from the new
 shape, the page's two layouts, and the memory test's dry run.
 
+## The tracker
+
+**T1. One tracker, two views.** 2026-12-25. The owner's words: "I forgot a
+core pillar of this app. the tracker. Based on the one in DES. it needs to
+track the world state", and, asked whether that is two trackers or one,
+"yeah do it" to one tracker with two views: a scene view with the story,
+brought up to date after every reply, and a world view on a page of its own.
+What it keeps was picked on a card: "The scene and the world", which is the
+date, the time, the place, the weather, each person and where they were last
+seen, and the state of places, plots and news. Things (who holds what) and
+0 to 100 bars were on the card and not picked, so neither is built.
+
+**T2. A reader of its own, beside the note-taker.** 2026-12-25. My choice,
+told to the owner with the plan. One more small request after each reply
+(`src/server/rules/tracker-reader.ts`), sent at the same moment as the
+note-taker's so neither waits. The note-taker's rules say outright that
+weather and passing moods are not notes, and one prompt doing both jobs would
+have had to hold two opposite ideas of what is worth writing down. It rides
+with the note-taker's run: what it found is recorded only once the notes are
+in, and it rests when the note-taker is off or has failed. It has an AI job of
+its own (`job.tracker`: connection, model, effort; the note-taker's unless
+set), its rules are on the list of prompts a person can change (id `tracker`),
+and it has its own set of the AI's switches.
+
+**T3. Changes only, each with a quote.** 2026-12-25. The reader is shown how
+things stood and reports what the new passage changed. Each change quotes the
+passage and the quote is checked word for word (`sourceOf`, as for a note).
+What fails is listed with its reason on the scene view, under "not believed".
+Someone can only arrive who is on the world's list of people, and whoever is
+played is never moved.
+
+**T4. The reader never writes a date.** 2026-12-25. My choice. Models get
+date sums wrong, so the reader answers in moves: minutes gone by, or a jump of
+so many days to a time of day ("the next morning": one day on, 07:00). The
+app adds it up (`moveClock`). The clock only goes forward: a jump that would
+turn it back is refused. Up to 15 minutes may pass with no quote, since a
+conversation takes time that nobody remarks on; anything longer needs the
+words that say so, and without them it is counted as 15. A story whose time is
+kept in words ("the third night") has no clock to move, and is left alone.
+
+**T5. Nothing is copied into the scene.** 2026-12-25. What the tracker found
+is kept as entries in the rules store (`track`, `track_here`, `track_read`),
+each tied to the reply it was read from. How things stand is worked out at
+read time by laying the entries of the replies still in the story over the
+scene's own record (`src/server/db/trackdb.ts`). So Undo, "Another version"
+and choosing an earlier version take a reply's changes with them and nothing
+has to be put back. No table was added and no migration: several open
+branches share the world files.
+
+**T6. A hand over the tracker, and a lock.** 2026-12-25. A change by hand is
+an entry too, placed after the newest reply, so it stands over what was read
+before it and under what is read after. "Fix" locks a fact or a line: the
+reader is told it is fixed, and a change to it is refused with the reason.
+Someone brought in or sent out by hand stays that way until a later reply
+shows otherwise.
+
+**T7. What can be seen, and nothing else.** 2026-12-25. My choice, told to
+the owner with the plan. Three lines per person: doing, looks, seems. DES
+also kept each character's thoughts. Cerberus does not: a thought written
+down by a reader who was told nothing of a person's secret is either wrong or
+a guess at the secret, and both spoil it. There are no lines for whoever is
+played; the player says what they do.
+
+**T8. The narrator is told doing and looks, not seems.** 2026-12-25. My
+choice. With every reply the narrator gets a part "As things stand": for each
+person here, what they are doing and how they look, and the fields of the
+world's own. That is what keeps a coat off once it was taken off. How someone
+seems is shown on the screen only: handed back as a label it would be played
+as a label, reply after reply, which is the sameness the app is built
+against.
+
+**T9. Sealed things stay out.** 2026-12-25. The reader is shown the same
+passage and people the note-taker is, and nothing sealed. In a story the app
+plays by itself the entries are written sealed and opened only by the engine,
+so they never reach a screen, a page or another story's world view. No web
+route uses the engine's door.
+
+**T10. Last seen is worked out, across stories.** 2026-12-25. Where someone
+was last seen is the newest scene of any open story they were in: still there
+if they are in it now, otherwise the place and time at the reply that showed
+them leaving. Someone left behind when a scene moved is taken to have stayed.
+"The world now" lays this out by how far from the story it is, with the same
+rings the news travels in. It is what whoever plays may know, not what their
+character knows.
+
+**T11. What carries into the next scene.** 2026-12-25. My choice. How someone
+looks goes with them when the next scene is on the same day, and the fields
+of the world's own always carry. What they were doing and how they seemed
+belonged to the scene that ended. A lock carries with its line.
+
+**T12. Fields of a world's own.** 2026-12-25. Up to eight per world, each a
+name, whether it is for the scene or for each person, and a hint. Kept as
+world settings; a field taken out is no longer shown, read or sent, and its
+number is never used again, so an old entry can never show up under a new
+name.
+
+**T13. With the tracker on, its lines replace the one typed line.**
+2026-12-25. My choice. A person in a scene had one line typed by hand, "how
+they are right now". With the tracker on, "Who is here" shows the three lines
+in its place; switched off, the typed line is back and the scene moves only
+by hand, exactly as before.
+
+**T14. What has and has not been checked.** 2026-12-25. 55 unit tests and 6
+browser tests, all with the scripted stand-in, whose reader only understands
+plain sentences ("An hour passes."). Whether a real model reports what
+changed, invents nothing, and keeps the time, the place and the people right
+over a long story is not shown by any of them.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from
@@ -2570,6 +2678,9 @@ shape, the page's two layouts, and the memory test's dry run.
 
 ## Not built yet, on purpose
 
+- Things in the tracker (who holds what) and 0 to 100 bars (T1), a
+  character's thoughts (T7), and a place's own state beyond who was last seen
+  there and what happened there lately.
 - Deleting a world, a story or a person from the screen.
 - A light theme.
 - Importing or exporting characters. (A whole world can be saved and restored: C26.)

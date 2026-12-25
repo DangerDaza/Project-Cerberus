@@ -10,6 +10,7 @@ import type {
   NarratorJob,
   NoteTakerJob,
   ReplyLength,
+  TrackerJob,
 } from "../../shared/types.ts";
 import { HEAD_LABEL, type HeadName } from "../../shared/rules.ts";
 import type { PretendJob } from "../../shared/world.ts";
@@ -111,6 +112,11 @@ export function Settings() {
         <section className="section">
           <h3>The note-taker</h3>
           <NoteTakerJobForm key={`${app.noteTaker.connectionId}:${app.connections.length}`} />
+        </section>
+
+        <section className="section" data-settings="tracker">
+          <h3>The tracker</h3>
+          <TrackerJobForm key={`${app.tracker.connectionId}:${app.connections.length}`} />
         </section>
 
         <section className="section">
@@ -628,6 +634,120 @@ function PretendJobForm() {
         </Notice>
       )}
       {error && <Notice>{error}</Notice>}
+    </div>
+  );
+}
+
+function TrackerJobForm() {
+  const { app, setApp } = useApp();
+  const [job, setJob] = useState<TrackerJob>(app.tracker);
+  const [models, setModels] = useState<string[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const notesId = app.noteTaker.connectionId ?? app.narrator.connectionId;
+  const usedId = job.connectionId ?? notesId;
+  const connection = app.connections.find((c) => c.id === usedId);
+
+  useEffect(() => {
+    let current = true;
+    setModels([]);
+    if (usedId === null) return;
+    api
+      .models(usedId)
+      .then((r) => current && setModels(r.models))
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, [usedId]);
+
+  function save(next: TrackerJob): void {
+    setJob(next);
+    setError(null);
+    api
+      .setTracker(next)
+      .then(setApp)
+      .catch((err: unknown) => setError(messageOf(err)));
+  }
+
+  if (app.connections.length === 0) {
+    return (
+      <div className="card muted">
+        <p>Connect an AI above first. The tracker uses the note-taker's AI unless you choose another.</p>
+      </div>
+    );
+  }
+
+  const sameAsNotes = job.connectionId === null;
+  const fallbackModel =
+    (sameAsNotes && (app.noteTaker.model || (notesId === app.narrator.connectionId ? app.narrator.model : ""))) ||
+    connection?.defaultModel ||
+    (connection?.kind === "anthropic" ? "claude-opus-5-6" : connection?.kind === "standin" ? "stand-in" : "");
+
+  return (
+    <div className="card form">
+      <p className="muted">
+        After each reply the tracker reads what was just written and brings the scene up to date: how much time went by, where the story is, the weather, who came and went, and what each person
+        there is doing, how they look and how they seem. It reports only what changed, each change has to quote the words that show it, and Cerberus throws out a change whose quote isn't really in
+        the reply. The clock only ever moves forward. It works in the background, beside the note-taker, and never holds up the story.
+      </p>
+      <label className="check">
+        <input type="checkbox" checked={job.enabled} onChange={(e) => save({ ...job, enabled: e.target.checked })} />
+        <span>
+          Keep the scene up to date
+          <span className="field-hint" style={{ display: "block" }}>
+            Switched off, the time, the place and the weather move only when you change them, and people leave only when you say so. The tracker reads with the note-taker, so it also rests while
+            the note-taker is switched off.
+          </span>
+        </span>
+      </label>
+      <div className="form-two">
+        <Field label="Which AI keeps track">
+          <select
+            value={job.connectionId ?? ""}
+            disabled={!job.enabled}
+            onChange={(e) => save({ ...job, connectionId: e.target.value === "" ? null : Number(e.target.value), model: "" })}
+          >
+            <option value="">The same as the note-taker</option>
+            {app.connections.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field
+          label="Model"
+          hint={fallbackModel ? `Leave empty to use ${fallbackModel}. A smaller model such as claude-haiku-5-5 is cheaper and often enough.` : "The model's name as the service lists it."}
+        >
+          <input
+            type="text"
+            list="tracker-models"
+            value={job.model}
+            disabled={!job.enabled}
+            onChange={(e) => setJob({ ...job, model: e.target.value })}
+            onBlur={() => job.model !== app.tracker.model && save(job)}
+            placeholder={fallbackModel}
+            spellCheck={false}
+            autoComplete="off"
+          />
+          <datalist id="tracker-models">
+            {models.map((m) => (
+              <option key={m} value={m} />
+            ))}
+          </datalist>
+        </Field>
+      </div>
+      <Field label="Effort" hint="Low is usually enough for keeping track. Other AIs than Claude ignore this.">
+        <select value={job.effort} disabled={!job.enabled} onChange={(e) => save({ ...job, effort: e.target.value as Effort })}>
+          {EFFORTS.map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </Field>
+      {error && <Notice>{error}</Notice>}
+      <p className="fine">Changes are saved as you make them and apply from the next reply.</p>
     </div>
   );
 }

@@ -52,6 +52,8 @@ import type { ChangesView, WorldMoves } from "../shared/world.ts";
 import { addByHand, answerChange, changeByHand, changesView, factsReaching, heldBack, linked, listHappenings, newsFor, raiseAsks, recordNewsGiven, removeHappening, storyArea, waitingChanges } from "./rules/happenings.ts";
 import { addPlot, advancePlots, changePlot, listPlots, removePlot } from "./rules/plots.ts";
 import { Second } from "./second.ts";
+import { carryOver, changeScene, ownFields, sceneNow, setLine, setLock, setOwnFields, standingLines, worldNow } from "./rules/tracker.ts";
+import type { LineInput, LockInput, OwnField, WorldNow } from "../shared/tracker.ts";
 import { aiOptions } from "./ai/inforce.ts";
 import { bookPartFull, hurtLines, playViewFull } from "./rulebook/full.ts";
 import { takeAsk } from "./rulebook/light.ts";
@@ -295,6 +297,7 @@ export class Play {
       changes: waitingChanges(world, storyId),
       heads: headsNow(world, storyId, this.app.getTuning(), { evil: this.app.getHead("evil").enabled, chaos: this.app.getHead("chaos").enabled }, this.notes.headThinking(world, storyId)),
       marks,
+      now: this.notes.trackerOn() ? sceneNow(world, storyId) : null,
       rulebook: playViewFull(world, storyId),
     };
   }
@@ -544,6 +547,7 @@ export class Play {
       conditions,
       happens: happens?.text ?? "",
       news,
+      standing: this.notes.trackerOn() ? standingLines(world, storyId) : "",
       rulebook: bookPartFull(world),
       hurt: hurtLines(world, storyId),
     });
@@ -736,8 +740,9 @@ export class Play {
     for (const name of speakersIn(text, people.map((p) => p.name))) {
       const person = people.find((p) => p.name.toLowerCase() === name.toLowerCase());
       if (!person || person.id === story.player_id) continue;
-      const before = world.getCastMember(scene.id, person.id);
-      if (before?.present) continue;
+      if (world.getCastMember(scene.id, person.id)?.present) continue;
+      // What is put back if this reply is taken back is the scene's own record, not what the tracker laid over it.
+      const before = world.rawCastMember(scene.id, person.id);
       world.setCastMember(scene.id, person.id, true, before?.state ?? "");
       const data: CastEventData = {
         personId: person.id,
@@ -955,8 +960,38 @@ export class Play {
 
   updateScene(world: WorldDb, storyId: number, input: SceneInput): void {
     this.requireStory(world, storyId);
-    const scene = world.currentScene(storyId)!;
-    world.updateScene(scene.id, input);
+    // Only what was really changed is set by hand. The rest keeps following the story.
+    changeScene(world, storyId, input);
+  }
+
+  // ---- the tracker ---------------------------------------------------------------------
+
+  /** Write by hand one of the lines the tracker keeps about someone here, or about the scene. */
+  setTrackLine(world: WorldDb, storyId: number, input: LineInput): void {
+    this.requireStory(world, storyId);
+    setLine(world, storyId, input);
+  }
+
+  /** Fix a fact or a line as it stands, so the tracker leaves it alone, or let it go again. */
+  setTrackLock(world: WorldDb, storyId: number, input: LockInput): void {
+    this.requireStory(world, storyId);
+    setLock(world, storyId, input);
+  }
+
+  /** The world view: where everyone was last seen, the places, the plots and the news. */
+  worldNow(world: WorldDb, storyId: number): WorldNow {
+    this.requireStory(world, storyId);
+    const now = worldNow(world, storyId);
+    if (!now) throw new UserError("That story has no scene.", 404);
+    return now;
+  }
+
+  trackerFields(world: WorldDb): OwnField[] {
+    return ownFields(world);
+  }
+
+  setTrackerFields(world: WorldDb, input: unknown): OwnField[] {
+    return setOwnFields(world, input);
   }
 
   /** Bring someone into the scene, send them away, or change the line about how they are. */
@@ -969,10 +1004,11 @@ export class Play {
       throw new UserError("Your own character can't leave the scene. End the scene instead.");
     }
     const scene = world.currentScene(storyId)!;
-    const before = world.getCastMember(scene.id, person.id);
+    // Whether they were here is asked of the scene as it stands. What is put back on undo is the scene's own record.
+    const wasPresent = world.getCastMember(scene.id, person.id)?.present ?? false;
+    const before = world.rawCastMember(scene.id, person.id);
     world.db.transaction(() => {
       world.setCastMember(scene.id, person.id, input.present, input.state);
-      const wasPresent = before?.present ?? false;
       if (wasPresent === input.present) return;
       const data: CastEventData = {
         personId: person.id,
@@ -1061,6 +1097,8 @@ export class Play {
       for (const id of ids) world.setCastMember(next.id, id, true, carried.get(id) ?? "");
       const data: SceneEventData = { sceneId: next.id, prevSceneId: current.id, presentAtStart: ids, start: startOf(next) };
       world.addMessage({ storyId, sceneId: next.id, turnId: null, role: "event", kind: "scene", data });
+      // How people look goes with them into the next scene, and so do the fields of the world's own.
+      carryOver(world, storyId, current, next, ids);
     });
     // The wider world moves when a scene ends: every plot catches up with the
     // story's clock, and a big change that would reach this story becomes a question.

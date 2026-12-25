@@ -42,6 +42,8 @@ import { nameWords, offerEnd, openQuests } from "../rules/quests.ts";
 import { isStoryDate } from "../../shared/time.ts";
 import { addHappening, factsReaching, findPlace, newsAsked, recordTold, toldByWords } from "../rules/happenings.ts";
 import { buildHandPrompt, dueStep, knifeArcIds, listKnives, moveMasks, readHand, takeStep, type HandInput, type KnifeState, type KnifeStep } from "../rules/knife.ts";
+import { recordReading, trackerInput } from "../rules/tracker.ts";
+import { buildTrackerPrompt, readTracker, type TrackerFound } from "../rules/tracker-reader.ts";
 
 interface Job {
   row: ConnectionRow;
@@ -320,8 +322,21 @@ export class Notes {
     const run = world.memory.getRun(runId);
     if (!run || run.status !== "writing" || run.turn_id === null) return;
     let taken: { turn: TurnRow; keeper: KeeperInput } | null = null;
+    // The tracker reads the same reply at the same time as the note-taker, so neither waits for the other.
+    const tracking = this.track(world, storyId, run.turn_id, run.variant_id, job);
     try {
       taken = await this.takeNotes(world, storyId, runId, run.turn_id, run.variant_id, job);
+      // What the tracker found belongs to this reading, and counts once the reading does.
+      const read = await tracking;
+      if (taken && read && this.replyOf(world, run.turn_id)?.variantId === run.variant_id) {
+        const turn = taken.turn;
+        try {
+          world.db.transaction(() => recordReading(world, storyId, { runId, turn, messageId: read.messageId }, read.found));
+        } catch (err) {
+          // The notes are in and stay in, whatever went wrong here.
+          console.error("What the tracker found could not be written down:", err);
+        }
+      }
     } catch (err) {
       this.fail(world, runId, err);
     } finally {
@@ -337,6 +352,65 @@ export class Notes {
     }
     // The heads go last: they count on the score this reading gave the reply.
     if (taken) await this.runHeads(world, storyId, runId, taken.turn);
+  }
+
+  // ---- the tracker ------------------------------------------------------------------
+
+  /** Whether the tracker reads replies at all. On unless it was switched off. */
+  trackerOn(): boolean {
+    return this.app.getTracker().enabled;
+  }
+
+  /** Which AI reads for the tracker: its own choice, or whatever takes the notes. */
+  private trackerJob(notes: Job): Job | null {
+    const own = this.app.getTracker();
+    if (!own.enabled) return null;
+    if (own.connectionId === null) return { ...notes, model: own.model.trim() ? resolveModel(notes.row, own.model.trim()) : notes.model, effort: own.effort, kind: "tracker" };
+    const row = this.app.getConnection(own.connectionId);
+    if (!row) return null;
+    return { row, model: resolveModel(row, own.model.trim() || (row.id === notes.row.id ? notes.model : "")), effort: own.effort, kind: "tracker" };
+  }
+
+  /**
+   * Ask the tracker what one reply changed: the time, the place, the weather,
+   * who came and went, how each person is. It never throws and never reports
+   * a failure: with no answer, things simply stand as they stood, and the
+   * scene view says the newest reply has not been read.
+   */
+  private async track(
+    world: WorldDb,
+    storyId: number,
+    turnId: number,
+    variantId: number | null,
+    job: Job,
+  ): Promise<{ found: TrackerFound; messageId: number } | null> {
+    try {
+      const own = this.trackerJob(job);
+      if (!own) return null;
+      const reply = this.replyOf(world, turnId);
+      const story = world.getStory(storyId);
+      if (!reply || reply.variantId !== variantId || !story) return null;
+      const passage = world
+        .turnMessages(turnId)
+        .map((m) => pieceOf(m, story.opening))
+        .filter((p): p is PassagePiece => p !== null);
+      const input = trackerInput(world, storyId, reply.turn, reply.message, passage);
+      if (!input) return null;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const answer = await this.ask(own, buildTrackerPrompt(input), 1500);
+          const costUsd = estimateCostUsd(answer.model, answer.usage);
+          if (costUsd) this.app.addCost(costUsd);
+          const found = readTracker(answer.text, input);
+          if (found) return { found, messageId: reply.message.id };
+        } catch {
+          // Once more, then let it go.
+        }
+      }
+    } catch (err) {
+      console.error("The tracker stopped unexpectedly:", err);
+    }
+    return null;
   }
 
   // ---- the two heads ---------------------------------------------------------------
