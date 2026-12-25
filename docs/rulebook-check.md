@@ -54,6 +54,8 @@ answer open. Each mend has a test with the book's own words beside it, in
    its work as it ends.
 9. Bestow Curse from a level 5 spell slot, and Major Image from a level 4
    one, need no Concentration. Both ended whatever the caster was holding.
+   The narrator is told how long they last then (8 hours, 24 hours, or until
+   dispelled), not that they hang on anyone's Concentration.
 
 **What is read from a spell's words**
 

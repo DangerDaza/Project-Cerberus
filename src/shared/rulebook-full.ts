@@ -387,13 +387,17 @@ export type BookEvent =
       /** What Exhaustion takes off the roll. Left out when it takes nothing. */
       off?: number;
     }
-  | { type: "aid"; personId: number; who: string }
+  /**
+   * First aid worked. With `rested`, it was the end of a Short Rest that
+   * brought someone knocked out round: the same thing happens to them, only
+   * the line differs. It is not a kind of its own, because a version of
+   * Cerberus from before it could then not open the story.
+   */
+  | { type: "aid"; personId: number; who: string; rested?: true }
   | { type: "dead"; personId: number; who: string }
   | { type: "revive"; personId: number; who: string; hp: number; max: number }
   /** A Long Rest finished: all lost Hit Points back, Temporary Hit Points gone. */
-  | { type: "rest"; personId: number; who: string; max: number }
-  /** A Short Rest finished by someone knocked out: they come round. */
-  | { type: "wake"; personId: number; who: string };
+  | { type: "rest"; personId: number; who: string; max: number };
 
 /**
  * How someone stands:
@@ -493,7 +497,9 @@ export function applyEvent(s: Standing, e: BookEvent): Standing {
       return { ...s, successes, failures };
     }
     case "aid":
-      // First aid: a dying creature becomes Stable; one knocked out comes round.
+      // First aid: a dying creature becomes Stable; one knocked out comes round, as they do at the end of a Short Rest
+      // (playing-the-game/damage-and-healing/healing, "Knocking Out a Creature": "It then starts a Short Rest, at the
+      // end of which that condition ends on it"). They keep the 1 Hit Point they were left with.
       if (s.state === "dying") return down(s, { state: "stable" });
       if (s.state === "out") return { ...s, state: "up" };
       return s;
@@ -505,10 +511,6 @@ export function applyEvent(s: Standing, e: BookEvent): Standing {
       // they're depleted or you finish a Long Rest".
       if (s.hp < 1) return s;
       return { ...s, hp: e.max, temp: 0, state: "up", successes: 0, failures: 0, spared: false };
-    case "wake":
-      // playing-the-game/damage-and-healing/healing, "Knocking Out a Creature": "It then starts a Short Rest, at the
-      // end of which that condition ends on it." They keep the 1 Hit Point they were left with.
-      return s.state === "out" ? { ...s, state: "up" } : s;
   }
 }
 
@@ -644,6 +646,7 @@ export function eventLine(e: BookEvent, stood: Stood): string {
       return `${head} ${deathSaveTotal(e) >= 10 ? "Succeeded" : "Failed"}. ${e.who} is still unconscious and dying.`;
     }
     case "aid":
+      if (e.rested) return `${e.who} comes round. ${e.who} is now ${now}.`;
       return before.state === "out" ? `First aid for ${e.who} worked: they come round.` : `First aid for ${e.who} worked: no longer dying, still unconscious.`;
     case "dead":
       return `${e.who} is dead.`;
@@ -651,8 +654,6 @@ export function eventLine(e: BookEvent, stood: Stood): string {
       return `${e.who} is brought back to life. ${e.who} is now ${now}.`;
     case "rest":
       return before.state === "out" ? `${e.who} has slept it off and come round. ${e.who} is now ${now}.` : `${e.who} is rested and whole again. ${e.who} is now ${now}.`;
-    case "wake":
-      return `${e.who} comes round. ${e.who} is now ${now}.`;
   }
 }
 
