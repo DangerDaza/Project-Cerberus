@@ -609,11 +609,12 @@ and where and when the story stands now. Then it becomes a story:
 - Everyone the chat names over a reply becomes a person of the world, with a
   name and nothing else, unless someone of that name is already there. A reply
   by "Narrator", "Game Master" and the like is read as the story being told.
-- Lines SillyTavern hides from its AI are left out. So is what a reader never
-  saw: a model's thinking, tracker blocks, comments. Marks that say who is
-  speaking become Cerberus's own, and in a chat with one character a
-  paragraph that opens with a quotation mark is taken as that character
-  speaking (a tick box, there to be unticked).
+- Lines SillyTavern hides from its AI are left out, unless you tick to bring
+  them in: people often hide the older part of a long chat to save room. What
+  a reader never saw is always left out: a model's thinking, tracker blocks,
+  comments. Marks that say who is speaking become Cerberus's own, and a
+  paragraph that opens with a quotation mark is taken as the reply's own
+  writer speaking (a tick box, there to be unticked).
 - A chat that stops on a line of yours keeps that line out of the story and
   puts it in the message box, ready to send.
 - A long chat is cut into scenes of 30 exchanges, because the narrator

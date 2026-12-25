@@ -398,7 +398,7 @@ export const GUIDE: GuideGroup[] = [
               "Every reply and every line of yours comes in, in order, and *Undo* takes them back one at a time.",
               "Every version SillyTavern kept of a reply is a version here.",
               "Everyone the chat names over a reply becomes a person of the world, with a name and nothing else, unless someone of that name is already there.",
-              "What a reader never saw is left out: lines hidden from the AI, a model's thinking, tracker blocks.",
+              "What a reader never saw is left out: a model's thinking, tracker blocks, SillyTavern's own comments. Lines hidden from its AI are left out too, unless you tick to bring them in: people often hide the older part of a long chat to save room.",
               "A chat that stops on a line of yours puts that line on the line you write on, ready to send.",
             ],
           },
@@ -406,7 +406,7 @@ export const GUIDE: GuideGroup[] = [
           { p: "No AI is asked anything to bring a chat in, so nothing in the old lines is in memory yet. The list of stories says how much of such a story has not been read. *Read them into memory* first says how many AI requests that will be, and only then starts. They go one at a time in the background. You can play on meanwhile and stop it at any point, and what was read by then stays read." },
           { p: "The SillyTavern file is only read, never changed. A long chat is best brought in at the PC: from another device a file over 2 MB is refused." },
           { where: "A world's *Stories* page, under the list of stories." },
-          { young: "This has been tried with made-up chat files and a scripted stand-in only. No chat exported by SillyTavern itself has been brought in yet, and no real AI has read one into memory." },
+          { young: "This has been tried with a scripted stand-in and made-up chats only, some of them written by SillyTavern itself. Nobody's own chat has been brought in yet, and no real AI has read one into memory." },
         ],
       },
       {
