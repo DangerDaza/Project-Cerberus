@@ -4979,7 +4979,7 @@ it happened". It is now asked however far away it was: before, a far-off one
 that touched nobody they know was never asked about, though they had been
 there, so it could never be let through and they could never remember it.
 
-*A sealed story gives nothing away.* Its things are not handed over as news
+*Sealed stories.* What happened in one is not handed over as news
 either when the person was there, which tells less than before and not more.
 A question about a big change of its own never says that they were there,
 because "was there when it happened" on a screen would say who is in that
