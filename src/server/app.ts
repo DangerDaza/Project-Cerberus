@@ -59,6 +59,9 @@ import { listCovers, toCover } from "./rules/covers.ts";
 import { listRumours, toRumour } from "./rules/rumours.ts";
 import type { DoorInfo, DoorKind, LoginResult } from "../shared/remote.ts";
 import { PICTURE_MAX_BYTES, pictureKind } from "./picture.ts";
+import { getSuggest, setSuggest, suggestMoves } from "./suggesting.ts";
+import { Look } from "./look.ts";
+import { themeFileName } from "../shared/themes.ts";
 import { LONGEST_MS, type Remote } from "./remote/remote.ts";
 import { WINDOW_DEFAULTS, type ServicesView, type ShellKind, type WindowChoices } from "../shared/services.ts";
 import type { Services } from "./services.ts";
@@ -114,6 +117,8 @@ const OUTSIDE_MAX_BYTES = 2 * 1024 * 1024;
 /** The most anyone may send before they have signed in: a password and nothing else. */
 const LOGIN_MAX_BYTES = 8 * 1024;
 const LOCAL_DOOR: DoorInfo = { door: "local", signedIn: true, waitSeconds: 0, shut: false };
+/** The most a theme's file may hold. A real one is about two thousand letters. */
+const THEME_FILE_MAX = 64 * 1024;
 
 // ---- reading what came in ---------------------------------------------------
 
@@ -129,11 +134,34 @@ async function body(c: Context): Promise<Body> {
   throw new UserError("The request was not understood.");
 }
 
+/** What the screen calls the boxes that are most often given more than they hold. */
+const BOX_NAMES: Readonly<Record<string, string>> = {
+  summary: "In one line",
+  look: "How they look",
+  voice: "How they talk",
+  sampleLines: "A few lines in their voice",
+  want: "What they want",
+  refuses: "What they will not do",
+  notes: "Anything else the narrator should know",
+  privateNotes: "Your own notes",
+  premise: "What is this world",
+  style: "How it should be written",
+  description: "What it is like",
+  opening: "How it opens",
+};
+
+/** Says which box holds too much, how much, and by how much to cut it. */
+function tooLong(key: string, length: number, max: number): string {
+  const n = (count: number): string => count.toLocaleString("en-GB");
+  const box = BOX_NAMES[key] ? `\u201c${BOX_NAMES[key]}\u201d` : `One of the boxes ("${key}")`;
+  return `${box} holds ${n(length)} characters, and ${n(max)} is the most it can take. Shorten it by ${n(length - max)} and save again.`;
+}
+
 function str(b: Body, key: string, max = 20_000): string {
   const v = b[key];
   if (v === undefined || v === null) return "";
   if (typeof v !== "string") throw new UserError(`"${key}" should be text.`);
-  if (v.length > max) throw new UserError(`"${key}" is too long.`);
+  if (v.length > max) throw new UserError(tooLong(key, v.length, max));
   return v;
 }
 
@@ -253,6 +281,7 @@ function worldInput(b: Body): WorldInput {
 export function createApp(deps: AppDeps): Hono {
   const { app: appDb, worlds, play } = deps;
   const hono = new Hono();
+  const look = new Look(appDb);
   const hosts = new Set(["localhost", "127.0.0.1", "[::1]", ...(deps.allowedHosts ?? [])].map((h) => h.toLowerCase()));
   const outside = deps.door === "outside";
   const remote = deps.remote;
@@ -414,9 +443,11 @@ export function createApp(deps: AppDeps): Hono {
     chaos: appDb.getHead("chaos"),
     pretend: appDb.getPretend(),
     pretendIsNarrator: play.second.sameAsNarrator(),
+    ideas: getSuggest(appDb),
     heads: appDb.getTuning(),
     lastPlayed: lastPlayedStillThere(worlds, appDb.getSetting<AppState["lastPlayed"]>("lastPlayed", null)),
     totalCostUsd: appDb.getSetting<number>("cost.total", 0),
+    look: look.state(),
     presets: appDb.listPresets(),
   });
 
@@ -876,6 +907,13 @@ export function createApp(deps: AppDeps): Hono {
     return c.json(state());
   });
 
+  /** Whether the play screen offers ideas for what to do next. Off until switched on. */
+  hono.put("/api/ideas", async (c) => {
+    const b = await body(c);
+    setSuggest(appDb, b.on === true);
+    return c.json(state());
+  });
+
   /** Which AI plays the pretend player of a second story. */
   hono.put("/api/pretend", async (c) => {
     const b = await body(c);
@@ -897,6 +935,44 @@ export function createApp(deps: AppDeps): Hono {
     }
     appDb.setTuning(change);
     return c.json(state());
+  });
+
+  // the look
+  //
+  // Which theme is on, and the themes made here, are saved on the PC, and any
+  // device that is signed in may change them: a theme holds colours, sizes
+  // and the name of a typeface, and every one is read and checked before it
+  // is kept (src/shared/themes.ts), wherever it came from.
+
+  hono.put("/api/look", async (c) => {
+    look.choose(str(await body(c), "chosen", 60));
+    return c.json(state());
+  });
+
+  /** Keep a theme: one made on the screen (`theme`), or the text of a theme's file (`file`). */
+  hono.post("/api/look/themes", async (c) => {
+    const b = await body(c);
+    const kept = typeof b.file === "string" ? look.bringIn(str(b, "file", THEME_FILE_MAX)) : look.save(b.theme);
+    if (b.choose === true) look.choose(kept.id);
+    return c.json({ id: kept.id, app: state() });
+  });
+
+  hono.delete("/api/look/themes/:theme", (c) => {
+    look.remove(c.req.param("theme") ?? "");
+    return c.json(state());
+  });
+
+  /** Any theme as a file, to keep or to give to someone. */
+  hono.get("/api/look/themes/:theme/file", (c) => {
+    const { theme, file } = look.file(c.req.param("theme") ?? "");
+    // The name in the header is plain letters only; the full name rides beside it for browsers that read it.
+    const name = themeFileName(theme);
+    const plain = name.replace(/[^A-Za-z0-9._-]/g, "-");
+    return c.body(`${JSON.stringify(file, null, 2)}\n`, 200, {
+      "content-type": "application/json; charset=utf-8",
+      "content-disposition": `attachment; filename="${plain}"; filename*=UTF-8''${encodeURIComponent(name)}`,
+      "cache-control": "no-store",
+    });
   });
 
   // worlds
@@ -1579,6 +1655,12 @@ export function createApp(deps: AppDeps): Hono {
     return c.json(play.getState(w, id(c, "story")));
   });
 
+  /** Three ideas for what the player's character could do now. Nothing is sent or saved: the screen puts one on the line if the player picks it. */
+  hono.post(`${base}/ideas`, async (c) => {
+    const ideas = await suggestMoves(appDb, play, world(c), id(c, "story"), c.req.raw.signal);
+    return c.json({ ideas });
+  });
+
   hono.post(`${base}/dice`, async (c) => {
     const w = world(c);
     const b = await body(c);
@@ -1753,9 +1835,17 @@ export function createApp(deps: AppDeps): Hono {
 
   if (deps.webDir && existsSync(join(deps.webDir, "index.html"))) {
     const webDir = deps.webDir;
+    // The page is handed out already in the theme that is on, so it never shows
+    // another look first. It is never kept by a browser: the theme may have changed.
+    const page = (c: Context): Response => {
+      c.header("Cache-Control", "no-store");
+      return c.html(look.page(readFileSync(join(webDir, "index.html"), "utf8")));
+    };
+    hono.get("/", page);
+    hono.get("/index.html", page);
     hono.use("/*", serveStatic({ root: relative(process.cwd(), webDir) || "." }));
     // Any other address is a page inside the app, which the screen works out itself.
-    hono.get("/*", (c) => c.html(readFileSync(join(webDir, "index.html"), "utf8")));
+    hono.get("/*", page);
   } else {
     hono.get("/", (c) =>
       c.text("Cerberus is running, but its screen has not been built yet. Run: npm run build"),

@@ -303,9 +303,22 @@ function NewStory({ world, onClose }: { world: WorldDetail; onClose: () => void 
   }
 
   if (world.people.length === 0) {
+    // The page of people is one word away, so the dialog leads there itself.
+    const toPeople = (): void => {
+      onClose();
+      go(href.world(world.id, "people"));
+    };
     return (
-      <Modal title="A new story" onClose={onClose} footer={<Button onClick={onClose}>Close</Button>}>
-        <p>A story needs someone for you to play. Add a person on the People tab first.</p>
+      <Modal
+        title="A new story"
+        onClose={onClose}
+        footer={
+          <Button look="primary" onClick={toPeople}>
+            Go to People
+          </Button>
+        }
+      >
+        <p>A story needs someone for you to play, and nobody is in this world yet. Add a person on its People page first.</p>
       </Modal>
     );
   }

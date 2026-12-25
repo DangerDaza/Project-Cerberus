@@ -398,7 +398,7 @@ export class Notes {
       if (!input) return null;
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
-          const answer = await this.ask(own, buildTrackerPrompt(input), 1500);
+          const answer = await this.ask(own, buildTrackerPrompt(input), 3000);
           const costUsd = estimateCostUsd(answer.model, answer.usage);
           if (costUsd) this.app.addCost(costUsd);
           const found = readTracker(answer.text, input);
