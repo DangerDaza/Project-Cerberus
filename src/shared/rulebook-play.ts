@@ -146,6 +146,30 @@ export function difficultyFrom(text: string): number | undefined {
   return n >= DC_MIN && n <= DC_MAX ? n : undefined;
 }
 
+/**
+ * The difficulty in a request the narrator wrote. It is told to write one of
+ * the table's names, and now and then a narrator writes "hard (20)" or "DC 20"
+ * instead: each still says one thing, so it is read. Words that are not on the
+ * table, or a name and a number that disagree, are not read at all: a request
+ * is never guessed at.
+ */
+export function askedDifficulty(text: string): number | undefined {
+  const plain = difficultyFrom(text);
+  if (plain !== undefined) return plain;
+  const numbers = text.match(/\d+/g) ?? [];
+  if (numbers.length > 1) return undefined;
+  const words = text
+    .replace(/\bdc(?![a-z])/gi, " ")
+    .replace(/[^a-z\s_-]/gi, " ")
+    .trim();
+  const byName = words === "" ? undefined : difficultyFrom(words);
+  if (words !== "" && byName === undefined) return undefined;
+  const byNumber = numbers[0] === undefined ? undefined : difficultyFrom(numbers[0]);
+  if (numbers[0] !== undefined && byNumber === undefined) return undefined;
+  if (byName !== undefined && byNumber !== undefined) return byName === byNumber ? byName : undefined;
+  return byName ?? byNumber;
+}
+
 /** "hard (20)" for a number on the book's table, the number alone otherwise. */
 export function difficultyWords(dc: number): string {
   const named = DIFFICULTIES.find((d) => d.dc === dc);
@@ -444,7 +468,7 @@ export function readCheckTag(text: string): RawAsk | undefined {
   const attrs = new Map<string, string>();
   for (const m of open.matchAll(/([a-z]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)) attrs.set((m[1] ?? "").toLowerCase(), (m[2] ?? m[3] ?? "").trim());
   const ability = abilityFrom(attrs.get("ability") ?? "");
-  const dc = difficultyFrom(attrs.get("difficulty") ?? attrs.get("dc") ?? "");
+  const dc = askedDifficulty(attrs.get("difficulty") ?? attrs.get("dc") ?? "");
   if (!ability || dc === undefined) return undefined;
   const save = /^(yes|true|1)$/i.test(attrs.get("save") ?? "");
   const skill = save ? undefined : skillFrom(attrs.get("skill") ?? "");

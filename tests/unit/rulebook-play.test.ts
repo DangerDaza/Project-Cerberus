@@ -14,6 +14,7 @@ import {
   SKILLS,
   abilityFrom,
   abilityModifier,
+  askedDifficulty,
   bookCondition,
   checkName,
   difficultyFrom,
@@ -229,6 +230,28 @@ describe("the narrator's request for a roll", () => {
     expect(readCheckTag('<check ability="Luck" difficulty="hard">x</check>')).toBeUndefined();
     expect(readCheckTag('<check ability="Dexterity" difficulty="fiendish">x</check>')).toBeUndefined();
     expect(readCheckTag('<check ability="Dexterity">x</check>')).toBeUndefined();
+  });
+
+  it("reads a difficulty written with its number beside it, and guesses at none", () => {
+    expect(askedDifficulty("hard")).toBe(20);
+    expect(askedDifficulty("Hard (20)")).toBe(20);
+    expect(askedDifficulty("20 (hard)")).toBe(20);
+    expect(askedDifficulty("very hard, 25")).toBe(25);
+    expect(askedDifficulty("DC 15")).toBe(15);
+    expect(askedDifficulty("DC15")).toBe(15);
+    expect(askedDifficulty("Medium.")).toBe(15);
+    expect(askedDifficulty("17")).toBe(17);
+    // A name and a number that say different things, words off the table, two numbers, a number out of range.
+    expect(askedDifficulty("hard (15)")).toBeUndefined();
+    expect(askedDifficulty("fiendish")).toBeUndefined();
+    expect(askedDifficulty("fiendish (20)")).toBeUndefined();
+    expect(askedDifficulty("15 to 20")).toBeUndefined();
+    expect(askedDifficulty("DC 0")).toBeUndefined();
+    expect(askedDifficulty("hard (99)")).toBeUndefined();
+    expect(askedDifficulty("")).toBeUndefined();
+    expect(readCheckTag('<check ability="Dexterity" skill="Stealth" difficulty="hard (20)">over the wall</check>')).toMatchObject({ ability: "dex", skill: "stealth", dc: 20 });
+    expect(readCheckTag('<check ability="Strength" difficulty="DC 15">the door</check>')).toMatchObject({ ability: "str", dc: 15 });
+    expect(readCheckTag('<check ability="Strength" difficulty="hard (15)">the door</check>')).toBeUndefined();
   });
 
   it("comes out of the words, finished or half written", () => {
