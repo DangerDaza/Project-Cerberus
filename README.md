@@ -226,9 +226,9 @@ world instead".
 what Cerberus does, a short chapter to a part: connecting an AI, the story
 screen, worlds and scenes, memory, quests, people with rules, what people
 hide, the two heads, Knives and chance cards, a world that moves, plots,
-the tracker, presets, lorebooks, SillyTavern characters, the rule book,
-themes, reading aloud, playing from another device, where your stories are,
-and the one window. Each chapter says what the part is for, what
+the tracker, presets, lorebooks, SillyTavern characters, a SillyTavern chat
+carried on here, the rule book, themes, reading aloud, playing from another
+device, where your stories are, and the one window. Each chapter says what the part is for, what
 it does while you play, and where it is found. Opened from inside a story, it
 keeps the way back to the story.
 
