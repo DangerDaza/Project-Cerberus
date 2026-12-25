@@ -184,7 +184,8 @@ describe("spell slots, by the book", () => {
     // A Short Rest brings back Pact Magic only; a Long Rest everything.
     expect(castingOf([...events, { type: "rest", personId: 2, kind: "short" }], 2).pactSpent).toBe(0);
     expect(castingOf([...events, { type: "rest", personId: 1, kind: "short" }], 1).spent).toEqual([1, 0, 1, 0, 0, 0, 0, 0, 0]);
-    expect(castingOf([...events, { type: "rest", personId: 1, kind: "long" }], 1)).toEqual({ spent: [0, 0, 0, 0, 0, 0, 0, 0, 0], pactSpent: 0, used: {}, holding: "Fear" });
+    // A Long Rest is slept through, and sleep ends Concentration.
+    expect(castingOf([...events, { type: "rest", personId: 1, kind: "long" }], 1)).toEqual({ spent: [0, 0, 0, 0, 0, 0, 0, 0, 0], pactSpent: 0, used: {}, holding: "" });
   });
 
   it("sets the number to keep Concentration by the book's sentence", () => {

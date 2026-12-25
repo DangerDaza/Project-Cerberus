@@ -666,6 +666,20 @@ chosen without them and is one small place in the code:
     concentrating" ends it by hand.
 25. A stat block's cantrips are cast at caster level 1, since a stat block
     states no level for them. The level box on the sheet changes it.
+26. A rest is taken as finished. The app does not play one being broken, the
+    16 hours the book asks between two Long Rests, or the Short Rest a broken
+    Long Rest still gives after an hour.
+27. In a Short Rest the app stops spending someone's Hit Point Dice as soon
+    as they are at full Hit Points. The book lets you decide after each roll,
+    and no die is wasted this way.
+28. A Long Rest ends Concentration for those who take it: the book says a
+    sleeper is Unconscious, and that ends it.
+29. A Long Rest does not take a level of Exhaustion off by itself. A
+    condition is a card kept apart from the story's lines, so Undo could not
+    put the level back. The rest's line names the card for the player to
+    change.
+30. A sheet holds Hit Point Dice of one size. Someone with levels in two
+    classes is given the one they have more of.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): weapon mastery properties; damage a stat
@@ -691,7 +705,12 @@ spell that harms without an attack roll or a saving throw, is cast and its
 damage dealt from "Hit Points". Which spells a class may prepare, and how
 many, is not checked: a sheet holds whichever spells it is given.
 
-Not built yet in Full: rests, and the features of a class. A Stable creature's own waking after 1d4 hours
+Not played by the app in a rest: a class feature that comes back with a
+rest (none is spent by the app yet), a Hit Point maximum or an ability score
+that a rest returns to normal, and the passing of the hour or the night on
+the story's clock, which the narrator is told to move.
+
+Not built yet in Full: the features of a class. A Stable creature's own waking after 1d4 hours
 is left to the player (heal them 1). A Hit Point maximum lowered by a
 draining effect is changed on the sheet by hand.
 
@@ -912,3 +931,52 @@ Where it is: `src/shared/rulebook-spells.ts` (the rules), `src/server/
 rulebook/cast.ts` (casting) and `hold.ts` (slots and Concentration read back
 from the story), `src/web/rulebook/Cast.tsx`, `tests/unit/
 rulebook-spells.test.ts`.
+
+## R30. Resting: Hit Point Dice, and what a Long Rest brings back
+
+"Rest" stands beside "Fight". It lists everyone in the scene with their Hit
+Points and the Hit Point Dice they have left, and takes a Short Rest or a
+Long Rest for whoever is ticked. One rest is one dice line, and one Undo
+takes all of it back.
+
+**Hit Point Dice on a sheet.** A sheet holds so many dice of one size. A
+stat block's are read from the dice printed beside its Hit Points ("135
+(18d10 + 36)" has 18d10): 331 of the 336 stat blocks print them, and a test
+holds every one against the average printed beside it, by the book's own
+sum. A sheet started from a class gets one die of that class's size for each
+level. Or they are typed. A sheet without any spends none.
+
+**A Short Rest.** Each person may spend the number of dice you say. For each
+one the app rolls the die and adds their Constitution modifier, and they
+regain that many Hit Points, at least 1. It stops as soon as they are at
+their maximum. Pact Magic's spell slots come back, as that feature says.
+Someone knocked out who spends a die comes round, since they stay
+Unconscious only "until it regains any Hit Points".
+
+**A Long Rest.** Everyone who takes it regains all lost Hit Points and all
+spent Hit Point Dice, loses any Temporary Hit Points, gets back every spell
+slot and every spell cast by the day, and is no longer concentrating on a
+spell. Someone knocked out wakes.
+
+**Who can rest, and when.** Both rests start "with at least 1 Hit Point", so
+someone at 0 or dead is refused, and the panel says why beside their name.
+Both are stopped by "Rolling Initiative", so neither is taken while a fight
+is on.
+
+**Read back from the story.** The Hit Point Dice someone has left are not
+stored. They are counted from the rests in the story's lines: a Short Rest
+spends them, a Long Rest returns them all. Spell slots and Concentration
+already worked that way, and a rest is one more kind of line they read.
+
+**The narrator.** A rest's line begins "Short Rest" or "Long Rest", says who
+rested and for how long, and then says who was healed in the same words as
+any other healing. It carries no Hit Point Die, no spell slot and no number.
+The standing rule book part gains a passage, "Resting": the rest is finished
+and that time has gone by, nothing broke it, and the narrator does not
+decide by itself that people have rested enough to be mended.
+
+Where it is: `src/shared/rulebook-rest.ts` (the rules), `src/server/
+rulebook/rest.ts`, `src/web/rulebook/Rest.tsx`, `tests/unit/
+rulebook-rest.test.ts`. Hit Point Dice and the Long Rest's event are in
+`src/shared/rulebook-full.ts` with the rest of what a sheet says about a
+fight.
