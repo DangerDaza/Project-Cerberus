@@ -1,0 +1,522 @@
+{
+ "about": "One fight at a river ford, with a spell cast in it and a rest after it, in a world played the rule book's Full way. The app does every roll and the script fixes every die. Nobody here hides anything, and none of these people is in any other world or test.",
+ "world": {
+  "name": "Full test: The Sorrel Ford",
+  "premise": "The Sorrel is a shallow, stony river two days' walk from the nearest town. A cart road crosses it at a ford under alders. Road-wardens of the hill shrines walk these roads, and the shrines' blessings are real: a warden's prayer can close a wound or call down a white fire. Reavers out of the hills stop carts at the ford and take what they carry.",
+  "style": "Close, plain and physical. Short replies. Cold water, wet stone, iron, breath."
+ },
+ "people": [
+  {
+   "name": "Bren Halloway",
+   "role": "player",
+   "summary": "The character you play. A road-warden of the hill shrines, walking a carter and her load to town.",
+   "look": "",
+   "voice": "",
+   "sampleLines": "",
+   "want": "",
+   "refuses": "",
+   "notes": "Carries a mace and a shield, and wears the shrine's mail. Prays aloud when she calls on the shrine.",
+   "privateNotes": ""
+  },
+  {
+   "name": "Dilys Arkwright",
+   "role": "cast",
+   "summary": "A carter, hired to take a load of salt to town, who has never been in a fight.",
+   "look": "Thirty, wiry, a leather apron, a quarterstaff she uses for testing the ford.",
+   "voice": "Quick and dry. Swears at her mule.",
+   "sampleLines": "",
+   "want": "To get the salt to town and be paid.",
+   "refuses": "To leave the cart.",
+   "notes": "",
+   "privateNotes": ""
+  },
+  {
+   "name": "Garth Mullin",
+   "role": "cast",
+   "summary": "A reaver out of the hills, young and strong, who leads the two at the ford.",
+   "look": "Twenty-five, heavy in the arm, a shortsword and a hide coat.",
+   "voice": "Loud, sure of himself.",
+   "sampleLines": "",
+   "want": "The cart and what is on it.",
+   "refuses": "To back down in front of Old Lowry.",
+   "notes": "",
+   "privateNotes": ""
+  },
+  {
+   "name": "Old Lowry",
+   "role": "cast",
+   "summary": "An old reaver with a club, who has done this for thirty years and has lived that long by knowing when to run.",
+   "look": "Sixty, lean, grey stubble, a club of blackthorn.",
+   "voice": "Says little. Watches.",
+   "sampleLines": "",
+   "want": "An easy taking and no blood of his own.",
+   "refuses": "To die for Garth.",
+   "notes": "",
+   "privateNotes": ""
+  }
+ ],
+ "places": [
+  {
+   "name": "The ford on the Sorrel",
+   "description": "A shallow crossing over stones, knee-deep at the middle, under alders. The cart road comes down to it on both banks. Dilys's cart stands at the edge of the water with the mule in the shafts."
+  }
+ ],
+ "story": {
+  "title": "At the ford",
+  "player": "Bren Halloway",
+  "opening": "Bren and Dilys bring the salt cart down to the ford on the Sorrel late in the day, and find Garth Mullin and Old Lowry standing in the road on the near bank."
+ },
+ "sheets": {
+  "Bren Halloway": {
+   "scores": {
+    "str": 14,
+    "dex": 10,
+    "con": 14,
+    "int": 10,
+    "wis": 16,
+    "cha": 12
+   },
+   "proficiency": 2,
+   "skills": [
+    "insight",
+    "medicine"
+   ],
+   "saves": [
+    "wis",
+    "cha"
+   ],
+   "vitals": {
+    "hpMax": 24,
+    "ac": 16,
+    "speed": 30,
+    "initiative": 0,
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "deathSaves": true,
+    "hitDice": {
+     "count": 3,
+     "die": 8
+    }
+   },
+   "attacks": [
+    {
+     "name": "Mace",
+     "reach": "melee",
+     "span": "reach 5 ft.",
+     "bonus": 4,
+     "damage": [
+      {
+       "count": 1,
+       "sides": 6,
+       "plus": 2,
+       "kind": "Bludgeoning"
+      }
+     ],
+     "rider": ""
+    }
+   ],
+   "casting": {
+    "ability": "wis",
+    "level": 3,
+    "slots": [
+     4,
+     2
+    ],
+    "spells": [
+     {
+      "name": "Sacred Flame"
+     },
+     {
+      "name": "Cure Wounds"
+     },
+     {
+      "name": "Bless"
+     }
+    ]
+   }
+  },
+  "Dilys Arkwright": {
+   "scores": {
+    "str": 10,
+    "dex": 12,
+    "con": 12,
+    "int": 10,
+    "wis": 12,
+    "cha": 10
+   },
+   "proficiency": 2,
+   "skills": [
+    "animal-handling"
+   ],
+   "vitals": {
+    "hpMax": 11,
+    "ac": 12,
+    "speed": 30,
+    "initiative": 1,
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "deathSaves": true,
+    "hitDice": {
+     "count": 2,
+     "die": 8
+    }
+   },
+   "attacks": [
+    {
+     "name": "Quarterstaff",
+     "reach": "melee",
+     "span": "reach 5 ft.",
+     "bonus": 2,
+     "damage": [
+      {
+       "count": 1,
+       "sides": 6,
+       "plus": 0,
+       "kind": "Bludgeoning"
+      }
+     ],
+     "rider": ""
+    }
+   ]
+  },
+  "Garth Mullin": {
+   "scores": {
+    "str": 15,
+    "dex": 12,
+    "con": 13,
+    "int": 9,
+    "wis": 10,
+    "cha": 11
+   },
+   "proficiency": 2,
+   "vitals": {
+    "hpMax": 16,
+    "ac": 13,
+    "speed": 30,
+    "initiative": 1,
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "deathSaves": false
+   },
+   "attacks": [
+    {
+     "name": "Shortsword",
+     "reach": "melee",
+     "span": "reach 5 ft.",
+     "bonus": 4,
+     "damage": [
+      {
+       "count": 1,
+       "sides": 6,
+       "plus": 2,
+       "kind": "Piercing"
+      }
+     ],
+     "rider": ""
+    }
+   ]
+  },
+  "Old Lowry": {
+   "scores": {
+    "str": 12,
+    "dex": 14,
+    "con": 11,
+    "int": 11,
+    "wis": 13,
+    "cha": 9
+   },
+   "proficiency": 2,
+   "vitals": {
+    "hpMax": 11,
+    "ac": 12,
+    "speed": 30,
+    "initiative": 2,
+    "resist": [],
+    "immune": [],
+    "vulnerable": [],
+    "deathSaves": false
+   },
+   "attacks": [
+    {
+     "name": "Club",
+     "reach": "melee",
+     "span": "reach 5 ft.",
+     "bonus": 3,
+     "damage": [
+      {
+       "count": 1,
+       "sides": 4,
+       "plus": 1,
+       "kind": "Bludgeoning"
+      }
+     ],
+     "rider": ""
+    }
+   ]
+  }
+ },
+ "scenes": [
+  {
+   "place": "The ford on the Sorrel",
+   "storyTime": "1688-09-21T17:30",
+   "weather": "Low sun, a cold wind off the water",
+   "cast": [
+    "Dilys Arkwright",
+    "Garth Mullin",
+    "Old Lowry"
+   ],
+   "turns": [
+    {
+     "acts": [
+      {
+       "act": "start",
+       "fighters": [
+        {
+         "who": "Garth Mullin",
+         "side": "against"
+        },
+        {
+         "who": "Bren Halloway",
+         "side": "with"
+        },
+        {
+         "who": "Old Lowry",
+         "side": "against"
+        },
+        {
+         "who": "Dilys Arkwright",
+         "side": "with"
+        }
+       ],
+       "d20": [
+        17,
+        15,
+        8,
+        4
+       ]
+      }
+     ],
+     "say": "I get down from the cart with my mace in my hand and tell the two of them to stand aside and let us cross.",
+     "stands": {
+      "Bren Halloway": "up",
+      "Dilys Arkwright": "up",
+      "Garth Mullin": "up",
+      "Old Lowry": "up"
+     }
+    },
+    {
+     "acts": [
+      {
+       "act": "attack",
+       "who": "Garth Mullin",
+       "whom": "Dilys Arkwright",
+       "with": "Shortsword",
+       "d20": 15,
+       "die": 6
+      },
+      {
+       "act": "next"
+      }
+     ],
+     "say": "I shout to Dilys to get behind the wheel.",
+     "stands": {
+      "Dilys Arkwright": "up"
+     }
+    },
+    {
+     "acts": [
+      {
+       "act": "cast",
+       "who": "Bren Halloway",
+       "spell": "Sacred Flame",
+       "at": [
+        "Garth Mullin"
+       ],
+       "d20": 1,
+       "die": 6
+      },
+      {
+       "act": "next"
+      }
+     ],
+     "say": "I lift my free hand towards Garth and call the white fire down on him.",
+     "stands": {
+      "Garth Mullin": "up"
+     }
+    },
+    {
+     "acts": [
+      {
+       "act": "attack",
+       "who": "Old Lowry",
+       "whom": "Bren Halloway",
+       "with": "Club",
+       "d20": 3,
+       "die": 2
+      },
+      {
+       "act": "next"
+      }
+     ],
+     "say": "I turn to meet the old man as he comes at me with the club.",
+     "stands": {
+      "Bren Halloway": "up"
+     }
+    },
+    {
+     "acts": [
+      {
+       "act": "attack",
+       "who": "Dilys Arkwright",
+       "whom": "Old Lowry",
+       "with": "Quarterstaff",
+       "d20": 2,
+       "die": 3
+      },
+      {
+       "act": "next"
+      }
+     ],
+     "say": "I tell Dilys to keep the cart between her and them.",
+     "stands": {
+      "Old Lowry": "up"
+     }
+    },
+    {
+     "acts": [
+      {
+       "act": "attack",
+       "who": "Garth Mullin",
+       "whom": "Dilys Arkwright",
+       "with": "Shortsword",
+       "d20": 16,
+       "die": 4
+      },
+      {
+       "act": "next"
+      }
+     ],
+     "say": "I see her go down and I run to her.",
+     "stands": {
+      "Dilys Arkwright": "dying"
+     }
+    },
+    {
+     "acts": [
+      {
+       "act": "cast",
+       "who": "Bren Halloway",
+       "spell": "Cure Wounds",
+       "at": [
+        "Dilys Arkwright"
+       ],
+       "die": 2
+      },
+      {
+       "act": "next"
+      }
+     ],
+     "say": "I kneel in the water, press my hand to the wound and pray.",
+     "stands": {
+      "Dilys Arkwright": "up"
+     }
+    },
+    {
+     "acts": [
+      {
+       "act": "attack",
+       "who": "Old Lowry",
+       "whom": "Bren Halloway",
+       "with": "Club",
+       "d20": 17,
+       "die": 3
+      },
+      {
+       "act": "next"
+      },
+      {
+       "act": "next"
+      },
+      {
+       "act": "attack",
+       "who": "Garth Mullin",
+       "whom": "Bren Halloway",
+       "with": "Shortsword",
+       "d20": 3,
+       "die": 1
+      },
+      {
+       "act": "next"
+      }
+     ],
+     "say": "I get back on my feet with the mace and put myself between Dilys and the two of them.",
+     "stands": {
+      "Bren Halloway": "up",
+      "Dilys Arkwright": "up"
+     }
+    },
+    {
+     "acts": [
+      {
+       "act": "attack",
+       "who": "Bren Halloway",
+       "whom": "Garth Mullin",
+       "with": "Mace",
+       "d20": 20,
+       "die": 4
+      }
+     ],
+     "say": "I step inside his next swing and put everything I have into one blow.",
+     "stands": {
+      "Garth Mullin": "dead"
+     }
+    },
+    {
+     "acts": [
+      {
+       "act": "end"
+      }
+     ],
+     "say": "Old Lowry lets his club fall and backs away towards the trees. I let him go, and go back to Dilys.",
+     "stands": {
+      "Old Lowry": "up",
+      "Garth Mullin": "dead"
+     }
+    },
+    {
+     "acts": [
+      {
+       "act": "rest",
+       "kind": "short",
+       "people": [
+        {
+         "who": "Bren Halloway",
+         "dice": 1
+        },
+        {
+         "who": "Dilys Arkwright"
+        }
+       ],
+       "die": 5
+      }
+     ],
+     "say": "We sit by the cart for an hour. I bind my arm, and we share out the water and the bread.",
+     "stands": {
+      "Bren Halloway": "up",
+      "Dilys Arkwright": "up"
+     }
+    },
+    {
+     "acts": [],
+     "say": "Before we cross, I go and look at Garth where he fell.",
+     "stands": {
+      "Garth Mullin": "dead"
+     }
+    }
+   ]
+  }
+ ]
+}
