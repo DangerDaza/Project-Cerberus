@@ -365,7 +365,9 @@ interface AskBody extends Omit<CheckAsk, "id"> {
  * narrator not allowed to ask, the words come back exactly as they went in.
  * Otherwise a request for a roll is taken out of them and kept as something
  * the player can answer. It belongs to the version of the reply it was written
- * in: undo the reply or pick another version and it is no longer asked.
+ * in: undo the reply or pick another version and it is no longer asked. A
+ * narrator may write the request and nothing else, when the player's own line
+ * was the attempt; that reply then has no words of its own.
  */
 export function takeAsk(
   world: WorldDb,
@@ -376,11 +378,11 @@ export function takeAsk(
   if (setting.mode === "off" || !setting.narratorAsks) return reply.text;
   if (reply.status !== "done" && reply.status !== "stopped") return reply.text;
   const kept = withoutCheckTag(reply.text);
-  // A reply that was nothing but a request is left as it is: an empty reply would be worse.
-  if (kept === reply.text.trimEnd() || kept.trim() === "") return reply.text;
+  if (kept === reply.text.trimEnd()) return reply.text;
   const story = world.getStory(storyId);
   const scene = world.currentScene(storyId);
   const asked = reply.status === "done" ? readCheckTag(reply.text) : undefined;
+  let taken = false;
   if (asked && story && scene) {
     const present = world
       .listCast(scene.id)
@@ -405,10 +407,16 @@ export function takeAsk(
         variantId: reply.variantId,
       };
       world.rules.open.add({ kind: ASK, storyId, turnId: reply.turnId, body });
+      taken = true;
     }
   } else if (reply.status === "done" && story && scene) {
     dropped(world, storyId, reply, "unreadable");
   }
+  // A reply that was nothing but a request: when the request became a roll to
+  // make, the reply is left with no words and the screen says the narrator
+  // stopped to ask. When it did not, the words stay as written, because an
+  // empty reply with nothing to do about it would be worse than a line of markup.
+  if (kept.trim() === "") return taken ? "" : reply.text;
   return kept;
 }
 

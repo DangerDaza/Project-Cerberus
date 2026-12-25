@@ -181,12 +181,25 @@ test("the narrator asks for a roll, and the story goes on from how it came out",
   await expect(replies(page).last()).toContainText("Sam Calloway does not manage it.");
   await expect(askCard(page)).toHaveCount(0);
 
+  // A narrator may write the request and not a word more. The card is there all the same, and no markup is.
+  await say(page, "I try the lock. This needs only a roll: Dexterity (Sleight of Hand), medium.");
+  const bare = replies(page).last();
+  await expect(bare.locator("[data-only-asked]")).toHaveText("The narrator stopped here and asked for a roll.");
+  await expect(bare).not.toContainText("<check");
+  await expect(askCard(page)).toContainText("Sam Calloway: Dexterity (Sleight of Hand), medium (15), for what was just tried.");
+  await askCard(page).getByRole("button", { name: "Roll", exact: true }).click();
+  await expect(checks(page)).toHaveCount(2);
+  await finished(page);
+  await expect(replies(page).last()).toContainText("Sam Calloway does not manage it.");
+  await expect(replies(page).last().locator("[data-only-asked]")).toHaveCount(0);
+  await expect(askCard(page)).toHaveCount(0);
+
   // Not now: no roll, and the card goes.
   await say(page, "I listen at the door. This needs a roll: Wisdom (Perception), easy.");
   await expect(askCard(page)).toContainText("Wisdom (Perception), easy (10)");
   await askCard(page).getByRole("button", { name: "Not now" }).click();
   await expect(askCard(page)).toHaveCount(0);
-  await expect(checks(page)).toHaveCount(1);
+  await expect(checks(page)).toHaveCount(2);
 
   // With the narrator not allowed to ask, the same line asks for nothing.
   await turnOn(request, worldId, { narratorAsks: false });

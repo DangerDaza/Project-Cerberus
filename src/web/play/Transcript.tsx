@@ -399,8 +399,15 @@ const NarratorMessage = memo(function NarratorMessage({
         <div className="beat thinking">
           <Spinner label="The narrator is writing" />
         </div>
+      ) : text.trim() ? (
+        <StoryText text={text} worldId={worldId} people={people} knownNames={knownNames} streaming={writing} marks={marks} />
       ) : (
-        text.trim() && <StoryText text={text} worldId={worldId} people={people} knownNames={knownNames} streaming={writing} marks={marks} />
+        // In a world played by the rule book, a reply can be a request for a roll and not a word more.
+        asks && !writing && !failed && (
+          <div className="beat thinking muted" data-only-asked>
+            The narrator stopped here and asked for a roll.
+          </div>
+        )
       )}
 
       {failed && failure && !editing && (
