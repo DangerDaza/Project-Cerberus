@@ -2,14 +2,15 @@
 // they bear on the moment, and reached through the app's addresses.
 // Every book here is made up for the test. The stand-in writes the replies.
 
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Hono } from "hono";
 import type { LoreBookView, LoreEntry, LoreSince, LoreTouch, LoreTry, LoreView } from "../../src/shared/lore.ts";
 import { LORE_LIMITS, LORE_SINCE_LIMITS } from "../../src/shared/lore.ts";
 import { createApp } from "../../src/server/app.ts";
-import { loreOf } from "../../src/server/lore/loredb.ts";
+import { LoreDb, loreOf } from "../../src/server/lore/loredb.ts";
 import { SINCE_HEAD, knowLine, sinceBlock } from "../../src/server/lore/lore.ts";
-import { blankSt } from "../../src/server/lore/sillytavern.ts";
+import { blankSt, readLoreFile } from "../../src/server/lore/sillytavern.ts";
 import { LORE_WORDS, splitLoreWords } from "../../src/server/lore/words.ts";
 import { usePromptEdits } from "../../src/server/edited.ts";
 import { PROMPT_LIST } from "../../src/server/promptlist.ts";
@@ -391,6 +392,89 @@ describe("the world keeps its books", () => {
     const lore = loreOf(t.world);
     expect(lore.createBook({ name: "Harbour" }).name).toBe("Harbour");
     expect(lore.createBook({ name: "harbour" }).name).toBe("harbour (2)");
+  });
+});
+
+describe("a book brought in before SillyTavern's list of who an entry is for was read", () => {
+  const saltInn = (): Uint8Array => new Uint8Array(readFileSync(new URL("../fixtures/sillytavern/Salt Inn.json", import.meta.url)));
+  const person = (name: string): number => t.world.createPerson({ name, role: "cast", summary: "", look: "", voice: "", sampleLines: "", want: "", refuses: "", notes: "", privateNotes: "" }).id;
+  const setBody = (entryId: number, change: Record<string, unknown>): void => {
+    const row = t.world.db.get<{ body: string }>("SELECT body FROM lore_entries WHERE id = ?", entryId)!;
+    t.world.db.run("UPDATE lore_entries SET body = ? WHERE id = ?", JSON.stringify({ ...(JSON.parse(row.body) as Record<string, unknown>), ...change }), entryId);
+  };
+  /** The book as that version kept it: both entries down as for anyone, and the world not yet marked as read again. */
+  const asItWasKept = (): number => {
+    const lore = loreOf(t.world);
+    const { book } = lore.importBook(readLoreFile(saltInn(), "Salt Inn.json"), "Salt Inn.json");
+    for (const e of lore.listEntries(book.id)) setBody(e.id, { who: "any", whoIds: [], whoMissing: [] });
+    t.world.setMeta("lore_filters_read", "");
+    return book.id;
+  };
+  const whoOf = (lore: LoreDb, bookId: number) => lore.listEntries(bookId).map((e) => [e.title, e.who, e.whoIds, e.whoMissing]);
+
+  it("is read once more when its world is next opened, and goes back out with its filter whole", () => {
+    begin();
+    const mira = person("Mira Holt");
+    const bookId = asItWasKept();
+    expect(whoOf(loreOf(t.world), bookId)).toEqual([
+      ["The ledger", "any", [], []],
+      ["ferry", "any", [], []],
+    ]);
+    // Left like that, the characters would be taken off the filter on the way out.
+    const spoiled = loreOf(t.world).exportBook(bookId).data as { entries: Record<string, { characterFilter: { type: string }[] }> };
+    expect(Object.values(spoiled.entries).flatMap((e) => e.characterFilter.map((i) => i.type))).toEqual(["tag", "persona"]);
+
+    const later = new LoreDb(t.world);
+    expect(whoOf(later, bookId)).toEqual([
+      ["The ledger", "only", [mira], []],
+      ["ferry", "never", [mira], []],
+    ]);
+    const file = JSON.parse(Buffer.from(saltInn()).toString("utf8")) as { entries: Record<string, { characterFilter: unknown }> };
+    const out = later.exportBook(bookId).data as { entries: Record<string, { characterFilter: unknown }> };
+    expect(Object.values(out.entries).map((e) => e.characterFilter)).toEqual(Object.values(file.entries).map((e) => e.characterFilter));
+  });
+
+  it("waits for someone who is nobody in this world yet", () => {
+    begin();
+    const bookId = asItWasKept();
+    expect(whoOf(new LoreDb(t.world), bookId)).toEqual([
+      ["The ledger", "only", [], ["Mira Holt"]],
+      ["ferry", "never", [], ["Mira Holt"]],
+    ]);
+  });
+
+  it("is done once, so an entry opened to anyone afterwards stays open", () => {
+    begin();
+    const bookId = asItWasKept();
+    const later = new LoreDb(t.world);
+    expect(t.world.getMeta("lore_filters_read")).toBe("1");
+    later.updateEntry(later.listEntries(bookId)[0]!.id, { who: "any", whoIds: [], whoMissing: [] });
+    expect(whoOf(new LoreDb(t.world), bookId)[0]).toEqual(["The ledger", "any", [], []]);
+  });
+
+  it("leaves alone an entry somebody had already kept to people of their own choosing", () => {
+    begin();
+    const tomas = person("Tomas Reed");
+    const bookId = asItWasKept();
+    setBody(loreOf(t.world).listEntries(bookId)[0]!.id, { who: "only", whoIds: [tomas], whoMissing: [] });
+    expect(whoOf(new LoreDb(t.world), bookId)).toEqual([
+      ["The ledger", "only", [tomas], []],
+      ["ferry", "never", [], ["Mira Holt"]],
+    ]);
+  });
+
+  it("changes nothing in a book of this app's own, or in one whose filter was the older record of names", () => {
+    begin();
+    const lore = loreOf(t.world);
+    const own = lore.createBook({ name: "Own" });
+    lore.createEntry(own.id, { title: "open", content: "x" });
+    const older = { entries: { 0: { ...blankSt(0), comment: "older", key: ["a"], content: "b", characterFilter: { isExclude: false, names: ["Mira Holt"], tags: [] } } } };
+    const { book } = lore.importBook(readLoreFile(new Uint8Array(Buffer.from(JSON.stringify(older))), "Older.json"), "Older.json");
+    setBody(lore.listEntries(book.id)[0]!.id, { who: "any", whoIds: [], whoMissing: [] });
+    t.world.setMeta("lore_filters_read", "");
+    const later = new LoreDb(t.world);
+    expect(whoOf(later, own.id)).toEqual([["open", "any", [], []]]);
+    expect(whoOf(later, book.id)).toEqual([["older", "any", [], []]]);
   });
 });
 

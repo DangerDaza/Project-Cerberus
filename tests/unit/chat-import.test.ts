@@ -591,6 +591,29 @@ describe("a group chat as SillyTavern writes it today", () => {
     expect(spoken(storyId)[0]!.text).toBe("The lamp is already lit when you come in.");
   });
 
+  it("puts no name before any reply once the replies are said to tell a story with several people in it", () => {
+    begin();
+    const group = bringChatIn(t.world, read(saved("Salt Inn - group chat.jsonl")), choices({ quotesAreTheirs: false }));
+    expect(spoken(group.storyId).map((m) => m.text).filter((text) => text.startsWith("["))).toEqual([]);
+    // One card that tells the whole story, and one line sent as somebody else.
+    const told = file(
+      { user_name: "Wren Abbot", character_name: "The Salt Road", chat_metadata: {} },
+      by("The Salt Road", false, "Rain comes in over the flats."),
+      mine("I look for the ferry."),
+      by("Tomas Reed", false, "No boats today."),
+      mine("I wait."),
+      by("The Salt Road", false, 'Nobody comes.\n\n"You will want a room," says the landlord.'),
+    );
+    const { storyId } = bringChatIn(t.world, read(told), choices({ quotesAreTheirs: false, title: "Told" }));
+    expect(spoken(storyId).map((m) => m.text)).toEqual([
+      "Rain comes in over the flats.",
+      "I look for the ferry.",
+      "No boats today.",
+      "I wait.",
+      'Nobody comes.\n\n"You will want a room," says the landlord.',
+    ]);
+  });
+
   it("reads an old group chat, which has no first record", () => {
     const chat = read(file(by("Mira Holt", false, "Hm."), by("Tomas Reed", false, "Hm?"), mine("Good evening.")));
     expect([chat.playerName, chat.characterName, chat.lines.length]).toEqual(["Wren Abbot", "Mira Holt", 3]);

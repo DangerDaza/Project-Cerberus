@@ -279,7 +279,7 @@ function BringIn({ world, file, look: firstLook, onClose, onBrought }: { world: 
             <span>
               A paragraph that opens with a quotation mark is {people.length === 1 ? `${people[0]!.name} speaking` : "said by whoever the chat names over that reply"}
               <span className="field-hint" style={{ display: "block" }}>
-                {people.length === 1 ? "Chats with one character are mostly written this way." : "In a group chat each reply is mostly written this way."} Untick it if the replies tell a story with several people in it.
+                {people.length === 1 ? "Chats with one character are mostly written this way." : "In a group chat each reply is mostly written this way. One that never says whose it is will open with its writer's name."} Untick it if the replies tell a story with several people in it.
               </span>
             </span>
           </label>

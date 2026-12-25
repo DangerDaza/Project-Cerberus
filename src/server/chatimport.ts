@@ -104,7 +104,7 @@ function unitsOf(chat: ChatRead, by: { playerName: string; names: string[]; quot
     const versions: string[] = [];
     let showing = -1;
     line.versions.forEach((raw, i) => {
-      const text = replyText(raw, { name: line.name, playerName: by.playerName, names: by.names, quotesAreTheirs: by.quotesAreTheirs && !line.teller, sayWhose: writers > 1 && !line.teller });
+      const text = replyText(raw, { name: line.name, playerName: by.playerName, names: by.names, quotesAreTheirs: by.quotesAreTheirs && !line.teller, sayWhose: by.quotesAreTheirs && writers > 1 && !line.teller });
       if (!text) return;
       if (i === line.showing) showing = versions.length;
       versions.push(text);

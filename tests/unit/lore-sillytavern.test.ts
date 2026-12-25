@@ -542,6 +542,13 @@ describe("reading a character card", () => {
     expect(() => readLoreFile(bytes({ spec: "chara_card_v2", data: { name: "Orrin Vale", first_mes: "Well?" } }), "o.json")).toThrow(
       /Orrin Vale carries no lorebook/,
     );
+    // An empty place for a book is no book. One whose entries are something else is damaged.
+    expect(() => readLoreFile(bytes({ spec: "chara_card_v2", data: { name: "Orrin Vale", first_mes: "Well?", character_book: {} } }), "o.json")).toThrow(
+      /Orrin Vale carries no lorebook/,
+    );
+    expect(() => readLoreFile(bytes({ spec: "chara_card_v2", data: { name: "Orrin Vale", first_mes: "Well?", character_book: { entries: "none" } } }), "o.json")).toThrow(
+      /lorebook is damaged/,
+    );
     expect(() => readLoreFile(cardPicture({}), "plain.png")).toThrow(/carries no character card/);
   });
 
