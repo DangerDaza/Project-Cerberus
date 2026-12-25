@@ -239,6 +239,23 @@ and the page says which was which. About 70 requests. Add `-- --stand-in` to
 either for a free dry run. They work in `data/heads-test`, so Cerberus can
 stay open.
 
+**Trying another AI behind Evil.** Evil never writes a word you read: it is
+handed a few Knives and says how each could come in, code throws out what
+does not hold, and the narrator writes what the dice pick. So a small AI on
+your own PC might do the job. `npm run evil-trial -- --model NAME` finds out
+for one. It asks at `http://localhost:11434/v1`, where Ollama answers, unless
+`--url` says otherwise; any service that speaks the usual chat format will
+do, and one on your PC needs no key. First it puts the same eight hands of
+Knives to that AI and to the narrator's, and counts how often each answered,
+how often the answer held an idea code let through, and how long it took. If
+the AI on trial cannot do the job it stops there. Otherwise it plays one calm
+story twice from the same 14 lines, with Evil thinking once with each and
+Chaos asleep, and saves both on one page as A and B. Read both, choose, and
+the page says which was which, what Evil did in each, and what each made of
+the eight hands. About 100 requests to the narrator's AI and a handful to
+the one on trial. It works in `data/evil-trial` and changes nothing in
+Settings. `-- --stand-in` is a free dry run.
+
 ## A world that moves
 
 This part has only been played with a scripted stand-in.
@@ -410,6 +427,7 @@ npm run liar-test    the liar test, with the AI from Settings (see People with r
 npm run knife-test   the Knife test, the same way
 npm run heads-test   the heads test: material against a blank page (see The two heads)
 npm run blind-replay one scene told twice, heads awake and asleep, to choose between
+npm run evil-trial   one story told twice, with a different AI behind Evil each time (see The two heads)
 npm run world-test   two stories in one world with planted events, and ten blind pairs (see A world that moves)
 npm run playthrough  the same story begun many times, plain against Cerberus
 ```

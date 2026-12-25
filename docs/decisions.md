@@ -1696,6 +1696,40 @@ judges can all be reached through one connection is not known; no test
 holds a real narrator to the rule in C115; and the memory, heads and
 playthrough commands have no `--remark`.
 
+## Another AI behind a head
+
+**C123. A trial for another AI behind Evil, and nothing in the app changes
+for it.** 2026-12-25. The owner asked to try a model that runs on their own
+PC behind the Evil head. The app already lets each head think with any
+connection (C64), and a service on the PC that speaks the usual chat format
+is one more connection, so nothing in the app had to change. What was
+missing was a fair way to tell whether such a model is good enough. Evil
+stays on the narrator's AI unless the player chooses otherwise: a model of
+this size is too heavy for many machines, so it can only ever be an option.
+
+The trial (`npm run evil-trial`) has two parts. By code: the same hands of
+Knives are put to both AIs in the same calm moment, and it is counted how
+often each answered, how often the answer held an idea code let through,
+how many ideas code threw out, and how long an answer took. An AI that never
+answers, or writes nothing that can be used, ends the trial there, before
+the narrator's AI is asked for anything. By reading: one calm story is
+played twice from the same lines with Evil thinking once with each AI. The
+narrator, the note-taker and the Knives are the same, Chaos is asleep, and
+Evil's hands are dealt from the same seed, so while the two stories run
+alike it is dealt the same Knives in both. The two tellings go on one page
+in an order the dice choose, and the page says which was which only after a
+choice is made, as the blind replay does (C66).
+
+It plays a story of its own, at a mountain inn, that shares no person or
+place with any other test story, and a test holds it to that: the owner may
+read this page before the other blind pages, and it must not spoil them.
+The numbers the story runs on give Evil two or three turns in fourteen
+lines, more than play would, because one turn is too little to compare.
+What the reader likes better is one person's reading of one story, and
+proves nothing by itself; the counts by code are what can be checked. 13
+unit tests cover it with the stand-in. Not done: no real model has been
+tried yet.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from

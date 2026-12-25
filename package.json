@@ -23,6 +23,7 @@
     "blind-replay": "tsc -p tsconfig.server.json && node dist/server/tools/heads-test.js replay",
     "world-test": "tsc -p tsconfig.server.json && node dist/server/tools/world-test.js",
     "playthrough": "tsc -p tsconfig.server.json && node dist/server/tools/playthrough-test.js",
+    "evil-trial": "tsc -p tsconfig.server.json && node dist/server/tools/evil-trial.js",
     "check": "npm run typecheck && npm run test && npm run build && npm run test:e2e"
   },
   "dependencies": {
