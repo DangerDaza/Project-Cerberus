@@ -2674,6 +2674,23 @@ that removes what the app set in motion when the scene began (what was
 planted, steps taken, rumours passed), and those rows are kept nowhere. So
 after undoing a scene's start "Put it back" is not offered.
 
+**P18. "Jump to the newest words" from anywhere far up.** 2026-12-25.
+The word that takes the page back to the newest words was only offered while
+a reply was being written. Anyone who had scrolled far up a long story, or
+pressed "Show all", had to scroll the whole way back by hand, which on a
+phone is a great many swipes. It is now offered whenever the reader is more
+than a whole screen above the newest words. Closer than that they are still
+in sight and the word would only be in the way, so there it shows as before:
+only while a reply is being written, when a line or two is enough to be left
+behind. Pressed while a reply is being written, the page is at the newest
+words at once and no longer glides there: the foot moves on while a page
+glides, and a quick narrator could leave it short of where the words were by
+then, no longer following. Across more than three screens it does not glide
+either. Where the reader is (at the words, away, far) is worked out in one
+small place, `src/web/play/away.ts`. This is the first of the larger ideas
+built on its own branch because the owner would rather have extras built than
+waited for; it can be dropped by taking that one branch out.
+
 ## How a note is worded
 
 Numbering goes on from C123, which is on another branch (another AI behind
@@ -3723,9 +3740,10 @@ stnotes.ts`). Nothing on the PC was ever at risk from either.
   running.
 - Nobody asked for a way back from Undo, for long stories to open at their
   newest part, or for the small mends P10 to P14. They were found by playing
-  it every day and are picks made while building (P10 to P17): how many lines
+  it every day and are picks made while building (P10 to P18): how many lines
   a long story opens with (a hundred), the words "Show earlier", "Show all"
-  and "Put it back", and that the start of a new scene cannot be put back.
+  and "Put it back", that the start of a new scene cannot be put back, and
+  that "Jump to the newest words" is offered from more than a screen up.
 - The owner asked for deleting with a clear warning and a way back. That a
   deleted story leaves what the world learned from it in place (P6), that a
   deleted world waits until it is deleted for good and is never cleared by
