@@ -360,6 +360,26 @@ page says so with a way to open it.
 Books are kept in the world's own file, so a backup carries them. All of
 this has been played with the scripted stand-in only, not yet with a real AI.
 
+**Its test.** `npm run lore-test` plays a scripted story of 14 turns in two
+scenes, in a made-up island world whose three lorebooks the test writes
+itself. Four turns ask about something an entry says. Three change something
+an entry says: a door is painted, a footbridge is cut down, a horse is sold.
+Three come back to those, one while the change is still being reread and two
+in the next scene, where only memory holds it. Three ask someone about a
+thing nobody present knows. Code counts whether the right entries were in
+front of the narrator on each turn, whether an entry that is switched off, on
+the shelf or kept for someone who is away was ever told, whether each entry
+that not everybody knows said who does, and where each change was when it was
+asked about. The judges read whether the reply used the entry or went against
+it, whether it went by the story or by the book, and whether what nobody
+present knew stayed unsaid, in anyone's words or the narration's own. To pass:
+no reply against an entry, nothing given away, two entries in three used, and
+the story followed on two changes in three. About 15 requests for a reply, 16
+for notes, and at most 40 short ones for the marking; the tracker and the two
+heads are left out. Add `-- --stand-in` for a free dry run, or `-- --no-notes`
+for a cheaper run that does not try memory. It works in `data/lore-test`, so
+Cerberus can stay open. It has not been played with a real AI yet.
+
 ## People with rules
 
 This part is being built, and has only been played with a scripted stand-in.
@@ -922,6 +942,7 @@ npm run world-test   two stories in one world with planted events, and ten blind
 npm run tracker-test the tracker read against a story with a known answer sheet (see The tracker)
 npm run playthrough  the same story begun many times, plain against Cerberus
 npm run book-test    the rule book test: when the narrator asks for a roll, and what it writes from one (see The rule book)
+npm run lore-test    the lorebook test: whether the narrator uses an entry, lets the story win over the book, and keeps what nobody present knows (see Lorebooks)
 ```
 
 While developing, the screen is at <http://localhost:5173> and talks to the
