@@ -1,6 +1,7 @@
 // Types shared by the server and the screen. Nothing here may import from
 // either side, so both can depend on it.
 
+import type { AiJobId, AiOptions, Takes } from "./aioptions.ts";
 import type { Preset } from "./presets.ts";
 import type { DoorKind } from "./remote.ts";
 
@@ -137,6 +138,22 @@ export interface AppState {
 }
 
 /** One of the prompts the app runs on, as Settings shows it. */
+/** One AI job's switches of the service's own, as Settings shows them. */
+export interface AiSwitches {
+  id: AiJobId;
+  name: string;
+  about: string;
+  /** The connection the job uses now, or null when none is set up. */
+  connection: string | null;
+  kind: "anthropic" | "openai" | "standin" | null;
+  model: string;
+  effort: Effort;
+  options: AiOptions;
+  /** Whether any is set. */
+  changed: boolean;
+  takes: Takes;
+}
+
 export interface PromptEdit {
   id: string;
   name: string;
@@ -263,6 +280,7 @@ export interface Scene {
 }
 
 export type { SceneEventData, CastEventData } from "./events.ts";
+import type { CheckRoll, RulebookPlay } from "./rulebook-play.ts";
 import type { PretendJob } from "./world.ts";
 import type { Arc, Condition, Cover, HeadMark, HeadsNow, HeadsTuning, Quest, QuestKind, QuestsNow } from "./rules.ts";
 export type { Arc, Condition, ConditionCard, ConditionInput, ConditionRank, Cover, CoverCard, CoverInput, LiarSkill, PhaseCard, PhaseMove, Quest, QuestEnd, QuestKind, QuestNote, QuestOffer, QuestsNow, Seen, Telling } from "./rules.ts";
@@ -351,6 +369,8 @@ export interface DiceRoll {
   rolled: number;
   bonus: number;
   total: number;
+  /** Set when the roll was a check or a saving throw made by the rule book: how it was worked out and how it came out. */
+  check?: CheckRoll;
 }
 
 export interface StoryMessage {
@@ -552,6 +572,8 @@ export interface PlayState {
    * anything sealed, and never words that are not in the reply as it now reads.
    */
   marks: HeadMark[];
+  /** Sheets and a waiting roll, in a world played by the rule book. Null or left out in every other world. */
+  rulebook?: RulebookPlay | null;
 }
 
 /** The Quests page of one story. */

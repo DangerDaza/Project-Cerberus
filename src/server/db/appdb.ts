@@ -307,6 +307,25 @@ export class AppDb {
     this.setSetting("prompts.edits", {});
   }
 
+  // the AI's own switches, for each job
+
+  getAiOptions(): Record<string, unknown> {
+    const stored = this.getSetting<unknown>("ai.options", {});
+    return stored && typeof stored === "object" && !Array.isArray(stored) ? { ...(stored as Record<string, unknown>) } : {};
+  }
+
+  /** `options` null goes back to the service's own defaults. */
+  setAiOptions(job: string, options: unknown | null): void {
+    const all = this.getAiOptions();
+    if (options) all[job] = options;
+    else delete all[job];
+    this.setSetting("ai.options", all);
+  }
+
+  clearAiOptions(): void {
+    this.setSetting("ai.options", {});
+  }
+
   addCost(usd: number): void {
     if (!(usd > 0)) return;
     this.setSetting("cost.total", this.getSetting<number>("cost.total", 0) + usd);

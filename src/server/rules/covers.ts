@@ -76,6 +76,8 @@ interface CoverBody extends CoverCard {
   minor?: boolean;
   /** The scene that had just begun when the app wrote it. Taking that scene back takes this back. */
   scene?: number;
+  /** For a lesser thing: the hidden thing it belongs to. When that one is out, so is this. */
+  of?: number;
 }
 
 type ClueBody = ClueCard & { scene?: number };
@@ -147,6 +149,7 @@ export function checkClues(raw: readonly ClueInput[]): ClueInput[] {
     const proof = c?.proof === true;
     const clue: ClueInput = { what: clean(c?.what, 300), where: clean(c?.where, 160), innocent: proof ? "" : clean(c?.innocent, 300), proof };
     if (c?.comes === true) clue.comes = true;
+    if (proof && clean(c?.holds, 900)) clue.holds = clean(c?.holds, 900);
     if (typeof c?.id === "number") clue.id = c.id;
     const which = raw.length > 1 ? `Thing to find ${i + 1}` : "The thing to find";
     if (!clue.what) throw new UserError(`${which} needs to say what is found.`);
@@ -184,6 +187,7 @@ function stateOf(ledger: Ledger, entry: Entry<CoverBody>, opts: ReadOptions): Co
       innocent: c.body.innocent,
       proof: c.body.proof === true,
       comes: c.body.comes === true,
+      ...(c.body.holds ? { holds: c.body.holds } : {}),
       found: found ? { quote: found.body.quote, at: found.body.at } : null,
     };
   });
@@ -213,10 +217,18 @@ function stateOf(ledger: Ledger, entry: Entry<CoverBody>, opts: ReadOptions): Co
 
 /** What people hide, through one of the two doors. Through the open door, sealed ones are not there at all. */
 export function listCovers(ledger: Ledger, opts: ReadOptions = {}): CoverState[] {
-  return ledger
-    .list<CoverBody>(COVER, opts.personId === undefined ? {} : { personId: opts.personId })
-    .map((e) => stateOf(ledger, e, opts))
-    .filter((c) => opts.includeOut === true || c.out === null);
+  const entries = ledger.list<CoverBody>(COVER, opts.personId === undefined ? {} : { personId: opts.personId });
+  const states = entries.map((e) => stateOf(ledger, e, opts));
+  // A lesser thing is one part of what the same person hides above all. Once
+  // that is out there is nothing left to keep up about its parts: the person
+  // would otherwise go on giving the old answer about each of them.
+  entries.forEach((e, i) => {
+    const c = states[i]!;
+    if (!c.minor || c.out !== null) return;
+    const main = e.body.of !== undefined ? states.find((m) => m.id === e.body.of) : states.find((m) => m.personId === c.personId && m.sealed && !m.minor);
+    if (main?.out) c.out = main.out;
+  });
+  return states.filter((c) => opts.includeOut === true || c.out === null);
 }
 
 /** What the screen may be told of a cover. */
@@ -298,6 +310,7 @@ export function plant(
       skill: checkSkill(entry.body.skill),
       minor: true,
       scene: sceneId,
+      of: coverId,
     };
     minorId = all.add({ kind: COVER, personId: entry.personId, sealed: true, body: minor });
   }
@@ -606,6 +619,9 @@ export interface Moment {
   before: string;
 }
 
+/** How the line for a proof goes on when it says what the proof shows. The tests look for these words. */
+export const SHOWS = "Found, it shows this and nothing else:";
+
 /**
  * What this place holds that bears on something hidden. For each hidden thing
  * whose truth is not out: a clue, if the story is where one is; otherwise, if
@@ -621,14 +637,24 @@ export function hereLines(
   const player = new Set(words(m.player));
   const before = new Set(words(m.before));
   const scene = new Set(words([m.place, ...m.presentIds.map((id) => nameOf.get(id) ?? ""), m.player].join(" ")));
+  const atHand = new Set(words([m.place, m.player].join(" ")));
   const offered: number[] = [];
   const render = (visible: readonly CoverState[], note: boolean): string => {
     const lines: string[] = [];
     for (const c of visible) {
       if (c.out !== null) continue;
       const open = c.clues.filter((k) => k.found === null);
+      // Proof says what it shows, so that nobody has to make up what the
+      // letter says: what was written for it, or else what is really so. It
+      // is said only when the proof is within reach of a hand: it comes by
+      // itself, or the story stands where it is, or the player's own words
+      // go there. Someone who has it on them being in the room is not that.
+      // It is kept to the one line, so that a test can tell it from a leak.
+      const shows = (k: Clue): string => (k.comes === true || isAt(k, atHand) ? (k.holds?.trim() || c.truth.trim()).replace(/\s+/g, " ") : "");
       const rest = (k: Clue): string =>
-        k.proof ? "There is no ordinary explanation for it." : `If anyone remarks on it, the ordinary explanation is: ${sentence(k.innocent)}`;
+        k.proof
+          ? `There is no ordinary explanation for it.${shows(k) ? ` ${SHOWS} ${sentence(shows(k))}` : ""}`
+          : `If anyone remarks on it, the ordinary explanation is: ${sentence(k.innocent)}`;
       // What comes by itself is offered for a couple of replies, wherever the story is, and then let go.
       const coming = open.filter((k) => k.comes === true && (c.offers[k.id] ?? 0) < MAX_OFFERS);
       for (const k of coming) {

@@ -3,6 +3,7 @@
 // connector covers them. Written against the wire format directly, because the
 // local servers differ in small ways an SDK would trip over.
 
+import { offeredOnly, openAiTakes, readExtra, type AiOptions } from "../../shared/aioptions.ts";
 import type { Sampling } from "../../shared/presets.ts";
 import type { Usage } from "../../shared/types.ts";
 import { failures, type Where } from "./failures.ts";
@@ -40,6 +41,29 @@ export function samplingFields(s: Sampling | undefined): Record<string, number> 
   if (s.topK !== null) out.top_k = s.topK;
   if (s.minP !== null) out.min_p = s.minP;
   if (s.repeatPenalty !== null) out.repeat_penalty = s.repeatPenalty;
+  return out;
+}
+
+/**
+ * The person's switches for a job under the names these services know them
+ * by. A preset's numbers are laid over them afterwards, since a world's own
+ * style is the narrower choice.
+ */
+export function optionFields(options: AiOptions | undefined, effort: string): Record<string, unknown> {
+  if (!options) return {};
+  const o = offeredOnly(options, openAiTakes());
+  const out: Record<string, unknown> = {};
+  if (o.maxTokens !== null) out.max_tokens = o.maxTokens;
+  if (o.temperature !== null) out.temperature = o.temperature;
+  if (o.topP !== null) out.top_p = o.topP;
+  if (o.topK !== null) out.top_k = o.topK;
+  if (o.minP !== null) out.min_p = o.minP;
+  if (o.repeatPenalty !== null) out.repeat_penalty = o.repeatPenalty;
+  if (o.frequencyPenalty !== null) out.frequency_penalty = o.frequencyPenalty;
+  if (o.presencePenalty !== null) out.presence_penalty = o.presencePenalty;
+  if (o.seed !== null) out.seed = o.seed;
+  if (o.stop.length > 0) out.stop = o.stop;
+  if (o.sendEffort && effort !== "default") out.reasoning_effort = effort;
   return out;
 }
 
@@ -97,8 +121,11 @@ export class OpenAiConnector implements Connector {
       stream: true,
     };
     if (withUsage) body.stream_options = { include_usage: true };
-    if (withSampling) Object.assign(body, samplingFields(req.sampling));
     if (req.maxTokens) body.max_tokens = req.maxTokens;
+    Object.assign(body, optionFields(req.options, req.effort));
+    if (withSampling) Object.assign(body, samplingFields(req.sampling));
+    // Further fields the person wrote out, as they are, last.
+    if (req.options) Object.assign(body, readExtra(offeredOnly(req.options, openAiTakes()).extra).fields);
     return fetch(`${this.base}/chat/completions`, {
       method: "POST",
       headers: this.headers(),
