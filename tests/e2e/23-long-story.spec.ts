@@ -30,6 +30,30 @@ const rows = (page: Page) => page.locator(".transcript-inner > .msg, .transcript
 const earlier = (page: Page) => page.locator(".earlier");
 const sideways = (page: Page): Promise<number> => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
+/** Scrolls to the top of what is drawn, and waits until the page has let go of its foot (a word arriving in that same instant takes it back down). */
+async function toTheTop(page: Page): Promise<void> {
+  const story = page.locator(".story");
+  await expect(async () => {
+    await story.evaluate((el) => el.scrollTo({ top: 0, behavior: "instant" }));
+    await page.waitForTimeout(120);
+    expect(await story.evaluate((el) => el.scrollTop)).toBe(0);
+  }).toPass();
+}
+
+/**
+ * Presses one of the words above the story and says how far the first line drawn moved on the screen.
+ * Where it stands is read in the same breath as the press, so nothing can come between the two.
+ */
+function pressAndWatch(page: Page, word: string): Promise<number> {
+  return page.evaluate(async (name) => {
+    const first = document.querySelector(".transcript-inner > .msg, .transcript-inner > .event-line, .transcript-inner > .scene-mark")!;
+    const before = first.getBoundingClientRect().top;
+    [...document.querySelectorAll<HTMLButtonElement>(".earlier button")].find((b) => b.textContent === name)!.click();
+    await new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+    return first.getBoundingClientRect().top - before;
+  }, word);
+}
+
 test("a long story opens at its newest part, and Show earlier brings the rest back without moving what is being read", async ({ page, request }) => {
   test.setTimeout(180_000);
   const { url, lines } = await longStory(request);
@@ -53,44 +77,41 @@ test("a long story opens at its newest part, and Show earlier brings the rest ba
   // Playing on leaves what is held where it is.
   await composer(page).fill("Sam puts the kettle on.");
   await composer(page).press("Enter");
-  await expect(page.getByText("Sam puts the kettle on.", { exact: true })).toBeVisible();
-  await finished(page);
+  await expect(page.locator(".msg-player").getByText("Sam puts the kettle on.", { exact: true })).toBeVisible();
+  // The reply's row is there as soon as the narrator starts on it.
   await expect(rows(page)).toHaveCount(NEWEST + 2);
   await expect(earlier(page)).toContainText(new RegExp(`^${Math.floor(held / 2)} earlier replies`));
 
-  // Scroll up to the top of what is drawn, and wait until the page has let go of its foot
-  // (something arriving in that same instant would take it back down).
-  const story = page.locator(".story");
-  await expect(async () => {
-    await story.evaluate((el) => el.scrollTo({ top: 0, behavior: "instant" }));
-    await page.waitForTimeout(120);
-    expect(await story.evaluate((el) => el.scrollTop)).toBe(0);
-  }).toPass();
+  // Show earlier, pressed while that reply is still being written at the foot of the page:
+  // the first line drawn stays exactly where it is when the rest arrives above it.
+  await toTheTop(page);
   const words = (await rows(page).first().innerText()).slice(0, 40);
-
-  // The first line there stays exactly where it is when the rest arrives above it.
-  // Where it stands is read in the same breath as the press, so nothing can come between the two.
-  const moved = await page.evaluate(async () => {
-    const first = document.querySelector(".transcript-inner > .msg, .transcript-inner > .event-line, .transcript-inner > .scene-mark")!;
-    const before = first.getBoundingClientRect().top;
-    const word = [...document.querySelectorAll<HTMLButtonElement>(".earlier button")].find((b) => b.textContent === "Show earlier")!;
-    word.click();
-    await new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
-    return first.getBoundingClientRect().top - before;
-  });
-  expect(Math.abs(moved)).toBeLessThan(2);
+  expect(Math.abs(await pressAndWatch(page, "Show earlier"))).toBeLessThan(2);
   await expect(earlier(page)).toHaveCount(0);
   await expect(rows(page)).toHaveCount(lines + 2);
   await expect(page.getByText("Sam says line 1 of a long evening.", { exact: true })).toHaveCount(1);
   expect((await rows(page).nth(held).innerText()).slice(0, 40)).toBe(words);
   // It is well down the page now, not at its top.
-  expect(await story.evaluate((el) => el.scrollTop)).toBeGreaterThan(200);
+  expect(await page.locator(".story").evaluate((el) => el.scrollTop)).toBeGreaterThan(200);
+  await finished(page);
 
-  // Opened again, it is drawn from its newest part again. Show all brings the whole of it at once.
+  // Opened again, it is drawn from its newest part again. This time the foot of the page grows in the very
+  // instant the earlier rows arrive, as it does when a word of a reply lands just then: 300px stand in for
+  // the word. The line being read must not move for that either.
   await page.reload();
   await finished(page);
   await expect(rows(page)).toHaveCount(NEWEST);
-  await story.evaluate((el) => el.scrollTo({ top: 0, behavior: "instant" }));
+  await toTheTop(page);
+  await page.addStyleTag({ content: '.transcript-inner:not(:has(> .earlier))::after { content: ""; display: block; height: 300px; }' });
+  expect(Math.abs(await pressAndWatch(page, "Show earlier"))).toBeLessThan(2);
+  await expect(earlier(page)).toHaveCount(0);
+  await expect(rows(page)).toHaveCount(lines + 2);
+
+  // Show all brings the whole of it at once.
+  await page.reload();
+  await finished(page);
+  await expect(rows(page)).toHaveCount(NEWEST);
+  await toTheTop(page);
   await earlier(page).getByRole("button", { name: "Show all" }).click();
   await expect(earlier(page)).toHaveCount(0);
   await expect(rows(page)).toHaveCount(lines + 2);

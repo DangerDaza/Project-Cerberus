@@ -108,18 +108,21 @@ export function Transcript({
     return replies;
   }, [state.messages, from]);
 
-  // Rows added above must not move the row being read: it keeps its distance from the foot of the page.
+  // Rows added above must not move the row being read. The first row already drawn is the mark:
+  // wherever it stood on the screen, it stands there again once the earlier rows are above it.
+  // (Measuring from the foot of the page instead is thrown off by a reply that is growing down there.)
   const inner = useRef<HTMLDivElement>(null);
-  const fromFoot = useRef<number | null>(null);
+  const place = useRef<{ row: Element; top: number } | null>(null);
   const showFrom = (next: number): void => {
-    const page = inner.current?.closest(".story");
-    fromFoot.current = page ? page.scrollHeight - page.scrollTop : null;
+    const row = inner.current?.querySelector(":scope > :not(.earlier)") ?? null;
+    place.current = row ? { row, top: row.getBoundingClientRect().top } : null;
     setHeld(next);
   };
   useLayoutEffect(() => {
+    const was = place.current;
+    place.current = null;
     const page = inner.current?.closest(".story");
-    if (page && fromFoot.current !== null) page.scrollTop = page.scrollHeight - fromFoot.current;
-    fromFoot.current = null;
+    if (page && was && was.row.isConnected) page.scrollTop += was.row.getBoundingClientRect().top - was.top;
   }, [from]);
 
   return (
