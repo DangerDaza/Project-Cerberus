@@ -958,6 +958,12 @@ dialog.modal::backdrop {
   border-left: 1px solid var(--hair);
 }
 
+/* What you have heard: under the words as they were said, what the story kept of them. */
+.heard-claim {
+  font-size: var(--small);
+  color: var(--k2);
+}
+
 .fact-actions {
   display: flex;
   flex-wrap: wrap;

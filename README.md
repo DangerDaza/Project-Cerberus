@@ -97,8 +97,9 @@ it. Nothing is an icon.
 ## Memory
 
 After every reply, a note-taker writes down what the reply established: one
-sentence per fact, who it is about, who knows it, when it became true in the
-story, and the words it came from. A note whose words are not really in the
+plain sentence per fact, who it is about, who knows it, when it became true in the
+story, and the words it came from. A note gives a person's full name once and
+may say "he", "she" or "they" after that. A note whose words are not really in the
 message is thrown out. The notes from the newest reply are on the story's
 Memory page, under "Remembered from the last reply".
 
@@ -142,6 +143,8 @@ the test says whether each was listed as a quest and asked before it was closed.
 250 requests and takes twenty minutes or more. `npm run memory-test -- --stand-in`
 is a free dry run with no AI, and `npm run memory-test -- --replay` goes back
 over the last real run, also free, to see what today's code would remember.
+Each of them also counts how the notes read: how long they are, how many run
+to more than one sentence, and how many give one name three times or more.
 
 ## People with rules
 
@@ -168,7 +171,9 @@ This part is being built, and has only been played with a scripted stand-in.
   form it has taken and who has which. The narrator is told only what one
   person has heard, never whether it is so.
 - **What you have heard.** A page of that name, among a story's other pages,
-  lists everything someone told your character, under their name. You can read each
+  lists everything someone told your character, under their name. Where the story
+  has the person's own words, the line leads with them, and what they amount to
+  stands beneath. You can read each
   person once, as they say it: the app rolls a die you never see and tells you
   whether they seem to believe it or are keeping something back. It reads the
   person, not the thing said.

@@ -1911,6 +1911,59 @@ known by whom, which story, true now or not) apply to both lists, and a
 note from a story that has been cut apart to compare is never named. One
 unit test and one browser test.
 
+## How a note is worded
+
+Numbering goes on from C123, which is on another branch (another AI behind
+a head).
+
+**C124. A note reads as a person would say it.** 2026-12-25. The owner saw a
+note on the page of what their character had heard that gave one name four
+times and packed where someone sat, the hour and a day's work into one
+sentence about a threat. Three rules had made it. The note-taker was told
+never to write "he", "she" or "they", so every mention became the name. No
+rule held a note to one thing. And a note of what someone said had to name
+both the speaker and who was told inside the sentence, which stacks up as
+soon as the thing said is itself about the one who was told. Now: one note
+holds one thing in one plain sentence, and what is only colour is left out
+unless it is the point; a person gets their full name at first mention and
+may be "he", "she" or "they" after that, as the story has it, where it can
+mean nobody else in the note; a note of what someone said has the shape
+"NAME said that ...", and who was told is kept beside the note, in who
+knows it, where it always was. The part after "said that" still has to
+stand alone, with everyone but the speaker named in full, because that part
+is lifted out when a claim becomes talk and when the record tells a
+claim said again from something shown (C114). A question asked in passing
+is not a note; what it takes for granted may be. What was not changed:
+which things are worth a note. Notes that older worlds hold in the earlier
+shape are read as before, and a unit test holds every example in the rules
+to a shape the app can take the claim out of. Why not let a pronoun stand
+anywhere: a note is read alone, weeks later, among forty others, and "she"
+with no name in the same line means nobody.
+
+**C125. The page of what you have heard leads with what was said.**
+2026-12-25. The page stands under each person's name, so a line that begins
+with that name and "said that" says it twice. Each line now leads with the
+person's own words where the story has them: the note's quote, when code
+finds it inside that person's spoken paragraph of the storyteller's text.
+What the words amount to stands beneath, without "said that". Where the
+quote is narration, or the player's own line, the page leads with what was
+said and gives the story's words after it as the source, as before. The
+note itself is not changed and nothing new is stored: both are worked out
+when the page is asked for.
+
+**C126. What can be said about this without an AI, and what cannot.**
+2026-12-25. Whether the note-taker writes better notes under the new rules,
+and whether the story still remembers as well, can only be seen with a real
+AI: the long memory test stood at 49 to 50 of 50 before this change and has
+not been run since. So the memory test's report, its dry run and its replay
+of a saved run now count how the notes read, with no judgement in it: words
+in the middle note and the longest, notes of more than 30 words, notes of
+more than one sentence, notes that give one name three times or more, and
+notes that name who was told. A saved run from before can be counted for
+nothing and set beside the next real run. Checked without AI: every rule
+example, the claim taken out of both shapes, talk started from the new
+shape, the page's two layouts, and the memory test's dry run.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from
