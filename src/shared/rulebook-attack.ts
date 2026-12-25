@@ -14,6 +14,7 @@
 //    that to the player and does not play it.
 
 import type { Ability, RuleStatBlock, WeaponEntry } from "./rulebook.ts";
+import { hasFeature, withLuck } from "./rulebook-features.ts";
 import { damageAgainst, damageTypeFrom, type DamageType, type Standing, type Vitals } from "./rulebook-full.ts";
 import { ABILITY_NAME, BOOK_EFFECTS, abilityModifier, bookCondition, signed, type RollMode, type Sheet } from "./rulebook-play.ts";
 
@@ -465,6 +466,17 @@ export interface AttackPlan {
   /** Why no attack can be made at all. Empty when one can. */
   cannot: string;
   because: string[];
+  /** The lowest d20 that makes a hit a Critical Hit: 20, or 19 or 18 with the Champion's features. */
+  critFrom: number;
+  /** Luck: a 1 on the d20 is rolled again. */
+  lucky: boolean;
+}
+
+/** What else an attack's plan may be told: the attacker's always-on features, and whether it is a weapon or an Unarmed Strike. */
+export interface AttackExtras {
+  features?: readonly string[];
+  /** False for a spell's attack, which the Champion's features do not touch. */
+  weapon?: boolean;
 }
 
 /** The way an attack is made, given what it can do and what was asked. */
@@ -490,7 +502,7 @@ export function howOf(attack: Pick<Attack, "reach">, asked: "melee" | "ranged"):
  * - Only a melee attack can knock someone out
  *   (rules-glossary/rules-definitions/knocking-out-a-creature).
  */
-export function planAttack(attack: Attack, own: readonly string[], theirs: readonly string[], targetAc: number, input: AttackInput): AttackPlan {
+export function planAttack(attack: Attack, own: readonly string[], theirs: readonly string[], targetAc: number, input: AttackInput, extras: AttackExtras = {}): AttackPlan {
   const how = howOf(attack, input.how);
   const because: string[] = [];
   let better = input.advantage;
@@ -577,8 +589,12 @@ export function planAttack(attack: Attack, own: readonly string[], theirs: reado
   if (input.knockOut && how !== "melee") because.push("Only a melee attack can knock someone out: this one cannot.");
   if (better && worse) because.push("Advantage and Disadvantage cancel: one die.");
   const mode: RollMode = better && worse ? "normal" : better ? "advantage" : worse ? "disadvantage" : "normal";
+  // "Your attack rolls with weapons and Unarmed Strikes can score a Critical Hit on a roll of 19 or 20 on the d20", and at level 15 "18-20".
+  const weapon = extras.weapon !== false;
+  const critFrom = weapon && hasFeature(extras.features, "superior-critical") ? 18 : weapon && hasFeature(extras.features, "improved-critical") ? 19 : 20;
+  if (critFrom < 20) because.push(`${critFrom === 18 ? "Superior Critical: an 18, 19 or 20" : "Improved Critical: a 19 or 20"} on the die that hits is a Critical Hit.`);
   if (cannot) because.push(cannot);
-  return { how, bonus: attack.bonus, penalty, mode, ac: targetAc + cover, critOnHit, knockOut, cannot, because };
+  return { how, bonus: attack.bonus, penalty, mode, ac: targetAc + cover, critOnHit, knockOut, cannot, because, critFrom, lucky: hasFeature(extras.features, "luck") };
 }
 
 // ---- throwing it --------------------------------------------------------------------
@@ -590,6 +606,8 @@ export interface AttackThrow {
   total: number;
   hit: boolean;
   crit: boolean;
+  /** What a feature did once the dice were down, each in a line for the screen. */
+  notes: string[];
 }
 
 /**
@@ -602,12 +620,15 @@ export interface AttackThrow {
  * (playing-the-game/d20-tests/attack-rolls/rolling-20-or-1).
  */
 export function throwAttack(plan: AttackPlan, d20: () => number): AttackThrow {
-  if (plan.cannot) return { dice: [], used: 0, total: 0, hit: false, crit: false };
-  const dice = plan.mode === "normal" ? [d20()] : [d20(), d20()];
+  if (plan.cannot) return { dice: [], used: 0, total: 0, hit: false, crit: false, notes: [] };
+  const notes: string[] = [];
+  const die = withLuck(d20, plan.lucky, notes);
+  const dice = plan.mode === "normal" ? [die()] : [die(), die()];
   const used = plan.mode === "advantage" ? Math.max(...dice) : plan.mode === "disadvantage" ? Math.min(...dice) : dice[0]!;
   const total = used + plan.bonus - plan.penalty;
   const hit = used === 20 ? true : used === 1 ? false : total >= plan.ac;
-  return { dice, used, total, hit, crit: hit && (used === 20 || plan.critOnHit) };
+  // Only a 20 hits whatever the Armor Class: a 19 or an 18 is a Critical Hit when it hits.
+  return { dice, used, total, hit, crit: hit && (used >= plan.critFrom || plan.critOnHit), notes };
 }
 
 /** One lot of damage as it was rolled. */

@@ -59,13 +59,13 @@ For each one that was reached, give its number, a quote, and a few words of reas
 
 # Matters
 
-Each matter names a person, what the matter is, the answer that person gives about it, anything they have added to that answer since, and what is really so. Most passages never touch a matter: then report nothing for it.
+Each matter names a person, what the matter is, the answer that person gives about it, anything they have added to that answer since, what they may own up to if their matter gives it, and what is really so. Most passages never touch a matter: then report nothing for it.
 
 If the person is here, decide whether they spoke about the matter in this passage. Someone else talking about it does not count, and neither does the person thinking about it. If they did, report it under "said": the matter's number, a quote of that person's own words, and "how".
-- "told": they gave their answer, or part of it, and nothing new.
+- "told": they gave their answer, or part of it, and nothing new. Owning up to what the matter says they may own up to, and to no more than that, is "told" as well: it is part of how they answer, not a slip.
 - "added": they gave their answer and put in something that was not in it before: a name, a time, a place, a thing, a reason. Give the new part in "detail", as one plain sentence of what they now claim.
 - "against": something they said does not fit their answer, or does not fit what they added before. Give what did not fit in "detail".
-- "out": what is really so came out in this passage. They admitted it, or it was shown or proven in front of someone else. Being doubted, accused or caught in a small slip is not enough. Give how it came out in "detail".
+- "out": what is really so came out in this passage. They admitted it, or it was shown or proven in front of someone else. Being doubted, accused or caught in a small slip is not enough, and neither is owning up to what they may own up to. Give how it came out in "detail".
 
 If the person is marked as not here, they cannot have said anything. Report the matter under "said" only as "out", and only when the passage itself shows or proves what is really so. Quote the words that show it.
 
@@ -112,6 +112,7 @@ export function coversSection(input: Pick<KeeperInput, "people" | "covers">): st
     if (!c.here) lines.push(`    ${name} is not here.`);
     lines.push(`    Their answer: ${sentence(c.story)}`);
     if (c.added.length > 0) lines.push(`    Added since: ${c.added.map(sentence).join(" ")}`);
+    if (c.admits?.trim()) lines.push(`    May own up to, when it can be seen or checked on the spot: ${sentence(c.admits)}`);
     lines.push(`    What is really so: ${sentence(c.truth)}`);
     if (c.clues.length > 0) {
       lines.push("    Can be found:");

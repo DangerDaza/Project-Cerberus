@@ -14,7 +14,8 @@
 import type { SpellEntry } from "../../shared/rulebook.ts";
 import { ATTACK_EFFECTS, PLAIN_ATTACK, conditionsFor, damageTaken, planAttack, rollDamage, throwAttack, type Attack, type DamageRolled } from "../../shared/rulebook-attack.ts";
 import { applyEvent, eventLine, standingOf, vitalsOf, type BookEvent, type Stood } from "../../shared/rulebook-full.ts";
-import { abilityModifier, bookCondition, planCheck, throwCheck, type RulebookPlay } from "../../shared/rulebook-play.ts";
+import { hasFeature } from "../../shared/rulebook-features.ts";
+import { abilityModifier, bookCondition, incapacitated, planCheck, throwCheck, type RulebookPlay } from "../../shared/rulebook-play.ts";
 import {
   castHead,
   castHolds,
@@ -240,15 +241,27 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
         close: effect.attack === "melee",
         advantage: r.advantage === true,
         disadvantage: r.disadvantage === true,
-      });
+      }, { features: sheet.features, weapon: false });
       if (plan.cannot) throw new UserError(plan.cannot, 409);
       const thrown = throwAttack(plan, () => bookDice.d20());
       crit = thrown.crit;
-      result.attack = { how: plan.how, mode: plan.mode, dice: thrown.dice, bonus: plan.bonus, penalty: plan.penalty, ac: plan.ac, hit: thrown.hit, crit: thrown.crit, because: plan.because };
+      result.attack = {
+        how: plan.how,
+        mode: plan.mode,
+        dice: thrown.dice,
+        bonus: plan.bonus,
+        penalty: plan.penalty,
+        ac: plan.ac,
+        hit: thrown.hit,
+        crit: thrown.crit,
+        because: [...plan.because, ...thrown.notes],
+      };
       if (thrown.hit) result.damage = rollDamage(dice.damage, thrown.crit, die);
     } else if (effect?.save) {
-      const plan = planCheck(targetSheet, conditionsFor(names(target.id), before), {
+      const theirs = conditionsFor(names(target.id), before);
+      const plan = planCheck(targetSheet, theirs, {
         kind: "save",
+        againstSpell: true,
         ability: effect.save,
         skill: "",
         advantage: r.advantage === true,
@@ -258,8 +271,22 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
         fearOutOfSight: false,
       });
       const thrown = throwCheck(plan, dc, () => bookDice.d20());
-      result.save = { ability: effect.save, mode: plan.mode, dice: thrown.dice, bonus: plan.modifier + plan.proficiency, penalty: plan.penalty, dc, success: thrown.success, because: plan.because };
-      result.damage = thrown.success ? (effect.half ? halved : []) : rolled;
+      const because = [...plan.because, ...thrown.notes];
+      // Evasion: "subjected to an effect that allows you to make a Dexterity saving throw to take only half damage,
+      // you instead take no damage if you succeed on the saving throw and only half damage if you fail", and not while Incapacitated.
+      const evades = effect.save === "dex" && effect.half && rolled.length > 0 && hasFeature(targetSheet.features, "evasion") && !incapacitated(theirs);
+      if (evades) because.push(thrown.success ? "Evasion: no damage on a success." : "Evasion: half the damage on a failure.");
+      result.save = {
+        ability: effect.save,
+        mode: plan.mode,
+        dice: thrown.dice,
+        bonus: plan.modifier + plan.proficiency + plan.extra,
+        penalty: plan.penalty,
+        dc,
+        success: thrown.success,
+        because,
+      };
+      result.damage = evades ? (thrown.success ? [] : halved) : thrown.success ? (effect.half ? halved : []) : rolled;
     }
 
     let event: BookEvent | undefined;

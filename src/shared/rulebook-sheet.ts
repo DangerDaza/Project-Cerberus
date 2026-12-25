@@ -12,6 +12,7 @@
 import type { Ability, CreatureEntry, RuleStatBlock } from "./rulebook.ts";
 import { attacksFromStatBlock } from "./rulebook-attack.ts";
 import { castingFromStatBlock } from "./rulebook-spells.ts";
+import { featureOf, featuresFromStatBlock } from "./rulebook-features.ts";
 import { vitalsFromStatBlock } from "./rulebook-full.ts";
 import {
   ABILITIES,
@@ -140,6 +141,8 @@ export function sheetFromStatBlock(block: StatBlockNumbers, asPrinted?: Pick<Rul
   const struck = asPrinted ? attacksFromStatBlock(asPrinted) : { attacks: [], notes: [] };
   // So is its Spellcasting: the ability, the numbers it states and its spells by how often each is cast.
   const cast = asPrinted ? castingFromStatBlock(asPrinted) : { notes: [] };
+  // And the traits of its that are always on and change a roll: Magic Resistance and Evasion are the two the app plays.
+  const features = featuresFromStatBlock(asPrinted);
   return {
     sheet: {
       scores,
@@ -151,8 +154,14 @@ export function sheetFromStatBlock(block: StatBlockNumbers, asPrinted?: Pick<Rul
       vitals: fight.vitals,
       ...(struck.attacks.length > 0 ? { attacks: struck.attacks } : {}),
       ...(cast.casting ? { casting: cast.casting } : {}),
+      ...(features.length > 0 ? { features } : {}),
     },
     notes,
-    fightNotes: [...fight.notes, ...struck.notes, ...cast.notes],
+    fightNotes: [
+      ...fight.notes,
+      ...struck.notes,
+      ...cast.notes,
+      ...(features.length > 0 ? [`Ticked under Features, from its traits: ${features.map((id) => featureOf(id)?.name ?? id).join(", ")}.`] : []),
+    ],
   };
 }

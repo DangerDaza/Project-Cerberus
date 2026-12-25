@@ -11,6 +11,7 @@ import type { Ability } from "./rulebook.ts";
 import type { Attack } from "./rulebook-attack.ts";
 import type { FightState } from "./rulebook-fight.ts";
 import type { StandingView, Vitals } from "./rulebook-full.ts";
+import { hasFeature, withLuck, type FeatureId } from "./rulebook-features.ts";
 import type { RestView } from "./rulebook-rest.ts";
 import type { Casting, CastingView } from "./rulebook-spells.ts";
 
@@ -206,6 +207,12 @@ export interface Sheet {
    * sheet of someone who casts nothing.
    */
   casting?: Casting;
+  /**
+   * The always-on features of a class, a species or a stat block that change
+   * a roll of theirs, by id (src/shared/rulebook-features.ts). Left out of a
+   * sheet that has none.
+   */
+  features?: FeatureId[];
 }
 
 export const SCORE_MIN = 1;
@@ -455,6 +462,23 @@ export interface CheckPlan {
   /** Set when the roll fails whatever the die would say: the reason, in words. */
   fails: string;
   because: string[];
+  /** Jack of All Trades: the Proficiency Bonus counts by half here. */
+  jack: boolean;
+  /** Added to the total besides: the Aura of Protection's bonus to a saving throw. */
+  extra: number;
+  /** Reliable Talent: the lowest the d20 counts as. 0 for no floor. */
+  floor: number;
+  /** Indomitable Might: the lowest the total counts as. 0 for none. */
+  least: number;
+  /** Luck: a 1 on the d20 is rolled again. */
+  lucky: boolean;
+}
+
+/** Incapacitated itself, and the conditions whose own text says "You have the Incapacitated condition". */
+export const INCAPACITATING: ReadonlySet<string> = new Set(["incapacitated", "paralyzed", "petrified", "stunned", "unconscious"]);
+
+export function incapacitated(conditionNames: readonly string[]): boolean {
+  return conditionNames.some((name) => INCAPACITATING.has(bookCondition(name)?.key ?? ""));
 }
 
 /**
@@ -473,7 +497,10 @@ export interface CheckPlan {
 export function planCheck(
   sheet: Sheet,
   conditionNames: readonly string[],
-  input: Pick<CheckInput, "kind" | "ability" | "skill" | "tool" | "advantage" | "disadvantage" | "needsSight" | "needsHearing" | "fearOutOfSight">,
+  input: Pick<CheckInput, "kind" | "ability" | "skill" | "tool" | "advantage" | "disadvantage" | "needsSight" | "needsHearing" | "fearOutOfSight"> & {
+    /** A saving throw against a spell, which Magic Resistance has Advantage on. */
+    againstSpell?: boolean;
+  },
 ): CheckPlan {
   const because: string[] = [];
   const modifier = abilityModifier(sheet.scores[input.ability]);
@@ -481,7 +508,7 @@ export function planCheck(
   const withTool = input.kind === "check" && !!input.tool && sheet.tools.includes(input.tool);
   const proficient = input.kind === "save" ? sheet.saves.includes(input.ability) : inSkill || withTool;
   const expert = inSkill && input.skill !== "" && sheet.expertise.includes(input.skill);
-  const proficiency = proficient ? sheet.proficiency * (expert ? 2 : 1) : 0;
+  let proficiency = proficient ? sheet.proficiency * (expert ? 2 : 1) : 0;
   const both = inSkill && withTool;
   let better = input.advantage || both;
   let worse = input.disadvantage;
@@ -512,13 +539,62 @@ export function planCheck(
       because.push(`${shown}: ${e.offPerLevel * found.level} off the roll.`);
     }
   }
+  // The features on the sheet that are always on (src/shared/rulebook-features.ts). Each line is its sentence in the book.
+  const has = (id: FeatureId): boolean => hasFeature(sheet.features, id);
+  const helpless = incapacitated(conditionNames);
+  let jack = false;
+  let extra = 0;
+  let floor = 0;
+  let least = 0;
+  if (input.kind === "check") {
+    // "any ability check you make that uses a skill proficiency you lack and that doesn't otherwise use your Proficiency Bonus"
+    const half = Math.floor(sheet.proficiency / 2);
+    if (has("jack-of-all-trades") && input.skill !== "" && !proficient && half > 0) {
+      jack = true;
+      proficiency = half;
+      because.push(`Jack of All Trades: half the Proficiency Bonus, ${signed(half)}.`);
+    }
+    // "an ability check that uses one of your skill or tool proficiencies"
+    if (has("reliable-talent") && proficient) {
+      floor = 10;
+      because.push("Reliable Talent: a 9 or lower on the die counts as 10.");
+    }
+    if (has("remarkable-athlete") && input.ability === "str" && input.skill === "athletics") {
+      better = true;
+      because.push("Remarkable Athlete: Advantage.");
+    }
+  } else {
+    // "Advantage on Dexterity saving throws unless you have the Incapacitated condition"
+    if (has("danger-sense") && input.ability === "dex" && !helpless) {
+      better = true;
+      because.push("Danger Sense: Advantage.");
+    }
+    if (has("gnomish-cunning") && (input.ability === "int" || input.ability === "wis" || input.ability === "cha")) {
+      better = true;
+      because.push("Gnomish Cunning: Advantage.");
+    }
+    if (has("magic-resistance") && input.againstSpell) {
+      better = true;
+      because.push("Magic Resistance: Advantage against a spell.");
+    }
+    // "a bonus to saving throws equal to your Charisma modifier (minimum bonus of +1)"; "inactive while you have the Incapacitated condition"
+    if (has("aura-of-protection") && !helpless) {
+      extra = Math.max(1, abilityModifier(sheet.scores.cha));
+      because.push(`Aura of Protection: ${signed(extra)}.`);
+    }
+  }
+  // "If your total for a Strength check or Strength saving throw is less than your Strength score"
+  if (has("indomitable-might") && input.ability === "str") {
+    least = sheet.scores.str;
+    because.push(`Indomitable Might: a total under their Strength score counts as ${least}.`);
+  }
   if (both) because.unshift("Proficient with the tool and in the skill: Advantage.");
   if (input.advantage) because.unshift("Advantage, as asked.");
   if (input.disadvantage) because.unshift("Disadvantage, as asked.");
   const mode: RollMode = better && worse ? "normal" : better ? "advantage" : worse ? "disadvantage" : "normal";
   if (better && worse) because.push("Advantage and Disadvantage cancel: one die.");
   if (fails) because.push(fails);
-  return { modifier, proficiency, expert, byTool: withTool && !inSkill, penalty, mode, fails, because };
+  return { modifier, proficiency, expert, byTool: withTool && !inSkill, penalty, mode, fails, because, jack, extra, floor, least, lucky: has("luck") };
 }
 
 /**
@@ -528,12 +604,23 @@ export function planCheck(
  * 1 on the die means nothing special here: the book gives those a meaning for
  * attack rolls only.
  */
-export function throwCheck(plan: CheckPlan, dc: number, d20: () => number): { dice: number[]; used: number; total: number; success: boolean } {
-  if (plan.fails) return { dice: [], used: 0, total: 0, success: false };
-  const dice = plan.mode === "normal" ? [d20()] : [d20(), d20()];
-  const used = plan.mode === "advantage" ? Math.max(...dice) : plan.mode === "disadvantage" ? Math.min(...dice) : dice[0]!;
-  const total = used + plan.modifier + plan.proficiency - plan.penalty;
-  return { dice, used, total, success: total >= dc };
+export function throwCheck(plan: CheckPlan, dc: number, d20: () => number): { dice: number[]; used: number; total: number; success: boolean; notes: string[] } {
+  if (plan.fails) return { dice: [], used: 0, total: 0, success: false, notes: [] };
+  // What a feature did once the dice were down, each in a line for the screen.
+  const notes: string[] = [];
+  const die = withLuck(d20, plan.lucky, notes);
+  const dice = plan.mode === "normal" ? [die()] : [die(), die()];
+  let used = plan.mode === "advantage" ? Math.max(...dice) : plan.mode === "disadvantage" ? Math.min(...dice) : dice[0]!;
+  if (plan.floor > 0 && used < plan.floor) {
+    notes.push(`Reliable Talent: the ${used} on the die counts as ${plan.floor}.`);
+    used = plan.floor;
+  }
+  let total = used + plan.modifier + plan.proficiency + plan.extra - plan.penalty;
+  if (plan.least > 0 && total < plan.least) {
+    notes.push(`Indomitable Might: the total of ${total} counts as ${plan.least}.`);
+    total = plan.least;
+  }
+  return { dice, used, total, success: total >= dc, notes };
 }
 
 /** "Dexterity (Stealth)", "Constitution", "Dexterity (Sleight of Hand) with Thieves' Tools". */
