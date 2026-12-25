@@ -3475,6 +3475,41 @@ miss, and the run says so and does not pass. Finding entries by meaning is
 switched off in the test's world, so the run is about keywords and the
 narrator. Not yet played with a real AI.
 
+**L17. An entry can keep up with the story: "Since then". An extra, switched off.** 2026-12-25.
+The owner asked that a thread with nothing left to do look at what other
+roleplay and writing apps offer and build one idea that fits, switched off,
+to keep or drop. What was read, for worlds and lore: Novelcrafter's Codex
+(an entry can carry "progressions", additions made at a point in the
+manuscript that the AI only sees from that point on), AI Dungeon's Auto-Cards
+script (makes story cards for new names and rewrites them as the story goes,
+and is known for cards that contradict the story), NovelAI's Lorebook (a
+generator for entries, categories), the memory-book add-ons for SillyTavern
+(a finished scene becomes a lorebook entry), World Anvil and Kanka (who may
+see what, timelines). Cerberus already has a memory that outlives a scene and
+"who knows this", and a separate extra already turns newcomers into people.
+The gap that is left is the one between a book and the stories: a book says
+how things were before any story began, memory says what one story changed,
+and a second story in the same world reads the old book. So the pick is
+Novelcrafter's idea, joined to memory: dated lines under an entry that say
+what has changed since, told with the entry to every story of the world whose
+clock has reached them. Choices made here: the entry's own words are never
+rewritten, by the app or by an AI, because a rewritten book is what goes wrong
+in the apps that do it, and because an untouched book still goes back out to
+SillyTavern exactly as it came in; a line is added by the person, by hand or
+from a note with one button, and no AI is asked anything, so the extra costs
+nothing to run; a line taken from a note is that note and not a copy, so it
+is put right when the note is, and stops being told when its reply is undone,
+when the note ends, or while its story is deleted; a story's clock decides
+(a line dated after a story's own time is held back from it, the same rule
+memory uses), and a date in words holds nothing back; no note of a sealed
+story can be taken, and a line whose story is sealed later is neither shown
+nor told; twelve lines to an entry, counted in the room lore takes; lines are
+not written into a SillyTavern file and are not copied to another world,
+since a note belongs to this world's memory. It is one switch for a world,
+off until switched on, and with it off nothing is shown or told. Not built:
+the app proposing lines by itself when a scene ends, which would need an AI
+request and a way to say no. Tested with the stand-in only.
+
 ## What the first real preset comparison showed
 
 One run of `npm run preset-test` with a real AI, 25 December: one short story

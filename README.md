@@ -360,6 +360,26 @@ page says so with a way to open it.
 Books are kept in the world's own file, so a backup carries them. All of
 this has been played with the scripted stand-in only, not yet with a real AI.
 
+**Entries that keep up with the story (an extra, switched off).** A book says
+how things were before any story began, and a story changes things: the
+bridge an entry describes is cut down, the innkeeper it names is dead. Memory
+holds that for the story it happened in. With "Entries keep up with the
+story" switched on for a world, under "How books are read", an entry gets a
+part called "Since then": dated lines that say what a story has changed. A
+line is written by hand, or taken from a note in memory with the button
+beside the note under "What memory says". The entry's own words stay as they
+were. Whenever the entry is told, its lines are told with it, under words
+that say they are newer and are how things stand now, to every story of the
+world whose clock has reached the line's date; a line with no date, or with a
+date in words, is told to all. A line taken from a note is that note: it says
+what the note says now, and it stops being told when the note's reply is
+undone, when the story moves on and the note ends, or while the note's story
+is deleted, and the page says which. Nothing can be taken from a sealed
+story, and a line whose story is sealed later is no longer shown or told. An
+entry holds up to twelve lines, they count towards the room lore takes, and
+they are Cerberus's own: a book saved as a file for SillyTavern, or copied
+to another world, goes without them. Played with the stand-in only.
+
 **Its test.** `npm run lore-test` plays a scripted story of 14 turns in two
 scenes, in a made-up island world whose three lorebooks the test writes
 itself. Four turns ask about something an entry says. Three change something
