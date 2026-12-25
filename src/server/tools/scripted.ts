@@ -103,6 +103,8 @@ export interface ScriptReport {
   noteFailures: number;
   costUsd: number;
   quests: QuestReport;
+  /** How often someone the script puts in a scene had to be brought back before a line, after the story had them leave. */
+  broughtBack: number;
 }
 
 /** What became of the debts, promises and goals the script plants. Every list holds the script's own names for them. */
@@ -113,6 +115,12 @@ export interface QuestReport {
   listed: string[];
   /** The ones the script finishes, done or fallen through. */
   finishing: string[];
+  /**
+   * For each of those whose turn has been played: the line that finished it,
+   * how, and what the narrator wrote back. A reply may undo the very thing the
+   * line said, and then there was nothing to ask about.
+   */
+  finishedOn: Record<string, { say: string; how: QuestEnd; reply: string }>;
   /** Of those, the ones that raised the question on the turn that finished them. */
   asked: string[];
   /** Of those asked, the ones whose line is really in that turn's messages. */
@@ -311,6 +319,7 @@ export async function playScript(play: Play, worlds: Worlds, script: StoryScript
     planted: plantedQuests.map(([id]) => id),
     listed: [],
     finishing: script.scenes.flatMap((sc) => sc.turns).flatMap((t) => [...(t.finishes ?? []), ...(t.fails ?? [])]),
+    finishedOn: {},
     asked: [],
     realQuote: [],
     rightHow: [],
@@ -342,7 +351,10 @@ export async function playScript(play: Play, worlds: Worlds, script: StoryScript
       ...(turn.finishes ?? []).map((id): [string, QuestEnd] => [id, "done"]),
       ...(turn.fails ?? []).map((id): [string, QuestEnd] => [id, "failed"]),
     ]);
-    const asking = play.getState(world, storyId).quests.asking;
+    const state = play.getState(world, storyId);
+    const asking = state.quests.asking;
+    const written = state.messages.filter((m) => m.role === "narrator").at(-1)?.text ?? "";
+    for (const [id, how] of expected) questLog.finishedOn[id] = { say: turn.say, how, reply: written };
     const plainChange = (turn.replaces ?? []).length > 0 && (turn.replaces ?? []).every((id) => script.facts[id]?.quest === undefined);
     if (plainChange && expected.size === 0 && asking.length > 0) questLog.plainChangesThatAsked += 1;
     const turnId = turnOf(messageId);
@@ -374,6 +386,28 @@ export async function playScript(play: Play, worlds: Worlds, script: StoryScript
     }
   };
 
+  /**
+   * The story may send someone out of a scene the script puts them in, and
+   * the tracker reads it. A scripted line said to someone who is not there
+   * tests nothing of memory: nobody who knows is left to answer a question,
+   * and a fact planted then is known to the player alone. A real run lost
+   * five answers that way. So before each line, everyone the script puts in
+   * this scene is brought back with the app's own action, as a player would
+   * go and find them. How often that was needed is on the report.
+   */
+  let broughtBack = 0;
+  const keepHere = (names: readonly string[]): void => {
+    const now = world.currentScene(storyId);
+    if (!now) return;
+    for (const name of names) {
+      const id = person(name);
+      const member = world.getCastMember(now.id, id);
+      if (member?.present) continue;
+      play.setCast(world, storyId, { personId: id, present: true, state: member?.state ?? "" });
+      broughtBack += 1;
+    }
+  };
+
   for (const [index, scene] of script.scenes.entries()) {
     if (index > 0) {
       play.endScene(world, storyId, {
@@ -383,6 +417,7 @@ export async function playScript(play: Play, worlds: Worlds, script: StoryScript
       await play.settled(world, storyId);
     }
     for (const turn of scene.turns) {
+      keepHere(scene.cast);
       let messageId = await send(turn);
 
       if (turn === lastReplacing) {
@@ -397,6 +432,7 @@ export async function playScript(play: Play, worlds: Worlds, script: StoryScript
         play.undo(world, storyId);
         const notesGone = before > 0 && firstTurn > 0 && notesOfTurn(firstTurn).length === 0;
         const endingBack = wasEnded ? firstTurn > 0 && !replaced.some((id) => endedBeforeTurn(id, firstTurn)) : null;
+        keepHere(scene.cast);
         messageId = await send(turn);
         const again = messageId;
         const restored = notesFrom(again).length > 0 && (!wasEnded || replaced.every((id) => endedBefore(id, again)));
@@ -461,5 +497,6 @@ export async function playScript(play: Play, worlds: Worlds, script: StoryScript
     noteFailures: sender.noteFailures,
     costUsd: world.totalCostUsd() + world.memory.totalCostUsd(),
     quests: questLog,
+    broughtBack,
   };
 }

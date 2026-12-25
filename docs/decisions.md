@@ -3060,6 +3060,36 @@ and answered yes whatever had happened. It now notes the exchange before the
 undo and asks by that. The dry run still says yes to all three, now for a
 reason.
 
+**C152. The memory test brings people back before each line.** 2026-12-25.
+A real run fell from 49 answers right to 44, and the reading of it found no
+fault of memory: the narrator had sent someone out of the scene, the tracker
+had read it, and the script went on putting its questions to a person who was
+no longer there. Five answers were lost that way, each of them right in the
+run before, where the same person had happened to stay. The liar test met
+the same thing and was mended in C144; this is that mend for the memory
+test. Before each scripted line, everyone the script puts in the scene is
+brought back with the app's own action, as a player would go and find them,
+and the report says how often that was needed. It is done before every line
+and not only before a question, because a fact planted while the others are
+out is known to the player's character alone, and the person asked about it
+later rightly would not know it. What it leaves untested is how a story
+reads when the player speaks to someone who has left. That is right by the
+rules as built, and whether a line addressed to someone by name should bring
+them back is a question for the owner, not for this test.
+
+**C153. A scripted finish that the reply undid is no test.** 2026-12-25. The
+script has a promise fall through on one turn and expects the question
+"is this over?" on that turn. In one real run the narrator's reply had
+someone else in the scene overrule it, and the passage ended with the promise
+back on: there was nothing to ask about, the reader rightly reported no
+finish, and the run read "QUESTS: not passed". For each scripted finish that
+raised no question, the four judges are now shown the player's line and the
+reply, and say whether the finish stands at the end of the reply or the reply
+undid it. More than half saying "undone" makes it no test, printed by name
+with the votes; a tie or no verdict leaves the miss a miss. At most one may
+be undone in a run that passes, so a narrator that reverses the player's
+lines as a habit still fails.
+
 ## The tracker
 
 **T1. One tracker, two views.** 2026-12-25. The owner's words: "I forgot a

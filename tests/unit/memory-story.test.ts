@@ -131,3 +131,48 @@ describe("a long story with 50 planted facts", () => {
     expect(toMark("A fact.", { question: "A question?", reply: "A reply." })).not.toContain("record");
   });
 });
+
+describe("what the runner does so that the story cannot spoil the test", () => {
+  it("keeps, for each finish the script plays, the line that finished it and what was written back", () => {
+    expect(Object.keys(report.quests.finishedOn).sort()).toEqual([...report.quests.finishing].sort());
+    for (const on of Object.values(report.quests.finishedOn)) {
+      expect(on.say.trim()).not.toBe("");
+      expect(on.reply.trim()).not.toBe("");
+      expect(["done", "failed"]).toContain(on.how);
+    }
+  });
+
+  it("brings nobody back in a story where nobody was sent away", () => {
+    expect(report.broughtBack).toBe(0);
+  });
+
+  it("brings back, before each line, someone the story sent out of a scene the script puts them in", async () => {
+    const first = script.scenes[0]!;
+    const short: StoryScript = { ...script, scenes: [{ ...first, turns: first.turns.slice(0, 3) }] };
+    const there: boolean[] = [];
+    const own = makeTestApp();
+    own.connect({});
+    try {
+      const sendOut = (): void => {
+        const world = own.worlds
+          .ids()
+          .map((id) => own.worlds.get(id)!)
+          .find((w) => w.getWorldInput().name === script.world.name)!;
+        const story = world.listStories().at(-1)!;
+        const scene = world.currentScene(story.id)!;
+        for (const name of first.cast) {
+          const id = world.listPeople().find((x) => x.name === name)!.id;
+          // Whether they were there for the line just played.
+          there.push(world.getCastMember(scene.id, id)?.present === true);
+          own.play.setCast(world, story.id, { personId: id, present: false, state: "" });
+        }
+      };
+      const played = await playScript(own.play, own.worlds, short, { standIn: true, onTurn: sendOut });
+      // Sent out after each of three lines, and fetched back before the second and the third.
+      expect(played.broughtBack).toBe(2 * first.cast.length);
+      expect(there).toEqual(new Array(3 * first.cast.length).fill(true));
+    } finally {
+      own.cleanup();
+    }
+  }, 60_000);
+});

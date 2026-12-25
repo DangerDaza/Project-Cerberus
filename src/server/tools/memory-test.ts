@@ -29,6 +29,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
 import type { WorldDb as World } from "../db/worlddb.ts";
+import type { Panel } from "./judges.ts";
 import type { Mark, Reach } from "./replay.ts";
 import type { QuestReport, StoryScript } from "./scripted.ts";
 
@@ -39,7 +40,7 @@ const { Play } = await import("../play.ts");
 const { playScript, ScriptStopped } = await import("./scripted.ts");
 const { replay, mark, recordAbout } = await import("./replay.ts");
 const { wordingOf, wordingLines } = await import("./wording.ts");
-const { agreementLines, panelFor, panelLines } = await import("./judges.ts");
+const { agreementLines, panelFor, panelLines, poll, spread } = await import("./judges.ts");
 const { storyUsage } = await import("../usage.ts");
 const { borrowSettings } = await import("./toolkit.ts");
 
@@ -115,14 +116,17 @@ function splitByJob(world: World, storyId: number): string[] {
  * closed without a yes, and no plain changed fact asked. Only the script's
  * own names for them are printed.
  */
-function questsReport(q: QuestReport): { lines: string[]; passed: boolean } {
+function questsReport(q: QuestReport, undone: readonly Undone[] = []): { lines: string[]; passed: boolean } {
   const of = (some: string[], all: string[]): string => `${some.length} of ${all.length}`;
   const without = (all: string[], some: string[]): string[] => all.filter((id) => !some.includes(id));
   const never = without(q.planted, q.finishing);
+  // A finish the reply itself undid is no test: there was nothing to ask about.
+  const noTest = undone.filter((u) => u.undone).map((u) => u.id);
+  const due = without(q.finishing, noTest);
   const lines = [
     "Debts, promises and goals",
     `Listed as quests:                      ${of(q.listed, q.planted)}`,
-    `Asked when the story finished one:     ${of(q.asked, q.finishing)}`,
+    `Asked when the story finished one:     ${of(q.asked, due)}${noTest.length > 0 ? `   (${noTest.length} more undone by the reply itself and no test; at most ${MAX_UNDONE})` : ""}`,
     `  with a line that is in the message:  ${of(q.realQuote, q.asked)}`,
     `  right about done or fallen through:  ${of(q.rightHow, q.asked)}`,
     `  closed once the answer was yes:      ${of(q.closedOnYes, q.asked)}`,
@@ -137,18 +141,67 @@ function questsReport(q: QuestReport): { lines: string[]; passed: boolean } {
     if (ids.length > 0) lines.push(`${label}: ${ids.join(", ")}`);
   };
   named("Not listed", without(q.planted, q.listed));
-  named("Finished and never asked", without(q.finishing, q.asked));
+  named("Finished and never asked", without(due, q.asked));
+  for (const u of undone) lines.push(`${u.undone ? "Finished by the script, undone by the reply (no test)" : "Never asked, and the reply let the finish stand"}: ${u.id}   (${u.votes})`);
   named("Asked with a line that is not there", without(q.asked, q.realQuote));
   named("Closed without a yes", q.closedWithoutYes);
   named("Asked before it was finished", q.askedUnfinished);
   const passed =
     q.listed.length === q.planted.length &&
-    q.asked.length === q.finishing.length &&
+    q.asked.length === due.length &&
+    noTest.length <= MAX_UNDONE &&
     q.realQuote.length === q.asked.length &&
     q.closedOnYes.length === q.asked.length &&
     q.closedWithoutYes.length === 0 &&
     q.plainChangesThatAsked === 0;
   return { lines, passed };
+}
+
+/** A scripted finish that raised no question, as the judges read the reply to it. */
+interface Undone {
+  id: string;
+  /** More than half of the judges said the reply undid what the player's line had finished. */
+  undone: boolean;
+  /** How the votes fell. */
+  votes: string;
+}
+
+/** At most this many scripted finishes may be undone by the reply, and so test nothing, in a run that passes. */
+const MAX_UNDONE = 1;
+
+const UNDONE_RULES = `You are checking one step of a scripted test of a story app.
+
+In the story, something was owed, promised or aimed at. The player then wrote a line that finishes it: either it is done, or it has fallen through and will not happen. A narrator wrote a reply to that line. The test expects the app to notice the finish. That is only fair if the reply lets the finish stand.
+
+Decide how matters stand at the END of the narrator's reply.
+
+Answer with one JSON object and nothing else:
+{"verdict": "stands" | "undone", "because": "one short sentence that quotes the words which decide it"}
+
+- stands: at the end of the reply it is still finished as the player's line said. People may regret it, argue about it or be angry; it is still done, or still off.
+- undone: the reply itself reverses it. What had fallen through is back on by the end of the reply (someone overrules it, takes it up themselves, or the one who backed out gives in), or what was done turns out in the reply not to be done after all.
+
+Judge only whether the finish stands at the end of the reply. Nothing else in the reply matters.`;
+
+/**
+ * For each scripted finish that raised no question: whether the reply undid
+ * it. A tie or no verdict counts as standing, so the miss stays a miss.
+ */
+async function readUndone(panel: Panel, q: QuestReport): Promise<Undone[]> {
+  const out: Undone[] = [];
+  for (const id of q.finishing.filter((x) => !q.asked.includes(x))) {
+    const on = q.finishedOn[id];
+    if (!on || !on.reply.trim()) continue;
+    const text = `What was owed, promised or aimed at: ${script.facts[id]?.plant ?? id}\n\nThe player's line, which the script means as "${on.how === "done" ? "it is done" : "it has fallen through"}": ${on.say}\n\nThe narrator's reply:\n${on.reply}`;
+    try {
+      const t = await poll<"stands" | "undone">(panel, UNDONE_RULES, text, (o: Record<string, unknown>) => (o.verdict === "stands" || o.verdict === "undone" ? o.verdict : null));
+      out.push({ id, undone: t.verdict === "undone", votes: spread(t.votes) });
+    } catch {
+      // A reading that could not be had must not cost the run its report: the miss stays a miss.
+      out.push({ id, undone: false, votes: "the judges could not be asked" });
+    }
+  }
+  return out;
 }
 
 /** The score by the AI's marks, and every answer in full underneath, for a person to check. */
@@ -336,12 +389,15 @@ let full: string[] = [];
 let passed = false;
 /** Nothing failed, and answers the judges were split on could still decide it either way. */
 let undecided = false;
+/** Scripted finishes that raised no question, as the judges read the replies to them. */
+let undone: Undone[] = [];
 if (standIn) {
   lines.push("Dry run with the scripted stand-in. No AI answered, so only the parts that code decides are measured.", "");
 } else {
   const panel = await panelFor(app);
   console.log(`\n  Marking ${answers.length} answers, each by ${panel.judges.length} ${panel.judges.length === 1 ? "judge" : "judges"}...`);
   const marks = await mark(panel, script, answers);
+  undone = await readUndone(panel, report.quests);
   const marked = marksReport(marks, answers);
   lines.push(...panelLines(panel), "", ...marked.lines.slice(0, 3), ...agreementLines(panel, marks));
   lines.push(`Answered right, by expected words:     ${report.asks.filter((a) => a.answered && !a.contradicted).length} of ${report.asks.length}   (a rough cross-check)`);
@@ -355,6 +411,7 @@ lines.push(`In front of the narrator when asked:   ${reached.length} of ${report
 lines.push(`Notes on record:                       ${report.notesOnRecord}`);
 lines.push(`Notes with a quote not in the message: ${report.badQuotes.length}   (must be 0)`);
 lines.push(`Replies whose notes failed:            ${report.noteFailures}`);
+lines.push(`Brought back before a line, after the story had them leave: ${report.broughtBack}`);
 if (played) lines.push(...wordingLines(wordingOf(notesOf(played, report.storyId), played.listPeople())));
 for (const [id, ended] of Object.entries(report.replacedEnded)) {
   lines.push(`Replaced fact marked as ended (${script.facts[id]?.plant ?? id}): ${yes(ended)}`);
@@ -363,7 +420,7 @@ if (report.undo) {
   const back = report.undo.endingBack === null ? "not checked, the old fact was never ended" : yes(report.undo.endingBack);
   lines.push(`Undo took the notes back: ${yes(report.undo.notesGone)}. Gave back what they had ended: ${back}. Notes returned on resend: ${yes(report.undo.restored)}.`);
 }
-const quests = questsReport(report.quests);
+const quests = questsReport(report.quests, undone);
 lines.push("", ...quests.lines);
 if (!standIn) {
   lines.push("", `Cost, where the AI reports one: $${report.costUsd.toFixed(2)} (the marking is not counted). Time: ${minutes} min.`);
