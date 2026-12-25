@@ -4494,6 +4494,93 @@ stnotes.ts`). Nothing on the PC was ever at risk from either.
   before the lorebooks were brought in, with two more of the kind that the
   mending turned up.
 
+## A second look, before older worlds move over
+
+**G1. What was looked at, and how.** 2026-12-25.
+A second review, before a data folder made by an older version is moved to
+this one. It asked three things: does an older world open with nothing lost,
+do the pieces built since work together, and does a long story stay quick.
+Everything was done with the stand-in and made-up stories. The older version
+(the one from before quests, the heads, the moving world and the new look,
+whose world files are at data version 3) was built beside this one and played
+through its own addresses: a story of ten scenes and 173 lines, with other
+versions of replies, lines edited by hand, dice, Undo, people leaving and
+coming back, notes kept, pinned, corrected, ended and removed by hand, a
+scene's account written by hand, and a second world with nothing played in
+it. Its data folder was copied, and this version was started on the copy.
+
+**G2. An older world opens with nothing lost.** 2026-12-25.
+Every answer the older version gave about its story, its memory, its people
+and places and its settings was compared with what this version gives about
+the same folder: there was no difference. A saved AI connection kept its key,
+and changed narrator and note-taker settings carried over. A world's file is
+brought up to date only by adding tables and columns, never by dropping or
+rewriting one, and each step is saved together with its number or not at all.
+On the copy the story was played on, taken back thirty times with Undo down
+into turns the older version wrote and across three of its scenes, put back,
+given a new scene, saved as a backup and restored, deleted and put back; a
+world file saved by the older version was restored through "Restore a
+backup". Everything held, and all 28 pages opened without an error at a PC's
+and a phone's width. A reply to an AI that could not be reached failed with a
+plain reason, and Undo put the story back as it was. The narrator of an older
+world is told the same rules as before, word for word, with a longer list of
+the tags the pieces built since use.
+
+A world that this version has opened cannot be opened by the older one, which
+says so and changes nothing. Going back means going back to a copy made
+before.
+
+**G3. This is now a test.** 2026-12-25.
+`tests/fixtures/older-world` holds a small world file the older version wrote
+and what that version showed of it. `tests/unit/older-world.test.ts` opens a
+copy with today's code and checks that everything is shown the same, that
+every page answers, that the story can be played on and taken back, and that
+the file restores as a backup. It needs no change when the data version goes
+up, and it fails if a later step drops or rewrites what an older world holds.
+
+**G4. The pieces together.** 2026-12-25.
+With the tracker, the heads, the rule book (Light, then Full with sheets),
+newcomers, ideas, fresh material and a lorebook all switched on in the older
+world's story, about 1,750 actions were taken in random order by a script:
+lines sent, replies written again, other versions chosen, Undo and "Put it
+back", lines edited, scenes changed and ended, dice, checks, hit points,
+rests, fights, notes and quests made and changed by hand, tracker lines
+written and fixed, people, places and the story deleted and put back, and
+switches flipped in the middle, some of it while a reply was still being
+written. Nothing answered with an error of the app's own, every page still
+answered, and the world's file was whole afterwards: one open scene, no line
+left in a turn that was taken back, every reply showing a version of its own,
+every reference pointing at something.
+
+One fault turned up. With newcomers on, a person the player had deleted, who
+had spoken in two replies, was taken for a stranger after the next reply: a
+new person of the same name was written and put in the scene, and putting the
+first back left two. A deleted person now counts as known. Newcomers are off
+unless switched on.
+
+**G5. A long story.** 2026-12-25.
+One story was played to 1,500 replies and 51 scenes. The app's own work for
+a reply (taking the line, the reply, the notes, the tracker's reading, with
+an AI that answers at once) was 0.10 seconds at 100 replies, 0.25 at 1,000
+and 0.35 at 1,500, growing evenly. The story opened in 0.4 seconds on a PC
+and 0.6 on a phone slowed four times, and forty letters were typed in 0.15
+and 0.43 seconds. Nothing stalled.
+
+**G6. Seen and left.** 2026-12-25.
+- The account of every earlier scene goes out with every reply, and nothing
+  caps it. With the stand-in's accounts that is about 1,200 letters a scene,
+  so a story of a hundred scenes sends some 40,000 tokens of accounts with
+  each reply. A cap, or one account of the accounts, is the next step for
+  both cost and speed in a very long story. It changes what the narrator
+  remembers, so it is the owner's to decide.
+- The whole story is sent to the screen after every change: about a thousand
+  letters a reply, 1.4 million at 1,500 replies. The screen only draws the
+  newest part. Sending only that part would keep a story of several thousand
+  replies as quick as a new one.
+- Undo of a new scene's start drops the account of the scene it reopens, one
+  written by hand included. The older version did the same.
+- "Put it back" stops at the start of a scene. That is how it was built.
+
 ## A story as a file
 
 Built unasked, on the night the owner said to research and build extras rather

@@ -788,6 +788,34 @@ describe("the second story", () => {
     expect(JSON.stringify(t.world.db.all("SELECT body FROM entries WHERE kind IN ('happening', 'second_story')"))).not.toContain("low wall");
   });
 
+  it("is refused by every address a story has, whichever part of the app added it", async () => {
+    const b = begin();
+    await nextScene("2026-03-04T08:00");
+    const lines = (): string => JSON.stringify(t.world.db.all("SELECT id, text FROM messages WHERE story_id = ? ORDER BY id", b));
+    const sealedBefore = lines();
+    // Every address of a story, as the app itself lists them, so one added later is tried too.
+    const addresses = new Map<string, { method: string; path: string }>();
+    for (const r of api.routes) {
+      if (r.method === "ALL" || !r.path.includes("/stories/:story")) continue;
+      addresses.set(`${r.method} ${r.path}`, { method: r.method, path: r.path });
+    }
+    expect(addresses.size).toBeGreaterThan(40);
+    const fill = (path: string, story: number): string =>
+      path.replace(":world", t.world.id).replace(":story", String(story)).replace(/:[a-zA-Z]+/g, "1");
+    for (const { method, path } of addresses.values()) {
+      const res = await api.request(`http://localhost${fill(path, b)}`, {
+        method,
+        headers: { host: "localhost:42070", "content-type": "application/json" },
+        body: method === "GET" ? undefined : "{}",
+      });
+      expect(res.status, `${method} ${path}`).toBe(404);
+      expect(await res.json(), `${method} ${path}`).toEqual({ error: "That story doesn't exist in this world." });
+    }
+    // And nothing was done to it on the way.
+    expect(lines()).toBe(sealedBefore);
+    expect(t.world.getStory(b)).toMatchObject({ sealed: 1 });
+  });
+
   it("is no story at all when it is named in what is sent, not in the address", async () => {
     const b = begin();
     await nextScene("2026-03-04T08:00");
