@@ -2859,6 +2859,50 @@ and at a phone's size. No real voice service was ever asked anything, no key
 was used and nothing was spent: how each real service sounds, how long it
 takes, and whether each format is still exactly as documented are untried.
 
+## SillyTavern characters, brought in as people
+
+**K1. A card becomes a person, in the browser, and nothing is saved until Save.** 2026-12-25.
+On a world's People page, "Bring in a SillyTavern character" takes a card: the
+PNG picture SillyTavern exports, or a JSON file, of any of the three card
+versions and the older names some cards still use. It is read where it is
+chosen (`src/shared/stcard.ts`) and opens the ordinary person form filled in,
+with a few lines above it that say what came from where. The person exists
+only once Save is pressed, so a card can be looked at and dropped.
+
+**K2. What goes where.** 2026-12-25.
+A card keeps everything about a character in one description. Here that goes
+under "Anything else the narrator should know", with a long personality after
+it. A short personality line, or failing that the description's first
+sentence, is the one line shown in lists. The card's example talk becomes "A
+few lines in their voice", keeping only what the character says. How they
+look, how they talk, what they want and what they will not do are left empty
+for the person to fill in: guessing them by code would be wrong more often
+than right. The card's marks for its own character and for the player are put
+into plain words.
+
+**K3. Nothing is told to the narrator that the person did not choose.** 2026-12-25.
+A card's first message, its scenario, what its maker wrote and its tags go
+into "Your own notes", which no AI reads. A story's opening is written when a
+story is begun here, and a scenario is a world's business, so neither is put
+in front of the narrator by a file. A card's own instructions for the AI are
+not brought in at all, and the form says so.
+
+**K4. The picture.** 2026-12-25.
+A card's PNG is the character's picture. It is made small like any chosen
+picture, which also means the saved copy no longer carries the card inside
+it. A JSON card comes in with no picture.
+
+**K5. The book inside a card is the lorebook system's.** 2026-12-25.
+A card that carries a lorebook says how many entries it has and where to
+bring the same file in as a book. Reading the book is not done here.
+
+**K6. What has and has not been checked.** 2026-12-25.
+13 unit tests and 2 browser tests, with cards made for the tests. The shape
+the reader expects was checked by count against a real collection of 82
+cards (all 82 carry a card it can find and a name); none of them has been
+brought in through the screen yet. A second person of a name already
+in the world is allowed and said, not refused.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from
