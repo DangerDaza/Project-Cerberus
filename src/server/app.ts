@@ -435,6 +435,15 @@ export function createApp(deps: AppDeps): Hono {
   };
   hono.use("/api/worlds/:world/stories/:story", unsealed);
   hono.use("/api/worlds/:world/stories/:story/*", unsealed);
+  /**
+   * A story that is named in what was sent, not in the address. The same rule
+   * holds: a sealed one is no story at all, so nothing is filed in it and
+   * nothing of it, not even its clock, comes back.
+   */
+  const namedStory = (w: WorldDb, storyId: number | null | undefined) => {
+    const story = storyId == null ? undefined : w.getStory(storyId);
+    return story && story.sealed !== 1 ? story : undefined;
+  };
 
   const state = (): AppState => ({
     version: deps.version,
@@ -1149,7 +1158,7 @@ export function createApp(deps: AppDeps): Hono {
   hono.post("/api/worlds/:world/memory", async (c) => {
     const w = world(c);
     const input = factInput(await body(c));
-    const story = input.storyId ? w.getStory(input.storyId) : undefined;
+    const story = namedStory(w, input.storyId);
     const scene = story ? w.currentScene(story.id) : undefined;
     w.memory.addFact({
       storyId: story?.id ?? null,
@@ -1269,8 +1278,10 @@ export function createApp(deps: AppDeps): Hono {
   };
 
   /** The story clock right now, if a story is being played. */
-  const clockOf = (w: WorldDb, storyId: number | null | undefined): string =>
-    storyId != null && w.getStory(storyId) ? (w.currentScene(storyId)?.storyTime ?? "") : "";
+  const clockOf = (w: WorldDb, storyId: number | null | undefined): string => {
+    const story = namedStory(w, storyId);
+    return story ? (w.currentScene(story.id)?.storyTime ?? "") : "";
+  };
 
   hono.get("/api/worlds/:world/conditions", (c) => {
     const w = world(c);
@@ -1279,7 +1290,9 @@ export function createApp(deps: AppDeps): Hono {
 
   hono.post("/api/worlds/:world/people/:id/conditions", async (c) => {
     const w = world(c);
-    const input = conditionInput(await body(c));
+    const sent = conditionInput(await body(c));
+    // Given in a story the screen may see, or in none.
+    const input = { ...sent, storyId: namedStory(w, sent.storyId)?.id ?? null };
     giveCondition(w, input, { personId: id(c, "id"), origin: "player", since: clockOf(w, input.storyId) });
     return c.json({ conditions: listConditions(w.rules.open) });
   });
