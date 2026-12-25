@@ -15,7 +15,7 @@
 import type { AppDb } from "./db/appdb.ts";
 import type { WorldDb } from "./db/worlddb.ts";
 import { listQuests } from "./rules/quests.ts";
-import type { LeftOff } from "../shared/types.ts";
+import type { LeftOff, Scene } from "../shared/types.ts";
 
 export const getLeftOff = (app: AppDb): boolean => app.getSetting<boolean>("leftoff.on", false) === true;
 export const setLeftOff = (app: AppDb, on: boolean): void => app.setSetting("leftoff.on", on);
@@ -23,8 +23,12 @@ export const setLeftOff = (app: AppDb, on: boolean): void => app.setSetting("lef
 /** How many open quests are named. More than this and the lines stop being a glance. */
 export const MOST_QUESTS = 5;
 
-/** What a story's screen needs to say where it was left. Null for a story with nothing in it yet. */
-export function leftOffOf(world: WorldDb, storyId: number): LeftOff | null {
+/**
+ * What a story's screen needs to say where it was left. Null for a story with
+ * nothing in it yet. `scenes` is the story's scenes in order, which whoever
+ * asks has already read.
+ */
+export function leftOffOf(world: WorldDb, storyId: number, scenes: readonly Scene[]): LeftOff | null {
   // The newest thing in the story, whoever wrote it. A reply given another
   // version is the same line, so its first writing counts: near enough for
   // "three days ago".
@@ -32,7 +36,6 @@ export function leftOffOf(world: WorldDb, storyId: number): LeftOff | null {
   if (!newest?.at) return null;
 
   // The scene before the one the story is in, when its account has been written.
-  const scenes = world.listScenes(storyId);
   const last = scenes.filter((s) => s.status === "ended").at(-1);
   const account = last ? world.memory.sceneNoteText(last.id)?.text.trim() : undefined;
 

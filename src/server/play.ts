@@ -329,7 +329,7 @@ export class Play {
       canUndo: pending || (lastTurn !== undefined && lastTurn.kind !== "opening"),
       canRedo: !live && canPutBack(world, storyId),
       draft: draftOf(world, storyId),
-      leftOff: getLeftOff(this.app) ? leftOffOf(world, storyId) : null,
+      leftOff: getLeftOff(this.app) ? leftOffOf(world, storyId, scenes) : null,
       lastNarratorId: lastNarrator?.id ?? null,
       canRewrite: lastNarrator !== undefined && lastNarrator.scene_id === scene.id,
       notes: this.notes.status(world, storyId, lastNarrator),
