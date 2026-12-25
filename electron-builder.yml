@@ -1,0 +1,52 @@
+# How Cerberus is made into an installed app: npm run dist
+#
+# The result is put in the "release" folder. On Windows that is an installer,
+# "Cerberus Setup <version>.exe", which needs no Node.js on the PC it is
+# installed on: the app carries its own.
+
+appId: app.cerberus.desktop
+productName: Cerberus
+copyright: All rights reserved.
+# Windows shows this as the program's maker. Without it, the name of the
+# company behind the window's engine would stand there instead.
+extraMetadata:
+  author:
+    name: Cerberus
+
+# Making the installer sends nothing anywhere. Without this line, the tool
+# tries to put the result on GitHub whenever it runs on a build machine.
+publish: null
+
+directories:
+  output: release
+  buildResources: assets
+
+# The built app and nothing else. The source, the tests and the tools stay out.
+files:
+  - dist/**
+  - "!dist/**/*.map"
+  - "!dist/server/tools/**"
+  - assets/**
+  - package.json
+
+# Kept as plain files, not packed into one archive. The story server reads the
+# screen's files from disk and runs with the app's folder as its own.
+asar: false
+
+win:
+  target: nsis
+  icon: assets/icon.ico
+
+nsis:
+  # One click, for this user only, so it never asks for an administrator.
+  oneClick: true
+  perMachine: false
+
+linux:
+  target: dir
+  icon: assets/icon.png
+  category: Game
+
+mac:
+  target: dir
+  icon: assets/icon.png

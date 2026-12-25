@@ -31,6 +31,7 @@ import { AiError, type Prompt } from "./ai/types.ts";
 import type { AppDb } from "./db/appdb.ts";
 import { parseJson, type MessageRow, type TurnRow, type VariantRow, type WorldDb } from "./db/worlddb.ts";
 import { UserError } from "./errors.ts";
+import { Meaning, type MeaningOptions } from "./memory/fingerprints.ts";
 import { Notes } from "./memory/notes.ts";
 import { MEMORY_LINES, recall } from "./memory/recall.ts";
 import { words } from "./memory/words.ts";
@@ -115,9 +116,17 @@ export class Play {
   /** The story the app plays beside yours, if a world has one. */
   readonly second: Second;
 
-  constructor(app: AppDb) {
+  /** Finds notes by what they mean, behind the word search. Does nothing until switched on in Settings. */
+  readonly meaning: Meaning;
+
+  constructor(app: AppDb, opts: MeaningOptions = {}) {
     this.app = app;
-    this.notes = new Notes(app, (world, storyId) => this.tell(world, storyId, { type: "notes" }));
+    this.meaning = new Meaning(app, opts);
+    this.notes = new Notes(app, (world, storyId) => {
+      // New notes get their fingerprints in the background, so they are ready by the next reply.
+      void this.meaning.catchUp(world);
+      this.tell(world, storyId, { type: "notes" });
+    });
     this.second = new Second(app, this);
     this.sceneEnded = (world, storyId) => this.second.onSceneEnd(world, storyId);
   }
@@ -289,6 +298,8 @@ export class Play {
 
   /** Listen to a story. Returns a function that stops listening. */
   subscribe(world: WorldDb, storyId: number, listener: (e: StreamEvent) => void): () => void {
+    // A screen has opened this story: have search by meaning ready before the first reply, if it is on.
+    this.meaning.warm(world);
     const live = this.live.get(this.key(world, storyId));
     if (live) {
       listener({ type: "start", messageId: live.messageId, variantId: live.variantId, text: live.text });
@@ -421,17 +432,25 @@ export class Play {
     // been cut apart to compare.
     const allFacts = world.memory.listFacts();
     const sealedStories = world.sealedStoryIds();
-    const memory: MemoryLine[] = recall({
+    const recentText = [newest, opts.note].join("\n");
+    // How close each note is in meaning to what was just said, when search by
+    // meaning is on and had it ready in time (see `prepare`). Otherwise
+    // nothing, and the word search stands alone as it always has.
+    const closeness = opts.forScreen ? null : this.meaning.closeness(world, recentText);
+    const recalled = recall({
       facts: factsReaching(world, storyId, allFacts),
       storyId,
       presentIds,
       place: scene.place,
       storyTime: scene.storyTime,
-      recentText: [newest, opts.note].join("\n"),
+      recentText,
       contextText: justBefore,
       inViewMessageIds: inView,
       limit: MEMORY_LINES,
-    }).map(({ fact }) => ({
+      meaning: closeness,
+    });
+    if (closeness) this.meaning.used(recalled.filter((r) => r.by === "meaning").length);
+    const memory: MemoryLine[] = recalled.map(({ fact }) => ({
       text: fact.text,
       since: fact.since,
       knownBy: presentIds.filter((id) => fact.knowerIds.includes(id)).map((id) => nameOf.get(id) ?? "").filter(Boolean),
@@ -776,6 +795,41 @@ export class Play {
       this.startReply(world, story.id, message, turn);
       return story.id;
     });
+  }
+
+  /**
+   * Get search by meaning ready for the reply that is about to be asked for.
+   * A reply is started in one go and cannot wait for anything, so whoever
+   * starts one calls this first and waits for it. It works out what the reply
+   * will answer to, exactly as `buildFor` will, and has that fingerprinted.
+   *
+   * It never throws and never waits long. Skipping it, or it not being done
+   * in time, only means that this one reply is chosen by the word search alone.
+   */
+  async prepare(
+    world: WorldDb,
+    storyId: number,
+    how: { action: "send"; text: string; note: string } | { action: "continue"; note: string } | { action: "regenerate" },
+  ): Promise<void> {
+    try {
+      if (!this.meaning.job().enabled || !world.getStory(storyId)) return;
+      const spoken = world.listMessages(storyId).filter((m) => m.role !== "event");
+      let newest = spoken.at(-1)?.text ?? "";
+      let note = "";
+      if (how.action === "regenerate") {
+        const message = this.lastNarrator(world, storyId);
+        const turn = message?.turn_id ? world.getTurn(message.turn_id) : undefined;
+        if (!message || !turn) return;
+        newest = spoken.filter((m) => m.id < message.id).at(-1)?.text ?? "";
+        note = turn.note;
+      } else {
+        note = how.note.trim();
+        if (how.action === "send" && how.text.trim()) newest = how.text.trim();
+      }
+      await this.meaning.prepare(world, [newest, note].join("\n"));
+    } catch {
+      // Nothing about getting ready may stop a reply.
+    }
   }
 
   send(world: WorldDb, storyId: number, input: { text: string; note: string }): void {

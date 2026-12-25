@@ -167,7 +167,8 @@ wait and no cost to a reply, needs no model to download, and its choices can
 be explained and tested. Why not the database's own text search: it is not
 compiled into every copy of Node. The price: it matches words, not meanings.
 "Dog" will not find a note that only says "terrier". Replaces nothing; a
-meaning search can be added beside it later. Amended by C28.
+meaning search can be added beside it later. Amended by C28. The meaning
+search came with M1.
 
 **C23. Finished scenes are sent in short.** 2026-12-24.
 When a scene ends, a short account of it is written in the background. From
@@ -1696,19 +1697,513 @@ judges can all be reached through one connection is not known; no test
 holds a real narrator to the rule in C115; and the memory, heads and
 playthrough commands have no `--remark`.
 
+## One window
+
+**W1. Cerberus gets a window of its own, made with Electron.** 2026-12-25.
+The owner asked for it in these words: "I dont want a bunch of windows
+running all the time", "I want the one window and services". Until now
+Cerberus was two things on the screen, a console that had to stay open and a
+tab in a browser, and each further part (the tunnel, and later a search model
+and voices) would have been one more. Now it is one window, and everything
+else is a hidden part of the same app. Three ways to make such a window were
+looked at on this date. Electron (45.8.2: its page engine is Chromium 156 and
+its own Node is 24.24.0, <https://releases.electronjs.org>) carries Node
+inside it, so the story server runs in it as it is written, and it gives the
+icon by the clock and an installer. Tauri 2 has a much smaller window, but it
+is written in Rust and has no Node: the server would have to be packed into a
+separate program and run beside it
+(<https://v2.tauri.app/learn/sidecar-nodejs/>), and the build would need a
+second toolchain. A bare Edge window (`msedge --app=`) needs nothing fetched,
+but it is Edge underneath with a different face, it has no icon by the clock,
+it cannot be told to stop the server when it closes, and a player would still
+install Node. Electron's cost is its size: about 160 MB fetched once on
+Windows. What it uses in memory while playing has not been measured. Before
+anything was built, it was checked by running it that Electron's own Node
+opens a world file with `node:sqlite`, in the app's main process and in a
+hidden one. The kind of window was chosen on a recommendation, not by the
+owner, and is listed under "Assumed" below.
+
+**W2. The story server is a hidden process of the app, not part of the
+window.** 2026-12-25. The app's main process (`src/desktop/main.ts`) holds
+the window and the icon by the clock and does nothing slow. The story server
+runs in a process of its own that has no window, which Electron calls a
+utility process (<https://www.electronjs.org/docs/latest/api/utility-process>).
+So a reply being written never makes the window stutter, and if the server
+falls over the window is still there to say so. The two speak in four
+messages (`src/shared/shell.ts`): the server says `ready` with its port,
+`failed` with a reason, or `stopped`; the app says `stop`. What the server
+prints goes to the log. The part that watches it (`src/desktop/supervisor.ts`)
+knows nothing of Electron and is handed a way to start a process, so its
+tests run without a window. It waits up to 30 seconds for `ready`. A server
+that stops by itself is started again, at most twice in a minute, and the
+window comes back to the page it was on; after that the window says what
+happened and offers to try again. To stop, the server is asked, given 6
+seconds, and only then ended.
+
+**W3. Starting Cerberus is a function, and loading a file starts nothing.**
+2026-12-25. `src/server/start.ts` used to start the server as it was loaded.
+It is now `startCerberus(options)`, which answers with the port, the list of
+background parts and a `stop()`. Two small files call it: `main.ts` for the
+console (what `start.bat` runs, with the same banner as before) and
+`service.ts` for the hidden process. `stop()` goes in one order: the
+background parts, the tunnel, no new requests, the door's own shut-down, a
+short wait for answers on their way out, then every connection, then the
+files, then the note of W4. A test starts the real server as a hidden
+process, ends whatever started it, and looks at what is left: nothing.
+
+**W4. One Cerberus for one set of worlds.** 2026-12-25. Two servers writing
+the same world files is the one thing this must never do. A running Cerberus
+leaves a note, `running.json`, in its data folder: its port, its process, and
+a name made at start. Starting another on the same folder reads the note and
+asks that port for its name; if the same name answers, the start is refused
+with the reason "running", whichever way it was started. A note left by a
+Cerberus that was ended without warning answers nothing and is written over.
+The window treats "running" as good news: it shows that Cerberus and starts
+nothing. The same holds for an older Cerberus that keeps no note but answers
+on the usual port. A Cerberus the window did not start is never stopped by
+the window. Opening the app twice gives the window that is already there
+(Electron's single-instance lock). If the usual port is taken by something
+that is not Cerberus, the window's server takes any free port, since nobody
+has to type its address; the console way still stops and says so.
+
+**W5. Closing the window stops Cerberus, except while other devices can
+play.** 2026-12-25. Closing is quitting: the window, the server, the door and
+the tunnel all end. The other answer, staying as an icon whenever the window
+is closed, is how a program ends up running for days unnoticed, which is the
+thing the owner asked to be rid of. The exception is the one case where
+closing would hurt: with playing from other devices switched on, a phone may
+be in the middle of a story. Then closing leaves Cerberus as an icon by the
+clock, and Windows shows a note the first time saying so. A click on the icon
+opens the window, and its menu has "Quit Cerberus". The exception has a
+switch, in Settings beside the list of W10, kept with the other settings
+(`window.choices`). The rule is one small function,
+`src/desktop/closing.ts`: stay only if the window started this Cerberus, the
+switch is on, the door is on, and there is an icon to stay as. When Windows
+shuts down or the player signs out, everything stops without asking. This
+rule is a pick, not the owner's, and is listed under "Assumed".
+
+**W6. The window is a page holder and nothing more.** 2026-12-25. It loads
+Cerberus from the story server the way a browser does, from
+`http://127.0.0.1` and the server's port. The pages get nothing a browser
+would not give them: no Node, no bridge script, the page engine's sandbox on.
+So every rule about what the screens may do still lives in one place, the
+server, and the same screens still work in a browser and on a phone. A link
+to any other address opens in the PC's own browser, and nothing can open a
+second window. Everything a page can ask permission for is refused, except
+writing to the clipboard and going full screen. There is no menu bar; a
+hidden menu keeps the usual keys working (copy and paste, zoom, full screen,
+reload). The two plain pages the app shows itself, "Starting" and "Could not
+start", carry no script; their buttons are links to an address that does not
+exist, which the app catches.
+
+**W7. The window fetches nothing by itself.** 2026-12-25. Cerberus promises
+that nothing is fetched from elsewhere while you play (C99, for the
+typeface). The page engine broke that by itself: a few seconds after its
+first start it asked Google for a spell-checking word list. It was found in
+the engine's own log of requests. Switching spell checking off for the window
+did not stop it; emptying the list of languages to check did, so both are
+done. The price is no red underline under misspelt words in the message box.
+A test opens the app with that log switched on, waits, closes it and fails on
+any address that is not this PC. With the fix taken out, the test fails and
+names the word list.
+
+**W8. Nothing is written beside the program.** 2026-12-25. Run from the
+code, Cerberus keeps everything in `data`, as before, so both ways of
+starting share one set of worlds. An installed Cerberus cannot count on being
+allowed to write in its own folder, so it keeps the same things in
+`%APPDATA%\Cerberus` (`src/desktop/places.ts`); `CERBERUS_DATA` still wins
+over both. The window's own things go in two folders inside the data folder:
+`window` (where it was and how big, and what the page engine keeps) and
+`logs` (`cerberus.log`, started afresh at 1 MB with the one before kept).
+The rule for every part, told to the other work going on at the same time:
+write only under the data folder, and start no process that shows a window.
+
+**W9. What is fetched, when, and how the installer is made.** 2026-12-25.
+Electron is a development package, so the built server still needs none of
+it. Its program is not fetched with the other packages (Electron's package
+has had no install step of its own since
+<https://github.com/electron/electron/pull/47756>): it is fetched the first
+time Cerberus is opened as a window, by the starter, which says so and how
+big it is. Someone who only ever uses the browser way never fetches it. The
+starter (`scripts/app.mjs`, behind `Cerberus.bat`) gets things ready, opens
+the app as a program of its own, and ends, so no console stays. The installer
+is made with electron-builder, run at a fixed version when asked
+(`npm run dist`) and not kept as a package. Its settings
+(`electron-builder.yml`): only the built app goes in; the files stay plain
+files instead of one archive, because the server reads the screen's files
+from disk; one click, for the signed-in user only, so it never asks for an
+administrator; and it publishes nowhere. The installer is not signed, so
+Windows warns before running it. It has to be made on Windows: on Linux the
+tool packs the app but fails at the last step.
+
+**W10. "Running in the background" is a list anyone can read.** 2026-12-25.
+Hidden parts are only better than open windows if they can still be seen. The
+server keeps a small list of them (`src/server/services.ts`): each has a
+name, one line on what it is for, a state (off, starting, running, not
+working) and a line on what it is doing now. Today there are three: the story
+server, the door for other devices, the tunnel. A further part, such as the
+search model, joins with one line where the server starts. A part that
+cannot say how it is doing is shown as not working, never left out. The list
+is `GET /api/services`, answered at the PC only, and Settings shows it and
+asks again every three seconds. The list also says which way Cerberus was
+started, so Settings can word it truly: "this one window" for the app, and
+for the console way a line that says the app way exists.
+
+**W11. A script that stands in for a program has to be run as Node.**
+2026-12-25. The tests put a script in place of Cloudflare's tunnel program
+(C90). The tunnel code ran such a script with "the program I am running in",
+which under Electron is the app itself, so a second Cerberus tried to open.
+A script is now started with the one setting that makes Electron behave as
+plain Node (`ELECTRON_RUN_AS_NODE`). A real `cloudflared` is a program and is
+started as before. Every process Cerberus starts is also told to show no
+window of its own.
+
+**W12. What was tested, where, and what was not.** 2026-12-25. New: 43 unit
+tests (`one-window.test.ts`: the note of W4, the list of W10, the rule of W5,
+where things are kept, where a window may be put back on the screens that
+are there now, the watcher of W2 with made-up processes, the log, the two
+plain pages, and the real server started and stopped as a hidden process);
+2 browser tests of the list in Settings; and 10 tests that open the real app
+(`tests/app`): one window with no menu bar, closing stops everything, a
+second opening, a server that dies, a Cerberus that is already running, both
+answers of W5, a link to another site, a start that fails, and W7. No
+earlier test had to change, apart from two lines added to the list of things
+only the PC may ask. There are 649 unit tests and 66 browser tests besides
+those 10, and all pass. Everything above was run on Linux. On a Windows
+machine of GitHub's (`.github/workflows/app-window.yml`), the 43 unit tests,
+the 10 app tests and the starter's own check were run and passed. The
+installer was made there too (122 MB), run the way a player would run it,
+and the installed Cerberus was opened once: it showed its screen, kept its
+settings in the user's own folder, and wrote nothing beside its program. The
+first try there failed at one thing, which is why W9 says "publishes
+nowhere": on a build machine the installer tool tries to put its result on
+GitHub unless told not to. Not done: it has never been opened on a PC with
+real worlds; nobody has looked at the icon by the clock or the note Windows
+shows, which the tests can only ask about; the installed Cerberus has been
+opened and closed but not played; the real tunnel is still untried (C90);
+and what the app uses in memory has not been measured.
+
+**W13. A shortcut opens the window with no console, and the window keeps
+itself built.** 2026-12-25. `Cerberus.bat` is a console by nature. It closes
+by itself (on the owner's PC it was there for under a second on a second
+start), but for that moment it is a second window, and the first try on that
+PC showed how unwelcome one is. So on Windows the starter leaves a shortcut,
+"Cerberus", beside the code (`scripts/shortcut.mjs`). It points at the
+window's own program with this copy's folder after it, so opening it shows
+the window and nothing else. A shortcut holds whole paths, so it cannot come
+with the code: it is made on the PC, each time the starter runs, and git
+ignores it. Two things follow from having no starter in front of the window.
+First, a shortcut cannot set the environment, so the three settings that
+decide which Cerberus this is (both ports and the data folder) can also be
+written after the program's name (`src/desktop/args.ts`), where they win
+over the environment, and the shortcut carries the ones the starter was
+given. Second, nothing would build the code again after an update, so the
+window does (`src/desktop/update.ts`). It asks the starter's own code what is
+out of date, so there is one answer and not two. If only the build is, it
+says "Getting the new version ready", has the build run out of sight (the
+app's own program run as plain Node, W11, and every step it starts told to
+show no window), and starts itself over, marked so that it never goes round
+twice. It never fetches packages: that replaces the window's own program,
+which Windows does not allow while it runs. Then the window says so and
+offers two things: "Fetch them now", which closes it and hands over to
+`Cerberus.bat`, told to wait until the window has gone (a console is shown
+for that one job, where the fetching can be watched), or "Not now", which
+opens the version from before, since what is built still fits what is
+fetched. An installed Cerberus is never built on the PC it runs on and never
+looks. The tests switch the looking off (`CERBERUS_NO_UPDATE`), so a touched
+file cannot pull the build out from under them.
+
+**W14. What the first try on the owner's PC showed, and what is tested
+now.** 2026-12-25. With the owner's yes, a separate copy was opened on their
+PC (Windows 11), with its own empty worlds and ports, beside two other copies
+of Cerberus that were left running and answered before and after. Its own
+check passed in 21 seconds, fetching and building included. With a world
+open, the app used about 450 MB of memory across its five processes, which
+answers what W1 and W12 left unmeasured. One thing went wrong, and not in
+Cerberus: the command used to open the starter for the try lost an empty
+argument on its way through PowerShell, and Windows opened a bare prompt
+instead of running it. It was closed, and it is the reason for W13. Search
+by meaning was merged meanwhile and is the fourth part in the list of W10.
+New tests: 16 unit tests (`no-console.test.ts`: the settings a shortcut
+carries, what the shortcut is made of, and every answer of the window
+bringing itself up to date) and 2 more that open the real app (settings on
+the command line win over the environment; and with a file of the code made
+newer than the build, the app opened with no starter builds, starts over and
+passes its check). There are 708 unit tests, 70 browser tests and 12 tests
+of the app window, and all pass on Linux; the 12 and the new unit tests also
+pass on the Windows machine of W12. There, one more thing is checked that
+the tests cannot ask the app about: what Windows actually puts on the
+screen. A script (`tests/app/no-console.ps1`) lists every window that is
+shown, about 25 times a second, while Cerberus is opened from its shortcut,
+once as it is and once with the code made newer than the build. It first
+opens a console on purpose and has to notice it, so that seeing none means
+something. On that machine it noticed the one opened on purpose, and from
+the shortcut the only windows that ever appeared were Cerberus's own. The
+same script then runs the one case a console is still used for (W13): the
+list of packages is made newer than what is fetched, the window is told
+beforehand to fetch (`CERBERUS_WHEN_PACKAGES=fetch`, which stands in for
+pressing the button on its page), and it has to close, a console has to
+appear and fetch, that console has to be gone at the end, and Cerberus has
+to open again and pass its check. On that machine all of it happened, in
+about 20 seconds. Later the same day, again with the owner's yes, the copy
+on their PC was moved to this version and opened from its shortcut the way
+a double-click opens it, with the same list of windows taken about 20 times
+a second: the one new window on the screen was Cerberus's own, no console,
+and the screen answered 1.3 seconds after the shortcut was opened. With
+search by meaning's packages the copy takes about 980 MB on disk, of which
+the packages are 965 MB; before them it was 518 MB. npm on that PC did not
+run the install steps of two of those packages (it now asks for each to be
+allowed first). The step of the search engine's package only fetches
+extras for graphics cards, and the engine ran on that PC without it when
+search by meaning was measured there (M-decisions below), under Node. In
+this copy search by meaning has not been switched on, so the engine inside
+the app window is still untried on Windows. Not done: the button itself on the "Cerberus has been
+updated" page has not been pressed by a person on Windows; the installed
+Cerberus has still only been opened and closed.
+
+**W15. The Windows check runs for every pull request that touches the
+window.** 2026-12-25. Until the one window was merged, the check of W12 and
+W14 ran only when its own branch was pushed. Other work is going on beside
+it, and the things it guards (no console on the screen, one window, an
+installer that works) are easy to break from elsewhere: a child process
+started without being hidden, a change to how the server starts, a new
+package. It now runs for any pull request that changes the app window's
+code, the starters, how the server is started, the tunnel's process, or the
+packages, and once more when such a change lands on `main` or on the branch
+the new look is gathered on. It does not run for changes to the story, the
+rules or the screens, which cannot open a window and would only wait on it.
+
+## Search by meaning
+
+Numbered M1 onward, apart from the C numbers, because it was built beside
+other work and must not take a number another branch is using.
+
+**M1. A second look behind the word search, and why now.** 2026-12-25.
+C22 chose to find notes by shared words and named the price: "dog" will not
+find a note that only says "terrier". C36 paid part of it with the words a
+note is "also found by". What is left shows up when a question avoids the
+words of its answer altogether. Search by meaning is a small model that turns
+a text into a fingerprint, a few hundred numbers, so that two texts which
+mean nearly the same get nearly the same numbers whatever words they use. The
+owner asked for it and chose that Cerberus carries its own model, with no
+second program to run and no window of its own. It asks no AI anything: it is
+not the narrator's service, it costs nothing to use, and it works with no
+internet once its model is on the PC.
+
+**M2. It adds, and never takes away.** 2026-12-25.
+The word search chooses first, exactly as it always has: the same 40 notes in
+the same order. Then up to 6 more places may go to notes the words passed
+over. So switching it on cannot lose a note the narrator would have been
+handed without it; the worst it can do is add a few that were not needed. Why
+not mix the two scores into one list, as most systems do: every real run so
+far has scored 49 or 50 of 50 by words, a mixed list would let a note found by
+meaning push out one found by words, and that loss could not be told from a
+gain without a real-AI run each time. Kept apart, "nothing is lost" is true
+by how it is built and is checked by a test that needs no AI (M8). Notes
+that are over, removed, sealed from this story, or about to be reread anyway
+are never brought back by meaning either: it chooses among the same notes the
+words choose among.
+
+**M3. Which notes count as found by meaning: the ones that stand out.**
+2026-12-25. A fixed closeness would not do. Every model has a scale of its
+own (unrelated texts sit near 0.1 with one model and near 0.6 with another),
+and a question full of names is close to every note about those people. So a
+note is taken when its closeness is at least one and a half spreads above
+the average closeness of all the notes that could be chosen, closest first,
+6 at most. With every note about equally close, nothing is taken. The two
+numbers (6 and 1.5) were picked from a sweep over the four saved real runs of
+the long memory test (M8). That is the same data the result is reported on,
+so the result flatters them a little. The sweep was run again on the owner's
+PC with both models, and the numbers stayed. What it shows is a trade and
+not a best point: with the model that ships, 6 and 1.5 find 344 of the 400
+harder questions and add 2.6 notes to each; the loosest setting tried (12
+and 1) finds 354 and adds 6.4; the tightest (4 and 2.5) finds 328 and adds
+0.3. Every setting loses nothing. 6 and 1.5 was kept because each note added
+is a line the narrator has to read whether or not it helps.
+
+**M4. Fingerprints are kept with the world, and are not the record.**
+2026-12-25. Each note's fingerprint is saved in the world's own file, in a
+table `fact_meaning` that is made the first time it is needed and not by a
+numbered change to the file's layout. Why: a world file from before this, or
+opened by a Cerberus without it, works as it always did; nothing here can
+clash with a layout change on another branch; and the table can be thrown
+away at any time, because every row can be made again from the notes. Each
+row names what made it (engine, model, the exact version of the model's
+files, and its form) and carries a mark of the words it was made from. A note
+changed by hand is fingerprinted again, and a change of model starts over
+without ever comparing fingerprints of two kinds. What is fingerprinted is
+the note's own sentence. A backup of a world carries the table with it. Known
+edge: the row of a note that is later deleted stays in the file; it is never
+used, because only notes that still exist are chosen among.
+
+**M5. It can never hold up or harm a reply.** 2026-12-25.
+A reply is started in one go and cannot wait for anything, so the routes
+that start one (send, continue, another version) first get ready: they work
+out what the reply will answer to, exactly as the prompt builder will, and
+have that fingerprinted. Once the model is awake this takes a few
+thousandths of a second. It waits at most four tenths of a second. Whatever
+is not ready by then, or fails, or was never asked for, ends the same way:
+no closeness this time, and the word search stands alone as it always has.
+New notes are fingerprinted in the background as the note-taker writes them,
+and opening a story reads whatever notes have none yet and wakes the model,
+so the first reply does not pay for either. Settings shows how long the last
+reply waited and how many notes were added.
+
+**M6. Three things can make the fingerprints.** 2026-12-25.
+*A small model inside Cerberus* (the default). It runs in the Cerberus
+program itself through Transformers.js (`@huggingface/transformers`, Apache
+2.0, pinned to 4.3.2), which is an optional package: without it the rest of
+Cerberus runs unchanged and Settings says what is missing. It is loaded only
+when search by meaning is first used. The package and what it brings (the
+ONNX runtime, MIT) come to about 440 MB of program files on disk (measured
+on Windows: 287 MB for the runtime, 139 MB for a browser form of it that
+Cerberus never uses, 10 MB for the package itself); a packaged build needs
+only the runtime for its own system. Models live in
+`data/models` and nowhere else, each pinned to an exact version of its
+files so a later change upstream cannot quietly change what is found. The
+internet is asked only while a download the player started is running, and a
+download can only be started at the PC itself, never from another device.
+Two models are offered, both English only and both in full precision:
+`Xenova/all-MiniLM-L6-v2` (Apache 2.0, 91 MB, the small model most tools
+have used since 2021) and `MongoDB/mdbr-leaf-ir` (Apache 2.0, 23 million
+parameters, 92 MB, newer and made for search). The makers of the second
+report 53.55 for it on the BEIR search benchmark, against 41.95 for the
+first, and it was going to be offered first on the strength of that. Then
+both were measured on Cerberus's own notes (M8) and came out close, with the
+older one a little ahead, so the older one is offered first: a general
+benchmark is about long passages from the web, and a memory note is one
+plain sentence. The other stays as a choice.
+A downloaded model is loaded from its own folder, by the folder's path.
+Asked for by name with the internet shut off, the package looks beside a
+fetched model's folder and not in it, fails, and goes on failing until the
+program is started again; the first run on the owner's PC found this (a
+model downloaded in one sitting would not have started in the next), and a
+test now loads a model from the place a download leaves it. A model counts
+as downloaded only when every one of its files is there. The package writes
+each file whole or not at all, so a download that is cut short leaves files
+missing, never half a file, and pressing Download again fetches only what is
+missing.
+*An AI connection* that speaks the OpenAI way (`POST …/embeddings`), such as
+Ollama or LM Studio, for whoever already runs one. Some models expect
+particular words in front of a question or a note; the ones Cerberus knows
+are in `embedder.ts`, each checked against its makers' page. Claude offers
+no fingerprints, and Settings says so.
+*The stand-in*, for tests: no model, a handful of made-up groups of words
+that mean the same. It tests everything around the model and says nothing
+about how well a real one finds things.
+
+**M7. Off until switched on.** 2026-12-25.
+A new install has it off, and nothing is downloaded, fingerprinted or added
+to a world's file until it is switched on in Settings, under "Search by
+meaning". There the size of a model is stated before it is fetched, and the
+state is one word and one line: off, getting ready, on, or not running and
+why.
+
+**M8. How it is shown to help, without an AI.** 2026-12-25.
+Memory already scores 49 or 50 of 50 on the long memory test, so that test
+cannot show a gain. `npm run meaning-test -- <world files>` goes back over
+finished runs of it, on copies, and asks no AI anything. For every question
+it rebuilds the moment the question was asked (the notes on record then,
+what was still on the page, who was present) and says whether a note that
+states the fact was handed over by words alone, and with meaning added. It
+does so for the story's own 50 questions and for 100 harder ones
+(`tests/fixtures/meaning-questions.json`: two for each fact, written without
+looking at the notes, to avoid the fact's own words). It downloads a model
+only when told to (`--download`), can try every setting of the rule in one
+go (`--sweep`), and fails if a single note found by words is lost.
+Measured on the four real runs saved so far, on the owner's PC, with both
+models (the build machine gave the same numbers for the one it could
+reach):
+
+| | by words alone | with all-MiniLM-L6-v2 | with mdbr-leaf-ir |
+| --- | --- | --- | --- |
+| The story's own questions, of 200 | 181 | 181 | 182 |
+| The harder questions, of 400 | 310 (78 in 100) | 344 (86 in 100) | 337 (84 in 100) |
+| Found by words and then lost | | 0 | 0 |
+| Notes added to a harder question | | 2.6 | 2.5 |
+
+(The story's own questions that are not handed over from a note were still
+on the page or told by a scene's account.) Run by run, the harder questions
+went from 81, 78, 73 and 78 by words to 94, 86, 77 and 87 with the first
+model and 89, 83, 80 and 85 with the second: the first is ahead in three
+runs and behind in one, so the difference between the two models (7
+questions in 400) may be chance, and the gain over words alone (27 to 34 in
+400, in every run, with either) is not. About one in eight of the notes
+added stated the fact asked about. On that PC, fingerprinting 300 to 360
+notes took between one and two seconds, once, and a question about three
+thousandths of a second.
+What that does not show: the harder questions are the builder's own, not a
+player's; the numbers of M3 were picked on these same runs; and a note being
+handed over is not the same as the narrator using it.
+
+**M9. What has and has not been checked.** 2026-12-25.
+43 unit tests (the arithmetic, the rule, the word search with and without a
+closeness, reading a model's answer, a connection spoken to over a real
+socket, which files make a model count as downloaded, and the whole of M4
+and M5 played through the app with the stand-in), one more that runs a real
+model when it is told where one is, and 4 browser tests, of Settings and of
+the Memory page (M10). No earlier test had to change. There are 649 unit
+tests and 68 browser tests, and all pass.
+On the owner's PC (Windows, Node 24), in a folder of its own beside the
+running app: the program files installed, both models downloaded by the same
+code the Download button runs, and the free test of M8 ran on the four saved
+runs with each. That run found two things the build machine could not, since
+it cannot reach the place the models come from: a downloaded model would not
+start again in a later sitting (M6, mended), and the tests that play through
+the app take three to five seconds each on a Windows disk, so one ran past
+the usual five-second limit (the limit for that file is now thirty). With
+both mended, the same folder was checked again: every test of search by
+meaning passes there, the one with a real model included, and each model
+starts in a fresh run with nothing fetched, in four tenths of a second.
+Inside the app window (W1, on another branch): the two branches were put
+together in a scratch copy on the build machine, on Linux, and the real
+model ran in the hidden story server, found a note by meaning, and showed
+under "Running in the background" as one more part; the first search took
+half a second, waking included, and there was still one window. That copy
+is on no branch; the two changes it needs are small and are named in the
+pull request.
+Not done, and said plainly: the Download button itself has not been pressed
+in the app on a real PC, only its code run from the test tool; the app
+window with a model in it has not run on Windows; no real-AI story has been
+played with it on. Not
+built: the note-taker's list of what is on record still goes by words; the
+page that shows what the narrator saw does not yet mark which notes came by
+meaning; and both models are English only. The story the app plays by itself
+gets ready before each of its replies the same way yours do.
+
+**M10. The search box on the Memory page finds by meaning too.** 2026-12-25.
+The box still finds notes by their words as you type, exactly as before.
+When search by meaning is on, the page also asks, a moment after the typing
+stops, which notes stand out as close in meaning to what was typed, and
+lists the ones the words did not find under their own heading, "Close in
+meaning", closest first, 12 at most. Why under a heading of their own and
+not mixed in: what the words found is certain and what the meaning found is
+a judgement, and the difference should be visible. Why at all: it is the one
+place where search by meaning can be seen working, by typing a question and
+watching what it brings up, without playing a story and reading what the
+narrator was sent. Unlike a reply, the box waits for the model, because
+someone is waiting for exactly this. The page's other choices (about whom,
+known by whom, which story, true now or not) apply to both lists, and a
+note from a story that has been cut apart to compare is never named. One
+unit test and one browser test.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from
   the Dooms Enhancement Suite. No licence has been chosen, so all rights are
   reserved for now.
 - "Cerberus" is a working title.
+- The owner asked for one window with everything else running hidden. That it
+  is Electron's window (W1), that closing it stops Cerberus except while other
+  devices can play (W5), and that `start.bat` and the browser way stay beside
+  it for now, are picks made while building. The owner has not seen it
+  running.
 
 ## Not built yet, on purpose
 
 - Deleting a world, a story or a person from the screen.
 - A light theme.
 - Importing or exporting characters. (A whole world can be saved and restored: C26.)
-- Finding a memory by meaning instead of by shared words (C22).
 - Joining two notes that say the same thing in different words.
 - Evil pressing the slow-burn Knife, or anything else that is sealed (C65).
 - Knives and chance cards made by the app. Everything a head works from is
@@ -1726,3 +2221,12 @@ playthrough commands have no `--remark`.
   your own), and a second lock in front of the door (C88).
 - A picture code to get the address onto a phone. It is copied by hand.
 - More than one player, each with a password of their own (C82).
+- Starting Cerberus when Windows starts.
+- Putting the shortcut on the desktop or in the Start menu for a copy run
+  from the code (W13). It is left beside the code, to move or copy by hand.
+  The installer makes its own.
+- Fetching packages from inside the window (W13). It hands that one job to a
+  console.
+- Spell checking in the message box (W7).
+- An installed Cerberus that brings itself up to date, and a signed installer
+  that Windows does not warn about (W9).
