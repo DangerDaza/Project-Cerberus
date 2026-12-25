@@ -18,6 +18,7 @@ import { useApp } from "../App.tsx";
 import { ConnectionForm, FailureView, kindLabel, PRESETS, type ConnectionPreset } from "../forms.tsx";
 import { dollars, seconds } from "../lib.ts";
 import { Button, Field, Modal, Notice, Spinner } from "../ui.tsx";
+import { LookSection } from "./Look.tsx";
 import { MeaningSection } from "./Meaning.tsx";
 import { RemoteSection } from "./Remote.tsx";
 import { ServicesSection } from "./Services.tsx";
@@ -96,6 +97,11 @@ export function Settings() {
               ))}
             </div>
           )}
+        </section>
+
+        <section className="section">
+          <h3>The look</h3>
+          <LookSection />
         </section>
 
         <section className="section">

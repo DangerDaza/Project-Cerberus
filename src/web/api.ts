@@ -49,6 +49,7 @@ import type {
   RumourInput,
 } from "../shared/rules.ts";
 import type { ChangeChoice, ChangesPage, HappeningInput, PlotInput, PretendJob, PretendKind, WorldMoves } from "../shared/world.ts";
+import type { Theme } from "../shared/themes.ts";
 
 /** What is chosen to start a story the app plays by itself. */
 export interface SecondInput {
@@ -150,6 +151,14 @@ export const api = {
   testConnection: (input: ConnectionInput & { id?: number; model?: string }) =>
     call<ConnectionTestResult>("POST", "/api/connections/test", input),
   models: (id: number) => call<{ models: string[] }>("GET", `/api/connections/${id}/models`),
+  // The look: which theme is on, and the themes made on this PC.
+  chooseTheme: (id: string) => call<AppState>("PUT", "/api/look", { chosen: id }),
+  /** Keep a theme made on the screen. With the id of one that is already here, it takes that one's place. */
+  saveTheme: (theme: Theme, choose: boolean) => call<{ id: string; app: AppState }>("POST", "/api/look/themes", { theme, choose }),
+  /** Bring one in from the text of a theme's file. */
+  bringInTheme: (file: string) => call<{ id: string; app: AppState }>("POST", "/api/look/themes", { file }),
+  deleteTheme: (id: string) => call<AppState>("DELETE", `/api/look/themes/${encodeURIComponent(id)}`),
+  themeFileUrl: (id: string) => `/api/look/themes/${encodeURIComponent(id)}/file`,
   setNarrator: (job: NarratorJob) => call<AppState>("PUT", "/api/narrator", job),
   setNoteTaker: (job: NoteTakerJob) => call<AppState>("PUT", "/api/note-taker", job),
   // Search by meaning. How it stands is asked for by itself, because it changes while a model is fetched.

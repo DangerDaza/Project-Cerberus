@@ -2,6 +2,7 @@
 // either side, so both can depend on it.
 
 import type { DoorKind } from "./remote.ts";
+import type { LookState } from "./themes.ts";
 
 export type ConnectionKind = "anthropic" | "openai" | "standin";
 
@@ -131,6 +132,8 @@ export interface AppState {
   heads: HeadsTuning;
   lastPlayed: { worldId: string; storyId: number } | null;
   totalCostUsd: number;
+  /** Which theme is on, and the themes made on this PC. */
+  look: LookState;
 }
 
 export interface ConnectionTestResult {

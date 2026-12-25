@@ -11,6 +11,8 @@ import { Login } from "./screens/Login.tsx";
 import { Settings } from "./screens/Settings.tsx";
 import { World } from "./screens/World.tsx";
 import { Worlds } from "./screens/Worlds.tsx";
+import { themeOf } from "../shared/theme-list.ts";
+import { applyTheme } from "./theme.ts";
 import { Button, Loading, Notice } from "./ui.tsx";
 import { WIPE_COVER_MS, WIPE_REVEAL_MS, wipeSlab } from "./wipe.ts";
 
@@ -307,6 +309,12 @@ export function App() {
     window.addEventListener(SIGN_IN_EVENT, onSignIn);
     return () => window.removeEventListener(SIGN_IN_EVENT, onSignIn);
   }, [refreshApp]);
+
+  // The page is drawn in whichever theme is chosen, from the moment the choice is known.
+  const look = app?.look;
+  useEffect(() => {
+    if (look) applyTheme(themeOf(look));
+  }, [look]);
 
   const value = useMemo(() => (app ? { app, setApp, refreshApp } : null), [app, refreshApp]);
 
