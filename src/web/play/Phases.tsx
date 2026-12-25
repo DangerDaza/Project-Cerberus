@@ -88,7 +88,7 @@ function PhaseDetails({ person, arc, actions, onClose, onEdit }: { person: Perso
       onClose={onClose}
       footer={
         <>
-          <Button onClick={onEdit} disabled={busy} icon="pencil">
+          <Button onClick={onEdit} disabled={busy}>
             Edit phases
           </Button>
           {arc.next ? (
@@ -193,7 +193,7 @@ export function PhasesEditor({
       footer={
         <>
           {onClear && (
-            <Button onClick={() => finish(onClear())} disabled={busy} icon="bin">
+            <Button onClick={() => finish(onClear())} disabled={busy}>
               Take all phases away
             </Button>
           )}
@@ -239,7 +239,7 @@ export function PhasesEditor({
                 )}
               </div>
               {phases.length > MIN_PHASES && (
-                <Button small icon="bin" onClick={() => setPhases((old) => old.filter((_, j) => j !== i))}>
+                <Button small onClick={() => setPhases((old) => old.filter((_, j) => j !== i))}>
                   Remove phase {i + 1}
                 </Button>
               )}
@@ -247,7 +247,7 @@ export function PhasesEditor({
           );
         })}
         {phases.length < MAX_PHASES && (
-          <Button icon="plus" onClick={() => setPhases((old) => [...old, { ...BLANK }])}>
+          <Button onClick={() => setPhases((old) => [...old, { ...BLANK }])}>
             Add a phase
           </Button>
         )}

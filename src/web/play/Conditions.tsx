@@ -104,11 +104,11 @@ function ConditionDetails({
       onClose={onClose}
       footer={
         <>
-          <Button onClick={() => run(() => actions.remove(c.id))} disabled={busy} icon="bin">
+          <Button onClick={() => run(() => actions.remove(c.id))} disabled={busy}>
             Take it away
           </Button>
           {!always && (
-            <Button look="primary" onClick={() => run(() => actions.end(c.id, ""))} disabled={busy} icon="check">
+            <Button look="primary" onClick={() => run(() => actions.end(c.id, ""))} disabled={busy}>
               End it now
             </Button>
           )}

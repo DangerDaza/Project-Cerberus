@@ -190,7 +190,7 @@ export function RemoteSection() {
                 <code data-testid="remote-address">{tunnel.address}</code>
                 <Button
                   small
-                  icon="copy"
+                 
                   onClick={() => {
                     void navigator.clipboard.writeText(tunnel.address).then(() => {
                       setCopied(true);
@@ -230,7 +230,7 @@ export function RemoteSection() {
                 )}
               </Notice>
               <div className="row">
-                <Button small icon="again" disabled={busy} onClick={() => run(api.remoteTunnel)}>
+                <Button small disabled={busy} onClick={() => run(api.remoteTunnel)}>
                   Try the tunnel again
                 </Button>
               </div>
@@ -251,7 +251,7 @@ export function RemoteSection() {
                 ? `${status.wrong} wrong passwords in a row. Nobody can try again for ${waitWords(status.waitSeconds)}. At ${status.shutAt} the door shuts.`
                 : `${status.wrong} wrong ${status.wrong === 1 ? "password" : "passwords"} in a row. At ${status.freeTries} a wait begins.`}
           </p>
-          <p style={{ marginTop: "0.5rem" }}>
+          <p>
             <Button small disabled={busy} onClick={() => run(api.remoteReopen)}>
               {status.shut ? "Open the door again" : "Forget the wrong tries"}
             </Button>

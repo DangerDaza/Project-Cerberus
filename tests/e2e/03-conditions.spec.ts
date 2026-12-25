@@ -1,8 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { PlayState, PromptView } from "../../src/shared/types.ts";
-import { json, openStory, say } from "./helpers.ts";
+import { backToStory, finished, json, openElse, openStory, sayFrom, undoFrom, who } from "./helpers.ts";
 
-// Conditions in the cast panel. The stand-in note-taker ends a condition when
+// Conditions on the page "Who is here". The stand-in note-taker ends a condition when
 // the player writes "NAME is no longer CONDITION." and starts one on
 // "NAME is now hurt: WHAT."
 
@@ -18,8 +18,9 @@ async function give(page: Page, who: string, fill: (dialog: ReturnType<Page["get
   await expect(dialog).toBeHidden();
 }
 
-test("give someone a condition, see it in the cast panel, and the narrator is told its rules", async ({ page, request }) => {
+test("give someone a condition, see it beside their name, and the narrator is told its rules", async ({ page, request }) => {
   const { worldId, storyId } = await openStory(page, request);
+  await openElse(page, "Who is here");
   await give(page, "Nine Coins", async (dialog) => {
     await dialog.getByLabel("Condition").selectOption("Jealous");
     await expect(dialog.getByText("Find out more about the rival")).toBeVisible();
@@ -28,7 +29,7 @@ test("give someone a condition, see it in the cast panel, and the narrator is to
   });
   await expect(chips(page, "Nine Coins")).toHaveText(["Jealous"]);
 
-  await say(page, "I mention that Dawn dropped a parcel round.");
+  await sayFrom(page, "Who is here", "I mention that Dawn dropped a parcel round.");
   const state = await json<PlayState>(await request.get(`/api/worlds/${worldId}/stories/${storyId}`));
   const last = state.messages.filter((m) => m.role === "narrator").at(-1)!;
   const view = await json<PromptView>(
@@ -50,21 +51,23 @@ test("give someone a condition, see it in the cast panel, and the narrator is to
 
 test("the story ends a condition, and Undo gives it back", async ({ page, request }) => {
   await openStory(page, request);
+  await openElse(page, "Who is here");
   await give(page, "Nine Coins", async (dialog) => {
     await dialog.getByLabel("Condition").selectOption("Smitten");
   });
   await expect(chips(page, "Nine Coins")).toHaveText(["Smitten"]);
 
-  await say(page, "Nine Coins is no longer smitten.");
+  await sayFrom(page, "Who is here", "Nine Coins is no longer smitten.");
   await expect(chips(page, "Nine Coins")).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Undo" }).click();
+  await undoFrom(page, "Who is here");
   await expect(chips(page, "Nine Coins")).toHaveText(["Smitten"]);
 });
 
 test("an injury in the story shows on the person, and your own character is only offered the body", async ({ page, request }) => {
   await openStory(page, request);
-  await say(page, "Nine Coins is now hurt: her right wrist.");
+  await openElse(page, "Who is here");
+  await sayFrom(page, "Who is here", "Nine Coins is now hurt: her right wrist.");
   await expect(chips(page, "Nine Coins")).toHaveText(["Hurt"]);
 
   await castRow(page, "Sam Calloway").hover();
@@ -76,6 +79,7 @@ test("an injury in the story shows on the person, and your own character is only
 
 test("a sealed condition leaves no trace on the screen or in anything it can ask for", async ({ page, request }) => {
   const { worldId, storyId } = await openStory(page, request);
+  await openElse(page, "Who is here");
   const seen: string[] = [];
   page.on("response", (res) => {
     if (res.url().includes("/api/")) void res.text().then((t) => seen.push(t)).catch(() => {});
@@ -90,10 +94,14 @@ test("a sealed condition leaves no trace on the screen or in anything it can ask
   // No chip, no count, no lock.
   await expect(chips(page, "Nine Coins")).toHaveCount(0);
 
-  await say(page, "I ask how her day was.");
+  await sayFrom(page, "Who is here", "I ask how her day was.");
   await page.reload();
-  await expect(page.getByRole("button", { name: "Another version" })).toBeVisible();
+  await expect(who(page)).toBeVisible();
   await expect(chips(page, "Nine Coins")).toHaveCount(0);
+  await expect(page.locator("body")).not.toContainText("ZEBRA-FINCH");
+  // Nor in the story itself.
+  await backToStory(page);
+  await finished(page);
   await expect(page.locator("body")).not.toContainText("ZEBRA-FINCH");
 
   // Everything the server answered while this happened, and everything else it can be asked.

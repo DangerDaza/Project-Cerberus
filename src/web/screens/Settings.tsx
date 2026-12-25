@@ -14,7 +14,7 @@ import type {
 import { HEAD_LABEL, type HeadName } from "../../shared/rules.ts";
 import type { PretendJob } from "../../shared/world.ts";
 import { api, messageOf } from "../api.ts";
-import { Crumb, TopBar, useApp } from "../App.tsx";
+import { useApp } from "../App.tsx";
 import { ConnectionForm, FailureView, kindLabel, PRESETS, type ConnectionPreset } from "../forms.tsx";
 import { dollars, seconds } from "../lib.ts";
 import { Button, Field, Modal, Notice, Spinner } from "../ui.tsx";
@@ -52,9 +52,6 @@ export function Settings() {
 
   return (
     <>
-      <TopBar>
-        <Crumb>Settings</Crumb>
-      </TopBar>
       <main className="page">
         <div className="page-head">
           <div>
@@ -67,14 +64,10 @@ export function Settings() {
         <section className="section">
           <div className="section-head">
             <h3>AI connections</h3>
-            {!away && (
-              <Button icon="plus" onClick={() => setAdding("choose")}>
-                Add a connection
-              </Button>
-            )}
+            {!away && <Button onClick={() => setAdding("choose")}>Add a connection</Button>}
           </div>
           {away && (
-            <p className="muted" style={{ marginBottom: "0.75rem" }}>
+            <p className="muted">
               Connections hold keys, and keys never leave the PC. They can only be added, changed or tried out there. From here you can still choose which connection does each job.
             </p>
           )}
@@ -82,7 +75,7 @@ export function Settings() {
             <div className="empty">
               <p>No AI is connected yet. Cerberus needs one to write the story.</p>
               {!away && (
-                <Button look="primary" icon="plus" onClick={() => setAdding("choose")}>
+                <Button look="primary" onClick={() => setAdding("choose")}>
                   Connect an AI
                 </Button>
               )}
@@ -115,7 +108,7 @@ export function Settings() {
 
         <section className="section">
           <h3>The two heads</h3>
-          <p className="muted" style={{ marginBottom: "0.9rem" }}>
+          <p className="muted">
             Evil and Chaos change what happens in a story. Neither writes any of it, and neither makes anything up: each is handed things that are already true and says how one of them could arrive
             now. They think in the background after the notes are taken, so they need the note-taker switched on. How often they act is set beside the story, under The heads.
           </p>
@@ -127,7 +120,7 @@ export function Settings() {
 
         <section className="section">
           <h3>The pretend player</h3>
-          <p className="muted" style={{ marginBottom: "0.9rem" }}>
+          <p className="muted">
             The app can play a second story in a world by itself, to test that what happens in one story reaches another the way it should. The pretend player writes that story's player lines. It
             is told a person, a goal and some habits, and nothing about what is being tested. You start one from a world's page.
           </p>
@@ -139,7 +132,7 @@ export function Settings() {
           {away ? (
             <div className="card">
               <p>You are playing from another device than the PC Cerberus runs on. The story and its keys stay on that PC.</p>
-              <p style={{ marginTop: "0.7rem" }}>
+              <p>
                 <Button
                   onClick={() => {
                     api
@@ -163,21 +156,21 @@ export function Settings() {
             <p>
               <b>{dollars(app.totalCostUsd)}</b> <span className="muted">estimated, across every story.</span>
             </p>
-            <p className="fine" style={{ marginTop: "0.4rem" }}>
+            <p className="fine">
               Worked out from Anthropic's public prices for each reply's tokens. A subscription or a proxy is billed
               differently, and replies from AIs whose prices Cerberus doesn't know are not counted.
             </p>
           </div>
         </section>
 
-        <p className="fine" style={{ marginTop: "2.5rem" }}>
+        <p className="fine">
           Cerberus {app.version}. Working title.
         </p>
       </main>
 
       {adding === "choose" && (
         <Modal title="Connect an AI" onClose={() => setAdding(null)}>
-          <div className="choice-grid" style={{ marginTop: 0 }}>
+          <div className="choice-grid">
             {PRESETS.map((c) => (
               <button key={c.id} type="button" className="choice" onClick={() => setAdding(c.preset)}>
                 <strong>{c.title}</strong>
@@ -293,8 +286,8 @@ function ConnectionCard({
           </div>
           <div className="conn-detail">
             {where}
-            {c.defaultModel && ` · ${c.defaultModel}`}
-            {c.hasKey && (away ? " · has a key" : ` · key ${c.keyHint}`)}
+            {c.defaultModel && `, ${c.defaultModel}`}
+            {c.hasKey && (away ? ", has a key" : `, key ${c.keyHint}`)}
           </div>
         </div>
         {!away && (
@@ -302,7 +295,7 @@ function ConnectionCard({
             <Button small onClick={() => void run()} disabled={testing}>
               {testing ? "Testing…" : "Test"}
             </Button>
-            <Button small icon="pencil" onClick={onEdit}>
+            <Button small onClick={onEdit}>
               Change
             </Button>
             <Button small look="danger" onClick={onRemove}>
@@ -312,7 +305,7 @@ function ConnectionCard({
         )}
       </div>
       {(testing || test || error) && (
-        <div className="test-result" style={{ marginTop: "0.8rem" }}>
+        <div className="test-result">
           {testing && (
             <div className="row muted">
               <Spinner label="Testing the connection" /> Asking it for one word…

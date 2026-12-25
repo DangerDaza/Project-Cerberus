@@ -1,4 +1,4 @@
-// The left-hand panel: where and when the scene is, and who is in it.
+// Who is here: where and when the scene is, and who is in it.
 
 import { useState, type FormEvent } from "react";
 import { formatStoryTime } from "../../shared/time.ts";
@@ -6,7 +6,7 @@ import type { CastMember, Person, PlayState, SceneInput } from "../../shared/typ
 import { PersonForm } from "../forms.tsx";
 import { cx } from "../lib.ts";
 import { PeoplePicker, SceneFields } from "../screens/World.tsx";
-import { Button, IconButton, Modal, Portrait } from "../ui.tsx";
+import { Button, Modal } from "../ui.tsx";
 import type { Arc, Condition, Cover } from "../../shared/rules.ts";
 import { ConditionChips, type ConditionActions } from "./Conditions.tsx";
 import { PhaseChip, type PhaseActions } from "./Phases.tsx";
@@ -23,20 +23,7 @@ export interface SceneActions {
   covers: CoverActions;
 }
 
-export function ScenePanel({
-  state,
-  busy,
-  actions,
-  newFace,
-  onNewFaceDone,
-}: {
-  state: PlayState;
-  busy: boolean;
-  actions: SceneActions;
-  /** A name the narrator introduced that the player wants to add to the world. */
-  newFace: string | null;
-  onNewFaceDone: () => void;
-}) {
+export function ScenePanel({ state, busy, actions }: { state: PlayState; busy: boolean; actions: SceneActions }) {
   const [editingScene, setEditingScene] = useState(false);
   const [bringing, setBringing] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -60,7 +47,11 @@ export function ScenePanel({
       <section className="side-section" aria-labelledby="scene-head">
         <div className="side-head">
           <h3 id="scene-head">Scene {scene.seq}</h3>
-          {!editingScene && <IconButton icon="pencil" label="Change the place, time or weather" onClick={() => setEditingScene(true)} />}
+          {!editingScene && (
+            <Button small aria-label="Change the place, time or weather" title="Change the place, time or weather" onClick={() => setEditingScene(true)}>
+              Change
+            </Button>
+          )}
         </div>
         {editingScene ? (
           <SceneEditor
@@ -121,14 +112,15 @@ export function ScenePanel({
               if (!person) return null;
               return (
                 <li key={c.personId} className="cast-item cast-away">
-                  <Portrait name={person.name} size={30} />
                   <div className="cast-main">
                     <div className="cast-name">
                       <span>{person.name}</span>
                     </div>
                     <span className="cast-state">Left the scene</span>
                   </div>
-                  <IconButton icon="again" label={`Bring ${person.name} back`} disabled={busy} onClick={() => void bringIn(person)} />
+                  <Button small aria-label={`Bring back ${person.name}`} disabled={busy} onClick={() => void bringIn(person)}>
+                    Bring back
+                  </Button>
                 </li>
               );
             })}
@@ -136,14 +128,13 @@ export function ScenePanel({
         )}
 
         <div className="side-actions">
-          <Button small icon="plus" aria-expanded={bringing} onClick={() => setBringing(!bringing)} disabled={busy}>
+          <Button aria-expanded={bringing} onClick={() => setBringing(!bringing)} disabled={busy}>
             Bring someone in
           </Button>
           {bringing && (
             <div className="menu">
               {absent.map((p) => (
                 <button key={p.id} type="button" className="menu-item" onClick={() => void bringIn(p)}>
-                  <Portrait name={p.name} size={26} />
                   <span>
                     {p.name}
                     {p.summary && <small>{p.summary}</small>}
@@ -158,7 +149,6 @@ export function ScenePanel({
                   setAdding(true);
                 }}
               >
-                <Portrait name="+" size={26} />
                 <span>
                   Someone new
                   <small>Add a person to this world</small>
@@ -166,23 +156,18 @@ export function ScenePanel({
               </button>
             </div>
           )}
-          <Button small icon="door" onClick={() => setEnding(true)} disabled={busy}>
+          <Button onClick={() => setEnding(true)} disabled={busy}>
             End the scene
           </Button>
         </div>
       </section>
 
-      {(adding || newFace !== null) && (
+      {adding && (
         <PersonForm
           worldId={state.world.id}
-          preset={newFace !== null ? { name: newFace } : undefined}
-          onClose={() => {
-            setAdding(false);
-            onNewFaceDone();
-          }}
+          onClose={() => setAdding(false)}
           onSaved={(person) => {
             setAdding(false);
-            onNewFaceDone();
             // They were added from the play screen, so they are wanted in the scene now.
             void actions.setCast({ personId: person.id, present: true, state: "" }).then((ok) => {
               if (!ok) void actions.reload();
@@ -233,7 +218,6 @@ function CastRow({
 
   return (
     <li className="cast-item">
-      <Portrait name={person.name} size={34} />
       <div className="cast-main">
         <div className="cast-name">
           <span>{person.name}</span>
@@ -275,7 +259,11 @@ function CastRow({
           <ConditionChips person={person} isPlayer={isPlayer} conditions={conditions} busy={busy} actions={conditionActions} />
         </div>
       </div>
-      {!isPlayer && <IconButton icon="door" label={`${person.name} leaves the scene`} disabled={busy} onClick={onLeave} />}
+      {!isPlayer && (
+        <Button small aria-label={`${person.name} leaves the scene`} disabled={busy} onClick={onLeave}>
+          Leaves
+        </Button>
+      )}
     </li>
   );
 }
@@ -305,12 +293,10 @@ function SceneEditor({
       <SceneFields places={places} value={scene} onChange={setScene} />
       <p className="fine">Use this as time passes inside a scene. The narrator is told where things stand now.</p>
       <div className="row">
-        <Button look="primary" small type="submit" disabled={saving}>
+        <Button look="primary" type="submit" disabled={saving}>
           Save
         </Button>
-        <Button small onClick={onCancel}>
-          Cancel
-        </Button>
+        <Button onClick={onCancel}>Cancel</Button>
       </div>
     </form>
   );
@@ -353,7 +339,7 @@ function EndScene({
       footer={
         <>
           <Button onClick={onClose}>Cancel</Button>
-          <Button look="primary" icon="door" type="submit" form="end-scene-form" disabled={busy}>
+          <Button look="primary" type="submit" form="end-scene-form" disabled={busy}>
             Begin scene {state.scene.seq + 1}
           </Button>
         </>

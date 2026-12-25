@@ -10,7 +10,7 @@ import { MAX_QUEST_TEXT, QUEST_FAILED_LABEL, QUEST_KIND_LABEL, QUEST_KINDS, type
 import type { QuestsView } from "../../shared/types.ts";
 import { formatStoryTime } from "../../shared/time.ts";
 import { api, messageOf } from "../api.ts";
-import { Crumb, href, PageError, TopBar } from "../App.tsx";
+import { PageError } from "../App.tsx";
 import { Button, Field, Loading, Modal, Notice } from "../ui.tsx";
 
 const SECTION: Record<QuestKind, { title: string; none: string }> = {
@@ -33,7 +33,16 @@ export function askWords(kind: QuestKind, how: QuestEnd): { question: string; ye
   return { question: `The story shows this ${fell}. Close it as ${fell}?`, yes: `Mark ${fell}` };
 }
 
-export function Quests({ worldId, storyId }: { worldId: string; storyId: number }) {
+export function Quests({
+  worldId,
+  storyId,
+  onChanged,
+}: {
+  worldId: string;
+  storyId: number;
+  /** Told after anything here changed, so that a page around this one can keep up. */
+  onChanged?: () => void;
+}) {
   const [view, setView] = useState<QuestsView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -56,18 +65,14 @@ export function Quests({ worldId, storyId }: { worldId: string; storyId: number 
 
   if (error) {
     return (
-      <>
-        <TopBar />
-        <PageError message={error} onRetry={() => void load()} />
-      </>
+      <PageError message={error} onRetry={() => void load()} />
     );
   }
   if (!view) {
     return (
-      <>
-        <TopBar />
+      <main className="page">
         <Loading what="the quests" />
-      </>
+      </main>
     );
   }
 
@@ -79,6 +84,7 @@ export function Quests({ worldId, storyId }: { worldId: string; storyId: number 
       const result = await change();
       // An answer comes back as the story's state, so the list is fetched again.
       setView(result && typeof result === "object" && "quests" in result && Array.isArray(result.quests) ? (result as QuestsView) : await api.quests(worldId, storyId));
+      onChanged?.();
     } catch (err) {
       setProblem(messageOf(err));
     } finally {
@@ -92,27 +98,17 @@ export function Quests({ worldId, storyId }: { worldId: string; storyId: number 
 
   return (
     <>
-      <TopBar>
-        <Crumb to={href.world(view.world.id)}>{view.world.name}</Crumb>
-        <Crumb to={href.story(view.world.id, view.story.id)}>{view.story.title}</Crumb>
-        <Crumb>Quests</Crumb>
-      </TopBar>
       <main className="page">
         <div className="page-head">
           <div>
-            <h1>Quests</h1>
+            <h1>Owed and promised</h1>
             <p>
               What is owed, promised and aimed for in this story, by {player} and by everyone else. Each one is a note in the story's memory. When the story shows one finished you are asked, with the
               line that shows it, and nothing is closed until you say yes.
             </p>
           </div>
           <div className="row">
-            <Button icon="plus" onClick={() => setEditing("new")}>
-              Add one by hand
-            </Button>
-            <a className="btn btn-default" href={href.story(view.world.id, view.story.id)}>
-              Back to the story
-            </a>
+            <Button onClick={() => setEditing("new")}>Add one by hand</Button>
           </div>
         </div>
         {problem && <Notice onDismiss={() => setProblem(null)}>{problem}</Notice>}
@@ -137,10 +133,10 @@ export function Quests({ worldId, storyId }: { worldId: string; storyId: number 
                         <p className="fact-text">{q.text}</p>
                         <QuestTrail quest={q} nameOf={(id) => view.people.find((p) => p.id === id)?.name ?? "someone"} />
                         <div className="fact-actions">
-                          <Button small icon="check" onClick={() => setClosing(q)} disabled={busy}>
+                          <Button small onClick={() => setClosing(q)} disabled={busy}>
                             Close it
                           </Button>
-                          <Button small icon="pencil" onClick={() => setEditing(q)} disabled={busy}>
+                          <Button small onClick={() => setEditing(q)} disabled={busy}>
                             Change
                           </Button>
                         </div>
@@ -174,7 +170,7 @@ export function Quests({ worldId, storyId }: { worldId: string; storyId: number 
                     {q.closed?.at ? `, ${formatStoryTime(q.closed.at) || q.closed.at}` : ""}
                   </div>
                   <div className="fact-actions">
-                    <Button small icon="again" onClick={() => void run(() => api.reopenQuest(worldId, storyId, q.id))} disabled={busy}>
+                    <Button small onClick={() => void run(() => api.reopenQuest(worldId, storyId, q.id))} disabled={busy}>
                       Open it again
                     </Button>
                   </div>
@@ -287,7 +283,7 @@ function QuestForm({ existing, onSave, onDrop, onClose }: { existing?: Quest; on
       footer={
         <>
           {existing && (
-            <Button icon="bin" onClick={onDrop}>
+            <Button onClick={onDrop}>
               Take it off the list
             </Button>
           )}

@@ -1,13 +1,15 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { MaterialView } from "../../src/shared/rules.ts";
 import type { PlayState, WorldDetail } from "../../src/shared/types.ts";
-import { ensureConnected, finished, json, say } from "./helpers.ts";
+import { backToStory, ensureConnected, finished, json, openElse, replies, say, sayFrom } from "./helpers.ts";
 
 // The two heads. The test server starts with them asleep and with dice that
 // always come up lowest, so a roll always strikes, the first piece is always
 // drawn and the first idea is always picked. The stand-in note-taker scores
 // every reply 2, the stand-in head says its piece "comes to a head now", and
 // the stand-in narrator brings in what it is told word for word.
+// What the heads are doing is on the page "The two heads". In the story itself
+// the only sign of them is colour: red where Evil acted, blue where Chaos did.
 
 const DEBT = "Walter owes the Ferrymen forty crowns and the note falls due this week.";
 const IDEA = `(Stand-in head) About Walter Brask: ${DEBT.slice(0, -1)}. It comes to a head now.`;
@@ -46,8 +48,9 @@ test.afterEach(async ({ request }) => {
   await tune(request, { on: false, evilAt: 24, chaosChance: 8, chaosCooldown: 2, rest: 5 });
 });
 
-test("the heads sleep until they are woken from the panel", async ({ page, request }) => {
+test("the heads sleep until they are woken from their page", async ({ page, request }) => {
   await open(page, request);
+  await openElse(page, "The two heads");
   await expect(panel(page)).toContainText("Both are asleep. The narrator works alone");
   // The switch moves once the server has taken the change.
   await panel(page).getByRole("checkbox").click();
@@ -61,13 +64,12 @@ test("the heads sleep until they are woken from the panel", async ({ page, reque
   await expect(panel(page)).toContainText("What they are doing is hidden");
   await expect(row(page, "evil")).toHaveCount(0);
   await page.reload();
-  await finished(page);
   await expect(panel(page)).toContainText("What they are doing is hidden");
   await panel(page).getByRole("button", { name: "Show what the heads are doing" }).click();
   await expect(row(page, "evil")).toBeVisible();
 });
 
-test("Evil is handed a Knife, the panel shows its working, and the narrator is told one thing", async ({ page, request }) => {
+test("Evil is handed a Knife, its page shows its working, the narrator is told one thing, and the story shows it in red", async ({ page, request }) => {
   await tune(request, { on: true, evilAt: 6, chaosChance: 0, rest: 2 });
   let worldId = "";
   const { base } = await open(page, request, async (world) => {
@@ -75,11 +77,14 @@ test("Evil is handed a Knife, the panel shows its working, and the narrator is t
     const walter = world.people.find((p) => p.name === "Walter Brask")!.id;
     await json<MaterialView>(await request.post(`/api/worlds/${world.id}/knives`, { data: { personId: walter, text: DEBT } }));
   });
+  // Nothing in the story is coloured before a head has acted.
+  await expect(page.locator("[data-head]")).toHaveCount(0);
+  await openElse(page, "The two heads");
   await expect(row(page, "evil")).toContainText("3 of 6 points");
   await expect(row(page, "evil")).toContainText("Saving up. The last reply added 3.");
   await expect(row(page, "chaos")).toContainText("0 in 100 after each reply");
 
-  await say(page, "I sit down.");
+  await sayFrom(page, "The two heads", "I sit down.");
   await expect(events(page)).toHaveCount(1);
   const event = events(page).first();
   await expect(event).toContainText("Evil looked after reply 2");
@@ -92,9 +97,14 @@ test("Evil is handed a Knife, the panel shows its working, and the narrator is t
   await expect(event.locator(".head-note")).toContainText(`This happens in this reply: ${IDEA}`);
   await expect(row(page, "evil")).toContainText("What was chosen has not been shown yet.");
 
-  // The next reply brings it in, and its reader finds it there.
+  // The next reply brings it in, and its reader finds it there. Those words, and no others, are in Evil's colour.
+  await backToStory(page);
   await say(page, "I wait.");
-  await expect(page.locator('article[aria-label="Narrator"]').last()).toContainText(IDEA);
+  await expect(replies(page).last()).toContainText(IDEA);
+  await expect(replies(page).last().locator(".by-evil")).toContainText(DEBT);
+  await expect(page.locator(".by-chaos")).toHaveCount(0);
+  await expect(replies(page).first().locator("[data-head]")).toHaveCount(0);
+  await openElse(page, "The two heads");
   await expect(event).toContainText("Shown in the story");
   await expect(event).toContainText("The story showed it:");
   await expect(row(page, "evil")).toContainText("Leaving the story alone for 1 more reply.");
@@ -120,7 +130,7 @@ test("Evil is handed a Knife, the panel shows its working, and the narrator is t
 
   // The world's page lists the Knife, and a chance card can be written there.
   await page.goto(`/#/world/${worldId}`);
-  await page.getByRole("tab", { name: "Knives and chance" }).click();
+  await page.getByRole("link", { name: "Knives and chance" }).click();
   await expect(page.locator('[data-material="knives"]')).toContainText(DEBT);
   await expect(page.locator('[data-material="knives"]')).toContainText("On Walter Brask");
   await page.getByRole("button", { name: "Add a card" }).click();
@@ -138,19 +148,51 @@ test("Evil is handed a Knife, the panel shows its working, and the narrator is t
   await expect(page.locator('[data-material="knives"] [data-knife]')).toHaveCount(2);
 });
 
-test("Chaos rolls after a reply, and the sliders change what it needs", async ({ page, request }) => {
+test("a head's colour is full while its reply is the newest, and drained once the story has moved on", async ({ page, request }) => {
+  await tune(request, { on: true, evilAt: 6, chaosChance: 0, rest: 2 });
+  await open(page, request, async (world) => {
+    const walter = world.people.find((p) => p.name === "Walter Brask")!.id;
+    await json<MaterialView>(await request.post(`/api/worlds/${world.id}/knives`, { data: { personId: walter, text: DEBT } }));
+  });
+  await say(page, "I sit down.");
+  await say(page, "I wait.");
+  // The third reply is the one Evil reached into.
+  const mark = replies(page).nth(2).locator(".by-evil");
+  await expect(mark).toContainText(DEBT);
+  await expect(mark).toHaveCSS("color", "rgb(255, 74, 54)");
+  // The words around it stay grey: colour marks what the head did, not the whole reply.
+  await expect(replies(page).nth(2)).not.toHaveCSS("color", "rgb(255, 74, 54)");
+
+  await say(page, "I get up.");
+  await expect(replies(page)).toHaveCount(4);
+  await expect(mark).toContainText(DEBT);
+  await expect(mark).not.toHaveCSS("color", "rgb(255, 74, 54)");
+
+  // It is part of the story's record, so it is still there when the page is opened again.
+  await page.reload();
+  await finished(page);
+  await expect(replies(page).nth(2).locator(".by-evil")).toContainText(DEBT);
+  await expect(page.locator("[data-head]")).toHaveCount(1);
+});
+
+test("Chaos rolls after a reply, the story shows it in blue, and the sliders change what it needs", async ({ page, request }) => {
   await tune(request, { on: true, evilAt: 60, chaosChance: 8, rest: 2 });
   await open(page, request, async (world) => {
     await json<MaterialView>(await request.post(`/api/worlds/${world.id}/cards`, { data: { luck: "good", text: "A travelling fair sets up on the common." } }));
   });
   // The test dice come up 1, so it struck after the opening, and the luck fell well.
+  await openElse(page, "The two heads");
   const event = events(page).first();
   await expect(event).toContainText("Chaos looked after reply 1");
   await expect(event).toContainText("The luck fell well this time.");
   await expect(event.locator(".head-pieces li")).toHaveText(["Chance card: A travelling fair sets up on the common."]);
   await expect(row(page, "chaos")).toContainText("What was chosen has not been shown yet.");
+  await backToStory(page);
   await say(page, "I look out of the window.");
-  await expect(page.locator('article[aria-label="Narrator"]').last()).toContainText("A travelling fair sets up on the common. It comes to a head now.");
+  await expect(replies(page).last()).toContainText("A travelling fair sets up on the common. It comes to a head now.");
+  await expect(replies(page).last().locator(".by-chaos")).toContainText("A travelling fair sets up on the common.");
+  await expect(page.locator(".by-evil")).toHaveCount(0);
+  await openElse(page, "The two heads");
   await expect(row(page, "chaos")).toContainText("Sitting out 2 more scenes, this one included.");
 
   // Too much: both stay quiet for twice as long.

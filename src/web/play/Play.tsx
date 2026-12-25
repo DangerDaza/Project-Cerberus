@@ -1,15 +1,22 @@
-// The play screen: the scene on the left, the story in the middle, the facts
-// about each reply on the right.
+// The play screen. The story is one column of words and the line you write
+// on, and nothing else. Everything else a story has (who is here, what was
+// remembered, what is owed, the two heads, settings) is one key away, on
+// pages of its own, and the story keeps running behind them.
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api.ts";
-import { Brand, go, href, PageError, useApp } from "../App.tsx";
-import { cx } from "../lib.ts";
+import { Frame, go, href, PageError, useApp, type IndexWord, type StorySection } from "../App.tsx";
+import { PersonForm } from "../forms.tsx";
 import { QUEST_KIND_LABEL, type QuestsNow } from "../../shared/rules.ts";
-import { askWords } from "../screens/Quests.tsx";
-import { Button, Icon, IconButton, Loading, Notice } from "../ui.tsx";
+import { Changes } from "../screens/Changes.tsx";
+import { Heard } from "../screens/Heard.tsx";
+import { Memory } from "../screens/Memory.tsx";
+import { askWords, Quests } from "../screens/Quests.tsx";
+import { Settings } from "../screens/Settings.tsx";
+import { Button, Loading, Notice } from "../ui.tsx";
 import { Composer, type Draft } from "./Composer.tsx";
-import { ReplyPanel } from "./ReplyPanel.tsx";
+import { HeadsPanel } from "./HeadsPanel.tsx";
+import { NotesSection, ReplyFacts } from "./ReplyPanel.tsx";
 import { ScenePanel, type SceneActions } from "./ScenePanel.tsx";
 import { Transcript, type TranscriptActions } from "./Transcript.tsx";
 import { usePlay } from "./usePlay.ts";
@@ -42,17 +49,34 @@ function useDraft(worldId: string, storyId: number): [Draft, (next: Draft) => vo
   return [draft, set];
 }
 
-export function Play({ worldId, storyId }: { worldId: string; storyId: number }) {
+const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+
+export function Play({
+  worldId,
+  storyId,
+  section,
+  atIndex,
+}: {
+  worldId: string;
+  storyId: number;
+  /** Which of the story's other pages is showing. Null is the story itself. */
+  section: StorySection | null;
+  /** On a narrow screen: the list of those pages alone. */
+  atIndex: boolean;
+}) {
   const { refreshApp } = useApp();
   const play = usePlay(worldId, storyId);
   const { state, live, busy, act } = play;
   const [draft, setDraft] = useDraft(worldId, storyId);
+  /** The reply whose facts "The last reply" shows. Null is the newest. */
   const [selectedId, setSelectedId] = useState<number | null>(null);
-  const [drawer, setDrawer] = useState<"left" | "right" | null>(null);
+  const [editing, setEditing] = useState<number | null>(null);
   const [newFace, setNewFace] = useState<string | null>(null);
+  const atStory = section === null;
 
   // Stay at the newest words unless the player has scrolled up to read.
   const scroller = useRef<HTMLDivElement>(null);
+  const line = useRef<HTMLTextAreaElement>(null);
   const stick = useRef(true);
   const [away, setAway] = useState(false);
   const toBottom = useCallback((smooth: boolean): void => {
@@ -61,9 +85,9 @@ export function Play({ worldId, storyId }: { worldId: string; storyId: number })
   }, []);
   useLayoutEffect(() => {
     if (stick.current) toBottom(false);
-  }, [state, live?.text, toBottom]);
+  }, [state, live?.text, atStory, draft.text, toBottom]);
 
-  // The running total in the side panel changes when a reply finishes.
+  // The running total changes when a reply finishes.
   const wasBusy = useRef(false);
   useEffect(() => {
     if (wasBusy.current && !busy) void refreshApp();
@@ -71,11 +95,48 @@ export function Play({ worldId, storyId }: { worldId: string; storyId: number })
   }, [busy, refreshApp]);
 
   useEffect(() => {
-    if (state) document.title = `${state.story.title} · Cerberus`;
+    if (state) document.title = `${state.story.title}, Cerberus`;
     return () => {
       document.title = "Cerberus";
     };
   }, [state]);
+
+  // The other pages change things the story shows: who is here, what is owed.
+  // So the story is fetched afresh whenever the page changes, and it comes back at its newest words.
+  const { reload } = play;
+  const lastSection = useRef<StorySection>("who");
+  const firstPage = useRef(true);
+  useEffect(() => {
+    if (section !== null && !atIndex) lastSection.current = section;
+    if (section === null) {
+      stick.current = true;
+      setAway(false);
+      // A finger that taps the line brings the keyboard up. Until then it stays down.
+      if (window.matchMedia("(pointer: fine)").matches) line.current?.focus({ preventScroll: true });
+    }
+    if (firstPage.current) firstPage.current = false;
+    else void reload();
+  }, [section, atIndex, reload]);
+
+  // Tab, from the line or from nowhere, is everything else. Any letter typed at nothing goes to the line.
+  const ready = state !== null;
+  useEffect(() => {
+    if (!atStory || !ready) return;
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (document.querySelector("dialog[open]")) return;
+      const at = e.target instanceof HTMLElement ? e.target : null;
+      const nowhere = !at || at === document.body || at === scroller.current;
+      if (e.key === "Tab" && !e.shiftKey && (nowhere || at === line.current)) {
+        e.preventDefault();
+        go(href.story(worldId, storyId, lastSection.current));
+      } else if (nowhere && e.key.length === 1) {
+        line.current?.focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [atStory, ready, worldId, storyId]);
 
   const draftRef = useRef(draft);
   draftRef.current = draft;
@@ -103,7 +164,7 @@ export function Play({ worldId, storyId }: { worldId: string; storyId: number })
       },
       undo: () => {
         void play.undo().then((restored) => {
-          // Hand back what was written, unless something newer is already in the box.
+          // Hand back what was written, unless something newer is already on the line.
           if (restored && (restored.text || restored.note) && !draftRef.current.text) {
             setDraft({ text: restored.text, note: restored.note || draftRef.current.note });
           }
@@ -113,7 +174,7 @@ export function Play({ worldId, storyId }: { worldId: string; storyId: number })
       chooseVersion: (messageId, index) => void act(() => api.chooseVersion(worldId, storyId, messageId, index)),
       select: (messageId) => {
         setSelectedId(messageId);
-        setDrawer("right");
+        go(href.story(worldId, storyId, "reply"));
       },
       addNewFace: (name) => setNewFace(name),
     }),
@@ -150,180 +211,219 @@ export function Play({ worldId, storyId }: { worldId: string; storyId: number })
     [act, play.reload, worldId, storyId],
   );
 
-  if (play.loadError) {
-    return (
-      <>
-        <header className="topbar">
-          <Brand />
-        </header>
-        <PageError message={play.loadError} onRetry={() => void play.reload()} />
-      </>
-    );
-  }
+  if (play.loadError) return <PageError message={play.loadError} onRetry={() => void play.reload()} />;
   if (!state) {
     return (
-      <>
-        <header className="topbar">
-          <Brand />
-        </header>
+      <main className="page page-alone">
         <Loading what="the story" />
-      </>
+      </main>
     );
   }
 
   const playerName = state.people.find((p) => p.id === state.story.playerId)?.name ?? "your character";
+  const lastNarrator = state.messages.find((m) => m.id === state.lastNarratorId) ?? null;
+  const canAct = !busy && editing === null;
+  const toasts = play.notice && (
+    <div className="toasts">
+      <Notice onDismiss={play.clearNotice}>{play.notice}</Notice>
+    </div>
+  );
+  const newFaceForm = newFace !== null && (
+    <PersonForm
+      worldId={worldId}
+      preset={{ name: newFace }}
+      onClose={() => setNewFace(null)}
+      onSaved={(person) => {
+        setNewFace(null);
+        // They were added from the story, so they are wanted in the scene now.
+        void sceneActions.setCast({ personId: person.id, present: true, state: "" }).then((ok) => {
+          if (!ok) void play.reload();
+        });
+      }}
+    />
+  );
+
+  // ---- the story ----------------------------------------------------------------
+
+  if (section === null) {
+    return (
+      <div
+        className="story"
+        ref={scroller}
+        data-reading={away ? "" : undefined}
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+          stick.current = atBottom;
+          setAway(!atBottom);
+        }}
+      >
+        <a className="story-else" href={href.storyElse(worldId, storyId)}>
+          Everything else
+        </a>
+        <main className="story-col">
+          {!play.connected && (
+            <div className="banner" role="status">
+              Lost touch with Cerberus. Trying again…
+            </div>
+          )}
+          <Transcript state={state} live={live} busy={busy} editing={editing} setEditing={setEditing} actions={transcriptActions} />
+          {state.quests.asking.length > 0 && (
+            <QuestAsk asking={state.quests.asking} onAnswer={(offerId, yes) => act(() => api.answerQuest(worldId, storyId, offerId, yes))} />
+          )}
+          {state.changes > 0 && (
+            <p className="waiting-line">
+              <a href={href.changes(worldId, storyId)} data-changes-link>
+                {state.changes === 1 ? "One big change in the world is waiting for your answer." : `${state.changes} big changes in the world are waiting for your answer.`}
+              </a>
+            </p>
+          )}
+          <Composer
+            ref={line}
+            draft={draft}
+            onDraft={setDraft}
+            busy={busy}
+            onSend={send}
+            onStop={play.stop}
+            onRoll={(label, sides, bonus) => {
+              stick.current = true;
+              return act(() => api.dice(worldId, storyId, label, sides, bonus));
+            }}
+            playerName={playerName}
+          >
+            {canAct && lastNarrator && lastNarrator.variant?.status !== "failed" && (
+              <>
+                {state.canRewrite && (
+                  <Button look="quiet" small onClick={transcriptActions.regenerate}>
+                    Another version
+                  </Button>
+                )}
+                <Button look="quiet" small onClick={() => setEditing(lastNarrator.id)}>
+                  Edit
+                </Button>
+                <Button look="quiet" small onClick={transcriptActions.continueStory}>
+                  Continue
+                </Button>
+              </>
+            )}
+            {canAct && state.canUndo && state.messages.length > 0 && (
+              <Button look="quiet" small onClick={transcriptActions.undo}>
+                Undo
+              </Button>
+            )}
+          </Composer>
+        </main>
+        {away && busy && (
+          <Button
+            small
+            className="jump"
+            onClick={() => {
+              stick.current = true;
+              toBottom(true);
+            }}
+          >
+            Jump to the newest words
+          </Button>
+        )}
+        <a className="hint" href={href.story(worldId, storyId, lastSection.current)}>
+          <span className="key">Tab</span>
+          <span>everything else</span>
+        </a>
+        {toasts}
+        {newFaceForm}
+      </div>
+    );
+  }
+
+  // ---- everything else ------------------------------------------------------------
+
+  const at = (s: StorySection): string => href.story(worldId, storyId, s);
+  const { quests } = state;
+  const questNote =
+    quests.open === 0 && quests.asking.length === 0
+      ? undefined
+      : `${quests.open} open${quests.asking.length > 0 ? ", one is waiting for your answer" : ""}`;
+  const changeNote = state.changes > 0 ? `${plural(state.changes, "big change is", "big changes are")} waiting for your answer` : undefined;
+  const word = (s: StorySection, text: string, note?: string): IndexWord => ({ to: at(s), word: text, current: section === s, note });
+  const words: IndexWord[][] = [
+    [
+      word("who", "Who is here"),
+      word("reply", "The last reply"),
+      word("memory", "Memory"),
+      word("quests", "Owed and promised", questNote),
+      word("heard", "What you have heard"),
+      word("heads", "The two heads"),
+      word("changes", "The world", changeNote),
+      word("settings", "Settings"),
+    ],
+    [{ to: href.world(worldId), word: "Leave the story" }],
+  ];
   const shown = state.messages.find((m) => m.id === (selectedId ?? state.lastNarratorId)) ?? null;
   const shownIsLatest = shown?.id === state.lastNarratorId;
 
   return (
-    <div className="play">
-      <header className="topbar">
-        <IconButton
-          icon="pin"
-          label="Scene and cast"
-          className="drawer-toggle drawer-toggle-left"
-          aria-expanded={drawer === "left"}
-          onClick={() => setDrawer(drawer === "left" ? null : "left")}
-        />
-        <Brand />
-        <nav className="crumbs grow" aria-label="Where you are">
-          <span className="crumb-sep" aria-hidden="true">
-            /
-          </span>
-          <a href={href.world(state.world.id)}>{state.world.name}</a>
-          <span className="crumb-sep" aria-hidden="true">
-            /
-          </span>
-          <strong>{state.story.title}</strong>
-        </nav>
-        <a
-          className={cx("icon-btn", "quest-link", state.quests.asking.length > 0 && "quest-link-asking")}
-          href={href.quests(state.world.id, state.story.id)}
-          aria-label={`Quests: ${state.quests.open} open${state.quests.asking.length > 0 ? ", one is waiting for your answer" : ""}`}
-          title="Quests: what is owed, promised and aimed for"
-        >
-          <Icon name="flag" />
-          {state.quests.open > 0 && <span className="quest-count">{state.quests.open}</span>}
-        </a>
-        <a
-          className={cx("icon-btn", "quest-link", state.changes > 0 && "quest-link-asking")}
-          href={href.changes(state.world.id, state.story.id)}
-          aria-label={state.changes > 0 ? `What has changed: ${state.changes} big ${state.changes === 1 ? "change is" : "changes are"} waiting for your answer` : "What has changed in the world"}
-          title="What has changed in the world"
-          data-changes-link
-        >
-          <Icon name="moon" />
-          {state.changes > 0 && <span className="quest-count">{state.changes}</span>}
-        </a>
-        <a className="icon-btn" href={href.heard(state.world.id, state.story.id)} aria-label="What you have heard" title="What you have heard">
-          <Icon name="quote" />
-        </a>
-        <IconButton
-          icon="info"
-          label="Facts about the reply"
-          className="drawer-toggle drawer-toggle-right"
-          aria-expanded={drawer === "right"}
-          onClick={() => setDrawer(drawer === "right" ? null : "right")}
-        />
-        <IconButton icon="settings" label="Settings" onClick={() => go(href.settings())} />
-      </header>
-
-      <div className="play-body">
-        <aside className={cx("side", "side-left", drawer === "left" && "open")} aria-label="Scene and cast">
-          <ScenePanel state={state} busy={busy} actions={sceneActions} newFace={newFace} onNewFaceDone={() => setNewFace(null)} />
-        </aside>
-
-        <main className="story-col">
-          <div
-            className="transcript"
-            ref={scroller}
-            onScroll={(e) => {
-              const el = e.currentTarget;
-              const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
-              stick.current = atBottom;
-              setAway(!atBottom);
-            }}
-          >
-            {!play.connected && (
-              <div className="banner" role="status" style={{ marginBottom: "1rem" }}>
-                Lost touch with Cerberus. Trying again…
-              </div>
-            )}
-            <Transcript state={state} live={live} busy={busy} selectedId={selectedId} actions={transcriptActions} />
+    <Frame name="Everything else" words={words} indexAt={href.storyElse(worldId, storyId)} atIndex={atIndex} back={href.story(worldId, storyId)}>
+      {section === "who" && (
+        <main className="page" aria-labelledby="page-title">
+          <div className="page-head">
+            <h1 id="page-title">Who is here</h1>
           </div>
-
-          <div style={{ position: "relative" }}>
-            {state.quests.asking.length > 0 && (
-              <QuestAsk asking={state.quests.asking} onAnswer={(offerId, yes) => act(() => api.answerQuest(worldId, storyId, offerId, yes))} />
-            )}
-            {away && busy && (
-              <Button
-                small
-                className="jump"
-                onClick={() => {
-                  stick.current = true;
-                  toBottom(true);
-                }}
-              >
-                Jump to the newest words
-              </Button>
-            )}
-            <Composer
-              draft={draft}
-              onDraft={setDraft}
-              busy={busy}
-              onSend={send}
-              onStop={play.stop}
-              onRoll={(label, sides, bonus) => {
-                stick.current = true;
-                return act(() => api.dice(worldId, storyId, label, sides, bonus));
-              }}
-              playerName={playerName}
-            />
-          </div>
+          <ScenePanel state={state} busy={busy} actions={sceneActions} />
         </main>
-
-        <aside className={cx("side", "side-right", drawer === "right" && "open")} aria-label="Facts about the reply">
-          <ReplyPanel
-            worldId={worldId}
-            storyId={storyId}
-            message={shown}
-            isLatest={shownIsLatest}
-            writing={busy}
-            notes={state.notes}
-            onRetryNotes={() => void act(() => api.retryNotes(worldId, storyId))}
-            heads={state.heads}
-            act={act}
-          />
-        </aside>
-        <button
-          type="button"
-          className={cx("scrim", drawer !== null && "open")}
-          aria-label="Close the side panel"
-          onClick={() => setDrawer(null)}
-        />
-      </div>
-
-      {play.notice && (
-        <div className="toasts">
-          <Notice onDismiss={play.clearNotice}>{play.notice}</Notice>
-        </div>
       )}
-    </div>
+      {section === "reply" && (
+        <main className="page" aria-labelledby="page-title">
+          <div className="page-head">
+            <h1 id="page-title">{shownIsLatest || !shown ? "The last reply" : "An earlier reply"}</h1>
+            {shown && !shownIsLatest && (
+              <p>
+                You picked a reply further back in the story.{" "}
+                <button type="button" className="btn" onClick={() => setSelectedId(null)}>
+                  Show the last one
+                </button>
+              </p>
+            )}
+          </div>
+          <ReplyFacts worldId={worldId} storyId={storyId} message={shown} isLatest={shownIsLatest} writing={busy} />
+        </main>
+      )}
+      {section === "memory" && (
+        <Memory
+          worldId={worldId}
+          // The note-taker reads a reply after it is written, so the list below is loaded again when its notes land.
+          stamp={`${state.notes.state} ${state.notes.facts.map((f) => f.id).join(",")} ${state.notes.ended.map((f) => f.id).join(",")}`}
+          first={<NotesSection notes={state.notes} writing={busy} onRetry={() => void act(() => api.retryNotes(worldId, storyId))} />}
+        />
+      )}
+      {section === "quests" && <Quests worldId={worldId} storyId={storyId} onChanged={() => void play.reload()} />}
+      {section === "heard" && <Heard worldId={worldId} storyId={storyId} />}
+      {section === "heads" && (
+        <main className="page" aria-labelledby="page-title">
+          <div className="page-head">
+            <h1 id="page-title">The two heads</h1>
+            <p>Evil turns what is written against the people in it. Chaos brings in what nobody planned. Where either one changed the story, those words are in its colour.</p>
+          </div>
+          <HeadsPanel worldId={worldId} storyId={storyId} heads={state.heads} act={act} />
+        </main>
+      )}
+      {section === "changes" && <Changes worldId={worldId} storyId={storyId} onChanged={() => void play.reload()} />}
+      {section === "settings" && <Settings />}
+      {toasts}
+    </Frame>
   );
 }
 
 /**
- * The pop-up above the message box: the story has shown a debt, a promise or a
- * goal finished, and nothing is closed until this is answered. One at a time,
- * the oldest first. It takes its own room, so it never covers the story.
+ * The story has shown a debt, a promise or a goal finished, and nothing is
+ * closed until this is answered. One at a time, the oldest first. It sits in
+ * the column between the story and the line, so it never covers either.
  */
 function QuestAsk({ asking, onAnswer }: { asking: QuestsNow["asking"]; onAnswer: (offerId: number, yes: boolean) => Promise<boolean> }) {
   const [sent, setSent] = useState<number | null>(null);
   const { quest, offer } = asking[0]!;
   const words = askWords(quest.kind, offer.how);
   const waiting = sent === offer.id;
-  /** One answer at a time. If it did not go through, the buttons come back. */
+  /** One answer at a time. If it did not go through, the words come back. */
   const answer = (yes: boolean): void => {
     setSent(offer.id);
     void onAnswer(offer.id, yes).then((ok) => {
@@ -331,24 +431,24 @@ function QuestAsk({ asking, onAnswer }: { asking: QuestsNow["asking"]; onAnswer:
     });
   };
   return (
-    <div className="quest-ask-dock">
-      <section className="quest-ask" aria-label="A quest may be finished" data-ask={offer.id}>
-        <div className="quest-ask-head">
-          <span className="badge badge-accent">{QUEST_KIND_LABEL[quest.kind]}</span>
-          <strong>{words.question}</strong>
-          {asking.length > 1 && <span className="fine">1 of {asking.length}</span>}
-        </div>
-        <p className="quest-ask-text">{quest.text}</p>
-        <blockquote className="fact-quote">{offer.quote}</blockquote>
-        <div className="row">
-          <Button small look="primary" disabled={waiting} onClick={() => answer(true)}>
-            {words.yes}
-          </Button>
-          <Button small disabled={waiting} onClick={() => answer(false)}>
-            Not yet
-          </Button>
-        </div>
-      </section>
-    </div>
+    <section className="quest-ask" aria-label="A quest may be finished" data-ask={offer.id}>
+      <div className="quest-ask-head">
+        <strong>{words.question}</strong>
+        <span className="badge">
+          {QUEST_KIND_LABEL[quest.kind]}
+          {asking.length > 1 && `, 1 of ${asking.length}`}
+        </span>
+      </div>
+      <p className="quest-ask-text">{quest.text}</p>
+      <blockquote className="fact-quote">{offer.quote}</blockquote>
+      <div className="row">
+        <Button look="primary" disabled={waiting} onClick={() => answer(true)}>
+          {words.yes}
+        </Button>
+        <Button disabled={waiting} onClick={() => answer(false)}>
+          Not yet
+        </Button>
+      </div>
+    </section>
   );
 }

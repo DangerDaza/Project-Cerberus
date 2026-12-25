@@ -3,7 +3,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { DoorInfo } from "../../shared/remote.ts";
 import { api, messageOf } from "../api.ts";
-import { Brand } from "../App.tsx";
 import { Button, Notice } from "../ui.tsx";
 
 /** "1:05" for sixty-five seconds. */
@@ -57,10 +56,7 @@ export function Login({ door, onSignedIn }: { door: DoorInfo; onSignedIn: () => 
 
   return (
     <>
-      <header className="topbar">
-        <Brand />
-      </header>
-      <main className="page login">
+      <main className="page page-alone login">
         <h1>Sign in</h1>
         <p className="muted">This is Cerberus on someone's own PC. To play from this device, type the password that was set there.</p>
         {message && <Notice>{message}</Notice>}

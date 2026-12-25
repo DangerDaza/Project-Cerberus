@@ -52,9 +52,62 @@ export async function openStory(page: Page, request: APIRequestContext): Promise
   return story;
 }
 
+// ---- a story's other pages ------------------------------------------------------------
+// The story's screen holds its words and nothing else. The scene and who is in it, the
+// facts about a reply, memory, quests, the heads and the rest are pages of their own,
+// one key away, listed under "Everything else".
+
+/** The words that name a story's other pages, as the list of everything else reads. */
+export type ElseWord = "Who is here" | "The last reply" | "Memory" | "Owed and promised" | "What you have heard" | "The two heads" | "The world" | "Settings";
+
+/** The list of everything a story has besides its words. */
+export const elseList = (page: Page) => page.getByRole("navigation", { name: "Everything else" });
+
+/** One word of that list. Its name can end in a note, such as "Owed and promised 2 open". */
+export const elseWord = (page: Page, word: ElseWord) => elseList(page).getByRole("link", { name: new RegExp(`^${word}`) });
+
+/**
+ * Leaves the story's words for one of its other pages, the way a player does: Tab from the
+ * line they write on, then the word. From another of those pages, the word alone.
+ */
+export async function openElse(page: Page, word: ElseWord): Promise<void> {
+  if (!(await elseList(page).isVisible())) {
+    await composer(page).focus();
+    await page.keyboard.press("Tab");
+  }
+  await elseWord(page, word).click();
+  await expect(elseWord(page, word)).toHaveAttribute("aria-current", "page");
+}
+
+/** Back to the story's words, by the hint that says Esc does it (on a narrow screen, by the words "The story"). */
+export async function backToStory(page: Page): Promise<void> {
+  await page.getByRole("link", { name: /back to the story$|^The story$/ }).click();
+  await expect(composer(page)).toBeVisible();
+}
+
+/** The page with the scene and who is in it. */
+export const who = (page: Page) => page.getByRole("main", { name: "Who is here" });
+
+/** On the story's Memory page: what was written down from the last reply. */
+export const lastNotes = (page: Page) => page.getByRole("region", { name: "Remembered from the last reply" });
+
 export async function say(page: Page, text: string): Promise<void> {
   await composer(page).fill(text);
   await composer(page).press("Enter");
   await expect(page.locator(".msg-player-text").last()).toHaveText(text);
   await finished(page);
+}
+
+/** From one of the story's other pages: back to the story, say something, and return to that page once the reply is in. */
+export async function sayFrom(page: Page, word: ElseWord, text: string): Promise<void> {
+  await backToStory(page);
+  await say(page, text);
+  await openElse(page, word);
+}
+
+/** From one of the story's other pages: back to the story, Undo once, and return to that page. */
+export async function undoFrom(page: Page, word: ElseWord): Promise<void> {
+  await backToStory(page);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await openElse(page, word);
 }

@@ -1,27 +1,21 @@
-// The right-hand panel: the plain facts about a reply (which AI wrote it, how
-// long it took, what it cost, exactly what the narrator was sent, and what was
-// written down from it), and below them the two heads.
+// The plain facts about a reply (which AI wrote it, how long it took, what it
+// cost, exactly what the narrator was sent), and what was written down from
+// the latest one.
 
 import { useEffect, useState } from "react";
-import type { HeadsNow } from "../../shared/rules.ts";
-import type { NotesStatus, PlayState, PromptView, StoryMessage } from "../../shared/types.ts";
+import type { NotesStatus, PromptView, StoryMessage } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
-import { href, useApp } from "../App.tsx";
+import { useApp, useSettingsHref } from "../App.tsx";
 import { FailureView } from "../forms.tsx";
 import { count, dollars, seconds } from "../lib.ts";
-import { Button, Icon, Loading, Modal, Notice, Spinner } from "../ui.tsx";
-import { HeadsPanel } from "./HeadsPanel.tsx";
+import { Button, Loading, Modal, Notice, Spinner } from "../ui.tsx";
 
-export function ReplyPanel({
+export function ReplyFacts({
   worldId,
   storyId,
   message,
   isLatest,
   writing,
-  notes,
-  onRetryNotes,
-  heads,
-  act,
 }: {
   worldId: string;
   storyId: number;
@@ -29,13 +23,6 @@ export function ReplyPanel({
   message: StoryMessage | null;
   isLatest: boolean;
   writing: boolean;
-  /** Note-taking for the latest reply. */
-  notes: NotesStatus;
-  onRetryNotes: () => void;
-  /** Where the two heads stand in this story. */
-  heads: HeadsNow;
-  /** Runs a request that answers with the story as it now stands. */
-  act: (request: () => Promise<PlayState>) => Promise<boolean>;
 }) {
   const { app } = useApp();
   const [showPrompt, setShowPrompt] = useState(false);
@@ -45,16 +32,7 @@ export function ReplyPanel({
 
   return (
     <>
-      <section className="side-section" aria-labelledby="reply-head">
-        <div className="side-head">
-          <h3 id="reply-head">{isLatest ? "This reply" : "That reply"}</h3>
-          {message && message.variantCount > 1 && (
-            <span className="badge">
-              Version {message.variantIndex + 1} of {message.variantCount}
-            </span>
-          )}
-        </div>
-
+      <section className="side-section" aria-label="Facts about the reply">
         {!v ? (
           <p className="muted">Nothing has been written yet.</p>
         ) : v.edited ? (
@@ -67,7 +45,14 @@ export function ReplyPanel({
                 {v.connectionName || "No AI connected"}
                 {v.model && <small>{v.model}</small>}
               </dd>
-
+              {message && message.variantCount > 1 && (
+                <>
+                  <dt>Version</dt>
+                  <dd>
+                    {message.variantIndex + 1} of {message.variantCount}
+                  </dd>
+                </>
+              )}
               {writing && isLatest ? (
                 <>
                   <dt>Status</dt>
@@ -116,16 +101,12 @@ export function ReplyPanel({
                 Cost is worked out from Anthropic's public prices. A subscription or a proxy is billed differently.
               </p>
             )}
-            <Button small icon="book" onClick={() => setShowPrompt(true)}>
-              What the narrator was sent
-            </Button>
+            <p>
+              <Button onClick={() => setShowPrompt(true)}>What the narrator was sent</Button>
+            </p>
           </>
         )}
       </section>
-
-      <NotesSection worldId={worldId} notes={notes} isLatest={isLatest} writing={writing} onRetry={onRetryNotes} />
-
-      <HeadsPanel worldId={worldId} storyId={storyId} heads={heads} act={act} />
 
       <section className="side-section" aria-labelledby="total-head">
         <div className="side-head">
@@ -144,32 +125,15 @@ export function ReplyPanel({
 }
 
 /** What the note-taker wrote down from the latest reply, and what it threw out. */
-function NotesSection({
-  worldId,
-  notes,
-  isLatest,
-  writing,
-  onRetry,
-}: {
-  worldId: string;
-  notes: NotesStatus;
-  isLatest: boolean;
-  writing: boolean;
-  onRetry: () => void;
-}) {
+export function NotesSection({ notes, writing, onRetry }: { notes: NotesStatus; writing: boolean; onRetry: () => void }) {
+  const settings = useSettingsHref();
   const nothing = notes.facts.length === 0 && notes.ended.length === 0;
   return (
     <section className="side-section" aria-labelledby="notes-head">
       <div className="side-head">
-        <h3 id="notes-head">Remembered</h3>
-        <a className="side-link" href={href.memory(worldId)}>
-          All memory
-        </a>
+        <h3 id="notes-head">Remembered from the last reply</h3>
       </div>
-
-      {!isLatest ? (
-        <p className="muted">Shown for the latest reply. Everything on record is under All memory.</p>
-      ) : writing ? (
+      {writing ? (
         <p className="muted">Notes are taken once the reply is finished.</p>
       ) : (
         <>
@@ -181,7 +145,7 @@ function NotesSection({
           {notes.state === "off" && nothing && (
             <p className="muted">
               The note-taker is switched off or has no AI to use, so nothing is being written down.{" "}
-              <a href={href.settings()}>Change that in Settings.</a>
+              <a href={settings}>Change that in Settings.</a>
             </p>
           )}
           {notes.state === "none" && nothing && <p className="muted">No notes have been taken from this reply.</p>}
@@ -237,9 +201,9 @@ function NotesSection({
             </p>
           )}
           {notes.state !== "writing" && notes.state !== "off" && (notes.state !== "done" || notes.scenesWaiting > 0) && (
-            <Button small icon="again" onClick={onRetry}>
-              {notes.state === "failed" || notes.state === "none" ? "Try again" : "Write them now"}
-            </Button>
+            <p>
+              <Button onClick={onRetry}>{notes.state === "failed" || notes.state === "none" ? "Try again" : "Write them now"}</Button>
+            </p>
           )}
           {notes.state === "done" && notes.costUsd !== null && notes.costUsd > 0 && (
             <p className="fine">
@@ -300,7 +264,7 @@ function PromptModal({
       onClose={onClose}
       footer={
         <>
-          <Button icon={copied ? "check" : "copy"} onClick={copy} disabled={!view} style={{ marginRight: "auto" }}>
+          <Button look="primary" onClick={copy} disabled={!view}>
             {copied ? "Copied" : "Copy all of it"}
           </Button>
           <Button onClick={onClose}>Close</Button>
@@ -311,27 +275,31 @@ function PromptModal({
       {!view && !error && <Loading what="the prompt" />}
       {view && (
         <>
-          <p className="muted" style={{ marginBottom: "1rem" }}>
+          <p className="muted">
             Sent to {view.connectionName || "the AI"}
             {view.model && ` (${view.model})`}. Nothing else was sent. Parts marked “re-read cheaply” were unchanged from
             the reply before, so the AI could read them again at a fraction of the price.
           </p>
           <div className="prompt-side">Before the story</div>
-          {view.system.map((p, i) => (
-            <PromptPart key={i} label={p.label} text={p.text} cached={p.cached} />
-          ))}
+          <div className="prompt-parts">
+            {view.system.map((p, i) => (
+              <PromptPart key={i} label={p.label} text={p.text} cached={p.cached} />
+            ))}
+          </div>
           <div className="prompt-side">The story so far, then this reply's instructions</div>
-          {view.messages.map((m, i) =>
-            m.parts.map((p, j) => (
-              <PromptPart
-                key={`${i}-${j}`}
-                label={m.role === "assistant" ? "The narrator wrote" : p.label}
-                text={p.text}
-                cached={p.cached}
-                open={i === view.messages.length - 1}
-              />
-            )),
-          )}
+          <div className="prompt-parts">
+            {view.messages.map((m, i) =>
+              m.parts.map((p, j) => (
+                <PromptPart
+                  key={`${i}-${j}`}
+                  label={m.role === "assistant" ? "The narrator wrote" : p.label}
+                  text={p.text}
+                  cached={p.cached}
+                  open={i === view.messages.length - 1}
+                />
+              )),
+            )}
+          </div>
         </>
       )}
     </Modal>

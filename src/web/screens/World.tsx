@@ -3,20 +3,40 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { Person, Place, WorldDetail } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
-import { Crumb, go, href, PageError, TopBar, useApp } from "../App.tsx";
+import { Frame, go, href, PageError, useApp, useSettingsHref, type IndexWord, type WorldSection } from "../App.tsx";
 import { PersonForm } from "../forms.tsx";
 import { Material } from "./Material.tsx";
+import { Memory } from "./Memory.tsx";
 import { Happened, Plots, SecondStory } from "./Moves.tsx";
 import { Rumours } from "./Rumours.tsx";
 import { ago, isPickerTime } from "../lib.ts";
-import { Button, Field, Icon, Loading, Modal, Notice, Portrait } from "../ui.tsx";
+import { Button, Field, Loading, Modal, Notice } from "../ui.tsx";
 
-type Tab = "stories" | "people" | "places" | "happened" | "plots" | "talk" | "material" | "about";
+const SECTION_WORDS: [WorldSection, string][] = [
+  ["stories", "Stories"],
+  ["people", "People"],
+  ["places", "Places"],
+  ["happened", "What has happened"],
+  ["plots", "Plots"],
+  ["talk", "What people are saying"],
+  ["material", "Knives and chance"],
+  ["about", "About this world"],
+  ["memory", "Memory"],
+];
 
-export function World({ worldId }: { worldId: string }) {
+export function World({
+  worldId,
+  section,
+  atIndex,
+}: {
+  worldId: string;
+  /** Which of the world's pages is showing. */
+  section: WorldSection;
+  /** On a narrow screen: the list of those pages alone. */
+  atIndex: boolean;
+}) {
   const [world, setWorld] = useState<WorldDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<Tab>("stories");
 
   const load = useCallback(async () => {
     try {
@@ -31,103 +51,77 @@ export function World({ worldId }: { worldId: string }) {
     void load();
   }, [load]);
 
-  if (error) {
-    return (
-      <>
-        <TopBar />
-        <PageError message={error} onRetry={() => void load()} />
-      </>
-    );
-  }
-  if (!world) {
-    return (
-      <>
-        <TopBar />
-        <Loading what="this world" />
-      </>
-    );
-  }
+  useEffect(() => {
+    if (world) document.title = `${world.name}, Cerberus`;
+    return () => {
+      document.title = "Cerberus";
+    };
+  }, [world]);
 
-  const tabs: [Tab, string, number | null][] = [
-    ["stories", "Stories", world.stories.length],
-    ["people", "People", world.people.length],
-    ["places", "Places", world.places.length],
-    ["happened", "What has happened", null],
-    ["plots", "Plots", null],
-    ["talk", "What people are saying", null],
-    ["material", "Knives and chance", null],
-    ["about", "About this world", null],
+  const words: IndexWord[][] = [
+    SECTION_WORDS.map(([id, word]) => ({ to: href.world(worldId, id), word, current: section === id })),
+    [
+      { to: api.backupUrl(worldId), word: "Save a backup", download: true, title: "Everything in this world as one file. AI keys are not in it." },
+      { to: href.worlds(), word: "All worlds" },
+      { to: href.settings(), word: "Settings" },
+    ],
   ];
 
   return (
-    <>
-      <TopBar>
-        <Crumb>{world.name}</Crumb>
-      </TopBar>
-      <main className="page">
-        <div className="page-head">
-          <div>
+    <Frame name={world?.name ?? "This world"} indexWord="All pages" words={words} indexAt={href.worldPages(worldId)} atIndex={atIndex}>
+      {error ? (
+        <PageError message={error} onRetry={() => void load()} />
+      ) : !world ? (
+        <main className="page">
+          <Loading what="this world" />
+        </main>
+      ) : section === "memory" ? (
+        <Memory worldId={worldId} />
+      ) : (
+        <main className="page">
+          <div className="page-head">
             <h1 className="world-title">{world.name}</h1>
-            {world.premise && <p>{world.premise}</p>}
+            {section === "stories" && world.premise && <p>{world.premise}</p>}
           </div>
-          <div className="row">
-            <a className="btn btn-default" href={href.memory(world.id)}>
-              <Icon name="book" />
-              <span>Memory</span>
-            </a>
-            <a className="btn btn-default" href={api.backupUrl(world.id)} download title="Everything in this world as one file. AI keys are not in it.">
-              <Icon name="save" />
-              <span>Save a backup</span>
-            </a>
-          </div>
-        </div>
-
-        <div className="tabs" role="tablist">
-          {tabs.map(([id, label, n]) => (
-            <button key={id} type="button" role="tab" className="tab" aria-selected={tab === id} onClick={() => setTab(id)}>
-              {label}
-              {n !== null && <span className="tab-count">{n}</span>}
-            </button>
-          ))}
-        </div>
-
-        {tab === "stories" && (
-          <>
-            <Stories world={world} />
-            {world.stories.length > 0 && <SecondStory world={world} />}
-          </>
-        )}
-        {tab === "happened" && <Happened world={world} />}
-        {tab === "plots" && <Plots world={world} />}
-        {tab === "people" && <People world={world} onChange={() => void load()} />}
-        {tab === "places" && <Places world={world} onChange={setWorld} />}
-        {tab === "talk" && <Rumours world={world} />}
-        {tab === "material" && <Material world={world} />}
-        {tab === "about" && <About world={world} onChange={setWorld} />}
-      </main>
-    </>
+          {section === "stories" && (
+            <>
+              <Stories world={world} />
+              {world.stories.length > 0 && <SecondStory world={world} />}
+            </>
+          )}
+          {section === "happened" && <Happened world={world} />}
+          {section === "plots" && <Plots world={world} />}
+          {section === "people" && <People world={world} onChange={() => void load()} />}
+          {section === "places" && <Places world={world} onChange={setWorld} />}
+          {section === "talk" && <Rumours world={world} />}
+          {section === "material" && <Material world={world} />}
+          {section === "about" && <About world={world} onChange={setWorld} />}
+        </main>
+      )}
+    </Frame>
   );
 }
 
-// ---- stories ---------------------------------------------------------------------------
-
 function Stories({ world }: { world: WorldDetail }) {
   const { app } = useApp();
+  const settings = useSettingsHref();
   const [starting, setStarting] = useState(false);
   const names = new Map(world.people.map((p) => [p.id, p.name]));
 
   return (
-    <section>
+    <section className="section">
       <div className="section-head">
         <h3>Stories in this world</h3>
-        <Button look="primary" icon="plus" onClick={() => setStarting(true)}>
-          New story
-        </Button>
+        {world.stories.length > 0 && (
+          <Button look="primary" onClick={() => setStarting(true)}>
+            New story
+          </Button>
+        )}
       </div>
 
       {app.connections.length === 0 && (
         <Notice kind="info">
-          No AI is connected yet, so nothing can narrate. <a href={href.settings()}>Connect one in Settings</a> first.
+          No AI is connected yet, so nothing can narrate. <a href={settings}>Connect one in Settings</a> first.
         </Notice>
       )}
 
@@ -139,7 +133,7 @@ function Stories({ world }: { world: WorldDetail }) {
               This world comes with a first one ready to go: <b>{world.suggestedStory.title}</b>.
             </p>
           )}
-          <Button look="primary" icon="play" onClick={() => setStarting(true)}>
+          <Button look="primary" onClick={() => setStarting(true)}>
             Start the first story
           </Button>
         </div>
@@ -150,11 +144,10 @@ function Stories({ world }: { world: WorldDetail }) {
               <div className="list-row-main">
                 <div className="list-row-title story-title">{s.title}</div>
                 <div className="list-row-sub">
-                  Playing {names.get(s.playerId) ?? "someone"} · {s.replyCount === 1 ? "1 reply" : `${s.replyCount} replies`} ·{" "}
-                  {s.sceneCount === 1 ? "1 scene" : `${s.sceneCount} scenes`} · last played {ago(s.lastPlayedAt ?? s.createdAt)}
+                  You play {names.get(s.playerId) ?? "someone"}. {s.replyCount === 1 ? "1 reply" : `${s.replyCount} replies`} in{" "}
+                  {s.sceneCount === 1 ? "1 scene" : `${s.sceneCount} scenes`}, last played {ago(s.lastPlayedAt ?? s.createdAt)}.
                 </div>
               </div>
-              <Icon name="forward" />
             </a>
           ))}
         </div>
@@ -222,7 +215,7 @@ function NewStory({ world, onClose }: { world: WorldDetail; onClose: () => void 
       footer={
         <>
           <Button onClick={onClose}>Cancel</Button>
-          <Button look="primary" icon="play" type="submit" form="story-form" disabled={busy || !playerId}>
+          <Button look="primary" type="submit" form="story-form" disabled={busy || !playerId}>
             {busy ? "Beginning…" : "Begin"}
           </Button>
         </>
@@ -308,8 +301,7 @@ export function SceneFields({
           hint={
             <button
               type="button"
-              className="btn btn-quiet btn-small"
-              style={{ padding: 0 }}
+              className="btn btn-small"
               onClick={() => {
                 setWords(!words);
                 onChange({ ...value, storyTime: "" });
@@ -367,7 +359,6 @@ export function PeoplePicker({
             checked={picked.includes(p.id)}
             onChange={(e) => onChange(e.target.checked ? [...picked, p.id] : picked.filter((id) => id !== p.id))}
           />
-          <Portrait name={p.name} size={26} />
           <span className="pick-name">{p.name}</span>
         </label>
       ))}
@@ -380,12 +371,10 @@ export function PeoplePicker({
 function People({ world, onChange }: { world: WorldDetail; onChange: () => void }) {
   const [editing, setEditing] = useState<Person | "new" | null>(null);
   return (
-    <section>
+    <section className="section">
       <div className="section-head">
         <h3>Everyone in this world</h3>
-        <Button icon="plus" onClick={() => setEditing("new")}>
-          Add a person
-        </Button>
+        <Button onClick={() => setEditing("new")}>Add a person</Button>
       </div>
       {world.people.length === 0 ? (
         <div className="empty">
@@ -395,15 +384,13 @@ function People({ world, onChange }: { world: WorldDetail; onChange: () => void 
         <div className="card-list">
           {world.people.map((p) => (
             <button key={p.id} type="button" className="list-row" onClick={() => setEditing(p)}>
-              <Portrait name={p.name} size={38} />
               <div className="list-row-main">
                 <div className="list-row-title">
                   {p.name}
-                  {p.role === "player" && <span className="badge badge-accent">You can play them</span>}
+                  {p.role === "player" && <span className="badge"> You can play them</span>}
                 </div>
                 <div className="list-row-sub">{p.summary || "No description yet."}</div>
               </div>
-              <Icon name="pencil" />
             </button>
           ))}
         </div>
@@ -428,12 +415,10 @@ function People({ world, onChange }: { world: WorldDetail; onChange: () => void 
 function Places({ world, onChange }: { world: WorldDetail; onChange: (w: WorldDetail) => void }) {
   const [editing, setEditing] = useState<Place | "new" | null>(null);
   return (
-    <section>
+    <section className="section">
       <div className="section-head">
         <h3>Places the narrator knows</h3>
-        <Button icon="plus" onClick={() => setEditing("new")}>
-          Add a place
-        </Button>
+        <Button onClick={() => setEditing("new")}>Add a place</Button>
       </div>
       {world.places.length === 0 ? (
         <div className="empty">
@@ -443,7 +428,6 @@ function Places({ world, onChange }: { world: WorldDetail; onChange: (w: WorldDe
         <div className="card-list">
           {world.places.map((p) => (
             <button key={p.id} type="button" className="list-row" onClick={() => setEditing(p)}>
-              <Icon name="pin" size={20} />
               <div className="list-row-main">
                 <div className="list-row-title">
                   {p.name}
@@ -451,7 +435,6 @@ function Places({ world, onChange }: { world: WorldDetail; onChange: (w: WorldDe
                 </div>
                 <div className="list-row-sub">{p.description || "No description yet."}</div>
               </div>
-              <Icon name="pencil" />
             </button>
           ))}
         </div>
@@ -567,8 +550,8 @@ function About({ world, onChange }: { world: WorldDetail; onChange: (w: WorldDet
   }
 
   return (
-    <section>
-      <form className="form card" onSubmit={(e) => void save(e)} onChange={() => setSaved(false)}>
+    <section className="section">
+      <form className="form" onSubmit={(e) => void save(e)} onChange={() => setSaved(false)}>
         <Field label="Name">
           <input type="text" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} required />
         </Field>
@@ -583,11 +566,7 @@ function About({ world, onChange }: { world: WorldDetail; onChange: (w: WorldDet
           <Button look="primary" type="submit" disabled={busy || !changed || !name.trim()}>
             Save changes
           </Button>
-          {saved && !changed && (
-            <span className="row muted" style={{ gap: "0.35rem" }}>
-              <Icon name="check" /> Saved
-            </span>
-          )}
+          {saved && !changed && <span className="muted">Saved</span>}
         </div>
       </form>
     </section>

@@ -1,11 +1,12 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { AppState } from "../../src/shared/types.ts";
-import { json, openStory, say } from "./helpers.ts";
+import { backToStory, json, lastNotes, openElse, openStory, say } from "./helpers.ts";
 
 // The stand-in note-taker writes one note for every sentence the player sends,
 // quoting it word for word, so each test knows exactly what should be on record.
+// What was written down from the last reply is the first thing on the story's
+// own Memory page; everything the world remembers is listed under it.
 
-const panel = (page: Page) => page.getByRole("complementary", { name: "Facts about the reply" });
 const card = (page: Page, text: string) => page.locator(".fact", { hasText: text });
 
 async function setNoteTaker(request: APIRequestContext, change: Partial<AppState["noteTaker"]>): Promise<void> {
@@ -25,14 +26,15 @@ test.afterEach(async ({ request }) => {
   await json(await request.put("/api/narrator", { data: { ...app.narrator, fullScenes: "previous" } }));
 });
 
-test("after a reply, what was written down is shown beside it, with the words it came from", async ({ page, request }) => {
+test("after a reply, what was written down is shown on the Memory page, with the words it came from", async ({ page, request }) => {
   const { worldId } = await openStory(page, request);
   await say(page, "Walter Brask keeps a spare key under the blue flowerpot.");
 
-  await expect(panel(page).locator(".note-list li")).toHaveCount(1);
-  await expect(panel(page).locator(".note-list li")).toContainText("Walter Brask keeps a spare key under the blue flowerpot.");
+  await openElse(page, "Memory");
+  await expect(lastNotes(page).locator(".note-list li")).toHaveCount(1);
+  await expect(lastNotes(page).locator(".note-list li")).toContainText("Walter Brask keeps a spare key under the blue flowerpot.");
 
-  await panel(page).getByRole("link", { name: "All memory" }).click();
+  // Under it, on the same page, everything the world remembers. The new note is there without asking again.
   await expect(page.getByRole("heading", { name: "What this world remembers" })).toBeVisible();
   const note = card(page, "Walter Brask keeps a spare key");
   await expect(note).toHaveCount(1);
@@ -47,11 +49,14 @@ test("after a reply, what was written down is shown beside it, with the words it
 test("Undo takes back the notes along with the exchange", async ({ page, request }) => {
   const { worldId } = await openStory(page, request);
   await say(page, "The cellar floods every spring.");
-  await expect(panel(page).locator(".note-list li")).toHaveCount(1);
+  await openElse(page, "Memory");
+  await expect(lastNotes(page).locator(".note-list li")).toHaveCount(1);
 
+  await backToStory(page);
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(page.locator(".msg-player-text")).toHaveCount(0);
-  await expect(panel(page).locator(".note-list li")).toHaveCount(0);
+  await openElse(page, "Memory");
+  await expect(lastNotes(page).locator(".note-list li")).toHaveCount(0);
 
   await openMemory(page, worldId);
   await expect(page.getByText("Nothing has been written down yet.")).toBeVisible();
@@ -60,7 +65,8 @@ test("Undo takes back the notes along with the exchange", async ({ page, request
 test("fix a note: change it, pin it, end it, remove it and put it back", async ({ page, request }) => {
   const { worldId } = await openStory(page, request);
   await say(page, "The van is parked on Mill Lane.");
-  await expect(panel(page).locator(".note-list li")).toHaveCount(1);
+  await openElse(page, "Memory");
+  await expect(lastNotes(page).locator(".note-list li")).toHaveCount(1);
   await openMemory(page, worldId);
 
   // Change the wording. The words it came from stay as they were.
@@ -119,7 +125,8 @@ test("a note you add by hand and pin is given to the narrator", async ({ page, r
 
   await page.goto(`/#/world/${worldId}/story/${storyId}`);
   await say(page, "I make a sandwich.");
-  await panel(page).getByRole("button", { name: "What the narrator was sent" }).click();
+  await openElse(page, "The last reply");
+  await page.getByRole("button", { name: "What the narrator was sent" }).click();
   const prompt = page.getByRole("dialog");
   await expect(prompt).toContainText("<memory>");
   // Nine Coins and Sam are in the room; neither is among those who know it.
@@ -131,12 +138,13 @@ test("a note whose quote is not in the message is thrown out, and the reason is 
   await setNoteTaker(request, { model: "stand-in-bad-notes" });
   await say(page, "The back door has been left unlocked all week.");
 
-  const thrown = panel(page).locator(".note-rejected");
+  await openElse(page, "Memory");
+  const thrown = lastNotes(page).locator(".note-rejected");
   await expect(thrown).toContainText("1 note was thrown out");
   await thrown.locator("summary").click();
   await expect(thrown).toContainText("The back door has been left unlocked all week.");
   await expect(thrown).toContainText("Its quote is not in the message.");
-  await expect(panel(page).locator(".note-list li")).toHaveCount(0);
+  await expect(lastNotes(page).locator(".note-list li")).toHaveCount(0);
 });
 
 test("when the note-taker fails the story carries on, and Try again works once it is fixed", async ({ page, request }) => {
@@ -146,18 +154,20 @@ test("when the note-taker fails the story carries on, and Try again works once i
 
   // The reply itself is fine.
   await expect(page.locator('article[aria-label="Narrator"]').last()).toContainText("Stand-in narrator");
-  await expect(panel(page)).toContainText("Couldn't reach Stand-in");
+  await openElse(page, "Memory");
+  await expect(lastNotes(page)).toContainText("Couldn't reach Stand-in");
 
   await setNoteTaker(request, { model: "" });
-  await panel(page).getByRole("button", { name: "Try again" }).click();
-  await expect(panel(page).locator(".note-list li")).toContainText("The shed roof leaks over the workbench.");
-  await expect(panel(page)).not.toContainText("Couldn't reach Stand-in");
+  await lastNotes(page).getByRole("button", { name: "Try again" }).click();
+  await expect(lastNotes(page).locator(".note-list li")).toContainText("The shed roof leaks over the workbench.");
+  await expect(lastNotes(page)).not.toContainText("Couldn't reach Stand-in");
 });
 
 test("search and filter the notes", async ({ page, request }) => {
   const { worldId } = await openStory(page, request);
   await say(page, "Walter Brask keeps a spare key under the blue flowerpot. Dawn Reyes owes the corner shop forty pounds.");
-  await expect(panel(page).locator(".note-list li")).toHaveCount(2);
+  await openElse(page, "Memory");
+  await expect(lastNotes(page).locator(".note-list li")).toHaveCount(2);
   await openMemory(page, worldId);
   await expect(page.locator(".fact")).toHaveCount(2);
   await expect(page.locator(".memory-count")).toHaveText("2 notes on record.");
@@ -187,7 +197,7 @@ test("a finished scene gets an account, which can be rewritten by hand", async (
   );
   await openMemory(page, worldId);
   const account = page.locator(".account");
-  await expect(account).toContainText("A quiet night · Scene 1");
+  await expect(account).toContainText("A quiet night, scene 1");
   await expect(account).toContainText("(Stand-in account: scripted text, no AI.)");
   await expect(account).toContainText("PINEAPPLE");
 
@@ -213,10 +223,11 @@ test("settings: the note-taker can be switched off, and the number of scenes sen
   await expect(page.getByLabel("Scenes sent word for word")).toHaveValue("current");
   await expect(page.getByLabel("Which AI takes the notes")).toBeDisabled();
 
-  // With it off, a reply is not read for notes, and the panel says why.
+  // With it off, a reply is not read for notes, and the Memory page says why.
   const story = await openStory(page, request);
   await say(page, "The spare room is being painted green.");
-  await expect(panel(page)).toContainText("The note-taker is switched off");
+  await openElse(page, "Memory");
+  await expect(lastNotes(page)).toContainText("The note-taker is switched off");
   await openMemory(page, story.worldId);
   await expect(page.getByText("Nothing has been written down yet.")).toBeVisible();
 });
@@ -224,7 +235,8 @@ test("settings: the note-taker can be switched off, and the number of scenes sen
 test("save a world as one file and restore it as a new world, memory included", async ({ page, request }, testInfo) => {
   const { worldId } = await openStory(page, request);
   await say(page, "The well in the yard is forty feet deep.");
-  await expect(panel(page).locator(".note-list li")).toHaveCount(1);
+  await openElse(page, "Memory");
+  await expect(lastNotes(page).locator(".note-list li")).toHaveCount(1);
 
   await page.goto(`/#/world/${worldId}`);
   const downloading = page.waitForEvent("download");

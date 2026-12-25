@@ -4,14 +4,14 @@
 // story later. Everything can be changed, pinned, marked as no longer true or
 // removed, and nothing is ever destroyed: removed notes can be put back.
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { formatStoryTime } from "../../shared/time.ts";
 import type { Fact, FactInput, MemoryShow, MemoryView, Person, SceneNote } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
-import { Crumb, href, PageError, TopBar } from "../App.tsx";
+import { href, PageError } from "../App.tsx";
 import { FailureView } from "../forms.tsx";
 import { cx } from "../lib.ts";
-import { Button, Field, Icon, Loading, Modal, Notice, Portrait } from "../ui.tsx";
+import { Button, Field, Loading, Modal, Notice } from "../ui.tsx";
 
 const SHOW: [MemoryShow, string][] = [
   ["true", "True now"],
@@ -27,7 +27,17 @@ function matches(fact: Fact, query: string): boolean {
   return terms.every((t) => hay.includes(t));
 }
 
-export function Memory({ worldId }: { worldId: string }) {
+export function Memory({
+  worldId,
+  first,
+  stamp,
+}: {
+  worldId: string;
+  /** Shown above the notes: inside a story, what was remembered from its last reply. */
+  first?: ReactNode;
+  /** Changes whenever the notes may have changed somewhere else, such as a reply being read for them. The page then loads again. */
+  stamp?: string;
+}) {
   const [view, setView] = useState<MemoryView | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -51,7 +61,7 @@ export function Memory({ worldId }: { worldId: string }) {
 
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, stamp]);
 
   // An account that is still being written will be ready in a moment: look again until it is.
   const waiting = view?.sceneNotes.some((n) => n.status === "writing") ?? false;
@@ -62,7 +72,7 @@ export function Memory({ worldId }: { worldId: string }) {
   }, [waiting, load]);
 
   useEffect(() => {
-    if (view) document.title = `Memory · ${view.world.name} · Cerberus`;
+    if (view) document.title = `Memory, ${view.world.name}, Cerberus`;
     return () => {
       document.title = "Cerberus";
     };
@@ -98,18 +108,14 @@ export function Memory({ worldId }: { worldId: string }) {
 
   if (loadError) {
     return (
-      <>
-        <TopBar />
-        <PageError message={loadError} onRetry={() => void load()} />
-      </>
+      <PageError message={loadError} onRetry={() => void load()} />
     );
   }
   if (!view) {
     return (
-      <>
-        <TopBar />
+      <main className="page">
         <Loading what="what this world remembers" />
-      </>
+      </main>
     );
   }
 
@@ -119,10 +125,6 @@ export function Memory({ worldId }: { worldId: string }) {
 
   return (
     <>
-      <TopBar>
-        <Crumb to={href.world(view.world.id)}>{view.world.name}</Crumb>
-        <Crumb>Memory</Crumb>
-      </TopBar>
       <main className="page">
         <div className="page-head">
           <div>
@@ -133,21 +135,14 @@ export function Memory({ worldId }: { worldId: string }) {
             </p>
           </div>
           <div className="row">
-            <a className="btn btn-default" href={api.backupUrl(view.world.id)} download>
-              <Icon name="save" />
-              <span>Save a backup</span>
-            </a>
-            <Button look="primary" icon="plus" onClick={() => setEditing("new")}>
-              Add a note
-            </Button>
+            <Button onClick={() => setEditing("new")}>Add a note</Button>
           </div>
         </div>
-
         {error && <Notice onDismiss={() => setError(null)}>{error}</Notice>}
+        {first}
 
         <div className="memory-filters" role="search">
           <label className="memory-search">
-            <Icon name="search" />
             <span className="sr-only">Search the notes</span>
             <input type="text" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search the notes" />
           </label>
@@ -229,7 +224,7 @@ export function Memory({ worldId }: { worldId: string }) {
           <div className="section-head">
             <h3 id="accounts-head">Finished scenes</h3>
           </div>
-          <p className="muted" style={{ marginBottom: "0.9rem" }}>
+          <p className="muted">
             When a scene ends, an account of it is written. Once a scene is far enough back, the narrator reads its
             account in place of the whole scene, so whatever the account leaves out is forgotten. A scene with no account
             is still sent in full.
@@ -245,10 +240,10 @@ export function Memory({ worldId }: { worldId: string }) {
                   <div className="account-head">
                     <div>
                       <strong>
-                        {n.storyTitle} · Scene {n.sceneSeq}
+                        {n.storyTitle}, scene {n.sceneSeq}
                       </strong>
                       <div className="fact-meta">
-                        {[n.place, n.storyTime ? formatStoryTime(n.storyTime) : ""].filter(Boolean).join(" · ")}
+                        {[n.place, n.storyTime ? formatStoryTime(n.storyTime) : ""].filter(Boolean).join(", ")}
                       </div>
                     </div>
                     <div className="row">
@@ -256,7 +251,7 @@ export function Memory({ worldId }: { worldId: string }) {
                       {n.status === "writing" && <span className="badge">Being written…</span>}
                       {n.status === "missing" && <span className="badge badge-warn">No account yet</span>}
                       {n.status === "failed" && <span className="badge badge-warn">Couldn't be written</span>}
-                      <Button small icon="pencil" onClick={() => setAccount(n)}>
+                      <Button small onClick={() => setAccount(n)}>
                         {n.text ? "Change" : "Write it"}
                       </Button>
                     </div>
@@ -339,16 +334,20 @@ function FactCard({
   onRestore: () => void;
 }) {
   const knowers = f.knowerIds.map((id) => names.get(id)).filter((n): n is string => Boolean(n));
+  // Where the note stands, one short sentence after another.
+  const meta = [
+    f.saidById !== null ? `On ${names.get(f.saidById) ?? "someone"}'s word` : "",
+    f.foundBy.length > 0 ? `Also found by: ${f.foundBy.join(", ")}` : "",
+    f.since ? `Since ${formatStoryTime(f.since)}` : "",
+    f.ended ? `Until ${f.ended.until ? formatStoryTime(f.ended.until) : "an unknown time"}${f.ended.reason ? `: ${f.ended.reason.replace(/[.\s]+$/, "")}` : ""}` : "",
+    knowers.length > 0 ? `Known to ${knowers.join(", ")}` : "Nobody in the story knows this",
+  ].filter(Boolean);
   return (
     <li className={cx("card", "fact", f.removed && "fact-removed", f.ended && "fact-ended")} data-fact-id={f.id}>
       <div className="fact-top">
         <p className="fact-text">{f.text}</p>
         <div className="fact-badges">
-          {f.pinned && (
-            <span className="badge badge-accent">
-              <Icon name="tack" size={12} /> Pinned
-            </span>
-          )}
+          {f.pinned && <span className="badge badge-accent">Pinned</span>}
           {f.origin === "player" && <span className="badge">Added by you</span>}
           {f.edited && <span className="badge">Changed by you</span>}
           {f.ended && <span className="badge badge-warn">No longer true</span>}
@@ -366,24 +365,12 @@ function FactCard({
         </div>
       )}
 
-      <div className="fact-meta">
-        {f.saidById !== null && <span>On {names.get(f.saidById) ?? "someone"}'s word</span>}
-        {f.foundBy.length > 0 && <span>Also found by: {f.foundBy.join(", ")}</span>}
-        {f.since && <span>Since {formatStoryTime(f.since)}</span>}
-        {f.ended && (
-          <span>
-            Until {f.ended.until ? formatStoryTime(f.ended.until) : "an unknown time"}
-            {f.ended.reason && `: ${f.ended.reason}`}
-          </span>
-        )}
-        <span>{knowers.length > 0 ? `Known to ${knowers.join(", ")}` : "Nobody in the story knows this"}</span>
-      </div>
+      <div className="fact-meta">{meta.join(". ")}.</div>
 
       {f.source && f.source.quote && (
         <blockquote className="fact-quote">
-          <Icon name="quote" size={14} />
           <span>
-            “{f.source.quote}”
+            “{f.source.quote}”{" "}
             <a href={href.story(worldId, f.source.storyId)}>
               {f.source.storyTitle}, scene {f.source.sceneSeq}
             </a>
@@ -392,26 +379,25 @@ function FactCard({
       )}
       {f.ended?.quote && (
         <blockquote className="fact-quote">
-          <Icon name="quote" size={14} />
           <span>Ended by: “{f.ended.quote}”</span>
         </blockquote>
       )}
 
       <div className="fact-actions">
         {f.removed ? (
-          <Button small icon="undo" onClick={onRestore}>
+          <Button small onClick={onRestore}>
             Put back
           </Button>
         ) : (
           <>
-            <Button small icon="tack" onClick={onPin} aria-pressed={f.pinned}>
+            <Button small onClick={onPin} aria-pressed={f.pinned}>
               {f.pinned ? "Unpin" : "Pin"}
             </Button>
-            <Button small icon="pencil" onClick={onEdit}>
+            <Button small onClick={onEdit}>
               Change
             </Button>
             {f.ended ? (
-              <Button small icon="undo" onClick={onReopen}>
+              <Button small onClick={onReopen}>
                 True again
               </Button>
             ) : (
@@ -419,7 +405,7 @@ function FactCard({
                 No longer true
               </Button>
             )}
-            <Button small look="quiet" icon="bin" onClick={onRemove}>
+            <Button small look="quiet" onClick={onRemove}>
               Remove
             </Button>
           </>
@@ -523,7 +509,6 @@ function FactForm({
                   checked={knowers.includes(p.id)}
                   onChange={(e) => setKnowers(e.target.checked ? [...knowers, p.id] : knowers.filter((id) => id !== p.id))}
                 />
-                <Portrait name={p.name} size={24} />
                 <span className="pick-name">{p.name}</span>
               </label>
             ))}
@@ -620,7 +605,7 @@ function AccountForm({ note, onClose, onSave }: { note: SceneNote; onClose: () =
   return (
     <Modal
       wide
-      title={`${note.storyTitle} · Scene ${note.sceneSeq}`}
+      title={`${note.storyTitle}, scene ${note.sceneSeq}`}
       onClose={onClose}
       footer={
         <>

@@ -10,7 +10,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { CHANGE_LABEL, type ChangeAsk, type ChangeChoice, type ChangesPage } from "../../shared/world.ts";
 import { formatStoryTime } from "../../shared/time.ts";
 import { api, messageOf } from "../api.ts";
-import { Crumb, href, PageError, TopBar } from "../App.tsx";
+import { href, PageError } from "../App.tsx";
 import { Button, Field, Loading, Modal, Notice } from "../ui.tsx";
 
 /** What each answer does, in a line. */
@@ -29,7 +29,16 @@ const ANSWERED: Record<ChangeChoice, string> = {
   never: "Kept out for good",
 };
 
-export function Changes({ worldId, storyId }: { worldId: string; storyId: number }) {
+export function Changes({
+  worldId,
+  storyId,
+  onChanged,
+}: {
+  worldId: string;
+  storyId: number;
+  /** Told after an answer was given, so that a page around this one can keep up. */
+  onChanged?: () => void;
+}) {
   const [view, setView] = useState<ChangesPage | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -51,18 +60,14 @@ export function Changes({ worldId, storyId }: { worldId: string; storyId: number
 
   if (error) {
     return (
-      <>
-        <TopBar />
-        <PageError message={error} onRetry={() => void load()} />
-      </>
+      <PageError message={error} onRetry={() => void load()} />
     );
   }
   if (!view) {
     return (
-      <>
-        <TopBar />
+      <main className="page">
         <Loading what="what has changed" />
-      </>
+      </main>
     );
   }
 
@@ -71,6 +76,7 @@ export function Changes({ worldId, storyId }: { worldId: string; storyId: number
     setProblem(null);
     try {
       setView(await api.answerChange(worldId, storyId, ask.id, choice, text));
+      onChanged?.();
       return true;
     } catch (err) {
       setProblem(messageOf(err));
@@ -82,24 +88,14 @@ export function Changes({ worldId, storyId }: { worldId: string; storyId: number
 
   return (
     <>
-      <TopBar>
-        <Crumb to={href.world(view.world.id)}>{view.world.name}</Crumb>
-        <Crumb to={href.story(view.world.id, view.story.id)}>{view.story.title}</Crumb>
-        <Crumb>What has changed</Crumb>
-      </TopBar>
       <main className="page">
         <div className="page-head">
           <div>
-            <h1>What has changed</h1>
+            <h1>The world</h1>
             <p>
               The world keeps moving while you play. A big change, such as a death or a place destroyed, never breaks into a scene. It waits here until the scene has ended, and it is not true for your
               story until you say so. Smaller things simply happen, and reach your character the way they would in life.
             </p>
-          </div>
-          <div className="row">
-            <a className="btn btn-default" href={href.story(view.world.id, view.story.id)}>
-              Back to the story
-            </a>
           </div>
         </div>
         {problem && <Notice onDismiss={() => setProblem(null)}>{problem}</Notice>}
@@ -188,6 +184,10 @@ export function Changes({ worldId, storyId }: { worldId: string; storyId: number
             </ul>
           </section>
         )}
+
+        <p className="fine">
+          The people, places and plots of {view.world.name} are on <a href={href.world(view.world.id)}>the world's own pages</a>. Going there leaves the story, which is kept.
+        </p>
       </main>
 
       {rewriting && (

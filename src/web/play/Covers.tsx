@@ -91,7 +91,7 @@ function CoverDetails({ person, covers, actions, onClose, onEdit }: { person: Pe
       onClose={onClose}
       footer={
         <>
-          <Button onClick={onEdit} disabled={busy} icon="pencil">
+          <Button onClick={onEdit} disabled={busy}>
             Edit
           </Button>
           <Button look="primary" onClick={onClose}>
@@ -249,7 +249,7 @@ export function CoversEditor({
       footer={
         <>
           {existing.length > 0 && (
-            <Button onClick={() => finish(onSave([], skill))} disabled={busy} icon="bin">
+            <Button onClick={() => finish(onSave([], skill))} disabled={busy}>
               Take all of it away
             </Button>
           )}
@@ -309,25 +309,25 @@ export function CoversEditor({
                   <input type="checkbox" checked={k.proof} onChange={(e) => setClue(i, j, { proof: e.target.checked })} />
                   <span>This is proof ({j + 1}): it has no ordinary explanation, and finding it brings the truth out</span>
                 </label>
-                <Button small icon="bin" onClick={() => setClues(i, (clues) => clues.filter((_, n) => n !== j))}>
+                <Button small onClick={() => setClues(i, (clues) => clues.filter((_, n) => n !== j))}>
                   Remove what is found ({j + 1})
                 </Button>
               </div>
             ))}
             {c.clues.length < MAX_CLUES && (
-              <Button small icon="plus" onClick={() => setClues(i, (clues) => [...clues, { ...BLANK_CLUE }])}>
+              <Button small onClick={() => setClues(i, (clues) => [...clues, { ...BLANK_CLUE }])}>
                 Add something that can be found
               </Button>
             )}
             {covers.length > 1 && (
-              <Button small icon="bin" onClick={() => setCovers((old) => old.filter((_, j) => j !== i))}>
+              <Button small onClick={() => setCovers((old) => old.filter((_, j) => j !== i))}>
                 Remove thing {i + 1}
               </Button>
             )}
           </fieldset>
         ))}
         {covers.length < MAX_COVERS && (
-          <Button icon="plus" onClick={() => setCovers((old) => [...old, { ...BLANK }])}>
+          <Button onClick={() => setCovers((old) => [...old, { ...BLANK }])}>
             Add something else they hide
           </Button>
         )}

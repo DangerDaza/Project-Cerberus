@@ -1,11 +1,13 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { PlayState, QuestsView, WorldDetail } from "../../src/shared/types.ts";
-import { ensureConnected, finished, json, say } from "./helpers.ts";
+import { backToStory, composer, elseWord, ensureConnected, finished, json, openElse, say } from "./helpers.ts";
 
 // Quests: what is owed, promised and aimed for. The stand-in note-taker marks
 // a sentence that says someone owes, promised or means to do something, and
 // reads "It is done: X." as the story showing the open one that says X
 // finished, and "It has fallen through: X." as it having failed.
+// The story's screen says nothing about quests until one may be finished. How
+// many are open is said beside "Owed and promised" in the list of everything else.
 
 const DEBT = "Callum owes Walter forty pounds for the gate.";
 const PROMISE = "Walter promised to lend Sam his long ladder.";
@@ -13,7 +15,14 @@ const GOAL = "Callum means to buy a moped by the summer.";
 const PAID = "It is done: Callum owes Walter forty pounds.";
 
 const popup = (page: Page) => page.getByRole("region", { name: "A quest may be finished" });
-const flag = (page: Page) => page.getByRole("link", { name: /^Quests: / });
+
+/** From the story: what the list of everything else says beside "Owed and promised", then back to the story. */
+async function expectOpen(page: Page, note: string): Promise<void> {
+  await composer(page).focus();
+  await page.keyboard.press("Tab");
+  await expect(elseWord(page, "Owed and promised")).toHaveAccessibleName(note === "" ? "Owed and promised" : new RegExp(`^Owed and promised\\s*${note}$`));
+  await backToStory(page);
+}
 const column = (page: Page, kind: "debt" | "promise" | "goal" | "closed") => page.locator(`[data-quests="${kind}"]`);
 
 async function open(page: Page, request: APIRequestContext): Promise<{ worldId: string; storyId: number; base: string }> {
@@ -36,12 +45,12 @@ async function open(page: Page, request: APIRequestContext): Promise<{ worldId: 
   return { worldId: world.id, storyId, base: `/api/worlds/${world.id}/stories/${storyId}` };
 }
 
-test("a paid debt is asked about over the message box, and closes only on a yes", async ({ page, request }) => {
+test("a paid debt is asked about over the line you write on, and closes only on a yes", async ({ page, request }) => {
   const { base } = await open(page, request);
-  await expect(flag(page)).toHaveAccessibleName("Quests: 0 open");
+  await expectOpen(page, "");
 
   await say(page, `${DEBT} ${PROMISE} ${GOAL} The streetlight is out.`);
-  await expect(flag(page)).toHaveAccessibleName("Quests: 3 open");
+  await expectOpen(page, "3 open");
   await expect(popup(page)).toHaveCount(0);
 
   // The story shows the debt paid. Nothing closes: the question is put, with the line.
@@ -51,26 +60,26 @@ test("a paid debt is asked about over the message box, and closes only on a yes"
   await expect(popup(page)).toContainText("The story shows this done. Mark it done?");
   await expect(popup(page)).toContainText(DEBT);
   await expect(popup(page).locator("blockquote")).toHaveText(PAID);
-  await expect(flag(page)).toHaveAccessibleName("Quests: 3 open, one is waiting for your answer");
+  await expectOpen(page, "3 open, one is waiting for your answer");
   const waiting = await json<QuestsView>(await request.get(`${base}/quests`));
   expect(waiting.quests.find((q) => q.text === DEBT)).toMatchObject({ state: "open", closed: null, offer: { how: "done", quote: PAID } });
 
   // Not yet: it stays open, and the question goes away.
   await popup(page).getByRole("button", { name: "Not yet" }).click();
   await expect(popup(page)).toHaveCount(0);
-  await expect(flag(page)).toHaveAccessibleName("Quests: 3 open");
+  await expectOpen(page, "3 open");
 
   // The story shows it again, and this time the answer is yes.
   await say(page, `Walter folds the notes into his wallet. ${PAID}`);
   await popup(page).getByRole("button", { name: "Mark done" }).click();
   await expect(popup(page)).toHaveCount(0);
-  await expect(flag(page)).toHaveAccessibleName("Quests: 2 open");
+  await expectOpen(page, "2 open");
   const after = await json<QuestsView>(await request.get(`${base}/quests`));
   expect(after.quests.find((q) => q.text === DEBT)).toMatchObject({ state: "done", offer: null, closed: { by: "story", quote: PAID } });
 
   // Undo takes the reply back, and with it the question and the yes.
   await page.getByRole("button", { name: "Undo" }).click();
-  await expect(flag(page)).toHaveAccessibleName("Quests: 3 open");
+  await expectOpen(page, "3 open");
   const undone = await json<PlayState>(await request.get(base));
   expect(undone.quests).toMatchObject({ open: 3, asking: [] });
 });
@@ -78,7 +87,7 @@ test("a paid debt is asked about over the message box, and closes only on a yes"
 test("a moved van asks nothing, and a promise that falls through says so", async ({ page, request }) => {
   const { base } = await open(page, request);
   await say(page, "Sam's van is parked on Mill Lane. Walter promised to mend the fence by Friday.");
-  await expect(flag(page)).toHaveAccessibleName("Quests: 1 open");
+  await expectOpen(page, "1 open");
 
   // An ordinary changed fact is closed quietly.
   await say(page, "It is no longer true that Sam's van is parked on Mill Lane.");
@@ -93,17 +102,17 @@ test("a moved van asks nothing, and a promise that falls through says so", async
   await expect(popup(page)).toContainText("The story shows this broken. Close it as broken?");
   await popup(page).getByRole("button", { name: "Mark broken" }).click();
   await expect(popup(page)).toHaveCount(0);
-  await expect(flag(page)).toHaveAccessibleName("Quests: 0 open");
+  await expectOpen(page, "");
 });
 
-test("the Quests page lists what is owed, promised and aimed for, and lets you fix it by hand", async ({ page, request }) => {
+test("the page Owed and promised lists what is owed, promised and aimed for, and lets you fix it by hand", async ({ page, request }) => {
   const { base } = await open(page, request);
   await say(page, `${DEBT} ${PROMISE} ${GOAL}`);
   await say(page, `Callum counted forty pounds into Walter's hand. ${PAID}`);
   await expect(popup(page)).toBeVisible();
 
-  await flag(page).click();
-  await expect(page.getByRole("heading", { name: "Quests", exact: true })).toBeVisible();
+  await openElse(page, "Owed and promised");
+  await expect(page.getByRole("heading", { name: "Owed and promised", exact: true })).toBeVisible();
   await expect(column(page, "debt").locator(".quest")).toHaveCount(1);
   await expect(column(page, "debt")).toContainText(DEBT);
   await expect(column(page, "debt")).toContainText("From scene 1");

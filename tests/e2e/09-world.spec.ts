@@ -1,20 +1,27 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { PlayState, WorldDetail } from "../../src/shared/types.ts";
 import type { ChangesPage, WorldMoves } from "../../src/shared/world.ts";
-import { finished, json, openStory, replies, say } from "./helpers.ts";
+import { backToStory, elseWord, finished, json, openElse, openStory, replies, say, who } from "./helpers.ts";
 
 // The world beyond the scene: plots that move by the story's clock, big
 // changes that ask when a scene ends, the dated list of what has happened,
 // and a second story the app plays that nobody may read until it is opened.
 // The stand-in narrator writes "Word reaches you: X" for each new line of
 // news it is handed, so a test can see what arrived.
+// The story's screen says something about the world only while a big change
+// waits for an answer: one line over the line you write on. The rest is on the
+// page "The world", and a world's own pages are links, not tabs.
 
 const changesLink = (page: Page) => page.locator("[data-changes-link]");
-const tab = (page: Page, name: string) => page.getByRole("tab", { name });
+const tab = (page: Page, name: string) => page.getByRole("link", { name, exact: true });
 
+/** From the story: end the scene on the page "Who is here", and come back to the story. */
 async function endScene(page: Page, n: number): Promise<void> {
-  await page.getByRole("complementary", { name: "Scene and cast" }).getByRole("button", { name: "End the scene" }).click();
+  await openElse(page, "Who is here");
+  await who(page).getByRole("button", { name: "End the scene" }).click();
   await page.getByRole("button", { name: `Begin scene ${n}` }).click();
+  await expect(who(page).getByRole("heading", { name: `Scene ${n}` })).toBeVisible();
+  await backToStory(page);
   await expect(page.getByRole("separator", { name: `Scene ${n}` })).toBeVisible();
 }
 
@@ -26,6 +33,9 @@ test("a plot moves by the story's clock, and its big step asks when the scene en
   // Written on the world's page.
   await page.goto(`/#/world/${worldId}`);
   await tab(page, "Plots").click();
+  // Each of a world's pages has an address of its own, and the list says which one is open.
+  await expect(page).toHaveURL(new RegExp(`#/world/${worldId}/plots$`));
+  await expect(tab(page, "Plots")).toHaveAttribute("aria-current", "page");
   await expect(page.locator('[data-moves="plots"]')).toContainText("No plots yet");
   await page.getByRole("button", { name: "Add a plot" }).click();
   const form = page.getByRole("dialog", { name: "A new plot" });
@@ -48,12 +58,13 @@ test("a plot moves by the story's clock, and its big step asks when the scene en
   await finished(page);
   await say(page, "Sam puts the kettle on.");
   await expect(replies(page).last()).not.toContainText("Word reaches you");
-  await expect(changesLink(page)).toHaveAccessibleName("What has changed in the world");
+  await expect(changesLink(page)).toHaveCount(0);
 
-  // The scene ends, and the change asks.
+  // The scene ends, and the change asks: one line in the story, and a note beside "The world".
   await endScene(page, 2);
-  await expect(changesLink(page)).toHaveAccessibleName("What has changed: 1 big change is waiting for your answer");
+  await expect(changesLink(page)).toHaveText("One big change in the world is waiting for your answer.");
   await changesLink(page).click();
+  await expect(elseWord(page, "The world")).toHaveAccessibleName(/1 big change is waiting for your answer$/);
   const ask = page.locator("[data-change]");
   await expect(ask).toContainText(SHUT);
   await expect(ask).toContainText("The shop changes hands");
@@ -70,10 +81,11 @@ test("a plot moves by the story's clock, and its big step asks when the scene en
   await expect(page.locator("[data-answered]")).toContainText(MENDED);
   await expect(page.locator("[data-answered]")).toContainText("You changed it");
   await expect(page.locator("[data-answered]")).toContainText(`Asked as: ${SHUT}`);
+  await expect(elseWord(page, "The world")).toHaveAccessibleName("The world");
 
   // It reaches the story as news, and is on the world's record.
-  await page.getByRole("link", { name: "Back to the story" }).click();
-  await expect(changesLink(page)).toHaveAccessibleName("What has changed in the world");
+  await backToStory(page);
+  await expect(changesLink(page)).toHaveCount(0);
   await say(page, "Sam goes out for milk.");
   await expect(replies(page).last()).toContainText(`Word reaches you: ${MENDED}`);
   await page.goto(`/#/world/${worldId}`);
@@ -121,7 +133,7 @@ test("what is written by hand reaches a story only when it would have, and far-o
   await say(page, "Sam goes out for milk.");
   await expect(replies(page).last()).toContainText(`Word reaches you: ${NEAR}`);
   await expect(replies(page).last()).not.toContainText("Tobias");
-  await changesLink(page).click();
+  await openElse(page, "The world");
   const moved = page.locator('[data-changes="moved"]');
   await expect(moved).toContainText(NEAR);
   await expect(moved).toContainText("The story has told it");
@@ -160,7 +172,7 @@ test("the app plays a second story that nobody can read until it is opened", asy
   const world = await json<WorldDetail>(await request.get(`/api/worlds/${worldId}`));
   expect(world.stories.map((s) => s.id)).toEqual([storyId]);
   expect((await request.get(`/api/worlds/${worldId}/stories/${storyId + 1}`)).status()).toBe(404);
-  await expect(tab(page, "Stories")).toContainText("1");
+  await expect(page.locator("a.list-row")).toHaveCount(1);
 
   // It plays a scene when a scene of yours ends.
   await page.goto(`/#/world/${worldId}/story/${storyId}`);

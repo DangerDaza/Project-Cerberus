@@ -42,14 +42,14 @@ export function Material({ world }: { world: WorldDetail }) {
 
   return (
     <>
-      <section data-material="knives">
+      <section className="section" data-material="knives">
         <div className="section-head">
           <h3>Knives</h3>
-          <Button icon="plus" onClick={() => setEditing({ what: "knife" })} disabled={material.knives.length >= MAX_BLADES || world.people.length === 0}>
+          <Button onClick={() => setEditing({ what: "knife" })} disabled={material.knives.length >= MAX_BLADES || world.people.length === 0}>
             Add a Knife
           </Button>
         </div>
-        <p className="muted" style={{ marginBottom: "0.9rem" }}>
+        <p className="muted">
           A Knife is one true thing about a person that could be turned against them, or against whoever stands near: a debt, an enemy, a weakness, a wrong they did. Evil works only from these and from
           what a story itself leaves broken. When it has saved enough points it is handed up to five by the dice, and it may only say how one of them could arrive now. It cannot make one up.
         </p>
@@ -63,7 +63,7 @@ export function Material({ world }: { world: WorldDetail }) {
               <li key={k.id} className="card" data-knife={k.id}>
                 <div className="fact-top">
                   <p className="fact-text">{k.text}</p>
-                  <Button small icon="pencil" onClick={() => setEditing({ what: "knife", knife: k })}>
+                  <Button small onClick={() => setEditing({ what: "knife", knife: k })}>
                     Change
                   </Button>
                 </div>
@@ -74,14 +74,14 @@ export function Material({ world }: { world: WorldDetail }) {
         )}
       </section>
 
-      <section data-material="cards" style={{ marginTop: "2rem" }}>
+      <section className="section" data-material="cards">
         <div className="section-head">
           <h3>Chance cards</h3>
-          <Button icon="plus" onClick={() => setEditing({ what: "card" })} disabled={material.cards.length >= MAX_CHANCE_CARDS}>
+          <Button onClick={() => setEditing({ what: "card" })} disabled={material.cards.length >= MAX_CHANCE_CARDS}>
             Add a card
           </Button>
         </div>
-        <p className="muted" style={{ marginBottom: "0.9rem" }}>
+        <p className="muted">
           A chance card is one thing that can simply happen in this world, by nobody's design: the river comes over the road, a fair sets up on the common. Chaos works from these, and from pairs of
           notes in a story's memory that have nothing to do with each other. Good luck is as likely as bad, so write some of each.
         </p>
@@ -95,7 +95,7 @@ export function Material({ world }: { world: WorldDetail }) {
               <li key={c.id} className="card" data-card={c.id}>
                 <div className="fact-top">
                   <p className="fact-text">{c.text}</p>
-                  <Button small icon="pencil" onClick={() => setEditing({ what: "card", card: c })}>
+                  <Button small onClick={() => setEditing({ what: "card", card: c })}>
                     Change
                   </Button>
                 </div>
@@ -151,7 +151,7 @@ function KnifeForm({ world, existing, onSaved, onClose }: FormProps<Blade>) {
       footer={
         <>
           {existing && (
-            <Button icon="bin" onClick={() => void run(() => api.removeKnife(world.id, existing.id))} disabled={busy}>
+            <Button onClick={() => void run(() => api.removeKnife(world.id, existing.id))} disabled={busy}>
               Take it away
             </Button>
           )}
@@ -214,7 +214,7 @@ function CardForm({ world, existing, onSaved, onClose }: FormProps<ChanceCard>) 
       footer={
         <>
           {existing && (
-            <Button icon="bin" onClick={() => void run(() => api.removeCard(world.id, existing.id))} disabled={busy}>
+            <Button onClick={() => void run(() => api.removeCard(world.id, existing.id))} disabled={busy}>
               Take it away
             </Button>
           )}

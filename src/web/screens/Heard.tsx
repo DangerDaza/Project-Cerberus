@@ -9,9 +9,9 @@ import { useCallback, useEffect, useState } from "react";
 import type { HeardLine, InsightRead } from "../../shared/rules.ts";
 import type { PlayState } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
-import { Crumb, href, PageError, TopBar } from "../App.tsx";
+import { PageError } from "../App.tsx";
 import { formatStoryTime } from "../../shared/time.ts";
-import { Button, Loading, Notice, Portrait } from "../ui.tsx";
+import { Button, Loading, Notice } from "../ui.tsx";
 
 const READ_LABEL: Record<InsightRead, string> = {
   sincere: "Seems to believe it",
@@ -43,18 +43,14 @@ export function Heard({ worldId, storyId }: { worldId: string; storyId: number }
 
   if (error) {
     return (
-      <>
-        <TopBar />
-        <PageError message={error} onRetry={() => void load()} />
-      </>
+      <PageError message={error} onRetry={() => void load()} />
     );
   }
   if (!state || !heard) {
     return (
-      <>
-        <TopBar />
+      <main className="page">
         <Loading what="what you have heard" />
-      </>
+      </main>
     );
   }
 
@@ -77,11 +73,6 @@ export function Heard({ worldId, storyId }: { worldId: string; storyId: number }
 
   return (
     <>
-      <TopBar>
-        <Crumb to={href.world(state.world.id)}>{state.world.name}</Crumb>
-        <Crumb to={href.story(state.world.id, state.story.id)}>{state.story.title}</Crumb>
-        <Crumb>What you have heard</Crumb>
-      </TopBar>
       <main className="page">
         <div className="page-head">
           <div>
@@ -90,11 +81,6 @@ export function Heard({ worldId, storyId }: { worldId: string; storyId: number }
               Everything someone told {player} in this story. It is their word, not a fact. You can read a person once, as they say it, while they are still in the scene: the app rolls, and tells
               you only how they seemed. It cannot tell you whether the thing is so.
             </p>
-          </div>
-          <div className="row">
-            <a className="btn btn-default" href={href.story(state.world.id, state.story.id)}>
-              Back to the story
-            </a>
           </div>
         </div>
         {problem && <Notice onDismiss={() => setProblem(null)}>{problem}</Notice>}
@@ -106,9 +92,7 @@ export function Heard({ worldId, storyId }: { worldId: string; storyId: number }
           speakers.map((id) => (
             <section key={id} className="section" data-speaker={nameOf(id)}>
               <div className="section-head">
-                <h3>
-                  <Portrait name={nameOf(id)} size={24} /> {nameOf(id)}
-                </h3>
+                <h3>{nameOf(id)}</h3>
               </div>
               <ul className="memory-list">
                 {[...heard]
@@ -129,7 +113,7 @@ export function Heard({ worldId, storyId }: { worldId: string; storyId: number }
                       {l.quote && <blockquote className="fact-quote">{l.quote}</blockquote>}
                       <div className="fact-actions">
                         {l.canRead ? (
-                          <Button small icon="dice" onClick={() => void read(l.factId)} disabled={busy !== null}>
+                          <Button small onClick={() => void read(l.factId)} disabled={busy !== null}>
                             Read {nameOf(id)}
                           </Button>
                         ) : (

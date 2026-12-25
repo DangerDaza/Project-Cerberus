@@ -84,14 +84,14 @@ export function Happened({ world }: { world: WorldDetail }) {
   const list = [...moves.happenings].sort((a, b) => (a.when < b.when ? 1 : a.when > b.when ? -1 : b.id - a.id));
 
   return (
-    <section data-moves="happened">
+    <section className="section" data-moves="happened">
       <div className="section-head">
         <h3>What has happened</h3>
-        <Button icon="plus" onClick={() => setEditing("new")}>
+        <Button onClick={() => setEditing("new")}>
           Add something by hand
         </Button>
       </div>
-      <p className="muted" style={{ marginBottom: "0.9rem" }}>
+      <p className="muted">
         The world's own record, with a date on every line. A line gets here when a plot moves, when a story shows something the rest of the world could come to know, or when you write it. Each
         story is told only what would have reached its player's character: at once in the same place, after about {REACH.nearHours} hours in the same part of the world, after {REACH.tieDays} days
         when it is about someone they know, after {REACH.wideDays} days for news of the whole world, and otherwise never.
@@ -106,7 +106,7 @@ export function Happened({ world }: { world: WorldDetail }) {
             <li key={h.id} className="card" data-happening={h.id}>
               <div className="fact-top">
                 <p className="fact-text">{h.what}</p>
-                <Button small icon="pencil" onClick={() => setEditing(h)}>
+                <Button small onClick={() => setEditing(h)}>
                   Change
                 </Button>
               </div>
@@ -180,7 +180,7 @@ function HappeningForm({ world, existing, onSaved, onClose }: { world: WorldDeta
       footer={
         <>
           {existing && (
-            <Button icon="bin" onClick={() => void run(() => api.removeHappening(world.id, existing.id))} disabled={busy}>
+            <Button onClick={() => void run(() => api.removeHappening(world.id, existing.id))} disabled={busy}>
               Take it off the record
             </Button>
           )}
@@ -248,14 +248,14 @@ export function Plots({ world }: { world: WorldDetail }) {
   if (!moves) return <Loading what="the plots" />;
 
   return (
-    <section data-moves="plots">
+    <section className="section" data-moves="plots">
       <div className="section-head">
         <h3>Plots</h3>
-        <Button icon="plus" onClick={() => setEditing("new")}>
+        <Button onClick={() => setEditing("new")}>
           Add a plot
         </Button>
       </div>
-      <p className="muted" style={{ marginBottom: "0.9rem" }}>
+      <p className="muted">
         A plot is something someone in this world is doing whether or not a story is watching: who, what they want, and the steps they will take, each a number of days after the one before. When
         a story's clock reaches a step, the step happens and goes on the record. No AI decides any of it. A step that is a big change asks first, when a scene ends.
       </p>
@@ -269,7 +269,7 @@ export function Plots({ world }: { world: WorldDetail }) {
             <li key={p.id} className="card" data-plot={p.id}>
               <div className="fact-top">
                 <p className="fact-text">{p.title}</p>
-                <Button small icon="pencil" onClick={() => setEditing(p)}>
+                <Button small onClick={() => setEditing(p)}>
                   Change
                 </Button>
               </div>
@@ -360,7 +360,7 @@ function PlotForm({ world, existing, onSaved, onClose }: { world: WorldDetail; e
       footer={
         <>
           {existing && (
-            <Button icon="bin" onClick={() => void run(() => api.removePlot(world.id, existing.id))} disabled={busy}>
+            <Button onClick={() => void run(() => api.removePlot(world.id, existing.id))} disabled={busy}>
               Take it away
             </Button>
           )}
@@ -393,7 +393,7 @@ function PlotForm({ world, existing, onSaved, onClose }: { world: WorldDetail; e
 
         <div className="section-head">
           <h3>Steps</h3>
-          <Button small icon="plus" onClick={() => setInput({ ...input, steps: [...input.steps, { ...NEW_STEP }] })} disabled={input.steps.length >= PLOT_LIMITS.steps}>
+          <Button small onClick={() => setInput({ ...input, steps: [...input.steps, { ...NEW_STEP }] })} disabled={input.steps.length >= PLOT_LIMITS.steps}>
             Add a step
           </Button>
         </div>
@@ -432,7 +432,7 @@ function PlotForm({ world, existing, onSaved, onClose }: { world: WorldDetail; e
               </label>
               {!happened && input.steps.length > 1 && (
                 <div>
-                  <Button small icon="bin" onClick={() => setInput({ ...input, steps: input.steps.filter((_, at) => at !== i) })}>
+                  <Button small onClick={() => setInput({ ...input, steps: input.steps.filter((_, at) => at !== i) })}>
                     Take this step out
                   </Button>
                 </div>
@@ -495,16 +495,16 @@ export function SecondStory({ world }: { world: WorldDetail }) {
   }
 
   return (
-    <section className="section" data-moves="second" style={{ marginTop: "2rem" }}>
+    <section className="section" data-moves="second">
       <div className="section-head">
         <h3>A story the app plays</h3>
         {!running && (
-          <Button icon="plus" onClick={() => setStarting(true)} disabled={world.stories.length === 0 || world.people.length < 2}>
+          <Button onClick={() => setStarting(true)} disabled={world.stories.length === 0 || world.people.length < 2}>
             Start one
           </Button>
         )}
       </div>
-      <p className="muted" style={{ marginBottom: "0.9rem" }}>
+      <p className="muted">
         The app can play a second story in this world by itself, one scene for every scene you end, on the same dates. A pretend player writes its player's lines, and the narrator is not told the
         difference. You cannot read it until you open it. Until then all you get of it is what would reach your own character.
       </p>
@@ -518,8 +518,8 @@ export function SecondStory({ world }: { world: WorldDetail }) {
           {second.problem && (
             <Notice>
               <p>It stopped: {second.problem}</p>
-              <p style={{ marginTop: "0.6rem" }}>
-                <Button small icon="again" onClick={() => void run(() => api.retrySecond(world.id))} disabled={busy}>
+              <p>
+                <Button small onClick={() => void run(() => api.retrySecond(world.id))} disabled={busy}>
                   Carry on
                 </Button>
               </p>
@@ -527,7 +527,7 @@ export function SecondStory({ world }: { world: WorldDetail }) {
           )}
           {app.pretendIsNarrator && <p className="fine">The pretend player is using the same AI as the narrator. A different one makes a harder test. You can choose it in Settings.</p>}
           <div className="fact-actions">
-            <Button small icon="lock" onClick={() => setOpening(true)} disabled={busy || playing}>
+            <Button small onClick={() => setOpening(true)} disabled={busy || playing}>
               Open everything
             </Button>
           </div>
@@ -578,7 +578,7 @@ export function SecondStory({ world }: { world: WorldDetail }) {
           }
         >
           <p>The second story, and everything it left behind in this world, becomes readable like any other story. It stops playing by itself.</p>
-          <p style={{ marginTop: "0.6rem" }}>It cannot be sealed again.</p>
+          <p>It cannot be sealed again.</p>
         </Modal>
       )}
     </section>

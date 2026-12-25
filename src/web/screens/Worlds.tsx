@@ -3,10 +3,10 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { WorldSummary } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
-import { go, href, PageError, TopBar, useApp } from "../App.tsx";
+import { go, href, PageError, useApp } from "../App.tsx";
 import { ConnectionForm, PRESETS, type ConnectionPreset } from "../forms.tsx";
 import { ago } from "../lib.ts";
-import { Button, Field, Icon, Loading, Modal, Notice } from "../ui.tsx";
+import { Button, Field, Loading, Modal, Notice } from "../ui.tsx";
 
 export function Worlds() {
   const { app, setApp } = useApp();
@@ -46,22 +46,19 @@ export function Worlds() {
     void load();
   }, [load]);
 
-  if (error) {
-    return (
-      <>
-        <TopBar />
-        <PageError message={error} onRetry={() => void load()} />
-      </>
-    );
-  }
+  if (error) return <PageError message={error} onRetry={() => void load()} />;
 
   const last = app.lastPlayed;
   const lastWorld = last ? worlds?.find((w) => w.id === last.worldId) : undefined;
 
   return (
     <>
-      <TopBar />
       <main className="page">
+        <div className="page-head">
+          <h1>Worlds</h1>
+          <p>Each world is saved as one file on this PC. Stories set in the same world share its people and places.</p>
+        </div>
+
         {app.connections.length === 0 && (
           <section className="setup" aria-labelledby="setup-title">
             <h2 id="setup-title">First, connect an AI to write the story</h2>
@@ -81,59 +78,52 @@ export function Worlds() {
         )}
 
         {last && lastWorld && (
-          <div className="resume">
-            <div className="resume-text">
-              <span className="muted">Pick up where you left off</span>
-              <strong>{lastWorld.name}</strong>
-            </div>
-            <Button look="primary" icon="play" onClick={() => go(href.story(last.worldId, last.storyId))}>
+          <p className="resume">
+            <span className="muted">You left off in {lastWorld.name}.</span>
+            <Button look="primary" onClick={() => go(href.story(last.worldId, last.storyId))}>
               Continue
             </Button>
-          </div>
+          </p>
         )}
 
-        <div className="page-head">
-          <div>
-            <h1>Your worlds</h1>
-            <p>Each world is saved as one file on this PC. Stories set in the same world share its people and places.</p>
-          </div>
-          <div className="row">
-            <input
-              ref={filePicker}
-              type="file"
-              className="sr-only"
-              aria-label="Choose a world backup file"
-              tabIndex={-1}
-              onChange={(e) => void restore(e.target.files?.[0])}
-            />
-            <Button icon="undo" disabled={restoring} onClick={() => filePicker.current?.click()}>
-              {restoring ? "Restoring…" : "Restore a backup"}
-            </Button>
-          </div>
-        </div>
         {restoreError && <Notice onDismiss={() => setRestoreError(null)}>{restoreError}</Notice>}
 
         {!worlds ? (
           <Loading what="your worlds" />
         ) : (
-          <div className="world-grid">
-            {worlds.map((w) => (
-              <a key={w.id} className="world-card" href={href.world(w.id)}>
-                <h2>{w.name}</h2>
-                <p>{w.premise || "No description yet."}</p>
-                <span className="world-meta">
-                  {w.storyCount === 0 ? "No stories yet" : w.storyCount === 1 ? "1 story" : `${w.storyCount} stories`}
-                  {" · "}
-                  {w.peopleCount === 1 ? "1 person" : `${w.peopleCount} people`}
-                  {w.lastPlayedAt && ` · played ${ago(w.lastPlayedAt)}`}
-                </span>
-              </a>
-            ))}
-            <button type="button" className="world-card world-card-new" onClick={() => setCreating(true)}>
-              <Icon name="plus" size={22} />
-              New world
-            </button>
-          </div>
+          <>
+            {worlds.length > 0 && (
+              <div className="world-grid">
+                {worlds.map((w) => (
+                  <a key={w.id} className="world-card" href={href.world(w.id)}>
+                    <h2>{w.name}</h2>
+                    <p>{w.premise || "No description yet."}</p>
+                    <span className="world-meta">
+                      {w.storyCount === 0 ? "No stories yet" : w.storyCount === 1 ? "1 story" : `${w.storyCount} stories`},{" "}
+                      {w.peopleCount === 1 ? "1 person" : `${w.peopleCount} people`}
+                      {w.lastPlayedAt && `, played ${ago(w.lastPlayedAt)}`}.
+                    </span>
+                  </a>
+                ))}
+              </div>
+            )}
+            <div className="row">
+              <Button look={worlds.length === 0 ? "primary" : "default"} onClick={() => setCreating(true)}>
+                New world
+              </Button>
+              <input
+                ref={filePicker}
+                type="file"
+                className="sr-only"
+                aria-label="Choose a world backup file"
+                tabIndex={-1}
+                onChange={(e) => void restore(e.target.files?.[0])}
+              />
+              <Button disabled={restoring} onClick={() => filePicker.current?.click()}>
+                {restoring ? "Restoring…" : "Restore a backup"}
+              </Button>
+            </div>
+          </>
         )}
       </main>
 
@@ -182,12 +172,12 @@ function NewWorld({ onClose }: { onClose: () => void }) {
       onClose={onClose}
       footer={
         <>
-          <Button onClick={() => void create({ starter: true })} disabled={busy} style={{ marginRight: "auto" }}>
-            Use the starter world instead
-          </Button>
-          <Button onClick={onClose}>Cancel</Button>
           <Button look="primary" type="submit" form="world-form" disabled={busy || !name.trim()}>
             Create
+          </Button>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={() => void create({ starter: true })} disabled={busy}>
+            Use the starter world instead
           </Button>
         </>
       }

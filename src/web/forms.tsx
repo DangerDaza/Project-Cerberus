@@ -151,7 +151,7 @@ export function ConnectionForm({
       onClose={onClose}
       footer={
         <>
-          <Button onClick={() => void runTest()} disabled={testing || saving} className="grow" style={{ maxWidth: "9rem", marginRight: "auto" }}>
+          <Button onClick={() => void runTest()} disabled={testing || saving}>
             {testing ? "Testing…" : "Test it"}
           </Button>
           <Button onClick={onClose}>Cancel</Button>
@@ -460,7 +460,7 @@ export function PersonForm({
                   ? `${arc.phases.length} phases. Now in "${arc.phases[arc.current]?.name ?? ""}".`
                   : "None. They stay who this page says they are for the whole story."}
               </span>
-              <Button icon={arc ? "pencil" : "plus"} onClick={() => setWritingPhases(true)}>
+              <Button onClick={() => setWritingPhases(true)}>
                 {arc ? "Edit phases" : "Write phases"}
               </Button>
             </div>
@@ -475,7 +475,7 @@ export function PersonForm({
                   ? `${covers.length === 1 ? "One thing" : `${covers.length} things`}, each with the answer they give instead.`
                   : "Nothing. They answer everything as this page says."}
               </span>
-              <Button icon={covers.length > 0 ? "pencil" : "plus"} onClick={() => setWritingCovers(true)}>
+              <Button onClick={() => setWritingCovers(true)}>
                 {covers.length > 0 ? "Edit what they hide" : "Give them something to hide"}
               </Button>
             </div>

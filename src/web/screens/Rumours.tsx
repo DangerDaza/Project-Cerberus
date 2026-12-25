@@ -47,14 +47,14 @@ export function Rumours({ world }: { world: WorldDetail }) {
   if (!rumours) return <Loading what="what people are saying" />;
 
   return (
-    <section>
+    <section className="section">
       <div className="section-head">
         <h3>What people are saying</h3>
-        <Button icon="plus" onClick={() => setEditing("new")} disabled={rumours.length >= MAX_RUMOURS}>
+        <Button onClick={() => setEditing("new")} disabled={rumours.length >= MAX_RUMOURS}>
           Add a rumour
         </Button>
       </div>
-      <p className="muted" style={{ marginBottom: "0.9rem" }}>
+      <p className="muted">
         You write what is said and what is really so. The app keeps track of who has heard it, in which form and from whom. It passes from one person to another each time a scene ends, and can
         change on the way. The narrator is told only what one person has heard, never whether it is so.
       </p>
@@ -68,7 +68,7 @@ export function Rumours({ world }: { world: WorldDetail }) {
             <li key={r.id} className="card rumour" data-rumour={r.id}>
               <div className="fact-top">
                 <p className="fact-text">{r.about}</p>
-                <Button small icon="pencil" onClick={() => setEditing(r)}>
+                <Button small onClick={() => setEditing(r)}>
                   Change
                 </Button>
               </div>
@@ -162,7 +162,7 @@ function RumourForm({ world, existing, onSaved, onClose }: { world: WorldDetail;
       footer={
         <>
           {existing && (
-            <Button icon="bin" onClick={() => void remove()} disabled={busy}>
+            <Button onClick={() => void remove()} disabled={busy}>
               Take it away
             </Button>
           )}

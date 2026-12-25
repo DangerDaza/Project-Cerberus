@@ -12,7 +12,7 @@ import type { PlayState } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
 import { href, useApp } from "../App.tsx";
 import { cx } from "../lib.ts";
-import { Button, Icon, Notice } from "../ui.tsx";
+import { Button, Notice } from "../ui.tsx";
 
 const HIDE_KEY = "cerberus.heads.hidden";
 
@@ -139,7 +139,7 @@ function EventCard({ event, open, onVerdict }: { event: HeadEvent; open: boolean
                 <button
                   key={verdict}
                   type="button"
-                  className={cx("btn", "btn-default", "btn-small")}
+                  className="btn btn-small"
                   aria-pressed={event.verdict === verdict}
                   title={hint}
                   onClick={() => onVerdict(event.verdict === verdict ? null : verdict)}
@@ -206,10 +206,10 @@ function Earned({ earned, onAnswer }: { earned: EarnedKnife[]; onAnswer: (id: nu
           <li key={e.id} data-earned={e.id}>
             <p>{e.text}</p>
             <div className="head-verdicts" role="group" aria-label="May Evil use it?">
-              <button type="button" className="btn btn-default btn-small" aria-pressed={e.answer === "yes"} onClick={() => onAnswer(e.id, true)}>
+              <button type="button" className="btn btn-small" aria-pressed={e.answer === "yes"} onClick={() => onAnswer(e.id, true)}>
                 Evil may use it
               </button>
-              <button type="button" className="btn btn-default btn-small" aria-pressed={e.answer === "no"} onClick={() => onAnswer(e.id, false)}>
+              <button type="button" className="btn btn-small" aria-pressed={e.answer === "no"} onClick={() => onAnswer(e.id, false)}>
                 Leave it be
               </button>
             </div>
@@ -309,21 +309,15 @@ export function HeadsPanel({
       {!on ? (
         <div className="asleep">
           <div className="asleep-heads">
-            <span className="asleep-head">
-              <Icon name="moon" size={14} /> Evil
-            </span>
-            <span className="asleep-head">
-              <Icon name="moon" size={14} /> Chaos
-            </span>
+            <span className="asleep-head">Evil</span>
+            <span className="asleep-head">Chaos</span>
           </div>
           <p>Both are asleep. The narrator works alone, so what you read is the plain AI.</p>
         </div>
       ) : hidden ? (
         <div className="asleep">
           <p>Both heads are awake. What they are doing is hidden, so the story can surprise you.</p>
-          <Button small onClick={() => hide(false)}>
-            Show what the heads are doing
-          </Button>
+          <Button onClick={() => hide(false)}>Show what the heads are doing</Button>
         </div>
       ) : (
         <>
@@ -372,15 +366,15 @@ export function HeadsPanel({
           {heads.material.low && (
             <Notice kind="info">
               The heads are running low on things to work from, so they will mostly stay quiet. Evil has {plural(heads.material.evil.fresh, "piece", "pieces")} it has not used, and Chaos has{" "}
-              {plural(heads.material.chaos.fresh, "chance card", "chance cards")}. <a href={href.world(worldId)}>Write more on the world's page</a>, under Knives and chance.
+              {plural(heads.material.chaos.fresh, "chance card", "chance cards")}. <a href={href.world(worldId, "material")}>Write more under Knives and chance</a>, on the world's own pages.
             </Notice>
           )}
 
           <Tune key={JSON.stringify(heads.tuning)} tuning={heads.tuning} onChange={tune} />
 
-          <Button small onClick={() => hide(true)}>
-            Hide what the heads are doing
-          </Button>
+          <p>
+            <Button onClick={() => hide(true)}>Hide what the heads are doing</Button>
+          </p>
         </>
       )}
     </section>

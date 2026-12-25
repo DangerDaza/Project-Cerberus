@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { AppState } from "../../src/shared/types.ts";
-import { composer, ensureConnected, finished, json, newStory, openStory, replies, say, setNarratorModel } from "./helpers.ts";
+import { backToStory, composer, elseList, elseWord, ensureConnected, finished, json, newStory, openElse, openStory, replies, say, setNarratorModel, who } from "./helpers.ts";
 
 // Runs first: the opening test needs a fresh install, with no AI connected yet.
 
@@ -39,11 +39,14 @@ test("first start: connect an AI, begin the ready-made story, and read the openi
   // The narrator's speaker tag is drawn as a named block, not as raw text.
   await expect(replies(page).first().locator(".speech-name")).toHaveText("Nine Coins");
   await expect(replies(page).first()).not.toContainText("[Nine Coins]");
-  // Left: the scene and who is in it. Right: the facts about the reply.
-  const scene = page.getByRole("complementary", { name: "Scene and cast" });
-  await expect(scene).toContainText("Tuesday 3 March 2026, 7:40 pm");
-  await expect(scene.getByRole("listitem")).toHaveCount(2);
-  await expect(page.getByRole("complementary", { name: "Facts about the reply" })).toContainText("Stand-in");
+  // The screen holds the story's words and nothing else. The scene and who is in it, and the facts
+  // about the reply, are pages of their own, one key away.
+  await expect(page.getByRole("heading")).toHaveCount(0);
+  await openElse(page, "Who is here");
+  await expect(who(page)).toContainText("Tuesday 3 March 2026, 7:40 pm");
+  await expect(who(page).getByRole("listitem")).toHaveCount(2);
+  await openElse(page, "The last reply");
+  await expect(page.getByRole("region", { name: "Facts about the reply" })).toContainText("Stand-in");
 });
 
 test("send a message with a private note; the note is shown as private and the box is cleared", async ({ page, request }) => {
@@ -136,10 +139,11 @@ test("dice, bringing someone in, and ending a scene all land in the story", asyn
   await page.getByRole("button", { name: "Roll d6" }).click();
   await expect(page.locator(".event-line").filter({ hasText: "Listening at the wall" })).toContainText(/d6 rolled [1-6]/);
 
-  const scene = page.getByRole("complementary", { name: "Scene and cast" });
+  // The scene and who is in it are on a page of their own.
+  await openElse(page, "Who is here");
+  const scene = who(page);
   await scene.getByRole("button", { name: "Bring someone in" }).click();
   await scene.getByRole("button", { name: /Walter Brask/ }).click();
-  await expect(page.locator(".event-line").filter({ hasText: "Walter Brask joins the scene." })).toBeVisible();
   await expect(scene.getByRole("listitem").filter({ hasText: "Walter Brask" })).toBeVisible();
 
   // A line on how someone is right now.
@@ -152,9 +156,13 @@ test("dice, bringing someone in, and ending a scene all land in the story", asyn
   await page.getByRole("combobox", { name: "Where" }).fill("The end of the row");
   await page.getByRole("textbox", { name: "Weather" }).fill("Clear, cold");
   await page.getByRole("button", { name: "Begin scene 2" }).click();
-  await expect(page.getByRole("separator", { name: "Scene 2" })).toContainText("The end of the row");
   await expect(scene.getByRole("heading", { name: "Scene 2" })).toBeVisible();
   await expect(scene).toContainText("Clear, cold");
+
+  // Back in the story, both are written into it: who came in, and where the new scene opens.
+  await backToStory(page);
+  await expect(page.locator(".event-line").filter({ hasText: "Walter Brask joins the scene." })).toBeVisible();
+  await expect(page.getByRole("separator", { name: "Scene 2" })).toContainText("The end of the row");
   // The last reply belongs to the scene that ended, so it can't be rewritten from here.
   await expect(page.getByRole("button", { name: "Another version" })).toBeHidden();
   await expect(page.getByRole("button", { name: "Continue" })).toBeVisible();
@@ -162,16 +170,19 @@ test("dice, bringing someone in, and ending a scene all land in the story", asyn
   // Undo takes things back one at a time, newest first: the new scene, then Brask.
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(page.getByRole("separator", { name: "Scene 2" })).toBeHidden();
-  await expect(scene.getByRole("heading", { name: "Scene 1" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Another version" })).toBeVisible();
   await expect(page.getByText("Walter Brask joins the scene.")).toBeVisible();
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(page.getByText("Walter Brask joins the scene.")).toBeHidden();
+  await openElse(page, "Who is here");
+  await expect(scene.getByRole("heading", { name: "Scene 1" })).toBeVisible();
+  await expect(scene.getByRole("listitem")).toHaveCount(2);
 });
 
 test("shows exactly what the narrator was sent", async ({ page, request }) => {
   await openStory(page, request);
   await say(page, "I listen at the wall.");
+  await openElse(page, "The last reply");
   await page.getByRole("button", { name: "What the narrator was sent" }).click();
   const dialog = page.getByRole("dialog", { name: "What the narrator was sent" });
   await expect(dialog).toContainText("The narrator's rules");
@@ -250,17 +261,50 @@ test("a reply that began before the page opened is picked up part way through", 
   await expect(replies(page).last()).toContainText("Stopped early");
 });
 
-test("on a narrow screen the side panels become drawers", async ({ page, request }) => {
+test("Tab opens everything else where you last were, Esc comes back, and typing goes to the line", async ({ page, request }) => {
+  await openStory(page, request);
+  await composer(page).focus();
+  await page.keyboard.press("Tab");
+  await expect(who(page)).toBeVisible();
+  await elseWord(page, "The two heads").click();
+  await expect(page.getByRole("heading", { name: "The two heads" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(composer(page)).toBeFocused();
+
+  // It opens on the page you left.
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("heading", { name: "The two heads" })).toBeVisible();
+  // Esc is left alone while it has another job: here, closing a dialog.
+  await elseWord(page, "Who is here").click();
+  await who(page).getByRole("button", { name: "End the scene" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(who(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(composer(page)).toBeFocused();
+
+  // With nothing chosen, what you type lands on the line you write on.
+  await composer(page).blur();
+  await page.keyboard.type("Hello");
+  await expect(composer(page)).toHaveValue("Hello");
+});
+
+test("on a narrow screen one word opens everything else, a page at a time", async ({ page, request }) => {
   await page.setViewportSize({ width: 420, height: 800 });
   await openStory(page, request);
-  const scene = page.getByRole("complementary", { name: "Scene and cast" });
-  await expect(scene).not.toBeInViewport();
-  await page.getByRole("button", { name: "Scene and cast" }).click();
-  await expect(scene).toBeInViewport();
-  await expect(scene).toContainText("The kitchen at home");
-  await page.getByRole("button", { name: "Close the side panel" }).click({ position: { x: 400, y: 300 } });
-  await expect(scene).not.toBeInViewport();
-  // The story and the box to write in are usable at this width.
+  // No room for the list beside a page, so the list is a page of its own.
+  await page.getByRole("link", { name: "Everything else" }).click();
+  await expect(elseList(page)).toBeVisible();
+  await expect(who(page)).toBeHidden();
+  await elseWord(page, "Who is here").click();
+  await expect(who(page)).toContainText("The kitchen at home");
+  await expect(elseList(page)).toBeHidden();
+  // Back to the list, and from there to the story.
+  await page.getByRole("link", { name: "Everything else" }).click();
+  await expect(elseList(page)).toBeVisible();
+  await backToStory(page);
+  // The story and the line to write on are usable at this width.
   await say(page, "Hello.");
   await expect(replies(page)).toHaveCount(2);
 });

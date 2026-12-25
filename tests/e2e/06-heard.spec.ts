@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import type { HeardLine } from "../../src/shared/rules.ts";
 import type { PlayState, PromptView, WorldDetail } from "../../src/shared/types.ts";
-import { json, openStory, say } from "./helpers.ts";
+import { json, openElse, openStory, say } from "./helpers.ts";
 
 // What people are saying, and what your character has heard. The stand-in
 // reads "NAME passes on what she heard." as NAME telling the talk she was
@@ -24,7 +24,7 @@ test("write a rumour, hear it in the story, and read the one who told it", async
 
   // Written on the world's page: what is said, what is really so, who has heard it.
   await page.goto(`/#/world/${worldId}`);
-  await page.getByRole("tab", { name: "What people are saying" }).click();
+  await page.getByRole("link", { name: "What people are saying" }).click();
   await expect(page.getByText("Nothing is going round yet.")).toBeVisible();
   await page.getByRole("button", { name: "Add a rumour" }).click();
   const dialog = page.getByRole("dialog", { name: "A new rumour" });
@@ -49,7 +49,7 @@ test("write a rumour, hear it in the story, and read the one who told it", async
 
   // She says it. It is kept as her word, under her name.
   await say(page, `Nine Coins passes on what she heard. ${TOLD}`);
-  await page.getByRole("link", { name: "What you have heard" }).click();
+  await openElse(page, "What you have heard");
   await expect(page.getByRole("heading", { name: "What you have heard" })).toBeVisible();
   const line = page.locator("[data-heard]", { hasText: TOLD });
   await expect(page.locator('[data-speaker="Nine Coins"]')).toContainText(TOLD);
@@ -68,7 +68,7 @@ test("write a rumour, hear it in the story, and read the one who told it", async
 
   // The world's page shows that it reached your character, from whom, and in which words.
   await page.goto(`/#/world/${worldId}`);
-  await page.getByRole("tab", { name: "What people are saying" }).click();
+  await page.getByRole("link", { name: "What people are saying" }).click();
   await expect(page.locator(".rumour")).toContainText("Your character heard it from Nine Coins in A quiet night: “Nine Coins passes on what she heard.”");
 });
 
@@ -94,7 +94,7 @@ test("change a rumour and take it away", async ({ page, request }) => {
     }),
   );
   await page.goto(`/#/world/${worldId}`);
-  await page.getByRole("tab", { name: "What people are saying" }).click();
+  await page.getByRole("link", { name: "What people are saying" }).click();
   const card = page.locator(".rumour");
   await expect(card).toContainText("Started by Walter Brask");
   await expect(card).toContainText("The first telling is simply true.");

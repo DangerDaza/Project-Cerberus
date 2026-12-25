@@ -1,14 +1,16 @@
-// The story itself: scenes, what you wrote, what the narrator wrote, and the
-// small events in between.
+// The story itself: where each scene opens, what you wrote, what the narrator
+// wrote, and the small events in between. Every line is plain words. How
+// bright a line is says how long ago it was written.
 
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { speakersIn } from "../../shared/blocks.ts";
+import type { HeadMark } from "../../shared/rules.ts";
 import { formatStoryTime } from "../../shared/time.ts";
-import type { LiveInfo, PlayState, StoryMessage } from "../../shared/types.ts";
-import { href } from "../App.tsx";
+import type { LiveInfo, PlayState, SceneInput, StoryMessage } from "../../shared/types.ts";
+import { useSettingsHref } from "../App.tsx";
 import { FailureView } from "../forms.tsx";
 import { cx } from "../lib.ts";
-import { Button, Icon, IconButton, Portrait, Spinner } from "../ui.tsx";
+import { Button, Spinner, WordButton } from "../ui.tsx";
 import { StoryText } from "./StoryText.tsx";
 
 /** These must keep the same identity between draws, or every message is redrawn for every word that arrives. */
@@ -18,6 +20,7 @@ export interface TranscriptActions {
   undo: () => void;
   saveEdit: (messageId: number, text: string) => Promise<boolean>;
   chooseVersion: (messageId: number, index: number) => void;
+  /** Show the facts about one reply. */
   select: (messageId: number) => void;
   addNewFace: (name: string) => void;
 }
@@ -25,37 +28,76 @@ export interface TranscriptActions {
 /** Failures the player fixes in Settings, not by trying again. */
 const SETTINGS_KINDS = new Set(["no_connection", "auth", "not_found", "unreachable", "bad_request"]);
 
+const NO_MARKS: readonly HeadMark[] = [];
+
 export function Transcript({
   state,
   live,
   busy,
-  selectedId,
+  editing,
+  setEditing,
   actions,
 }: {
   state: PlayState;
   live: LiveInfo | null;
   busy: boolean;
-  selectedId: number | null;
+  /** The message whose words are being changed by hand, if one is. */
+  editing: number | null;
+  setEditing: (id: number | null) => void;
   actions: TranscriptActions;
 }) {
-  const [editing, setEditing] = useState<number | null>(null);
+  /** The line whose own few words (Edit, Facts) are showing, for a screen with nothing to hover with. */
+  const [picked, setPicked] = useState<number | null>(null);
   const knownNames = useMemo(() => state.people.map((p) => p.name), [state.people]);
   const playerName = state.people.find((p) => p.id === state.story.playerId)?.name ?? "You";
   const sceneSeq = useMemo(() => new Map(state.scenes.map((s) => [s.id, s.seq])), [state.scenes]);
-  const last = state.messages.at(-1);
-  const lastNarrator = state.messages.find((m) => m.id === state.lastNarratorId);
   const canAct = !busy && editing === null;
+
+  // How many replies have been written since each line. The newest reply is 0,
+  // and so is whatever you wrote to get it.
+  const ages = useMemo(() => {
+    const out = new Map<number, number>();
+    let later = 0;
+    for (let i = state.messages.length - 1; i >= 0; i--) {
+      const m = state.messages[i]!;
+      if (m.role === "narrator") out.set(m.id, later++);
+      else out.set(m.id, Math.max(0, later - 1));
+    }
+    return out;
+  }, [state.messages]);
+
+  // What the heads caused, reply by reply. A reply's list keeps its identity while nothing in it changed.
+  const kept = useRef(new Map<number, { key: string; marks: HeadMark[] }>());
+  const marksOf = useMemo(() => {
+    const next = new Map<number, { key: string; marks: HeadMark[] }>();
+    for (const mark of state.marks) {
+      const entry = next.get(mark.messageId) ?? { key: "", marks: [] };
+      entry.marks.push(mark);
+      entry.key += `${mark.eventId}:${mark.head}:${mark.quote}\n`;
+      next.set(mark.messageId, entry);
+    }
+    for (const [id, entry] of next) {
+      const before = kept.current.get(id);
+      if (before && before.key === entry.key) next.set(id, before);
+    }
+    kept.current = next;
+    return next;
+  }, [state.marks]);
 
   return (
     <div className="transcript-inner">
       {state.messages.map((m) => {
-        if (m.role === "event") return <EventMessage key={m.id} message={m} seq={sceneSeq.get(m.sceneId) ?? 1} />;
+        const age = ages.get(m.id) ?? 9;
+        if (m.role === "event") return <EventMessage key={m.id} message={m} seq={sceneSeq.get(m.sceneId) ?? 1} age={age} />;
         if (m.role === "player") {
           return (
             <PlayerMessage
               key={m.id}
               message={m}
               name={playerName}
+              age={age}
+              picked={picked === m.id}
+              setPicked={setPicked}
               editing={editing === m.id}
               canEdit={canAct}
               setEditing={setEditing}
@@ -69,9 +111,12 @@ export function Transcript({
             message={m}
             liveText={live && live.messageId === m.id ? live.text : null}
             knownNames={knownNames}
+            marks={marksOf.get(m.id)?.marks ?? NO_MARKS}
+            age={age}
+            picked={picked === m.id}
+            setPicked={setPicked}
             isLast={m.id === state.lastNarratorId}
             canRewrite={m.id === state.lastNarratorId && state.canRewrite}
-            selected={m.id === selectedId}
             editing={editing === m.id}
             canAct={canAct}
             setEditing={setEditing}
@@ -79,79 +124,72 @@ export function Transcript({
           />
         );
       })}
-
-      {canAct && last && (
-        <div className="reply-actions" role="group" aria-label="What to do next">
-          {lastNarrator && lastNarrator.variant?.status !== "failed" && (
-            <>
-              {state.canRewrite && (
-                <Button look="quiet" small icon="again" onClick={actions.regenerate}>
-                  Another version
-                </Button>
-              )}
-              <Button look="quiet" small icon="pencil" onClick={() => setEditing(lastNarrator.id)}>
-                Edit
-              </Button>
-              <Button look="quiet" small icon="play" onClick={actions.continueStory}>
-                Continue
-              </Button>
-            </>
-          )}
-          {state.canUndo && (
-            <Button look="quiet" small icon="undo" onClick={actions.undo}>
-              Undo
-            </Button>
-          )}
-        </div>
-      )}
     </div>
   );
 }
 
 // ---- events ---------------------------------------------------------------------------
 
-const EventMessage = memo(function EventMessage({ message: m, seq }: { message: StoryMessage; seq: number }) {
+const endsSentence = (text: string): boolean => /[.!?\u2026]["'\u201D\u2019)]*$/u.test(text);
+const sentence = (text: string): string => (endsSentence(text) ? text : `${text}.`);
+const lowerFirst = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1);
+
+/** Where and when a scene opens, as one plain line: "Tuesday, 7:40 pm, rain. The kitchen at home." */
+function sceneWords(scene: SceneInput | null, seq: number): string {
+  const when = scene?.storyTime ? formatStoryTime(scene.storyTime, { short: true }) : "";
+  const weather = scene?.weather.trim() ?? "";
+  const place = scene?.place.trim() ?? "";
+  const first = when && weather ? `${when}, ${lowerFirst(weather)}` : when || weather;
+  const words = [first, place].filter(Boolean).map(sentence).join(" ");
+  return words || `Scene ${seq}.`;
+}
+
+const EventMessage = memo(function EventMessage({ message: m, seq, age }: { message: StoryMessage; seq: number; age: number }) {
   if (m.kind === "scene") {
-    const s = m.sceneStart;
-    const bits = [s?.place, s?.storyTime ? formatStoryTime(s.storyTime, { short: true }) : "", s?.weather].filter(Boolean);
     return (
-      <div className="scene-mark" role="separator" aria-label={`Scene ${seq}`}>
-        <span>
-          <b>Scene {seq}</b>
-          {bits.length > 0 && ` · ${bits.join(" · ")}`}
-        </span>
-      </div>
+      <p className="scene-mark" role="separator" aria-label={`Scene ${seq}`}>
+        {sceneWords(m.sceneStart, seq)}
+      </p>
     );
   }
   if (m.kind === "dice" && m.dice) {
     const d = m.dice;
     return (
-      <div className="event-line">
-        <Icon name="dice" />
-        <span>
-          {d.label && `${d.label}: `}d{d.sides} rolled <b>{d.rolled}</b>
-          {d.bonus !== 0 && (
-            <>
-              {d.bonus > 0 ? ` plus ${d.bonus}` : ` minus ${Math.abs(d.bonus)}`}, total <b>{d.total}</b>
-            </>
-          )}
-        </span>
-      </div>
+      <p className="event-line" data-age={age}>
+        {d.label && `${d.label}: `}d{d.sides} rolled <b>{d.rolled}</b>
+        {d.bonus !== 0 && (
+          <>
+            {d.bonus > 0 ? ` plus ${d.bonus}` : ` minus ${Math.abs(d.bonus)}`}, total <b>{d.total}</b>
+          </>
+        )}
+        .
+      </p>
     );
   }
   return (
-    <div className="event-line">
-      <Icon name="door" />
-      <span>{m.text}</span>
-    </div>
+    <p className="event-line" data-age={age}>
+      {m.text}
+    </p>
   );
 });
 
 // ---- what you wrote ---------------------------------------------------------------------
 
+/** A press on a line shows its own few words. A press on one of those words, or in a box, is not a press on the line. */
+function pickOnPress(id: number, picked: boolean, setPicked: (id: number | null) => void) {
+  return (e: React.MouseEvent<HTMLElement>): void => {
+    if (e.target instanceof Element && e.target.closest("button, a, textarea, input")) return;
+    if (window.getSelection()?.toString()) return;
+    setPicked(picked ? null : id);
+  };
+}
+
 const PlayerMessage = memo(function PlayerMessage({
   message: m,
   name,
+  age,
+  picked,
+  setPicked,
   editing,
   canEdit,
   setEditing,
@@ -159,6 +197,9 @@ const PlayerMessage = memo(function PlayerMessage({
 }: {
   message: StoryMessage;
   name: string;
+  age: number;
+  picked: boolean;
+  setPicked: (id: number | null) => void;
   editing: boolean;
   canEdit: boolean;
   setEditing: (id: number | null) => void;
@@ -170,20 +211,17 @@ const PlayerMessage = memo(function PlayerMessage({
     if (await actions.saveEdit(m.id, text)) setEditing(null);
   };
   return (
-    <article className="msg msg-player" aria-label={`${name} (you)`}>
-      <Portrait name={name} size={30} />
-      <div>
-        <div className="msg-player-name">{name}</div>
-        {editing ? (
-          <EditBox initial={m.text} onCancel={onCancel} onSave={onSave} />
-        ) : (
-          <div className="msg-player-text">{m.text}</div>
-        )}
-        {m.note && <PrivateNote text={m.note} />}
-      </div>
+    <article
+      className={cx("msg", "msg-player", picked && "msg-selected")}
+      data-age={age}
+      aria-label={`${name} (you)`}
+      onClick={pickOnPress(m.id, picked, setPicked)}
+    >
+      {editing ? <EditBox initial={m.text} onCancel={onCancel} onSave={onSave} /> : <p className="msg-player-text">{m.text}</p>}
+      {m.note && <PrivateNote text={m.note} />}
       {canEdit && !editing && (
         <div className="msg-tools">
-          <IconButton icon="pencil" label="Edit what you wrote" onClick={onEdit} />
+          <WordButton word="Edit" label="Edit what you wrote" onClick={onEdit} />
         </div>
       )}
     </article>
@@ -192,13 +230,10 @@ const PlayerMessage = memo(function PlayerMessage({
 
 function PrivateNote({ text }: { text: string }) {
   return (
-    <div className="private-note">
-      <Icon name="lock" size={13} />
-      <span>
-        <span className="sr-only">Private note to the narrator: </span>
-        {text}
-      </span>
-    </div>
+    <p className="private-note">
+      <span className="sr-only">Private note to the narrator: </span>
+      {text}
+    </p>
   );
 }
 
@@ -230,13 +265,12 @@ function EditBox({
         }}
         aria-label="Edit the text"
         autoFocus
-        rows={Math.min(18, Math.max(4, text.split("\n").length + 1))}
+        rows={Math.min(18, Math.max(3, text.split("\n").length + 1))}
       />
       {hint && <p className="fine">{hint}</p>}
       <div className="row">
         <Button
           look="primary"
-          small
           disabled={saving || !text.trim() || text === initial}
           onClick={() => {
             setSaving(true);
@@ -245,9 +279,7 @@ function EditBox({
         >
           Save
         </Button>
-        <Button small onClick={onCancel}>
-          Cancel
-        </Button>
+        <Button onClick={onCancel}>Cancel</Button>
       </div>
     </div>
   );
@@ -259,9 +291,12 @@ const NarratorMessage = memo(function NarratorMessage({
   message: m,
   liveText,
   knownNames,
+  marks,
+  age,
+  picked,
+  setPicked,
   isLast,
   canRewrite,
-  selected,
   editing,
   canAct,
   setEditing,
@@ -271,15 +306,20 @@ const NarratorMessage = memo(function NarratorMessage({
   /** The words so far while this reply is being written, otherwise null. */
   liveText: string | null;
   knownNames: readonly string[];
+  /** What the heads caused in this reply. */
+  marks: readonly HeadMark[];
+  age: number;
+  picked: boolean;
+  setPicked: (id: number | null) => void;
   isLast: boolean;
   /** The latest reply, and its scene is still the current one. */
   canRewrite: boolean;
-  selected: boolean;
   editing: boolean;
   canAct: boolean;
   setEditing: (id: number | null) => void;
   actions: TranscriptActions;
 }) {
+  const settings = useSettingsHref();
   const onEdit = (): void => setEditing(m.id);
   const onCancel = (): void => setEditing(null);
   const onSave = async (text: string): Promise<void> => {
@@ -299,35 +339,40 @@ const NarratorMessage = memo(function NarratorMessage({
   );
 
   return (
-    <article className={cx("msg", "msg-narrator", selected && "msg-selected")} aria-label="Narrator" aria-busy={writing}>
+    <article
+      className={cx("msg", "msg-narrator", picked && "msg-selected")}
+      data-age={age}
+      aria-label="Narrator"
+      aria-busy={writing}
+      onClick={pickOnPress(m.id, picked, setPicked)}
+    >
       {m.note && <PrivateNote text={m.note} />}
 
       {editing ? (
         <EditBox
           initial={m.text}
-          hint="Start a paragraph with a name in square brackets, like [Nine Coins], to make that person speak. The narrator's own version is kept."
+          hint={`Start a paragraph with a name in square brackets, like [${knownNames[0] ?? "Hanne Lund"}], to make that person speak. The narrator's own version is kept.`}
           onCancel={onCancel}
           onSave={onSave}
         />
       ) : writing && !text.trim() ? (
         <div className="thinking">
           <Spinner label="The narrator is writing" />
-          The narrator is thinking…
         </div>
       ) : (
-        text.trim() && <StoryText text={text} knownNames={knownNames} streaming={writing} />
+        text.trim() && <StoryText text={text} knownNames={knownNames} streaming={writing} marks={marks} />
       )}
 
       {failed && failure && !editing && (
-        <div className="msg-failed" style={text.trim() ? { marginTop: "0.9rem" } : undefined}>
+        <div className="msg-failed" style={text.trim() ? { marginTop: 14 } : undefined}>
           <FailureView failure={failure} />
-          <div className="row" style={{ marginTop: "0.8rem" }}>
+          <div className="row">
             {canRewrite && (
-              <Button look="primary" small icon="again" onClick={actions.regenerate} disabled={!canAct}>
+              <Button look="primary" onClick={actions.regenerate} disabled={!canAct}>
                 Try again
               </Button>
             )}
-            {SETTINGS_KINDS.has(failure.kind) && <a href={href.settings()}>Open Settings</a>}
+            {SETTINGS_KINDS.has(failure.kind) && <a href={settings}>Open Settings</a>}
           </div>
         </div>
       )}
@@ -335,26 +380,23 @@ const NarratorMessage = memo(function NarratorMessage({
       {!writing && !editing && !failed && (
         <>
           {failure?.kind === "cut_off" && (
-            <div className="cut-note">
-              <Icon name="warn" size={14} />
-              <span>This reply hit the length limit and stops early. Press Continue to carry on from here.</span>
-            </div>
+            <p className="cut-note">This reply hit the length limit and stops early. Press Continue to carry on from here.</p>
           )}
           {(m.variantCount > 1 || v?.status === "stopped" || v?.edited || newFaces.length > 0) && (
             <div className="msg-foot">
               {m.variantCount > 1 && (
                 <span className="versions">
-                  <IconButton
-                    icon="back"
+                  <span aria-live="polite">
+                    Version {m.variantIndex + 1} of {m.variantCount}
+                  </span>
+                  <WordButton
+                    word="Earlier"
                     label="Earlier version"
                     disabled={!canRewrite || !canAct || m.variantIndex === 0}
                     onClick={() => actions.chooseVersion(m.id, m.variantIndex - 1)}
                   />
-                  <span aria-live="polite">
-                    Version {m.variantIndex + 1} of {m.variantCount}
-                  </span>
-                  <IconButton
-                    icon="forward"
+                  <WordButton
+                    word="Later"
                     label="Later version"
                     disabled={!canRewrite || !canAct || m.variantIndex >= m.variantCount - 1}
                     onClick={() => actions.chooseVersion(m.id, m.variantIndex + 1)}
@@ -365,7 +407,6 @@ const NarratorMessage = memo(function NarratorMessage({
               {v?.status === "stopped" && <span>Stopped early</span>}
               {newFaces.map((name) => (
                 <button key={name} type="button" className="chip" onClick={() => actions.addNewFace(name)}>
-                  <Icon name="plus" size={12} />
                   New face: {name}. Add them to this world
                 </button>
               ))}
@@ -376,8 +417,8 @@ const NarratorMessage = memo(function NarratorMessage({
 
       {!writing && !editing && (
         <div className="msg-tools">
-          {canAct && !failed && <IconButton icon="pencil" label="Edit this reply" onClick={onEdit} />}
-          <IconButton icon="info" label="Show the facts about this reply" onClick={() => actions.select(m.id)} />
+          {canAct && !failed && <WordButton word="Edit" label="Edit this reply" onClick={onEdit} />}
+          <WordButton word="Facts" label="Show the facts about this reply" onClick={() => actions.select(m.id)} />
         </div>
       )}
     </article>

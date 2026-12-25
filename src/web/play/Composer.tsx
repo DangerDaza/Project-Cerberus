@@ -1,7 +1,9 @@
-// The box you write in, with the private note, the dice and Send.
+// The line you write on. It has no box: it is the next line of the story,
+// with the same mark in the margin that your earlier lines have. Under it, in
+// one quiet row, is everything that can be done next.
 
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
-import { Button, Field, IconButton } from "../ui.tsx";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from "react";
+import { Button, Field } from "../ui.tsx";
 
 export interface Draft {
   text: string;
@@ -11,6 +13,7 @@ export interface Draft {
 const DICE = [4, 6, 8, 10, 12, 20, 100];
 
 export function Composer({
+  ref,
   draft,
   onDraft,
   busy,
@@ -18,7 +21,10 @@ export function Composer({
   onStop,
   onRoll,
   playerName,
+  children,
 }: {
+  /** The line itself, so the page can put the cursor on it. */
+  ref?: Ref<HTMLTextAreaElement>;
   draft: Draft;
   onDraft: (next: Draft) => void;
   busy: boolean;
@@ -26,16 +32,18 @@ export function Composer({
   onStop: () => void;
   onRoll: (label: string, sides: number, bonus: number) => Promise<boolean>;
   playerName: string;
+  /** What can be done to the story as it stands (another version, undo), as words for the row. */
+  children?: ReactNode;
 }) {
-  // The note box shows whenever it has been opened or there is a note in it,
+  // The note line shows whenever it has been opened or there is a note in it,
   // so a note that comes back from Undo or a failed send is never hidden.
   const [noteOpened, setNoteOpened] = useState(false);
   const noteOpen = noteOpened || draft.note !== "";
   const [diceOpen, setDiceOpen] = useState(false);
-  const box = useRef<HTMLTextAreaElement>(null);
+  const box = useRef<HTMLTextAreaElement | null>(null);
   const noteBox = useRef<HTMLInputElement>(null);
 
-  // Grow with what is written, up to the limit set in the stylesheet.
+  // The line grows with what is written on it.
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -54,94 +62,100 @@ export function Composer({
 
   function send(): void {
     onSend();
-    // The note belonged to that message, so its box closes once the message has gone.
+    // The note belonged to that message, so its line closes once the message has gone.
     setNoteOpened(false);
   }
 
   return (
-    <div className="composer-wrap">
-      <div className="composer">
-        {diceOpen && (
-          <DicePopover
-            onClose={() => setDiceOpen(false)}
-            onRoll={async (label, sides, bonus) => {
-              if (await onRoll(label, sides, bonus)) setDiceOpen(false);
-            }}
-          />
+    <div className="composer" data-busy={busy ? "" : undefined}>
+      {/* Before the line, so that Shift+Tab from the line reaches these. They are drawn under it. */}
+      <div className="next" role="group" aria-label="What to do next">
+        {busy ? (
+          <Button look="quiet" small onClick={onStop}>
+            Stop
+          </Button>
+        ) : (
+          <Button look="quiet" small onClick={send} disabled={!canSend} title="Enter sends. Shift+Enter starts a new line.">
+            Send
+          </Button>
         )}
-        <div className="composer-box">
-          <textarea
-            ref={box}
-            value={draft.text}
-            onChange={(e) => onDraft({ ...draft, text: e.target.value })}
-            onKeyDown={onKeyDown}
-            placeholder={`What does ${playerName} do or say?`}
-            aria-label={`What ${playerName} does or says`}
-            rows={2}
-          />
-          {noteOpen && (
-            <div className="composer-note">
-              <span className="sr-only" id="note-label">
-                Private note to the narrator
-              </span>
-              <input
-                ref={noteBox}
-                type="text"
-                value={draft.note}
-                onChange={(e) => onDraft({ ...draft, note: e.target.value })}
-                onKeyDown={onKeyDown}
-                placeholder="Only the narrator reads this. It shapes the next reply and is never part of the story."
-                aria-labelledby="note-label"
-                maxLength={4000}
-              />
-              <IconButton
-                icon="close"
-                label="Remove the private note"
-                onClick={() => {
-                  onDraft({ ...draft, note: "" });
-                  setNoteOpened(false);
-                }}
-              />
-            </div>
-          )}
-          <div className="composer-bar">
-            <Button
-              look="quiet"
-              small
-              icon="lock"
-              aria-pressed={noteOpen}
-              onClick={() => {
-                if (noteOpen && draft.note === "") setNoteOpened(false);
-                else {
-                  setNoteOpened(true);
-                  requestAnimationFrame(() => noteBox.current?.focus());
-                }
-              }}
-            >
-              Private note to narrator
-            </Button>
-            <Button look="quiet" small icon="dice" aria-pressed={diceOpen} onClick={() => setDiceOpen(!diceOpen)} disabled={busy}>
-              Dice
-            </Button>
-            <span className="grow" />
-            <span className="composer-hint">Enter sends · Shift+Enter for a new line</span>
-            {busy ? (
-              <Button look="danger" icon="stop" onClick={onStop}>
-                Stop
-              </Button>
-            ) : (
-              <Button look="primary" icon="send" onClick={send} disabled={!canSend}>
-                Send
-              </Button>
-            )}
-          </div>
-        </div>
+        {children}
+        <Button
+          look="quiet"
+          small
+          aria-pressed={noteOpen}
+          onClick={() => {
+            if (noteOpen && draft.note === "") setNoteOpened(false);
+            else {
+              setNoteOpened(true);
+              requestAnimationFrame(() => noteBox.current?.focus());
+            }
+          }}
+        >
+          Private note to narrator
+        </Button>
+        <Button look="quiet" small aria-pressed={diceOpen} onClick={() => setDiceOpen(!diceOpen)} disabled={busy}>
+          Dice
+        </Button>
       </div>
+
+      <div className="line">
+        <textarea
+          ref={(el) => {
+            box.current = el;
+            if (typeof ref === "function") ref(el);
+            else if (ref) ref.current = el;
+          }}
+          value={draft.text}
+          onChange={(e) => onDraft({ ...draft, text: e.target.value })}
+          onKeyDown={onKeyDown}
+          placeholder=" "
+          aria-label={`What ${playerName} does or says`}
+          rows={1}
+        />
+        <span className="caret" aria-hidden="true" />
+      </div>
+
+      {noteOpen && (
+        <div className="note-line">
+          <label htmlFor="note-line">Private note to the narrator</label>
+          <input
+            id="note-line"
+            ref={noteBox}
+            type="text"
+            value={draft.note}
+            onChange={(e) => onDraft({ ...draft, note: e.target.value })}
+            onKeyDown={onKeyDown}
+            placeholder="Shapes the next reply. Never part of the story."
+            maxLength={4000}
+          />
+          <Button
+            look="quiet"
+            small
+            aria-label="Remove the private note"
+            onClick={() => {
+              onDraft({ ...draft, note: "" });
+              setNoteOpened(false);
+            }}
+          >
+            Remove
+          </Button>
+        </div>
+      )}
+
+      {diceOpen && (
+        <DiceForm
+          onClose={() => setDiceOpen(false)}
+          onRoll={async (label, sides, bonus) => {
+            if (await onRoll(label, sides, bonus)) setDiceOpen(false);
+          }}
+        />
+      )}
     </div>
   );
 }
 
-function DicePopover({
+function DiceForm({
   onRoll,
   onClose,
 }: {
@@ -155,18 +169,12 @@ function DicePopover({
   const ref = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
+    ref.current?.scrollIntoView({ block: "nearest" });
     const onKey = (e: globalThis.KeyboardEvent): void => {
       if (e.key === "Escape") onClose();
     };
-    const onDown = (e: MouseEvent): void => {
-      if (ref.current && e.target instanceof Node && !ref.current.contains(e.target)) onClose();
-    };
     document.addEventListener("keydown", onKey);
-    document.addEventListener("mousedown", onDown);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.removeEventListener("mousedown", onDown);
-    };
+    return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
 
   return (
@@ -195,18 +203,16 @@ function DicePopover({
           ))}
         </div>
       </div>
+      <Field label="Add or take away">
+        <input type="number" value={bonus} onChange={(e) => setBonus(e.target.value)} min={-1000} max={1000} step={1} />
+      </Field>
+      <p className="fine">The app rolls, not the AI. The result goes into the story and the narrator has to work with it.</p>
       <div className="row">
-        <div style={{ width: "9.5rem" }}>
-          <Field label="Add or take away">
-            <input type="number" value={bonus} onChange={(e) => setBonus(e.target.value)} min={-1000} max={1000} step={1} />
-          </Field>
-        </div>
-        <span className="grow" />
-        <Button look="primary" icon="dice" type="submit" disabled={rolling} style={{ alignSelf: "flex-end" }}>
+        <Button look="primary" type="submit" disabled={rolling}>
           Roll d{sides}
         </Button>
+        <Button onClick={onClose}>Cancel</Button>
       </div>
-      <p className="fine">The app rolls, not the AI. The result goes into the story and the narrator has to work with it.</p>
     </form>
   );
 }
