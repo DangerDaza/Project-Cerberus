@@ -1261,6 +1261,8 @@ details[open] > summary {
 .idea:focus-visible {
   color: var(--now);
   text-decoration-color: var(--now);
+}
+
 /*
  * Something written inside the story: a message, a letter, a note, a sign.
  * Still only the words: a hair of grey down its left side, a few grey words
