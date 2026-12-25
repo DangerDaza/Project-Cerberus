@@ -48,7 +48,6 @@ import { buildHandPrompt, dueStep, knifeArcIds, listKnives, moveMasks, readHand,
 import { holdUnrecorded, recordReading, trackerInput, unreadReplies } from "../rules/tracker.ts";
 import { buildTrackerPrompt, readTracker, type TrackerFound } from "../rules/tracker-reader.ts";
 import type { TrackBehind } from "../../shared/tracker.ts";
-import { UserError } from "../errors.ts";
 
 interface Job {
   row: ConnectionRow;
@@ -85,7 +84,7 @@ function pieceOf(m: MessageRow, opening: string): PassagePiece | null {
 }
 
 /** A go at reading the replies of a scene that the tracker missed. */
-interface CatchingUp {
+interface ReadingLate {
   /** How many there were to read when it began. */
   of: number;
   /** How many it has been through, read or not. */
@@ -109,7 +108,7 @@ export class Notes {
   /** The stories in which a head is thinking right now. */
   private readonly thinking = new Set<string>();
   /** Where a go at reading the replies the tracker missed stands, by story. */
-  private readonly catching = new Map<string, CatchingUp>();
+  private readonly late = new Map<string, ReadingLate>();
   /** The dice that decide how talk moves between people: a whole number from 0 up to, not including, n. Tests put loaded ones in. */
   dice: (n: number) => number = (n) => randomInt(0, n);
   /**
@@ -173,7 +172,7 @@ export class Notes {
   stopAll(): void {
     for (const a of this.aborts) a.abort();
     // Nothing is read late once everything has been told to stop.
-    for (const state of this.catching.values()) if (!state.over) state.stop = true;
+    for (const state of this.late.values()) if (!state.over) state.stop = true;
   }
 
   // ---- after a reply ---------------------------------------------------------------
@@ -449,7 +448,7 @@ export class Notes {
 
   /** How far behind the tracker is in the scene a story is in, and whether it is catching up right now. */
   behind(world: WorldDb, storyId: number): TrackBehind {
-    const state = this.catching.get(`${world.id}:${storyId}`);
+    const state = this.late.get(`${world.id}:${storyId}`);
     const going = state !== undefined && !state.over && !state.stop;
     return {
       unread: unreadReplies(world, storyId).length,
@@ -468,9 +467,9 @@ export class Notes {
    * reading. Between two of them the note-taker gets its turn, so the story
    * can go on meanwhile.
    */
-  catchUp(world: WorldDb, storyId: number): void {
+  readLate(world: WorldDb, storyId: number): void {
     const key = `${world.id}:${storyId}`;
-    const earlier = this.catching.get(key);
+    const earlier = this.late.get(key);
     if (earlier && !earlier.over) {
       // Asked again after Stop, before the reply being read was done: carry on.
       earlier.stop = false;
@@ -481,22 +480,22 @@ export class Notes {
     if (!job) throw new UserError("The tracker reads with the note-taker, and the note-taker has no AI to ask. Connect one in Settings first.");
     const todo = unreadReplies(world, storyId);
     if (todo.length === 0) {
-      this.catching.delete(key);
+      this.late.delete(key);
       return;
     }
     holdUnrecorded(world, storyId);
-    const state: CatchingUp = { of: todo.length, done: 0, missed: 0, inARow: 0, tried: new Set(), stop: false, over: false, said: "" };
-    this.catching.set(key, state);
-    this.enqueue(world, storyId, () => this.catchNext(world, storyId, state, job));
+    const state: ReadingLate = { of: todo.length, done: 0, missed: 0, inARow: 0, tried: new Set(), stop: false, over: false, said: "" };
+    this.late.set(key, state);
+    this.enqueue(world, storyId, () => this.readNextLate(world, storyId, state, job));
   }
 
   /** Stop reading what was missed. The reply being read right now is still finished. */
-  stopCatchUp(world: WorldDb, storyId: number): void {
-    const state = this.catching.get(`${world.id}:${storyId}`);
+  stopReadingLate(world: WorldDb, storyId: number): void {
+    const state = this.late.get(`${world.id}:${storyId}`);
     if (state && !state.over) state.stop = true;
   }
 
-  private async catchNext(world: WorldDb, storyId: number, state: CatchingUp, job: Job): Promise<void> {
+  private async readNextLate(world: WorldDb, storyId: number, state: ReadingLate, job: Job): Promise<void> {
     const end = (said: string): void => {
       state.over = true;
       state.said = said;
@@ -523,7 +522,7 @@ export class Notes {
       state.done++;
       if (state.inARow >= 3) return end("The tracker's AI gave no answer that could be used three times running, so the reading stopped. Reading again carries on from there.");
       this.notify(world, storyId);
-      this.enqueue(world, storyId, () => this.catchNext(world, storyId, state, job));
+      this.enqueue(world, storyId, () => this.readNextLate(world, storyId, state, job));
     } catch (err) {
       console.error("Reading what the tracker missed stopped unexpectedly:", err);
       end("The reading stopped on a fault of the app's own. Reading again carries on from there.");

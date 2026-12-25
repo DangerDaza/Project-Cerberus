@@ -8,8 +8,10 @@
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { standinHeard } from "../../src/server/ai/standin.ts";
+import { bringChatIn } from "../../src/server/chatimport.ts";
 import { sceneNow } from "../../src/server/rules/tracker.ts";
 import { TRACKER_RULES_LABEL } from "../../src/server/rules/tracker-reader.ts";
+import { CHAT_LIMITS, readChatFile } from "../../src/shared/stchat.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
 
 describe("replies the tracker has not read", () => {
@@ -197,5 +199,61 @@ describe("replies the tracker has not read", () => {
     t.app.setNoteTaker({ ...t.app.getNoteTaker(), enabled: true });
     expect(behind().unread).toBe(0);
     expect(personId(t.world, "Walter Brask")).toBeGreaterThan(0);
+  });
+});
+
+describe("a chat that was brought in", () => {
+  let t: TestApp;
+  afterEach(() => t.cleanup());
+
+  // A made-up chat of two exchanges, as SillyTavern saves one: a header, then a line for each thing said.
+  const line = (name: string, isUser: boolean, mes: string): Record<string, unknown> => ({ name, is_user: isUser, is_system: false, send_date: "November 2, 2026 7:41pm", mes, extra: {} });
+  const CHAT = `${[
+    { user_name: "Hanne Lund", character_name: "Piet Oduya", create_date: "2026-11-02@19h40m12s", chat_metadata: {} },
+    line("Piet Oduya", false, "The stove is lit when you come in."),
+    line("Hanne Lund", true, "An hour passes."),
+    line("Piet Oduya", false, "The kettle has boiled dry."),
+    line("Hanne Lund", true, "The weather turns to sleet."),
+    line("Piet Oduya", false, "It rattles on the glass."),
+  ]
+    .map((r) => JSON.stringify(r))
+    .join("\n")}\n`;
+
+  it("is read by the tracker when asked, once its old lines have their notes, and not before", async () => {
+    t = makeTestApp();
+    t.connect({});
+    standinHeard.length = 0;
+    const read = readChatFile(CHAT);
+    if (!read.ok) throw new Error(read.why);
+    const { storyId } = bringChatIn(t.world, read.chat, {
+      title: "The stove",
+      playerId: null,
+      playerName: "Hanne Lund",
+      place: "The back room",
+      storyTime: "1811-05-14T08:20",
+      weather: "Rain",
+      quotesAreTheirs: true,
+      perScene: CHAT_LIMITS.perScene.usual,
+    });
+    const now = () => t.play.getState(t.world, storyId);
+    const asked = (): number => standinHeard.filter((h) => h.job === TRACKER_RULES_LABEL).length;
+
+    // A reading belongs to the notes of its reply, and a chat arrives with none: nothing is counted yet.
+    expect(now().now!.behind.unread).toBe(0);
+
+    // Reading the old lines into memory takes their notes and nothing else: the tracker is not asked.
+    t.play.notes.catchUp(t.world, storyId);
+    await t.play.notes.settled(t.world, storyId);
+    expect(asked()).toBe(0);
+    const unread = now().now!.behind.unread;
+    expect(unread).toBeGreaterThanOrEqual(2);
+    expect(now().scene).toMatchObject({ storyTime: "1811-05-14T08:20", weather: "Rain" });
+
+    // Asked, the tracker reads them in the story's order, once each.
+    t.play.readBehind(t.world, storyId);
+    await t.play.settled(t.world, storyId);
+    expect(asked()).toBe(unread);
+    expect(now().now!.behind).toEqual({ unread: 0, reading: null, said: "" });
+    expect(now().scene).toMatchObject({ storyTime: "1811-05-14T09:20", weather: "sleet" });
   });
 });

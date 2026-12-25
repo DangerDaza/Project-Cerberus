@@ -1153,13 +1153,13 @@ export class Play {
   /** Have the tracker read the replies of this scene that it has not read. */
   readBehind(world: WorldDb, storyId: number): void {
     this.requireStory(world, storyId);
-    this.notes.catchUp(world, storyId);
+    this.notes.readLate(world, storyId);
   }
 
   /** Stop that reading. What was read stays. */
   stopReadingBehind(world: WorldDb, storyId: number): void {
     this.requireStory(world, storyId);
-    this.notes.stopCatchUp(world, storyId);
+    this.notes.stopReadingLate(world, storyId);
   }
 
   /** The world view: where everyone was last seen, the places, the plots and the news. */
