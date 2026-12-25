@@ -144,13 +144,17 @@ export function Play({
     if (!atStory || !ready) return;
     const onKey = (e: KeyboardEvent): void => {
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (document.querySelector("dialog[open]")) return;
       const at = e.target instanceof HTMLElement ? e.target : null;
       const nowhere = !at || at === document.body || at === scroller.current;
-      if (e.key === "Tab" && !e.shiftKey && (nowhere || at === line.current)) {
+      const toElse = e.key === "Tab" && !e.shiftKey && (nowhere || at === line.current);
+      const toLine = nowhere && e.key.length === 1;
+      // Asked last, and only for a key that would do something: looking for an open dialog reads
+      // the whole page, and a letter typed on the line of a long story should not pay for that.
+      if ((!toElse && !toLine) || document.querySelector("dialog[open]")) return;
+      if (toElse) {
         e.preventDefault();
         go(href.story(worldId, storyId, lastSection.current));
-      } else if (nowhere && e.key.length === 1) {
+      } else {
         line.current?.focus();
       }
     };

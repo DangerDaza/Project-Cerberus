@@ -2691,6 +2691,21 @@ small place, `src/web/play/away.ts`. This is the first of the larger ideas
 built on its own branch because the owner would rather have extras built than
 waited for; it can be dropped by taking that one branch out.
 
+**P19. A typed letter does not pay for the length of the story.** 2026-12-25.
+Found while timing a story of a thousand replies with "Show all" pressed, so
+that all of its two thousand lines were on the page: a typed letter still took
+22 ms of the page's own work on a slowed phone, against 6 ms with the newest
+hundred lines shown. Two things, both on the story page. Its key listener
+(Tab is "everything else", a letter typed at nothing goes to the line) asked
+the whole page whether a dialog was open before it looked at which key had
+been pressed; it now asks last, and only for a key that would do something,
+so a letter typed on the line never asks. And the list of rows ran its own
+code for every letter, although nothing it is drawn from had changed; it is
+now passed over unless something it is handed has changed. Together: 22 ms
+down to 4 ms on the slowed phone, 5 ms down to under 1 ms on a PC. What is
+left with everything shown (about 70 ms a letter on the slowed phone) is the
+browser painting a very long page, and was left alone.
+
 ## How a note is worded
 
 Numbering goes on from C123, which is on another branch (another AI behind
@@ -3740,7 +3755,7 @@ stnotes.ts`). Nothing on the PC was ever at risk from either.
   running.
 - Nobody asked for a way back from Undo, for long stories to open at their
   newest part, or for the small mends P10 to P14. They were found by playing
-  it every day and are picks made while building (P10 to P18): how many lines
+  it every day and are picks made while building (P10 to P19): how many lines
   a long story opens with (a hundred), the words "Show earlier", "Show all"
   and "Put it back", that the start of a new scene cannot be put back, and
   that "Jump to the newest words" is offered from more than a screen up.

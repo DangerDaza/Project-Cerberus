@@ -40,7 +40,7 @@ const SETTINGS_KINDS = new Set(["no_connection", "auth", "not_found", "unreachab
 
 const NO_MARKS: readonly HeadMark[] = [];
 
-export function Transcript({
+export const Transcript = memo(function Transcript({
   worldId,
   state,
   live,
@@ -194,7 +194,7 @@ export function Transcript({
       })}
     </div>
   );
-}
+});
 
 // ---- events ---------------------------------------------------------------------------
 
