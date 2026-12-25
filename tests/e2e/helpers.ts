@@ -58,7 +58,7 @@ export async function openStory(page: Page, request: APIRequestContext): Promise
 // one key away, listed under "Everything else".
 
 /** The words that name a story's other pages, as the list of everything else reads. */
-export type ElseWord = "Who is here" | "The world now" | "The last reply" | "Memory" | "Owed and promised" | "What you have heard" | "The two heads" | "The world" | "Settings";
+export type ElseWord = "Who is here" | "The world now" | "The last reply" | "Memory" | "Owed and promised" | "What you have heard" | "The two heads" | "The world" | "Time and cost" | "Settings";
 
 /** The list of everything a story has besides its words. */
 export const elseList = (page: Page) => page.getByRole("navigation", { name: "Everything else" });

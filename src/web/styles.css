@@ -3354,6 +3354,55 @@ ol.rule-list {
   color: var(--k3);
 }
 
+/* Time and cost: one bar for each reply, all on one scale. The wait for the first word, the rest of the writing, then its notes. Greys only. */
+.time-bars {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--small);
+}
+
+.time-bars li {
+  display: grid;
+  grid-template-columns: minmax(80px, 2fr) minmax(0, 3fr);
+  gap: 14px;
+  align-items: center;
+}
+
+.time-bar {
+  display: flex;
+  height: 9px;
+}
+
+.time-bar > span {
+  display: block;
+  height: 100%;
+}
+
+.time-bar-first {
+  background: var(--k1);
+}
+
+.time-bar-rest {
+  background: var(--k3);
+}
+
+.time-bar-notes {
+  background: var(--edge);
+}
+
+.time-bar-words {
+  font-variant-numeric: tabular-nums;
+  color: var(--k1);
+}
+
+.time-bar-words small {
+  color: var(--k3);
+}
+
 /* Everything under a long chapter, as words to pick from. */
 .rule-below {
   display: flex;
