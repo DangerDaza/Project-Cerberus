@@ -1,6 +1,8 @@
 // Types shared by the server and the screen. Nothing here may import from
 // either side, so both can depend on it.
 
+import type { AiJobId, AiOptions, Takes } from "./aioptions.ts";
+import type { Preset } from "./presets.ts";
 import type { DoorKind } from "./remote.ts";
 import type { LookState } from "./themes.ts";
 
@@ -134,6 +136,38 @@ export interface AppState {
   totalCostUsd: number;
   /** Which theme is on, and the themes made on this PC. */
   look: LookState;
+  /** Every way of writing a world can be set to: the ones that ship first, then this PC's own. */
+  presets: Preset[];
+}
+
+/** One of the prompts the app runs on, as Settings shows it. */
+/** One AI job's switches of the service's own, as Settings shows them. */
+export interface AiSwitches {
+  id: AiJobId;
+  name: string;
+  about: string;
+  /** The connection the job uses now, or null when none is set up. */
+  connection: string | null;
+  kind: "anthropic" | "openai" | "standin" | null;
+  model: string;
+  effort: Effort;
+  options: AiOptions;
+  /** Whether any is set. */
+  changed: boolean;
+  takes: Takes;
+}
+
+export interface PromptEdit {
+  id: string;
+  name: string;
+  about: string;
+  /** What in the text the code depends on, as a warning. */
+  leansOn: string;
+  theDefault: string;
+  /** The person's own version, or null when the default is in use. */
+  text: string | null;
+  /** True when an update has rewritten the default since the person made theirs. Theirs is still what is used. */
+  defaultChanged: boolean;
 }
 
 export interface ConnectionTestResult {
@@ -209,6 +243,8 @@ export interface World {
   premise: string;
   /** How the narrator should write in this world. */
   style: string;
+  /** The preset this world is written with. Empty, or one that is gone, means none. */
+  presetId?: string;
   people: Person[];
   places: Place[];
   stories: StorySummary[];
@@ -232,6 +268,8 @@ export interface WorldInput {
   name: string;
   premise: string;
   style: string;
+  /** Left out keeps the world's preset as it is. */
+  presetId?: string;
 }
 
 export interface Scene {
@@ -245,6 +283,7 @@ export interface Scene {
 }
 
 export type { SceneEventData, CastEventData } from "./events.ts";
+import type { CheckRoll, RulebookPlay } from "./rulebook-play.ts";
 import type { PretendJob } from "./world.ts";
 import type { Arc, Condition, Cover, HeadMark, HeadsNow, HeadsTuning, Quest, QuestKind, QuestsNow } from "./rules.ts";
 export type { Arc, Condition, ConditionCard, ConditionInput, ConditionRank, Cover, CoverCard, CoverInput, LiarSkill, PhaseCard, PhaseMove, Quest, QuestEnd, QuestKind, QuestNote, QuestOffer, QuestsNow, Seen, Telling } from "./rules.ts";
@@ -333,6 +372,8 @@ export interface DiceRoll {
   rolled: number;
   bonus: number;
   total: number;
+  /** Set when the roll was a check or a saving throw made by the rule book: how it was worked out and how it came out. */
+  check?: CheckRoll;
 }
 
 export interface StoryMessage {
@@ -534,6 +575,8 @@ export interface PlayState {
    * anything sealed, and never words that are not in the reply as it now reads.
    */
   marks: HeadMark[];
+  /** Sheets and a waiting roll, in a world played by the rule book. Null or left out in every other world. */
+  rulebook?: RulebookPlay | null;
 }
 
 /** The Quests page of one story. */

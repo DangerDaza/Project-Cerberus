@@ -144,6 +144,7 @@ function CoverDetails({ person, covers, actions, onClose, onEdit }: { person: Pe
                   <li key={k.id}>
                     <span>
                       {k.what} ({k.where}){k.proof ? " · proof" : ""}
+                      {k.proof && k.holds ? `. It shows: ${k.holds}` : ""}
                     </span>
                     {k.found ? <q>{k.found.quote}</q> : <span className="fine">Not found yet</span>}
                   </li>
@@ -216,7 +217,17 @@ export function CoversEditor({
           because: c.because,
           story: c.story,
           admits: c.admits,
-          clues: c.clues.map((k) => ({ id: k.id, what: k.what, where: k.where, innocent: k.innocent, proof: k.proof })),
+          // Everything a thing to find carries is kept, also what this screen has no field for,
+          // or saving here would quietly take it away.
+          clues: c.clues.map((k) => ({
+            id: k.id,
+            what: k.what,
+            where: k.where,
+            innocent: k.innocent,
+            proof: k.proof,
+            ...(k.comes ? { comes: true } : {}),
+            ...(k.holds ? { holds: k.holds } : {}),
+          })),
         }))
       : [{ ...BLANK }],
   );
@@ -309,6 +320,14 @@ export function CoversEditor({
                   <input type="checkbox" checked={k.proof} onChange={(e) => setClue(i, j, { proof: e.target.checked })} />
                   <span>This is proof ({j + 1}): it has no ordinary explanation, and finding it brings the truth out</span>
                 </label>
+                {k.proof && (
+                  <Field
+                    label={`What it shows (${j + 1})`}
+                    hint="What whoever finds it reads or sees, in plain words. The narrator shows exactly this and makes up nothing more. Left empty, it shows the truth of the matter."
+                  >
+                    <textarea value={k.holds ?? ""} onChange={(e) => setClue(i, j, { holds: e.target.value })} rows={2} maxLength={900} />
+                  </Field>
+                )}
                 <Button small onClick={() => setClues(i, (clues) => clues.filter((_, n) => n !== j))}>
                   Remove what is found ({j + 1})
                 </Button>
