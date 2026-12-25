@@ -3917,7 +3917,17 @@ knows" line right, every change somewhere the narrator could see). A narrator
 is not judged on an entry or a change it was never shown: that is the app's
 miss, and the run says so and does not pass. Finding entries by meaning is
 switched off in the test's world, so the run is about keywords and the
-narrator. Not yet played with a real AI.
+narrator.
+*The one real run, 2026-12-25, passed.* Counted by code: 14 of 14 entries in
+front of the narrator, 0 told that never should be, 4 of 4 "who knows" lines,
+the three changes asked about with one still being reread and two held only
+by memory, none nowhere, no reply that could not be written. Marked by the
+four judges, who agreed on all 10 marks with no tie: the entry used 3 of 3,
+told by the one person who knew 1 of 1, against an entry 0, by the story 3 of
+3 (2 of 2 where only memory held the change), by the book 0, kept 3 of 3,
+given away 0. About five minutes, $0.82 for the story. It was run once, at
+the commit that added the test, and a single short story does not show how a
+narrator handles a book of hundreds of entries or entries found by meaning.
 
 **L17. An entry can keep up with the story: "Since then". An extra, switched off.** 2026-12-25.
 The owner asked that a thread with nothing left to do look at what other
