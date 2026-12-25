@@ -523,9 +523,10 @@ AI is the pretend player.
 **The two tests.** `npm run world-test` plays two stories in one small
 world, one of them sealed, with 12 events planted between them by the dice
 and an answer sheet sealed before anything is played. It then checks that
-nothing secret, far off or too early leaked and that everything due arrived,
-has the judges read whatever words alone cannot settle, and saves ten moments, each told twice, with the stories linked and cut
-apart, on one page to choose between blind. About 730 requests.
+nothing secret, far off or too early leaked and that everything due arrived.
+Which line says which event is read by the judges, not found by words in
+common. It saves ten moments, each told twice, with the stories linked and
+cut apart, on one page to choose between blind. About 950 requests.
 `npm run playthrough` begins one story 10 times each as a plain AI, a plain
 AI with a count of its worn phrases, and Cerberus, and counts how much each
 repeats itself. About 1,750 requests, or half with `-- --runs 5`. Add
@@ -818,11 +819,12 @@ means that only ties stand between it and a pass.
 | `-- --stand-in` | A free dry run with no AI. Only what code decides is measured |
 | `-- --detail` | Saves every reply in full beside the report, which gives away what the story hides |
 | `-- --remark <file>` | Plays nothing. Has the judges mark again the replies a finished run of the liar, Knife or rule book test saved |
+| `-- --recheck <file>` | Plays nothing. Checks a finished run of the world test again from the sealed file it left, on a copy of the world it played in |
 
 A real run of the liar, Knife or world test also leaves a file ending in
 `.sealed` beside its report. It holds every reply and every judge's vote,
 encoded so that opening it gives nothing away by accident. It is what
-`--remark` reads, and what a tie is settled from.
+`--remark` and `--recheck` read, and what a tie is settled from.
 
 ## The rule book
 
