@@ -157,7 +157,10 @@ is a row with their picture beside it and their name over it; while the same
 person carries on, the row carries on. Narration is a row with neither. Your
 own lines are in italics, under the name of who you play. There is no message
 box: you write on the last line of the story. Older text is dimmer, and
-brightens when you scroll up to read it.
+brightens when you scroll up to read it. A story that has gone on for a long
+time opens at its newest hundred lines, so it stays as quick as a new one:
+"Show earlier" above them brings back a hundred more, and "Show all" the
+whole of it.
 
 A person's picture is chosen on their page, under People in their world. It
 is kept in the world's file, so it goes along when the world is saved as one

@@ -2625,6 +2625,32 @@ and once below); with nothing at all it now says so once. In Settings a
 connection's name, its kind and "Narrator" ran together as one word; they
 stand apart.
 
+**P15. A long story is drawn from its newest part.** 2026-12-25.
+A story of a thousand replies, played here with the stand-in, took ten
+seconds to open on a slowed phone and three quarters of a second for each
+letter typed, because every line ever written was on the page. So a story
+that has grown past a hundred and twenty lines opens at its newest hundred
+(a line is one thing you wrote, one reply, or one small event). A row above
+them says how many replies are not shown, with two words: "Show earlier"
+brings a hundred more, and "Show all" the whole story. What is being read
+stays exactly where it is when more arrives above it. Playing on never takes
+a line off the page; the count starts again only when the story is opened
+again. Nothing about the story itself changes: memory, the notes and what the
+narrator is sent never depended on what the page draws. The cost is that the
+browser's own find-on-page reaches only what is drawn, until "Show all" is
+pressed. The same story now opens in under a second and a half on that slowed
+phone and takes a letter in three hundredths of a second. The server still
+sends the whole story to the page each time (two megabytes at a thousand
+replies); that is left for later.
+
+**P16. The story's rows are stacked plainly.** 2026-12-25.
+The rows were a column of flex items inside the page's own two columns, and
+the browser measured every row again, three times, for each letter typed.
+Stacked as plain blocks they are measured once. Each row still keeps its own
+margins inside itself, as a flex item does, and every row of seven stories
+with every kind of row in them sits where it sat before, to a tenth of a
+pixel, at PC and phone width.
+
 ## How a note is worded
 
 Numbering goes on from C123, which is on another branch (another AI behind
