@@ -13,8 +13,8 @@
 //
 // Nothing here decides what the narrator is told. That is lore.ts.
 
-import type { LoreBook, LoreEntry, LoreFields, LoreHow, LoreLink, LoreReport, LoreSettings } from "../../shared/lore.ts";
-import { DEFAULT_LORE_SETTINGS, LORE_LIMITS, aboutTokens, blankFields, cleanFields, cleanSettings, sameLink } from "../../shared/lore.ts";
+import type { LoreBook, LoreEntry, LoreFields, LoreHow, LoreLink, LoreReport, LoreSettings, LoreTold } from "../../shared/lore.ts";
+import { DEFAULT_LORE_SETTINGS, LORE_LIMITS, aboutTokens, blankFields, cleanFields, cleanSettings, entryName, sameLink } from "../../shared/lore.ts";
 import type { Db } from "../db/sqlite.ts";
 import { now } from "../db/sqlite.ts";
 import type { WorldDb } from "../db/worlddb.ts";
@@ -476,9 +476,10 @@ export class LoreDb {
     });
     if (missing.size > 0) {
       const names = [...missing.keys()];
+      const touched = [...missing.values()].reduce((a, b) => a + b, 0);
       notes.push({
-        text: `are kept to characters who are nobody in this world: ${names.slice(0, 12).join(", ")}${names.length > 12 ? " and more" : ""}. An entry told only for such a character is never told. Add a person of that name and bring the book in again, or change the entry.`,
-        count: [...missing.values()].reduce((a, b) => a + b, 0),
+        text: `${touched === 1 ? "1 entry is" : `${touched} entries are`} kept to characters who are nobody in this world: ${names.slice(0, 12).join(", ")}${names.length > 12 ? " and more" : ""}. An entry told only for such a character is never told. Add a person of that name and bring the book in again, or change the entry.`,
+        count: touched,
       });
     }
     const report: LoreReport = {
@@ -560,7 +561,7 @@ export class LoreDb {
   }
 
   /** What the newest reply of a story was told. */
-  toldLast(storyId: number): { entryId: number; bookId: number; how: LoreHow; tokens: number }[] {
+  toldLast(storyId: number): LoreTold[] {
     const turn = this.db.get<{ turn_id: number }>(
       `SELECT t.turn_id FROM lore_told t JOIN turns ON turns.id = t.turn_id
        WHERE t.story_id = ? AND turns.undone_at IS NULL ORDER BY t.turn_id DESC LIMIT 1`,
@@ -570,11 +571,18 @@ export class LoreDb {
     // Only if that is still the story's newest reply: otherwise the newest was told nothing.
     const newest = this.db.get<{ id: number }>("SELECT id FROM turns WHERE story_id = ? AND undone_at IS NULL ORDER BY id DESC LIMIT 1", storyId);
     if (!newest || newest.id !== turn.turn_id) return [];
-    return this.db.all<{ entryId: number; bookId: number; how: LoreHow; tokens: number }>(
-      `SELECT t.entry_id AS entryId, e.book_id AS bookId, t.how, t.tokens FROM lore_told t JOIN lore_entries e ON e.id = t.entry_id
-       WHERE t.turn_id = ? ORDER BY t.id`,
-      turn.turn_id,
-    );
+    return this.db
+      .all<{ entryId: number; bookId: number; how: LoreHow; tokens: number; title: string; content: string; body: string; bookName: string }>(
+        `SELECT t.entry_id AS entryId, e.book_id AS bookId, t.how, t.tokens, e.title, e.content, e.body, b.name AS bookName
+         FROM lore_told t JOIN lore_entries e ON e.id = t.entry_id JOIN lore_books b ON b.id = e.book_id
+         WHERE t.turn_id = ? ORDER BY t.id`,
+        turn.turn_id,
+      )
+      .map((r) => {
+        const keys = parseJson<Rec>(r.body)?.keys;
+        const title = entryName({ title: r.title, content: r.content, keys: Array.isArray(keys) ? keys.filter((k): k is string => typeof k === "string") : [] });
+        return { entryId: r.entryId, bookId: r.bookId, how: r.how, tokens: r.tokens, title, bookName: r.bookName };
+      });
   }
 
   // ---- for a reply ------------------------------------------------------------------

@@ -288,11 +288,13 @@ describe("reading a lorebook file", () => {
 
   it("says what Cerberus does differently, with how many entries each touches", () => {
     const book = readLoreFile(bytes(file), "Harbour Town.json");
-    const texts = book.notes.map((n) => `${n.count} ${n.text}`).join("\n");
-    expect(texts).toContain("1 sat at a depth inside the chat");
-    expect(texts).toContain("1 were sent to a named outlet");
-    expect(texts).toContain("1 carry an automation ID");
-    expect(texts).toContain("1 are kept to characters by tag");
+    const texts = book.notes.map((n) => n.text).join("\n");
+    expect(texts).toContain("1 entry sat at a depth inside the chat");
+    expect(texts).toContain("so it is told with the things for this reply, in its order");
+    expect(texts).toContain("1 entry was sent to a named outlet");
+    expect(texts).toContain("1 entry carries an automation ID");
+    expect(texts).toContain("1 entry is kept to characters by tag");
+    expect(book.notes.every((n) => n.count === 1)).toBe(true);
   });
 
   it("goes back out exactly as it came in", () => {

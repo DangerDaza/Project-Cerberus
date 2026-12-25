@@ -18,7 +18,7 @@ import { WIPE_COVER_MS, WIPE_REVEAL_MS, wipeSlab } from "./wipe.ts";
 // ---- which screen -------------------------------------------------------------
 
 /** The pages of a world. */
-export const WORLD_SECTIONS = ["stories", "people", "places", "happened", "plots", "talk", "material", "rulebook", "about", "memory"] as const;
+export const WORLD_SECTIONS = ["stories", "people", "places", "happened", "plots", "talk", "material", "rulebook", "lore", "about", "memory"] as const;
 export type WorldSection = (typeof WORLD_SECTIONS)[number];
 
 /** Everything a story has besides its words. */
@@ -61,6 +61,14 @@ export const href = {
   /** The list of a world's pages, for a screen too narrow to show it beside one of them. */
   worldPages: (worldId: string): string => `${world(worldId)}/pages`,
   memory: (worldId: string): string => `${world(worldId)}/memory`,
+  /**
+   * A world's lorebooks, at one of its books, at one of that book's entries.
+   * The book and the entry are read by the page itself (lore/LorePage.tsx):
+   * to the rest of the app it is one page, so going from one entry to the
+   * next does not send the red across the screen.
+   */
+  lore: (worldId: string, bookId?: number, entryId?: number): string =>
+    `${world(worldId)}/lore${bookId ? `/${bookId}${entryId ? `/${entryId}` : ""}` : ""}`,
   story: (worldId: string, storyId: number, section?: StorySection): string => `${world(worldId)}/story/${storyId}${section ? `/${section}` : ""}`,
   /** Everything a story has besides its words, starting from the list of it. */
   storyElse: (worldId: string, storyId: number): string => `${world(worldId)}/story/${storyId}/else`,
@@ -204,6 +212,7 @@ export function Frame({
   indexAt,
   atIndex = false,
   back,
+  wide = false,
   children,
 }: {
   /** What the list of words is a list of: "Everything else", or a world's name. */
@@ -218,6 +227,11 @@ export function Frame({
   atIndex?: boolean;
   /** The way back to the story, when this is one of a story's pages. */
   back?: string;
+  /**
+   * The page needs the whole width of the screen, so the list of words is a
+   * page of its own at every width, as it is on a narrow screen.
+   */
+  wide?: boolean;
   children: ReactNode;
 }) {
   // Esc goes back to the story, unless it is busy closing something else.
@@ -235,7 +249,7 @@ export function Frame({
   }, [back]);
 
   return (
-    <div className="frame" data-at={atIndex ? "index" : "page"} data-index={indexAt ? "apart" : "above"}>
+    <div className="frame" data-at={atIndex ? "index" : "page"} data-index={indexAt ? "apart" : "above"} data-wide={wide && indexAt && !atIndex ? "" : undefined}>
       {(indexAt || back) && (
         <div className="frame-top">
           {indexAt && !atIndex ? <a href={indexAt}>{indexWord ?? name}</a> : <span className="frame-name">{indexAt ? name : ""}</span>}

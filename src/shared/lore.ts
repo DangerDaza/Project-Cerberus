@@ -221,6 +221,9 @@ export interface LoreReport {
 export interface LoreTold {
   entryId: number;
   bookId: number;
+  /** What the entry is called in a list, and its book's name. */
+  title: string;
+  bookName: string;
   /** In a word: always, a keyword, meaning, another entry, still told, looked further back. */
   how: LoreHow;
   tokens: number;

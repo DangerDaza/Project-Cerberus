@@ -386,9 +386,9 @@ describe("the addresses the page talks to", () => {
     const { book, entries, report } = res.json.book;
     expect(book).toMatchObject({ name: "Old Town", origin: "sillytavern", entryCount: 2, links: [{ kind: "world" }] });
     expect(report?.usedBy).toBe("It is in use for the whole world.");
-    const notes = report?.notes.map((n) => `${n.count} ${n.text}`).join("\n") ?? "";
-    expect(notes).toContain("1 sat at a depth inside the chat");
-    expect(notes).toContain("1 are kept to characters who are nobody in this world: Somebody Else");
+    const notes = report?.notes.map((n) => n.text).join("\n") ?? "";
+    expect(notes).toContain("1 entry sat at a depth inside the chat");
+    expect(notes).toContain("1 entry is kept to characters who are nobody in this world: Somebody Else");
     // A name the file gave that is someone here became that person.
     expect(entries[0]).toMatchObject({ who: "only", whoIds: [personId(t.world, "Nine Coins")], whoMissing: ["Somebody Else"] });
     expect(entries[1]?.kept.join(" ")).toContain("6 deep inside the chat");

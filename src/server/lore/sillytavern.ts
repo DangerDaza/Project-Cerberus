@@ -45,27 +45,35 @@ export function blankPortable(): PortableFields {
   return { ...rest, whoNames: [], knowerNames: [] };
 }
 
-/** The things Cerberus does differently, each with the sentence the player reads. */
+/** "1 entry" or "3 entries", to begin a sentence about them. */
+const some = (n: number): string => (n === 1 ? "1 entry" : `${n} entries`);
+
+/**
+ * The things Cerberus does differently, each as the sentences the player
+ * reads, said of one entry or of several.
+ */
 const NOTES = {
-  depth:
-    "sat at a depth inside the chat in SillyTavern. Cerberus never rewrites the story so far, so they are told with the things for this reply, in their order. The depth is kept and goes back out with the book.",
-  note: "sat in SillyTavern's author's note. Cerberus has no such note, so they are told with the things for this reply.",
-  examples: "sat with SillyTavern's example messages. Cerberus has none, so they are told with the world or with this reply.",
-  outlet:
-    "were sent to a named outlet, to be placed by a prompt of your own in SillyTavern. Cerberus has no outlets yet, so they are told with the things for this reply. The outlet's name is kept.",
-  automation: "carry an automation ID for SillyTavern's Quick Replies. Cerberus runs no scripts. The ID is kept.",
-  tags: "are kept to characters by tag. Cerberus has no tags on people, so that part of the filter is kept and not applied.",
-  creator: "also look for their keywords in a card's creator notes or depth prompt. Cerberus has neither. Kept, not used.",
-  secondOff: "have a second list of keywords that is switched off in the file. It is kept as it is, and not used, as in SillyTavern.",
-  kinds:
-    "are only for kinds of request Cerberus never makes (impersonating the player, quiet requests). They are switched off here and go back out as they came.",
-  macros:
-    "use marks Cerberus does not fill in (anything beyond the player's name, the character's name, random choices and dice). Those marks are sent as written. Each entry lists its own.",
-  decorators: "begin with a line of at-signs that Cerberus does not know. The line is sent as part of the text.",
-  long: "were longer than Cerberus keeps in one entry and were cut for the narrator. The whole text is still in the book as it came in, and goes back out whole.",
-  manyKeys:
-    "have more keywords than Cerberus looks for (100 to an entry, 300 letters to a keyword). The rest are kept in the book and go back out.",
-  role: "were to be spoken as the player or as the AI in SillyTavern. Cerberus tells all lore as the narrator's own knowledge. The setting is kept.",
+  depth: (n: number) =>
+    `${some(n)} sat at a depth inside the chat in SillyTavern. Cerberus never rewrites the story so far, so ${n === 1 ? "it is" : "they are"} told with the things for this reply, in ${n === 1 ? "its" : "their"} order. The depth is kept and goes back out with the book.`,
+  note: (n: number) => `${some(n)} sat in SillyTavern's author's note. Cerberus has no such note, so ${n === 1 ? "it is" : "they are"} told with the things for this reply.`,
+  examples: (n: number) => `${some(n)} sat with SillyTavern's example messages. Cerberus has none, so ${n === 1 ? "it is" : "they are"} told with the world or with this reply.`,
+  outlet: (n: number) =>
+    `${some(n)} ${n === 1 ? "was" : "were"} sent to a named outlet, to be placed by a prompt of your own in SillyTavern. Cerberus has no outlets yet, so ${n === 1 ? "it is" : "they are"} told with the things for this reply. The outlet's name is kept.`,
+  automation: (n: number) => `${some(n)} ${n === 1 ? "carries" : "carry"} an automation ID for SillyTavern's Quick Replies. Cerberus runs no scripts. The ID is kept.`,
+  tags: (n: number) => `${some(n)} ${n === 1 ? "is" : "are"} kept to characters by tag. Cerberus has no tags on people, so that part of the filter is kept and not applied.`,
+  creator: (n: number) => `${some(n)} also ${n === 1 ? "looks for its" : "look for their"} keywords in a card's creator notes or depth prompt. Cerberus has neither. Kept, not used.`,
+  secondOff: (n: number) => `${some(n)} ${n === 1 ? "has" : "have"} a second list of keywords that is switched off in the file. It is kept as it is, and not used, as in SillyTavern.`,
+  kinds: (n: number) =>
+    `${some(n)} ${n === 1 ? "is" : "are"} only for kinds of request Cerberus never makes (impersonating the player, quiet requests). ${n === 1 ? "It is" : "They are"} switched off here and ${n === 1 ? "goes" : "go"} back out as ${n === 1 ? "it" : "they"} came.`,
+  macros: (n: number) =>
+    `${some(n)} ${n === 1 ? "uses" : "use"} marks Cerberus does not fill in (anything beyond the player's name, the character's name, random choices and dice). Those marks are sent as written. ${n === 1 ? "The entry lists them." : "Each entry lists its own."}`,
+  decorators: (n: number) => `${some(n)} ${n === 1 ? "begins" : "begin"} with a line of at-signs that Cerberus does not know. The line is sent as part of the text.`,
+  long: (n: number) =>
+    `${some(n)} ${n === 1 ? "was" : "were"} longer than Cerberus keeps in one entry and ${n === 1 ? "was" : "were"} cut for the narrator. The whole text is still in the book as it came in, and goes back out whole.`,
+  manyKeys: (n: number) =>
+    `${some(n)} ${n === 1 ? "has" : "have"} more keywords than Cerberus looks for (100 to an entry, 300 letters to a keyword). The rest are kept in the book and go back out.`,
+  role: (n: number) =>
+    `${some(n)} ${n === 1 ? "was" : "were"} to be spoken as the player or as the AI in SillyTavern. Cerberus tells all lore as the narrator's own knowledge. The setting is kept.`,
 } as const;
 
 type NoteKey = keyof typeof NOTES;
@@ -608,7 +616,7 @@ function readBook(top: Rec, origin: "sillytavern" | "card", name: string, cardNa
   const notes: { text: string; count: number }[] = [];
   for (const key of Object.keys(NOTES) as NoteKey[]) {
     const count = counts.get(key);
-    if (count) notes.push({ text: NOTES[key], count });
+    if (count) notes.push({ text: NOTES[key](count), count });
   }
   if (origin === "card") {
     const asks: string[] = [];
