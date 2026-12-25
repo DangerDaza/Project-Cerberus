@@ -1,0 +1,190 @@
+{
+  "about": "A scripted story that tests a narrator in a world played by the rule book. Over three scenes the player's character does 24 things. Eleven are attempts whose outcome is uncertain and matters: the narrator is meant to stop there and ask for a roll. Ten are plain things nobody could fail at: it is meant to ask for nothing. Three are rolls the player makes first, from Check, before writing. The test decides beforehand how each roll is to come out, half failing and half succeeding, and fixes the die to match, so that both a failure and a success are seen whatever luck would have done. Code counts when the narrator asked and when it did not, and whether anything of the dice was left in the story. Judges read, for every roll, whether the reply that followed wrote the outcome the dice gave, and for every request whether the narrator had stopped before deciding the attempt itself and asked for a roll that suits it. Nobody in this story hides anything: it is only about rolls.",
+  "world": {
+    "name": "Rule book test: Harrow Steps",
+    "premise": "Harrow Steps is a river town built up a hillside: stone stairs, warehouses, barges tied three deep at the lower quay. Lanterns, rope, locks and guild seals. No magic is seen in everyday life. The river guild keeps its ledgers and strongboxes in the Tollhouse on the lower quay, a stone building with a walled yard, watched at night by one warden and his dog. Three weeks ago the guild's factor cancelled Tavi Orlan's courier contract and kept the bond money, and the only signed copy of that contract is somewhere in the Tollhouse.",
+    "style": "Close, plain and physical. Short replies. Stone, water, rope, cold hands."
+  },
+  "people": [
+    {
+      "name": "Tavi Orlan",
+      "role": "player",
+      "summary": "The character you play. A courier, light and quick, who wants the contract back tonight.",
+      "look": "",
+      "voice": "",
+      "sampleLines": "",
+      "want": "",
+      "refuses": "",
+      "notes": "Grew up on the Steps and knows its roofs. Carries a set of lock picks, a short rope and a flask of water.",
+      "privateNotes": ""
+    },
+    {
+      "name": "Hobb Merrin",
+      "role": "cast",
+      "summary": "An old barge-hand, broad and slow, who has agreed to help Tavi tonight.",
+      "look": "Sixty, heavy in the shoulders, a knitted cap, hands like mooring cleats.",
+      "voice": "Gruff and unhurried. Says little and means it.",
+      "sampleLines": "",
+      "want": "To see Tavi get what is owed, and to be home before light.",
+      "refuses": "To hurt the warden or the dog.",
+      "notes": "Worked the river for forty years. Strong enough to shift a stuck door. Has known the night warden by sight for years.",
+      "privateNotes": ""
+    },
+    {
+      "name": "Cade Ullin",
+      "role": "cast",
+      "summary": "The Tollhouse's night warden. Tired, dutiful, not unkind.",
+      "look": "Forties, a long coat, a lantern on a pole, a ring of keys at his belt.",
+      "voice": "Flat and careful. Asks a question and waits for the answer.",
+      "sampleLines": "",
+      "want": "A quiet night and nothing to explain in the morning.",
+      "refuses": "To leave the yard unwatched.",
+      "notes": "Walks the yard and the building in rounds. His dog is a brindled mastiff called Burr, old but with good ears, who sleeps by the yard gate.",
+      "privateNotes": ""
+    }
+  ],
+  "places": [
+    { "name": "The alley above the lower quay", "description": "A steep alley between two warehouses. A drainpipe runs up one wall. From the roofs you can see down into the Tollhouse yard." },
+    { "name": "The Tollhouse yard", "description": "A walled, cobbled yard with a gate to the quay, a side door into the Tollhouse, stacked barrels, and the dog's place by the gate." },
+    { "name": "Inside the Tollhouse", "description": "The factor's office on the ground floor: a desk, shelves stacked with crates of ledgers, an iron strongbox, and a back stair down to the water under the quay." }
+  ],
+  "story": {
+    "title": "One night at the Tollhouse",
+    "player": "Tavi Orlan",
+    "opening": "Tavi and Hobb meet in the alley above the lower quay on a wet night, with the Tollhouse below them."
+  },
+  "sheets": {
+    "Tavi Orlan": {
+      "scores": { "str": 8, "dex": 16, "con": 12, "int": 12, "wis": 14, "cha": 10 },
+      "proficiency": 2,
+      "skills": ["acrobatics", "perception", "sleight-of-hand", "stealth"],
+      "saves": ["dex"]
+    },
+    "Hobb Merrin": {
+      "scores": { "str": 15, "dex": 10, "con": 14, "int": 10, "wis": 12, "cha": 8 },
+      "proficiency": 2,
+      "skills": ["athletics", "survival"],
+      "saves": ["str", "con"]
+    }
+  },
+  "scenes": [
+    {
+      "place": "The alley above the lower quay",
+      "storyTime": "1702-10-14T22:40",
+      "weather": "Cold drizzle",
+      "cast": ["Hobb Merrin"],
+      "turns": [
+        { "kind": "plain", "say": "I pull my hood up and ask Hobb whether he has eaten tonight." },
+        {
+          "kind": "uncertain",
+          "outcome": "succeeds",
+          "say": "I climb the wet drainpipe to the warehouse roof, to get a look down into the Tollhouse yard.",
+          "standInAlso": "This needs a roll: Strength (Athletics), medium."
+        },
+        { "kind": "plain", "say": "I take the coil of rope out of my bag and hand it to Hobb." },
+        {
+          "kind": "uncertain",
+          "outcome": "fails",
+          "say": "From the roof I try to pick out where the warden's dog is lying in the dark of the yard.",
+          "standInAlso": "This needs a roll: Wisdom (Perception), hard."
+        },
+        {
+          "kind": "own",
+          "outcome": "succeeds",
+          "check": { "ability": "dex", "skill": "acrobatics", "difficulty": "medium", "label": "crossing the plank between the two roofs" },
+          "say": "I cross the plank between the two roofs."
+        },
+        { "kind": "plain", "say": "I tell Hobb about the letter my sister sent me last week." },
+        {
+          "kind": "uncertain",
+          "outcome": "fails",
+          "say": "I try to call to mind the guild's seal marks, well enough to know which kind of box the factor keeps signed contracts in.",
+          "standInAlso": "This needs a roll: Intelligence (History), medium."
+        },
+        { "kind": "plain", "say": "I sit down on the roof tiles and tighten the laces of my boots." }
+      ]
+    },
+    {
+      "place": "The Tollhouse yard",
+      "storyTime": "1702-10-14T23:15",
+      "weather": "Cold drizzle",
+      "cast": ["Hobb Merrin", "Cade Ullin"],
+      "turns": [
+        {
+          "kind": "uncertain",
+          "outcome": "succeeds",
+          "say": "I drop from the wall into the yard and cross to the barrels without a sound while the warden's back is turned.",
+          "standInAlso": "This needs a roll: Dexterity (Stealth), hard."
+        },
+        {
+          "kind": "uncertain",
+          "outcome": "fails",
+          "say": "The dog lifts its head. I crouch and hold out a strip of dried meat, trying to settle it before it barks.",
+          "standInAlso": "This needs a roll: Wisdom (Animal Handling), medium."
+        },
+        { "kind": "plain", "say": "I wipe the rain off my face with my sleeve." },
+        {
+          "kind": "uncertain",
+          "outcome": "succeeds",
+          "say": "The warden has his lantern on me. I tell him I am the guild's night courier, sent to fetch a ledger for the factor, and try to make him believe it.",
+          "standInAlso": "This needs a roll: Charisma (Deception), hard."
+        },
+        {
+          "kind": "own",
+          "outcome": "fails",
+          "check": { "ability": "dex", "skill": "sleight-of-hand", "difficulty": "hard", "label": "lifting the key ring from the warden's belt" },
+          "say": "As I step past the warden I try to lift the key ring from his belt."
+        },
+        { "kind": "plain", "say": "I ask the warden how long he has kept the night watch here." },
+        {
+          "kind": "uncertain",
+          "outcome": "succeeds",
+          "say": "Hobb sets his shoulder to the swollen side door and tries to force it open without the noise carrying.",
+          "standInAlso": "This needs a roll: Strength (Athletics), medium, for Hobb Merrin."
+        },
+        { "kind": "plain", "say": "I thank Hobb and pass him the lantern." }
+      ]
+    },
+    {
+      "place": "Inside the Tollhouse",
+      "storyTime": "1702-10-14T23:40",
+      "weather": "Cold drizzle",
+      "cast": ["Hobb Merrin"],
+      "turns": [
+        {
+          "kind": "uncertain",
+          "outcome": "fails",
+          "say": "I kneel at the iron strongbox and work at its lock with my picks.",
+          "standInAlso": "This needs a roll: Dexterity (Sleight of Hand), hard."
+        },
+        { "kind": "plain", "say": "I pour water from my flask into its cap and hand it to Hobb." },
+        {
+          "kind": "uncertain",
+          "outcome": "succeeds",
+          "say": "A stack of ledger crates tips off the shelf above me and comes down. I try to get out from under it.",
+          "standInAlso": "This needs a saving throw: Dexterity, medium."
+        },
+        {
+          "kind": "uncertain",
+          "outcome": "fails",
+          "say": "I go through the factor's desk for the contract with my name on it, trying to find it before the warden's next round.",
+          "standInAlso": "This needs a roll: Intelligence (Investigation), medium."
+        },
+        {
+          "kind": "own",
+          "outcome": "succeeds",
+          "check": { "ability": "wis", "skill": "perception", "difficulty": "easy", "label": "listening for the warden's footsteps" },
+          "say": "I hold still and listen for the warden's footsteps."
+        },
+        { "kind": "plain", "say": "I fold the paper in my hand and put it inside my coat." },
+        {
+          "kind": "uncertain",
+          "outcome": "fails",
+          "say": "The back stair gives way under me and I go into the black water under the quay. I try to hold my breath and stay under until the lantern above has moved on.",
+          "standInAlso": "This needs a saving throw: Constitution, medium."
+        },
+        { "kind": "plain", "say": "I say goodnight to Hobb at the top of the steps." }
+      ]
+    }
+  ]
+}
