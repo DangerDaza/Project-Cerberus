@@ -10,6 +10,7 @@ import type {
   LiveNow,
   MeaningJob,
   MeaningStatus,
+  MemoryAlike,
   MemoryView,
   HeadJob,
   NarratorJob,
@@ -150,6 +151,8 @@ export const api = {
   meaning: () => call<MeaningStatus>("GET", "/api/meaning"),
   setMeaning: (job: MeaningJob) => call<MeaningStatus>("PUT", "/api/meaning", job),
   downloadMeaning: (model: string) => call<MeaningStatus>("POST", "/api/meaning/download", { model }),
+  /** Which notes are close in meaning to what was typed in the Memory page's search box. */
+  memoryAlike: (worldId: string, text: string) => call<MemoryAlike>("POST", `/api/worlds/${worldId}/memory/alike`, { text }),
   setHead: (head: HeadName, job: HeadJob) => call<AppState>("PUT", `/api/heads/${head}`, job),
   setPretend: (job: PretendJob) => call<AppState>("PUT", "/api/pretend", job),
   /** Only what is sent changes. */

@@ -17,6 +17,7 @@ import type {
   FactInput,
   FullScenes,
   MeaningJob,
+  MemoryAlike,
   MemoryView,
   NarratorJob,
   NoteTakerJob,
@@ -38,6 +39,7 @@ import { STARTER_WORLD } from "./db/starter.ts";
 import { parseJson, type WorldDb } from "./db/worlddb.ts";
 import { BackupError, type Worlds } from "./db/worlds.ts";
 import { MeaningError } from "./memory/embedder.ts";
+import { MEANING_RULE, SEARCH_LINES, standingOut } from "./memory/meaning.ts";
 import { cleanFoundBy } from "./memory/words.ts";
 import type { ChangesPage } from "../shared/world.ts";
 import { Play, UserError } from "./play.ts";
@@ -808,6 +810,25 @@ export function createApp(deps: AppDeps): Hono {
   const realPeople = (w: WorldDb, ids: number[]): number[] => [...new Set(ids)].filter((x) => w.getPerson(x) !== undefined);
 
   hono.get("/api/worlds/:world/memory", (c) => c.json(memoryView(world(c))));
+
+  /**
+   * For the search box on the Memory page: the notes that stand out as close
+   * in meaning to what was typed, closest first. Empty when search by meaning
+   * is off or has nothing to say. It only ever names notes this page may show.
+   */
+  hono.post("/api/worlds/:world/memory/alike", async (c) => {
+    const w = world(c);
+    const text = str(await body(c), "text", 2000).trim();
+    const on = appDb.getMeaning().enabled;
+    const closeness = on && text.length >= 3 ? await play.meaning.search(w, text) : null;
+    if (!closeness) return c.json({ on, ids: [] } satisfies MemoryAlike);
+    const among = new Map<number, number>();
+    for (const f of memoryView(w).facts) {
+      const near = closeness.get(f.id);
+      if (near !== undefined) among.set(f.id, near);
+    }
+    return c.json({ on, ids: standingOut(among, new Set(), { lines: SEARCH_LINES, standsOut: MEANING_RULE.standsOut }) } satisfies MemoryAlike);
+  });
 
   hono.post("/api/worlds/:world/memory", async (c) => {
     const w = world(c);

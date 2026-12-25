@@ -58,6 +58,9 @@ export interface MeaningRule {
 
 export const MEANING_RULE: MeaningRule = { lines: MEANING_LINES, standsOut: MEANING_STANDS_OUT };
 
+/** The most notes the search box on the Memory page shows as close in meaning. It can afford more than a reply can. */
+export const SEARCH_LINES = 12;
+
 /**
  * Of the notes the word search did not choose, the ones that stand out by
  * meaning, closest first.

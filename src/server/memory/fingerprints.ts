@@ -186,8 +186,7 @@ export class Meaning {
    * is done.
    */
   catchUp(world: WorldDb): Promise<void> {
-    const { engine } = this.engine();
-    if (!engine) return Promise.resolve();
+    if (!this.engine().engine) return Promise.resolve();
     const running = this.catching.get(world.id);
     if (running) {
       this.again.add(world.id);
@@ -196,6 +195,9 @@ export class Meaning {
     const work = (async () => {
       do {
         this.again.delete(world.id);
+        // Asked again on every pass: the setting may have changed while the last pass ran.
+        const { engine } = this.engine();
+        if (!engine) break;
         try {
           const kept = this.load(world, engine.id);
           const todo = world.memory
@@ -313,6 +315,28 @@ export class Meaning {
     return out;
   }
 
+  /**
+   * For a search box: how close every note of this world is to `text`. Unlike
+   * a reply it waits for the model, because someone is waiting for exactly
+   * this. Null when search by meaning is off or cannot answer.
+   */
+  async search(world: WorldDb, text: string): Promise<Map<number, number> | null> {
+    const { engine } = this.engine();
+    if (!engine || !text.trim()) return null;
+    try {
+      const [q] = await Promise.all([engine.question(text), this.catchUp(world)]);
+      this.awake = true;
+      const kept = this.kept.get(world.id);
+      if (!kept || kept.madeBy !== engine.id || kept.vectors.size === 0) return null;
+      const out = new Map<number, number>();
+      for (const [id, v] of kept.vectors) out.set(id, alike(q, v));
+      return out;
+    } catch (err) {
+      this.failure = err instanceof MeaningError ? err.message : `Fingerprinting what was searched for failed: ${err instanceof Error ? err.message : String(err)}`;
+      return null;
+    }
+  }
+
   /** Written down by whoever was given a closeness and used it: how many notes it added to the reply. */
   used(added: number): void {
     if (this.last) this.last = { ...this.last, used: true, added };
@@ -370,6 +394,7 @@ export class Meaning {
     return { state: "on", detail: engine instanceof BuiltinEmbedder ? `Running inside Cerberus: ${engine.model.label}.` : engine instanceof ConnectionEmbedder ? "Running through a connection." : "Running." };
   }
 
+  // Asked for by a screen. It answers at once; it is a promise only so that it may one day ask something.
   async status(): Promise<MeaningStatus> {
     const models: MeaningModelInfo[] = BUILTIN_MODELS.map((m) => ({
       id: m.id,
@@ -382,7 +407,7 @@ export class Meaning {
     return {
       job: this.job(),
       models,
-      builtinInstalled: await builtinInstalled(),
+      builtinInstalled: builtinInstalled(),
       ...this.service(),
       download: this.downloading ? { modelId: this.downloading.modelId, loaded: this.downloading.loaded, total: this.downloading.total } : null,
       last: this.last,

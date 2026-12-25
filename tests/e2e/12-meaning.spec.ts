@@ -59,3 +59,33 @@ test("a connection can do the reading, and Settings says what it did before the 
   await expect(section(page).getByRole("checkbox", { name: /Search memory by meaning as well/ })).toBeChecked();
   await expect(section(page).getByLabel("What does the reading")).toHaveValue("connection");
 });
+
+test("the Memory page's search box finds a note that has none of the words typed", async ({ page, request }) => {
+  await ensureConnected(request);
+  const app = await json<{ connections: { id: number; name: string }[] }>(await request.get("/api/state"));
+  const standIn = app.connections.find((c) => c.name === "Stand-in")!;
+  const { worldId } = await openStory(page, request);
+  await say(page, "The neighbour keeps a terrier called Pip. The kettle is blue. The gate squeaks at night. The shed roof leaks. The lamp on the stairs flickers.");
+
+  await page.goto(`/#/world/${worldId}/memory`);
+  await expect(page.getByRole("heading", { name: "What this world remembers" })).toBeVisible();
+  const box = page.getByPlaceholder("Search the notes");
+  const close = page.locator("section", { has: page.getByRole("heading", { name: "Close in meaning" }) });
+
+  // Switched off, the box goes by words alone: nothing has the word "hound".
+  await box.fill("hound");
+  await expect(page.getByText("No notes match what you asked for.")).toBeVisible();
+  await expect(close).toHaveCount(0);
+
+  // Switched on, the note about the terrier is found under its own heading.
+  await json(await request.put("/api/meaning", { data: { enabled: true, engine: "connection", builtinModel: "", connectionId: standIn.id, connectionModel: "" } }));
+  await box.fill("that hound");
+  await expect(close.locator(".fact")).toHaveCount(1);
+  await expect(close.locator(".fact")).toContainText("The neighbour keeps a terrier called Pip.");
+  await expect(page.getByText("No note has those words.")).toBeVisible();
+
+  // A word that is in a note finds it the old way, and it is not listed twice.
+  await box.fill("terrier");
+  await expect(page.locator(".memory-list .fact", { hasText: "terrier" })).toHaveCount(1);
+  await expect(close).toHaveCount(0);
+});

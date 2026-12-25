@@ -86,6 +86,14 @@ export interface MeaningModelInfo {
   downloaded: boolean;
 }
 
+/** What the search box on the Memory page is told about what was typed. */
+export interface MemoryAlike {
+  /** Whether search by meaning is switched on at all. */
+  on: boolean;
+  /** The notes that stand out as close in meaning, closest first. */
+  ids: number[];
+}
+
 export interface MeaningStatus {
   job: MeaningJob;
   models: MeaningModelInfo[];

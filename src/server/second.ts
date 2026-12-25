@@ -260,6 +260,8 @@ export class Second {
         for (let turn = 1; turn <= spec.turns; turn++) {
           const does = spec.moments?.find((m) => m.turn === turn)?.does;
           const text = await this.moveFor(world, storyId, plan, does);
+          // The same as a reply you ask for yourself: search by meaning gets ready first, if it is on.
+          await this.play.prepare(world, storyId, { action: "send", text, note: "" });
           this.play.send(world, storyId, { text, note: "" });
           await this.play.settled(world, storyId);
           const reply = this.play.getState(world, storyId).messages.filter((m) => m.role === "narrator").at(-1);

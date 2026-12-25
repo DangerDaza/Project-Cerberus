@@ -11,10 +11,10 @@
 import { existsSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { dirname, join } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Hono } from "hono";
 import type { Fact, MeaningStatus } from "../../src/shared/types.ts";
 import { createApp } from "../../src/server/app.ts";
@@ -24,6 +24,11 @@ import { alike, MEANING_RULE, standingOut, unit } from "../../src/server/memory/
 import { MEMORY_LINES, recall } from "../../src/server/memory/recall.ts";
 import { Remote } from "../../src/server/remote/remote.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
+
+// On a Windows disk each test that plays through the app takes three to five
+// seconds (measured on the owner's PC), where a Linux one takes a tenth of
+// that. The usual five seconds is too close to that to be a fair limit.
+vi.setConfig({ testTimeout: 30_000 });
 
 // ---- the arithmetic ---------------------------------------------------------------
 
@@ -268,6 +273,31 @@ describe("the built-in model", () => {
     }
   });
 
+  it("counts as downloaded only when every one of its files is there, wherever a download or a hand put them", () => {
+    for (const model of BUILTIN_MODELS) {
+      for (const under of [model.revision, ""]) {
+        const dir = mkdtempSync(join(tmpdir(), "cerberus-models-"));
+        try {
+          const e = new BuiltinEmbedder({ model, modelsDir: dir });
+          const base = join(dir, model.id, under);
+          // A download that was cut short: every file but the last.
+          for (const f of model.files.slice(0, -1)) {
+            mkdirSync(dirname(join(base, f)), { recursive: true });
+            writeFileSync(join(base, f), "x");
+          }
+          expect(e.downloaded()).toBe(false);
+          expect(e.folder()).toBeNull();
+          mkdirSync(dirname(join(base, model.files.at(-1)!)), { recursive: true });
+          writeFileSync(join(base, model.files.at(-1)!), "x");
+          expect(e.downloaded()).toBe(true);
+          expect(e.folder()).toBe(base);
+        } finally {
+          rmSync(dir, { recursive: true, force: true });
+        }
+      }
+    }
+  });
+
   it("names what made a fingerprint by model, version and form, so two kinds are never mixed", () => {
     const ids = BUILTIN_MODELS.map((m) => new BuiltinEmbedder({ model: m, modelsDir: "/nowhere" }).id);
     expect(new Set(ids).size).toBe(ids.length);
@@ -275,13 +305,16 @@ describe("the built-in model", () => {
   });
 
   // The real thing, for whoever has a model on disk: CERBERUS_TEST_MODELS=<folder> npm test
+  // Every model found in that folder is tried, whether a download put it there or a hand did.
   const models = process.env.CERBERUS_TEST_MODELS;
   it.skipIf(!models)("finds by meaning with a real model", async () => {
-    const model = BUILTIN_MODELS.find((m) => existsSync(join(models!, m.id))) ?? BUILTIN_MODELS[0]!;
-    const e = new BuiltinEmbedder({ model, modelsDir: models! });
-    const [signalman, kettle] = await e.notes(["He was a signalman on the railway for thirty years.", "The kettle in the kitchen is blue."]);
-    const q = await e.question("What work did he do before he retired?");
-    expect(alike(q, signalman!)).toBeGreaterThan(alike(q, kettle!));
+    const there = BUILTIN_MODELS.map((model) => new BuiltinEmbedder({ model, modelsDir: models! })).filter((e) => e.downloaded());
+    expect(there.length).toBeGreaterThan(0);
+    for (const e of there) {
+      const [signalman, kettle] = await e.notes(["He was a signalman on the railway for thirty years.", "The kettle in the kitchen is blue."]);
+      const q = await e.question("What work did he do before he retired?");
+      expect(alike(q, signalman!), e.model.id).toBeGreaterThan(alike(q, kettle!));
+    }
   });
 });
 
@@ -573,6 +606,27 @@ describe("search by meaning in Settings", () => {
     t.app.deleteConnection(standin.id);
     expect(t.app.getMeaning().connectionId).toBeNull();
     expect(t.play.meaning.service().state).toBe("failed");
+  });
+
+  it("the Memory page's search box is told which notes are close in meaning, and nothing while it is off", async () => {
+    serve({ embedder: new StandInEmbedder() });
+    const storyId = await startStory(t);
+    t.play.send(t.world, storyId, { text: "The neighbour keeps a terrier called Pip. The kettle is blue. The gate squeaks at night. The shed roof leaks. The lamp on the stairs flickers.", note: "" });
+    await t.play.settled(t.world, storyId);
+    const ask = (text: string) => call<{ on: boolean; ids: number[] }>("POST", `/api/worlds/${t.world.id}/memory/alike`, { text });
+
+    expect((await ask("Where did that hound go?")).json).toEqual({ on: false, ids: [] });
+    expect(rowsSaved()).toBe(-1);
+
+    switchOn();
+    const terrier = t.world.memory.listFacts().find((f) => f.text.includes("terrier"))!;
+    expect((await ask("Where did that hound go?")).json).toEqual({ on: true, ids: [terrier.id] });
+    // Too little typed to mean anything, and a question close to nothing.
+    expect((await ask("ho")).json.ids).toEqual([]);
+    expect((await ask("Seventeen purple umbrellas.")).json.ids).toEqual([]);
+    // A note that was removed can still be found: the page decides what it shows.
+    t.world.memory.removeFact(terrier.id);
+    expect((await ask("Where did that hound go?")).json.ids).toEqual([terrier.id]);
   });
 
   it("downloads only a model it knows, only into its own folder, and never from another device", async () => {

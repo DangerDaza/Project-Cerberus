@@ -1611,8 +1611,13 @@ the average closeness of all the notes that could be chosen, closest first,
 6 at most. With every note about equally close, nothing is taken. The two
 numbers (6 and 1.5) were picked from a sweep over the four saved real runs of
 the long memory test (M8). That is the same data the result is reported on,
-so the result flatters them a little, and they should be picked again with
-the model that ships.
+so the result flatters them a little. The sweep was run again on the owner's
+PC with both models, and the numbers stayed. What it shows is a trade and
+not a best point: with the model that ships, 6 and 1.5 find 344 of the 400
+harder questions and add 2.6 notes to each; the loosest setting tried (12
+and 1) finds 354 and adds 6.4; the tightest (4 and 2.5) finds 328 and adds
+0.3. Every setting loses nothing. 6 and 1.5 was kept because each note added
+is a line the narrator has to read whether or not it helps.
 
 **M4. Fingerprints are kept with the world, and are not the record.**
 2026-12-25. Each note's fingerprint is saved in the world's own file, in a
@@ -1648,18 +1653,34 @@ program itself through Transformers.js (`@huggingface/transformers`, Apache
 2.0, pinned to 4.3.2), which is an optional package: without it the rest of
 Cerberus runs unchanged and Settings says what is missing. It is loaded only
 when search by meaning is first used. The package and what it brings (the
-ONNX runtime, MIT) come to about 480 MB of program files on disk; a
-packaged build needs only the runtime for its own system. Models live in
+ONNX runtime, MIT) come to about 440 MB of program files on disk (measured
+on Windows: 287 MB for the runtime, 139 MB for a browser form of it that
+Cerberus never uses, 10 MB for the package itself); a packaged build needs
+only the runtime for its own system. Models live in
 `data/models` and nowhere else, each pinned to an exact version of its
 files so a later change upstream cannot quietly change what is found. The
 internet is asked only while a download the player started is running, and a
 download can only be started at the PC itself, never from another device.
 Two models are offered, both English only and both in full precision:
-`MongoDB/mdbr-leaf-ir` (Apache 2.0, 23 million parameters, 92 MB, made for
-search) and `Xenova/all-MiniLM-L6-v2` (Apache 2.0, 91 MB, the small model
-most tools have used since 2021), kept as the yardstick. The makers of the
-first report 53.55 for it on the BEIR search benchmark, against 41.95 for
-the second.
+`Xenova/all-MiniLM-L6-v2` (Apache 2.0, 91 MB, the small model most tools
+have used since 2021) and `MongoDB/mdbr-leaf-ir` (Apache 2.0, 23 million
+parameters, 92 MB, newer and made for search). The makers of the second
+report 53.55 for it on the BEIR search benchmark, against 41.95 for the
+first, and it was going to be offered first on the strength of that. Then
+both were measured on Cerberus's own notes (M8) and came out close, with the
+older one a little ahead, so the older one is offered first: a general
+benchmark is about long passages from the web, and a memory note is one
+plain sentence. The other stays as a choice.
+A downloaded model is loaded from its own folder, by the folder's path.
+Asked for by name with the internet shut off, the package looks beside a
+fetched model's folder and not in it, fails, and goes on failing until the
+program is started again; the first run on the owner's PC found this (a
+model downloaded in one sitting would not have started in the next), and a
+test now loads a model from the place a download leaves it. A model counts
+as downloaded only when every one of its files is there. The package writes
+each file whole or not at all, so a download that is cut short leaves files
+missing, never half a file, and pressing Download again fetches only what is
+missing.
 *An AI connection* that speaks the OpenAI way (`POST …/embeddings`), such as
 Ollama or LM Studio, for whoever already runs one. Some models expect
 particular words in front of a question or a note; the ones Cerberus knows
@@ -1685,35 +1706,73 @@ what was still on the page, who was present) and says whether a note that
 states the fact was handed over by words alone, and with meaning added. It
 does so for the story's own 50 questions and for 100 harder ones
 (`tests/fixtures/meaning-questions.json`: two for each fact, written without
-looking at the notes, to avoid the fact's own words). It never downloads
-anything and fails if a single note found by words is lost.
-Measured on the four real runs saved so far, with the second model
-(all-MiniLM-L6-v2), on the build machine: the story's own questions, 181 of
-200 handed over from notes by words and 181 with meaning (the rest were
-still on the page or told by a scene's account); the harder questions, 310
-of 400 by words and 344 with meaning (78 to 86 in 100); lost, 0. Meaning
-added two to three notes to a harder question on average, and about one in
-eight of those stated the fact asked about. Fingerprinting 300 to 360 notes took
-about two seconds once, and a question about three thousandths of a second.
+looking at the notes, to avoid the fact's own words). It downloads a model
+only when told to (`--download`), can try every setting of the rule in one
+go (`--sweep`), and fails if a single note found by words is lost.
+Measured on the four real runs saved so far, on the owner's PC, with both
+models (the build machine gave the same numbers for the one it could
+reach):
+
+| | by words alone | with all-MiniLM-L6-v2 | with mdbr-leaf-ir |
+| --- | --- | --- | --- |
+| The story's own questions, of 200 | 181 | 181 | 182 |
+| The harder questions, of 400 | 310 (78 in 100) | 344 (86 in 100) | 337 (84 in 100) |
+| Found by words and then lost | | 0 | 0 |
+| Notes added to a harder question | | 2.6 | 2.5 |
+
+(The story's own questions that are not handed over from a note were still
+on the page or told by a scene's account.) Run by run, the harder questions
+went from 81, 78, 73 and 78 by words to 94, 86, 77 and 87 with the first
+model and 89, 83, 80 and 85 with the second: the first is ahead in three
+runs and behind in one, so the difference between the two models (7
+questions in 400) may be chance, and the gain over words alone (27 to 34 in
+400, in every run, with either) is not. About one in eight of the notes
+added stated the fact asked about. On that PC, fingerprinting 300 to 360
+notes took between one and two seconds, once, and a question about three
+thousandths of a second.
 What that does not show: the harder questions are the builder's own, not a
 player's; the numbers of M3 were picked on these same runs; and a note being
 handed over is not the same as the narrator using it.
 
 **M9. What has and has not been checked.** 2026-12-25.
-41 unit tests (the arithmetic, the rule, the word search with and without a
+43 unit tests (the arithmetic, the rule, the word search with and without a
 closeness, reading a model's answer, a connection spoken to over a real
-socket, and the whole of M4 and M5 played through the app with the stand-in)
-and 3 browser tests of Settings. No earlier test had to change. There are
-647 unit tests and 67 browser tests, and all pass. Not done, and said plainly: the model that
-is offered first has not been measured at all, because the build machine
-cannot reach the place its files come from; the download has therefore never
-run, and the folder a download lands in was worked out from the package's
-source, not seen; nothing has run on Windows; no real-AI story has been
-played with it on. Not built: the second story the app plays by itself does
-not get ready first and so goes by words; the note-taker's list of what is
-on record, and the search box on the Memory page, still go by words; the
+socket, which files make a model count as downloaded, and the whole of M4
+and M5 played through the app with the stand-in), one more that runs a real
+model when it is told where one is, and 4 browser tests, of Settings and of
+the Memory page (M10). No earlier test had to change. There are 649 unit
+tests and 68 browser tests, and all pass.
+On the owner's PC (Windows, Node 24), in a folder of its own beside the
+running app: the program files installed, both models downloaded by the same
+code the Download button runs, and the free test of M8 ran on the four saved
+runs with each. That run found two things the build machine could not, since
+it cannot reach the place the models come from: a downloaded model would not
+start again in a later sitting (M6, mended), and the tests that play through
+the app take three to five seconds each on a Windows disk, so one ran past
+the usual five-second limit (the limit for that file is now thirty).
+Not done, and said plainly: the Download button itself has not been pressed
+in the app on a real PC, only its code run from the test tool; nothing has
+run inside the app window; no real-AI story has been played with it on. Not
+built: the note-taker's list of what is on record still goes by words; the
 page that shows what the narrator saw does not yet mark which notes came by
-meaning; and both models are English only.
+meaning; and both models are English only. The story the app plays by itself
+gets ready before each of its replies the same way yours do.
+
+**M10. The search box on the Memory page finds by meaning too.** 2026-12-25.
+The box still finds notes by their words as you type, exactly as before.
+When search by meaning is on, the page also asks, a moment after the typing
+stops, which notes stand out as close in meaning to what was typed, and
+lists the ones the words did not find under their own heading, "Close in
+meaning", closest first, 12 at most. Why under a heading of their own and
+not mixed in: what the words found is certain and what the meaning found is
+a judgement, and the difference should be visible. Why at all: it is the one
+place where search by meaning can be seen working, by typing a question and
+watching what it brings up, without playing a story and reading what the
+narrator was sent. Unlike a reply, the box waits for the model, because
+someone is waiting for exactly this. The page's other choices (about whom,
+known by whom, which story, true now or not) apply to both lists, and a
+note from a story that has been cut apart to compare is never named. One
+unit test and one browser test.
 
 ## Assumed, not yet confirmed by the owner
 

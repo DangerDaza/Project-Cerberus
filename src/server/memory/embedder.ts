@@ -22,6 +22,7 @@
 // the two methods are for.
 
 import { existsSync, statSync } from "node:fs";
+import { createRequire } from "node:module";
 import { join } from "node:path";
 import { normalizeOpenAiBaseUrl } from "../ai/openai.ts";
 import { unit } from "./meaning.ts";
@@ -57,6 +58,8 @@ export interface BuiltinModel {
   dtype: "fp32" | "q8";
   /** The size of what is fetched, in megabytes. */
   megabytes: number;
+  /** Every file the model is made of. All of them must be there before it counts as downloaded. */
+  files: readonly string[];
   /** What the model expects in front of a question, in its makers' words. */
   questionPrefix: string;
   licence: string;
@@ -68,35 +71,41 @@ export interface BuiltinModel {
  * The models the built-in engine knows how to use. The first is the one a new
  * install is offered. Each is English only.
  *
+ * Which goes first was decided by measuring both on the four saved runs of
+ * the long memory test (decision M3): they came out close, and all-MiniLM-L6-v2
+ * a little ahead on the harder questions (344 of 400 against 337).
+ *
+ * all-MiniLM-L6-v2: the small model most tools have used since 2021. One
+ * file, and nothing to put in front of a question.
+ *
  * mdbr-leaf-ir: 23 million parameters, made for search, Apache 2.0. Its makers
  * report the best score of any model up to 100 million parameters on the BEIR
  * search benchmark (53.55 against 41.95 for all-MiniLM-L6-v2). Its card gives
  * the question prefix below and reads the fingerprint from the output named
- * `sentence_embedding`.
- *
- * all-MiniLM-L6-v2: the small model most tools have used since 2021. Kept as
- * a second choice and as the yardstick the first is measured against.
+ * `sentence_embedding`. Its numbers lie in a second file beside the first.
  */
 export const BUILTIN_MODELS: readonly BuiltinModel[] = [
   {
-    id: "MongoDB/mdbr-leaf-ir",
-    label: "LEAF (made for search)",
-    revision: "4262131b32c3182bd06e67e92ae69d7bd66e0c5c",
-    dtype: "fp32",
-    megabytes: 92,
-    questionPrefix: "Represent this sentence for searching relevant passages: ",
-    licence: "Apache 2.0",
-    about: "Small and made for finding the note that answers a question. English only.",
-  },
-  {
     id: "Xenova/all-MiniLM-L6-v2",
-    label: "MiniLM (older, general)",
+    label: "MiniLM",
     revision: "751bff37182d3f1213fa05d7196b954e230abad9",
     dtype: "fp32",
     megabytes: 91,
+    files: ["config.json", "tokenizer.json", "tokenizer_config.json", "onnx/model.onnx"],
     questionPrefix: "",
     licence: "Apache 2.0",
-    about: "The small model most tools have used since 2021. English only.",
+    about: "The small model most tools have used since 2021. It found the most in Cerberus's own test, so it is offered first. English only.",
+  },
+  {
+    id: "MongoDB/mdbr-leaf-ir",
+    label: "LEAF",
+    revision: "4262131b32c3182bd06e67e92ae69d7bd66e0c5c",
+    dtype: "fp32",
+    megabytes: 92,
+    files: ["config.json", "tokenizer.json", "tokenizer_config.json", "onnx/model.onnx", "onnx/model.onnx_data"],
+    questionPrefix: "Represent this sentence for searching relevant passages: ",
+    licence: "Apache 2.0",
+    about: "Newer, and made for finding the note that answers a question. In Cerberus's own test it came out close behind MiniLM. English only.",
   },
 ];
 
@@ -141,9 +150,14 @@ function loadRuntime(): Promise<Runtime | null> {
   return runtime;
 }
 
-/** Whether the program that runs models came with this install. */
-export async function builtinInstalled(): Promise<boolean> {
-  return (await loadRuntime()) !== null;
+/**
+ * Whether the program that runs models came with this install. Only looks
+ * for its folder: the program itself is large, and is not loaded until
+ * search by meaning is used.
+ */
+export function builtinInstalled(): boolean {
+  const places = createRequire(import.meta.url).resolve.paths(RUNTIME) ?? [];
+  return places.some((dir) => existsSync(join(dir, RUNTIME, "package.json")));
 }
 
 /** How far a download has got. */
@@ -174,21 +188,25 @@ export class BuiltinEmbedder implements Embedder {
   }
 
   /**
-   * Whether the model's files look to be on this PC already. A cheap look at
-   * the folder; the real proof is loading it.
+   * The folder this model's files lie in, or null if any of them is missing.
+   * A file fetched by Cerberus lies under the version it was fetched as; one
+   * put there by hand lies beside that. Each file is written whole or not at
+   * all, so a download that was cut short leaves some of them missing.
    */
-  downloaded(): boolean {
-    const file = this.model.dtype === "q8" ? "model_quantized.onnx" : "model.onnx";
-    // A file fetched by Cerberus lies under the version it was fetched as; one put there by hand lies beside it.
+  folder(): string | null {
     for (const base of [join(this.dir, this.model.id, this.model.revision), join(this.dir, this.model.id)]) {
-      const onnx = join(base, "onnx", file);
       try {
-        if (existsSync(join(base, "tokenizer.json")) && existsSync(onnx) && statSync(onnx).size > 0) return true;
+        if (this.model.files.every((f) => statSync(join(base, f)).size > 0)) return base;
       } catch {
-        // Not readable: treated as not there.
+        // Missing or not readable: treated as not there.
       }
     }
-    return false;
+    return null;
+  }
+
+  /** Whether the model's files are on this PC already. A cheap look at the folder; the real proof is loading it. */
+  downloaded(): boolean {
+    return this.folder() !== null;
   }
 
   private load(download: ((p: DownloadProgress) => void) | null): NonNullable<BuiltinEmbedder["loaded"]> {
@@ -207,7 +225,8 @@ export class BuiltinEmbedder implements Embedder {
       lib.env.allowRemoteModels = download !== null;
       const sizes = new Map<string, { loaded: number; total: number }>();
       const options: LoadOptions = {
-        revision: this.model.revision,
+        // The version matters only to a download: a folder holds one version.
+        revision: download === null ? "main" : this.model.revision,
         local_files_only: download === null,
         cache_dir: this.dir,
         progress_callback: download
@@ -224,9 +243,20 @@ export class BuiltinEmbedder implements Embedder {
             }
           : undefined,
       };
+      // A model that is here is loaded from its folder, by the folder's path.
+      // Asked for by name with nothing allowed from the internet, the package
+      // looks for a fetched model's files beside its version's folder and not
+      // in it, does not find them, and remembers that for as long as it runs.
+      const from = download === null ? this.folder() : this.model.id;
+      if (from === null) {
+        throw new MeaningError(`The built-in model "${this.model.label}" is not on this PC yet. Download it in Settings, under Search by meaning.`);
+      }
       try {
-        const tokenizer = await lib.AutoTokenizer.from_pretrained(this.model.id, options);
-        const model = await lib.AutoModel.from_pretrained(this.model.id, { ...options, dtype: this.model.dtype });
+        const tokenizer = await lib.AutoTokenizer.from_pretrained(from, options);
+        const model = await lib.AutoModel.from_pretrained(from, { ...options, dtype: this.model.dtype });
+        if (download !== null && this.folder() === null) {
+          throw new MeaningError(`The download finished, but the model's files are not where Cerberus looks for them, under ${this.dir}.`);
+        }
         return {
           tokenize: (texts: string[]) => tokenizer(texts, { padding: true, truncation: true }),
           run: (inputs: Record<string, Tensor>) => model(inputs),
@@ -235,7 +265,11 @@ export class BuiltinEmbedder implements Embedder {
         if (err instanceof MeaningError) throw err;
         const raw = err instanceof Error ? err.message : String(err);
         if (download === null) {
-          throw new MeaningError(`The built-in model "${this.model.label}" is not on this PC yet. Download it in Settings, under Search by meaning. (${raw.slice(0, 300)})`);
+          throw new MeaningError(`The built-in model "${this.model.label}" is on this PC but could not be started: ${raw.slice(0, 300)}`);
+        }
+        // What the package says when the place the files come from did not answer as expected, and it goes on saying it until Cerberus is started again.
+        if (/tokenizer_class/.test(raw)) {
+          throw new MeaningError("The model could not be downloaded: the place its files come from did not answer. Close Cerberus, start it again, and try once more.");
         }
         throw new MeaningError(`The model could not be downloaded: ${raw.slice(0, 300)}`);
       } finally {

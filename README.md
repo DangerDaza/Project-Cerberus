@@ -124,10 +124,13 @@ what it means, so "what did he do for a living" finds "was a signalman on the
 railway". It only ever adds a few notes to what the words found. It is off
 until you switch it on, it runs inside Cerberus with no window of its own,
 and it is not one of your AIs: nothing is sent to the narrator's service.
-Its model (about 92 MB) is fetched once, when you press Download, into
+Its model (about 90 MB) is fetched once, when you press Download, into
 `data/models`. If you already run Ollama or LM Studio, it can use an
-embedding model there instead. `npm run meaning-test -- <world file>` scores
-it against a finished run of the long memory test, with no AI.
+embedding model there instead. With it on, the search box on a world's
+Memory page also lists notes that are "Close in meaning" to what you type,
+which is the quickest way to see what it finds. `npm run meaning-test --
+<world file>` scores it against a finished run of the long memory test, with
+no AI.
 
 **The long memory test.** `memory-test.bat` (or `npm run memory-test`) plays a
 scripted story of 95 turns with the AI you have set up. It plants 50 facts,
