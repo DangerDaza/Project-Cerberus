@@ -19,6 +19,7 @@ import { useApp, useSettingsHref } from "../App.tsx";
 import { ConnectionForm, FailureView, kindLabel, PRESETS, type ConnectionPreset } from "../forms.tsx";
 import { dollars, seconds } from "../lib.ts";
 import { Button, Field, Modal, Notice, Spinner } from "../ui.tsx";
+import { ComfortSection } from "./Comfort.tsx";
 import { LookSection } from "./Look.tsx";
 import { MeaningSection } from "./Meaning.tsx";
 import { PresetsSection } from "./Presets.tsx";
@@ -28,6 +29,7 @@ import { RemoteSection } from "./Remote.tsx";
 import { ServicesSection } from "./Services.tsx";
 import { VoicesSection } from "./Voices.tsx";
 import { groupsFor, partIn, type SettingsGroup } from "./settingsOrder.ts";
+import { takeToPart } from "../comfort.ts";
 
 const EFFORTS: [Effort, string][] = [
   ["default", "The model's own default"],
@@ -46,7 +48,11 @@ const LENGTHS: [ReplyLength, string][] = [
 
 /** Bring one part of the page to the top of the screen. */
 function showPart(id: string): void {
-  document.getElementById(`settings-${id}`)?.scrollIntoView({ block: "start" });
+  const part = document.getElementById(`settings-${id}`);
+  if (!part) return;
+  part.scrollIntoView({ block: "start" });
+  // For whoever finds their way by keyboard (Comfort): the keyboard goes to the part as well.
+  takeToPart(part);
 }
 
 /**
@@ -182,6 +188,11 @@ export function Settings() {
         <section className="section" id="settings-look">
           <h3>The look</h3>
           <LookSection />
+        </section>
+
+        <section className="section" id="settings-comfort">
+          <h3>Comfort</h3>
+          <ComfortSection />
         </section>
 
         <GroupHead group={groups[1]!} base={base} />

@@ -17,6 +17,7 @@ import { Notice, WordButton } from "../ui.tsx";
 import { allowance, asked as replies, limitSentence } from "./byItself.ts";
 import { reader, type ReplyPart } from "./player.ts";
 import { useVoices } from "./store.ts";
+import { lessMotionNow } from "../comfort.ts";
 
 interface Scope {
   worldId: string;
@@ -135,7 +136,7 @@ export function ReadingScope({
       requestAnimationFrame(() => {
         const row = document.querySelector<HTMLElement>(".beat[data-speaking]");
         if (!row || row === old || wholeInView(row)) return;
-        row.scrollIntoView({ block: "nearest", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+        row.scrollIntoView({ block: "nearest", behavior: lessMotionNow() ? "auto" : "smooth" });
       });
     });
   }, []);

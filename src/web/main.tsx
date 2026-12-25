@@ -4,6 +4,10 @@ import { App } from "./App.tsx";
 // The typefaces are part of the app. Nothing is fetched from anywhere while you play.
 import "./faces.ts";
 import "./styles.css";
+import { applyComfort } from "./comfort.ts";
+
+// What this device keeps for comfort (larger letters, less motion) is on the page before anything is drawn.
+applyComfort();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

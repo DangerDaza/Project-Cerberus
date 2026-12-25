@@ -17,6 +17,7 @@ test("Settings lists its parts at the top in five groups, and draws them in that
   await expect(contents(page).getByRole("link")).toHaveText([
     "AI connections",
     "The look",
+    "Comfort",
     "The narrator",
     "Presets",
     "Fresh material",
