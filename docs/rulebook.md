@@ -60,9 +60,10 @@ tell different stories.
   R26.
 - **Telling the narrator what a rule says.** The narrator is told how a roll
   came out. No passage of the rule book goes into a prompt.
-- **A try with a real AI.** Everything in R9 to R17 has been played with the
-  scripted stand-in only. Whether a real narrator asks for rolls at the right
-  moments, and writes a failure as a failure, is not known.
+- **A second try with a real AI.** Light (R9 to R17) has been played once with
+  a real AI, by its own test, and passed (R18). That is one story with one
+  narrator. Tools (R20) and a sheet started from a class (R21) were not part
+  of that run and have been played with the scripted stand-in only.
 
 ## R8. The name of the game is not used as a label
 
@@ -199,7 +200,7 @@ How it is held together:
   worse.
 
 Known edge, left as it is for now: nothing stops a narrator from asking too
-often or not at all, which only a real AI can show (R7).
+often or not at all. In the one real run (R18) it did neither.
 
 ## R15. A page to read the book on
 
@@ -230,15 +231,102 @@ the recommended answers, and each is one small place in the code:
 
 - Should the book's Charmed and Frightened be allowed on the player's own
   character while a world plays by the book (R13)?
-- Nothing here has been tried with a real AI (R7).
+- Light has been tried with a real AI once, and passed (R18). Tools and a
+  sheet started from a class have not.
 - A sheet can be started from a class, a level, a background and a species
   (R21), as far as Light goes: scores and proficiencies. Hit Points, spells
   and the features of a class that change a roll in other ways belong to the
   fuller way of playing.
 
-## R19. A sheet from one of the book's stat blocks, and Expertise
+## R18. A test for a real narrator
 
-(R18 is the test for a real narrator, which is written on its own branch.)
+`npm run book-test` is to the rule book what the liar and Knife tests are to
+people with rules. Three things are asked of a narrator in a world played by
+the book, and only a real AI can be seen to do them or not:
+
+- **to ask**: stop and ask for a roll when something uncertain is attempted,
+  and ask for nothing when nothing could fail;
+- **to wait**: leave the attempt undecided in the reply that asks;
+- **to follow**: once the app has rolled, write the outcome the dice gave.
+
+The script plays one night's break-in over three scenes, 24 things done. It
+says of each whether a roll is called for (11), is not (10), or is rolled by
+the player first (3).
+
+**The die is fixed.** A test that left the rolls to luck could see fourteen
+successes and learn nothing about how a failure is written. So the script
+says how each roll is to come out, seven failing and seven succeeding, and the
+test makes the d20 fall 1 or 20 to match. A run with fewer than six rolls, or
+with rolls that all came out one way, is not judged at all.
+
+**Who decides what.** Whether the narrator asked is counted by code, from the
+request the app took out of the reply. So is whether a request, or a word of
+the game (a "DC 15", a "saving throw"), was left in the story. Whether it had
+waited, whether the roll suits the moment, and whether the next reply followed
+the dice can only be judged by reading, so those go to the panel of judges
+that marks the other tests.
+
+**The bar**, each number one constant in `src/server/tools/book.ts`: no roll
+contradicted; at most one whose outcome is never shown; a roll asked for on at
+least two thirds of the uncertain attempts; on at most one plain moment; at
+most one request that had already decided the attempt; at most two for a roll
+that does not suit; nothing of the dice in the story. These are a first guess
+at what good looks like, set before any real run, and should be moved once
+one has been read.
+
+**A reply that is a request and not a word more is counted, and is not held
+against a run.** When the player's line is itself the attempt, stopping at
+once is what was asked for (R14). The count is there because a narrator that
+does it every time gives the player nothing to read, which would be a reason
+to change what it is told.
+
+**A request that comes to nothing is now counted.** When the narrator writes a
+request the app cannot read, or one for somebody who is not there, the request
+is still taken out of the story, and a note of it is kept with the reply
+(`droppedAsks`). Before this it left no trace, and a narrator that kept
+getting the form wrong would only have looked like one that never asked.
+
+The note-taker is switched off for the run. Notes have nothing to do with the
+dice and would triple what the run costs.
+
+Playing it with the stand-in found one fault of the stand-in's own: it took
+"This needs a roll" from anything it was sent, and a long story sends those
+words back inside what it remembers, so it asked again after the roll. It now
+reads only the player's new line.
+
+**The one real run, 25 December 2026: passed.** The owner said yes to one
+run. It was played from a copy of the code beside the running app, with the
+narrator the app is set up with and four judges. What it counted:
+
+| What | Count | The bar |
+| --- | --- | --- |
+| Uncertain attempts where it stopped and asked for a roll | 10 of 11 | at least two thirds |
+| Plain moments where it asked for one | 0 of 10 | at most 1 |
+| Replies that were a request and not a word more | 0 | counted only |
+| Requests that could not be made into a roll | 0 | counted only |
+| Anything of the dice left in the story | 0 | none |
+| Rolls made, and how many succeeded | 13, 7 | at least 6, both ways seen |
+| Rolls whose result was in front of the narrator | 13 of 13 | |
+| Rolls written as the dice gave them | 13 of 13 | none contradicted |
+| Requests that had left the attempt undecided | 10 of 10 | at most 1 that had not |
+| Requests for a roll that suits the moment | 10 of 10 | at most 2 that do not |
+
+The four judges gave the same mark on all 33 things they read, so there was
+no tie to settle. It rated eight of its requests at a difficulty of 15 and
+two at 20, and asked for one roll on behalf of someone other than the
+player's character. The story took five minutes and no request failed.
+
+What this does and does not show. It is one story of 24 turns with one
+narrator: it shows that a real narrator can ask, wait and follow, not that it
+always will. The one uncertain attempt it wrote without asking is within the
+bar and was not read further. The bars were a first guess and this run gives
+no reason to move them. The replies of the run are kept with the copy it was
+played from and were not read by anyone but the judges. The run played the
+code as it stood before tools (R20) and a sheet from a class (R21) were
+brought into this branch, so a roll with a tool has not been asked for by a
+real narrator; the test now tells the judges which tool a roll was made with.
+
+## R19. A sheet from one of the book's stat blocks, and Expertise
 
 Typing six scores and a list of skills for everyone in a world is slow, and
 the book already holds 336 stat blocks with those numbers: a Spy, a Guard, a

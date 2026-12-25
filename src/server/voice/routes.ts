@@ -22,7 +22,7 @@ import {
   piecesOf,
   readPick,
   readSpeed,
-  spokenText,
+  saidOf,
   type PersonVoices,
   type VoiceJob,
   type VoiceKind,
@@ -282,13 +282,13 @@ export function voiceRoutes(hono: Hono, deps: VoiceRouteDeps): void {
     const blocks = parseBlocks(message.text, { knownNames: people.map((p) => p.name) });
     const block = blocks[blockIndex];
     if (!block) throw new UserError("That line is not in this reply any more.", 404);
-    const pieces = piecesOf(spokenText(block.text));
+    const pieces = piecesOf(saidOf(block));
     const piece = pieces[part];
     // Nothing to say: a line of marks alone, or a piece past the end.
     if (piece === undefined) return c.body(null, 204, { "x-cerberus-more": "0" });
 
     // Whoever speaks is read in their own voice when they have one on a service that is still there.
-    // Narration, and everyone else, is read in the Narrator's.
+    // Narration, something written inside the story, and everyone else, is read in the Narrator's.
     let voice: { service: VoiceService; voice: string } | null = null;
     if (block.type === "speech") {
       const speaker = people.find((p) => p.name.toLowerCase() === block.speaker.toLowerCase());

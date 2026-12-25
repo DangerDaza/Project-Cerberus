@@ -313,6 +313,8 @@ export function PersonForm({
   worldId,
   existing,
   preset,
+  presetPicture,
+  said,
   onSaved,
   onClose,
   onDelete,
@@ -320,6 +322,10 @@ export function PersonForm({
   worldId: string;
   existing?: Person;
   preset?: Partial<PersonInput>;
+  /** A picture that came with the preset, already made small. It is saved with the rest unless another is chosen. */
+  presetPicture?: Blob;
+  /** Things to say above the form about where its words came from. */
+  said?: string[];
   /** Called with the saved person once the world has them. */
   onSaved: (person: Person) => void;
   onClose: () => void;
@@ -330,7 +336,7 @@ export function PersonForm({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Their picture is chosen here and saved with the rest: a file to put in its place, "none" to take it away, or null to leave it.
-  const [picture, setPicture] = useState<{ file: Blob; shown: string } | "none" | null>(null);
+  const [picture, setPicture] = useState<{ file: Blob; shown: string } | "none" | null>(() => (presetPicture ? { file: presetPicture, shown: URL.createObjectURL(presetPicture) } : null));
   const [reading, setReading] = useState(false);
   const chooser = useRef<HTMLInputElement>(null);
   const shownPicture = picture && picture !== "none" ? picture.shown : null;
@@ -444,6 +450,15 @@ export function PersonForm({
       }
     >
       <form id="person-form" className="form" onSubmit={(e) => void save(e)}>
+        {said && said.length > 0 && (
+          <Notice kind="info">
+            <div data-card-said>
+              {said.map((line) => (
+                <p key={line}>{line}</p>
+              ))}
+            </div>
+          </Notice>
+        )}
         <div className="field picture-field" role="group" aria-label="Picture">
           <span className="field-label">Picture</span>
           <div className="picture-row">
