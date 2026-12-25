@@ -156,7 +156,9 @@ export function voiceRoutes(hono: Hono, deps: VoiceRouteDeps): void {
     const missing = !job.enabled
       ? ""
       : services.length === 0
-        ? "No voice service is set up yet. One is added in Settings, under Voices, at the PC Cerberus runs on."
+        ? builtin.status().installed
+          ? "No voice service is set up yet. Download Cerberus's own voice, which needs no key, or add a voice service: both are in Settings, under Voices, at the PC Cerberus runs on."
+          : "No voice service is set up yet. One is added in Settings, under Voices, at the PC Cerberus runs on."
         : !job.narrator
           ? NO_NARRATOR
           : !narratorThere
@@ -235,7 +237,7 @@ export function voiceRoutes(hono: Hono, deps: VoiceRouteDeps): void {
     "/api/voices/builtin/fetch",
     atPc(async (c) => {
       const b = await read(c);
-      if (b.agreed !== true) throw new UserError("Read what the voice may not be used for first, then fetch it with the button under that.");
+      if (b.agreed !== true) throw new UserError("Read what the voice may not be used for first, then download it with the button under that.");
       if (!builtin.status().installed) throw new UserError('The part of Cerberus that runs its own voice is not installed. Run "npm install" in the Cerberus folder first.', 409);
       builtin.fetch(ownIsHere);
       return c.json(view());

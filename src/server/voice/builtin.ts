@@ -86,7 +86,7 @@ const MAX_SECONDS = 240;
 /** One voice's file is a few thousand numbers. Anything far from that is not one. */
 const VOICE_BYTES_MAX = 4 * 1024 * 1024;
 
-const NOT_HERE = "Cerberus's own voice is not on this PC yet. Fetch it in Settings, under Voices, at the PC Cerberus runs on.";
+const NOT_HERE = "Cerberus's own voice is not on this PC yet. Download it in Settings, under Voices, at the PC Cerberus runs on.";
 const NOT_INSTALLED =
   'The part of Cerberus that runs its own voice is not installed. Run "npm install" in the Cerberus folder, or use another voice service.';
 
@@ -309,9 +309,9 @@ export class BuiltinVoice {
         if (!download) throw new UserError(`Cerberus's own voice is on this PC but could not be started: ${raw}`, 424);
         // What the package says when the place the files come from did not answer as expected, and it goes on saying it until Cerberus is started again.
         if (/tokenizer_class/.test(raw)) {
-          throw new UserError("The voice could not be fetched: the place its files come from did not answer. Close Cerberus, start it again, and try once more.", 424);
+          throw new UserError("The voice could not be downloaded: the place its files come from did not answer. Close Cerberus, start it again, and try once more.", 424);
         }
-        throw new UserError(`The voice could not be fetched: ${raw}`, 424);
+        throw new UserError(`The voice could not be downloaded: ${raw}`, 424);
       } finally {
         lib.env.allowRemoteModels = false;
       }
@@ -344,12 +344,12 @@ export class BuiltinVoice {
       try {
         res = await this.fetchFile(url);
       } catch {
-        throw new UserError("The voice could not be fetched: the place its files come from did not answer. Check that this PC is online, and try once more.", 424);
+        throw new UserError("The voice could not be downloaded: the place its files come from did not answer. Check that this PC is online, and try once more.", 424);
       }
-      if (!res.ok) throw new UserError(`The voice could not be fetched: the place its files come from answered with an error (${res.status}) for one of its voices.`, 424);
+      if (!res.ok) throw new UserError(`The voice could not be downloaded: the place its files come from answered with an error (${res.status}) for one of its voices.`, 424);
       const bytes = new Uint8Array(await res.arrayBuffer());
       if (bytes.length === 0 || bytes.length > VOICE_BYTES_MAX || bytes.length % 4 !== 0) {
-        throw new UserError("The voice could not be fetched: what came for one of its voices is not a voice.", 424);
+        throw new UserError("The voice could not be downloaded: what came for one of its voices is not a voice.", 424);
       }
       mkdirSync(dirname(to), { recursive: true });
       const part = `${to}.part`;
@@ -375,7 +375,7 @@ export class BuiltinVoice {
       const attempt = this.load(true);
       const synth = await attempt;
       const folder = this.modelFolder();
-      if (!folder) throw new UserError("The fetch finished, but the voice's files are not where Cerberus looks for them. Try once more.", 424);
+      if (!folder) throw new UserError("The download finished, but the voice's files are not where Cerberus looks for them. Try once more.", 424);
       await this.fetchVoices(folder);
       this.loaded = Promise.resolve(synth);
       this.warm = true;
@@ -389,7 +389,7 @@ export class BuiltinVoice {
       (err: unknown) => {
         this.fetchJob = null;
         this.progress = null;
-        this.lastError = err instanceof UserError ? err.message : "The voice could not be fetched. Try once more.";
+        this.lastError = err instanceof UserError ? err.message : "The voice could not be downloaded. Try once more.";
       },
     );
   }
@@ -404,7 +404,7 @@ export class BuiltinVoice {
    * Only the voice's own folder inside Cerberus's models folder is touched.
    */
   async remove(): Promise<void> {
-    if (this.fetchJob) throw new UserError("The voice is being fetched right now. Wait until that is over.", 409);
+    if (this.fetchJob) throw new UserError("The voice is being downloaded right now. Wait until that is over.", 409);
     // A line that is being made is let finish, and the model is let go of
     // first: Windows will not delete a file that a running model still holds.
     await this.inTurn(() => this.forget());
@@ -442,7 +442,7 @@ export class BuiltinVoice {
     } catch {
       throw new UserError(NOT_HERE, 409);
     }
-    if (bytes.length === 0 || bytes.length % 4 !== 0) throw new UserError("One of the voice's files on this PC is damaged. Remove the voice in Settings, under Voices, and fetch it again.", 424);
+    if (bytes.length === 0 || bytes.length % 4 !== 0) throw new UserError("One of the voice's files on this PC is damaged. Remove the voice in Settings, under Voices, and download it again.", 424);
     // Copied out, so the numbers start where numbers must start in memory.
     const data = new Float32Array(bytes.length / 4);
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
@@ -480,7 +480,7 @@ export class BuiltinVoice {
       return Promise.reject(new UserError("Cerberus's own voice has no voice of that name. Pick the voice again in Settings, under Voices.", 424));
     }
     if (!this.isInstalled()) return Promise.reject(new UserError(NOT_INSTALLED, 409));
-    if (this.fetchJob) return Promise.reject(new UserError("Cerberus's own voice is still being fetched. It can read once that is over.", 409));
+    if (this.fetchJob) return Promise.reject(new UserError("Cerberus's own voice is still being downloaded. It can read once that is over.", 409));
     if (!this.downloaded()) return Promise.reject(new UserError(NOT_HERE, 409));
     const said = forOwnVoice(text);
     return this.inTurn(async () => {

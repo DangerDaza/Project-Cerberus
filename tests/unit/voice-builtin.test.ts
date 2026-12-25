@@ -154,7 +154,7 @@ describe("the voice's files", () => {
     const { voice, opts, engine } = make({ failAt: "onnx/voice_decoder.onnx_data", failWith: "fetch failed" });
     voice.fetch();
     await voice.settled();
-    expect(voice.status()).toEqual({ installed: true, downloaded: false, megabytes: 263, fetching: null, error: "The voice could not be fetched: fetch failed" });
+    expect(voice.status()).toEqual({ installed: true, downloaded: false, megabytes: 263, fetching: null, error: "The voice could not be downloaded: fetch failed" });
     expect(engine.env.allowRemoteModels).toBe(false);
     await expect(voice.speak("F1", "Hello.")).rejects.toThrow(/not on this PC yet/);
 
@@ -169,7 +169,7 @@ describe("the voice's files", () => {
     const { voice } = make({ failAt: "config.json", failWith: "Cannot read properties of null (reading 'tokenizer_class')" });
     voice.fetch();
     await voice.settled();
-    expect(voice.status().error).toBe("The voice could not be fetched: the place its files come from did not answer. Close Cerberus, start it again, and try once more.");
+    expect(voice.status().error).toBe("The voice could not be downloaded: the place its files come from did not answer. Close Cerberus, start it again, and try once more.");
   });
 
   it("does not believe a download that says it finished while a file is missing", async () => {
@@ -200,7 +200,7 @@ describe("the voice's files", () => {
     const { voice, folder } = make({}, async () => new Response(new Uint8Array([1, 2, 3])));
     voice.fetch();
     await voice.settled();
-    expect(voice.status().error).toBe("The voice could not be fetched: what came for one of its voices is not a voice.");
+    expect(voice.status().error).toBe("The voice could not be downloaded: what came for one of its voices is not a voice.");
     expect(existsSync(join(folder, "voices", "F1.bin"))).toBe(false);
   });
 
@@ -261,8 +261,8 @@ describe("the voice's files", () => {
   it("is not removed while it is being downloaded", async () => {
     const { voice } = make({ fileMs: 10 });
     voice.fetch();
-    await expect(voice.remove()).rejects.toThrow(/being fetched right now/);
-    await expect(voice.speak("F1", "Too soon.")).rejects.toThrow(/still being fetched/);
+    await expect(voice.remove()).rejects.toThrow(/being downloaded right now/);
+    await expect(voice.speak("F1", "Too soon.")).rejects.toThrow(/still being downloaded/);
     await voice.settled();
     expect(voice.downloaded()).toBe(true);
   });
@@ -512,6 +512,10 @@ describe("through the app's addresses", () => {
     expect(view.services).toEqual([]);
     expect(view.job.enabled).toBe(false);
     expect(view.job.narrator).toBeNull();
+    // Switched on with nothing set up, it is the first thing pointed to.
+    const on = (await call<VoicesView>("PUT", "/api/voices", { enabled: true })).json;
+    expect(on.ready).toBe(false);
+    expect(on.missing).toBe("No voice service is set up yet. Download Cerberus's own voice, which needs no key, or add a voice service: both are in Settings, under Voices, at the PC Cerberus runs on.");
     expect(engine.calls.pipelines).toEqual([]);
   });
 
@@ -519,7 +523,7 @@ describe("through the app's addresses", () => {
     for (const body of [{}, { agreed: false }, { agreed: "yes" }, { agreed: 1 }]) {
       const res = await call<{ error: string }>("POST", "/api/voices/builtin/fetch", body);
       expect(res.status).toBe(400);
-      expect(res.json.error).toBe("Read what the voice may not be used for first, then fetch it with the button under that.");
+      expect(res.json.error).toBe("Read what the voice may not be used for first, then download it with the button under that.");
     }
     await builtin.settled();
     expect(engine.calls.pipelines).toEqual([]);
@@ -637,7 +641,7 @@ describe("through the app's addresses", () => {
 
   it("is tried by having it read one line, which says how fast it is on this PC", async () => {
     const before = await call<BuiltinTryResult>("POST", "/api/voices/builtin/try", {});
-    expect(before.json).toEqual({ ok: false, ms: 0, soundMs: 0, warm: false, error: "Cerberus's own voice is not on this PC yet. Fetch it in Settings, under Voices, at the PC Cerberus runs on." });
+    expect(before.json).toEqual({ ok: false, ms: 0, soundMs: 0, warm: false, error: "Cerberus's own voice is not on this PC yet. Download it in Settings, under Voices, at the PC Cerberus runs on." });
     await download();
     const found = await call<BuiltinTryResult>("POST", "/api/voices/builtin/try", {});
     expect(found.status).toBe(200);
