@@ -1,5 +1,7 @@
 // Every request the screen makes to the Cerberus server, in one place.
 
+import type { AiOptions } from "../shared/aioptions.ts";
+import type { PresetInput } from "../shared/presets.ts";
 import type { DoorInfo, LoginResult, RemoteStatus } from "../shared/remote.ts";
 import type { ServicesView, WindowChoices } from "../shared/services.ts";
 import type {
@@ -21,6 +23,8 @@ import type {
   PersonInput,
   PlaceInput,
   PlayState,
+  PromptEdit,
+  AiSwitches,
   PromptView,
   QuestsView,
   SceneInput,
@@ -155,6 +159,17 @@ export const api = {
   models: (id: number) => call<{ models: string[] }>("GET", `/api/connections/${id}/models`),
   setNarrator: (job: NarratorJob) => call<AppState>("PUT", "/api/narrator", job),
   setNoteTaker: (job: NoteTakerJob) => call<AppState>("PUT", "/api/note-taker", job),
+  prompts: () => call<{ prompts: PromptEdit[] }>("GET", "/api/prompts"),
+  setPrompt: (id: string, text: string) => call<{ prompts: PromptEdit[] }>("PUT", `/api/prompts/${encodeURIComponent(id)}`, { text }),
+  restorePrompt: (id: string) => call<{ prompts: PromptEdit[] }>("DELETE", `/api/prompts/${encodeURIComponent(id)}`),
+  restoreAllPrompts: () => call<{ prompts: PromptEdit[] }>("DELETE", "/api/prompts"),
+  aiSwitches: () => call<{ jobs: AiSwitches[] }>("GET", "/api/ai-switches"),
+  setAiSwitches: (job: string, options: AiOptions) => call<{ jobs: AiSwitches[] }>("PUT", `/api/ai-switches/${encodeURIComponent(job)}`, options),
+  restoreAiSwitches: (job: string) => call<{ jobs: AiSwitches[] }>("DELETE", `/api/ai-switches/${encodeURIComponent(job)}`),
+  restoreAllAiSwitches: () => call<{ jobs: AiSwitches[] }>("DELETE", "/api/ai-switches"),
+  createPreset: (input: PresetInput) => call<AppState>("POST", "/api/presets", input),
+  updatePreset: (id: string, input: PresetInput) => call<AppState>("PUT", `/api/presets/${encodeURIComponent(id)}`, input),
+  deletePreset: (id: string) => call<AppState>("DELETE", `/api/presets/${encodeURIComponent(id)}`),
   // Search by meaning. How it stands is asked for by itself, because it changes while a model is fetched.
   meaning: () => call<MeaningStatus>("GET", "/api/meaning"),
   setMeaning: (job: MeaningJob) => call<MeaningStatus>("PUT", "/api/meaning", job),

@@ -195,6 +195,82 @@ test("going to another page, red crosses the screen: the page you leave stays un
   expect(await covered(page)).toBe(false);
 });
 
+/**
+ * Holds the wipe still at one point of the half it is in (0 is its start, 1
+ * its end, by the clock and not by distance) and says whether the red is over
+ * each of four spots just inside the screen's corners.
+ */
+const cornersAt = (page: Page, part: number) =>
+  wipe(page).evaluate((el, at) => {
+    const run = el.getAnimations()[0];
+    if (!run) throw new Error("the wipe is not moving");
+    run.pause();
+    run.currentTime = at * Number(run.effect?.getComputedTiming().duration);
+    const w = document.documentElement.clientWidth;
+    const h = document.documentElement.clientHeight;
+    const red = (x: number, y: number): boolean => document.elementFromPoint(x, y) === el;
+    return {
+      name: (run as CSSAnimation).animationName,
+      bottomLeft: red(40, h - 40),
+      topLeft: red(40, 40),
+      bottomRight: red(w - 40, h - 40),
+      topRight: red(w - 40, 40),
+      // The very corners, for the moment the red covers everything.
+      all: red(0, 0) && red(w - 1, 0) && red(0, h - 1) && red(w - 1, h - 1) && red(w / 2, h / 2),
+      none: !red(0, 0) && !red(w - 1, 0) && !red(0, h - 1) && !red(w - 1, h - 1) && !red(w / 2, h / 2),
+      wide: document.documentElement.scrollWidth,
+      tall: document.documentElement.scrollHeight,
+    };
+  }, part);
+
+for (const screen of [
+  { name: "a wide screen", width: 1440, height: 900 },
+  { name: "a phone held upright", width: 390, height: 844 },
+]) {
+  test(`the red comes in at the bottom left corner and goes out at the top right one, on ${screen.name}`, async ({ page, request }) => {
+    await page.setViewportSize({ width: screen.width, height: screen.height });
+    const story = await openWithClock(page, request);
+    const before = await page.evaluate(() => ({ wide: document.documentElement.scrollWidth, tall: document.documentElement.scrollHeight }));
+
+    await page.evaluate((to) => {
+      window.location.hash = to;
+    }, `#/world/${story.worldId}/story/${story.storyId}/who`);
+    await expect(wipe(page)).toHaveAttribute("data-wipe", "cover");
+
+    // Coming in. At its start the red is nowhere on the screen.
+    const start = await cornersAt(page, 0);
+    expect(start.name).toBe("wipe-cover");
+    expect(start.none).toBe(true);
+    // Part of the way: over the bottom left, not yet at the top right.
+    const coming = await cornersAt(page, 0.6);
+    expect(coming.bottomLeft).toBe(true);
+    expect(coming.topRight).toBe(false);
+    // The red adds nothing to the page's size: no bar to scroll by appears while it crosses.
+    expect({ wide: coming.wide, tall: coming.tall }).toEqual(before);
+    // At its end the red is over all of it, to the very corners.
+    const over = await cornersAt(page, 1);
+    expect(over.all).toBe(true);
+
+    await page.clock.runFor(WIPE_COVER_MS);
+    await expect(wipe(page)).toHaveAttribute("data-wipe", "reveal");
+
+    // Going out. It starts over everything,
+    const held = await cornersAt(page, 0);
+    expect(held.name).toBe("wipe-reveal");
+    expect(held.all).toBe(true);
+    // leaves the bottom left first, with the top right still under it,
+    const going = await cornersAt(page, 0.2);
+    expect(going.bottomLeft).toBe(false);
+    expect(going.topRight).toBe(true);
+    // and at its end is nowhere on the screen.
+    const gone = await cornersAt(page, 1);
+    expect(gone.none).toBe(true);
+
+    await page.clock.runFor(WIPE_REVEAL_MS);
+    await expect(wipe(page)).toHaveCount(0);
+  });
+}
+
 test("two changes of page in quick succession end on the last one, behind a single wipe", async ({ page, request }) => {
   const story = await openWithClock(page, request);
   await page.evaluate((to) => void (window.location.hash = to), `#/world/${story.worldId}/people`);

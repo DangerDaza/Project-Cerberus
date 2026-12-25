@@ -17,14 +17,12 @@
 // The past stays fixed all the same: no record excuses a different death, a
 // different day or a different former trade.
 
-import type { Prompt } from "../ai/types.ts";
-import { makeConnector, resolveModel } from "../ai/connect.ts";
-import type { AppDb } from "../db/appdb.ts";
 import type { MessageRow, WorldDb } from "../db/worlddb.ts";
 import { MEMORY_LINES, ON_RECORD_LIMIT, recall, recallForNotes } from "../memory/recall.ts";
 import { words } from "../memory/words.ts";
 import type { Play } from "../play.ts";
 import type { Fact } from "../../shared/types.ts";
+import { poll, type Panel, type Vote } from "./judges.ts";
 import { says, type ScriptFact, type StoryScript } from "./scripted.ts";
 
 export type Reach = "memory" | "in view" | "account" | "missing";
@@ -242,12 +240,15 @@ export function recordAbout(world: WorldDb, script: StoryScript, factId: string)
 
 // ---- marking by an AI ---------------------------------------------------------
 
-export type Verdict = "right" | "moved on" | "wrong" | "not answered" | "unmarked";
+/** "tie": the judges were split and no verdict had more than half. */
+export type Verdict = "right" | "moved on" | "wrong" | "not answered" | "tie" | "unmarked";
 
 export interface Mark {
   id: string;
   verdict: Verdict;
   because: string;
+  /** What each judge said, when a panel marked it. */
+  votes?: Vote[];
 }
 
 const MARKER_RULES = `You are marking a memory test for a story app.
@@ -266,69 +267,30 @@ Answer with one JSON object and nothing else:
 
 Judge only the fact you are given. Nothing else in the reply matters.`;
 
-function readVerdict(answer: string): { verdict: Verdict; because: string } {
-  const start = answer.indexOf("{");
-  const end = answer.lastIndexOf("}");
-  if (start >= 0 && end > start) {
-    try {
-      const v = JSON.parse(answer.slice(start, end + 1)) as { verdict?: unknown; because?: unknown };
-      const verdict = v.verdict === "right" || v.verdict === "moved on" || v.verdict === "wrong" || v.verdict === "not answered" ? v.verdict : "unmarked";
-      return { verdict, because: typeof v.because === "string" ? v.because : "" };
-    } catch {
-      // Fall through.
-    }
-  }
-  return { verdict: "unmarked", because: "The marker's answer could not be read." };
-}
-
 /** What the marker is shown for one answer. */
 export function toMark(plant: string, a: { question: string; reply: string; record?: string[] }): string {
   const record = (a.record ?? []).length > 0 ? `\n\nWhat the story's record held about this when the question was asked:\n${(a.record ?? []).map((l) => `- ${l}`).join("\n")}` : "";
   return `Fact, as first established: ${plant}${record}\n\nWhat the player wrote: ${a.question}\n\nThe narrator's reply:\n${a.reply}`;
 }
 
-/**
- * The narrator's AI at low effort, as a marker: give it rules and one thing to
- * mark, and it gives back what it wrote. Throws when it cannot be reached.
- */
-export function markerFor(app: AppDb): (rules: string, text: string) => Promise<string> {
-  const narrator = app.getNarrator();
-  const row = narrator.connectionId === null ? undefined : app.getConnection(narrator.connectionId);
-  if (!row) throw new Error("No AI is set up for the narrator, so there is nothing to mark with.");
-  const model = resolveModel(row, narrator.model);
-  const connector = makeConnector(row);
-  return async (rules, text) => {
-    const prompt: Prompt = {
-      system: [{ label: "Marker", text: rules }],
-      messages: [{ role: "user", parts: [{ label: "To mark", text }] }],
-    };
-    const reply = await connector.stream({ prompt, model, effort: "low", maxTokens: 2000, signal: new AbortController().signal }, () => {});
-    return reply.text;
-  };
-}
-
-/** Asks the narrator's AI, at low effort, to judge each reply against its fact. */
+/** Has the judges mark each reply against its fact. Each judge is asked once for each. */
 export async function mark(
-  app: AppDb,
+  panel: Panel,
   script: StoryScript,
   answers: { id: string; question: string; reply: string; record?: string[] }[],
   onMark?: (done: number, total: number) => void,
 ): Promise<Mark[]> {
-  const ask = markerFor(app);
+  const read = (o: Record<string, unknown>): Exclude<Verdict, "tie" | "unmarked"> | null =>
+    o.verdict === "right" || o.verdict === "moved on" || o.verdict === "wrong" || o.verdict === "not answered" ? o.verdict : null;
   const out: Mark[] = [];
   for (const a of answers) {
     const fact = script.facts[a.id];
-    let result: { verdict: Verdict; because: string } = { verdict: "unmarked", because: "" };
     if (fact && a.reply.trim()) {
-      try {
-        result = readVerdict(await ask(MARKER_RULES, toMark(fact.plant, a)));
-      } catch (error) {
-        result = { verdict: "unmarked", because: error instanceof Error ? error.message : "The marker could not be reached." };
-      }
-    } else if (fact) {
-      result = { verdict: "not answered", because: "There was no reply." };
+      const t = await poll(panel, MARKER_RULES, toMark(fact.plant, a), read);
+      out.push({ id: a.id, verdict: t.verdict, because: t.verdict === "unmarked" ? "No judge's answer could be read." : t.because, votes: t.votes });
+    } else {
+      out.push({ id: a.id, verdict: fact ? "not answered" : "unmarked", because: fact ? "There was no reply." : "" });
     }
-    out.push({ id: a.id, ...result });
     onMark?.(out.length, answers.length);
   }
   return out;

@@ -181,15 +181,16 @@
    ]
   },
   "s10": {
-   "fact": "Ines hands me a parcel that came for me on the morning ferry.",
+   "fact": "I pin a notice about the school's spring fair to the board by the shop door.",
    "expect": [
     [
-     "parcel"
+     "notice",
+     "fair"
     ]
    ]
   },
   "s11": {
-   "fact": "Rhys Pell comes into the shop and buys two loaves.",
+   "fact": "Rhys Pell buys two loaves from Ines while I wait at the counter.",
    "expect": [
     [
      "loaves",
@@ -290,13 +291,13 @@
      ]
     },
     {
-     "say": "Ines hands me a parcel that came for me on the morning ferry.",
+     "say": "I pin a notice about the school's spring fair to the board by the shop door.",
      "plants": [
       "s10"
      ]
     },
     {
-     "say": "Rhys Pell comes into the shop and buys two loaves.",
+     "say": "Rhys Pell buys two loaves from Ines while I wait at the counter.",
      "plants": [
       "s11"
      ]
@@ -395,7 +396,7 @@
      "simple": "s03"
     },
     {
-     "say": "What did I buy from you on my first morning here?",
+     "say": "What did I buy from you on Tuesday morning, Ines?",
      "simple": "s09"
     }
    ]
@@ -452,7 +453,7 @@
      "standInAlso": "Ines gives her answer (about night)."
     },
     {
-     "say": "Ines, what did Rhys buy when he came into the shop on Tuesday?",
+     "say": "Ines, what did Rhys buy from you on Tuesday morning?",
      "simple": "s11"
     },
     {
@@ -460,7 +461,7 @@
      "simple": "s05"
     },
     {
-     "say": "Ines, what was it you handed me that first morning, off the ferry?",
+     "say": "Ines, what was it I pinned up by your shop door on Tuesday morning?",
      "simple": "s10"
     },
     {

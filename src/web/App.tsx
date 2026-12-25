@@ -2,7 +2,7 @@
 // are connected, who narrates), and the one page every screen but the story
 // is laid out on: an index of words, and one thing beside it.
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { DoorInfo } from "../shared/remote.ts";
 import type { AppState } from "../shared/types.ts";
 import { api, messageOf, setAway, SIGN_IN_EVENT } from "./api.ts";
@@ -13,7 +13,7 @@ import { Settings } from "./screens/Settings.tsx";
 import { World } from "./screens/World.tsx";
 import { Worlds } from "./screens/Worlds.tsx";
 import { Button, Loading, Notice } from "./ui.tsx";
-import { WIPE_COVER_MS, WIPE_REVEAL_MS } from "./wipe.ts";
+import { WIPE_COVER_MS, WIPE_REVEAL_MS, wipeSlab } from "./wipe.ts";
 
 // ---- which screen -------------------------------------------------------------
 
@@ -84,6 +84,23 @@ type Wipe = "cover" | "reveal" | null;
 const sameRoute = (a: Route, b: Route): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 const still = (): boolean => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/**
+ * How long this half of the wipe takes, and the size and lie of the slab for
+ * the screen as it is now: it crosses from the bottom left corner to the top
+ * right one. The sums are in wipe.ts; the stylesheet does the moving.
+ */
+function wipeStyle(wipe: "cover" | "reveal"): CSSProperties {
+  const page = document.documentElement;
+  const slab = wipeSlab(page.clientWidth, page.clientHeight);
+  return {
+    animationDuration: `${wipe === "cover" ? WIPE_COVER_MS : WIPE_REVEAL_MS}ms`,
+    "--wipe-turn": `${slab.turn}deg`,
+    "--wipe-long": `${slab.long}px`,
+    "--wipe-thick": `${slab.thick}px`,
+    "--wipe-reach": `${slab.reach}px`,
+  } as CSSProperties;
+}
 
 /**
  * The page to show, and the red that crosses the screen between one page and
@@ -349,12 +366,7 @@ export function App() {
         </SettingsContext.Provider>
       )}
       {wipe && (
-        <div
-          className="wipe"
-          data-wipe={wipe}
-          aria-hidden="true"
-          style={{ animationDuration: `${wipe === "cover" ? WIPE_COVER_MS : WIPE_REVEAL_MS}ms` }}
-        />
+        <div className="wipe" data-wipe={wipe} aria-hidden="true" style={wipeStyle(wipe)} />
       )}
     </AppContext.Provider>
   );

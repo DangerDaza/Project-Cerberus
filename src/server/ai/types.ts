@@ -1,6 +1,8 @@
 // What every AI connection looks like to the rest of the app. The narrator,
 // and later the note-taker and the two heads, all talk through this.
 
+import type { AiOptions } from "../../shared/aioptions.ts";
+import type { Sampling } from "../../shared/presets.ts";
 import type { Effort, Failure, Usage } from "../../shared/types.ts";
 
 /** One piece of a prompt. `cache` marks the end of a part that rarely changes. */
@@ -33,6 +35,16 @@ export interface AiRequest {
   /** null lets the connector pick a sensible ceiling for its service. */
   maxTokens: number | null;
   signal: AbortSignal;
+  /**
+   * Numbers a preset asks for, such as temperature. Sent only by a connector
+   * whose service takes them: Claude's newer models refuse a request that carries them.
+   */
+  sampling?: Sampling;
+  /**
+   * The service's own switches, as the person set them for this job. A
+   * connector sends only the ones its service and model take.
+   */
+  options?: AiOptions;
 }
 
 export type AiEvent = { type: "thinking" } | { type: "text"; text: string };
