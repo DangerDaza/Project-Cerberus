@@ -39,6 +39,8 @@ export interface PlayHandle {
   /** Run something that answers with the story as it now stands. True if it worked. */
   act: (request: () => Promise<PlayState>) => Promise<boolean>;
   undo: () => Promise<{ text: string; note: string } | null>;
+  /** Puts back what Undo last took off. Answers with what Undo had handed to the line. */
+  redo: () => Promise<{ text: string; note: string } | null>;
   stop: () => void;
 }
 
@@ -310,6 +312,21 @@ export function usePlay(worldId: string, storyId: number): PlayHandle {
     }
   }, [worldId, storyId, use]);
 
+  const redo = useCallback(async (): Promise<{ text: string; note: string } | null> => {
+    const n = ++sent.current;
+    try {
+      const result = await api.redo(worldId, storyId);
+      use(n, result.state);
+      setNotice(null);
+      return result.line;
+    } catch (err) {
+      setNotice(messageOf(err));
+      // Something else happened to the story in between: show it as it stands.
+      void reload();
+      return null;
+    }
+  }, [worldId, storyId, use, reload]);
+
   const stop = useCallback((): void => {
     api.stop(worldId, storyId).catch((err: unknown) => setNotice(messageOf(err)));
   }, [worldId, storyId]);
@@ -325,6 +342,7 @@ export function usePlay(worldId: string, storyId: number): PlayHandle {
     reload,
     act,
     undo,
+    redo,
     stop,
   };
 }

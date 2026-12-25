@@ -200,6 +200,17 @@ export function Play({
     [act, play.undo, worldId, storyId, setDraft],
   );
 
+  // The way back from Undo. Undo handed what you wrote to the line; it is in the story again, so it comes off the line, unless you have changed it since.
+  const redo = play.redo;
+  const putBack = useCallback((): void => {
+    stick.current = true;
+    void redo().then((back) => {
+      const now = draftRef.current;
+      if (!back || !(back.text || back.note) || now.text !== back.text) return;
+      setDraft({ text: "", note: now.note === back.note ? "" : now.note });
+    });
+  }, [redo, setDraft]);
+
   const sceneActions = useMemo<SceneActions>(
     () => ({
       updateScene: (scene) => act(() => api.updateScene(worldId, storyId, scene)),
@@ -354,6 +365,11 @@ export function Play({
             {canAct && state.canUndo && state.messages.length > 0 && (
               <Button look="quiet" small onClick={transcriptActions.undo}>
                 Undo
+              </Button>
+            )}
+            {canAct && state.canRedo && (
+              <Button look="quiet" small onClick={putBack}>
+                Put it back
               </Button>
             )}
             {book && (

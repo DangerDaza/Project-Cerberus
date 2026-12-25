@@ -2651,6 +2651,29 @@ margins inside itself, as a flex item does, and every row of seven stories
 with every kind of row in them sits where it sat before, to a tenth of a
 pixel, at PC and phone width.
 
+**P17. Undo has a way back.** 2026-12-25.
+One slip on Undo used to cost a reply for good: with a real narrator that is
+a reply that took a minute and cannot be had again. "Put it back" now stands
+beside Undo for as long as nothing else has happened to the story. Several
+Undos in a row come back one at a time, the last one taken off first, and the
+words Undo handed to the line come off it again unless they were changed
+since. It is the exact opposite of Undo and nothing more: Undo only ever
+marks a turn or an event as no longer part of the story and sets people back
+as they stood in the scene, and every other part (the notes, the rule book,
+the tracker, the heads) only asks whether a reply is still part of the story.
+So the marks come off, the people are set as they stood before Undo, and the
+same reply is there again, with its notes. Nothing is asked of the narrator.
+What was undone is kept in one line of the world's file per story (`meta`,
+`undone:<story>`), so it is still there after Cerberus is closed and opened,
+and no table or column was added. It is offered only while the story stands
+exactly as that Undo left it (as many lines, the same newest line, the same
+version of it showing): write a new line, ask for another version, change
+the newest reply or move someone by hand, and the story has moved on.
+The one thing that cannot be put back is the start of a new scene. Undoing
+that removes what the app set in motion when the scene began (what was
+planted, steps taken, rumours passed), and those rows are kept nowhere. So
+after undoing a scene's start "Put it back" is not offered.
+
 ## How a note is worded
 
 Numbering goes on from C123, which is on another branch (another AI behind
@@ -4129,6 +4152,11 @@ read on the screen; nobody else has read it. The owner has seen none of this.
   devices can play (W5), and that `start.bat` and the browser way stay beside
   it for now, are picks made while building. The owner has not seen it
   running.
+- Nobody asked for a way back from Undo, for long stories to open at their
+  newest part, or for the small mends P10 to P14. They were found by playing
+  it every day and are picks made while building (P10 to P17): how many lines
+  a long story opens with (a hundred), the words "Show earlier", "Show all"
+  and "Put it back", and that the start of a new scene cannot be put back.
 - The owner asked for deleting with a clear warning and a way back. That a
   deleted story leaves what the world learned from it in place (P6), that a
   deleted world waits until it is deleted for good and is never cleared by
