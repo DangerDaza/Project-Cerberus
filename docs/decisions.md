@@ -3165,6 +3165,23 @@ Also: --settle on a file saved before the split lines were kept now says so,
 and says to read the run again with --recheck, instead of printing
 "undecided" as if a reading had differed.
 
+**C155. The memory test knows its own quest when the story restates it.**
+2026-12-25. A real memory run read 50 of 50 and "QUESTS: not passed": one
+planted debt was "not listed" and its finish "never asked". Read with no AI,
+the app had done both. On the planting turn the narrator stated the debt with
+another figure, the note took the story's figure, and the script, which told
+its quests by the planted fact's telling word, no longer knew its own. When
+the app asked on the finishing turn, with a line from that turn and the right
+"done", the script took the question for one of the narrator's own and
+answered no. The same root made "Replaced fact marked as ended" read NO: the
+only note with the telling word was a person's claim about how the matter
+once stood, which rightly stays. Two mends, both in the test. Where no quest
+states a planted fact by its words, the quest of the planted kind that the
+planting exchange left and that is the same matter by the app's own measure
+(`sameMatter`, which keeps a debt said again with a new sum as one) is that
+quest. And a planted debt, promise or goal counts as off the record when the
+quest that holds it is no longer open; the words rule stays for plain facts.
+
 ## The tracker
 
 **T1. One tracker, two views.** 2026-12-25. The owner's words: "I forgot a

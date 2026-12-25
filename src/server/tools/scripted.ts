@@ -21,6 +21,7 @@ import type { PersonInput, PlaceInput, Quest, QuestEnd, QuestKind, WorldInput } 
 import type { WorldDb } from "../db/worlddb.ts";
 import type { Worlds } from "../db/worlds.ts";
 import { containsQuote } from "../memory/words.ts";
+import { nameWords, sameMatter } from "../rules/quests.ts";
 import type { Play } from "../play.ts";
 
 export interface ScriptFact {
@@ -282,6 +283,13 @@ export async function playScript(play: Play, worlds: Worlds, script: StoryScript
   const endedBeforeTurn = (factId: string, turnId: number): boolean => {
     const old = script.facts[factId];
     if (!old) return false;
+    // A debt, promise or goal is off the record when the quest that holds it is no longer open. Its notes
+    // cannot be told by the script's words: the narrator may state it with another figure, and a note about
+    // how the matter once stood has the words and rightly stays.
+    if (old.quest !== undefined) {
+      const holder = holderOf(factId, old, play.quests(world, storyId));
+      return holder !== undefined && holder.state !== "open";
+    }
     const stating = world.memory
       .listFacts({ storyId })
       .filter((f) => (f.source?.turnId ?? 0) < turnId && (f.text.includes(old.plant) || says(f.text, old.expect)));
@@ -304,6 +312,12 @@ export async function playScript(play: Play, worlds: Worlds, script: StoryScript
    * planted it, then one of the kind it was planted as, then the oldest. One
    * the script has not planted yet is held by nobody, whatever words a quest
    * of the narrator's own happens to share with it.
+   *
+   * The narrator may also state what the script planted in its own way, with
+   * another figure or other words, and then no note has the script's telling
+   * words at all. The quest of the planted kind that the planting exchange
+   * left, and that is the same matter by the app's own measure, is that
+   * quest: without this the script answers no to its own quest.
    */
   const holderOf = (id: string, f: ScriptFact, all: Quest[]): Quest | undefined => {
     const turnId = plantedOn.get(id);
@@ -311,7 +325,10 @@ export async function playScript(play: Play, worlds: Worlds, script: StoryScript
     const stating = all.filter((q) => q.notes.some((n) => states(n.text, f)));
     const turnOfNote = new Map(world.memory.listFacts({ storyId }).map((x) => [x.id, x.source?.turnId ?? 0]));
     const fromItsTurn = stating.find((q) => q.notes.some((n) => states(n.text, f) && turnOfNote.get(n.factId) === turnId));
-    return fromItsTurn ?? stating.find((q) => q.kind === f.quest) ?? stating[0];
+    if (fromItsTurn) return fromItsTurn;
+    const names = nameWords(world.listPeople());
+    const restated = all.find((q) => q.kind === f.quest && q.notes.some((n) => turnOfNote.get(n.factId) === turnId && sameMatter(n.text, f.plant, names)));
+    return restated ?? stating.find((q) => q.kind === f.quest) ?? stating[0];
   };
   /** The planted debts, promises and goals that a quest holds, among all the quests there are now. */
   const plantedIn = (q: Quest, all: Quest[] = play.quests(world, storyId)): string[] => plantedQuests.filter(([id, f]) => holderOf(id, f, all)?.id === q.id).map(([id]) => id);

@@ -175,4 +175,50 @@ describe("what the runner does so that the story cannot spoil the test", () => {
       own.cleanup();
     }
   }, 60_000);
+
+  it("knows its own quest when the story states it with another figure, and reads it as off the record once it is closed", async () => {
+    // The story up to the line that finishes and replaces the debt f19.
+    const scenes: StoryScript["scenes"] = [];
+    let taken = 0;
+    for (const scene of script.scenes) {
+      const turns = scene.turns.slice(0, Math.max(0, 32 - taken));
+      if (turns.length === 0) break;
+      taken += turns.length;
+      scenes.push({ ...scene, turns });
+    }
+    const planting = script.scenes.flatMap((x) => x.turns).find((x) => x.plants?.includes("f19"))!;
+    const last = scenes.at(-1)!;
+    const finishing = last.turns.at(-1)!;
+    expect(finishing.finishes).toEqual(["f19"]);
+    expect(finishing.replaces).toEqual(["f19"]);
+    // A real narrator restated the debt with another sum on the turn that planted it. The note then has none of
+    // the script's telling words, and the script once answered no to its own quest.
+    const plant = script.facts.f19!.plant;
+    const restated = plant.replace("sixty", "forty");
+    expect(restated).not.toBe(plant);
+    scenes[scenes.length - 1] = { ...last, turns: [...last.turns.slice(0, -1), { ...finishing, standInAlso: `It is no longer true that ${restated}` }] };
+    const own = makeTestApp();
+    own.connect({});
+    try {
+      const restate = (_done: number, _total: number, said: string): void => {
+        if (said !== planting.say) return;
+        const world = own.worlds
+          .ids()
+          .map((id) => own.worlds.get(id)!)
+          .find((w) => w.getWorldInput().name === script.world.name)!;
+        const story = world.listStories().at(-1)!;
+        const note = world.memory.listFacts({ storyId: story.id }).find((f) => f.text.includes(plant))!;
+        world.memory.updateFact(note.id, { text: note.text.replace(plant, restated), about: note.about, aboutIds: note.aboutIds, knowerIds: note.knowerIds, since: note.since, pinned: note.pinned });
+      };
+      const played = await playScript(own.play, own.worlds, { ...script, scenes }, { standIn: true, onTurn: restate });
+      expect(played.quests.listed).toContain("f19");
+      expect(played.quests.asked).toContain("f19");
+      expect(played.quests.rightHow).toContain("f19");
+      expect(played.quests.closedOnYes).toContain("f19");
+      expect(played.quests.extraAsked).toBe(0);
+      expect(played.replacedEnded.f19).toBe(true);
+    } finally {
+      own.cleanup();
+    }
+  }, 120_000);
 });
