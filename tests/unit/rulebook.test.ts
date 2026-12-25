@@ -352,6 +352,17 @@ describe("looking things up", () => {
     expect(book.search("zzzz no such thing")).toEqual([]);
   });
 
+  it("names a thing once, however many ways it was found", () => {
+    for (const q of ["exhaustion", "fireball", "dragon", "prone", "rage", "potion of healing", "shield"]) {
+      const ids = book.search(q, { limit: 100 }).map((h) => `${h.kind} ${h.id}`);
+      expect(new Set(ids).size, q).toBe(ids.length);
+    }
+    // The glossary term and the section it is printed in are one thing, not two.
+    const found = book.search("exhaustion");
+    expect(found[0]?.id).toBe("rule:exhaustion");
+    expect(found.some((h) => h.id === "rules-glossary/rules-definitions/exhaustion-condition")).toBe(false);
+  });
+
   it("answers the same way every time", () => {
     expect(book.search("dragon", { limit: 30 })).toEqual(book.search("dragon", { limit: 30 }));
   });

@@ -325,7 +325,7 @@ export class Rulebook {
     for (const at of this.byId.values()) {
       const here = (this.entriesAt.get(at.section.id) ?? []).filter((e) => e.kind !== "creature");
       // A section that is one typed record is found through that record. Any other can be found by its title.
-      const standsFor = (this.entriesAt.get(at.section.id) ?? []).some((e) => fold(e.name) === at.title);
+      const standsFor = here.length === 1 || (this.entriesAt.get(at.section.id) ?? []).some((e) => fold(e.name) === at.title);
       if (!standsFor && wanted("section")) {
         const score = byName(at.title);
         if (score) {
@@ -339,7 +339,7 @@ export class Rulebook {
       const score = 100 + Math.min(40, words.reduce((n, w) => n + countOf(at.text, w), 0));
       const only = here.length === 1 ? here[0] : undefined;
       if (only) {
-        if (wanted(only.kind)) scored.push({ hit: this.hit(only.id, only.kind, only.name, at, only.page, words), score, order: at.order });
+        if (wanted(only.kind) && !named.has(only.id)) scored.push({ hit: this.hit(only.id, only.kind, only.name, at, only.page, words), score, order: at.order });
       } else if (wanted("section")) {
         scored.push({ hit: this.hit(at.section.id, "section", at.section.title, at, at.section.page, words), score, order: at.order });
       }
