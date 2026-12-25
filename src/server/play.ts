@@ -174,7 +174,10 @@ export class Play {
 
   private requireStory(world: WorldDb, storyId: number) {
     const story = world.getStory(storyId);
-    if (!story) throw new UserError("That story doesn't exist in this world.", 404);
+    if (!story) {
+      const deleted = world.listDeleted().stories.some((s) => s.id === storyId);
+      throw new UserError(deleted ? "That story was deleted. It can be put back from its world's page." : "That story doesn't exist in this world.", 404);
+    }
     return story;
   }
 

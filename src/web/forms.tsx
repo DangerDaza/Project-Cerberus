@@ -314,6 +314,7 @@ export function PersonForm({
   preset,
   onSaved,
   onClose,
+  onDelete,
 }: {
   worldId: string;
   existing?: Person;
@@ -321,6 +322,8 @@ export function PersonForm({
   /** Called with the saved person once the world has them. */
   onSaved: (person: Person) => void;
   onClose: () => void;
+  /** Given where this person can be deleted from: asks first, so nothing is deleted by pressing it. */
+  onDelete?: () => void;
 }) {
   const [p, setP] = useState<PersonInput>({ ...EMPTY_PERSON, ...preset, ...(existing ?? {}) });
   const [saving, setSaving] = useState(false);
@@ -435,6 +438,7 @@ export function PersonForm({
           <Button look="primary" type="submit" form="person-form" disabled={saving || !p.name.trim()}>
             {saving ? "Saving…" : "Save"}
           </Button>
+          {existing && onDelete && <Button onClick={onDelete}>Delete this person</Button>}
         </>
       }
     >

@@ -446,6 +446,8 @@ Everything is saved in the `data` folder next to this file, on this PC only:
 
 - `data/app.db` holds the settings and the AI connections, including any keys.
 - `data/worlds/` holds one file per world, with every story in it.
+- `data/worlds/deleted/` holds the worlds you deleted, whole, until you put
+  them back or delete them for good.
 - `data/window/` and `data/logs/` belong to the app window: where the window
   was and how big, what its page engine keeps for itself, and the log. Neither
   holds any of your story, and both can be removed while Cerberus is closed.
@@ -456,6 +458,27 @@ that one world as a single file. "Restore a backup" on the Worlds page adds
 such a file back as a new world. The folder is never added to the repository.
 An API key is kept in `app.db` and is never shown again after you save it. Only
 its last few characters are, so you can tell keys apart.
+
+### Deleting, and putting back
+
+A story, a person, a place or a whole world can be deleted from the screen.
+Each asks first, and says what goes, what stays and how it comes back.
+
+- **A story**: "Rename or delete" beside it on its world's page. It leaves the
+  list and can't be opened. What the world learned while it was played (its
+  memory notes, what has happened, what people are saying) stays.
+- **A person**: "Delete this person" at the foot of their page. They leave the
+  world's people and any scene they are in, and the narrator is no longer told
+  about them. Someone you play in a story can't be deleted while that story is
+  there.
+- **A place**: "Delete this place" at the foot of its page.
+- **A world**: "Delete this world" under About this world.
+
+None of these destroys anything. Under each list is what was deleted from it,
+with **Put it back**, which brings it back as it was. A deleted world's file is
+moved into `data/worlds/deleted/`. The one step that can't be taken back is
+**Delete for good**, beside a deleted world on the Worlds page, and it can only
+be done at the PC.
 
 Cerberus answers only on this PC. Nothing else on the network can reach it yet.
 

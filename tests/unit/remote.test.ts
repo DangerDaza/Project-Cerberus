@@ -626,6 +626,16 @@ describe("the two doors", () => {
       expect(res.status).toBe(403);
     });
 
+    it("can delete a world and put it back from another device, but never destroy one", async () => {
+      const world = t.world.id;
+      expect((await phone("DELETE", `/api/worlds/${world}`)).status).toBe(200);
+      const forGood = await phone<{ error: string }>("DELETE", `/api/deleted-worlds/${world}`);
+      expect(forGood.status).toBe(403);
+      expect(t.worlds.deleted().map((w) => w.id)).toEqual([world]);
+      expect((await phone("POST", `/api/deleted-worlds/${world}/restore`, {})).status).toBe(200);
+      expect(t.worlds.ids()).toContain(world);
+    });
+
     it("appear in nothing that either door hands out", async () => {
       const storyId = await startStory(t);
       const world = t.world.id;

@@ -2117,6 +2117,59 @@ them. They are now kept in the browser until they are sent, one for each story,
 on that device only. Known edge: a window closed in the same instant a line is
 sent can keep that line as if it were still being written.
 
+**P5. Deleting crosses a thing off; it does not destroy it.** 2026-12-25.
+A story, a person or a place that is deleted keeps every row it has. The world's
+file gets one line of `meta`, `deleted`, that lists what is deleted and when,
+and the look-ups everything else goes through (`listStories`, `getStory`,
+`listPeople`, `getPerson`, `listPlaces`, `listCast`) leave those out. So to the
+screens, the narrator, the note-taker and the rules a deleted thing is simply
+not there, with no check added anywhere else, and putting it back is crossing
+it off the list again. It is a line of `meta` and not a new column so that a
+world's file keeps the same layout: nothing is added to the numbered changes,
+which other work is adding to at the same time. A backup carries the line with
+it. The code is `src/server/deleting.ts` (the addresses) and the "deleted"
+part of `worlddb.ts`. Tests: `tests/unit/deleting.test.ts`,
+`tests/e2e/21-deleting.spec.ts`.
+
+**P6. What deleting each thing means.** 2026-12-25.
+- A story leaves every list and its address answers "That story was deleted",
+  with the way to its world. It is refused while the narrator is writing in it.
+  What the world learned while it was played stays where it is: memory notes,
+  what has happened, what people are saying. Taking those back out of the world
+  is a different job (forgetting a story) and is not built.
+- A person leaves the world's people and every scene. The narrator is no longer
+  told about them and nothing can bring them into a story. What stories already
+  say about them is not rewritten. Someone who is played in a story that is
+  still there can't be deleted, and the refusal names the story; the same goes
+  for whoever the app plays in the story it keeps beside yours. Put back, they
+  are in the scenes they were in.
+- Putting a story back also puts back whoever is played in it, if they were
+  deleted after it: a story can't be played without them.
+- A place leaves the list the narrator knows. A scene set there keeps its words.
+
+**P7. A deleted world is a file moved aside.** 2026-12-25.
+Deleting a world closes its file and moves it into `data/worlds/deleted/`,
+where nothing lists or opens it. Putting it back moves it home, as it was. It
+is refused while a reply, its notes or the app's own story is being written in
+that world, since the file has to be closed. "Delete for good" removes the file
+and is the only thing in Cerberus's screens that can't be taken back, so it
+asks a second time, says so in bold, and is answered only at the PC's own
+door: another device may delete a world and put it back, never destroy one.
+Deleted worlds are kept until then; nothing clears them by itself. Moving a
+just-closed file is tried a few times before a refusal is believed, for
+Windows. Not tried on Windows yet.
+
+**P8. Every delete asks first.** 2026-12-25.
+The question has the name in it ("Delete Saltmarsh?"), says what goes, what
+stays and how it comes back, and its first word is the way out, "Keep it", as
+the dialog for deleting a connection already did. What was deleted is listed
+under the list it came from, only when there is something in it, so a world
+nothing was deleted from looks as it did.
+
+**P9. A story can be given another title.** 2026-12-25.
+"Rename or delete" beside a story on its world's page. A story's title could
+not be changed after it was started.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from
@@ -2128,10 +2181,16 @@ sent can keep that line as if it were still being written.
   devices can play (W5), and that `start.bat` and the browser way stay beside
   it for now, are picks made while building. The owner has not seen it
   running.
+- The owner asked for deleting with a clear warning and a way back. That a
+  deleted story leaves what the world learned from it in place (P6), that a
+  deleted world waits until it is deleted for good and is never cleared by
+  itself (P7), and that only the PC may delete one for good, are picks made
+  while building.
 
 ## Not built yet, on purpose
 
-- Deleting a world, a story or a person from the screen.
+- Forgetting a story: taking what the world learned from a deleted story back
+  out of its memory (P6).
 - A light theme.
 - Importing or exporting characters. (A whole world can be saved and restored: C26.)
 - Joining two notes that say the same thing in different words.

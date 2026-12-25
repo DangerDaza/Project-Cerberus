@@ -2211,6 +2211,56 @@ select.tension-mark-fixed {
   overflow-wrap: anywhere;
 }
 
+/* A story's line: the story itself to press, and beside it the word that renames or deletes it. */
+.story-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px var(--words);
+}
+
+.story-row > .list-row {
+  flex: 1 1 16em;
+  width: auto;
+  min-width: 0;
+}
+
+.story-row > .btn {
+  flex: none;
+}
+
+/* ---- deleting, and putting back -------------------------------------------------------- */
+
+/* What the question says before anything is deleted: a few short paragraphs. */
+.confirm-words {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* What was deleted is listed quietly, under the list it came from. */
+.section.deleted,
+.section.delete-world {
+  margin-top: 34px;
+  gap: 8px;
+}
+
+.deleted h3,
+.delete-world h3 {
+  font-weight: 400;
+  color: var(--k2);
+}
+
+.deleted-name {
+  color: var(--k2);
+  overflow-wrap: anywhere;
+}
+
+.deleted-row > .row {
+  flex: none;
+}
+
 /* ---- settings ------------------------------------------------------------------------- */
 
 .conn {

@@ -200,6 +200,28 @@ export interface StorySummary {
   replyCount: number;
 }
 
+/** Something that was deleted from a world and can still be put back. */
+export interface DeletedThing {
+  id: number;
+  /** A person's or place's name, or a story's title. */
+  name: string;
+  deletedAt: string;
+}
+
+/** What a world has had deleted: off every list, kept in its file. */
+export interface Deleted {
+  stories: DeletedThing[];
+  people: DeletedThing[];
+  places: DeletedThing[];
+}
+
+/** A whole world that was deleted. Its file waits beside the others until it is put back or deleted for good. */
+export interface DeletedWorld {
+  id: string;
+  name: string;
+  deletedAt: string;
+}
+
 export interface World {
   id: string;
   name: string;
@@ -209,6 +231,8 @@ export interface World {
   people: Person[];
   places: Place[];
   stories: StorySummary[];
+  /** What was deleted from this world and can be put back. */
+  deleted: Deleted;
 }
 
 /** A ready-made first story a starter world can offer. */

@@ -361,13 +361,23 @@ export function App() {
 }
 
 /** A page that could not be loaded, with a way back. */
-export function PageError({ message, onRetry }: { message: string; onRetry?: () => void }) {
+export function PageError({
+  message,
+  onRetry,
+  nearer,
+}: {
+  message: string;
+  onRetry?: () => void;
+  /** A way out that is closer than the list of worlds: a story that can't be shown leads to its world. */
+  nearer?: { to: string; word: string };
+}) {
   return (
     <main className="page">
       <Notice>
         <p>{message}</p>
         <p className="row">
           {onRetry && <Button onClick={onRetry}>Try again</Button>}
+          {nearer && <a href={nearer.to}>{nearer.word}</a>}
           <a href={href.worlds()}>Back to all worlds</a>
         </p>
       </Notice>

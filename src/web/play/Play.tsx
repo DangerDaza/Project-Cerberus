@@ -215,7 +215,9 @@ export function Play({
     [act, play.reload, worldId, storyId],
   );
 
-  if (play.loadError) return <PageError message={play.loadError} onRetry={() => void play.reload()} />;
+  if (play.loadError) {
+    return <PageError message={play.loadError} onRetry={() => void play.reload()} nearer={{ to: href.world(worldId), word: "Open this story's world" }} />;
+  }
   if (!state) {
     return (
       <main className="page page-alone">
