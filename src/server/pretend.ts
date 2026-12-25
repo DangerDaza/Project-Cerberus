@@ -11,6 +11,7 @@
 // This file is what it is told and how its answer is read. Running a story
 // with it is second.ts.
 
+import { edited } from "./edited.ts";
 import { formatStoryTime } from "../shared/time.ts";
 import type { PretendKind } from "../shared/world.ts";
 import type { Prompt } from "./ai/types.ts";
@@ -76,7 +77,7 @@ export function buildPretendPrompt(ask: PretendAsk): Prompt {
     "Write your next message.",
   ].filter(Boolean);
   return {
-    system: [{ label: PRETEND_RULES_LABEL, text: PRETEND_RULES, cache: true }],
+    system: [{ label: PRETEND_RULES_LABEL, text: edited("pretend", PRETEND_RULES), cache: true }],
     messages: [{ role: "user", parts: [{ label: "The story so far", text: sections.join("\n\n") }] }],
   };
 }
