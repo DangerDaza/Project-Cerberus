@@ -88,6 +88,16 @@ answer open. Each mend has a test with the book's own words beside it, in
     is, a Monk's Unarmed Strike with its Martial Arts die, and the two scores
     a Barbarian and a Monk raise by 4 at level 20. Each has its line now.
 
+**How long a spell lasts**
+
+16. Twelve spells last longer from a higher spell slot, and the narrator was
+    always told the shortest time: Bestow Curse from a level 4 slot lasted "up
+    to 1 minute" where the book has 10, Hex from a level 5 one "up to 1 hour"
+    where it has 24. The others are Animal Messenger, Dominate Beast, Dominate
+    Monster, Dominate Person, Geas, Hunter's Mark, Magic Circle, Major Image,
+    Mass Suggestion and Planar Binding. It is told by the slot now, for as long
+    as the spell is held. Read out of all 339 spells' own words.
+
 The counts in R26 and R29 were changed to fit: 21 spells with an attack, 54
 with a saving throw and damage, 73 with a saving throw only, 7 that heal, and
 184 for which the app rolls nothing.
