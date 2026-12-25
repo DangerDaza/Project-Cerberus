@@ -3128,6 +3128,61 @@ say that an hour named for later does not move the clock. The report's cost
 line had been the running total of the test's folder, not the run's own; it is
 the run's own now. No bar was moved.
 
+The third round, on these rules, the same day: both models passed with every
+count full. The default model took 1.4 seconds a reading in the middle and
+cost $0.27 for the 42; claude-haiku-5-5 took 2.7 seconds and cost $0.02. The
+small model had one report thrown out (a time of day whose quote was its own
+summary and not words of the reply), and the clock was still right. What this
+does not show: the rules were sharpened twice after reading this same story's
+misses, so the story is no longer one the rules have not seen. T22 is the
+answer to that.
+
+**T21. A long story, and a world of several.** 2026-12-25. My choice to
+check. The tracker copies nothing and works everything out when it is read
+(T5), so what a reading costs had to be looked at as a story grows. A scene of
+1,000 replies, and a world of six stories of 100 replies each, were played
+with the stand-in and timed. Three things cost more than they should and were
+mended; none changes what is shown. The clock of a scene was added up from its
+first move every time it was asked for, and it is asked for once for
+everything the story keeps a time of: the sum after each move is now kept
+until something is written. The scene view read the whole story to find its
+newest reply. And how places stand was gathered by reading the tracker's
+entries once for each story of the world: they are read in one pass now.
+Measured in the cloud workspace: at 600 replies in one scene the scene view
+took 35 thousandths of a second and takes 2, and the world's page took 85 and
+takes 15. Right after anything is written, everything the tracker holds about
+the world is read again, which is what keeps it right after an Undo: about 3
+thousandths of a second for each 100 replies of the world, 33 at 1,000. In
+the six-story world that first reading went from 18 to 10. Not mended, because
+every way to do it risks showing something stale: that reading again happens
+about four times in the work after each reply. Not measured: a PC, and a real
+story of several thousand replies.
+
+**T22. A second test: the narrator's own prose, marked by the judges.**
+2026-12-25. My choice. The first test (T16) is marked by code against replies
+I wrote, so it shows what the reader does with clear prose and known answers.
+It cannot show what the reader does with a narrator's own writing, which is
+what the owner will play. `npm run tracker-live` plays 24 turns in the first
+test's world with the real narrator, the tracker reading each reply as in
+play, the narrator told what the tracker holds. Nobody knows beforehand what
+a reply will change, so the judges mark each reading (the same panel the
+other AI-marked tests use: each judge alone, more than half decides). They are asked two narrow
+things: which written changes the passage does not show, and which plain
+changes of five kinds (time, place, weather, someone who came, someone who
+left) the tracker missed. A miss is judged against how things stand after
+the passage and not only against the list of what the tracker wrote, because
+the app itself puts someone in the scene when they speak. Each change is
+decided by itself. Exactly half is a
+tie and is printed for a person, counted neither way. The bars, set before
+any real run: at most one written change in twenty that the passage does not
+show, a plain change missed in at most one reply of eight, every reply but
+one read, the clock never backwards, and no reply left unmarked. Looks, what
+people are doing and the world's own fields are judged only as "written and
+not shown", never as missed: what counts as a look worth keeping is too much
+a matter of taste for a panel to agree on. The note-taker beside the tracker
+is the stand-in, since its notes are not what is tested. Not yet played with
+a real AI.
+
 ## Voices
 
 Numbered V1 onward, apart from the C numbers, because it was built beside
