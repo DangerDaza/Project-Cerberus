@@ -499,6 +499,21 @@ export function concentrationFreeFrom(entry: Pick<SpellEntry, "concentration" | 
   return entry.concentration && m ? Number(m[1]) : 0;
 }
 
+/**
+ * How long a spell lasts when the slot it was cast with frees it from
+ * Concentration, and empty when it does not: "8 hours (level 5-6 slot) or 24
+ * hours (level 7-8 slot)" for Bestow Curse, and "until dispelled" from a level
+ * 9 slot, or for Major Image.
+ */
+export function lastsUnheld(entry: Pick<SpellEntry, "concentration" | "scaling">, slot: number): string {
+  const free = concentrationFreeFrom(entry);
+  if (free === 0 || slot < free) return "";
+  for (const m of (entry.scaling ?? "").matchAll(/(\d+ hours?) \(level (\d)(?:[–-](\d))? slot\)/g)) {
+    if (slot >= Number(m[2]) && slot <= Number(m[3] ?? m[2])) return m[1]!;
+  }
+  return "until dispelled";
+}
+
 /** The tier a cantrip has reached: 0 below level 5, then 1, 2 and 3 at levels 5, 11 and 17 (the "Cantrip Upgrade" lines). */
 export function cantripTier(casterLevel: number): number {
   return casterLevel >= 17 ? 3 : casterLevel >= 11 ? 2 : casterLevel >= 5 ? 1 : 0;
