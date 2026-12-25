@@ -18,6 +18,7 @@ import { useApp } from "../App.tsx";
 import { ConnectionForm, FailureView, kindLabel, PRESETS, type ConnectionPreset } from "../forms.tsx";
 import { dollars, seconds } from "../lib.ts";
 import { Button, Field, Modal, Notice, Spinner } from "../ui.tsx";
+import { MeaningSection } from "./Meaning.tsx";
 import { RemoteSection } from "./Remote.tsx";
 
 const EFFORTS: [Effort, string][] = [
@@ -104,6 +105,11 @@ export function Settings() {
         <section className="section">
           <h3>The note-taker</h3>
           <NoteTakerJobForm key={`${app.noteTaker.connectionId}:${app.connections.length}`} />
+        </section>
+
+        <section className="section">
+          <h3>Search by meaning</h3>
+          <MeaningSection />
         </section>
 
         <section className="section">

@@ -16,6 +16,7 @@ import type {
   Effort,
   FactInput,
   FullScenes,
+  MeaningJob,
   MemoryView,
   NarratorJob,
   NoteTakerJob,
@@ -36,6 +37,7 @@ import { toConnectionInfo, type AppDb, type ConnectionRow } from "./db/appdb.ts"
 import { STARTER_WORLD } from "./db/starter.ts";
 import { parseJson, type WorldDb } from "./db/worlddb.ts";
 import { BackupError, type Worlds } from "./db/worlds.ts";
+import { MeaningError } from "./memory/embedder.ts";
 import { cleanFoundBy } from "./memory/words.ts";
 import type { ChangesPage } from "../shared/world.ts";
 import { Play, UserError } from "./play.ts";
@@ -593,6 +595,44 @@ export function createApp(deps: AppDeps): Hono {
     appDb.setNoteTaker(job);
     return c.json(state());
   });
+
+  // Search by meaning: a small model that finds memory notes by what they
+  // mean, behind the word search. How it stands is asked for by itself,
+  // because it changes while a model is being fetched.
+  hono.get("/api/meaning", async (c) => c.json(await play.meaning.status()));
+
+  hono.put("/api/meaning", async (c) => {
+    const b = await body(c);
+    const connectionId = b.connectionId === null || b.connectionId === undefined ? null : int(b, "connectionId");
+    if (connectionId !== null && !appDb.getConnection(connectionId)) {
+      throw new UserError("That connection doesn't exist.", 404);
+    }
+    const before = appDb.getMeaning();
+    const job: MeaningJob = {
+      enabled: b.enabled === true,
+      engine: oneOf(b, "engine", ["builtin", "connection"] as const, before.engine),
+      builtinModel: b.builtinModel === undefined ? before.builtinModel : str(b, "builtinModel", 200).trim(),
+      connectionId,
+      connectionModel: str(b, "connectionModel", 200).trim(),
+    };
+    appDb.setMeaning(job);
+    return c.json(await play.meaning.status());
+  });
+
+  /** Fetch a built-in model's files. Only ever from the PC itself, and only when asked. */
+  hono.post(
+    "/api/meaning/download",
+    atPc(async (c) => {
+      const b = await body(c);
+      try {
+        play.meaning.startDownload(str(b, "model", 200));
+      } catch (err) {
+        if (err instanceof MeaningError) throw new UserError(err.message);
+        throw err;
+      }
+      return c.json(await play.meaning.status());
+    }),
+  );
 
   /** Which AI thinks for Evil or for Chaos. */
   hono.put("/api/heads/:head", async (c) => {
@@ -1180,19 +1220,24 @@ export function createApp(deps: AppDeps): Hono {
   hono.post(`${base}/send`, async (c) => {
     const w = world(c);
     const b = await body(c);
-    play.send(w, id(c, "story"), { text: str(b, "text", 20_000), note: str(b, "note", 4000) });
+    const said = { text: str(b, "text", 20_000), note: str(b, "note", 4000) };
+    await play.prepare(w, id(c, "story"), { action: "send", ...said });
+    play.send(w, id(c, "story"), said);
     return c.json(play.getState(w, id(c, "story")));
   });
 
   hono.post(`${base}/continue`, async (c) => {
     const w = world(c);
     const b = await body(c);
-    play.continueStory(w, id(c, "story"), { note: str(b, "note", 4000) });
+    const note = str(b, "note", 4000);
+    await play.prepare(w, id(c, "story"), { action: "continue", note });
+    play.continueStory(w, id(c, "story"), { note });
     return c.json(play.getState(w, id(c, "story")));
   });
 
-  hono.post(`${base}/regenerate`, (c) => {
+  hono.post(`${base}/regenerate`, async (c) => {
     const w = world(c);
+    await play.prepare(w, id(c, "story"), { action: "regenerate" });
     play.regenerate(w, id(c, "story"));
     return c.json(play.getState(w, id(c, "story")));
   });

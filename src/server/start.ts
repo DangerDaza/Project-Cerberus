@@ -36,7 +36,7 @@ function version(): string {
 mkdirSync(dataDir, { recursive: true });
 const app = new AppDb(join(dataDir, "app.db"));
 const worlds = new Worlds(join(dataDir, "worlds"));
-const play = new Play(app);
+const play = new Play(app, { modelsDir: join(dataDir, "models") });
 
 // A fresh install gets the starter world, so there is something to play at once.
 if (worlds.ids().length === 0) worlds.create(STARTER_WORLD, { starter: true });

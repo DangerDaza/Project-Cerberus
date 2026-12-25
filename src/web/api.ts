@@ -8,6 +8,8 @@ import type {
   ConnectionTestResult,
   FactInput,
   LiveNow,
+  MeaningJob,
+  MeaningStatus,
   MemoryView,
   HeadJob,
   NarratorJob,
@@ -144,6 +146,10 @@ export const api = {
   models: (id: number) => call<{ models: string[] }>("GET", `/api/connections/${id}/models`),
   setNarrator: (job: NarratorJob) => call<AppState>("PUT", "/api/narrator", job),
   setNoteTaker: (job: NoteTakerJob) => call<AppState>("PUT", "/api/note-taker", job),
+  // Search by meaning. How it stands is asked for by itself, because it changes while a model is fetched.
+  meaning: () => call<MeaningStatus>("GET", "/api/meaning"),
+  setMeaning: (job: MeaningJob) => call<MeaningStatus>("PUT", "/api/meaning", job),
+  downloadMeaning: (model: string) => call<MeaningStatus>("POST", "/api/meaning/download", { model }),
   setHead: (head: HeadName, job: HeadJob) => call<AppState>("PUT", `/api/heads/${head}`, job),
   setPretend: (job: PretendJob) => call<AppState>("PUT", "/api/pretend", job),
   /** Only what is sent changes. */

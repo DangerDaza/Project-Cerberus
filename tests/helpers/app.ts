@@ -8,6 +8,7 @@ import { AppDb } from "../../src/server/db/appdb.ts";
 import { STARTER_WORLD } from "../../src/server/db/starter.ts";
 import type { WorldDb } from "../../src/server/db/worlddb.ts";
 import { Worlds } from "../../src/server/db/worlds.ts";
+import type { MeaningOptions } from "../../src/server/memory/fingerprints.ts";
 import { Play } from "../../src/server/play.ts";
 
 export interface TestApp {
@@ -21,14 +22,15 @@ export interface TestApp {
   cleanup(): void;
 }
 
-export function makeTestApp(): TestApp {
+/** `meaning` is handed to search by meaning, for the tests that switch it on. */
+export function makeTestApp(meaning: MeaningOptions = {}): TestApp {
   process.env.CERBERUS_STANDIN_DELAY_MS = "0";
   // The heads sleep unless a test wakes them: their dice would change stories that are checked word for word.
   process.env.CERBERUS_HEADS = "off";
   const dir = mkdtempSync(join(tmpdir(), "cerberus-test-"));
   const app = new AppDb(join(dir, "app.db"));
   const worlds = new Worlds(join(dir, "worlds"));
-  const play = new Play(app);
+  const play = new Play(app, meaning);
   const world = worlds.create(STARTER_WORLD, { starter: true });
   return {
     dir,
