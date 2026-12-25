@@ -54,10 +54,12 @@ import {
 import type { Ability } from "../../shared/rulebook.ts";
 import { readAttacks } from "../../shared/rulebook-attack.ts";
 import { readVitals } from "../../shared/rulebook-full.ts";
+import { readCasting } from "../../shared/rulebook-spells.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { listConditions } from "../rules/conditions.ts";
+import { spellNamed } from "./library.ts";
 import { linked } from "../rules/happenings.ts";
 
 const MODE_KEY = "rulebook";
@@ -150,6 +152,19 @@ export function checkSheet(raw: unknown): Sheet {
     const read = readAttacks(r.attacks);
     if ("problem" in read) throw new UserError(read.problem);
     if (read.attacks.length > 0) sheet.attacks = read.attacks;
+  }
+  // Their spellcasting. A sheet may leave it out. Every spell on it is one of the rule book's, kept under the book's own spelling.
+  if (r.casting !== undefined && r.casting !== null) {
+    const read = readCasting(r.casting);
+    if ("problem" in read) throw new UserError(read.problem);
+    if (read.casting) {
+      for (const spell of read.casting.spells) {
+        const entry = spellNamed(spell.name);
+        if (!entry) throw new UserError(`"${spell.name}" is not a spell of the rule book.`);
+        spell.name = entry.name;
+      }
+      sheet.casting = read.casting;
+    }
   }
   return sheet;
 }

@@ -123,8 +123,13 @@ export interface QuestReport {
   closedOnYes: string[];
   /** Quests found closed that the script never said yes to. Must be empty. */
   closedWithoutYes: string[];
-  /** Planted ones that raised the question on a turn that did not finish them. Must be empty. */
+  /**
+   * Questions raised about a planted one on a turn that did not finish it, one
+   * entry for each question: the names of what that quest holds, joined by "+".
+   */
   askedUnfinished: string[];
+  /** Of all the questions answered no, the ones about a quest that had been answered no before. */
+  askedAgain: number;
   /** Turns that only changed a plain fact and still raised a question. Must be 0. */
   plainChangesThatAsked: number;
   /** Planted ones the script never finishes that were still open at the end. */
@@ -151,7 +156,11 @@ export class ScriptStopped extends Error {
 }
 
 function has(text: string, word: string): boolean {
-  return text.toLowerCase().includes(word.toLowerCase());
+  const t = text.toLowerCase();
+  const w = word.toLowerCase();
+  // A number counts only as a number of its own: "20" is not in "2026", in "120" or in "1.20".
+  if (/^\d+$/.test(w)) return new RegExp(`(?<![\\d.,])${w}(?!\\d|[.,]\\d)`).test(t);
+  return t.includes(w);
 }
 
 /** Whether a text uses at least one word from every group. */
@@ -270,8 +279,23 @@ export async function playScript(play: Play, worlds: Worlds, script: StoryScript
   const plantedQuests = Object.entries(script.facts).filter(([, f]) => f.quest !== undefined);
   /** Whether a note states a planted fact: in the script's own words, or with its telling words. */
   const states = (text: string, f: ScriptFact): boolean => text.includes(f.plant) || says(text, f.expect);
-  /** The planted debts, promises and goals that a quest holds. */
-  const plantedIn = (q: Quest): string[] => plantedQuests.filter(([, f]) => q.notes.some((n) => states(n.text, f))).map(([id]) => id);
+  /** The exchange that planted each of them, once it has been played. */
+  const plantedOn = new Map<string, number>();
+  /**
+   * The one quest that holds a planted debt, promise or goal. Its words alone
+   * do not say which: a weekday or a sum turns up in many notes. So first the
+   * quest with a note that states it and was taken from the exchange that
+   * planted it, then one of the kind it was planted as, then the oldest.
+   */
+  const holderOf = (id: string, f: ScriptFact, all: Quest[]): Quest | undefined => {
+    const stating = all.filter((q) => q.notes.some((n) => states(n.text, f)));
+    const turnId = plantedOn.get(id);
+    const turnOfNote = new Map(world.memory.listFacts({ storyId }).map((x) => [x.id, x.source?.turnId ?? 0]));
+    const fromItsTurn = turnId === undefined ? undefined : stating.find((q) => q.notes.some((n) => states(n.text, f) && turnOfNote.get(n.factId) === turnId));
+    return fromItsTurn ?? stating.find((q) => q.kind === f.quest) ?? stating[0];
+  };
+  /** The planted debts, promises and goals that a quest holds, among all the quests there are now. */
+  const plantedIn = (q: Quest, all: Quest[] = play.quests(world, storyId)): string[] => plantedQuests.filter(([id, f]) => holderOf(id, f, all)?.id === q.id).map(([id]) => id);
   const questLog: QuestReport = {
     planted: plantedQuests.map(([id]) => id),
     listed: [],
@@ -282,12 +306,17 @@ export async function playScript(play: Play, worlds: Worlds, script: StoryScript
     closedOnYes: [],
     closedWithoutYes: [],
     askedUnfinished: [],
+    askedAgain: 0,
     plainChangesThatAsked: 0,
     stillOpen: [],
     extra: 0,
     extraAsked: 0,
   };
   const saidYesTo = new Set<number>();
+  const saidNoTo = new Set<number>();
+  const once = (list: string[], id: string): void => {
+    if (!list.includes(id)) list.push(id);
+  };
   /**
    * Plays the person at the screen after one turn: looks at what the story is
    * asking, says yes to what the script finished on this turn and no to
@@ -306,23 +335,29 @@ export async function playScript(play: Play, worlds: Worlds, script: StoryScript
     const plainChange = (turn.replaces ?? []).length > 0 && (turn.replaces ?? []).every((id) => script.facts[id]?.quest === undefined);
     if (plainChange && expected.size === 0 && asking.length > 0) questLog.plainChangesThatAsked += 1;
     const turnId = turnOf(messageId);
+    for (const id of turn.plants ?? []) if (script.facts[id]?.quest !== undefined) plantedOn.set(id, turnId);
+    // Who holds what is settled once, before any answer changes the list.
+    const all = play.quests(world, storyId);
     for (const { quest, offer } of asking) {
-      const planted = plantedIn(quest);
+      const planted = plantedIn(quest, all);
       const due = planted.filter((id) => expected.has(id));
       if (due.length > 0) {
         const line = offer.messageId === null ? undefined : world.getMessage(offer.messageId);
         for (const id of due) {
-          questLog.asked.push(id);
-          if (line && line.turn_id === turnId && containsQuote(line.text, offer.quote)) questLog.realQuote.push(id);
-          if (offer.how === expected.get(id)) questLog.rightHow.push(id);
+          once(questLog.asked, id);
+          if (line && line.turn_id === turnId && containsQuote(line.text, offer.quote)) once(questLog.realQuote, id);
+          if (offer.how === expected.get(id)) once(questLog.rightHow, id);
         }
         play.answerQuest(world, storyId, offer.id, true);
         saidYesTo.add(quest.id);
         const after = play.quests(world, storyId).find((q) => q.id === quest.id);
-        if (after && after.state !== "open") questLog.closedOnYes.push(...due);
+        if (after && after.state !== "open") for (const id of due) once(questLog.closedOnYes, id);
       } else {
-        if (planted.length > 0) questLog.askedUnfinished.push(...planted);
+        // One question is counted once, whatever the quest holds.
+        if (planted.length > 0) questLog.askedUnfinished.push(planted.join("+"));
         else questLog.extraAsked += 1;
+        if (saidNoTo.has(quest.id)) questLog.askedAgain += 1;
+        saidNoTo.add(quest.id);
         play.answerQuest(world, storyId, offer.id, false);
       }
     }

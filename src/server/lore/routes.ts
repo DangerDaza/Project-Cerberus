@@ -4,6 +4,7 @@
 // read by itself.
 
 import type { Context, Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import type { LoreBookView, LoreLink, LoreView } from "../../shared/lore.ts";
 import { LORE_LIMITS } from "../../shared/lore.ts";
 import type { WorldDb } from "../db/worlddb.ts";
@@ -92,11 +93,18 @@ export function loreRoutes(hono: Hono, deps: LoreRouteDeps): void {
   });
 
   /** A SillyTavern lorebook, or a character card that carries one, as the file itself. */
-  hono.post(`${at}/import`, async (c) => {
+  // The file is stopped while it is still arriving if it is too large, whatever it said of its own size.
+  const fileTooBig = bodyLimit({
+    maxSize: LORE_LIMITS.fileBytes,
+    onError: (c) => c.json({ error: "That file is too large to be a lorebook or a character card." }, 413),
+  });
+  hono.post(`${at}/import`, fileTooBig, async (c) => {
     const w = world(c);
     const declared = Number(c.req.header("content-length") ?? "0");
     if (declared > LORE_LIMITS.fileBytes) throw new UserError("That file is too large to be a lorebook or a character card.", 413);
     const bytes = new Uint8Array(await c.req.arrayBuffer());
+    // What the request said of its own size is not taken on trust: what arrived is counted too.
+    if (bytes.byteLength > LORE_LIMITS.fileBytes) throw new UserError("That file is too large to be a lorebook or a character card.", 413);
     const fileName = (c.req.query("name") ?? "").slice(0, 200) || "lorebook.json";
     const read = readLoreFile(bytes, fileName);
     // A card that was just brought in as a person names that person, whatever they were called on saving.
