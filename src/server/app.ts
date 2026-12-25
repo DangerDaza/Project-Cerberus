@@ -6,6 +6,7 @@ import { join, relative } from "node:path";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono, type Context, type Handler, type MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { compress } from "hono/compress";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { streamSSE } from "hono/streaming";
 import type {
@@ -332,6 +333,14 @@ export function createApp(deps: AppDeps): Hono {
       await next();
     });
   } else if (remote) {
+    // What goes out by this door crosses the internet, on this PC's own upload,
+    // and a story is fetched whole several times for every reply. Words pack
+    // down to a fraction of their size, so they are packed for any browser that
+    // says it can unpack them. The stream of a reply being written is left as
+    // it is (packing would hold its words back), and so are pictures, sound and
+    // a world's backup, which are packed already or are not text.
+    hono.use("*", compress());
+
     // Nobody outside gets to fill this PC's memory with one enormous request.
     const tooBig = (c: Context): Response => c.json({ error: "That is more than Cerberus takes in one go." }, 413);
     hono.use("/api/login", bodyLimit({ maxSize: LOGIN_MAX_BYTES, onError: tooBig }));

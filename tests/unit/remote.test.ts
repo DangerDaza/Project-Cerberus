@@ -5,6 +5,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { gunzipSync } from "node:zlib";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Hono } from "hono";
 import type { DoorInfo, LoginResult, RemoteStatus, TunnelStatus } from "../../src/shared/remote.ts";
@@ -585,6 +586,87 @@ describe("the two doors", () => {
       expect(res.headers.get("referrer-policy")).toBe("no-referrer");
       expect(res.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
     }
+  });
+
+  // ---- what crosses the internet is packed small ----------------------------------
+
+  describe("a story on its way to a phone", () => {
+    /** As a browser asks: it says what it can unpack. Nothing here unpacks for us, so the bytes are as they were sent. */
+    const packed = (app: Hono, path: string, headers: Record<string, string>): Promise<Response> =>
+      Promise.resolve(app.request(`http://localhost${path}`, { headers: { "accept-encoding": "gzip, deflate, br", ...headers } }));
+    const asPhone = (): Record<string, string> => ({ host: TUNNEL_HOST, "x-forwarded-proto": "https", "user-agent": PHONE, cookie });
+    let story = "";
+
+    beforeEach(async () => {
+      t.connect({});
+      const storyId = await startStory(t);
+      story = `/api/worlds/${t.world.id}/stories/${storyId}`;
+      for (const text of ["I put the kettle on.", "I ask how the day went.", "I sit down at the table."]) {
+        t.play.send(t.world, storyId, { text, note: "" });
+        await t.play.settled(t.world, storyId);
+      }
+      await signIn();
+    });
+
+    it("is packed for a browser that can unpack it, and says the same once unpacked", async () => {
+      const res = await packed(outside, story, asPhone());
+      expect(res.status).toBe(200);
+      expect(res.headers.get("content-encoding")).toBe("gzip");
+      expect(res.headers.get("vary")).toMatch(/accept-encoding/i);
+      const sent = Buffer.from(await res.arrayBuffer());
+      const plain = gunzipSync(sent).toString("utf8");
+      // What a story is made of is words, and words pack down to a fraction of their size.
+      expect(sent.length).toBeLessThan(plain.length / 2);
+      const state = JSON.parse(plain) as PlayState;
+      expect(state.messages.filter((m) => m.role === "player").map((m) => m.text)).toEqual(["I put the kettle on.", "I ask how the day went.", "I sit down at the table."]);
+      expect(state).toEqual((await phone<PlayState>("GET", story)).json);
+      // The headers that guard every answer are still on it.
+      expect(res.headers.get("cache-control")).toBe("no-store");
+      expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+      expect(res.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
+    });
+
+    it("is sent as it is to anything that did not say it can unpack it", async () => {
+      const res = await phone<PlayState>("GET", story);
+      expect(res.headers.get("content-encoding")).toBeNull();
+      expect(res.json.messages.length).toBeGreaterThan(3);
+    });
+
+    it("leaves the stream of a reply being written alone, so its words are not held back", async () => {
+      const res = await packed(outside, `${story}/stream`, asPhone());
+      expect(res.status).toBe(200);
+      expect(res.headers.get("content-type")).toContain("text/event-stream");
+      expect(res.headers.get("content-encoding")).toBeNull();
+      await res.body!.cancel();
+    });
+
+    it("leaves a picture and a world's backup alone: they are not text", async () => {
+      const nine = t.world.listPeople().find((p) => p.name === "Nine Coins")!;
+      const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...new Array<number>(4000).fill(7)]);
+      t.world.setPicture(nine.id, "image/png", png);
+      const picture = await packed(outside, `/api/worlds/${t.world.id}/people/${nine.id}/picture`, asPhone());
+      expect(picture.status).toBe(200);
+      expect(picture.headers.get("content-encoding")).toBeNull();
+      expect(new Uint8Array(await picture.arrayBuffer())).toEqual(png);
+      const backup = await packed(outside, `/api/worlds/${t.world.id}/backup`, asPhone());
+      expect(backup.status).toBe(200);
+      expect(backup.headers.get("content-encoding")).toBeNull();
+      expect(Buffer.from(await backup.arrayBuffer()).subarray(0, 15).toString("latin1")).toBe("SQLite format 3");
+    });
+
+    it("is not packed at the PC's own door, where nothing is in between", async () => {
+      const res = await packed(local, story, { host: "localhost:42070" });
+      expect(res.status).toBe(200);
+      expect(res.headers.get("content-encoding")).toBeNull();
+    });
+
+    it("still tells a device that is not signed in nothing but to sign in", async () => {
+      const res = await packed(outside, story, { host: TUNNEL_HOST, "x-forwarded-proto": "https", "user-agent": PHONE });
+      expect(res.status).toBe(401);
+      const body = Buffer.from(await res.arrayBuffer());
+      const text = res.headers.get("content-encoding") === "gzip" ? gunzipSync(body).toString("utf8") : body.toString("utf8");
+      expect(JSON.parse(text)).toEqual({ error: "Sign in to go on.", signIn: true });
+    });
   });
 
   // ---- keys ---------------------------------------------------------------------
