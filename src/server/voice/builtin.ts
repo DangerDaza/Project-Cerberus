@@ -374,9 +374,15 @@ export class BuiltinVoice {
     const job = (async () => {
       const attempt = this.load(true);
       const synth = await attempt;
-      const folder = this.modelFolder();
-      if (!folder) throw new UserError("The download finished, but the voice's files are not where Cerberus looks for them. Try once more.", 424);
-      await this.fetchVoices(folder);
+      try {
+        const folder = this.modelFolder();
+        if (!folder) throw new UserError("The download finished, but the voice's files are not where Cerberus looks for them. Try once more.", 424);
+        await this.fetchVoices(folder);
+      } catch (err) {
+        // The model started but the voice is not whole. Nothing would ever let go of it: it would sit in memory, and Windows would not delete its files.
+        await synth.dispose?.().catch(() => undefined);
+        throw err;
+      }
       this.loaded = Promise.resolve(synth);
       this.warm = true;
       done?.();

@@ -187,6 +187,8 @@ describe("the voice's files", () => {
     expect(voice.status().downloaded).toBe(false);
     expect(voice.status().error).toMatch(/answered with an error \(503\)/);
     expect(existsSync(join(folder, "voices"))).toBe(false);
+    // The model that had started is let go of: nothing could reach it any more.
+    expect(engine.calls.disposed).toBe(1);
 
     opts.failVoices = undefined;
     engine.calls.fetched.length = 0;
@@ -194,6 +196,7 @@ describe("the voice's files", () => {
     await voice.settled();
     expect(voice.status().downloaded).toBe(true);
     expect(engine.calls.fetched).toHaveLength(10);
+    expect(engine.calls.disposed).toBe(1);
   });
 
   it("takes for a voice only what can be one", async () => {
