@@ -2891,6 +2891,39 @@ select.tension-mark-fixed {
   .pick input {
     top: 0;
   }
+
+  /* A link that stands by itself, or in a run of links, gets a line a finger can hit. */
+  .section-head > a,
+  .rule-path a,
+  .rule-chapter a,
+  .rule-below a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  /* A link inside a sentence, or with nothing close to it, can be pressed a little above and below its words. Nothing on the page moves for it. */
+  .rule-text :is(h2, h3, h4) a,
+  .guide-body li a,
+  .field-hint a,
+  .fact-quote a,
+  p:not(.rule-path, .rule-chapter > .fine, .now-line) > a:not([class]) {
+    padding-block: 13px;
+  }
+
+  .memory-filters :is(input, select) {
+    min-height: 44px;
+  }
+
+  /* The whole height of the line you write on takes the finger, not only its words. */
+  .line {
+    padding: 0;
+  }
+
+  .line textarea {
+    min-height: 44px;
+    padding: 7px 0;
+  }
 }
 
 /* ---- the red wipe between pages ------------------------------------------------ */
