@@ -53,6 +53,7 @@ import { SheetAttacks } from "./Attack.tsx";
 import { SheetCasting } from "./Cast.tsx";
 import { slotWords, type Casting } from "../../shared/rulebook-spells.ts";
 import { sheetWords } from "./Check.tsx";
+import { Maker } from "./Maker.tsx";
 import { Credit } from "./RulebookPage.tsx";
 
 /** Every feature the app knows, as one plain list. */
@@ -353,6 +354,8 @@ function FromClass({ full, onTaken }: { full: boolean; onTaken: (taken: SheetFro
   const [level, setLevel] = useState("1");
   const [backgroundId, setBackgroundId] = useState("");
   const [speciesId, setSpeciesId] = useState("");
+  // The steps that make the book's choices one by one, under the four boxes.
+  const [making, setMaking] = useState(false);
 
   useEffect(() => {
     if (!open || origins) return;
@@ -394,7 +397,8 @@ function FromClass({ full, onTaken }: { full: boolean; onTaken: (taken: SheetFro
       </summary>
       <span className="field-hint">
         Pick a class and a level and, if you like, a background and a species. The boxes below get the saving throws, skills, tools, Proficiency Bonus
-        and suggested scores the book gives them, and a line for each choice the book leaves to you. Nothing is saved until you press Save.
+        and suggested scores the book gives them, and a line for each choice the book leaves to you. Or make those choices here, step by step, and
+        see what they come to. Nothing is saved until you press Save.
       </span>
       {error && <Notice>{error}</Notice>}
       {!origins && !error && <p className="muted">Opening the rule book...</p>}
@@ -437,11 +441,25 @@ function FromClass({ full, onTaken }: { full: boolean; onTaken: (taken: SheetFro
               </select>
             </Field>
           </div>
-          <div>
+          <div className="row">
             <Button small disabled={!cls || !levelOk} onClick={start}>
               Fill the sheet
             </Button>
+            <Button small disabled={!cls || !levelOk} onClick={() => setMaking(true)} data-maker-open-steps>
+              Make the choices step by step
+            </Button>
           </div>
+          {making && cls && levelOk && (
+            <Maker
+              cls={cls}
+              level={lvl}
+              background={origins.backgrounds.find((b) => b.id === backgroundId) ?? null}
+              species={origins.species.find((x) => x.id === speciesId) ?? null}
+              full={full}
+              onTaken={onTaken}
+              onClose={() => setMaking(false)}
+            />
+          )}
         </>
       )}
     </details>

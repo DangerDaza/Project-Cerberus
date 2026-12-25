@@ -738,6 +738,53 @@ chosen without them and is one small place in the code:
     words about them ("A bandit: medium or small humanoid.").
 46. The reading changes nothing. It refuses no fight and makes none easier or
     harder. It is words for the player to read before they press.
+47. Making a character step by step (R35) was built as a second extra, on a
+    branch of its own, after the coordinator's note. Nobody asked for it by
+    name. It has no switch of its own: it is one more button under "start
+    from a class", and it does nothing until pressed. It sits on the second
+    reading of Full (R34), so a Criminal's Alert and the notes that reading
+    added are the same sentences here.
+48. Dice are not rolled for scores. The book's third way ("Roll four d6s and
+    record the total of the highest three dice") is done at the table and
+    typed in, from 3 to 18. A score that some other house rule made is typed
+    in the same way; the app only checks the range.
+49. Point Cost may be underspent. The book gives 27 points and does not say
+    they must all go.
+50. An Ability Score Improvement traded for another feat is left unplaced.
+    The maker knows the one feat whose effect is a number on a sheet at the
+    start (Alert, through R34); every other feat stays a line to play by
+    hand. A Human's extra Origin feat stays a line too.
+51. Starting equipment is one of the book's lettered choices for the class
+    and one for the background. Buying equipment with the gold of the last
+    choice is left to the player: the sheet then gets no armour and no
+    attack, and says so. Of what is carried, the sheet keeps the armour, the
+    Shield and the weapons, because those are numbers a fight uses. The rest
+    is named once in the notes. A sheet has no list of belongings.
+52. Armour is taken as worn whether or not the class is trained with it. No
+    class's own starting equipment hands it armour it lacks training for, so
+    the question only comes up for armour typed in later by hand.
+53. A weapon held in two lots (a Rogue's two Daggers and a Criminal's two)
+    is one attack. Ammunition is not counted.
+54. A Monk's weapons and Unarmed Strike are written with Martial Arts in
+    them: the better of Strength and Dexterity, and the Martial Arts die
+    where it is more than the weapon's own. The book makes both a choice
+    ("You can"); the maker takes the better number, and the attack's words
+    say that it holds only with no armour and no Shield.
+55. A Barbarian's and a Monk's last feature (two scores up by 4, to 25 at
+    most) is added by the maker, because nothing in it is a choice.
+56. Spells: every class that casts is treated as picking so many cantrips
+    and so many prepared spells from its own list, by the Cantrips and
+    Prepared Spells columns of its Features table. A Wizard's spellbook
+    (which holds more than is prepared), a Cleric's or Druid's or Paladin's
+    always-prepared spells from a subclass, a Warlock's Eldritch Invocations
+    and the spells a species or a feat adds are not there. Add them under
+    Spellcasting by hand.
+57. Of the Fighter's subclasses the maker offers the Champion, the one the
+    rule book prints. No other class's subclass is asked for.
+58. A choice not made is not a fault. The sheet can be taken with choices
+    open, and each open one becomes a line at the top of the notes. A choice
+    that goes against the book is named and the sheet cannot be taken until
+    it is put right.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): weapon mastery properties; damage a stat
@@ -1288,3 +1335,70 @@ words), `src/server/rulebook/opponents.ts` (making the opponents), POST
 Challenge Rating row in `src/web/rulebook/WorldRulebook.tsx`, tests
 `tests/unit/rulebook-encounter.test.ts` and
 `tests/e2e/13-rulebook-opponents.spec.ts`.
+
+## R35. Making a character step by step
+
+A sheet started from a class (R21) fills in what the book gives for certain
+and hands every choice back as a sentence: where the scores go, what the
+background raises, the Ability Score Improvements, the class's skills, a
+species' skill, Expertise, the tools with a choice in them, what is worn,
+what they fight with, which spells. For a level 1 Fighter who is a Soldier
+and a Human that is half a dozen sentences to work through by hand in boxes
+further down the page, with the book open beside it, before there is any
+story.
+
+**What it is.** Under "Or start from a class", beside "Fill the sheet", a
+second button: "Make the choices step by step". It opens the book's own
+steps in the book's order, each as something to pick:
+
+1. **Ability scores.** The book's three ways: the Standard Array (the six
+   numbers placed where the book suggests for the class; taking a number
+   another ability has swaps the two), Point Cost (27 points, counted by the
+   book's table as you type), or scores typed in. Then what the background
+   raises (one by 2 and another by 1, or all three by 1) and where each
+   Ability Score Improvement of the levels gained goes. A line shows the six
+   scores as they stand.
+2. **Skills.** So many from the class's list, with what the background gives
+   ticked already; the one a Human or an Elf adds; and where Expertise goes,
+   only among skills they have.
+3. **Tools,** where the class or the background leaves a choice (a Bard's
+   three instruments, a Soldier's gaming set).
+4. **Starting equipment** (Full only). The class's and the background's
+   lettered choices, as the book prints them. Armour and a Shield become the
+   Armor Class by the armour table's own rule; each weapon becomes an attack
+   by the weapon table and their scores, with the Proficiency Bonus only
+   where the class's own "Weapon Proficiencies" line covers it.
+5. **Spells** (Full only, for a class that casts). Cantrips and prepared
+   spells, as many as the class's Features table gives at that level, from
+   the class's own spell list up to the highest slot they have.
+6. **Subclass,** for a Fighter of level 3 or more: the Champion or not.
+7. **What it comes to.** Armor Class, Hit Points, Initiative and the attacks,
+   worked out again at every pick; what is still to choose; and "Put it on
+   the sheet".
+
+**It ends in the same sheet.** "Put it on the sheet" fills the boxes of the
+sheet's own form, exactly as "Fill the sheet" does, with fewer sentences
+left. Nothing is saved until Save, and every box can still be changed by
+hand first. The maker keeps nothing of its own and the saved sheet does not
+remember that it was made this way.
+
+**Held against the book.** What the book prints only in a table is written
+out in the code and compared with the table by the tests, row for row: the
+cost of each score, and the Cantrips and Prepared Spells columns of all
+eight casting classes for all twenty levels. What the book prints as text is
+read from the text: every class's and background's "Starting Equipment" line
+(twelve classes and four backgrounds, each read by a test, with nothing that
+is armour or a weapon left unrecognised), and the four forms of "Weapon
+Proficiencies". The sentences the raises, the Alert feat, Martial Arts and
+the level 20 features follow are looked up in the book by the tests. Whole
+characters are made and their numbers checked by hand in the tests' own
+comments.
+
+**No AI.** Nothing in it asks any AI anything, and nothing of it is sent to
+the narrator beyond what a sheet already sends.
+
+Where it is: `src/shared/rulebook-maker.ts` (the plan, the choices, the
+checks), the `made` option of `sheetFromClass` in
+`src/shared/rulebook-character.ts`, `src/web/rulebook/Maker.tsx` (the steps),
+tests `tests/unit/rulebook-maker.test.ts` and
+`tests/e2e/13-rulebook-maker.spec.ts`.

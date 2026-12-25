@@ -1227,6 +1227,15 @@ budget for the levels of everyone with you), with the book's warnings when there
 one far above your level. That is for you to read, if you want to know.
 None of it is sent to the narrator, and it changes nothing by itself.
 
+A character can be made step by step. On a person's sheet, under "Or start
+from a class", "Make the choices step by step" asks the book's own questions
+in the book's order: how the six scores are made (the Standard Array, Point
+Cost, or typed in) and what raises them, which skills and tools, the class's
+and background's starting equipment, and for a spellcaster which spells.
+Armor Class, Hit Points and the attacks are worked out as you pick. "Put it
+on the sheet" fills the sheet's boxes, where everything can still be changed
+by hand, and nothing is saved until Save. No AI is asked anything.
+
 **Its test.** `npm run book-test` plays a scripted story of 24 turns in a
 world played by the rule book. Eleven of the things the player does are
 uncertain attempts, where the narrator is meant to stop and ask for a roll;
