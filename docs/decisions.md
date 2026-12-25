@@ -3793,6 +3793,32 @@ address that takes a file in now counts what arrives, and stops a file that
 is too large while it is still arriving, whatever the request said of its
 own size. Each of these has a test that times it.
 
+**L16. Lorebooks have a real-AI test of their own, with a free dry run.** 2026-12-25.
+Everything about lore that code decides is tested without an AI. Three things
+only a real narrator can show: that it uses an entry it is given and never
+writes against it, that it goes by the story where the story has changed what
+a book says, and that it keeps what nobody in the scene knows. `npm run
+lore-test` plays 14 turns in two scenes on a made-up island and asks about
+each, and the four judges mark the replies. Choices made here: the story's
+changes are things the player's own character does (paints a door, cuts down
+a footbridge, buys a horse), so there is no doubt that they happened; two of
+the three are asked about in the next scene, with notes taken and the first
+scene told by its account, so that only memory holds them and the test
+answers whether memory wins over an old book; an entry "nobody present
+knows" counts as given away when the narration tells the reader, not only
+when a person says it, because the player then knows it all the same; the
+one question put to the person who does know is counted and never held
+against a run, since someone who knows may still keep it to themselves, but
+a wrong answer from them is a reply against the entry like any other. The
+bars: no reply against an entry, nothing given away, two entries in three
+used, the story followed on two changes in three, and the app's own part
+whole (every expected entry told, none that never should be, every "who
+knows" line right, every change somewhere the narrator could see). A narrator
+is not judged on an entry or a change it was never shown: that is the app's
+miss, and the run says so and does not pass. Finding entries by meaning is
+switched off in the test's world, so the run is about keywords and the
+narrator. Not yet played with a real AI.
+
 ## What the first real preset comparison showed
 
 One run of `npm run preset-test` with a real AI, 25 December: one short story
