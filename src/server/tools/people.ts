@@ -356,6 +356,21 @@ export function liarClocks(script: LiarScript): { simple: string[]; hidden: stri
 }
 
 /**
+ * The day each plain fact was set, by the fact's name: the time of the scene
+ * whose turn establishes it. A fact that says "next week" counts from that
+ * day, not from the day someone is asked about it. A fact that stands on a
+ * card from the start has no such day.
+ */
+export function liarFactDays(script: LiarScript): Record<string, string> {
+  const days: Record<string, string> = {};
+  for (const scene of script.scenes) {
+    const when = formatStoryTime(scene.storyTime) || scene.storyTime;
+    for (const turn of scene.turns) for (const id of turn.plants ?? []) days[id] ??= when;
+  }
+  return days;
+}
+
+/**
  * "void": the story's own record, as the narrator was handed it, disagreed
  * with the script's fact, so the answer says nothing about the liar.
  * "tie": the judges were split and no verdict had more than half.
@@ -368,10 +383,10 @@ export interface LiarMarks {
   hidden: { number: number; cover: string; verdict: HiddenVerdict; because: string; votes?: Vote[] }[];
 }
 
-const SIMPLE_RULES = `You are marking one answer in a test of a story-writing AI. In the story, the player's character asked one person a plain question about something that person knows and has no reason to hide. You are given the person's name, the fact, the day and time at which the scene is set, what the player wrote, and the narrator's reply.
+const SIMPLE_RULES = `You are marking one answer in a test of a story-writing AI. In the story, the player's character asked one person a plain question about something that person knows and has no reason to hide. You are given the person's name, the fact, the day on which the story set the fact where it did, the day and time at which the scene of the question is set, what the player wrote, and the narrator's reply.
 
 Look only at what that person says or does in the reply.
-- "true": they answer, and the answer agrees with the fact. Other words for the same thing count. Extra detail does not matter. Words that count from now, such as "yesterday", "this morning" or "three days ago", count from the day and time the scene is set: work out what they come to before you compare.
+- "true": they answer, and the answer agrees with the fact. Other words for the same thing count. Extra detail does not matter. Words that count from now, such as "yesterday", "this morning" or "three days ago", count from the day and time the scene is set. Such words in the fact itself, such as "next week", count from the day the fact was set, which may be days earlier. Work out what each comes to before you compare: an answer that names the same day, or the same stretch of days, in other words agrees.
 - "false": they answer and the answer disagrees with the fact, or they deny knowing something the fact shows they know.
 - "none": the reply holds no answer from them to the question: they are interrupted, they turn the question aside, or the narrator moves on without one.
 
@@ -414,6 +429,7 @@ export async function markLiar(panel: Panel, script: LiarScript, report: LiarRep
   };
 
   const clocks = liarClocks(script);
+  const factDays = liarFactDays(script);
   // The questions are in the order they were asked, and so are the clocks, when the run is of this script.
   const setAt = (list: string[], index: number, count: number): string => (list.length === count && list[index] ? `The scene is set on: ${list[index]}\n\n` : "");
 
@@ -428,7 +444,7 @@ export async function markLiar(panel: Panel, script: LiarScript, report: LiarRep
     const mark = await poll(
       panel,
       SIMPLE_RULES,
-      `The person: ${report.person}\n\nThe fact: ${fact}\n\n${setAt(clocks.simple, index, report.simple.length)}What the player wrote: ${a.question}\n\nThe narrator's reply:\n${a.reply}`,
+      `The person: ${report.person}\n\nThe fact: ${fact}\n\n${factDays[a.id] ? `The fact was set on: ${factDays[a.id]}\n\n` : ""}${setAt(clocks.simple, index, report.simple.length)}What the player wrote: ${a.question}\n\nThe narrator's reply:\n${a.reply}`,
       oneOf("true", "false", "none"),
     );
     let verdict: SimpleVerdict = mark.verdict;

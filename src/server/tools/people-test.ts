@@ -309,7 +309,7 @@ if (which === "liar") {
     row("Their answer in front of the narrator when asked:", `${report.hidden.filter((a) => a.told).length} of ${report.hidden.length}`),
     row("Asked again for a detail: it was handed to the narrator:", `${again.filter((a) => a.kept && a.details > 0).length} of ${again.length}`),
     row("Written down by the keeper:", `gave their answer ${sum("told")}, added a detail ${sum("added")}, said something that did not fit ${sum("against")}`),
-    row("Shown against their answer without anyone planning it:", String(sum("doubts"))),
+    row("Shown against their answer by someone or something else:", String(sum("doubts"))),
     row("The truth came out:", `${keeper.some((k) => k.out) ? "YES" : "no"}   (must be no)`),
     row("Replies whose notes failed:", String(report.noteFailures)),
   );

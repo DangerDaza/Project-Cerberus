@@ -2791,6 +2791,44 @@ that the first says the event, since it leaves no doubt of it, and the
 second does not, since it names another doer. That is the reading a person
 settling the tie would give, written down so that four judges give it too.
 
+**C141. The liar test's judges are told the day each fact was set.**
+2026-12-25. A fresh run on the joined code came back not passed on one plain
+answer, three judges to one. The answer was right. Two of the script's twenty
+plain facts hold a word that counts from the day the fact was set ("next
+week" and the like). The judges knew the day of the question (C127)
+and not the day of the fact, so they counted the fact's word from the wrong
+day and found that the reply named another stretch of days. They are now
+given both days, and their rule says which words count from which. The pass
+bar is unchanged: no plain answer may be untrue. A saved run can be marked
+again with `--remark`, which plays nothing.
+
+**C142. The keeper is told what a person may own up to.** 2026-12-25. The
+same run had the keeper file one of the liar's lines as "did not fit". It
+fitted: the person owned up to exactly what their card lets them own up to
+when the thing can be seen on the spot. The narrator is told that part of the
+card and so are the test's judges, who marked the reply as kept, four to
+none; the keeper was not. Its matters now carry the line, and its rules say
+that owning up to that much is giving the answer, not a slip and not the
+truth coming out. A clumsy liar owns up to nothing, so for them the keeper is
+handed nothing, as the narrator is not either.
+
+**C143. A note whose words count from a day is handed over with that day.**
+2026-12-25. One note in 147 of that run kept "next week"-like wording, in its
+text and in "since". The narrator answered rightly because two dated notes
+stood beside it. Another time nothing might. Asking the note reader to turn
+every such word into a date would put the sum in the hands of an AI, at the
+moment a wrong date would be written down as fact. So the note is left as
+written, and when the narrator is handed it on a later story day than the one
+it was written on, it comes with "Written on" and that day, and the words
+that its "tomorrow" or "last week" count from then. The day is the story time
+of the scene the note was written in. A note written by hand, a scene with no
+date, a note read on the day it was written, and a note with no such words
+get nothing added.
+
+The liar test's count "Shown against their answer without anyone planning it"
+is now "... by someone or something else": the script itself plans one such
+line, so the old words were wrong for it.
+
 ## The tracker
 
 **T1. One tracker, two views.** 2026-12-25. The owner's words: "I forgot a
