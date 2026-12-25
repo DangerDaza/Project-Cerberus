@@ -255,10 +255,8 @@ export async function playScript(play: Play, worlds: Worlds, script: StoryScript
   const send = (turn: ScriptTurn): Promise<number> => sender.send(turn);
   const turnOf = (messageId: number): number => world.getMessage(messageId)?.turn_id ?? 0;
   /** Notes taken from one exchange: the player's message and the reply to it. */
-  const notesFrom = (messageId: number) => {
-    const turnId = turnOf(messageId);
-    return world.memory.listFacts({ storyId }).filter((f) => f.source?.turnId === turnId);
-  };
+  const notesOfTurn = (turnId: number) => world.memory.listFacts({ storyId }).filter((f) => f.source?.turnId === turnId);
+  const notesFrom = (messageId: number) => notesOfTurn(turnOf(messageId));
   /** The exchange that planted each fact, once it has been played. */
   const plantedOn = new Map<string, number>();
   /**
@@ -271,10 +269,11 @@ export async function playScript(play: Play, worlds: Worlds, script: StoryScript
    * fact. Only where that exchange left none that states it does every note
    * with its words count.
    */
-  const endedBefore = (factId: string, messageId: number): boolean => {
+  const endedBefore = (factId: string, messageId: number): boolean => endedBeforeTurn(factId, turnOf(messageId));
+  /** The same, by the exchange itself: after an undo its message is gone, and only its number is left to ask by. */
+  const endedBeforeTurn = (factId: string, turnId: number): boolean => {
     const old = script.facts[factId];
     if (!old) return false;
-    const turnId = turnOf(messageId);
     const stating = world.memory
       .listFacts({ storyId })
       .filter((f) => (f.source?.turnId ?? 0) < turnId && (f.text.includes(old.plant) || says(f.text, old.expect)));
@@ -392,9 +391,12 @@ export async function playScript(play: Play, worlds: Worlds, script: StoryScript
         const first = messageId;
         const before = notesFrom(first).length;
         const wasEnded = replaced.every((id) => endedBefore(id, first));
+        // Undo takes the message away, and with it the way from the message to its exchange. Both checks
+        // below once asked by the message, found no exchange, and so could not fail. The exchange is noted first.
+        const firstTurn = turnOf(first);
         play.undo(world, storyId);
-        const notesGone = before > 0 && notesFrom(first).length === 0;
-        const endingBack = wasEnded ? !replaced.some((id) => endedBefore(id, first)) : null;
+        const notesGone = before > 0 && firstTurn > 0 && notesOfTurn(firstTurn).length === 0;
+        const endingBack = wasEnded ? firstTurn > 0 && !replaced.some((id) => endedBeforeTurn(id, firstTurn)) : null;
         messageId = await send(turn);
         const again = messageId;
         const restored = notesFrom(again).length > 0 && (!wasEnded || replaced.every((id) => endedBefore(id, again)));

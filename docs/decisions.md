@@ -3037,6 +3037,29 @@ same for a run saved before this: it asks no AI, takes the run as the judges
 read it then with every mark they gave, and refuses when this version of the
 checks would read the saved run differently.
 
+**C149. The memory test can try another model for the notes, and says where
+the cost went.** 2026-12-25. In the real memory run of 25 December the notes
+taken after each reply cost more than the replies themselves: 4.03 dollars
+of 7.28, against 3.25 for the narrator, at the public prices. The note-taker
+already works at low effort, so what is left to try is a cheaper model, and
+whether one keeps as much is exactly what this test measures. `npm run
+memory-test -- --notes-model NAME` has that model take the notes for one run.
+Only the run's own copy of the settings is changed; the narrator and the
+judges stay as they are, and the tracker follows the note-taker where it has
+no model of its own, as it does in play. Under its cost line the report now
+says how the cost and the waiting split between the narrator's replies, the
+notes after them and the scene accounts, from the same sums the story's
+"Time and cost" page shows. No default changes here: which model takes the
+notes is the owner's choice in Settings, and the trial is there to inform it.
+
+**C150. The memory test's undo checks could not fail.** 2026-12-25. After an
+undo the test asked whether the reply's notes were gone and whether what they
+had ended was given back, and asked both by the reply's message. Undo takes
+the message away, so the test found no exchange for it, looked at no notes,
+and answered yes whatever had happened. It now notes the exchange before the
+undo and asks by that. The dry run still says yes to all three, now for a
+reason.
+
 ## The tracker
 
 **T1. One tracker, two views.** 2026-12-25. The owner's words: "I forgot a
