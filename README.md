@@ -157,6 +157,8 @@ This part is being built, and has only been played with a scripted stand-in.
   every time they speak about it.
 - **What can be found.** What bears on a hidden thing is written beforehand,
   with its place and its ordinary explanation. Only proof brings the truth out.
+  For proof you can also write what it shows to whoever finds it, so that the
+  narrator does not have to make up what the letter says.
 - **The Knife.** One person's sealed secret, run by the app: steps taken by the
   count of scenes, each written from something the story has on record. Nothing
   on any screen says that one exists.

@@ -1627,7 +1627,7 @@ under a fixed label, only in the reply where the proof comes or is at hand,
 and is told to show exactly that and nothing more. A proof a Knife writes
 has it composed from the truth the Knife was given. A hand-written proof
 with the field left empty falls back to the truth itself. There is no place
-on a screen to write it yet.
+on a screen to write it yet (there is since C128).
 
 **C116. The lesser things a person hides come out with the main one.**
 2026-12-25. Once the truth was out, the narrator was still being told to
@@ -1724,6 +1724,17 @@ detail they had added, or when the truth came out. Seen and not changed: an
 ended note is never handed to the narrator, so a question about how things
 used to be rests on the scene accounts alone. The saved replies of that run
 can be marked again with `--remark`, with no story played.
+
+**C128. A proof written by hand can say what it shows, on its screen.**
+2026-12-25. The screen where you write what a person hides now has a field
+under each thing marked as proof: what it shows to whoever finds it. Adding
+the field turned up a fault next to it. The screen sent back only the four
+things about a clue it had fields for, and the server read only those four,
+so opening the editor and saving would have taken away what a proof shows
+and whether a thing comes by itself, had either been set. Both now go to
+the screen and come back as they were. A unit test saves through the
+server's route twice, and the browser test writes the field, opens the
+editor again, and reads the line the narrator is handed.
 
 ## Search by meaning
 
