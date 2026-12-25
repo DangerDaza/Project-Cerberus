@@ -2434,6 +2434,37 @@ that record what they were sent. No switch has been sent to a real service,
 Claude's included, so that a real model accepts each offered one is taken
 from the documentation and not shown.
 
+## Messages, letters and signs, drawn by the page
+
+**W1. The narrator marks it; the page draws it.** 2026-12-25.
+The owner said yes to messages and letters that look like what they are. A
+SillyTavern preset gets that by having the AI write HTML. Here the narrator
+writes a plain mark and the words, and the page does the drawing:
+`[text from NAME]`, `[letter from NAME]`, `[note]` or `[sign]` at the start of
+a paragraph, then the words on the lines below, with no blank line inside.
+It is the same square brackets a speaker's name already uses, so any model
+can write it, it can be shown while it is still being written, and nothing
+the AI writes is ever run as markup. "message" and "notice" are read as
+"text" and "sign", and "to NAME" is read too.
+
+**W2. It is a switch, on in the two presets that ship.** 2026-12-25.
+"Show messages, letters and signs as what they are" is a switch in the
+Description group, so the narrator's own rules are untouched and a world with
+no preset is told as before. The page draws a mark whenever it finds one,
+switch or no switch, so a reply edited by hand can use it too.
+
+**W3. Still only the words.** 2026-12-25.
+No box, no fill, no colour: a hair of grey down the left, a few grey words
+that say what it is ("Message from Hanne Lund"), and the words themselves in
+another hand: even-width type for a message, a slanted serif for a letter or
+a note, spaced capitals for a sign. A person named in a mark is not taken
+for someone speaking.
+
+**W4. What has and has not been checked.** 2026-12-25.
+8 unit tests and 1 browser test, with a reply edited by hand. No real AI has
+been asked to write a mark yet, so whether the switch's sentence is enough
+for a narrator to use it at the right moments is unproven.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from
