@@ -2524,6 +2524,29 @@ select.tension-mark-fixed {
   flex: none;
 }
 
+/* ---- find in the story ------------------------------------------------------------------ */
+
+/* A line found, in the list: its words a step back, and the words looked for the brightest and heavier. */
+.found-words {
+  color: var(--k2);
+}
+
+.found-words mark {
+  background: none;
+  color: var(--now);
+  font-weight: var(--strong);
+}
+
+.found-count {
+  margin: 0 0 var(--row);
+}
+
+/* In the story itself the browser paints them, the other way round: the ground on the brightest grey. */
+::highlight(found) {
+  background-color: var(--now);
+  color: var(--ground);
+}
+
 /* ---- small mends from playing it every day -------------------------------------------- */
 
 /* A word with no spaces in it (a web address, a pasted name) breaks where its row
@@ -2873,6 +2896,39 @@ select.tension-mark-fixed {
   .check input,
   .pick input {
     top: 0;
+  }
+
+  /* A link that stands by itself, or in a run of links, gets a line a finger can hit. */
+  .section-head > a,
+  .rule-path a,
+  .rule-chapter a,
+  .rule-below a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  /* A link inside a sentence, or with nothing close to it, can be pressed a little above and below its words. Nothing on the page moves for it. */
+  .rule-text :is(h2, h3, h4) a,
+  .guide-body li a,
+  .field-hint a,
+  .fact-quote a,
+  p:not(.rule-path, .rule-chapter > .fine, .now-line) > a:not([class]) {
+    padding-block: 13px;
+  }
+
+  .memory-filters :is(input, select) {
+    min-height: 44px;
+  }
+
+  /* The whole height of the line you write on takes the finger, not only its words. */
+  .line {
+    padding: 0;
+  }
+
+  .line textarea {
+    min-height: 44px;
+    padding: 7px 0;
   }
 }
 

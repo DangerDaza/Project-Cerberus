@@ -22,7 +22,8 @@ import { RestLine } from "../rulebook/Rest.tsx";
 import { BookLine } from "../rulebook/Full.tsx";
 import { Button, Spinner, WordButton } from "../ui.tsx";
 import { useReadingAloud } from "../voice/Listen.tsx";
-import { firstDrawn, heldAfterMore, heldAtOpen } from "./earlier.ts";
+import { firstDrawn, heldAfterMore, heldAtOpen, heldToShow } from "./earlier.ts";
+import { clearFound, paintFound, placesIn } from "./found.ts";
 import { StoryText } from "./StoryText.tsx";
 
 /** These must keep the same identity between draws, or every message is redrawn for every word that arrives. */
@@ -50,6 +51,7 @@ export const Transcript = memo(function Transcript({
   editing,
   setEditing,
   actions,
+  show = null,
 }: {
   worldId: string;
   state: PlayState;
@@ -59,6 +61,8 @@ export const Transcript = memo(function Transcript({
   editing: number | null;
   setEditing: (id: number | null) => void;
   actions: TranscriptActions;
+  /** A line that was looked for: it is brought into the window, and what the pattern finds in it is marked. */
+  show?: { id: number; pattern: RegExp } | null;
 }) {
   /** The line whose own few words (Edit, Facts) are showing, for a screen with nothing to hover with. */
   const [picked, setPicked] = useState<number | null>(null);
@@ -104,7 +108,10 @@ export const Transcript = memo(function Transcript({
 
   // A long story is drawn from its newest part. The rest waits behind "Show earlier".
   const total = state.messages.length;
-  const [held, setHeld] = useState(() => heldAtOpen(total));
+  const [held, setHeld] = useState(() => {
+    const at = show ? state.messages.findIndex((m) => m.id === show.id) : -1;
+    return at >= 0 ? heldToShow(total, at) : heldAtOpen(total);
+  });
   const from = firstDrawn(total, held);
   if (from !== held) setHeld(from);
   const drawn = useMemo(() => (from > 0 ? state.messages.slice(from) : state.messages), [state.messages, from]);
@@ -130,6 +137,32 @@ export const Transcript = memo(function Transcript({
     const page = inner.current?.closest(".story");
     if (page && was && was.row.isConnected) page.scrollTop += was.row.getBoundingClientRect().top - was.top;
   }, [from]);
+
+  // A line that was looked for is brought into the window once, a third of the way down it,
+  // and the words found are marked in it for as long as it is the line being shown.
+  const broughtTo = useRef<object | null>(null);
+  useLayoutEffect(() => {
+    if (!show) return;
+    const at = state.messages.findIndex((m) => m.id === show.id);
+    if (at < 0) return;
+    if (at < from) {
+      setHeld(heldToShow(total, at));
+      return;
+    }
+    const row = inner.current?.children[at - from + (from > 0 ? 1 : 0)];
+    if (!row) return;
+    const places = placesIn(row, show.pattern);
+    paintFound(places);
+    if (broughtTo.current !== show) {
+      broughtTo.current = show;
+      const page = row.closest(".story");
+      if (page) {
+        const to = (places[0] ?? row).getBoundingClientRect();
+        page.scrollTop += to.top - page.getBoundingClientRect().top - page.clientHeight / 3;
+      }
+    }
+    return clearFound;
+  }, [show, from, total, state.messages]);
 
   return (
     // Whether a line may be changed right now is said once, here, and the stylesheet hides each line's
