@@ -18,6 +18,7 @@ import { CheckAskCard, CheckForm, RulebookContext } from "../rulebook/Check.tsx"
 import { AttackForm } from "../rulebook/Attack.tsx";
 import { CastForm } from "../rulebook/Cast.tsx";
 import { FightForm, FightNow } from "../rulebook/Fight.tsx";
+import { RestForm } from "../rulebook/Rest.tsx";
 import { HitPointsForm } from "../rulebook/Full.tsx";
 import { ReadingNotice, ReadingScope } from "../voice/Listen.tsx";
 import { Composer, type Draft } from "./Composer.tsx";
@@ -90,6 +91,7 @@ export function Play({
   const [attacking, setAttacking] = useState(false);
   const [fighting, setFighting] = useState(false);
   const [casting, setCasting] = useState(false);
+  const [resting, setResting] = useState(false);
   const atStory = section === null;
 
   // Stay at the newest words unless the player has scrolled up to read.
@@ -367,6 +369,7 @@ export function Play({
                   setAttacking(false);
                   setFighting(false);
                   setCasting(false);
+                  setResting(false);
                 }}
                 disabled={busy}
               >
@@ -384,6 +387,7 @@ export function Play({
                   setHurting(false);
                   setFighting(false);
                   setCasting(false);
+                  setResting(false);
                 }}
                 disabled={busy}
               >
@@ -397,6 +401,7 @@ export function Play({
                 aria-pressed={casting}
                 onClick={() => {
                   setCasting(!casting);
+                  setResting(false);
                   setChecking(false);
                   setAttacking(false);
                   setHurting(false);
@@ -418,6 +423,7 @@ export function Play({
                   setAttacking(false);
                   setFighting(false);
                   setCasting(false);
+                  setResting(false);
                 }}
                 disabled={busy}
               >
@@ -435,10 +441,29 @@ export function Play({
                   setAttacking(false);
                   setHurting(false);
                   setCasting(false);
+                  setResting(false);
                 }}
                 disabled={busy}
               >
                 Fight
+              </Button>
+            )}
+            {book?.standing && (
+              <Button
+                look="quiet"
+                small
+                aria-pressed={resting}
+                onClick={() => {
+                  setResting(!resting);
+                  setChecking(false);
+                  setAttacking(false);
+                  setHurting(false);
+                  setFighting(false);
+                  setCasting(false);
+                }}
+                disabled={busy}
+              >
+                Rest
               </Button>
             )}
           </Composer>
@@ -450,6 +475,16 @@ export function Play({
               onDo={(input) => {
                 stick.current = true;
                 return act(() => api.bookFight(worldId, storyId, input));
+              }}
+            />
+          )}
+          {book?.standing && resting && !busy && (
+            <RestForm
+              book={book}
+              onClose={() => setResting(false)}
+              onRest={(input) => {
+                stick.current = true;
+                return act(() => api.bookRest(worldId, storyId, input));
               }}
             />
           )}

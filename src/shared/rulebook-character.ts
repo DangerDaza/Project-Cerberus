@@ -365,6 +365,8 @@ export function sheetFromClass(
     immune: [],
     vulnerable: [],
     deathSaves: true,
+    // rules-glossary/rules-definitions/hit-point-dice: one Hit Point Die for each level.
+    hitDice: { count: lvl, die },
   };
   left.push(
     `Hit Points are ${sheet.vitals.hpMax}: a d${die} Hit Point Die at each level, counted the fixed way, with Constitution ${scores.con}. If Constitution is raised, they rise by ${lvl} for each step its modifier gains.`,

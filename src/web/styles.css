@@ -3119,6 +3119,30 @@ select.tension-mark-fixed {
   min-width: 0;
 }
 
+/* Resting: who rests, and the Hit Point Dice each may spend. */
+.rest-form .check-plan .fine {
+  display: block;
+}
+.rest-people {
+  display: grid;
+  gap: 6px;
+}
+.rest-person {
+  display: grid;
+  grid-template-columns: minmax(9em, auto) 1fr auto;
+  align-items: baseline;
+  gap: 4px 16px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--hair);
+}
+.rest-person .fine {
+  min-width: 0;
+}
+.rest-dice {
+  width: 4em;
+  text-align: center;
+}
+
 /* A fight: who is in it before it begins, then the order with whose turn it is. */
 .fight-now {
   margin: 6px 0 0;

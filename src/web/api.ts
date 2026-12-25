@@ -61,6 +61,7 @@ import type { RuleEntry, RuleEntryView, RuleHit, RuleKind, RuleSectionView, Rule
 import type { CheckInput, RulebookSetting, RulebookWorldView, Sheet } from "../shared/rulebook-play.ts";
 import type { AttackRequest } from "../shared/rulebook-attack.ts";
 import type { FightRequest } from "../shared/rulebook-fight.ts";
+import type { RestRequest } from "../shared/rulebook-rest.ts";
 import type { CastRequest } from "../shared/rulebook-spells.ts";
 import type { HpRequest } from "../shared/rulebook-full.ts";
 
@@ -319,6 +320,8 @@ export const api = {
   bookAttack: (worldId: string, storyId: number, input: AttackRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/attack`, input),
   /** A spell is cast from someone's sheet, rolled again, or let go. */
   bookCast: (worldId: string, storyId: number, input: CastRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/cast`, input),
+  /** A Short Rest or a Long Rest is taken by some of the people in the scene. */
+  bookRest: (worldId: string, storyId: number, input: RestRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/rest`, input),
   /** One thing in a fight: it begins, the turn passes, the app plays a turn, someone joins or leaves, it ends. */
   bookFight: (worldId: string, storyId: number, input: FightRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/fight`, input),
 

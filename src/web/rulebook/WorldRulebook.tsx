@@ -26,6 +26,8 @@ import {
   AC_HIGH,
   AC_LOW,
   DAMAGE_TYPES,
+  HIT_DICE_MOST,
+  HIT_DIE_SIZES,
   HP_HIGH,
   HP_LOW,
   INITIATIVE_HIGH,
@@ -471,6 +473,9 @@ function SheetForm({
   const [immune, setImmune] = useState<DamageType[]>(startVitals.immune);
   const [vulnerable, setVulnerable] = useState<DamageType[]>(startVitals.vulnerable);
   const [deathSaves, setDeathSaves] = useState(startVitals.deathSaves);
+  // Hit Point Dice, spent in a Short Rest: how many, and of what size. None is 0.
+  const [hitDice, setHitDice] = useState(String(startVitals.hitDice?.count ?? 0));
+  const [hitDie, setHitDie] = useState(startVitals.hitDice?.die ?? 8);
   // What they attack with. Like the rest of what a fight needs, Light neither shows nor changes it.
   const [attacks, setAttacks] = useState<Attack[]>(start.attacks ?? []);
   // Their spellcasting, the same way: kept as it is in a world played Light.
@@ -493,6 +498,8 @@ function SheetForm({
     setImmune(v.immune);
     setVulnerable(v.vulnerable);
     setDeathSaves(v.deathSaves);
+    setHitDice(String(v.hitDice?.count ?? 0));
+    setHitDie(v.hitDice?.die ?? 8);
     // A stat block brings its attacks. A class brings none, and leaves the ones already here.
     if (sheet.attacks) setAttacks(sheet.attacks);
     // A stat block or a spellcasting class brings its spellcasting; the spells already chosen stay when a class brings none.
@@ -536,6 +543,7 @@ function SheetForm({
     };
     if (full) {
       sheet.vitals = { hpMax: numberOf(hpMax), ac: numberOf(ac), speed: numberOf(speed), initiative: signedOf(initiative), resist, immune, vulnerable, deathSaves };
+      if (numberOf(hitDice) > 0) sheet.vitals.hitDice = { count: numberOf(hitDice), die: hitDie };
     } else if (kept) {
       sheet.vitals = kept;
     }
@@ -727,6 +735,20 @@ function SheetForm({
               </Field>
               <Field label="Initiative bonus">
                 <input type="number" value={initiative} onChange={(e) => setInitiative(e.target.value)} min={INITIATIVE_LOW} max={INITIATIVE_HIGH} step={1} required />
+              </Field>
+            </div>
+            <div className="sheet-scores sheet-hit-dice" data-sheet-hit-dice>
+              <Field label="Hit Point Dice" hint="Spent in a Short Rest to regain Hit Points. A character has one for each level; 0 is none.">
+                <input type="number" value={hitDice} onChange={(e) => setHitDice(e.target.value)} min={0} max={HIT_DICE_MOST} step={1} />
+              </Field>
+              <Field label="Size of the die">
+                <select value={hitDie} onChange={(e) => setHitDie(Number(e.target.value))}>
+                  {HIT_DIE_SIZES.map((size) => (
+                    <option key={size} value={size}>
+                      d{size}
+                    </option>
+                  ))}
+                </select>
               </Field>
             </div>
             <FromArmor dexterity={numberOf(scores.dex)} onUse={(n) => setAc(String(n))} />

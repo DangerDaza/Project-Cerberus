@@ -45,6 +45,8 @@ export function bookEvents(world: WorldDb, storyId: number): BookEvent[] {
     if (d?.book) events.push(d.book);
     // A spell does its work on each of its targets inside the one line that cast it.
     for (const r of d?.cast?.results ?? []) if (r.book) events.push(r.book);
+    // A rest mends each of the people who took it inside its one line.
+    for (const r of d?.rest?.results ?? []) if (r.book) events.push(r.book);
   }
   return events;
 }
