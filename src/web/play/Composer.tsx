@@ -20,6 +20,7 @@ export function Composer({
   onSend,
   onStop,
   onRoll,
+  onIdeas,
   playerName,
   children,
 }: {
@@ -31,6 +32,8 @@ export function Composer({
   onSend: () => void;
   onStop: () => void;
   onRoll: (label: string, sides: number, bonus: number) => Promise<boolean>;
+  /** Asks for ideas of what to do next. Left out when ideas are switched off. */
+  onIdeas?: () => Promise<string[]>;
   playerName: string;
   /** What can be done to the story as it stands (another version, undo), as words for the row. */
   children?: ReactNode;
@@ -40,6 +43,24 @@ export function Composer({
   const [noteOpened, setNoteOpened] = useState(false);
   const noteOpen = noteOpened || draft.note !== "";
   const [diceOpen, setDiceOpen] = useState(false);
+  // Ideas for what to do next: asked for, then shown under the line until one is picked or the story moves on.
+  const [ideas, setIdeas] = useState<{ list: string[] } | { error: string } | "asking" | null>(null);
+  useEffect(() => {
+    if (busy) setIdeas(null);
+  }, [busy]);
+  async function askIdeas(): Promise<void> {
+    if (!onIdeas) return;
+    if (ideas !== null && ideas !== "asking") {
+      setIdeas(null);
+      return;
+    }
+    setIdeas("asking");
+    try {
+      setIdeas({ list: await onIdeas() });
+    } catch (err) {
+      setIdeas({ error: err instanceof Error ? err.message : "The ideas could not be written." });
+    }
+  }
   const box = useRef<HTMLTextAreaElement | null>(null);
   const noteBox = useRef<HTMLInputElement>(null);
 
@@ -97,6 +118,11 @@ export function Composer({
         <Button look="quiet" small aria-pressed={diceOpen} onClick={() => setDiceOpen(!diceOpen)} disabled={busy}>
           Dice
         </Button>
+        {onIdeas && (
+          <Button look="quiet" small aria-pressed={ideas !== null} onClick={() => void askIdeas()} disabled={busy || ideas === "asking"}>
+            {ideas === "asking" ? "Thinking of ideas…" : "Ideas"}
+          </Button>
+        )}
       </div>
 
       <div className="line">
@@ -140,6 +166,34 @@ export function Composer({
           >
             Remove
           </Button>
+        </div>
+      )}
+
+      {ideas !== null && ideas !== "asking" && (
+        <div className="ideas" role="group" aria-label="Ideas for what to do next">
+          {"error" in ideas ? (
+            <p className="ideas-none" role="alert">
+              {ideas.error}
+            </p>
+          ) : (
+            <>
+              <p className="ideas-head">Press one to put it on your line. Nothing is sent until you send it.</p>
+              {ideas.list.map((idea) => (
+                <button
+                  key={idea}
+                  type="button"
+                  className="idea"
+                  onClick={() => {
+                    onDraft({ ...draft, text: idea });
+                    setIdeas(null);
+                    requestAnimationFrame(() => box.current?.focus());
+                  }}
+                >
+                  {idea}
+                </button>
+              ))}
+            </>
+          )}
         </div>
       )}
 

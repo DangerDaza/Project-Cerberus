@@ -10,6 +10,7 @@ import type { PromptEdit } from "../shared/types.ts";
 import { ACCOUNT_RULES, NOTE_RULES } from "./memory/notetaker.ts";
 import { NARRATOR_RULES } from "./narrator/rules.ts";
 import { PRETEND_RULES } from "./pretend.ts";
+import { SUGGEST_RULES } from "./suggest.ts";
 import { CHAOS_RULES, EVIL_RULES } from "./rules/heads.ts";
 import { KEEPER_RULES } from "./rules/keeper.ts";
 import { HAND_RULES } from "./rules/knife.ts";
@@ -98,6 +99,13 @@ export const PROMPT_LIST: readonly Listed[] = [
     leansOn:
       "The answer is sent to that story's narrator as the player's message.",
     theDefault: PRETEND_RULES,
+  },
+  {
+    id: "suggest",
+    name: "The rules for ideas of what to do next",
+    about: "How the app writes three things your character could do, when you ask for ideas. Off until switched on in Settings.",
+    leansOn: "The answer must be one JSON object with a list called moves. Anything else is read as no ideas.",
+    theDefault: SUGGEST_RULES,
   },
 ];
 

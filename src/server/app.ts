@@ -58,6 +58,7 @@ import { listCovers, toCover } from "./rules/covers.ts";
 import { listRumours, toRumour } from "./rules/rumours.ts";
 import type { DoorInfo, DoorKind, LoginResult } from "../shared/remote.ts";
 import { PICTURE_MAX_BYTES, pictureKind } from "./picture.ts";
+import { getSuggest, setSuggest, suggestMoves } from "./suggesting.ts";
 import { LONGEST_MS, type Remote } from "./remote/remote.ts";
 import { WINDOW_DEFAULTS, type ServicesView, type ShellKind, type WindowChoices } from "../shared/services.ts";
 import type { Services } from "./services.ts";
@@ -404,6 +405,7 @@ export function createApp(deps: AppDeps): Hono {
     chaos: appDb.getHead("chaos"),
     pretend: appDb.getPretend(),
     pretendIsNarrator: play.second.sameAsNarrator(),
+    ideas: getSuggest(appDb),
     heads: appDb.getTuning(),
     lastPlayed: appDb.getSetting<AppState["lastPlayed"]>("lastPlayed", null),
     totalCostUsd: appDb.getSetting<number>("cost.total", 0),
@@ -843,6 +845,13 @@ export function createApp(deps: AppDeps): Hono {
       throw new UserError("That connection doesn't exist.", 404);
     }
     appDb.setHead(head, { enabled: b.enabled !== false, connectionId, model: str(b, "model", 200).trim(), effort: oneOf(b, "effort", EFFORTS, "medium") });
+    return c.json(state());
+  });
+
+  /** Whether the play screen offers ideas for what to do next. Off until switched on. */
+  hono.put("/api/ideas", async (c) => {
+    const b = await body(c);
+    setSuggest(appDb, b.on === true);
     return c.json(state());
   });
 
@@ -1518,6 +1527,12 @@ export function createApp(deps: AppDeps): Hono {
     const w = world(c);
     play.retryNotes(w, id(c, "story"));
     return c.json(play.getState(w, id(c, "story")));
+  });
+
+  /** Three ideas for what the player's character could do now. Nothing is sent or saved: the screen puts one on the line if the player picks it. */
+  hono.post(`${base}/ideas`, async (c) => {
+    const ideas = await suggestMoves(appDb, play, world(c), id(c, "story"), c.req.raw.signal);
+    return c.json({ ideas });
   });
 
   hono.post(`${base}/dice`, async (c) => {
