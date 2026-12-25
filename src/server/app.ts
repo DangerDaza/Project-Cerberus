@@ -6,6 +6,7 @@ import { join, relative } from "node:path";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono, type Context, type Handler, type MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { compress } from "hono/compress";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { streamSSE } from "hono/streaming";
 import type {
@@ -39,7 +40,7 @@ import { useAiOptions } from "./ai/inforce.ts";
 import { AI_JOBS, AI_OPTION_LIMITS, claudeTakes, cleanAiOptions, hasAiOptions, isAiJob, openAiTakes, readExtra, standInTakes, type AiJobId } from "../shared/aioptions.ts";
 import { markOf, PROMPT_LIST, PROMPT_MAX, promptEdits } from "./promptlist.ts";
 import { makeConnector, resolveModel } from "./ai/connect.ts";
-import { failures } from "./ai/failures.ts";
+import { failures, failuresForOtherDevice } from "./ai/failures.ts";
 import { AiError } from "./ai/types.ts";
 import { toConnectionInfo, type AppDb, type ConnectionRow } from "./db/appdb.ts";
 import { STARTER_WORLD } from "./db/starter.ts";
@@ -334,11 +335,35 @@ export function createApp(deps: AppDeps): Hono {
       await next();
     });
   } else if (remote) {
+    // What goes out by this door crosses the internet, on this PC's own upload,
+    // and a story is fetched whole several times for every reply. Words pack
+    // down to a fraction of their size, so they are packed for any browser that
+    // says it can unpack them. The stream of a reply being written is left as
+    // it is (packing would hold its words back), and so are pictures, sound and
+    // a world's backup, which are packed already or are not text.
+    hono.use("*", compress());
+
     // Nobody outside gets to fill this PC's memory with one enormous request.
     const tooBig = (c: Context): Response => c.json({ error: "That is more than Cerberus takes in one go." }, 413);
     hono.use("/api/login", bodyLimit({ maxSize: LOGIN_MAX_BYTES, onError: tooBig }));
     hono.use("/api/logout", bodyLimit({ maxSize: LOGIN_MAX_BYTES, onError: tooBig }));
     hono.use("/api/*", bodyLimit({ maxSize: OUTSIDE_MAX_BYTES, onError: tooBig }));
+
+    // Where a connection points stays with the PC (C86), and a reply that
+    // failed can name it: "Nothing answered at ...", and the technical words
+    // under it. Whatever shape an answer has, a failure in it goes out by
+    // this door without either. Only an answer that holds one is opened up.
+    hono.use("/api/*", async (c, next) => {
+      await next();
+      if (!(c.res.headers.get("content-type") ?? "").startsWith("application/json")) return;
+      const text = await c.res.clone().text();
+      if (!text.includes('"tryThis"')) return;
+      const { status } = c.res;
+      const headers = new Headers(c.res.headers);
+      headers.delete("content-length");
+      c.res = undefined;
+      c.res = new Response(JSON.stringify(failuresForOtherDevice(JSON.parse(text) as unknown)), { status, headers });
+    });
 
     hono.use("*", async (c, next) => {
       const path = c.req.path;
@@ -428,6 +453,15 @@ export function createApp(deps: AppDeps): Hono {
   };
   hono.use("/api/worlds/:world/stories/:story", unsealed);
   hono.use("/api/worlds/:world/stories/:story/*", unsealed);
+  /**
+   * A story that is named in what was sent, not in the address. The same rule
+   * holds: a sealed one is no story at all, so nothing is filed in it and
+   * nothing of it, not even its clock, comes back.
+   */
+  const namedStory = (w: WorldDb, storyId: number | null | undefined) => {
+    const story = storyId == null ? undefined : w.getStory(storyId);
+    return story && story.sealed !== 1 ? story : undefined;
+  };
 
   const state = (): AppState => ({
     version: deps.version,
@@ -1175,7 +1209,7 @@ export function createApp(deps: AppDeps): Hono {
   hono.post("/api/worlds/:world/memory", async (c) => {
     const w = world(c);
     const input = factInput(await body(c));
-    const story = input.storyId ? w.getStory(input.storyId) : undefined;
+    const story = namedStory(w, input.storyId);
     const scene = story ? w.currentScene(story.id) : undefined;
     w.memory.addFact({
       storyId: story?.id ?? null,
@@ -1295,8 +1329,10 @@ export function createApp(deps: AppDeps): Hono {
   };
 
   /** The story clock right now, if a story is being played. */
-  const clockOf = (w: WorldDb, storyId: number | null | undefined): string =>
-    storyId != null && w.getStory(storyId) ? (w.currentScene(storyId)?.storyTime ?? "") : "";
+  const clockOf = (w: WorldDb, storyId: number | null | undefined): string => {
+    const story = namedStory(w, storyId);
+    return story ? (w.currentScene(story.id)?.storyTime ?? "") : "";
+  };
 
   hono.get("/api/worlds/:world/conditions", (c) => {
     const w = world(c);
@@ -1305,7 +1341,9 @@ export function createApp(deps: AppDeps): Hono {
 
   hono.post("/api/worlds/:world/people/:id/conditions", async (c) => {
     const w = world(c);
-    const input = conditionInput(await body(c));
+    const sent = conditionInput(await body(c));
+    // Given in a story the screen may see, or in none.
+    const input = { ...sent, storyId: namedStory(w, sent.storyId)?.id ?? null };
     giveCondition(w, input, { personId: id(c, "id"), origin: "player", since: clockOf(w, input.storyId) });
     return c.json({ conditions: listConditions(w.rules.open) });
   });

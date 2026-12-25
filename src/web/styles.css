@@ -1527,6 +1527,12 @@ details[open] > summary {
   opacity: 1;
 }
 
+/* While the narrator writes, or a line is being changed, no other line can be changed. */
+.transcript-inner[data-held] .msg-edit,
+.transcript-inner[data-held] .msg-player .msg-tools {
+  display: none;
+}
+
 .edit-box {
   display: flex;
   flex-direction: column;

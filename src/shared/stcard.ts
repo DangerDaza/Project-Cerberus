@@ -15,6 +15,7 @@
 //
 // It runs in a browser as well as on the server, and never throws.
 
+import { withoutNotes } from "./stnotes.ts";
 import type { PersonInput } from "./types.ts";
 
 export const CARD_LIMITS = { fileBytes: 12_000_000, name: 80, summary: 300, notes: 16000, lines: 6000, own: 20000 } as const;
@@ -80,10 +81,13 @@ export function cardInPng(bytes: Uint8Array): string | null {
 
 /** The marks a card uses for its own character and for whoever talks to them, put into plain words. */
 export function plainCardText(text: string, name: string): string {
-  return text
-    .replace(/\{\{\s*char\s*\}\}|<BOT>/gi, name)
-    .replace(/\{\{\s*user\s*\}\}|<USER>/gi, "the player's character")
-    .replace(/\{\{\/\/[^}]*\}\}/g, "")
+  const named = text
+    // The name is put in as it is written. Handed over as plain text, a name
+    // such as "$'" would be read as an order to copy the rest of the text in,
+    // and a card full of marks could then grow until the page stopped.
+    .replace(/\{\{\s*char\s*\}\}|<BOT>/gi, () => name)
+    .replace(/\{\{\s*user\s*\}\}|<USER>/gi, "the player's character");
+  return withoutNotes(named)
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
