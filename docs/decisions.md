@@ -2536,11 +2536,24 @@ they are right now". With the tracker on, "Who is here" shows the three lines
 in its place; switched off, the typed line is back and the scene moves only
 by hand, exactly as before.
 
-**T14. What has and has not been checked.** 2026-12-25. 55 unit tests and 6
+**T14. What has and has not been checked.** 2026-12-25. 62 unit tests and 6
 browser tests, all with the scripted stand-in, whose reader only understands
 plain sentences ("An hour passes."). Whether a real model reports what
 changed, invents nothing, and keeps the time, the place and the people right
 over a long story is not shown by any of them.
+
+**T15. A voice is not a person in the room.** 2026-12-25. My choice. The app
+takes anyone who speaks in a reply to be in the scene, which is right nearly
+always and wrong for a voice on the telephone, a shout through a wall, or a
+letter read aloud. The tracker's reader is now told who the reply itself
+brought in by speaking, apart from who was there before it, and may say of
+any of them that they are only heard, with the words that show it. That is
+believed only of someone the reply brought in: someone who was already in the
+room is not taken out of it this way. Someone only heard is left as they were
+before the reply (off the scene's list, or away), is not sent to the narrator
+as present, and is not counted as seen at that place. If a later reply shows
+them walking in, they are in. Nothing is taken out of the record: the entry
+sits beside the reply, so Undo and "Another version" take it along.
 
 ## Assumed, not yet confirmed by the owner
 
