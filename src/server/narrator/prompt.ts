@@ -84,6 +84,8 @@ export interface PromptInput {
   lore?: { world: string; reply: string; last: string };
   /** What the tracker holds about the people here: what each is doing and how they look. Nothing sealed. */
   standing?: string;
+  /** Each person's own way of showing a moment, dealt for this reply. Empty or left out when fresh material is off, which then adds nothing. */
+  fresh?: string;
   /** How a world played by the rule book has its rolls made. Empty or left out in every other world, which then adds nothing. */
   rulebook?: string;
 }
@@ -127,6 +129,7 @@ export const FOR_THIS_REPLY = [
   "Insight",
   "Conditions",
   "How they stand",
+  "Fresh material",
   "The fight",
   "Lore to keep in mind",
   "What happens",
@@ -440,6 +443,7 @@ export function buildPrompt(input: PromptInput): Prompt {
     push("user", part);
   }
   if (input.hurt?.trim()) push("user", { label: "How they stand", text: input.hurt.trim() });
+  if (input.fresh?.trim()) push("user", { label: "Fresh material", text: input.fresh.trim() });
   if (input.fight?.trim()) push("user", { label: "The fight", text: input.fight.trim() });
   if (input.lore?.last.trim()) push("user", { label: "Lore to keep in mind", text: input.lore.last.trim() });
   // Last before the director, so it is the freshest thing the narrator has read.

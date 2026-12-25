@@ -7,6 +7,7 @@
 // missed, even if the connection drops and comes back half way through.
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { keepSame } from "../../shared/keep.ts";
 import type { LiveInfo, PlayState, StreamEvent } from "../../shared/types.ts";
 import type { AskedReply } from "../../shared/voice.ts";
 import { api, ApiError, messageOf } from "../api.ts";
@@ -68,8 +69,11 @@ export function usePlay(worldId: string, storyId: number): PlayHandle {
   const use = useCallback((n: number, next: PlayState): void => {
     if (n <= used.current) return;
     used.current = n;
-    stateRef.current = next;
-    setState(next);
+    // A story comes whole every time. Whatever in it says what it said before is kept
+    // as the very thing held before, so that only what changed is drawn again.
+    const kept = keepSame(stateRef.current, next);
+    stateRef.current = kept;
+    setState(kept);
     if (!next.live) setLive(null);
   }, []);
 

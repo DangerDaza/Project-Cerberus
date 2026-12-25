@@ -14,6 +14,7 @@ import { PRETEND_RULES } from "./pretend.ts";
 import { SUGGEST_RULES } from "./suggest.ts";
 import { CHAOS_RULES, EVIL_RULES } from "./rules/heads.ts";
 import { KEEPER_RULES } from "./rules/keeper.ts";
+import { STOCK_RULES } from "./fresh/stock.ts";
 import { TRACKER_RULES } from "./rules/tracker-reader.ts";
 import { HAND_RULES } from "./rules/knife.ts";
 import { GRAPEVINE_RULES } from "./rules/rumours.ts";
@@ -72,6 +73,13 @@ export const PROMPT_LIST: readonly Listed[] = [
       "How a reply is read for what it changed in the scene: the time, the place, the weather, who came and went, and what can be seen of each person.",
     leansOn: `${JSON_SHAPE} Every change has to quote the story, and the quotes are checked word for word. Time is asked for as minutes gone by or a jump of days to a time of day, never as a date: the app does the sums, and it never turns the clock back.`,
     theDefault: TRACKER_RULES,
+  },
+  {
+    id: "stock",
+    name: "The rules for a person's own ways",
+    about: "How each person's own ways of showing a moment are written, once, from their card. Only used when fresh material is switched on in Settings.",
+    leansOn: `${JSON_SHAPE} The six kinds of moment are fixed names in the answer; a kind that is left out simply has nothing to deal.`,
+    theDefault: STOCK_RULES,
   },
   {
     id: "keeper",
