@@ -157,6 +157,29 @@ export function Settings() {
           <PretendJobForm key={`pretend:${app.pretend.connectionId}:${app.connections.length}`} />
         </section>
 
+        <section className="section" data-newcomers>
+          <h3>People the narrator makes up</h3>
+          <p className="muted">
+            A narrator brings in a ferryman or a neighbour, and by the next scene the world has forgotten them. With this on, someone who is not on a world's list of people and has spoken in
+            two replies of a story is kept: they get a page of their own and are a person of that world from then on, in this story and any other. Who they are, how they look and how they
+            talk are written from what the story showed. What they want is dealt by the app, and always hangs on someone already in the world, so a newcomer is tied in from the start. You
+            can change or delete them like anyone else. One request to the note-taker's AI for each person kept.
+          </p>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={app.newcomers}
+              onChange={(e) => {
+                api
+                  .setNewcomers(e.target.checked)
+                  .then(() => refreshApp())
+                  .catch((err: unknown) => setError(messageOf(err)));
+              }}
+            />
+            <span>Keep the people the narrator makes up</span>
+          </label>
+        </section>
+
         <section className="section" data-ideas>
           <h3>Ideas for what to do next</h3>
           <p className="muted">

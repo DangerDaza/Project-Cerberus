@@ -11,6 +11,7 @@
 
 import type { Ability, CreatureEntry, RuleStatBlock } from "./rulebook.ts";
 import { attacksFromStatBlock } from "./rulebook-attack.ts";
+import { castingFromStatBlock } from "./rulebook-spells.ts";
 import { vitalsFromStatBlock } from "./rulebook-full.ts";
 import {
   ABILITIES,
@@ -137,6 +138,8 @@ export function sheetFromStatBlock(block: StatBlockNumbers, asPrinted?: Pick<Rul
   const fight = vitalsFromStatBlock(block);
   // Its attacks are in the stat block as printed, under Actions, when that was handed over too.
   const struck = asPrinted ? attacksFromStatBlock(asPrinted) : { attacks: [], notes: [] };
+  // So is its Spellcasting: the ability, the numbers it states and its spells by how often each is cast.
+  const cast = asPrinted ? castingFromStatBlock(asPrinted) : { notes: [] };
   return {
     sheet: {
       scores,
@@ -147,8 +150,9 @@ export function sheetFromStatBlock(block: StatBlockNumbers, asPrinted?: Pick<Rul
       tools: readGearLine(block.fields.Gear ?? ""),
       vitals: fight.vitals,
       ...(struck.attacks.length > 0 ? { attacks: struck.attacks } : {}),
+      ...(cast.casting ? { casting: cast.casting } : {}),
     },
     notes,
-    fightNotes: [...fight.notes, ...struck.notes],
+    fightNotes: [...fight.notes, ...struck.notes, ...cast.notes],
   };
 }

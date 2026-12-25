@@ -47,19 +47,22 @@ import { containsQuote } from "../shared/quote.ts";
 import type { HeadMark, HeadVerdict, MaterialView } from "../shared/rules.ts";
 import { addRumour, heardLines, listRumours, recordHeardOffers, removeRumour, unpass, updateRumour, type HeardOffer } from "./rules/rumours.ts";
 import { heardBy, insightLines, readPerson } from "./rules/insight.ts";
-import { addQuest, answerOffer, changeQuest, closeQuest, dropQuest, listQuests, questsNow, reopenQuest, waitingProof } from "./rules/quests.ts";
+import { addQuest, answerOffer, changeQuest, closeQuest, dropQuest, listQuests, questsNow, reopenQuest, ruledOpen, waitingProof } from "./rules/quests.ts";
 import type { CoverInput, HeardLine, InsightRead, PhaseCard, Quest, RumourInput } from "../shared/rules.ts";
 import type { ChangesView, WorldMoves } from "../shared/world.ts";
 import { addByHand, answerChange, changeByHand, changesView, factsReaching, heldBack, linked, listHappenings, newsFor, raiseAsks, recordNewsGiven, removeHappening, storyArea, waitingChanges } from "./rules/happenings.ts";
 import { addPlot, advancePlots, changePlot, listPlots, removePlot } from "./rules/plots.ts";
 import { Second } from "./second.ts";
+import { getNewcomers, keepNewcomers } from "./newcomers/keeping.ts";
 import { dealFor, fillStocks, getFresh, settle, trimmedHistory } from "./fresh/freshening.ts";
 import { carryOver, changeScene, ownFields, sceneNow, setLine, setLock, setOwnFields, standingLines, worldNow } from "./rules/tracker.ts";
 import type { LineInput, LockInput, OwnField, WorldNow } from "../shared/tracker.ts";
 import { aiOptions } from "./ai/inforce.ts";
 import { hurtLines } from "./rulebook/full.ts";
-import { bookPartFight, fightLines, playViewFight } from "./rulebook/fight.ts";
+import { bookPartSpells, playViewSpells, spellLines } from "./rulebook/cast.ts";
+import { fightLines } from "./rulebook/fight.ts";
 import { takeAsk } from "./rulebook/light.ts";
+import { canPutBack, keepStack, standing, undoneStack, type CastBefore, type Undone } from "./putback.ts";
 
 export { UserError };
 
@@ -128,6 +131,9 @@ export class Play {
   readonly meaning: Meaning;
   /** What the world's lorebooks say for a reply. */
   readonly lore: Lore;
+
+  /** Newcomers being kept in the background, so a test can wait for them. */
+  newcomerWork: Promise<unknown> = Promise.resolve();
 
   /** Fresh material that is being written in the background, so a test can wait for it. */
   freshWork: Promise<void> = Promise.resolve();
@@ -317,6 +323,7 @@ export class Play {
       messages,
       live: live ? { messageId: live.messageId, variantId: live.variantId, text: live.text } : null,
       canUndo: pending || (lastTurn !== undefined && lastTurn.kind !== "opening"),
+      canRedo: !live && canPutBack(world, storyId),
       lastNarratorId: lastNarrator?.id ?? null,
       canRewrite: lastNarrator !== undefined && lastNarrator.scene_id === scene.id,
       notes: this.notes.status(world, storyId, lastNarrator),
@@ -328,7 +335,7 @@ export class Play {
       heads: headsNow(world, storyId, this.app.getTuning(), { evil: this.app.getHead("evil").enabled, chaos: this.app.getHead("chaos").enabled }, this.notes.headThinking(world, storyId)),
       marks,
       now: this.notes.trackerOn() ? sceneNow(world, storyId) : null,
-      rulebook: playViewFight(world, storyId),
+      rulebook: playViewSpells(world, storyId),
     };
   }
 
@@ -465,6 +472,9 @@ export class Play {
     // A debt, a promise or a goal that the story has shown over, and that
     // nobody has ruled on yet, is handed over with the line that showed it.
     const maybeOver = waitingProof(world, storyId);
+    // One that was asked about and answered no still stands, though the line
+    // that raised the question is still in the story and reads as an ending.
+    const stillOpen = ruledOpen(world, storyId);
     // What another story showed reaches this one through someone who was
     // there, with two exceptions: a big change nobody has let through yet
     // stays out, and so does everything when the stories of this world have
@@ -498,6 +508,7 @@ export class Play {
       hidden: fact.source !== null && fact.source.storyId !== storyId && sealedStories.has(fact.source.storyId),
       saidBy: fact.saidById === null ? "" : (people.find((p) => p.id === fact.saidById)?.name ?? ""),
       shownSince: maybeOver.get(fact.id) ?? "",
+      ruledOpen: stillOpen.get(fact.id) ?? "",
     }));
 
     // What the people here must and cannot do for now. The app has already
@@ -569,6 +580,7 @@ export class Play {
             note: opts.note,
             kind: opts.again ? "again" : opts.action === "send" ? "send" : "continue",
             turnId: replyTurnId,
+            storyTime: scene.storyTime,
             world: world.getWorldInput(),
           },
           recentText,
@@ -608,10 +620,11 @@ export class Play {
       news,
       lore: lore?.prompt,
       standing: this.notes.trackerOn() ? standingLines(world, storyId) : "",
-      rulebook: bookPartFight(world),
+      rulebook: bookPartSpells(world),
       hurt: hurtLines(world, storyId),
       fight: fightLines(world, storyId),
       fresh: freshWays,
+      spells: spellLines(world, storyId),
     });
     const lastTurnParts = prompt.messages.at(-1)?.parts ?? [];
     const saved: SavedPrompt = {
@@ -724,6 +737,14 @@ export class Play {
       this.live.delete(key);
       // The reply is saved. Note-taking starts now and never holds the story up.
       if (world.getMessage(message.id)?.active_variant_id === variant.id) this.notes.afterReply(world, storyId, turn.id);
+      // Someone the narrator made up, who keeps turning up, is kept as a person. Only when switched on, and never in the reply's way.
+      if (f.status === "done" && getNewcomers(this.app)) {
+        this.newcomerWork = this.newcomerWork
+          .then(() => keepNewcomers(this.app, world, storyId))
+          .then((kept) => {
+            if (kept.length > 0) this.tell(world, storyId, { type: "notes" });
+          });
+      }
       if (f.status === "done") this.freshAfter(world, storyId, live.text);
       emit({ type: "end", ok: f.status === "done" });
     };
@@ -1003,28 +1024,95 @@ export class Play {
    * Take back the last thing that happened: events since the last reply if
    * there are any, otherwise the last exchange. Returns what the player had
    * written, so the screen can put it back in the box.
+   *
+   * What is taken off is remembered, so `redo` can put it back while nothing
+   * else has happened to the story.
    */
   undo(world: WorldDb, storyId: number): { text: string; note: string } {
     this.requireStory(world, storyId);
     this.requireIdle(world, storyId);
     return world.db.transaction(() => {
+      // Only Undos made one straight after another can be put back, newest first.
+      const earlier = undoneStack(world, storyId);
+      const stack = earlier.at(-1)?.mark === standing(world, storyId) ? earlier : [];
+      const remember = (kind: Undone["kind"], id: number, cast: CastBefore[] | null, line: { text: string; note: string }): void => {
+        keepStack(world, storyId, cast === null ? [] : [...stack, { kind, id, cast, line, mark: standing(world, storyId) }]);
+      };
       // Things done since the last reply (a roll, someone joining, a new scene) come
       // off one at a time, newest first.
       const latest = world.pendingEvents(storyId).at(-1);
       if (latest) {
+        const cast = this.castBefore(world, [latest]);
         this.revertEvent(world, latest);
         world.markMessageUndone(latest.id);
-        return { text: "", note: "" };
+        const line = { text: "", note: "" };
+        remember("event", latest.id, cast, line);
+        return line;
       }
       const turn = world.lastTurn(storyId);
       if (!turn || turn.kind === "opening") throw new UserError("There is nothing to undo. The opening of a story stays.");
       const messages = world.turnMessages(turn.id);
+      const cast = this.castBefore(world, messages);
       for (const m of [...messages].reverse()) {
         if (m.role === "event") this.revertEvent(world, m);
       }
       world.markTurnUndone(turn.id);
-      return { text: messages.find((m) => m.role === "player")?.text ?? "", note: turn.note };
+      const line = { text: messages.find((m) => m.role === "player")?.text ?? "", note: turn.note };
+      remember("turn", turn.id, cast, line);
+      return line;
     });
+  }
+
+  /**
+   * How everyone these events moved stands in their scene now, before Undo
+   * sets them back. Null when one of the events began a new scene: what Undo
+   * removes for that is kept nowhere, so it cannot be put back.
+   */
+  private castBefore(world: WorldDb, messages: MessageRow[]): CastBefore[] | null {
+    const out = new Map<string, CastBefore>();
+    for (const m of messages) {
+      if (m.role !== "event") continue;
+      if (m.kind === "scene") {
+        const data = parseJson<SceneEventData>(m.data);
+        if (!data || data.prevSceneId !== null) return null;
+      }
+      if (m.kind !== "cast") continue;
+      const data = parseJson<CastEventData>(m.data);
+      if (!data) continue;
+      const key = `${m.scene_id}:${data.personId}`;
+      if (out.has(key)) continue;
+      const now = world.rawCastMember(m.scene_id, data.personId);
+      out.set(key, { sceneId: m.scene_id, personId: data.personId, here: now ? { present: now.present, state: now.state } : null });
+    }
+    return [...out.values()];
+  }
+
+  /**
+   * Put back what Undo last took off. It is the exact opposite of that Undo,
+   * so it is only done while the story stands as that Undo left it. Returns
+   * what Undo had handed to the line, so the screen can take it off again.
+   */
+  redo(world: WorldDb, storyId: number): { text: string; note: string } {
+    this.requireStory(world, storyId);
+    this.requireIdle(world, storyId);
+    const top = world.db.transaction(() => {
+      const stack = undoneStack(world, storyId);
+      const top = stack.at(-1);
+      if (!top || top.mark !== standing(world, storyId)) {
+        throw new UserError("There is nothing to put back. Something else has happened in the story since Undo.", 409);
+      }
+      const back = top.kind === "turn" ? world.restoreTurn(top.id) : world.restoreMessage(top.id);
+      if (!back) throw new UserError("There is nothing to put back. What Undo took off is no longer there.", 409);
+      for (const c of top.cast) {
+        if (c.here) world.setCastMember(c.sceneId, c.personId, c.here.present, c.here.state);
+        else world.removeCastMember(c.sceneId, c.personId);
+      }
+      keepStack(world, storyId, stack.slice(0, -1));
+      return top;
+    });
+    // Notes that were still waiting when the reply was undone were dropped. They are taken now.
+    if (top.kind === "turn") this.notes.afterReply(world, storyId, top.id, { onlyIfMissing: true });
+    return top.line;
   }
 
   updateScene(world: WorldDb, storyId: number, input: SceneInput): void {

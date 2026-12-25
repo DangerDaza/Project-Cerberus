@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { MAX_RUMOURS, type BendKind, type Rumour, type RumourInput, type RumourVersion } from "../../shared/rules.ts";
 import type { WorldDetail } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
+import { KeptLine } from "../starters.tsx";
 import { Button, Field, Loading, Modal, Notice } from "../ui.tsx";
 
 const BEND_LABEL: Record<BendKind, string> = {
@@ -58,9 +59,10 @@ export function Rumours({ world }: { world: WorldDetail }) {
         You write what is said and what is really so. The app keeps track of who has heard it, in which form and from whom. It passes from one person to another each time a scene ends, and can
         change on the way. The narrator is told only what one person has heard, never whether it is so.
       </p>
+      <KeptLine kept={world.kept} only="talk" />
       {rumours.length === 0 ? (
         <div className="empty">
-          <p>Nothing is going round yet.</p>
+          <p>{world.kept?.talk ? "Nothing that this page can show is going round." : "Nothing is going round yet."}</p>
         </div>
       ) : (
         <ul className="memory-list">

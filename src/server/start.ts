@@ -15,8 +15,8 @@ import { serve } from "@hono/node-server";
 import type { ServiceState, ShellKind } from "../shared/services.ts";
 import { createApp } from "./app.ts";
 import { AppDb } from "./db/appdb.ts";
-import { STARTER_WORLD } from "./db/starter.ts";
 import { Worlds } from "./db/worlds.ts";
+import { Welcome } from "./welcome.ts";
 import { Play } from "./play.ts";
 import { OutsideDoor } from "./remote/door.ts";
 import { Remote } from "./remote/remote.ts";
@@ -45,6 +45,12 @@ export interface StartOptions {
    * giving up. For the app window, where nobody has to type the address.
    */
   anyPort?: boolean;
+  /**
+   * Whether a PC that has never had a world is met by the first launch.
+   * Left out: on, unless CERBERUS_WELCOME is "off", which makes a fresh copy
+   * start as it used to, with the small starter world already there.
+   */
+  welcome?: boolean;
 }
 
 /** Why Cerberus could not start. `message` is a sentence for the player. */
@@ -123,8 +129,10 @@ export async function startCerberus(options: StartOptions = {}): Promise<Running
   // Cerberus's own voice keeps its files beside the model for search by meaning. Nothing is fetched until someone asks.
   const builtinVoice = new BuiltinVoice({ modelsDir: join(dataDir, "models"), ...(await engineFrom(env.CERBERUS_VOICE_ENGINE)) });
 
-  // A fresh install gets the starter world, so there is something to play at once.
-  if (worlds.ids().length === 0) worlds.create(STARTER_WORLD, { starter: true });
+  // Someone new is met by the first launch, which makes their first world.
+  // Someone who already has worlds never sees it. See welcome.ts.
+  const welcome = new Welcome(app, worlds, options.welcome ?? env.CERBERUS_WELCOME !== "off");
+  welcome.atStart();
 
   const remote = new Remote(app);
   const services = new Services();
@@ -144,12 +152,13 @@ export async function startCerberus(options: StartOptions = {}): Promise<Running
     services,
     shell,
     instance,
+    welcome,
     builtinVoice,
   });
 
   // The same app again, as other devices get it: nothing without signing in,
   // and nothing that belongs to the PC alone.
-  const outside = createApp({ app, worlds, play, version: version(projectRoot), webDir, remote, door: "outside", builtinVoice });
+  const outside = createApp({ app, worlds, play, version: version(projectRoot), webDir, remote, door: "outside", welcome, builtinVoice });
   const tunnel = new Tunnel({
     port: outsidePort,
     // Where to look for Cloudflare's tunnel program: where it was said to be,

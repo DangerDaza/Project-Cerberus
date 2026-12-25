@@ -17,6 +17,7 @@ import { Rumours } from "./Rumours.tsx";
 import { WorldRulebook } from "../rulebook/WorldRulebook.tsx";
 import { ago, isPickerTime } from "../lib.ts";
 import { Button, Field, Loading, Modal, Notice } from "../ui.tsx";
+import { KeptLine } from "../starters.tsx";
 import { storyBegunHere } from "../voice/byItself.ts";
 
 const SECTION_WORDS: [WorldSection, string][] = [
@@ -32,6 +33,20 @@ const SECTION_WORDS: [WorldSection, string][] = [
   ["about", "About this world"],
   ["memory", "Memory"],
 ];
+
+/**
+ * Starts a download and leaves the page where it is. The server names the
+ * file. It is a button and not a link, so that a story's title leads to one
+ * place only: the story.
+ */
+function saveFile(url: string): void {
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "";
+  document.body.append(link);
+  link.click();
+  link.remove();
+}
 
 export function World({
   worldId,
@@ -72,6 +87,7 @@ export function World({
     [
       { to: api.backupUrl(worldId), word: "Save a backup", download: true, title: "Everything in this world as one file. AI keys are not in it." },
       { to: href.worlds(), word: "All worlds" },
+      { to: href.guide(), word: "Guide" },
       { to: href.settings(), word: "Settings" },
     ],
   ];
@@ -139,6 +155,8 @@ function Stories({ world, onChange }: { world: WorldDetail; onChange: (w: WorldD
         </Notice>
       )}
 
+      <KeptLine kept={world.kept} />
+
       {world.stories.length === 0 ? (
         <div className="empty">
           <p>No stories here yet.</p>
@@ -164,6 +182,14 @@ function Stories({ world, onChange }: { world: WorldDetail; onChange: (w: WorldD
                   </div>
                 </div>
               </a>
+              <Button
+                small
+                onClick={() => saveFile(api.storyFileUrl(world.id, s.id))}
+                aria-label={`Save ${s.title} as a file`}
+                title="The whole story as one file you can keep, read anywhere, or drop into a notes app. Only what you have been shown is in it."
+              >
+                Save as a file
+              </Button>
               <Button small onClick={() => setChanging(s)} aria-label={`Rename or delete ${s.title}`}>
                 Rename or delete
               </Button>

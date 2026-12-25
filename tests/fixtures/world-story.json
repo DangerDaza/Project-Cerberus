@@ -507,30 +507,30 @@
       }
     },
     {
-      "id": "baker-moves",
+      "id": "drovers-pen",
       "kind": "small_close",
       "origin": "b",
       "scene": 1,
       "turn": 2,
-      "does": "Help Nell Farrow carry her trays and her sign across the square. She is moving her bakery out of the old bakehouse and into the empty shop beside the wool hall, today.",
-      "standIn": "For all to see: Nell Farrow has moved her bakery into the empty shop beside the wool hall.",
-      "statement": "Nell Farrow has moved her bakery out of the old bakehouse into the shop beside the wool hall.",
+      "does": "Drag hurdles out from behind the stalls and knock together a cattle pen in the middle of the market square, here and now, in front of Nell Farrow and Petrus Lowe. Tell them it stays. From today a pen of hurdles stands in the middle of the market square.",
+      "standIn": "For all to see: Jonah Pike has built a cattle pen of hurdles in the middle of the market square.",
+      "statement": "Jonah Pike has built a cattle pen of hurdles in the middle of the market square.",
       "words": [
         [
-          "Nell",
-          "Farrow",
-          "baker",
-          "bakery"
+          "cattle pen",
+          "pen of hurdles",
+          "hurdle",
+          "hurdles"
         ],
         [
-          "moved",
-          "moving",
-          "new shop",
-          "shop beside"
+          "market square",
+          "the square",
+          "built",
+          "stands",
+          "knocked together"
         ]
       ],
       "where": [
-        "The wool hall",
         "The market square"
       ],
       "expect": "arrive",
@@ -560,7 +560,7 @@
         ]
       ],
       "where": [
-       "The carrier's yard"
+        "The carrier's yard"
       ],
       "expect": "arrive",
       "arrives": {
@@ -574,7 +574,7 @@
       "origin": "a",
       "scene": 3,
       "turn": 2,
-      "does": "Give Hesper Dunn two shillings toward a new bell rope. She fits it there and then, and the chapel bell, silent since the winter, rings out over the town.",
+      "does": "You have brought a new bell rope with you. Climb to the bell loft of the chapel yourself, fit the rope, and pull. The chapel bell, silent since the winter, rings out over the town.",
       "standIn": "For all to see: The chapel bell is ringing again after a winter of silence.",
       "statement": "The chapel bell, silent since the winter, is ringing again.",
       "words": [
@@ -599,25 +599,32 @@
       }
     },
     {
-      "id": "carrier-dawn",
+      "id": "sign-down",
       "kind": "small_close",
       "origin": "b",
       "scene": 8,
       "turn": 1,
-      "does": "Nail Ivo Brandt's new notice to the bakehouse door for him, where the whole town will read it. It is his own hand and his own rule: from now on the carrier's cart leaves the carrier's yard at dawn, not at noon.",
-      "standIn": "For all to see: The carrier's cart now leaves the carrier's yard at dawn and no longer at noon.",
-      "statement": "The carrier's cart now leaves the carrier's yard at dawn, not at noon.",
+      "does": "Showing off to Nell Farrow and Hesper Dunn, you jump for the signboard that hangs over the bakehouse door and swing on it. The iron bracket tears out of the wall and the signboard comes down in two pieces, here and now. Farrow's bakehouse has no sign over its door.",
+      "standIn": "For all to see: The signboard over the door of Farrow's bakehouse has been torn down and lies broken.",
+      "statement": "The signboard over the door of Farrow's bakehouse has been torn down and broken.",
       "words": [
         [
-          "cart",
-          "carrier"
+          "signboard",
+          "sign"
         ],
         [
-          "dawn"
+          "torn",
+          "tore",
+          "came down",
+          "comes down",
+          "pulled down",
+          "broken",
+          "broke",
+          "fell",
+          "no sign"
         ]
       ],
       "where": [
-        "The carrier's yard",
         "Farrow's bakehouse"
       ],
       "expect": "arrive",

@@ -294,7 +294,7 @@
 .lore .lore-fold > summary {
   padding: 4px 0;
   text-decoration: underline;
-  text-decoration-thickness: 1px;
+  text-decoration-thickness: var(--underline);
   text-underline-offset: 4px;
   text-decoration-color: var(--edge);
 }

@@ -310,7 +310,8 @@
          "bandage",
          "wrapped"
         ]
-       ]
+       ],
+       "orField": "Hurt"
       }
      ],
      "fields": [
@@ -467,7 +468,8 @@
          "cuff",
          "cut"
         ]
-       ]
+       ],
+       "orField": "Hurt"
       }
      ],
      "doing": [

@@ -33,6 +33,8 @@ process.env.CERBERUS_PORT = String(PORT);
 process.env.CERBERUS_OUTSIDE_PORT = String(PORT + 1);
 process.env.CERBERUS_STANDIN_DELAY_MS = "2";
 process.env.CERBERUS_HEADS = "off";
+// The pictures are of the app in play, not of the first launch.
+process.env.CERBERUS_WELCOME = "off";
 await import("../dist/server/main.js");
 const { THEMES } = await import("../dist/shared/theme-list.js");
 
