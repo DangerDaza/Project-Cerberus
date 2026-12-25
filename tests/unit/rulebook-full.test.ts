@@ -202,7 +202,7 @@ describe("what a fight needs, taken from a stat block", () => {
     const taken = sheetFromStatBlock(creature("Skeleton"));
     expect(taken.sheet.vitals).toEqual(vitalsFromStatBlock(creature("Skeleton")).vitals);
     expect(checkSheet(taken.sheet).vitals).toEqual(taken.sheet.vitals);
-    expect(vitalsWords(taken.sheet.vitals!)).toBe("Hit Points 13, Armor Class 14, speed 30 feet, Initiative +3. Immune to Poison. Vulnerable to Bludgeoning.");
+    expect(vitalsWords(taken.sheet.vitals!)).toBe("Hit Points 13, Armor Class 14, speed 30 feet, Initiative +3. Immune to Poison. Vulnerable to Bludgeoning. Hit Point Dice: 2d8.");
     for (const c of creatures) expect(() => checkSheet(sheetFromStatBlock(c).sheet), c.name).not.toThrow();
   });
 
