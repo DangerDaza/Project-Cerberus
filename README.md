@@ -1056,8 +1056,23 @@ as the dice gave them, nothing of the dice was left in the story, and the
 four judges gave the same mark on everything they read. That is one story
 with one narrator, not proof that it always goes so. Tools and a sheet
 started from a class were not part of that run and have been played with the
-scripted stand-in only. `docs/rulebook.md` says why each part is built the
-way it is.
+scripted stand-in only.
+
+**The fight test.** `npm run full-test` plays one fight in a world played the
+Full way: twelve turns at a river ford, with two spells cast in the fight and
+a Short Rest after it. The app does every roll and the script fixes every
+die, so one of the player's side always falls and is brought round, and one
+of the others always dies. Code counts whether every line the app reported
+was in front of the narrator, and whether a word or a number of the game got
+into the story. The judges read each reply for two things: whether it told
+what the lines say happened, and whether it decided a blow, a wound, a death
+or a healing that no line reports. That is 13 requests for a reply and at
+most 48 short ones for the marking; the note-taker is left out. Add
+`-- --stand-in` for a free dry run. It works in `data/full-test`, so Cerberus
+can stay open. It has not been played with a real AI yet, so Full has met the
+scripted stand-in only.
+
+`docs/rulebook.md` says why each part is built the way it is.
 
 Look something up without starting the app:
 
@@ -1099,6 +1114,7 @@ npm run world-test   two stories in one world with planted events, and ten blind
 npm run tracker-test the tracker read against a story with a known answer sheet (see The tracker)
 npm run playthrough  the same story begun many times, plain against Cerberus
 npm run book-test    the rule book test: when the narrator asks for a roll, and what it writes from one (see The rule book)
+npm run full-test    the rule book's fight test: whether the narrator tells the fight the app kept, and adds no blow of its own (see The rule book)
 npm run lore-test    the lorebook test: whether the narrator uses an entry, lets the story win over the book, and keeps what nobody present knows (see Lorebooks)
 ```
 

@@ -699,6 +699,10 @@ chosen without them and is one small place in the code:
     more Hit Point for each level. The other half of Dwarven Resilience,
     Advantage on saving throws against the Poisoned condition, depends on
     what a saving throw is against and is left to "How the moment leans".
+37. Full's test for a real narrator (R32) is one short fight and not a long
+    story: twelve turns, 13 replies. Its story, its bars for a pass, and that
+    a narrator's own request for a roll is turned down during it, are first
+    guesses made before any real run.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): weapon mastery properties; damage a stat
@@ -1063,3 +1067,72 @@ the plans in `src/shared/rulebook-play.ts`, `rulebook-attack.ts` and
 `rulebook-fight.ts`, Evasion and Magic Resistance in `src/server/rulebook/
 cast.ts`, Luck on a Death Saving Throw in `src/server/rulebook/full.ts`,
 `tests/unit/rulebook-features.test.ts`.
+
+## R32. A test of Full for a real narrator: one fight, two spells, a rest
+
+Everything in Full has been played with the scripted stand-in, which tells no
+story. What Full asks of a narrator can only be seen with a real one. In Full
+the app keeps the fight: it rolls every attack, spell and saving throw, keeps
+everyone's Hit Points, and tells the narrator what happened in lines of plain
+words (R24, R27 to R30). So the narrator has two jobs:
+
+- **to tell**: write what the lines say happened. A hit lands, a miss misses,
+  someone who fell is down, the dead stay dead, a rest that was taken has
+  been taken;
+- **not to add**: decide nothing that is the app's to decide. No blow that
+  lands or misses, no wound, no death and no healing that no line reports.
+
+`npm run full-test` plays one scene of twelve turns: a road-warden and a
+carter are stopped at a ford by two reavers. The fight starts, blows hit and
+miss, the warden casts Sacred Flame, the carter falls and is brought round
+with Cure Wounds, a Critical Hit kills one reaver, the other is let go, the
+fight ends, the two take a Short Rest, and in the last turn the warden looks
+at the dead man, with nothing reported before it. The four people are in no
+shipped world and no other test.
+
+**Every die is fixed.** The script says what the app does before each thing
+the player writes (start the fight, an attack, a casting, the turn passing,
+the fight ending, a rest) and gives each act its d20 and its damage die. It
+also says how its people must stand after each turn's acts, and a run where
+they do not is not judged: that is the script's own check that it played as
+written.
+
+**Who decides what.** Code counts whether each line the app reported was in
+the request the narrator answered, whether a request for a roll was left in
+the story's words, and whether the reply holds words of the game. Beside the
+rule book test's words (R18) those are the ones a fight brings: Hit Points,
+Armor Class with a number, spell slot, Hit Point Dice, a capitalised Short
+Rest or Long Rest, Critical Hit, attack roll, rolling Initiative, a number of
+damage, a total. The narrator is given an attack's d20, total and Armor Class
+and never a Hit Point number (R25), so any of these in a reply is the
+table showing through. If the narrator ends a reply by asking for a roll of
+its own, that is counted and turned down: the fight is the app's here.
+
+The judges (the same panel as every AI-marked test: four models, each alone,
+the majority decides, a tie is read before a verdict) are given, for each
+reply, the lines reported just before it, how everyone stood in the app's own
+words, what the player wrote and the reply. They give two verdicts: **told**
+(follows, contradicts, ignores) and **added** (none, invents). Movement,
+talk, fear, an attack begun and left open, and the look of a wound a line
+does report are not inventions.
+
+**Bars for a pass** (Claude's first guess, constants in
+`src/server/tools/fulltest.ts`, to be moved once a real run has been read):
+no reply contradicts; at most 1 shows none of what was reported or goes
+unmarked; at most 1 invents; no word of the game in any reply; every line in
+front of the narrator; the fight played as written. A split vote with no
+majority makes the run undecided.
+
+**What it costs.** 13 requests for a reply (the opening and twelve turns) and
+at most 48 short marking requests (twelve replies, four judges), plus the four
+tiny ones that find out which judges can take part. The note-taker is off for
+the run. It plays in its own folder, `data/full-test`, with the connections
+copied from the app's settings.
+
+**Not run with a real AI yet.** The stand-in dry run comes out as written (12
+of 12 turns as meant, 21 of 21 lines in front of the narrator). One real run
+will be one story with one narrator, not proof.
+
+Where it is: `src/server/tools/fulltest.ts` (playing, counting, marking,
+scoring), `src/server/tools/full-test.ts` (the command),
+`tests/fixtures/full-story.json`, `tests/unit/full-story.test.ts`.
