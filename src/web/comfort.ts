@@ -46,13 +46,16 @@ export function useComfort(): Comfort {
   return useSyncExternalStore(listen, comfortNow);
 }
 
-// Changed in another window of this device: this one follows.
-window.addEventListener("storage", (e) => {
-  if (e.key !== KEY) return;
-  now = load();
-  applyComfort();
-  for (const hear of hearers) hear();
-});
+// Changed in another window of this device: this one follows. (Asked first whether there is a
+// window at all: the unit tests read the screens' files where there is none.)
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (e) => {
+    if (e.key !== KEY) return;
+    now = load();
+    applyComfort();
+    for (const hear of hearers) hear();
+  });
+}
 
 const deviceAsksForLess = (): boolean => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 

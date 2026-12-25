@@ -407,6 +407,27 @@ export const GUIDE: GuideGroup[] = [
         ],
       },
       {
+        id: "comfort",
+        title: "Comfort",
+        line: "Bigger letters, more room, less motion, and help for a keyboard or a screen reader.",
+        body: [
+          { p: "Seven choices that make Cerberus easier to read and to use. Every one is off until you switch it on, and they work in every theme. They are kept on the device you set them on, because a phone and a PC want different things: nothing changes for anyone else who plays from the same PC." },
+          {
+            list: [
+              "*Size of the letters* makes every word bigger, up to twice the size. The column the story is read in grows a little with it.",
+              "*Room in the text* sets lines, letters, words and paragraphs further apart.",
+              "*Read everything in Atkinson Hyperlegible* swaps the theme's typeface for one drawn so that letters are hard to mistake for one another.",
+              "*Motion* decides whether the red wipe between pages, the blinking caret and words that glide are shown. To begin with Cerberus goes by what the device asks.",
+              "*A thick line round whatever the keyboard is on* makes it plain where you are when you press Tab.",
+              "*Find my way by keyboard or screen reader* adds a way past the list of pages, takes the keyboard to each new page's heading, names the window after the page, and leaves Tab alone on the story page.",
+              "*Say aloud, to a screen reader, as a reply is written* tells a screen reader that the narrator is writing and when the reply is finished, and can then read the finished reply out. A reply is never read word by word as it arrives.",
+            ],
+          },
+          { where: "*Settings*, under *Comfort*." },
+          { young: "None of this has been tried with a real screen reader yet." },
+        ],
+      },
+      {
         id: "voices",
         title: "Reading a story aloud",
         line: "Each person in their own voice, from any row of a reply.",
