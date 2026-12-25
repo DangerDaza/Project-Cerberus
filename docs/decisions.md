@@ -2822,7 +2822,10 @@ The marks for emphasis are taken off and nothing else is changed. A line
 with no word or number in it (a row of stars) is skipped. A paragraph longer
 than 1,800 letters is said in pieces that end where a sentence does whenever
 they can, so that no voice stops for breath mid-sentence and every service
-takes the length.
+takes the length. Something written inside the story (a message, a letter,
+a note, a sign) is said the way the screen shows it: the few words that say
+what it is ("Message from Hanne Lund"), then its own words, in the Narrator's
+voice, because nobody is speaking.
 
 **V11. Sound is kept in memory for a while, never on disk.** 2026-12-25.
 A line heard twice in the same voice is paid for once: up to 24 MB of sound
@@ -2849,7 +2852,7 @@ reading costs the same.
 
 **V14. What was tested, and what was not.** 2026-12-25.
 A stand-in on the same machine answers in each of the three formats and
-records what it was sent. 54 unit tests check, among others: nothing is sent
+records what it was sent. 56 unit tests check, among others: nothing is sent
 while off; exactly the reply's words are sent and in whose voice; a private
 note, what the player typed and a sealed story are never sent; extra words in
 a request are ignored; a key appears in no answer and in no sentence; another

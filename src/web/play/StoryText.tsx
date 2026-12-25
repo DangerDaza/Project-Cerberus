@@ -91,13 +91,13 @@ export const StoryText = memo(function StoryText({
           // Something written inside the story: its own words, line for line, under a few words that say what it is.
           const i = row.blocks[0]!;
           return (
-            <div key={key} className={cx("beat", "beat-drawn", `drawn-${first.kind}`)} data-drawn={first.kind}>
+            <Beat key={key} className={cx("beat", "beat-drawn", `drawn-${first.kind}`)} drawn={first.kind} listen={listen} all={blocks} blocks={row.blocks}>
               <div className="drawn-label">{drawnLabel(first)}</div>
               <p className="drawn-words">
                 {body(first.text, i)}
                 {i === blocks.length - 1 && caret}
               </p>
-            </div>
+            </Beat>
           );
         }
         if (row.speaker === null) {
