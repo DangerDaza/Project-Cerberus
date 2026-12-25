@@ -1,0 +1,168 @@
+[
+ {
+  "id": "feat:alert",
+  "kind": "feat",
+  "name": "Alert",
+  "section": "feats/feat-descriptions/origin-feats/alert",
+  "page": 87,
+  "category": "Origin",
+  "repeatable": false
+ },
+ {
+  "id": "feat:magic-initiate",
+  "kind": "feat",
+  "name": "Magic Initiate",
+  "section": "feats/feat-descriptions/origin-feats/magic-initiate",
+  "page": 87,
+  "category": "Origin",
+  "repeatable": true
+ },
+ {
+  "id": "feat:savage-attacker",
+  "kind": "feat",
+  "name": "Savage Attacker",
+  "section": "feats/feat-descriptions/origin-feats/savage-attacker",
+  "page": 87,
+  "category": "Origin",
+  "repeatable": false
+ },
+ {
+  "id": "feat:skilled",
+  "kind": "feat",
+  "name": "Skilled",
+  "section": "feats/feat-descriptions/origin-feats/skilled",
+  "page": 87,
+  "category": "Origin",
+  "repeatable": true
+ },
+ {
+  "id": "feat:ability-score-improvement",
+  "kind": "feat",
+  "name": "Ability Score Improvement",
+  "section": "feats/feat-descriptions/general-feats/ability-score-improvement",
+  "page": 87,
+  "category": "General",
+  "repeatable": true,
+  "prerequisite": "Level 4+"
+ },
+ {
+  "id": "feat:grappler",
+  "kind": "feat",
+  "name": "Grappler",
+  "section": "feats/feat-descriptions/general-feats/grappler",
+  "page": 87,
+  "category": "General",
+  "repeatable": false,
+  "prerequisite": "Level 4+, Strength or Dexterity 13+"
+ },
+ {
+  "id": "feat:archery",
+  "kind": "feat",
+  "name": "Archery",
+  "section": "feats/feat-descriptions/fighting-style-feats/archery",
+  "page": 87,
+  "category": "Fighting Style",
+  "repeatable": false,
+  "prerequisite": "Fighting Style Feature"
+ },
+ {
+  "id": "feat:defense",
+  "kind": "feat",
+  "name": "Defense",
+  "section": "feats/feat-descriptions/fighting-style-feats/defense",
+  "page": 88,
+  "category": "Fighting Style",
+  "repeatable": false,
+  "prerequisite": "Fighting Style Feature"
+ },
+ {
+  "id": "feat:great-weapon-fighting",
+  "kind": "feat",
+  "name": "Great Weapon Fighting",
+  "section": "feats/feat-descriptions/fighting-style-feats/great-weapon-fighting",
+  "page": 88,
+  "category": "Fighting Style",
+  "repeatable": false,
+  "prerequisite": "Fighting Style Feature"
+ },
+ {
+  "id": "feat:two-weapon-fighting",
+  "kind": "feat",
+  "name": "Two-Weapon Fighting",
+  "section": "feats/feat-descriptions/fighting-style-feats/two-weapon-fighting",
+  "page": 88,
+  "category": "Fighting Style",
+  "repeatable": false,
+  "prerequisite": "Fighting Style Feature"
+ },
+ {
+  "id": "feat:boon-of-combat-prowess",
+  "kind": "feat",
+  "name": "Boon of Combat Prowess",
+  "section": "feats/feat-descriptions/epic-boon-feats/boon-of-combat-prowess",
+  "page": 88,
+  "category": "Epic Boon",
+  "repeatable": false,
+  "prerequisite": "Level 19+"
+ },
+ {
+  "id": "feat:boon-of-dimensional-travel",
+  "kind": "feat",
+  "name": "Boon of Dimensional Travel",
+  "section": "feats/feat-descriptions/epic-boon-feats/boon-of-dimensional-travel",
+  "page": 88,
+  "category": "Epic Boon",
+  "repeatable": false,
+  "prerequisite": "Level 19+"
+ },
+ {
+  "id": "feat:boon-of-fate",
+  "kind": "feat",
+  "name": "Boon of Fate",
+  "section": "feats/feat-descriptions/epic-boon-feats/boon-of-fate",
+  "page": 88,
+  "category": "Epic Boon",
+  "repeatable": false,
+  "prerequisite": "Level 19+"
+ },
+ {
+  "id": "feat:boon-of-irresistible-offense",
+  "kind": "feat",
+  "name": "Boon of Irresistible Offense",
+  "section": "feats/feat-descriptions/epic-boon-feats/boon-of-irresistible-offense",
+  "page": 88,
+  "category": "Epic Boon",
+  "repeatable": false,
+  "prerequisite": "Level 19+"
+ },
+ {
+  "id": "feat:boon-of-spell-recall",
+  "kind": "feat",
+  "name": "Boon of Spell Recall",
+  "section": "feats/feat-descriptions/epic-boon-feats/boon-of-spell-recall",
+  "page": 88,
+  "category": "Epic Boon",
+  "repeatable": false,
+  "prerequisite": "Level 19+, Spellcasting Feature"
+ },
+ {
+  "id": "feat:boon-of-the-night-spirit",
+  "kind": "feat",
+  "name": "Boon of the Night Spirit",
+  "section": "feats/feat-descriptions/epic-boon-feats/boon-of-the-night-spirit",
+  "page": 88,
+  "category": "Epic Boon",
+  "repeatable": false,
+  "prerequisite": "Level 19+"
+ },
+ {
+  "id": "feat:boon-of-truesight",
+  "kind": "feat",
+  "name": "Boon of Truesight",
+  "section": "feats/feat-descriptions/epic-boon-feats/boon-of-truesight",
+  "page": 88,
+  "category": "Epic Boon",
+  "repeatable": false,
+  "prerequisite": "Level 19+"
+ }
+]

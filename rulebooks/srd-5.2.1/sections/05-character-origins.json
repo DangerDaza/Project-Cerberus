@@ -1,0 +1,1033 @@
+[
+ {
+  "id": "character-origins",
+  "title": "Character Origins",
+  "level": 1,
+  "page": 83,
+  "parent": null,
+  "chapter": "Character Origins",
+  "blocks": []
+ },
+ {
+  "id": "character-origins/character-backgrounds",
+  "title": "Character Backgrounds",
+  "level": 2,
+  "page": 83,
+  "parent": "character-origins",
+  "chapter": "Character Origins",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "Your character’s background is a collection of characteristics that represent the place and occupation that were most formative before your character embarked on a life of adventure.",
+    "page": 83
+   }
+  ]
+ },
+ {
+  "id": "character-origins/character-backgrounds/parts-of-a-background",
+  "title": "Parts of a Background",
+  "level": 3,
+  "page": 83,
+  "parent": "character-origins/character-backgrounds",
+  "chapter": "Character Origins",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "A background includes the following parts.",
+    "page": 83
+   }
+  ]
+ },
+ {
+  "id": "character-origins/character-backgrounds/parts-of-a-background/ability-scores",
+  "title": "Ability Scores",
+  "level": 4,
+  "page": 83,
+  "parent": "character-origins/character-backgrounds/parts-of-a-background",
+  "chapter": "Character Origins",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "A background lists three of your character’s ability scores. Increase one by 2 and another one by 1, or increase all three by 1. None of these increases can raise a score above 20.",
+    "page": 83
+   }
+  ]
+ },
+ {
+  "id": "character-origins/character-backgrounds/parts-of-a-background/feat",
+  "title": "Feat",
+  "level": 4,
+  "page": 83,
+  "parent": "character-origins/character-backgrounds/parts-of-a-background",
+  "chapter": "Character Origins",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "A background gives your character a specified Origin feat (described in “Feats”).",
+    "page": 83
+   }
+  ]
+ },
+ {
+  "id": "character-origins/character-backgrounds/parts-of-a-background/skill-proficiencies",
+  "title": "Skill Proficiencies",
+  "level": 4,
+  "page": 83,
+  "parent": "character-origins/character-backgrounds/parts-of-a-background",
+  "chapter": "Character Origins",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "A background gives your character proficiency in two specified skills.",
+    "page": 83
+   }
+  ]
+ },
+ {
+  "id": "character-origins/character-backgrounds/parts-of-a-background/tool-proficiency",
+  "title": "Tool Proficiency",
+  "level": 4,
+  "page": 83,
+  "parent": "character-origins/character-backgrounds/parts-of-a-background",
+  "chapter": "Character Origins",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "Each background gives a character proficiency with one tool—either a specific tool or one chosen from the Artisan’s Tools category. Tools are detailed in “Equipment.”",
+    "page": 83
+   }
+  ]
+ },
+ {
+  "id": "character-origins/character-backgrounds/parts-of-a-background/equipment",
+  "title": "Equipment",
+  "level": 4,
+  "page": 83,
+  "parent": "character-origins/character-backgrounds/parts-of-a-background",
+  "chapter": "Character Origins",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "Each background offers a choice between a package of equipment and 50 GP.",
+    "page": 83
+   }
+  ]
+ },
+ {
+  "id": "character-origins/character-backgrounds/background-descriptions",
+  "title": "Background Descriptions",
+  "level": 3,
+  "page": 83,
+  "parent": "character-origins/character-backgrounds",
+  "chapter": "Character Origins",
+  "blocks": []
+ },
+ {
+  "id": "character-origins/character-backgrounds/background-descriptions/acolyte",
+  "title": "Acolyte",
+  "level": 4,
+  "page": 83,
+  "parent": "character-origins/character-backgrounds/background-descriptions",
+  "chapter": "Character Origins",
+  "blocks": [
+   {
+    "type": "props",
+    "items": [
+     {
+      "label": "Ability Scores",
+      "value": "Intelligence, Wisdom, Charisma"
+     },
+     {
+      "label": "Feat",
+      "value": "Magic Initiate (Cleric) (see “Feats”)"
+     },
+     {
+      "label": "Skill Proficiencies",
+      "value": "Insight and Religion"
+     },
+     {
+      "label": "Tool Proficiency",
+      "value": "Calligrapher’s Supplies"
+     },
+     {
+      "label": "Equipment",
+      "value": "*Choose A or B:* (A) Calligrapher’s Supplies, Book (prayers), Holy Symbol, Parchment (10 sheets), Robe, 8 GP; or (B) 50 GP"
+     }
+    ],
+    "page": 83
+   }
+  ]
+ },
+ {
+  "id": "character-origins/character-backgrounds/background-descriptions/criminal",
+  "title": "Criminal",
+  "level": 4,
+  "page": 83,
+  "parent": "character-origins/character-backgrounds/background-descriptions",
+  "chapter": "Character Origins",
+  "blocks": [
+   {
+    "type": "props",
+    "items": [
+     {
+      "label": "Ability Scores",
+      "value": "Dexterity, Constitution, Intelligence"
+     },
+     {
+      "label": "Feat",
+      "value": "Alert (see “Feats”)"
+     },
+     {
+      "label": "Skill Proficiencies",
+      "value": "Sleight of Hand and Stealth"
+     },
+     {
+      "label": "Tool Proficiency",
+      "value": "Thieves’ Tools"
+     },
+     {
+      "label": "Equipment",
+      "value": "*Choose A or B:* (A) 2 Daggers, Thieves’ Tools, Crowbar, 2 Pouches, Traveler’s Clothes, 16 GP; or (B) 50 GP"
+     }
+    ],
+    "page": 83
+   }
+  ]
+ },
+ {
+  "id": "character-origins/character-backgrounds/background-descriptions/sage",
+  "title": "Sage",
+  "level": 4,
+  "page": 83,
+  "parent": "character-origins/character-backgrounds/background-descriptions",
+  "chapter": "Character Origins",
+  "blocks": [
+   {
+    "type": "props",
+    "items": [
+     {
+      "label": "Ability Scores",
+      "value": "Constitution, Intelligence, Wisdom"
+     },
+     {
+      "label": "Feat",
+      "value": "Magic Initiate (Wizard) (see “Feats”)"
+     },
+     {
+      "label": "Skill Proficiencies",
+      "value": "Arcana and History"
+     },
+     {
+      "label": "Tool Proficiency",
+      "value": "Calligrapher’s Supplies"
+     },
+     {
+      "label": "Equipment",
+      "value": "*Choose A or B:* (A) Quarterstaff, Calligrapher’s Supplies, Book (history), Parchment (8 sheets), Robe, 8 GP; or (B) 50 GP"
+     }
+    ],
+    "page": 83
+   }
+  ]
+ },
+ {
+  "id": "character-origins/character-backgrounds/background-descriptions/soldier",
+  "title": "Soldier",
+  "level": 4,
+  "page": 83,
+  "parent": "character-origins/character-backgrounds/background-descriptions",
+  "chapter": "Character Origins",
+  "blocks": [
+   {
+    "type": "props",
+    "items": [
+     {
+      "label": "Ability Scores",
+      "value": "Strength, Dexterity, Constitution"
+     },
+     {
+      "label": "Feat",
+      "value": "Savage Attacker (see “Feats”)"
+     },
+     {
+      "label": "Skill Proficiencies",
+      "value": "Athletics and Intimidation"
+     },
+     {
+      "label": "Tool Proficiency",
+      "value": "*Choose one kind of* *Gaming Set* (see “Equipment”)"
+     },
+     {
+      "label": "Equipment",
+      "value": "*Choose A or B:* (A) Spear, Shortbow, 20 Arrows, Gaming Set (same as above), Healer’s Kit, Quiver, Traveler’s Clothes, 14 GP; or (B) 50 GP"
+     }
+    ],
+    "page": 83
+   }
+  ]
+ },
+ {
+  "id": "character-origins/character-species",
+  "title": "Character Species",
+  "level": 2,
+  "page": 83,
+  "parent": "character-origins",
+  "chapter": "Character Origins",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "When you choose your character’s species, you determine whether your character is a human or a member of a fantastical species, such as dragonborn or gnome.",
+    "page": 83
+   },
+   {
+    "type": "p",
+    "text": "The peoples of the multiverse hail from different worlds and include many kinds of sapient life forms. A player character’s species is the set of game traits that an adventurer gains from being one of those life forms.",
+    "page": 83
+   },
+   {
+    "type": "p",
+    "text": "Some species can trace their origin to a single world, plane of existence, or god, while other species first appeared in multiple realms at once. Whatever a species’ genesis, its members have spread across the multiverse and contribute to many different cultures.",
+    "page": 83
+   },
+   {
+    "type": "p",
+    "text": "Members of most species live for about 80 years, with exceptions noted in the text about the species in “Character Origins.” Regardless of life span, members of all species reach physical maturity at about the same age. Your character can be any age that isn’t beyond their species’ normal life span.",
+    "page": 83
+   }
+  ]
+ },
+ {
+  "id": "character-origins/character-species/parts-of-a-species",
+  "title": "Parts of a Species",
+  "level": 3,
+  "page": 83,
+  "parent": "character-origins/character-species",
+  "chapter": "Character Origins",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "A species includes the following parts.",
+    "page": 83
+   }
+  ]
+ },
+ {
+  "id": "character-origins/character-species/parts-of-a-species/creature-type",
+  "title": "Creature Type",
+  "level": 4,
+  "page": 83,
+  "parent": "character-origins/character-species/parts-of-a-species",
+  "chapter": "Character Origins",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "A character’s species determines the character’s creature type, which is described in “Rules Glossary.” Every species in “Character Origins” is Humanoid; playable non-Humanoid species appear in other books.",
+    "page": 83
+   }
+  ]
+ },
+ {
+  "id": "character-origins/character-species/parts-of-a-species/size",
+  "title": "Size",
+  "level": 4,
+  "page": 83,
+  "parent": "character-origins/character-species/parts-of-a-species",
+  "chapter": "Character Origins",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "Your character’s species determines the character’s size. Individuals within a species cover a wide range of heights, and some species include such diversity of size that you can choose whether your character is Small or Medium.",
+    "page": 84
+   }
+  ]
+ },
+ {
+  "id": "character-origins/character-species/parts-of-a-species/speed",
+  "title": "Speed",
+  "level": 4,
+  "page": 84,
+  "parent": "character-origins/character-species/parts-of-a-species",
+  "chapter": "Character Origins",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "Your character’s species determines the character’s Speed.",
+    "page": 84
+   }
+  ]
+ },
+ {
+  "id": "character-origins/character-species/parts-of-a-species/special-traits",
+  "title": "Special Traits",
+  "level": 4,
+  "page": 84,
+  "parent": "character-origins/character-species/parts-of-a-species",
+  "chapter": "Character Origins",
+  "blocks": [
+   {
+    "type": "p",
+    "text": "Each species gives a character special traits—unique characteristics based on the species’ physiology or magical nature. When you choose a species, your character gets all the special traits listed for it. Some traits involve making a choice from a handful of options.",
+    "page": 84
+   }
+  ]
+ },
+ {
+  "id": "character-origins/character-species/species-descriptions",
+  "title": "Species Descriptions",
+  "level": 3,
+  "page": 84,
+  "parent": "character-origins/character-species",
+  "chapter": "Character Origins",
+  "blocks": []
+ },
+ {
+  "id": "character-origins/character-species/species-descriptions/dragonborn",
+  "title": "Dragonborn",
+  "level": 4,
+  "page": 84,
+  "parent": "character-origins/character-species/species-descriptions",
+  "chapter": "Character Origins",
+  "blocks": [
+   {
+    "type": "props",
+    "items": [
+     {
+      "label": "Creature Type",
+      "value": "Humanoid"
+     },
+     {
+      "label": "Size",
+      "value": "Medium (about 5–7 feet tall)"
+     },
+     {
+      "label": "Speed",
+      "value": "30 feet"
+     }
+    ],
+    "page": 84
+   },
+   {
+    "type": "p",
+    "text": "As a Dragonborn, you have these special traits.",
+    "page": 84
+   },
+   {
+    "type": "p",
+    "text": "***Draconic Ancestry.*** Your lineage stems from a dragon progenitor. Choose the kind of dragon from the Draconic Ancestors table. Your choice affects your Breath Weapon and Damage Resistance traits as well as your appearance.",
+    "page": 84
+   },
+   {
+    "type": "table",
+    "title": "Draconic Ancestors",
+    "columns": [
+     "Dragon",
+     "Damage Type"
+    ],
+    "rows": [
+     [
+      "Black",
+      "Acid"
+     ],
+     [
+      "Blue",
+      "Lightning"
+     ],
+     [
+      "Brass",
+      "Fire"
+     ],
+     [
+      "Bronze",
+      "Lightning"
+     ],
+     [
+      "Copper",
+      "Acid"
+     ],
+     [
+      "Gold",
+      "Fire"
+     ],
+     [
+      "Green",
+      "Poison"
+     ],
+     [
+      "Red",
+      "Fire"
+     ],
+     [
+      "Silver",
+      "Cold"
+     ],
+     [
+      "White",
+      "Cold"
+     ]
+    ],
+    "page": 84
+   },
+   {
+    "type": "p",
+    "text": "***Breath Weapon.*** When you take the Attack action on your turn, you can replace one of your attacks with an exhalation of magical energy in either a 15-foot Cone or a 30-foot Line that is 5 feet wide (choose the shape each time). Each creature in that area must make a Dexterity saving throw (DC 8 plus your Constitution modifier and Proficiency Bonus). On a failed save, a creature takes 1d10 damage of the type determined by your Draconic Ancestry trait. On a successful save, a creature takes half as much damage. This damage increases by 1d10 when you reach character levels 5 (2d10), 11 (3d10), and 17 (4d10).",
+    "page": 84
+   },
+   {
+    "type": "p",
+    "text": "You can use this Breath Weapon a number of times equal to your Proficiency Bonus, and you regain all expended uses when you finish a Long Rest.",
+    "page": 84
+   },
+   {
+    "type": "p",
+    "text": "***Damage Resistance.*** You have Resistance to the damage type determined by your Draconic Ancestry trait.",
+    "page": 84
+   },
+   {
+    "type": "p",
+    "text": "***Darkvision.*** You have Darkvision with a range of 60 feet.",
+    "page": 84
+   },
+   {
+    "type": "p",
+    "text": "***Draconic Flight.*** When you reach character level 5, you can channel draconic magic to give yourself temporary flight. As a Bonus Action, you sprout spectral wings on your back that last for 10 minutes or until you retract the wings (no action required) or have the Incapacitated condition. During that time, you have a Fly Speed equal to your Speed. Your wings appear to be made of the same energy as your Breath Weapon. Once you use this trait, you can’t use it again until you finish a Long Rest.",
+    "page": 84
+   }
+  ]
+ },
+ {
+  "id": "character-origins/character-species/species-descriptions/dwarf",
+  "title": "Dwarf",
+  "level": 4,
+  "page": 84,
+  "parent": "character-origins/character-species/species-descriptions",
+  "chapter": "Character Origins",
+  "blocks": [
+   {
+    "type": "props",
+    "items": [
+     {
+      "label": "Creature Type",
+      "value": "Humanoid"
+     },
+     {
+      "label": "Size",
+      "value": "Medium (about 4–5 feet tall)"
+     },
+     {
+      "label": "Speed",
+      "value": "30 feet"
+     }
+    ],
+    "page": 84
+   },
+   {
+    "type": "p",
+    "text": "As a Dwarf, you have these special traits.",
+    "page": 84
+   },
+   {
+    "type": "p",
+    "text": "***Darkvision.*** You have Darkvision with a range of 120 feet.",
+    "page": 84
+   },
+   {
+    "type": "p",
+    "text": "***Dwarven Resilience.*** You have Resistance to Poison damage. You also have Advantage on saving throws you make to avoid or end the Poisoned condition.",
+    "page": 84
+   },
+   {
+    "type": "p",
+    "text": "***Dwarven Toughness.*** Your Hit Point maximum increases by 1, and it increases by 1 again whenever you gain a level.",
+    "page": 84
+   },
+   {
+    "type": "p",
+    "text": "***Stonecunning.*** As a Bonus Action, you gain Tremorsense with a range of 60 feet for 10 minutes. You must be on a stone surface or touching a stone surface to use this Tremorsense. The stone can be natural or worked.",
+    "page": 84
+   },
+   {
+    "type": "p",
+    "text": "You can use this Bonus Action a number of times equal to your Proficiency Bonus, and you regain all expended uses when you finish a Long Rest.",
+    "page": 84
+   }
+  ]
+ },
+ {
+  "id": "character-origins/character-species/species-descriptions/elf",
+  "title": "Elf",
+  "level": 4,
+  "page": 84,
+  "parent": "character-origins/character-species/species-descriptions",
+  "chapter": "Character Origins",
+  "blocks": [
+   {
+    "type": "props",
+    "items": [
+     {
+      "label": "Creature Type",
+      "value": "Humanoid"
+     },
+     {
+      "label": "Size",
+      "value": "Medium (about 5–6 feet tall)"
+     },
+     {
+      "label": "Speed",
+      "value": "30 feet"
+     }
+    ],
+    "page": 84
+   },
+   {
+    "type": "p",
+    "text": "As an Elf, you have these special traits.",
+    "page": 84
+   },
+   {
+    "type": "p",
+    "text": "***Darkvision.*** You have Darkvision with a range of 60 feet.",
+    "page": 84
+   },
+   {
+    "type": "p",
+    "text": "***Elven Lineage.*** You are part of a lineage that grants you supernatural abilities. Choose a lineage from the Elven Lineages table. You gain the level 1 benefit of that lineage.",
+    "page": 84
+   },
+   {
+    "type": "p",
+    "text": "When you reach character levels 3 and 5, you learn a higher-level spell, as shown on the table. You always have that spell prepared. You can cast it once without a spell slot, and you regain the ability to cast it in that way when you finish a Long Rest. You can also cast the spell using any spell slots you have of the appropriate level.",
+    "page": 84
+   },
+   {
+    "type": "table",
+    "title": "Elven Lineages",
+    "columns": [
+     "Lineage",
+     "Level 1",
+     "Level 3",
+     "Level 5"
+    ],
+    "rows": [
+     [
+      "Drow",
+      "The range of your Darkvision increases to 120 feet. You also know the *Dancing Lights* cantrip.",
+      "*Faerie Fire*",
+      "*Darkness*"
+     ],
+     [
+      "High Elf",
+      "You know the *Prestidigitation* cantrip. Whenever you finish a Long Rest, you can replace that cantrip with a different cantrip from the Wizard spell list.",
+      "*Detect Magic*",
+      "*Misty Step*"
+     ],
+     [
+      "Wood Elf",
+      "Your Speed increases to 35 feet. You also know the *Druidcraft* cantrip.",
+      "*Longstrider*",
+      "*Pass without Trace*"
+     ]
+    ],
+    "page": 85
+   },
+   {
+    "type": "p",
+    "text": "Intelligence, Wisdom, or Charisma is your spellcasting ability for the spells you cast with this trait (choose the ability when you select the lineage).",
+    "page": 85
+   },
+   {
+    "type": "p",
+    "text": "***Fey Ancestry.*** You have Advantage on saving throws you make to avoid or end the Charmed condition.",
+    "page": 85
+   },
+   {
+    "type": "p",
+    "text": "***Keen Senses.*** You have proficiency in the Insight, Perception, or Survival skill.",
+    "page": 85
+   },
+   {
+    "type": "p",
+    "text": "***Trance.*** You don’t need to sleep, and magic can’t put you to sleep. You can finish a Long Rest in 4 hours if you spend those hours in a trancelike meditation, during which you retain consciousness.",
+    "page": 85
+   }
+  ]
+ },
+ {
+  "id": "character-origins/character-species/species-descriptions/gnome",
+  "title": "Gnome",
+  "level": 4,
+  "page": 85,
+  "parent": "character-origins/character-species/species-descriptions",
+  "chapter": "Character Origins",
+  "blocks": [
+   {
+    "type": "props",
+    "items": [
+     {
+      "label": "Creature Type",
+      "value": "Humanoid"
+     },
+     {
+      "label": "Size",
+      "value": "Small (about 3–4 feet tall)"
+     },
+     {
+      "label": "Speed",
+      "value": "30 feet"
+     }
+    ],
+    "page": 85
+   },
+   {
+    "type": "p",
+    "text": "As a Gnome, you have these special traits.",
+    "page": 85
+   },
+   {
+    "type": "p",
+    "text": "***Darkvision.*** You have Darkvision with a range of 60 feet.",
+    "page": 85
+   },
+   {
+    "type": "p",
+    "text": "***Gnomish Cunning.*** You have Advantage on Intelligence, Wisdom, and Charisma saving throws.",
+    "page": 85
+   },
+   {
+    "type": "p",
+    "text": "***Gnomish Lineage.*** You are part of a lineage that grants you supernatural abilities. Choose one of the following options; whichever one you choose, Intelligence, Wisdom, or Charisma is your spellcasting ability for the spells you cast with this trait (choose the ability when you select the lineage):",
+    "page": 85
+   },
+   {
+    "type": "p",
+    "text": "**Forest Gnome.** You know the *Minor Illusion* cantrip. You also always have the *Speak with Animals* spell prepared. You can cast it without a spell slot a number of times equal to your Proficiency Bonus, and you regain all expended uses when you finish a Long Rest. You can also use any spell slots you have to cast the spell.",
+    "page": 85
+   },
+   {
+    "type": "p",
+    "text": "**Rock Gnome.** You know the *Mending* and *Prestidigitation* cantrips. In addition, you can spend 10 minutes casting *Prestidigitation* to create a Tiny clockwork device (AC 5, 1 HP), such as a toy, fire starter, or music box. When you create the device, you determine its function by choosing one effect from *Prestidigitation*; the device produces that effect whenever you or another creature takes a Bonus Action to activate it with a touch. If the chosen effect has options within it, you choose one of those options for the device when you create it. For example, if you choose the spell’s ignite-extinguish effect, you determine whether the device ignites or extinguishes fire; the device doesn’t do both. You can have three such devices in existence at a time, and each falls apart 8 hours after its creation or when you dismantle it with a touch as a Utilize action.",
+    "page": 85
+   }
+  ]
+ },
+ {
+  "id": "character-origins/character-species/species-descriptions/goliath",
+  "title": "Goliath",
+  "level": 4,
+  "page": 85,
+  "parent": "character-origins/character-species/species-descriptions",
+  "chapter": "Character Origins",
+  "blocks": [
+   {
+    "type": "props",
+    "items": [
+     {
+      "label": "Creature Type",
+      "value": "Humanoid"
+     },
+     {
+      "label": "Size",
+      "value": "Medium (about 7–8 feet tall)"
+     },
+     {
+      "label": "Speed",
+      "value": "35 feet"
+     }
+    ],
+    "page": 85
+   },
+   {
+    "type": "p",
+    "text": "As a Goliath, you have these special traits.",
+    "page": 85
+   },
+   {
+    "type": "p",
+    "text": "***Giant Ancestry.*** You are descended from Giants. Choose one of the following benefits—a supernatural boon from your ancestry; you can use the chosen benefit a number of times equal to your Proficiency Bonus, and you regain all expended uses when you finish a Long Rest:",
+    "page": 85
+   },
+   {
+    "type": "p",
+    "text": "**Cloud’s Jaunt (Cloud Giant).** As a Bonus Action, you magically teleport up to 30 feet to an unoccupied space you can see.",
+    "page": 85
+   },
+   {
+    "type": "p",
+    "text": "**Fire’s Burn (Fire Giant).** When you hit a target with an attack roll and deal damage to it, you can also deal 1d10 Fire damage to that target.",
+    "page": 85
+   },
+   {
+    "type": "p",
+    "text": "**Frost’s Chill (Frost Giant).** When you hit a target with an attack roll and deal damage to it, you can also deal 1d6 Cold damage to that target and reduce its Speed by 10 feet until the start of your next turn.",
+    "page": 85
+   },
+   {
+    "type": "p",
+    "text": "**Hill’s Tumble (Hill Giant).** When you hit a Large or smaller creature with an attack roll and deal damage to it, you can give that target the Prone condition.",
+    "page": 85
+   },
+   {
+    "type": "p",
+    "text": "**Stone’s Endurance (Stone Giant).** When you take damage, you can take a Reaction to roll 1d12. Add your Constitution modifier to the number rolled and reduce the damage by that total.",
+    "page": 85
+   },
+   {
+    "type": "p",
+    "text": "**Storm’s Thunder (Storm Giant).** When you take damage from a creature within 60 feet of you, you can take a Reaction to deal 1d8 Thunder damage to that creature.",
+    "page": 86
+   },
+   {
+    "type": "p",
+    "text": "***Large Form.*** Starting at character level 5, you can change your size to Large as a Bonus Action if you’re in a big enough space. This transformation lasts for 10 minutes or until you end it (no action required). For that duration, you have Advantage on Strength checks, and your Speed increases by 10 feet. Once you use this trait, you can’t use it again until you finish a Long Rest.",
+    "page": 86
+   },
+   {
+    "type": "p",
+    "text": "***Powerful Build.*** You have Advantage on any ability check you make to end the Grappled condition. You also count as one size larger when determining your carrying capacity.",
+    "page": 86
+   }
+  ]
+ },
+ {
+  "id": "character-origins/character-species/species-descriptions/halfling",
+  "title": "Halfling",
+  "level": 4,
+  "page": 86,
+  "parent": "character-origins/character-species/species-descriptions",
+  "chapter": "Character Origins",
+  "blocks": [
+   {
+    "type": "props",
+    "items": [
+     {
+      "label": "Creature Type",
+      "value": "Humanoid"
+     },
+     {
+      "label": "Size",
+      "value": "Small (about 2–3 feet tall)"
+     },
+     {
+      "label": "Speed",
+      "value": "30 feet"
+     }
+    ],
+    "page": 86
+   },
+   {
+    "type": "p",
+    "text": "As a Halfling, you have these special traits.",
+    "page": 86
+   },
+   {
+    "type": "p",
+    "text": "***Brave.*** You have Advantage on saving throws you make to avoid or end the Frightened condition.",
+    "page": 86
+   },
+   {
+    "type": "p",
+    "text": "***Halfling Nimbleness.*** You can move through the space of any creature that is a size larger than you, but you can’t stop in the same space.",
+    "page": 86
+   },
+   {
+    "type": "p",
+    "text": "***Luck.*** When you roll a 1 on the d20 of a D20 Test, you can reroll the die, and you must use the new roll.",
+    "page": 86
+   },
+   {
+    "type": "p",
+    "text": "***Naturally Stealthy.*** You can take the Hide action even when you are obscured only by a creature that is at least one size larger than you.",
+    "page": 86
+   }
+  ]
+ },
+ {
+  "id": "character-origins/character-species/species-descriptions/human",
+  "title": "Human",
+  "level": 4,
+  "page": 86,
+  "parent": "character-origins/character-species/species-descriptions",
+  "chapter": "Character Origins",
+  "blocks": [
+   {
+    "type": "props",
+    "items": [
+     {
+      "label": "Creature Type",
+      "value": "Humanoid"
+     },
+     {
+      "label": "Size",
+      "value": "Medium (about 4–7 feet tall) or Small (about 2–4 feet tall), chosen when you select this species"
+     },
+     {
+      "label": "Speed",
+      "value": "30 feet"
+     }
+    ],
+    "page": 86
+   },
+   {
+    "type": "p",
+    "text": "As a Human, you have these special traits.",
+    "page": 86
+   },
+   {
+    "type": "p",
+    "text": "***Resourceful.*** You gain Heroic Inspiration whenever you finish a Long Rest.",
+    "page": 86
+   },
+   {
+    "type": "p",
+    "text": "***Skillful.*** You gain proficiency in one skill of your choice.",
+    "page": 86
+   },
+   {
+    "type": "p",
+    "text": "***Versatile.*** You gain an Origin feat of your choice (see “Feats”). Skilled is recommended.",
+    "page": 86
+   }
+  ]
+ },
+ {
+  "id": "character-origins/character-species/species-descriptions/orc",
+  "title": "Orc",
+  "level": 4,
+  "page": 86,
+  "parent": "character-origins/character-species/species-descriptions",
+  "chapter": "Character Origins",
+  "blocks": [
+   {
+    "type": "props",
+    "items": [
+     {
+      "label": "Creature Type",
+      "value": "Humanoid"
+     },
+     {
+      "label": "Size",
+      "value": "Medium (about 6–7 feet tall)"
+     },
+     {
+      "label": "Speed",
+      "value": "30 feet"
+     }
+    ],
+    "page": 86
+   },
+   {
+    "type": "p",
+    "text": "As an Orc, you have these special traits.",
+    "page": 86
+   },
+   {
+    "type": "p",
+    "text": "***Adrenaline Rush.*** You can take the Dash action as a Bonus Action. When you do so, you gain a number of Temporary Hit Points equal to your Proficiency Bonus.",
+    "page": 86
+   },
+   {
+    "type": "p",
+    "text": "You can use this trait a number of times equal to your Proficiency Bonus, and you regain all expended uses when you finish a Short or Long Rest.",
+    "page": 86
+   },
+   {
+    "type": "p",
+    "text": "***Darkvision.*** You have Darkvision with a range of 120 feet.",
+    "page": 86
+   },
+   {
+    "type": "p",
+    "text": "***Relentless Endurance.*** When you are reduced to 0 Hit Points but not killed outright, you can drop to 1 Hit Point instead. Once you use this trait, you can’t do so again until you finish a Long Rest.",
+    "page": 86
+   }
+  ]
+ },
+ {
+  "id": "character-origins/character-species/species-descriptions/tiefling",
+  "title": "Tiefling",
+  "level": 4,
+  "page": 86,
+  "parent": "character-origins/character-species/species-descriptions",
+  "chapter": "Character Origins",
+  "blocks": [
+   {
+    "type": "props",
+    "items": [
+     {
+      "label": "Creature Type",
+      "value": "Humanoid"
+     },
+     {
+      "label": "Size",
+      "value": "Medium (about 4–7 feet tall) or Small (about 3–4 feet tall), chosen when you select this species"
+     },
+     {
+      "label": "Speed",
+      "value": "30 feet"
+     }
+    ],
+    "page": 86
+   },
+   {
+    "type": "p",
+    "text": "As a Tiefling, you have the following special traits.",
+    "page": 86
+   },
+   {
+    "type": "p",
+    "text": "***Darkvision.*** You have Darkvision with a range of 60 feet.",
+    "page": 86
+   },
+   {
+    "type": "p",
+    "text": "***Fiendish Legacy.*** You are the recipient of a legacy that grants you supernatural abilities. Choose a legacy from the Fiendish Legacies table. You gain the level 1 benefit of the chosen legacy.",
+    "page": 86
+   },
+   {
+    "type": "p",
+    "text": "When you reach character levels 3 and 5, you learn a higher-level spell, as shown on the table. You always have that spell prepared. You can cast it once without a spell slot, and you regain the ability to cast it in that way when you finish a Long Rest. You can also cast the spell using any spell slots you have of the appropriate level.",
+    "page": 86
+   },
+   {
+    "type": "p",
+    "text": "Intelligence, Wisdom, or Charisma is your spellcasting ability for the spells you cast with this trait (choose the ability when you select the legacy).",
+    "page": 86
+   },
+   {
+    "type": "p",
+    "text": "***Otherworldly Presence.*** You know the *Thaumaturgy* cantrip. When you cast it with this trait, the spell uses the same spellcasting ability you use for your Fiendish Legacy trait.",
+    "page": 86
+   },
+   {
+    "type": "table",
+    "title": "Fiendish Legacies",
+    "columns": [
+     "Legacy",
+     "Level 1",
+     "Level 3",
+     "Level 5"
+    ],
+    "rows": [
+     [
+      "Abyssal",
+      "You have Resistance to Poison damage. You also know the *Poison Spray* cantrip.",
+      "*Ray of Sickness*",
+      "*Hold Person*"
+     ],
+     [
+      "Chthonic",
+      "You have Resistance to Necrotic damage. You also know the *Chill Touch* cantrip.",
+      "*False Life*",
+      "*Ray of Enfeeblement*"
+     ],
+     [
+      "Infernal",
+      "You have Resistance to Fire damage. You also know the *Fire Bolt* cantrip.",
+      "*Hellish Rebuke*",
+      "*Darkness*"
+     ]
+    ],
+    "page": 86
+   }
+  ]
+ }
+]

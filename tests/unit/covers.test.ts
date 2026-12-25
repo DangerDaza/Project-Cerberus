@@ -11,6 +11,7 @@ import { STARTER_CONDITIONS } from "../../src/shared/rules.ts";
 import { standinHeard } from "../../src/server/ai/standin.ts";
 import { giveCondition } from "../../src/server/rules/conditions.ts";
 import {
+  SHOWS,
   checkClues,
   checkCovers,
   coverLines,
@@ -196,6 +197,32 @@ describe("what can be found, on paper", () => {
     expect(hereLines(people, [c], at({ player: "I open the shop ledger." })).text).toContain(
       "- Can be found (the shop ledger): WHAT-PROOF the ledger shows the shop shut at six. There is no ordinary explanation for it.",
     );
+  });
+
+  it("says what proof shows once it is within reach, so that nobody has to make it up", () => {
+    const c = cover({ clues: [clue({ id: 16, ...PROOF })] });
+    // With nothing written for it, proof shows what is really so about the matter.
+    expect(hereLines(people, [c], at({ player: "I open the shop ledger." })).text).toContain(`There is no ordinary explanation for it. ${SHOWS} ${c.truth}`);
+    // What was written for it is used instead.
+    const written = cover({ clues: [clue({ id: 16, ...PROOF, holds: "HOLDS-PROOF every night that week is ruled off at six in her hand" })] });
+    const line = hereLines(people, [written], at({ place: "The shop", player: "I turn the pages of the ledger." })).text;
+    expect(line).toContain(`${SHOWS} HOLDS-PROOF every night that week is ruled off at six in her hand.`);
+    expect(line).not.toContain(c.truth);
+  });
+
+  it("does not say what proof shows while only the person who carries it is in the room", () => {
+    const carried = cover({ clues: [clue({ id: 17, what: "WHAT-KEY the key to the till", where: "Nine Coins", innocent: "", proof: true })] });
+    const near = hereLines(people, [carried], at()).text;
+    expect(near).toContain("- Can be found (Nine Coins): WHAT-KEY the key to the till. There is no ordinary explanation for it.");
+    expect(near).not.toContain(SHOWS);
+    expect(near).not.toContain(carried.truth);
+    // The player's own words going there is what puts it within reach.
+    expect(hereLines(people, [carried], at({ player: "I search Nine Coins." })).text).toContain(SHOWS);
+  });
+
+  it("keeps what proof holds only for proof", () => {
+    expect(checkClues([{ ...PROOF, holds: "  HOLDS-PROOF it is all there  " }])[0]).toMatchObject({ holds: "HOLDS-PROOF it is all there" });
+    expect(checkClues([{ ...HINT, holds: "HOLDS-HINT" }])[0]).not.toHaveProperty("holds");
   });
 
   it("lets nobody settle the matter while the person is away, and says nothing when it is not touched", () => {

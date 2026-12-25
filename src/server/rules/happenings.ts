@@ -383,32 +383,97 @@ export function reachOf(h: Entry<HappeningBody>, m: Moment, places: readonly Pla
   return { ring, reaches: hasCome(from, m.clock), from };
 }
 
+// ---- what waits with a big change ---------------------------------------------------
+
+/** What of a note the gate looks at. */
+export type HeldNote = Pick<Fact, "source" | "text" | "about" | "aboutIds">;
+
+/** What is kept back from one story along with the big changes it has not let through. */
+export interface Held {
+  /** Messages of other stories whose notes stay out. */
+  messages: ReadonlySet<number>;
+  /** Readings of those replies. Whatever else they wrote down stays out too. */
+  runs: ReadonlySet<number>;
+  /** Small lines of the dated list that stay out, each with the big change it waits with. */
+  lines: ReadonlyMap<number, number>;
+  /** Whether a note stays out. */
+  note(f: HeldNote): boolean;
+}
+
 /**
- * Messages of other stories whose notes must not be recalled in this one:
- * they tell of a big change that has not been let through. Without this the
- * change would walk in through memory while its question was still open.
+ * A story that shows a fire goes on to show the smoke, the crowd and who lost
+ * what. Each of those is written down as a small thing of its own, and each
+ * of them tells of the fire. So a big change that another story has not let
+ * through keeps back with it, for that story:
+ *
+ *   - everything its own story wrote down in the same scene, from the reply
+ *     that showed it onwards;
+ *   - and from that story's later scenes, whatever is about the same people,
+ *     is at the same place, or plainly tells it.
+ *
+ * All of it comes through together once the change is let through, and stays
+ * out with it after "Never". Without this the change would walk in through
+ * the news or through memory while its question was still open. No AI is asked.
  */
-export function heldMessages(world: WorldDb, storyId: number): Set<number> {
-  const story = world.getStory(storyId);
-  const out = new Set<number>();
-  for (const h of world.rules.all.list<HappeningBody>(HAPPENING)) {
+export function heldBack(world: WorldDb, storyId: number): Held {
+  const sealed = world.getStory(storyId)?.sealed === 1;
+  const list = world.rules.all.list<HappeningBody>(HAPPENING);
+  const waiting = list.filter((h) => {
     const b = h.body;
-    if (b.from !== "story" || h.storyId === storyId || b.messageId === undefined || b.state === "true") continue;
-    if (story?.sealed === 1 && b.state === "waiting") continue;
-    out.add(b.messageId);
+    if (b.from !== "story" || h.storyId === null || h.storyId === storyId || b.messageId === undefined || b.state === "true") return false;
+    // In a story the app plays there is nobody to ask: what waits counts there.
+    return !(sealed && b.state === "waiting");
+  });
+  const messages = new Set<number>();
+  const runs = new Set<number>();
+  const lines = new Map<number, number>();
+  if (waiting.length === 0) return { messages, runs, lines, note: () => false };
+
+  /** By big change: the messages of the rest of its scene. */
+  const scene = new Map<number, Set<number>>();
+  for (const big of waiting) {
+    const own = new Set<number>([big.body.messageId!]);
+    scene.set(big.id, own);
+    const shown = world.getMessage(big.body.messageId!);
+    if (shown && shown.turn_id !== null) {
+      for (const t of world.listTurns(big.storyId!)) {
+        if (t.scene_id !== shown.scene_id || t.id < shown.turn_id) continue;
+        for (const m of world.turnMessages(t.id)) own.add(m.id);
+        for (const r of world.memory.runsOfTurn(t.id)) runs.add(r);
+      }
+    }
+    for (const id of own) messages.add(id);
   }
-  return out;
+  const who = new Map(waiting.map((big) => [big.id, new Set(big.body.whoIds)]));
+  const tells = (big: Entry<HappeningBody>, x: { text: string; places: readonly string[]; whoIds: readonly number[] }): boolean =>
+    x.whoIds.some((id) => who.get(big.id)!.has(id)) || x.places.some((name) => samePlace(name, big.body.where)) || toldByWords(big.body, x.text);
+
+  for (const h of list) {
+    const b = h.body;
+    if (b.from !== "story" || b.state !== "true" || b.messageId === undefined) continue;
+    const big = waiting.find(
+      (w) => w.storyId === h.storyId && w.id !== h.id && (scene.get(w.id)!.has(b.messageId!) || (b.messageId! > w.body.messageId! && tells(w, { text: b.what, places: [b.where], whoIds: b.whoIds }))),
+    );
+    if (big) lines.set(h.id, big.id);
+  }
+  const note = (f: HeldNote): boolean => {
+    const from = f.source;
+    if (from === null || from.messageId == null) return false;
+    if (messages.has(from.messageId)) return true;
+    return waiting.some((w) => w.storyId === from.storyId && from.messageId! > w.body.messageId! && tells(w, { text: f.text, places: f.about, whoIds: f.aboutIds }));
+  };
+  return { messages, runs, lines, note };
 }
 
 /**
  * The notes that may be recalled in a story. Its own and the world's always.
- * Another story's only while the stories are linked, and never one that tells
- * of a big change nobody has let through.
+ * Another story's only while the stories are linked, and never one that is
+ * kept back with a big change nobody has let through.
  */
-export function factsReaching<T extends Pick<Fact, "source">>(world: WorldDb, storyId: number, all: readonly T[]): T[] {
-  const link = linked(world);
-  const held = link ? heldMessages(world, storyId) : new Set<number>();
-  return all.filter((f) => f.source === null || f.source.storyId === storyId || (link && !(f.source.messageId != null && held.has(f.source.messageId))));
+export function factsReaching<T extends HeldNote>(world: WorldDb, storyId: number, all: readonly T[]): T[] {
+  if (!linked(world)) return all.filter((f) => f.source === null || f.source.storyId === storyId);
+  const held = heldBack(world, storyId);
+  return all.filter((f) => f.source === null || f.source.storyId === storyId || !held.note(f));
 }
 
 // ---- what the narrator is handed ---------------------------------------------------------
@@ -451,10 +516,12 @@ export function newsFor(world: WorldDb, storyId: number, turnId: number | null, 
   const places = world.listPlaces();
   const m = momentOf(world, storyId, opts.facts, places);
   if (!m) return none;
+  const held = heldBack(world, storyId);
   const reached = ledger
     .list<HappeningBody>(HAPPENING)
     .map((h) => ({ h, reach: reachOf(h, m, places) }))
-    .filter((x) => x.reach.reaches)
+    // A small thing that waits with a big change has not arrived, whatever its ring.
+    .filter((x) => x.reach.reaches && !held.lines.has(x.h.id))
     .sort((a, b) => (a.reach.from === b.reach.from ? a.h.id - b.h.id : a.reach.from < b.reach.from ? -1 : 1));
   if (reached.length === 0) return none;
 
@@ -588,15 +655,21 @@ export function raiseAsks(world: WorldDb, storyId: number): number {
     .map((s) => ({ title: s.title, m: momentOf(world, s.id, allFacts, places) }))
     .filter((x): x is { title: string; m: Moment } => x.m !== null);
   const asked = world.rules.open.list<AskBody>(ASK, { storyId });
+  const list = all.list<HappeningBody>(HAPPENING);
+  const held = heldBack(world, storyId);
+  const comes = (r: Ring): boolean => arrives(r) || r === "witness";
   let raised = 0;
-  for (const h of all.list<HappeningBody>(HAPPENING)) {
+  for (const h of list) {
     const b = h.body;
     if (b.size !== "big" || h.storyId === storyId) continue;
     if (b.state === "not_now") {
       if (!b.again || b.again.storyId !== storyId || seq <= b.again.afterSeq) continue;
     } else if (b.state !== "waiting") continue;
-    const ring = ringOf(h, m, places);
-    if (arrives(ring) || ring === "witness") {
+    // It asks when it would arrive, and also when something that waits with it
+    // would: the smoke can be seen from further off than the fire.
+    const own = ringOf(h, m, places);
+    const ring = comes(own) ? own : (list.filter((x) => held.lines.get(x.id) === h.id).map((x) => ringOf(x, m, places)).find(comes) ?? own);
+    if (comes(ring)) {
       if (asked.some((a) => a.refId === h.id && a.body.answer === "")) continue;
       const touches = played.filter((x) => x.m.storyId === h.storyId || arrives(ringOf(h, x.m, places)) || ringOf(h, x.m, places) === "witness").map((x) => x.title);
       if (h.storyId !== null && !played.some((x) => x.m.storyId === h.storyId)) touches.push("Another story in this world");
@@ -645,9 +718,10 @@ export function changesView(world: WorldDb, storyId: number): ChangesView {
   if (m && linked(world)) {
     // Only what a screen may see. Something sealed is found out in the story or not at all.
     const told = toldIds(world.rules.open, storyId);
+    const held = heldBack(world, storyId);
     for (const h of world.rules.open.list<HappeningBody>(HAPPENING)) {
       const reach = reachOf(h, m, places);
-      if (!reach.reaches) continue;
+      if (!reach.reaches || held.lines.has(h.id)) continue;
       moved.push({ what: h.body.what, where: h.body.where, when: h.body.when, how: HOW[reach.ring as "here"](m), told: told.has(h.id) });
     }
   }

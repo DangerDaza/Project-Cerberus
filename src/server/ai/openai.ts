@@ -3,6 +3,8 @@
 // connector covers them. Written against the wire format directly, because the
 // local servers differ in small ways an SDK would trip over.
 
+import { offeredOnly, openAiTakes, readExtra, type AiOptions } from "../../shared/aioptions.ts";
+import type { Sampling } from "../../shared/presets.ts";
 import type { Usage } from "../../shared/types.ts";
 import { failures, type Where } from "./failures.ts";
 import { AiError, type AiEvent, type AiRequest, type AiResult, type Connector, type Prompt } from "./types.ts";
@@ -24,6 +26,45 @@ export function normalizeOpenAiBaseUrl(raw: string): string {
     // Not a full address; leave it for the request to fail with a clear message.
   }
   return trimmed;
+}
+
+/**
+ * A preset's numbers under the names these services know them by. The first
+ * two are OpenAI's own; the rest are the ones llama.cpp, LM Studio, KoboldCpp
+ * and others added, which a service that does not know them ignores.
+ */
+export function samplingFields(s: Sampling | undefined): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!s) return out;
+  if (s.temperature !== null) out.temperature = s.temperature;
+  if (s.topP !== null) out.top_p = s.topP;
+  if (s.topK !== null) out.top_k = s.topK;
+  if (s.minP !== null) out.min_p = s.minP;
+  if (s.repeatPenalty !== null) out.repeat_penalty = s.repeatPenalty;
+  return out;
+}
+
+/**
+ * The person's switches for a job under the names these services know them
+ * by. A preset's numbers are laid over them afterwards, since a world's own
+ * style is the narrower choice.
+ */
+export function optionFields(options: AiOptions | undefined, effort: string): Record<string, unknown> {
+  if (!options) return {};
+  const o = offeredOnly(options, openAiTakes());
+  const out: Record<string, unknown> = {};
+  if (o.maxTokens !== null) out.max_tokens = o.maxTokens;
+  if (o.temperature !== null) out.temperature = o.temperature;
+  if (o.topP !== null) out.top_p = o.topP;
+  if (o.topK !== null) out.top_k = o.topK;
+  if (o.minP !== null) out.min_p = o.minP;
+  if (o.repeatPenalty !== null) out.repeat_penalty = o.repeatPenalty;
+  if (o.frequencyPenalty !== null) out.frequency_penalty = o.frequencyPenalty;
+  if (o.presencePenalty !== null) out.presence_penalty = o.presencePenalty;
+  if (o.seed !== null) out.seed = o.seed;
+  if (o.stop.length > 0) out.stop = o.stop;
+  if (o.sendEffort && effort !== "default") out.reasoning_effort = effort;
+  return out;
 }
 
 interface ChatMessage {
@@ -73,7 +114,7 @@ export class OpenAiConnector implements Connector {
     return { name: this.name, address: this.base, model };
   }
 
-  private async post(req: AiRequest, withUsage: boolean): Promise<Response> {
+  private async post(req: AiRequest, withUsage: boolean, withSampling = true): Promise<Response> {
     const body: Record<string, unknown> = {
       model: req.model,
       messages: toChatMessages(req.prompt),
@@ -81,6 +122,10 @@ export class OpenAiConnector implements Connector {
     };
     if (withUsage) body.stream_options = { include_usage: true };
     if (req.maxTokens) body.max_tokens = req.maxTokens;
+    Object.assign(body, optionFields(req.options, req.effort));
+    if (withSampling) Object.assign(body, samplingFields(req.sampling));
+    // Further fields the person wrote out, as they are, last.
+    if (req.options) Object.assign(body, readExtra(offeredOnly(req.options, openAiTakes()).extra).fields);
     return fetch(`${this.base}/chat/completions`, {
       method: "POST",
       headers: this.headers(),
@@ -101,6 +146,10 @@ export class OpenAiConnector implements Connector {
         const text = await res.text();
         if (/stream_options|include_usage/i.test(text)) {
           res = await this.post(req, false);
+        } else if (Object.keys(samplingFields(req.sampling)).some((field) => text.includes(field))) {
+          // The service names one of the preset's numbers as the trouble. The story matters more than the number.
+          res = await this.post(req, true, false);
+          if (res.status === 400) throw new AiError(failures.badRequest(where, (await res.text()).slice(0, 2000)));
         } else {
           throw new AiError(failures.badRequest(where, text.slice(0, 2000)));
         }
