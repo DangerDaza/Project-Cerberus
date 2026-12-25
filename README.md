@@ -526,8 +526,17 @@ the book's fifteen conditions counted in, and with one of its thirty-seven
 tools where a thing is done with one. "Check" under the line you write on
 makes a roll; the result goes into the story and the narrator has to write
 from it. The narrator may also stop and ask for a roll, which you can make or
-turn down. Classes, levels, hit points, fights and spells are not played by
-the app. Turned off again, a story goes on exactly as it did before.
+turn down. Turned off again, a story goes on exactly as it did before.
+
+The switch has a third position, "Full", which is Light with Hit Points: a
+sheet also says how many someone has, their Armor Class, speed, Initiative and
+the damage they resist or are vulnerable to (typed in, taken from a stat
+block, or worked out from a class and level), and "Hit Points" under the line
+you write on deals damage and healing by the book, with falling at 0, Death
+Saving Throws and dying as written. Your own character is not killed by a die
+unless you tick that the dice may. The narrator is told who is hurt, down or
+dead in words, never a number. Attacks, turns in a fight, spells and rests
+are not played by the app yet.
 
 All of this has been played with the scripted stand-in only, not yet with a
 real AI. `docs/rulebook.md` says why each part is built the way it is.
