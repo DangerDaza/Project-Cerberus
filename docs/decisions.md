@@ -3307,7 +3307,26 @@ company stood before a passage, and not the lines, so they could not tell a
 carried detail from an invented one. They are now shown the lines the tracker
 held before the passage and told not to judge what a line carries over; a
 line is wrong only when something in it is neither in the lines as they stood
-nor in the passage. Both tests are to be run again on these rules.
+nor in the passage.
+
+Both tests were run again on these rules the same day, at 3aeea2e. The second
+test passed again (the narrator and the tracker on the default model, all four
+judges, 5.6 minutes, $0.77 before the judges): 24 of 24 read, 82 changes
+written down, 0 found not shown, 0 replies with a plain change missed, the
+clock never backwards, and no tie where there had been six. One report was
+thrown out by the app because it would have turned the clock back. No line
+ended in the middle of a phrase. Four lines of 59, all about how one place had
+been left, ran to 26 to 29 words, so the reader holds the length roughly and
+not to the letter; nothing was done about that. The first test, read by the
+default model, passed a fourth time with every count full (1.6 seconds a
+reading, $0.29). Read by claude-haiku-5-5 it did not pass: one reply of 42, in
+which it took the light leaving a window for the weather, with a true quote,
+and the wrong weather stood to the end of that scene (scene ends 14 of 15).
+That is the slip of its first round. The rule against it ("Light and dark are
+the hour, not the weather") was not touched between the round it passed and
+this one, so what changed is chance, or a rules text that had grown by one
+paragraph. Either way the small model passes this test in one round and
+misses a reply in the next, and the default model has not missed in four.
 
 **T24. Replies the tracker has not read can be read late.** 2026-12-25. My
 choice, not asked for. A reply goes unread when the tracker was switched off,

@@ -835,7 +835,7 @@ another model read. It works in `data/tracker-test`, and since nothing in its
 story is hidden, it prints what was missed in full, with what the tracker did
 write down in those replies and the quotes it gave.
 
-Its test has been played with a real AI in three rounds (25 December 2026, at
+Its test has been played with a real AI in four rounds (25 December 2026, at
 low effort). Read by the connection's default model it passed every time with
 every count full: 42 of 42 replies read, a reading taking about a second and
 a half. Read by a small fast model (claude-haiku-5-5) it did not pass the
@@ -848,10 +848,16 @@ still got wrong was who is left behind and who comes along when the scene
 moves, and how a newcomer is dressed. The rules were sharpened again for those
 (T20), and in the third round it passed too, every count full, a reading
 taking under three seconds at about a fifteenth of the cost. One report of its
-42 was thrown out by the quote check, and nothing was lost by it. One passing
-run each is one story, not proof it always passes; and both rounds of
-sharpening were made after seeing this very story, so a story it has not seen
-is the fairer test (the second test, below).
+42 was thrown out by the quote check, and nothing was lost by it. In the fourth
+round, played after the rules gained one sentence about how long a line may
+be, the default model passed again with every count full, and the small model
+missed one reply of the 42: it took the daylight leaving a window for the
+weather, the slip of its first round, and the wrong weather lasted to the end
+of that scene. So the small model sits on the edge of this test, passing one
+round and missing a reply in the next, where the default model has passed all
+four with every count full. A passing run is one story, not proof it always
+passes; and both rounds of sharpening were made after seeing this very story,
+so a story it has not seen is the fairer test (the second test, below).
 
 **Its second test.** `npm run tracker-live` is the other half. The first test
 knows what every reply changed because its replies are written beforehand; a
@@ -880,8 +886,16 @@ phrase; a line that runs over now ends after its last whole clause, and the
 reader is told that a line takes the place of the one before and must stay
 short. And the judges could not see the line as it stood before, so half took
 what it carried over for something made up; they are now shown the lines as
-they stood and told not to judge what is carried over. One run of one story
-is not proof it always passes.
+they stood and told not to judge what is carried over.
+
+Its second real run, the same day on those mends (6 minutes, $0.77 before the
+judges), passed as well: all 24 replies read, 82 changes written down, none
+found not shown, no plain change missed, the clock never backwards, and no
+line split the judges this time. One report was thrown out by the app, because
+it would have turned the clock back. No line ended in the middle of a phrase.
+The reader does not hold the 25 words to the letter: four lines of 59, all of
+them about how the boat had been left, ran to between 26 and 29. Two runs of
+one script are not proof it always passes.
 
 It has also been timed over a scene of 1,000 replies and over a world of six
 stories (with the stand-in, in the build's own workspace, not on a PC). What
