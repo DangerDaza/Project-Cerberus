@@ -608,18 +608,19 @@ another model read. It works in `data/tracker-test`, and since nothing in its
 story is hidden, it prints what was missed in full, with what the tracker did
 write down in those replies and the quotes it gave.
 
-Its test has been played twice with a real AI (25 December 2026, both at low
-effort, before a place's own state was added). Read by the connection's
-default model it passed: 42 of 42 replies read and every count full, a reading
-taking about a second and a half. Read by a small fast model
-(claude-haiku-5-5) it did not: four slips in 42 replies, two of which were
-still wrong when their scene ended. It heard a clock strike the hour and wrote
-down a few minutes, took dusk for the rain stopping, and saw someone leave but
-gave a quote that was thrown out; the fourth was the answer sheet being too
-strict. The rules were sharpened for the first two, and a report that is thrown
-out now keeps the quote it came with (T18). That version, and how a place
-itself is left, have been played with the scripted stand-in only. One run is
-one story, not proof it always passes.
+Its test has been played with a real AI in two rounds (25 December 2026, at
+low effort). Read by the connection's default model it passed both times with
+every count full: 42 of 42 replies read, the three places left changed
+included, a reading taking under two seconds. Read by a small fast model
+(claude-haiku-5-5) it did not pass either time. In the first round it slipped
+four times in 42 replies: it heard a clock strike the hour and wrote down a few
+minutes, took dusk for the rain stopping, and saw someone leave but gave a
+quote that was thrown out; the fourth was the answer sheet being too strict.
+The rules were sharpened (T18), and in the second round its clock and weather
+were right throughout. What it still got wrong was who is left behind and who
+comes along when the scene moves, and how a newcomer is dressed. The rules
+were sharpened again for those (T20); that last version has been played with
+the scripted stand-in only. One run is one story, not proof it always passes.
 
 ## Playing from another device
 
