@@ -26,6 +26,7 @@ Version 1 is built in steps. Each one is finished and tested before the next.
 | Voices | Reading a reply aloud from any line: "Listen" at the corner of each row, each person in a voice of their own, the rest in the Narrator's. ElevenLabs, Google's Gemini voices, or a voice program on your PC | Built, off until switched on. Tested with a stand-in voice service and a pretend voice only. No real voice service has been asked anything yet, so how it sounds is untried |
 | First launch | What a new player meets: three steps in place of an empty list (an AI, a look, a world), a guide inside the app to what Cerberus does, and two more worlds to begin in, each with people, places and plots already moving | Built. Never shown to a copy that already has worlds. Its tests pass, with the scripted stand-in. The two new worlds have not been played with a real AI, and the owner has seen none of it |
 | The look-over | Every screen of the combined app read on a PC and on a phone, in Black and in two dark and two light themes, after eight pieces of work had each added screens without seeing the others' | Done once. Settings has a clear order and a list at its top, the words under the line and the lists of pages are grouped, and uneven wording and spacing were mended. No feature works differently. Looked at in pictures taken by a test browser, not yet by the owner and not on a real phone |
+| Comfort | Reading and playing with more ease, in every theme: bigger letters, more room in the text, one easy typeface, less motion, a thick line round what Tab has reached, finding your way without a mouse, and what a screen reader is told as a reply is written | Built, and every choice is off until switched on. Its tests pass in a test browser: at twice the size with the most room no page runs off the side of a PC or a phone. No real screen reader has read it yet, and the owner has not seen it |
 
 ## Start it
 
@@ -371,6 +372,36 @@ are built into the app.
 
 Pictures of every theme, taken from the real app, are made with
 `npm run theme-pictures -- <folder>`.
+
+## Comfort
+
+Seven choices that make Cerberus easier to read and to use, in **Settings**
+under **Comfort**. Every one is off until you switch it on, and with all of
+them off nothing on any screen is different. They work in every theme: the
+eleven that come with the app and any of your own.
+
+| Choice | What it does |
+| --- | --- |
+| Size of the letters | Every word bigger: 115%, 130%, 150%, 175% or twice the size. The column the story is read in grows half as fast, so a line keeps a length that is easy to follow. |
+| Room in the text | Lines, letters, words and paragraphs set further apart, in two steps. The second is the spacing WCAG 2.2 asks a page to stand up to (1.4.12): lines at 1.5, letters at 0.12 of their size, words at 0.16, paragraphs two letter heights apart. |
+| Read everything in Atkinson Hyperlegible | The theme's typefaces swapped for one drawn so that letters are hard to mistake for one another. It already comes with the app. |
+| Motion | "As this device asks" (how it starts), "Less, whatever the device asks", or "All of it, whatever the device asks". Less means no red between pages, no blinking caret and nothing gliding. |
+| A thick line round whatever Tab has reached | The line round the thing you are on, three pixels thick, in the theme's brightest ink. |
+| Find my way without a mouse, or with a screen reader | "Skip to the page" ahead of the list of pages; each new page's heading taken to, so a screen reader says where you now are; the window named after the page; and on the story page Tab moves through the page like everywhere else, where otherwise it turns to the story's other pages. |
+| Say aloud, to a screen reader, as a reply is written | One hidden line that says the narrator is writing, and then that the reply is finished, was stopped or could not be written. If you choose, the finished reply is read out after that. A reply is never announced word by word as it arrives. |
+
+They are kept by the device, in the browser's own storage, not by the PC: a
+phone and a PC want different sizes, and someone else who plays from the same
+PC is not handed yours. "Switch all of this off" puts everything back.
+
+Two things are left out on purpose. No typeface "for dyslexia" is offered,
+because the studies of them found no gain over an ordinary clear face; room
+between letters and lines is what helped. And bigger things to press are not
+a choice, because a touch screen already gets them.
+
+It has been tried in a test browser only. **No real screen reader has read
+it yet**, so the two choices made for one are the least certain. The decisions
+are Cf1 to Cf11 in `docs/decisions.md`.
 
 ## Memory
 
@@ -1392,6 +1423,13 @@ in `src/shared/themes.ts`; the eleven that ship are in
 `src/shared/theme-list.ts`. A theme reaches a page only through `themeVars`
 there, which builds every value from a checked colour, a number or a name
 from a fixed list.
+- Comfort (Settings) lays its own values over a theme's names, so a screen
+  that keeps to the names needs nothing more. Three things it cannot do for
+  a screen. A size that is not one of the theme's names is multiplied by
+  `--text-scale`. Something new that moves is named in both lists that still
+  it, in `src/web/styles.css` under "less motion" (a unit test fails if the
+  two lists differ). And every page has one `<h1>`: with "Find my way" on,
+  that is what the keyboard is taken to and what the window is named after.
 
 ### Typefaces
 

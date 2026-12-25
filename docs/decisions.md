@@ -4968,6 +4968,103 @@ was built. It cannot happen in the app's own window, and moving about in one
 tab leaves nothing open behind it. Letting a hidden tab give its stream up
 would mend it.
 
+## Comfort
+
+**Cf1. What it is, and why this.** 2026-12-25.
+An extra, built overnight on the coordinator's note and not on the owner's
+words: research one thing that fits and build it, switched off. The note
+suggested comfort of reading and use, "since the owner wants other people to
+use Cerberus", and the research agreed. A story app is read for hours, the
+eleven themes each fix their own letter sizes, and nothing let a player make
+the letters bigger, still the page, or play without a mouse and be told where
+they are. Seven choices, in Settings under Comfort.
+
+**Cf2. Everything is off, and off means nothing changes.** 2026-12-25.
+Every choice starts off. With all of them off no name is laid over the theme
+and no element is added to any page; a test reads the page before and after
+and finds no difference. Three of them (the way past the list of pages, the
+heading taken to, the line a screen reader is told) would do no harm switched
+on for everyone, and most apps have them on. They start off only because the
+night's extras all do. See "Assumed".
+
+**Cf3. Kept by the device, not by the PC.** 2026-12-25.
+A theme is one look for every device that plays from a PC (Th8). Comfort
+is the other way round: it is kept in the browser's own storage on the device
+it was set on. A phone and a PC want different sizes, and a second person
+playing from the same PC should not be handed the first one's. The cost: a
+browser whose storage is cleared forgets it.
+
+**Cf4. Bigger letters multiply the theme's own sizes.** 2026-12-25.
+Six steps, 100% to 200%. Every size a theme names is multiplied, so a theme
+keeps its own proportions; 200% is the largest because that is what a page is
+asked to stand up to (WCAG 2.2, 1.4.4). The reading column grows half as fast
+as the letters: at the same width a line of twice the size would hold half as
+many words, and at twice the width it would not fit a window. A few sizes that
+are not the theme's (the hint beside the story, the list of pages' width) are
+multiplied by the same number.
+
+**Cf5. Room in the text, in two steps.** 2026-12-25.
+"Most" is the spacing WCAG 2.2 names in 1.4.12: lines at least 1.5, letters
+at 0.12 of their size, words at 0.16, paragraphs two letter heights apart.
+"More" is half way there. A theme that already has more keeps what it has.
+The numbers come from the research that rule rests on (spacing helps a reader
+who loses their place); the rule itself only asks that a page survives them,
+not that it offers them.
+
+**Cf6. One easy typeface, and no typeface "for dyslexia".** 2026-12-25.
+Atkinson Hyperlegible, which already comes with the app, can take the place
+of a theme's typefaces. A face made for dyslexia was looked into and left
+out: the studies of the two best known found no gain in speed or accuracy
+over an ordinary clear face once spacing was equal.
+
+**Cf7. Motion has three positions.** 2026-12-25.
+The app already stood still where a device asked for less motion. The choice
+adds the two cases a device's setting cannot say: less motion here although
+the device asks for none (the red between pages is strong), and all of it
+although the device asks for less (a PC with its own animations switched off
+for speed, whose owner still wants the wipe they asked for).
+
+**Cf8. A thick line round what Tab has reached.** 2026-12-25.
+A theme's own line there is as thin as its other lines. The choice makes it
+three pixels in the theme's brightest ink. Two is what WCAG 2.2 names (2.4.13);
+three is easier to find on a black page.
+
+**Cf9. Finding your way without a mouse.** 2026-12-25.
+Four things under one tick box, because none is much use without the others.
+"Skip to the page" is the first thing Tab reaches. When a page changes, its
+heading is taken to, so a screen reader reads where you now are; not on the
+first page of a visit, and never when something on the new page has already
+asked for the keyboard (the line you write on does). The window is named
+after the page, in front of whatever name the page gave it itself. And on the
+story page Tab is left alone: without this it turns to the story's other
+pages, which is quick for someone who sees the page and a trap for someone
+who does not. With it on, the words under the line stand after the line in
+the page's own order, as they are drawn, and the hint beside the story no
+longer shows a Tab key.
+
+**Cf10. A screen reader is told when a reply starts and ends, never the middle.**
+2026-12-25.
+A reply arrives a few words at a time. Announced as it arrives it is read in
+broken pieces, or cut off again and again. So one hidden line says "The
+narrator is writing." and then how it ended; the words in between are not
+announced. A second position reads the finished reply out after that, each
+speaker named once ("Sam says:"). It makes no sound of its own. Reading a
+story aloud to everyone is Voices, a different thing.
+
+**Cf11. What has and has not been shown.** 2026-12-25.
+Shown: its own tests (20 unit, 12 browser) and every earlier test pass. With
+letters at twice the size and the most room, eight kinds of page were checked
+on a PC and on a phone and none is wider than its screen; 49 pages were
+pictured that way in Black, and at 150% with more room and the easy typeface
+in Bone. Not shown: no real screen reader has read any of it, so Cf9 and Cf10
+rest on what the guides for such pages say and on what a test browser reports
+as the page's names and roles. The line that says the narrator is writing may
+be said twice, because the page already has a small "writing" mark of its
+own. At twice the size in a small PC window the page beside the list of pages
+is narrow. No real phone and no Windows PC. Left out on purpose: bigger
+things to press (a touch screen already gets them) and a typeface for
+dyslexia (Cf6).
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from
@@ -5032,6 +5129,13 @@ would mend it.
   name "Big changes" for the story page that was "The world" (O6), the groups
   of a story's and a world's pages (O7), and two warnings reworded in plain
   letters (O9) are picks made while looking. The owner has seen none of it.
+- Comfort (letter size, room in the text, motion, finding your way without a
+  mouse, what a screen reader is told) was built overnight as an extra, on the
+  coordinator's note. That every choice starts off (Cf2), that it is kept by
+  the device and not by the PC (Cf3), the steps of size and room (Cf4, Cf5),
+  that no typeface for dyslexia is offered (Cf6), and everything about how a
+  screen reader is helped (Cf9, Cf10) are picks made while building. The
+  owner has seen none of it.
 
 ## Not built yet, on purpose
 

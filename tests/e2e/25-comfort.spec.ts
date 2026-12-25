@@ -114,7 +114,7 @@ test("one easy typeface takes the place of the theme's, and a thick line goes ro
   expect((await body(page)).face).toMatch(/^"?Atkinson Hyperlegible/);
   expect(await page.getByRole("heading", { name: "Settings", level: 1 }).evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/^"?Atkinson Hyperlegible/);
 
-  const line = part(page).getByRole("checkbox", { name: /^A thick line round whatever the keyboard is on/ });
+  const line = part(page).getByRole("checkbox", { name: "A thick line round whatever Tab has reached" });
   await line.focus();
   await page.keyboard.press("Shift+Tab");
   await page.keyboard.press("Tab");
@@ -193,7 +193,7 @@ test("finding your way: a way past the list of pages, the new page's heading tak
   await expect(page.getByRole("heading", { name: "Comfort", exact: true })).toBeFocused();
 
   // Switched off again, the window has its plain name and the way past the list is gone.
-  await part(page).getByRole("checkbox", { name: /^Find my way by keyboard or screen reader/ }).uncheck();
+  await part(page).getByRole("checkbox", { name: "Find my way without a mouse, or with a screen reader" }).uncheck();
   await expect(page).toHaveTitle("Cerberus");
   await expect(skip).toHaveCount(0);
 });

@@ -3,6 +3,7 @@
 // switched off it changes nothing. What each one does and where its numbers
 // come from is in src/shared/comfort.ts.
 
+import type { ReactNode } from "react";
 import { COMFORT_OFF, comfortIsOff, TEXT_SIZES, type Comfort, type Motion, type Room, type Say } from "../../shared/comfort.ts";
 import { setComfort, useComfort } from "../comfort.ts";
 import { Button } from "../ui.tsx";
@@ -25,6 +26,24 @@ const SAY_WORDS: [Say, string][] = [
   ["reply", "That, and then the finished reply itself"],
 ];
 
+/**
+ * A tick box with a line under it that says what it does. The line is not part of the box's
+ * name: a screen reader says the name, then the line as its description.
+ */
+function Tick({ id, checked, onChange, words, children }: { id: string; checked: boolean; onChange: (on: boolean) => void; words: string; children: ReactNode }) {
+  return (
+    <div className="field">
+      <label className="check">
+        <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} aria-describedby={`${id}-hint`} />
+        <span>{words}</span>
+      </label>
+      <span className="field-hint" id={`${id}-hint`}>
+        {children}
+      </span>
+    </div>
+  );
+}
+
 export function ComfortSection() {
   const comfort = useComfort();
   const set = (change: Partial<Comfort>): void => setComfort({ ...comfort, ...change });
@@ -36,17 +55,21 @@ export function ComfortSection() {
         it changes at once.
       </p>
 
-      <label className="field">
-        <span className="field-label">Size of the letters</span>
-        <select value={comfort.text} onChange={(e) => set({ text: Number(e.target.value) })}>
+      <div className="field">
+        <label className="field-label" htmlFor="comfort-text">
+          Size of the letters
+        </label>
+        <select id="comfort-text" aria-describedby="comfort-text-hint" value={comfort.text} onChange={(e) => set({ text: Number(e.target.value) })}>
           {TEXT_SIZES.map((size) => (
             <option key={size} value={size}>
               {size === 100 ? "As the theme has it" : size === 200 ? "200%, twice the size" : `${size}%`}
             </option>
           ))}
         </select>
-        <span className="field-hint">Every word on every page, the story's included. The column grows with the letters, so a line keeps a length that is easy to follow.</span>
-      </label>
+        <span className="field-hint" id="comfort-text-hint">
+          Every word on every page, the story's included. The column grows with the letters, so a line keeps a length that is easy to follow.
+        </span>
+      </div>
 
       <fieldset className="field">
         <legend className="field-label">Room in the text</legend>
@@ -59,15 +82,9 @@ export function ComfortSection() {
         <span className="field-hint">Room between letters and lines is what the studies found helps a reader who loses their place, more than any special typeface.</span>
       </fieldset>
 
-      <label className="check">
-        <input type="checkbox" checked={comfort.easyFace} onChange={(e) => set({ easyFace: e.target.checked })} />
-        <span>
-          Read everything in Atkinson Hyperlegible
-          <span className="field-hint" style={{ display: "block" }}>
-            A plain typeface drawn so that letters are hard to mistake for each other. It takes the place of the theme's typefaces, headings too.
-          </span>
-        </span>
-      </label>
+      <Tick id="comfort-face" checked={comfort.easyFace} onChange={(on) => set({ easyFace: on })} words="Read everything in Atkinson Hyperlegible">
+        A plain typeface drawn so that letters are hard to mistake for each other. It takes the place of the theme's typefaces, headings too.
+      </Tick>
 
       <fieldset className="field">
         <legend className="field-label">Motion</legend>
@@ -79,26 +96,13 @@ export function ComfortSection() {
         ))}
       </fieldset>
 
-      <label className="check">
-        <input type="checkbox" checked={comfort.focus} onChange={(e) => set({ focus: e.target.checked })} />
-        <span>
-          A thick line round whatever the keyboard is on
-          <span className="field-hint" style={{ display: "block" }}>
-            For playing with the Tab key. The thin line a theme draws there becomes one that can't be missed.
-          </span>
-        </span>
-      </label>
+      <Tick id="comfort-focus" checked={comfort.focus} onChange={(on) => set({ focus: on })} words="A thick line round whatever Tab has reached">
+        For playing without a mouse. The thin line a theme draws round the thing you are on becomes one that can't be missed.
+      </Tick>
 
-      <label className="check">
-        <input type="checkbox" checked={comfort.way} onChange={(e) => set({ way: e.target.checked })} />
-        <span>
-          Find my way by keyboard or screen reader
-          <span className="field-hint" style={{ display: "block" }}>
-            The first press of Tab offers a way past the list of pages. When a page changes, the keyboard is taken to its heading, so a screen reader says where you now are, and the window is named
-            after the page. In a story, Tab moves through the page as it does everywhere else, where otherwise it turns to the story's other pages.
-          </span>
-        </span>
-      </label>
+      <Tick id="comfort-way" checked={comfort.way} onChange={(on) => set({ way: on })} words="Find my way without a mouse, or with a screen reader">
+        The first press of Tab offers a way past the list of pages. When a page changes you are taken to its heading, so a screen reader says where you now are, and the window is named after the page. In a story, Tab moves through the page as it does everywhere else, where otherwise it turns to the story's other pages.
+      </Tick>
 
       <fieldset className="field">
         <legend className="field-label">Say aloud, to a screen reader, as a reply is written</legend>
