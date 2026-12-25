@@ -2434,6 +2434,181 @@ that record what they were sent. No switch has been sent to a real service,
 Claude's included, so that a real model accepts each offered one is taken
 from the documentation and not shown.
 
+## Messages, letters and signs, drawn by the page
+
+**W1. The narrator marks it; the page draws it.** 2026-12-25.
+The owner said yes to messages and letters that look like what they are. A
+SillyTavern preset gets that by having the AI write HTML. Here the narrator
+writes a plain mark and the words, and the page does the drawing:
+`[text from NAME]`, `[letter from NAME]`, `[note]` or `[sign]` at the start of
+a paragraph, then the words on the lines below, with no blank line inside.
+It is the same square brackets a speaker's name already uses, so any model
+can write it, it can be shown while it is still being written, and nothing
+the AI writes is ever run as markup. "message" and "notice" are read as
+"text" and "sign", and "to NAME" is read too.
+
+**W2. It is a switch, on in the two presets that ship.** 2026-12-25.
+"Show messages, letters and signs as what they are" is a switch in the
+Description group, so the narrator's own rules are untouched and a world with
+no preset is told as before. The page draws a mark whenever it finds one,
+switch or no switch, so a reply edited by hand can use it too.
+
+**W3. Still only the words.** 2026-12-25.
+No box, no fill, no colour: a hair of grey down the left, a few grey words
+that say what it is ("Message from Hanne Lund"), and the words themselves in
+another hand: even-width type for a message, a slanted serif for a letter or
+a note, spaced capitals for a sign. A person named in a mark is not taken
+for someone speaking.
+
+**W4. What has and has not been checked.** 2026-12-25.
+8 unit tests and 1 browser test, with a reply edited by hand. No real AI has
+been asked to write a mark yet, so whether the switch's sentence is enough
+for a narrator to use it at the right moments is unproven.
+
+## Playing it every day
+
+Found by playing Cerberus as someone new would, with the stand-in narrator, on
+a PC-sized and a phone-sized screen. Each entry is something that got in the
+way, what was done about it, and the test that now watches it
+(`tests/e2e/20-daily-play.spec.ts` unless another file is named).
+
+**P1. Losing touch is said at the top of the window.** 2026-12-25.
+"Lost touch with Cerberus. Trying again…" stood above the story's first line,
+so in any story longer than a screen it was out of sight: the app looked alive
+while nothing was arriving. It now stands in the strip at the top of the window,
+over whatever part of the story is showing, and goes by itself when Cerberus
+answers. While the story is on screen it is the only thing said about it: the
+notice "Cerberus isn't answering" used to appear beside it, said the same
+thing, and stayed after it had stopped being true. The strip has the ground's
+colour and a hairline under it, so the story does not show through beside it.
+
+**P2. A reply that failed names the button that is there.** 2026-12-25.
+A reply that came back empty, was declined, or was cut short by Cerberus closing
+said "Press Another version". A failed reply offers one word, "Try again", so
+the advice named a button that was not on the screen. The words now say "Try
+again". A reply stopped by hand still says Continue or Another version, because
+it shows both.
+
+**P3. The box for changing a reply is as tall as its words.** 2026-12-25.
+The box was sized by counting line breaks, at most eighteen rows, with its own
+scrolling switched off by the look. A long paragraph is one line break and many
+rows, so the end of a long reply could not be seen or reached while changing
+it. The box now measures its words and grows with them; the page scrolls, not
+the box.
+
+**P4. What you were writing outlives the window.** 2026-12-25.
+A half-written line and its private note were kept for as long as the window
+was open. Closing the window, or the app starting over after an update, lost
+them. They are now kept in the browser until they are sent, one for each story,
+on that device only. Known edge: a window closed in the same instant a line is
+sent can keep that line as if it were still being written.
+
+**P5. Deleting crosses a thing off; it does not destroy it.** 2026-12-25.
+A story, a person or a place that is deleted keeps every row it has. The world's
+file gets one line of `meta`, `deleted`, that lists what is deleted and when,
+and the look-ups everything else goes through (`listStories`, `getStory`,
+`listPeople`, `getPerson`, `listPlaces`, `listCast`) leave those out. So to the
+screens, the narrator, the note-taker and the rules a deleted thing is simply
+not there, with no check added anywhere else, and putting it back is crossing
+it off the list again. It is a line of `meta` and not a new column so that a
+world's file keeps the same layout: nothing is added to the numbered changes,
+which other work is adding to at the same time. A backup carries the line with
+it. The code is `src/server/deleting.ts` (the addresses) and the "deleted"
+part of `worlddb.ts`. Tests: `tests/unit/deleting.test.ts`,
+`tests/e2e/21-deleting.spec.ts`.
+
+**P6. What deleting each thing means.** 2026-12-25.
+- A story leaves every list and its address answers "That story was deleted",
+  with the way to its world. It is refused while the narrator is writing in it.
+  What the world learned while it was played stays where it is: memory notes,
+  what has happened, what people are saying. Taking those back out of the world
+  is a different job (forgetting a story) and is not built.
+- A person leaves the world's people and every scene. The narrator is no longer
+  told about them and nothing can bring them into a story. What stories already
+  say about them is not rewritten. Someone who is played in a story that is
+  still there can't be deleted, and the refusal names the story; the same goes
+  for whoever the app plays in the story it keeps beside yours. Put back, they
+  are in the scenes they were in.
+- Putting a story back also puts back whoever is played in it, if they were
+  deleted after it: a story can't be played without them.
+- A place leaves the list the narrator knows. A scene set there keeps its words.
+
+**P7. A deleted world is a file moved aside.** 2026-12-25.
+Deleting a world closes its file and moves it into `data/worlds/deleted/`,
+where nothing lists or opens it. Putting it back moves it home, as it was. It
+is refused while a reply, its notes or the app's own story is being written in
+that world, since the file has to be closed. "Delete for good" removes the file
+and is the only thing in Cerberus's screens that can't be taken back, so it
+asks a second time, says so in bold, and is answered only at the PC's own
+door: another device may delete a world and put it back, never destroy one.
+Deleted worlds are kept until then; nothing clears them by itself. Moving a
+just-closed file is tried a few times before a refusal is believed, for
+Windows. Not tried on Windows yet.
+
+**P8. Every delete asks first.** 2026-12-25.
+The question has the name in it ("Delete Saltmarsh?"), says what goes, what
+stays and how it comes back, and its first word is the way out, "Keep it", as
+the dialog for deleting a connection already did. What was deleted is listed
+under the list it came from, only when there is something in it, so a world
+nothing was deleted from looks as it did.
+
+**P9. A story can be given another title.** 2026-12-25.
+"Rename or delete" beside a story on its world's page. A story's title could
+not be changed after it was started.
+
+## How a note is worded
+
+Numbering goes on from C123, which is on another branch (another AI behind
+a head).
+
+**C124. A note reads as a person would say it.** 2026-12-25. The owner saw a
+note on the page of what their character had heard that gave one name four
+times and packed where someone sat, the hour and a day's work into one
+sentence about a threat. Three rules had made it. The note-taker was told
+never to write "he", "she" or "they", so every mention became the name. No
+rule held a note to one thing. And a note of what someone said had to name
+both the speaker and who was told inside the sentence, which stacks up as
+soon as the thing said is itself about the one who was told. Now: one note
+holds one thing in one plain sentence, keeps the day, time and place the
+story gives for it, and leaves out what only stood around it; a person gets their full name at first mention and
+may be "he", "she" or "they" after that, as the story has it, where it can
+mean nobody else in the note; a note of what someone said has the shape
+"NAME said that ...", and who was told is kept beside the note, in who
+knows it, where it always was. The part after "said that" still has to
+stand alone, with everyone but the speaker named in full, because that part
+is lifted out when a claim becomes talk and when the record tells a
+claim said again from something shown (C114). A question asked in passing
+is not a note; what it takes for granted may be. What was not changed:
+which things are worth a note. Notes that older worlds hold in the earlier
+shape are read as before, and a unit test holds every example in the rules
+to a shape the app can take the claim out of. Why not let a pronoun stand
+anywhere: a note is read alone, weeks later, among forty others, and "she"
+with no name in the same line means nobody.
+
+**C125. The page of what you have heard leads with what was said.**
+2026-12-25. The page stands under each person's name, so a line that begins
+with that name and "said that" says it twice. Each line now leads with the
+person's own words where the story has them: the note's quote, when code
+finds it inside that person's spoken paragraph of the storyteller's text.
+What the words amount to stands beneath, without "said that". Where the
+quote is narration, or the player's own line, the page leads with what was
+said and gives the story's words after it as the source, as before. The
+note itself is not changed and nothing new is stored: both are worked out
+when the page is asked for.
+
+**C126. What can be said about this without an AI, and what cannot.**
+2026-12-25. Whether the note-taker writes better notes under the new rules,
+and whether the story still remembers as well, can only be seen with a real
+AI: the long memory test stood at 49 to 50 of 50 before this change and has
+not been run since. So the memory test's report, its dry run and its replay
+of a saved run now count how the notes read, with no judgement in it: words
+in the middle note and the longest, notes of more than 30 words, notes of
+more than one sentence, notes that give one name three times or more, and
+notes that name who was told. A saved run from before can be counted for
+nothing and set beside the next real run. Checked without AI: every rule
+example, the claim taken out of both shapes, talk started from the new
+shape, the page's two layouts, and the memory test's dry run.
+
 ## The tracker
 
 **T1. One tracker, two views.** 2026-12-25. The owner's words: "I forgot a
@@ -2624,6 +2799,195 @@ the answer sheet now allows it. No bar was moved. Not done, on purpose: taking
 an hour that would turn the clock back to mean the same hour twelve hours on.
 Neither model needed it, and it would let a remembered morning move the clock.
 
+## Voices
+
+Numbered V1 onward, apart from the C numbers, because it was built beside
+other work and must not take a number another branch is using.
+
+**V1. Reading a reply aloud, from any line.** 2026-12-25.
+The owner asked for a way to start the reading at any message, from a small
+button at its corner. In Cerberus a reply is laid out in rows (narration, or
+one person speaking), so the word sits at the corner of each row. A press
+reads from that row to the end of that reply and then stops. Picks made while
+building, not the owner's: it stops at the end of the reply and does not read
+on into the next one; a new reply is never read by itself; and the word is
+"Listen", because the look the owner picked has no icons (V12).
+
+**V2. Off until switched on.** 2026-12-25.
+A new install has voices off, no voice service and no voice. While they are
+off there is no "Listen" anywhere, the address that reads refuses, and
+nothing is ever sent to a voice service. Switching them on is not enough
+either: nothing can be read until a voice service is set up and the Narrator
+has a voice on it, and Settings says which of those is missing.
+
+**V3. Only the words a narrator's reply shows are ever sent.** 2026-12-25.
+This is the rule the rest is built around. The page never sends words to be
+read. It sends three numbers: which reply, which paragraph of it, and which
+piece of a long paragraph. The server takes the words from the story as it is
+saved. So what can reach a voice service is a paragraph of a narrator's reply
+and nothing else. Never read, because there is no way to ask for them: what
+you typed, a private note to the narrator, a dice line or a scene's opening
+line, a prompt, a preset's text, what a head thought, a tracker, a memory
+note. Anything else a request carries (words, a voice) is ignored. A sealed
+story cannot be read at all: the reading address sits under a story's own
+address, where a sealed story does not exist, and it checks the seal itself
+as well, so that this does not rest on the order the addresses were set up
+in. "Hear it", which tries a voice, says one sentence that is fixed in the
+code and has nothing of any story in it.
+
+**V4. Whose voice.** 2026-12-25.
+The Narrator has one voice. Each person can be given a voice of their own on
+their page. A paragraph a person speaks is read in their voice when they have
+one and its voice service is still set up; narration, and everyone else, is
+read in the Narrator's. A person whose voice was on a service that has since
+been removed is read in the Narrator's voice, and nothing fails.
+
+**V5. Where voices are kept, with no change to either file's layout.**
+2026-12-25. Voice services, their keys, the switch, the Narrator's voice and
+the speed belong to the PC and are kept with the app's other settings, as
+three entries of the settings it already has. Each person's own voice belongs
+to their world and is kept in the world's own file, beside its name and
+premise, so it comes along in a backup. Neither is a numbered change to a
+file's layout, so nothing here can clash with a layout change on another
+branch, and a world file from before this, or opened by a Cerberus without
+it, works as it always did. A voice service's number is never used twice, so
+a voice picked on a service that was removed can never come to mean another
+one. Whatever a world file holds in that place is read without trusting it.
+
+**V6. Three kinds of voice service, and a pretend one.** 2026-12-25.
+Each is spoken to in its own format, written against the format itself as
+its maker documents it, checked on 2026-12-25:
+- ElevenLabs: `POST /v1/text-to-speech/{voice}` with the key in
+  `xi-api-key`; its voices from `GET /v2/voices`, a page at a time.
+- The voices of Google's Gemini API: `POST /v1beta/interactions` with the key
+  in `x-goog-api-key`, a speech model, and `store: false`, which asks Google
+  not to keep what was read (it keeps an interaction for 55 days otherwise,
+  one day on the free tier). Its thirty voices are listed in the code.
+- Any address that answers the way OpenAI's speech address does
+  (`POST /audio/speech`). Voice programs that run on a PC answer that way, so
+  a voice can be had with no service and no cost per word. Where such a
+  program lists its voices they are offered to pick from; where it does not,
+  the voice is typed by name.
+- A pretend voice, which is no service: it hums a tone as long as the words
+  would take, at one of three heights. It exists so the screens and the whole
+  flow can be tried, and tested, without a service, a key or a cost.
+No package was added for any of them.
+
+**V7. A key stays on the PC.** 2026-12-25.
+A voice service is added, changed, tried and removed only at the PC Cerberus
+runs on, like an AI connection. No answer of any address holds a key: at the
+PC only its last four letters are shown, and another device is told only
+that a service is set up and what it is called, not where it answers nor any
+letter of its key. An empty key box keeps the saved key. If a service repeats
+the key in an error, it is taken out before the sentence is shown. From
+another device a story can still be listened to, a voice picked and heard,
+and the switch flipped: none of that shows or changes a key.
+
+**V8. When a voice service lets a line down.** 2026-12-25.
+The reading ends and says why in a sentence, with the service's own words in
+it when it gave any (a wrong key, a voice it does not know, a limit reached,
+credits gone). A page of markup is never passed on. The answer is sent as
+424 and not 502, because a tunnel may put a page of its own in place of a
+502 and the reason would be lost. Nothing is asked for again by itself: one
+press, one try. The page has one request out at a time and fetches the next
+paragraph while one plays; the server refuses more than four at once and
+gives each piece a minute.
+
+**V9. What a service answers is looked at before it is passed on.**
+2026-12-25. Only sound is passed on, and what counts as sound is told from
+how the bytes begin (MP3, WAV, Ogg, FLAC, AAC), never from what the service
+calls its answer. Google's bare sound is wrapped into a file a browser
+plays. Anything else is refused with a sentence.
+
+**V10. Which words of a paragraph are said.** 2026-12-25.
+The marks for emphasis are taken off and nothing else is changed. A line
+with no word or number in it (a row of stars) is skipped. A paragraph longer
+than 1,800 letters is said in pieces that end where a sentence does whenever
+they can, so that no voice stops for breath mid-sentence and every service
+takes the length. Something written inside the story (a message, a letter,
+a note, a sign) is said the way the screen shows it: the few words that say
+what it is ("Message from Hanne Lund"), then its own words, in the Narrator's
+voice, because nobody is speaking.
+
+**V11. Sound is kept in memory for a while, never on disk.** 2026-12-25.
+A line heard twice in the same voice is paid for once: up to 24 MB of sound
+is held in the server's memory. It is never written to the data folder, and
+all of it is forgotten when a voice service is changed or removed and when
+Cerberus closes.
+
+**V12. How it looks.** 2026-12-25.
+"Listen" stands on the hair of grey over a row, at its right end. Like a
+reply's other words it is there when the pointer is on the row or the reply
+was tapped, with a finger's room on a touch screen. The row being read says
+"Stop" and stays as bright as anything gets while the rest of the story
+steps back to grey. No colour is used: colour is the heads'. Pressing Listen
+on another row moves the reading there. Reading ends when the story's page is
+left and when a new reply starts being written.
+
+**V13. One thing on the page makes sound.** 2026-12-25.
+The page fetches each piece and plays it through one sound element, which
+the press itself wakes with a moment of silence so that a phone lets the
+later pieces be heard. The page's content rules gained one line for it:
+sound may come from the page's own fetches and nowhere else. Speed is done
+by the browser as it plays, so every service takes every speed and a faster
+reading costs the same.
+
+**V14. What was tested, and what was not.** 2026-12-25.
+A stand-in on the same machine answers in each of the three formats and
+records what it was sent. 56 unit tests check, among others: nothing is sent
+while off; exactly the reply's words are sent and in whose voice; a private
+note, what the player typed and a sealed story are never sent; extra words in
+a request are ignored; a key appears in no answer and in no sentence; another
+device cannot add, change, try or remove a service; each format's address,
+key header and body. 8 browser tests play it with the pretend voice, on a PC
+and at a phone's size. No real voice service was ever asked anything, no key
+was used and nothing was spent: how each real service sounds, how long it
+takes, and whether each format is still exactly as documented are untried.
+
+## SillyTavern characters, brought in as people
+
+**K1. A card becomes a person, in the browser, and nothing is saved until Save.** 2026-12-25.
+On a world's People page, "Bring in a SillyTavern character" takes a card: the
+PNG picture SillyTavern exports, or a JSON file, of any of the three card
+versions and the older names some cards still use. It is read where it is
+chosen (`src/shared/stcard.ts`) and opens the ordinary person form filled in,
+with a few lines above it that say what came from where. The person exists
+only once Save is pressed, so a card can be looked at and dropped.
+
+**K2. What goes where.** 2026-12-25.
+A card keeps everything about a character in one description. Here that goes
+under "Anything else the narrator should know", with a long personality after
+it. A short personality line, or failing that the description's first
+sentence, is the one line shown in lists. The card's example talk becomes "A
+few lines in their voice", keeping only what the character says. How they
+look, how they talk, what they want and what they will not do are left empty
+for the person to fill in: guessing them by code would be wrong more often
+than right. The card's marks for its own character and for the player are put
+into plain words.
+
+**K3. Nothing is told to the narrator that the person did not choose.** 2026-12-25.
+A card's first message, its scenario, what its maker wrote and its tags go
+into "Your own notes", which no AI reads. A story's opening is written when a
+story is begun here, and a scenario is a world's business, so neither is put
+in front of the narrator by a file. A card's own instructions for the AI are
+not brought in at all, and the form says so.
+
+**K4. The picture.** 2026-12-25.
+A card's PNG is the character's picture. It is made small like any chosen
+picture, which also means the saved copy no longer carries the card inside
+it. A JSON card comes in with no picture.
+
+**K5. The book inside a card is the lorebook system's.** 2026-12-25.
+A card that carries a lorebook says how many entries it has and where to
+bring the same file in as a book. Reading the book is not done here.
+
+**K6. What has and has not been checked.** 2026-12-25.
+13 unit tests and 2 browser tests, with cards made for the tests. The shape
+the reader expects was checked by count against a real collection of 82
+cards (all 82 carry a card it can find and a name); none of them has been
+brought in through the screen yet. A second person of a name already
+in the world is allowed and said, not refused.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from
@@ -2635,13 +2999,23 @@ Neither model needed it, and it would let a remembered morning move the clock.
   devices can play (W5), and that `start.bat` and the browser way stay beside
   it for now, are picks made while building. The owner has not seen it
   running.
+- The owner asked for deleting with a clear warning and a way back. That a
+  deleted story leaves what the world learned from it in place (P6), that a
+  deleted world waits until it is deleted for good and is never cleared by
+  itself (P7), and that only the PC may delete one for good, are picks made
+  while building.
+- Voices were asked for by the owner as "good to have later" and built
+  before they had seen any of it. Reading to the end of one reply only, never
+  reading a new reply by itself, the word "Listen", the three kinds of voice
+  service and the pretend one (V1, V6, V12) are picks made while building.
 
 ## Not built yet, on purpose
 
 - Things in the tracker (who holds what) and 0 to 100 bars (T1), a
   character's thoughts (T7), and a place's state changing by itself as time
   passes or as a plot moves (T17).
-- Deleting a world, a story or a person from the screen.
+- Forgetting a story: taking what the world learned from a deleted story back
+  out of its memory (P6).
 - A light theme.
 - Importing or exporting characters. (A whole world can be saved and restored: C26.)
 - Joining two notes that say the same thing in different words.
@@ -2670,3 +3044,9 @@ Neither model needed it, and it would let a remembered morning move the clock.
 - Spell checking in the message box (W7).
 - An installed Cerberus that brings itself up to date, and a signed installer
   that Windows does not warn about (W9).
+- Reading a new reply aloud by itself as it arrives, and reading on from one
+  reply into the next (V1).
+- Making or copying a voice from inside Cerberus. A voice is made on the
+  service's own site and picked here.
+- Reading aloud while a reply is still being written.
+- A different voice for one person's moods.

@@ -245,6 +245,28 @@ export interface StorySummary {
   replyCount: number;
 }
 
+/** Something that was deleted from a world and can still be put back. */
+export interface DeletedThing {
+  id: number;
+  /** A person's or place's name, or a story's title. */
+  name: string;
+  deletedAt: string;
+}
+
+/** What a world has had deleted: off every list, kept in its file. */
+export interface Deleted {
+  stories: DeletedThing[];
+  people: DeletedThing[];
+  places: DeletedThing[];
+}
+
+/** A whole world that was deleted. Its file waits beside the others until it is put back or deleted for good. */
+export interface DeletedWorld {
+  id: string;
+  name: string;
+  deletedAt: string;
+}
+
 export interface World {
   id: string;
   name: string;
@@ -256,6 +278,8 @@ export interface World {
   people: Person[];
   places: Place[];
   stories: StorySummary[];
+  /** What was deleted from this world and can be put back. */
+  deleted: Deleted;
 }
 
 /** A ready-made first story a starter world can offer. */
@@ -292,6 +316,7 @@ export interface Scene {
 
 export type { SceneEventData, CastEventData } from "./events.ts";
 import type { CheckRoll, RulebookPlay } from "./rulebook-play.ts";
+import type { BookEvent, Stood } from "./rulebook-full.ts";
 import type { PretendJob } from "./world.ts";
 import type { Arc, Condition, Cover, HeadMark, HeadsNow, HeadsTuning, Quest, QuestKind, QuestsNow } from "./rules.ts";
 import type { SceneNow } from "./tracker.ts";
@@ -383,6 +408,10 @@ export interface DiceRoll {
   total: number;
   /** Set when the roll was a check or a saving throw made by the rule book: how it was worked out and how it came out. */
   check?: CheckRoll;
+  /** Set when this is something the rule book did to someone's Hit Points, in a world played the Full way. */
+  book?: BookEvent;
+  /** Beside `book`: how they stood before and after, for the screen. The story is never read from it. */
+  stood?: Stood;
 }
 
 export interface StoryMessage {

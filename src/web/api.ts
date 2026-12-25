@@ -9,6 +9,7 @@ import type {
   CastMember,
   ConnectionInput,
   ConnectionTestResult,
+  DeletedWorld,
   FactInput,
   LiveNow,
   MeaningJob,
@@ -57,6 +58,7 @@ import type {
 import type { ChangeChoice, ChangesPage, HappeningInput, PlotInput, PretendJob, PretendKind, WorldMoves } from "../shared/world.ts";
 import type { RuleEntry, RuleEntryView, RuleHit, RuleKind, RuleSectionView, RulebookInfo } from "../shared/rulebook.ts";
 import type { CheckInput, RulebookSetting, RulebookWorldView, Sheet } from "../shared/rulebook-play.ts";
+import type { HpRequest } from "../shared/rulebook-full.ts";
 
 /** What is chosen to start a story the app plays by itself. */
 export interface SecondInput {
@@ -89,7 +91,7 @@ export function setAway(value: boolean): void {
   away = value;
 }
 
-async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+export async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
     // A file goes as it is. Everything else goes as JSON.
@@ -199,6 +201,19 @@ export const api = {
   updatePlace: (worldId: string, id: number, input: PlaceInput) =>
     call<WorldDetail>("PUT", `${worldPath(worldId)}/places/${id}`, input),
 
+  // Deleting, and putting back. Only deleteWorldForGood destroys anything.
+  renameStory: (worldId: string, storyId: number, title: string) => call<WorldDetail>("PUT", storyPath(worldId, storyId), { title }),
+  deleteStory: (worldId: string, storyId: number) => call<WorldDetail>("DELETE", storyPath(worldId, storyId)),
+  restoreStory: (worldId: string, storyId: number) => call<WorldDetail>("POST", `${storyPath(worldId, storyId)}/restore`, {}),
+  deletePerson: (worldId: string, id: number) => call<WorldDetail>("DELETE", `${worldPath(worldId)}/people/${id}`),
+  restorePerson: (worldId: string, id: number) => call<WorldDetail>("POST", `${worldPath(worldId)}/people/${id}/restore`, {}),
+  deletePlace: (worldId: string, id: number) => call<WorldDetail>("DELETE", `${worldPath(worldId)}/places/${id}`),
+  restorePlace: (worldId: string, id: number) => call<WorldDetail>("POST", `${worldPath(worldId)}/places/${id}/restore`, {}),
+  deleteWorld: (worldId: string) => call<{ worlds: DeletedWorld[] }>("DELETE", worldPath(worldId)),
+  deletedWorlds: () => call<{ worlds: DeletedWorld[] }>("GET", "/api/deleted-worlds"),
+  restoreDeletedWorld: (worldId: string) => call<WorldDetail>("POST", `/api/deleted-worlds/${encodeURIComponent(worldId)}/restore`, {}),
+  deleteWorldForGood: (worldId: string) => call<{ worlds: DeletedWorld[] }>("DELETE", `/api/deleted-worlds/${encodeURIComponent(worldId)}`),
+
   backupUrl: (worldId: string) => `${worldPath(worldId)}/backup`,
   /** Send a backup file as it is. It comes back as a new world. */
   restoreWorld: async (file: Blob): Promise<WorldDetail> => {
@@ -281,6 +296,8 @@ export const api = {
   check: (worldId: string, storyId: number, input: Partial<CheckInput>) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/check`, input),
   skipCheckAsk: (worldId: string, storyId: number, askId: number) =>
     call<PlayState>("POST", `${storyPath(worldId, storyId)}/check/asks/${askId}/skip`, {}),
+  /** Damage, healing, a Death Saving Throw and the rest, in a world played the Full way. */
+  bookHp: (worldId: string, storyId: number, input: HpRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/hp`, input),
 
   giveCondition: (worldId: string, personId: number, input: ConditionInput) =>
     call<{ conditions: Condition[] }>("POST", `${worldPath(worldId)}/people/${personId}/conditions`, input),

@@ -52,6 +52,7 @@ import {
   type SkillId,
 } from "../../shared/rulebook-play.ts";
 import type { Ability } from "../../shared/rulebook.ts";
+import { readVitals } from "../../shared/rulebook-full.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
@@ -60,9 +61,11 @@ import { linked } from "../rules/happenings.ts";
 
 const MODE_KEY = "rulebook";
 const ASKS_KEY = "rulebook_asks";
+const DEATH_KEY = "rulebook_death";
 const SHEET = "book_sheet";
 const ASK = "book_ask";
 const ASK_SKIPPED = "book_ask_skipped";
+const ASK_DROPPED = "book_ask_dropped";
 
 // ---- the switch -------------------------------------------------------------------
 
@@ -70,23 +73,25 @@ const ASK_SKIPPED = "book_ask_skipped";
 export function getSetting(world: WorldDb): RulebookSetting {
   const stored = world.getMeta(MODE_KEY);
   const mode = RULEBOOK_MODES.find((m) => m === stored) ?? "off";
-  return { mode, narratorAsks: world.getMeta(ASKS_KEY) !== "no" };
+  return { mode, narratorAsks: world.getMeta(ASKS_KEY) !== "no", ownMayDie: world.getMeta(DEATH_KEY) === "dice" };
 }
 
-export function setSetting(world: WorldDb, input: { mode?: unknown; narratorAsks?: unknown }): RulebookSetting {
+export function setSetting(world: WorldDb, input: { mode?: unknown; narratorAsks?: unknown; ownMayDie?: unknown }): RulebookSetting {
   const now = getSetting(world);
   let mode = now.mode;
   if (input.mode !== undefined) {
     const picked = RULEBOOK_MODES.find((m) => m === input.mode);
-    if (!picked) throw new UserError('The rule book can be "off" or "light".');
+    if (!picked) throw new UserError('The rule book can be "off", "light" or "full".');
     mode = picked;
   }
   const asks = typeof input.narratorAsks === "boolean" ? input.narratorAsks : now.narratorAsks;
+  const ownMayDie = typeof input.ownMayDie === "boolean" ? input.ownMayDie : now.ownMayDie;
   world.db.transaction(() => {
     world.setMeta(MODE_KEY, mode);
     world.setMeta(ASKS_KEY, asks ? "yes" : "no");
+    world.setMeta(DEATH_KEY, ownMayDie ? "dice" : "spared");
   });
-  return { mode, narratorAsks: asks };
+  return { mode, narratorAsks: asks, ownMayDie };
 }
 
 function requireOn(world: WorldDb): RulebookSetting {
@@ -132,6 +137,12 @@ export function checkSheet(raw: unknown): Sheet {
   if (without) {
     const name = SKILLS.find((s) => s.id === without)?.name ?? without;
     throw new UserError(`Expertise in ${name} needs proficiency in ${name}: the book gives Expertise only in a skill they are already proficient in.`);
+  }
+  // What a fight needs to know about them. A sheet may leave it out.
+  if (r.vitals !== undefined && r.vitals !== null) {
+    const read = readVitals(r.vitals);
+    if ("problem" in read) throw new UserError(read.problem);
+    sheet.vitals = read.vitals;
   }
   return sheet;
 }
@@ -401,6 +412,7 @@ export function takeAsk(
     const named = asked.who.trim().toLowerCase();
     const who = named === "" ? undefined : present.find((p) => p.name.toLowerCase() === named || p.name.toLowerCase().split(/\s+/)[0] === named);
     // A name nobody here answers to is not guessed at: the request is dropped.
+    if (named !== "" && !who) dropped(world, storyId, reply, "nobody");
     if (named === "" || who) {
       const body: AskBody = {
         personId: who?.id ?? story.player_id,
@@ -418,6 +430,8 @@ export function takeAsk(
       world.rules.open.add({ kind: ASK, storyId, turnId: reply.turnId, body });
       taken = true;
     }
+  } else if (reply.status === "done" && story && scene) {
+    dropped(world, storyId, reply, "unreadable");
   }
   // A reply that was nothing but a request: when the request became a roll to
   // make, the reply is left with no words and the screen says the narrator
@@ -425,6 +439,23 @@ export function takeAsk(
   // empty reply with nothing to do about it would be worse than a line of markup.
   if (kept.trim() === "") return taken ? "" : reply.text;
   return kept;
+}
+
+/** Why a request the narrator wrote came to nothing: it could not be read, or it named someone who is not here. */
+export type DroppedWhy = "unreadable" | "nobody";
+
+/**
+ * A request that was taken out of a reply and could not be made into a roll
+ * leaves this behind, so that it can be counted. It goes with its reply, as a
+ * request does.
+ */
+function dropped(world: WorldDb, storyId: number, reply: { turnId: number; messageId: number; variantId: number }, why: DroppedWhy): void {
+  world.rules.open.add({ kind: ASK_DROPPED, storyId, turnId: reply.turnId, body: { messageId: reply.messageId, variantId: reply.variantId, why } });
+}
+
+/** The requests of one story that came to nothing, oldest first. */
+export function droppedAsks(world: WorldDb, storyId: number): { messageId: number; variantId: number; why: DroppedWhy }[] {
+  return world.rules.open.list<{ messageId: number; variantId: number; why: DroppedWhy }>(ASK_DROPPED, { storyId }).map((e) => e.body);
 }
 
 /**

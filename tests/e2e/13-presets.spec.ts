@@ -148,7 +148,7 @@ test("the whole panel can be taken out, and what is sent is then worked on direc
   await expect(dialog(page).locator("[data-switch]")).toHaveCount(0);
   await expect(dialog(page).locator("[data-prompt-map]")).toContainText("The narrator's rules");
   await expect(dialog(page).locator("[data-prompt-map]")).toContainText("its text is shown nowhere");
-  await expect(dialog(page).locator("[data-patch]")).toHaveCount(7);
+  await expect(dialog(page).locator("[data-patch]")).toHaveCount(8);
   await expect(dialog(page).locator('[data-patch="Take it slowly"]').getByLabel("What it says")).toHaveValue(/^Take your time\./);
   // The narrator is told the same as before.
   expect(await dialog(page).locator(".preset-told").first().innerText()).toBe(before);
@@ -162,7 +162,7 @@ test("the whole panel can be taken out, and what is sent is then worked on direc
   await dialog(page).getByLabel(/^What it is for/).fill("");
   await dialog(page).getByRole("button", { name: "Save preset" }).click();
 
-  await expect(section(page).locator('[data-preset="A told tale (mine)"]')).toContainText("No panel: 7 entries sent as written");
+  await expect(section(page).locator('[data-preset="A told tale (mine)"]')).toContainText("No panel: 8 entries sent as written");
   const app = await json<AppState>(await request.get("/api/state"));
   const saved = app.presets.find((p) => p.name === "A told tale (mine)")!;
   expect(saved.panel).toBe("direct");

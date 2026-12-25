@@ -1,10 +1,13 @@
 // One world: its stories, its people and places, and what the narrator is told about it.
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import type { Person, Place, WorldDetail } from "../../shared/types.ts";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { readCardFile, type CardRead } from "../../shared/stcard.ts";
+import type { Person, Place, StorySummary, WorldDetail } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
+import { ConfirmDelete, DeletedList } from "../deleting.tsx";
 import { Frame, go, href, PageError, useApp, useSettingsHref, type IndexWord, type WorldSection } from "../App.tsx";
 import { PersonForm } from "../forms.tsx";
+import { shrinkPicture } from "../pictures.tsx";
 import { Material } from "./Material.tsx";
 import { Memory } from "./Memory.tsx";
 import { Happened, Plots, SecondStory } from "./Moves.tsx";
@@ -87,13 +90,13 @@ export function World({
           </div>
           {section === "stories" && (
             <>
-              <Stories world={world} />
+              <Stories world={world} onChange={setWorld} />
               {world.stories.length > 0 && <SecondStory world={world} />}
             </>
           )}
           {section === "happened" && <Happened world={world} />}
           {section === "plots" && <Plots world={world} />}
-          {section === "people" && <People world={world} onChange={() => void load()} />}
+          {section === "people" && <People world={world} onChange={() => void load()} onWorld={setWorld} />}
           {section === "places" && <Places world={world} onChange={setWorld} />}
           {section === "talk" && <Rumours world={world} />}
           {section === "material" && <Material world={world} />}
@@ -105,10 +108,12 @@ export function World({
   );
 }
 
-function Stories({ world }: { world: WorldDetail }) {
+function Stories({ world, onChange }: { world: WorldDetail; onChange: (w: WorldDetail) => void }) {
   const { app } = useApp();
   const settings = useSettingsHref();
   const [starting, setStarting] = useState(false);
+  const [changing, setChanging] = useState<StorySummary | null>(null);
+  const [deleting, setDeleting] = useState<StorySummary | null>(null);
   const names = new Map(world.people.map((p) => [p.id, p.name]));
 
   return (
@@ -143,21 +148,116 @@ function Stories({ world }: { world: WorldDetail }) {
       ) : (
         <div className="card-list">
           {world.stories.map((s) => (
-            <a key={s.id} className="list-row" href={href.story(world.id, s.id)}>
-              <div className="list-row-main">
-                <div className="list-row-title story-title">{s.title}</div>
-                <div className="list-row-sub">
-                  You play {names.get(s.playerId) ?? "someone"}. {s.replyCount === 1 ? "1 reply" : `${s.replyCount} replies`} in{" "}
-                  {s.sceneCount === 1 ? "1 scene" : `${s.sceneCount} scenes`}, last played {ago(s.lastPlayedAt ?? s.createdAt)}.
+            <div key={s.id} className="story-row">
+              <a className="list-row" href={href.story(world.id, s.id)}>
+                <div className="list-row-main">
+                  <div className="list-row-title story-title">{s.title}</div>
+                  <div className="list-row-sub">
+                    You play {names.get(s.playerId) ?? "someone"}. {s.replyCount === 1 ? "1 reply" : `${s.replyCount} replies`} in{" "}
+                    {s.sceneCount === 1 ? "1 scene" : `${s.sceneCount} scenes`}, last played {ago(s.lastPlayedAt ?? s.createdAt)}.
+                  </div>
                 </div>
-              </div>
-            </a>
+              </a>
+              <Button small onClick={() => setChanging(s)} aria-label={`Rename or delete ${s.title}`}>
+                Rename or delete
+              </Button>
+            </div>
           ))}
         </div>
       )}
 
+      <DeletedList title="Deleted stories" things={world.deleted.stories} onPutBack={async (id) => onChange(await api.restoreStory(world.id, id))} />
+
       {starting && <NewStory world={world} onClose={() => setStarting(false)} />}
+      {changing && (
+        <StoryForm
+          worldId={world.id}
+          story={changing}
+          onClose={() => setChanging(null)}
+          onSaved={(w) => {
+            setChanging(null);
+            onChange(w);
+          }}
+          onDelete={() => {
+            setDeleting(changing);
+            setChanging(null);
+          }}
+        />
+      )}
+      {deleting && (
+        <ConfirmDelete
+          title={`Delete ${deleting.title}?`}
+          word="Delete the story"
+          onKeep={() => setDeleting(null)}
+          onDelete={async () => {
+            const w = await api.deleteStory(world.id, deleting.id);
+            setDeleting(null);
+            onChange(w);
+          }}
+        >
+          <p>The story leaves this list, and it can't be read or played while it is gone.</p>
+          <p>
+            It is not destroyed. It stays in the world's file, and <b>Put it back</b>, under the list of stories, brings it back as it was, every reply and every version.
+          </p>
+          <p>What the world learned while it was played stays: its memory notes, what has happened, what people are saying.</p>
+        </ConfirmDelete>
+      )}
     </section>
+  );
+}
+
+/** A story's title, and the way to delete it. Everything else about a story is changed by playing it. */
+function StoryForm({
+  worldId,
+  story,
+  onSaved,
+  onDelete,
+  onClose,
+}: {
+  worldId: string;
+  story: StorySummary;
+  onSaved: (w: WorldDetail) => void;
+  /** Asks first: nothing is deleted by pressing it. */
+  onDelete: () => void;
+  onClose: () => void;
+}) {
+  const [title, setTitle] = useState(story.title);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function save(e: FormEvent): Promise<void> {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      onSaved(await api.renameStory(worldId, story.id, title));
+    } catch (err) {
+      setError(messageOf(err));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      title={story.title}
+      onClose={onClose}
+      footer={
+        <>
+          <Button look="primary" type="submit" form="story-title-form" disabled={busy || !title.trim() || title.trim() === story.title}>
+            Save
+          </Button>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onDelete}>Delete this story</Button>
+        </>
+      }
+    >
+      <form id="story-title-form" className="form" onSubmit={(e) => void save(e)}>
+        <Field label="Title">
+          <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} required autoFocus />
+        </Field>
+        {error && <Notice>{error}</Notice>}
+      </form>
+    </Modal>
   );
 }
 
@@ -371,14 +471,67 @@ export function PeoplePicker({
 
 // ---- people ----------------------------------------------------------------------------
 
-function People({ world, onChange }: { world: WorldDetail; onChange: () => void }) {
+function People({ world, onChange, onWorld }: { world: WorldDetail; onChange: () => void; onWorld: (w: WorldDetail) => void }) {
   const [editing, setEditing] = useState<Person | "new" | null>(null);
+  const [deleting, setDeleting] = useState<Person | null>(null);
+  // A SillyTavern character card that has been read and waits in the form. Nothing is saved until Save is pressed.
+  const [card, setCard] = useState<{ read: CardRead; picture: Blob | undefined } | null>(null);
+  const [cardError, setCardError] = useState<string | null>(null);
+  const [reading, setReading] = useState(false);
+  const chooser = useRef<HTMLInputElement>(null);
+
+  async function chooseCard(file: File | undefined): Promise<void> {
+    if (!file) return;
+    setReading(true);
+    setCardError(null);
+    try {
+      const found = readCardFile(new Uint8Array(await file.arrayBuffer()));
+      if (!found.ok) {
+        setCardError(found.why);
+        return;
+      }
+      const said = [...found.card.said];
+      if (world.people.some((p) => p.name.toLowerCase() === found.card.person.name.toLowerCase())) {
+        said.unshift(`This world already has someone called ${found.card.person.name}. Saving makes a second person of that name; it does not change the first.`);
+      }
+      // The card's picture is the character's picture. One that cannot be made small is left out, and the person still comes in.
+      let picture: Blob | undefined;
+      if (found.picture) {
+        try {
+          picture = await shrinkPicture(file);
+        } catch {
+          said.push("The card's picture could not be read as a picture, so they come in without one.");
+        }
+      }
+      setCard({ read: { ...found.card, said }, picture });
+    } catch (err) {
+      setCardError(messageOf(err));
+    } finally {
+      setReading(false);
+      if (chooser.current) chooser.current.value = "";
+    }
+  }
+
   return (
     <section className="section">
       <div className="section-head">
         <h3>Everyone in this world</h3>
-        <Button onClick={() => setEditing("new")}>Add a person</Button>
+        <div className="row">
+          <Button onClick={() => chooser.current?.click()} disabled={reading}>
+            {reading ? "Reading the card…" : "Bring in a SillyTavern character"}
+          </Button>
+          <Button onClick={() => setEditing("new")}>Add a person</Button>
+        </div>
+        <input
+          ref={chooser}
+          type="file"
+          accept=".png,.json,image/png,application/json"
+          hidden
+          aria-label="A SillyTavern character card"
+          onChange={(e) => void chooseCard(e.target.files?.[0])}
+        />
       </div>
+      {cardError && <Notice onDismiss={() => setCardError(null)}>{cardError}</Notice>}
       {world.people.length === 0 ? (
         <div className="empty">
           <p>Nobody lives here yet. Add the character you'll play, and whoever they'll meet first.</p>
@@ -407,6 +560,51 @@ function People({ world, onChange }: { world: WorldDetail; onChange: () => void 
             setEditing(null);
             onChange();
           }}
+          onDelete={
+            editing === "new"
+              ? undefined
+              : () => {
+                  setDeleting(editing);
+                  setEditing(null);
+                }
+          }
+        />
+      )}
+      <DeletedList title="Deleted people" word="Put them back" things={world.deleted.people} onPutBack={async (id) => onWorld(await api.restorePerson(world.id, id))} />
+      {deleting && (
+        <ConfirmDelete
+          title={`Delete ${deleting.name}?`}
+          word="Delete this person"
+          onKeep={() => setDeleting(null)}
+          onDelete={async () => {
+            const w = await api.deletePerson(world.id, deleting.id);
+            setDeleting(null);
+            onWorld(w);
+          }}
+        >
+          <p>
+            {deleting.name} leaves this world's people, and any scene they are in. The narrator is no longer told about them, and they can't be brought into a story.
+          </p>
+          <p>
+            They are not destroyed. <b>Put them back</b>, under the list of people, brings them back as they were, in the scenes they were in.
+          </p>
+          <p>What stories already say about {deleting.name} stays as it is written.</p>
+        </ConfirmDelete>
+      )}
+      {card && (
+        <PersonForm
+          worldId={world.id}
+          preset={card.read.person}
+          presetPicture={card.picture}
+          said={[
+            "This is what the card says, laid out as a person. Nothing is saved until you press Save. How they look, how they talk, what they want and what they will not do are left for you: a card keeps all of that in one description, which is under Anything else the narrator should know.",
+            ...card.read.said,
+          ]}
+          onClose={() => setCard(null)}
+          onSaved={() => {
+            setCard(null);
+            onChange();
+          }}
         />
       )}
     </section>
@@ -417,6 +615,7 @@ function People({ world, onChange }: { world: WorldDetail; onChange: () => void 
 
 function Places({ world, onChange }: { world: WorldDetail; onChange: (w: WorldDetail) => void }) {
   const [editing, setEditing] = useState<Place | "new" | null>(null);
+  const [deleting, setDeleting] = useState<Place | null>(null);
   return (
     <section className="section">
       <div className="section-head">
@@ -452,7 +651,33 @@ function Places({ world, onChange }: { world: WorldDetail; onChange: (w: WorldDe
             setEditing(null);
             onChange(w);
           }}
+          onDelete={
+            editing === "new"
+              ? undefined
+              : () => {
+                  setDeleting(editing);
+                  setEditing(null);
+                }
+          }
         />
+      )}
+      <DeletedList title="Deleted places" things={world.deleted.places} onPutBack={async (id) => onChange(await api.restorePlace(world.id, id))} />
+      {deleting && (
+        <ConfirmDelete
+          title={`Delete ${deleting.name}?`}
+          word="Delete this place"
+          onKeep={() => setDeleting(null)}
+          onDelete={async () => {
+            const w = await api.deletePlace(world.id, deleting.id);
+            setDeleting(null);
+            onChange(w);
+          }}
+        >
+          <p>{deleting.name} leaves the places the narrator knows. A scene that is set there keeps its name and its words.</p>
+          <p>
+            It is not destroyed. <b>Put it back</b>, under the list of places, brings it back as it was.
+          </p>
+        </ConfirmDelete>
       )}
     </section>
   );
@@ -464,6 +689,7 @@ function PlaceForm({
   existing,
   onSaved,
   onClose,
+  onDelete,
 }: {
   worldId: string;
   /** The parts of the world already in use, offered while typing. */
@@ -471,6 +697,8 @@ function PlaceForm({
   existing?: Place;
   onSaved: (w: WorldDetail) => void;
   onClose: () => void;
+  /** Asks first: nothing is deleted by pressing it. */
+  onDelete?: () => void;
 }) {
   const [name, setName] = useState(existing?.name ?? "");
   const [description, setDescription] = useState(existing?.description ?? "");
@@ -500,6 +728,7 @@ function PlaceForm({
           <Button look="primary" type="submit" form="place-form" disabled={busy || !name.trim()}>
             Save
           </Button>
+          {existing && onDelete && <Button onClick={onDelete}>Delete this place</Button>}
         </>
       }
     >
@@ -540,7 +769,11 @@ function About({ world, onChange }: { world: WorldDetail; onChange: (w: WorldDet
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const changed = name !== world.name || premise !== world.premise || style !== world.style || known !== (world.presetId ?? "");
+  const count = (n: number, one: string, many: string): string => (n === 0 ? `no ${many}` : n === 1 ? `its 1 ${one}` : `its ${n} ${many}`);
+  const stories = count(world.stories.length, "story", "stories");
+  const people = count(world.people.length, "person", "people");
 
   async function save(e: FormEvent): Promise<void> {
     e.preventDefault();
@@ -593,6 +826,37 @@ function About({ world, onChange }: { world: WorldDetail; onChange: (w: WorldDet
           {saved && !changed && <span className="muted">Saved</span>}
         </div>
       </form>
+
+      <div className="section delete-world">
+        <h3>Delete this world</h3>
+        <p className="muted">
+          Takes the world off your list, with everything in it. It can be put back from the page that lists your worlds, until you delete it for good there.
+        </p>
+        <div className="row">
+          <Button onClick={() => setDeleting(true)}>Delete this world</Button>
+        </div>
+      </div>
+      {deleting && (
+        <ConfirmDelete
+          title={`Delete ${world.name}?`}
+          word="Delete the world"
+          onKeep={() => setDeleting(false)}
+          onDelete={async () => {
+            await api.deleteWorld(world.id);
+            go(href.worlds());
+          }}
+        >
+          <p>
+            {world.name} leaves your list of worlds, with {stories}, {people} and everything else in it. Nothing in it can be read or played while it is gone.
+          </p>
+          <p>
+            Nothing is destroyed yet. The world's file is moved aside on the PC, and <b>Put it back</b>, under your worlds, brings all of it back as it was.
+          </p>
+          <p>
+            Only <b>Delete for good</b>, on that same page, removes it. If you may want it again one day, save a backup first.
+          </p>
+        </ConfirmDelete>
+      )}
     </section>
   );
 }

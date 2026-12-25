@@ -51,6 +51,48 @@ describe("Insight", () => {
     expect(t.play.heard(t.world, storyId)).toMatchObject([{ text: PLAIN, saidById: id("Walter Brask"), sceneSeq: 1, quote: PLAIN, read: null, canRead: true }]);
   });
 
+  it("gives what was said apart from who said it, and tells a person's own line from words read off someone else's", async () => {
+    await say(PLAIN);
+    // The note was read from the player's own message, so the quote is not Walter's voice.
+    expect(line(PLAIN)).toMatchObject({ claim: "The bus was late again.", spoken: false });
+    // The storyteller gave Walter one line of his own. A note that rests on those words is his voice.
+    const reply = t.world.listMessages(storyId).filter((m) => m.role === "narrator").at(-1)!;
+    const own = /\[Walter Brask\] "(.+?)"/.exec(reply.text)![1]!;
+    const OWES = "Walter Brask said that Callum Reyes owes him for the fence.";
+    t.world.memory.addFact({
+      storyId,
+      sceneId: t.world.currentScene(storyId)!.id,
+      runId: null,
+      messageId: reply.id,
+      text: OWES,
+      about: ["Walter Brask", "Callum Reyes"],
+      aboutIds: [id("Walter Brask"), id("Callum Reyes")],
+      knowerIds: [t.world.getStory(storyId)!.player_id],
+      quote: own,
+      since: "",
+      origin: "notes",
+      saidById: id("Walter Brask"),
+    });
+    expect(line(OWES)).toMatchObject({ claim: "Callum Reyes owes him for the fence.", spoken: true, quote: own });
+    // Words of the narration, or of someone else's line, are not his voice either.
+    const NARRATED = "Walter Brask said that the gate was left open.";
+    t.world.memory.addFact({
+      storyId,
+      sceneId: t.world.currentScene(storyId)!.id,
+      runId: null,
+      messageId: reply.id,
+      text: NARRATED,
+      about: ["Walter Brask"],
+      aboutIds: [id("Walter Brask")],
+      knowerIds: [t.world.getStory(storyId)!.player_id],
+      quote: "Nothing else happens",
+      since: "",
+      origin: "notes",
+      saidById: id("Walter Brask"),
+    });
+    expect(line(NARRATED)).toMatchObject({ claim: "The gate was left open.", spoken: false });
+  });
+
   it("reads someone with nothing to hide as believing it, when the die allows", async () => {
     await say(PLAIN);
     expect(read(PLAIN, 6)).toBe("sincere");

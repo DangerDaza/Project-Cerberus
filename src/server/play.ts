@@ -55,7 +55,8 @@ import { Second } from "./second.ts";
 import { carryOver, changeScene, ownFields, sceneNow, setLine, setLock, setOwnFields, standingLines, worldNow } from "./rules/tracker.ts";
 import type { LineInput, LockInput, OwnField, WorldNow } from "../shared/tracker.ts";
 import { aiOptions } from "./ai/inforce.ts";
-import { bookPart, playView, takeAsk } from "./rulebook/light.ts";
+import { bookPartFull, hurtLines, playViewFull } from "./rulebook/full.ts";
+import { takeAsk } from "./rulebook/light.ts";
 
 export { UserError };
 
@@ -179,7 +180,10 @@ export class Play {
 
   private requireStory(world: WorldDb, storyId: number) {
     const story = world.getStory(storyId);
-    if (!story) throw new UserError("That story doesn't exist in this world.", 404);
+    if (!story) {
+      const deleted = world.listDeleted().stories.some((s) => s.id === storyId);
+      throw new UserError(deleted ? "That story was deleted. It can be put back from its world's page." : "That story doesn't exist in this world.", 404);
+    }
     return story;
   }
 
@@ -297,7 +301,7 @@ export class Play {
       heads: headsNow(world, storyId, this.app.getTuning(), { evil: this.app.getHead("evil").enabled, chaos: this.app.getHead("chaos").enabled }, this.notes.headThinking(world, storyId)),
       marks,
       now: this.notes.trackerOn() ? sceneNow(world, storyId) : null,
-      rulebook: playView(world, storyId),
+      rulebook: playViewFull(world, storyId),
     };
   }
 
@@ -547,7 +551,8 @@ export class Play {
       happens: happens?.text ?? "",
       news,
       standing: this.notes.trackerOn() ? standingLines(world, storyId) : "",
-      rulebook: bookPart(world),
+      rulebook: bookPartFull(world),
+      hurt: hurtLines(world, storyId),
     });
     const lastTurnParts = prompt.messages.at(-1)?.parts ?? [];
     const saved: SavedPrompt = {

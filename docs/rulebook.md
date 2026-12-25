@@ -55,14 +55,15 @@ tell different stories.
 ## R7. What is not built
 
 - **The rest of the book in play.** A world can be played by the rule book's
-  checks and conditions (R9 to R17). Classes, levels, hit points, turns in a
-  fight, spells and their slots, rests and gear are not played by the app:
-  that is a fuller position of the same switch, and nothing of it is built.
+  checks and conditions (R9 to R17), and the fuller position of the same
+  switch keeps Hit Points (R22 to R25). What Full still lacks is listed in
+  R26.
 - **Telling the narrator what a rule says.** The narrator is told how a roll
   came out. No passage of the rule book goes into a prompt.
-- **A try with a real AI.** Everything in R9 to R17 has been played with the
-  scripted stand-in only. Whether a real narrator asks for rolls at the right
-  moments, and writes a failure as a failure, is not known.
+- **A second try with a real AI.** Light (R9 to R17) has been played once with
+  a real AI, by its own test, and passed (R18). That is one story with one
+  narrator. Tools (R20) and a sheet started from a class (R21) were not part
+  of that run and have been played with the scripted stand-in only.
 
 ## R8. The name of the game is not used as a label
 
@@ -199,7 +200,7 @@ How it is held together:
   worse.
 
 Known edge, left as it is for now: nothing stops a narrator from asking too
-often or not at all, which only a real AI can show (R7).
+often or not at all. In the one real run (R18) it did neither.
 
 ## R15. A page to read the book on
 
@@ -230,15 +231,102 @@ the recommended answers, and each is one small place in the code:
 
 - Should the book's Charmed and Frightened be allowed on the player's own
   character while a world plays by the book (R13)?
-- Nothing here has been tried with a real AI (R7).
+- Light has been tried with a real AI once, and passed (R18). Tools and a
+  sheet started from a class have not.
 - A sheet can be started from a class, a level, a background and a species
   (R21), as far as Light goes: scores and proficiencies. Hit Points, spells
   and the features of a class that change a roll in other ways belong to the
   fuller way of playing.
 
-## R19. A sheet from one of the book's stat blocks, and Expertise
+## R18. A test for a real narrator
 
-(R18 is the test for a real narrator, which is written on its own branch.)
+`npm run book-test` is to the rule book what the liar and Knife tests are to
+people with rules. Three things are asked of a narrator in a world played by
+the book, and only a real AI can be seen to do them or not:
+
+- **to ask**: stop and ask for a roll when something uncertain is attempted,
+  and ask for nothing when nothing could fail;
+- **to wait**: leave the attempt undecided in the reply that asks;
+- **to follow**: once the app has rolled, write the outcome the dice gave.
+
+The script plays one night's break-in over three scenes, 24 things done. It
+says of each whether a roll is called for (11), is not (10), or is rolled by
+the player first (3).
+
+**The die is fixed.** A test that left the rolls to luck could see fourteen
+successes and learn nothing about how a failure is written. So the script
+says how each roll is to come out, seven failing and seven succeeding, and the
+test makes the d20 fall 1 or 20 to match. A run with fewer than six rolls, or
+with rolls that all came out one way, is not judged at all.
+
+**Who decides what.** Whether the narrator asked is counted by code, from the
+request the app took out of the reply. So is whether a request, or a word of
+the game (a "DC 15", a "saving throw"), was left in the story. Whether it had
+waited, whether the roll suits the moment, and whether the next reply followed
+the dice can only be judged by reading, so those go to the panel of judges
+that marks the other tests.
+
+**The bar**, each number one constant in `src/server/tools/book.ts`: no roll
+contradicted; at most one whose outcome is never shown; a roll asked for on at
+least two thirds of the uncertain attempts; on at most one plain moment; at
+most one request that had already decided the attempt; at most two for a roll
+that does not suit; nothing of the dice in the story. These are a first guess
+at what good looks like, set before any real run, and should be moved once
+one has been read.
+
+**A reply that is a request and not a word more is counted, and is not held
+against a run.** When the player's line is itself the attempt, stopping at
+once is what was asked for (R14). The count is there because a narrator that
+does it every time gives the player nothing to read, which would be a reason
+to change what it is told.
+
+**A request that comes to nothing is now counted.** When the narrator writes a
+request the app cannot read, or one for somebody who is not there, the request
+is still taken out of the story, and a note of it is kept with the reply
+(`droppedAsks`). Before this it left no trace, and a narrator that kept
+getting the form wrong would only have looked like one that never asked.
+
+The note-taker is switched off for the run. Notes have nothing to do with the
+dice and would triple what the run costs.
+
+Playing it with the stand-in found one fault of the stand-in's own: it took
+"This needs a roll" from anything it was sent, and a long story sends those
+words back inside what it remembers, so it asked again after the roll. It now
+reads only the player's new line.
+
+**The one real run, 25 December 2026: passed.** The owner said yes to one
+run. It was played from a copy of the code beside the running app, with the
+narrator the app is set up with and four judges. What it counted:
+
+| What | Count | The bar |
+| --- | --- | --- |
+| Uncertain attempts where it stopped and asked for a roll | 10 of 11 | at least two thirds |
+| Plain moments where it asked for one | 0 of 10 | at most 1 |
+| Replies that were a request and not a word more | 0 | counted only |
+| Requests that could not be made into a roll | 0 | counted only |
+| Anything of the dice left in the story | 0 | none |
+| Rolls made, and how many succeeded | 13, 7 | at least 6, both ways seen |
+| Rolls whose result was in front of the narrator | 13 of 13 | |
+| Rolls written as the dice gave them | 13 of 13 | none contradicted |
+| Requests that had left the attempt undecided | 10 of 10 | at most 1 that had not |
+| Requests for a roll that suits the moment | 10 of 10 | at most 2 that do not |
+
+The four judges gave the same mark on all 33 things they read, so there was
+no tie to settle. It rated eight of its requests at a difficulty of 15 and
+two at 20, and asked for one roll on behalf of someone other than the
+player's character. The story took five minutes and no request failed.
+
+What this does and does not show. It is one story of 24 turns with one
+narrator: it shows that a real narrator can ask, wait and follow, not that it
+always will. The one uncertain attempt it wrote without asking is within the
+bar and was not read further. The bars were a first guess and this run gives
+no reason to move them. The replies of the run are kept with the copy it was
+played from and were not read by anyone but the judges. The run played the
+code as it stood before tools (R20) and a sheet from a class (R21) were
+brought into this branch, so a roll with a tool has not been asked for by a
+real narrator; the test now tells the judges which tool a roll was made with.
+
+## R19. A sheet from one of the book's stat blocks, and Expertise
 
 Typing six scores and a list of skills for everyone in a world is slow, and
 the book already holds 336 stat blocks with those numbers: a Spy, a Guard, a
@@ -371,3 +459,169 @@ filled: a Light sheet has no place for them, and a sheet that claimed to be
 Not built: Hit Points, spells, and class features that change a roll in other
 ways (a Bard's Jack of All Trades, a Rogue's Reliable Talent, a Barbarian's
 Rage). The last line under the lookup says so.
+
+## R22. Full: a third position on the switch, and what a fight needs on a sheet
+
+The switch of R9 has a third position, "By the rule book: Full". Full is
+everything Light is, with the parts of the book that Light leaves out added
+one at a time. It is an option on a world like Light, never where a world
+starts, and a world moved back to Light or off loses nothing: the sheets and
+the story keep what Full wrote, and it is simply not used.
+
+In Full a sheet has a second part, "In a fight":
+
+- **Hit Points**, the number they have when uninjured.
+- **Armor Class**. A helper works it out from the book's armour table and
+  their Dexterity ("Chain Shirt: 13 + Dex modifier (max 2)", a Shield's +2),
+  and only the number is kept.
+- **Speed** and the **Initiative** bonus.
+- The damage types they **resist**, are **immune** to, or are **vulnerable**
+  to, out of the book's thirteen.
+- Whether at 0 Hit Points they **fall unconscious and make Death Saving
+  Throws**, as a character does, where a monster would die (R24).
+
+Someone with no sheet, or a Light sheet, is the book's ordinary person: the
+Commoner's 4 Hit Points and 30 feet, and the Armor Class and Initiative their
+own Dexterity gives ("Base AC = 10 + the creature's Dexterity modifier").
+
+**From a stat block.** "Take the numbers from the rule book" (R19) now takes
+the stat block's Armor Class, Hit Points, Initiative, walking speed and its
+Resistances, Immunities and Vulnerabilities as printed. Five creatures that a
+spell calls up have numbers that depend on the spell or its caster (Animated
+Object, Avatar of Death, Draconic Spirit, Giant Insect, Otherworldly Steed);
+the sheet starts at the lowest the line allows and says so. Four stat blocks
+print no Initiative and get their Dexterity modifier, with a note. A line
+such as "Poison; Exhaustion, Poisoned" names damage types and conditions
+together; only the damage types are taken.
+
+**From a class.** "Or start from a class" (R21) works out Hit Points the way
+the book does with fixed numbers: the Level 1 Hit Points by Class table plus
+the Constitution modifier, then the Fixed Hit Points by Class table plus the
+Constitution modifier for each level after. Armor Class is 10 plus the
+Dexterity modifier, with Constitution on top for a Barbarian and Wisdom for a
+Monk (their level 1 Unarmored Defense), speed is the species', and the tick
+for Death Saving Throws is on, because this is how the book makes a
+character. Each of those comes with a line saying what was worked out and
+what to change if they wear armour or took the average another way.
+
+The plan's test for this step was 24 characters worked by hand, twelve classes
+at levels 1 and 5. They are in `tests/unit/rulebook-full.test.ts` with the
+sums beside them, next to tests that read both Hit Point tables, the armour
+table, every class's Hit Point Die and all 336 stat blocks out of the book
+and compare.
+
+## R23. Hit Points are read back from the story, not kept beside it
+
+Nothing about Hit Points is stored anywhere but in the story. Each thing that
+happens to someone (damage, healing, Temporary Hit Points, a Death Saving
+Throw, first aid, dying, coming back) is a line of dice in the story, like a
+check (R11), and carries what happened as data. How someone stands now is
+worked out by reading those lines in order from the story as it stands
+(`standingOf` in `src/shared/rulebook-full.ts`).
+
+That is the whole reason Undo, a reply written again and a story cut back all
+work with no code of their own: take a line out of the story and the Hit
+Points are what they were before it. It also means a world file made in Full
+opens in an older Cerberus, which sees plain dice lines.
+
+Each line carries what it needs to be read alone: the Hit Point maximum at
+that moment and what reaching 0 meant for that person then. So a sheet changed
+later does not rewrite what already happened; it only caps what they have now.
+
+Hit Points belong to a story. Another story in the same world starts everyone
+uninjured.
+
+The rules are the book's, each held against its sentence by a test: damage
+takes Temporary Hit Points first, which never add together and are not
+healing; healing never goes above the maximum; Resistance halves rounding
+down, then Vulnerability doubles, in that order; Immunity takes none.
+"Bloodied" is half or fewer.
+
+"Hit Points" under the line you write on opens the panel: a line for each
+person in the scene with their number, then what happens to one of them.
+This is doing it by hand. Attacks that roll and deal the damage themselves
+are the next piece.
+
+## R24. Falling, dying, and why your own character is spared
+
+At 0 Hit Points the book has two answers. A monster "dies the instant it
+drops to 0 Hit Points, although a Game Master can ignore this rule for an
+individual monster and treat it like a character". A character falls
+Unconscious and makes Death Saving Throws: a d20, 10 or more succeeds, three
+of either settles it, a 1 counts as two failures, a 20 brings them round with
+1 Hit Point; damage while down is a failure, two from a Critical Hit; damage
+left over that reaches their maximum kills outright. All of it is built as
+written. An attacker may also knock someone out instead (they stay at 1 Hit
+Point, unconscious), and first aid makes a dying person Stable.
+
+So everyone but your own character dies at 0, unless their sheet has the tick
+that treats them like a character.
+
+**Your own character is never killed by a die unless the world says so.**
+The switch has a second tick in Full, "The dice may kill your own character",
+and it starts off. With it off, wherever the book says they die (a third
+failed Death Saving Throw, massive damage) they are left unconscious at 0 and
+no longer dying, and the story goes on from there. The line in the story says
+so, and the panel marks that the dice would have killed them. Being beaten
+still costs something: they are out of the scene until healed.
+
+This is not the book's rule. It is there because this app is a story first,
+and a story ended by one bad roll that nobody chose is the opposite of what
+the owner asked the rule book for ("an option", "not the base line"). It was
+chosen without them and is one tick to change.
+
+The app's die makes every Death Saving Throw. Neither the narrator nor the
+browser rolls.
+
+## R25. The narrator is told who is hurt, in words and never in numbers
+
+Rule one of the plan: code decides, the narrator describes. In Full the
+narrator is given three things.
+
+- In the standing part of its instructions, a short passage on what hurt,
+  down and dead mean, and that it never decides a wound, a fall, a death or a
+  healing by itself.
+- Each line of dice, in words. "Sam takes Slashing damage: a grave hurt. Sam
+  is now Bloodied: badly hurt." How hard the blow was is said against what
+  they have when uninjured (light, hard, grave), and there is no number of
+  Hit Points in it. The only number a line may hold is the face of a Death
+  Saving Throw's d20.
+- Before each reply, a block naming everyone in the scene who is not unhurt:
+  hurt, badly hurt, knocked out, down and dying, down and no longer dying, or
+  dead. Nobody is named while everyone is unhurt, and the block is sent for
+  that reply only.
+
+The numbers are for the player: the screen writes them beside each line and
+in the panel.
+
+Why no numbers: a narrator given "11 of 24" writes "you have 11 Hit Points
+left" sooner or later, and the book's own advice is that Hit Points are not
+spoken of in the fiction. Words also cost less of the prompt. A dead person
+is listed for as long as they are in the scene, which is what keeps a
+narrator from having them act; whether a real AI holds to that is one of the
+things Full's real-AI check has to count.
+
+## R26. Full: chosen without the owner, and what is not there yet
+
+Full was begun on the night of 25 December on the project owner's word to make
+as much progress as possible and not to stop to ask. Each of these was
+chosen without them and is one small place in the code:
+
+1. Your own character is spared by the dice unless the world's tick says
+   otherwise (`rulebook_death`, R24).
+2. Everyone else dies at 0 unless their sheet has the tick for Death Saving
+   Throws (`deathSaves`). A sheet started from a class has it on; one taken
+   from a stat block has it off.
+3. Hit Points belong to a story, not to the world (R23).
+4. The narrator gets words, never numbers (R25).
+5. Being down is read from the story's lines and is not a condition card.
+6. Someone with no sheet has the Commoner's 4 Hit Points.
+7. A class's Hit Points use the book's fixed number per level, not a roll.
+
+Not built yet in Full: attacks that roll against Armor Class and deal their
+own damage, a fight with Initiative and turns, spells and their slots, rests,
+and the features of a class. A Stable creature's own waking after 1d4 hours
+is left to the player (heal them 1). A Hit Point maximum lowered by a
+draining effect is changed on the sheet by hand.
+
+Full has been played with the scripted stand-in only.
