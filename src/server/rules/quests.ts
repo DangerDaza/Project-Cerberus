@@ -360,6 +360,8 @@ export function offerEnd(
   // The same line does not ask twice, whoever reads it.
   if (quest.turnedDown.some((t) => sameLine(t, e.quote))) return false;
   const saidBy = e.saidBy?.trim() ?? "";
+  // After a no, a finish that rests on someone's word does not ask again.
+  if (saidBy !== "" && quest.turnedDown.length > 0) return false;
   world.rules.open.add({
     kind: OFFER,
     storyId: e.storyId,

@@ -2,12 +2,15 @@
 //
 //   1. the narrator's rules        (never change)
 //   2. the world                   (changes when the world is edited)
-//   3. the cast of this story      (changes when someone new appears)
+//   3. the cast of this story, and (changes when someone new appears)
+//      who else lives in the world
 //   4. the story so far            (only ever grows)
 //   5. for this reply only         (different every time)
 //
 // Anything that changes often comes after anything that changes rarely, so the
-// unchanged start can be re-read by the AI at the cached price. Part 5 holds
+// unchanged start can be re-read by the AI at the cached price. The people who
+// are not in the story yet stand after the cast for that reason: each time one
+// of them walks in, both lists change, and nothing above them does. Part 5 holds
 // what was recalled from memory for this moment, the phase each person is in,
 // what some of them answer about one matter, what the people present must
 // and cannot do for now, and the director's
@@ -178,7 +181,6 @@ function personCard(p: Person, isPlayer: boolean): string {
 }
 
 function worldPart(input: PromptInput): string {
-  const cast = new Set(input.storyCastIds);
   let out = `# The world: ${input.world.name}\n\n${input.world.premise.trim()}\n`;
   const preset = input.preset?.text.trim() ?? "";
   const style = input.world.style.trim();
@@ -189,11 +191,16 @@ function worldPart(input: PromptInput): string {
     out += "\n# Places\n";
     for (const p of input.places) out += `- ${p.name}${p.description.trim() ? `: ${p.description.trim()}` : ""}\n`;
   }
+  return out.trimEnd();
+}
+
+/** Everyone in the world who is not in this story yet. Empty when there is nobody left. */
+function othersPart(input: PromptInput): string {
+  const cast = new Set(input.storyCastIds);
   const others = input.people.filter((p) => !cast.has(p.id));
-  if (others.length > 0) {
-    out += "\n# Other people in this world\nThey are not in this story yet. If the story needs someone, use one of them before inventing a stranger.\n";
-    for (const p of others) out += `- ${p.name}${p.summary.trim() ? `: ${p.summary.trim()}` : ""}\n`;
-  }
+  if (others.length === 0) return "";
+  let out = "# Other people in this world\nThey are not in this story yet. If the story needs someone, use one of them before inventing a stranger.\n";
+  for (const p of others) out += `- ${p.name}${p.summary.trim() ? `: ${p.summary.trim()}` : ""}\n`;
   return out.trimEnd();
 }
 
@@ -357,11 +364,13 @@ export function buildPrompt(input: PromptInput): Prompt {
   const system: PromptPart[] = [
     { label: NARRATOR_RULES_LABEL, text: edited("narrator", NARRATOR_RULES) },
     { label: "The world", text: worldPart(input), cache: true },
-    { label: "The cast", text: castPart(input), cache: true },
+    { label: "The cast", text: castPart(input) },
   ];
+  const others = othersPart(input);
+  if (others) system.push({ label: "Other people", text: others });
   // Lore that is told with every reply stands between the world and the
-  // cast. It carries no mark of its own: while it reads the same, the mark
-  // on the cast covers it, and when a book is changed the world above it is
+  // cast. It carries no mark of its own: while it reads the same, the next
+  // mark after it covers it, and when a book is changed the world above it is
   // still re-read at the cached price.
   if (input.lore?.world.trim()) system.splice(2, 0, { label: "The lorebooks", text: input.lore.world.trim() });
   // A world played by the rule book says so before the world itself: it changes
@@ -376,6 +385,7 @@ export function buildPrompt(input: PromptInput): Prompt {
     else messages.push({ role, parts: [part] });
   };
   const accounts = input.accounts ?? new Map<number, string>();
+  let newestInShort: PromptPart | undefined;
   // The last few spoken messages of a scene told in short that are kept word for word.
   const kept = new Set<number>();
   for (const [sceneId, count] of input.tails ?? []) {
@@ -390,15 +400,29 @@ export function buildPrompt(input: PromptInput): Prompt {
       if (m.kind === "scene") {
         const data = parseJson<SceneEventData>(m.data);
         const scene = input.scenes.find((s) => s.id === m.scene_id);
-        if (scene && (data?.sceneId ?? m.scene_id) === m.scene_id) push("user", accountPart(scene, data, account, input));
+        if (scene && (data?.sceneId ?? m.scene_id) === m.scene_id) {
+          newestInShort = accountPart(scene, data, account, input);
+          push("user", newestInShort);
+        }
       }
       if (!kept.has(m.id)) continue;
     }
     for (const r of renderMessage(m, input)) push(r.role, r.part);
   }
 
-  // Everything above this point is saved history and will be sent again,
-  // unchanged, with the next reply. Mark where it ends.
+  // Three marks, each where the AI can start re-reading at the cached price:
+  //
+  //   - on the world, for when someone new walks in and the cast changes;
+  //   - on the newest scene told in short, for when a scene ends: the next one
+  //     to be told in short comes right after it, and the ones before it read
+  //     the same. Until there is one, this mark stands at the end of the cast
+  //     and the people after it, which is where the story begins;
+  //   - at the end of the saved story, which is sent again, unchanged, with
+  //     the next reply.
+  //
+  // Claude takes four at most and refuses a request with more. The fourth is
+  // left free, because a proxy between here and there may set one of its own.
+  (newestInShort ?? system.at(-1)!).cache = true;
   const lastSaved = messages.at(-1)?.parts.at(-1);
   if (lastSaved) lastSaved.cache = true;
 
