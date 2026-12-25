@@ -14,6 +14,7 @@ import { FailureView } from "../forms.tsx";
 import { cx } from "../lib.ts";
 import { Face } from "../pictures.tsx";
 import { CheckLine, useRulebook } from "../rulebook/Check.tsx";
+import { BookLine } from "../rulebook/Full.tsx";
 import { Button, Spinner, WordButton } from "../ui.tsx";
 import { StoryText } from "./StoryText.tsx";
 
@@ -168,6 +169,14 @@ const EventMessage = memo(function EventMessage({ message: m, seq, age }: { mess
     return (
       <p className="beat event-line check-line" data-age={age} data-check={m.dice.check.success ? "succeeded" : "failed"}>
         <CheckLine roll={m.dice} />
+      </p>
+    );
+  }
+  if (m.kind === "dice" && m.dice?.book) {
+    // Something the rule book did to someone's Hit Points.
+    return (
+      <p className="beat event-line book-line" data-age={age} data-book={m.dice.book.type}>
+        <BookLine roll={m.dice} text={m.text} />
       </p>
     );
   }

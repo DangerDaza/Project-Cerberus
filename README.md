@@ -183,8 +183,9 @@ it. Nothing is an icon.
 ## Memory
 
 After every reply, a note-taker writes down what the reply established: one
-sentence per fact, who it is about, who knows it, when it became true in the
-story, and the words it came from. A note whose words are not really in the
+plain sentence per fact, who it is about, who knows it, when it became true in the
+story, and the words it came from. A note gives a person's full name once and
+may say "he", "she" or "they" after that. A note whose words are not really in the
 message is thrown out. The notes from the newest reply are on the story's
 Memory page, under "Remembered from the last reply".
 
@@ -228,6 +229,8 @@ the test says whether each was listed as a quest and asked before it was closed.
 250 requests and takes twenty minutes or more. `npm run memory-test -- --stand-in`
 is a free dry run with no AI, and `npm run memory-test -- --replay` goes back
 over the last real run, also free, to see what today's code would remember.
+Each of them also counts how the notes read: how long they are, how many run
+to more than one sentence, and how many give one name three times or more.
 
 ## People with rules
 
@@ -256,7 +259,9 @@ This part is being built, and has only been played with a scripted stand-in.
   form it has taken and who has which. The narrator is told only what one
   person has heard, never whether it is so.
 - **What you have heard.** A page of that name, among a story's other pages,
-  lists everything someone told your character, under their name. You can read each
+  lists everything someone told your character, under their name. Where the story
+  has the person's own words, the line leads with them, and what they amount to
+  stands beneath. You can read each
   person once, as they say it: the app rolls a die you never see and tells you
   whether they seem to believe it or are keeping something back. It reads the
   person, not the thing said.
@@ -526,8 +531,17 @@ the book's fifteen conditions counted in, and with one of its thirty-seven
 tools where a thing is done with one. "Check" under the line you write on
 makes a roll; the result goes into the story and the narrator has to write
 from it. The narrator may also stop and ask for a roll, which you can make or
-turn down. Classes, levels, hit points, fights and spells are not played by
-the app. Turned off again, a story goes on exactly as it did before.
+turn down. Turned off again, a story goes on exactly as it did before.
+
+The switch has a third position, "Full", which is Light with Hit Points: a
+sheet also says how many someone has, their Armor Class, speed, Initiative and
+the damage they resist or are vulnerable to (typed in, taken from a stat
+block, or worked out from a class and level), and "Hit Points" under the line
+you write on deals damage and healing by the book, with falling at 0, Death
+Saving Throws and dying as written. Your own character is not killed by a die
+unless you tick that the dice may. The narrator is told who is hurt, down or
+dead in words, never a number. Attacks, turns in a fight, spells and rests
+are not played by the app yet.
 
 All of this has been played with the scripted stand-in only, not yet with a
 real AI. `docs/rulebook.md` says why each part is built the way it is.

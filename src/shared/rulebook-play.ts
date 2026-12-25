@@ -8,25 +8,34 @@
 
 import type { ConditionCard } from "./rules.ts";
 import type { Ability } from "./rulebook.ts";
+import type { StandingView, Vitals } from "./rulebook-full.ts";
 
 // ---- the switch -------------------------------------------------------------------
 
 /**
  * How a world is played. "off" is how every world starts and how Cerberus
  * plays without the book. "light" adds sheets, checks and the book's
- * conditions, and nothing else of the book.
+ * conditions, and nothing else of the book. "full" does all that Light does
+ * and counts a fight as well: Hit Points, Armor Class, attacks and turns.
  */
-export type RulebookMode = "off" | "light";
+export type RulebookMode = "off" | "light" | "full";
 
-export const RULEBOOK_MODES: readonly RulebookMode[] = ["off", "light"];
+export const RULEBOOK_MODES: readonly RulebookMode[] = ["off", "light", "full"];
 
 export interface RulebookSetting {
   mode: RulebookMode;
   /** Whether the narrator may ask for a check. Counts for nothing while the mode is "off". */
   narratorAsks: boolean;
+  /**
+   * Whether the dice may kill the player's own character. Counts only in a
+   * world played the Full way, and is off unless switched on: with it off,
+   * where the book says they die they are left unconscious and no longer
+   * dying.
+   */
+  ownMayDie: boolean;
 }
 
-export const RULEBOOK_OFF: RulebookSetting = { mode: "off", narratorAsks: true };
+export const RULEBOOK_OFF: RulebookSetting = { mode: "off", narratorAsks: true, ownMayDie: false };
 
 // ---- abilities and skills ----------------------------------------------------------
 
@@ -176,6 +185,12 @@ export interface Sheet {
   saves: Ability[];
   /** Tools they are proficient with (equipment/tools/tool-proficiency). */
   tools: ToolId[];
+  /**
+   * What a fight needs to know about them: Hit Points, Armor Class and the
+   * rest. Used only in a world played the Full way, and left out of a sheet
+   * that says nothing about it.
+   */
+  vitals?: Vitals;
 }
 
 export const SCORE_MIN = 1;
@@ -603,6 +618,10 @@ export interface RulebookPlay {
   counted: Record<number, string[]>;
   /** A roll the narrator asked for in the latest reply, still unanswered. */
   ask: CheckAsk | null;
+  /** In a world played the Full way: how everyone in the scene stands, the player's own character first. */
+  standing?: StandingView[];
+  /** In a world played the Full way: whether the dice may kill the player's own character. */
+  ownMayDie?: boolean;
 }
 
 /** A world's Rule book page. */
