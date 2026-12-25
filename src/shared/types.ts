@@ -148,6 +148,8 @@ export interface WorldSummary {
   storyCount: number;
   peopleCount: number;
   lastPlayedAt: string | null;
+  /** When this world came in from a backup file, so it can be told from the one it copies. */
+  restoredAt: string | null;
 }
 
 export interface Person {

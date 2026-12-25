@@ -366,6 +366,8 @@ const NarratorMessage = memo(function NarratorMessage({
   const text = liveText ?? m.text;
   const failure = v?.failure ?? null;
   const failed = v?.status === "failed";
+  const stopped = v?.status === "stopped" && !writing;
+  const stoppedEmpty = stopped && !text.trim();
   const newFaces = useMemo(
     () =>
       isLast && !writing && !failed
@@ -397,8 +399,12 @@ const NarratorMessage = memo(function NarratorMessage({
         <div className="beat thinking">
           <Spinner label="The narrator is writing" />
         </div>
+      ) : text.trim() ? (
+        <StoryText text={text} worldId={worldId} people={people} knownNames={knownNames} streaming={writing} marks={marks} />
       ) : (
-        text.trim() && <StoryText text={text} worldId={worldId} people={people} knownNames={knownNames} streaming={writing} marks={marks} />
+        // Stopped before a word arrived: a row of its own says so, or the note
+        // would hang under the line above as if that had been stopped.
+        stoppedEmpty && <div className="beat stopped-empty">Stopped before any words arrived.</div>
       )}
 
       {failed && failure && !editing && (
@@ -420,7 +426,7 @@ const NarratorMessage = memo(function NarratorMessage({
           {failure?.kind === "cut_off" && (
             <p className="cut-note">This reply hit the length limit and stops early. Press Continue to carry on from here.</p>
           )}
-          {(m.variantCount > 1 || v?.status === "stopped" || v?.edited || newFaces.length > 0) && (
+          {(m.variantCount > 1 || (stopped && !stoppedEmpty) || v?.edited || newFaces.length > 0) && (
             <div className="msg-foot">
               {m.variantCount > 1 && (
                 <span className="versions">
@@ -442,7 +448,7 @@ const NarratorMessage = memo(function NarratorMessage({
                 </span>
               )}
               {v?.edited && <span>Edited by you</span>}
-              {v?.status === "stopped" && <span>Stopped early</span>}
+              {stopped && !stoppedEmpty && <span>Stopped early</span>}
               {newFaces.map((name) => (
                 <button key={name} type="button" className="chip" onClick={() => actions.addNewFace(name)}>
                   New face: {name}. Add them to this world

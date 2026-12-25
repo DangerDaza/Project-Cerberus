@@ -2170,6 +2170,42 @@ nothing was deleted from looks as it did.
 "Rename or delete" beside a story on its world's page. A story's title could
 not be changed after it was started.
 
+**P10. A word with no spaces breaks where its row ends.** 2026-12-25.
+A web address or a pasted name in a person's line, a place, a world's name or
+"You left off in" was kept whole, and the row grew as wide as the word: on a
+phone the People page was 1,800 pixels wide and scrolled sideways. Rows in
+lists now break such a word at their edge. The browser test writes the same
+long word everywhere a player can and visits each page at phone size.
+
+**P11. A box that holds too much is refused by its name, with the numbers.**
+2026-12-25.
+A character sheet pasted whole into "How they look" came back as `"look" is
+too long.`: the name the code uses, no limit, no count. It now reads
+"“How they look” holds 4,100 characters, and 4,000 is the most it can take.
+Shorten it by 100 and save again." The limits themselves are unchanged; what
+each box sends to the narrator is not this piece's to decide.
+
+**P12. A world restored from a backup says so in the list.** 2026-12-25.
+A restored backup arrives as a new world with the name of the one it was saved
+from, and the two lines in the list read the same. The copy's line now ends
+"Restored from a backup 2 minutes ago." It is one line in the world's own
+`meta` (`restored_at`), so no numbered change to a world's file.
+
+**P13. A reply stopped before a word arrived gets a row of its own.**
+2026-12-25.
+"Stopped early" is a note under a reply's words. With no words it hung under
+the player's own line, as if that had been stopped. It is now the narrator's
+row, under its own hairline: "Stopped before any words arrived."
+
+**P14. Words that named something that is not there.** 2026-12-25.
+"Add a person on the People tab first": there are no tabs, People is a page of
+the world, and the dialog had two words that both closed it. It now says
+"its People page" and offers "Go to People", which goes there. An Owed and
+promised page with nothing on it said so four times (once under each heading
+and once below); with nothing at all it now says so once. In Settings a
+connection's name, its kind and "Narrator" ran together as one word; they
+stand apart.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from

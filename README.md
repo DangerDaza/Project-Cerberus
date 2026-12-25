@@ -455,7 +455,8 @@ Everything is saved in the `data` folder next to this file, on this PC only:
 
 Copy the folder to back it up, or use "Save a backup" on a world's page to get
 that one world as a single file. "Restore a backup" on the Worlds page adds
-such a file back as a new world. The folder is never added to the repository.
+such a file back as a new world, beside the one it was saved from; the list
+says which of the two came from a backup. The folder is never added to the repository.
 An API key is kept in `app.db` and is never shown again after you save it. Only
 its last few characters are, so you can tell keys apart.
 
