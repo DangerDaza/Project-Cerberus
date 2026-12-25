@@ -1,0 +1,601 @@
+[
+ {
+  "id": "weapon:club",
+  "kind": "weapon",
+  "name": "Club",
+  "section": "equipment/weapons",
+  "page": 91,
+  "category": "Simple Melee Weapons",
+  "damage": "1d4 Bludgeoning",
+  "properties": [
+   "Light"
+  ],
+  "mastery": "Slow",
+  "weight": "2 lb.",
+  "cost": "1 SP"
+ },
+ {
+  "id": "weapon:dagger",
+  "kind": "weapon",
+  "name": "Dagger",
+  "section": "equipment/weapons",
+  "page": 91,
+  "category": "Simple Melee Weapons",
+  "damage": "1d4 Piercing",
+  "properties": [
+   "Finesse",
+   "Light",
+   "Thrown (Range 20/60)"
+  ],
+  "mastery": "Nick",
+  "weight": "1 lb.",
+  "cost": "2 GP"
+ },
+ {
+  "id": "weapon:greatclub",
+  "kind": "weapon",
+  "name": "Greatclub",
+  "section": "equipment/weapons",
+  "page": 91,
+  "category": "Simple Melee Weapons",
+  "damage": "1d8 Bludgeoning",
+  "properties": [
+   "Two-Handed"
+  ],
+  "mastery": "Push",
+  "weight": "10 lb.",
+  "cost": "2 SP"
+ },
+ {
+  "id": "weapon:handaxe",
+  "kind": "weapon",
+  "name": "Handaxe",
+  "section": "equipment/weapons",
+  "page": 91,
+  "category": "Simple Melee Weapons",
+  "damage": "1d6 Slashing",
+  "properties": [
+   "Light",
+   "Thrown (Range 20/60)"
+  ],
+  "mastery": "Vex",
+  "weight": "2 lb.",
+  "cost": "5 GP"
+ },
+ {
+  "id": "weapon:javelin",
+  "kind": "weapon",
+  "name": "Javelin",
+  "section": "equipment/weapons",
+  "page": 91,
+  "category": "Simple Melee Weapons",
+  "damage": "1d6 Piercing",
+  "properties": [
+   "Thrown (Range 30/120)"
+  ],
+  "mastery": "Slow",
+  "weight": "2 lb.",
+  "cost": "5 SP"
+ },
+ {
+  "id": "weapon:light-hammer",
+  "kind": "weapon",
+  "name": "Light Hammer",
+  "section": "equipment/weapons",
+  "page": 91,
+  "category": "Simple Melee Weapons",
+  "damage": "1d4 Bludgeoning",
+  "properties": [
+   "Light",
+   "Thrown (Range 20/60)"
+  ],
+  "mastery": "Nick",
+  "weight": "2 lb.",
+  "cost": "2 GP"
+ },
+ {
+  "id": "weapon:mace",
+  "kind": "weapon",
+  "name": "Mace",
+  "section": "equipment/weapons",
+  "page": 91,
+  "category": "Simple Melee Weapons",
+  "damage": "1d6 Bludgeoning",
+  "properties": [],
+  "mastery": "Sap",
+  "weight": "4 lb.",
+  "cost": "5 GP"
+ },
+ {
+  "id": "weapon:quarterstaff",
+  "kind": "weapon",
+  "name": "Quarterstaff",
+  "section": "equipment/weapons",
+  "page": 91,
+  "category": "Simple Melee Weapons",
+  "damage": "1d6 Bludgeoning",
+  "properties": [
+   "Versatile (1d8)"
+  ],
+  "mastery": "Topple",
+  "weight": "4 lb.",
+  "cost": "2 SP"
+ },
+ {
+  "id": "weapon:sickle",
+  "kind": "weapon",
+  "name": "Sickle",
+  "section": "equipment/weapons",
+  "page": 91,
+  "category": "Simple Melee Weapons",
+  "damage": "1d4 Slashing",
+  "properties": [
+   "Light"
+  ],
+  "mastery": "Nick",
+  "weight": "2 lb.",
+  "cost": "1 GP"
+ },
+ {
+  "id": "weapon:spear",
+  "kind": "weapon",
+  "name": "Spear",
+  "section": "equipment/weapons",
+  "page": 91,
+  "category": "Simple Melee Weapons",
+  "damage": "1d6 Piercing",
+  "properties": [
+   "Thrown (Range 20/60)",
+   "Versatile (1d8)"
+  ],
+  "mastery": "Sap",
+  "weight": "3 lb.",
+  "cost": "1 GP"
+ },
+ {
+  "id": "weapon:dart",
+  "kind": "weapon",
+  "name": "Dart",
+  "section": "equipment/weapons",
+  "page": 91,
+  "category": "Simple Ranged Weapons",
+  "damage": "1d4 Piercing",
+  "properties": [
+   "Finesse",
+   "Thrown (Range 20/60)"
+  ],
+  "mastery": "Vex",
+  "weight": "1/4 lb.",
+  "cost": "5 CP"
+ },
+ {
+  "id": "weapon:light-crossbow",
+  "kind": "weapon",
+  "name": "Light Crossbow",
+  "section": "equipment/weapons",
+  "page": 91,
+  "category": "Simple Ranged Weapons",
+  "damage": "1d8 Piercing",
+  "properties": [
+   "Ammunition (Range 80/320; Bolt)",
+   "Loading",
+   "Two-Handed"
+  ],
+  "mastery": "Slow",
+  "weight": "5 lb.",
+  "cost": "25 GP"
+ },
+ {
+  "id": "weapon:shortbow",
+  "kind": "weapon",
+  "name": "Shortbow",
+  "section": "equipment/weapons",
+  "page": 91,
+  "category": "Simple Ranged Weapons",
+  "damage": "1d6 Piercing",
+  "properties": [
+   "Ammunition (Range 80/320; Arrow)",
+   "Two-Handed"
+  ],
+  "mastery": "Vex",
+  "weight": "2 lb.",
+  "cost": "25 GP"
+ },
+ {
+  "id": "weapon:sling",
+  "kind": "weapon",
+  "name": "Sling",
+  "section": "equipment/weapons",
+  "page": 91,
+  "category": "Simple Ranged Weapons",
+  "damage": "1d4 Bludgeoning",
+  "properties": [
+   "Ammunition (Range 30/120; Bullet)"
+  ],
+  "mastery": "Slow",
+  "weight": "—",
+  "cost": "1 SP"
+ },
+ {
+  "id": "weapon:battleaxe",
+  "kind": "weapon",
+  "name": "Battleaxe",
+  "section": "equipment/weapons",
+  "page": 91,
+  "category": "Martial Melee Weapons",
+  "damage": "1d8 Slashing",
+  "properties": [
+   "Versatile (1d10)"
+  ],
+  "mastery": "Topple",
+  "weight": "4 lb.",
+  "cost": "10 GP"
+ },
+ {
+  "id": "weapon:flail",
+  "kind": "weapon",
+  "name": "Flail",
+  "section": "equipment/weapons",
+  "page": 91,
+  "category": "Martial Melee Weapons",
+  "damage": "1d8 Bludgeoning",
+  "properties": [],
+  "mastery": "Sap",
+  "weight": "2 lb.",
+  "cost": "10 GP"
+ },
+ {
+  "id": "weapon:glaive",
+  "kind": "weapon",
+  "name": "Glaive",
+  "section": "equipment/weapons",
+  "page": 91,
+  "category": "Martial Melee Weapons",
+  "damage": "1d10 Slashing",
+  "properties": [
+   "Heavy",
+   "Reach",
+   "Two-Handed"
+  ],
+  "mastery": "Graze",
+  "weight": "6 lb.",
+  "cost": "20 GP"
+ },
+ {
+  "id": "weapon:greataxe",
+  "kind": "weapon",
+  "name": "Greataxe",
+  "section": "equipment/weapons",
+  "page": 91,
+  "category": "Martial Melee Weapons",
+  "damage": "1d12 Slashing",
+  "properties": [
+   "Heavy",
+   "Two-Handed"
+  ],
+  "mastery": "Cleave",
+  "weight": "7 lb.",
+  "cost": "30 GP"
+ },
+ {
+  "id": "weapon:greatsword",
+  "kind": "weapon",
+  "name": "Greatsword",
+  "section": "equipment/weapons",
+  "page": 91,
+  "category": "Martial Melee Weapons",
+  "damage": "2d6 Slashing",
+  "properties": [
+   "Heavy",
+   "Two-Handed"
+  ],
+  "mastery": "Graze",
+  "weight": "6 lb.",
+  "cost": "50 GP"
+ },
+ {
+  "id": "weapon:halberd",
+  "kind": "weapon",
+  "name": "Halberd",
+  "section": "equipment/weapons",
+  "page": 91,
+  "category": "Martial Melee Weapons",
+  "damage": "1d10 Slashing",
+  "properties": [
+   "Heavy",
+   "Reach",
+   "Two-Handed"
+  ],
+  "mastery": "Cleave",
+  "weight": "6 lb.",
+  "cost": "20 GP"
+ },
+ {
+  "id": "weapon:lance",
+  "kind": "weapon",
+  "name": "Lance",
+  "section": "equipment/weapons",
+  "page": 91,
+  "category": "Martial Melee Weapons",
+  "damage": "1d10 Piercing",
+  "properties": [
+   "Heavy",
+   "Reach",
+   "Two-Handed (unless mounted)"
+  ],
+  "mastery": "Topple",
+  "weight": "6 lb.",
+  "cost": "10 GP"
+ },
+ {
+  "id": "weapon:longsword",
+  "kind": "weapon",
+  "name": "Longsword",
+  "section": "equipment/weapons",
+  "page": 91,
+  "category": "Martial Melee Weapons",
+  "damage": "1d8 Slashing",
+  "properties": [
+   "Versatile (1d10)"
+  ],
+  "mastery": "Sap",
+  "weight": "3 lb.",
+  "cost": "15 GP"
+ },
+ {
+  "id": "weapon:maul",
+  "kind": "weapon",
+  "name": "Maul",
+  "section": "equipment/weapons",
+  "page": 91,
+  "category": "Martial Melee Weapons",
+  "damage": "2d6 Bludgeoning",
+  "properties": [
+   "Heavy",
+   "Two-Handed"
+  ],
+  "mastery": "Topple",
+  "weight": "10 lb.",
+  "cost": "10 GP"
+ },
+ {
+  "id": "weapon:morningstar",
+  "kind": "weapon",
+  "name": "Morningstar",
+  "section": "equipment/weapons",
+  "page": 91,
+  "category": "Martial Melee Weapons",
+  "damage": "1d8 Piercing",
+  "properties": [],
+  "mastery": "Sap",
+  "weight": "4 lb.",
+  "cost": "15 GP"
+ },
+ {
+  "id": "weapon:pike",
+  "kind": "weapon",
+  "name": "Pike",
+  "section": "equipment/weapons",
+  "page": 91,
+  "category": "Martial Melee Weapons",
+  "damage": "1d10 Piercing",
+  "properties": [
+   "Heavy",
+   "Reach",
+   "Two-Handed"
+  ],
+  "mastery": "Push",
+  "weight": "18 lb.",
+  "cost": "5 GP"
+ },
+ {
+  "id": "weapon:rapier",
+  "kind": "weapon",
+  "name": "Rapier",
+  "section": "equipment/weapons",
+  "page": 91,
+  "category": "Martial Melee Weapons",
+  "damage": "1d8 Piercing",
+  "properties": [
+   "Finesse"
+  ],
+  "mastery": "Vex",
+  "weight": "2 lb.",
+  "cost": "25 GP"
+ },
+ {
+  "id": "weapon:scimitar",
+  "kind": "weapon",
+  "name": "Scimitar",
+  "section": "equipment/weapons",
+  "page": 91,
+  "category": "Martial Melee Weapons",
+  "damage": "1d6 Slashing",
+  "properties": [
+   "Finesse",
+   "Light"
+  ],
+  "mastery": "Nick",
+  "weight": "3 lb.",
+  "cost": "25 GP"
+ },
+ {
+  "id": "weapon:shortsword",
+  "kind": "weapon",
+  "name": "Shortsword",
+  "section": "equipment/weapons",
+  "page": 91,
+  "category": "Martial Melee Weapons",
+  "damage": "1d6 Piercing",
+  "properties": [
+   "Finesse",
+   "Light"
+  ],
+  "mastery": "Vex",
+  "weight": "2 lb.",
+  "cost": "10 GP"
+ },
+ {
+  "id": "weapon:trident",
+  "kind": "weapon",
+  "name": "Trident",
+  "section": "equipment/weapons",
+  "page": 91,
+  "category": "Martial Melee Weapons",
+  "damage": "1d8 Piercing",
+  "properties": [
+   "Thrown (Range 20/60)",
+   "Versatile (1d10)"
+  ],
+  "mastery": "Topple",
+  "weight": "4 lb.",
+  "cost": "5 GP"
+ },
+ {
+  "id": "weapon:warhammer",
+  "kind": "weapon",
+  "name": "Warhammer",
+  "section": "equipment/weapons",
+  "page": 91,
+  "category": "Martial Melee Weapons",
+  "damage": "1d8 Bludgeoning",
+  "properties": [
+   "Versatile (1d10)"
+  ],
+  "mastery": "Push",
+  "weight": "5 lb.",
+  "cost": "15 GP"
+ },
+ {
+  "id": "weapon:war-pick",
+  "kind": "weapon",
+  "name": "War Pick",
+  "section": "equipment/weapons",
+  "page": 91,
+  "category": "Martial Melee Weapons",
+  "damage": "1d8 Piercing",
+  "properties": [
+   "Versatile (1d10)"
+  ],
+  "mastery": "Sap",
+  "weight": "2 lb.",
+  "cost": "5 GP"
+ },
+ {
+  "id": "weapon:whip",
+  "kind": "weapon",
+  "name": "Whip",
+  "section": "equipment/weapons",
+  "page": 91,
+  "category": "Martial Melee Weapons",
+  "damage": "1d4 Slashing",
+  "properties": [
+   "Finesse",
+   "Reach"
+  ],
+  "mastery": "Slow",
+  "weight": "3 lb.",
+  "cost": "2 GP"
+ },
+ {
+  "id": "weapon:blowgun",
+  "kind": "weapon",
+  "name": "Blowgun",
+  "section": "equipment/weapons",
+  "page": 91,
+  "category": "Martial Ranged Weapons",
+  "damage": "1 Piercing",
+  "properties": [
+   "Ammunition (Range 25/100; Needle)",
+   "Loading"
+  ],
+  "mastery": "Vex",
+  "weight": "1 lb.",
+  "cost": "10 GP"
+ },
+ {
+  "id": "weapon:hand-crossbow",
+  "kind": "weapon",
+  "name": "Hand Crossbow",
+  "section": "equipment/weapons",
+  "page": 91,
+  "category": "Martial Ranged Weapons",
+  "damage": "1d6 Piercing",
+  "properties": [
+   "Ammunition (Range 30/120; Bolt)",
+   "Light",
+   "Loading"
+  ],
+  "mastery": "Vex",
+  "weight": "3 lb.",
+  "cost": "75 GP"
+ },
+ {
+  "id": "weapon:heavy-crossbow",
+  "kind": "weapon",
+  "name": "Heavy Crossbow",
+  "section": "equipment/weapons",
+  "page": 91,
+  "category": "Martial Ranged Weapons",
+  "damage": "1d10 Piercing",
+  "properties": [
+   "Ammunition (Range 100/400; Bolt)",
+   "Heavy",
+   "Loading",
+   "Two-Handed"
+  ],
+  "mastery": "Push",
+  "weight": "18 lb.",
+  "cost": "50 GP"
+ },
+ {
+  "id": "weapon:longbow",
+  "kind": "weapon",
+  "name": "Longbow",
+  "section": "equipment/weapons",
+  "page": 91,
+  "category": "Martial Ranged Weapons",
+  "damage": "1d8 Piercing",
+  "properties": [
+   "Ammunition (Range 150/600; Arrow)",
+   "Heavy",
+   "Two-Handed"
+  ],
+  "mastery": "Slow",
+  "weight": "2 lb.",
+  "cost": "50 GP"
+ },
+ {
+  "id": "weapon:musket",
+  "kind": "weapon",
+  "name": "Musket",
+  "section": "equipment/weapons",
+  "page": 91,
+  "category": "Martial Ranged Weapons",
+  "damage": "1d12 Piercing",
+  "properties": [
+   "Ammunition (Range 40/120; Bullet)",
+   "Loading",
+   "Two-Handed"
+  ],
+  "mastery": "Slow",
+  "weight": "10 lb.",
+  "cost": "500 GP"
+ },
+ {
+  "id": "weapon:pistol",
+  "kind": "weapon",
+  "name": "Pistol",
+  "section": "equipment/weapons",
+  "page": 91,
+  "category": "Martial Ranged Weapons",
+  "damage": "1d10 Piercing",
+  "properties": [
+   "Ammunition (Range 30/90; Bullet)",
+   "Loading"
+  ],
+  "mastery": "Vex",
+  "weight": "3 lb.",
+  "cost": "250 GP"
+ }
+]

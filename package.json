@@ -12,6 +12,7 @@
     "start": "node dist/server/main.js",
     "build": "vite build && tsc -p tsconfig.server.json",
     "dev": "node scripts/dev.mjs",
+    "rulebook": "tsc -p tsconfig.server.json && node dist/server/tools/rulebook.js",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "test:e2e": "playwright test",
