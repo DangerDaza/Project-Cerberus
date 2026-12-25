@@ -22,6 +22,7 @@ import {
   type Standing,
   type StandingView,
 } from "../../shared/rulebook-full.ts";
+import { hasFeature } from "../../shared/rulebook-features.ts";
 import type { RulebookPlay } from "../../shared/rulebook-play.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
@@ -154,7 +155,14 @@ export function changeHitPoints(world: WorldDb, storyId: number, raw: unknown, o
       if (before.state !== "dying") throw new UserError(`${who} is not dying, so there is no Death Saving Throw to make.`, 409);
       // The app rolls, never the AI and never the browser.
       rolled = bookDice.d20();
-      event = { type: "death-save", personId: person.id, who, rolled, fate };
+      // Luck: "When you roll a 1 on the d20 of a D20 Test, you can reroll the die, and you must use the new roll."
+      // A Death Saving Throw is a saving throw, so a D20 Test. The app always takes the reroll: a 1 here is two failures.
+      if (rolled === 1 && hasFeature(sheetOf(world, person.id).features, "luck")) {
+        rolled = bookDice.d20();
+        event = { type: "death-save", personId: person.id, who, rolled, fate, lucky: true };
+      } else {
+        event = { type: "death-save", personId: person.id, who, rolled, fate };
+      }
       break;
     case "aid":
       if (before.state !== "dying" && before.state !== "out") throw new UserError(`${who} is neither dying nor knocked out, so first aid changes nothing.`, 409);

@@ -85,7 +85,8 @@ function rollInitiative(world: WorldDb, storyId: number, input: FighterInput & {
   const story = world.getStory(storyId);
   const { standing } = standingIn(world, storyId, input.personId);
   const names = countedConditions(world, storyId, input.personId).map((c) => c.name);
-  const plan = planInitiative(vitalsOf(sheetOf(world, input.personId)).initiative, conditionsFor(names, standing), { surprised: input.surprised });
+  const sheet = sheetOf(world, input.personId);
+  const plan = planInitiative(vitalsOf(sheet).initiative, conditionsFor(names, standing), { surprised: input.surprised, features: sheet.features });
   const thrown = throwInitiative(plan, () => bookDice.d20());
   return {
     personId: input.personId,
@@ -98,7 +99,7 @@ function rollInitiative(world: WorldDb, storyId: number, input: FighterInput & {
     penalty: plan.penalty,
     total: thrown.total,
     surprised: input.surprised,
-    because: plan.because,
+    because: [...plan.because, ...thrown.notes],
   };
 }
 
