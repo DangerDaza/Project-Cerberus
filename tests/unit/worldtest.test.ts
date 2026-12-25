@@ -377,6 +377,8 @@ describe("a whole run with the scripted stand-in", () => {
       const shares = tampered("a", (s) => s.scene === 4 && s.turn === 2, (s) => ({ foreign: [...s.foreign, line] }));
       const ties = await tieByJudges(seated([reading("a"), reading("b", { chalice: ["not polished for Whitsun"] })]), shares);
       expect(ties.split.chalice).toBe(1);
+      // The line itself is kept with the votes, so that it can be read later without marking again.
+      expect(ties.unsure?.chalice).toEqual([{ list: "handed", line, yes: 1, no: 1, unread: 0 }]);
       const findings = check(script, shares, ties);
       expect(findings.find((f) => f.id === "chalice")).toMatchObject({ verdict: "kept", ties: ["whether 1 of the lines on record or handed over say it"] });
       expect(score(shares, findings, null)).toMatchObject({ ties: 1, passed: false, undecided: true });

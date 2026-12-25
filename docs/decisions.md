@@ -2779,6 +2779,18 @@ story with the stand-in. Not checked until the memory test is played again
 with a real AI: whether a real reader reports a finish that rests on a
 word, and how often a quest is still asked about again after a no.
 
+**C140. A line the world test's judges are split on is kept, and their rule
+says what "leaves no doubt" means.** 2026-12-25. Checking a saved run again
+left two marks without a majority, and nobody could read them: the sealed
+file held only how many lines were split, not which, and no vote. It now
+keeps each such line with the list it stood in and the votes, and prints
+them nowhere. Reading what could be traced showed where the judges part: a
+line that has the taker holding the thing afterwards, and a line in which
+the doer lays the act on someone else. The rule they are given now says
+that the first says the event, since it leaves no doubt of it, and the
+second does not, since it names another doer. That is the reading a person
+settling the tie would give, written down so that four judges give it too.
+
 ## The tracker
 
 **T1. One tracker, two views.** 2026-12-25. The owner's words: "I forgot a
