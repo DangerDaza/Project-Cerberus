@@ -23,12 +23,16 @@ import {
   planCheck,
   readCheckTag,
   skillFrom,
+  skillOf,
   throwCheck,
   withoutCheckTag,
   type CheckInput,
   type RulebookWorldView,
   type Sheet,
+  type SkillId,
 } from "../../src/shared/rulebook-play.ts";
+import type { Ability, CreatureEntry } from "../../src/shared/rulebook.ts";
+import { readSkillsLine, sheetFromStatBlock } from "../../src/shared/rulebook-sheet.ts";
 import type { PlayState } from "../../src/shared/types.ts";
 import { createApp } from "../../src/server/app.ts";
 import { giveCondition } from "../../src/server/rules/conditions.ts";
@@ -124,7 +128,7 @@ describe("the book's numbers", () => {
 });
 
 describe("working out a check", () => {
-  const sheet: Sheet = { scores: { str: 8, dex: 16, con: 12, int: 10, wis: 14, cha: 10 }, proficiency: 3, skills: ["stealth"], saves: ["dex"] };
+  const sheet: Sheet = { scores: { str: 8, dex: 16, con: 12, int: 10, wis: 14, cha: 10 }, proficiency: 3, skills: ["stealth"], expertise: [], saves: ["dex"] };
 
   it("adds the ability's modifier, and the Proficiency Bonus only where they are proficient", () => {
     expect(planCheck(sheet, [], ask({ skill: "stealth" }))).toMatchObject({ modifier: 3, proficiency: 3, penalty: 0, mode: "normal", fails: "" });
@@ -243,6 +247,7 @@ describe("a sheet", () => {
       scores: { str: 18, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
       proficiency: 4,
       skills: ["arcana", "stealth"],
+      expertise: [],
       saves: ["wis"],
     });
     expect(() => checkSheet({ scores: { str: 31 } })).toThrow(/Strength should be a whole number from 1 to 30/);
@@ -552,5 +557,135 @@ describe("a world played by the rule book", () => {
 
     const cleared = await call<RulebookWorldView>("DELETE", `${base}/people/${sam()}/sheet`);
     expect(cleared.json.sheets).toEqual({});
+  });
+});
+
+// ---- Expertise, and a sheet taken from one of the book's stat blocks ----------------------------
+
+describe("Expertise", () => {
+  const sheet: Sheet = { scores: { str: 10, dex: 14, con: 10, int: 10, wis: 12, cha: 10 }, proficiency: 2, skills: ["perception", "stealth"], expertise: ["stealth"], saves: ["dex"] };
+  const ask = (over: Partial<Parameters<typeof planCheck>[2]> = {}): Parameters<typeof planCheck>[2] => ({
+    kind: "check",
+    ability: "dex",
+    skill: "stealth",
+    advantage: false,
+    disadvantage: false,
+    needsSight: false,
+    needsHearing: false,
+    fearOutOfSight: false,
+    ...over,
+  });
+
+  it("counts the Proficiency Bonus twice for that skill, as the book's glossary says, and once for any other", () => {
+    const words = srd().section("rules-glossary/rules-definitions/expertise");
+    expect(JSON.stringify(words?.section.blocks)).toContain("your Proficiency Bonus is doubled for that check");
+    expect(planCheck(sheet, [], ask())).toMatchObject({ modifier: 2, proficiency: 4, expert: true });
+    expect(planCheck(sheet, [], ask({ ability: "wis", skill: "perception" }))).toMatchObject({ modifier: 1, proficiency: 2, expert: false });
+    expect(planCheck(sheet, [], ask({ skill: "acrobatics" }))).toMatchObject({ proficiency: 0, expert: false });
+  });
+
+  it("never doubles a saving throw", () => {
+    expect(planCheck(sheet, [], ask({ kind: "save", skill: "" }))).toMatchObject({ modifier: 2, proficiency: 2, expert: false });
+  });
+
+  it("is kept on a sheet only with the proficiency it goes with, and an older sheet without any still reads", () => {
+    expect(checkSheet({ skills: ["stealth", "arcana"], expertise: ["stealth", "stealth", "juggling"] })).toMatchObject({ skills: ["arcana", "stealth"], expertise: ["stealth"] });
+    expect(() => checkSheet({ skills: ["arcana"], expertise: ["stealth"] })).toThrow(/Expertise in Stealth needs proficiency in Stealth/);
+    expect(checkSheet({ scores: { dex: 16 }, proficiency: 3, skills: ["stealth"], saves: ["dex"] }).expertise).toEqual([]);
+  });
+
+  it("reaches the roll and the narrator's line as one number", async () => {
+    const t = makeTestApp();
+    const d20 = bookDice.d20;
+    try {
+      t.connect({});
+      const storyId = await startStory(t);
+      const sam = personId(t.world, "Sam Calloway");
+      setSetting(t.world, { mode: "light" });
+      setSheet(t.world, sam, { scores: { dex: 14 }, proficiency: 2, skills: ["stealth"], expertise: ["stealth"] });
+      bookDice.d20 = () => 10;
+      const roll = rollCheck(t.world, storyId, { personId: sam, kind: "check", ability: "dex", skill: "stealth", dc: 15, label: "the yard" }, { writing: false });
+      expect(roll.check).toMatchObject({ modifier: 2, proficiency: 4, success: true });
+      expect(checkLine(roll)).toContain("d20 rolled 10, plus 6, total 16. Succeeded.");
+    } finally {
+      bookDice.d20 = d20;
+      t.cleanup();
+    }
+  });
+});
+
+describe("a sheet taken from a stat block", () => {
+  const creatures = srd().ofKind("creature") as CreatureEntry[];
+  const named = (name: string): CreatureEntry => {
+    const found = creatures.find((c) => c.name === name);
+    if (!found) throw new Error(`The rule book has no ${name}.`);
+    return found;
+  };
+
+  it("reads a line of skills as the book prints it", () => {
+    expect(readSkillsLine("Deception +5, Sleight of Hand +4, Stealth +6")).toEqual([
+      { skill: "deception", bonus: 5 },
+      { skill: "sleight-of-hand", bonus: 4 },
+      { skill: "stealth", bonus: 6 },
+    ]);
+    expect(readSkillsLine("Stealth −1, Juggling +3")).toEqual([{ skill: "stealth", bonus: -1 }]);
+    expect(readSkillsLine("")).toEqual([]);
+  });
+
+  it("takes the Spy apart into scores, a Proficiency Bonus, proficiencies and Expertise", () => {
+    const spy = named("Spy");
+    expect(spy.fields.Skills).toBe("Deception +5, Insight +4, Investigation +5, Perception +6, Sleight of Hand +4, Stealth +6");
+    const { sheet, notes } = sheetFromStatBlock(spy);
+    expect(notes).toEqual([]);
+    expect(sheet.scores).toEqual(Object.fromEntries(ABILITIES.map((a) => [a, spy.abilities[a].score])));
+    expect(sheet.proficiency).toBe(2);
+    expect(sheet.skills).toEqual(["deception", "insight", "investigation", "perception", "sleight-of-hand", "stealth"]);
+    // Dexterity 15 gives +2: Stealth +6 is twice the bonus, Sleight of Hand +4 is once.
+    expect(sheet.expertise).toContain("stealth");
+    expect(sheet.expertise).not.toContain("sleight-of-hand");
+  });
+
+  it("gives someone the book calls a Commoner no proficiencies at all", () => {
+    const { sheet, notes } = sheetFromStatBlock(named("Commoner"));
+    expect(sheet).toMatchObject({ proficiency: 2, skills: [], expertise: [], saves: [] });
+    expect(notes).toEqual([]);
+  });
+
+  it("makes a sheet the app accepts out of every stat block in the book, and one that rolls the numbers the book prints", () => {
+    const off: string[] = [];
+    const noBonus: string[] = [];
+    for (const c of creatures) {
+      const { sheet, notes } = sheetFromStatBlock(c);
+      expect(checkSheet(sheet), c.name).toEqual(sheet);
+      if (c.challenge.proficiencyBonus === undefined) {
+        noBonus.push(c.name);
+        expect(notes.join(" "), c.name).toContain("no Proficiency Bonus of its own");
+        continue;
+      }
+      let differs = 0;
+      const plan = (kind: "check" | "save", ability: Ability, skill: SkillId | ""): number => {
+        const p = planCheck(sheet, [], { kind, ability, skill, advantage: false, disadvantage: false, needsSight: false, needsHearing: false, fearOutOfSight: false });
+        return p.modifier + p.proficiency;
+      };
+      for (const a of ABILITIES) if (plan("save", a, "") !== c.abilities[a].save) differs += 1;
+      for (const { skill, bonus } of readSkillsLine(c.fields.Skills ?? "")) {
+        if (plan("check", skillOf(skill)!.ability, skill) !== bonus) differs += 1;
+      }
+      // Every number that differs is said, and nothing else is.
+      expect(notes.length, c.name).toBe(differs);
+      if (differs > 0) off.push(c.name);
+    }
+    expect(creatures.length).toBe(336);
+    // Five summoned creatures take their bonus from whoever called them up.
+    expect(noBonus.sort()).toEqual(["Animated Object", "Avatar of Death", "Draconic Spirit", "Giant Insect", "Otherworldly Steed"]);
+    // Three stat blocks print a number their own scores and bonus do not give. The sheet keeps to the sums and says so.
+    expect(off.sort()).toEqual(["Giant Frog", "Shambling Mound", "Young White Dragon"]);
+  });
+
+  it("says both numbers where the book's own do not add up", () => {
+    const { sheet, notes } = sheetFromStatBlock(named("Giant Frog"));
+    expect(sheet.skills).toContain("stealth");
+    expect(notes).toHaveLength(1);
+    expect(notes[0]).toMatch(/prints its Stealth as \+4\. By the book's own sums it is \+3/);
   });
 });
