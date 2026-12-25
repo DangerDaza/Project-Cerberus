@@ -43,6 +43,7 @@ test("opens one window that shows Cerberus, and closing it stops everything", as
     ["server", "on"],
     ["outside-door", "off"],
     ["tunnel", "off"],
+    ["meaning", "off"],
   ]);
   expect(note(data)?.port).toBe(port);
 

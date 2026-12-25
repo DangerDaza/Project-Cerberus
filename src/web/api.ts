@@ -9,6 +9,9 @@ import type {
   ConnectionTestResult,
   FactInput,
   LiveNow,
+  MeaningJob,
+  MeaningStatus,
+  MemoryAlike,
   MemoryView,
   HeadJob,
   NarratorJob,
@@ -149,6 +152,12 @@ export const api = {
   models: (id: number) => call<{ models: string[] }>("GET", `/api/connections/${id}/models`),
   setNarrator: (job: NarratorJob) => call<AppState>("PUT", "/api/narrator", job),
   setNoteTaker: (job: NoteTakerJob) => call<AppState>("PUT", "/api/note-taker", job),
+  // Search by meaning. How it stands is asked for by itself, because it changes while a model is fetched.
+  meaning: () => call<MeaningStatus>("GET", "/api/meaning"),
+  setMeaning: (job: MeaningJob) => call<MeaningStatus>("PUT", "/api/meaning", job),
+  downloadMeaning: (model: string) => call<MeaningStatus>("POST", "/api/meaning/download", { model }),
+  /** Which notes are close in meaning to what was typed in the Memory page's search box. */
+  memoryAlike: (worldId: string, text: string) => call<MemoryAlike>("POST", `/api/worlds/${worldId}/memory/alike`, { text }),
   setHead: (head: HeadName, job: HeadJob) => call<AppState>("PUT", `/api/heads/${head}`, job),
   setPretend: (job: PretendJob) => call<AppState>("PUT", "/api/pretend", job),
   /** Only what is sent changes. */

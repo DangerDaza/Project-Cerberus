@@ -146,6 +146,7 @@ describe("starting and stopping Cerberus", () => {
       ["server", "on"],
       ["outside-door", "off"],
       ["tunnel", "off"],
+      ["meaning", "off"],
     ]);
     expect(v.services[0]!.detail).toContain(`http://localhost:${running.port}`);
 

@@ -118,7 +118,7 @@ export async function startCerberus(options: StartOptions = {}): Promise<Running
 
   const app = new AppDb(join(dataDir, "app.db"));
   const worlds = new Worlds(join(dataDir, "worlds"));
-  const play = new Play(app);
+  const play = new Play(app, { modelsDir: join(dataDir, "models") });
 
   // A fresh install gets the starter world, so there is something to play at once.
   if (worlds.ids().length === 0) worlds.create(STARTER_WORLD, { starter: true });
@@ -208,6 +208,12 @@ export async function startCerberus(options: StartOptions = {}): Promise<Running
         t.state === "on" ? `Its address is ${t.address}` : t.state === "starting" ? "Asking Cloudflare for an address." : t.problem;
       return { state, detail: detail || (t.state === "off" ? "Not started. It starts with the door for other devices." : "") };
     },
+  });
+  services.add({
+    id: "meaning",
+    name: "Search by meaning",
+    what: "Finds the memory notes that mean what was just said, when they share no words with it.",
+    status: () => play.meaning.service(),
   });
 
   writeRunning(dataDir, { instance, port, pid: process.pid, since: services.since.toISOString() });

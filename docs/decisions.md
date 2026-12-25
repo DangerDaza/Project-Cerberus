@@ -167,7 +167,8 @@ wait and no cost to a reply, needs no model to download, and its choices can
 be explained and tested. Why not the database's own text search: it is not
 compiled into every copy of Node. The price: it matches words, not meanings.
 "Dog" will not find a note that only says "terrier". Replaces nothing; a
-meaning search can be added beside it later. Amended by C28.
+meaning search can be added beside it later. Amended by C28. The meaning
+search came with M1.
 
 **C23. Finished scenes are sent in short.** 2026-12-24.
 When a scene ends, a short account of it is written in the background. From
@@ -1756,6 +1757,220 @@ shows, which the tests can only ask about; the installed Cerberus has been
 opened and closed but not played; the real tunnel is still untried (C90);
 and what the app uses in memory has not been measured.
 
+## Search by meaning
+
+Numbered M1 onward, apart from the C numbers, because it was built beside
+other work and must not take a number another branch is using.
+
+**M1. A second look behind the word search, and why now.** 2026-12-25.
+C22 chose to find notes by shared words and named the price: "dog" will not
+find a note that only says "terrier". C36 paid part of it with the words a
+note is "also found by". What is left shows up when a question avoids the
+words of its answer altogether. Search by meaning is a small model that turns
+a text into a fingerprint, a few hundred numbers, so that two texts which
+mean nearly the same get nearly the same numbers whatever words they use. The
+owner asked for it and chose that Cerberus carries its own model, with no
+second program to run and no window of its own. It asks no AI anything: it is
+not the narrator's service, it costs nothing to use, and it works with no
+internet once its model is on the PC.
+
+**M2. It adds, and never takes away.** 2026-12-25.
+The word search chooses first, exactly as it always has: the same 40 notes in
+the same order. Then up to 6 more places may go to notes the words passed
+over. So switching it on cannot lose a note the narrator would have been
+handed without it; the worst it can do is add a few that were not needed. Why
+not mix the two scores into one list, as most systems do: every real run so
+far has scored 49 or 50 of 50 by words, a mixed list would let a note found by
+meaning push out one found by words, and that loss could not be told from a
+gain without a real-AI run each time. Kept apart, "nothing is lost" is true
+by how it is built and is checked by a test that needs no AI (M8). Notes
+that are over, removed, sealed from this story, or about to be reread anyway
+are never brought back by meaning either: it chooses among the same notes the
+words choose among.
+
+**M3. Which notes count as found by meaning: the ones that stand out.**
+2026-12-25. A fixed closeness would not do. Every model has a scale of its
+own (unrelated texts sit near 0.1 with one model and near 0.6 with another),
+and a question full of names is close to every note about those people. So a
+note is taken when its closeness is at least one and a half spreads above
+the average closeness of all the notes that could be chosen, closest first,
+6 at most. With every note about equally close, nothing is taken. The two
+numbers (6 and 1.5) were picked from a sweep over the four saved real runs of
+the long memory test (M8). That is the same data the result is reported on,
+so the result flatters them a little. The sweep was run again on the owner's
+PC with both models, and the numbers stayed. What it shows is a trade and
+not a best point: with the model that ships, 6 and 1.5 find 344 of the 400
+harder questions and add 2.6 notes to each; the loosest setting tried (12
+and 1) finds 354 and adds 6.4; the tightest (4 and 2.5) finds 328 and adds
+0.3. Every setting loses nothing. 6 and 1.5 was kept because each note added
+is a line the narrator has to read whether or not it helps.
+
+**M4. Fingerprints are kept with the world, and are not the record.**
+2026-12-25. Each note's fingerprint is saved in the world's own file, in a
+table `fact_meaning` that is made the first time it is needed and not by a
+numbered change to the file's layout. Why: a world file from before this, or
+opened by a Cerberus without it, works as it always did; nothing here can
+clash with a layout change on another branch; and the table can be thrown
+away at any time, because every row can be made again from the notes. Each
+row names what made it (engine, model, the exact version of the model's
+files, and its form) and carries a mark of the words it was made from. A note
+changed by hand is fingerprinted again, and a change of model starts over
+without ever comparing fingerprints of two kinds. What is fingerprinted is
+the note's own sentence. A backup of a world carries the table with it. Known
+edge: the row of a note that is later deleted stays in the file; it is never
+used, because only notes that still exist are chosen among.
+
+**M5. It can never hold up or harm a reply.** 2026-12-25.
+A reply is started in one go and cannot wait for anything, so the routes
+that start one (send, continue, another version) first get ready: they work
+out what the reply will answer to, exactly as the prompt builder will, and
+have that fingerprinted. Once the model is awake this takes a few
+thousandths of a second. It waits at most four tenths of a second. Whatever
+is not ready by then, or fails, or was never asked for, ends the same way:
+no closeness this time, and the word search stands alone as it always has.
+New notes are fingerprinted in the background as the note-taker writes them,
+and opening a story reads whatever notes have none yet and wakes the model,
+so the first reply does not pay for either. Settings shows how long the last
+reply waited and how many notes were added.
+
+**M6. Three things can make the fingerprints.** 2026-12-25.
+*A small model inside Cerberus* (the default). It runs in the Cerberus
+program itself through Transformers.js (`@huggingface/transformers`, Apache
+2.0, pinned to 4.3.2), which is an optional package: without it the rest of
+Cerberus runs unchanged and Settings says what is missing. It is loaded only
+when search by meaning is first used. The package and what it brings (the
+ONNX runtime, MIT) come to about 440 MB of program files on disk (measured
+on Windows: 287 MB for the runtime, 139 MB for a browser form of it that
+Cerberus never uses, 10 MB for the package itself); a packaged build needs
+only the runtime for its own system. Models live in
+`data/models` and nowhere else, each pinned to an exact version of its
+files so a later change upstream cannot quietly change what is found. The
+internet is asked only while a download the player started is running, and a
+download can only be started at the PC itself, never from another device.
+Two models are offered, both English only and both in full precision:
+`Xenova/all-MiniLM-L6-v2` (Apache 2.0, 91 MB, the small model most tools
+have used since 2021) and `MongoDB/mdbr-leaf-ir` (Apache 2.0, 23 million
+parameters, 92 MB, newer and made for search). The makers of the second
+report 53.55 for it on the BEIR search benchmark, against 41.95 for the
+first, and it was going to be offered first on the strength of that. Then
+both were measured on Cerberus's own notes (M8) and came out close, with the
+older one a little ahead, so the older one is offered first: a general
+benchmark is about long passages from the web, and a memory note is one
+plain sentence. The other stays as a choice.
+A downloaded model is loaded from its own folder, by the folder's path.
+Asked for by name with the internet shut off, the package looks beside a
+fetched model's folder and not in it, fails, and goes on failing until the
+program is started again; the first run on the owner's PC found this (a
+model downloaded in one sitting would not have started in the next), and a
+test now loads a model from the place a download leaves it. A model counts
+as downloaded only when every one of its files is there. The package writes
+each file whole or not at all, so a download that is cut short leaves files
+missing, never half a file, and pressing Download again fetches only what is
+missing.
+*An AI connection* that speaks the OpenAI way (`POST …/embeddings`), such as
+Ollama or LM Studio, for whoever already runs one. Some models expect
+particular words in front of a question or a note; the ones Cerberus knows
+are in `embedder.ts`, each checked against its makers' page. Claude offers
+no fingerprints, and Settings says so.
+*The stand-in*, for tests: no model, a handful of made-up groups of words
+that mean the same. It tests everything around the model and says nothing
+about how well a real one finds things.
+
+**M7. Off until switched on.** 2026-12-25.
+A new install has it off, and nothing is downloaded, fingerprinted or added
+to a world's file until it is switched on in Settings, under "Search by
+meaning". There the size of a model is stated before it is fetched, and the
+state is one word and one line: off, getting ready, on, or not running and
+why.
+
+**M8. How it is shown to help, without an AI.** 2026-12-25.
+Memory already scores 49 or 50 of 50 on the long memory test, so that test
+cannot show a gain. `npm run meaning-test -- <world files>` goes back over
+finished runs of it, on copies, and asks no AI anything. For every question
+it rebuilds the moment the question was asked (the notes on record then,
+what was still on the page, who was present) and says whether a note that
+states the fact was handed over by words alone, and with meaning added. It
+does so for the story's own 50 questions and for 100 harder ones
+(`tests/fixtures/meaning-questions.json`: two for each fact, written without
+looking at the notes, to avoid the fact's own words). It downloads a model
+only when told to (`--download`), can try every setting of the rule in one
+go (`--sweep`), and fails if a single note found by words is lost.
+Measured on the four real runs saved so far, on the owner's PC, with both
+models (the build machine gave the same numbers for the one it could
+reach):
+
+| | by words alone | with all-MiniLM-L6-v2 | with mdbr-leaf-ir |
+| --- | --- | --- | --- |
+| The story's own questions, of 200 | 181 | 181 | 182 |
+| The harder questions, of 400 | 310 (78 in 100) | 344 (86 in 100) | 337 (84 in 100) |
+| Found by words and then lost | | 0 | 0 |
+| Notes added to a harder question | | 2.6 | 2.5 |
+
+(The story's own questions that are not handed over from a note were still
+on the page or told by a scene's account.) Run by run, the harder questions
+went from 81, 78, 73 and 78 by words to 94, 86, 77 and 87 with the first
+model and 89, 83, 80 and 85 with the second: the first is ahead in three
+runs and behind in one, so the difference between the two models (7
+questions in 400) may be chance, and the gain over words alone (27 to 34 in
+400, in every run, with either) is not. About one in eight of the notes
+added stated the fact asked about. On that PC, fingerprinting 300 to 360
+notes took between one and two seconds, once, and a question about three
+thousandths of a second.
+What that does not show: the harder questions are the builder's own, not a
+player's; the numbers of M3 were picked on these same runs; and a note being
+handed over is not the same as the narrator using it.
+
+**M9. What has and has not been checked.** 2026-12-25.
+43 unit tests (the arithmetic, the rule, the word search with and without a
+closeness, reading a model's answer, a connection spoken to over a real
+socket, which files make a model count as downloaded, and the whole of M4
+and M5 played through the app with the stand-in), one more that runs a real
+model when it is told where one is, and 4 browser tests, of Settings and of
+the Memory page (M10). No earlier test had to change. There are 649 unit
+tests and 68 browser tests, and all pass.
+On the owner's PC (Windows, Node 24), in a folder of its own beside the
+running app: the program files installed, both models downloaded by the same
+code the Download button runs, and the free test of M8 ran on the four saved
+runs with each. That run found two things the build machine could not, since
+it cannot reach the place the models come from: a downloaded model would not
+start again in a later sitting (M6, mended), and the tests that play through
+the app take three to five seconds each on a Windows disk, so one ran past
+the usual five-second limit (the limit for that file is now thirty). With
+both mended, the same folder was checked again: every test of search by
+meaning passes there, the one with a real model included, and each model
+starts in a fresh run with nothing fetched, in four tenths of a second.
+Inside the app window (W1, on another branch): the two branches were put
+together in a scratch copy on the build machine, on Linux, and the real
+model ran in the hidden story server, found a note by meaning, and showed
+under "Running in the background" as one more part; the first search took
+half a second, waking included, and there was still one window. That copy
+is on no branch; the two changes it needs are small and are named in the
+pull request.
+Not done, and said plainly: the Download button itself has not been pressed
+in the app on a real PC, only its code run from the test tool; the app
+window with a model in it has not run on Windows; no real-AI story has been
+played with it on. Not
+built: the note-taker's list of what is on record still goes by words; the
+page that shows what the narrator saw does not yet mark which notes came by
+meaning; and both models are English only. The story the app plays by itself
+gets ready before each of its replies the same way yours do.
+
+**M10. The search box on the Memory page finds by meaning too.** 2026-12-25.
+The box still finds notes by their words as you type, exactly as before.
+When search by meaning is on, the page also asks, a moment after the typing
+stops, which notes stand out as close in meaning to what was typed, and
+lists the ones the words did not find under their own heading, "Close in
+meaning", closest first, 12 at most. Why under a heading of their own and
+not mixed in: what the words found is certain and what the meaning found is
+a judgement, and the difference should be visible. Why at all: it is the one
+place where search by meaning can be seen working, by typing a question and
+watching what it brings up, without playing a story and reading what the
+narrator was sent. Unlike a reply, the box waits for the model, because
+someone is waiting for exactly this. The page's other choices (about whom,
+known by whom, which story, true now or not) apply to both lists, and a
+note from a story that has been cut apart to compare is never named. One
+unit test and one browser test.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from
@@ -1773,7 +1988,6 @@ and what the app uses in memory has not been measured.
 - Deleting a world, a story or a person from the screen.
 - A light theme.
 - Importing or exporting characters. (A whole world can be saved and restored: C26.)
-- Finding a memory by meaning instead of by shared words (C22).
 - Joining two notes that say the same thing in different words.
 - Evil pressing the slow-burn Knife, or anything else that is sealed (C65).
 - Knives and chance cards made by the app. Everything a head works from is

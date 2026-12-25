@@ -56,6 +56,61 @@ export interface NoteTakerJob {
   effort: Effort;
 }
 
+/**
+ * Finding memory notes by what they mean, behind the word search. Off until
+ * switched on. It asks no AI anything: a small model turns each note into a
+ * fingerprint, and that runs inside Cerberus or through a connection.
+ */
+export interface MeaningJob {
+  enabled: boolean;
+  /** "builtin" runs a small model inside Cerberus itself. "connection" asks an OpenAI-style service such as Ollama. */
+  engine: "builtin" | "connection";
+  /** Which built-in model. Empty means the one a new install is offered. */
+  builtinModel: string;
+  connectionId: number | null;
+  /** The embedding model to ask the connection for. */
+  connectionModel: string;
+}
+
+/** How something that runs in the background is doing. */
+export type MeaningState = "off" | "starting" | "on" | "failed";
+
+export interface MeaningModelInfo {
+  id: string;
+  label: string;
+  /** The size of what is fetched, in megabytes. */
+  megabytes: number;
+  licence: string;
+  about: string;
+  /** Whether its files are on this computer. */
+  downloaded: boolean;
+}
+
+/** What the search box on the Memory page is told about what was typed. */
+export interface MemoryAlike {
+  /** Whether search by meaning is switched on at all. */
+  on: boolean;
+  /** The notes that stand out as close in meaning, closest first. */
+  ids: number[];
+}
+
+export interface MeaningStatus {
+  job: MeaningJob;
+  models: MeaningModelInfo[];
+  /** Whether the part of Cerberus that runs a built-in model is installed. */
+  builtinInstalled: boolean;
+  state: MeaningState;
+  /** One line that says what the state means right now. */
+  detail: string;
+  download: { modelId: string; loaded: number; total: number } | null;
+  /**
+   * The last reply it got ready for: how long that took, whether that was in
+   * time, whether the reply then had fingerprints to go by, and how many notes
+   * they added to what the words found.
+   */
+  last: { ms: number; inTime: boolean; used: boolean; added: number } | null;
+}
+
 /** Which AI does the thinking for one of the two heads. The shape is the note-taker's. */
 export type HeadJob = NoteTakerJob;
 
