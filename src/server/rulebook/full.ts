@@ -1,0 +1,211 @@
+// Playing by the rule book, the Full way: Hit Points in a story.
+//
+// Nothing here is kept apart from the story. Everything that happens to
+// someone's Hit Points is a dice line in the story, and how they stand now is
+// read back from those lines in order (src/shared/rulebook-full.ts), so Undo
+// and a rewritten reply need nothing more than they already do.
+
+import {
+  DAMAGE_HIGH,
+  HP_ACTIONS,
+  applyEvent,
+  damageAgainst,
+  damageTypeFrom,
+  eventLine,
+  standingOf,
+  standingWords,
+  vitalsOf,
+  type BookEvent,
+  type DamageType,
+  type Fate,
+  type HpAction,
+  type Standing,
+  type StandingView,
+} from "../../shared/rulebook-full.ts";
+import type { RulebookPlay } from "../../shared/rulebook-play.ts";
+import type { DiceRoll } from "../../shared/types.ts";
+import { parseJson, type WorldDb } from "../db/worlddb.ts";
+import { UserError } from "../errors.ts";
+import { bookDice, bookPart, getSetting, playView, sheetOf } from "./light.ts";
+
+function requireFull(world: WorldDb): void {
+  if (getSetting(world).mode !== "full") {
+    throw new UserError("Hit Points are kept only in a world played by the rule book the Full way. That is chosen on the world's Rule book page.", 409);
+  }
+}
+
+/** Everything the rule book has done in a story as it stands, oldest first. */
+export function bookEvents(world: WorldDb, storyId: number): BookEvent[] {
+  const events: BookEvent[] = [];
+  for (const m of world.listMessages(storyId)) {
+    if (m.kind !== "dice") continue;
+    const book = parseJson<DiceRoll>(m.data)?.book;
+    if (book) events.push(book);
+  }
+  return events;
+}
+
+/**
+ * What reaching 0 Hit Points means for someone. The player's own character is
+ * never killed by a die unless the world says the dice may; anyone else dies
+ * as a monster does unless their sheet says they make Death Saving Throws.
+ */
+export function fateOf(world: WorldDb, storyId: number, personId: number): Fate {
+  if (world.getStory(storyId)?.player_id === personId) return getSetting(world).ownMayDie ? "saves" : "spared";
+  return vitalsOf(sheetOf(world, personId)).deathSaves ? "saves" : "dies";
+}
+
+function sceneIds(world: WorldDb, storyId: number): number[] {
+  const story = world.getStory(storyId);
+  const scene = world.currentScene(storyId);
+  if (!story || !scene) return [];
+  return [...new Set([story.player_id, ...world.listCast(scene.id).filter((c) => c.present).map((c) => c.personId)])];
+}
+
+/** How one person stands in a story. */
+export function standingIn(world: WorldDb, storyId: number, personId: number, events = bookEvents(world, storyId)): { standing: Standing; max: number } {
+  const max = vitalsOf(sheetOf(world, personId)).hpMax;
+  return { standing: standingOf(events, personId, max), max };
+}
+
+/** How everyone in the scene stands, the player's own character first. */
+export function standingView(world: WorldDb, storyId: number): StandingView[] {
+  const story = world.getStory(storyId);
+  if (!story) return [];
+  const events = bookEvents(world, storyId);
+  const out: StandingView[] = [];
+  for (const personId of sceneIds(world, storyId)) {
+    const person = world.getPerson(personId);
+    if (!person) continue;
+    const { standing, max } = standingIn(world, storyId, personId, events);
+    out.push({ personId, name: person.name, max, standing, words: standingWords(standing, max), own: personId === story.player_id, fate: fateOf(world, storyId, personId) });
+  }
+  return out;
+}
+
+// ---- changing Hit Points -------------------------------------------------------------
+
+const count = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v : Number.NaN);
+
+/**
+ * Do one thing to someone's Hit Points. It goes into the story as a dice
+ * line, belongs to the next reply, and comes off with Undo.
+ */
+export function changeHitPoints(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean }): DiceRoll {
+  const story = world.getStory(storyId);
+  if (!story) throw new UserError("That story doesn't exist in this world.", 404);
+  requireFull(world);
+  if (opts.writing) throw new UserError("The narrator is still writing. Wait for it to finish, or press Stop.", 409);
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const action = HP_ACTIONS.find((a) => a.id === r.action)?.id as HpAction | undefined;
+  if (!action) throw new UserError("Say what happens to their Hit Points: damage, healing, or one of the others on the list.");
+  const scene = world.currentScene(storyId);
+  const person = world.getPerson(count(r.personId));
+  if (!scene || !person) throw new UserError("That person isn't in this world.", 404);
+  if (!sceneIds(world, storyId).includes(person.id)) throw new UserError(`${person.name} is not in the scene.`);
+
+  const vitals = vitalsOf(sheetOf(world, person.id));
+  const max = vitals.hpMax;
+  const before = standingOf(bookEvents(world, storyId), person.id, max);
+  const who = person.name;
+  const amount = count(r.amount);
+  const fate = fateOf(world, storyId, person.id);
+  if (before.state === "dead" && action !== "revive") {
+    throw new UserError(`${who} is dead. Nothing more happens to their Hit Points unless they are brought back to life.`, 409);
+  }
+
+  let event: BookEvent;
+  let rolled = 0;
+  switch (action) {
+    case "damage": {
+      if (!(amount >= 1 && amount <= DAMAGE_HIGH)) throw new UserError(`Damage should be a whole number from 1 to ${DAMAGE_HIGH}.`);
+      let kind: DamageType | "" = "";
+      if (typeof r.kind === "string" && r.kind.trim() !== "") {
+        const named = damageTypeFrom(r.kind);
+        if (!named) throw new UserError(`"${r.kind}" is not one of the rule book's damage types.`);
+        kind = named;
+      }
+      const { taken, because } = damageAgainst(vitals, amount, kind);
+      event = { type: "damage", personId: person.id, who, amount, kind, taken, crit: r.crit === true, knockOut: r.knockOut === true, max, fate, because };
+      break;
+    }
+    case "heal":
+      if (!(amount >= 1 && amount <= DAMAGE_HIGH)) throw new UserError(`Healing should be a whole number from 1 to ${DAMAGE_HIGH}.`);
+      event = { type: "heal", personId: person.id, who, amount, max };
+      break;
+    case "temp":
+      if (!(amount >= 0 && amount <= DAMAGE_HIGH)) throw new UserError(`Temporary Hit Points should be a whole number from 0 to ${DAMAGE_HIGH}.`);
+      event = { type: "temp", personId: person.id, who, amount };
+      break;
+    case "set":
+      if (!(amount >= 1 && amount <= max)) {
+        throw new UserError(`${who}'s Hit Points can be set from 1 to ${max}, their maximum. To bring them to 0, deal damage.`);
+      }
+      event = { type: "set", personId: person.id, who, hp: amount, max };
+      break;
+    case "death-save":
+      if (before.state !== "dying") throw new UserError(`${who} is not dying, so there is no Death Saving Throw to make.`, 409);
+      // The app rolls, never the AI and never the browser.
+      rolled = bookDice.d20();
+      event = { type: "death-save", personId: person.id, who, rolled, fate };
+      break;
+    case "aid":
+      if (before.state !== "dying" && before.state !== "out") throw new UserError(`${who} is neither dying nor knocked out, so first aid changes nothing.`, 409);
+      event = { type: "aid", personId: person.id, who };
+      break;
+    case "dead":
+      event = { type: "dead", personId: person.id, who };
+      break;
+    case "revive": {
+      if (before.state !== "dead") throw new UserError(`${who} is not dead.`, 409);
+      const hp = Number.isNaN(amount) ? 1 : amount;
+      if (!(hp >= 1 && hp <= max)) throw new UserError(`${who} comes back with 1 to ${max} Hit Points.`);
+      event = { type: "revive", personId: person.id, who, hp, max };
+      break;
+    }
+  }
+
+  const after = applyEvent(before, event);
+  const stood = { before, after, max };
+  const roll: DiceRoll = { label: "", sides: rolled > 0 ? 20 : 0, rolled, bonus: 0, total: rolled, book: event, stood };
+  world.addMessage({ storyId, sceneId: scene.id, turnId: null, role: "event", kind: "dice", text: eventLine(event, stood), data: roll });
+  return roll;
+}
+
+// ---- what the narrator is told -------------------------------------------------------
+
+const HURT = `Hurt, falling and dying
+This world keeps Hit Points for everyone, and you are never given a number of them. A dice line says when someone is hurt, healed, falls or dies, and before your reply a block named <hurt> says how the people here stand now. Both are settled. Write them as they are.
+- You never write a number of Hit Points, the words "Hit Points", or any other word of the game.
+- Someone hurt, or badly hurt, is still on their feet and can act. Let it show in how they move, sound and choose.
+- Someone who is down is unconscious on the ground. They do not act, speak, stand or notice anything until a dice line says they have come round.
+- Someone who is dead stays dead. They do nothing, and nobody treats them as alive.
+- You do not decide that someone is wounded, falls, dies or is healed. If the story reaches a moment where that would happen, write up to it and stop there; the dice decide it, and the next line tells you how it came out.`;
+
+/** The rule book's standing part of the prompt: Light's, and in a world played the Full way what Hit Points mean. */
+export function bookPartFull(world: WorldDb): string {
+  const light = bookPart(world);
+  return getSetting(world).mode === "full" ? `${light}\n\n${HURT}` : light;
+}
+
+/**
+ * How the people in the scene stand, for the reply about to be written. Only
+ * those who are not unhurt are named, and nobody at all while everyone is
+ * unhurt. Nothing here is sealed: the player sees every Hit Point.
+ */
+export function hurtLines(world: WorldDb, storyId: number): string {
+  if (getSetting(world).mode !== "full") return "";
+  const lines = standingView(world, storyId)
+    .filter((s) => s.words !== "unhurt")
+    .map((s) => `- ${s.name}: ${s.words}.`);
+  if (lines.length === 0) return "";
+  return `<hurt>\nHow the people here stand now. It is settled: write it as it is.\n${lines.join("\n")}\n</hurt>`;
+}
+
+// ---- what the play screen is told ----------------------------------------------------
+
+export function playViewFull(world: WorldDb, storyId: number): RulebookPlay | null {
+  const view = playView(world, storyId);
+  if (!view || view.mode !== "full") return view;
+  return { ...view, standing: standingView(world, storyId), ownMayDie: getSetting(world).ownMayDie };
+}

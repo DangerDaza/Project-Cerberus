@@ -55,9 +55,9 @@ tell different stories.
 ## R7. What is not built
 
 - **The rest of the book in play.** A world can be played by the rule book's
-  checks and conditions (R9 to R17). Classes, levels, hit points, turns in a
-  fight, spells and their slots, rests and gear are not played by the app:
-  that is a fuller position of the same switch, and nothing of it is built.
+  checks and conditions (R9 to R17), and the fuller position of the same
+  switch keeps Hit Points (R22 to R25). What Full still lacks is listed in
+  R26.
 - **Telling the narrator what a rule says.** The narrator is told how a roll
   came out. No passage of the rule book goes into a prompt.
 - **A try with a real AI.** Everything in R9 to R17 has been played with the
@@ -371,3 +371,169 @@ filled: a Light sheet has no place for them, and a sheet that claimed to be
 Not built: Hit Points, spells, and class features that change a roll in other
 ways (a Bard's Jack of All Trades, a Rogue's Reliable Talent, a Barbarian's
 Rage). The last line under the lookup says so.
+
+## R22. Full: a third position on the switch, and what a fight needs on a sheet
+
+The switch of R9 has a third position, "By the rule book: Full". Full is
+everything Light is, with the parts of the book that Light leaves out added
+one at a time. It is an option on a world like Light, never where a world
+starts, and a world moved back to Light or off loses nothing: the sheets and
+the story keep what Full wrote, and it is simply not used.
+
+In Full a sheet has a second part, "In a fight":
+
+- **Hit Points**, the number they have when uninjured.
+- **Armor Class**. A helper works it out from the book's armour table and
+  their Dexterity ("Chain Shirt: 13 + Dex modifier (max 2)", a Shield's +2),
+  and only the number is kept.
+- **Speed** and the **Initiative** bonus.
+- The damage types they **resist**, are **immune** to, or are **vulnerable**
+  to, out of the book's thirteen.
+- Whether at 0 Hit Points they **fall unconscious and make Death Saving
+  Throws**, as a character does, where a monster would die (R24).
+
+Someone with no sheet, or a Light sheet, is the book's ordinary person: the
+Commoner's 4 Hit Points and 30 feet, and the Armor Class and Initiative their
+own Dexterity gives ("Base AC = 10 + the creature's Dexterity modifier").
+
+**From a stat block.** "Take the numbers from the rule book" (R19) now takes
+the stat block's Armor Class, Hit Points, Initiative, walking speed and its
+Resistances, Immunities and Vulnerabilities as printed. Five creatures that a
+spell calls up have numbers that depend on the spell or its caster (Animated
+Object, Avatar of Death, Draconic Spirit, Giant Insect, Otherworldly Steed);
+the sheet starts at the lowest the line allows and says so. Four stat blocks
+print no Initiative and get their Dexterity modifier, with a note. A line
+such as "Poison; Exhaustion, Poisoned" names damage types and conditions
+together; only the damage types are taken.
+
+**From a class.** "Or start from a class" (R21) works out Hit Points the way
+the book does with fixed numbers: the Level 1 Hit Points by Class table plus
+the Constitution modifier, then the Fixed Hit Points by Class table plus the
+Constitution modifier for each level after. Armor Class is 10 plus the
+Dexterity modifier, with Constitution on top for a Barbarian and Wisdom for a
+Monk (their level 1 Unarmored Defense), speed is the species', and the tick
+for Death Saving Throws is on, because this is how the book makes a
+character. Each of those comes with a line saying what was worked out and
+what to change if they wear armour or took the average another way.
+
+The plan's test for this step was 24 characters worked by hand, twelve classes
+at levels 1 and 5. They are in `tests/unit/rulebook-full.test.ts` with the
+sums beside them, next to tests that read both Hit Point tables, the armour
+table, every class's Hit Point Die and all 336 stat blocks out of the book
+and compare.
+
+## R23. Hit Points are read back from the story, not kept beside it
+
+Nothing about Hit Points is stored anywhere but in the story. Each thing that
+happens to someone (damage, healing, Temporary Hit Points, a Death Saving
+Throw, first aid, dying, coming back) is a line of dice in the story, like a
+check (R11), and carries what happened as data. How someone stands now is
+worked out by reading those lines in order from the story as it stands
+(`standingOf` in `src/shared/rulebook-full.ts`).
+
+That is the whole reason Undo, a reply written again and a story cut back all
+work with no code of their own: take a line out of the story and the Hit
+Points are what they were before it. It also means a world file made in Full
+opens in an older Cerberus, which sees plain dice lines.
+
+Each line carries what it needs to be read alone: the Hit Point maximum at
+that moment and what reaching 0 meant for that person then. So a sheet changed
+later does not rewrite what already happened; it only caps what they have now.
+
+Hit Points belong to a story. Another story in the same world starts everyone
+uninjured.
+
+The rules are the book's, each held against its sentence by a test: damage
+takes Temporary Hit Points first, which never add together and are not
+healing; healing never goes above the maximum; Resistance halves rounding
+down, then Vulnerability doubles, in that order; Immunity takes none.
+"Bloodied" is half or fewer.
+
+"Hit Points" under the line you write on opens the panel: a line for each
+person in the scene with their number, then what happens to one of them.
+This is doing it by hand. Attacks that roll and deal the damage themselves
+are the next piece.
+
+## R24. Falling, dying, and why your own character is spared
+
+At 0 Hit Points the book has two answers. A monster "dies the instant it
+drops to 0 Hit Points, although a Game Master can ignore this rule for an
+individual monster and treat it like a character". A character falls
+Unconscious and makes Death Saving Throws: a d20, 10 or more succeeds, three
+of either settles it, a 1 counts as two failures, a 20 brings them round with
+1 Hit Point; damage while down is a failure, two from a Critical Hit; damage
+left over that reaches their maximum kills outright. All of it is built as
+written. An attacker may also knock someone out instead (they stay at 1 Hit
+Point, unconscious), and first aid makes a dying person Stable.
+
+So everyone but your own character dies at 0, unless their sheet has the tick
+that treats them like a character.
+
+**Your own character is never killed by a die unless the world says so.**
+The switch has a second tick in Full, "The dice may kill your own character",
+and it starts off. With it off, wherever the book says they die (a third
+failed Death Saving Throw, massive damage) they are left unconscious at 0 and
+no longer dying, and the story goes on from there. The line in the story says
+so, and the panel marks that the dice would have killed them. Being beaten
+still costs something: they are out of the scene until healed.
+
+This is not the book's rule. It is there because this app is a story first,
+and a story ended by one bad roll that nobody chose is the opposite of what
+the owner asked the rule book for ("an option", "not the base line"). It was
+chosen without them and is one tick to change.
+
+The app's die makes every Death Saving Throw. Neither the narrator nor the
+browser rolls.
+
+## R25. The narrator is told who is hurt, in words and never in numbers
+
+Rule one of the plan: code decides, the narrator describes. In Full the
+narrator is given three things.
+
+- In the standing part of its instructions, a short passage on what hurt,
+  down and dead mean, and that it never decides a wound, a fall, a death or a
+  healing by itself.
+- Each line of dice, in words. "Sam takes Slashing damage: a grave hurt. Sam
+  is now Bloodied: badly hurt." How hard the blow was is said against what
+  they have when uninjured (light, hard, grave), and there is no number of
+  Hit Points in it. The only number a line may hold is the face of a Death
+  Saving Throw's d20.
+- Before each reply, a block naming everyone in the scene who is not unhurt:
+  hurt, badly hurt, knocked out, down and dying, down and no longer dying, or
+  dead. Nobody is named while everyone is unhurt, and the block is sent for
+  that reply only.
+
+The numbers are for the player: the screen writes them beside each line and
+in the panel.
+
+Why no numbers: a narrator given "11 of 24" writes "you have 11 Hit Points
+left" sooner or later, and the book's own advice is that Hit Points are not
+spoken of in the fiction. Words also cost less of the prompt. A dead person
+is listed for as long as they are in the scene, which is what keeps a
+narrator from having them act; whether a real AI holds to that is one of the
+things Full's real-AI check has to count.
+
+## R26. Full: chosen without the owner, and what is not there yet
+
+Full was begun on the night of 25 December on the project owner's word to make
+as much progress as possible and not to stop to ask. Each of these was
+chosen without them and is one small place in the code:
+
+1. Your own character is spared by the dice unless the world's tick says
+   otherwise (`rulebook_death`, R24).
+2. Everyone else dies at 0 unless their sheet has the tick for Death Saving
+   Throws (`deathSaves`). A sheet started from a class has it on; one taken
+   from a stat block has it off.
+3. Hit Points belong to a story, not to the world (R23).
+4. The narrator gets words, never numbers (R25).
+5. Being down is read from the story's lines and is not a condition card.
+6. Someone with no sheet has the Commoner's 4 Hit Points.
+7. A class's Hit Points use the book's fixed number per level, not a roll.
+
+Not built yet in Full: attacks that roll against Armor Class and deal their
+own damage, a fight with Initiative and turns, spells and their slots, rests,
+and the features of a class. A Stable creature's own waking after 1d4 hours
+is left to the player (heal them 1). A Hit Point maximum lowered by a
+draining effect is changed on the sheet by hand.
+
+Full has been played with the scripted stand-in only.
