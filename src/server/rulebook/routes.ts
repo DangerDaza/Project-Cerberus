@@ -1,16 +1,38 @@
-// The rule book's addresses. They only ever read: nothing here changes a world
-// or a story, and no AI is asked anything.
+// The rule book's addresses.
+//
+// Reading the book. These only ever read: nothing here changes a world or a
+// story, and no AI is asked anything.
 //
 //   GET /api/rulebook                 what the book is, its credit line and its chapters
 //   GET /api/rulebook/search?q=...    look something up (kind= and limit= narrow it)
 //   GET /api/rulebook/entries?kind=   every spell, creature, magic item ... of one kind
 //   GET /api/rulebook/entry?id=       one of them, with its text
 //   GET /api/rulebook/section?id=     one heading of the book, with what is under it
+//
+// Playing by the book (src/server/rulebook/light.ts). A world starts with the
+// switch off, and while it is off the two story addresses refuse.
+//
+//   GET    /api/worlds/:world/rulebook                 the switch and everyone's sheet
+//   PUT    /api/worlds/:world/rulebook                 turn the switch: { mode, narratorAsks }
+//   PUT    /api/worlds/:world/people/:id/sheet         write a person's sheet
+//   DELETE /api/worlds/:world/people/:id/sheet         take it away
+//   POST   /api/worlds/:world/stories/:story/check     roll a check or a saving throw
+//   POST   /api/worlds/:world/stories/:story/check/asks/:id/skip   wave away a roll the narrator asked for
 
-import type { Hono } from "hono";
+import type { Context, Hono } from "hono";
 import type { RuleKind } from "../../shared/rulebook.ts";
-import { UserError } from "../play.ts";
+import type { WorldDb } from "../db/worlddb.ts";
+import type { Worlds } from "../db/worlds.ts";
+import { UserError, type Play } from "../play.ts";
 import { RULE_KINDS, srd, type Rulebook } from "./library.ts";
+import { clearSheet, rollCheck, setSetting, setSheet, skipAsk, worldView } from "./light.ts";
+
+/** What the addresses for playing by the book need. Left out, only the reading addresses are added. */
+export interface RulebookDeps {
+  worlds: Worlds;
+  play: Play;
+  book?: () => Rulebook;
+}
 
 function kindOf(value: string | undefined, withSection: boolean): RuleKind | "section" | undefined {
   if (!value) return undefined;
@@ -20,7 +42,10 @@ function kindOf(value: string | undefined, withSection: boolean): RuleKind | "se
   return kind;
 }
 
-export function addRulebookRoutes(hono: Hono, book: () => Rulebook = srd): void {
+export function addRulebookRoutes(hono: Hono, deps?: RulebookDeps): void {
+  const book = deps?.book ?? srd;
+  if (deps) addPlayRoutes(hono, deps);
+
   hono.get("/api/rulebook", (c) => c.json(book().info()));
 
   hono.get("/api/rulebook/search", (c) => {
@@ -47,5 +72,72 @@ export function addRulebookRoutes(hono: Hono, book: () => Rulebook = srd): void 
     const view = book().section(c.req.query("id") ?? "");
     if (!view) throw new UserError("The rule book has no such section.", 404);
     return c.json(view);
+  });
+}
+
+function addPlayRoutes(hono: Hono, { worlds, play }: RulebookDeps): void {
+  const world = (c: Context): WorldDb => {
+    const w = worlds.get(c.req.param("world") ?? "");
+    if (!w) throw new UserError("That world doesn't exist.", 404);
+    return w;
+  };
+  const id = (c: Context, name: string): number => {
+    const n = Number(c.req.param(name));
+    if (!Number.isInteger(n) || n <= 0) throw new UserError("That address doesn't exist.", 404);
+    return n;
+  };
+  const body = async (c: Context): Promise<Record<string, unknown>> => {
+    try {
+      const b: unknown = await c.req.json();
+      if (b && typeof b === "object" && !Array.isArray(b)) return b as Record<string, unknown>;
+    } catch {
+      // fall through
+    }
+    throw new UserError("The request was not understood.");
+  };
+  /** A story that is there and that a screen may see. A sealed one is refused before this is reached. */
+  const story = (c: Context, w: WorldDb): number => {
+    const n = id(c, "story");
+    if (!w.getStory(n)) throw new UserError("That story doesn't exist in this world.", 404);
+    return n;
+  };
+
+  hono.get("/api/worlds/:world/rulebook", (c) => c.json(worldView(world(c))));
+
+  hono.put("/api/worlds/:world/rulebook", async (c) => {
+    const w = world(c);
+    const b = await body(c);
+    setSetting(w, { mode: b.mode, narratorAsks: b.narratorAsks });
+    return c.json(worldView(w));
+  });
+
+  hono.put("/api/worlds/:world/people/:id/sheet", async (c) => {
+    const w = world(c);
+    setSheet(w, id(c, "id"), await body(c));
+    return c.json(worldView(w));
+  });
+
+  hono.delete("/api/worlds/:world/people/:id/sheet", (c) => {
+    const w = world(c);
+    clearSheet(w, id(c, "id"));
+    return c.json(worldView(w));
+  });
+
+  const base = "/api/worlds/:world/stories/:story";
+
+  hono.post(`${base}/check`, async (c) => {
+    const w = world(c);
+    const s = story(c, w);
+    rollCheck(w, s, await body(c), { writing: play.isWriting(w, s) });
+    play.nudge(w, s);
+    return c.json(play.getState(w, s));
+  });
+
+  hono.post(`${base}/check/asks/:id/skip`, (c) => {
+    const w = world(c);
+    const s = story(c, w);
+    skipAsk(w, s, id(c, "id"));
+    play.nudge(w, s);
+    return c.json(play.getState(w, s));
   });
 }

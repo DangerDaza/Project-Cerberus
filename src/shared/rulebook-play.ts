@@ -1,0 +1,471 @@
+// Playing by the rule book, the Light way: what a world's switch can be set
+// to, a person's sheet, and how one check is worked out. Shared by the server
+// and the screen. Nothing here rolls a die, touches a world or asks an AI.
+//
+// Every number and rule in this file is the book's own (SRD 5.2.1). Beside
+// each is the id of the section it comes from, as found in
+// rulebooks/srd-5.2.1, so it can be looked up and checked.
+
+import type { ConditionCard } from "./rules.ts";
+import type { Ability } from "./rulebook.ts";
+
+// ---- the switch -------------------------------------------------------------------
+
+/**
+ * How a world is played. "off" is how every world starts and how Cerberus
+ * plays without the book. "light" adds sheets, checks and the book's
+ * conditions, and nothing else of the book.
+ */
+export type RulebookMode = "off" | "light";
+
+export const RULEBOOK_MODES: readonly RulebookMode[] = ["off", "light"];
+
+export interface RulebookSetting {
+  mode: RulebookMode;
+  /** Whether the narrator may ask for a check. Counts for nothing while the mode is "off". */
+  narratorAsks: boolean;
+}
+
+export const RULEBOOK_OFF: RulebookSetting = { mode: "off", narratorAsks: true };
+
+// ---- abilities and skills ----------------------------------------------------------
+
+/** playing-the-game/the-six-abilities */
+export const ABILITIES: readonly Ability[] = ["str", "dex", "con", "int", "wis", "cha"];
+
+export const ABILITY_NAME: Record<Ability, string> = {
+  str: "Strength",
+  dex: "Dexterity",
+  con: "Constitution",
+  int: "Intelligence",
+  wis: "Wisdom",
+  cha: "Charisma",
+};
+
+/** The Skills table of playing-the-game/proficiency/skill-proficiencies: each skill and the ability it most often goes with. */
+export const SKILLS = [
+  { id: "acrobatics", name: "Acrobatics", ability: "dex" },
+  { id: "animal-handling", name: "Animal Handling", ability: "wis" },
+  { id: "arcana", name: "Arcana", ability: "int" },
+  { id: "athletics", name: "Athletics", ability: "str" },
+  { id: "deception", name: "Deception", ability: "cha" },
+  { id: "history", name: "History", ability: "int" },
+  { id: "insight", name: "Insight", ability: "wis" },
+  { id: "intimidation", name: "Intimidation", ability: "cha" },
+  { id: "investigation", name: "Investigation", ability: "int" },
+  { id: "medicine", name: "Medicine", ability: "wis" },
+  { id: "nature", name: "Nature", ability: "int" },
+  { id: "perception", name: "Perception", ability: "wis" },
+  { id: "performance", name: "Performance", ability: "cha" },
+  { id: "persuasion", name: "Persuasion", ability: "cha" },
+  { id: "religion", name: "Religion", ability: "int" },
+  { id: "sleight-of-hand", name: "Sleight of Hand", ability: "dex" },
+  { id: "stealth", name: "Stealth", ability: "dex" },
+  { id: "survival", name: "Survival", ability: "wis" },
+] as const satisfies readonly { id: string; name: string; ability: Ability }[];
+
+export type SkillId = (typeof SKILLS)[number]["id"];
+
+export function skillOf(id: string): (typeof SKILLS)[number] | undefined {
+  return SKILLS.find((s) => s.id === id);
+}
+
+/** Reads an ability from its name or its three letters, however it is capitalised. */
+export function abilityFrom(text: string): Ability | undefined {
+  const t = text.trim().toLowerCase();
+  return ABILITIES.find((a) => a === t.slice(0, 3) && (t.length === 3 || ABILITY_NAME[a].toLowerCase() === t));
+}
+
+/** Reads a skill from its name or its id: "Sleight of Hand", "sleight-of-hand". */
+export function skillFrom(text: string): SkillId | undefined {
+  const t = text.trim().toLowerCase().replace(/[\s_]+/g, "-");
+  return SKILLS.find((s) => s.id === t)?.id;
+}
+
+// ---- a sheet -----------------------------------------------------------------------
+
+/** What the rules need to know about one person. Light keeps no class, level or hit points. */
+export interface Sheet {
+  /** playing-the-game/the-six-abilities/ability-scores: from 1 to 30. */
+  scores: Record<Ability, number>;
+  /** playing-the-game/proficiency: +2 to +9. */
+  proficiency: number;
+  /** Skills they are proficient in. */
+  skills: SkillId[];
+  /** Abilities whose saving throws they are proficient in. */
+  saves: Ability[];
+}
+
+export const SCORE_MIN = 1;
+export const SCORE_MAX = 30;
+export const PROFICIENCY_MIN = 2;
+export const PROFICIENCY_MAX = 9;
+
+/** Someone the book calls average at everything and trained in nothing. A person with no sheet rolls as this. */
+export function plainSheet(): Sheet {
+  return { scores: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, proficiency: 2, skills: [], saves: [] };
+}
+
+/** playing-the-game/the-six-abilities/ability-modifiers: 1 gives -5, 10 and 11 give 0, 30 gives +10. */
+export function abilityModifier(score: number): number {
+  return Math.floor((score - 10) / 2);
+}
+
+/** A bonus the way the book prints one: "+3", "+0", "−1". */
+export function signed(n: number): string {
+  return n < 0 ? `−${Math.abs(n)}` : `+${n}`;
+}
+
+// ---- how hard --------------------------------------------------------------------------
+
+/** The Typical Difficulty Classes table of playing-the-game/d20-tests/ability-checks/difficulty-class. */
+export const DIFFICULTIES = [
+  { id: "very-easy", name: "Very easy", dc: 5 },
+  { id: "easy", name: "Easy", dc: 10 },
+  { id: "medium", name: "Medium", dc: 15 },
+  { id: "hard", name: "Hard", dc: 20 },
+  { id: "very-hard", name: "Very hard", dc: 25 },
+  { id: "nearly-impossible", name: "Nearly impossible", dc: 30 },
+] as const;
+
+export const DC_MIN = 1;
+export const DC_MAX = 40;
+
+/** The number to reach, from one of the table's names or from a number. */
+export function difficultyFrom(text: string): number | undefined {
+  const t = text.trim().toLowerCase().replace(/[\s_]+/g, "-");
+  const named = DIFFICULTIES.find((d) => d.id === t);
+  if (named) return named.dc;
+  if (!/^\d{1,2}$/.test(t)) return undefined;
+  const n = Number(t);
+  return n >= DC_MIN && n <= DC_MAX ? n : undefined;
+}
+
+/** "hard (20)" for a number on the book's table, the number alone otherwise. */
+export function difficultyWords(dc: number): string {
+  const named = DIFFICULTIES.find((d) => d.dc === dc);
+  return named ? `${named.name.toLowerCase()} (${dc})` : String(dc);
+}
+
+// ---- the book's conditions -------------------------------------------------------------
+
+/**
+ * What one of the book's conditions does to a roll in Light. Only what the
+ * book says about ability checks, saving throws and d20 rolls in general is
+ * here: Light has no attacks, speed or turns, so the rest of each condition
+ * reaches the story as the card's own words and not through the dice.
+ */
+export interface BookEffect {
+  /** Disadvantage on ability checks: always, or only while what they fear is in sight. */
+  checks?: "disadvantage" | "disadvantage-in-sight";
+  /** Disadvantage on saving throws with these abilities. */
+  savesWorse?: readonly Ability[];
+  /** Saving throws with these abilities fail without a roll. */
+  savesFail?: readonly Ability[];
+  /** An ability check that needs this sense fails without a roll. */
+  failsNeeding?: "sight" | "hearing";
+  /** Taken off every d20 roll, once for each level of the condition. */
+  offPerLevel?: number;
+}
+
+/**
+ * The fifteen conditions of rules-glossary/rules-definitions (each "<name>-condition"),
+ * by name in small letters, with what each does to a roll. One with nothing
+ * beside it changes no check or saving throw.
+ */
+export const BOOK_EFFECTS: Record<string, BookEffect> = {
+  blinded: { failsNeeding: "sight" },
+  charmed: {},
+  deafened: { failsNeeding: "hearing" },
+  exhaustion: { offPerLevel: 2 },
+  frightened: { checks: "disadvantage-in-sight" },
+  grappled: {},
+  incapacitated: {},
+  invisible: {},
+  paralyzed: { savesFail: ["str", "dex"] },
+  petrified: { savesFail: ["str", "dex"] },
+  poisoned: { checks: "disadvantage" },
+  prone: {},
+  restrained: { savesWorse: ["dex"] },
+  stunned: { savesFail: ["str", "dex"] },
+  unconscious: { savesFail: ["str", "dex"] },
+};
+
+/** The most levels of Exhaustion a card may carry. At six the book says you die, which Light does not decide. */
+export const EXHAUSTION_MAX = 5;
+
+/**
+ * Which of the book's conditions a condition's name is, and at what level.
+ * "Poisoned" is poisoned; "Exhaustion 3" is exhaustion at level 3. Any other
+ * name is no condition of the book's and changes no roll.
+ */
+export function bookCondition(name: string): { key: string; level: number } | undefined {
+  const m = /^([a-z]+)(?:\s+(?:level\s+)?(\d))?$/i.exec(name.trim());
+  const key = m?.[1]?.toLowerCase() ?? "";
+  if (!(key in BOOK_EFFECTS)) return undefined;
+  if (m?.[2] !== undefined && key !== "exhaustion") return undefined;
+  const level = key === "exhaustion" ? Math.min(EXHAUSTION_MAX, Math.max(1, Number(m?.[2] ?? 1))) : 1;
+  return { key, level };
+}
+
+/**
+ * The fifteen as cards a person can be given. The names are the book's. The
+ * words are this app's: each condition written as what the person cannot do,
+ * because that is the form the narrator is told a condition in.
+ */
+export const BOOK_CONDITIONS: readonly ConditionCard[] = [
+  { name: "Blinded", rank: "body", must: "", cant: "See anything", endsWhen: "Their sight comes back", changes: "" },
+  { name: "Charmed", rank: "drive", must: "", cant: "Attack or harm the one who charmed them", endsWhen: "The charm wears off or is broken", changes: "" },
+  { name: "Deafened", rank: "body", must: "", cant: "Hear anything", endsWhen: "Their hearing comes back", changes: "" },
+  { name: "Exhaustion", rank: "body", must: "", cant: "Keep up their usual pace or effort", endsWhen: "They have rested a full night for each level of it", changes: "" },
+  { name: "Frightened", rank: "danger", must: "", cant: "Willingly move closer to what frightens them", endsWhen: "What frightens them is gone, or the fear wears off", changes: "" },
+  { name: "Grappled", rank: "body", must: "", cant: "Move away from whoever is holding them", endsWhen: "They break free or are let go", changes: "" },
+  { name: "Incapacitated", rank: "body", must: "", cant: "Act or speak", endsWhen: "Whatever caused it ends", changes: "" },
+  { name: "Invisible", rank: "body", must: "", cant: "Be seen by anyone with no special way of seeing them", endsWhen: "Whatever hides them ends", changes: "" },
+  { name: "Paralyzed", rank: "body", must: "", cant: "Move, act or speak", endsWhen: "The paralysis ends", changes: "" },
+  { name: "Petrified", rank: "body", must: "", cant: "Move, act or speak: they have been turned to stone", endsWhen: "They are turned back", changes: "" },
+  { name: "Poisoned", rank: "body", must: "", cant: "Do anything that takes effort as well as they usually would", endsWhen: "The poison runs its course or is cured", changes: "" },
+  { name: "Prone", rank: "body", must: "", cant: "Do more than crawl until they get up", endsWhen: "They get back on their feet", changes: "" },
+  { name: "Restrained", rank: "body", must: "", cant: "Move from where they are held", endsWhen: "They are freed", changes: "" },
+  { name: "Stunned", rank: "body", must: "", cant: "Act or speak", endsWhen: "The stun passes", changes: "" },
+  { name: "Unconscious", rank: "body", must: "", cant: "Move, act, speak or notice anything around them", endsWhen: "They wake", changes: "" },
+];
+
+/** What each of the fifteen does to rolls, in a sentence, for the screen. Empty for one that changes none in Light. */
+export function effectWords(key: string): string {
+  const e = BOOK_EFFECTS[key];
+  if (!e) return "";
+  const bits: string[] = [];
+  const list = (abilities: readonly Ability[]): string => abilities.map((a) => ABILITY_NAME[a]).join(" and ");
+  if (e.checks === "disadvantage") bits.push("Disadvantage on ability checks.");
+  if (e.checks === "disadvantage-in-sight") bits.push("Disadvantage on ability checks while what they fear is in sight.");
+  if (e.savesWorse) bits.push(`Disadvantage on ${list(e.savesWorse)} saving throws.`);
+  if (e.savesFail) bits.push(`${list(e.savesFail)} saving throws fail without a roll.`);
+  if (e.failsNeeding) bits.push(`An ability check that needs ${e.failsNeeding} fails without a roll.`);
+  if (e.offPerLevel) bits.push(`Every d20 roll is ${e.offPerLevel} lower for each level.`);
+  return bits.join(" ");
+}
+
+// ---- one check ---------------------------------------------------------------------------
+
+export type CheckKind = "check" | "save";
+
+/** What is asked of the dice. */
+export interface CheckInput {
+  /** Who rolls. */
+  personId: number;
+  /** An ability check, or a saving throw. */
+  kind: CheckKind;
+  ability: Ability;
+  /** The skill it calls on, for an ability check. Empty for none. */
+  skill: SkillId | "";
+  /** The number to reach. */
+  dc: number;
+  /** Whoever asked says the moment favours them, or goes against them. */
+  advantage: boolean;
+  disadvantage: boolean;
+  /** For someone Blinded or Deafened: whether this takes the sense they are without. */
+  needsSight: boolean;
+  needsHearing: boolean;
+  /** For someone Frightened: what they fear is out of sight, so it does not weigh on this roll. */
+  fearOutOfSight: boolean;
+  /** What the roll is for, in a few words. */
+  label: string;
+  /** The narrator's request this answers, if any. */
+  askId: number | null;
+}
+
+export type RollMode = "normal" | "advantage" | "disadvantage";
+
+/** One check as it came out, kept with the dice line it made. */
+export interface CheckRoll {
+  personId: number;
+  /** Their name when they rolled. */
+  who: string;
+  kind: CheckKind;
+  ability: Ability;
+  skill: SkillId | "";
+  dc: number;
+  /** The d20s thrown, in order. Two when the roll had Advantage or Disadvantage, none when it failed without a roll. */
+  dice: number[];
+  mode: RollMode;
+  /** From the ability's score. */
+  modifier: number;
+  /** Their Proficiency Bonus if it counted, otherwise 0. */
+  proficiency: number;
+  /** What Exhaustion took off. 0 or more. */
+  penalty: number;
+  success: boolean;
+  /** Each thing that changed the roll, in plain words, for the screen. Never sent to the narrator. */
+  because: string[];
+  askId: number | null;
+}
+
+/** What a check works out to before any die is thrown. */
+export interface CheckPlan {
+  modifier: number;
+  proficiency: number;
+  penalty: number;
+  mode: RollMode;
+  /** Set when the roll fails whatever the die would say: the reason, in words. */
+  fails: string;
+  because: string[];
+}
+
+/**
+ * Works out one check from a sheet and the names of the conditions the person
+ * is under. The steps are those of playing-the-game/d20-tests: the ability's
+ * modifier, the Proficiency Bonus if they are proficient, then Advantage and
+ * Disadvantage, which cancel when a roll has both, however many of each
+ * (playing-the-game/d20-tests/advantage-disadvantage/they-dont-stack).
+ */
+export function planCheck(sheet: Sheet, conditionNames: readonly string[], input: Pick<CheckInput, "kind" | "ability" | "skill" | "advantage" | "disadvantage" | "needsSight" | "needsHearing" | "fearOutOfSight">): CheckPlan {
+  const because: string[] = [];
+  const modifier = abilityModifier(sheet.scores[input.ability]);
+  const proficient = input.kind === "save" ? sheet.saves.includes(input.ability) : input.skill !== "" && sheet.skills.includes(input.skill);
+  const proficiency = proficient ? sheet.proficiency : 0;
+  let better = input.advantage;
+  let worse = input.disadvantage;
+  let penalty = 0;
+  let fails = "";
+  for (const name of conditionNames) {
+    const found = bookCondition(name);
+    if (!found) continue;
+    const e = BOOK_EFFECTS[found.key] ?? {};
+    const shown = name.trim();
+    if (input.kind === "check") {
+      if (e.checks === "disadvantage" || (e.checks === "disadvantage-in-sight" && !input.fearOutOfSight)) {
+        worse = true;
+        because.push(`${shown}: Disadvantage.`);
+      }
+      if ((e.failsNeeding === "sight" && input.needsSight) || (e.failsNeeding === "hearing" && input.needsHearing)) {
+        fails ||= `${shown}: this needs ${e.failsNeeding}, so it fails without a roll.`;
+      }
+    } else {
+      if (e.savesWorse?.includes(input.ability)) {
+        worse = true;
+        because.push(`${shown}: Disadvantage.`);
+      }
+      if (e.savesFail?.includes(input.ability)) fails ||= `${shown}: this saving throw fails without a roll.`;
+    }
+    if (e.offPerLevel) {
+      penalty += e.offPerLevel * found.level;
+      because.push(`${shown}: ${e.offPerLevel * found.level} off the roll.`);
+    }
+  }
+  if (input.advantage) because.unshift("Advantage, as asked.");
+  if (input.disadvantage) because.unshift("Disadvantage, as asked.");
+  const mode: RollMode = better && worse ? "normal" : better ? "advantage" : worse ? "disadvantage" : "normal";
+  if (better && worse) because.push("Advantage and Disadvantage cancel: one die.");
+  if (fails) because.push(fails);
+  return { modifier, proficiency, penalty, mode, fails, because };
+}
+
+/**
+ * Throws the dice a plan calls for and says how it came out. `d20` is handed
+ * in, so that the server's die is the only one ever thrown. A total that
+ * equals the number to reach succeeds (playing-the-game/d20-tests). A 20 or a
+ * 1 on the die means nothing special here: the book gives those a meaning for
+ * attack rolls only.
+ */
+export function throwCheck(plan: CheckPlan, dc: number, d20: () => number): { dice: number[]; used: number; total: number; success: boolean } {
+  if (plan.fails) return { dice: [], used: 0, total: 0, success: false };
+  const dice = plan.mode === "normal" ? [d20()] : [d20(), d20()];
+  const used = plan.mode === "advantage" ? Math.max(...dice) : plan.mode === "disadvantage" ? Math.min(...dice) : dice[0]!;
+  const total = used + plan.modifier + plan.proficiency - plan.penalty;
+  return { dice, used, total, success: total >= dc };
+}
+
+/** "Dexterity (Stealth)", "Constitution". */
+export function checkName(ability: Ability, skill: SkillId | ""): string {
+  const s = skill ? skillOf(skill) : undefined;
+  return s ? `${ABILITY_NAME[ability]} (${s.name})` : ABILITY_NAME[ability];
+}
+
+// ---- the narrator asks ---------------------------------------------------------------------
+
+/** A roll the narrator asked for, waiting for the player to throw it or wave it away. */
+export interface CheckAsk {
+  id: number;
+  personId: number;
+  kind: CheckKind;
+  ability: Ability;
+  skill: SkillId | "";
+  dc: number;
+  needsSight: boolean;
+  needsHearing: boolean;
+  /** What it is for, in the narrator's few words. */
+  why: string;
+}
+
+const CHECK_TAG = /<check\b[^>]*?(?:\/>|>[\s\S]*?<\/check\s*>)/gi;
+/** A request the narrator has begun and not finished, at the very end of what it has written so far. */
+const HALF_TAG = /<(?:c(?:h(?:e(?:c(?:k(?:\b[\s\S]*)?)?)?)?)?)?$/i;
+
+/** A reply without any request for a roll in it, finished or half written. */
+export function withoutCheckTag(text: string): string {
+  return text.replace(CHECK_TAG, "").replace(HALF_TAG, "").trimEnd();
+}
+
+/** What the narrator's request says, before anyone has checked that it can be rolled. */
+export interface RawAsk {
+  who: string;
+  kind: CheckKind;
+  ability: Ability;
+  skill: SkillId | "";
+  dc: number;
+  needsSight: boolean;
+  needsHearing: boolean;
+  why: string;
+}
+
+/**
+ * Reads the last request for a roll in a reply:
+ *
+ *   <check ability="Dexterity" skill="Stealth" difficulty="hard">crossing the yard unseen</check>
+ *
+ * Answers nothing when there is none, or when it names no ability or no
+ * difficulty the book knows: a request that cannot be read is not guessed at.
+ */
+export function readCheckTag(text: string): RawAsk | undefined {
+  const tag = [...text.matchAll(CHECK_TAG)].at(-1)?.[0];
+  if (!tag) return undefined;
+  const open = /^<check\b([^>]*?)\/?>/i.exec(tag)?.[1] ?? "";
+  const attrs = new Map<string, string>();
+  for (const m of open.matchAll(/([a-z]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)) attrs.set((m[1] ?? "").toLowerCase(), (m[2] ?? m[3] ?? "").trim());
+  const ability = abilityFrom(attrs.get("ability") ?? "");
+  const dc = difficultyFrom(attrs.get("difficulty") ?? attrs.get("dc") ?? "");
+  if (!ability || dc === undefined) return undefined;
+  const save = /^(yes|true|1)$/i.test(attrs.get("save") ?? "");
+  const skill = save ? undefined : skillFrom(attrs.get("skill") ?? "");
+  const needs = (attrs.get("needs") ?? "").toLowerCase();
+  const inside = /^<check\b[^>]*>([\s\S]*?)<\/check\s*>$/i.exec(tag)?.[1] ?? attrs.get("for") ?? "";
+  return {
+    who: attrs.get("who") ?? "",
+    kind: save ? "save" : "check",
+    ability,
+    skill: skill ?? "",
+    dc,
+    needsSight: needs.includes("sight"),
+    needsHearing: needs.includes("hearing"),
+    why: inside.replace(/\s+/g, " ").trim().slice(0, 160),
+  };
+}
+
+// ---- what the play screen is told ---------------------------------------------------------------
+
+/** The rule book's part of a story's state. Not sent at all while the world's switch is off. */
+export interface RulebookPlay {
+  mode: Exclude<RulebookMode, "off">;
+  narratorAsks: boolean;
+  /** The sheet of everyone who has one, by person id. Anyone else rolls as plainSheet(). */
+  sheets: Record<number, Sheet>;
+  /** A roll the narrator asked for in the latest reply, still unanswered. */
+  ask: CheckAsk | null;
+}
+
+/** A world's Rule book page. */
+export interface RulebookWorldView {
+  setting: RulebookSetting;
+  sheets: Record<number, Sheet>;
+}

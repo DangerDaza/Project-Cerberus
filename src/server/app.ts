@@ -385,9 +385,9 @@ export function createApp(deps: AppDeps): Hono {
     totalCostUsd: appDb.getSetting<number>("cost.total", 0),
   });
 
-  // the rule book: reading only, kept in its own file
+  // the rule book: reading it, and playing by it in a world that has it switched on. Kept in its own file.
 
-  addRulebookRoutes(hono);
+  addRulebookRoutes(hono, { worlds, play });
 
   hono.get("/api/state", (c) => c.json(state()));
 

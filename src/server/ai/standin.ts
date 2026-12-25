@@ -118,6 +118,23 @@ export function standinReply(req: AiRequest, salt = 0): string {
   if (!last.includes("No news may come now.")) {
     for (const m of last.matchAll(/^- New, [^:]+: (.+?) \(Where: /gm)) parts.push(`Word reaches you: ${m[1] ?? ""}`);
   }
+  // In a world played by the rule book, a roll the app made is carried into
+  // the story as it came out. And where the narrator may ask for a roll, a
+  // player's line that says "This needs a roll: Dexterity (Stealth), hard."
+  // has the stand-in ask for exactly that one, on the last line of its reply.
+  const book = req.prompt.system.find((p) => p.label === "The rule book");
+  if (book) {
+    for (const m of last.matchAll(/<dice>(?:Check|Saving throw) for ([^,]+),[^<]*? (Succeeded|Failed)\.<\/dice>/g)) {
+      parts.push(`${m[1] ?? "Someone"} ${m[2] === "Succeeded" ? "manages it" : "does not manage it"}.`);
+    }
+    const ask = /This needs a (roll|saving throw): ([A-Za-z]+)(?: \(([^)]+)\))?, ([a-z ]+?)(?:, for ([^.]+))?\./.exec(last);
+    if (ask && book.text.includes("Asking for a roll")) {
+      const save = ask[1] === "saving throw" ? ' save="yes"' : "";
+      const skill = ask[3] ? ` skill="${ask[3]}"` : "";
+      const who = ask[5] ? ` who="${ask[5]}"` : "";
+      parts.push(`<check ability="${ask[2]}"${skill} difficulty="${ask[4]}"${save}${who}>what was just tried</check>`);
+    }
+  }
   return parts.join("\n\n");
 }
 
