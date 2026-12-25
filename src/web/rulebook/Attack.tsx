@@ -96,7 +96,9 @@ export function AttackForm({ book, onAttack, onClose }: { book: RulebookPlay; on
     onGrappler: under("grappled") && onGrappler,
     knockOut: how === "melee" && knockOut,
   };
-  const plan = target ? planAttack(attack, own, theirs, vitalsOf(sheetOf(target.personId)).ac, input) : null;
+  const plan = target
+    ? planAttack(attack, own, theirs, vitalsOf(sheetOf(target.personId)).ac, input, { features: attacker ? sheetOf(attacker.personId).features : undefined })
+    : null;
 
   function submit(e: FormEvent): void {
     e.preventDefault();

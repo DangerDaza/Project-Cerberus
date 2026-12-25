@@ -21,6 +21,7 @@ import { FightForm, FightNow } from "../rulebook/Fight.tsx";
 import { RestForm } from "../rulebook/Rest.tsx";
 import { HitPointsForm } from "../rulebook/Full.tsx";
 import { ReadingNotice, ReadingScope } from "../voice/Listen.tsx";
+import { below, glides, offersJump, placeOf } from "./away.ts";
 import { Composer, type Draft } from "./Composer.tsx";
 import { HeadsPanel } from "./HeadsPanel.tsx";
 import { NotesSection, ReplyFacts } from "./ReplyPanel.tsx";
@@ -103,11 +104,19 @@ export function Play({
   const line = useRef<HTMLTextAreaElement>(null);
   const stick = useRef(true);
   const [away, setAway] = useState(false);
+  /** More than a screen above the newest words. */
+  const [far, setFar] = useState(false);
   const toBottom = useCallback((smooth: boolean): void => {
     const el = scroller.current;
     if (el) el.scrollTo({ top: el.scrollHeight, behavior: smooth ? "smooth" : "instant" });
   }, []);
+  // Coming back to the story from one of its other pages, it opens at its newest words, however far up
+  // it was left. Said here, before the page is painted: the story is fetched afresh on the way back, but
+  // when nothing in it has changed there is nothing new to draw, and nothing else would move the page.
+  const wasAtStory = useRef(atStory);
   useLayoutEffect(() => {
+    if (atStory && !wasAtStory.current) stick.current = true;
+    wasAtStory.current = atStory;
     if (stick.current) toBottom(false);
   }, [state, live?.text, atStory, draft.text, toBottom]);
 
@@ -135,6 +144,7 @@ export function Play({
     if (section === null) {
       stick.current = true;
       setAway(false);
+      setFar(false);
       // A finger that taps the line brings the keyboard up. Until then it stays down.
       if (window.matchMedia("(pointer: fine)").matches) line.current?.focus({ preventScroll: true });
     }
@@ -148,13 +158,17 @@ export function Play({
     if (!atStory || !ready) return;
     const onKey = (e: KeyboardEvent): void => {
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (document.querySelector("dialog[open]")) return;
       const at = e.target instanceof HTMLElement ? e.target : null;
       const nowhere = !at || at === document.body || at === scroller.current;
-      if (e.key === "Tab" && !e.shiftKey && (nowhere || at === line.current)) {
+      const toElse = e.key === "Tab" && !e.shiftKey && (nowhere || at === line.current);
+      const toLine = nowhere && e.key.length === 1;
+      // Asked last, and only for a key that would do something: looking for an open dialog reads
+      // the whole page, and a letter typed on the line of a long story should not pay for that.
+      if ((!toElse && !toLine) || document.querySelector("dialog[open]")) return;
+      if (toElse) {
         e.preventDefault();
         go(href.story(worldId, storyId, lastSection.current));
-      } else if (nowhere && e.key.length === 1) {
+      } else {
         line.current?.focus();
       }
     };
@@ -302,9 +316,10 @@ export function Play({
         data-reading={away ? "" : undefined}
         onScroll={(e) => {
           const el = e.currentTarget;
-          const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
-          stick.current = atBottom;
-          setAway(!atBottom);
+          const place = placeOf(el.scrollHeight, el.scrollTop, el.clientHeight);
+          stick.current = !place.away;
+          setAway(place.away);
+          setFar(place.far);
         }}
       >
         <a className="story-else" href={href.storyElse(worldId, storyId)}>
@@ -552,13 +567,14 @@ export function Play({
             />
           )}
         </main>
-        {away && busy && (
+        {offersJump({ away, far }, busy) && (
           <Button
             small
             className="jump"
             onClick={() => {
+              const el = scroller.current;
               stick.current = true;
-              toBottom(true);
+              toBottom(el ? glides(below(el.scrollHeight, el.scrollTop, el.clientHeight), el.clientHeight, busy) : false);
             }}
           >
             Jump to the newest words

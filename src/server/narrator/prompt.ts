@@ -21,7 +21,7 @@
 
 import { edited } from "../edited.ts";
 import type { SceneEventData, CastEventData } from "../../shared/events.ts";
-import { formatStoryTime } from "../../shared/time.ts";
+import { countsFromItsDay, formatStoryTime, isStoryDate, sameStoryDay } from "../../shared/time.ts";
 import type { DiceRoll, Person, Place, ReplyLength, Scene } from "../../shared/types.ts";
 import type { Prompt, PromptMessage, PromptPart } from "../ai/types.ts";
 import { parseJson, type MessageRow } from "../db/worlddb.ts";
@@ -110,6 +110,8 @@ export interface MemoryLine {
   hidden?: boolean;
   /** The name of the person whose word it rests on, if the story only showed them saying it. */
   saidBy?: string;
+  /** Story time of the scene the note was written in. Empty when it was written by hand or the scene has no date. */
+  writtenOn?: string;
   /**
    * For a debt, a promise or a goal that the story has since shown over, while
    * nobody has ruled on it yet: the line of the story that showed it.
@@ -307,8 +309,15 @@ function accountPart(scene: Scene, data: SceneEventData | null, account: string,
 function memoryPart(input: PromptInput): PromptPart | null {
   const lines = input.memory ?? [];
   if (lines.length === 0) return null;
+  const today = input.scenes.at(-1)?.storyTime ?? "";
   const render = (m: MemoryLine): string => {
     const bits: string[] = [];
+    // "Next week" in a note written eight days ago is not next week any more. Such a
+    // note is handed over with the day its words count from.
+    const writtenOn = m.writtenOn?.trim() ?? "";
+    if (isStoryDate(writtenOn) && !sameStoryDay(writtenOn, today) && countsFromItsDay(`${m.text} ${m.since}`)) {
+      bits.push(`Written on ${formatStoryTime(writtenOn.slice(0, 10))}: its words that count from a day, such as "tomorrow" or "last week", count from that day.`);
+    }
     if (m.since.trim()) bits.push(`Since ${formatStoryTime(m.since)}.`);
     if (m.hidden) bits.push("From another story in this world.");
     else if (m.fromStory.trim()) bits.push(`From another story in this world, "${m.fromStory.trim()}".`);
