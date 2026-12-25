@@ -61,6 +61,7 @@ import type { Theme } from "../shared/themes.ts";
 import type { RuleEntry, RuleEntryView, RuleHit, RuleKind, RuleSectionView, RulebookInfo } from "../shared/rulebook.ts";
 import type { CheckInput, RulebookSetting, RulebookWorldView, Sheet } from "../shared/rulebook-play.ts";
 import type { AttackRequest } from "../shared/rulebook-attack.ts";
+import type { FightRequest } from "../shared/rulebook-fight.ts";
 import type { HpRequest } from "../shared/rulebook-full.ts";
 
 /** What is chosen to start a story the app plays by itself. */
@@ -130,6 +131,9 @@ export async function call<T>(method: string, path: string, body?: unknown): Pro
   }
   return json as T;
 }
+
+/** The same request, for a page that keeps its own addresses beside it (lore/api.ts). */
+export const request = call;
 
 const worldPath = (worldId: string): string => `/api/worlds/${encodeURIComponent(worldId)}`;
 const storyPath = (worldId: string, storyId: number): string => `${worldPath(worldId)}/stories/${storyId}`;
@@ -318,6 +322,8 @@ export const api = {
   bookHp: (worldId: string, storyId: number, input: HpRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/hp`, input),
   /** One attack by someone in the scene on someone else in it, rolled by the app. */
   bookAttack: (worldId: string, storyId: number, input: AttackRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/attack`, input),
+  /** One thing in a fight: it begins, the turn passes, the app plays a turn, someone joins or leaves, it ends. */
+  bookFight: (worldId: string, storyId: number, input: FightRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/fight`, input),
 
   giveCondition: (worldId: string, personId: number, input: ConditionInput) =>
     call<{ conditions: Condition[] }>("POST", `${worldPath(worldId)}/people/${personId}/conditions`, input),

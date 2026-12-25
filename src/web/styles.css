@@ -3070,6 +3070,76 @@ select.tension-mark-fixed {
   display: block;
 }
 
+/* A fight: who is in it before it begins, then the order with whose turn it is. */
+.fight-now {
+  margin: 6px 0 0;
+  color: var(--k1);
+}
+.fight-setup {
+  display: grid;
+  gap: 8px;
+}
+.fight-setup-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(8rem, auto) auto;
+  align-items: center;
+  gap: 4px 20px;
+}
+.fight-round {
+  margin: 0;
+  color: var(--now);
+  font-variant-numeric: tabular-nums;
+}
+.fight-order {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fight-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0 16px;
+  padding-left: 12px;
+  border-left: 2px solid transparent;
+}
+.fight-row[data-turn="true"] {
+  border-left-color: var(--now);
+}
+.fight-name {
+  color: var(--k1);
+}
+.fight-row[data-turn="true"] .fight-name {
+  color: var(--now);
+}
+.fight-words {
+  grid-column: 1;
+}
+.fight-row > button {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+}
+.fight-join > summary {
+  cursor: pointer;
+  color: var(--k2);
+}
+.fight-join > .form-two,
+.fight-join > .row {
+  margin-top: 10px;
+}
+@media (max-width: 560px) {
+  .fight-setup-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .fight-setup-row > select {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
 /* The book's own words, to read. */
 .rule-text,
 .rule-part,
@@ -3564,6 +3634,10 @@ button.track-value:hover {
 }
 
 .now-doing {
+  color: var(--k2);
+}
+
+.now-state {
   color: var(--k2);
 }
 

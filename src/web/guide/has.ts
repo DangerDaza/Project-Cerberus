@@ -6,9 +6,8 @@
 //
 // Two of them can be seen from the app's own list of pages. The other two add
 // no page of their own, so each has a line here that says whether it is in.
-// Both are: reading aloud and SillyTavern characters came in on 25 December
-// 2026. Lorebooks are the one part still to come, and its chapter appears by
-// itself when its page does.
+// All four are in as of 25 December 2026. The marks stay, so that the next
+// part built on a branch of its own can have its chapter written beforehand.
 
 import { STORY_SECTIONS, WORLD_SECTIONS } from "../App.tsx";
 
