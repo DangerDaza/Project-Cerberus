@@ -250,6 +250,7 @@ describe("what a spell asks of the dice, read from the book's own words", () => 
       heal: null,
       perSlot: null,
       cantrip: { count: 1, sides: 10 },
+      when: "cast",
     });
     expect(spellText(spell("Fire Bolt"))).toContain("Make a ranged spell attack against the target. On a hit, the target takes 1d10 Fire damage.");
     expect(fx("Guiding Bolt")).toMatchObject({ attack: "ranged", damage: [{ count: 4, sides: 6, kind: "Radiant" }], perSlot: { count: 1, sides: 6 } });
@@ -270,6 +271,7 @@ describe("what a spell asks of the dice, read from the book's own words", () => 
       heal: null,
       perSlot: { count: 1, sides: 6, plus: 0, kind: "", all: false },
       cantrip: null,
+      when: "cast",
     });
     expect(spellText(spell("Fireball"))).toContain("makes a Dexterity saving throw, taking 8d6 Fire damage on a failed save or half as much damage on a successful one");
     expect(fx("Sacred Flame")).toMatchObject({ save: "dex", half: false, damage: [{ count: 1, sides: 8, kind: "Radiant" }], cantrip: { count: 1, sides: 8 } });
@@ -281,7 +283,7 @@ describe("what a spell asks of the dice, read from the book's own words", () => 
     expect(spellText(spell("Conjure Animals"))).toContain("Advantage on Strength saving throws");
     expect(fx("Conjure Animals")).toMatchObject({ save: "dex", damage: [{ count: 3, sides: 10, kind: "Slashing" }] });
     // A saving throw and nothing to roll after it.
-    expect(fx("Hold Person")).toEqual({ attack: null, save: "wis", half: false, damage: [], heal: null, perSlot: null, cantrip: null });
+    expect(fx("Hold Person")).toEqual({ attack: null, save: "wis", half: false, damage: [], heal: null, perSlot: null, cantrip: null, when: "cast" });
   });
 
   it("reads healing", () => {
@@ -311,7 +313,7 @@ describe("what a spell asks of the dice, read from the book's own words", () => 
       }
       if (effect.attack) {
         count.attack += 1;
-        expect(text, e.name).toMatch(new RegExp(`[Mm]ake a ${effect.attack} spell attack`));
+        expect(text, e.name).toMatch(new RegExp(`[Mm]ake (?:a|one) ${effect.attack} spell attack`));
       }
       if (effect.save) {
         count.save += 1;
@@ -324,12 +326,12 @@ describe("what a spell asks of the dice, read from the book's own words", () => 
         if (d.kind) expect(text, e.name).toContain(`${d.kind} damage`);
         if (d.mod) expect(text, e.name).toContain("plus your spellcasting ability modifier");
       }
-      if (effect.half) expect(text, e.name).toMatch(/half as much damage|half the initial damage/);
+      if (effect.half) expect(text, e.name).toMatch(/half as much (?:of the initial )?damage|half the initial damage/);
       // One thing at a time: an attack, or a saving throw, or healing.
       expect([effect.attack, effect.save, effect.heal].filter((x) => x !== null), e.name).toHaveLength(1);
     }
     expect(spells).toHaveLength(339);
-    expect(count).toEqual({ attack: 19, save: 127, saveDamage: 53, heal: 7, nothing: 186 });
+    expect(count).toEqual({ attack: 21, save: 127, saveDamage: 54, heal: 7, nothing: 184 });
   });
 
   it("adds what a higher spell slot and a cantrip's level add, as the book's own lines say", () => {

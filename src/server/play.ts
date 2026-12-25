@@ -39,7 +39,7 @@ import { Notes } from "./memory/notes.ts";
 import { MEMORY_LINES, recall } from "./memory/recall.ts";
 import { words } from "./memory/words.ts";
 import { buildPrompt, diceLine, FOR_THIS_REPLY, type MemoryLine } from "./narrator/prompt.ts";
-import { conditionLines, listConditions } from "./rules/conditions.ts";
+import { conditionLines, countsAt, listConditions } from "./rules/conditions.ts";
 import { listArcs, movePhase, phaseLines, removeArc, setArc, takeBackMove, toArc } from "./rules/phases.ts";
 import { coverBackIn, coverLines, coverOut, hereLines, listCovers, recordOffers, removeCover, setCovers, strainFrom, toCover, touches, unplant } from "./rules/covers.ts";
 import { untakeSteps } from "./rules/knife.ts";
@@ -333,7 +333,7 @@ export class Play {
       lastNarratorId: lastNarrator?.id ?? null,
       canRewrite: lastNarrator !== undefined && lastNarrator.scene_id === scene.id,
       notes: this.notes.status(world, storyId, lastNarrator),
-      conditions: listConditions(world.rules.open),
+      conditions: listConditions(world.rules.open).filter((c) => countsAt(c, storyId, scene.storyTime)),
       arcs: listArcs(world, world.rules.open).map(toArc),
       covers: listCovers(world.rules.open, { includeOut: true }).map(toCover),
       quests: questsNow(world, storyId),
@@ -538,7 +538,7 @@ export class Play {
       return runId !== null && held!.runs.has(runId);
     };
     const inForce = listConditions(world.rules.all).filter(
-      (c) => presentIds.includes(c.personId) && !(apart && c.origin !== "player" && c.storyId !== null && c.storyId !== storyId) && !waits(c.id),
+      (c) => presentIds.includes(c.personId) && countsAt(c, storyId, scene.storyTime) && !(apart && c.origin !== "player" && c.storyId !== null && c.storyId !== storyId) && !waits(c.id),
     );
     const conditions = conditionLines(present, inForce, story.player_id);
     const now = phaseLines(present, arcs);

@@ -55,7 +55,7 @@ Report "place" only when the scene itself has moved: at the end of the passage t
 
 # Weather
 
-Report "weather" only when the passage shows what the weather is doing now and that differs from what stood. A few words: "Heavy rain, wind rising." Weather the passage does not mention has not changed: rain that was falling is still falling until the passage shows it stop. Light and dark are the hour, not the weather: night coming on or day breaking is no report.
+Weather is what the air is doing: rain, snow, wind, fog, cloud, a clear sky, heat, cold, a storm. Report "weather" only when the passage shows what it is doing now and that differs from what stood. A few words: "Heavy rain, wind rising." Weather the passage does not mention has not changed: rain that was falling is still falling until the passage shows it stop. Light and dark are the hour, not the weather: night coming on, day breaking or the light changing is no report, and "Night" or "Dark" is never the weather.
 
 # The place itself
 
@@ -203,6 +203,7 @@ export interface TrackerFound {
 }
 
 const NO_QUOTE = "Its quote is not in the passage.";
+const HOUR_NOT_WEATHER = "That is the hour, not the weather.";
 
 function str(v: unknown): string {
   return typeof v === "string" ? v.trim() : "";
@@ -253,6 +254,32 @@ export function cutLine(text: string, max: number): string {
   const head = t.slice(0, max + 1);
   const clause = Math.max(head.lastIndexOf(", "), head.lastIndexOf("; "), head.lastIndexOf(". "), head.lastIndexOf(": "));
   return clause > max / 2 ? head.slice(0, clause).trim() : cut(t, max);
+}
+
+/** Words for a part of the day. Opening a "weather", they give away that the hour was taken for it. */
+const PARTS_OF_DAY = new Set(["night", "nightfall", "nighttime", "midnight", "evening", "dusk", "twilight", "sunset", "sundown", "dawn", "daybreak", "sunrise", "morning", "noon", "midday", "afternoon", "daylight", "daytime"]);
+/** Words about the light alone, and the small words that go with them. */
+const LIGHT_WORDS = new Set(["dark", "darker", "darkness", "darkening", "dim", "dimmer", "light", "lighter", "black", "pitch", "full", "deep", "falling", "fallen", "coming", "on", "now", "outside", "and", "the", "a", "is", "it", "its", "getting", "growing", "almost", "nearly", "fully", "early", "late", "still"]);
+/** What the air does, by how the word begins: enough to know a weather when one is named. */
+const WEATHER_WORD =
+  /^(rain|drizzl|shower|downpour|pour|storm|thunder|lightning|snow|sleet|hail|frost|ice|icy|freez|frozen|cold|cool|chill|mild|warm|hot|heat|humid|mugg|sultry|close|dry|wet|damp|fog|mist|haz|smog|smok|cloud|overcast|clear|sun|wind|breez|gale|gust|squall|blizzard|calm|thaw|dew|dust|ash|sand|star|moonless)/;
+
+/**
+ * Whether a "weather" is really the hour. The rules say light and dark are
+ * the clock's, and a small model now and then takes dusk at a window for the
+ * weather all the same, with a true quote, so the quote check cannot catch
+ * it. Two shapes are known for what they are: nothing but words about the
+ * time of day and its light ("Dark now"), and a part of the day followed by
+ * nothing the air is doing ("Evening, lamps lit"). Anything that names a
+ * weather is left alone, whatever else it says: "Night fog", "Cold morning,
+ * clear". A weather in words this does not know is only doubted when it
+ * opens with a part of the day.
+ */
+export function hourNotWeather(value: string): boolean {
+  const words = value.toLowerCase().match(/[a-z]+/g) ?? [];
+  if (words.length === 0) return false;
+  if (words.every((w) => PARTS_OF_DAY.has(w) || LIGHT_WORDS.has(w))) return true;
+  return PARTS_OF_DAY.has(words[0]!) && !words.some((w) => !PARTS_OF_DAY.has(w) && WEATHER_WORD.test(w));
 }
 
 function clockOf(v: unknown): string {
@@ -359,6 +386,7 @@ export function readTracker(answer: string, input: TrackerInput): TrackerFound |
     const source = said ? sourceOf(said, input.passage) : null;
     if (input.locked.includes("weather")) reject(`Weather: ${weatherNow}`, "The weather is fixed by hand.");
     else if (source === null) reject(`Weather: ${weatherNow}`, NO_QUOTE, said);
+    else if (hourNotWeather(weatherNow)) reject(`Weather: ${weatherNow}`, HOUR_NOT_WEATHER, said);
     else found.facts.push({ fact: "weather", value: weatherNow, quote: said, messageId: source });
   }
 
