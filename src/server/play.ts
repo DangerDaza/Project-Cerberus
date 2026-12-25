@@ -58,7 +58,8 @@ import { carryOver, changeScene, ownFields, sceneNow, setLine, setLock, setOwnFi
 import type { LineInput, LockInput, OwnField, WorldNow } from "../shared/tracker.ts";
 import { aiOptions } from "./ai/inforce.ts";
 import { hurtLines } from "./rulebook/full.ts";
-import { bookPartFight, fightLines, playViewFight } from "./rulebook/fight.ts";
+import { bookPartSpells, playViewSpells, spellLines } from "./rulebook/cast.ts";
+import { fightLines } from "./rulebook/fight.ts";
 import { takeAsk } from "./rulebook/light.ts";
 
 export { UserError };
@@ -328,7 +329,7 @@ export class Play {
       heads: headsNow(world, storyId, this.app.getTuning(), { evil: this.app.getHead("evil").enabled, chaos: this.app.getHead("chaos").enabled }, this.notes.headThinking(world, storyId)),
       marks,
       now: this.notes.trackerOn() ? sceneNow(world, storyId) : null,
-      rulebook: playViewFight(world, storyId),
+      rulebook: playViewSpells(world, storyId),
     };
   }
 
@@ -608,10 +609,11 @@ export class Play {
       news,
       lore: lore?.prompt,
       standing: this.notes.trackerOn() ? standingLines(world, storyId) : "",
-      rulebook: bookPartFight(world),
+      rulebook: bookPartSpells(world),
       hurt: hurtLines(world, storyId),
       fight: fightLines(world, storyId),
       fresh: freshWays,
+      spells: spellLines(world, storyId),
     });
     const lastTurnParts = prompt.messages.at(-1)?.parts ?? [];
     const saved: SavedPrompt = {

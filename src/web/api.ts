@@ -63,6 +63,7 @@ import type { RuleEntry, RuleEntryView, RuleHit, RuleKind, RuleSectionView, Rule
 import type { CheckInput, RulebookSetting, RulebookWorldView, Sheet } from "../shared/rulebook-play.ts";
 import type { AttackRequest } from "../shared/rulebook-attack.ts";
 import type { FightRequest } from "../shared/rulebook-fight.ts";
+import type { CastRequest } from "../shared/rulebook-spells.ts";
 import type { HpRequest } from "../shared/rulebook-full.ts";
 
 /** What is chosen to start a story the app plays by itself. */
@@ -330,6 +331,8 @@ export const api = {
   bookHp: (worldId: string, storyId: number, input: HpRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/hp`, input),
   /** One attack by someone in the scene on someone else in it, rolled by the app. */
   bookAttack: (worldId: string, storyId: number, input: AttackRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/attack`, input),
+  /** A spell is cast from someone's sheet, rolled again, or let go. */
+  bookCast: (worldId: string, storyId: number, input: CastRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/cast`, input),
   /** One thing in a fight: it begins, the turn passes, the app plays a turn, someone joins or leaves, it ends. */
   bookFight: (worldId: string, storyId: number, input: FightRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/fight`, input),
 

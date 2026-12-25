@@ -16,6 +16,7 @@ import { Settings } from "../screens/Settings.tsx";
 import { Button, Loading, Notice } from "../ui.tsx";
 import { CheckAskCard, CheckForm, RulebookContext } from "../rulebook/Check.tsx";
 import { AttackForm } from "../rulebook/Attack.tsx";
+import { CastForm } from "../rulebook/Cast.tsx";
 import { FightForm, FightNow } from "../rulebook/Fight.tsx";
 import { HitPointsForm } from "../rulebook/Full.tsx";
 import { ReadingNotice, ReadingScope } from "../voice/Listen.tsx";
@@ -88,6 +89,7 @@ export function Play({
   const [hurting, setHurting] = useState(false);
   const [attacking, setAttacking] = useState(false);
   const [fighting, setFighting] = useState(false);
+  const [casting, setCasting] = useState(false);
   const atStory = section === null;
 
   // Stay at the newest words unless the player has scrolled up to read.
@@ -364,6 +366,7 @@ export function Play({
                   setHurting(false);
                   setAttacking(false);
                   setFighting(false);
+                  setCasting(false);
                 }}
                 disabled={busy}
               >
@@ -380,10 +383,28 @@ export function Play({
                   setChecking(false);
                   setHurting(false);
                   setFighting(false);
+                  setCasting(false);
                 }}
                 disabled={busy}
               >
                 Attack
+              </Button>
+            )}
+            {book?.standing && (
+              <Button
+                look="quiet"
+                small
+                aria-pressed={casting}
+                onClick={() => {
+                  setCasting(!casting);
+                  setChecking(false);
+                  setAttacking(false);
+                  setHurting(false);
+                  setFighting(false);
+                }}
+                disabled={busy}
+              >
+                Cast
               </Button>
             )}
             {book?.standing && (
@@ -396,6 +417,7 @@ export function Play({
                   setChecking(false);
                   setAttacking(false);
                   setFighting(false);
+                  setCasting(false);
                 }}
                 disabled={busy}
               >
@@ -412,6 +434,7 @@ export function Play({
                   setChecking(false);
                   setAttacking(false);
                   setHurting(false);
+                  setCasting(false);
                 }}
                 disabled={busy}
               >
@@ -427,6 +450,16 @@ export function Play({
               onDo={(input) => {
                 stick.current = true;
                 return act(() => api.bookFight(worldId, storyId, input));
+              }}
+            />
+          )}
+          {book?.standing && casting && !busy && (
+            <CastForm
+              book={book}
+              onClose={() => setCasting(false)}
+              onCast={(input) => {
+                stick.current = true;
+                return act(() => api.bookCast(worldId, storyId, input));
               }}
             />
           )}
