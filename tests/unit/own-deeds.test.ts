@@ -4,7 +4,8 @@
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { standinHeard } from "../../src/server/ai/standin.ts";
-import { changesView, waitingChanges } from "../../src/server/rules/happenings.ts";
+import { buildNotesPrompt, checkNotes, type NotesInput, type RawNotes } from "../../src/server/memory/notetaker.ts";
+import { changesView, happeningEntries, waitingChanges } from "../../src/server/rules/happenings.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
 
 const PAINTED = "Sam Calloway painted the door of Hollin's corner shop green.";
@@ -189,5 +190,151 @@ describe("what the player's character was there for in another story", () => {
       await nextScene(a, "The kitchen at home", "2026-03-04T08:00");
       expect(waitingChanges(t.world, a)).toBe(0);
     });
+  });
+
+  describe("once it is spoken of here", () => {
+    const AGAIN = "Sam painted the door of Hollin's corner shop green this morning.";
+    const listed = (): string[] => happeningEntries(t.world.rules.all).map((h) => h.body.what);
+
+    it("does not happen a second time", async () => {
+      await say(b, `For all to see: ${PAINTED}`);
+      await say(a, `For all to see: ${AGAIN}`);
+      expect(listed()).toEqual([PAINTED]);
+      // The note is still taken: this story did show them saying so.
+      expect(t.world.memory.listFacts().map((f) => f.text)).toContain(AGAIN);
+    });
+
+    it("does not either when it was news here, and has been told", async () => {
+      const c = await another("Callum Reyes", { place: "The end of the row", storyTime: "2026-03-03T11:00" });
+      await say(c, `For all to see: ${PAINTED}`);
+      expect(await say(a, "Sam puts the kettle on.")).toContain(PAINTED);
+      await say(a, `For all to see: ${AGAIN}`);
+      expect(listed()).toEqual([PAINTED]);
+    });
+
+    it("asks nobody about a big change twice", async () => {
+      await say(b, `For all to see, and it is a big change: ${BURNED}`);
+      await nextScene(a, "The kitchen at home", "2026-03-04T08:00");
+      t.play.answerChange(t.world, a, t.play.changes(t.world, a).waiting[0]!.id, "let", "");
+      await say(a, "For all to see, and it is a big change: Hollin's corner shop burned down to the ground in the night.");
+      const c = await another("Callum Reyes", { place: "The end of the row", storyTime: "2026-03-05T11:00" });
+      await nextScene(c, "The end of the row", "2026-03-06T11:00");
+      expect(waitingChanges(t.world, c)).toBe(0);
+    });
+
+    it("is something new when nobody here could know of it, or when it is set later than this", async () => {
+      // Shown by a story with nobody in it who is here, and out of reach.
+      t.world.createPlace({ name: "The harbour at Osaka", description: "", area: "Japan" });
+      const c = await another("Callum Reyes", { place: "The harbour at Osaka", storyTime: "2026-03-03T11:00" });
+      await say(c, "For all to see: The ferry lost its bell.");
+      await say(a, "For all to see: The ferry lost its bell in the fog.");
+      expect(listed()).toEqual(["The ferry lost its bell.", "The ferry lost its bell in the fog."]);
+      await nextScene(b, "The end of the row", "2026-03-09T10:00");
+      await say(b, `For all to see: ${PAINTED}`);
+      await say(a, `For all to see: ${AGAIN}`);
+      expect(listed()).toContain(AGAIN);
+    });
+
+    it("puts nothing on the world's page when it was shown by a story nobody may read yet", async () => {
+      t.world.setStorySealed(b, true);
+      await say(b, `For all to see: ${PAINTED}`);
+      await say(a, `For all to see: ${AGAIN}`);
+      expect(happeningEntries(t.world.rules.open)).toEqual([]);
+      expect(everywhereOnScreen()).not.toContain(PAINTED);
+    });
+  });
+
+  describe("counts from when they came to know it", () => {
+    const BEGAN = "2026-03-03T09:00";
+    /** As when the note-taker gives the day a thing began, which is before the scene that showed it. */
+    const beganEarlier = (): void => {
+      const note = t.world.memory.listFacts().find((f) => f.text === PAINTED)!;
+      t.world.memory.updateFact(note.id, { ...note, since: BEGAN });
+      const line = happeningEntries(t.world.rules.all).find((h) => h.body.what === PAINTED)!;
+      t.world.rules.all.setBody(line.id, { ...line.body, when: BEGAN });
+    };
+    const remembered = (): string => /<memory>[^]*<\/memory>/.exec(handed())?.[0] ?? "";
+
+    it("what they found out on the 9th is news on the 5th, and no memory of theirs", async () => {
+      await nextScene(b, "The end of the row", "2026-03-09T10:00");
+      await say(b, `For all to see: ${PAINTED}`);
+      beganEarlier();
+      await nextScene(a, "The kitchen at home", "2026-03-05T08:00");
+      await say(a, "Sam asks about Hollin's corner shop.");
+      expect(handed()).toContain(`- New, as the talk of this part of the world: ${PAINTED}`);
+      expect(remembered()).not.toContain(PAINTED);
+      // By the 9th they know it.
+      await nextScene(a, "The kitchen at home", "2026-03-09T18:00");
+      await say(a, "Sam asks about Hollin's corner shop.");
+      expect(remembered()).toContain(PAINTED);
+    });
+
+    it("goes by the clock as it stood with the reply that showed it, when time went by inside the scene", async () => {
+      await say(b, `For all to see: ${PAINTED}`);
+      await say(b, "Six days go by.");
+      expect(t.world.currentScene(b)!.storyTime).toBe("2026-03-09T09:00");
+      await say(a, "Sam asks about Hollin's corner shop.");
+      expect(handed()).not.toContain("<news>");
+      expect(remembered()).toContain(PAINTED);
+    });
+
+    it("believes a note whose day was put right by hand", async () => {
+      await nextScene(b, "The end of the row", "2026-03-09T10:00");
+      await say(b, `For all to see: ${PAINTED}`);
+      const note = t.world.memory.listFacts().find((f) => f.text === PAINTED)!;
+      t.world.memory.updateFact(note.id, { ...note, since: "2026-03-01T09:00" });
+      await say(a, "Sam asks about Hollin's corner shop.");
+      expect(remembered()).toContain(PAINTED);
+      expect(handed()).not.toContain("<news>");
+    });
+  });
+});
+
+describe("telling apart what is told again and what is new", () => {
+  const FIRE = { what: "The mill at Harrow Weir burned down.", who: "", where: "The mill at Harrow Weir" };
+  const DOOR = { what: PAINTED, who: "Sam Calloway", where: "Hollin's corner shop" };
+  const passage = (text: string): NotesInput => ({
+    people: [
+      { id: 1, name: "Sam Calloway" },
+      { id: 2, name: "Callum Reyes" },
+    ],
+    places: [],
+    playerId: 1,
+    presentIds: [1, 2],
+    scene: { seq: 1, place: "The kitchen at home", storyTime: "2026-03-04T20:00" },
+    onRecord: [],
+    passage: [{ kind: "narrator", messageId: 1, text }],
+  });
+  const read = (text: string, on: typeof FIRE): { happened: string; rejected: number } => {
+    const raw: RawNotes = { notes: [{ text, quote: text, knows: "present", happened: "open", outside: text }], ended: [], learned: [], over: [], body: [], moved: [], settled: [], said: [], found: [], doubt: [], heard: [] };
+    const out = checkNotes(raw, { ...passage(text), elsewhere: [on] });
+    return { happened: out.notes[0]!.happened, rejected: out.rejected.length };
+  };
+
+  it("is done by code alone: the note-taker is not sent what it is compared with", () => {
+    const input = passage("Sam puts the kettle on.");
+    expect(buildNotesPrompt({ ...input, elsewhere: [FIRE, DOOR] })).toEqual(buildNotesPrompt(input));
+  });
+
+  it.each([
+    ["The mill at Harrow Weir burned down last night.", FIRE],
+    ["Sam told Callum that the mill at Harrow Weir burned down.", FIRE],
+    ["Sam painted Hollin's door green.", DOOR],
+    ["The door of Hollin's corner shop has been painted green.", DOOR],
+    ["Callum heard that Sam Calloway painted the door of Hollin's corner shop green yesterday.", DOOR],
+  ])("told again: %s", (text, on) => {
+    // It is dropped from the list and from nowhere else, and nothing says why.
+    expect(read(text, on)).toEqual({ happened: "", rejected: 0 });
+  });
+
+  it.each([
+    ["The mill at Harrow Weir has been rebuilt since it burned down.", FIRE],
+    ["Old Tom Pike died when the mill at Harrow Weir burned down.", FIRE],
+    ["The bakery at Harrow Weir burned down.", FIRE],
+    ["Sam painted the green door of Hollin's corner shop red.", DOOR],
+    ["Sam painted the door of the schoolhouse green.", DOOR],
+    ["Callum Reyes painted the door of Hollin's corner shop green.", DOOR],
+  ])("new: %s", (text, on) => {
+    expect(read(text, on).happened).toBe("open");
   });
 });

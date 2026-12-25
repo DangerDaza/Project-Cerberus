@@ -24,7 +24,7 @@
 //   there     the player's character was there. The same person can be
 //             played in two stories, and what they did or saw in one is
 //             never news to them in the other: memory has it, because they
-//             know it.
+//             know it. From the time they came to know it, and no earlier.
 //   witness   only those who were there know. It can reach this story
 //             through one of them and no other way; memory does that
 //             carrying (recall.ts), never the news.
@@ -297,7 +297,6 @@ export function removeHappening(world: WorldDb, id: number): void {
 /** One story at one moment, as the gate needs it. */
 export interface Moment {
   storyId: number;
-  playerId: number;
   /** True for a story the app plays: there is nobody in it to ask. */
   sealed: boolean;
   place: string;
@@ -308,8 +307,8 @@ export interface Moment {
   castIds: ReadonlySet<number>;
   /** Everyone the player's character knows, or someone with them knows. */
   ties: ReadonlySet<number>;
-  /** Notes on record that the player's character is not among the knowers of. */
-  unknown: ReadonlySet<number>;
+  /** Whether the player's character was there for something in another story, and knew of it by the hour this one has come to. */
+  wasThere(h: Entry<HappeningBody>): boolean;
   playerName: string;
 }
 
@@ -324,15 +323,14 @@ export function momentOf(world: WorldDb, storyId: number, facts: readonly Fact[]
   const castIds = new Set([...world.storyCastIds(storyId), story.player_id]);
   const close = new Set([...presentIds, story.player_id]);
   const ties = new Set(castIds);
-  const unknown = new Set<number>();
+  const notes = new Map<number, Fact>();
   for (const f of facts) {
-    if (!f.knowerIds.includes(story.player_id)) unknown.add(f.id);
+    notes.set(f.id, f);
     if (!f.live || f.removed || f.ended) continue;
     if (f.knowerIds.some((id) => close.has(id))) for (const id of f.aboutIds) ties.add(id);
   }
   return {
     storyId,
-    playerId: story.player_id,
     sealed: story.sealed === 1,
     place: scene.place,
     area: storyArea(world, storyId, places),
@@ -340,7 +338,13 @@ export function momentOf(world: WorldDb, storyId: number, facts: readonly Fact[]
     presentIds,
     castIds,
     ties,
-    unknown,
+    wasThere: (h) => {
+      if (!h.body.witnessIds.includes(story.player_id)) return false;
+      const note = h.body.factId === undefined ? undefined : notes.get(h.body.factId);
+      // Someone may have corrected the note since, to say that they did not know.
+      if (note && !note.knowerIds.includes(story.player_id)) return false;
+      return !isLater(knownFrom(world, h, note), scene.storyTime);
+    },
     playerName: world.getPerson(story.player_id)?.name ?? "the player's character",
   };
 }
@@ -354,20 +358,32 @@ const DELAY_HOURS: Record<"here" | "near" | "tie" | "wide", number> = {
   wide: REACH.wideDays * 24,
 };
 
+/** The clock of the scene that showed a happening, as it stood with that reply. Empty when no reply did. */
+function shownAt(world: WorldDb, h: Entry<HappeningBody>): string {
+  const shown = h.body.messageId === undefined ? undefined : world.getMessage(h.body.messageId);
+  const row = shown ? world.rawScene(shown.scene_id) : undefined;
+  return shown && row ? world.track.clockAt(shown.story_id, shown.scene_id, row, shown.id) : "";
+}
+
 /**
- * Whether the player's character of this story was there when it happened, in
- * another story of the world. The note it came with is asked as well: someone
- * may have corrected it since, to say that they did not know.
+ * The story time from which those who were there know of a happening. What is
+ * found out on the 9th can have begun on the 3rd, and on the 5th they knew
+ * nothing of it: so it is the day on the list, or the clock of the scene that
+ * showed it if that is later. The note begins with the day on the list. When
+ * it has another, someone has put it right by hand, and they are believed.
  */
-function wasThere(b: HappeningBody, m: Moment): boolean {
-  return b.witnessIds.includes(m.playerId) && !(b.factId !== undefined && m.unknown.has(b.factId));
+function knownFrom(world: WorldDb, h: Entry<HappeningBody>, note: Pick<Fact, "since"> | undefined): string {
+  const day = h.body.when;
+  if (note && isStoryDate(note.since) && note.since.trim() !== day.trim()) return note.since;
+  const shown = shownAt(world, h);
+  return isLater(shown, day) ? shown : day;
 }
 
 /** Which ring a happening is in for a story, whatever its state. */
 export function ringOf(h: Entry<HappeningBody>, m: Moment, places: readonly Place[]): Ring {
   const ring = wayTo(h, m, places);
   // What they did in a story set later is still ahead of them in this one.
-  return ring !== "own" && ring !== "early" && wasThere(h.body, m) ? "there" : ring;
+  return ring !== "own" && ring !== "early" && m.wasThere(h) ? "there" : ring;
 }
 
 /** How it would come to someone who was not there: the ring by time, place and people alone. */
@@ -413,7 +429,7 @@ export function reachOf(h: Entry<HappeningBody>, m: Moment, places: readonly Pla
 // ---- what waits with a big change ---------------------------------------------------
 
 /** What of a note the gate looks at. */
-export type HeldNote = Pick<Fact, "id" | "source" | "text" | "about" | "aboutIds">;
+export type HeldNote = Pick<Fact, "id" | "source" | "text" | "about" | "aboutIds" | "since">;
 
 /** What is kept back from one story along with the big changes it has not let through. */
 export interface Held {
@@ -496,17 +512,20 @@ export function heldBack(world: WorldDb, storyId: number): Held {
  * The notes that may be recalled in a story. Its own and the world's always.
  * Another story's only while the stories are linked, never one that is kept
  * back with a big change nobody has let through, and never one of something
- * that happens later than this story's clock stands. The dated list knows the
- * day even when the note gives it in words ("just after breakfast"), and
- * someone played in both stories is always there to carry the note across.
+ * that happens, or comes to light, later than this story's clock stands. The
+ * dated list knows the day even when the note gives it in words ("just after
+ * breakfast"), and someone played in both stories is always there to carry
+ * the note across.
  */
 export function factsReaching<T extends HeldNote>(world: WorldDb, storyId: number, all: readonly T[]): T[] {
   if (!linked(world)) return all.filter((f) => f.source === null || f.source.storyId === storyId);
   const held = heldBack(world, storyId);
   const clock = world.currentScene(storyId)?.storyTime ?? "";
+  const notes = new Map(all.map((f) => [f.id, f]));
   const ahead = new Set<number>();
   for (const h of world.rules.all.list<HappeningBody>(HAPPENING)) {
-    if (h.body.factId !== undefined && isLater(h.body.when, clock)) ahead.add(h.body.factId);
+    const note = h.storyId === storyId || h.body.factId === undefined ? undefined : notes.get(h.body.factId);
+    if (note && isLater(knownFrom(world, h, note), clock)) ahead.add(note.id);
   }
   return all.filter((f) => f.source === null || f.source.storyId === storyId || !(ahead.has(f.id) || held.note(f)));
 }
@@ -629,6 +648,31 @@ export function toldByWords(h: { what: string; who: string; where: string }, pas
   const said = new Set(words(passage));
   const hit = change.filter((w) => said.has(w)).length;
   return hit >= 2 && hit >= Math.ceil(change.length * 0.75);
+}
+
+/**
+ * What has happened elsewhere that can come up in this story as something
+ * already on the list: what someone here was there for or knows of, and what
+ * this story has been handed as news. Telling it again is not a second event.
+ *
+ * For code to compare with, and for nothing else. It holds what sealed
+ * stories did too, so it must never reach a request, a screen or a log.
+ */
+export function onTheListAlready(world: WorldDb, storyId: number, hereIds: readonly number[], facts: readonly Fact[]): { what: string; who: string; where: string }[] {
+  if (!linked(world)) return [];
+  const all = world.rules.all;
+  const clock = world.currentScene(storyId)?.storyTime ?? "";
+  const here = new Set(hereIds);
+  const handed = new Set([...all.list(GIVEN, { storyId }), ...all.list(TOLD, { storyId })].map((e) => e.refId));
+  const knowers = new Map(facts.map((f) => [f.id, f.knowerIds]));
+  return all
+    .list<HappeningBody>(HAPPENING)
+    .filter(({ id, storyId: from, body: b }) => {
+      // What another story shows tomorrow cannot be what is told here today.
+      if (from === storyId || isLater(b.when, clock)) return false;
+      return handed.has(id) || [...b.witnessIds, ...((b.factId !== undefined && knowers.get(b.factId)) || [])].some((p) => here.has(p));
+    })
+    .map(({ body: b }) => ({ what: b.what, who: b.who, where: b.where }));
 }
 
 /** The story has told it. Belongs to that reading of the reply. */

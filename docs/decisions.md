@@ -4947,12 +4947,32 @@ note corrected by hand to say they did not know is believed over the list of
 who was there: then it is news to them again.
 
 *Later stays later.* The step comes after "early", so a deed of a story set
-later is still ahead of them in one set earlier. One way round it was open
+later is neither news nor a memory in one set earlier. One way round it was open
 and is closed: a note that gives its time in words ("just after breakfast"),
 or one that is pinned, was recalled whatever the clock said, and the person
 played in both stories is always there to carry it. The dated list knows the
 day of every such thing, so memory now goes by that as well. This holds for
 anyone's deeds, not only the player's.
+
+*From when they came to know it.* A thing found out on the 9th can have begun
+on the 3rd. In a story on the 5th they knew nothing of it yet, so there it
+can still come as news, and is no memory of theirs. The app goes by the day
+on the list, or by the clock of the scene that showed it when that is later.
+Where the note has another day than the list, someone has put it right by
+hand, and the note is believed.
+
+*Told again is not twice.* The note-taker takes down what a character tells
+of their other story, and could mark it as something that has just happened.
+Before, the app only knew better when it had handed over the same thing as
+news for that reply, and now it no longer hands this over. So code compares
+each such note with what is on the world's list from other stories, and that
+someone here was there for or knows of, or that this story was given as news.
+If the note says no more than the list does, it stays a note and nothing new
+goes on the list: no second line on the world's page and no second question.
+When in doubt it is something new ("the mill has been rebuilt since it
+burned"), because a thing told twice is a nuisance, and a death taken for the
+fire it happened in would be lost to every other story. The comparing is done
+by code alone. Neither the note-taker nor a screen is told of it.
 
 *Big changes still ask first* (C71). The question says "NAME was there when
 it happened". It is now asked however far away it was: before, a far-off one
@@ -4961,9 +4981,9 @@ there, so it could never be let through and they could never remember it.
 
 *A sealed story gives nothing away.* Its things are not handed over as news
 either when the person was there, which tells less than before and not more.
-A question about a big change of its own is raised exactly when it would have
-been without them there, and in those words, because "was there when it
-happened" on a screen would say who is in that story.
+A question about a big change of its own never says that they were there,
+because "was there when it happened" on a screen would say who is in that
+story.
 
 Seen and left alone: a thing heard as news in one story is told as news again
 in the next story of the same person. Checked with the scripted stand-in

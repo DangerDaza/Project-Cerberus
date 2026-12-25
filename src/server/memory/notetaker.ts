@@ -11,6 +11,7 @@ import type { Fact } from "../../shared/types.ts";
 import type { Prompt } from "../ai/types.ts";
 import { MAX_TURNED_DOWN_SHOWN, isQuestKind, nameWords, questKindFromWords, sameLine, sameMatter, type OpenQuest } from "../rules/quests.ts";
 import { claimOf } from "../rules/rumours.ts";
+import { toldByWords } from "../rules/happenings.ts";
 import { parseBlocks } from "../../shared/blocks.ts";
 import { BEATS, type Beat, type QuestEnd, type QuestKind } from "../../shared/rules.ts";
 import { cleanFoundBy, containsQuote, flatten, words } from "./words.ts";
@@ -180,6 +181,13 @@ export interface NotesInput {
    * with something anyone could come to know.
    */
   hidden?: { text: string; aboutIds: number[] }[];
+  /**
+   * What is on the world's dated list from elsewhere and could be spoken of
+   * here. Only for the code that reads the answer, so that telling it again
+   * does not make it happen twice. It holds what stories nobody may read yet
+   * did as well: it never goes into the request, and nothing says it was used.
+   */
+  elsewhere?: { what: string; who: string; where: string }[];
 }
 
 /** A condition as the note-taker is shown it. */
@@ -541,6 +549,35 @@ function sameNews(news: string, note: string): boolean {
   return theirs.filter((w) => mine.has(w)).length >= Math.ceil(theirs.length * 0.7);
 }
 
+/** Words that come with telling a thing again and change nothing about it. "Burned to the ground" is no more than burned. */
+const TELLING = new Set(
+  words(
+    "told tells telling said says heard hears hearing learned knows known news word saw seen remembers mentioned happened morning evening night noon today tonight yesterday day days week weeks hour hours ago last since earlier before already still now ground completely",
+  ),
+);
+
+/**
+ * Whether a note only tells again what is on the world's list from elsewhere.
+ * It has to say what changed there, and next to nothing besides: "the mill
+ * has been rebuilt since it burned" speaks of the fire, and is something new.
+ * When in doubt it is new. A thing told twice is a nuisance, and a death that
+ * is taken for the fire it happened in is lost to every other story.
+ */
+function toldAgain(on: { what: string; who: string; where: string }, note: string, whoWords: ReadonlySet<string>): boolean {
+  const said = [...new Set(words(note))];
+  const where = new Set(words(on.where));
+  if (!sameNews(on.what, note) && !(said.some((w) => where.has(w)) && toldByWords(on, note))) return false;
+  // The same thing done by someone else is another thing.
+  const who = new Set(words(on.who));
+  const named = said.filter((w) => whoWords.has(w) && !where.has(w));
+  if (who.size > 0 && named.length > 0 && !named.some((w) => who.has(w))) return false;
+  // What it says beyond who and where, and how much of that the list has too.
+  const names = new Set([...whoWords, ...who, ...where, ...TELLING]);
+  const change = said.filter((w) => !names.has(w));
+  const old = new Set(words(on.what));
+  return change.filter((w) => old.has(w)).length >= change.length * 0.8;
+}
+
 /**
  * Which of the news the storyteller was given the passage really told. A
  * number that was not handed over, or a quote that is not in the storyteller's
@@ -734,8 +771,11 @@ export function checkNotes(raw: RawNotes, input: NotesInput): Checked {
     // that is how a false story stays talk and the record keeps the truth.
     // Unfinished business is not an event either, and neither is news of
     // something that happened elsewhere, which this passage only passed on.
+    // Nor is what someone here did or saw in another story and speaks of now.
     const marked = flatten(str(o.happened));
-    const passedOn = (input.news ?? []).some((n) => sameNews(n.text, text));
+    const passedOn =
+      (input.news ?? []).some((n) => sameNews(n.text, text)) ||
+      (input.elsewhere ?? []).some((e) => [text, str(o.outside)].some((said) => said !== "" && toldAgain(e, said, whoWords)));
     let happened: CheckedNote["happened"] = saidById !== null || quest !== "" || passedOn ? "" : marked === "open" ? "open" : marked === "witnessed" ? "witnessed" : "";
     // What is passed on of something anyone could come to know is a sentence
     // written for that, never the note. With none given, or with one that
