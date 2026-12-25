@@ -81,7 +81,10 @@ export function cardInPng(bytes: Uint8Array): string | null {
 /** The marks a card uses for its own character and for whoever talks to them, put into plain words. */
 export function plainCardText(text: string, name: string): string {
   return text
-    .replace(/\{\{\s*char\s*\}\}|<BOT>/gi, name)
+    // The name is put in as it is written. Handed over as plain text, a name
+    // such as "$'" would be read as an order to copy the rest of the text in,
+    // and a card full of marks could then grow until the page stopped.
+    .replace(/\{\{\s*char\s*\}\}|<BOT>/gi, () => name)
     .replace(/\{\{\s*user\s*\}\}|<USER>/gi, "the player's character")
     .replace(/\{\{\/\/[^}]*\}\}/g, "")
     .replace(/\n{3,}/g, "\n\n")
