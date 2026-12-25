@@ -50,6 +50,7 @@ import { questKindFromWords } from "../rules/quests.ts";
 import { flatten, words } from "../memory/words.ts";
 import { PRETEND_RULES_LABEL } from "../pretend.ts";
 import { TRACKER_RULES_LABEL } from "../rules/tracker-reader.ts";
+import { NEWCOMER_RULES_LABEL } from "../newcomers/newcomers.ts";
 import { SUGGEST_RULES_LABEL } from "../suggest.ts";
 import { MOMENTS, STOCK_RULES_LABEL, WAYS_EACH } from "../fresh/stock.ts";
 import { failures } from "./failures.ts";
@@ -118,6 +119,10 @@ export function standinReply(req: AiRequest, salt = 0): string {
   const where = place ? place.charAt(0).toUpperCase() + place.slice(1) : "The room";
   const parts = ["(Stand-in narrator: scripted text, no AI.)", `${where} ${beat}`];
   if (speaker) parts.push(`[${speaker}] "${line}"`);
+  // A script brings in someone the world has no card for with a line that says
+  // "Mrs Okafor comes in." The stand-in then has them speak, as a narrator would.
+  const comesIn = /(?:^|[\s"])((?:\p{Lu}[\p{L}'.-]*\s){1,3}?\p{Lu}[\p{L}'-]*) comes in\./u.exec((req.prompt.messages.at(-1)?.parts ?? []).map((p) => p.text).join("\n"));
+  if (comesIn?.[1]) parts.push(`${comesIn[1]} stands in the doorway in a wet green coat.`, `[${comesIn[1]}] "Evening. I will not keep you."`);
   // What a head chose to happen is brought in word for word, unless the
   // player's line says "Nothing may happen now.", which is how a script gets
   // a narrator that leaves it out.
@@ -679,10 +684,12 @@ export class StandinConnector implements Connector {
         return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
       }
       const isHead = job === EVIL_RULES_LABEL || job === CHAOS_RULES_LABEL || job === BLANK_RULES_LABEL;
-      if (isHead || job === NOTE_RULES_LABEL || job === ACCOUNT_RULES_LABEL || job === KEEPER_RULES_LABEL || job === HAND_RULES_LABEL || job === GRAPEVINE_RULES_LABEL || job === PRETEND_RULES_LABEL || job === TRACKER_RULES_LABEL || job === STOCK_RULES_LABEL) {
+      if (isHead || job === NOTE_RULES_LABEL || job === ACCOUNT_RULES_LABEL || job === KEEPER_RULES_LABEL || job === HAND_RULES_LABEL || job === GRAPEVINE_RULES_LABEL || job === PRETEND_RULES_LABEL || job === TRACKER_RULES_LABEL || job === NEWCOMER_RULES_LABEL || job === STOCK_RULES_LABEL) {
         const answer =
           isHead
             ? standinHead(req)
+            : job === NEWCOMER_RULES_LABEL
+            ? standinNewcomer(req)
             : job === STOCK_RULES_LABEL
             ? standinStock(req)
             : job === TRACKER_RULES_LABEL
@@ -737,6 +744,28 @@ export class StandinConnector implements Connector {
   async listModels(): Promise<string[]> {
     return [...STANDIN_MODELS];
   }
+}
+
+/**
+ * A newcomer's card, for the stand-in: who and how they talk from the passages,
+ * and the want it was given, word for word, so the name it hangs on is in it.
+ * A want line that says nothing was decided gets none.
+ */
+export function standinNewcomer(req: AiRequest): string {
+  if (req.model === "stand-in-unreadable-notes") return "I read the passages, but I have nothing in the form you asked for.";
+  const text = req.prompt.messages.at(-1)?.parts.map((p) => p.text).join("\n") ?? "";
+  const name = /# The newcomer\n(.+)/.exec(text)?.[1]?.trim() ?? "Someone";
+  const dealt = /# What they want, decided by the app\n(.+)/.exec(text)?.[1]?.trim() ?? "";
+  const decided = dealt && !dealt.startsWith("Nothing was decided");
+  // This model writes a want that names nobody, as an AI that ignored the deal would.
+  const drift = req.model === "stand-in-drifting-want";
+  return JSON.stringify({
+    summary: `${name}, who came in out of the rain.`,
+    look: text.includes("wet green coat") ? "A wet green coat." : "",
+    voice: "Brief and polite.",
+    want: decided ? (drift ? "Wants a quiet life." : dealt) : "",
+    refuses: decided ? "Will not say so outright." : "",
+  });
 }
 
 /**

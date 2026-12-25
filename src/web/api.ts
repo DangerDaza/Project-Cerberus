@@ -214,6 +214,7 @@ export const api = {
   updateWorld: (id: string, input: WorldInput) => call<WorldDetail>("PUT", worldPath(id), input),
   createPerson: (worldId: string, input: PersonInput) =>
     call<{ person: Person; world: WorldDetail }>("POST", `${worldPath(worldId)}/people`, input),
+  setNewcomers: (on: boolean) => call<AppState>("PUT", "/api/newcomers", { on }),
   // Fresh material: the two switches, and one person's own ways of showing a moment.
   setFresh: (input: { trim?: boolean; stock?: boolean }) => call<AppState>("PUT", "/api/fresh", input),
   ways: (worldId: string, id: number) => call<WaysView>("GET", `${worldPath(worldId)}/people/${id}/ways`),

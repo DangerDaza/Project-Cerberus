@@ -53,6 +53,7 @@ import type { ChangesView, WorldMoves } from "../shared/world.ts";
 import { addByHand, answerChange, changeByHand, changesView, factsReaching, heldBack, linked, listHappenings, newsFor, raiseAsks, recordNewsGiven, removeHappening, storyArea, waitingChanges } from "./rules/happenings.ts";
 import { addPlot, advancePlots, changePlot, listPlots, removePlot } from "./rules/plots.ts";
 import { Second } from "./second.ts";
+import { getNewcomers, keepNewcomers } from "./newcomers/keeping.ts";
 import { dealFor, fillStocks, getFresh, settle, trimmedHistory } from "./fresh/freshening.ts";
 import { carryOver, changeScene, ownFields, sceneNow, setLine, setLock, setOwnFields, standingLines, worldNow } from "./rules/tracker.ts";
 import type { LineInput, LockInput, OwnField, WorldNow } from "../shared/tracker.ts";
@@ -129,6 +130,9 @@ export class Play {
   readonly meaning: Meaning;
   /** What the world's lorebooks say for a reply. */
   readonly lore: Lore;
+
+  /** Newcomers being kept in the background, so a test can wait for them. */
+  newcomerWork: Promise<unknown> = Promise.resolve();
 
   /** Fresh material that is being written in the background, so a test can wait for it. */
   freshWork: Promise<void> = Promise.resolve();
@@ -726,6 +730,14 @@ export class Play {
       this.live.delete(key);
       // The reply is saved. Note-taking starts now and never holds the story up.
       if (world.getMessage(message.id)?.active_variant_id === variant.id) this.notes.afterReply(world, storyId, turn.id);
+      // Someone the narrator made up, who keeps turning up, is kept as a person. Only when switched on, and never in the reply's way.
+      if (f.status === "done" && getNewcomers(this.app)) {
+        this.newcomerWork = this.newcomerWork
+          .then(() => keepNewcomers(this.app, world, storyId))
+          .then((kept) => {
+            if (kept.length > 0) this.tell(world, storyId, { type: "notes" });
+          });
+      }
       if (f.status === "done") this.freshAfter(world, storyId, live.text);
       emit({ type: "end", ok: f.status === "done" });
     };
