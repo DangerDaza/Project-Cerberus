@@ -5052,7 +5052,8 @@ speaker named once ("Sam says:"). It makes no sound of its own. Reading a
 story aloud to everyone is Voices, a different thing.
 
 **Cf11. What has and has not been shown.** 2026-12-25.
-Shown: its own tests (20 unit, 12 browser) and every earlier test pass. With
+Shown: its own tests (20 unit, 12 browser) and every earlier test pass (2,019
+unit, 221 browser, 14 app-window). With
 letters at twice the size and the most room, eight kinds of page were checked
 on a PC and on a phone and none is wider than its screen; 49 pages were
 pictured that way in Black, and at 150% with more room and the easy typeface

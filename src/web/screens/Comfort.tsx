@@ -56,16 +56,17 @@ export function ComfortSection() {
       </p>
 
       <div className="field">
-        <label className="field-label" htmlFor="comfort-text">
-          Size of the letters
+        {/* The label holds the box, so that on a phone a press anywhere on the two reaches it. The line under them is its description, not part of its name. */}
+        <label className="field">
+          <span className="field-label">Size of the letters</span>
+          <select aria-describedby="comfort-text-hint" value={comfort.text} onChange={(e) => set({ text: Number(e.target.value) })}>
+            {TEXT_SIZES.map((size) => (
+              <option key={size} value={size}>
+                {size === 100 ? "As the theme has it" : size === 200 ? "200%, twice the size" : `${size}%`}
+              </option>
+            ))}
+          </select>
         </label>
-        <select id="comfort-text" aria-describedby="comfort-text-hint" value={comfort.text} onChange={(e) => set({ text: Number(e.target.value) })}>
-          {TEXT_SIZES.map((size) => (
-            <option key={size} value={size}>
-              {size === 100 ? "As the theme has it" : size === 200 ? "200%, twice the size" : `${size}%`}
-            </option>
-          ))}
-        </select>
         <span className="field-hint" id="comfort-text-hint">
           Every word on every page, the story's included. The column grows with the letters, so a line keeps a length that is easy to follow.
         </span>
