@@ -64,7 +64,34 @@ jobs:
           CERBERUS_PORT: "42360"
           CERBERUS_OUTSIDE_PORT: "42361"
       - name: Make the installer
-        run: npx --yes electron-builder@26.18.0 --win nsis
+        run: npx --yes electron-builder@26.18.0 --win nsis --publish never
+      # The installer is run the way a player would run it, and the installed
+      # Cerberus is opened once: no Node.js of its own to lean on, its worlds
+      # in the place an installed copy keeps them, nothing written beside the
+      # program itself.
+      - name: Install it, and open what was installed
+        shell: pwsh
+        env:
+          CERBERUS_PORT: "42380"
+          CERBERUS_OUTSIDE_PORT: "42381"
+        run: |
+          $setup = Get-ChildItem release -Filter "Cerberus Setup *.exe" | Where-Object { $_.Name -notlike "*uninstaller*" } | Select-Object -First 1
+          if (-not $setup) { throw "No installer was made." }
+          Write-Host "Installer: $($setup.Name), $([math]::Round($setup.Length / 1MB)) MB"
+          $install = Start-Process -FilePath $setup.FullName -ArgumentList "/S" -PassThru
+          if (-not $install.WaitForExit(300000)) { $install.Kill(); throw "The installer did not finish in five minutes." }
+          if ($install.ExitCode -ne 0) { throw "The installer ended with $($install.ExitCode)." }
+          $app = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter Cerberus.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $app) { throw "The installer left no Cerberus.exe." }
+          Write-Host "Installed in $($app.DirectoryName)"
+          $run = Start-Process -FilePath $app.FullName -ArgumentList "--check" -PassThru
+          if (-not $run.WaitForExit(120000)) { $run.Kill(); throw "The installed Cerberus did not finish its check in two minutes." }
+          $kept = Join-Path $env:APPDATA "Cerberus"
+          Get-Content (Join-Path $kept "logs\cerberus.log") -ErrorAction SilentlyContinue
+          if ($run.ExitCode -ne 0) { throw "The installed Cerberus did not pass its own check: it ended with $($run.ExitCode)." }
+          if (-not (Test-Path (Join-Path $kept "app.db"))) { throw "The installed Cerberus did not keep its settings in $kept." }
+          if (Test-Path (Join-Path $app.DirectoryName "resources\app\data")) { throw "The installed Cerberus wrote beside its own program." }
+          Write-Host "The installed Cerberus opened, showed its screen, and kept its worlds in its own folder for this user."
       - name: Keep the installer
         uses: actions/upload-artifact@v7
         with:
@@ -80,5 +107,6 @@ jobs:
           path: |
             test-results/
             ${{ runner.temp }}/cerberus-launcher/logs/
+            ~/AppData/Roaming/Cerberus/logs/
           if-no-files-found: ignore
           retention-days: 7

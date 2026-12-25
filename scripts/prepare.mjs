@@ -49,8 +49,11 @@ function newestIn(folder) {
 }
 
 function run(what, args) {
-  // npm is a .cmd file on Windows, which only starts through the shell.
-  const result = spawnSync("npm", args, { cwd: root, stdio: "inherit", shell: process.platform === "win32" });
+  // npm is a .cmd file on Windows, which only starts through the shell. There
+  // the whole command goes as one line, which is what the shell is given
+  // anyway; every word of it is written in this file, none comes from outside.
+  const options = { cwd: root, stdio: "inherit" };
+  const result = process.platform === "win32" ? spawnSync(["npm", ...args].join(" "), { ...options, shell: true }) : spawnSync("npm", args, options);
   if (result.error || result.status !== 0) {
     stop([`${what} didn't finish. The lines above say why.`, "If it was the internet connection, run this again."]);
   }

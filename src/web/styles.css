@@ -2607,6 +2607,13 @@ select.tension-mark-fixed {
   gap: 14px;
 }
 
+.services-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--words);
+}
+
 .services-bad {
   color: var(--now);
   font-weight: 600;

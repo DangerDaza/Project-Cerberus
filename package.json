@@ -12,7 +12,7 @@
   "scripts": {
     "start": "node dist/server/main.js",
     "app": "node scripts/app.mjs",
-    "dist": "npm run build && npx --yes electron-builder@26.18.0",
+    "dist": "npm run build && npx --yes electron-builder@26.18.0 --publish never",
     "build": "vite build && tsc -p tsconfig.server.json",
     "dev": "node scripts/dev.mjs",
     "typecheck": "tsc -p tsconfig.json",

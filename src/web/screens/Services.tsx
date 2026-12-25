@@ -59,12 +59,11 @@ export function ServicesSection() {
       <ul className="services-list">
         {view.services.map((s) => (
           <li key={s.id} data-service={s.id} data-state={s.state}>
-            <div className="remote-line">
-              <div>
-                <b>{s.name}</b> <span className="muted">{s.what}</span>
-              </div>
+            <div className="services-line">
+              <b>{s.name}</b>
               <span className={s.state === "failed" ? "services-bad" : s.state === "off" ? "muted" : undefined}>{STATE_WORDS[s.state]}</span>
             </div>
+            <div className="muted">{s.what}</div>
             {s.detail && <div className="fine">{s.detail}</div>}
           </li>
         ))}

@@ -13,6 +13,10 @@ extraMetadata:
   author:
     name: Cerberus
 
+# Making the installer sends nothing anywhere. Without this line, the tool
+# tries to put the result on GitHub whenever it runs on a build machine.
+publish: null
+
 directories:
   output: release
   buildResources: assets
