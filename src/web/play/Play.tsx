@@ -25,6 +25,7 @@ import { NotesSection, ReplyFacts } from "./ReplyPanel.tsx";
 import { ScenePanel, type SceneActions } from "./ScenePanel.tsx";
 import { NowLine } from "./Tracker.tsx";
 import { Now } from "../screens/Now.tsx";
+import { Time } from "../screens/Time.tsx";
 import { Transcript, type TranscriptActions } from "./Transcript.tsx";
 import { usePlay } from "./usePlay.ts";
 
@@ -505,6 +506,7 @@ export function Play({
       word("heard", "What you have heard"),
       word("heads", "The two heads"),
       word("changes", "The world", changeNote),
+      word("time", "Time and cost"),
       word("settings", "Settings"),
     ],
     [{ to: href.world(worldId), word: "Leave the story" }],
@@ -560,6 +562,7 @@ export function Play({
       )}
       {section === "now" && <Now worldId={worldId} storyId={storyId} stamp={`${state.messages.length} ${state.notes.state} ${state.scene.id} ${state.scene.storyTime} ${state.scene.place}`} />}
       {section === "changes" && <Changes worldId={worldId} storyId={storyId} onChanged={() => void play.reload()} />}
+      {section === "time" && <Time worldId={worldId} storyId={storyId} stamp={`${state.messages.length} ${state.notes.state}`} />}
       {section === "settings" && <Settings />}
       {toasts}
     </Frame>

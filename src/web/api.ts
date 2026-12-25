@@ -56,6 +56,7 @@ import type {
   Rumour,
   RumourInput,
 } from "../shared/rules.ts";
+import type { StoryUsage } from "../shared/usage.ts";
 import type { ChangeChoice, ChangesPage, HappeningInput, PlotInput, PretendJob, PretendKind, WorldMoves } from "../shared/world.ts";
 import type { Theme } from "../shared/themes.ts";
 import type { RuleEntry, RuleEntryView, RuleHit, RuleKind, RuleSectionView, RulebookInfo } from "../shared/rulebook.ts";
@@ -398,6 +399,8 @@ export const api = {
     call<ChangesPage>("POST", `${storyPath(worldId, storyId)}/changes/${askId}`, { choice, text }),
 
   heard: (worldId: string, storyId: number) => call<{ heard: HeardLine[] }>("GET", `${storyPath(worldId, storyId)}/heard`),
+  /** How long this story's replies took and what was sent for them. */
+  usage: (worldId: string, storyId: number) => call<{ usage: StoryUsage }>("GET", `${storyPath(worldId, storyId)}/usage`),
   insight: (worldId: string, storyId: number, factId: number) =>
     call<{ read: InsightRead; heard: HeardLine[] }>("POST", `${storyPath(worldId, storyId)}/heard/${factId}/insight`, {}),
 };

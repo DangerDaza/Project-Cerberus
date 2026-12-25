@@ -24,7 +24,7 @@ export const WORLD_SECTIONS = ["stories", "people", "places", "happened", "plots
 export type WorldSection = (typeof WORLD_SECTIONS)[number];
 
 /** Everything a story has besides its words. */
-export const STORY_SECTIONS = ["who", "now", "reply", "memory", "quests", "heard", "heads", "changes", "settings"] as const;
+export const STORY_SECTIONS = ["who", "now", "reply", "memory", "quests", "heard", "heads", "changes", "time", "settings"] as const;
 export type StorySection = (typeof STORY_SECTIONS)[number];
 
 export type Route =

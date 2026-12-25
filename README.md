@@ -168,8 +168,8 @@ says otherwise.
 
 Everything else is one key away. **Tab** opens the other pages of a story,
 at the one you last used: who is here, the last reply, memory, owed and
-promised, what you have heard, the two heads, the world, settings. **Esc**
-comes back. Typing while nothing is chosen goes to the line. On a phone, or
+promised, what you have heard, the two heads, the world, time and cost,
+settings. **Esc** comes back. Typing while nothing is chosen goes to the line. On a phone, or
 in a narrow window, one word at the top right does what Tab does.
 
 Whatever theme is on, the app is one ground and a few greys of ink. Colour
@@ -184,6 +184,23 @@ changes.
 
 A word that is underlined does something. A grey word is there if you want
 it. Nothing is an icon.
+
+### Time and cost
+
+One of a story's pages. It says how long the story's replies have taken (the
+wait for the first word, the whole reply, and the notes taken after it), with
+the middle one and the slowest of each, and what was sent to the AI and
+written back, in tokens, for the narrator's replies, for notes and for scene
+accounts. It says what share of what was sent was re-read at the cheap rate,
+and what it all cost at each model's list price where Cerberus knows the
+price. The newest thirty replies are drawn one bar each, on one scale.
+
+Nothing new is saved for it: every reply and every taking of notes already
+keeps what it used and how long it took, and the page adds those up. So it
+works for stories played before the page existed, and it counts a reply you
+undid or had written again, since that was asked for too. The tracker, the
+two heads and the pretend player do not keep what they use yet, so they are
+not in its numbers, and the page says so.
 
 ## Themes
 
