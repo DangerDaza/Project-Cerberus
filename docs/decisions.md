@@ -3425,6 +3425,57 @@ another, one that is no lorebook is named with what was wrong and does not
 stop the rest, and the last one opens. These are timings on the build
 machine with a made-up book, not on a real phone.
 
+## What the first real preset comparison showed
+
+One run of `npm run preset-test` with a real AI, 25 December: one short story
+told three times in each of four ways, the heads asleep, marked by code and by
+the four judges. It is one small run, so each number is a hint and no more: one
+line of the judges' eighteen is nearly six points.
+
+In order: no preset, the shipped "Close and literal", the owner's own preset
+put into Cerberus's switches, and a SillyTavern preset brought over as it is.
+
+| | none | shipped | own | SillyTavern |
+| --- | --- | --- | --- | --- |
+| Words in a reply | 233 | 238 | 249 | 239 |
+| How alike two tellings are (three-word phrases) | 4.3% | 4.2% | 6.2% | 4.4% |
+| The player's own words straight back | 1.9% | 2.2% | 0.8% | 0.8% |
+| What happened that came again in another telling | 50% | 50% | 39% | 44% |
+| Reasons that came again | 17% | 8% | 8% | 8% |
+| Blind votes: most worth reading on (of 24) | 6 | 10 | 6 | 2 |
+| Blind votes: most like stock AI prose | 8 | 0 | 0 | 11 |
+
+- **R1. The shipped switches stay as they are, but for one.** They took the
+  most votes for reading on and none for stock prose, where no preset took
+  eight.
+- **R2. A SillyTavern preset as it is does not become the standard.** It read
+  most like stock AI prose. Bringing one in stays possible (P5); the standard
+  panel is our own. This is the owner's "if being ST compatable means being
+  more samey then we should just make our own", answered by one run.
+- **R3. "Never retell what I just wrote" is reworded.** With it on, the
+  player's words came back no less than with nothing at all. The new wording
+  names the habit itself: someone repeating the player's phrase before
+  answering it. Not yet measured again.
+- **R4. No preset is asked to change what happens.** Half of what happened
+  came again whichever way it was written. That is the heads' work and the
+  world's, and this run had them asleep on purpose.
+- **R5. Not acted on:** the owner's own preset shared more phrases between
+  its tellings than any other. It has the most instructions, which may be
+  why; one run cannot say.
+- **R6. The second run (25 December, after R2's rewording).** No preset
+  against the shipped preset only, three tellings each, 24 replies each,
+  none failed. No preset, then the shipped preset: words per reply 238 and
+  244; three-word phrases shared 3.9% and 4.1%; four-word phrases across
+  tellings 5.3% and 5.0%; the player's own words back 2.6% and 1.3%; long
+  dashes none; what happened came again 44% and 44% of 18; reasons came
+  again 17% and 25% of 12. Six blind rounds, 24 votes: most worth reading
+  on 12 and 12; most like stock prose 4 and 3; 17 votes called neither
+  stock. Read plainly: the reworded switch halved the echo in this run,
+  which is the one thing it was changed to do. Head to head the judges
+  could not tell the shipped preset from no preset, so R1's "reads better"
+  is weaker than the first run made it look. Both runs agree that a preset
+  does not change what happens.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from

@@ -56,7 +56,8 @@ const readJson = (flag: string): unknown => {
 };
 
 const script = JSON.parse(readFileSync(join(projectRoot, "tests", "fixtures", "preset-story.json"), "utf8")) as PresetScript;
-const each = script.scenes.reduce((n, s) => n + s.says.length, 0);
+// One reply to each of the player's lines, and the one that opens the story.
+const each = script.scenes.reduce((n, s) => n + s.says.length, 0) + 1;
 
 // What the files hold is read before anything is opened, so a wrong path costs nothing.
 const ownFile = readJson("--preset");
@@ -92,7 +93,7 @@ if (!standIn) {
     bench.close(1);
   }
   // A reply is one request, with its notes and now and then a reading for what is hidden. The marking: a reading of every telling, sortings, and the picks.
-  const telling = arms.length * runs * (each + 1) * 3;
+  const telling = arms.length * runs * each * 3;
   const marking = arms.length * runs + 4 * (3 * 2 + 2 * runs);
   console.log(
     `\n  ${title}\n\n` +
@@ -236,6 +237,6 @@ show([
   ...(standIn ? [] : ["Open it in a browser and choose in each round. The page says which was which once every round has an answer.", "", "Every telling in full is in:", saved]),
 ]);
 
-// A dry run is right when every telling was played with no reply missing, each was read, and the page has its rounds.
-const plumbing = tellings.length === arms.length * runs && tellings.every((t) => t.turns.length === each && t.turns.every((x) => !x.failed)) && digests.size === tellings.length && all.length === runs * 2;
+// A dry run is right when every telling was played with no reply missing (a telling keeps its opening apart from its turns), each was read, and the page has its rounds.
+const plumbing = tellings.length === arms.length * runs && tellings.every((t) => t.turns.length === each - 1 && t.turns.every((x) => !x.failed)) && digests.size === tellings.length && all.length === runs * 2;
 bench.close(standIn ? (plumbing ? 0 : 1) : tellings.length === arms.length * runs ? 0 : 1);
