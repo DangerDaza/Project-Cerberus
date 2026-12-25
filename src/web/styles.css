@@ -2530,17 +2530,30 @@ select.tension-mark-fixed {
 
 /* ---- the red wipe between pages ------------------------------------------------ */
 
-/* One slab of red crosses the screen whenever you go to another page. It
-   covers the page being left, the page changes behind it, and it carries on
-   off the far side. Nothing can be pressed through it, so a press never lands
-   on a page that is leaving. How long each half takes is set where the page
-   is changed, in wipe.ts, so the two can never disagree. The two curves are
-   chosen so that the slab is moving at one speed as it finishes covering and
-   as it starts to leave: it gathers speed coming in, crosses without a stop,
-   and slows going out. */
+/* One slab of red crosses the screen whenever you go to another page, from
+   the bottom left corner to the top right one. It covers the page being left,
+   the page changes behind it, and it carries on off the far corner. Nothing
+   can be pressed through it, so a press never lands on a page that is
+   leaving. How long each half takes is set where the page is changed, in
+   wipe.ts, so the two can never disagree. The two curves are chosen so that
+   the slab is moving at one speed as it finishes covering and as it starts to
+   leave: it gathers speed coming in, crosses without a stop, and slows going
+   out.
+
+   The slab lies along the screen's other diagonal, so that its front edge
+   comes in at exactly the bottom left corner and its back edge goes out at
+   exactly the top right one. How far it is turned, how long and how thick it
+   is, and how far it travels depend on the shape of the screen, so they are
+   worked out in wipe.ts when a wipe starts and handed over here as the four
+   --wipe values. It is turned first and moved second, so it moves across its
+   own length: only the move changes while it crosses. */
 .wipe {
   position: fixed;
-  inset: 0;
+  top: 50%;
+  left: 50%;
+  width: var(--wipe-long);
+  height: var(--wipe-thick);
+  margin: calc(var(--wipe-thick) / -2) 0 0 calc(var(--wipe-long) / -2);
   z-index: 50;
   background: var(--evil);
   will-change: transform;
@@ -2556,19 +2569,19 @@ select.tension-mark-fixed {
 
 @keyframes wipe-cover {
   from {
-    transform: translateX(-100%);
+    transform: rotate(var(--wipe-turn)) translateY(var(--wipe-reach));
   }
   to {
-    transform: translateX(0);
+    transform: rotate(var(--wipe-turn)) translateY(0);
   }
 }
 
 @keyframes wipe-reveal {
   from {
-    transform: translateX(0);
+    transform: rotate(var(--wipe-turn)) translateY(0);
   }
   to {
-    transform: translateX(100%);
+    transform: rotate(var(--wipe-turn)) translateY(calc(var(--wipe-reach) * -1));
   }
 }
 
@@ -2588,6 +2601,52 @@ select.tension-mark-fixed {
   .face {
     transition: none;
   }
+}
+
+/* ---- presets ---------------------------------------------------------------------- */
+
+.preset-told {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+  margin: 0;
+  max-height: 22rem;
+  overflow: auto;
+}
+
+.preset-group {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.preset-group > legend {
+  padding: 0;
+  margin-bottom: 0.25rem;
+  font-weight: 600;
+}
+
+.preset-switch {
+  display: grid;
+  gap: 0.35rem;
+  justify-items: start;
+}
+
+.preset-switch > textarea {
+  width: 100%;
+}
+
+.preset-map {
+  margin: 0;
+  padding-left: 1.4rem;
+  display: grid;
+  gap: 0.25rem;
+}
+
+.preset-map-yours {
+  font-weight: 600;
 }
 
 /* ---- the rule book ------------------------------------------------------------- */
@@ -2635,6 +2694,32 @@ select.tension-mark-fixed {
   text-decoration: none;
   display: inline-block;
   margin-left: 0.4em;
+}
+
+/* A sheet's tools: folded until asked for, with the ticked ones named beside the heading. */
+.sheet-from-class > summary,
+.sheet-tools > summary {
+  cursor: pointer;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+}
+.sheet-from-class[open] > summary {
+  margin-bottom: 0.25rem;
+}
+.sheet-from-class .form-two {
+  margin-top: 0.75rem;
+}
+.sheet-from-class .btn {
+  margin-top: 0.75rem;
+}
+.sheet-tool-group {
+  margin-top: 0.75rem;
+}
+.sheet-tool-group > .fine {
+  display: block;
+  margin-bottom: 0.25rem;
 }
 
 /* The book's own words, to read. */
@@ -2803,4 +2888,20 @@ ol.rule-list {
 .services-bad {
   color: var(--now);
   font-weight: 600;
+}
+
+.prompt-edit {
+  width: 100%;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.ai-missing {
+  font-size: 0.9rem;
+}
+
+.ai-missing ul {
+  margin: 0.5rem 0 0;
+  padding-left: 1.2rem;
 }

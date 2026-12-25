@@ -11,6 +11,8 @@ import {
   DC_MIN,
   DIFFICULTIES,
   SKILLS,
+  TOOLS,
+  TOOL_GROUPS,
   abilityModifier,
   bookCondition,
   checkName,
@@ -19,12 +21,14 @@ import {
   planCheck,
   signed,
   skillOf,
+  toolOf,
   type CheckAsk,
   type CheckInput,
   type CheckKind,
   type RulebookPlay,
   type Sheet,
   type SkillId,
+  type ToolId,
 } from "../../shared/rulebook-play.ts";
 import type { Ability } from "../../shared/rulebook.ts";
 import type { DiceRoll, PlayState } from "../../shared/types.ts";
@@ -63,7 +67,7 @@ function PlanWords({
 }: {
   book: RulebookPlay;
   personId: number;
-  input: Pick<CheckInput, "kind" | "ability" | "skill" | "advantage" | "disadvantage" | "needsSight" | "needsHearing" | "fearOutOfSight">;
+  input: Pick<CheckInput, "kind" | "ability" | "skill" | "tool" | "advantage" | "disadvantage" | "needsSight" | "needsHearing" | "fearOutOfSight">;
 }) {
   const sheet = sheetFor(book, personId);
   const plan = planCheck(sheet, book.counted[personId] ?? [], input);
@@ -75,7 +79,7 @@ function PlanWords({
         <>
           {" "}
           {signed(plan.modifier)} ({ABILITY_NAME[input.ability]} {sheet.scores[input.ability]})
-          {plan.proficiency > 0 && ` ${signed(plan.proficiency)} (${plan.expert ? "Expertise" : "proficient"})`}
+          {plan.proficiency > 0 && ` ${signed(plan.proficiency)} (${plan.expert ? "Expertise" : plan.byTool ? "proficient with the tool" : "proficient"})`}
           {plan.penalty > 0 && ` ${signed(-plan.penalty)}`}
         </>
       )}
@@ -110,6 +114,7 @@ export function CheckForm({
   const [kind, setKind] = useState<CheckKind>("check");
   const [ability, setAbility] = useState<Ability>("dex");
   const [skill, setSkill] = useState<SkillId | "">("");
+  const [tool, setTool] = useState<ToolId | "">("");
   const [level, setLevel] = useState<string>("15");
   const [own, setOwn] = useState("15");
   const [edge, setEdge] = useState<Edge>("none");
@@ -137,6 +142,7 @@ export function CheckForm({
     kind,
     ability,
     skill: kind === "check" ? skill : ("" as const),
+    tool: kind === "check" ? tool : ("" as const),
     advantage: edge === "advantage",
     disadvantage: edge === "disadvantage",
     needsSight: asks.sight && needsSight,
@@ -173,8 +179,8 @@ export function CheckForm({
           </select>
         </Field>
       </div>
-      <div className="form-two">
-        {kind === "check" && (
+      {kind === "check" && (
+        <div className="form-two">
           <Field label="Skill" hint="Picking a skill picks the ability it usually goes with. You can change the ability after.">
             <select
               value={skill}
@@ -192,7 +198,30 @@ export function CheckForm({
               ))}
             </select>
           </Field>
-        )}
+          <Field label="Tool" hint="For something done with a tool: a lock picked, a paper forged, a tune played. Picking one picks the ability the book lists for it.">
+            <select
+              value={tool}
+              onChange={(e) => {
+                const picked = toolOf(e.target.value);
+                setTool(picked?.id ?? "");
+                if (picked && skill === "") setAbility(picked.ability);
+              }}
+            >
+              <option value="">No tool</option>
+              {TOOL_GROUPS.map((g) => (
+                <optgroup key={g.id} label={g.name}>
+                  {TOOLS.filter((t) => t.group === g.id).map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          </Field>
+        </div>
+      )}
+      <div className="form-two">
         <Field label="Ability">
           <select value={ability} onChange={(e) => setAbility(ABILITIES.find((a) => a === e.target.value) ?? "dex")}>
             {ABILITIES.map((a) => (
@@ -202,8 +231,6 @@ export function CheckForm({
             ))}
           </select>
         </Field>
-      </div>
-      <div className="form-two">
         <Field label="How hard it is">
           <select value={level} onChange={(e) => setLevel(e.target.value)}>
             {DIFFICULTIES.map((d) => (
@@ -293,6 +320,7 @@ export function CheckAskCard({
     kind: ask.kind,
     ability: ask.ability,
     skill: ask.skill,
+    tool: ask.tool ?? ("" as const),
     advantage: edge === "advantage",
     disadvantage: edge === "disadvantage",
     needsSight: ask.needsSight,
@@ -316,7 +344,7 @@ export function CheckAskCard({
         <span className="badge">By the rule book</span>
       </div>
       <p className="quest-ask-text">
-        {who}: {checkName(ask.ability, ask.skill)}
+        {who}: {checkName(ask.ability, ask.skill, ask.tool ?? "")}
         {ask.kind === "save" ? " saving throw" : ""}, {difficultyWords(ask.dc)}
         {ask.why && `, for ${ask.why}`}.
       </p>
@@ -358,7 +386,7 @@ export function CheckAskCard({
 export function CheckLine({ roll }: { roll: DiceRoll }) {
   const c = roll.check;
   if (!c) return null;
-  const what = `${checkName(c.ability, c.skill)}${c.kind === "save" ? " saving throw" : ""}`;
+  const what = `${checkName(c.ability, c.skill, c.tool ?? "")}${c.kind === "save" ? " saving throw" : ""}`;
   const two = c.dice.length === 2;
   return (
     <>
@@ -389,12 +417,14 @@ export function sheetWords(sheet: Sheet): string {
   const skills = sheet.skills.map((id) => skillOf(id)?.name ?? id);
   const expertise = sheet.expertise.map((id) => skillOf(id)?.name ?? id);
   const saves = sheet.saves.map((a) => ABILITY_NAME[a]);
+  const tools = sheet.tools.map((id) => toolOf(id)?.name ?? id);
   return [
     `${scores}.`,
     `Proficiency Bonus ${signed(sheet.proficiency)}.`,
     skills.length > 0 ? `Proficient in ${skills.join(", ")}.` : "",
     expertise.length > 0 ? `Expertise in ${expertise.join(", ")}.` : "",
     saves.length > 0 ? `Saving throws: ${saves.join(", ")}.` : "",
+    tools.length > 0 ? `Tools: ${tools.join(", ")}.` : "",
   ]
     .filter(Boolean)
     .join(" ");

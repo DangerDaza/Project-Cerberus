@@ -8,10 +8,12 @@ import type { Hono } from "hono";
 import type { ConditionInput } from "../../src/shared/rules.ts";
 import {
   ABILITIES,
+  ABILITY_NAME,
   BOOK_CONDITIONS,
   BOOK_EFFECTS,
   DIFFICULTIES,
   SKILLS,
+  TOOLS,
   abilityFrom,
   abilityModifier,
   askedDifficulty,
@@ -26,6 +28,7 @@ import {
   skillFrom,
   skillOf,
   throwCheck,
+  toolFrom,
   withoutCheckTag,
   type CheckInput,
   type RulebookWorldView,
@@ -33,7 +36,7 @@ import {
   type SkillId,
 } from "../../src/shared/rulebook-play.ts";
 import type { Ability, CreatureEntry } from "../../src/shared/rulebook.ts";
-import { readSkillsLine, sheetFromStatBlock } from "../../src/shared/rulebook-sheet.ts";
+import { readGearLine, readSkillsLine, sheetFromStatBlock } from "../../src/shared/rulebook-sheet.ts";
 import type { PlayState } from "../../src/shared/types.ts";
 import { createApp } from "../../src/server/app.ts";
 import { giveCondition } from "../../src/server/rules/conditions.ts";
@@ -129,7 +132,7 @@ describe("the book's numbers", () => {
 });
 
 describe("working out a check", () => {
-  const sheet: Sheet = { scores: { str: 8, dex: 16, con: 12, int: 10, wis: 14, cha: 10 }, proficiency: 3, skills: ["stealth"], expertise: [], saves: ["dex"] };
+  const sheet: Sheet = { scores: { str: 8, dex: 16, con: 12, int: 10, wis: 14, cha: 10 }, proficiency: 3, skills: ["stealth"], expertise: [], saves: ["dex"], tools: [] };
 
   it("adds the ability's modifier, and the Proficiency Bonus only where they are proficient", () => {
     expect(planCheck(sheet, [], ask({ skill: "stealth" }))).toMatchObject({ modifier: 3, proficiency: 3, penalty: 0, mode: "normal", fails: "" });
@@ -220,7 +223,7 @@ describe("working out a check", () => {
 describe("the narrator's request for a roll", () => {
   it("is read from the tag", () => {
     const text = 'She waits.\n\n<check ability="Dexterity" skill="Stealth" difficulty="hard">crossing the yard unseen</check>';
-    expect(readCheckTag(text)).toEqual({ who: "", kind: "check", ability: "dex", skill: "stealth", dc: 20, needsSight: false, needsHearing: false, why: "crossing the yard unseen" });
+    expect(readCheckTag(text)).toEqual({ who: "", kind: "check", ability: "dex", skill: "stealth", tool: "", dc: 20, needsSight: false, needsHearing: false, why: "crossing the yard unseen" });
     expect(readCheckTag('<check ability="con" save="yes" difficulty="15" who="Nine Coins" needs="sight">the fumes</check>')).toMatchObject({ who: "Nine Coins", kind: "save", ability: "con", skill: "", dc: 15, needsSight: true });
     expect(readCheckTag('<check ability="wis" skill="perception" dc="12"/>')).toMatchObject({ ability: "wis", skill: "perception", dc: 12, why: "" });
   });
@@ -272,6 +275,7 @@ describe("a sheet", () => {
       skills: ["arcana", "stealth"],
       expertise: [],
       saves: ["wis"],
+      tools: [],
     });
     expect(() => checkSheet({ scores: { str: 31 } })).toThrow(/Strength should be a whole number from 1 to 30/);
     expect(() => checkSheet({ scores: { dex: 0 } })).toThrow(/Dexterity/);
@@ -622,7 +626,7 @@ describe("a world played by the rule book", () => {
 // ---- Expertise, and a sheet taken from one of the book's stat blocks ----------------------------
 
 describe("Expertise", () => {
-  const sheet: Sheet = { scores: { str: 10, dex: 14, con: 10, int: 10, wis: 12, cha: 10 }, proficiency: 2, skills: ["perception", "stealth"], expertise: ["stealth"], saves: ["dex"] };
+  const sheet: Sheet = { scores: { str: 10, dex: 14, con: 10, int: 10, wis: 12, cha: 10 }, proficiency: 2, skills: ["perception", "stealth"], expertise: ["stealth"], saves: ["dex"], tools: [] };
   const ask = (over: Partial<Parameters<typeof planCheck>[2]> = {}): Parameters<typeof planCheck>[2] => ({
     kind: "check",
     ability: "dex",
@@ -673,6 +677,177 @@ describe("Expertise", () => {
   });
 });
 
+describe("tools", () => {
+  // Proficient in Sleight of Hand and Stealth, and with Thieves' Tools and a Lute.
+  const sheet: Sheet = {
+    scores: { str: 10, dex: 16, con: 10, int: 10, wis: 12, cha: 14 },
+    proficiency: 3,
+    skills: ["sleight-of-hand", "stealth"],
+    expertise: ["stealth"],
+    saves: ["dex"],
+    tools: ["thieves-tools", "lute"],
+  };
+  const ask = (over: Partial<Parameters<typeof planCheck>[2]> = {}): Parameters<typeof planCheck>[2] => ({
+    kind: "check",
+    ability: "dex",
+    skill: "",
+    tool: "thieves-tools",
+    advantage: false,
+    disadvantage: false,
+    needsSight: false,
+    needsHearing: false,
+    fearOutOfSight: false,
+    ...over,
+  });
+
+  it("are the book's own, each with the ability the book lists for it", () => {
+    const book = srd();
+    const listed: { name: string; ability: string }[] = [];
+    const plain = (text: string): string => text.replace(/’/g, "'");
+    for (const section of book.sections) {
+      if (!/^equipment\/tools\/(artisans-tools|other-tools)\/[^/]+$/.test(section.id)) continue;
+      const props = section.blocks.flatMap((b) => (b.type === "props" ? b.items : []));
+      const ability = (props.find((p) => p.label === "Ability")?.value ?? "").split(" ")[0] ?? "";
+      const variants = props.find((p) => p.label === "Variants")?.value;
+      const title = plain(section.title).replace(/\s*\(.*\)$/, "");
+      // "Each requires a separate proficiency": a tool with variants is its variants.
+      if (variants) for (const v of variants.split(/,\s*(?![^(]*\))/)) listed.push({ name: v.replace(/\s*\(.*\)$/, "").trim().toLowerCase(), ability });
+      else listed.push({ name: title.toLowerCase(), ability });
+    }
+    expect(listed).toHaveLength(37);
+    const ours = TOOLS.map((t) => ({ name: t.name.toLowerCase(), ability: ABILITY_NAME[t.ability] }));
+    const byName = (a: { name: string }, b: { name: string }): number => a.name.localeCompare(b.name);
+    expect([...ours].sort(byName)).toEqual([...listed].sort(byName));
+    expect(new Set(TOOLS.map((t) => t.id)).size).toBe(TOOLS.length);
+    for (const t of TOOLS) expect(toolFrom(t.name)).toBe(t.id);
+    expect(JSON.stringify(book.section("equipment/tools/artisans-tools")?.section.blocks)).toContain("Each of these tools requires a separate proficiency");
+  });
+
+  it("are read however the apostrophe was written, and nothing else is", () => {
+    expect(toolFrom("Thieves’ Tools")).toBe("thieves-tools");
+    expect(toolFrom("thieves' tools")).toBe("thieves-tools");
+    expect(toolFrom("thieves-tools")).toBe("thieves-tools");
+    expect(toolFrom("Three-Dragon Ante")).toBe("three-dragon-ante");
+    expect(toolFrom("Pan Flute")).toBe("pan-flute");
+    expect(toolFrom("Musical Instrument")).toBeUndefined();
+    expect(toolFrom("Crowbar")).toBeUndefined();
+    expect(toolFrom("")).toBeUndefined();
+  });
+
+  it("add the Proficiency Bonus for someone proficient with the tool, as the book says", () => {
+    const words = JSON.stringify(srd().section("equipment/tools/tool-proficiency")?.section.blocks);
+    expect(words).toContain("add your Proficiency Bonus to any ability check you make that uses the tool");
+    expect(words).toContain("If you have proficiency in a skill that’s used with that check, you have Advantage on the check too");
+    // With the tool alone: the bonus, once, and one die.
+    expect(planCheck(sheet, [], ask())).toMatchObject({ modifier: 3, proficiency: 3, expert: false, byTool: true, mode: "normal" });
+    // A tool they are not proficient with adds nothing.
+    expect(planCheck(sheet, [], ask({ tool: "forgery-kit" }))).toMatchObject({ proficiency: 0, byTool: false, mode: "normal" });
+    // No tool at all, and no skill: nothing.
+    expect(planCheck(sheet, [], ask({ tool: "" }))).toMatchObject({ proficiency: 0, mode: "normal" });
+    expect(planCheck(plainSheet(), [], ask())).toMatchObject({ proficiency: 0, mode: "normal" });
+  });
+
+  it("give Advantage too when they are proficient in the skill used with it, and never add the bonus twice", () => {
+    expect(JSON.stringify(srd().section("playing-the-game/proficiency/the-bonus-doesnt-stack")?.section.blocks)).toContain("can’t be added to a die roll or another number more than once");
+    const both = planCheck(sheet, [], ask({ skill: "sleight-of-hand" }));
+    expect(both).toMatchObject({ modifier: 3, proficiency: 3, expert: false, byTool: false, mode: "advantage" });
+    expect(both.because).toContain("Proficient with the tool and in the skill: Advantage.");
+    // Proficient in the skill only: the bonus from the skill, no Advantage.
+    expect(planCheck(sheet, [], ask({ skill: "sleight-of-hand", tool: "forgery-kit" }))).toMatchObject({ proficiency: 3, byTool: false, mode: "normal" });
+    // With the tool only, in a skill they do not have: the bonus from the tool, no Advantage.
+    expect(planCheck(sheet, [], ask({ skill: "acrobatics" }))).toMatchObject({ proficiency: 3, byTool: true, mode: "normal" });
+    // Expertise in the skill still counts the bonus twice, and the tool adds Advantage, not a third bonus.
+    expect(planCheck(sheet, [], ask({ skill: "stealth" }))).toMatchObject({ proficiency: 6, expert: true, mode: "advantage" });
+    // That Advantage cancels against a Disadvantage like any other.
+    expect(planCheck(sheet, [], ask({ skill: "sleight-of-hand", disadvantage: true }))).toMatchObject({ mode: "normal" });
+    expect(planCheck(sheet, ["Poisoned"], ask({ skill: "sleight-of-hand" }))).toMatchObject({ mode: "normal" });
+  });
+
+  it("mean nothing to a saving throw", () => {
+    expect(planCheck(sheet, [], ask({ kind: "save", ability: "cha" }))).toMatchObject({ modifier: 2, proficiency: 0, byTool: false, mode: "normal" });
+    expect(readCheckTag('<check ability="Dexterity" save="yes" tool="Thieves\' Tools" difficulty="hard">the needle trap</check>')).toMatchObject({ kind: "save", tool: "" });
+  });
+
+  it("are named in a roll's words", () => {
+    expect(checkName("dex", "", "thieves-tools")).toBe("Dexterity with Thieves' Tools");
+    expect(checkName("dex", "sleight-of-hand", "thieves-tools")).toBe("Dexterity (Sleight of Hand) with Thieves' Tools");
+    expect(checkName("cha", "performance", "lute")).toBe("Charisma (Performance) with Lute");
+    expect(checkName("dex", "stealth")).toBe("Dexterity (Stealth)");
+  });
+
+  it("are kept on a sheet in the book's order, each once, and an older sheet without any still reads", () => {
+    expect(checkSheet({ tools: ["lute", "thieves-tools", "lute", "crowbar"] }).tools).toEqual(["thieves-tools", "lute"]);
+    expect(checkSheet({ scores: { dex: 16 }, proficiency: 3, skills: ["stealth"], saves: ["dex"] }).tools).toEqual([]);
+  });
+
+  it("are read from a narrator's request, in either apostrophe, and an unknown one is no tool", () => {
+    expect(readCheckTag('<check ability="Dexterity" tool="Thieves\' Tools" difficulty="medium">the lock</check>')).toMatchObject({ ability: "dex", skill: "", tool: "thieves-tools", dc: 15 });
+    expect(readCheckTag('<check ability="Dexterity" skill="Sleight of Hand" tool="Thieves’ Tools" difficulty="hard">the lock</check>')).toMatchObject({ skill: "sleight-of-hand", tool: "thieves-tools" });
+    expect(readCheckTag('<check ability="Strength" tool="Crowbar" difficulty="medium">the door</check>')).toMatchObject({ ability: "str", tool: "", dc: 15 });
+  });
+
+  it("are told to a narrator who may ask, by name", () => {
+    const t = makeTestApp();
+    try {
+      setSetting(t.world, { mode: "light", narratorAsks: true });
+      const told = bookPart(t.world);
+      expect(told).toContain('add tool="Thieves\' Tools"');
+      for (const tool of TOOLS) expect(told).toContain(tool.name);
+      setSetting(t.world, { mode: "light", narratorAsks: false });
+      expect(bookPart(t.world)).not.toContain("Thieves' Tools");
+    } finally {
+      t.cleanup();
+    }
+  });
+
+  it("reach the roll, the story's line and the narrator, and a request with a tool is answered with that tool", async () => {
+    const t = makeTestApp();
+    const d20 = bookDice.d20;
+    try {
+      t.connect({});
+      const storyId = await startStory(t);
+      const sam = personId(t.world, "Sam Calloway");
+      setSetting(t.world, { mode: "light", narratorAsks: true });
+      setSheet(t.world, sam, { scores: { dex: 16 }, proficiency: 3, skills: ["sleight-of-hand"], tools: ["thieves-tools"] });
+
+      // By hand, with the tool alone: +3 for Dexterity, +3 for the tool, one die.
+      bookDice.d20 = () => 9;
+      const alone = rollCheck(t.world, storyId, { personId: sam, kind: "check", ability: "dex", tool: "thieves-tools", dc: 15, label: "the cellar lock" }, { writing: false });
+      expect(alone.check).toMatchObject({ tool: "thieves-tools", modifier: 3, proficiency: 3, mode: "normal", dice: [9], success: true });
+      expect(checkLine(alone)).toBe("Check for Sam Calloway, Dexterity with Thieves' Tools, for: the cellar lock. Difficulty: medium (15). d20 rolled 9, plus 6, total 15. Succeeded.");
+      expect(() => rollCheck(t.world, storyId, { personId: sam, kind: "check", ability: "dex", tool: "crowbar", dc: 15 }, { writing: false })).toThrow(/not a tool the rule book has/);
+      t.play.undo(t.world, storyId);
+
+      // Asked for by the narrator, with the tool and a skill they are proficient in: two dice, the higher.
+      t.play.send(t.world, storyId, { text: "I work at the strongbox. This needs a roll: Dexterity (Sleight of Hand) with Thieves' Tools, hard.", note: "" });
+      await t.play.settled(t.world, storyId);
+      const asked = openAsk(t.world, storyId);
+      expect(asked).toMatchObject({ ability: "dex", skill: "sleight-of-hand", tool: "thieves-tools", dc: 20 });
+      const dice = [4, 14];
+      bookDice.d20 = () => dice.shift() ?? 1;
+      // Whatever the screen sends beside the request, the roll is the one asked for.
+      const roll = rollCheck(t.world, storyId, { askId: asked!.id, tool: "", ability: "str" }, { writing: false });
+      expect(roll.check).toMatchObject({ ability: "dex", skill: "sleight-of-hand", tool: "thieves-tools", mode: "advantage", dice: [4, 14], proficiency: 3, success: true });
+      expect(checkLine(roll)).toContain("Dexterity (Sleight of Hand) with Thieves' Tools");
+      expect(checkLine(roll)).toContain("d20 rolled 14 (the higher of 4 and 14), plus 6, total 20. Succeeded.");
+
+      // A request that names no tool is never answered with one from the screen.
+      t.play.continueStory(t.world, storyId, { note: "" });
+      await t.play.settled(t.world, storyId);
+      t.play.send(t.world, storyId, { text: "I ease the lid up. This needs a roll: Dexterity (Sleight of Hand), medium.", note: "" });
+      await t.play.settled(t.world, storyId);
+      const plain = openAsk(t.world, storyId);
+      expect(plain?.tool ?? "").toBe("");
+      bookDice.d20 = () => 10;
+      const second = rollCheck(t.world, storyId, { askId: plain!.id, tool: "thieves-tools" }, { writing: false });
+      expect(second.check).toMatchObject({ tool: "", mode: "normal", dice: [10] });
+    } finally {
+      bookDice.d20 = d20;
+      t.cleanup();
+    }
+  });
+});
+
 describe("a sheet taken from a stat block", () => {
   const creatures = srd().ofKind("creature") as CreatureEntry[];
   const named = (name: string): CreatureEntry => {
@@ -689,6 +864,18 @@ describe("a sheet taken from a stat block", () => {
     ]);
     expect(readSkillsLine("Stealth −1, Juggling +3")).toEqual([{ skill: "stealth", bonus: -1 }]);
     expect(readSkillsLine("")).toEqual([]);
+  });
+
+  it("finds the tools among a stat block's gear, which the book says it is proficient with", () => {
+    expect(JSON.stringify(srd().section("equipment/tools/tool-proficiency")?.section.blocks)).toContain("A monster has proficiency with any tool in its stat block");
+    expect(readGearLine("Hand Crossbow, Shortsword, Thieves’ Tools")).toEqual(["thieves-tools"]);
+    expect(readGearLine("Daggers (10), Leather Armor")).toEqual([]);
+    expect(readGearLine("")).toEqual([]);
+    const withTools = creatures.filter((c) => sheetFromStatBlock(c).sheet.tools.length > 0);
+    expect(withTools.length).toBeGreaterThan(0);
+    for (const c of withTools) expect(c.fields.Gear).toContain("Thieves’ Tools");
+    // Every stat block whose gear names a tool gets it, and no other.
+    expect(withTools.map((c) => c.name).sort()).toEqual(creatures.filter((c) => /Thieves’ Tools/.test(c.fields.Gear ?? "")).map((c) => c.name).sort());
   });
 
   it("takes the Spy apart into scores, a Proficiency Bonus, proficiencies and Expertise", () => {

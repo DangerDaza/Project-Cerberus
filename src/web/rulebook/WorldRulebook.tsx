@@ -11,14 +11,18 @@ import {
   SCORE_MAX,
   SCORE_MIN,
   SKILLS,
+  TOOLS,
+  TOOL_GROUPS,
   abilityModifier,
   plainSheet,
   signed,
   type RulebookWorldView,
   type Sheet,
   type SkillId,
+  type ToolId,
 } from "../../shared/rulebook-play.ts";
-import type { Ability, RuleHit } from "../../shared/rulebook.ts";
+import type { Ability, BackgroundEntry, ClassEntry, RuleHit, SpeciesEntry } from "../../shared/rulebook.ts";
+import { LEVEL_MAX, LEVEL_MIN, sheetFromClass, startedFrom } from "../../shared/rulebook-character.ts";
 import { sheetFromStatBlock, type SheetFromBook } from "../../shared/rulebook-sheet.ts";
 import type { Person, WorldDetail } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
@@ -240,6 +244,122 @@ function FromBook({ onTaken }: { onTaken: (taken: SheetFromBook, from: { name: s
   );
 }
 
+/** The book's classes, backgrounds and species, asked for once the first time someone opens the list. */
+interface Origins {
+  classes: ClassEntry[];
+  backgrounds: BackgroundEntry[];
+  species: SpeciesEntry[];
+}
+
+/**
+ * Starts a sheet the way the book makes a character: a class, a level, and if
+ * wanted a background and a species. What those give for certain fills the
+ * boxes; what the book leaves to choose comes back as a line each, and the
+ * boxes stay open for it. Nothing is saved here.
+ */
+function FromClass({ onTaken }: { onTaken: (taken: SheetFromBook, from: { name: string; page: number }) => void }) {
+  const [open, setOpen] = useState(false);
+  const [origins, setOrigins] = useState<Origins | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [classId, setClassId] = useState("");
+  const [level, setLevel] = useState("1");
+  const [backgroundId, setBackgroundId] = useState("");
+  const [speciesId, setSpeciesId] = useState("");
+
+  useEffect(() => {
+    if (!open || origins) return;
+    let gone = false;
+    Promise.all([api.rulebookEntries("class"), api.rulebookEntries("background"), api.rulebookEntries("species")])
+      .then(([classes, backgrounds, species]) => {
+        if (gone) return;
+        setOrigins({
+          classes: classes.filter((e): e is ClassEntry => e.kind === "class"),
+          backgrounds: backgrounds.filter((e): e is BackgroundEntry => e.kind === "background"),
+          species: species.filter((e): e is SpeciesEntry => e.kind === "species"),
+        });
+        setError(null);
+      })
+      .catch((err: unknown) => {
+        if (!gone) setError(messageOf(err));
+      });
+    return () => {
+      gone = true;
+    };
+  }, [open, origins]);
+
+  const cls = origins?.classes.find((c) => c.id === classId);
+  const lvl = /^\d+$/.test(level.trim()) ? Number(level.trim()) : Number.NaN;
+  const levelOk = Number.isInteger(lvl) && lvl >= LEVEL_MIN && lvl <= LEVEL_MAX;
+
+  function start(): void {
+    if (!cls || !levelOk) return;
+    const background = origins?.backgrounds.find((b) => b.id === backgroundId) ?? null;
+    const species = origins?.species.find((x) => x.id === speciesId) ?? null;
+    const { sheet, left } = sheetFromClass(cls, lvl, background, species);
+    onTaken({ sheet, notes: left }, { name: startedFrom(cls, lvl, background, species), page: cls.page });
+  }
+
+  return (
+    <details className="field sheet-from-class" open={open} onToggle={(e) => setOpen(e.currentTarget.open)} data-sheet-from-class>
+      <summary>
+        <span className="field-label">Or start from a class, the way the rule book makes a character</span>
+      </summary>
+      <span className="field-hint">
+        Pick a class and a level and, if you like, a background and a species. The boxes below get the saving throws, skills, tools, Proficiency Bonus
+        and suggested scores the book gives them, and a line for each choice the book leaves to you. Nothing is saved until you press Save.
+      </span>
+      {error && <Notice>{error}</Notice>}
+      {!origins && !error && <p className="muted">Opening the rule book...</p>}
+      {origins && (
+        <>
+          <div className="form-two">
+            <Field label="Class">
+              <select value={classId} onChange={(e) => setClassId(e.target.value)}>
+                <option value="">Choose a class</option>
+                {origins.classes.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Level" hint={`From ${LEVEL_MIN} to ${LEVEL_MAX}.`}>
+              <input inputMode="numeric" value={level} onChange={(e) => setLevel(e.target.value)} />
+            </Field>
+          </div>
+          <div className="form-two">
+            <Field label="Background">
+              <select value={backgroundId} onChange={(e) => setBackgroundId(e.target.value)}>
+                <option value="">No background</option>
+                {origins.backgrounds.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Species">
+              <select value={speciesId} onChange={(e) => setSpeciesId(e.target.value)}>
+                <option value="">No species</option>
+                {origins.species.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
+          <div>
+            <Button small disabled={!cls || !levelOk} onClick={start}>
+              Fill the sheet
+            </Button>
+          </div>
+        </>
+      )}
+    </details>
+  );
+}
+
 /** One person's sheet: six scores, a Proficiency Bonus, and what they are proficient in. */
 function SheetForm({
   worldId,
@@ -263,6 +383,9 @@ function SheetForm({
   const [skills, setSkills] = useState<SkillId[]>(start.skills);
   const [expertise, setExpertise] = useState<SkillId[]>(start.expertise);
   const [saves, setSaves] = useState<Ability[]>(start.saves);
+  const [tools, setTools] = useState<ToolId[]>(start.tools);
+  // Thirty-seven tools are a long list for the few a person has: it stays folded until asked for, or until one is ticked.
+  const [toolsOpen, setToolsOpen] = useState(start.tools.length > 0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /** The stat block the boxes were last filled from, and what it could not hand over exactly. */
@@ -275,6 +398,8 @@ function SheetForm({
     setSkills(sheet.skills);
     setExpertise(sheet.expertise);
     setSaves(sheet.saves);
+    setTools(sheet.tools);
+    if (sheet.tools.length > 0) setToolsOpen(true);
     setTaken({ ...from, notes });
     setError(null);
   }
@@ -295,6 +420,7 @@ function SheetForm({
       // Expertise goes with a proficiency, so it leaves with one.
       expertise: expertise.filter((id) => skills.includes(id)),
       saves,
+      tools,
     };
     api
       .setSheet(worldId, person.id, sheet)
@@ -337,6 +463,7 @@ function SheetForm({
     >
       <form id="sheet-form" className="form" onSubmit={save}>
         <FromBook onTaken={fill} />
+        <FromClass onTaken={fill} />
         {taken && (
           <div ref={takenRef} data-sheet-taken>
             <Notice kind="ok">
@@ -429,6 +556,39 @@ function SheetForm({
             ))}
           </div>
         </div>
+        <details className="field sheet-tools" open={toolsOpen} onToggle={(e) => setToolsOpen(e.currentTarget.open)} data-sheet-tools>
+          <summary>
+            <span className="field-label">Tools they are proficient with</span>
+            <span className="fine" data-sheet-tools-ticked>
+              {tools.length === 0
+                ? "None"
+                : TOOLS.filter((t) => tools.includes(t.id))
+                    .map((t) => t.name)
+                    .join(", ")}
+            </span>
+          </summary>
+          <span className="field-hint">
+            Someone proficient with a tool adds their Proficiency Bonus to a check made with it. If they are also proficient in the skill used with
+            it, they roll with Advantage as well.
+          </span>
+          {TOOL_GROUPS.map((g) => (
+            <div key={g.id} className="sheet-tool-group" role="group" aria-label={g.name}>
+              <span className="fine">{g.name}</span>
+              <div className="sheet-picks">
+                {TOOLS.filter((t) => t.group === g.id).map((t) => (
+                  <label key={t.id} className="pick">
+                    <input
+                      type="checkbox"
+                      checked={tools.includes(t.id)}
+                      onChange={(e) => setTools(e.target.checked ? [...tools, t.id] : tools.filter((x) => x !== t.id))}
+                    />
+                    <span className="pick-name">{t.name}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          ))}
+        </details>
         {error && <Notice>{error}</Notice>}
       </form>
     </Modal>

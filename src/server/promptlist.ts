@@ -1,0 +1,135 @@
+// Every prompt a person can change in Settings: its name, what it is for,
+// its default, and what in it the code leans on.
+//
+// The texts stay where they are, beside the code that uses them. This list
+// only names them. A new job's prompt gets a line here and an `edited(...)`
+// where it is read.
+
+import { createHash } from "node:crypto";
+import type { PromptEdit } from "../shared/types.ts";
+import { ACCOUNT_RULES, NOTE_RULES } from "./memory/notetaker.ts";
+import { NARRATOR_RULES } from "./narrator/rules.ts";
+import { PRETEND_RULES } from "./pretend.ts";
+import { CHAOS_RULES, EVIL_RULES } from "./rules/heads.ts";
+import { KEEPER_RULES } from "./rules/keeper.ts";
+import { HAND_RULES } from "./rules/knife.ts";
+import { GRAPEVINE_RULES } from "./rules/rumours.ts";
+
+const JSON_SHAPE =
+  "It ends by asking for one JSON object, and the app reads the answer by the names in it. Keep that part as it is, or the answer can't be read and is thrown away.";
+
+interface Listed {
+  id: string;
+  name: string;
+  about: string;
+  /** What in the text the code depends on. */
+  leansOn: string;
+  theDefault: string;
+}
+
+export const PROMPT_LIST: readonly Listed[] = [
+  {
+    id: "narrator",
+    name: "The narrator's rules",
+    about:
+      "What the narrator is told about its job, before every reply in every world.",
+    leansOn:
+      "It explains each tag the app sends (<memory>, <now>, <says>, <here>, <heard>, <news>, <conditions>, <happens>, <director>). Sealed secrets rest on those lines: without them the narrator can give away what a person hides. It also sets how a spoken line is written, with the name in square brackets, which is how the story is drawn.",
+    theDefault: NARRATOR_RULES,
+  },
+  {
+    id: "noteTaker",
+    name: "The note-taker's rules",
+    about: "How a reply is turned into memory notes.",
+    leansOn: `${JSON_SHAPE} A note that rests on someone's word must read "NAME said that ...": talk between people and the "What you have heard" page are built from that wording. Quotes are checked word for word against the story.`,
+    theDefault: NOTE_RULES,
+  },
+  {
+    id: "account",
+    name: "The scene account rules",
+    about:
+      "How a finished scene is told in short, which is what the narrator rereads in place of the scene.",
+    leansOn:
+      "The account is sent to the narrator as what happened. One that leaves things out is how a story forgets.",
+    theDefault: ACCOUNT_RULES,
+  },
+  {
+    id: "keeper",
+    name: "The keeper's rules",
+    about:
+      "The check after each reply: which conditions ended, what was found, what was heard.",
+    leansOn: JSON_SHAPE,
+    theDefault: KEEPER_RULES,
+  },
+  {
+    id: "evil",
+    name: "Evil's rules",
+    about: "How the head called Evil offers its ideas.",
+    leansOn: JSON_SHAPE,
+    theDefault: EVIL_RULES,
+  },
+  {
+    id: "chaos",
+    name: "Chaos's rules",
+    about: "How the head called Chaos offers its ideas.",
+    leansOn: JSON_SHAPE,
+    theDefault: CHAOS_RULES,
+  },
+  {
+    id: "hand",
+    name: "The hand's rules",
+    about:
+      "How the next step of a slow-burning secret is planned, off the page.",
+    leansOn: `${JSON_SHAPE} It plans from what is sealed, so a change here can make a secret come out early or not at all.`,
+    theDefault: HAND_RULES,
+  },
+  {
+    id: "grapevine",
+    name: "The grapevine's rules",
+    about:
+      "How a piece of talk is reworded as it passes from one person to the next.",
+    leansOn: "The answer is kept as the new telling, as it is written.",
+    theDefault: GRAPEVINE_RULES,
+  },
+  {
+    id: "pretend",
+    name: "The pretend player's rules",
+    about: "How the app plays a second story by itself.",
+    leansOn:
+      "The answer is sent to that story's narrator as the player's message.",
+    theDefault: PRETEND_RULES,
+  },
+];
+
+export const PROMPT_MAX = 60_000;
+
+/** A short mark of a text, to tell later whether a default has changed. */
+export function markOf(text: string): string {
+  return createHash("sha256").update(text).digest("hex").slice(0, 16);
+}
+
+/** What was saved for one prompt: the person's text, and the mark of the default it was made from. */
+export interface StoredEdit {
+  text: string;
+  base: string;
+}
+
+/** The list as Settings shows it. */
+export function promptEdits(stored: Record<string, StoredEdit>): PromptEdit[] {
+  return PROMPT_LIST.map((p) => {
+    const own = stored[p.id];
+    const text =
+      own && own.text.trim() && own.text !== p.theDefault ? own.text : null;
+    return {
+      id: p.id,
+      name: p.name,
+      about: p.about,
+      leansOn: p.leansOn,
+      theDefault: p.theDefault,
+      text,
+      // The default has been rewritten by an update since the person made theirs. Theirs is kept.
+      defaultChanged:
+        text !== null && own !== undefined && own.base !== markOf(p.theDefault),
+    };
+  });
+}

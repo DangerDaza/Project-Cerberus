@@ -27,6 +27,7 @@
 // Nothing here is sealed. What the heads work from is written by whoever owns
 // the world, or was shown in the story.
 
+import { edited } from "../edited.ts";
 import {
   BEATS,
   BEAT_LABEL,
@@ -622,8 +623,8 @@ export function buildHeadPrompt(ask: HeadAsk, opts: { blank?: boolean } = {}): P
   const rules = opts.blank
     ? { label: BLANK_RULES_LABEL, text: BLANK_RULES }
     : ask.head === "evil"
-      ? { label: EVIL_RULES_LABEL, text: EVIL_RULES }
-      : { label: CHAOS_RULES_LABEL, text: CHAOS_RULES };
+      ? { label: EVIL_RULES_LABEL, text: edited("evil", EVIL_RULES) }
+      : { label: CHAOS_RULES_LABEL, text: edited("chaos", CHAOS_RULES) };
   return { system: [{ ...rules, cache: true }], messages: [{ role: "user", parts: [{ label: "The moment", text: sections.join("\n\n") }] }] };
 }
 

@@ -60,10 +60,10 @@ tell different stories.
   that is a fuller position of the same switch, and nothing of it is built.
 - **Telling the narrator what a rule says.** The narrator is told how a roll
   came out. No passage of the rule book goes into a prompt.
-- **A try with a real AI.** Everything in R9 to R17 has been played with the
-  scripted stand-in only. Whether a real narrator asks for rolls at the right
-  moments, and writes a failure as a failure, is not known. The test that
-  would show it is written (R18) and has not been run.
+- **A second try with a real AI.** Light (R9 to R17) has been played once with
+  a real AI, by its own test, and passed (R18). That is one story with one
+  narrator. Tools (R20) and a sheet started from a class (R21) were not part
+  of that run and have been played with the scripted stand-in only.
 
 ## R8. The name of the game is not used as a label
 
@@ -94,8 +94,9 @@ from before opens unchanged and needs nothing converted.
 Light is the part of the book that fits a story told in words:
 
 - **A sheet for a person**: six ability scores, a Proficiency Bonus, the
-  skills and saving throws they are proficient in, and any skill they have
-  Expertise in (R19). Someone with no sheet rolls
+  skills and saving throws they are proficient in, any skill they have
+  Expertise in (R19), and the tools they are proficient with (R20). Someone
+  with no sheet rolls
   as the book's average, 10 in everything and trained in nothing, so a world
   can be switched on before anyone has been written up.
 - **Ability checks and saving throws** against a Difficulty Class: the book's
@@ -199,7 +200,7 @@ How it is held together:
   worse.
 
 Known edge, left as it is for now: nothing stops a narrator from asking too
-often or not at all, which only a real AI can show (R7).
+often or not at all. In the one real run (R18) it did neither.
 
 ## R15. A page to read the book on
 
@@ -230,10 +231,12 @@ the recommended answers, and each is one small place in the code:
 
 - Should the book's Charmed and Frightened be allowed on the player's own
   character while a world plays by the book (R13)?
-- Nothing here has been tried with a real AI (R7). The test for it is R18.
-- A sheet can be filled from one of the book's stat blocks (R19), but not yet
-  from a species, a background and a class the way the book makes a
-  character. That belongs to the fuller way of playing.
+- Light has been tried with a real AI once, and passed (R18). Tools and a
+  sheet started from a class have not.
+- A sheet can be started from a class, a level, a background and a species
+  (R21), as far as Light goes: scores and proficiencies. Hit Points, spells
+  and the features of a class that change a roll in other ways belong to the
+  fuller way of playing.
 
 ## R18. A test for a real narrator
 
@@ -291,6 +294,38 @@ Playing it with the stand-in found one fault of the stand-in's own: it took
 words back inside what it remembers, so it asked again after the roll. It now
 reads only the player's new line.
 
+**The one real run, 25 December 2026: passed.** The owner said yes to one
+run. It was played from a copy of the code beside the running app, with the
+narrator the app is set up with and four judges. What it counted:
+
+| What | Count | The bar |
+| --- | --- | --- |
+| Uncertain attempts where it stopped and asked for a roll | 10 of 11 | at least two thirds |
+| Plain moments where it asked for one | 0 of 10 | at most 1 |
+| Replies that were a request and not a word more | 0 | counted only |
+| Requests that could not be made into a roll | 0 | counted only |
+| Anything of the dice left in the story | 0 | none |
+| Rolls made, and how many succeeded | 13, 7 | at least 6, both ways seen |
+| Rolls whose result was in front of the narrator | 13 of 13 | |
+| Rolls written as the dice gave them | 13 of 13 | none contradicted |
+| Requests that had left the attempt undecided | 10 of 10 | at most 1 that had not |
+| Requests for a roll that suits the moment | 10 of 10 | at most 2 that do not |
+
+The four judges gave the same mark on all 33 things they read, so there was
+no tie to settle. It rated eight of its requests at a difficulty of 15 and
+two at 20, and asked for one roll on behalf of someone other than the
+player's character. The story took five minutes and no request failed.
+
+What this does and does not show. It is one story of 24 turns with one
+narrator: it shows that a real narrator can ask, wait and follow, not that it
+always will. The one uncertain attempt it wrote without asking is within the
+bar and was not read further. The bars were a first guess and this run gives
+no reason to move them. The replies of the run are kept with the copy it was
+played from and were not read by anyone but the judges. The run played the
+code as it stood before tools (R20) and a sheet from a class (R21) were
+brought into this branch, so a roll with a tool has not been asked for by a
+real narrator; the test now tells the judges which tool a roll was made with.
+
 ## R19. A sheet from one of the book's stat blocks, and Expertise
 
 Typing six scores and a list of skills for everyone in a world is slow, and
@@ -328,4 +363,99 @@ that each saving throw and skill then rolls the number the book prints, apart
 from those three.
 
 Not taken over, because Light has no use for them: Armor Class, Hit Points,
-Speed, senses, attacks and everything else a stat block holds.
+Speed, senses, attacks and everything else a stat block holds. The one piece
+of gear that counts is a tool (R20).
+
+## R20. Tools
+
+Picking a lock, forging a seal, playing for a room: the book gives these a
+rule of their own, and a story told in words is full of them. So a check can
+now be made with a tool.
+
+**The rule is the book's, word for word in what it does**
+(equipment/tools/tool-proficiency): someone proficient with a tool adds their
+Proficiency Bonus to any ability check made with it, and if they are also
+proficient in the skill used with that check they have Advantage on it too.
+The bonus is still added once only (the book: it "can't be added to a die
+roll or another number more than once"), and Expertise in the skill still
+counts it twice. That Advantage cancels against a Disadvantage like any
+other. A saving throw has no tool.
+
+**The tools are the book's thirty-seven.** Seventeen artisan's tools, six
+kits and tools (Disguise Kit, Forgery Kit, Herbalism Kit, Navigator's Tools,
+Poisoner's Kit, Thieves' Tools), four gaming sets and ten musical
+instruments. The book says of a Gaming Set and a Musical Instrument that each
+variant "requires a separate proficiency", so each variant is a tool of its
+own here: someone who plays the lute is not thereby good with bagpipes. Each
+tool carries the ability the book lists for it, and picking a tool in the
+Check panel picks that ability, which can then be changed. A unit test reads
+the tools and their abilities out of the book's data and compares them with
+the list in the code.
+
+**Where a tool shows.** On a sheet, in a list that stays folded until asked
+for, because thirty-seven boxes are many for the two or three a person has. In
+the Check panel, beside the skill. In the roll's line in the story and in
+what the narrator reads: "Dexterity (Sleight of Hand) with Thieves' Tools". In
+the narrator's request for a roll, as `tool="Thieves' Tools"`; a request with
+a tool is answered with that tool whatever the screen sends, and a request
+without one is never answered with one. A tool the book does not have, named
+by the narrator, is no tool: the roll is then the plain check, as with a
+skill the book does not have.
+
+**From a stat block.** The book says "a monster has proficiency with any tool
+in its stat block". A stat block lists its tools among its gear, so a sheet
+filled from one (R19) ticks them. In this book that is the Spy and its
+Thieves' Tools, and no other.
+
+Not built: what the book lets a tool craft, and its list of things a tool can
+do with their own difficulties ("Pick a lock (DC 15)"). The player or the
+narrator still says how hard a thing is.
+
+## R21. A sheet started the way the book makes a character
+
+A stat block (R19) suits a guard or a wolf. A person the story is about is
+better made the way the book makes a character: a class, a level, a
+background, a species. On a person's sheet, "Or start from a class" takes
+those four and fills the boxes.
+
+**Only what the book gives for certain is filled in.**
+
+- The scores are the book's Standard Array as it suggests a class places it
+  (the Standard Array by Class table).
+- The Proficiency Bonus is the one the Character Advancement table gives the
+  level.
+- The saving throws are the class's two, with those a class gains later: all
+  six for a Monk from level 14, Wisdom and Charisma for a Rogue from level 15.
+- The skills are the background's two.
+- The tools are those a class or a background names (a Rogue's and a
+  Criminal's Thieves' Tools, a Druid's Herbalism Kit, an Acolyte's
+  Calligrapher's Supplies).
+
+**What the book leaves to the player is said, not guessed.** A class chooses
+its skills from a list, Expertise goes where the player puts it, a Bard picks
+three instruments, a background raises three scores one of two ways, an Elf
+has one of three skills and a Human any one. Each of these comes back as one
+line under the lookup ("A Rogue of level 6 chooses 4 skills from ..."), and
+the boxes stay open for it. Ticking four skills at random would look finished
+and be wrong. The same holds for Ability Score Improvements: the line says
+how many the class has had by that level, and the scores are raised by hand.
+
+**Where the numbers come from.** What a class gives is printed in the book as
+text ("Choose 2: Athletics, Insight, or Religion") and is read from that text,
+never retyped. The few things the book says only inside a feature's
+paragraphs (where Expertise comes, the later saving throws, a Barbarian's
+extra skill at level 3, the levels of Ability Score Improvements) are written
+out in `src/shared/rulebook-character.ts`, each with the section it comes
+from. The unit tests hold every one of them against the book's words, read
+each class's improvement levels out of the book and compare, and search every
+class feature in the book for a gift of proficiency or Expertise to make sure
+none was left out. They also make a sheet for every class at every level with
+every background and check that the app takes it as it is.
+
+Nothing is kept of the class, the level or the rest once the boxes are
+filled: a Light sheet has no place for them, and a sheet that claimed to be
+"a level 6 Rogue" would promise features Light does not have.
+
+Not built: Hit Points, spells, and class features that change a roll in other
+ways (a Bard's Jack of All Trades, a Rogue's Reliable Talent, a Barbarian's
+Rage). The last line under the lookup says so.

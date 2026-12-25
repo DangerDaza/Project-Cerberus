@@ -18,12 +18,15 @@ import {
   SCORE_MAX,
   SCORE_MIN,
   SKILLS,
+  TOOLS,
   abilityModifier,
   signed,
   skillFrom,
   skillOf,
+  toolFrom,
   type Sheet,
   type SkillId,
+  type ToolId,
 } from "./rulebook-play.ts";
 
 /** The parts of a stat block a sheet is made from. */
@@ -54,6 +57,21 @@ export function readSkillsLine(line: string): { skill: SkillId; bonus: number }[
 }
 
 /**
+ * The tools among a stat block's gear: "Hand Crossbow, Thieves’ Tools" gives
+ * Thieves' Tools. By equipment/tools/tool-proficiency, "a monster has
+ * proficiency with any tool in its stat block". Anything else it carries is
+ * left out.
+ */
+export function readGearLine(line: string): ToolId[] {
+  const found = new Set<ToolId>();
+  for (const piece of line.split(/[,;]/)) {
+    const tool = toolFrom(piece.replace(/\(.*?\)/g, " ").replace(/\*/g, "").trim());
+    if (tool) found.add(tool);
+  }
+  return TOOLS.map((t) => t.id).filter((id) => found.has(id));
+}
+
+/**
  * The sheet a stat block works out to.
  *
  * - Scores are the block's own.
@@ -65,6 +83,7 @@ export function readSkillsLine(line: string): { skill: SkillId; bonus: number }[
  * - A skill the block lists is one it is proficient in. Where the number
  *   printed is nearer to twice the Proficiency Bonus than to once, it has
  *   Expertise in it.
+ * - A tool among its gear is one it is proficient with.
  * - Where the sheet's number then differs from the one printed, a note says
  *   both. The sheet keeps to the book's rules, not to the slip.
  */
@@ -109,5 +128,5 @@ export function sheetFromStatBlock(block: StatBlockNumbers): SheetFromBook {
     }
   }
 
-  return { sheet: { scores, proficiency, skills, expertise, saves }, notes };
+  return { sheet: { scores, proficiency, skills, expertise, saves, tools: readGearLine(block.fields.Gear ?? "") }, notes };
 }

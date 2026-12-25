@@ -5,6 +5,7 @@
 // The one check that matters most: every note must quote words that are really
 // in the message. A note that cannot show its source is thrown away.
 
+import { edited } from "../edited.ts";
 import { formatStoryTime } from "../../shared/time.ts";
 import type { Fact } from "../../shared/types.ts";
 import type { Prompt } from "../ai/types.ts";
@@ -281,7 +282,7 @@ export function buildNotesPrompt(input: NotesInput): Prompt {
     passageSection(input),
   ].filter(Boolean);
   return {
-    system: [{ label: NOTE_RULES_LABEL, text: NOTE_RULES, cache: true }],
+    system: [{ label: NOTE_RULES_LABEL, text: edited("noteTaker", NOTE_RULES), cache: true }],
     messages: [{ role: "user", parts: [{ label: "The passage", text: sections.join("\n\n") }] }],
   };
 }
@@ -304,7 +305,7 @@ export function buildAccountPrompt(input: {
     `<scene>\n${renderPassage(input.passage, playerName)}\n</scene>`,
   ].join("\n\n");
   return {
-    system: [{ label: ACCOUNT_RULES_LABEL, text: ACCOUNT_RULES, cache: true }],
+    system: [{ label: ACCOUNT_RULES_LABEL, text: edited("account", ACCOUNT_RULES), cache: true }],
     messages: [{ role: "user", parts: [{ label: "The scene", text }] }],
   };
 }

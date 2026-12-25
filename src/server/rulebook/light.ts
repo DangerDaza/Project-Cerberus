@@ -31,6 +31,7 @@ import {
   SCORE_MAX,
   SCORE_MIN,
   SKILLS,
+  TOOLS,
   bookCondition,
   checkName,
   difficultyWords,
@@ -39,6 +40,7 @@ import {
   readCheckTag,
   skillOf,
   throwCheck,
+  toolOf,
   withoutCheckTag,
   type CheckAsk,
   type CheckInput,
@@ -120,10 +122,12 @@ export function checkSheet(raw: unknown): Sheet {
   const skills = new Set(list(r.skills));
   const expertise = new Set(list(r.expertise));
   const saves = new Set(list(r.saves));
+  const tools = new Set(list(r.tools));
   // Kept in the book's order, each once, and anything the book does not know dropped.
   sheet.skills = SKILLS.map((s) => s.id).filter((id) => skills.has(id));
   sheet.expertise = SKILLS.map((s) => s.id).filter((id) => expertise.has(id));
   sheet.saves = ABILITIES.filter((a) => saves.has(a));
+  sheet.tools = TOOLS.map((t) => t.id).filter((id) => tools.has(id));
   // rules-glossary/rules-definitions/expertise: "you gain it in one skill in which you have proficiency".
   const without = sheet.expertise.find((id) => !skills.has(id));
   if (without) {
@@ -200,6 +204,8 @@ export function checkInput(raw: unknown): CheckInput {
   const kind = r.kind === "save" ? "save" : "check";
   const skill = kind === "check" && typeof r.skill === "string" && r.skill !== "" ? skillOf(r.skill)?.id : "";
   if (skill === undefined) throw new UserError("That is not a skill the rule book has.");
+  const tool = kind === "check" && typeof r.tool === "string" && r.tool !== "" ? toolOf(r.tool)?.id : "";
+  if (tool === undefined) throw new UserError("That is not a tool the rule book has.");
   const dc = r.dc;
   if (typeof dc !== "number" || !Number.isInteger(dc) || dc < DC_MIN || dc > DC_MAX) {
     throw new UserError(`Say how hard it is: one of the book's difficulties, or a number from ${DC_MIN} to ${DC_MAX}.`);
@@ -210,6 +216,7 @@ export function checkInput(raw: unknown): CheckInput {
     kind,
     ability,
     skill,
+    tool,
     dc,
     advantage: r.advantage === true,
     disadvantage: r.disadvantage === true,
@@ -249,7 +256,7 @@ export function checkLine(roll: DiceRoll): string {
   if (!c) return "";
   const what = c.kind === "save" ? "Saving throw" : "Check";
   const purpose = roll.label.trim() ? `, ${c.kind === "save" ? "against" : "for"}: ${roll.label.trim()}` : "";
-  const head = `${what} for ${c.who}, ${checkName(c.ability, c.skill)}${purpose}. Difficulty: ${difficultyWords(c.dc)}.`;
+  const head = `${what} for ${c.who}, ${checkName(c.ability, c.skill, c.tool ?? "")}${purpose}. Difficulty: ${difficultyWords(c.dc)}.`;
   if (c.dice.length === 0) return `${head} No roll was needed. Failed.`;
   const two = c.dice.length === 2 ? ` (the ${c.mode === "advantage" ? "higher" : "lower"} of ${c.dice[0]} and ${c.dice[1]})` : "";
   const bonus = roll.bonus === 0 ? "" : roll.bonus > 0 ? `, plus ${roll.bonus}` : `, minus ${Math.abs(roll.bonus)}`;
@@ -275,7 +282,7 @@ export function rollCheck(world: WorldDb, storyId: number, raw: unknown, opts: {
     const ask = openAsk(world, storyId);
     if (!ask || ask.id !== r.askId) throw new UserError("That request for a roll is no longer waiting.", 409);
     askId = ask.id;
-    asked = { personId: ask.personId, kind: ask.kind, ability: ask.ability, skill: ask.skill, dc: ask.dc, needsSight: ask.needsSight, needsHearing: ask.needsHearing, label: ask.why };
+    asked = { personId: ask.personId, kind: ask.kind, ability: ask.ability, skill: ask.skill, tool: ask.tool ?? "", dc: ask.dc, needsSight: ask.needsSight, needsHearing: ask.needsHearing, label: ask.why };
   }
   const input = checkInput({ ...r, ...asked });
   const scene = world.currentScene(storyId);
@@ -293,6 +300,7 @@ export function rollCheck(world: WorldDb, storyId: number, raw: unknown, opts: {
     kind: input.kind,
     ability: input.ability,
     skill: input.skill,
+    tool: input.tool ?? "",
     dc: input.dc,
     dice: thrown.dice,
     mode: plan.mode,
@@ -320,6 +328,7 @@ export function rollCheck(world: WorldDb, storyId: number, raw: unknown, opts: {
 const SKILL_NAMES = SKILLS.map((s) => s.name).join(", ");
 const ABILITY_NAMES = ABILITIES.map((a) => ABILITY_NAME[a]).join(", ");
 const DIFFICULTY_NAMES = DIFFICULTIES.map((d) => d.name.toLowerCase()).join(", ");
+const TOOL_NAMES = TOOLS.map((t) => t.name).join(", ");
 
 const RESULTS = `# Playing by the rule book
 
@@ -336,6 +345,7 @@ When someone attempts something whose outcome is truly uncertain and where faili
 - ability is one of: ${ABILITY_NAMES}.
 - skill may be left out. If given, it is one of: ${SKILL_NAMES}.
 - difficulty is one of: ${DIFFICULTY_NAMES}.
+- When the attempt is made with a tool, add tool="Thieves' Tools". It is one of: ${TOOL_NAMES}.
 - For something to be withstood or escaped rather than attempted, add save="yes" and leave the skill out.
 - The roll is the player's character's unless you add who="Name" for someone else present, spelled exactly as in the cast.
 - The words inside say, in a few words, what the roll is for.
@@ -399,6 +409,7 @@ export function takeAsk(
         kind: asked.kind,
         ability: asked.ability,
         skill: asked.skill,
+        tool: asked.tool,
         dc: asked.dc,
         needsSight: asked.needsSight,
         needsHearing: asked.needsHearing,
@@ -460,7 +471,7 @@ export function openAsk(world: WorldDb, storyId: number): CheckAsk | null {
   // Whoever was to roll may have left the scene since.
   if (!world.getPerson(entry.body.personId) || !inScene(world, storyId, entry.body.personId)) return null;
   const b = entry.body;
-  return { id: entry.id, personId: b.personId, kind: b.kind, ability: b.ability, skill: b.skill, dc: b.dc, needsSight: b.needsSight, needsHearing: b.needsHearing, why: b.why };
+  return { id: entry.id, personId: b.personId, kind: b.kind, ability: b.ability, skill: b.skill, tool: b.tool ?? "", dc: b.dc, needsSight: b.needsSight, needsHearing: b.needsHearing, why: b.why };
 }
 
 /** Wave the narrator's request away. The story goes on without the roll. */

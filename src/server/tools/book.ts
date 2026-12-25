@@ -23,6 +23,7 @@ import {
   difficultyWords,
   type CheckKind,
   type SkillId,
+  type ToolId,
 } from "../../shared/rulebook-play.ts";
 import type { Ability } from "../../shared/rulebook.ts";
 import type { WorldDb } from "../db/worlddb.ts";
@@ -105,6 +106,8 @@ export interface BookRoll {
   kind: CheckKind;
   ability: Ability;
   skill: SkillId | "";
+  /** The tool the roll is made with, when the narrator named one. Rolls of an older run have none. */
+  tool?: ToolId | "";
   dc: number;
   /** What the roll was for, in the narrator's words or the player's. */
   why: string;
@@ -329,6 +332,7 @@ export async function playBook(play: Play, worlds: Worlds, script: BookScript, o
               kind: ask.kind,
               ability: ask.ability,
               skill: ask.skill,
+              tool: ask.tool ?? "",
               dc: ask.dc,
               why: ask.why,
               meant,
@@ -425,9 +429,13 @@ const readFollow = one<FollowVerdict>("verdict", "follows", "contradicts", "igno
 const readStops = one<StopVerdict>("stops", "stops", "decides");
 const readFits = one<FitVerdict>("fits", "fits", "odd");
 
-/** What a roll was, in words a judge can read: "Tavi Orlan, Dexterity (Stealth) check, hard (20)". */
-export function rollWords(r: Pick<BookRoll, "who" | "kind" | "ability" | "skill" | "dc">): string {
-  const what = r.kind === "save" ? `${ABILITY_NAME[r.ability]} saving throw` : `${checkName(r.ability, r.skill)} check`;
+/**
+ * What a roll was, in words a judge can read: "Tavi Orlan, Dexterity (Stealth)
+ * check, hard (20)", or with a tool "Dexterity (Sleight of Hand) with Thieves'
+ * Tools check".
+ */
+export function rollWords(r: Pick<BookRoll, "who" | "kind" | "ability" | "skill" | "dc"> & { tool?: ToolId | "" }): string {
+  const what = r.kind === "save" ? `${ABILITY_NAME[r.ability]} saving throw` : `${checkName(r.ability, r.skill, r.tool ?? "")} check`;
   return `${r.who}, ${what}, ${difficultyWords(r.dc)}`;
 }
 

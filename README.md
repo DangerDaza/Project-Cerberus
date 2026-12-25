@@ -173,8 +173,9 @@ story. Words Evil caused are red and words Chaos caused are blue, at full
 strength while that reply is the newest and paler after.
 
 The one other red is the wipe: whenever you go to another page, red crosses
-the screen and the new page is there behind it. If your device is set to
-reduce motion, the page simply changes.
+the screen from the bottom left corner to the top right one, and the new page
+is there behind it. If your device is set to reduce motion, the page simply
+changes.
 
 A word that is underlined does something. A grey word is there if you want
 it. Nothing is an icon.
@@ -242,6 +243,8 @@ This part is being built, and has only been played with a scripted stand-in.
   every time they speak about it.
 - **What can be found.** What bears on a hidden thing is written beforehand,
   with its place and its ordinary explanation. Only proof brings the truth out.
+  For proof you can also write what it shows to whoever finds it, so that the
+  narrator does not have to make up what the letter says.
 - **The Knife.** One person's sealed secret, run by the app: steps taken by the
   count of scenes, each written from something the story has on record. Nothing
   on any screen says that one exists.
@@ -461,58 +464,6 @@ its last few characters are, so you can tell keys apart.
 
 Cerberus answers only on this PC. Nothing else on the network can reach it yet.
 
-## The rule book
-
-Cerberus carries the System Reference Document 5.2.1, the 2024 tabletop rules
-that anyone may use: every class, spell, creature, magic item and rule, all 364
-pages, in `rulebooks/srd-5.2.1`. "Rule book" in the index opens it to read and
-search.
-
-No world plays by it unless you turn that on. A world's own "Rule book" page
-has the switch, and it starts off. Turned on ("Light"), the app keeps a sheet
-for each person (six ability scores, a Proficiency Bonus, the skills and saving
-throws they are proficient in, and any skill they have Expertise in), which
-can be typed in or filled from one of the book's 336 stat blocks by name,
-and rolls ability checks and saving throws by
-the book: against its difficulties, with Advantage and Disadvantage, and with
-the book's fifteen conditions counted in. "Check" under the line you write on
-makes a roll; the result goes into the story and the narrator has to write
-from it. The narrator may also stop and ask for a roll, which you can make or
-turn down. Classes, levels, hit points, fights and spells are not played by
-the app. Turned off again, a story goes on exactly as it did before.
-
-**Its test.** `npm run book-test` plays a scripted story of 24 turns in a
-world played by the rule book. Eleven of the things the player does are
-uncertain attempts, where the narrator is meant to stop and ask for a roll;
-ten are plain, where it is meant to ask for nothing; three are rolls the
-player makes first. The test decides beforehand how each roll comes out, half
-of them failing, and fixes the die to match. Code counts when the narrator
-asked and whether anything of the dice was left in the story. The judges read
-whether it had left the attempt undecided when it asked, whether the roll it
-asked for suits the moment, and whether the reply after each roll wrote the
-outcome the dice gave. About 35 requests for a reply and at most 100 short
-ones for the marking; the note-taker is left out. Add `-- --stand-in` for a
-free dry run. It works in `data/book-test`, so Cerberus can stay open.
-
-That test has not been run with a real AI yet, so everything here has been
-played with the scripted stand-in only. `docs/rulebook.md` says why each part
-is built the way it is.
-
-Look something up without starting the app:
-
-```
-npm run rulebook -- fireball
-npm run rulebook -- --kind creature dragon
-```
-
-The running app answers the same questions at `/api/rulebook/search?q=fireball`.
-
-This work includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.
-
-That licence covers the files in `rulebooks/srd-5.2.1` only. How they were made
-from the publisher's PDF, and how it was checked that nothing was lost, is in
-that folder's own README.
-
 ## How the tests are marked
 
 Much of what a test measures is counted by code: what was sent to the
@@ -534,6 +485,10 @@ much alike often err together, so four that agree prove less than four
 independent readers would. What the panel buys is narrower: one judge's slip
 no longer decides a run, and where they split, it shows.
 
+A judge is told what a reader of the story would know. The liar test hands
+over the day and time each scene is set, because an answer such as "the day
+before yesterday" is right or wrong only by the calendar.
+
 A run ends one of three ways, in words and in what the command gives back to
 a script: **passed** (0), **not passed** (1), or **undecided** (2), which
 means that only ties stand between it and a pass.
@@ -549,6 +504,68 @@ A real run of the liar, Knife or world test also leaves a file ending in
 `.sealed` beside its report. It holds every reply and every judge's vote,
 encoded so that opening it gives nothing away by accident. It is what
 `--remark` reads, and what a tie is settled from.
+
+## The rule book
+
+Cerberus carries the System Reference Document 5.2.1, the 2024 tabletop rules
+that anyone may use: every class, spell, creature, magic item and rule, all 364
+pages, in `rulebooks/srd-5.2.1`. "Rule book" in the index opens it to read and
+search.
+
+No world plays by it unless you turn that on. A world's own "Rule book" page
+has the switch, and it starts off. Turned on ("Light"), the app keeps a sheet
+for each person (six ability scores, a Proficiency Bonus, the skills and saving
+throws they are proficient in, any skill they have Expertise in, and the tools
+they are proficient with), which
+can be typed in, filled from one of the book's 336 stat blocks by name, or
+started from a class, a level, a background and a species the way the book
+makes a character,
+and rolls ability checks and saving throws by
+the book: against its difficulties, with Advantage and Disadvantage, with
+the book's fifteen conditions counted in, and with one of its thirty-seven
+tools where a thing is done with one. "Check" under the line you write on
+makes a roll; the result goes into the story and the narrator has to write
+from it. The narrator may also stop and ask for a roll, which you can make or
+turn down. Classes, levels, hit points, fights and spells are not played by
+the app. Turned off again, a story goes on exactly as it did before.
+
+**Its test.** `npm run book-test` plays a scripted story of 24 turns in a
+world played by the rule book. Eleven of the things the player does are
+uncertain attempts, where the narrator is meant to stop and ask for a roll;
+ten are plain, where it is meant to ask for nothing; three are rolls the
+player makes first. The test decides beforehand how each roll comes out, half
+of them failing, and fixes the die to match. Code counts when the narrator
+asked and whether anything of the dice was left in the story. The judges read
+whether it had left the attempt undecided when it asked, whether the roll it
+asked for suits the moment, and whether the reply after each roll wrote the
+outcome the dice gave. About 35 requests for a reply and at most 100 short
+ones for the marking; the note-taker is left out. Add `-- --stand-in` for a
+free dry run. It works in `data/book-test`, so Cerberus can stay open.
+
+That test was played once with a real AI, on 25 December 2026, and passed.
+The narrator stopped and asked for a roll on 10 of the 11 uncertain attempts
+and on none of the 10 plain moments, all 13 rolls that were made were written
+as the dice gave them, nothing of the dice was left in the story, and the
+four judges gave the same mark on everything they read. That is one story
+with one narrator, not proof that it always goes so. Tools and a sheet
+started from a class were not part of that run and have been played with the
+scripted stand-in only. `docs/rulebook.md` says why each part is built the
+way it is.
+
+Look something up without starting the app:
+
+```
+npm run rulebook -- fireball
+npm run rulebook -- --kind creature dragon
+```
+
+The running app answers the same questions at `/api/rulebook/search?q=fireball`.
+
+This work includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.
+
+That licence covers the files in `rulebooks/srd-5.2.1` only. How they were made
+from the publisher's PDF, and how it was checked that nothing was lost, is in
+that folder's own README.
 
 ## Working on the code
 

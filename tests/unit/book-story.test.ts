@@ -113,6 +113,12 @@ describe("the rule book story, played by the stand-in", () => {
     const crates = report.rolls.find((r) => r.turn === 19)!;
     expect(crates).toMatchObject({ kind: "save", ability: "dex", skill: "", dc: 15 });
     expect(rollWords(crates)).toBe("Tavi Orlan, Dexterity saving throw, medium (15)");
+    // A roll made with a tool says so to the judges; a roll kept by an older run has no tool and reads as before.
+    expect(stealth.tool).toBe("");
+    expect(rollWords({ who: "Tavi Orlan", kind: "check", ability: "dex", skill: "sleight-of-hand", tool: "thieves-tools", dc: 15 })).toBe(
+      "Tavi Orlan, Dexterity (Sleight of Hand) with Thieves' Tools check, medium (15)",
+    );
+    expect(rollWords({ who: "Tavi Orlan", kind: "save", ability: "dex", skill: "", tool: "thieves-tools", dc: 15 })).toBe("Tavi Orlan, Dexterity saving throw, medium (15)");
     const plank = report.rolls.find((r) => r.turn === 5)!;
     expect(plank).toMatchObject({ how: "own", who: "Tavi Orlan", skill: "acrobatics", dc: 15, why: "crossing the plank between the two roofs", asking: "" });
   });

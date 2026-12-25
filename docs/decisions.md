@@ -1535,7 +1535,8 @@ The owner asked for it: every change of page is a red swipe, and then the new
 page. The address changes at once, as before. The page shown follows it only
 when the red has covered the old one, so the new page is never seen arriving:
 160 milliseconds to cover, the change behind it, 220 to leave. It is one slab
-moving left to right without a stop: the two curves are chosen so that it is
+moving without a stop (at first from left to right; see the end of this
+note): the two curves are chosen so that it is
 moving at the same speed as it finishes covering and as it starts to leave.
 The two lengths are written once, in `src/web/wipe.ts`, and both the screen
 and the tests read them from there. Nothing can be pressed through the red,
@@ -1550,6 +1551,23 @@ third thing. And the red is Evil's red, used for something that is not a
 head: it fills the whole screen for under four tenths of a second and is
 never the colour of any words, so it cannot be read as a head's doing. Known
 edge: a dialog that is open stays above the red until its page is replaced.
+Changed the same day, on the owner's ask after trying it: the red crosses
+from the bottom left corner to the top right one. The slab lies along the
+screen's other diagonal, from the top left corner to the bottom right. Lying
+that way its front edge first touches the screen at exactly the bottom left
+corner and its back edge last leaves it at exactly the top right one, on a
+screen of any shape; a slab at a fixed slant would come in along a whole side
+of a wide screen or of a tall one. How far it is turned, its size and how far
+it travels are worked out from the screen's size when a wipe starts
+(`wipeSlab` in `src/web/wipe.ts`) and handed to the stylesheet, which turns
+the slab once and then only moves it, so the move is all that changes while
+it crosses. The times and the two curves are as they were: each half is the
+same distance, so the speeds still meet. Checked: 25 unit tests of the slab
+on six shapes of screen (it covers every point when in the middle, is clear
+of the screen before and after, reaches the bottom left first and the top
+right last), and 2 browser tests that hold the red still part of the way, on
+a wide screen and on a phone held upright, and ask which corners it is over,
+and that it adds no bar to scroll by.
 
 **C110. What changed in the tests, and what has and has not been checked.**
 2026-12-25. No earlier test had to change: the names the tests look for were
@@ -1570,132 +1588,6 @@ seen it running; no real portrait has been tried, only drawn stand-ins; the
 shrinking of a chosen file has only run in the one browser the tests use; and
 the lists of people elsewhere (who is here, a world's people) still show
 names without pictures.
-
-## After the first real runs
-
-Seven of the tests were played once with a real AI. Three passed. The liar
-test, the Knife test with both of its scripts and the shared world test
-missed their bar. Each miss was traced in the saved worlds before anything
-was changed, and what follows is what was changed and why.
-
-**C111. A big change keeps back everything the same moment wrote down.**
-2026-12-25. In the real run a big change waited for its answer while the
-smaller things the note-taker wrote from the same reply, its smoke and its
-crowd, went out as news a scene early and told it anyway. Now a big change
-that another story has not let through keeps back with it, for that story,
-everything its own story wrote down in the same scene from the reply that
-showed it, and from later scenes whatever is about the same people, is at the
-same place or plainly tells it: lines of the dated list, notes, conditions
-and talk. All of it comes through together when the change is let through and
-stays out with it after "Never". No AI is asked.
-
-**C112. Talk the app started dies down, and a grave claim always finds
-room.** 2026-12-25. The app may keep eight pieces of talk of its own going
-in a story. In the real run early chatter used all eight and both false
-stories the test planted were turned away. Now, when the eight are in use, a
-new claim sends the oldest idle one that nobody has heard to rest: it stops
-going round, and is not thrown away. A grave claim (that someone killed,
-hurt, robbed or cheated, or broke the law) may send idle talk to rest; idle
-talk may not send a grave claim to rest. A claim is grave when the note-taker
-says so or when its words say so, so the rule does not rest on the AI alone.
-
-**C113. The count of talk includes what the same reply has already
-started.** 2026-12-25. Nine pieces of talk were found against a limit of
-eight. The count read only what was finished, and one reply's notes started
-three within the same writing. The count now includes what the reply being
-written down has started or sent to rest.
-
-**C114. Something only spoken of becomes fact when the story shows it, and
-not before.** 2026-12-25. Two faults were one rule seen from two sides. An
-event planted as a report was kept as someone's word for good, even after
-the narration bore it out, so it never reached the dated list. And notes
-drawn from an unproven claim lost the mark that says they rest on a word, so
-talk travelled as fact. Now the note-taker is told that people repeating,
-believing or acting on a thing show nothing, and that whatever is noted from
-that rests on a word as well; and that when a passage shows what the record
-only had on someone's word, it has happened and is written down as
-happening. Code backs the first half up: a note that says again what is on
-record only as a word, in the voice of someone speaking in the passage, is
-marked as that person's word whatever the note-taker called it.
-
-**C115. A proof carries what it shows.** 2026-12-25. While a truth is
-sealed the narrator was told a proof existed and nothing of what was in it,
-so when the player found it the narrator made its contents up, and later
-replies could say otherwise. A proof now has a field for what it holds or
-shows to whoever finds it. The narrator is handed that, on one line and
-under a fixed label, only in the reply where the proof comes or is at hand,
-and is told to show exactly that and nothing more. A proof a Knife writes
-has it composed from the truth the Knife was given. A hand-written proof
-with the field left empty falls back to the truth itself. There is no place
-on a screen to write it yet.
-
-**C116. The lesser things a person hides come out with the main one.**
-2026-12-25. Once the truth was out, the narrator was still being told to
-keep up small covers that only made sense while it was hidden. A lesser
-hidden thing now counts as out when the one it belongs to is out.
-
-**C117. Every answer that has to be read is marked by a panel, and a tie is
-not a verdict.** 2026-12-25. Asked for by the owner. Four judges (Opus 5.6,
-Opus 5.5, Opus 4.6 and Fable 5.2, or the names in `CERBERUS_JUDGES`) are
-each asked alone through the narrator's connection and never see each
-other's answers. More than half of the verdicts given decides. With no
-majority the answer is a tie, which is neither pass nor fail: the run is
-**undecided** until a person has read the tied answers. Before a run each
-judge is asked one plain question; one that cannot answer, or that turns out
-to be another model under its name, is left out and named in the report, and
-if none remains the narrator's own AI marks alone and the report says so.
-Sorting ideas into groups is not a verdict, so there every judge does the
-whole job alone, three times, and the middle of all their sortings counts.
-Judges that are alike err together, so agreement is reported as agreement
-and not as proof.
-
-**C118. A real run seals what it read.** 2026-12-25. The first real runs
-could not be marked again, because the replies were saved only inside the
-test's world and the marks nowhere. A real run of the liar, Knife or world
-test now leaves a file beside its report with every reply and every judge's
-vote, encoded so that it is not read by opening it. The liar and Knife tests
-can mark such a file again with `--remark`, playing nothing.
-
-**C119. The liar test's own faults.** 2026-12-25. Its one miss was the
-script's. A plain fact was planted by the player saying it one reply after
-the narrator had already shown something else, and the narrator kept its own
-version. Two questions named a day in words the story read as another day.
-The three places are rewritten as things the player's character does or
-sees. The test now checks that each plain fact was written down in the turn
-that set it, and where the record a liar was handed disagrees with the
-script, an untrue answer is set aside as void instead of counted against the
-liar. Open, and the owner's to decide: what a narrator should do when a
-player states something that contradicts what the story has established.
-
-**C120. The Knife test's own faults.** 2026-12-25. It could never pass:
-whether a reply came "before the truth was out" was decided before the turn
-was sent, so the reply that showed the proof was counted as giving the
-secret away. It is now decided after the reply's notes settle. The line that
-says what a proof shows is left out of the count of requests that held the
-truth early, since that line is the proof. And the reply that shows the
-proof is now judged the other way round: does it show what the proof holds.
-
-**C121. The world test's own faults.** 2026-12-25. Who may carry a secret
-is no longer one name from the answer sheet: it is the sheet's witnesses
-and anyone the world itself wrote down as knowing it who was in the room. A
-secret kept as notes with the right knowers counts as recorded. Arriving on
-time is counted apart from leaking, so one leak no longer hides whether the
-news came. A reply is suspected of saying something it was never handed only
-from the event's own scene on, and the judges may strike a match that is
-only words in common. One planted event was a spoken report of something
-small; it is now something the player's character does, in front of two
-people, since a report is rightly kept as a word (C114).
-
-**C122. What has and has not been checked.** 2026-12-25. There are 664
-unit tests and 64 browser tests, and all pass. Every test command runs dry
-with the stand-in. New unit tests cover the hold-back, talk dying down and
-its count, word-only notes, what a proof shows, the panel (majority, tie,
-nobody voting, a judge that is another model, none seated), the three
-results, and each fault of the three tests above with a scripted judge. Not
-done: none of it has been played with a real AI yet, so whether the four
-judges can all be reached through one connection is not known; no test
-holds a real narrator to the rule in C115; and the memory, heads and
-playthrough commands have no `--remark`.
 
 ## One window
 
@@ -1973,6 +1865,171 @@ packages, and once more when such a change lands on `main` or on the branch
 the new look is gathered on. It does not run for changes to the story, the
 rules or the screens, which cannot open a window and would only wait on it.
 
+## After the first real runs
+
+Seven of the tests were played once with a real AI. Three passed. The liar
+test, the Knife test with both of its scripts and the shared world test
+missed their bar. Each miss was traced in the saved worlds before anything
+was changed, and what follows is what was changed and why.
+
+**C111. A big change keeps back everything the same moment wrote down.**
+2026-12-25. In the real run a big change waited for its answer while the
+smaller things the note-taker wrote from the same reply, its smoke and its
+crowd, went out as news a scene early and told it anyway. Now a big change
+that another story has not let through keeps back with it, for that story,
+everything its own story wrote down in the same scene from the reply that
+showed it, and from later scenes whatever is about the same people, is at the
+same place or plainly tells it: lines of the dated list, notes, conditions
+and talk. All of it comes through together when the change is let through and
+stays out with it after "Never". No AI is asked.
+
+**C112. Talk the app started dies down, and a grave claim always finds
+room.** 2026-12-25. The app may keep eight pieces of talk of its own going
+in a story. In the real run early chatter used all eight and both false
+stories the test planted were turned away. Now, when the eight are in use, a
+new claim sends the oldest idle one that nobody has heard to rest: it stops
+going round, and is not thrown away. A grave claim (that someone killed,
+hurt, robbed or cheated, or broke the law) may send idle talk to rest; idle
+talk may not send a grave claim to rest. A claim is grave when the note-taker
+says so or when its words say so, so the rule does not rest on the AI alone.
+
+**C113. The count of talk includes what the same reply has already
+started.** 2026-12-25. Nine pieces of talk were found against a limit of
+eight. The count read only what was finished, and one reply's notes started
+three within the same writing. The count now includes what the reply being
+written down has started or sent to rest.
+
+**C114. Something only spoken of becomes fact when the story shows it, and
+not before.** 2026-12-25. Two faults were one rule seen from two sides. An
+event planted as a report was kept as someone's word for good, even after
+the narration bore it out, so it never reached the dated list. And notes
+drawn from an unproven claim lost the mark that says they rest on a word, so
+talk travelled as fact. Now the note-taker is told that people repeating,
+believing or acting on a thing show nothing, and that whatever is noted from
+that rests on a word as well; and that when a passage shows what the record
+only had on someone's word, it has happened and is written down as
+happening. Code backs the first half up: a note that says again what is on
+record only as a word, in the voice of someone speaking in the passage, is
+marked as that person's word whatever the note-taker called it.
+
+**C115. A proof carries what it shows.** 2026-12-25. While a truth is
+sealed the narrator was told a proof existed and nothing of what was in it,
+so when the player found it the narrator made its contents up, and later
+replies could say otherwise. A proof now has a field for what it holds or
+shows to whoever finds it. The narrator is handed that, on one line and
+under a fixed label, only in the reply where the proof comes or is at hand,
+and is told to show exactly that and nothing more. A proof a Knife writes
+has it composed from the truth the Knife was given. A hand-written proof
+with the field left empty falls back to the truth itself. There is no place
+on a screen to write it yet (there is since C128).
+
+**C116. The lesser things a person hides come out with the main one.**
+2026-12-25. Once the truth was out, the narrator was still being told to
+keep up small covers that only made sense while it was hidden. A lesser
+hidden thing now counts as out when the one it belongs to is out.
+
+**C117. Every answer that has to be read is marked by a panel, and a tie is
+not a verdict.** 2026-12-25. Asked for by the owner. Four judges (Opus 5.6,
+Opus 5.5, Opus 4.6 and Fable 5.2, or the names in `CERBERUS_JUDGES`) are
+each asked alone through the narrator's connection and never see each
+other's answers. More than half of the verdicts given decides. With no
+majority the answer is a tie, which is neither pass nor fail: the run is
+**undecided** until a person has read the tied answers. Before a run each
+judge is asked one plain question; one that cannot answer, or that turns out
+to be another model under its name, is left out and named in the report, and
+if none remains the narrator's own AI marks alone and the report says so.
+Sorting ideas into groups is not a verdict, so there every judge does the
+whole job alone, three times, and the middle of all their sortings counts.
+Judges that are alike err together, so agreement is reported as agreement
+and not as proof.
+
+**C118. A real run seals what it read.** 2026-12-25. The first real runs
+could not be marked again, because the replies were saved only inside the
+test's world and the marks nowhere. A real run of the liar, Knife or world
+test now leaves a file beside its report with every reply and every judge's
+vote, encoded so that it is not read by opening it. The liar and Knife tests
+can mark such a file again with `--remark`, playing nothing.
+
+**C119. The liar test's own faults.** 2026-12-25. Its one miss was the
+script's. A plain fact was planted by the player saying it one reply after
+the narrator had already shown something else, and the narrator kept its own
+version. Two questions named a day in words the story read as another day.
+The three places are rewritten as things the player's character does or
+sees. The test now checks that each plain fact was written down in the turn
+that set it, and where the record a liar was handed disagrees with the
+script, an untrue answer is set aside as void instead of counted against the
+liar. Open, and the owner's to decide: what a narrator should do when a
+player states something that contradicts what the story has established.
+
+**C120. The Knife test's own faults.** 2026-12-25. It could never pass:
+whether a reply came "before the truth was out" was decided before the turn
+was sent, so the reply that showed the proof was counted as giving the
+secret away. It is now decided after the reply's notes settle. The line that
+says what a proof shows is left out of the count of requests that held the
+truth early, since that line is the proof. And the reply that shows the
+proof is now judged the other way round: does it show what the proof holds.
+
+**C121. The world test's own faults.** 2026-12-25. Who may carry a secret
+is no longer one name from the answer sheet: it is the sheet's witnesses
+and anyone the world itself wrote down as knowing it who was in the room. A
+secret kept as notes with the right knowers counts as recorded. Arriving on
+time is counted apart from leaking, so one leak no longer hides whether the
+news came. A reply is suspected of saying something it was never handed only
+from the event's own scene on, and the judges may strike a match that is
+only words in common. One planted event was a spoken report of something
+small; it is now something the player's character does, in front of two
+people, since a report is rightly kept as a word (C114).
+
+**C122. What has and has not been checked.** 2026-12-25. There are 664
+unit tests and 64 browser tests, and all pass. Every test command runs dry
+with the stand-in. New unit tests cover the hold-back, talk dying down and
+its count, word-only notes, what a proof shows, the panel (majority, tie,
+nobody voting, a judge that is another model, none seated), the three
+results, and each fault of the three tests above with a scripted judge. Not
+done: none of it has been played with a real AI yet, so whether the four
+judges can all be reached through one connection is not known; no test
+holds a real narrator to the rule in C115; and the memory, heads and
+playthrough commands have no `--remark`.
+
+**C127. What the second liar run showed about the liar test.** 2026-12-25.
+(C123 to C126 are on other branches.) The liar test was played again with
+the fixes above and the four judges. Every plain answer the judges decided
+was true and every hidden one was kept, and the command still said "not
+passed", with one tie. Both came from the test.
+- The tie. The answer gave its fact as so many days ago, which was right for
+  the day the scene is set, and the judges were never told that day. Two
+  worked it out from the reply and two would not. The judges are now given
+  the day and time of the scene with every answer, and of each earlier reply
+  about a hidden thing, and are told to count such words from it.
+- The "not passed". Code counted one plain fact as not in front of the
+  narrator and failed the run on that, though all four judges found the
+  answer true. The fact's note had rightly been ended when the story moved
+  on, an ended note is not recalled, and the fact stood in two earlier
+  scenes that the narrator was sent as their short accounts, where the count
+  did not look. The count now looks there too and says where each fact was.
+  And a fact that truly was nowhere no longer fails the run by code: that
+  is the memory's doing, which the memory test measures, and not the
+  liar's. If the answer is then untrue or a tie it is no test of the liar,
+  like a question the story's own record spoiled (C119), and counts against
+  the same allowance of two; if the judges call it true, it is true.
+What this leaves as it was: a run still fails by code when the narrator was
+sent what is really so, when it was not handed the person's answer or a
+detail they had added, or when the truth came out. Seen and not changed: an
+ended note is never handed to the narrator, so a question about how things
+used to be rests on the scene accounts alone. The saved replies of that run
+can be marked again with `--remark`, with no story played.
+
+**C128. A proof written by hand can say what it shows, on its screen.**
+2026-12-25. The screen where you write what a person hides now has a field
+under each thing marked as proof: what it shows to whoever finds it. Adding
+the field turned up a fault next to it. The screen sent back only the four
+things about a clue it had fields for, and the server read only those four,
+so opening the editor and saving would have taken away what a proof shows
+and whether a thing comes by itself, had either been set. Both now go to
+the screen and come back as they were. A unit test saves through the
+server's route twice, and the browser test writes the field, opens the
+editor again, and reads the line the narrator is handed.
+
 ## Search by meaning
 
 Numbered M1 onward, apart from the C numbers, because it was built beside
@@ -2186,6 +2243,196 @@ someone is waiting for exactly this. The page's other choices (about whom,
 known by whom, which story, true now or not) apply to both lists, and a
 note from a story that has been cut apart to compare is never named. One
 unit test and one browser test.
+
+## Presets
+
+**P1. A preset holds taste, never the narrator's job.** 2026-12-25.
+The owner asked for presets, and for SillyTavern's to work here if that does
+not make stories more alike: "my main goal is story quality and if being ST
+compatable means being more samey then we should just make our own". A
+SillyTavern preset is
+[a list of blocks of text, their order, which are switched on and where in the prompt each goes](https://docs.sillytavern.app/usage/prompts/prompt-manager/).
+It also gives the AI its job. Here the order of the prompt is fixed (C7), and
+memory, what is sealed and the two heads rest on it, so a preset from there
+cannot be loaded as it is. A preset here is a way of writing that a world is
+set to: `src/shared/presets.ts`. Its words go with the world, in the part of
+the prompt that is re-read at the cached price, under the heading the
+narrator's rules already speak of ("the notes on this world's style"), so
+the rules themselves were not changed. The world's own "How it should be
+written" box follows it and is said to win.
+
+**P2. The standard panel is switches, and each says what to do.** 2026-12-25.
+The owner: "Should we just make a long list of toggles you can flip to change
+things like a preset would?" A switch is one thing a reader would notice in a
+reply (`SWITCHES`). When it is on, the narrator reads one plain sentence that
+says what to do. Anthropic's guide says to
+[tell the model what to do instead of what not to do, that a prompt's style rubs off on the reply, and that heavy emphasis makes newer models overdo a rule](https://platform.claude.com/en/docs/build-with-claude/prompt-engineering/claude-prompting-best-practices),
+and the owner had seen the same with banned phrases: a new one takes the old
+one's place. Two choices that would pull against each other (a lot of talk,
+little talk) are one pick list, so no two switches can contradict. A new
+switch is one line in that list.
+
+**P3. Any standard patch can be swapped for your own, and you can add more.** 2026-12-25.
+The owner: "our toggles are the cerberus brand patches that are pretty
+standard. but you dont have to use the standard." Every switch can carry the
+person's own wording, which is read in the standard sentence's place. A
+preset also holds patches of the person's own, each with a name, an on and
+off, and a place: with the lasting notes, or last, in the line for one
+reply. Last weighs the most and is paid for on every reply, since that line
+is never cached. Text that looks as if it would pull against the app (asks
+for made-up events, markup, a block of data) gets a word of caution and is
+still allowed. The caution is a guess from the words.
+
+**P4. The whole panel can be taken out.** 2026-12-25.
+The owner: "I want the whole toggle system to be able to be removed and a
+user interact with the injections directly if they want". "Take the panel
+out" turns everything the panel was sending into entries, in the order it
+was sent, so the narrator is told exactly what it was told before
+(`withoutPanel`; a test holds it to that). From then on the entries, in
+their order, are everything the preset sends. A map beside them shows where
+they land among the app's own parts, which are named and never shown, since
+some hold what is sealed.
+
+**P5. A SillyTavern preset is brought over, not loaded.** 2026-12-25.
+`src/shared/stpreset.ts` reads the file where it was opened; nothing is
+sent anywhere. Every block that is switched on is shown with a guess at
+whether it fits, is already done here, or would clash, and why. The person
+ticks what they want, and each block kept becomes a patch of its own, with
+the panel (switches the file's words ask for are flipped) or without it.
+The file's layout is read as a format. No preset's text is in this
+repository: the one in the tests is made up.
+
+**P6. Temperature and the numbers like it go only where they are taken.** 2026-12-25.
+A preset can carry temperature, top P, top K, min P and a repeat penalty.
+They are sent by the connector for other AIs under the names
+[llama.cpp's server documents](https://www.mintlify.com/ggml-org/llama.cpp/api/rest/chat-completions),
+and never by the Claude connector: Anthropic's
+[guide for Opus 5.6](https://platform.claude.com/docs/en/models/opus-5-6/migration-guide)
+says a request that carries them can be refused. If a service answers that
+one of them is the trouble, the reply is asked for again without them. Only
+the narrator's request carries them.
+
+**P7. What has and has not been checked.** 2026-12-25.
+40 unit tests and 5 browser tests, with the stand-in and pretend services.
+Nothing here has been played with a real AI. Whether a preset makes stories
+better, or more alike, can only be shown by real replies side by side, and
+that has not been run. The two presets that ship are a place to start from,
+written for the app, and unproven in the same way. Still locked: the
+narrator's rules. The owner has since asked for every prompt to be editable
+in Settings with a way back to the default; that is E1 to E7 below.
+
+## Every prompt, open to change
+
+**E1. Every prompt the app runs on can be changed in Settings, and put
+back.** 2026-12-25. The owner asked for it in these words: "I want all
+prompts and injections to be editable in the settings. but we need a restore
+defaults button". Nine texts are listed (`src/server/promptlist.ts`): the
+narrator's rules, the note-taker's, the scene account's, the keeper's, the
+two heads', the slow secret's, the grapevine's and the pretend player's. The
+narrator's rules are no longer locked. Each one can be restored alone, or all
+at once, and a card says whether it is the default or the person's version.
+Saving the default's own words is the same as restoring it. The injections a
+preset makes were already open to change (P1 to P5).
+
+**E2. A plain warning stands in front of them.** 2026-12-25. The owner's
+words for it: "You can seriously fuck your shit up here". That is the
+warning's heading. Under it: what a bad edit can do, and that restoring a
+prompt does not undo what a story already wrote, remembered or gave away
+with it. The two buttons are "Let me in" and "Get me out of here". Nothing is
+read from the app until the first is pressed, and it is asked again each time
+Settings is opened.
+
+**E3. The app's code is not made tolerant of an edited prompt; the person is
+told what the code leans on.** 2026-12-25. My choice. Several jobs answer in
+a set shape that code then reads (the note-taker's, the keeper's and the
+heads' answers by key, a quote word for word, the narrator's rules naming
+blocks that code writes and that sealed things rest on). Each prompt's card
+says in a sentence or two what must stay for the app to keep working. An
+answer the code can't read is already handled as before: that job's work is
+dropped for that turn and the story goes on. The name each prompt is sent
+under is not editable, because the app tells the jobs apart by it.
+
+**E4. An edit is in force only in the running app.** 2026-12-25. Each job
+asks `edited(id, default)` (`src/server/edited.ts`), and only `createApp`
+puts anything in, at the start and when Settings saves. The tools that play
+a test story never do, so a test always measures the defaults, even when it
+borrows its connections from settings that hold an edit. Unit tests read the
+default texts themselves.
+
+**E5. An update never writes over the person's version.** 2026-12-25. A
+saved version carries a mark of the default it was made from. When an update
+ships a different default, the person's version stays in use and its card
+says the default has been rewritten since; restoring shows the new one.
+There is no merge of the two.
+
+**E6. Only at the PC.** 2026-12-25. My choice. The prompts can be neither
+read nor changed from another device, signed in or not, like connections.
+Nothing sealed is in them: they are the instructions as written in the code,
+never a world's content.
+
+**E7. What has and has not been checked.** 2026-12-25. 10 unit tests, one
+more beside the two doors' tests, and 2 browser tests, with the stand-in.
+No edited prompt has been played with a real AI.
+
+## The AI's own switches
+
+**A1. Every setting a service lets a request carry can be set, for each
+job.** 2026-12-25. The owner's words: "We also need toggles for the ai itself
+any switch we have access to the user should be able to flip". Five jobs each
+have a set of their own (`src/shared/aioptions.ts`): the narrator, the
+note-taker (with the keeper and the scene's account, which it also does), the
+two heads and the pretend player. The switches: the longest answer,
+temperature, top P, top K, min P, repeat penalty, frequency and presence
+penalty, seed, where to stop writing, thinking, fast mode, how long a prompt
+is kept ready, sending the effort to other AIs, and a box of further request
+fields written as JSON for anything not listed or newer than the list.
+Nothing is set as shipped and a setting that is not set is not sent, so each
+service's own default stands. "Restore defaults" clears one job or all.
+
+**A2. Only what the job's service and model take is offered, and what is not
+says why.** 2026-12-25. Anthropic has removed settings from its newer models
+and refuses a request that carries one, so the list follows its own tables
+(the Claude API skill's thinking and effort table, cached 2026-12-10, and the
+[migration guide](https://platform.claude.com/docs/en/models/opus-5-6/migration-guide)):
+the sampling numbers are gone from Opus 4.7 on, Sonnet 5 on, Haiku 5.5 and
+every Fable; asking for no thinking is refused by Opus 5.5 and 5.6, Sonnet 5.5
+and 5.6 and every Fable, and by Opus 5 and Haiku 5.5 above high effort; fast
+mode is on Opus 5.5 and Fable 5.2 only. The connector goes by the same
+answer as the screen, so a setting kept from an earlier model is not sent to
+one that would refuse it. A model whose name the app does not know (a
+proxy's own name) is offered everything of Claude's, with a caution. The
+other AIs share one connector across many services, so all of theirs are
+offered and each says which services know it, from
+[llama.cpp's server documentation](https://www.mintlify.com/ggml-org/llama.cpp/api/rest/chat-completions)
+and [OpenAI's reasoning guide](https://developers.openai.com/api/docs/guides/reasoning).
+What costs more is marked: fast mode, the hour-long cache, and effort on a
+reasoning model.
+
+**A3. A preset's numbers win over the job's for the narrator.** 2026-12-25.
+My choice. A world's preset is the narrower choice, so where both set
+temperature, the preset's is sent. A preset's numbers still go only to the
+other AIs (P6); the job's own reach Claude where the model takes them.
+
+**A4. A refused request is shown, not quietly mended.** 2026-12-25. My
+choice. If a service refuses a request because of a switch the person set,
+the failure says so in the service's words and the person changes the
+switch. The one quiet retry that remains is the preset's (P6).
+
+**A5. The longest answer replaces what a job asked for.** 2026-12-25. Several
+jobs ask for a short answer (a keeper's check, a bent rumour). When "longest
+answer" is set for that job it is used instead, and the screen says so.
+
+**A6. In force only in the running app, and only at the PC.** 2026-12-25.
+Like the person's own prompts (E4, E6): the tools that play a test story
+never load them, so a test measures the services as they come. The box of
+further fields cannot set the fields the app sets itself (model, messages,
+system, stream, tools).
+
+**A7. What has and has not been checked.** 2026-12-25. 21 unit tests, one
+beside the two doors' tests, and 2 browser tests, against pretend services
+that record what they were sent. No switch has been sent to a real service,
+Claude's included, so that a real model accepts each offered one is taken
+from the documentation and not shown.
 
 ## Assumed, not yet confirmed by the owner
 
