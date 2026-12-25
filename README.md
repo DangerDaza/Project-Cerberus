@@ -117,6 +117,21 @@ version" take a reply's notes with them.
 In Settings you can give the note-taker a cheaper or a local AI, switch it off,
 and choose how many scenes are sent word for word.
 
+**Search by meaning.** Notes are found by the words they share with what was
+just said. In Settings, under "Search by meaning", you can add a second look
+behind that: a small model reads every note once and keeps a fingerprint of
+what it means, so "what did he do for a living" finds "was a signalman on the
+railway". It only ever adds a few notes to what the words found. It is off
+until you switch it on, it runs inside Cerberus with no window of its own,
+and it is not one of your AIs: nothing is sent to the narrator's service.
+Its model (about 90 MB) is fetched once, when you press Download, into
+`data/models`. If you already run Ollama or LM Studio, it can use an
+embedding model there instead. With it on, the search box on a world's
+Memory page also lists notes that are "Close in meaning" to what you type,
+which is the quickest way to see what it finds. `npm run meaning-test --
+<world file>` scores it against a finished run of the long memory test, with
+no AI.
+
 **The long memory test.** `memory-test.bat` (or `npm run memory-test`) plays a
 scripted story of 95 turns with the AI you have set up. It plants 50 facts,
 asks about each one later, has the AI mark the answers against the fact and
@@ -345,6 +360,7 @@ Everything is saved in the `data` folder next to this file, on this PC only:
 
 - `data/app.db` holds the settings and the AI connections, including any keys.
 - `data/worlds/` holds one file per world, with every story in it.
+- `data/models/` holds the small model for search by meaning, once you have downloaded it.
 
 Copy the folder to back it up, or use "Save a backup" on a world's page to get
 that one world as a single file. "Restore a backup" on the Worlds page adds
@@ -365,6 +381,7 @@ npm run build        build what start.bat runs
 npm run test:e2e     the browser tests (needs a build first)
 npm run check        all of the above, in order
 npm run memory-test  the long memory test, with the AI from Settings (see Memory)
+npm run meaning-test search by meaning scored against finished memory-test runs, with no AI (see Memory)
 npm run knife        give someone a Knife from a file, sealed; prints numbers only (see src/server/tools/knife.ts)
 npm run liar-test    the liar test, with the AI from Settings (see People with rules)
 npm run knife-test   the Knife test, the same way
