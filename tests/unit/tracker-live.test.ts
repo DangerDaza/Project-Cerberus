@@ -66,6 +66,17 @@ describe("what the judges are asked", () => {
     expect(q).toContain("With the player's character: Corin Halse, Greta Voss");
     expect(liveQuestion({ player: "Tess Marlow", people, places: [] }, step(1))).toContain("Nothing.");
   });
+
+  it("shows the lines the tracker held before the passage, and tells the judges not to judge what a line carries over", () => {
+    const before = { ...at("2026-10-12T08:20", "The Heron", ["Greta Voss"]), kept: ["Greta Voss, looks: Oilskin coat, one sleeve torn.", "The Heron, its state: Stern lamp smashed."] };
+    const q = liveQuestion({ player: "Tess Marlow", people, places: ["The Heron"] }, step(4, { before, wrote: [{ about: "Greta Voss", text: "Looks: Oilskin coat, one sleeve torn, mud to the knees.", quote: "mud to her knees" }] }));
+    expect(q).toContain("The lines the tracker held before the passage:");
+    expect(q).toContain("  Greta Voss, looks: Oilskin coat, one sleeve torn.");
+    expect(q).toContain("  The Heron, its state: Stern lamp smashed.");
+    // A step with none says so, and so does a run saved before the lines were kept.
+    expect(liveQuestion({ player: "Tess Marlow", people, places: [] }, step(1))).toContain("The lines the tracker held before the passage:\n  None.");
+    expect(LIVE_RULES).toContain("Do not judge what a line carries over from the line before.");
+  });
 });
 
 describe("how the judges' answers are counted", () => {
@@ -193,6 +204,8 @@ describe("played dry", () => {
       expect(report.steps[1]!.wrote.map((c) => c.about)).toEqual(["Time", "Place", "Corin Halse"]);
       expect(report.steps[2]!.after).toMatchObject({ weather: "bright and cold", present: ["Corin Halse"] });
       expect(report.steps[2]!.reply.length).toBeGreaterThan(0);
+      // The lines held before a passage are kept with it, for the judges.
+      expect(report.steps[0]!.before.kept).toEqual([]);
 
       const asked: string[] = [];
       const judge = (model: string, answer: (text: string) => object): Judge => ({

@@ -73,6 +73,6 @@ test("the page says so when it is switched off, and leads to the switch", async 
   await page.goto(`/#/world/${worldId}/story/${storyId}/word`);
   await expect(page.locator('[data-page="word"]')).toContainText("The narrator is not told any of this now.");
   await expect(page.locator('[data-word-person="Nine Coins"]')).toContainText("They may well know Sam Calloway already.");
-  await page.getByRole("link", { name: "Settings" }).last().click();
-  await expect(page.locator("[data-word]")).toBeVisible();
+  await page.locator('[data-page="word"]').getByRole("link", { name: "Settings" }).click();
+  await expect(page.locator("[data-word]")).toBeInViewport();
 });

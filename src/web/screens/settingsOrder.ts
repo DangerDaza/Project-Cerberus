@@ -1,0 +1,93 @@
+// The order of the Settings page, and the list at its top that leads to each part.
+//
+// Settings grew a part at a time, each added where its work happened to end.
+// This is the order a player meets them in: what a new copy needs first, how
+// the story is written, what the app keeps by itself, what a story can have
+// besides, and the PC it all runs on. A new part is a line here, and a
+// <section id="settings-<id>"> in Settings.tsx inside the group it belongs to.
+
+export interface SettingsGroup {
+  id: string;
+  /** The heading the group stands under. */
+  name: string;
+  /** Each part's id and the word the list at the top shows for it. */
+  parts: [id: string, word: string][];
+}
+
+// A group's name never holds the name of a part ("The look"), so that a
+// heading can always be found by its own words.
+export const SETTINGS_GROUPS: SettingsGroup[] = [
+  {
+    id: "start",
+    name: "To begin with",
+    parts: [
+      ["connections", "AI connections"],
+      ["look", "The look"],
+    ],
+  },
+  {
+    id: "writing",
+    name: "How the story is written",
+    parts: [
+      ["narrator", "The narrator"],
+      ["presets", "Presets"],
+      ["fresh", "Fresh material"],
+      ["switches", "The AI's own switches"],
+      ["prompts", "The prompts"],
+    ],
+  },
+  {
+    id: "keeping",
+    name: "What the app keeps",
+    parts: [
+      ["notes", "The note-taker"],
+      ["tracker", "The tracker"],
+      ["newcomers", "People the narrator makes up"],
+      ["meaning", "Search by meaning"],
+    ],
+  },
+  {
+    id: "more",
+    name: "More in a story",
+    parts: [
+      ["heads", "The two heads"],
+      ["pretend", "The pretend player"],
+      ["ideas", "Ideas"],
+      ["word", "Word of you"],
+      ["voices", "Voices"],
+    ],
+  },
+  {
+    id: "pc",
+    name: "This PC",
+    parts: [
+      ["devices", "Other devices"],
+      ["services", "Running in the background"],
+      ["spent", "Spent so far"],
+    ],
+  },
+];
+
+/** Parts that are only shown at the PC Cerberus runs on. */
+export const ONLY_AT_THE_PC = new Set(["services"]);
+
+/** The groups as a device sees them: away from the PC, the parts only the PC has are left out. */
+export function groupsFor(away: boolean): SettingsGroup[] {
+  return SETTINGS_GROUPS.map((g) => ({
+    ...g,
+    name: g.id === "pc" && away ? "The PC it runs on" : g.name,
+    parts: g.parts.filter(([id]) => !(away && ONLY_AT_THE_PC.has(id))),
+  }));
+}
+
+/**
+ * Which part of Settings an address asks for: the word after "settings",
+ * whether Settings is its own page or one of a story's. Nothing when the
+ * address is Settings itself, or names a part that is not there.
+ */
+export function partIn(hash: string): string | null {
+  const found = /\/settings\/([a-z-]+)\/?$/.exec(hash);
+  if (!found) return null;
+  const id = found[1]!;
+  return SETTINGS_GROUPS.some((g) => g.parts.some(([part]) => part === id)) ? id : null;
+}

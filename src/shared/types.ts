@@ -640,6 +640,16 @@ export interface NotesStatus {
   scenesWaiting: number;
 }
 
+/**
+ * The half-written line the server keeps for a story. `rev` goes up by one
+ * with every change and never goes back; 0 means nothing was ever kept.
+ */
+export interface KeptDraft {
+  text: string;
+  note: string;
+  rev: number;
+}
+
 export interface PlayState {
   world: { id: string; name: string };
   story: { id: number; title: string; playerId: number; opening: string };
@@ -653,6 +663,8 @@ export interface PlayState {
   canUndo: boolean;
   /** Whether what Undo last took off can be put back: true only while nothing else has happened since. */
   canRedo: boolean;
+  /** The line being written, as the server keeps it, so that it follows you from one device to the next. */
+  draft: KeptDraft;
   /** Message id of the latest narrator reply, if any. */
   lastNarratorId: number | null;
   /**

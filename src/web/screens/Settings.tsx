@@ -15,7 +15,7 @@ import type {
 import { HEAD_LABEL, type HeadName } from "../../shared/rules.ts";
 import type { PretendJob } from "../../shared/world.ts";
 import { api, messageOf } from "../api.ts";
-import { useApp } from "../App.tsx";
+import { useApp, useSettingsHref } from "../App.tsx";
 import { ConnectionForm, FailureView, kindLabel, PRESETS, type ConnectionPreset } from "../forms.tsx";
 import { dollars, seconds } from "../lib.ts";
 import { Button, Field, Modal, Notice, Spinner } from "../ui.tsx";
@@ -27,6 +27,7 @@ import { PromptsSection } from "./Prompts.tsx";
 import { RemoteSection } from "./Remote.tsx";
 import { ServicesSection } from "./Services.tsx";
 import { VoicesSection } from "./Voices.tsx";
+import { groupsFor, partIn, type SettingsGroup } from "./settingsOrder.ts";
 
 const EFFORTS: [Effort, string][] = [
   ["default", "The model's own default"],
@@ -43,6 +44,59 @@ const LENGTHS: [ReplyLength, string][] = [
   ["long", "Long: four to seven paragraphs"],
 ];
 
+/** Bring one part of the page to the top of the screen. */
+function showPart(id: string): void {
+  document.getElementById(`settings-${id}`)?.scrollIntoView({ block: "start" });
+}
+
+/**
+ * Open at the part the address names ("#/settings/voices"), and follow the
+ * address when it changes to another part. The parts above are still filling
+ * in when the page first opens, so it looks again as they settle, and stops
+ * the moment the player scrolls for themselves.
+ */
+function useSettingsPlace(): void {
+  useEffect(() => {
+    let timers: number[] = [];
+    const stop = (): void => {
+      for (const t of timers) window.clearTimeout(t);
+      timers = [];
+    };
+    const show = (settle: boolean): void => {
+      stop();
+      const id = partIn(window.location.hash);
+      if (!id) return;
+      showPart(id);
+      if (settle) timers = [150, 500, 1100].map((ms) => window.setTimeout(() => showPart(id), ms));
+    };
+    const onHash = (): void => show(false);
+    show(true);
+    window.addEventListener("hashchange", onHash);
+    window.addEventListener("wheel", stop, { passive: true });
+    window.addEventListener("touchstart", stop, { passive: true });
+    window.addEventListener("keydown", stop);
+    return () => {
+      stop();
+      window.removeEventListener("hashchange", onHash);
+      window.removeEventListener("wheel", stop);
+      window.removeEventListener("touchstart", stop);
+      window.removeEventListener("keydown", stop);
+    };
+  }, []);
+}
+
+/** The heading a group of parts stands under, with the way back to the list at the top. */
+function GroupHead({ group, base }: { group: SettingsGroup; base: string }) {
+  return (
+    <div className="settings-group" id={`settings-group-${group.id}`}>
+      <h2>{group.name}</h2>
+      <a href={base} onClick={() => window.scrollTo(0, 0)}>
+        To the top
+      </a>
+    </div>
+  );
+}
+
 const FULL_SCENES: [FullScenes, string][] = [
   ["previous", "This scene and the one before it"],
   ["current", "Only the scene being played"],
@@ -57,6 +111,10 @@ export function Settings() {
   const [error, setError] = useState<string | null>(null);
   // True on a phone or any other device than the PC Cerberus runs on.
   const away = app.door === "outside";
+  // Settings is a page of its own, and one of a story's pages. Each part has an address under whichever it is.
+  const base = useSettingsHref();
+  const groups = groupsFor(away);
+  useSettingsPlace();
 
   return (
     <>
@@ -69,7 +127,24 @@ export function Settings() {
         </div>
         {error && <Notice onDismiss={() => setError(null)}>{error}</Notice>}
 
-        <section className="section">
+        <nav className="contents" aria-label="What is on this page">
+          {groups.map((g) => (
+            <div key={g.id} className="contents-row">
+              <span className="contents-name">{g.name}</span>
+              <span className="contents-words">
+                {g.parts.map(([id, word]) => (
+                  <a key={id} href={`${base}/${id}`} onClick={() => showPart(id)}>
+                    {word}
+                  </a>
+                ))}
+              </span>
+            </div>
+          ))}
+        </nav>
+
+        <GroupHead group={groups[0]!} base={base} />
+
+        <section className="section" id="settings-connections">
           <div className="section-head">
             <h3>AI connections</h3>
             {!away && <Button onClick={() => setAdding("choose")}>Add a connection</Button>}
@@ -104,128 +179,21 @@ export function Settings() {
           )}
         </section>
 
-        <section className="section">
+        <section className="section" id="settings-look">
           <h3>The look</h3>
           <LookSection />
         </section>
 
-        <section className="section">
+        <GroupHead group={groups[1]!} base={base} />
+
+        <section className="section" id="settings-narrator">
           <h3>The narrator</h3>
           <NarratorJobForm key={`${app.narrator.connectionId}:${app.connections.length}`} />
         </section>
 
         <PresetsSection />
 
-        <section className="section">
-          <h3>The note-taker</h3>
-          <NoteTakerJobForm key={`${app.noteTaker.connectionId}:${app.connections.length}`} />
-        </section>
-
-        <section className="section" data-settings="tracker">
-          <h3>The tracker</h3>
-          <TrackerJobForm key={`${app.tracker.connectionId}:${app.connections.length}`} />
-        </section>
-
-        <section className="section">
-          <h3>Search by meaning</h3>
-          <MeaningSection />
-        </section>
-
-        <section className="section">
-          <h3>Voices</h3>
-          <VoicesSection />
-        </section>
-
-        <section className="section">
-          <h3>The two heads</h3>
-          <p className="muted">
-            Evil and Chaos change what happens in a story. Neither writes any of it, and neither makes anything up: each is handed things that are already true and says how one of them could arrive
-            now. They think in the background after the notes are taken, so they need the note-taker switched on. How often they act is set beside the story, under The heads.
-          </p>
-          <div className="form-two">
-            <HeadJobForm head="evil" key={`evil:${app.evil.connectionId}:${app.connections.length}`} />
-            <HeadJobForm head="chaos" key={`chaos:${app.chaos.connectionId}:${app.connections.length}`} />
-          </div>
-        </section>
-
-        <section className="section">
-          <h3>The pretend player</h3>
-          <p className="muted">
-            The app can play a second story in a world by itself, to test that what happens in one story reaches another the way it should. The pretend player writes that story's player lines. It
-            is told a person, a goal and some habits, and nothing about what is being tested. You start one from a world's page.
-          </p>
-          <PretendJobForm key={`pretend:${app.pretend.connectionId}:${app.connections.length}`} />
-        </section>
-
-        <section className="section" data-newcomers>
-          <h3>People the narrator makes up</h3>
-          <p className="muted">
-            A narrator brings in a ferryman or a neighbour, and by the next scene the world has forgotten them. With this on, someone who is not on a world's list of people and has spoken in
-            two replies of a story is kept: they get a page of their own and are a person of that world from then on, in this story and any other. Who they are, how they look and how they
-            talk are written from what the story showed. What they want is dealt by the app, and always hangs on someone already in the world, so a newcomer is tied in from the start. You
-            can change or delete them like anyone else. One request to the note-taker's AI for each person kept.
-          </p>
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={app.newcomers}
-              onChange={(e) => {
-                api
-                  .setNewcomers(e.target.checked)
-                  .then(() => refreshApp())
-                  .catch((err: unknown) => setError(messageOf(err)));
-              }}
-            />
-            <span>Keep the people the narrator makes up</span>
-          </label>
-        </section>
-
-        <section className="section" id="settings-word" data-word>
-          <h3>Word of you</h3>
-          <p className="muted">
-            What your character does gets about. With this on, the narrator is told what the people in a scene could have heard of it by now, and who has heard nothing at all. It goes by what
-            your stories have shown: how long ago it was, how far off, who was there, and who knows whom. The barman across the river has heard who broke the window. A stranger off the train
-            does not even know your name. A story gains a page, Word of you, that shows who has heard what, where you can also hush a thing up or let it get about. No AI is asked anything more
-            for this. It adds a few lines to what the narrator is sent with a reply.
-          </p>
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={app.word}
-              onChange={(e) => {
-                api
-                  .setWord(e.target.checked)
-                  .then(() => refreshApp())
-                  .catch((err: unknown) => setError(messageOf(err)));
-              }}
-            />
-            <span>Let word of my character get about</span>
-          </label>
-        </section>
-
-        <section className="section" data-ideas>
-          <h3>Ideas for what to do next</h3>
-          <p className="muted">
-            For when you are stuck. With this on, the line you write on gains the word Ideas. Press it and the AI writes three things your character could do now, each a different kind of move, from
-            what has happened in the story so far. Press one to put it on your line, change it if you like, and send it yourself: nothing is ever sent for you. It is written by the pretend
-            player's AI above, which is shown only what you have been shown, so an idea cannot give away what is hidden. Each press is one more request to that AI.
-          </p>
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={app.ideas}
-              onChange={(e) => {
-                api
-                  .setIdeas(e.target.checked)
-                  .then(() => refreshApp())
-                  .catch((err: unknown) => setError(messageOf(err)));
-              }}
-            />
-            <span>Offer ideas on the play screen</span>
-          </label>
-        </section>
-
-        <section className="section" data-fresh>
+        <section className="section" id="settings-fresh" data-fresh>
           <h3>Fresh material</h3>
           <p className="muted">
             An AI that rereads its own stock gesture ten times writes it an eleventh, and telling it not to only brings the gesture's cousin. These two switches work on what the narrator is given
@@ -269,7 +237,126 @@ export function Settings() {
           </p>
         </section>
 
-        <section className="section">
+        <AiSwitchesSection />
+
+        <PromptsSection />
+
+        <GroupHead group={groups[2]!} base={base} />
+
+        <section className="section" id="settings-notes">
+          <h3>The note-taker</h3>
+          <NoteTakerJobForm key={`${app.noteTaker.connectionId}:${app.connections.length}`} />
+        </section>
+
+        <section className="section" id="settings-tracker" data-settings="tracker">
+          <h3>The tracker</h3>
+          <TrackerJobForm key={`${app.tracker.connectionId}:${app.connections.length}`} />
+        </section>
+
+        <section className="section" id="settings-newcomers" data-newcomers>
+          <h3>People the narrator makes up</h3>
+          <p className="muted">
+            A narrator brings in a ferryman or a neighbour, and by the next scene the world has forgotten them. With this on, someone who is not on a world's list of people and has spoken in
+            two replies of a story is kept: they get a page of their own and are a person of that world from then on, in this story and any other. Who they are, how they look and how they
+            talk are written from what the story showed. What they want is dealt by the app, and always hangs on someone already in the world, so a newcomer is tied in from the start. You
+            can change or delete them like anyone else. One request to the note-taker's AI for each person kept.
+          </p>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={app.newcomers}
+              onChange={(e) => {
+                api
+                  .setNewcomers(e.target.checked)
+                  .then(() => refreshApp())
+                  .catch((err: unknown) => setError(messageOf(err)));
+              }}
+            />
+            <span>Keep the people the narrator makes up</span>
+          </label>
+        </section>
+
+        <section className="section" id="settings-meaning">
+          <h3>Search by meaning</h3>
+          <MeaningSection />
+        </section>
+
+        <GroupHead group={groups[3]!} base={base} />
+
+        <section className="section" id="settings-heads">
+          <h3>The two heads</h3>
+          <p className="muted">
+            Evil and Chaos change what happens in a story. Neither writes any of it, and neither makes anything up: each is handed things that are already true and says how one of them could arrive
+            now. They think in the background after the notes are taken, so they need the note-taker switched on. How often they act is set beside the story, under The heads.
+          </p>
+          <div className="form-two">
+            <HeadJobForm head="evil" key={`evil:${app.evil.connectionId}:${app.connections.length}`} />
+            <HeadJobForm head="chaos" key={`chaos:${app.chaos.connectionId}:${app.connections.length}`} />
+          </div>
+        </section>
+
+        <section className="section" id="settings-pretend">
+          <h3>The pretend player</h3>
+          <p className="muted">
+            The app can play a second story in a world by itself, to test that what happens in one story reaches another the way it should. The pretend player writes that story's player lines. It
+            is told a person, a goal and some habits, and nothing about what is being tested. You start one from a world's page.
+          </p>
+          <PretendJobForm key={`pretend:${app.pretend.connectionId}:${app.connections.length}`} />
+        </section>
+
+        <section className="section" id="settings-ideas" data-ideas>
+          <h3>Ideas for what to do next</h3>
+          <p className="muted">
+            For when you are stuck. With this on, the line you write on gains the word Ideas. Press it and the AI writes three things your character could do now, each a different kind of move, from
+            what has happened in the story so far. Press one to put it on your line, change it if you like, and send it yourself: nothing is ever sent for you. It is written by the pretend
+            player's AI above, which is shown only what you have been shown, so an idea cannot give away what is hidden. Each press is one more request to that AI.
+          </p>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={app.ideas}
+              onChange={(e) => {
+                api
+                  .setIdeas(e.target.checked)
+                  .then(() => refreshApp())
+                  .catch((err: unknown) => setError(messageOf(err)));
+              }}
+            />
+            <span>Offer ideas on the play screen</span>
+          </label>
+        </section>
+
+        <section className="section" id="settings-word" data-word>
+          <h3>Word of you</h3>
+          <p className="muted">
+            What your character does gets about. With this on, the narrator is told what the people in a scene could have heard of it by now, and who has heard nothing at all. It goes by what
+            your stories have shown: how long ago it was, how far off, who was there, and who knows whom. The barman across the river has heard who broke the window. A stranger off the train
+            does not even know your name. A story gains a page, Word of you, that shows who has heard what, where you can also hush a thing up or let it get about. No AI is asked anything more
+            for this. It adds a few lines to what the narrator is sent with a reply.
+          </p>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={app.word}
+              onChange={(e) => {
+                api
+                  .setWord(e.target.checked)
+                  .then(() => refreshApp())
+                  .catch((err: unknown) => setError(messageOf(err)));
+              }}
+            />
+            <span>Let word of my character get about</span>
+          </label>
+        </section>
+
+        <section className="section" id="settings-voices">
+          <h3>Voices</h3>
+          <VoicesSection />
+        </section>
+
+        <GroupHead group={groups[4]!} base={base} />
+
+        <section className="section" id="settings-devices">
           <h3>Playing from other devices</h3>
           {away ? (
             <div className="card">
@@ -292,18 +379,14 @@ export function Settings() {
           )}
         </section>
 
-        <AiSwitchesSection />
-
-        <PromptsSection />
-
         {!away && (
-          <section className="section">
+          <section className="section" id="settings-services">
             <h3>Running in the background</h3>
             <ServicesSection />
           </section>
         )}
 
-        <section className="section">
+        <section className="section" id="settings-spent">
           <h3>Spent so far</h3>
           <div className="card">
             <p>

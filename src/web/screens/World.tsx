@@ -21,18 +21,28 @@ import { Button, Field, Loading, Modal, Notice } from "../ui.tsx";
 import { KeptLine } from "../starters.tsx";
 import { storyBegunHere } from "../voice/byItself.ts";
 
-const SECTION_WORDS: [WorldSection, string][] = [
-  ["stories", "Stories"],
-  ["people", "People"],
-  ["places", "Places"],
-  ["happened", "What has happened"],
-  ["plots", "Plots"],
-  ["talk", "What people are saying"],
-  ["material", "Knives and chance"],
-  ["rulebook", "Rule book"],
-  ["lore", "Lorebooks"],
-  ["about", "About this world"],
-  ["memory", "Memory"],
+/**
+ * A world's pages, in three groups: what the world is made of, what is moving
+ * in it, and how it is run.
+ */
+const SECTION_WORDS: [WorldSection, string][][] = [
+  [
+    ["stories", "Stories"],
+    ["people", "People"],
+    ["places", "Places"],
+    ["lore", "Lorebooks"],
+  ],
+  [
+    ["happened", "What has happened"],
+    ["plots", "Plots"],
+    ["talk", "What people are saying"],
+    ["memory", "Memory"],
+  ],
+  [
+    ["material", "Knives and chance"],
+    ["rulebook", "Rule book"],
+    ["about", "About this world"],
+  ],
 ];
 
 /**
@@ -84,7 +94,7 @@ export function World({
   }, [world]);
 
   const words: IndexWord[][] = [
-    SECTION_WORDS.map(([id, word]) => ({ to: href.world(worldId, id), word, current: section === id })),
+    ...SECTION_WORDS.map((group) => group.map(([id, word]) => ({ to: href.world(worldId, id), word, current: section === id }))),
     [
       { to: api.backupUrl(worldId), word: "Save a backup", download: true, title: "Everything in this world as one file. AI keys are not in it." },
       { to: href.worlds(), word: "All worlds" },
@@ -152,7 +162,7 @@ function Stories({ world, onChange }: { world: WorldDetail; onChange: (w: WorldD
 
       {app.connections.length === 0 && (
         <Notice kind="info">
-          No AI is connected yet, so nothing can narrate. <a href={settings}>Connect one in Settings</a> first.
+          No AI is connected yet, so nothing can narrate. <a href={`${settings}/connections`}>Connect one in Settings</a> first.
         </Notice>
       )}
 
@@ -876,7 +886,7 @@ function About({ world, onChange }: { world: WorldDetail; onChange: (w: WorldDet
           label="Preset"
           hint={
             <>
-              A way of writing, made and changed under <a href={href.settings()}>Settings</a>. What you write in the box below is added to it, and wins where the two differ.
+              A way of writing, made and changed under <a href={href.settings("presets")}>Settings</a>. What you write in the box below is added to it, and wins where the two differ.
             </>
           }
         >
