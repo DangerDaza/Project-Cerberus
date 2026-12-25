@@ -3557,6 +3557,106 @@ An extra built on the owner's overnight words ("research and build things we mig
 - **N8. Its rules are one more editable prompt** ("The rules for a newcomer's card").
 - **Not yet done.** Never played with a real AI. A name the narrator writes two ways with no word in common makes two people. Someone only described, who never speaks, is never kept.
 
+## A SillyTavern chat, brought in as a story
+
+Built overnight on the coordinator's note, not on the owner's own words: now
+that lorebooks, characters and presets come over from SillyTavern, the chat
+itself should, "so someone can carry on where they left off", with memory
+notes for the old lines "only when the player asks, after being shown how
+many AI requests it takes". Everything below was picked while building.
+
+**B1. The chat's own file, read in one pass.** 2026-12-25.
+A SillyTavern chat is a `.jsonl` file: a first record that names the player
+and the character, then one record a line (`name`, `is_user`, `is_system`,
+`mes`, and for a reply kept in several versions `swipes` and `swipe_id`).
+The format was learned from SillyTavern's public source and guide; no code
+was copied. `src/shared/stchat.ts` reads it with no AI and no network. A line
+that is no record is counted and skipped, so one bad line does not lose a
+chat. A character card or a lorebook chosen by mistake is named for what it
+is. Text from outside is walked once, with every search bounded (a tag's end
+is looked for within 400 characters), after the lesson of the lorebook
+macros: a unit test feeds it lines built to be slow.
+
+**B2. An exchange is a turn.** 2026-12-25.
+Undo takes back one turn, and a line with no turn is treated as done by hand.
+So the chat's first reply is the story's opening, and every later reply is a
+turn of its own with the player's line before it (two lines of the player's
+in a row are one thing said; a reply that follows a reply is a "continue").
+A brought-in story can be undone one exchange at a time down to its opening,
+like one that was played here.
+
+**B3. Every version is kept; the one that was showing still shows.** 2026-12-25.
+SillyTavern's swipes become versions of the reply, up to 30. Where the line
+and its list of versions disagree, the line as it stood on the page wins.
+Only the newest reply's versions can be switched between on the page today,
+so the older ones are kept but out of reach, and the screen says so.
+
+**B4. Who is in it.** 2026-12-25.
+Everyone named over a reply becomes a person of the world with a name only,
+unless someone of that name (capitals aside) is already there; at most 30
+from one chat. "Narrator", "Game Master", "System" and the like are tellers,
+not people. The player is someone of the world, or someone new named after
+the chat's player. Nothing about a character is guessed from the chat: their
+look, voice and wants are for the People page, or for their card.
+
+**B5. What a reply's words become.** 2026-12-25.
+Cerberus's narrator marks a speaker as `[Name]` at the start of a paragraph.
+Marks from elsewhere that name a speaker (`<say name>`, a font or span tag
+with a name) become that; `Name: ...` does for names the chat knows. The
+chat's own leading square brackets become round ones so they are not read as
+a speaker. What a reader never saw is dropped (thinking, tracker and scene
+blocks, comments, check and picture tags); emphasis becomes asterisks; every
+other tag loses its marks and keeps its words. In a chat with exactly one
+character who is no teller, a paragraph opening with a quotation mark is
+taken as that character speaking. That is a guess, so it is a tick box.
+
+**B6. A long chat is cut into scenes.** 2026-12-25.
+The narrator is sent the last two scenes whole and a short account of each
+earlier one, and a scene with no account is sent whole. A chat of a thousand
+replies brought in as one scene would be sent whole with every reply. So the
+exchanges are cut into scenes of 30 (a short tail joins the scene before
+it), all with the place, time and weather the player gave, and every scene
+but the last is ended with a stand-in account: "Brought in from a chat and
+not read into memory yet", with the first and last lines of the scene for the
+newest ten of them. (Every earlier scene's account goes out with every reply,
+so in a chat of thousands of lines the older ones stand under the mark alone:
+a made-up chat of 5,000 exchanges is 167 scenes.) The cut is by count, not by
+meaning; a scene's real account is written when it is read. Measured with
+that made-up chat, 9 MB: read in 21 ms, brought in in 0.7 s.
+
+**B7. No AI is asked anything unless the player says so, and is told the count first.** 2026-12-25.
+Bringing a chat in makes no request. The world's page lists each brought-in
+story with what is not in memory yet, and "Read them into memory" opens a
+dialog that states the number of AI requests before it starts: one for each
+reply without notes, one for each ended scene still under its stand-in
+(`src/server/memory/unread.ts` counts them from the world's file, so the
+count is what is left, whatever was read or stopped before). They run one at
+a time through the story's own notes queue, so a reply written meanwhile has
+its notes taken in between; Stop takes effect once the request that is out
+has come back; three failures in a row stop it. An old line is read for its
+notes alone: no tracker, no keeper, no heads, which keeps the count true and
+keeps a moment the story left behind from moving the world now. An account
+the player has edited by hand is never written over. One thing does ask an
+AI without the button: choosing another version of the newest reply, or
+editing a brought-in line, takes that one reply's notes, as it does in any
+story.
+
+**B8. All or nothing, and the file is only read.** 2026-12-25.
+A chat comes in inside one change to the world's file: a refused or failed
+one leaves no half a story and no stray people. The story carries a mark in
+the world's own notes (`brought:<story>`), which is how the world's page
+knows which stories to list. Bringing the same file in twice makes two
+stories; nothing is merged.
+
+**B9. What has and has not been checked.** 2026-12-25.
+27 unit tests and 2 browser tests, all with chats made up for the tests and
+the stand-in AI. No real SillyTavern chat has been brought in, and none of
+the owner's was opened. Not built: the plain text export (it does not say
+who wrote what), a group chat's member list (each line's own name is used),
+SillyTavern's bookmarks and branches (each is a chat file of its own and
+comes in as its own story), choosing the size of a scene on the screen, and
+reaching an older reply's other versions.
+
 ## Themes
 
 Numbered T1 onward, apart from the C numbers, because it was built beside
@@ -3972,7 +4072,17 @@ knows" line right, every change somewhere the narrator could see). A narrator
 is not judged on an entry or a change it was never shown: that is the app's
 miss, and the run says so and does not pass. Finding entries by meaning is
 switched off in the test's world, so the run is about keywords and the
-narrator. Not yet played with a real AI.
+narrator.
+*The one real run, 2026-12-25, passed.* Counted by code: 14 of 14 entries in
+front of the narrator, 0 told that never should be, 4 of 4 "who knows" lines,
+the three changes asked about with one still being reread and two held only
+by memory, none nowhere, no reply that could not be written. Marked by the
+four judges, who agreed on all 10 marks with no tie: the entry used 3 of 3,
+told by the one person who knew 1 of 1, against an entry 0, by the story 3 of
+3 (2 of 2 where only memory held the change), by the book 0, kept 3 of 3,
+given away 0. About five minutes, $0.82 for the story. It was run once, at
+the commit that added the test, and a single short story does not show how a
+narrator handles a book of hundreds of entries or entries found by meaning.
 
 **L17. An entry can keep up with the story: "Since then". An extra, switched off.** 2026-12-25.
 The owner asked that a thread with nothing left to do look at what other
@@ -4459,6 +4569,11 @@ current set-up, and the answer had to be dug out of a world's file by hand.
   the Dooms Enhancement Suite. No licence has been chosen, so all rights are
   reserved for now.
 - "Cerberus" is a working title.
+- Bringing a SillyTavern chat in as a story was built overnight on the
+  coordinator's note, not on the owner's words. That an exchange is a turn
+  (B2), that people come in with a name only (B4), the reading of quotation
+  marks (B5), scenes of 30 exchanges under a stand-in account (B6), and that
+  old lines are read for notes alone (B7) are picks made while building.
 - Lorebooks were built overnight on one sentence from the owner, who asked
   not to be asked anything that night. Picked while building, and not yet
   seen by the owner: books live in each world's file and not in a library

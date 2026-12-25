@@ -456,8 +456,9 @@ lorebook with it: once the person is saved, the book comes in as a book of
 its own, in use for that person under whatever name you gave them, and the
 page says so with a way to open it.
 
-Books are kept in the world's own file, so a backup carries them. All of
-this has been played with the scripted stand-in only, not yet with a real AI.
+Books are kept in the world's own file, so a backup carries them. The
+screens have been played with the scripted stand-in only; what a real narrator
+does with entries was tried once, by the test below.
 
 **Entries that keep up with the story (an extra, switched off).** A book says
 how things were before any story began, and a story changes things: the
@@ -497,7 +498,68 @@ the story followed on two changes in three. About 15 requests for a reply, 16
 for notes, and at most 40 short ones for the marking; the tracker and the two
 heads are left out. Add `-- --stand-in` for a free dry run, or `-- --no-notes`
 for a cheaper run that does not try memory. It works in `data/lore-test`, so
-Cerberus can stay open. It has not been played with a real AI yet.
+Cerberus can stay open.
+
+Its one real run (25 December 2026) passed. Every entry that belonged in
+front of the narrator was there, 14 of 14, none that never should be was told,
+and all 4 entries that not everybody knows said who does. The four judges
+agreed on all ten marks: the reply used the entry 3 times of 3, the one person
+who knew told it, no reply went against an entry, the narrator went by the
+story on all 3 changes (both of the 2 that only memory still held), and what
+nobody present knew was kept 3 times of 3. It took about five minutes and
+$0.82 for the story, the marking not counted. One run of one short story is a
+first sign, not a proof: it says nothing yet of a book of hundreds of entries.
+
+## A SillyTavern chat, carried on here
+
+A chat begun in SillyTavern can be carried on in Cerberus. On a world's page,
+under its stories, "Bring in a SillyTavern chat" takes the chat's own file:
+the `.jsonl` file that SillyTavern's "Manage chat files" list exports for a
+chat ([its guide](https://docs.sillytavern.app/usage/core-concepts/chatfilemanagement)
+says where the button is). Its plain text export cannot be brought in, because
+it no longer says who wrote what.
+
+Before anything is brought in, Cerberus says what the file holds: how many
+replies and how many lines of yours, who is named in it and whether they are
+already in this world, how many replies were kept in more than one version,
+and what will be left out. You say what a chat file cannot: a title, who you
+play (someone of this world, or someone new named after the chat's player),
+and where and when the story stands now. Then it becomes a story:
+
+- Every reply and every line of yours comes in, in order. Each exchange is one
+  step, so Undo takes them back one at a time, down to the first.
+- Every version SillyTavern kept of a reply (its swipes) is a version here,
+  with the one that was showing still showing. Only the newest reply's
+  versions can be switched between on the page for now; the older ones are
+  kept in the world's file.
+- Everyone the chat names over a reply becomes a person of the world, with a
+  name and nothing else, unless someone of that name is already there. A reply
+  by "Narrator", "Game Master" and the like is read as the story being told.
+- Lines SillyTavern hides from its AI are left out. So is what a reader never
+  saw: a model's thinking, tracker blocks, comments. Marks that say who is
+  speaking become Cerberus's own, and in a chat with one character a
+  paragraph that opens with a quotation mark is taken as that character
+  speaking (a tick box, there to be unticked).
+- A chat that stops on a line of yours keeps that line out of the story and
+  puts it in the message box, ready to send.
+- A long chat is cut into scenes of 30 exchanges, because the narrator
+  rereads the newest scenes whole and is told the older ones in short. Until
+  an older scene has been read into memory, its short account is a stand-in
+  that says so, with the first and last lines of the scene for the newest ten.
+
+**No AI is asked anything to bring a chat in, and nothing in the old lines is
+in memory.** The world's page says so for each such story: how many replies
+and finished scenes are not in memory yet. "Read them into memory" first says
+how many AI requests that is (one for each reply, one for each finished
+scene's account), and only then starts. They go one at a time, oldest first,
+in the background; you can play on meanwhile and stop it at any point, and
+what was read by then stays read. Old lines are read for their notes alone:
+the tracker, the keeper of secrets and the two heads do not act on a moment
+the story has left behind.
+
+A chat of up to 20,000 lines and 64 MB comes in at the PC. From another
+device a file over 2 MB is refused, like every large upload by that door, so
+a long chat is brought in at the PC. The SillyTavern file is only read.
 
 ## People with rules
 
