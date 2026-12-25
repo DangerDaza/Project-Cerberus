@@ -134,6 +134,14 @@ export const SWITCHES: readonly Switch[] = [
     tells: "Describe a person, a place or a thing in full the first time it matters, and then leave it alone. Come back to it only when it has changed, and say only what changed. A detail used in the last few replies has done its work.",
   },
   {
+    id: "drawn",
+    group: "Description",
+    label: "Show messages, letters and signs as what they are",
+    hint: "A phone message, a letter, a note or a sign is set apart on the page in its own hand. The narrator only marks it; the app draws it.",
+    tells:
+      "When something written is read in the story (a message on a phone, a letter, a note, a sign), give it a paragraph of its own. Start that paragraph with one of the words text, letter, note or sign in square brackets, the way a speaker's name is given. Inside the brackets, after the word, add from and the writer's name when there is one, spelled as in the cast. Then, on the next line, its words exactly as written, with no quotation marks round them and no blank line inside them. Write no other markup for it: the page draws it.",
+  },
+  {
     id: "newPeople",
     group: "Description",
     label: "Show someone new from head to foot",
@@ -242,7 +250,7 @@ export const BUILTIN_PRESETS: Preset[] = [
     pov: "",
     tense: "",
     speech: "much",
-    switches: ["noEcho", "describeOnce", "newPeople", "literal", "bodies", "flow", "voices", "actionBreaks"],
+    switches: ["noEcho", "describeOnce", "drawn", "newPeople", "literal", "bodies", "flow", "voices", "actionBreaks"],
     own: {},
     patches: [],
     prose: "Write what a person standing in the room could see, hear, smell and touch, and let that carry the scene.",
@@ -258,7 +266,7 @@ export const BUILTIN_PRESETS: Preset[] = [
     pov: "third",
     tense: "past",
     speech: "little",
-    switches: ["noEcho", "slow", "describeOnce", "flow"],
+    switches: ["noEcho", "slow", "describeOnce", "drawn", "flow"],
     own: {},
     patches: [],
     prose:
