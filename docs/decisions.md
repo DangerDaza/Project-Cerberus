@@ -3357,7 +3357,31 @@ and never overrules what was set after it. Picks made while building:
   (not fixed), before anything is read: the hour the story spent earlier is
   not then added on top of a clock that was already put right.
 Not built: reading the scenes that are over, and reading late by itself
-without being asked.
+without being asked. Beside the chat import: a chat that was brought in has
+no notes, so it has nothing for the tracker either; reading its old lines
+into memory takes their notes without asking the tracker, and after that the
+open scene can be read late like any other.
+
+**T25. The hour is not the weather, in code as well as in the rules.**
+2026-12-25. My choice. In two of its four real rounds the small model took
+daylight leaving a window for the weather ("Night, window black"), with a
+quote that really is in the reply, so the quote check has nothing to catch.
+The rules had said since T18 that light and dark are the hour. They now also
+say what weather is (what the air is doing: rain, snow, wind, fog, cloud, a
+clear sky, heat, cold, a storm), because a rule that only says what something
+is not leaves a small model to guess what it is. And the app throws out a
+weather of two shapes, with the reason "That is the hour, not the weather.":
+one that is nothing but words for the time of day and its light ("Dark now"),
+and one that opens with a part of the day and names nothing the air is doing
+("Evening, lamps lit"). A weather that names any weather is left alone
+whatever else it says ("Night fog", "Cold morning, clear"), and a weather in
+words the app does not know is doubted only when a part of the day comes
+first. What that costs: a made-up world's own weather written as "Night,
+sporefall" would be thrown out, shown with its reason and quote under what
+the last reply changed, and can be set by hand. The other way round, a
+"weather" such as "Window black" that opens with no part of the day is not
+caught. English only, like the rest of the reader. Not yet played with a real
+AI when this was written.
 
 ## Voices
 
