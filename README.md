@@ -622,6 +622,11 @@ comes along when the scene moves, and how a newcomer is dressed. The rules
 were sharpened again for those (T20); that last version has been played with
 the scripted stand-in only. One run is one story, not proof it always passes.
 
+It has also been timed over a scene of 1,000 replies and over a world of six
+stories (with the stand-in, in the build's own workspace, not on a PC). What
+grew faster than it should was mended: on a long story the scene view is read
+in a few thousandths of a second (T21).
+
 ## Playing from another device
 
 Cerberus runs on one PC and stays there, with your keys and your worlds. It

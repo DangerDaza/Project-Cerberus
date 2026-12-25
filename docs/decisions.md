@@ -2897,6 +2897,27 @@ say that an hour named for later does not move the clock. The report's cost
 line had been the running total of the test's folder, not the run's own; it is
 the run's own now. No bar was moved.
 
+**T21. A long story, and a world of several.** 2026-12-25. My choice to
+check. The tracker copies nothing and works everything out when it is read
+(T5), so what a reading costs had to be looked at as a story grows. A scene of
+1,000 replies, and a world of six stories of 100 replies each, were played
+with the stand-in and timed. Three things cost more than they should and were
+mended; none changes what is shown. The clock of a scene was added up from its
+first move every time it was asked for, and it is asked for once for
+everything the story keeps a time of: the sum after each move is now kept
+until something is written. The scene view read the whole story to find its
+newest reply. And how places stand was gathered by reading the tracker's
+entries once for each story of the world: they are read in one pass now.
+Measured in the cloud workspace: at 600 replies in one scene the scene view
+took 35 thousandths of a second and takes 2, and the world's page took 85 and
+takes 15. Right after anything is written, everything the tracker holds about
+the world is read again, which is what keeps it right after an Undo: about 3
+thousandths of a second for each 100 replies of the world, 33 at 1,000. In
+the six-story world that first reading went from 18 to 10. Not mended, because
+every way to do it risks showing something stale: that reading again happens
+about four times in the work after each reply. Not measured: a PC, and a real
+story of several thousand replies.
+
 ## Voices
 
 Numbered V1 onward, apart from the C numbers, because it was built beside
