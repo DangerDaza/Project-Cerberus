@@ -3127,6 +3127,59 @@ report counts how often: "Brought back after the story had them leave the
 scene". No pass bar is changed, and nothing is done for a scene the script
 does not have them in.
 
+**C145. After a no, nobody's word asks again.** 2026-12-25. The memory run on
+the joined code asked 4 times about a quest the player had already ruled
+open. All 4 quoted a new line in which someone speaks as if the thing were
+done, and rested on that word: C137 lets a finish be asked about on
+someone's word, and C136's gate (something new after a no) was being met by
+any new spoken line. None of the 4 was a finish. So once the answer has been
+no, a finish that rests on someone's word is not raised: the note reader is
+told so, its report is refused with the reason, and the place that writes the
+question refuses it too. The story showing it still asks. The cost: a true
+report that comes after a no is not asked about, and the player closes that
+quest on its page.
+
+**C146. A quest borrows a name only from a claim it says again.** 2026-12-25.
+C131 let a debt, a promise or a goal rest on the word of a claim its note
+"leans on". In the same memory run that gave 18 quest notes a sayer who does
+not speak their line, and 2 of the 18 were right. Two things did it: the
+match was met by a shared weekday, a sum or the words of a place's name, and
+a quest that had borrowed a name lent it on to the next. The rule now is:
+the claim is not itself a debt, a promise or a goal; the note says the claim
+again (two of its words and half of them), with people's names, the names of
+the world's places, and words that only say when or how many left out of the
+count; a claim about the very person who speaks the note's line is not
+borrowed from, since they are owning up in their own voice; and of several
+claims the one the note says most of wins, not the first. Tried by hand
+against that run's notes before it was written: 8 notes still take a name, 3
+of them rightly, where 18 did and 2 were right.
+
+The rule beside it, that a note read out of someone's mouth which says a
+word-only line again rests on their word, keeps its loose measure for plain
+notes: taking a fact for someone's word costs little, taking a false story
+for a fact puts it on the world's record. For a debt, a promise or a goal it
+goes by the narrow measure too: those never go on that record, and someone
+who gives their word on the page has given it.
+
+**C147. Two faults of the memory test's own.** 2026-12-25. "Replaced fact
+marked as ended: NO" was the test's: it took every earlier note with the old
+fact's one telling word for the old fact, and three of four such notes were
+about other things and rightly stood. The notes its own exchange left are now
+the old fact; only where that exchange left none does every note with its
+words count. And a quest was tied to a planted debt one turn before the
+script planted it, by a shared word: a planted one is now held by nobody
+until its turn has been played.
+
+**C151. What is read out of the player's own line, the player's character
+knows.** 2026-12-25. A real memory run lost an answer to a note that the
+narrator was handed as known to nobody present. The note came from the
+player's own line; the reader had answered that no character knows it, taking
+a plain statement for narration, and so the one who had just said it was told
+they did not know it. Whatever the reader answers, the player's character is
+now among those who know a note whose quote stands in the player's own line.
+Nobody else is added: whether the others present heard it is still the
+reader's call. (Numbered after C148 to C150, which are on the test branches.)
+
 ## The tracker
 
 **T1. One tracker, two views.** 2026-12-25. The owner's words: "I forgot a

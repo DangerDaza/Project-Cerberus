@@ -334,6 +334,23 @@ describe("checking what the reader of a reply says about debts, promises and goa
     expect(NOTE_RULES).toContain("someone only says that one is finished");
   });
 
+  it("does not ask again on someone's word once the answer has been no, and does when the story shows it", () => {
+    const passage = '[Piet Oduya] "I paid your brother the thirty crowns last night, every one."\n\nPiet put the last of the thirty crowns on the table.';
+    const asked: OpenQuest = { ...NETS, turnedDown: ["Hanne counted the coins and frowned"] };
+    const told = checkNotes(raw({ settled: [{ number: 5, quote: "I paid your brother the thirty crowns last night", how: "done", reason: "He says so.", said_by: "Piet Oduya" }] }), input(passage, [asked, SAIL]));
+    expect(told.settled).toEqual([]);
+    expect(told.rejected.map((r) => r.reason)).toEqual(["It was asked about before and the answer was no. After that, someone saying it is finished does not ask again: the story has to show it."]);
+
+    // The same say-so about one that was never turned down still asks.
+    const first = checkNotes(raw({ settled: [{ number: 5, quote: "I paid your brother the thirty crowns last night", how: "done", said_by: "Piet Oduya" }] }), input(passage));
+    expect(first.settled).toMatchObject([{ questId: 5, saidBy: "Piet Oduya" }]);
+
+    // And after a no, the story showing it asks.
+    const shown = checkNotes(raw({ settled: [{ number: 5, quote: "Piet put the last of the thirty crowns on the table", how: "done" }] }), input(passage, [asked, SAIL]));
+    expect(shown.settled).toMatchObject([{ questId: 5, how: "done", saidBy: "" }]);
+    expect(NOTE_RULES).toContain("Someone only saying that it is finished is not enough after a no either");
+  });
+
   it("shows the reader every open quest by number, apart from the rest of the record, and not one that is waiting", () => {
     const text = buildNotesPrompt(input("Nothing happens.", [NETS, { ...SAIL, also: ["Hanne Lund has the sail in her loft."], waiting: false }])).messages[0]!.parts[0]!.text;
     expect(text).toContain("# Open debts, promises and goals\n[5] (debt) Piet Oduya owes Hanne Lund thirty crowns for the nets.\n[6] (promise) Hanne Lund promised to mend Piet Oduya's sail before the regatta.\n    Also on record about it: Hanne Lund has the sail in her loft.");
@@ -431,6 +448,20 @@ describe("quests in a story", () => {
     await say(`${PAID} It is done: Callum owes Walter forty pounds for the gate.`);
     expect(now().asking).toHaveLength(1);
     expect(now().asking[0]!.offer.quote).toBe("It is done: Callum owes Walter forty pounds for the gate.");
+  });
+
+  it("after a no, does not ask because someone says it is finished", async () => {
+    await say(DEBT);
+    await say("It is done: Callum owes Walter forty pounds.");
+    t.play.answerQuest(t.world, storyId, now().asking[0]!.offer.id, false);
+
+    await say("Callum says it is done: Callum owes Walter forty pounds.");
+    expect(now().asking).toEqual([]);
+    expect(quests()).toMatchObject([{ state: "open", offer: null }]);
+    // The story showing it, with a new line, still asks.
+    await say(`${PAID} It is done: Callum owes Walter forty pounds for the gate.`);
+    expect(now().asking).toHaveLength(1);
+    expect(now().asking[0]!.offer.saidBy).toBe("");
   });
 
   it("tells the narrator that one still stands after a no, with the line that was turned down", async () => {
