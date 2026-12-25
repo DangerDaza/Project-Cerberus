@@ -21,6 +21,7 @@ import { Button, Field, Modal, Notice, Spinner } from "../ui.tsx";
 import { MeaningSection } from "./Meaning.tsx";
 import { RemoteSection } from "./Remote.tsx";
 import { ServicesSection } from "./Services.tsx";
+import { VoicesSection } from "./Voices.tsx";
 
 const EFFORTS: [Effort, string][] = [
   ["default", "The model's own default"],
@@ -111,6 +112,11 @@ export function Settings() {
         <section className="section">
           <h3>Search by meaning</h3>
           <MeaningSection />
+        </section>
+
+        <section className="section">
+          <h3>Voices</h3>
+          <VoicesSection />
         </section>
 
         <section className="section">

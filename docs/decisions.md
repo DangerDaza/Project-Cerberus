@@ -2079,6 +2079,148 @@ known by whom, which story, true now or not) apply to both lists, and a
 note from a story that has been cut apart to compare is never named. One
 unit test and one browser test.
 
+## Voices
+
+Numbered V1 onward, apart from the C numbers, because it was built beside
+other work and must not take a number another branch is using.
+
+**V1. Reading a reply aloud, from any line.** 2026-12-25.
+The owner asked for a way to start the reading at any message, from a small
+button at its corner. In Cerberus a reply is laid out in rows (narration, or
+one person speaking), so the word sits at the corner of each row. A press
+reads from that row to the end of that reply and then stops. Picks made while
+building, not the owner's: it stops at the end of the reply and does not read
+on into the next one; a new reply is never read by itself; and the word is
+"Listen", because the look the owner picked has no icons (V12).
+
+**V2. Off until switched on.** 2026-12-25.
+A new install has voices off, no voice service and no voice. While they are
+off there is no "Listen" anywhere, the address that reads refuses, and
+nothing is ever sent to a voice service. Switching them on is not enough
+either: nothing can be read until a voice service is set up and the Narrator
+has a voice on it, and Settings says which of those is missing.
+
+**V3. Only the words a narrator's reply shows are ever sent.** 2026-12-25.
+This is the rule the rest is built around. The page never sends words to be
+read. It sends three numbers: which reply, which paragraph of it, and which
+piece of a long paragraph. The server takes the words from the story as it is
+saved. So what can reach a voice service is a paragraph of a narrator's reply
+and nothing else. Never read, because there is no way to ask for them: what
+you typed, a private note to the narrator, a dice line or a scene's opening
+line, a prompt, a preset's text, what a head thought, a tracker, a memory
+note. Anything else a request carries (words, a voice) is ignored. A sealed
+story cannot be read at all: the reading address sits under a story's own
+address, where a sealed story does not exist, and it checks the seal itself
+as well, so that this does not rest on the order the addresses were set up
+in. "Hear it", which tries a voice, says one sentence that is fixed in the
+code and has nothing of any story in it.
+
+**V4. Whose voice.** 2026-12-25.
+The Narrator has one voice. Each person can be given a voice of their own on
+their page. A paragraph a person speaks is read in their voice when they have
+one and its voice service is still set up; narration, and everyone else, is
+read in the Narrator's. A person whose voice was on a service that has since
+been removed is read in the Narrator's voice, and nothing fails.
+
+**V5. Where voices are kept, with no change to either file's layout.**
+2026-12-25. Voice services, their keys, the switch, the Narrator's voice and
+the speed belong to the PC and are kept with the app's other settings, as
+three entries of the settings it already has. Each person's own voice belongs
+to their world and is kept in the world's own file, beside its name and
+premise, so it comes along in a backup. Neither is a numbered change to a
+file's layout, so nothing here can clash with a layout change on another
+branch, and a world file from before this, or opened by a Cerberus without
+it, works as it always did. A voice service's number is never used twice, so
+a voice picked on a service that was removed can never come to mean another
+one. Whatever a world file holds in that place is read without trusting it.
+
+**V6. Three kinds of voice service, and a pretend one.** 2026-12-25.
+Each is spoken to in its own format, written against the format itself as
+its maker documents it, checked on 2026-12-25:
+- ElevenLabs: `POST /v1/text-to-speech/{voice}` with the key in
+  `xi-api-key`; its voices from `GET /v2/voices`, a page at a time.
+- The voices of Google's Gemini API: `POST /v1beta/interactions` with the key
+  in `x-goog-api-key`, a speech model, and `store: false`, which asks Google
+  not to keep what was read (it keeps an interaction for 55 days otherwise,
+  one day on the free tier). Its thirty voices are listed in the code.
+- Any address that answers the way OpenAI's speech address does
+  (`POST /audio/speech`). Voice programs that run on a PC answer that way, so
+  a voice can be had with no service and no cost per word. Where such a
+  program lists its voices they are offered to pick from; where it does not,
+  the voice is typed by name.
+- A pretend voice, which is no service: it hums a tone as long as the words
+  would take, at one of three heights. It exists so the screens and the whole
+  flow can be tried, and tested, without a service, a key or a cost.
+No package was added for any of them.
+
+**V7. A key stays on the PC.** 2026-12-25.
+A voice service is added, changed, tried and removed only at the PC Cerberus
+runs on, like an AI connection. No answer of any address holds a key: at the
+PC only its last four letters are shown, and another device is told only
+that a service is set up and what it is called, not where it answers nor any
+letter of its key. An empty key box keeps the saved key. If a service repeats
+the key in an error, it is taken out before the sentence is shown. From
+another device a story can still be listened to, a voice picked and heard,
+and the switch flipped: none of that shows or changes a key.
+
+**V8. When a voice service lets a line down.** 2026-12-25.
+The reading ends and says why in a sentence, with the service's own words in
+it when it gave any (a wrong key, a voice it does not know, a limit reached,
+credits gone). A page of markup is never passed on. The answer is sent as
+424 and not 502, because a tunnel may put a page of its own in place of a
+502 and the reason would be lost. Nothing is asked for again by itself: one
+press, one try. The page has one request out at a time and fetches the next
+paragraph while one plays; the server refuses more than four at once and
+gives each piece a minute.
+
+**V9. What a service answers is looked at before it is passed on.**
+2026-12-25. Only sound is passed on, and what counts as sound is told from
+how the bytes begin (MP3, WAV, Ogg, FLAC, AAC), never from what the service
+calls its answer. Google's bare sound is wrapped into a file a browser
+plays. Anything else is refused with a sentence.
+
+**V10. Which words of a paragraph are said.** 2026-12-25.
+The marks for emphasis are taken off and nothing else is changed. A line
+with no word or number in it (a row of stars) is skipped. A paragraph longer
+than 1,800 letters is said in pieces that end where a sentence does whenever
+they can, so that no voice stops for breath mid-sentence and every service
+takes the length.
+
+**V11. Sound is kept in memory for a while, never on disk.** 2026-12-25.
+A line heard twice in the same voice is paid for once: up to 24 MB of sound
+is held in the server's memory. It is never written to the data folder, and
+all of it is forgotten when a voice service is changed or removed and when
+Cerberus closes.
+
+**V12. How it looks.** 2026-12-25.
+"Listen" stands on the hair of grey over a row, at its right end. Like a
+reply's other words it is there when the pointer is on the row or the reply
+was tapped, with a finger's room on a touch screen. The row being read says
+"Stop" and stays as bright as anything gets while the rest of the story
+steps back to grey. No colour is used: colour is the heads'. Pressing Listen
+on another row moves the reading there. Reading ends when the story's page is
+left and when a new reply starts being written.
+
+**V13. One thing on the page makes sound.** 2026-12-25.
+The page fetches each piece and plays it through one sound element, which
+the press itself wakes with a moment of silence so that a phone lets the
+later pieces be heard. The page's content rules gained one line for it:
+sound may come from the page's own fetches and nowhere else. Speed is done
+by the browser as it plays, so every service takes every speed and a faster
+reading costs the same.
+
+**V14. What was tested, and what was not.** 2026-12-25.
+A stand-in on the same machine answers in each of the three formats and
+records what it was sent. 54 unit tests check, among others: nothing is sent
+while off; exactly the reply's words are sent and in whose voice; a private
+note, what the player typed and a sealed story are never sent; extra words in
+a request are ignored; a key appears in no answer and in no sentence; another
+device cannot add, change, try or remove a service; each format's address,
+key header and body. 8 browser tests play it with the pretend voice, on a PC
+and at a phone's size. No real voice service was ever asked anything, no key
+was used and nothing was spent: how each real service sounds, how long it
+takes, and whether each format is still exactly as documented are untried.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from
@@ -2090,6 +2232,10 @@ unit test and one browser test.
   devices can play (W5), and that `start.bat` and the browser way stay beside
   it for now, are picks made while building. The owner has not seen it
   running.
+- Voices were asked for by the owner as "good to have later" and built
+  before they had seen any of it. Reading to the end of one reply only, never
+  reading a new reply by itself, the word "Listen", the three kinds of voice
+  service and the pretend one (V1, V6, V12) are picks made while building.
 
 ## Not built yet, on purpose
 
@@ -2122,3 +2268,9 @@ unit test and one browser test.
 - Spell checking in the message box (W7).
 - An installed Cerberus that brings itself up to date, and a signed installer
   that Windows does not warn about (W9).
+- Reading a new reply aloud by itself as it arrives, and reading on from one
+  reply into the next (V1).
+- Making or copying a voice from inside Cerberus. A voice is made on the
+  service's own site and picked here.
+- Reading aloud while a reply is still being written.
+- A different voice for one person's moods.

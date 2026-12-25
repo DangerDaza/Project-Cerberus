@@ -81,7 +81,7 @@ export function setAway(value: boolean): void {
   away = value;
 }
 
-async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+export async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
     // A file goes as it is. Everything else goes as JSON.
