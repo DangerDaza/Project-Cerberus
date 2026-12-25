@@ -2465,6 +2465,44 @@ for someone speaking.
 been asked to write a mark yet, so whether the switch's sentence is enough
 for a narrator to use it at the right moments is unproven.
 
+## Playing it every day
+
+Found by playing Cerberus as someone new would, with the stand-in narrator, on
+a PC-sized and a phone-sized screen. Each entry is something that got in the
+way, what was done about it, and the test that now watches it
+(`tests/e2e/20-daily-play.spec.ts` unless another file is named).
+
+**P1. Losing touch is said at the top of the window.** 2026-12-25.
+"Lost touch with Cerberus. Trying again…" stood above the story's first line,
+so in any story longer than a screen it was out of sight: the app looked alive
+while nothing was arriving. It now stands in the strip at the top of the window,
+over whatever part of the story is showing, and goes by itself when Cerberus
+answers. While the story is on screen it is the only thing said about it: the
+notice "Cerberus isn't answering" used to appear beside it, said the same
+thing, and stayed after it had stopped being true. The strip has the ground's
+colour and a hairline under it, so the story does not show through beside it.
+
+**P2. A reply that failed names the button that is there.** 2026-12-25.
+A reply that came back empty, was declined, or was cut short by Cerberus closing
+said "Press Another version". A failed reply offers one word, "Try again", so
+the advice named a button that was not on the screen. The words now say "Try
+again". A reply stopped by hand still says Continue or Another version, because
+it shows both.
+
+**P3. The box for changing a reply is as tall as its words.** 2026-12-25.
+The box was sized by counting line breaks, at most eighteen rows, with its own
+scrolling switched off by the look. A long paragraph is one line break and many
+rows, so the end of a long reply could not be seen or reached while changing
+it. The box now measures its words and grows with them; the page scrolls, not
+the box.
+
+**P4. What you were writing outlives the window.** 2026-12-25.
+A half-written line and its private note were kept for as long as the window
+was open. Closing the window, or the app starting over after an update, lost
+them. They are now kept in the browser until they are sent, one for each story,
+on that device only. Known edge: a window closed in the same instant a line is
+sent can keep that line as if it were still being written.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from
