@@ -556,6 +556,9 @@ const TELLING = new Set(
   ),
 );
 
+/** Words that turn a thing round, or say that it came a second time. Comparing by words passes over them. */
+const TURNED = /\b(?:no|not|never|nobody|nothing|again|anymore)\b|n['’]t\b/i;
+
 /**
  * Whether a note only tells again what is on the world's list from elsewhere.
  * It has to say what changed there, and next to nothing besides: "the mill
@@ -567,6 +570,7 @@ function toldAgain(on: { what: string; who: string; where: string }, note: strin
   const said = [...new Set(words(note))];
   const where = new Set(words(on.where));
   if (!sameNews(on.what, note) && !(said.some((w) => where.has(w)) && toldByWords(on, note))) return false;
+  if (TURNED.test(note) !== TURNED.test(on.what)) return false;
   // The same thing done by someone else is another thing.
   const who = new Set(words(on.who));
   const named = said.filter((w) => whoWords.has(w) && !where.has(w));

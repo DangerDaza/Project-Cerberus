@@ -334,6 +334,9 @@ describe("telling apart what is told again and what is new", () => {
     ["Sam painted the green door of Hollin's corner shop red.", DOOR],
     ["Sam painted the door of the schoolhouse green.", DOOR],
     ["Callum Reyes painted the door of Hollin's corner shop green.", DOOR],
+    ["Sam painted the door of Hollin's corner shop green again.", DOOR],
+    ["The ferry at Harrow Weir is no longer closed.", { what: "The ferry at Harrow Weir is closed.", who: "", where: "Harrow Weir" }],
+    ["Piet Oduya isn't missing.", { what: "Piet Oduya is missing.", who: "Piet Oduya", where: "" }],
   ])("new: %s", (text, on) => {
     expect(read(text, on).happened).toBe("open");
   });
