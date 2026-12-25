@@ -1,0 +1,122 @@
+{
+ "name": "System Reference Document 5.2.1",
+ "short": "SRD 5.2.1",
+ "publisher": "Wizards of the Coast LLC",
+ "licence": "CC-BY-4.0",
+ "licenceUrl": "https://creativecommons.org/licenses/by/4.0/legalcode",
+ "sourceUrl": "https://www.dndbeyond.com/srd",
+ "attribution": "This work includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.",
+ "source": {
+  "file": "SRD_CC_v5.2.1.pdf",
+  "pages": 364,
+  "sha256": "8974902d109d6e63672d7c490bde9ccf052410503d9cfa768237154fbc5e3d87"
+ },
+ "chapters": [
+  {
+   "file": "sections/01-legal-information.json",
+   "title": "Legal Information",
+   "page": 1,
+   "sections": 1
+  },
+  {
+   "file": "sections/02-playing-the-game.json",
+   "title": "Playing the Game",
+   "page": 5,
+   "sections": 105
+  },
+  {
+   "file": "sections/03-character-creation.json",
+   "title": "Character Creation",
+   "page": 19,
+   "sections": 43
+  },
+  {
+   "file": "sections/04-classes.json",
+   "title": "Classes",
+   "page": 28,
+   "sections": 353
+  },
+  {
+   "file": "sections/05-character-origins.json",
+   "title": "Character Origins",
+   "page": 83,
+   "sections": 29
+  },
+  {
+   "file": "sections/06-feats.json",
+   "title": "Feats",
+   "page": 87,
+   "sections": 24
+  },
+  {
+   "file": "sections/07-equipment.json",
+   "title": "Equipment",
+   "page": 89,
+   "sections": 179
+  },
+  {
+   "file": "sections/08-spells.json",
+   "title": "Spells",
+   "page": 104,
+   "sections": 366
+  },
+  {
+   "file": "sections/09-rules-glossary.json",
+   "title": "Rules Glossary",
+   "page": 176,
+   "sections": 158
+  },
+  {
+   "file": "sections/10-gameplay-toolbox.json",
+   "title": "Gameplay Toolbox",
+   "page": 192,
+   "sections": 81
+  },
+  {
+   "file": "sections/11-magic-items.json",
+   "title": "Magic Items",
+   "page": 204,
+   "sections": 293
+  },
+  {
+   "file": "sections/12-monsters.json",
+   "title": "Monsters",
+   "page": 254,
+   "sections": 35
+  },
+  {
+   "file": "sections/13-monsters-a-z.json",
+   "title": "Monsters A–Z",
+   "page": 258,
+   "sections": 178
+  },
+  {
+   "file": "sections/14-animals.json",
+   "title": "Animals",
+   "page": 344,
+   "sections": 1
+  }
+ ],
+ "counts": {
+  "sections": 1846,
+  "words": 232919,
+  "blocks": {
+   "list": 64,
+   "p": 4141,
+   "props": 385,
+   "sidebar": 18,
+   "statblock": 336,
+   "table": 237
+  },
+  "spells": 339,
+  "creatures": 336,
+  "magic-items": 258,
+  "feats": 17,
+  "species": 9,
+  "backgrounds": 4,
+  "classes": 12,
+  "rules": 155,
+  "weapons": 38,
+  "armor": 13
+ }
+}
