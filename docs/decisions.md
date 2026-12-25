@@ -1812,11 +1812,17 @@ shown, about 25 times a second, while Cerberus is opened from its shortcut,
 once as it is and once with the code made newer than the build. It first
 opens a console on purpose and has to notice it, so that seeing none means
 something. On that machine it noticed the one opened on purpose, and from
-the shortcut the only windows that ever appeared were Cerberus's own. Not
-done: the shortcut has not been used on the owner's PC yet; "Fetch them
-now" (handing over to a console to fetch packages) has only been read
-through, never run on Windows; the installed Cerberus has still only been
-opened and closed.
+the shortcut the only windows that ever appeared were Cerberus's own. The
+same script then runs the one case a console is still used for (W13): the
+list of packages is made newer than what is fetched, the window is told
+beforehand to fetch (`CERBERUS_WHEN_PACKAGES=fetch`, which stands in for
+pressing the button on its page), and it has to close, a console has to
+appear and fetch, that console has to be gone at the end, and Cerberus has
+to open again and pass its check. On that machine all of it happened, in
+about 20 seconds. Not done: the shortcut has not been used on the owner's
+PC yet; the button itself on the "Cerberus has been updated" page has not
+been pressed by a person on Windows; the installed Cerberus has still only
+been opened and closed.
 
 ## Search by meaning
 
