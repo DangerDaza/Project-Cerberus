@@ -4968,6 +4968,67 @@ was built. It cannot happen in the app's own window, and moving about in one
 tab leaves nothing open behind it. Letting a hidden tab give its stream up
 would mend it.
 
+## Getting it running on a new PC
+
+**J1. The starters look at the PC before they fetch anything.** 2026-12-25.
+Until now the first start knew one thing that could be missing, Node.js, and
+every other trouble came out as an error from npm or Windows. A look at what
+someone meets on a PC that has never had Cerberus found these: the `.bat`
+opened from inside the ZIP, with nothing beside it; Node.js missing, too old,
+or the 32-bit one; a folder that OneDrive copies to the internet, which the
+Desktop and Documents are on many PCs; a folder that can't be written to; no
+room; and no way through to where the parts come from. `scripts/setup-check.mjs`
+knows all of them and says each in plain words with what to do. Before the
+first start it stops for what cannot work, and for what would work and be
+regretted (OneDrive, Program Files, a temporary folder, less than 2 GB free)
+it waits for Enter. When all is well it says nothing. A copy that is already
+set up is only asked for a Node.js that is new enough, so nothing changes for
+anyone who already plays. When fetching goes wrong, the whole list is printed,
+good and bad, because npm's own last words can mislead: with no internet it
+said "This is an error with npm itself". The internet is only asked then, or
+when the check is run by itself. The list names no folder and no user, so it
+can be sent to whoever is helping.
+
+**J2. It only looks.** 2026-12-25. The check installs nothing, changes no
+setting and asks for no rights. It could fetch Node.js itself with Windows'
+own `winget`, as SillyTavern's separate launcher does, but a program that
+installs others is a larger thing to trust, and could not be tried here on a
+PC without Node. It has to run in a Node.js that is years too old, or it could
+not say so: it was run in 14.21, 16.20, 18.12 and 23.1, and a test keeps
+newer names out of the starters' imports. Node 23.0 to 23.3 are now refused,
+because `node:sqlite` came to the 23s without a flag in 23.4
+(<https://nodejs.org/api/sqlite.html>); they used to pass and then fail.
+
+**J3. Two things only noted, and one message put right.** 2026-12-25.
+Windows 11's Smart App Control may stop parts of Cerberus, none of which are
+signed by us, and "there is currently no way to bypass Smart App Control
+protection for individual apps" (Microsoft). The check says when it is on and
+leaves the choice to the player. Search by meaning's engine needs Microsoft's
+Visual C++ Redistributable, which the rest of Cerberus does not: this was read
+from the Windows files' own lists of what they need. A PC without it was told
+"Run npm install", which could never help. It now names the real thing and
+where to get it. The installed Cerberus says the same.
+
+**J4. A newer version goes in a new folder, with `data` copied across.**
+2026-12-25. Whether to fetch and build again is decided by the files' times
+(W13), and files from a ZIP carry the time of the commit. Extracted over an
+older copy they can, now and then, be older than its last build, and the old
+version would keep opening without a word. The README therefore says to
+extract to a new folder and copy `data`, which also leaves the old version
+whole to go back to. Seen and left: a fingerprint of the code in place of its
+times would close the gap.
+
+**J5. What was tried, and what was not.** 2026-12-25. On GitHub's Windows
+machine: the two `.bat` files alone in a folder, with no Node.js to be found,
+and with one that was installed but not yet known; and a whole first start from
+a ZIP, in a folder with spaces in its name, to the open window. That machine
+is not a new PC. It has Node.js, developer tools and the Visual C++ files, no
+OneDrive, no Smart App Control and nobody at the keyboard. So these are
+untried: a PC that has never had any of it, Windows' own questions about a
+file from the internet, Smart App Control, OneDrive really getting in the way,
+a PC with an ARM processor, and whether someone who isn't the owner finds the
+steps easy.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from
@@ -5032,9 +5093,16 @@ would mend it.
   name "Big changes" for the story page that was "The world" (O6), the groups
   of a story's and a world's pages (O7), and two warnings reworded in plain
   letters (O9) are picks made while looking. The owner has seen none of it.
+- The check before a first start was asked for by the coordinator while the
+  owner was away. What it stops for, what it only asks about, and 2 GB as the
+  room to have (J1), that it installs nothing (J2), and the README's way to
+  update (J4) are picks made while building.
 
 ## Not built yet, on purpose
 
+- Anything that hands Cerberus to other people: a licence, a page to get it
+  from, a signature on the installer (W9). Whether and how is the owner's to
+  decide.
 - A file of what the world remembers (people, notes, quests) beside the
   story's own file, and a choice of what goes into either (S2).
 - Opening a kept starter world's secrets later (F6). The world is made again

@@ -25,14 +25,57 @@ Version 1 is built in steps. Each one is finished and tested before the next.
 | One window | Cerberus as one window of its own, opened from a shortcut with no console. The story server, the door for other devices, the tunnel and search by meaning run hidden behind it, and start and stop with it | Built. Its tests pass on Linux, and on a Windows machine of GitHub's, where the installer was also made, installed and opened. Opened once on the owner's PC, as a separate copy with empty worlds. Not yet played there |
 | Voices | Reading a reply aloud from any line: "Listen" at the corner of each row, each person in a voice of their own, the rest in the Narrator's. ElevenLabs, Google's Gemini voices, or a voice program on your PC | Built, off until switched on. Tested with a stand-in voice service and a pretend voice only. No real voice service has been asked anything yet, so how it sounds is untried |
 | First launch | What a new player meets: three steps in place of an empty list (an AI, a look, a world), a guide inside the app to what Cerberus does, and two more worlds to begin in, each with people, places and plots already moving | Built. Never shown to a copy that already has worlds. Its tests pass, with the scripted stand-in. The two new worlds have not been played with a real AI, and the owner has seen none of it |
+| Getting it running on a new PC | A check before the first start that says in plain words what a PC is missing and how to get it, and steps for someone who has never had Cerberus | Built. Tried on a Windows machine of GitHub's, from the ZIP to the open window. Not yet tried on a new PC |
 | The look-over | Every screen of the combined app read on a PC and on a phone, in Black and in two dark and two light themes, after eight pieces of work had each added screens without seeing the others' | Done once. Settings has a clear order and a list at its top, the words under the line and the lists of pages are grouped, and uneven wording and spacing were mended. No feature works differently. Looked at in pictures taken by a test browser, not yet by the owner and not on a real phone |
 
 ## Start it
 
-You need [Node.js](https://nodejs.org) 22.13 or newer. The LTS version on that page is new enough.
+### On a PC that has never had it
 
-There are two ways to start Cerberus. Both use the same worlds and settings,
-so you can go between them.
+You need Windows 10 or 11, about 2 GB of room, and the internet for the first
+start.
+
+1. **Get Node.js**, the free program Cerberus runs on, unless the PC has it
+   already. Go to <https://nodejs.org/en/download>, press "Windows Installer
+   (.msi)", open what it fetched, and leave every choice as it is.
+2. **Get Cerberus.** On its GitHub page, press the green **Code** button and
+   then **Download ZIP**.
+3. **Extract it.** Right-click the ZIP and choose **Extract All**. Pick a folder
+   of your own, such as `C:\Cerberus`. Leave out the Desktop and Documents if
+   OneDrive copies them to the internet, which it does on many PCs, and leave
+   out Program Files.
+4. **Double-click `Cerberus.bat`** in that folder. If Windows asks whether you
+   trust the file, that is because it came from the internet and carries no
+   signature. The first start fetches and builds for a few minutes, and then
+   Cerberus opens and leads you through the rest.
+
+Before it fetches anything, that first start looks at the PC. If something is
+missing, or the folder is a poor one, it says so in plain words, with how to
+put it right. If fetching goes wrong, it prints the whole list. Ask for that
+list yourself at any time with `node scripts/setup-check.mjs`. It changes
+nothing.
+
+**If Windows blocks it.** Windows 11 has a protection called Smart App Control.
+Where it is on, it can stop programs it does not know, and Cerberus is one. It
+has no way to let a single program through, only a switch for the whole PC, in
+Windows Security under "App & browser control". It is there to protect the PC,
+so weigh that before you touch it.
+
+**A newer version.** Close Cerberus. Extract the new ZIP to a new folder, copy
+the `data` folder from the old one into it, and double-click `Cerberus.bat`
+there. Everything you have played is in `data`. Keep the old folder until the
+new one has opened with your worlds in it: a world that a newer version has
+opened cannot go back to an older one.
+
+**To be rid of it.** Close Cerberus and delete its folder, stories and all.
+Node.js is removed in Windows Settings, under Apps.
+
+### The two ways to start it
+
+Cerberus needs [Node.js](https://nodejs.org) 22.13 or newer, and of the 23s
+23.4 or newer. The LTS version on that page is new enough.
+
+Both ways use the same worlds and settings, so you can go between them.
 
 **As one window.** On Windows, double-click `Cerberus.bat` the first time. It
 shows a console while it fetches and builds, opens Cerberus in a window of its
@@ -47,7 +90,7 @@ browser opens at <http://localhost:42070>. To stop Cerberus, close the console
 or press Ctrl+C in it. This is how every step before "One window" was started,
 and it stays until the window has been tried on the owner's PC.
 
-The first start takes about a minute either way, because it fetches the
+The first start takes a few minutes either way, because it fetches the
 packages the app is built from and builds it. The first start as one window
 also fetches the window's own program, about 160 MB, once. After that a start
 takes a few seconds.
@@ -1288,6 +1331,7 @@ npm run build        build what start.bat runs
 npm run test:e2e     the browser tests (needs a build first)
 npm run check        all of the above, in order
 npm run app          open Cerberus as one window (what Cerberus.bat runs)
+node scripts/setup-check.mjs   what this PC lacks for Cerberus, if anything
 npm run test:app     the tests of the app window (needs a build first, and a screen: on Linux, put xvfb-run -a in front)
 npm run dist         make the installed app into the release folder (see One window)
 npm run theme-pictures -- <folder>   a picture of every theme, from the real app (see Themes)
