@@ -44,6 +44,7 @@ import { AiError } from "./ai/types.ts";
 import { toConnectionInfo, type AppDb, type ConnectionRow } from "./db/appdb.ts";
 import { STARTER_WORLD } from "./db/starter.ts";
 import { parseJson, type WorldDb } from "./db/worlddb.ts";
+import { addRulebookRoutes } from "./rulebook/routes.ts";
 import { BackupError, type Worlds } from "./db/worlds.ts";
 import { MeaningError } from "./memory/embedder.ts";
 import { MEANING_RULE, SEARCH_LINES, standingOut } from "./memory/meaning.ts";
@@ -408,6 +409,10 @@ export function createApp(deps: AppDeps): Hono {
     totalCostUsd: appDb.getSetting<number>("cost.total", 0),
     presets: appDb.listPresets(),
   });
+
+  // the rule book: reading it, and playing by it in a world that has it switched on. Kept in its own file.
+
+  addRulebookRoutes(hono, { worlds, play });
 
   hono.get("/api/state", (c) => c.json(state()));
 
@@ -1252,6 +1257,11 @@ export function createApp(deps: AppDeps): Hono {
           const k = (raw && typeof raw === "object" ? raw : {}) as Body;
           const clue: ClueInput = { what: str(k, "what", 600), where: str(k, "where", 300), innocent: str(k, "innocent", 600), proof: k.proof === true };
           if (typeof k.id === "number" && Number.isInteger(k.id)) clue.id = k.id;
+          // What a proof shows when it is found, and whether a thing comes by itself: kept as sent,
+          // so that saving from the screen never takes away what the screen was given.
+          if (k.comes === true) clue.comes = true;
+          const holds = clue.proof ? str(k, "holds", 900) : "";
+          if (holds) clue.holds = holds;
           return clue;
         });
       }

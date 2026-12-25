@@ -485,7 +485,7 @@ export class Notes {
         });
         // What one person told others about someone else, on their word alone, is
         // the makings of talk: those who heard it may pass it on.
-        if (n.saidById !== null) startTalk(world, { storyId, runId, note: n.text, saidById: n.saidById, aboutIds: n.aboutIds, knowerIds: n.knowerIds });
+        if (n.saidById !== null) startTalk(world, { storyId, runId, turnId: reply.turn.id, note: n.text, saidById: n.saidById, aboutIds: n.aboutIds, knowerIds: n.knowerIds, grave: n.grave });
         // Something that changes the world outside the scene goes on the
         // world's dated list too, so other stories can come to know of it.
         // It belongs to this reading of the reply: undo the reply and it is gone.
@@ -738,7 +738,8 @@ export class Notes {
       .listFacts({ storyId })
       .filter((f) => f.live && !f.removed && !f.ended)
       .slice(-60)
-      .map((f) => ({ number: f.id, text: f.text }));
+      // What somebody only said is marked as that, so that nothing is done on the strength of a claim.
+      .map((f) => (f.saidById === null ? { number: f.id, text: f.text } : { number: f.id, text: f.text, word: world.getPerson(f.saidById)?.name ?? "someone" }));
     return {
       person: world.getPerson(k.personId)?.name ?? "Someone",
       nature: k.nature,

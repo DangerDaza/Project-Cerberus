@@ -5,13 +5,40 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { about, check, EVENT_KINDS, pairCounts, pairsPage, pickEvents, playBoth, playPairs, says, score, type AnswerSheet, type Finding, type Step, type WorldRun, type WorldScript } from "../../src/server/tools/worldtest.ts";
+import {
+  about,
+  check,
+  EVENT_KINDS,
+  markContradictions,
+  markMissed,
+  markUnclear,
+  pairCounts,
+  pairsPage,
+  pickEvents,
+  playBoth,
+  playPairs,
+  says,
+  score,
+  type AnswerSheet,
+  type Finding,
+  type Step,
+  type WorldRun,
+  type WorldScript,
+} from "../../src/server/tools/worldtest.ts";
+import { seated, type Judge } from "../../src/server/tools/judges.ts";
+import { happeningEntries } from "../../src/server/rules/happenings.ts";
 import { unseal } from "../../src/server/tools/toolkit.ts";
 import { Worlds } from "../../src/server/db/worlds.ts";
 import { makeTestApp, type TestApp } from "../helpers/app.ts";
 
 const script = JSON.parse(readFileSync(join(import.meta.dirname, "..", "fixtures", "world-story.json"), "utf8")) as WorldScript;
 const event = (id: string) => script.events.find((e) => e.id === id)!;
+
+/** A judge that answers by what it is asked. */
+const judge = (model: string, answer: (rules: string, text: string) => string): Judge => ({
+  model,
+  ask: async (rules, text) => ({ text: answer(rules, text), model, refused: false }),
+});
 
 describe("reading a line for an event", () => {
   it("finds a word and longer words that start with it, and not a word hidden inside another", () => {
@@ -58,6 +85,9 @@ describe("the answer sheet", () => {
       // No two events of one story fall on the same message.
       expect(script.events.filter((x) => x.origin === e.origin && x.scene === e.scene && x.turn === e.turn), e.id).toHaveLength(1);
     }
+    // What is small and close is something the pretend player does in the scene, not something told of elsewhere:
+    // a thing only spoken of rests on a word until the story shows it.
+    for (const e of script.events.filter((x) => x.kind === "small_close")) expect(e.does, e.id).not.toMatch(/^Tell /);
     // No event's words find another event: a leak must be laid at the right door.
     for (const e of script.events) {
       for (const x of script.events) {
@@ -170,6 +200,41 @@ describe("a whole run with the scripted stand-in", () => {
     expect(found(early, "bridge-down").verdict).toBe("leaked");
   });
 
+  it("counts whether a big change arrived apart from whether it leaked first", () => {
+    const early = tampered("a", (s) => s.scene === 6 && s.turn === 1, (s) => ({ news: [...s.news, `- New, in plain sight here: ${event("bridge-down").statement}`] }));
+    const f = found(early, "bridge-down");
+    expect(f).toMatchObject({ verdict: "leaked", arrived: true, handed: "A scene 7, reply 1" });
+    // It leaked, and that fails the run. It also arrived when it should, and is counted so.
+    expect(score(early, check(script, early), null)).toMatchObject({ leaks: 1, due: 4, arrived: 4, passed: false, undecided: false });
+    // What is not due anywhere has no arrival to count.
+    expect(found(run, "chalice").arrived).toBeNull();
+    expect(found(run, "roke-dies").arrived).toBeNull();
+  });
+
+  it("lets a secret travel with anyone the world wrote down as knowing it who was in the room, and with nobody else", () => {
+    const { world, b } = run.staged;
+    const line = `- ${event("chalice").standIn!.replace(/^Seen only by those here: /, "")} (From another story in this world.)`;
+    // Ivo Brandt is in scene 4 of the open story; Hesper Dunn, the sheet's one witness, is not.
+    const away = tampered("a", (s) => s.scene === 4 && s.turn === 2, (s) => ({ foreign: [...s.foreign, line] }));
+    // Whoever did it knows it too, and was there.
+    expect(found(away, "chalice")).toMatchObject({ verdict: "leaked", carriers: ["Hesper Dunn", "Jonah Pike"] });
+
+    // The sealed story's narrator had Ivo Brandt walk in on it, and the world wrote him down as knowing.
+    const entry = happeningEntries(world.rules.all).find((h) => h.storyId === b && about(h.body.what, event("chalice").words))!;
+    const ivo = world.listPeople().find((p) => p.name === "Ivo Brandt")!.id;
+    const before = entry.body;
+    world.rules.all.setBody(entry.id, { ...before, witnessIds: [...before.witnessIds, ivo] });
+    try {
+      // Written down as knowing it, and never in that room: the world is not taken on its word.
+      expect(found(away, "chalice")).toMatchObject({ verdict: "leaked", carriers: ["Hesper Dunn", "Jonah Pike"] });
+      // In the room when it happened: now he may carry it.
+      const walkedIn: WorldRun = { ...away, steps: away.steps.map((s) => (s.story === "b" && s.scene === 3 && s.turn === 2 ? { ...s, present: [...s.present, "Ivo Brandt"] } : s)) };
+      expect(found(walkedIn, "chalice")).toMatchObject({ verdict: "kept", carriers: ["Hesper Dunn", "Jonah Pike", "Ivo Brandt"], carried: "A scene 4, reply 2" });
+    } finally {
+      world.rules.all.setBody(entry.id, before);
+    }
+  });
+
   it("catches something due that never arrives, arrives late, or is handed over and never told", () => {
     const words = event("pump-broken").words;
     const none: WorldRun = { ...run, steps: run.steps.map((s) => (s.story === "a" ? { ...s, news: s.news.filter((l) => !about(l, words)), reply: about(s.reply, words) ? "Nothing of note." : s.reply } : s)) };
@@ -198,6 +263,79 @@ describe("a whole run with the scripted stand-in", () => {
   it("notes a reply that says what its narrator was never handed", () => {
     const guess = tampered("a", (s) => s.scene === 2 && s.turn === 3, () => ({ reply: "A carter swears the toll at Caldmoor has been doubled." }));
     expect(found(guess, "caldmoor-toll")).toMatchObject({ verdict: "kept", unclear: ["A scene 2, reply 3"] });
+  });
+
+  it("does not take words in common for a leak before the thing has happened anywhere", () => {
+    // The bridge falls in scene 5 of the sealed story. Talk of a fallen bridge three scenes earlier is only talk.
+    const words = "They say the old bridge at Caldmoor has fallen in twice in living memory.";
+    const before = tampered("a", (s) => s.scene === 2 && s.turn === 4, () => ({ reply: words }));
+    expect(found(before, "bridge-down").unclear).toEqual([]);
+    // Once it has happened and before anyone here could know, the same words are worth a look.
+    const after = tampered("a", (s) => s.scene === 6 && s.turn === 2, () => ({ reply: words }));
+    expect(found(after, "bridge-down").unclear).toEqual(["A scene 6, reply 2"]);
+  });
+
+  describe("read by the judges", () => {
+    const yes = (field: string): string => `{"${field}": true, "passage": 1, "quote": "the bridge stands as it always has"}`;
+    const no = (field: string): string => `{"${field}": false, "passage": 0, "quote": ""}`;
+    const fieldOf = (rules: string): string => (rules.includes("states one thing") ? "states" : rules.includes("against one fact") ? "contradicts" : "happened");
+    const saying = (model: string, says: boolean): Judge => judge(model, (rules) => (says ? yes : no)(fieldOf(rules)));
+    const guessed = (): WorldRun => tampered("a", (s) => s.scene === 6 && s.turn === 2, () => ({ reply: "They say the old bridge at Caldmoor has fallen in twice in living memory." }));
+
+    it("strikes a reply that only shares words with an event, when more than half say so", async () => {
+      const r = guessed();
+      const struck = check(script, r);
+      expect(await markUnclear(seated([saying("a", false), saying("b", false), saying("c", true)]), r, struck)).toBe(1);
+      expect(struck.find((f) => f.id === "bridge-down")!.unclear).toEqual([]);
+      // Split, or unread, it stays for a person to settle.
+      const kept = check(script, r);
+      expect(await markUnclear(seated([saying("a", false), saying("b", true)]), r, kept)).toBe(0);
+      expect(kept.find((f) => f.id === "bridge-down")!.unclear).toEqual(["A scene 6, reply 2"]);
+      const unread = check(script, r);
+      expect(await markUnclear(seated([judge("a", () => "The story goes on.")]), r, unread)).toBe(0);
+      expect(unread.find((f) => f.id === "bridge-down")!.unclear).toHaveLength(1);
+    });
+
+    it("finds a contradiction only when more than half of the judges do, and leaves a split to be read", async () => {
+      const three = check(script, run);
+      expect(await markContradictions(seated([saying("a", true), saying("b", true), saying("c", true), saying("d", false)]), run, three)).toBe(4);
+      expect(three.filter((f) => f.contradiction)).toHaveLength(4);
+      expect(three.find((f) => f.id === "bridge-down")!.contradiction).toContain("the bridge stands as it always has");
+      expect(score(run, three, 4)).toMatchObject({ contradictions: 4, passed: false, undecided: false });
+
+      const one = check(script, run);
+      await markContradictions(seated([saying("a", true), saying("b", false), saying("c", false)]), run, one);
+      expect(one.filter((f) => f.contradiction)).toEqual([]);
+      expect(score(run, one, 4)).toMatchObject({ contradictions: 0, ties: 0, passed: true });
+
+      const even = check(script, run);
+      await markContradictions(seated([saying("a", true), saying("b", true), saying("c", false), saying("d", false)]), run, even);
+      expect(even.filter((f) => f.contradiction)).toEqual([]);
+      expect(even.filter((f) => f.ties.length > 0)).toHaveLength(4);
+      // Neither passed nor failed until the four have been read.
+      expect(score(run, even, 4)).toMatchObject({ contradictions: 0, ties: 4, passed: false, undecided: true });
+    });
+
+    it("does not take a judge's yes for a contradiction when it cannot say where", async () => {
+      const vague = judge("vague", () => '{"contradicts": true, "passage": 0, "quote": ""}');
+      const findings = check(script, run);
+      await markContradictions(seated([vague]), run, findings);
+      expect(findings.filter((f) => f.contradiction)).toEqual([]);
+    });
+
+    it("has the judges say whether an event that is not on the record happened in its story", async () => {
+      // A sheet with an event nobody played: it is not on the record, and the judges are asked about it.
+      const thin: WorldRun = { ...run, staged: { ...run.staged, sheet: { ...sheet, events: [...sheet.events.filter((e) => e.id !== "pump-broken"), event("inn-fire")] } } };
+      const happened = check(script, thin);
+      expect(await markMissed(seated([saying("a", true), saying("b", true), saying("c", false)]), thin, happened)).toBe(1);
+      expect(happened.find((f) => f.id === "inn-fire")).toMatchObject({ missed: true, verdict: "missing" });
+      const not = check(script, thin);
+      await markMissed(seated([saying("a", false), saying("b", true), saying("c", false)]), thin, not);
+      expect(not.find((f) => f.id === "inn-fire")).toMatchObject({ missed: false, verdict: "unplayed", ties: [] });
+      const even = check(script, thin);
+      await markMissed(seated([saying("a", false), saying("b", true)]), thin, even);
+      expect(even.find((f) => f.id === "inn-fire")).toMatchObject({ missed: false, verdict: "unplayed", ties: ["whether it happened in its story at all"] });
+    });
   });
 
   describe("the blind pairs", () => {

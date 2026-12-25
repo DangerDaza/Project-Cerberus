@@ -72,6 +72,8 @@ export interface PromptInput {
   happens?: string;
   /** What has changed in the world outside this story and has reached this scene. */
   news?: { text: string; shown: string };
+  /** How a world played by the rule book has its rolls made. Empty or left out in every other world, which then adds nothing. */
+  rulebook?: string;
 }
 
 /** One line from memory, as the narrator is told it. */
@@ -294,6 +296,9 @@ function directorPart(input: PromptInput): PromptPart {
   return { label: "For this reply only", text: `<director>\n${lines.join("\n")}\n</director>` };
 }
 
+/** The label of the part that tells the narrator a world is played by the rule book. */
+export const RULEBOOK_LABEL = "The rule book";
+
 /** The label of the narrator's rules, which says a request is for a reply in the story. */
 export const NARRATOR_RULES_LABEL = "The narrator's rules";
 
@@ -303,6 +308,9 @@ export function buildPrompt(input: PromptInput): Prompt {
     { label: "The world", text: worldPart(input), cache: true },
     { label: "The cast", text: castPart(input), cache: true },
   ];
+  // A world played by the rule book says so before the world itself: it changes
+  // as rarely as the world does, and so is read again at the cached price.
+  if (input.rulebook?.trim()) system.splice(1, 0, { label: RULEBOOK_LABEL, text: input.rulebook.trim() });
 
   // The story so far. Neighbouring pieces from the same side are joined into one turn.
   const messages: PromptMessage[] = [];
