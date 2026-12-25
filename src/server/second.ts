@@ -24,6 +24,7 @@ import type { Entry } from "./db/rulesdb.ts";
 import type { WorldDb } from "./db/worlddb.ts";
 import { UserError } from "./errors.ts";
 import type { Play } from "./play.ts";
+import { aiOptions } from "./ai/inforce.ts";
 import { buildPretendPrompt, readMove, type PretendAsk } from "./pretend.ts";
 
 const SECOND = "second_story";
@@ -310,7 +311,7 @@ export class Second {
     const abort = new AbortController();
     this.aborts.add(abort);
     try {
-      const result = await makeConnector(job.row).stream({ prompt, model: job.model, effort: job.effort, maxTokens: 1500, signal: abort.signal }, () => {});
+      const result = await makeConnector(job.row).stream({ prompt, model: job.model, effort: job.effort, maxTokens: 1500, signal: abort.signal, options: aiOptions("pretend") }, () => {});
       const costUsd = estimateCostUsd(result.model || job.model, result.usage);
       if (costUsd) this.app.addCost(costUsd);
       if (result.problem === "refusal") throw new Error("The pretend player's AI declined to write its message.");

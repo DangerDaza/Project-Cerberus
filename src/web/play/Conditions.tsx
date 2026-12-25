@@ -13,9 +13,11 @@ import {
   type ConditionRank,
   type Seen,
 } from "../../shared/rules.ts";
+import { BOOK_CONDITIONS, EXHAUSTION_MAX, bookCondition, effectWords } from "../../shared/rulebook-play.ts";
 import { formatStoryTime } from "../../shared/time.ts";
 import type { Person } from "../../shared/types.ts";
 import { cx } from "../lib.ts";
+import { useRulebook } from "../rulebook/Check.tsx";
 import { Button, Field, Modal } from "../ui.tsx";
 
 export interface ConditionActions {
@@ -25,6 +27,8 @@ export interface ConditionActions {
 }
 
 const OWN = "Your own";
+/** In front of the name of one of the rule book's conditions in the list, so that it is never taken for a starter card of the same name. */
+const BOOK = "book:";
 
 const STRENGTH: Record<"temporary" | "always", Record<1 | 2 | 3, string>> = {
   temporary: { 1: "Mild", 2: "Strong", 3: "Close to all they can think about" },
@@ -90,6 +94,9 @@ function ConditionDetails({
 }) {
   const [busy, setBusy] = useState(false);
   const always = c.rank === "always";
+  // In a world played by the rule book, one of the book's conditions also changes rolls.
+  const book = useRulebook();
+  const onRolls = book ? effectWords(bookCondition(c.name)?.key ?? "") : "";
   const run = (work: () => Promise<boolean>): void => {
     setBusy(true);
     void work().then((ok) => {
@@ -140,6 +147,12 @@ function ConditionDetails({
           <>
             <dt>Ends when</dt>
             <dd>{c.endsWhen}</dd>
+          </>
+        )}
+        {onRolls && (
+          <>
+            <dt>On rolls</dt>
+            <dd>{onRolls}</dd>
           </>
         )}
         {c.target && (
@@ -202,8 +215,18 @@ function GiveCondition({
   const [strength, setStrength] = useState<1 | 2 | 3 | null>(null);
   const [seen, setSeen] = useState<Seen>("open");
   const [busy, setBusy] = useState(false);
+  // In a world played by the rule book, the book's fifteen conditions are cards of their own, and they change rolls.
+  const book = useRulebook();
+  const bookCards = book ? BOOK_CONDITIONS.filter((c) => !isPlayer || c.rank === "body") : [];
+  const [exhaustion, setExhaustion] = useState(1);
+  const fromBook = picked.startsWith(BOOK) ? bookCards.find((c) => c.name === picked.slice(BOOK.length)) : undefined;
+  const leveled = fromBook?.name === "Exhaustion";
 
-  const card: ConditionCard = picked === OWN ? own : (cards.find((c) => c.name === picked) ?? own);
+  const card: ConditionCard = fromBook
+    ? { ...fromBook, name: leveled && exhaustion > 1 ? `Exhaustion ${exhaustion}` : fromBook.name }
+    : picked === OWN
+      ? own
+      : (cards.find((c) => c.name === picked) ?? own);
   const always = card.rank === "always";
   // An always-on condition starts at "always"; the rest start at "strong".
   const level = strength ?? (always ? 3 : 2);
@@ -250,9 +273,29 @@ function GiveCondition({
                   ))}
               </optgroup>
             ))}
+            {bookCards.length > 0 && (
+              <optgroup label="From the rule book">
+                {bookCards.map((c) => (
+                  <option key={c.name} value={`${BOOK}${c.name}`}>
+                    {c.name}
+                  </option>
+                ))}
+              </optgroup>
+            )}
             <option value={OWN}>{OWN}</option>
           </select>
         </Field>
+        {leveled && (
+          <Field label="Level" hint="Each level takes 2 off every d20 roll they make.">
+            <select value={exhaustion} onChange={(e) => setExhaustion(Number(e.target.value))}>
+              {Array.from({ length: EXHAUSTION_MAX }, (_, i) => i + 1).map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
 
         {picked === OWN ? (
           <>
@@ -312,6 +355,12 @@ function GiveCondition({
               <>
                 <dt>Ends when</dt>
                 <dd>{card.endsWhen}</dd>
+              </>
+            )}
+            {fromBook && (
+              <>
+                <dt>On rolls</dt>
+                <dd>{effectWords(fromBook.name.toLowerCase()) || "Nothing, in this way of playing. The narrator is still told what they cannot do."}</dd>
               </>
             )}
           </dl>

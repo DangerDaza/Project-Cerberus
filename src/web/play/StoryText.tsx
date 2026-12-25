@@ -4,7 +4,7 @@
 // head caused are set apart, and nothing else is.
 
 import { memo, useEffect, useRef, type ReactNode } from "react";
-import { EMPHASIS, parseBlocks, rowsOf } from "../../shared/blocks.ts";
+import { drawnLabel, EMPHASIS, parseBlocks, rowsOf } from "../../shared/blocks.ts";
 import { cutBlock, markBlocks } from "../../shared/marks.ts";
 import type { HeadMark } from "../../shared/rules.ts";
 import type { Person } from "../../shared/types.ts";
@@ -86,6 +86,20 @@ export const StoryText = memo(function StoryText({
     <div className="story-text">
       {rowsOf(blocks).map((row) => {
         const key = row.blocks[0];
+        const first = blocks[row.blocks[0]!]!;
+        if (first.type === "drawn") {
+          // Something written inside the story: its own words, line for line, under a few words that say what it is.
+          const i = row.blocks[0]!;
+          return (
+            <Beat key={key} className={cx("beat", "beat-drawn", `drawn-${first.kind}`)} drawn={first.kind} listen={listen} all={blocks} blocks={row.blocks}>
+              <div className="drawn-label">{drawnLabel(first)}</div>
+              <p className="drawn-words">
+                {body(first.text, i)}
+                {i === blocks.length - 1 && caret}
+              </p>
+            </Beat>
+          );
+        }
         if (row.speaker === null) {
           return (
             <Beat key={key} className="beat beat-tell" listen={listen} all={blocks} blocks={row.blocks}>

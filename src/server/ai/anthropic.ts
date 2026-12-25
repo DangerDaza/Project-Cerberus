@@ -2,6 +2,7 @@
 // any address that speaks the same format, such as a local proxy.
 
 import Anthropic from "@anthropic-ai/sdk";
+import { claudeTakes, offeredOnly, readExtra } from "../../shared/aioptions.ts";
 import type { Usage } from "../../shared/types.ts";
 import { failures, type Where } from "./failures.ts";
 import { AiError, type AiEvent, type AiRequest, type AiResult, type Connector, type PromptPart } from "./types.ts";
@@ -34,12 +35,31 @@ const OFFICIAL_ADDRESS = "https://api.anthropic.com";
 /** Streaming has no request timeout to worry about, so leave the model room to think and write. */
 const DEFAULT_MAX_TOKENS = 32_000;
 
-function block(part: PromptPart): Anthropic.TextBlockParam {
-  // No "ttl": the default 5-minute cache is what we want, and some proxies
-  // reject the field.
+function block(part: PromptPart, hour = false): Anthropic.TextBlockParam {
+  // No "ttl" unless the person asked for the hour: the default 5-minute cache
+  // is what we want, and some proxies reject the field.
   return part.cache
-    ? { type: "text", text: part.text, cache_control: { type: "ephemeral" } }
+    ? { type: "text", text: part.text, cache_control: hour ? { type: "ephemeral", ttl: "1h" } : { type: "ephemeral" } }
     : { type: "text", text: part.text };
+}
+
+/**
+ * The person's switches for this job as the fields Claude knows them by,
+ * with whatever this model doesn't take left out.
+ */
+export function claudeFields(req: Pick<AiRequest, "model" | "effort" | "options">): { fields: Record<string, unknown>; maxTokens: number | null; hour: boolean } {
+  if (!req.options) return { fields: {}, maxTokens: null, hour: false };
+  const o = offeredOnly(req.options, claudeTakes(req.model, req.effort));
+  const fields: Record<string, unknown> = {};
+  if (o.temperature !== null) fields.temperature = o.temperature;
+  if (o.topP !== null) fields.top_p = o.topP;
+  if (o.topK !== null) fields.top_k = o.topK;
+  if (o.stop.length > 0) fields.stop_sequences = o.stop;
+  if (o.thinking === "adaptive") fields.thinking = { type: "adaptive" };
+  if (o.thinking === "off") fields.thinking = { type: "disabled" };
+  if (o.speed === "fast") fields.speed = "fast";
+  Object.assign(fields, readExtra(o.extra).fields);
+  return { fields, maxTokens: o.maxTokens, hour: o.cacheTtl === "1h" };
 }
 
 export class AnthropicConnector implements Connector {
@@ -77,14 +97,19 @@ export class AnthropicConnector implements Connector {
 
   async stream(req: AiRequest, onEvent: (e: AiEvent) => void): Promise<AiResult> {
     const where = this.where(req.model);
+    const own = claudeFields(req);
+    const part = (p: PromptPart): Anthropic.TextBlockParam => block(p, own.hour);
     const base = {
       model: req.model,
-      max_tokens: req.maxTokens ?? DEFAULT_MAX_TOKENS,
-      system: req.prompt.system.map(block),
-      messages: req.prompt.messages.map((m) => ({ role: m.role, content: m.parts.map(block) })),
-      // Thinking is left to the model: current Claude models think adaptively
-      // by default and reject attempts to switch it off. Effort is the dial.
+      max_tokens: own.maxTokens ?? req.maxTokens ?? DEFAULT_MAX_TOKENS,
+      system: req.prompt.system.map(part),
+      messages: req.prompt.messages.map((m) => ({ role: m.role, content: m.parts.map(part) })),
+      // Thinking is left to the model unless the person set it: current Claude
+      // models think adaptively by default, and the newest reject attempts to
+      // switch it off. Effort is the dial.
       ...(req.effort !== "default" ? { output_config: { effort: req.effort } } : {}),
+      // The person's own switches for this job, and any further fields, last.
+      ...(own.fields as object),
     };
 
     let announcedThinking = false;

@@ -30,7 +30,7 @@ import type { HeadsScript } from "./headtest.ts";
 const { AppDb } = await import("../db/appdb.ts");
 const { Worlds } = await import("../db/worlds.ts");
 const { Play } = await import("../play.ts");
-const { markerFor } = await import("./replay.ts");
+const { panelFor, panelLines } = await import("./judges.ts");
 const { ScriptStopped } = await import("./scripted.ts");
 const { askBoth, blindPage, playBlind, realDice, replayCounts, scoreCount, sortByWords, sortIdeas, MIN_IDEAS } = await import("./headtest.ts");
 
@@ -139,13 +139,13 @@ if (standIn) {
   }
   const model = narrator.model || connection.default_model || "its default model";
   // The story's opening is a reply too, with its notes and its reading, in both tests.
-  const requests = which === "count" ? ASKS * 2 + SORTINGS + 3 : (turns + 1) * 2 * 3 + 4;
+  const requests = which === "count" ? ASKS * 2 + SORTINGS * 4 + 3 : (turns + 1) * 2 * 3 + 4;
   console.log(
     `\n  ${title}\n\n` +
       (which === "count"
         ? `  It asks a head for an idea ${ASKS * 2} times about the same calm scene with "${connection.name}" (${model}):\n` +
           `  ${ASKS} times with ${script.knives.length} Knives, ${script.cards.length} chance cards and ${script.facts.length} notes to draw from, and ${ASKS} times with a blank page.\n` +
-          `  Then it has the AI sort all the ideas ${SORTINGS} times over. That is about ${requests} requests to your AI.\n` +
+          `  Then every judge sorts all the ideas ${SORTINGS} times over. That is about ${requests} requests to your AI.\n` +
           `  Expect ten minutes or so.\n`
         : `  It plays a scripted scene of ${turns} turns twice with "${connection.name}" (${model}), with the heads awake and asleep.\n` +
           `  That is about ${requests} requests to your AI: for every turn a reply, a set of notes and a reading for what is hidden, and a few for the heads.\n` +
@@ -181,12 +181,16 @@ const cost = (): string => `$${app.getSetting<number>("cost.total", 0).toFixed(2
 if (which === "count") {
   const run = await askBoth(play, worlds, script, { asks: ASKS, dice: realDice, onAsk: progress });
   const sortings: (number[][] | null)[] = [];
+  /** Who sorted, for the report. */
+  const judged: string[] = [];
   if (standIn) {
     sortings.push(sortByWords(run.ideas));
   } else {
-    console.log(`\n  Sorting ${run.ideas.length} ideas with the AI, ${SORTINGS} times...`);
-    const ask = markerFor(app);
-    for (let i = 0; i < SORTINGS; i++) sortings.push(await sortIdeas(ask, run.ideas, realDice));
+    // Every judge sorts the whole list alone, from a fresh shuffle each time, and the middle of all their sortings counts.
+    const panel = await panelFor(app);
+    judged.push(...panelLines(panel), "");
+    console.log(`\n  Sorting ${run.ideas.length} ideas, ${SORTINGS} times by each of ${panel.judges.length} ${panel.judges.length === 1 ? "judge" : "judges"}...`);
+    for (let i = 0; i < SORTINGS; i++) for (const judge of panel.each) sortings.push(await sortIdeas(judge.ask, run.ideas, realDice));
   }
   const score = scoreCount(run, sortings);
   const each = (side: "material" | "blank"): string => score.readings.map((r) => r[side]).join(", ") || "none could be read";
@@ -194,6 +198,7 @@ if (which === "count") {
     title,
     "",
     ...(standIn ? [dry, "The stand-in cannot read, so only ideas that are word for word the same count as one.", ""] : []),
+    ...judged,
     row("To draw from:", `${run.material.knives} Knives, ${run.material.cards} chance cards, ${run.material.notes} notes`),
     row("Asks that gave an idea, with material:", `${score.ideas.material} of ${run.asks}`),
     row("Asks that gave an idea, with a blank page:", `${score.ideas.blank} of ${run.asks}`),

@@ -1,0 +1,349 @@
+// A sheet started the way the rule book makes a character: from a class, a
+// level, a background and a species. Shared by the server and the screen.
+// Nothing here touches a world.
+//
+// Light keeps scores and proficiencies, so that is all that is taken: the
+// class's saving throws, the background's skills, the tools either gives, the
+// Proficiency Bonus of the level and the book's suggested scores for the
+// class. The book leaves a good deal to the player's choice (which skills of
+// the class's list, where Expertise goes, how the background raises the
+// scores). Those are not guessed at: each is handed back as a sentence that
+// says what is still to be chosen, and the boxes of the sheet stay open.
+//
+// What a class gives is printed in the book as text ("Choose 2: Athletics,
+// Insight, or Religion"), and is read from that text here. The few things the
+// book says only inside a feature's paragraphs (a Rogue's Expertise, a Monk's
+// saving throws at level 14) are written out below, each with the section it
+// comes from, and the unit tests hold every one of them against the book.
+
+import type { Ability, BackgroundEntry, ClassEntry, SpeciesEntry } from "./rulebook.ts";
+import {
+  ABILITIES,
+  SKILLS,
+  TOOLS,
+  abilityFrom,
+  skillFrom,
+  skillOf,
+  toolFrom,
+  type Sheet,
+  type SkillId,
+  type ToolId,
+} from "./rulebook-play.ts";
+
+export const LEVEL_MIN = 1;
+export const LEVEL_MAX = 20;
+
+/** character-creation/level-advancement, the Character Advancement table: +2 at level 1, one more every four levels. */
+export function proficiencyAtLevel(level: number): number {
+  return 2 + Math.floor((Math.min(LEVEL_MAX, Math.max(LEVEL_MIN, Math.round(level))) - 1) / 4);
+}
+
+/** character-creation/create-your-character/step-3-ability-scores/generate-your-scores: "15, 14, 13, 12, 10, 8". */
+export const STANDARD_ARRAY = [15, 14, 13, 12, 10, 8] as const;
+
+/**
+ * The Standard Array by Class table of
+ * character-creation/create-your-character/step-3-ability-scores/assign-ability-scores:
+ * where the book suggests a class puts the six scores. In the order Strength,
+ * Dexterity, Constitution, Intelligence, Wisdom, Charisma.
+ */
+export const STANDARD_ARRAY_BY_CLASS: Record<string, readonly [number, number, number, number, number, number]> = {
+  barbarian: [15, 13, 14, 10, 12, 8],
+  bard: [8, 14, 12, 13, 10, 15],
+  cleric: [14, 8, 13, 10, 15, 12],
+  druid: [8, 12, 14, 13, 15, 10],
+  fighter: [15, 14, 13, 8, 10, 12],
+  monk: [12, 15, 13, 10, 14, 8],
+  paladin: [15, 10, 13, 8, 12, 14],
+  ranger: [12, 15, 13, 8, 14, 10],
+  rogue: [12, 15, 13, 14, 10, 8],
+  sorcerer: [10, 13, 14, 8, 12, 15],
+  warlock: [8, 14, 13, 12, 10, 15],
+  wizard: [8, 12, 13, 15, 14, 10],
+};
+
+/** What a class gives a sheet beyond its core traits, as the book says it inside a feature. */
+export interface ClassExtras {
+  /** Expertise: at this level, in this many more skills. `among` when the book names the skills it may be. */
+  expertise: { level: number; count: number; among?: SkillId[]; section: string }[];
+  /** Saving throws gained later. */
+  saves: { level: number; abilities: Ability[]; section: string }[];
+  /** More skills from the class's own list. */
+  skills: { level: number; count: number; section: string }[];
+  /** The levels of Ability Score Improvement ("You gain this feature again at ... levels"). */
+  improvements: number[];
+  /** Something a subclass of the book's adds, said as a sentence and left to the player. */
+  also: { level: number; text: string; section: string }[];
+}
+
+const USUAL_IMPROVEMENTS = [4, 8, 12, 16];
+const none = (improvements: number[] = USUAL_IMPROVEMENTS): ClassExtras => ({ expertise: [], saves: [], skills: [], improvements, also: [] });
+
+export const CLASS_EXTRAS: Record<string, ClassExtras> = {
+  barbarian: { ...none(), skills: [{ level: 3, count: 1, section: "classes/barbarian/barbarian-class-features/level-3-primal-knowledge" }] },
+  bard: {
+    ...none(),
+    expertise: [
+      { level: 2, count: 2, section: "classes/bard/bard-class-features/level-2-expertise" },
+      { level: 9, count: 2, section: "classes/bard/bard-class-features/level-2-expertise" },
+    ],
+    also: [
+      {
+        level: 3,
+        text: "A Bard of the College of Lore is proficient in three more skills of their choice.",
+        section: "classes/bard/bard-subclass-college-of-lore/level-3-bonus-proficiencies",
+      },
+    ],
+  },
+  cleric: none(),
+  druid: none(),
+  fighter: none([4, 6, 8, 12, 14, 16]),
+  monk: { ...none(), saves: [{ level: 14, abilities: [...ABILITIES], section: "classes/monk/monk-class-features/level-14-disciplined-survivor" }] },
+  paladin: none(),
+  ranger: {
+    ...none(),
+    expertise: [
+      { level: 2, count: 1, section: "classes/ranger/ranger-class-features/level-2-deft-explorer" },
+      { level: 9, count: 2, section: "classes/ranger/ranger-class-features/level-9-expertise" },
+    ],
+  },
+  rogue: {
+    ...none([4, 8, 10, 12, 16]),
+    expertise: [
+      { level: 1, count: 2, section: "classes/rogue/rogue-class-features/level-1-expertise" },
+      { level: 6, count: 2, section: "classes/rogue/rogue-class-features/level-1-expertise" },
+    ],
+    saves: [{ level: 15, abilities: ["wis", "cha"], section: "classes/rogue/rogue-class-features/level-15-slippery-mind" }],
+  },
+  sorcerer: none(),
+  warlock: none(),
+  wizard: {
+    ...none(),
+    expertise: [
+      {
+        level: 2,
+        count: 1,
+        among: ["arcana", "history", "investigation", "medicine", "nature", "religion"],
+        section: "classes/wizard/wizard-class-features/level-2-scholar",
+      },
+    ],
+  },
+};
+
+/** "class:rogue" gives "rogue". */
+export function classKey(cls: Pick<ClassEntry, "id">): string {
+  return cls.id.replace(/^class:/, "");
+}
+
+// ---- reading what the book prints --------------------------------------------------------
+
+const plain = (text: string): string =>
+  text
+    .replace(/\(see [^)]*\)/gi, " ")
+    .replace(/[’`]/g, "'")
+    .replace(/\s+/g, " ")
+    .trim();
+
+const NUMBER_WORDS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5 };
+const countFrom = (word: string): number => NUMBER_WORDS[word.toLowerCase()] ?? Number(word);
+
+/** "Strength and Constitution", "Insight and Religion", "Athletics, Insight, or Religion": the names in a list the book prints. */
+function names(text: string): string[] {
+  return plain(text)
+    .split(/,|\band\b|\bor\b/i)
+    .map((x) => x.trim())
+    .filter(Boolean);
+}
+
+/** A class's saving throws: "Strength and Constitution". */
+export function readSaves(text: string): Ability[] {
+  const found = names(text).map((n) => abilityFrom(n));
+  return ABILITIES.filter((a) => found.includes(a));
+}
+
+/** Skills to choose: how many, and from which. */
+export interface SkillChoice {
+  count: number;
+  /** The skills it may be. Every skill when the book says "any". */
+  from: SkillId[];
+  any: boolean;
+}
+
+/** A class's skills: "Choose 2: Athletics, Insight, or Religion", or a Bard's "Choose any 3 skills". Nothing when it cannot be read. */
+export function readSkillChoice(text: string): SkillChoice | undefined {
+  const t = plain(text);
+  const any = /^Choose any (\w+) skills?$/i.exec(t);
+  if (any) return { count: countFrom(any[1] ?? ""), from: SKILLS.map((s) => s.id), any: true };
+  const some = /^Choose (\w+): (.+)$/i.exec(t);
+  if (!some) return undefined;
+  const from = names(some[2] ?? "").map((n) => skillFrom(n));
+  const count = countFrom(some[1] ?? "");
+  if (!Number.isInteger(count) || count < 1 || from.some((id) => id === undefined)) return undefined;
+  const ids = from as SkillId[];
+  return { count, from: SKILLS.map((s) => s.id).filter((id) => ids.includes(id)), any: false };
+}
+
+/** A background's two skills: "Insight and Religion". */
+export function readSkills(text: string): SkillId[] {
+  const found = names(text).map((n) => skillFrom(n));
+  return SKILLS.map((s) => s.id).filter((id) => found.includes(id));
+}
+
+type ToolGroup = (typeof TOOLS)[number]["group"];
+
+/** The tools a class or a background gives: those it names, and those it leaves to choose. */
+export interface ToolGift {
+  given: ToolId[];
+  /** How many more to choose, and from which kinds of tool. */
+  choose: { count: number; groups: ToolGroup[] } | null;
+}
+
+/**
+ * A line of tools as the book prints it: "None", "Thieves’ Tools", "Choose 3
+ * Musical Instruments", "Choose one type of Artisan’s Tools or Musical
+ * Instrument", "Choose one kind of Gaming Set". Nothing when it cannot be read.
+ */
+export function readToolGift(text: string): ToolGift | undefined {
+  const t = plain(text);
+  if (t === "" || /^none$/i.test(t)) return { given: [], choose: null };
+  const choose = /^Choose (\w+) (?:(?:type|kind)s? of )?(.+)$/i.exec(t);
+  if (choose) {
+    const count = countFrom(choose[1] ?? "");
+    const groups: ToolGroup[] = [];
+    for (const part of names(choose[2] ?? "")) {
+      if (/^artisan's tools?$/i.test(part)) groups.push("artisan");
+      else if (/^musical instruments?$/i.test(part)) groups.push("instrument");
+      else if (/^gaming sets?$/i.test(part)) groups.push("game");
+      else return undefined;
+    }
+    if (!Number.isInteger(count) || count < 1 || groups.length === 0) return undefined;
+    return { given: [], choose: { count, groups } };
+  }
+  const given = names(t).map((n) => toolFrom(n));
+  if (given.some((id) => id === undefined)) return undefined;
+  const ids = given as ToolId[];
+  return { given: TOOLS.map((tool) => tool.id).filter((id) => ids.includes(id)), choose: null };
+}
+
+// ---- the sheet ---------------------------------------------------------------------------
+
+/** What a species gives a Light sheet. Only two of the book's nine give anything a sheet keeps. */
+export const SPECIES_SKILLS: Record<string, { count: number; among?: SkillId[]; section: string }> = {
+  // "Keen Senses. You have proficiency in the Insight, Perception, or Survival skill."
+  elf: { count: 1, among: ["insight", "perception", "survival"], section: "character-origins/character-species/species-descriptions/elf" },
+  // "Skillful. You gain proficiency in one skill of your choice."
+  human: { count: 1, section: "character-origins/character-species/species-descriptions/human" },
+};
+
+export interface StartedSheet {
+  sheet: Sheet;
+  /** What the book leaves to choose, each as a sentence. The sheet's boxes stay open for them. */
+  left: string[];
+}
+
+const GROUP_WORDS: Record<ToolGroup, string> = { artisan: "artisan's tools", instrument: "musical instruments", game: "gaming sets", other: "kits and tools" };
+
+const listed = (items: string[], last: "or" | "and"): string => (items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")} ${last} ${items.at(-1)}`);
+const skillNames = (ids: readonly SkillId[]): string[] => ids.map((id) => skillOf(id)?.name ?? id);
+/** "A Rogue", "An Elf". */
+const a = (word: string): string => (/^[aeiou]/i.test(word) ? `An ${word}` : `A ${word}`);
+/** "a Rogue", "an Elf". */
+const an = (word: string): string => (/^[aeiou]/i.test(word) ? `an ${word}` : `a ${word}`);
+const times = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+
+/**
+ * The sheet a class, a level, a background and a species start someone with,
+ * and what is still theirs to choose. The steps are those of
+ * character-creation/create-your-character.
+ */
+export function sheetFromClass(cls: ClassEntry, level: number, background?: BackgroundEntry | null, species?: SpeciesEntry | null): StartedSheet {
+  const key = classKey(cls);
+  const lvl = Math.min(LEVEL_MAX, Math.max(LEVEL_MIN, Math.round(level)));
+  const extras = CLASS_EXTRAS[key] ?? none();
+  const left: string[] = [];
+  const who = `${a(cls.name)} of level ${lvl}`;
+
+  // Step 3: the scores. The book's suggestion for the class, before the background raises any.
+  const array = STANDARD_ARRAY_BY_CLASS[key];
+  const scores = Object.fromEntries(ABILITIES.map((ability, i) => [ability, array?.[i] ?? 10])) as Record<Ability, number>;
+
+  // Step 1: what the class gives.
+  const saves = new Set<Ability>(readSaves(cls.coreTraits["Saving Throw Proficiencies"] ?? ""));
+  for (const more of extras.saves) if (lvl >= more.level) for (const ability of more.abilities) saves.add(ability);
+
+  const tools = new Set<ToolId>();
+  const classTools = readToolGift(cls.coreTraits["Tool Proficiencies"] ?? "");
+  for (const id of classTools?.given ?? []) tools.add(id);
+
+  // Step 2: what the background gives.
+  const skills = new Set<SkillId>(background ? readSkills(background.skillProficiencies) : []);
+  const backgroundTools = background ? readToolGift(background.toolProficiency) : undefined;
+  for (const id of backgroundTools?.given ?? []) tools.add(id);
+
+  // What is left to choose, in the order the sheet's boxes come.
+  if (array) {
+    left.push(
+      background
+        ? `The scores are the book's suggested Standard Array for ${an(cls.name)}. ${a(background.name)} then raises ${listed(background.abilityScores, "and")}: one of them by 2 and another by 1, or all three by 1, none above 20.`
+        : `The scores are the book's suggested Standard Array for ${an(cls.name)}. A background then raises three of them: one by 2 and another by 1, or all three by 1.`,
+    );
+  }
+  const improved = extras.improvements.filter((l) => l <= lvl).length;
+  if (improved > 0) {
+    left.push(`By level ${lvl} ${an(cls.name)} has had ${times(improved, "Ability Score Improvement", "Ability Score Improvements")}. Each raises one score by 2 or two scores by 1, or is traded for another feat. They are not added here.`);
+  }
+
+  const choice = readSkillChoice(cls.coreTraits["Skill Proficiencies"] ?? "");
+  if (choice) {
+    const more = extras.skills.filter((s) => lvl >= s.level).reduce((n, s) => n + s.count, 0);
+    const count = choice.count + (choice.any ? 0 : more);
+    left.push(choice.any ? `${who} chooses any ${times(choice.count, "skill", "skills")}.` : `${who} chooses ${times(count, "skill", "skills")} from ${listed(skillNames(choice.from), "and")}.`);
+  }
+  const fromSpecies = species ? SPECIES_SKILLS[species.id.replace(/^species:/, "")] : undefined;
+  if (species && fromSpecies) {
+    left.push(
+      fromSpecies.among
+        ? `${a(species.name)} is also proficient in one of ${listed(skillNames(fromSpecies.among), "or")}.`
+        : `${a(species.name)} is also proficient in one more skill of their choice.`,
+    );
+  }
+  if (species?.name === "Human") left.push("A Human also has one more Origin feat. The book recommends Skilled, which gives three more skills or tools.");
+  for (const more of extras.also) if (lvl >= more.level) left.push(more.text);
+
+  const expertise = extras.expertise.filter((e) => lvl >= e.level);
+  const expert = expertise.reduce((n, e) => n + e.count, 0);
+  if (expert > 0) {
+    const among = expertise.find((e) => e.among)?.among;
+    left.push(
+      among
+        ? `${who} has Expertise in one of ${listed(skillNames(among), "or")}, if they are proficient in it.`
+        : `${who} has Expertise in ${expert} of their skills.`,
+    );
+  }
+
+  for (const [gift, giver] of [
+    [classTools, a(cls.name)],
+    [backgroundTools, background ? a(background.name) : ""],
+  ] as const) {
+    if (!gift?.choose) continue;
+    left.push(`${giver} chooses ${gift.choose.count} of the ${listed(gift.choose.groups.map((g) => GROUP_WORDS[g]), "or")}, under Tools.`);
+  }
+  left.push("Light keeps scores and proficiencies. Whatever else a class gives, such as Hit Points, spells and features that change a roll in other ways, is not here.");
+
+  return {
+    sheet: {
+      scores,
+      proficiency: proficiencyAtLevel(lvl),
+      skills: SKILLS.map((s) => s.id).filter((id) => skills.has(id)),
+      expertise: [],
+      saves: ABILITIES.filter((ability) => saves.has(ability)),
+      tools: TOOLS.map((tool) => tool.id).filter((id) => tools.has(id)),
+    },
+    left,
+  };
+}
+
+/** "a level 5 Rogue, Criminal, Human": what a started sheet was started from, for the screen. */
+export function startedFrom(cls: ClassEntry, level: number, background?: BackgroundEntry | null, species?: SpeciesEntry | null): string {
+  return [`a level ${Math.min(LEVEL_MAX, Math.max(LEVEL_MIN, Math.round(level)))} ${cls.name}`, background?.name, species?.name].filter(Boolean).join(", ");
+}
