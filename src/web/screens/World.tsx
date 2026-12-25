@@ -43,6 +43,20 @@ const SECTION_WORDS: [WorldSection, string][][] = [
   ],
 ];
 
+/**
+ * Starts a download and leaves the page where it is. The server names the
+ * file. It is a button and not a link, so that a story's title leads to one
+ * place only: the story.
+ */
+function saveFile(url: string): void {
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "";
+  document.body.append(link);
+  link.click();
+  link.remove();
+}
+
 export function World({
   worldId,
   section,
@@ -177,6 +191,14 @@ function Stories({ world, onChange }: { world: WorldDetail; onChange: (w: WorldD
                   </div>
                 </div>
               </a>
+              <Button
+                small
+                onClick={() => saveFile(api.storyFileUrl(world.id, s.id))}
+                aria-label={`Save ${s.title} as a file`}
+                title="The whole story as one file you can keep, read anywhere, or drop into a notes app. Only what you have been shown is in it."
+              >
+                Save as a file
+              </Button>
               <Button small onClick={() => setChanging(s)} aria-label={`Rename or delete ${s.title}`}>
                 Rename or delete
               </Button>

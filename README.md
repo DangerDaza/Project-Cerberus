@@ -227,7 +227,10 @@ is a row with their picture beside it and their name over it; while the same
 person carries on, the row carries on. Narration is a row with neither. Your
 own lines are in italics, under the name of who you play. There is no message
 box: you write on the last line of the story. Older text is dimmer, and
-brightens when you scroll up to read it.
+brightens when you scroll up to read it. A story that has gone on for a long
+time opens at its newest hundred lines, so it stays as quick as a new one:
+"Show earlier" above them brings back a hundred more, and "Show all" the
+whole of it.
 
 A person's picture is chosen on their page, under People in their world. It
 is kept in the world's file, so it goes along when the world is saved as one
@@ -241,7 +244,7 @@ three groups. The first row is for the story as it stands: Send, and what can
 be done to the last reply (Another version, Edit, Continue, Undo). After it
 come what you can add to your own line (Private note to narrator, and Ideas
 when it is switched on), then what is rolled (Dice, and in a world played by
-the rule book Check, Attack, Hit Points and Fight).
+the rule book Check, Attack, Cast, Hit Points and Fight).
 
 Everything else is one key away. **Tab** opens the other pages of a story,
 at the one you last used. They are listed in groups: where the story stands
@@ -509,6 +512,14 @@ yes, and Undo takes the question and your answer back with the reply. Any
 other fact that changes, such as a van being moved, is closed quietly, as
 before.
 
+A no is remembered. The line you turned down cannot raise the question
+again, the narrator is told that the quest still stands whatever that line
+reads like, and you are asked again only when the story shows something new.
+
+When nothing is shown and someone in the story only says that a debt was
+paid or a promise kept, you are asked all the same, and the question says
+whose word it is. It is your call whether that word is good.
+
 On the page you can also write a quest by hand, change its words or its
 kind, close it, open it again, or take it off the list.
 
@@ -611,9 +622,10 @@ AI is the pretend player.
 **The two tests.** `npm run world-test` plays two stories in one small
 world, one of them sealed, with 12 events planted between them by the dice
 and an answer sheet sealed before anything is played. It then checks that
-nothing secret, far off or too early leaked and that everything due arrived,
-has the judges read whatever words alone cannot settle, and saves ten moments, each told twice, with the stories linked and cut
-apart, on one page to choose between blind. About 730 requests.
+nothing secret, far off or too early leaked and that everything due arrived.
+Which line says which event is read by the judges, not found by words in
+common. It saves ten moments, each told twice, with the stories linked and
+cut apart, on one page to choose between blind. About 950 requests.
 `npm run playthrough` begins one story 10 times each as a plain AI, a plain
 AI with a count of its worn phrases, and Cerberus, and counts how much each
 repeats itself. About 1,750 requests, or half with `-- --runs 5`. Add
@@ -699,18 +711,19 @@ another model read. It works in `data/tracker-test`, and since nothing in its
 story is hidden, it prints what was missed in full, with what the tracker did
 write down in those replies and the quotes it gave.
 
-Its test has been played twice with a real AI (25 December 2026, both at low
-effort, before a place's own state was added). Read by the connection's
-default model it passed: 42 of 42 replies read and every count full, a reading
-taking about a second and a half. Read by a small fast model
-(claude-haiku-5-5) it did not: four slips in 42 replies, two of which were
-still wrong when their scene ended. It heard a clock strike the hour and wrote
-down a few minutes, took dusk for the rain stopping, and saw someone leave but
-gave a quote that was thrown out; the fourth was the answer sheet being too
-strict. The rules were sharpened for the first two, and a report that is thrown
-out now keeps the quote it came with (T18). That version, and how a place
-itself is left, have been played with the scripted stand-in only. One run is
-one story, not proof it always passes.
+Its test has been played with a real AI in two rounds (25 December 2026, at
+low effort). Read by the connection's default model it passed both times with
+every count full: 42 of 42 replies read, the three places left changed
+included, a reading taking under two seconds. Read by a small fast model
+(claude-haiku-5-5) it did not pass either time. In the first round it slipped
+four times in 42 replies: it heard a clock strike the hour and wrote down a few
+minutes, took dusk for the rain stopping, and saw someone leave but gave a
+quote that was thrown out; the fourth was the answer sheet being too strict.
+The rules were sharpened (T18), and in the second round its clock and weather
+were right throughout. What it still got wrong was who is left behind and who
+comes along when the scene moves, and how a newcomer is dressed. The rules
+were sharpened again for those (T20); that last version has been played with
+the scripted stand-in only. One run is one story, not proof it always passes.
 
 ## Playing from another device
 
@@ -848,6 +861,24 @@ says which of the two came from a backup. The folder is never added to the repos
 An API key is kept in `app.db` and is never shown again after you save it. Only
 its last few characters are, so you can tell keys apart.
 
+### A story as a file
+
+"Save as a file" beside a story on its world's page gives you the whole story
+as one Markdown file, named after the story. It reads as it stands in any text
+editor, and a notes app such as Obsidian shows it as a page: each scene under
+its own heading with the day, the hour and the weather beneath it, a speaker's
+name in bold before what they say, your own lines set off as quotes under the
+name of who you play, and a message, a letter, a note or a sign set off under
+the words that say what it is. The top of the file is a short block of
+properties (title, world, who you play, when it was saved, how many scenes and
+replies, who speaks in it) that notes apps can list and search by.
+
+Only what you have already been shown is in it: the story's words as they now
+read, with the version of each reply that is showing. Private notes to the
+narrator, memory, and anything sealed are never in the file. It is a copy to
+keep or to read elsewhere. It cannot be brought back in as a story; a backup
+is for that.
+
 ### Deleting, and putting back
 
 A story, a person, a place or a whole world can be deleted from the screen.
@@ -906,11 +937,12 @@ means that only ties stand between it and a pass.
 | `-- --stand-in` | A free dry run with no AI. Only what code decides is measured |
 | `-- --detail` | Saves every reply in full beside the report, which gives away what the story hides |
 | `-- --remark <file>` | Plays nothing. Has the judges mark again the replies a finished run of the liar, Knife or rule book test saved |
+| `-- --recheck <file>` | Plays nothing. Checks a finished run of the world test again from the sealed file it left, on a copy of the world it played in |
 
 A real run of the liar, Knife or world test also leaves a file ending in
 `.sealed` beside its report. It holds every reply and every judge's vote,
 encoded so that opening it gives nothing away by accident. It is what
-`--remark` reads, and what a tie is settled from.
+`--remark` and `--recheck` read, and what a tie is settled from.
 
 ## The rule book
 
@@ -947,8 +979,13 @@ Armor Class and, on a hit, its damage: a sheet lists what someone strikes
 with, taken from a stat block, from the book's weapons, or typed. "Fight"
 rolls Initiative for everyone in it, keeps the order, the rounds and whose
 turn it is, rolls a dying person's Death Saving Throw as their turn starts,
-and can play someone else's turn for you. Spells and rests are not played by
-the app yet.
+and can play someone else's turn for you. "Cast" casts a spell from a sheet:
+the app spends the spell slot, rolls the spell attack or each target's saving
+throw, deals the damage or the healing where the spell's own words say what
+it is, keeps track of who is concentrating on what, and hands the narrator
+the spell's text from the rule book. A sheet's spellcasting comes from a stat
+block, from a class and level, or is typed. Rests are not played by the app
+yet.
 
 **Its test.** `npm run book-test` plays a scripted story of 24 turns in a
 world played by the rule book. Eleven of the things the player does are

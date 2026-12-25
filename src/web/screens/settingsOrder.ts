@@ -31,6 +31,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
     parts: [
       ["narrator", "The narrator"],
       ["presets", "Presets"],
+      ["fresh", "Fresh material"],
       ["switches", "The AI's own switches"],
       ["prompts", "The prompts"],
     ],
@@ -41,6 +42,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
     parts: [
       ["notes", "The note-taker"],
       ["tracker", "The tracker"],
+      ["newcomers", "People the narrator makes up"],
       ["meaning", "Search by meaning"],
     ],
   },

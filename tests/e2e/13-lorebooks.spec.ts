@@ -224,7 +224,7 @@ test("books sit in folders by where they are in use, and trying a line says what
   await expect(tried).toContainText("One entry would be told");
   await expect(tried).toContainText('The keyword "ferry" was said.');
   // The one whose dice are set never to fall its way came up and was held back, and the page says so.
-  await expect(tried).toContainText("Came up, and held back:");
+  await expect(tried).toContainText("Held back:");
   await expect(tried).toContainText("its 0 in 100 chance fell the other way");
   await expect(tried).not.toContainText("Never said");
 

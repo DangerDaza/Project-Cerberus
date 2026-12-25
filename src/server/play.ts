@@ -30,7 +30,7 @@ import { failures } from "./ai/failures.ts";
 import { estimateCostUsd } from "./ai/pricing.ts";
 import { AiError, type Prompt } from "./ai/types.ts";
 import type { AppDb } from "./db/appdb.ts";
-import { parseJson, type MessageRow, type TurnRow, type VariantRow, type WorldDb } from "./db/worlddb.ts";
+import { parseJson, type MessageRow, type TurnRow, type VariantFacts, type VariantRow, type WorldDb } from "./db/worlddb.ts";
 import { UserError } from "./errors.ts";
 import { Meaning, type MeaningOptions } from "./memory/fingerprints.ts";
 import { Lore, type LoreForReply } from "./lore/lore.ts";
@@ -47,17 +47,20 @@ import { containsQuote } from "../shared/quote.ts";
 import type { HeadMark, HeadVerdict, MaterialView } from "../shared/rules.ts";
 import { addRumour, heardLines, listRumours, recordHeardOffers, removeRumour, unpass, updateRumour, type HeardOffer } from "./rules/rumours.ts";
 import { heardBy, insightLines, readPerson } from "./rules/insight.ts";
-import { addQuest, answerOffer, changeQuest, closeQuest, dropQuest, listQuests, questsNow, reopenQuest, waitingProof } from "./rules/quests.ts";
+import { addQuest, answerOffer, changeQuest, closeQuest, dropQuest, listQuests, questsNow, reopenQuest, ruledOpen, waitingProof } from "./rules/quests.ts";
 import type { CoverInput, HeardLine, InsightRead, PhaseCard, Quest, RumourInput } from "../shared/rules.ts";
 import type { ChangesView, WorldMoves } from "../shared/world.ts";
 import { addByHand, answerChange, changeByHand, changesView, factsReaching, heldBack, linked, listHappenings, newsFor, raiseAsks, recordNewsGiven, removeHappening, storyArea, waitingChanges } from "./rules/happenings.ts";
 import { addPlot, advancePlots, changePlot, listPlots, removePlot } from "./rules/plots.ts";
 import { Second } from "./second.ts";
+import { getNewcomers, keepNewcomers } from "./newcomers/keeping.ts";
+import { dealFor, fillStocks, getFresh, settle, trimmedHistory } from "./fresh/freshening.ts";
 import { carryOver, changeScene, ownFields, sceneNow, setLine, setLock, setOwnFields, standingLines, worldNow } from "./rules/tracker.ts";
 import type { LineInput, LockInput, OwnField, WorldNow } from "../shared/tracker.ts";
 import { aiOptions } from "./ai/inforce.ts";
 import { hurtLines } from "./rulebook/full.ts";
-import { bookPartFight, fightLines, playViewFight } from "./rulebook/fight.ts";
+import { bookPartSpells, playViewSpells, spellLines } from "./rulebook/cast.ts";
+import { fightLines } from "./rulebook/fight.ts";
 import { takeAsk } from "./rulebook/light.ts";
 
 export { UserError };
@@ -87,7 +90,7 @@ interface SavedPrompt {
 /** After someone moves on, this many of the last spoken messages of the scene before are still sent in full. */
 const KEPT_AFTER_A_TURN = 2;
 
-function toVariantInfo(v: VariantRow): VariantInfo {
+function toVariantInfo(v: VariantFacts): VariantInfo {
   return {
     id: v.id,
     status: v.status,
@@ -127,6 +130,28 @@ export class Play {
   readonly meaning: Meaning;
   /** What the world's lorebooks say for a reply. */
   readonly lore: Lore;
+
+  /** Newcomers being kept in the background, so a test can wait for them. */
+  newcomerWork: Promise<unknown> = Promise.resolve();
+
+  /** Fresh material that is being written in the background, so a test can wait for it. */
+  freshWork: Promise<void> = Promise.resolve();
+
+  /** After a reply, when each person's own ways are switched on: what was used goes to the back, and anyone here without ways has them written. */
+  private freshAfter(world: WorldDb, storyId: number, reply: string): void {
+    if (!getFresh(this.app).stock) return;
+    try {
+      settle(world, storyId, reply);
+      const story = world.getStory(storyId);
+      const scene = world.listScenes(storyId).at(-1);
+      if (!story || !scene) return;
+      const here = new Set(world.listCast(scene.id).filter((c) => c.present).map((c) => c.personId));
+      const people = world.listPeople().filter((p) => here.has(p.id) && p.id !== story.player_id);
+      this.freshWork = this.freshWork.then(() => fillStocks(this.app, world, people));
+    } catch (err) {
+      console.error("Fresh material could not be looked after:", err);
+    }
+  }
 
   constructor(app: AppDb, opts: MeaningOptions = {}) {
     this.app = app;
@@ -240,6 +265,8 @@ export class Play {
       return turnNotes.get(turnId) ?? "";
     };
     const turnsWithPlayerText = new Set(rows.filter((m) => m.role === "player" && m.turn_id !== null).map((m) => m.turn_id));
+    // Asked for once for the whole story, and without the prompts saved with each version.
+    const variantsOf = world.storyVariants(storyId);
     const messages: StoryMessage[] = rows.map((m) => {
       let note = "";
       if (m.turn_id !== null) {
@@ -251,7 +278,7 @@ export class Play {
       let variantCount = 0;
       let variant: VariantInfo | null = null;
       if (m.role === "narrator") {
-        const variants = world.listVariants(m.id);
+        const variants = variantsOf.get(m.id) ?? [];
         variantCount = variants.length;
         const i = variants.findIndex((v) => v.id === m.active_variant_id);
         variantIndex = i < 0 ? 0 : i;
@@ -306,7 +333,7 @@ export class Play {
       heads: headsNow(world, storyId, this.app.getTuning(), { evil: this.app.getHead("evil").enabled, chaos: this.app.getHead("chaos").enabled }, this.notes.headThinking(world, storyId)),
       marks,
       now: this.notes.trackerOn() ? sceneNow(world, storyId) : null,
-      rulebook: playViewFight(world, storyId),
+      rulebook: playViewSpells(world, storyId),
     };
   }
 
@@ -443,6 +470,9 @@ export class Play {
     // A debt, a promise or a goal that the story has shown over, and that
     // nobody has ruled on yet, is handed over with the line that showed it.
     const maybeOver = waitingProof(world, storyId);
+    // One that was asked about and answered no still stands, though the line
+    // that raised the question is still in the story and reads as an ending.
+    const stillOpen = ruledOpen(world, storyId);
     // What another story showed reaches this one through someone who was
     // there, with two exceptions: a big change nobody has let through yet
     // stays out, and so does everything when the stories of this world have
@@ -476,6 +506,7 @@ export class Play {
       hidden: fact.source !== null && fact.source.storyId !== storyId && sealedStories.has(fact.source.storyId),
       saidBy: fact.saidById === null ? "" : (people.find((p) => p.id === fact.saidById)?.name ?? ""),
       shownSince: maybeOver.get(fact.id) ?? "",
+      ruledOpen: stillOpen.get(fact.id) ?? "",
     }));
 
     // What the people here must and cannot do for now. The app has already
@@ -555,6 +586,10 @@ export class Play {
     const preset = this.app.getPreset(world.getMeta("preset"));
     const presetWords = preset ? presetText(preset) : "";
     const presetLast = preset ? presetReminder(preset) : "";
+    // Fresh material, when switched on: worn phrases cut from the copy that is read back, and each person's own ways dealt out.
+    const fresh = getFresh(this.app);
+    const readBack = fresh.trim ? trimmedHistory(world, storyId, history, people) : history;
+    const freshWays = fresh.stock ? dealFor(world, storyId, people.filter((p) => presentIds.includes(p.id) && p.id !== story.player_id), { remember: !opts.forScreen }) : "";
     const prompt = buildPrompt({
       world: world.getWorldInput(),
       ...(preset && (presetWords || presetLast) ? { preset: { name: preset.name, text: presetWords, last: presetLast } } : {}),
@@ -564,7 +599,7 @@ export class Play {
       playerId: story.player_id,
       opening: story.opening,
       scenes,
-      history,
+      history: readBack,
       presentIds,
       action: opts.action,
       note: opts.note,
@@ -582,9 +617,11 @@ export class Play {
       news,
       lore: lore?.prompt,
       standing: this.notes.trackerOn() ? standingLines(world, storyId) : "",
-      rulebook: bookPartFight(world),
+      rulebook: bookPartSpells(world),
       hurt: hurtLines(world, storyId),
       fight: fightLines(world, storyId),
+      fresh: freshWays,
+      spells: spellLines(world, storyId),
     });
     const lastTurnParts = prompt.messages.at(-1)?.parts ?? [];
     const saved: SavedPrompt = {
@@ -697,6 +734,15 @@ export class Play {
       this.live.delete(key);
       // The reply is saved. Note-taking starts now and never holds the story up.
       if (world.getMessage(message.id)?.active_variant_id === variant.id) this.notes.afterReply(world, storyId, turn.id);
+      // Someone the narrator made up, who keeps turning up, is kept as a person. Only when switched on, and never in the reply's way.
+      if (f.status === "done" && getNewcomers(this.app)) {
+        this.newcomerWork = this.newcomerWork
+          .then(() => keepNewcomers(this.app, world, storyId))
+          .then((kept) => {
+            if (kept.length > 0) this.tell(world, storyId, { type: "notes" });
+          });
+      }
+      if (f.status === "done") this.freshAfter(world, storyId, live.text);
       emit({ type: "end", ok: f.status === "done" });
     };
 

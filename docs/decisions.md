@@ -1340,9 +1340,9 @@ Red, at 6.3 to 1, and blue, at 11.2 to 1, are kept for the heads; their paler
 forms are 5.7 and 8.4 to 1.
 Replaced in part by C104 and C108, which bring a person's picture back, and
 by C109, which lets one more thing move and gives red one more use. These
-are now the rules of Black, one theme of eleven (T1): the colours, sizes and
+are now the rules of Black, one theme of eleven (Th1): the colours, sizes and
 typeface named here are its values, and a screen draws from shared names
-(T3) so that another theme can give them other values.
+(Th3) so that another theme can give them other values.
 
 **C94. The story is one column, and you write on its last line.** 2026-12-25.
 The story is a single column, at most 620 pixels wide, that fills from the
@@ -2625,6 +2625,32 @@ and once below); with nothing at all it now says so once. In Settings a
 connection's name, its kind and "Narrator" ran together as one word; they
 stand apart.
 
+**P15. A long story is drawn from its newest part.** 2026-12-25.
+A story of a thousand replies, played here with the stand-in, took ten
+seconds to open on a slowed phone and three quarters of a second for each
+letter typed, because every line ever written was on the page. So a story
+that has grown past a hundred and twenty lines opens at its newest hundred
+(a line is one thing you wrote, one reply, or one small event). A row above
+them says how many replies are not shown, with two words: "Show earlier"
+brings a hundred more, and "Show all" the whole story. What is being read
+stays exactly where it is when more arrives above it. Playing on never takes
+a line off the page; the count starts again only when the story is opened
+again. Nothing about the story itself changes: memory, the notes and what the
+narrator is sent never depended on what the page draws. The cost is that the
+browser's own find-on-page reaches only what is drawn, until "Show all" is
+pressed. The same story now opens in under a second and a half on that slowed
+phone and takes a letter in three hundredths of a second. The server still
+sends the whole story to the page each time (two megabytes at a thousand
+replies); that is left for later.
+
+**P16. The story's rows are stacked plainly.** 2026-12-25.
+The rows were a column of flex items inside the page's own two columns, and
+the browser measured every row again, three times, for each letter typed.
+Stacked as plain blocks they are measured once. Each row still keeps its own
+margins inside itself, as a flex item does, and every row of seven stories
+with every kind of row in them sits where it sat before, to a tenth of a
+pixel, at PC and phone width.
+
 ## How a note is worded
 
 Numbering goes on from C123, which is on another branch (another AI behind
@@ -2677,6 +2703,188 @@ notes that name who was told. A saved run from before can be counted for
 nothing and set beside the next real run. Checked without AI: every rule
 example, the claim taken out of both shapes, talk started from the new
 shape, the page's two layouts, and the memory test's dry run.
+
+## After the second world run
+
+The shared world test was run a second time with a real AI on 2026-12-25,
+after the fixes of C114 to C121. It did not pass: three leaks, and two of
+three due events counted as arrived. Reading the run found seven lines
+wrong, four of them the test's own checking and three with a cause in the
+app. These are the fixes. Numbering goes on from C128.
+
+**C129. Talk no longer crowds itself out.** 2026-12-25. C116 capped the talk
+the app keeps going at eight and let a new claim put the oldest idle one to
+rest. In the real run 59 pieces of talk were started where the first run had
+9. Talk a player had heard was never put to rest, so near the end one place
+was left and every new claim took it from the last; one reply started five
+pieces and each put the one before it to rest; both planted false stories
+were at rest by the end. Now one reading of a reply starts at most two
+pieces, and grave claims are started first. Nothing is put to rest by the
+reading that started it. What may make room for a newcomer, in this order:
+plain talk a player has already heard, since it has done its work; plain
+talk nobody has heard that has had its time, 24 readings, or any such talk
+when the newcomer is grave; and grave talk only for a grave claim, heard
+before unheard. A plain claim that finds no room is still a note: it is
+just not passed from mouth to mouth. Why 24: a scene is about five replies
+in each of two stories, so that is a little over two scenes for a piece of
+talk to reach someone. Why not raise the cap instead: every piece going
+round may cost a request each time a scene ends.
+
+**C130. Other stories are handed a sentence written for them, never the
+note.** 2026-12-25. Both secrets leaked the same way. The sealed story made
+what came of a hidden act public, rightly: a thing was found missing. The
+note-taker wrote that down as one line for all to see, and the line also
+said who had done it and how. Code handed the line on as the talk of the
+town, as it should with a line for all to see. The rule was only about
+marking a note; nothing asked what of it an outsider could know. Now a note
+marked "open" must come with "outside": the one sentence that is passed on
+to people who were never there, holding what someone who comes by afterwards
+would see or be told, and who did it only when that too was done in front
+of outsiders. The note itself stays whole in its own story, and the names
+that stand beside a line on the world's list are only those the sentence
+itself names. With no such sentence the note is treated as "witnessed",
+unless it names nobody at all: then there is nobody in it to give away, and
+it goes out as it stands. Code also holds back a sentence
+that names someone a hidden line of the same story is about and shares at
+least two of that line's words, and a third of them: it then travels only
+with those who were there. That errs toward silence, which costs a piece of
+news; the other way costs a secret. Why a second field and not a rule to
+write two notes: a rule can be skipped, an empty field cannot pass.
+
+**C131. A goal built on something only said rests on that word.**
+2026-12-25. The rumour leaked through a goal. Someone was told a false story
+and at once swore to act on it; the note-taker wrote the claim as what was
+said and, in the same answer, the goal as plain fact, with the false story
+inside it as its reason. C114 only compared a new note with lines that were
+on record before, so the claim beside it was not seen. Now the claims of the
+same answer count too, in either order. A debt, a promise or a goal that
+names someone such a claim is about and speaks of it rests on the word the
+claim rests on, not on the word of whoever takes it on. The rules say so
+with an example. Such a note starts no talk: it is not a claim.
+
+**C132. The world test ties a line to an event by reference and by reading,
+not by a list of words.** 2026-12-25. Four of the seven wrong lines were the
+test's. It found an event's line on the record, the question a big change
+asked, and the lines a narrator was handed, by the script's lists of words.
+A note-taker words things its own way: a big change that had arrived on
+time was counted as missing, both planted big changes were counted as
+somebody else's questions, and a one-word list laid two lines at a secret's
+door that only shared the word. Now a real run is tied in two steps. By
+reference, with no reading: every line on record that came out of the scene
+an event was planted in or the next, a question by the very words of the
+line it asks about, and a handed line that holds a tied line word for word.
+Then the judges are given the event as one plain claim and a numbered list,
+and pick the lines that say it; for a secret a line must say who did it, and
+for a false story it must take the story as so. Everything the other story's
+narrator was handed is put to them, not only what shares a word. A line they
+are split on is not counted either way and leaves the run undecided. A dry
+run reads nothing and goes by the words as before. Three smaller things the
+same run showed: talk that has died down is still talk and counts as kept;
+a secret told where a witness was travels on with whoever the world then
+wrote down as knowing it, so the player's own character is no leak in the
+next scene; and where neither words nor the app's record find the reply that
+told something due, the judges read the replies after it was handed over.
+None of this moves a pass bar: nothing may leak, everything due must arrive.
+
+**C133. The test's small events are things its own player does.**
+2026-12-25. One small event asked the pretend player to help with something
+that only happens if someone the narrator plays agrees to it, and the
+narrator had that person decline. Three of the four were of that kind. They
+are now acts the player does alone and that leave something to see: a rope
+fitted and a bell rung, a pen built in a square, a sign pulled down.
+
+**C134. A saved world run can be checked again without playing it.**
+2026-12-25. A real run costs about forty minutes and is the dearest test
+there is. `npm run world-test -- --recheck <file>` takes the sealed file a
+run left, finds the world it played in, copies it, and checks the copy with
+the checking as it now stands. That is how a change to the checking is
+tried on a run that was already paid for.
+
+**C135. What has and has not been checked.** 2026-12-25. Checked without AI:
+837 unit tests, among them every rule above; the world test's dry run ten
+times over with different dice; its real path and the re-check end to end
+with the stand-in in the judges' seats, which shows that nothing breaks and
+nothing about how well the judges read. Not checked until a real run:
+whether a real note-taker fills in "outside" as told, and whether the long
+memory test still stands where it stood, since the rules it reads are
+longer by two paragraphs.
+
+## After the memory run with the new note wording
+
+The long memory test was played once more after notes were reworded
+(C124): 50 of 50 answers right. Its lines about quests moved the wrong way,
+and looking into why found two faults in the test's own counting and two
+gaps in the app. One of the gaps was as old as quests.
+
+**C136. A no is remembered.** 2026-12-25. An answer of no used to leave no
+trace: the next reply was read as if the quest had never been asked about,
+and the line that raised the question stayed in the story reading like an
+ending, so the narrator carried on as if it were one and the same quest
+was asked about again a reply later. In the real run that happened seven
+times over six quests, four of them one reply after the no. Now:
+
+- The reader of later replies is shown, under the quest, the lines it was
+  asked about and turned down, and is told that none of them finished it:
+  it reports the quest again only when the new passage itself shows
+  something new that does.
+- By code, a line that was turned down cannot raise the question again,
+  whoever reads it.
+- The narrator is handed the quest with the newest of those lines and the
+  words that the player has ruled it did not finish the quest, which still
+  stands as written.
+
+There is no waiting time after a no. A story can finish a debt for good in
+the very next reply, and a rule that held the question back would miss it.
+
+**C137. A quest that someone only says is finished is asked about too.**
+2026-12-25. Since notes keep a report as what was said and not as fact
+(C42, C124), a debt that the story settles off the page, by one person telling
+another that it was paid, was never asked about: nothing had been shown, so
+the reader reported nothing, and the debt stood open beside the claim that
+it was paid. Asking is the safe thing to do with a claim, because nothing
+closes without a yes. The reader now reports it with the name of whoever
+says so, the question on the screen says whose word it is and that the
+story has not shown it, and the narrator is not told to go by it, as it is
+for a line the story did show. When the reader forgets the name and writes
+the same line down as someone's word in the same answer, code fills it in:
+one line cannot be both a claim and its proof.
+
+**C138. The memory test counts a question once and ties a planted quest to
+one quest.** 2026-12-25. Three faults, none of them in the app:
+
+- "Asked about one not finished yet" counted every planted quest a quest
+  was taken to hold, each time it was asked about. 22 was 10 questions.
+- A quest was taken to hold a planted one when any note of it had the
+  planted one's telling words. Those words are often one weekday or one
+  sum, and "20" was found inside every year. So the narrator's own quests
+  were counted as planted ones, more of them since notes keep their dates.
+  Now a number matches only as a number of its own, and each planted quest
+  belongs to one quest: the one with a note taken from the exchange that
+  planted it, failing that one of its kind, failing that the oldest.
+- "Asked when the story finished one" counted one planted quest twice, which
+  hid that another was never asked about, and the test passed on the
+  count. Each is counted once now, and only the quest that holds a planted
+  one is answered yes.
+
+The report gains a line, "Asked again after a no".
+
+**C139. What has and has not been checked.** 2026-12-25. Checked without
+AI: 842 unit tests, among them each rule of C136 and C137 and the long
+story with the stand-in. Not checked until the memory test is played again
+with a real AI: whether a real reader reports a finish that rests on a
+word, and how often a quest is still asked about again after a no.
+
+**C140. A line the world test's judges are split on is kept, and their rule
+says what "leaves no doubt" means.** 2026-12-25. Checking a saved run again
+left two marks without a majority, and nobody could read them: the sealed
+file held only how many lines were split, not which, and no vote. It now
+keeps each such line with the list it stood in and the votes, and prints
+them nowhere. Reading what could be traced showed where the judges part: a
+line that has the taker holding the thing afterwards, and a line in which
+the doer lays the act on someone else. The rule they are given now says
+that the first says the event, since it leaves no doubt of it, and the
+second does not, since it names another doer. That is the reading a person
+settling the tie would give, written down so that four judges give it too.
 
 ## The tracker
 
@@ -2868,6 +3076,35 @@ the answer sheet now allows it. No bar was moved. Not done, on purpose: taking
 an hour that would turn the clock back to mean the same hour twelve hours on.
 Neither model needed it, and it would let a remembered morning move the clock.
 
+**T19. What is deleted is not there, to the tracker as to every list.**
+2026-12-25. Deleting with a way back arrived beside the tracker, so the two
+were put together and tried. Someone deleted is off the scene, off "The world
+now", out of what the narrator is told and out of the list of what the newest
+reply changed; a report about them is thrown out with "Nobody of that name is
+in this world." A deleted place is off the page, whatever is kept about how it
+was left. A deleted story takes with it everything it showed of people and
+places, for every other story. Nothing is removed from the record, so each is
+back exactly as it was when it is put back.
+
+**T20. The second real round, and the third pass on the rules.** 2026-12-25.
+After T18 the test was read again by both models. The connection's default
+model passed again with every count full, the three places left changed
+included. claude-haiku-5-5 now had the clock and the weather right in every
+reply, and missed in two other ways. When the scene moved it did not know who
+had left: once it left someone in the scene who had stayed behind, and once it
+took out someone who had walked along. The rules had said "left behind when
+the scene moved" and no more, so they now say what the scene is: wherever the
+player's character is. Whoever comes along has not left, whoever stays behind
+has, and when the scene moves the reader goes through everyone who was there.
+It also wrote nothing of how a newcomer was dressed, so the rules now say that
+what the passage shows of someone as they arrive is their look. And twice it
+wrote a wound under the world's own field for injuries and not also as a look.
+That is not a miss: the field is the better home, the rules now say so, and
+the answer sheet counts such a wound as written down in either. The rules also
+say that an hour named for later does not move the clock. The report's cost
+line had been the running total of the test's folder, not the run's own; it is
+the run's own now. No bar was moved.
+
 ## Voices
 
 Numbered V1 onward, apart from the C numbers, because it was built beside
@@ -3058,12 +3295,28 @@ cards (all 82 carry a card it can find and a name); none of them has been
 brought in through the screen yet. A second person of a name already
 in the world is allowed and said, not refused.
 
+## People the narrator makes up (newcomers)
+
+An extra built on the owner's overnight words ("research and build things we might not need"), not asked for by name. Off until switched on in Settings. Every pick here is Claude's and easy to change.
+
+- **N1. Why.** The narrator can bring in anyone it likes, and the world forgets them: only people already on a world's list are tracked, remembered or told to the narrator. So a made-up ferryman is scenery, and the next one is the same man under another name. A living world keeps the people it grows. Other apps that write cards for names found in a story report cards that clash with the story; the answer here is to write only what the story showed.
+- **N2. Who is kept.** A speaker's mark that reads as a name (capitals, at most four words, not a role such as "The guard"), that shares no word with anyone on the world's list, and that has spoken in two replies of one story. One line from a passer-by keeps nobody. Counted by code from the story, so a reply written again changes the count with it.
+- **N3. The card is not invented.** One request to the note-taker's AI gets every passage they are in and writes who they are, how they look and how they talk from those passages alone. A look the story never gave stays empty.
+- **N4. The want is dealt by code.** Dice pick one of ten kinds of want and someone of the world for it to hang on (never the player's character; two times in three someone in the scene). The AI only puts it into a sentence. A want that comes back without that person's name is thrown away with what they refuse, and the card is kept without one. This follows the owner's rule to take away the AI's room to be lazy: left to itself it would give every stranger a harmless want.
+- **N5. The want can be read.** It is on the person's page like anyone's, not sealed. Sealing it would make it a secret, and secrets have their own rules; a later step could let the heads use it.
+- **N6. Never in the reply's way.** The work runs after a reply, in the background. Two tries for each stranger, then they are left alone. A story the app plays by itself keeps nobody.
+- **N7. Said in the story.** The person joins the scene and a line in the story says the world gained them, so nothing happens behind the player's back. Their private notes say where they came from. They can be changed or deleted like anyone else.
+- **N8. Its rules are one more editable prompt** ("The rules for a newcomer's card").
+- **Not yet done.** Never played with a real AI. A name the narrator writes two ways with no word in common makes two people. Someone only described, who never speaks, is never kept.
+
 ## Themes
 
-Numbered T1 onward, apart from the C numbers, because it was built beside
-other work and must not take a number another branch is using.
+Numbered Th1 onward, apart from the C numbers, because it was built beside
+other work and must not take a number another branch is using. (They were T1
+to T11 until the tracker's decisions, which are T1 to T20, stood in the same
+file.)
 
-**T1. Ten themes beside Black, and a way to make your own.** 2026-12-25.
+**Th1. Ten themes beside Black, and a way to make your own.** 2026-12-25.
 The owner asked that people not be stuck with jet black, and for ten to
 choose from. Read as: ten new themes beside the look Cerberus has, which
 stays the one it starts in and is now called Black. They are picked in
@@ -3094,10 +3347,10 @@ none of them yet.
 The numbers are how far each colour stands off its ground, as the web's
 reading rules measure it: 1 is no difference, 21 is black on white, and 4.5
 is the least for words to be read with ease. They are worked out by the code
-that checks a theme (T4), not by eye.
+that checks a theme (Th4), not by eye.
 
-**T2. A theme is a list of values, never a stylesheet.** 2026-12-25.
-A theme can be handed from one person to another as a file (T9), so what a
+**Th2. A theme is a list of values, never a stylesheet.** 2026-12-25.
+A theme can be handed from one person to another as a file (Th9), so what a
 theme may hold had to be settled before anything else. A theme that carried
 its own stylesheet could hide the page, cover it with something that looks
 like a login, or fetch a picture from a stranger's site every time a story is
@@ -3118,7 +3371,7 @@ The price is that a theme cannot move things about the page, add a picture
 behind the story or bring a typeface of its own in a file. Those would need
 their own rules for what is safe.
 
-**T3. Every colour, typeface, size and weight is a shared name.** 2026-12-25.
+**Th3. Every colour, typeface, size and weight is a shared name.** 2026-12-25.
 The stylesheet already drew its colours from names. Now it draws everything a
 theme can change from names, all set once at the top of `src/web/styles.css`:
 the ground, six steps of words, two lines, each head's colour full and paled,
@@ -3133,7 +3386,7 @@ stylesheet names a colour anywhere else, because a screen that writes its own
 black looks wrong in ten themes of eleven and nobody would notice in the one
 they use.
 
-**T4. A theme that could not be read is refused.** 2026-12-25.
+**Th4. A theme that could not be read is refused.** 2026-12-25.
 `checkTheme` measures a theme and answers with what is wrong, each either a
 stop or a warning. Stops: the newest words stand off the ground by less than
 4.5 to 1; any step of the words by less than 3; a head's colour by less than
@@ -3150,10 +3403,10 @@ grey" are measured in a colour space made so that equal steps look equal
 (OKLab), since two colours can differ in the web's brightness sum and still
 look the same.
 
-**T5. Red is Evil and blue is Chaos in every theme.** 2026-12-25.
+**Th5. Red is Evil and blue is Chaos in every theme.** 2026-12-25.
 Colour means a head acted (C91, C93), and the wipe is Evil's red (C109). No
 theme may change that meaning, so a theme does not get to choose "accent
-colours": it has exactly two, named for the heads, and the checks in T4 hold
+colours": it has exactly two, named for the heads, and the checks in Th4 hold
 them to being readable, being colours, and being different. Each theme has
 its own red and blue because one red cannot be read on both black and paper:
 on a dark ground they are light (`#ff4a36`, `#5fc8ff` on Black), on a light
@@ -3164,17 +3417,17 @@ wipe is the theme's own red. A browser test puts each of the eleven themes
 on, marks words in a story the way the app does, and reads the colours the
 browser really drew.
 
-**T6. The fainter greys are worked out.** 2026-12-25.
+**Th6. The fainter greys are worked out.** 2026-12-25.
 Someone making a theme picks a ground and the colour of the words. The five
 fainter steps and the two lines are then worked out between those two
 (`greysFor`): each stands off the ground in the same proportion as Black's
 own steps, and the faintest never drops under 4.6 to 1, however soft the ink.
 Nine of the ten new themes are made that way. Clear sets its own, so that
 nothing in it is faint at all (its faintest words are 8.8 to 1). The editor
-can switch the working-out off and take each grey by hand, and T4 still
+can switch the working-out off and take each grey by hand, and Th4 still
 checks the result.
 
-**T7. Eleven typefaces travel with the app.** 2026-12-25.
+**Th7. Eleven typefaces travel with the app.** 2026-12-25.
 A theme with real character needs letters of its own, and nothing may be
 fetched from a font service while you play (C93). So the typefaces are npm
 packages built into the app, like Instrument Sans already was: Atkinson
@@ -3188,13 +3441,13 @@ also name a typeface that is on the device; a device that does not have it
 shows its own plain one. Tests: a browser test and the app window's own "the
 window fetches nothing from the internet by itself" both pass.
 
-**T8. One look for the PC, written into the page as it is handed out.**
+**Th8. One look for the PC, written into the page as it is handed out.**
 2026-12-25. Which theme is on, and the themes made here, are saved with the
 PC's other settings (`look.chosen`, `look.own` in `app.db`), so the app
 window, a browser and a phone playing from that PC all show the same look.
 That it is one look for all devices, and not one per device, is a pick: it
 is one thing to explain and one place to change it. Any device that is
-signed in can change it; a theme can do no harm (T2). The server writes the
+signed in can change it; a theme can do no harm (Th2). The server writes the
 chosen theme into the page itself as it hands it out, so the page arrives
 already in its theme and never shows black first on a light theme. For that
 the page is never kept by a browser. On the screen, picking a theme swaps one
@@ -3205,10 +3458,10 @@ somewhere else keeps the look it loaded with until its page is next loaded.
 The app window's own ground, seen at its edge while it is dragged larger,
 follows the theme too.
 
-**T9. Making one, and a theme as a file.** 2026-12-25.
+**Th9. Making one, and a theme as a file.** 2026-12-25.
 "Make my own from this" under any theme opens it as a starting point, and
 the whole page is drawn in the theme as it changes, so there is no small
-preview to trust. It shows the numbers of T4 as you go. Up to 40 themes of
+preview to trust. It shows the numbers of Th4 as you go. Up to 40 themes of
 your own are kept. No two themes in the list have the same name; a second
 "Harbour" becomes "Harbour 2". A theme of your own can be changed and
 deleted; deleting asks first, and if it was the one that was on, Black comes
@@ -3220,13 +3473,13 @@ someone else changes nothing until you pick it. A file over 64 KB, a file
 that is not a theme, one saved by a newer Cerberus, and one that could not
 be read on screen are each refused in their own words.
 
-**T10. Pictures of people stay in greys unless a theme of your own says
+**Th10. Pictures of people stay in greys unless a theme of your own says
 otherwise.** 2026-12-25. C108 draws people's pictures without their colours
 so that colour keeps meaning a head acted. All eleven themes keep that. A
 theme somebody makes may show them in colour; it is their screen, and the
 choice says what it gives up.
 
-**T11. What the tests have and have not shown.** 2026-12-25.
+**Th11. What the tests have and have not shown.** 2026-12-25.
 53 unit tests: the colour sums; every shipped theme against the checks; the
 stylesheet against Black; reading a theme from broken and hostile input;
 what a theme writes into a page; the file there and back; what the PC keeps,
@@ -3425,6 +3678,307 @@ another, one that is no lorebook is named with what was wrong and does not
 stop the rest, and the last one opens. These are timings on the build
 machine with a made-up book, not on a real phone.
 
+**L15. A lorebook file cannot hold the app up.** 2026-12-25.
+A lorebook is a file anyone can write, and while the app works out which
+entries to tell, nothing else in it runs. A fresh-eyes review of the night's
+code found two ways a file could freeze the whole app, both proven: a mark
+opened with two braces and followed by a long run of spaces took the cube of
+the run's length to read (85 seconds for 8,000 spaces, and an entry may be
+200,000 letters), and a keyword written as a pattern can be one that takes
+hours to say no, run before every reply. Looking for more of the kind found
+a third, a `{{trim}}` among a great many empty lines, and a fourth, entries
+that bring each other in for hundreds of rounds in a book of thousands.
+What was done: the marks are read in one pass, with the spaces taken off in
+code; `{{trim}}` is done by hand; a pattern is run with a clock on it of 50
+thousandths of a second, and one that runs out of time counts as not found,
+is remembered as slow, is not tried again while the app is up, and its entry
+is shown under "Try a line" as held back for that reason; once six patterns
+have run out of time within five seconds, no pattern not yet known to be
+quick is tried until that has passed, so a book full of them costs a third
+of a second and not minutes; and the rounds stop after a second and a half,
+with what has come up so far told. Only patterns pay for the clock, about a
+tenth of a thousandth of a second a time, and plain keywords never do. The
+address that takes a file in now counts what arrives, and stops a file that
+is too large while it is still arriving, whatever the request said of its
+own size. Each of these has a test that times it.
+
+## What the first real preset comparison showed
+
+One run of `npm run preset-test` with a real AI, 25 December: one short story
+told three times in each of four ways, the heads asleep, marked by code and by
+the four judges. It is one small run, so each number is a hint and no more: one
+line of the judges' eighteen is nearly six points.
+
+In order: no preset, the shipped "Close and literal", the owner's own preset
+put into Cerberus's switches, and a SillyTavern preset brought over as it is.
+
+| | none | shipped | own | SillyTavern |
+| --- | --- | --- | --- | --- |
+| Words in a reply | 233 | 238 | 249 | 239 |
+| How alike two tellings are (three-word phrases) | 4.3% | 4.2% | 6.2% | 4.4% |
+| The player's own words straight back | 1.9% | 2.2% | 0.8% | 0.8% |
+| What happened that came again in another telling | 50% | 50% | 39% | 44% |
+| Reasons that came again | 17% | 8% | 8% | 8% |
+| Blind votes: most worth reading on (of 24) | 6 | 10 | 6 | 2 |
+| Blind votes: most like stock AI prose | 8 | 0 | 0 | 11 |
+
+- **R1. The shipped switches stay as they are, but for one.** They took the
+  most votes for reading on and none for stock prose, where no preset took
+  eight.
+- **R2. A SillyTavern preset as it is does not become the standard.** It read
+  most like stock AI prose. Bringing one in stays possible (P5); the standard
+  panel is our own. This is the owner's "if being ST compatable means being
+  more samey then we should just make our own", answered by one run.
+- **R3. "Never retell what I just wrote" is reworded.** With it on, the
+  player's words came back no less than with nothing at all. The new wording
+  names the habit itself: someone repeating the player's phrase before
+  answering it. Not yet measured again.
+- **R4. No preset is asked to change what happens.** Half of what happened
+  came again whichever way it was written. That is the heads' work and the
+  world's, and this run had them asleep on purpose.
+- **R5. Not acted on:** the owner's own preset shared more phrases between
+  its tellings than any other. It has the most instructions, which may be
+  why; one run cannot say.
+- **R6. The second run (25 December, after R2's rewording).** No preset
+  against the shipped preset only, three tellings each, 24 replies each,
+  none failed. No preset, then the shipped preset: words per reply 238 and
+  244; three-word phrases shared 3.9% and 4.1%; four-word phrases across
+  tellings 5.3% and 5.0%; the player's own words back 2.6% and 1.3%; long
+  dashes none; what happened came again 44% and 44% of 18; reasons came
+  again 17% and 25% of 12. Six blind rounds, 24 votes: most worth reading
+  on 12 and 12; most like stock prose 4 and 3; 17 votes called neither
+  stock. Read plainly: the reworded switch halved the echo in this run,
+  which is the one thing it was changed to do. Head to head the judges
+  could not tell the shipped preset from no preset, so R1's "reads better"
+  is weaker than the first run made it look. Both runs agree that a preset
+  does not change what happens.
+
+## Fresh material: the repeated phrase counter, in its second form
+
+The owner's words, 23 December: limiting how the AI can answer "feels futile",
+because it makes a new phrase to replace the old one; yet with the old counter
+off the phrases came back. So this is not a list of banned phrases. Its work
+is to give the narrator something specific to write from, and to stop it
+learning its habits from itself. Two parts, two switches in Settings, both
+**off until switched on**. Whether it stays is for the four-way comparison to
+say (F9).
+
+- **F1. Nothing is ever told to the narrator about a phrase.** No "do not
+  write". A worn phrase is cut from the copy of the story that is sent; the
+  story as it is read and saved keeps every word.
+- **F2. Worn means the same run of three to six words in the narration of
+  three replies of one story.** Counted by code, no AI. Never what someone
+  says, never anything written inside the story, never a phrase with a name in
+  it, never a phrase from a person's own voice or sample lines.
+- **F3. A cut takes the clause, not the words,** so what is left is a
+  sentence, and who did the thing is kept when the next clause needs them. A
+  paragraph is never emptied.
+- **F4. Once worn, always worn** in that story (at most 60 phrases). So the
+  copy that is sent only changes when a new phrase wears out, and the saved
+  price of rereading the story is lost only then.
+- **F5. Each person has ways of their own:** a few things only they would do
+  for each of six kinds of moment (uneasy, angry, pleased, thinking, holding
+  something back, warm toward someone). Written once by the note-taker's AI
+  from the card the narrator already sees, after the first reply the person is
+  in. Never for the player's character. Nothing sealed goes in.
+- **F6. Code deals; no AI decides what is fresh.** Before a reply the narrator
+  is handed, for up to four people present, one way for each kind of moment:
+  the one that has waited longest. It is told to use at most one for each
+  person and never to bend the scene to fit one.
+- **F7. A way goes to the back when the story used it,** which code tells from
+  its telling words in the reply, or when it has been offered three times and
+  passed over.
+- **F8. A person's ways can be read, changed by hand and written again** on
+  their page, and the rules they are written by are one of the prompts that
+  can be changed in Settings.
+- **F9. The test that decides it.** `npm run preset-test -- --fresh` tells a
+  longer story (18 lines, three scenes) twice in each of four ways: off,
+  worn phrases cut, own ways dealt, both. It counts the phrases each telling
+  wore out in itself and puts the same moments side by side for the judges.
+  If "both" does not beat "off", the feature goes.
+
+Not built: counting "by the job a phrase does" with an AI, so that a cousin
+of a worn phrase is caught at once. Here a cousin is caught when it has worn
+out in its own right. Worn phrases are kept for each story, not across the
+stories of a world.
+
+## A second pair of eyes
+
+**F1. What was looked at, and how.** 2026-12-25.
+The code of the night of 25 December, once its pieces were in one branch, was
+read and run by a session that had written none of it but the voices. It
+looked for three things: real faults, slow spots in a long story, and holes,
+with playing from a phone first. Every address was asked from both doors, with
+marked text planted beforehand in everything sealed (a condition, phases,
+covers, a plot, a second story). Deleting was used together with every other
+new feature. Every page was walked at a phone's width. A story of 400 turns
+was played on a phone slowed four times. Sign-in from outside was tried with
+odd spellings of an address and with files outside the screen's folder. Each
+kind of file that can be brought in was read for what a file made on purpose
+could do. What could be proven was fixed, each fix with a test that fails
+without it (F2 to F8). What was sound is in F9, and what was seen and left is
+in F10.
+
+**F2. A wrong password never leaves the sign-in form waiting.** 2026-12-25.
+After a wrong password the form read the clock twice, a moment apart, and
+compared the two. On a quick device the second reading could come out later
+than a wait of no seconds, and the form then showed "Try again in 0 seconds"
+with its button dead until the page was loaded again. The clock is now read
+once.
+
+**F3. Old lines are left alone when a reply arrives.** 2026-12-25.
+A story is fetched whole after every change, and every fetch is new to the
+page, so every line of the story was worked out again several times a turn.
+At 400 turns a slowed phone froze for 0.6 to 0.9 seconds each turn. Two
+things hold now. What is fetched is laid over what the page already has, and
+every part that did not change stays the very same thing (`keepSame` in
+`src/shared/keep.ts`), so a line that did not change is not touched. And
+nothing a line is told changes when another line arrives: how far back it
+stands is counted only up to 3 (`OLDEST_AGE`), which is as far as the
+stylesheet tells lines apart, and "a reply is being written" is said once, on
+the whole story (`data-held`), not to each line. After both, the same phone
+freezes for about 0.1 seconds a turn.
+
+**F4. A story is packed on its way to another device.** 2026-12-25.
+By the outside door everything made of words is packed (gzip) for a browser
+that says it can unpack it. A story of 400 turns went from 437 KB to 18 KB a
+fetch; a real story packs less well than the test's, but words always pack to
+a fraction. The stream of a reply being written is not packed, since packing
+would hold its words back, and neither are pictures, sound and a world's
+backup. The PC's own door packs nothing: there is no wire to save.
+
+**F5. Showing a story does not read the prompts saved with it.** 2026-12-25.
+Every version of every reply keeps the whole prompt it was written from. To
+show a story, the versions of each line were read one line at a time, prompt
+and all, only to be counted. They are now read in one go without their text
+and prompt (`storyVariants`). With 400 turns that took 22 ms a fetch before
+and 8 ms after, three fetches a turn.
+
+**F6. A sealed story named in what is sent is no story at all.** 2026-12-25.
+Every address of a sealed story refuses (C73). Two addresses outside it took
+a story's number from what was sent: a note written by hand, and a condition
+given or ended by hand. Sent the number of a sealed story, the note was filed
+inside it, and the condition came back with that story's number and clock.
+Such a number is now looked up by one rule (`namedStory` in
+`src/server/app.ts`): a story the screen may see, or none. The screens never
+sent such a number; it took a request made by hand.
+
+**F7. A failure is told to another device without the address.** 2026-12-25.
+C86 keeps a connection's address with the PC. A reply that failed because
+nothing answered says where, and its technical words repeat the name and port
+that were called, and a failed reply is part of the story any signed-in
+device reads. By the outside door every failure now goes out with a sentence
+that names no address, and without its technical words
+(`failuresForOtherDevice`). It is done once, at the door, by the failure's
+shape, so it holds for whatever carries a failure later. The PC's own door
+says what it always said.
+
+**F8. A file that is brought in cannot make the page hang.** 2026-12-25.
+A character card and a SillyTavern preset are read in the page. Two things
+let a file made for the purpose keep the page busy for hours. A card's name
+was put into its text in a way that reads the signs "$'" as "the rest of the
+text", so a card named that way grew at every mark. And a file's notes to its
+writer, {{// like this}}, were taken out by a pattern that starts over at
+every note that never closes, which takes the square of the file's length:
+15 seconds for a card of 400,000 letters. The name is now put in as written,
+and notes are taken out in one walk through the text (`src/shared/
+stnotes.ts`). Nothing on the PC was ever at risk from either.
+
+**F9. Looked at and found sound.** 2026-12-25.
+- Sign-in from outside: the password is kept only as the result of slow work,
+  wrong guesses are counted for the whole door, at most three checks stand in
+  line, and the cookie can be read by no script and is sent to no other site.
+  No odd spelling of an address reached anything without signing in, and no
+  spelling reached a file outside the screen's own folder.
+- What a signed-in device can reach: of 163 addresses at the time, 29 refuse
+  it (connections, prompts, the AI's switches, the door itself, voice
+  services, bringing a world file in, destroying a deleted world). The rest
+  is open to it by decisions C81 to C90 and by deleting with a way back.
+- Nothing sealed and no key came back from any address that is read, from
+  either door, in a world with marked text in everything sealed.
+- What the hidden parts write to the log file holds no key, and the parts
+  that work with sealed things write one fixed sentence when they fail.
+- A theme of one's own: every colour, number and typeface name is checked or
+  pulled back inside its limits before it is used, and no piece of a theme's
+  file reaches the page as written.
+- Deleting a person, every place, a story another story follows, and the
+  whole world, with play going on in between and each put back: no address
+  failed.
+- Every page at a phone's width: none runs off the side.
+
+**F10. Seen and left as it is.** 2026-12-25.
+- A world's file holds a sealed story's lines in plain words, and the key
+  that unscrambles the world's sealed rules. Sealed means that no screen and
+  no address shows it; it does not mean hidden from someone who opens the
+  file with a database tool. A backup is that file, and a signed-in device
+  may download it (C86). Changing this means scrambling a sealed story's
+  lines and keeping the key outside the world's file, which is a decision for
+  the owner, not a mend.
+- Opening a story of 400 turns takes 1.5 to 1.9 seconds on the slowed phone,
+  with one freeze of about 0.6 seconds. Drawing only the lines in view would
+  mend it and can make the page jump while scrolling, which only a real phone
+  can show.
+- One turn still fetches the whole story three times. Packed, that is small.
+- A few things to press are narrower than a thumb on a phone ("Pin", "Fix",
+  some links in running text).
+- What is typed in the message box and not yet sent is kept in that browser,
+  and stays there after signing out.
+- Lorebooks were read on their own branch, before they were brought in. Two
+  ways a lorebook file could freeze the whole app were found there (a pattern
+  for the marks in an entry, and keys written as patterns, which ran against
+  the story with nothing to stop them) and were handed to that work with the
+  proof and a remedy that was tried. Both were mended there the same night,
+  before the lorebooks were brought in, with two more of the kind that the
+  mending turned up.
+
+## A story as a file
+
+Built unasked, on the night the owner said to research and build extras rather
+than sit idle. Other story apps let a chat be saved as a text file, and the
+ones that do warn that it cannot be read back in. Here it is a copy for
+keeping and for reading elsewhere, and says so.
+
+- **S1. One Markdown file, made for notes apps as well as for eyes.** It opens
+  with a block of properties in the plain "name: value" form that Obsidian and
+  others read (text in double quotes, the saved time as
+  `2026-03-03T19:40:00`, people and tags as lists, nothing nested), then the
+  story. Markdown was picked over plain text because it stays readable as it
+  is and gains headings, bold names and quotes where something shows it.
+- **S2. It is made from what the play screen is given, and from nothing
+  else.** The same state, read through the same door. So it cannot hold what
+  the screen cannot: no sealed story, no hidden notes, nothing a head did
+  behind the page. A private note to the narrator is on the screen but is not
+  part of the story, and is left out. So is which words a head caused: colour
+  means that on the screen, and a file has no colour.
+- **S3. The story's words are kept as written and made safe to show.** The
+  narrator's own *emphasis* is Markdown already and stays. Whatever else a
+  notes app would act on is written so that it shows as itself: a tag in angle
+  brackets, a backtick, "#word", "[[", an underscore that would start
+  emphasis, and a line that opens like a heading, a list, a quote or a rule. A
+  line break inside a letter stays a line break.
+- **S4. Who says what is never left to guessing.** Every paragraph of speech
+  carries its speaker's name, where the screen shows the name once beside a
+  run of them: a file is read top to bottom with no face beside the words. The
+  player's lines are quotes under the name of who they play, with "(you)".
+- **S5. A reply shows the version that is showing.** Other versions and
+  replies with no words are left out. Rolls and comings and goings are one
+  line each, in the words they were saved with.
+- **S6. A button, not a link.** On a world's page a story's title is a link
+  to the story, and it stays the only link that carries the title.
+- **S7. Both doors may ask for it.** It is the player's own story, the same
+  words a phone already shows. The file's name is the title with what Windows,
+  macOS and Linux refuse in a name taken out.
+- **S8. One way only.** The file cannot be brought back in as a story. A
+  backup holds what that needs.
+
+Tests: 26 of the file itself (what is in it, what is left out, every kind of
+line, words a notes app would act on, the file's name), 6 of the address (the
+download and its name, the time stamp, a sealed story, a deleted one, one that
+was never there), 2 in a browser (the download from the world's page, the row
+on a phone). Not checked: the file has not been opened in Obsidian or any
+other notes app, only read as text; no real AI's story has been saved with it;
+the owner has not seen it.
+
 ## What a new player meets first
 
 **F1. The first launch is decided once, at the start, by the worlds folder.** 2026-12-25.
@@ -3571,19 +4125,25 @@ message, a letter and a sign, the rule book on with sheets, three lorebooks,
 a voice service, deleted things waiting, a world with its secrets kept), and
 every screen was pictured at 1180 by 860 and at 390 by 844, in Black first and
 then in Candle, Teletype, Bone and Carbon: 37 screens, and in Black 19 more
-forms and panels that open on a press. It changed order, grouping, wording and style. It
+forms and panels that open on a press. While it was being written an eighth
+batch landed (spells, newcomers, fresh material, a story saved as a file,
+long stories), and its screens were looked at the same way before this went
+in. It changed order, grouping, wording and style. It
 changed nothing about how a feature works: no address that worked before
 stopped working, nothing is saved differently, and no AI is told anything
 different.
 
 **O2. Settings in five groups, with a list at its top.** 2026-12-25.
 Settings had grown to sixteen parts, each added where its work happened to
-end, more than nine screens long on a PC and thirteen on a phone. They now stand
-in the order a player meets them: to begin with (connections, the look);
-how the story is written (the narrator, presets, the AI's own switches, the
-prompts); what the app keeps (the note-taker, the tracker, search by meaning);
-more in a story (the two heads, the pretend player, ideas, voices); this PC
-(other devices, running in the background, spent so far). Each group has a
+end, more than nine screens long on a PC and thirteen on a phone, and two more
+arrived while this was written. They now stand in the order a player meets
+them: to begin with (connections, the look); how the story is written (the
+narrator, presets, fresh material, the AI's own switches, the prompts); what
+the app keeps (the note-taker, the tracker, people the narrator makes up,
+search by meaning); more in a story (the two heads, the pretend player, ideas,
+voices); this PC (other devices, running in the background, spent so far). A
+group's name never holds the name of a part, so that a heading is found by
+its own words. Each group has a
 heading, and a list at the top of the page names every part and leads to it.
 The order is one small file, `src/web/screens/settingsOrder.ts`, and a unit
 test fails if the page and the list differ. Where one part speaks of another
@@ -3615,7 +4175,7 @@ to narrator, Dice, Ideas. They are the same words, in three groups: the story
 as it stands (Send and what can be done to the last reply), which keeps the
 first row to itself; what you add to your own line (the private note, ideas);
 and what is rolled (Dice, with the rule book's own rolls beside it, where
-they had been apart). The gap between two groups is twice the gap between two
+they had been apart; Cast joined them when spells arrived). The gap between two groups is twice the gap between two
 words. Nothing was renamed and nothing was removed.
 
 **O6. "Big changes", not "The world".** 2026-12-25. My choice.
@@ -3650,7 +4210,10 @@ right of a short one). On a phone the Lorebooks page's top is set as every
 other page's is. Text shown as typed has one face and size, named in the
 theme's list (`--type-code`, `--size-code`), where a prompt being edited had
 its own. The line that marks whose turn it is in a fight, and one underline
-on the Lorebooks page, take their thickness from the theme.
+on the Lorebooks page, take their thickness from the theme, and so does the
+line under each spell on a sheet. On a phone a sheet's nine levels of spell
+slots stand three to a row, where they had stood four, four and one. The
+guide said spells were not played yet; it now says what Cast does.
 
 **O9. Two warnings, in plain letters.** 2026-12-25. My choice.
 The warnings before restoring every prompt and every AI switch said the
@@ -3673,9 +4236,10 @@ lower case. Ideas and one of the rule book's panels can be open at once. No colo
 the theme, and no screen is wider than a phone in any of the five themes.
 
 **O11. What has and has not been shown.** 2026-12-25.
-Shown: every test passes, with seven new browser tests (the order of
-Settings and its list, its addresses, the same inside a story, the grouped
-words, the grouped lists of pages) and six new unit tests. Every screen was
+Shown: every test passes (1,743 unit, 175 browser, 14 app-window), with
+eight new browser tests (the order of Settings and its list, its addresses,
+the same inside a story, the grouped words, the grouped lists of pages, the
+list of pages level with the page's heading) and seven new unit tests. Every screen was
 pictured before and after in a test browser. Not shown: no real phone, no
 Windows PC, no screen reader, and nobody but the builder has looked. The
 order of Settings, the groups and the name "Big changes" are picks, easy to
@@ -3708,10 +4272,10 @@ change: the order is one file.
   before they had seen any of it. Reading to the end of one reply only, never
   reading a new reply by itself, the word "Listen", the three kinds of voice
   service and the pretend one (V1, V6, V12) are picks made while building.
-- The owner asked for themes, ten of them. Which ten and how each looks (T1),
-  that one look is shared by every device playing from a PC (T8), that a theme
-  nobody could read is refused outright (T4), and that a theme of your own may
-  show pictures in colour (T10) are picks made while building. The owner has
+- The owner asked for themes, ten of them. Which ten and how each looks (Th1),
+  that one look is shared by every device playing from a PC (Th8), that a theme
+  nobody could read is refused outright (Th4), and that a theme of your own may
+  show pictures in colour (Th10) are picks made while building. The owner has
   seen none of the themes yet.
 - A first launch, a guide and two more starter worlds were asked for while
   the owner was away. That the first launch is three steps in this order and
@@ -3729,6 +4293,8 @@ change: the order is one file.
 
 ## Not built yet, on purpose
 
+- A file of what the world remembers (people, notes, quests) beside the
+  story's own file, and a choice of what goes into either (S2).
 - Opening a kept starter world's secrets later (F6). The world is made again
   with its secrets shown instead.
 - Sealing a starter world's Knives and chance cards (F7).
@@ -3740,11 +4306,11 @@ change: the order is one file.
 - Forgetting a story: taking what the world learned from a deleted story back
   out of its memory (P6).
 - A look of its own for each device playing from one PC, and a look that
-  follows the device's own light or dark setting (T8).
+  follows the device's own light or dark setting (Th8).
 - A change of theme reaching a device that is already open, before its page is
-  next loaded (T8).
+  next loaded (Th8).
 - A theme that moves parts of the page about, puts a picture behind the story,
-  or brings a typeface in its own file (T2).
+  or brings a typeface in its own file (Th2).
 - The app window's two own pages ("Starting" and "Cerberus has been updated")
   in the chosen theme. They are black whatever is on.
 - Importing or exporting characters. (A whole world can be saved and restored: C26.)

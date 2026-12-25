@@ -19,10 +19,12 @@ test("Settings lists its parts at the top in five groups, and draws them in that
     "The look",
     "The narrator",
     "Presets",
+    "Fresh material",
     "The AI's own switches",
     "The prompts",
     "The note-taker",
     "The tracker",
+    "People the narrator makes up",
     "Search by meaning",
     "The two heads",
     "The pretend player",
@@ -138,4 +140,25 @@ test("a world's pages are listed in groups: what it is made of, what is moving, 
   await expect(list.locator(".frame-words").nth(1).getByRole("link")).toHaveText(["What has happened", "Plots", "What people are saying", "Memory"]);
   await expect(list.locator(".frame-words").nth(2).getByRole("link")).toHaveText(["Knives and chance", "Rule book", "About this world"]);
   await expect(list.locator(".frame-words").nth(3).getByRole("link")).toHaveText(["Save a backup", "All worlds", "Guide", "Settings"]);
+});
+
+test("the list of pages beside a page starts level with the page's heading, and stays in sight as the page scrolls", async ({ page, request }) => {
+  await ensureConnected(request);
+  await page.goto("/#/settings");
+  const first = page.locator(".frame-index a").first();
+  const heading = page.getByRole("heading", { name: "Settings", level: 1 });
+  await expect(heading).toBeVisible();
+  // The middle of the first word and the middle of the heading are on one line.
+  const middle = async (of: typeof first): Promise<number> => {
+    const box = (await of.boundingBox())!;
+    return box.y + box.height / 2;
+  };
+  expect(Math.abs((await middle(first)) - (await middle(heading)))).toBeLessThanOrEqual(3);
+
+  // Scrolled a long way down, the list has not moved off the screen.
+  const before = (await first.boundingBox())!.y;
+  await page.mouse.wheel(0, 3000);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(1000);
+  await expect(first).toBeInViewport();
+  expect(Math.abs((await first.boundingBox())!.y - before)).toBeLessThanOrEqual(1);
 });

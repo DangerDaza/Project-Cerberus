@@ -72,6 +72,8 @@ export interface PromptInput {
   hurt?: string;
   /** While a fight is on in such a world: the round, the order and whose turn it is. */
   fight?: string;
+  /** In such a world: who is concentrating on a spell, and what a spell just cast does, in the rule book's words. */
+  spells?: string;
   /** One thing a head has chosen to happen in this reply, with the true thing it rests on. */
   happens?: string;
   /** What has changed in the world outside this story and has reached this scene. */
@@ -84,6 +86,8 @@ export interface PromptInput {
   lore?: { world: string; reply: string; last: string };
   /** What the tracker holds about the people here: what each is doing and how they look. Nothing sealed. */
   standing?: string;
+  /** Each person's own way of showing a moment, dealt for this reply. Empty or left out when fresh material is off, which then adds nothing. */
+  fresh?: string;
   /** How a world played by the rule book has its rolls made. Empty or left out in every other world, which then adds nothing. */
   rulebook?: string;
 }
@@ -111,6 +115,12 @@ export interface MemoryLine {
    * nobody has ruled on it yet: the line of the story that showed it.
    */
   shownSince?: string;
+  /**
+   * For a debt, a promise or a goal that was asked about and answered no: the
+   * line of the story that raised the question. It reads as an ending and was
+   * ruled not to be one.
+   */
+  ruledOpen?: string;
 }
 
 /** Parts that are written for one reply and never saved into the story. */
@@ -127,7 +137,9 @@ export const FOR_THIS_REPLY = [
   "Insight",
   "Conditions",
   "How they stand",
+  "Fresh material",
   "The fight",
+  "Spells",
   "Lore to keep in mind",
   "What happens",
   "For this reply only",
@@ -305,6 +317,7 @@ function memoryPart(input: PromptInput): PromptPart | null {
     else if (m.knownBy.length >= m.presentCount) bits.push("Everyone here knows this.");
     else bits.push(`Here, only ${m.knownBy.join(" and ")} ${m.knownBy.length === 1 ? "knows" : "know"} this.`);
     if (m.shownSince?.trim()) bits.push(`Since then the story has shown: "${m.shownSince.trim().replace(/"/g, "'")}" Go by that.`);
+    if (m.ruledOpen?.trim()) bits.push(`The story later had: "${m.ruledOpen.trim().replace(/"/g, "'")}" The player has ruled that this did not finish it. It still stands as written here.`);
     return `- ${m.text.trim()} (${bits.join(" ")})`;
   };
   const block = (ls: MemoryLine[]): string => (ls.length === 0 ? "" : `<memory>\n${ls.map(render).join("\n")}\n</memory>`);
@@ -440,7 +453,9 @@ export function buildPrompt(input: PromptInput): Prompt {
     push("user", part);
   }
   if (input.hurt?.trim()) push("user", { label: "How they stand", text: input.hurt.trim() });
+  if (input.fresh?.trim()) push("user", { label: "Fresh material", text: input.fresh.trim() });
   if (input.fight?.trim()) push("user", { label: "The fight", text: input.fight.trim() });
+  if (input.spells?.trim()) push("user", { label: "Spells", text: input.spells.trim() });
   if (input.lore?.last.trim()) push("user", { label: "Lore to keep in mind", text: input.lore.last.trim() });
   // Last before the director, so it is the freshest thing the narrator has read.
   if (input.happens?.trim()) push("user", { label: "What happens", text: input.happens.trim() });

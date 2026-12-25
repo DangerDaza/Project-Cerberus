@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { StreamEvent } from "../../src/shared/types.ts";
 import { UserError } from "../../src/server/play.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
@@ -99,6 +99,45 @@ describe("playing a story", () => {
     expect(back.variantIndex).toBe(0);
     expect(back.text).toBe(first.text);
     expect(() => t.play.chooseVariant(t.world, storyId, first.id, 7)).toThrow(/doesn't exist/);
+  });
+
+  it("shows a story without reading the prompt saved with each reply", async () => {
+    // The prompt saved with a reply is tens of thousands of letters, and a story is asked for several times a turn.
+    t.connect({});
+    const storyId = await startStory(t);
+    t.play.send(t.world, storyId, { text: "Hello.", note: "" });
+    await t.play.settled(t.world, storyId);
+    t.play.regenerate(t.world, storyId);
+    await t.play.settled(t.world, storyId);
+    t.play.send(t.world, storyId, { text: "This one is taken back.", note: "" });
+    await t.play.settled(t.world, storyId);
+    t.play.undo(t.world, storyId);
+
+    const saved = t.world.db.all<{ prompt: string | null }>("SELECT prompt FROM variants");
+    expect(saved.filter((v) => (v.prompt ?? "").length > 1000).length).toBeGreaterThanOrEqual(3);
+    const one = vi.spyOn(t.world, "listVariants");
+    const narrated = narratorMessages(storyId);
+    expect(one).not.toHaveBeenCalled();
+    one.mockRestore();
+    // Every version is still counted, and the one that is showing is the one told about.
+    expect(narrated.map((m) => [m.variantCount, m.variantIndex])).toEqual([
+      [1, 0],
+      [2, 1],
+    ]);
+    for (const m of narrated) {
+      const whole = t.world.listVariants(m.id);
+      expect(m.variant).toMatchObject({ id: whole[m.variantIndex]!.id, status: "done", model: whole[m.variantIndex]!.model });
+      expect(m.text).toBe(whole[m.variantIndex]!.text);
+    }
+    // What is listed holds neither the words nor the prompt, and nothing of the reply that was undone.
+    const listed = t.world.storyVariants(storyId);
+    expect([...listed.keys()].sort()).toEqual(narrated.map((m) => m.id).sort());
+    for (const versions of listed.values()) {
+      for (const v of versions) expect(Object.keys(v).sort()).toEqual(["connection_name", "cost_usd", "edited", "failure", "id", "message_id", "model", "status", "stop_reason", "timing", "usage"]);
+    }
+    // The prompt can still be read, one reply at a time, where it is asked for.
+    const last = narrated.at(-1)!;
+    expect(t.play.promptView(t.world, storyId, last.id, last.variant!.id).system.length).toBeGreaterThan(0);
   });
 
   it("only lets the latest reply change version", async () => {

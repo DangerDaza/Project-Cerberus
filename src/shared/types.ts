@@ -135,6 +135,10 @@ export interface AppState {
   narrator: NarratorJob;
   noteTaker: NoteTakerJob;
   tracker: TrackerJob;
+  /** Whether people the narrator makes up are kept as people of the world. Off until switched on in Settings. */
+  newcomers: boolean;
+  /** Fresh material: whether worn phrases are cut from what the narrator rereads, and whether each person's own ways are dealt out. Both off until switched on. */
+  fresh: { trim: boolean; stock: boolean };
   evil: HeadJob;
   chaos: HeadJob;
   /** Which AI plays the pretend player of a second story. */
@@ -363,6 +367,7 @@ export type { SceneEventData, CastEventData } from "./events.ts";
 import type { CheckRoll, RulebookPlay } from "./rulebook-play.ts";
 import type { AttackRoll } from "./rulebook-attack.ts";
 import type { FightEvent } from "./rulebook-fight.ts";
+import type { CastRoll, Held, RestRoll } from "./rulebook-spells.ts";
 import type { BookEvent, Stood } from "./rulebook-full.ts";
 import type { PretendJob } from "./world.ts";
 import type { Arc, Condition, Cover, HeadMark, HeadsNow, HeadsTuning, Quest, QuestKind, QuestsNow } from "./rules.ts";
@@ -463,6 +468,12 @@ export interface DiceRoll {
   attack?: AttackRoll;
   /** Set when this is something that happened in a fight: it began, the turn passed, someone joined or left, it ended. A turn handed to someone dying carries their Death Saving Throw in `book` as well. */
   fight?: FightEvent;
+  /** Set when this is a spell cast by the rule book. What it did to each target's Hit Points is inside it, target by target. */
+  cast?: CastRoll;
+  /** Set when someone's Concentration on a spell was at stake: they were hurt while holding it, fell, or let it go. */
+  held?: Held;
+  /** Set when this is a rest: spell slots and the day's castings come back by it. */
+  rest?: RestRoll;
 }
 
 export interface StoryMessage {

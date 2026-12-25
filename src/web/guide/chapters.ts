@@ -110,7 +110,7 @@ export const GUIDE: GuideGroup[] = [
               "*Undo* takes back the last exchange, and with it everything the app learned from it.",
               "*Private note to narrator* adds a line that only the narrator reads, for this one message.",
               "*Ideas* offers three things the person you play could do now, when you are stuck. Press one to put it on your line; nothing is sent until you send it. It is written from what you have been shown and nothing else, so it cannot give anything away. It is off until you switch it on in *Settings*, under *Ideas for what to do next*.",
-              "*Dice* makes a roll. The result goes into the story and the narrator has to write from it. In a world played by the rule book, *Check*, *Attack*, *Hit Points* and *Fight* stand beside it.",
+              "*Dice* makes a roll. The result goes into the story and the narrator has to write from it. In a world played by the rule book, *Check*, *Attack*, *Cast*, *Hit Points* and *Fight* stand beside it.",
             ],
           },
           { h: "Everything else" },
@@ -388,10 +388,10 @@ export const GUIDE: GuideGroup[] = [
         body: [
           { p: "Cerberus carries the System Reference Document 5.2.1, the 2024 tabletop rules that anyone may use: every class, spell, creature, magic item and rule. *Rule book* in the index opens it to read and search." },
           { p: "No world plays by it unless you turn that on. A world's own *Rule book* page has the switch, and it starts off. Turned on, the app keeps a sheet for each person and rolls ability checks and saving throws by the book. *Check* under the line you write on makes a roll, the result goes into the story, and the narrator has to write from it. The narrator may also stop and ask for a roll, which you can make or turn down." },
-          { p: "The switch has a third position, *Full*, which adds Hit Points: a sheet also says how many someone has and their Armor Class, *Hit Points* under the line deals damage and healing by the book, and *Attack* rolls against Armor Class and, on a hit, the damage. The narrator is told who is hurt, down or dead in words, never as a number, and the person you play is not killed by a die unless you tick that the dice may. *Fight* rolls Initiative for everyone in it and keeps the order, the rounds and whose turn it is. Spells and rests are not played by the app yet." },
+          { p: "The switch has a third position, *Full*, which adds Hit Points: a sheet also says how many someone has and their Armor Class, *Hit Points* under the line deals damage and healing by the book, and *Attack* rolls against Armor Class and, on a hit, the damage. The narrator is told who is hurt, down or dead in words, never as a number, and the person you play is not killed by a die unless you tick that the dice may. *Fight* rolls Initiative for everyone in it and keeps the order, the rounds and whose turn it is. *Cast* casts a spell from someone's sheet: the app spends the spell slot, rolls the spell attack or each target's saving throw, deals the damage or the healing, and keeps track of who is concentrating on what. Rests are not played by the app yet." },
           { p: "Turned off again, a story goes on exactly as it did before. Playing by the rules is a choice for one world, never the way Cerberus works." },
           { where: "*Rule book* in the index, to read. A world's *Rule book* page, to play by it." },
-          { young: "Checks and saving throws were played once with a real AI and went as the dice gave them. Hit Points, attacks and fights have only been tried with a scripted stand-in." },
+          { young: "Checks and saving throws were played once with a real AI and went as the dice gave them. Hit Points, attacks, fights and spells have only been tried with a scripted stand-in." },
         ],
       },
       {

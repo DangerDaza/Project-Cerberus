@@ -753,7 +753,9 @@ dialog.modal::backdrop {
 @media (min-width: 761px) {
   .frame-index {
     flex-basis: 252px;
-    max-height: calc(100dvh - 96px - 20px);
+    /* 6px higher than the list stood, for the 6px of room above its first word: the word stays level with the page's heading. */
+    top: 90px;
+    max-height: calc(100dvh - 90px - 14px);
     margin: -6px;
     padding: 6px;
     overflow-y: auto;
@@ -1193,9 +1195,26 @@ details[open] > summary {
   flex-direction: column;
 }
 
+/* The rows are stacked plainly. As a column of flex items inside the page's
+   own columns, every row was measured again for each letter typed. Each row
+   still keeps its own margins inside itself, as a flex item does, so nothing
+   sits a hair higher or lower than it did. */
 .transcript-inner {
+  display: block;
+}
+
+:where(.transcript-inner) > :where(*) {
+  display: flow-root;
+}
+
+/* A long story is drawn from its newest part: this row says how much is above. */
+.earlier {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--words);
+  font-size: var(--small);
+  color: var(--k3);
 }
 
 /* The story is rows, as the Doom scroll is: narration, or one person speaking
@@ -1435,6 +1454,14 @@ details[open] > summary {
   font-size: 0.9em;
 }
 
+/* A person's own ways, opened on their page: a column of boxes, one for each kind of moment. */
+.ways {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 10px;
+}
+
 .story-text em {
   font-style: italic;
 }
@@ -1557,6 +1584,12 @@ details[open] > summary {
 .msg:focus-within .msg-tools,
 .msg-selected .msg-tools {
   opacity: 1;
+}
+
+/* While the narrator writes, or a line is being changed, no other line can be changed. */
+.transcript-inner[data-held] .msg-edit,
+.transcript-inner[data-held] .msg-player .msg-tools {
+  display: none;
 }
 
 .edit-box {
@@ -3126,6 +3159,55 @@ select.tension-mark-fixed {
   display: block;
 }
 
+/* Spells: the Cast panel, and the spellcasting on a sheet. */
+.cast-form .check-plan .fine {
+  display: block;
+}
+.cast-form .cast-pay {
+  align-self: end;
+  margin: 0;
+}
+.cast-targets {
+  display: grid;
+  gap: 6px;
+}
+.sheet-casting {
+  display: grid;
+  gap: 8px;
+}
+.sheet-slots {
+  display: grid;
+  gap: 6px;
+}
+.sheet-slot {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+}
+.sheet-slot input {
+  width: 3.4em;
+  text-align: center;
+}
+.sheet-spells {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.sheet-spell {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding-bottom: 6px;
+  border-bottom: var(--rule) solid var(--hair);
+}
+.sheet-spell > span {
+  color: var(--k1);
+  min-width: 0;
+}
+
 /* A fight: who is in it before it begins, then the order with whose turn it is. */
 .fight-now {
   margin: 6px 0 0;
@@ -4214,5 +4296,12 @@ button.track-value:hover {
 
   .page > [id^="settings-"] {
     scroll-margin-top: 12px;
+  }
+
+  /* Nine spell slot levels stand three to a row on a narrow screen, not four, four and one left over. */
+  .sheet-slots > .row {
+    display: grid;
+    grid-template-columns: repeat(3, max-content);
+    justify-content: start;
   }
 }

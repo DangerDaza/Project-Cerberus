@@ -25,7 +25,9 @@ import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { bookEvents, fateOf, requireFull, sceneIds } from "./full.ts";
+import { holdCheck } from "./hold.ts";
 import { bookDice, countedConditions, sheetOf } from "./light.ts";
+import { heldLine } from "../../shared/rulebook-spells.ts";
 
 const id = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v : Number.NaN);
 
@@ -125,7 +127,9 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
     stood = { before, after: applyEvent(before, event), max };
   }
 
-  const text = `${attackLine(made)}${event && stood ? ` ${eventLine(event, stood)}` : thrown.hit ? " It does no damage of its own." : ""}`;
+  // Hurt while concentrating on a spell: a saving throw to keep it, in the same line.
+  const held = event && stood ? holdCheck(world, storyId, target, event.type === "damage" ? event.taken : 0, stood.after) : undefined;
+  const text = `${attackLine(made)}${event && stood ? ` ${eventLine(event, stood)}` : thrown.hit ? " It does no damage of its own." : ""}${held ? ` ${heldLine(held)}` : ""}`;
   const roll: DiceRoll = {
     label: "",
     sides: 20,
@@ -134,6 +138,7 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
     total: thrown.total,
     attack: made,
     ...(event && stood ? { book: event, stood } : {}),
+    ...(held ? { held } : {}),
   };
   world.addMessage({ storyId, sceneId: scene.id, turnId: null, role: "event", kind: "dice", text, data: roll });
   return roll;

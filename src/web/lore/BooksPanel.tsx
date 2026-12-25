@@ -364,7 +364,7 @@ function TryIt({ worldId, view }: { worldId: string; view: LoreView }) {
             )}
             {result.held.length > 0 && (
               <>
-                <p className="fine">Came up, and held back:</p>
+                <p className="fine">Held back:</p>
                 <ul className="lore-kept">
                   {result.held.map((t) => (
                     <li key={t.entryId}>
