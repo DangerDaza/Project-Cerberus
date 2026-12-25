@@ -35,7 +35,7 @@ function scopeOf(theme: Theme): CSSProperties {
 }
 
 /** A few words of a story in a theme: new words, older ones, something Evil did, something Chaos did. */
-function Sample({ theme }: { theme: Theme }) {
+export function Sample({ theme }: { theme: Theme }) {
   return (
     <span className="look-sample" style={scopeOf(theme)} aria-hidden="true">
       <span className="look-sample-head">{theme.name}</span>

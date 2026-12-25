@@ -22,6 +22,7 @@ Version 1 is built in steps. Each one is finished and tested before the next.
 | 6 | Playing from a phone or another computer: a tunnel, a login that locks out guessers, keys that stay on the PC | Built, with a script standing in for the tunnel program. Not yet tried with the real tunnel or a real phone |
 | 7 | A new look for every screen, on a PC and on a phone | Every screen is rebuilt in the look the owner picked, "Only the words", and every test passes on it. The owner looked at pictures of it and asked for two changes, which are built: the story in rows with each speaker's picture, and a red wipe between pages. The owner has not yet tried it running and signed it off |
 | One window | Cerberus as one window of its own, opened from a shortcut with no console. The story server, the door for other devices, the tunnel and search by meaning run hidden behind it, and start and stop with it | Built. Its tests pass on Linux, and on a Windows machine of GitHub's, where the installer was also made, installed and opened. Opened once on the owner's PC, as a separate copy with empty worlds. Not yet played there |
+| First launch | What a new player meets: three steps in place of an empty list (an AI, a look, a world), a guide inside the app to what Cerberus does, and two more worlds to begin in, each with people, places and plots already moving | Built. Never shown to a copy that already has worlds. Its tests pass, with the scripted stand-in. The two new worlds have not been played with a real AI, and the owner has seen none of it |
 
 ## Start it
 
@@ -123,9 +124,77 @@ about a second, and with a world open it used about 450 MB of memory. It has
 not been played there with real worlds, and the icon by the clock has only
 been checked by the tests, not looked at.
 
+## The first launch
+
+A copy of Cerberus that has never had a world opens on three short steps in
+place of an empty list:
+
+1. **An AI.** The four ways to reach one, described under
+   [Connect an AI](#connect-an-ai). You can go on without one and connect it
+   later.
+2. **A look.** The eleven [themes](#themes), each drawn in its own letters and
+   colours. Pick one and the page changes at once.
+3. **A world.** One of the three worlds Cerberus comes with, an empty world of
+   your own, or a backup to restore.
+
+Any step can be gone to from any other, each has a way back, and **Skip all of
+this** leaves the copy as a fresh one always was: the list of worlds, with the
+small starter world in it.
+
+It is only ever shown where there has never been a world. A copy that already
+has worlds opens exactly as it did before, and is never shown it, not even
+after every one of its worlds is gone. `CERBERUS_WELCOME=off` switches it off
+altogether, which is how the tests start a fresh copy the old way.
+
+### The worlds that come with it
+
+| World | What it is |
+| --- | --- |
+| Tallow Row | Present day. One street, five people and a quiet first night. The smallest, for trying things out. |
+| Greywether | Low fantasy. A toll town under a mountain pass in the last weeks before the snow, with the last caravan of the year at its gate. Eight people, twelve places in three parts of the world. |
+| Halfway | Science fiction. The station half way up a cable to orbit, a dead passenger in its dock, and a quarrel over who owns it. Eight people, ten places in three parts of the world. |
+
+The two larger ones are written to show what Cerberus does, not only to give
+it somewhere to happen. Each comes with four plots that began before the
+first story opens and have steps still to come, things three of its people
+hide with what can be found about each, four pieces of talk with the truth
+written beside them, nine Knives and ten chance cards. By the first reply,
+what was already moving close by has moved.
+
+When you make one, **Keep its secrets from me** is ticked. Kept, the plots,
+what people hide and the truth behind the talk go in sealed: the story uses
+all of it and no page shows it, so you find out by playing. The world's pages
+say how much is kept, and nothing more. Untick it and everything is on the
+world's pages to read and change. Knives and chance cards are never sealed,
+because they are what the two heads work from and yours to change; a Knife
+that would give a kept secret away is worded so that it does not. There is no
+way yet to open a kept world's secrets later: make the world again with them
+shown.
+
+"New world" on the Worlds page offers the same three under "Use a ready-made
+world instead".
+
+### The guide
+
+**Guide**, in the index of every page that has one, opens a plain account of
+what Cerberus does, a short chapter to a part: connecting an AI, the story
+screen, worlds and scenes, memory, quests, people with rules, what people
+hide, the two heads, Knives and chance cards, a world that moves, plots,
+presets, the rule book, themes, playing from another device, where your
+stories are, and the one window. Each chapter says what the part is for, what
+it does while you play, and where it is found. Opened from inside a story, it
+keeps the way back to the story.
+
+The guide is data, in `src/web/guide/chapters.ts`: a new part of the app adds
+a chapter by adding one entry. A chapter can say that it needs a part
+(`needs`), and is then shown only in a copy that has it. Chapters for the
+tracker and for lorebooks are written and appear by themselves once those are
+in the same copy. Chapters for reading aloud and for SillyTavern characters
+appear when their line in `src/web/guide/has.ts` is set to `true`.
+
 ## Connect an AI
 
-The first screen asks which AI should narrate. You can change it later in Settings.
+The first launch asks which AI should narrate, and so does the Worlds page while none is connected. You can change it later in Settings.
 
 | Choice | Use it for | What to fill in |
 | --- | --- | --- |

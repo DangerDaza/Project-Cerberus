@@ -67,16 +67,29 @@ export class Worlds {
     return world;
   }
 
-  create(input: WorldInput, opts: { starter?: boolean } = {}): WorldDb {
+  /**
+   * Make a world. `starter` puts Tallow Row in it, as it always did; `seed`
+   * puts in whatever it is handed, inside the same save, so a world whose
+   * seeding fails is not left behind half made.
+   */
+  create(input: WorldInput, opts: { starter?: boolean; seed?: (world: WorldDb) => void } = {}): WorldDb {
     let id = `${slug(input.name)}-${randomBytes(2).toString("hex")}`;
     while (existsSync(this.path(id))) id = `${slug(input.name)}-${randomBytes(3).toString("hex")}`;
     const world = new WorldDb(id, this.path(id));
-    world.db.transaction(() => {
-      world.setMeta("id", id);
-      world.setMeta("created_at", now());
-      world.setWorldInput(input);
-      if (opts.starter) seedStarterWorld(world);
-    });
+    try {
+      world.db.transaction(() => {
+        world.setMeta("id", id);
+        world.setMeta("created_at", now());
+        world.setWorldInput(input);
+        if (opts.starter) seedStarterWorld(world);
+        opts.seed?.(world);
+      });
+    } catch (err) {
+      // Nothing was saved, but the empty file is there: take it away again.
+      world.close();
+      rmSync(this.path(id), { force: true });
+      throw err;
+    }
     this.open.set(id, world);
     return world;
   }

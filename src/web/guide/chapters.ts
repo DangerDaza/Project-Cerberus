@@ -1,0 +1,470 @@
+// The guide: what Cerberus does, in plain words, a short chapter to a part.
+//
+// It is data, so that a new part of the app adds a chapter by adding one
+// entry here and nothing else. A chapter says what the part is for, what it
+// does while you play, and where it is found. It never teaches how the code
+// works.
+//
+// In a line of text, *stars* mark the words a screen shows (a page, a button),
+// and [[id|words]] is a way to another chapter.
+
+import type { Part } from "./has.ts";
+
+export type GuideBlock =
+  /** A paragraph. */
+  | { p: string }
+  /** A small heading inside a chapter. */
+  | { h: string }
+  /** Things side by side, in no order. */
+  | { list: string[] }
+  /** Things to do, in order. */
+  | { steps: string[] }
+  /** Where the part is found in the app. */
+  | { where: string }
+  /** Something to know before trusting it: how much it has been played. */
+  | { young: string };
+
+export interface GuideChapter {
+  /** Its address: #/guide/<id>. Never changed once people may have kept it. */
+  id: string;
+  title: string;
+  /** One line, shown beside the title in the list of chapters. */
+  line: string;
+  /** The chapter is only shown in a copy of Cerberus that has this part. */
+  needs?: Part;
+  body: GuideBlock[];
+}
+
+export interface GuideGroup {
+  title: string;
+  chapters: GuideChapter[];
+}
+
+const STAND_IN = "This part has so far been played mostly with a scripted stand-in, not at length with a real AI.";
+
+export const GUIDE: GuideGroup[] = [
+  {
+    title: "Begin here",
+    chapters: [
+      {
+        id: "start",
+        title: "The short version",
+        line: "What Cerberus is, and the three things to do first.",
+        body: [
+          { p: "Cerberus is a place to play stories. You write what one person does and says. A narrator writes the world around them: everyone else, every place, and everything that happens." },
+          { p: "The name is the dog with three heads. The narrator is one of them. Beside it are two more, Evil and Chaos, which never write a word of the story. Now and then one of them hands the narrator a single thing to bring in. They are there so that a story does not settle into the same few beats." },
+          { h: "What sets it apart from a chat with an AI" },
+          {
+            list: [
+              "*It remembers.* After every reply the facts are written down as notes you can read and correct, and the right ones are handed back when they matter. See [[memory|Memory]].",
+              "*People have rules.* Someone can be hurt, frightened, lying, or on the way to becoming someone else, and the app holds them to it. See [[people|People with rules]] and [[secrets|What people hide]].",
+              "*The world moves.* Plots run on the story's own clock whether or not you are in the room, and news of them reaches you only the way it would reach the person you play. See [[moves|A world that moves]].",
+              "*It gives the AI something to work from.* Wherever a story could go flat, the app hands over something specific that was written beforehand, and never asks the AI to make trouble up from nothing. See [[heads|The two heads]].",
+            ],
+          },
+          { h: "To begin" },
+          {
+            steps: [
+              "Connect an AI. See [[ai|Connecting an AI]].",
+              "Open a world and press *Start the first story*. See [[worlds|Worlds, stories and scenes]].",
+              "Write on the last line of the story and press Enter. See [[story|The story screen]].",
+            ],
+          },
+          { young: "Cerberus is still being built. Some parts have been played a great deal and some hardly at all. Where a part is young, its chapter says so." },
+        ],
+      },
+      {
+        id: "ai",
+        title: "Connecting an AI",
+        line: "Cerberus has no AI of its own. Four ways to reach one.",
+        body: [
+          { p: "Cerberus does not come with an AI. It reaches one you choose, and that AI writes the story. You can connect more than one." },
+          {
+            list: [
+              "*Claude through a proxy.* A proxy running on this PC that speaks Claude's format. You give its address.",
+              "*Claude with an API key.* Straight to Anthropic, billed to your own key.",
+              "*A local or other AI.* Ollama, LM Studio, KoboldCpp, or any service that answers the OpenAI way. You give its address, and a key if it wants one.",
+              "*The stand-in.* A script with no AI behind it. It costs nothing and is there for trying the screens. What it writes is not a story.",
+            ],
+          },
+          { p: "Press *Test* before you save. It sends one short message and says in plain words what came back, or what went wrong and what to do about it." },
+          { p: "Every job can have an AI of its own: the narrator, the note-taker, each of the two heads, and the pretend player. A cheaper or a local AI does well for the small jobs, and the narrator is where quality shows." },
+          { p: "A key is kept on this PC and nowhere else. After you save it, it is never shown again, only its last few characters, so that you can tell keys apart. It is never sent to another device." },
+          { where: "*Settings*, under *AI connections*. The parts below it choose which AI does which job." },
+        ],
+      },
+      {
+        id: "story",
+        title: "The story screen",
+        line: "One column of words. You write on its last line.",
+        body: [
+          { p: "A story is one column of words, set out in rows. What someone says is a row with their picture beside it and their name over it. Narration is a row with neither. Your own lines sit under the name of the person you play." },
+          { p: "There is no message box. You write on the last line of the story. *Enter* sends. *Shift+Enter* starts a new line. Typing while nothing is chosen goes to the line." },
+          { h: "Under the line" },
+          {
+            list: [
+              "*Another version* has the narrator write the last reply again. The earlier versions are kept, and you can go back to one.",
+              "*Continue* carries on a reply that stopped early.",
+              "*Undo* takes back the last exchange, and with it everything the app learned from it.",
+              "*Private note to narrator* adds a line that only the narrator reads, for this one message.",
+              "*Dice* makes a roll. The result goes into the story and the narrator has to write from it.",
+            ],
+          },
+          { h: "Everything else" },
+          { p: "*Tab* opens the other pages of a story, at the one you last used: who is here, the last reply, memory, owed and promised, what you have heard, the two heads, the world, settings. *Esc* comes back to the story. On a phone, or in a narrow window, one word at the top right does what Tab does." },
+          { p: "*The last reply* shows what the newest reply cost and what was remembered from it. *Who is here* shows the scene, and is where you end it." },
+          { h: "Colour" },
+          { p: "Whatever theme is on, the app is one ground and a few greys of ink. Colour means one thing: a head changed the story. Words Evil caused are red and words Chaos caused are blue." },
+          { where: "Open a story from its world's *Stories* page. *Continue* on the Worlds page goes back to the one you left off in." },
+        ],
+      },
+      {
+        id: "worlds",
+        title: "Worlds, stories and scenes",
+        line: "A world is one file. Stories in it share its people and places.",
+        body: [
+          { p: "A *world* holds people, places, and everything that has happened. It is saved as one file on this PC. A *story* is set in a world and follows one person, the one you play. Several stories can be set in the same world, and what one of them shows can become news in another." },
+          { p: "A story is made of *scenes*. A scene ends when you say so, with *End the scene* on the page *Who is here*. That is the moment the app catches up: a short account of the scene is written for memory, talk passes from one person to the next, and the wider world moves on." },
+          { h: "The worlds that come with Cerberus" },
+          {
+            list: [
+              "*Tallow Row.* Present day. One street, five people and a quiet first night. The smallest of the three, and the one to try things out in.",
+              "*Greywether.* Low fantasy. A toll town under a mountain pass, in the last weeks before the snow closes it.",
+              "*Halfway.* Science fiction. The station at the midpoint of a cable to orbit, a mystery in its dock, and an argument about who owns it.",
+            ],
+          },
+          { p: "The two larger worlds come with plots that have already begun, things their people hide, and talk whose truth is written down. When you make one, *Keep its secrets from me* puts all of that in sealed: the story uses it and no page shows it, so you find out by playing. Untick it and everything is on the world's pages, to read and to change." },
+          { h: "A world of your own" },
+          { p: "*New world* on the Worlds page starts an empty one. Give it a name and say what it is: the place, the time, the tone, what is and is not possible. The narrator reads that before every reply. Then add its people and its places, each on a page of its own." },
+          { where: "The *Worlds* page lists them. A world's own pages are down its left side: Stories, People, Places, and the rest." },
+        ],
+      },
+    ],
+  },
+  {
+    title: "What the app keeps for you",
+    chapters: [
+      {
+        id: "memory",
+        title: "Memory",
+        line: "Notes of what the story established, which you can read and fix.",
+        body: [
+          { p: "After every reply, a note-taker writes down what the reply established: one sentence for each fact, who it is about, who knows it, when it became true in the story, and the words it came from. A note whose words are not really in the message is thrown out." },
+          { p: "Before each reply, the notes that bear on the moment are handed to the narrator: the ones about the people present, the place, and what was just said. When a scene ends, a short account of it is written, and older scenes are sent as their accounts instead of word for word. That is how a long story stays in reach." },
+          { p: "Nothing here is hidden from you. On a world's *Memory* page you can search the notes, change one, pin it so that the narrator is always told, mark it as no longer true, remove it or put it back, add your own, and rewrite a scene's account. *Undo* and *Another version* take a reply's notes away with it." },
+          { h: "Search by meaning" },
+          { p: "Notes are found by the words they share with what was just said. Search by meaning adds a second look behind that: a small model reads every note once and keeps a fingerprint of what it means, so a question finds an answer that uses none of its words. It runs inside Cerberus, it is not one of your AIs, and nothing is sent anywhere. It is off until you switch it on, and its model is fetched once, when you press Download." },
+          { where: "A story's *Memory* page, a world's *Memory* page, and in *Settings*: *The note-taker* and *Search by meaning*." },
+        ],
+      },
+      {
+        id: "quests",
+        title: "Owed and promised",
+        line: "Debts, promises and goals, kept as quests that only you can close.",
+        body: [
+          { p: "A debt, a promise or a goal that comes up in the story becomes a quest. The page *Owed and promised* lists what is owed, what is promised and what is aimed for." },
+          { p: "The story never closes one by itself. When a reply shows a debt paid, a promise kept or broken, or a goal reached or given up, a question appears above the line you write on, with the line of the story that shows it. Nothing is closed until you say yes." },
+          { p: "You can also write a quest by hand, change its words or its kind, close it, open it again, or take it off the list." },
+          { p: "A debt left unpaid for three scenes, or a promise that was broken, does not just sit there. It is offered to Evil as a Knife. See [[knives|Knives and chance cards]]." },
+          { where: "*Owed and promised*, among a story's other pages." },
+          { young: STAND_IN },
+        ],
+      },
+      {
+        id: "tracker",
+        title: "The tracker",
+        line: "The clock, the place, the weather and who is here, kept from what the story shows.",
+        needs: "tracker",
+        body: [
+          { p: "The tracker keeps the scene from what the story shows. After every reply a reader of its own goes over what was written and reports only what changed: how much time went by, where the story is now, the weather, who came and who went, and for each person there what they are doing and how they look." },
+          { p: "Every change has to quote the words of the story that show it, and a change whose quote is not really there is thrown out. The clock is never turned back." },
+          { h: "Two views" },
+          {
+            list: [
+              "*With the story.* One grey line above the line you write on says when, where, the weather and who is here. It leads to *Who is here*, where everything the tracker keeps is set out with the words that showed it.",
+              "*The world now.* A page of its own: the scene, the places close by and further off, who was last seen where, the plots and how far along each is, and the news that has reached this story.",
+            ],
+          },
+          { p: "Anything it keeps can be written over by hand, and *Fix* holds a line as it is until you let it go. A world can have it keep more under *Fields of your own*: the moon, a wound, what is left in the purse." },
+          { p: "Nothing in it is anyone's thoughts, and nothing sealed is ever shown." },
+          { where: "The line above where you write, and *The world now* among a story's other pages." },
+          { young: STAND_IN },
+        ],
+      },
+    ],
+  },
+  {
+    title: "People",
+    chapters: [
+      {
+        id: "people",
+        title: "People with rules",
+        line: "Conditions and phases: how someone must act, and who they become.",
+        body: [
+          { p: "A person in a world is more than a description. Each has a page: what they look like, how they talk, a few lines in their voice, what they want, and what they will not do. The narrator reads the pages of whoever is in the scene." },
+          { h: "Conditions" },
+          { p: "A person can be Hurt, Frightened, Jealous, Exhausted and so on. A condition is not a mood. It is a rule of behaviour: one thing they must do, one thing they cannot, and a clear ending. When someone has several, the app decides which one governs, and the narrator is told only the result. Some are always on, such as Secretive, and run beside all the others." },
+          { p: "Conditions are given and taken away on the page *Who is here* while you play. The person you play gets only the bodily ones: the app never tells you how your own character feels." },
+          { h: "Phases" },
+          { p: "A person can be someone else later in the story. Each phase says what they want and how they act, and a turning point moves them to the next when a scene ends. The narrator is shown only the phase a person is in, never an earlier or a later one, so it cannot play ahead and cannot hint at what it was not told." },
+          { where: "A world's *People* page for who they are. *Who is here*, among a story's other pages, for conditions and phases in play." },
+          { young: STAND_IN },
+        ],
+      },
+      {
+        id: "secrets",
+        title: "What people hide",
+        line: "Lies with rules, things to find, talk that bends, and reading a face.",
+        body: [
+          { h: "What they hide" },
+          { p: "A person can hide up to three things. For each you write what is really so, what they say in its place, and what they will admit if pressed. The narrator is told what they answer and never the truth, so it cannot let the truth slip. A liar is honest about everything else, which is what keeps one from giving themselves away by lying about something simple." },
+          { h: "What can be found" },
+          { p: "What bears on a hidden thing is written beforehand: what it is, where it is, and the ordinary explanation it has. The app decides when the story is in the right place for it to turn up. Only proof brings the truth out, and for proof you can write what it shows, so the narrator does not have to make up what the letter says." },
+          { h: "What people are saying" },
+          { p: "On a world's page you write a piece of talk: how it is told, what is really so, who started it and who has heard it. Each time a scene ends it passes to one more person, and dice decide whether it grows, gains someone to blame or changes a detail on the way. The narrator is told only what one person has heard, never whether it is so." },
+          { h: "What you have heard" },
+          { p: "A page of that name lists everything someone told the person you play, under their name. You can read each speaker once, as they say it. The app rolls a die you never see and tells you whether they seem to believe it or are keeping something back. It reads the person, not the thing said: it never tells you whether something is true." },
+          { h: "The Knife" },
+          { p: "One person's sealed secret, run by the app from its first small sign to its proof. Its steps are taken by the count of scenes, each written from something the story already has on record. Nothing on any screen says that one exists." },
+          { where: "On a world: *People* (what each one hides) and *What people are saying*. In a story: *What you have heard*." },
+          { young: STAND_IN },
+        ],
+      },
+    ],
+  },
+  {
+    title: "The other two heads",
+    chapters: [
+      {
+        id: "heads",
+        title: "The two heads",
+        line: "Evil and Chaos: quiet most of the time, and never making anything up.",
+        body: [
+          { p: "Beside the narrator there are two more heads. *Evil* brings in trouble that someone means. *Chaos* brings in luck, good as often as bad. Neither writes a word of the story. Now and then one of them hands the narrator a single thing to bring into the next reply. Most of the time they do nothing." },
+          { p: "They may not make anything up. Each works only from material that was written beforehand. See [[knives|Knives and chance cards]]." },
+          { h: "When each one acts" },
+          {
+            list: [
+              "Every reply gets a tension score from 1 to 10, with the line that earned it. You can correct a score.",
+              "*Evil* saves up points while the story is calm, and acts when it has enough.",
+              "*Chaos* rolls dice after a reply and acts on a low roll. After it has, it stays out for the rest of that scene and the next.",
+              "After either one has looked, both leave the next few replies alone.",
+            ],
+          },
+          { h: "Seeing what they did" },
+          { p: "In the story, words a head caused are in its colour: red for Evil, blue for Chaos. The page *The two heads* shows all of it: the scores, Evil's points, the roll, the pieces a head was handed, what it made of each, which ideas were thrown out and why, and the note the narrator got." },
+          { p: "Three words judge each thing a head did. *Good* is a record. *Stale* puts that piece away for every story in the world. *Too much* doubles the quiet after it. On the same page you can change the numbers the heads run on, put both to sleep, or hide what they are doing so that you play without knowing what is coming." },
+          { where: "*The two heads*, among a story's other pages. *Settings* has a part for each head: which AI thinks for it, and how hard." },
+          { young: STAND_IN },
+        ],
+      },
+      {
+        id: "knives",
+        title: "Knives and chance cards",
+        line: "The material the two heads work from. Without it they have nothing to say.",
+        body: [
+          { p: "The heads are only as good as what they are given. A world with no Knives and no chance cards has two heads with nothing to work from, and its stories will be calmer for it." },
+          { h: "Knives" },
+          { p: "A Knife is one true thing about a person that could turn on them: a debt, an enemy, a wrong they did, a habit that will catch up with them. Evil works from these. Write them as facts, not as events. \"Owes forty crowns to a man who has stopped asking politely\" is a Knife. \"Gets attacked\" is not." },
+          { h: "Chance cards" },
+          { p: "A chance card is one thing that can simply happen in this world, marked as good luck or bad: a bridge is out, a letter arrives a week late, a stranger pays for the round. Chaos works from these, and from pairs of things the story has already shown that have nothing to do with each other." },
+          { h: "Earned in play" },
+          { p: "A debt left unpaid for three scenes, or a promise that was broken, is offered to Evil as a Knife. It is not used until you say yes." },
+          { p: "The three worlds that come with Cerberus have theirs written already, and they are always in the open, whether or not the world keeps its secrets: they are yours to read, change and add to." },
+          { where: "A world's *Knives and chance* page." },
+        ],
+      },
+    ],
+  },
+  {
+    title: "A world that moves",
+    chapters: [
+      {
+        id: "moves",
+        title: "What has happened, and what reaches you",
+        line: "One dated list for the world, and one question for each story.",
+        body: [
+          { p: "A world keeps one dated list of what has happened in it. A line gets there in three ways: a story showed it, a plot's step came due, or you wrote it." },
+          { p: "For each story the app then asks one question: would this reach the person you play?" },
+          {
+            list: [
+              "It happened where the scene is: it is in plain sight.",
+              "It happened in the same part of the world: it is the talk of the place within hours.",
+              "It is about someone your character knows, or someone with them knows: word is sent, and takes days.",
+              "It is news for the whole world: about a week.",
+              "It is dated later than your story's clock, or only those who were there know: it does not arrive. A secret can still reach you through someone who was there.",
+            ],
+          },
+          { p: "So the far side of the world can burn and your story hears nothing, until the day it would. Give each place the part of the world it is in, on the *Places* page: that is how the app knows what is near." },
+          { where: "A world's *What has happened* and *Places* pages. In a story, *The world*." },
+          { young: STAND_IN },
+        ],
+      },
+      {
+        id: "plots",
+        title: "Plots and big changes",
+        line: "What is moving whether or not anyone is in the room.",
+        body: [
+          { h: "Plots" },
+          { p: "A plot is something that goes forward by itself: who is behind it, what they want, and its steps, each a number of days after the one before. A step happens when your story's clock passes its day. Plots close to the scene move with every reply. The rest of the world moves when a scene ends." },
+          { p: "A plot does not wait for you and does not aim at you. If you are there when a step happens, you see it. If you are not, you hear of it the way anyone would, or not at all." },
+          { h: "Big changes ask first" },
+          { p: "A death, a war, a destroyed place: anything marked big waits for your answer. When a scene ends, a line under the story says how many are waiting, and so does the word *The world* among the story's other pages. Each one says where and when, who, what caused it, and how your character would hear. It has four answers: let it happen, change it, not now, never. Small things flow without asking." },
+          { h: "A story the app plays" },
+          { p: "Under a world's stories you can start a second story that the app plays by itself, with a pretend player. It plays one scene each time one of yours ends. You cannot read it. What it does reaches your story the way anything else does." },
+          { where: "A world's *Plots* page, and *Stories* for the second story. In a story, *The world*." },
+          { young: STAND_IN },
+        ],
+      },
+    ],
+  },
+  {
+    title: "Making it yours",
+    chapters: [
+      {
+        id: "presets",
+        title: "Presets",
+        line: "A panel of switches for how the story is written. Or take the panel out.",
+        body: [
+          { p: "A preset is a way of writing, saved under a name. Each world picks one on its *About this world* page. What the narrator's job is stays the same whichever is picked: memory, what is sealed and the two heads do not depend on it." },
+          { h: "The standard panel" },
+          { p: "A preset starts as a panel of switches. Each switch is one thing you would notice in a reply, and when it is on the narrator reads one plain sentence that says what to do. Any switch can carry your own wording in place of the standard sentence, and you can add patches of your own beside them." },
+          { h: "Taking the panel out" },
+          { p: "*Take the panel out* removes the switches and leaves you working directly on what is sent: a list of entries with their text, their order and their place. Everything that was switched on becomes an entry, so the narrator is told the same as before until you change something." },
+          { h: "SillyTavern presets" },
+          { p: "*Open a preset file* also takes a SillyTavern chat preset and shows what of it can come over. Not all of it can: a preset from there also gives the AI its job and decides the order of the prompt, and here those are the app's." },
+          { h: "Deeper still" },
+          { p: "Two more parts of Settings go further. *The AI's own switches* lists every setting each AI service accepts, for each job, with a way to restore the defaults. *The prompts Cerberus runs on* lets you rewrite the instructions for every job, the narrator's included. It can break the app, it says so before you begin, and *Restore all defaults* puts everything back." },
+          { where: "*Settings*, under *Presets*, *The AI's own switches* and *The prompts Cerberus runs on*. A world chooses its preset on *About this world*." },
+        ],
+      },
+      {
+        id: "lorebooks",
+        title: "Lorebooks",
+        line: "What was written about a world before any story began.",
+        needs: "lorebooks",
+        body: [
+          { p: "A lorebook is a list of entries about a world: its history, its customs, its factions, how its magic or its machines work. An entry is a piece of text the narrator is told when it matters, so a world can hold far more than fits in one prompt." },
+          {
+            list: [
+              "*Always.* The entry is told with every reply.",
+              "*By keyword.* The entry is told when one of its words comes up in the story.",
+              "*By meaning.* The entry is told when what was just said means nearly the same, even with none of its words.",
+            ],
+          },
+          { p: "An entry can also say who knows it, and whether it cares who is in the scene, so that a secret history is not told to a narrator writing someone who could not know it." },
+          { p: "Books written for SillyTavern come in whole and go back out whole." },
+          { where: "A world's *Lorebooks* page." },
+          { young: STAND_IN },
+        ],
+      },
+      {
+        id: "cards",
+        title: "SillyTavern characters",
+        line: "A character card becomes a person in a world.",
+        needs: "cards",
+        body: [
+          { p: "On a world's *People* page, *Bring in a SillyTavern character* takes a card: the PNG picture SillyTavern exports, or a JSON file. It opens the ordinary person form already filled in, with a few lines above it that say what came from where. Nothing is saved until you press Save, so a card can be looked at and dropped." },
+          { p: "A card keeps everything about a character in one description. Here that goes under what the narrator should know, and the card's example talk becomes a few lines in their voice. How they look, what they want and what they will not do are left for you to fill in." },
+          { p: "A card's first message, its scenario and its maker's notes go into your own notes, which no AI reads. A card's own instructions for the AI are not brought in at all." },
+          { where: "A world's *People* page." },
+        ],
+      },
+      {
+        id: "rulebook",
+        title: "The rule book",
+        line: "The 2024 tabletop rules anyone may use. Off unless a world turns it on.",
+        body: [
+          { p: "Cerberus carries the System Reference Document 5.2.1, the 2024 tabletop rules that anyone may use: every class, spell, creature, magic item and rule. *Rule book* in the index opens it to read and search." },
+          { p: "No world plays by it unless you turn that on. A world's own *Rule book* page has the switch, and it starts off. Turned on, the app keeps a sheet for each person and rolls ability checks and saving throws by the book. *Check* under the line you write on makes a roll, the result goes into the story, and the narrator has to write from it. The narrator may also stop and ask for a roll, which you can make or turn down." },
+          { p: "Turned off again, a story goes on exactly as it did before. Playing by the rules is a choice for one world, never the way Cerberus works." },
+          { where: "*Rule book* in the index, to read. A world's *Rule book* page, to play by it." },
+          { young: STAND_IN },
+        ],
+      },
+      {
+        id: "themes",
+        title: "Themes",
+        line: "Eleven looks, and a way to make your own.",
+        body: [
+          { p: "Cerberus starts in *Black*: true black, grey words, plain letters. Ten more themes come with it. A theme is more than its colours: each has its own typeface, sizes, width of column, weight of line and shape of a face." },
+          { p: "Pick one and the whole app changes at once. Nothing is restarted. The choice is saved on the PC, so the app window, a browser and a phone playing from that PC all open in it." },
+          { p: "*Make my own from this* starts from any theme and lets you change every colour and number. A theme in which the words, the red or the blue could not be read is refused, with the reason. A theme saves as a file and can be brought in from one." },
+          { p: "In every theme red is what Evil did and blue is what Chaos did." },
+          { where: "*Settings*, under *The look*." },
+        ],
+      },
+      {
+        id: "voices",
+        title: "Reading a story aloud",
+        line: "Each person in their own voice, from any row of a reply.",
+        needs: "voices",
+        body: [
+          { p: "Cerberus can read a reply aloud. It is off until you switch it on, and while it is off nothing is ever sent to a voice service." },
+          { p: "Every row of a reply has the word *Listen*. Press it and the reply is read from that row to its end: each person in their own voice, everything else in the Narrator's. A person is given a voice on their page in the world." },
+          { p: "Only a paragraph of the narrator's reply is ever sent, and only when you press Listen. Your own lines, your private notes, memory and anything sealed are never sent." },
+          { where: "*Settings*, under *Voices*, at the PC Cerberus runs on." },
+          { young: "This part has been tried with a pretend voice only, not yet with a real voice service." },
+        ],
+      },
+    ],
+  },
+  {
+    title: "Keeping it",
+    chapters: [
+      {
+        id: "devices",
+        title: "Playing from another device",
+        line: "A phone or another computer, through a tunnel, behind a password.",
+        body: [
+          { p: "Cerberus runs on one PC and stays there, with your keys and your worlds. It can also be opened from a phone or another computer, through a free tunnel from Cloudflare." },
+          {
+            steps: [
+              "Get Cloudflare's tunnel program, cloudflared. Cerberus does not download it for you.",
+              "In Settings, set a password of at least 15 characters, or press *Make one for me*. Keep it somewhere safe: Cerberus cannot show it again.",
+              "Press *Switch on*. After a few seconds an address appears. Open it on the other device and sign in.",
+            ],
+          },
+          { h: "What keeps it safe" },
+          {
+            list: [
+              "Nothing is answered without the password, and wrong ones are made to wait longer and longer until the door shuts.",
+              "Keys never leave the PC. Another device is told that an AI is connected, not its key or where it points.",
+              "The PC lists the devices that are signed in and can sign any of them out.",
+              "A reply is written on the PC. If the phone locks half way, the reply is finished and saved all the same.",
+            ],
+          },
+          { p: "The address is a new one every time the tunnel starts, so send it to your phone before you leave the PC." },
+          { where: "*Settings*, under *Playing from other devices*, and only on the PC itself." },
+        ],
+      },
+      {
+        id: "files",
+        title: "Where your stories are",
+        line: "One folder on this PC. How to back it up and bring it back.",
+        body: [
+          { p: "Everything is saved on this PC, in Cerberus's data folder, and nowhere else. Each world is one file with every story in it. The settings and the AI connections, with any keys, are in a file of their own." },
+          { p: "*Save a backup*, in a world's index, gives you that one world as a single file. Keys are not in it. *Restore a backup* on the Worlds page adds such a file back as a new world. Copying the whole data folder backs up everything at once." },
+          { p: "Cerberus sends your story to the AI you connected, because that is what writes it. It sends it nowhere else." },
+          { where: "*Save a backup* on a world's page. *Restore a backup* on the *Worlds* page." },
+        ],
+      },
+      {
+        id: "window",
+        title: "One window",
+        line: "Cerberus is one app window. Everything else runs out of sight.",
+        body: [
+          { p: "Cerberus opens as one window. The story server, the door for other devices, the tunnel and the model for search by meaning all run in the background with no window of their own. Closing the window stops all of it, except while playing from other devices is switched on." },
+          { p: "*Running in the background*, in Settings, lists each of them and says whether it is up." },
+          { p: "It can also be used the other way: started from a console and opened in a browser. The app is the same either way." },
+          { where: "*Settings*, under *Running in the background*." },
+        ],
+      },
+    ],
+  },
+];
+
+/** The chapters a copy of Cerberus with these parts has, in their groups, with empty groups left out. */
+export function chaptersFor(has: Record<Part, boolean>): GuideGroup[] {
+  return GUIDE.map((g) => ({ title: g.title, chapters: g.chapters.filter((c) => !c.needs || has[c.needs]) })).filter((g) => g.chapters.length > 0);
+}

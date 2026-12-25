@@ -24,6 +24,7 @@ import { formatStoryTime } from "../../shared/time.ts";
 import { api, messageOf, type SecondInput } from "../api.ts";
 import { go, href, useApp } from "../App.tsx";
 import { isPickerTime } from "../lib.ts";
+import { KeptLine } from "../starters.tsx";
 import { Button, Field, Loading, Modal, Notice } from "../ui.tsx";
 
 /** Loads how the world has moved, once, for whichever part of the page asks. */
@@ -259,9 +260,10 @@ export function Plots({ world }: { world: WorldDetail }) {
         A plot is something someone in this world is doing whether or not a story is watching: who, what they want, and the steps they will take, each a number of days after the one before. When
         a story's clock reaches a step, the step happens and goes on the record. No AI decides any of it. A step that is a big change asks first, when a scene ends.
       </p>
+      <KeptLine kept={world.kept} only="plots" />
       {moves.plots.length === 0 ? (
         <div className="empty">
-          <p>No plots yet, so nothing in this world moves unless a story moves it.</p>
+          <p>{world.kept?.plots ? "No plots that this page can show." : "No plots yet, so nothing in this world moves unless a story moves it."}</p>
         </div>
       ) : (
         <ul className="memory-list">

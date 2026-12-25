@@ -2693,6 +2693,131 @@ drawn there has not been looked at; no screen reader; and whether the red and
 the blue can be told apart by someone who does not see colour in the usual
 way was reasoned from the numbers, never tried with such a reader.
 
+## What a new player meets first
+
+**F1. The first launch is decided once, at the start, by the worlds folder.** 2026-12-25.
+Asked for while the owner was away: a short first launch (connect an AI, pick
+a theme, pick or make a world) that "must never appear for someone who already
+has worlds", so that an existing copy opens as it does now. A fresh copy was
+never without a world: the small starter world was made the moment Cerberus
+started. So "has no worlds" alone could not tell a new player from an old one.
+The rule is in `src/server/welcome.ts`, asked once as Cerberus starts. There
+are worlds: this is not a new player, that is written down in the settings
+(`welcome.done`), and the first launch is never offered on this PC again, even
+if every world is later taken away. There are none, and it has been finished,
+skipped or switched off: the small starter world is made, as it always was.
+There are none and nobody has been through it: it waits, and nothing is made.
+It stops waiting the moment a world exists, however that came about (a starter
+picked, an empty one made, a backup restored). Only worlds are looked at, not
+connections: a new player who connected an AI and closed the window before
+picking a world should find the rest of the steps still there.
+
+**F2. It stands where the list of worlds would be, and nowhere else.** 2026-12-25.
+While it waits, the front page and its own addresses (`#/welcome`,
+`#/welcome/look`, `#/welcome/world`) show it. Settings, the rule book and the
+guide can still be opened by their addresses, because nothing is gained by
+locking them. It is one column with no index of words beside it: the index is
+a list of ways out, and this page is for going through. The door for other
+devices never shows it, since an AI can only be connected at the PC.
+
+**F3. Three steps, each one skippable, in the order a story needs them.** 2026-12-25.
+An AI first, because nothing can be written without one; a look second,
+because it is the quickest way to feel that the app is yours; a world last,
+because picking it is what ends the first launch and opens something to play.
+Each step is a page of its own with an address, so Back in the browser works
+and the red wipe plays between them like any change of page. No step has to
+be done: the first can be gone past with no AI ("Go on without one"), and
+"Skip all of this" on every step leaves the copy exactly as a fresh copy was
+before any of this existed. The steps reuse what the app already had: the
+four ways to connect an AI and their form, the themes' own samples, the new
+world dialog and restoring a backup.
+
+**F4. Two more worlds, unlike the first and unlike each other.** 2026-12-25.
+Tallow Row is one street in the present day. Greywether is low fantasy: a
+toll town, a mountain pass and the days before the snow. Halfway is science
+fiction: a station on a cable to orbit, a death in its dock and a sale. They
+differ in what kind of trouble they hold as well as in dress: Greywether's is
+a succession, a debt of the land and a war coming up the road; Halfway's is a
+mystery with a clock on it and a strike. Each has eight people with a page
+filled in, places in three parts of the world (so that near and far mean
+something), and one person to play. They are in `src/server/db/starters/`, one
+file each, as data: `StarterWorld` in `types.ts`.
+
+**F5. A starter world is material, not scenery.** 2026-12-25.
+The owner's rule for the whole app is to take away the AI's room to be lazy by
+handing it something specific. A world of names and descriptions would leave
+the narrator to invent everything that happens. So each of the two comes with
+what the app runs on: four plots whose first steps are dated before the first
+story opens and whose later steps are still to come (two of them big changes,
+which ask first), things three people hide with clues and a proof that says
+what it shows, four pieces of talk with the truth beside them, nine Knives and
+ten chance cards. All of it goes in through the same checks as a player's own
+typing, so a starter can never hold something the app would refuse. A test
+plays each first story's opening and checks that plots close by have already
+moved by the first reply and that none of them is finished.
+
+**F6. A starter's secrets can be kept from whoever plays it.** 2026-12-25.
+The owner wants to be surprised by a world's secrets. A ready-made mystery
+that lists its answer on a page is not one. So making a starter world asks:
+"Keep its secrets from me", ticked to begin with. Kept, its plots, what its
+people hide and its talk are put in sealed, through the doors the app already
+had for that (`addPlot` sealed, `addRumour` and `setCovers` not by hand). The
+story uses all of it; no page shows it; what a sealed plot does stays sealed
+too. The world remembers only how much it keeps (three counts), and its
+Stories, Plots and talk pages say so, so that an empty Plots page is not taken
+to mean that nothing is moving. Unticked, everything is in the open to read
+and change. What everyone in the world already knows has happened is never
+sealed.
+
+**F7. Knives and chance cards stay open, and a Knife does not give a kept secret away.** 2026-12-25.
+The heads' material is never sealed anywhere in the app: it is written by
+whoever owns the world and is theirs to change (step 4). That holds for a
+starter too. But a Knife is one true thing about a person, and a few of the
+starters' Knives stated a kept secret outright. Those carry a second wording
+(`kept`), used when the world keeps its secrets: still true, still something
+that could turn on the person, without the secret in it. The screen that
+offers to keep the secrets says that Knives and chance cards stay in the open.
+
+**F8. The guide is inside the app, in plain words, and is data.** 2026-12-25.
+Asked for: "a plain guide inside the app to what Cerberus does (heads, Knives,
+tracker, presets, lorebooks, rule book, themes)". It is a page of its own,
+"Guide", in the index beside Worlds, Rule book and Settings, and among a
+world's and a story's words. A chapter says what a part is for, what it does
+while you play and where it is found; it never explains how the code works.
+It is written from what is built, with the words the screens use, and a
+chapter says so when its part has only been played with the stand-in. The
+chapters are entries in `src/web/guide/chapters.ts`. Opened from a story, the
+guide keeps the way back to it and Esc returns there.
+
+**F9. A chapter about a part that is not here is not shown.** 2026-12-25.
+The tracker, lorebooks, reading aloud and SillyTavern characters are built on
+branches of their own. Their chapters are written, each marked with the part
+it needs, and shown only where that part is. The tracker and lorebooks each
+add a page to the app, so the guide can see them in the app's own list of
+pages and their chapters appear by themselves. The other two add no page, so
+each has a line in `src/web/guide/has.ts` to set to `true` when it comes in.
+A chapter that is always shown never links to one that may be missing.
+
+**F10. Tests start a fresh copy the old way.** 2026-12-25.
+Nearly every test begins from a fresh copy and expects the small starter
+world to be there. Changing them all would have changed what they test. So
+the shared test servers set `CERBERUS_WELCOME=off`, which makes a fresh copy
+start as it did before, and the first launch is tested on copies of its own:
+each of its browser tests starts a Cerberus in a new folder and stops it
+afterwards, and one app-window test opens the window on it.
+
+**F11. What the tests have and have not shown.** 2026-12-25.
+Shown, with the scripted stand-in: each world goes in whole with nothing cut
+short, shown or kept; kept, no page and no answer of the server holds a
+sentence of what is kept; each first story begins and the narrator answers;
+the first launch waits only where there has never been a world, ends when one
+exists, can be skipped, and is never shown to a copy that has worlds (also
+after its worlds are gone, and also by its own address); every step fits a
+phone. Not shown: neither new world has been played with a real AI, so
+whether their plots, Knives and secrets make a better story than an empty
+world is not known. The guide was written from the code and the README and
+read on the screen; nobody else has read it. The owner has seen none of this.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from
@@ -2709,9 +2834,21 @@ way was reasoned from the numbers, never tried with such a reader.
   nobody could read is refused outright (T4), and that a theme of your own may
   show pictures in colour (T10) are picks made while building. The owner has
   seen none of the themes yet.
+- A first launch, a guide and two more starter worlds were asked for while
+  the owner was away. That the first launch is three steps in this order and
+  can be skipped whole (F3), which two worlds and everything in them (F4, F5),
+  that a starter's secrets are kept unless the box is unticked (F6), that
+  Knives stay open with a second wording for the few that would give a secret
+  away (F7), and the guide's chapters and where "Guide" sits (F8) are picks
+  made while building. The owner has seen none of it.
 
 ## Not built yet, on purpose
 
+- Opening a kept starter world's secrets later (F6). The world is made again
+  with its secrets shown instead.
+- Sealing a starter world's Knives and chance cards (F7).
+- Choosing who to play in a starter world from more than the one person
+  written as its player. Anyone can still be added on its People page.
 - Deleting a world, a story or a person from the screen.
 - A look of its own for each device playing from one PC, and a look that
   follows the device's own light or dark setting (T8).

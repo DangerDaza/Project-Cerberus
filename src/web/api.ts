@@ -31,6 +31,7 @@ import type {
   WorldDetail,
   WorldInput,
   WorldSummary,
+  StarterInfo,
 } from "../shared/types.ts";
 import type {
   Arc,
@@ -191,7 +192,12 @@ export const api = {
 
   worlds: () => call<{ worlds: WorldSummary[] }>("GET", "/api/worlds"),
   world: (id: string) => call<WorldDetail>("GET", worldPath(id)),
-  createWorld: (input: WorldInput | { starter: true }) => call<WorldDetail>("POST", "/api/worlds", input),
+  /** An empty world with a name, or one Cerberus comes with: `starter` is its id. `kept` puts its secrets in sealed. */
+  createWorld: (input: WorldInput | { starter: true | string; kept?: boolean }) => call<WorldDetail>("POST", "/api/worlds", input),
+  /** The worlds Cerberus comes with, to choose from. */
+  starters: () => call<{ starters: StarterInfo[] }>("GET", "/api/starters"),
+  /** "Skip all of this" on the first launch. */
+  skipWelcome: () => call<AppState>("POST", "/api/welcome/skip", {}),
   updateWorld: (id: string, input: WorldInput) => call<WorldDetail>("PUT", worldPath(id), input),
   createPerson: (worldId: string, input: PersonInput) =>
     call<{ person: Person; world: WorldDetail }>("POST", `${worldPath(worldId)}/people`, input),

@@ -9,7 +9,10 @@ import { api, messageOf, setAway, SIGN_IN_EVENT } from "./api.ts";
 import { Play } from "./play/Play.tsx";
 import { RulebookPage } from "./rulebook/RulebookPage.tsx";
 import { Login } from "./screens/Login.tsx";
+import { notePlace } from "./guide/from.ts";
+import { Guide } from "./guide/Guide.tsx";
 import { Settings } from "./screens/Settings.tsx";
+import { Welcome } from "./screens/Welcome.tsx";
 import { World } from "./screens/World.tsx";
 import { Worlds } from "./screens/Worlds.tsx";
 import { themeOf } from "../shared/theme-list.ts";
@@ -27,9 +30,17 @@ export type WorldSection = (typeof WORLD_SECTIONS)[number];
 export const STORY_SECTIONS = ["who", "reply", "memory", "quests", "heard", "heads", "changes", "settings"] as const;
 export type StorySection = (typeof STORY_SECTIONS)[number];
 
+/** The steps of the first launch, in order. */
+export const WELCOME_STEPS = ["ai", "look", "world"] as const;
+export type WelcomeStep = (typeof WELCOME_STEPS)[number];
+
 export type Route =
   | { screen: "worlds" }
   | { screen: "settings" }
+  /** The first launch. Only shown on a PC that has never had a world; anywhere else it is the Worlds page. */
+  | { screen: "welcome"; step: WelcomeStep }
+  /** The guide to what Cerberus does. `chapter` empty is its list of chapters. */
+  | { screen: "guide"; chapter: string }
   /** The rule book, to read. `at` is where in it: nothing for the front, "section/<id>" or "entry/<id>". */
   | { screen: "rulebook"; at: string }
   /** `index` is the list of a world's pages alone, which a narrow screen shows as a page of its own. */
@@ -41,6 +52,8 @@ function parseRoute(hash: string): Route {
   const parts = hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
   if (parts[0] === "settings") return { screen: "settings" };
   if (parts[0] === "rulebook") return { screen: "rulebook", at: parts.slice(1).join("/") };
+  if (parts[0] === "welcome") return { screen: "welcome", step: WELCOME_STEPS.find((x) => x === parts[1]) ?? "ai" };
+  if (parts[0] === "guide") return { screen: "guide", chapter: parts[1] ?? "" };
   if (parts[0] === "world" && parts[1]) {
     const worldId = parts[1];
     const storyId = Number(parts[3]);
@@ -70,6 +83,10 @@ export const href = {
   quests: (worldId: string, storyId: number): string => `${world(worldId)}/story/${storyId}/quests`,
   changes: (worldId: string, storyId: number): string => `${world(worldId)}/story/${storyId}/changes`,
   settings: (): string => "#/settings",
+  /** A step of the first launch. */
+  welcome: (step: WelcomeStep = "ai"): string => (step === "ai" ? "#/welcome" : `#/welcome/${step}`),
+  /** The guide, or one chapter of it. */
+  guide: (chapter = ""): string => (chapter ? `#/guide/${encodeURIComponent(chapter)}` : "#/guide"),
   /** The rule book, or one part of it: "section/<id>" or "entry/<id>". */
   rulebook: (at = ""): string => (at ? `#/rulebook/${at.split("/").map(encodeURIComponent).join("/")}` : "#/rulebook"),
 };
@@ -146,8 +163,13 @@ function useRoute(): { route: Route; wipe: Wipe } {
         timer.current = window.setTimeout(() => to(null), WIPE_REVEAL_MS);
       }, WIPE_COVER_MS);
     };
+    // The guide offers the way back to wherever it was opened from.
+    const note = (): void => notePlace(window.location.hash);
+    note();
+    window.addEventListener("hashchange", note);
     window.addEventListener("hashchange", onChange);
     return () => {
+      window.removeEventListener("hashchange", note);
       window.removeEventListener("hashchange", onChange);
       window.clearTimeout(timer.current);
     };
@@ -270,14 +292,30 @@ export function Frame({
 }
 
 /** The words down the left of the pages that belong to no world. */
-function rootWords(at: "worlds" | "settings" | "rulebook"): IndexWord[][] {
+export function rootWords(at: "worlds" | "settings" | "rulebook" | "guide"): IndexWord[][] {
   return [
     [
       { to: href.worlds(), word: "Worlds", current: at === "worlds" },
       { to: href.rulebook(), word: "Rule book", current: at === "rulebook" },
+      { to: href.guide(), word: "Guide", current: at === "guide" },
       { to: href.settings(), word: "Settings", current: at === "settings" },
     ],
   ];
+}
+
+/**
+ * Go somewhere and change what the app knows, without the old page being
+ * seen in its new state on the way out: the change is made once the red has
+ * covered it. Where the address does not change, there is no red to wait for.
+ */
+export function leaveThen(to: string, then: () => void): void {
+  const here = window.location.hash || "#/";
+  if (here === to) {
+    then();
+    return;
+  }
+  go(to);
+  window.setTimeout(then, still() ? 0 : WIPE_COVER_MS + 30);
 }
 
 export function App() {
@@ -344,13 +382,18 @@ export function App() {
     );
   }
 
+  // The first launch stands where the list of worlds would be, on a PC that has never had one.
+  const welcome = value.app.firstLaunch && (route.screen === "worlds" || route.screen === "welcome");
+
   return (
     <AppContext.Provider value={value}>
-      {route.screen === "worlds" && (
+      {welcome && <Welcome step={route.screen === "welcome" ? route.step : "ai"} />}
+      {!welcome && (route.screen === "worlds" || route.screen === "welcome") && (
         <Frame name="Cerberus" words={rootWords("worlds")}>
           <Worlds />
         </Frame>
       )}
+      {route.screen === "guide" && <Guide chapter={route.chapter} />}
       {route.screen === "settings" && (
         <Frame name="Cerberus" words={rootWords("settings")}>
           <Settings />
