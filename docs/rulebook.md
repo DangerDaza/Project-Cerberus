@@ -231,9 +231,10 @@ the recommended answers, and each is one small place in the code:
 - Should the book's Charmed and Frightened be allowed on the player's own
   character while a world plays by the book (R13)?
 - Nothing here has been tried with a real AI (R7).
-- A sheet can be filled from one of the book's stat blocks (R19), but not yet
-  from a species, a background and a class the way the book makes a
-  character. That belongs to the fuller way of playing.
+- A sheet can be started from a class, a level, a background and a species
+  (R21), as far as Light goes: scores and proficiencies. Hit Points, spells
+  and the features of a class that change a roll in other ways belong to the
+  fuller way of playing.
 
 ## R19. A sheet from one of the book's stat blocks, and Expertise
 
@@ -321,3 +322,52 @@ Thieves' Tools, and no other.
 Not built: what the book lets a tool craft, and its list of things a tool can
 do with their own difficulties ("Pick a lock (DC 15)"). The player or the
 narrator still says how hard a thing is.
+
+## R21. A sheet started the way the book makes a character
+
+A stat block (R19) suits a guard or a wolf. A person the story is about is
+better made the way the book makes a character: a class, a level, a
+background, a species. On a person's sheet, "Or start from a class" takes
+those four and fills the boxes.
+
+**Only what the book gives for certain is filled in.**
+
+- The scores are the book's Standard Array as it suggests a class places it
+  (the Standard Array by Class table).
+- The Proficiency Bonus is the one the Character Advancement table gives the
+  level.
+- The saving throws are the class's two, with those a class gains later: all
+  six for a Monk from level 14, Wisdom and Charisma for a Rogue from level 15.
+- The skills are the background's two.
+- The tools are those a class or a background names (a Rogue's and a
+  Criminal's Thieves' Tools, a Druid's Herbalism Kit, an Acolyte's
+  Calligrapher's Supplies).
+
+**What the book leaves to the player is said, not guessed.** A class chooses
+its skills from a list, Expertise goes where the player puts it, a Bard picks
+three instruments, a background raises three scores one of two ways, an Elf
+has one of three skills and a Human any one. Each of these comes back as one
+line under the lookup ("A Rogue of level 6 chooses 4 skills from ..."), and
+the boxes stay open for it. Ticking four skills at random would look finished
+and be wrong. The same holds for Ability Score Improvements: the line says
+how many the class has had by that level, and the scores are raised by hand.
+
+**Where the numbers come from.** What a class gives is printed in the book as
+text ("Choose 2: Athletics, Insight, or Religion") and is read from that text,
+never retyped. The few things the book says only inside a feature's
+paragraphs (where Expertise comes, the later saving throws, a Barbarian's
+extra skill at level 3, the levels of Ability Score Improvements) are written
+out in `src/shared/rulebook-character.ts`, each with the section it comes
+from. The unit tests hold every one of them against the book's words, read
+each class's improvement levels out of the book and compare, and search every
+class feature in the book for a gift of proficiency or Expertise to make sure
+none was left out. They also make a sheet for every class at every level with
+every background and check that the app takes it as it is.
+
+Nothing is kept of the class, the level or the rest once the boxes are
+filled: a Light sheet has no place for them, and a sheet that claimed to be
+"a level 6 Rogue" would promise features Light does not have.
+
+Not built: Hit Points, spells, and class features that change a roll in other
+ways (a Bard's Jack of All Trades, a Rogue's Reliable Talent, a Barbarian's
+Rage). The last line under the lookup says so.

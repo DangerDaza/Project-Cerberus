@@ -366,7 +366,9 @@ has the switch, and it starts off. Turned on ("Light"), the app keeps a sheet
 for each person (six ability scores, a Proficiency Bonus, the skills and saving
 throws they are proficient in, any skill they have Expertise in, and the tools
 they are proficient with), which
-can be typed in or filled from one of the book's 336 stat blocks by name,
+can be typed in, filled from one of the book's 336 stat blocks by name, or
+started from a class, a level, a background and a species the way the book
+makes a character,
 and rolls ability checks and saving throws by
 the book: against its difficulties, with Advantage and Disadvantage, with
 the book's fifteen conditions counted in, and with one of its thirty-seven

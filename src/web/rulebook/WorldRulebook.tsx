@@ -21,7 +21,8 @@ import {
   type SkillId,
   type ToolId,
 } from "../../shared/rulebook-play.ts";
-import type { Ability, RuleHit } from "../../shared/rulebook.ts";
+import type { Ability, BackgroundEntry, ClassEntry, RuleHit, SpeciesEntry } from "../../shared/rulebook.ts";
+import { LEVEL_MAX, LEVEL_MIN, sheetFromClass, startedFrom } from "../../shared/rulebook-character.ts";
 import { sheetFromStatBlock, type SheetFromBook } from "../../shared/rulebook-sheet.ts";
 import type { Person, WorldDetail } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
@@ -243,6 +244,122 @@ function FromBook({ onTaken }: { onTaken: (taken: SheetFromBook, from: { name: s
   );
 }
 
+/** The book's classes, backgrounds and species, asked for once the first time someone opens the list. */
+interface Origins {
+  classes: ClassEntry[];
+  backgrounds: BackgroundEntry[];
+  species: SpeciesEntry[];
+}
+
+/**
+ * Starts a sheet the way the book makes a character: a class, a level, and if
+ * wanted a background and a species. What those give for certain fills the
+ * boxes; what the book leaves to choose comes back as a line each, and the
+ * boxes stay open for it. Nothing is saved here.
+ */
+function FromClass({ onTaken }: { onTaken: (taken: SheetFromBook, from: { name: string; page: number }) => void }) {
+  const [open, setOpen] = useState(false);
+  const [origins, setOrigins] = useState<Origins | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [classId, setClassId] = useState("");
+  const [level, setLevel] = useState("1");
+  const [backgroundId, setBackgroundId] = useState("");
+  const [speciesId, setSpeciesId] = useState("");
+
+  useEffect(() => {
+    if (!open || origins) return;
+    let gone = false;
+    Promise.all([api.rulebookEntries("class"), api.rulebookEntries("background"), api.rulebookEntries("species")])
+      .then(([classes, backgrounds, species]) => {
+        if (gone) return;
+        setOrigins({
+          classes: classes.filter((e): e is ClassEntry => e.kind === "class"),
+          backgrounds: backgrounds.filter((e): e is BackgroundEntry => e.kind === "background"),
+          species: species.filter((e): e is SpeciesEntry => e.kind === "species"),
+        });
+        setError(null);
+      })
+      .catch((err: unknown) => {
+        if (!gone) setError(messageOf(err));
+      });
+    return () => {
+      gone = true;
+    };
+  }, [open, origins]);
+
+  const cls = origins?.classes.find((c) => c.id === classId);
+  const lvl = /^\d+$/.test(level.trim()) ? Number(level.trim()) : Number.NaN;
+  const levelOk = Number.isInteger(lvl) && lvl >= LEVEL_MIN && lvl <= LEVEL_MAX;
+
+  function start(): void {
+    if (!cls || !levelOk) return;
+    const background = origins?.backgrounds.find((b) => b.id === backgroundId) ?? null;
+    const species = origins?.species.find((x) => x.id === speciesId) ?? null;
+    const { sheet, left } = sheetFromClass(cls, lvl, background, species);
+    onTaken({ sheet, notes: left }, { name: startedFrom(cls, lvl, background, species), page: cls.page });
+  }
+
+  return (
+    <details className="field sheet-from-class" open={open} onToggle={(e) => setOpen(e.currentTarget.open)} data-sheet-from-class>
+      <summary>
+        <span className="field-label">Or start from a class, the way the rule book makes a character</span>
+      </summary>
+      <span className="field-hint">
+        Pick a class and a level and, if you like, a background and a species. The boxes below get the saving throws, skills, tools, Proficiency Bonus
+        and suggested scores the book gives them, and a line for each choice the book leaves to you. Nothing is saved until you press Save.
+      </span>
+      {error && <Notice>{error}</Notice>}
+      {!origins && !error && <p className="muted">Opening the rule book...</p>}
+      {origins && (
+        <>
+          <div className="form-two">
+            <Field label="Class">
+              <select value={classId} onChange={(e) => setClassId(e.target.value)}>
+                <option value="">Choose a class</option>
+                {origins.classes.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Level" hint={`From ${LEVEL_MIN} to ${LEVEL_MAX}.`}>
+              <input inputMode="numeric" value={level} onChange={(e) => setLevel(e.target.value)} />
+            </Field>
+          </div>
+          <div className="form-two">
+            <Field label="Background">
+              <select value={backgroundId} onChange={(e) => setBackgroundId(e.target.value)}>
+                <option value="">No background</option>
+                {origins.backgrounds.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Species">
+              <select value={speciesId} onChange={(e) => setSpeciesId(e.target.value)}>
+                <option value="">No species</option>
+                {origins.species.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
+          <div>
+            <Button small disabled={!cls || !levelOk} onClick={start}>
+              Fill the sheet
+            </Button>
+          </div>
+        </>
+      )}
+    </details>
+  );
+}
+
 /** One person's sheet: six scores, a Proficiency Bonus, and what they are proficient in. */
 function SheetForm({
   worldId,
@@ -346,6 +463,7 @@ function SheetForm({
     >
       <form id="sheet-form" className="form" onSubmit={save}>
         <FromBook onTaken={fill} />
+        <FromClass onTaken={fill} />
         {taken && (
           <div ref={takenRef} data-sheet-taken>
             <Notice kind="ok">
