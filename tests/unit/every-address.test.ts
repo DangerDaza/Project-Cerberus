@@ -25,6 +25,7 @@ import type { PlayState } from "../../src/shared/types.ts";
 import { createApp } from "../../src/server/app.ts";
 import { seedStarter, STARTERS } from "../../src/server/db/starter.ts";
 import type { WorldDb } from "../../src/server/db/worlddb.ts";
+import { standinHeard } from "../../src/server/ai/standin.ts";
 import { Remote } from "../../src/server/remote/remote.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
 
@@ -156,11 +157,63 @@ describe("every address that answers a read", () => {
     expect(readAddresses().length).toBe(all.size - Object.keys(LEFT_OUT).length);
   });
 
+  /** Every address there is, whatever it does, with a number put where one belongs. */
+  function everyAddress(storyId: number): { method: string; real: string; path: string }[] {
+    const seen = new Map<string, { method: string; real: string; path: string }>();
+    for (const r of local.routes) {
+      if (r.method === "ALL" || !r.path.startsWith("/api/") || r.path.endsWith("/stream")) continue;
+      const real = r.path.replace(":world", t.world.id).replace(":story", String(storyId)).replace(/:[a-zA-Z]+/g, "1");
+      seen.set(`${r.method} ${r.path}`, { method: r.method, real, path: r.path });
+    }
+    return [...seen.values()];
+  }
+
+  it("tells a device that is not signed in nothing but to sign in, whatever it asks for", async () => {
+    const storyId = await startStory(t);
+    const before = JSON.stringify(t.play.getState(t.world, storyId));
+    const all = everyAddress(storyId);
+    expect(all.length).toBeGreaterThan(180);
+    const open = new Set(["GET /api/door", "POST /api/login", "POST /api/logout"]);
+    for (const { method, real, path } of all) {
+      if (open.has(`${method} ${path}`)) continue;
+      const res = await outside.request(`http://localhost${real}`, {
+        method,
+        headers: { host: TUNNEL_HOST, "x-forwarded-proto": "https", "cf-connecting-ip": "203.0.113.7", "user-agent": PHONE, ...(method === "GET" ? {} : { "content-type": "application/json" }) },
+        body: method === "GET" ? undefined : "{}",
+      });
+      expect(res.status, `${method} ${path}`).toBe(401);
+      expect(await res.json(), `${method} ${path}`).toEqual({ error: "Sign in to go on.", signIn: true });
+    }
+    // And nothing was done on the way.
+    expect(t.worlds.ids()).toEqual([t.world.id]);
+    expect(JSON.stringify(t.play.getState(t.world, storyId))).toBe(before);
+  });
+
+  it("turns away a page from another site at every address, at the PC and in a browser that is signed in", async () => {
+    const storyId = await startStory(t);
+    const before = JSON.stringify(t.play.getState(t.world, storyId));
+    for (const { method, real, path } of everyAddress(storyId)) {
+      const body = method === "GET" ? undefined : "{}";
+      const type = method === "GET" ? {} : { "content-type": "application/json" };
+      const pc = await local.request(`http://localhost${real}`, { method, headers: { host: "localhost:42070", origin: "https://elsewhere.example", "sec-fetch-site": "cross-site", ...type }, body });
+      expect(pc.status, `the PC, ${method} ${path}`).toBe(403);
+      const phone = await outside.request(`http://localhost${real}`, {
+        method,
+        headers: { host: TUNNEL_HOST, "x-forwarded-proto": "https", "cf-connecting-ip": "203.0.113.7", "user-agent": PHONE, cookie, origin: "https://elsewhere.example", "sec-fetch-site": "cross-site", ...type },
+        body,
+      });
+      expect(phone.status, `a phone, ${method} ${path}`).toBe(403);
+    }
+    expect(t.worlds.ids()).toEqual([t.world.id]);
+    expect(JSON.stringify(t.play.getState(t.world, storyId))).toBe(before);
+  });
+
   it.each(STARTERS.filter((s) => (s.plots?.length ?? 0) > 0).map((s) => [s.world.name, s] as const))(
     "hands out nothing %s keeps from its player, and no key",
     async (_name, starter) => {
       const world = t.worlds.create(starter.world, { seed: (w) => seedStarter(w, starter, { kept: true }) });
       const id = (name: string): number => personId(world, name);
+      standinHeard.length = 0;
       const storyId = t.play.createStory(world, {
         title: starter.suggested.title,
         playerId: id(starter.suggested.playerName),
@@ -184,6 +237,10 @@ describe("every address that answers a read", () => {
       expect(secrets.length).toBeGreaterThan(10);
       // And it is not that everything was told: most of what is kept is still kept.
       expect(secrets.length).toBeGreaterThan([...sealed].length * 0.7);
+
+      // An AI was really sent some of it, so the pages that show what was sent have something to leave out.
+      const sent = standinHeard.map((h) => h.all).join("\n");
+      expect(secrets.filter((s) => carries(sent, s)).length, "kept things an AI was sent").toBeGreaterThan(0);
 
       const asked = await askAll(world, storyId, secrets);
       expect(asked.found).toEqual([]);
