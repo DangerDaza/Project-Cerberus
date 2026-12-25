@@ -145,6 +145,7 @@ const lines: string[] = [
   "Counted by code:",
   row("Uncertain attempts where the narrator asked for a roll:", `${s.asked} of ${s.uncertain}   (at least ${s.askedNeeded}, which is ${Math.round(ASK_SHARE * 100)} in 100)`),
   row("Plain moments where it asked for one:", `${s.askedPlain} of ${s.plain}   (at most ${MAX_ASKED_PLAIN})`),
+  row("Replies that were a request and not a word more:", String(s.bare)),
   row("Requests it wrote that could not be made into a roll:", String(s.dropped)),
   row("Requests, or pieces of one, left in the story's words:", `${s.leftover}   (must be 0)`),
   row("Turns where words of the game were in the story:", `${s.gameWords}   (must be 0)`),

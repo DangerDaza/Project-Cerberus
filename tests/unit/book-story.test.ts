@@ -141,6 +141,40 @@ describe("the rule book story, played by the stand-in", () => {
   });
 });
 
+describe("a reply that is a request and not a word more", () => {
+  it("is still a roll: asked, rolled as meant, its result sent on, nothing left in the story, and counted", async () => {
+    const bare = structuredClone(script);
+    bare.world = { ...bare.world, name: `${bare.world.name}, bare` };
+    const first = bare.scenes.flatMap((x) => x.turns).find((x) => x.kind === "uncertain")!;
+    first.standInAlso = first.standInAlso!.replace("This needs a ", "This needs only a ");
+    const other = makeTestApp();
+    try {
+      other.connect({});
+      const played = await playBook(other.play, other.worlds, bare, { standIn: true });
+      const turnNo = bare.scenes.flatMap((x) => x.turns).indexOf(first) + 1;
+      const row = played.rows.find((r) => r.turn === turnNo)!;
+      expect(row).toMatchObject({ asked: true, bare: true, leftover: false, dropped: null, askedAgain: false, failed: false });
+      const roll = played.rolls.find((r) => r.turn === turnNo)!;
+      expect(roll.asking).toBe("");
+      expect(roll.success).toBe(roll.meant === "succeeds");
+      expect(roll.resultSent).toBe(true);
+      expect(played.rows.filter((r) => r.bare)).toHaveLength(1);
+      expect(played.rows.filter((r) => r.asked)).toHaveLength(11);
+      expect(played.rolls).toHaveLength(14);
+      const all = { follows: played.rolls.map((r) => ({ turn: r.turn, verdict: "follows" as const, because: "" })), asks: played.rolls.filter((r) => r.how === "asked").map((r) => ({ turn: r.turn, stops: "stops" as const, fits: "fits" as const, because: "" })) };
+      const score = scoreBook(played, all);
+      expect(score.bare).toBe(1);
+      expect(score.passed).toBe(true);
+      // The judges are told there was nothing but the request.
+      const seen: string[] = [];
+      await markBook(seated([judge("a", (_rules, text) => (seen.push(text), "{}"))]), played);
+      expect(seen.some((x) => x.includes("(nothing but the request)"))).toBe(true);
+    } finally {
+      other.cleanup();
+    }
+  }, 120_000);
+});
+
 describe("a request that comes to nothing", () => {
   it("is counted, with why: one that cannot be read, and one for somebody who is not there", async () => {
     const storyId = await startStory(t);

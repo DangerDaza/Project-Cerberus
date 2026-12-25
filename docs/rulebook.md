@@ -267,6 +267,12 @@ that does not suit; nothing of the dice in the story. These are a first guess
 at what good looks like, set before any real run, and should be moved once
 one has been read.
 
+**A reply that is a request and not a word more is counted, and is not held
+against a run.** When the player's line is itself the attempt, stopping at
+once is what was asked for (R14). The count is there because a narrator that
+does it every time gives the player nothing to read, which would be a reason
+to change what it is told.
+
 **A request that comes to nothing is now counted.** When the narrator writes a
 request the app cannot read, or one for somebody who is not there, the request
 is still taken out of the story, and a note of it is kept with the reply

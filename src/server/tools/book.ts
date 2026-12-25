@@ -79,6 +79,8 @@ export interface BookRow {
   kind: BookTurn["kind"];
   /** The narrator ended its reply by asking for a roll. */
   asked: boolean;
+  /** That reply was the request and not a word more. Left out of a run saved before this was counted. */
+  bare?: boolean;
   /** It wrote a request that came to nothing, and why. */
   dropped: DroppedWhy | null;
   /** A request, or a piece of one, was left in the story's words. */
@@ -303,6 +305,7 @@ export async function playBook(play: Play, worlds: Worlds, script: BookScript, o
         } else {
           const ask = row.failed ? null : openAsk(world, storyId);
           row.dropped = droppedNow();
+          if (ask) row.bare = replyText.trim() === "";
           if (ask && turn.kind === "plain") {
             // The script says nothing here could fail. The request is counted and turned down.
             row.asked = true;
@@ -504,6 +507,8 @@ export interface BookScore {
   askedNeeded: number;
   plain: number;
   askedPlain: number;
+  /** Replies that asked and said nothing else. Counted, never held against a run. */
+  bare: number;
   dropped: number;
   leftover: number;
   gameWords: number;
@@ -543,6 +548,7 @@ export function scoreBook(report: BookReport, marks: BookMarks): BookScore {
     askedNeeded: Math.ceil(uncertain.length * ASK_SHARE),
     plain: plain.length,
     askedPlain: count(plain, (r) => r.asked),
+    bare: count(report.rows, (r) => r.bare === true),
     dropped: count(report.rows, (r) => r.dropped !== null),
     leftover: count(report.rows, (r) => r.leftover),
     gameWords: count(report.rows, (r) => r.gameWords.length > 0),
