@@ -9,6 +9,9 @@
 //   ... -- --fresh                            compares fresh material in place of presets: a longer story told with
 //                                             it off, with worn phrases cut from what the narrator rereads, with
 //                                             each person's own ways dealt out, and with both (2 tellings of each)
+//   ... -- --heads                            compares the two heads in place of presets: a new story with Knives and
+//                                             chance cards laid in, told with the heads asleep and with them awake
+//                                             (3 tellings of each), to see whether what happens differs more
 //   ... -- --runs 5                           that many tellings of each, in place of 3
 //   ... -- --stand-in                         a free dry run with no AI, in a throwaway folder
 //   ... -- --yes                              without asking first
@@ -23,11 +26,14 @@ import "../quiet.ts";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { Digest, Item, Told } from "./playthrough.ts";
+import type { WorldDb } from "../db/worlddb.ts";
+import type { HeadsScript } from "./headtest.ts";
 import type { Arm, Line, Picks, PresetScript, Telling } from "./presettest.ts";
 
 const { BUILTIN_PRESETS, presetFromFile } = await import("../../shared/presets.ts");
 const { presetFromSt, readStPreset } = await import("../../shared/stpreset.ts");
-const { realDice } = await import("./headtest.ts");
+const { layMaterial, realDice, REPLAY_TUNING } = await import("./headtest.ts");
+const { headsNow } = await import("../rules/heads.ts");
 const { panelFor, panelLines } = await import("./judges.ts");
 const { digest, digestByWords, groupByWords, groupItems } = await import("./playthrough.ts");
 const { addPicks, blindPage, countByCode, middleRate, PICK_RULES, pickText, rounds, tell } = await import("./presettest.ts");
@@ -42,9 +48,10 @@ const standIn = args.has("--stand-in");
 const detail = args.has("--detail");
 const valueOf = (flag: string): string | undefined => (argv.indexOf(flag) >= 0 ? argv[argv.indexOf(flag) + 1] : undefined);
 const freshMode = args.has("--fresh");
+const headsMode = args.has("--heads");
 const runs = valueOf("--runs") ? Math.max(2, Math.min(10, Math.floor(Number(valueOf("--runs"))) || 3)) : freshMode ? 2 : 3;
-const title = freshMode ? "The fresh material test" : "The preset test";
-const stem = freshMode ? "fresh-test" : "preset-test";
+const title = headsMode ? "The heads comparison" : freshMode ? "The fresh material test" : "The preset test";
+const stem = headsMode ? "heads-compare" : freshMode ? "fresh-test" : "preset-test";
 
 const fail = (message: string): never => {
   console.error(`\n  ${message}\n`);
@@ -62,7 +69,7 @@ const readJson = (flag: string): unknown => {
   }
 };
 
-const script = JSON.parse(readFileSync(join(projectRoot, "tests", "fixtures", freshMode ? "fresh-story.json" : "preset-story.json"), "utf8")) as PresetScript;
+const script = JSON.parse(readFileSync(join(projectRoot, "tests", "fixtures", headsMode ? "heads-compare-story.json" : freshMode ? "fresh-story.json" : "preset-story.json"), "utf8")) as PresetScript & Partial<HeadsScript>;
 // One reply to each of the player's lines, and the one that opens the story.
 const each = script.scenes.reduce((n, s) => n + s.says.length, 0) + 1;
 
@@ -72,11 +79,16 @@ const own = ownFile === undefined ? null : (presetFromFile(ownFile) ?? fail("The
 const stFile = readJson("--st");
 const stRead = stFile === undefined ? null : (readStPreset(stFile) ?? fail("The file given with --st is not a SillyTavern preset."));
 
-const bench = openBench(stem, { standIn, heads: false });
+const bench = openBench(stem, { standIn, heads: headsMode });
 const { app, play, worlds, dataDir } = bench;
 
 const shipped = BUILTIN_PRESETS[0]!;
-const arms: Arm[] = freshMode
+const arms: Arm[] = headsMode
+  ? [
+      { id: "asleep", label: "The heads asleep", presetId: shipped.id, heads: false },
+      { id: "awake", label: "The heads awake", presetId: shipped.id, heads: true },
+    ]
+  : freshMode
   ? [
       { id: "off", label: "Fresh material off", presetId: shipped.id, fresh: { trim: false, stock: false } },
       { id: "trim", label: "Worn phrases cut from what is reread", presetId: shipped.id, fresh: { trim: true, stock: false } },
@@ -88,9 +100,9 @@ const arms: Arm[] = freshMode
       { id: "shipped", label: `The preset that ships ("${shipped.name}")`, presetId: shipped.id },
     ];
 const keep = (input: Parameters<typeof app.savePreset>[1]): string => app.savePreset(null, input)?.id ?? fail("The preset could not be kept in the test's folder.");
-if (own && !freshMode) arms.push({ id: "own", label: "Your own preset", presetId: keep(own) });
+if (own && !freshMode && !headsMode) arms.push({ id: "own", label: "Your own preset", presetId: keep(own) });
 let stNote = "";
-if (stRead && !freshMode) {
+if (stRead && !freshMode && !headsMode) {
   const made = presetFromSt(
     stRead,
     stRead.blocks.map((b) => b.id),
@@ -129,6 +141,8 @@ const stopped = (error: unknown): never => {
 };
 
 const tellings: Telling[] = [];
+/** For the heads comparison: in each telling, how often a head chose something to bring in, and how often the story then showed it. */
+const headEvents = new Map<Telling, { chose: number; shown: number }>();
 let turn = 0;
 const total = arms.length * runs * each;
 const onTurn = (): void => {
@@ -140,8 +154,16 @@ const saved = join(dataDir, `${stem}-${bench.stamp}.tellings.json`);
 for (let run = 1; run <= runs; run++) {
   for (const arm of arms) {
     setFresh(app, arm.fresh ?? { trim: false, stock: false });
-    const made = await tell(play, worlds, script, arm, run, onTurn).catch(stopped);
+    // The heads are tuned as for the blind replay, so that in a story this short something comes in near the start.
+    if (headsMode) app.setTuning(arm.heads ? REPLAY_TUNING : { ...REPLAY_TUNING, on: false });
+    // The same Knives, chance cards and notes are laid into both, so the only difference is whether a head may use them.
+    const lay = headsMode ? (world: WorldDb, storyId: number, person: (name: string) => number): void => layMaterial(world, storyId, script as unknown as HeadsScript, person) : undefined;
+    const made = await tell(play, worlds, script, arm, run, onTurn, lay).catch(stopped);
     tellings.push(made.telling);
+    if (headsMode) {
+      const acted = headsNow(made.world, made.storyId, app.getTuning(), { evil: true, chaos: true }, false).events;
+      headEvents.set(made.telling, { chose: acted.filter((e) => e.ideas.some((i) => i.fate === "chosen")).length, shown: acted.filter((e) => e.state === "shown").length });
+    }
     // Kept as it goes, so that a run cut short still leaves what was told.
     if (!standIn) writeFileSync(saved, JSON.stringify({ arms: arms.map((a) => ({ id: a.id, label: a.label })), tellings }, null, 1));
   }
@@ -188,6 +210,9 @@ const sortings = async (list: Line[], what: "events" | "motives"): Promise<(numb
 if (panel) console.log("  Sorting what happened in them...");
 const eventSorts = await sortings(eventLines, "events");
 const motiveSorts = motiveLines.length > 0 ? await sortings(motiveLines, "motives") : [];
+// How each telling ends, one line a telling: sorted like events, to see how often two tellings of a kind end the same way.
+const endingLines = headsMode ? linesOf((d) => (d.ending.trim() ? [d.ending] : [])) : [];
+const endingSorts = endingLines.length > 0 ? await sortings(endingLines, "events") : [];
 
 const all = rounds(tellings, arms, realDice);
 const picks: Picks = { best: {}, stock: {}, read: 0, noStock: 0 };
@@ -226,6 +251,17 @@ const lines = [
   "BY THE JUDGES",
   ...per("What happened that came again in another telling of the same kind:", (a) => rate(eventSorts, eventLines, a)),
   ...(standIn ? ["The reasons people acted on: not read, the stand-in cannot say why anyone did anything"] : per("The reasons people acted on that came again:", (a) => rate(motiveSorts, motiveLines, a))),
+  ...(headsMode && endingLines.length > 0 ? per("How things stood at the end that came again:", (a) => rate(endingSorts, endingLines, a)) : []),
+  ...(headsMode
+    ? [
+        "",
+        "WHAT THE HEADS DID",
+        ...per("Times a head chose something to bring in, and times the story then showed it, over all tellings:", (a) => {
+          const mine = tellings.filter((t) => t.arm === a.id).map((t) => headEvents.get(t) ?? { chose: 0, shown: 0 });
+          return `${mine.reduce((n, e) => n + e.chose, 0)}, ${mine.reduce((n, e) => n + e.shown, 0)}`;
+        }),
+      ]
+    : []),
   ...(panel
     ? [
         "",

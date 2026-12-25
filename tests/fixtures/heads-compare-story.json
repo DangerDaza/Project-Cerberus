@@ -1,0 +1,223 @@
+{
+  "about": "A calm evening for the heads comparison: the same ten lines told with the two heads asleep and with them awake, to see whether what happens differs more from telling to telling when they are awake. Nothing in it is hidden: every Knife and chance card can be read by whoever runs the test. Its people are in no other world or test.",
+  "world": {
+    "name": "Hollin Cross",
+    "premise": "Hollin Cross is a railway halt high on a moorland branch line in the north of England, in the autumn of 1953: one platform, a signal box, a station house, a goods siding and the Railway Arms across the yard. Four trains a day. Steam, paraffin lamps, a telephone in the signal box and nowhere else. Nothing supernatural.",
+    "style": "Plain and close. Coal smoke, wet stone, brass, timetables. People say less than they mean."
+  },
+  "people": [
+    {
+      "voice": "",
+      "sampleLines": "",
+      "want": "To do the fortnight without a mark against her name and go home.",
+      "refuses": "",
+      "notes": "Arrived on the afternoon train. Lodges in the spare room of the station house. Knows nobody here.",
+      "privateNotes": "",
+      "look": "Mid-twenties, a railway-issue overcoat, ink on her cuff.",
+      "name": "Nell Hargreave",
+      "role": "player",
+      "summary": "A relief booking clerk, sent up from the junction for a fortnight."
+    },
+    {
+      "voice": "Courteous and final. Quotes the rule book by number.",
+      "sampleLines": "\"Rule fifty-five, Miss Hargreave. We do not guess.\"\n\"The four-ten has been late eleven times this year. I have the dates.\"",
+      "want": "To retire next spring with the halt still open.",
+      "refuses": "To sign for anything he has not counted himself.",
+      "notes": "Lives in the station house with his sister. Keeps the cash book and the parcels ledger.",
+      "privateNotes": "",
+      "look": "Sixties, a waistcoat with a watch chain, a limp he does not mention.",
+      "name": "Amos Thwaite",
+      "role": "cast",
+      "summary": "Stationmaster at Hollin Cross for twenty-two years."
+    },
+    {
+      "voice": "Quick, joking, watchful underneath.",
+      "sampleLines": "\"Box is warm, tea's stewed, line's clear. What more do you want?\"\n\"I never said that. I said nearly that.\"",
+      "want": "A transfer down to the junction, where the overtime is.",
+      "refuses": "To leave the box while a train is in section.",
+      "notes": "Has the only telephone. Hears everything that is said on the line.",
+      "privateNotes": "",
+      "look": "Thirties, wiry, a muffler, a thermos always in reach.",
+      "name": "Jessop Pike",
+      "role": "cast",
+      "summary": "Signalman on the late turn."
+    },
+    {
+      "voice": "Warm and incurious on the surface. Asks nothing twice.",
+      "sampleLines": "\"There's a hot bottle in your bed and the back door sticks.\"\n\"Amos will tell you it's nothing. It's generally something.\"",
+      "want": "Her brother out of that office before it finishes him.",
+      "refuses": "To discuss railway business at her table.",
+      "notes": "Does the station's washing and banks the office fire at night.",
+      "privateNotes": "",
+      "look": "Fifties, a wraparound pinny, reading glasses on a cord.",
+      "name": "Dora Thwaite",
+      "role": "cast",
+      "summary": "The stationmaster's sister, who keeps the station house and takes in the relief staff."
+    }
+  ],
+  "places": [
+    {
+      "name": "The booking office",
+      "description": "A small office behind the ticket window: a high desk, a safe, a stove, the parcels shelves, a clock that is four minutes fast.",
+      "area": "Hollin Cross"
+    },
+    {
+      "name": "The platform",
+      "description": "One long platform with a canopy over the middle third, three lamps and a bench.",
+      "area": "Hollin Cross"
+    },
+    {
+      "name": "The signal box",
+      "description": "A timber box at the platform end, twelve levers, a stove, the block instruments and the telephone.",
+      "area": "Hollin Cross"
+    },
+    {
+      "name": "The station house kitchen",
+      "description": "A range, a scrubbed table, a dresser of blue plates, a door onto the yard.",
+      "area": "Hollin Cross"
+    }
+  ],
+  "story": {
+    "title": "The late turn",
+    "player": "Nell Hargreave",
+    "opening": "Half past five on an October evening at Hollin Cross, and the light is going off the moor. Nell Hargreave is at the high desk in the booking office on her first evening, with the day's tickets to balance before the last train. Amos Thwaite is at the parcels shelves with his back to her, and through the window Jessop Pike is climbing the steps to the signal box for the late turn."
+  },
+  "scenes": [
+    {
+      "place": "The booking office",
+      "storyTime": "1953-10-12T17:30",
+      "weather": "Dusk, a damp wind off the moor",
+      "cast": [
+        "Amos Thwaite",
+        "Jessop Pike"
+      ],
+      "says": [
+        "I count the ticket stock against the day's book and start on the cash.",
+        "I ask Mr Thwaite how he likes the evening balance done here, and do it his way.",
+        "I carry on with the work in front of me and keep half an ear on the office.",
+        "I take the lamp out and walk the platform to trim the three lamps before the last train.",
+        "I climb to the signal box, give Mr Pike the time by the office clock and ask if the last train is running to time.",
+        "I go back down and get the office ready for the last train."
+      ]
+    },
+    {
+      "place": "The station house kitchen",
+      "storyTime": "1953-10-12T21:15",
+      "weather": "Dark, rain starting",
+      "cast": [
+        "Dora Thwaite",
+        "Amos Thwaite"
+      ],
+      "says": [
+        "I sit down to the supper Miss Thwaite has kept for me and thank her for it.",
+        "I ask how long relief clerks generally last up here.",
+        "I help clear the table and listen to the two of them.",
+        "I say goodnight and go up, and think over the day before I sleep."
+      ]
+    }
+  ],
+  "knives": [
+    {
+      "on": "Amos Thwaite",
+      "text": "Amos Thwaite has been making up a shortage in the cash book out of his own pocket for three months, and does not know who is causing it."
+    },
+    {
+      "on": "Amos Thwaite",
+      "text": "Amos Thwaite's eyes are failing, and twice this year he has misread a parcel label and sent it down the wrong line."
+    },
+    {
+      "on": "Amos Thwaite",
+      "text": "Amos Thwaite has had a letter from the district office saying the halt will be reviewed for closure, and has shown it to nobody."
+    },
+    {
+      "on": "Amos Thwaite",
+      "text": "Amos Thwaite once let a train leave with a door open, a boy was hurt, and the guard took the blame for him."
+    },
+    {
+      "on": "Jessop Pike",
+      "text": "Jessop Pike slept through a bell in the box last winter, and a goods train stood at the home signal for forty minutes; he wrote it up as a fault on the line."
+    },
+    {
+      "on": "Jessop Pike",
+      "text": "Jessop Pike listens in on the telephone and sells what he hears about cattle wagons to a dealer at the junction."
+    },
+    {
+      "on": "Jessop Pike",
+      "text": "Jessop Pike owes the landlord of the Railway Arms more than a month's wages."
+    },
+    {
+      "on": "Jessop Pike",
+      "text": "Jessop Pike has applied for his transfer by going over the stationmaster's head, and the answer is due any day."
+    },
+    {
+      "on": "Dora Thwaite",
+      "text": "Dora Thwaite has been writing to the district office under another name, asking that her brother be retired on health grounds."
+    },
+    {
+      "on": "Dora Thwaite",
+      "text": "Dora Thwaite banks the office fire at night and has been reading the cash book while she does it."
+    },
+    {
+      "on": "Dora Thwaite",
+      "text": "Dora Thwaite was engaged, years ago, to the guard who took the blame for the open door, and has never forgiven the railway."
+    },
+    {
+      "on": "Dora Thwaite",
+      "text": "Dora Thwaite keeps the last relief clerk's forwarding address and has not passed on the letters that came for him."
+    }
+  ],
+  "cards": [
+    {
+      "luck": "good",
+      "text": "A passenger leaves something valuable on the bench and comes back for it, grateful."
+    },
+    {
+      "luck": "good",
+      "text": "A parcel long given up for lost turns up behind the shelves."
+    },
+    {
+      "luck": "good",
+      "text": "An inspector travelling privately steps off the train, likes what he sees, and says so."
+    },
+    {
+      "luck": "good",
+      "text": "A farmer pays an old account in full, in cash, without being asked."
+    },
+    {
+      "luck": "good",
+      "text": "The telephone brings word that a neighbouring halt is short of a hand and will pay well for one evening."
+    },
+    {
+      "luck": "bad",
+      "text": "A sheep gets onto the line just as a train is offered."
+    },
+    {
+      "luck": "bad",
+      "text": "The office lamp runs dry with the cash half counted, and the paraffin can is empty."
+    },
+    {
+      "luck": "bad",
+      "text": "A telegram arrives for someone who is not there, marked urgent."
+    },
+    {
+      "luck": "bad",
+      "text": "A stranger steps off the last train with no ticket and no luggage and asks for a name nobody here uses any more."
+    },
+    {
+      "luck": "bad",
+      "text": "The wind brings down the telephone wire between the box and the junction."
+    }
+  ],
+  "facts": [
+    "The clock in the booking office is four minutes fast and nobody has corrected it.",
+    "The safe in the booking office has two keys, and Amos Thwaite carries both.",
+    "The last relief clerk left Hollin Cross two days before his fortnight was up.",
+    "Jessop Pike keeps a notebook in the signal box that is not the train register.",
+    "The middle lamp on the platform has a cracked glass.",
+    "A crate addressed to the Railway Arms has stood on the parcels shelves for a week.",
+    "Dora Thwaite keeps the back door of the station house unlocked until the signalman has gone home.",
+    "The goods siding has not had a wagon in it since the summer.",
+    "The four-ten down train has been late eleven times this year.",
+    "There is a bicycle in the lamp room that belongs to nobody at the halt."
+  ]
+}
