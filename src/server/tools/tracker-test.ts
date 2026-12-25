@@ -60,6 +60,8 @@ const effortGiven = flags.get("--effort");
 if (effortGiven !== undefined && !EFFORTS.includes(effortGiven as Effort)) stop(`--effort takes one of: ${EFFORTS.join(", ")}.`);
 
 const bench = openBench("tracker-test", { standIn, heads: false });
+// The folder keeps a running total over every run made in it. This run's own cost is what was added to it.
+const spentBefore = bench.app.getSetting<number>("cost.total", 0);
 let ai: TrackerAi | undefined;
 let readBy = "the scripted stand-in, handed the answer sheet as plain sentences";
 
@@ -123,7 +125,7 @@ if (score.misses.length > 0) lines.push("", "What went wrong, reply by reply", .
 if (score.thrownOut.length > 0) lines.push("", "What the app threw out of the tracker's reports", ...score.thrownOut.map((r) => `  ${String(r.times).padStart(3)}  ${r.reason}`));
 if (score.wrote.length > 0) lines.push("", "The readings of those replies, as they were kept", ...score.wrote.slice(0, 120).map((w) => `  ${w}`));
 if (!standIn) {
-  lines.push("", `A reading took ${score.seconds.middle.toFixed(1)} s in the middle and ${score.seconds.slowest.toFixed(1)} s at the slowest. The run took ${bench.minutes()} minutes and cost ${bench.cost()}.`);
+  lines.push("", `A reading took ${score.seconds.middle.toFixed(1)} s in the middle and ${score.seconds.slowest.toFixed(1)} s at the slowest. The run took ${bench.minutes()} minutes and cost $${(bench.app.getSetting<number>("cost.total", 0) - spentBefore).toFixed(2)}.`);
   const saved = join(bench.dataDir, `tracker-run-${bench.stamp}.json`);
   writeFileSync(saved, `${JSON.stringify({ readBy, score, report }, null, 1)}\n`);
   lines.push(`Every reading is saved in ${saved}`);

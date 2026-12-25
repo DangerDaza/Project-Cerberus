@@ -25,6 +25,7 @@ import {
   checkBrought,
   checkNotes,
   checkTension,
+  forTheList,
   parseNotes,
   renderPassage,
   type NotesInput,
@@ -39,10 +40,10 @@ import { endCondition, giveCondition, listConditions } from "../rules/conditions
 import { buildKeeperPrompt, keeperHasWork, readKeeper, type KeeperInput } from "../rules/keeper.ts";
 import { listArcs, movePhase, triggersOf } from "../rules/phases.ts";
 import { coverOut, coversToCheck, listCovers, offeredCovers, recordDoubt, recordFound, recordTelling, strainFrom } from "../rules/covers.ts";
-import { anyRumours, buildBendPrompt, offeredRumours, passOn, recordHeard, startTalk } from "../rules/rumours.ts";
+import { anyRumours, buildBendPrompt, graveByWords, offeredRumours, passOn, recordHeard, startTalk } from "../rules/rumours.ts";
 import { nameWords, offerEnd, openQuests } from "../rules/quests.ts";
 import { isStoryDate } from "../../shared/time.ts";
-import { addHappening, factsReaching, findPlace, newsAsked, recordTold, toldByWords } from "../rules/happenings.ts";
+import { addHappening, factsReaching, findPlace, happeningEntries, newsAsked, recordTold, toldByWords } from "../rules/happenings.ts";
 import { buildHandPrompt, dueStep, knifeArcIds, listKnives, moveMasks, readHand, takeStep, type HandInput, type KnifeState, type KnifeStep } from "../rules/knife.ts";
 import { recordReading, trackerInput } from "../rules/tracker.ts";
 import { buildTrackerPrompt, readTracker, type TrackerFound } from "../rules/tracker-reader.ts";
@@ -255,6 +256,10 @@ export class Notes {
       asked: askedOf(world.rules.open, storyId, turn.id)?.idea ?? "",
       // And the news from elsewhere it was handed, so its reader can say what of it the reply told.
       news: newsAsked(world, storyId, turn.id),
+      // What only those who were there could know, of this story's own. Nothing of it may go out with what anyone could come to know.
+      hidden: happeningEntries(world.rules.all)
+        .filter((h) => h.storyId === storyId && h.body.seen === "witnessed" && (h.runId === null || !earlierRuns.has(h.runId)))
+        .map((h) => ({ text: h.body.what, aboutIds: h.body.whoIds })),
     };
   }
 
@@ -544,6 +549,13 @@ export class Notes {
     const story = world.getStory(storyId);
     const listed = world.listPlaces();
     world.db.transaction(() => {
+      // What one person told others about someone else, on their word alone, is
+      // the makings of talk: those who heard it may pass it on. One reading
+      // starts only so much of it, so the grave claims go first.
+      const graveFirst = (n: { grave: boolean; text: string }): number => (n.grave || graveByWords(n.text) ? 0 : 1);
+      for (const n of [...checked.notes].filter((n) => n.saidById !== null && n.quest === "").sort((x, y) => graveFirst(x) - graveFirst(y))) {
+        startTalk(world, { storyId, runId, turnId: reply.turn.id, note: n.text, saidById: n.saidById!, aboutIds: n.aboutIds, knowerIds: n.knowerIds, grave: n.grave });
+      }
       for (const n of checked.notes) {
         const factId = world.memory.addFact({
           storyId,
@@ -562,18 +574,17 @@ export class Notes {
           questOf: n.questOf,
           origin: "notes",
         });
-        // What one person told others about someone else, on their word alone, is
-        // the makings of talk: those who heard it may pass it on.
-        if (n.saidById !== null) startTalk(world, { storyId, runId, turnId: reply.turn.id, note: n.text, saidById: n.saidById, aboutIds: n.aboutIds, knowerIds: n.knowerIds, grave: n.grave });
         // Something that changes the world outside the scene goes on the
         // world's dated list too, so other stories can come to know of it.
         // It belongs to this reading of the reply: undo the reply and it is gone.
         if (n.happened !== "") {
           const where = n.about.map((name) => findPlace(listed, name)).find((p) => p !== undefined)?.name ?? scene?.place ?? "";
+          // Other stories are given the sentence written for them and the people it names. Only those who were there get the note.
+          const passed = forTheList(n, input.people);
           addHappening(world, {
-            what: n.text,
-            who: n.aboutIds.map((id) => input.people.find((p) => p.id === id)?.name ?? "").filter(Boolean).join(", "),
-            whoIds: n.aboutIds,
+            what: passed.what,
+            who: passed.whoIds.map((id) => input.people.find((p) => p.id === id)?.name ?? "").filter(Boolean).join(", "),
+            whoIds: passed.whoIds,
             where,
             when: isStoryDate(n.since) ? n.since : (scene?.storyTime ?? ""),
             size: n.big ? "big" : "small",
@@ -618,7 +629,7 @@ export class Notes {
       // A debt, a promise or a goal that the passage showed finished is not
       // closed here. It is kept as a question for whoever is playing.
       for (const q of checked.settled) {
-        offerEnd(world, { storyId, questId: q.questId, how: q.how, quote: q.quote, reason: q.reason, messageId: q.messageId, at: clock, runId, turnId: reply.turn.id, ignoreRuns });
+        offerEnd(world, { storyId, questId: q.questId, how: q.how, quote: q.quote, reason: q.reason, messageId: q.messageId, at: clock, runId, turnId: reply.turn.id, ignoreRuns, saidBy: q.saidBy });
       }
       for (const o of checked.over) {
         endCondition(world.rules.open, o.conditionId, {

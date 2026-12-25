@@ -465,6 +465,11 @@ export interface QuestOffer {
   messageId: number | null;
   /** Story time. */
   at: string;
+  /**
+   * Who says it is finished, when the story only has someone saying so and
+   * shows nothing. Empty when the story itself showed it.
+   */
+  saidBy: string;
 }
 
 export interface Quest {

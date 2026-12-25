@@ -18,6 +18,7 @@
 
 import type { Ability, BackgroundEntry, ClassEntry, SpeciesEntry } from "./rulebook.ts";
 import { UNARMORED_DEFENSE, hitDieOf, hitPointsAt, speedOf } from "./rulebook-full.ts";
+import { slotWords, slotsFor } from "./rulebook-spells.ts";
 import {
   ABILITIES,
   ABILITY_NAME,
@@ -364,6 +365,8 @@ export function sheetFromClass(
     immune: [],
     vulnerable: [],
     deathSaves: true,
+    // rules-glossary/rules-definitions/hit-point-dice: one Hit Point Die for each level.
+    hitDice: { count: lvl, die },
   };
   left.push(
     `Hit Points are ${sheet.vitals.hpMax}: a d${die} Hit Point Die at each level, counted the fixed way, with Constitution ${scores.con}. If Constitution is raised, they rise by ${lvl} for each step its modifier gains.`,
@@ -373,7 +376,13 @@ export function sheetFromClass(
       ? `Armor Class is ${ac} with no armour on: 10 plus the Dexterity and ${ABILITY_NAME[bare.with]} modifiers, which is ${a(cls.name)}'s Unarmored Defense${bare.shield ? ", and a Shield still adds to it" : ", and it does not count while a Shield is carried"}.`
       : `Armor Class is ${ac} with no armour on: 10 plus the Dexterity modifier. Choose what they wear beside the Armor Class box.`,
   );
-  left.push("Spells, and the features of a class that are spent or switched on, are not here yet.");
+  // A class that casts spells: its spellcasting ability and its spell slots at this level. Which spells is the player's choice.
+  const spellcasting = slotsFor(key, lvl);
+  if (spellcasting) {
+    sheet.casting = { ...spellcasting, dc: null, attack: null, spells: [] };
+    left.push(`They cast spells with ${ABILITY_NAME[spellcasting.ability]}. ${slotWords(spellcasting)} Which spells they have is theirs to choose: add them under Spellcasting.`);
+  }
+  left.push("The features of a class that are spent or switched on are not here yet.");
   return { sheet, left };
 }
 

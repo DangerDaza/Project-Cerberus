@@ -135,6 +135,8 @@ export interface AppState {
   narrator: NarratorJob;
   noteTaker: NoteTakerJob;
   tracker: TrackerJob;
+  /** Whether people the narrator makes up are kept as people of the world. Off until switched on in Settings. */
+  newcomers: boolean;
   /** Fresh material: whether worn phrases are cut from what the narrator rereads, and whether each person's own ways are dealt out. Both off until switched on. */
   fresh: { trim: boolean; stock: boolean };
   evil: HeadJob;
@@ -151,6 +153,12 @@ export interface AppState {
   totalCostUsd: number;
   /** Which theme is on, and the themes made on this PC. */
   look: LookState;
+  /**
+   * True only on a PC that has never had a world: the screen then opens on
+   * the first launch in place of the list of worlds. It is never true for
+   * someone who already has worlds, and never through the door for other devices.
+   */
+  firstLaunch: boolean;
   /** Every way of writing a world can be set to: the ones that ship first, then this PC's own. */
   presets: Preset[];
 }
@@ -303,6 +311,38 @@ export interface SuggestedStory {
 /** A world with everything its own page shows. */
 export interface WorldDetail extends World {
   suggestedStory: SuggestedStory | null;
+  /** For a world made from a starter with its secrets kept: how many things it keeps out of sight. */
+  kept: KeptCount | null;
+}
+
+/** How many things a world keeps from whoever plays it. Only the counts: never what they are. */
+export interface KeptCount {
+  /** Plots that are moving. */
+  plots: number;
+  /** Things someone hides. */
+  hidden: number;
+  /** Things people are saying, with what is really so. */
+  talk: number;
+}
+
+/** One of the worlds Cerberus comes with, as the screen that offers it is told. Nothing here gives anything away. */
+export interface StarterInfo {
+  id: string;
+  name: string;
+  /** What kind of story it is, in a few words. */
+  kind: string;
+  /** One sentence on what is going on in it. */
+  line: string;
+  people: number;
+  places: number;
+  /** Plots that are already moving. */
+  plots: number;
+  knives: number;
+  cards: number;
+  /** The title of the first story it comes with. */
+  story: string;
+  /** Whether it has anything that can be kept out of sight when it is made. */
+  secrets: boolean;
 }
 
 export interface WorldInput {
@@ -327,6 +367,8 @@ export type { SceneEventData, CastEventData } from "./events.ts";
 import type { CheckRoll, RulebookPlay } from "./rulebook-play.ts";
 import type { AttackRoll } from "./rulebook-attack.ts";
 import type { FightEvent } from "./rulebook-fight.ts";
+import type { RestRoll } from "./rulebook-rest.ts";
+import type { CastRoll, Held } from "./rulebook-spells.ts";
 import type { BookEvent, Stood } from "./rulebook-full.ts";
 import type { PretendJob } from "./world.ts";
 import type { Arc, Condition, Cover, HeadMark, HeadsNow, HeadsTuning, Quest, QuestKind, QuestsNow } from "./rules.ts";
@@ -427,6 +469,12 @@ export interface DiceRoll {
   attack?: AttackRoll;
   /** Set when this is something that happened in a fight: it began, the turn passed, someone joined or left, it ended. A turn handed to someone dying carries their Death Saving Throw in `book` as well. */
   fight?: FightEvent;
+  /** Set when this is a spell cast by the rule book. What it did to each target's Hit Points is inside it, target by target. */
+  cast?: CastRoll;
+  /** Set when someone's Concentration on a spell was at stake: they were hurt while holding it, fell, or let it go. */
+  held?: Held;
+  /** Set when this is a rest: spell slots and the day's castings come back by it. */
+  rest?: RestRoll;
 }
 
 export interface StoryMessage {
@@ -601,6 +649,8 @@ export interface PlayState {
   messages: StoryMessage[];
   live: LiveInfo | null;
   canUndo: boolean;
+  /** Whether what Undo last took off can be put back: true only while nothing else has happened since. */
+  canRedo: boolean;
   /** Message id of the latest narrator reply, if any. */
   lastNarratorId: number | null;
   /**

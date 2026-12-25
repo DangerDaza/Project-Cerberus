@@ -27,7 +27,8 @@
 //   - last before the narrator writes, for the few things that must be
 //     heard loudest.
 
-import type { LoreEntry, LoreKind, LoreTouch, LoreTry, LoreTryInput, LoreTryLine, LoreView } from "../../shared/lore.ts";
+import type { LoreEntry, LoreKind, LoreSince, LoreTouch, LoreTry, LoreTryInput, LoreTryLine, LoreView } from "../../shared/lore.ts";
+import { formatStoryTime } from "../../shared/time.ts";
 import { aboutTokens, entryName, isPattern } from "../../shared/lore.ts";
 import type { Person } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
@@ -57,6 +58,8 @@ export interface LoreMoment {
   kind: LoreKind;
   /** The turn the reply belongs to. What that turn was told before does not count as "lately". */
   turnId: number | null;
+  /** The story's clock. A line that says what changed since is told once the clock has reached it. Empty when there is none. */
+  storyTime?: string;
   world: { name: string; premise: string; style: string };
 }
 
@@ -94,6 +97,15 @@ export function knowLine(e: Pick<LoreEntry, "known" | "knowerIds">, presentIds: 
   return `(Here, only ${listNames(here)} ${here.length === 1 ? "knows" : "know"} this.)`;
 }
 
+/** What goes in front of the lines that say what a story has changed since the book was written. */
+export const SINCE_HEAD = "Since that was written, the story has shown otherwise. These lines are newer, and are how things stand now:";
+
+/** The lines under an entry, as the narrator is told them: the oldest first, each with its date where it has one. */
+export function sinceBlock(lines: readonly Pick<LoreSince, "text" | "since">[]): string {
+  if (lines.length === 0) return "";
+  return [SINCE_HEAD, ...lines.map((l) => `- ${l.since.trim() ? `Since ${formatStoryTime(l.since)}: ` : ""}${l.text.trim()}`)].join("\n");
+}
+
 const WHY_TOLD: Record<ToldEntry["how"], (key: string | null) => string> = {
   always: () => "It is told with every reply.",
   key: (key) => `The keyword "${key ?? ""}" was said.`,
@@ -115,6 +127,8 @@ function whyHeld(why: HeldWhy, e: LoreEntry): string {
       return `It came up, and the story is not yet ${e.delay} messages long.`;
     case "room":
       return "It came up, and there was no room left for it.";
+    case "slow":
+      return "One of its keywords is a pattern that took too long to run, so it was given up on and is not tried again until Cerberus is started again. A simpler pattern will not have this trouble.";
   }
 }
 
@@ -136,7 +150,13 @@ export class Lore {
     }
   }
 
-  private candidates(active: readonly ActiveEntry[], m: LoreMoment, lastAt: ReadonlyMap<number, number>, nameOf: ReadonlyMap<number, string>): Candidate[] {
+  private candidates(
+    active: readonly ActiveEntry[],
+    m: LoreMoment,
+    lastAt: ReadonlyMap<number, number>,
+    nameOf: ReadonlyMap<number, string>,
+    since: ReadonlyMap<number, readonly LoreSince[]>,
+  ): Candidate[] {
     const user = m.playerId === null ? "" : (nameOf.get(m.playerId) ?? "");
     const others = m.presentIds.filter((id) => id !== m.playerId);
     return active.map(({ entry, book, forPeople, personOnly }, rank) => {
@@ -147,7 +167,8 @@ export class Lore {
       const { text: bare, force } = readDecorators(entry.content);
       const body = fillMacros(bare, names, this.random, `${m.storyId ?? 0}/${entry.id}`).trim();
       const know = body ? knowLine(entry, m.presentIds, nameOf) : "";
-      const text = know ? `${body}\n${know}` : body;
+      const changed = body ? sinceBlock(since.get(entry.id) ?? []) : "";
+      const text = [body, changed, know].filter(Boolean).join("\n");
       const noDice = (): number => 0;
       return {
         id: entry.id,
@@ -175,7 +196,7 @@ export class Lore {
 
     const nameOf = new Map(m.people.map((p) => [p.id, p.name]));
     const lastAt = m.storyId === null ? new Map<number, number>() : lore.lastFresh(m.storyId, m.turnId);
-    const entries = this.candidates(active, m, lastAt, nameOf);
+    const entries = this.candidates(active, m, lastAt, nameOf, lore.sinceInForce(m.storyTime ?? ""));
 
     // Entries that stand out as meaning nearly what was just said.
     let chosen = new Set<number>();
@@ -303,6 +324,7 @@ export class Lore {
       note: "",
       kind: "send",
       turnId: null,
+      storyTime: scene?.storyTime ?? "",
       world: input,
     };
   }

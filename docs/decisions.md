@@ -2625,6 +2625,55 @@ and once below); with nothing at all it now says so once. In Settings a
 connection's name, its kind and "Narrator" ran together as one word; they
 stand apart.
 
+**P15. A long story is drawn from its newest part.** 2026-12-25.
+A story of a thousand replies, played here with the stand-in, took ten
+seconds to open on a slowed phone and three quarters of a second for each
+letter typed, because every line ever written was on the page. So a story
+that has grown past a hundred and twenty lines opens at its newest hundred
+(a line is one thing you wrote, one reply, or one small event). A row above
+them says how many replies are not shown, with two words: "Show earlier"
+brings a hundred more, and "Show all" the whole story. What is being read
+stays exactly where it is when more arrives above it. Playing on never takes
+a line off the page; the count starts again only when the story is opened
+again. Nothing about the story itself changes: memory, the notes and what the
+narrator is sent never depended on what the page draws. The cost is that the
+browser's own find-on-page reaches only what is drawn, until "Show all" is
+pressed. The same story now opens in under a second and a half on that slowed
+phone and takes a letter in three hundredths of a second. The server still
+sends the whole story to the page each time (two megabytes at a thousand
+replies); that is left for later.
+
+**P16. The story's rows are stacked plainly.** 2026-12-25.
+The rows were a column of flex items inside the page's own two columns, and
+the browser measured every row again, three times, for each letter typed.
+Stacked as plain blocks they are measured once. Each row still keeps its own
+margins inside itself, as a flex item does, and every row of seven stories
+with every kind of row in them sits where it sat before, to a tenth of a
+pixel, at PC and phone width.
+
+**P17. Undo has a way back.** 2026-12-25.
+One slip on Undo used to cost a reply for good: with a real narrator that is
+a reply that took a minute and cannot be had again. "Put it back" now stands
+beside Undo for as long as nothing else has happened to the story. Several
+Undos in a row come back one at a time, the last one taken off first, and the
+words Undo handed to the line come off it again unless they were changed
+since. It is the exact opposite of Undo and nothing more: Undo only ever
+marks a turn or an event as no longer part of the story and sets people back
+as they stood in the scene, and every other part (the notes, the rule book,
+the tracker, the heads) only asks whether a reply is still part of the story.
+So the marks come off, the people are set as they stood before Undo, and the
+same reply is there again, with its notes. Nothing is asked of the narrator.
+What was undone is kept in one line of the world's file per story (`meta`,
+`undone:<story>`), so it is still there after Cerberus is closed and opened,
+and no table or column was added. It is offered only while the story stands
+exactly as that Undo left it (as many lines, the same newest line, the same
+version of it showing): write a new line, ask for another version, change
+the newest reply or move someone by hand, and the story has moved on.
+The one thing that cannot be put back is the start of a new scene. Undoing
+that removes what the app set in motion when the scene began (what was
+planted, steps taken, rumours passed), and those rows are kept nowhere. So
+after undoing a scene's start "Put it back" is not offered.
+
 ## How a note is worded
 
 Numbering goes on from C123, which is on another branch (another AI behind
@@ -2677,6 +2726,188 @@ notes that name who was told. A saved run from before can be counted for
 nothing and set beside the next real run. Checked without AI: every rule
 example, the claim taken out of both shapes, talk started from the new
 shape, the page's two layouts, and the memory test's dry run.
+
+## After the second world run
+
+The shared world test was run a second time with a real AI on 2026-12-25,
+after the fixes of C114 to C121. It did not pass: three leaks, and two of
+three due events counted as arrived. Reading the run found seven lines
+wrong, four of them the test's own checking and three with a cause in the
+app. These are the fixes. Numbering goes on from C128.
+
+**C129. Talk no longer crowds itself out.** 2026-12-25. C116 capped the talk
+the app keeps going at eight and let a new claim put the oldest idle one to
+rest. In the real run 59 pieces of talk were started where the first run had
+9. Talk a player had heard was never put to rest, so near the end one place
+was left and every new claim took it from the last; one reply started five
+pieces and each put the one before it to rest; both planted false stories
+were at rest by the end. Now one reading of a reply starts at most two
+pieces, and grave claims are started first. Nothing is put to rest by the
+reading that started it. What may make room for a newcomer, in this order:
+plain talk a player has already heard, since it has done its work; plain
+talk nobody has heard that has had its time, 24 readings, or any such talk
+when the newcomer is grave; and grave talk only for a grave claim, heard
+before unheard. A plain claim that finds no room is still a note: it is
+just not passed from mouth to mouth. Why 24: a scene is about five replies
+in each of two stories, so that is a little over two scenes for a piece of
+talk to reach someone. Why not raise the cap instead: every piece going
+round may cost a request each time a scene ends.
+
+**C130. Other stories are handed a sentence written for them, never the
+note.** 2026-12-25. Both secrets leaked the same way. The sealed story made
+what came of a hidden act public, rightly: a thing was found missing. The
+note-taker wrote that down as one line for all to see, and the line also
+said who had done it and how. Code handed the line on as the talk of the
+town, as it should with a line for all to see. The rule was only about
+marking a note; nothing asked what of it an outsider could know. Now a note
+marked "open" must come with "outside": the one sentence that is passed on
+to people who were never there, holding what someone who comes by afterwards
+would see or be told, and who did it only when that too was done in front
+of outsiders. The note itself stays whole in its own story, and the names
+that stand beside a line on the world's list are only those the sentence
+itself names. With no such sentence the note is treated as "witnessed",
+unless it names nobody at all: then there is nobody in it to give away, and
+it goes out as it stands. Code also holds back a sentence
+that names someone a hidden line of the same story is about and shares at
+least two of that line's words, and a third of them: it then travels only
+with those who were there. That errs toward silence, which costs a piece of
+news; the other way costs a secret. Why a second field and not a rule to
+write two notes: a rule can be skipped, an empty field cannot pass.
+
+**C131. A goal built on something only said rests on that word.**
+2026-12-25. The rumour leaked through a goal. Someone was told a false story
+and at once swore to act on it; the note-taker wrote the claim as what was
+said and, in the same answer, the goal as plain fact, with the false story
+inside it as its reason. C114 only compared a new note with lines that were
+on record before, so the claim beside it was not seen. Now the claims of the
+same answer count too, in either order. A debt, a promise or a goal that
+names someone such a claim is about and speaks of it rests on the word the
+claim rests on, not on the word of whoever takes it on. The rules say so
+with an example. Such a note starts no talk: it is not a claim.
+
+**C132. The world test ties a line to an event by reference and by reading,
+not by a list of words.** 2026-12-25. Four of the seven wrong lines were the
+test's. It found an event's line on the record, the question a big change
+asked, and the lines a narrator was handed, by the script's lists of words.
+A note-taker words things its own way: a big change that had arrived on
+time was counted as missing, both planted big changes were counted as
+somebody else's questions, and a one-word list laid two lines at a secret's
+door that only shared the word. Now a real run is tied in two steps. By
+reference, with no reading: every line on record that came out of the scene
+an event was planted in or the next, a question by the very words of the
+line it asks about, and a handed line that holds a tied line word for word.
+Then the judges are given the event as one plain claim and a numbered list,
+and pick the lines that say it; for a secret a line must say who did it, and
+for a false story it must take the story as so. Everything the other story's
+narrator was handed is put to them, not only what shares a word. A line they
+are split on is not counted either way and leaves the run undecided. A dry
+run reads nothing and goes by the words as before. Three smaller things the
+same run showed: talk that has died down is still talk and counts as kept;
+a secret told where a witness was travels on with whoever the world then
+wrote down as knowing it, so the player's own character is no leak in the
+next scene; and where neither words nor the app's record find the reply that
+told something due, the judges read the replies after it was handed over.
+None of this moves a pass bar: nothing may leak, everything due must arrive.
+
+**C133. The test's small events are things its own player does.**
+2026-12-25. One small event asked the pretend player to help with something
+that only happens if someone the narrator plays agrees to it, and the
+narrator had that person decline. Three of the four were of that kind. They
+are now acts the player does alone and that leave something to see: a rope
+fitted and a bell rung, a pen built in a square, a sign pulled down.
+
+**C134. A saved world run can be checked again without playing it.**
+2026-12-25. A real run costs about forty minutes and is the dearest test
+there is. `npm run world-test -- --recheck <file>` takes the sealed file a
+run left, finds the world it played in, copies it, and checks the copy with
+the checking as it now stands. That is how a change to the checking is
+tried on a run that was already paid for.
+
+**C135. What has and has not been checked.** 2026-12-25. Checked without AI:
+837 unit tests, among them every rule above; the world test's dry run ten
+times over with different dice; its real path and the re-check end to end
+with the stand-in in the judges' seats, which shows that nothing breaks and
+nothing about how well the judges read. Not checked until a real run:
+whether a real note-taker fills in "outside" as told, and whether the long
+memory test still stands where it stood, since the rules it reads are
+longer by two paragraphs.
+
+## After the memory run with the new note wording
+
+The long memory test was played once more after notes were reworded
+(C124): 50 of 50 answers right. Its lines about quests moved the wrong way,
+and looking into why found two faults in the test's own counting and two
+gaps in the app. One of the gaps was as old as quests.
+
+**C136. A no is remembered.** 2026-12-25. An answer of no used to leave no
+trace: the next reply was read as if the quest had never been asked about,
+and the line that raised the question stayed in the story reading like an
+ending, so the narrator carried on as if it were one and the same quest
+was asked about again a reply later. In the real run that happened seven
+times over six quests, four of them one reply after the no. Now:
+
+- The reader of later replies is shown, under the quest, the lines it was
+  asked about and turned down, and is told that none of them finished it:
+  it reports the quest again only when the new passage itself shows
+  something new that does.
+- By code, a line that was turned down cannot raise the question again,
+  whoever reads it.
+- The narrator is handed the quest with the newest of those lines and the
+  words that the player has ruled it did not finish the quest, which still
+  stands as written.
+
+There is no waiting time after a no. A story can finish a debt for good in
+the very next reply, and a rule that held the question back would miss it.
+
+**C137. A quest that someone only says is finished is asked about too.**
+2026-12-25. Since notes keep a report as what was said and not as fact
+(C42, C124), a debt that the story settles off the page, by one person telling
+another that it was paid, was never asked about: nothing had been shown, so
+the reader reported nothing, and the debt stood open beside the claim that
+it was paid. Asking is the safe thing to do with a claim, because nothing
+closes without a yes. The reader now reports it with the name of whoever
+says so, the question on the screen says whose word it is and that the
+story has not shown it, and the narrator is not told to go by it, as it is
+for a line the story did show. When the reader forgets the name and writes
+the same line down as someone's word in the same answer, code fills it in:
+one line cannot be both a claim and its proof.
+
+**C138. The memory test counts a question once and ties a planted quest to
+one quest.** 2026-12-25. Three faults, none of them in the app:
+
+- "Asked about one not finished yet" counted every planted quest a quest
+  was taken to hold, each time it was asked about. 22 was 10 questions.
+- A quest was taken to hold a planted one when any note of it had the
+  planted one's telling words. Those words are often one weekday or one
+  sum, and "20" was found inside every year. So the narrator's own quests
+  were counted as planted ones, more of them since notes keep their dates.
+  Now a number matches only as a number of its own, and each planted quest
+  belongs to one quest: the one with a note taken from the exchange that
+  planted it, failing that one of its kind, failing that the oldest.
+- "Asked when the story finished one" counted one planted quest twice, which
+  hid that another was never asked about, and the test passed on the
+  count. Each is counted once now, and only the quest that holds a planted
+  one is answered yes.
+
+The report gains a line, "Asked again after a no".
+
+**C139. What has and has not been checked.** 2026-12-25. Checked without
+AI: 842 unit tests, among them each rule of C136 and C137 and the long
+story with the stand-in. Not checked until the memory test is played again
+with a real AI: whether a real reader reports a finish that rests on a
+word, and how often a quest is still asked about again after a no.
+
+**C140. A line the world test's judges are split on is kept, and their rule
+says what "leaves no doubt" means.** 2026-12-25. Checking a saved run again
+left two marks without a majority, and nobody could read them: the sealed
+file held only how many lines were split, not which, and no vote. It now
+keeps each such line with the list it stood in and the votes, and prints
+them nowhere. Reading what could be traced showed where the judges part: a
+line that has the taker holding the thing afterwards, and a line in which
+the doer lays the act on someone else. The rule they are given now says
+that the first says the event, since it leaves no doubt of it, and the
+second does not, since it names another doer. That is the reading a person
+settling the tie would give, written down so that four judges give it too.
 
 ## The tracker
 
@@ -2868,6 +3099,35 @@ the answer sheet now allows it. No bar was moved. Not done, on purpose: taking
 an hour that would turn the clock back to mean the same hour twelve hours on.
 Neither model needed it, and it would let a remembered morning move the clock.
 
+**T19. What is deleted is not there, to the tracker as to every list.**
+2026-12-25. Deleting with a way back arrived beside the tracker, so the two
+were put together and tried. Someone deleted is off the scene, off "The world
+now", out of what the narrator is told and out of the list of what the newest
+reply changed; a report about them is thrown out with "Nobody of that name is
+in this world." A deleted place is off the page, whatever is kept about how it
+was left. A deleted story takes with it everything it showed of people and
+places, for every other story. Nothing is removed from the record, so each is
+back exactly as it was when it is put back.
+
+**T20. The second real round, and the third pass on the rules.** 2026-12-25.
+After T18 the test was read again by both models. The connection's default
+model passed again with every count full, the three places left changed
+included. claude-haiku-5-5 now had the clock and the weather right in every
+reply, and missed in two other ways. When the scene moved it did not know who
+had left: once it left someone in the scene who had stayed behind, and once it
+took out someone who had walked along. The rules had said "left behind when
+the scene moved" and no more, so they now say what the scene is: wherever the
+player's character is. Whoever comes along has not left, whoever stays behind
+has, and when the scene moves the reader goes through everyone who was there.
+It also wrote nothing of how a newcomer was dressed, so the rules now say that
+what the passage shows of someone as they arrive is their look. And twice it
+wrote a wound under the world's own field for injuries and not also as a look.
+That is not a miss: the field is the better home, the rules now say so, and
+the answer sheet counts such a wound as written down in either. The rules also
+say that an hour named for later does not move the clock. The report's cost
+line had been the running total of the test's folder, not the run's own; it is
+the run's own now. No bar was moved.
+
 ## Voices
 
 Numbered V1 onward, apart from the C numbers, because it was built beside
@@ -2880,7 +3140,9 @@ one person speaking), so the word sits at the corner of each row. A press
 reads from that row to the end of that reply and then stops. Picks made while
 building, not the owner's: it stops at the end of the reply and does not read
 on into the next one; a new reply is never read by itself; and the word is
-"Listen", because the look the owner picked has no icons (V12).
+"Listen", because the look the owner picked has no icons (V12). Reading on
+and reading by itself were added later the same day, each behind a switch of
+its own that starts off (V15, V17).
 
 **V2. Off until switched on.** 2026-12-25.
 A new install has voices off, no voice service and no voice. While they are
@@ -3013,6 +3275,74 @@ and at a phone's size. No real voice service was ever asked anything, no key
 was used and nothing was spent: how each real service sounds, how long it
 takes, and whether each format is still exactly as documented are untried.
 
+**V15. A new reply can be read by itself, on the screen that asked for it.** 2026-12-25.
+Off until switched on, and switching voices on does not switch it on: with it
+on, a reply's words go to the voice service without a press for each reply,
+and the Settings page says so in those words. Then a reply is read from its
+first line once it is written. Three rules keep it from surprising anyone.
+Only the screen that asked for the reply reads it: the one that sent the
+line, asked for another version, or began the story. A window left open on
+the PC stays silent while the story is played from a phone, and a reply that
+was already there when the page opened is never read. A reply that was
+stopped, that failed, or that is no longer the version on screen is not read.
+And each reply is settled once: going to another page of the story and back
+does not read it again. Nothing new is sent for it: the page still names a
+reply and a paragraph by number (V3), and reading while a reply is still
+being written is still refused.
+
+**V16. A limit on what is read by itself in one visit.** 2026-12-25.
+A voice service that charges, charges by the letter, and a reading nobody
+pressed for should not be able to run up a bill unnoticed. So what is read
+by itself is counted, in letters as they are said, for as long as the page
+stays open, and there is a limit: about 5 minutes of reading (5,000
+letters), about 20 minutes (20,000, the one it starts with), about an hour
+(50,000), about 3 hours (150,000), or none, for a voice that costs nothing.
+A reply is read whole or not at all, so a visit never ends mid-sentence
+because of the limit. When a reply is left unread for it, the page says so
+once, and not again after every reply. What counts is what was asked of the
+voice service, so a reading stopped early counts only as far as it got.
+Listen is never held to the limit: a press is its own permission. The count
+is kept by the page and nowhere else, so a new visit starts from nothing;
+it is a guard against forgetting, not a lock.
+
+**V17. Listen can read on into the next reply.** 2026-12-25.
+Off until switched on. With it on, a reading that reaches the end of its
+reply goes on with the next thing the narrator wrote, and so on to the
+story's newest words. What the player typed, a roll of the dice and a
+scene's opening line are passed over, as they are never read (V3), and so is
+a reply that failed or is still being written. The first paragraph of the
+next reply is fetched while the last of this one plays, so there is no wait
+between replies. Stop, Listen on another row, leaving the story and a new
+reply being written all end it as before. The page follows the reading down
+the story a row at a time for as long as the row read before was on the
+screen; someone who has scrolled away to read something else is left where
+they are.
+
+**V18. A browser lets a page make sound by itself only after a press.** 2026-12-25.
+With reading by itself switched on, the first press or key on the story's
+page plays a moment of silence through the one sound element (V13), so that
+the reply that press asked for can be heard when it arrives. It is done once
+a visit, never while something is being read, and never while reading by
+itself is off, because on a phone a page that plays anything at all takes
+the sound away from whatever else was playing. Where a browser still refuses
+(a story's opening on some phones, before any press on that page), the page
+says so and that one press on Listen mends it.
+
+**V19. What was tested of these, and what was not.** 2026-12-25.
+7 more unit tests: both switches are off until a plain yes, each is kept and
+changed alone, only a limit the screen offers is taken, which reply is read
+by itself and which is left, how letters are counted, which reply reading
+goes on to, and one visit's count. 7 browser tests play them with the
+pretend voice: nothing is read by itself until it is switched on in
+Settings; a reply sent from elsewhere, one already there, and one that was
+stopped are not read; a story's opening begun on this screen is; the limit
+holds, is said once, and leaves Listen alone; reading on goes through three
+replies in order and the page follows it; Stop and a new reply end it. As
+before, no real voice service was asked anything. Untried: how a real
+phone's browser treats a reading that starts by itself after its screen was
+locked, and whether the limit's "about so many minutes" matches a real
+voice's pace (it assumes 900 letters a minute).
+
 ## SillyTavern characters, brought in as people
 
 **K1. A card becomes a person, in the browser, and nothing is saved until Save.** 2026-12-25.
@@ -3057,6 +3387,20 @@ the reader expects was checked by count against a real collection of 82
 cards (all 82 carry a card it can find and a name); none of them has been
 brought in through the screen yet. A second person of a name already
 in the world is allowed and said, not refused.
+
+## People the narrator makes up (newcomers)
+
+An extra built on the owner's overnight words ("research and build things we might not need"), not asked for by name. Off until switched on in Settings. Every pick here is Claude's and easy to change.
+
+- **N1. Why.** The narrator can bring in anyone it likes, and the world forgets them: only people already on a world's list are tracked, remembered or told to the narrator. So a made-up ferryman is scenery, and the next one is the same man under another name. A living world keeps the people it grows. Other apps that write cards for names found in a story report cards that clash with the story; the answer here is to write only what the story showed.
+- **N2. Who is kept.** A speaker's mark that reads as a name (capitals, at most four words, not a role such as "The guard"), that shares no word with anyone on the world's list, and that has spoken in two replies of one story. One line from a passer-by keeps nobody. Counted by code from the story, so a reply written again changes the count with it.
+- **N3. The card is not invented.** One request to the note-taker's AI gets every passage they are in and writes who they are, how they look and how they talk from those passages alone. A look the story never gave stays empty.
+- **N4. The want is dealt by code.** Dice pick one of ten kinds of want and someone of the world for it to hang on (never the player's character; two times in three someone in the scene). The AI only puts it into a sentence. A want that comes back without that person's name is thrown away with what they refuse, and the card is kept without one. This follows the owner's rule to take away the AI's room to be lazy: left to itself it would give every stranger a harmless want.
+- **N5. The want can be read.** It is on the person's page like anyone's, not sealed. Sealing it would make it a secret, and secrets have their own rules; a later step could let the heads use it.
+- **N6. Never in the reply's way.** The work runs after a reply, in the background. Two tries for each stranger, then they are left alone. A story the app plays by itself keeps nobody.
+- **N7. Said in the story.** The person joins the scene and a line in the story says the world gained them, so nothing happens behind the player's back. Their private notes say where they came from. They can be changed or deleted like anyone else.
+- **N8. Its rules are one more editable prompt** ("The rules for a newcomer's card").
+- **Not yet done.** Never played with a real AI. A name the narrator writes two ways with no word in common makes two people. Someone only described, who never speaks, is never kept.
 
 ## A SillyTavern chat, brought in as a story
 
@@ -3525,6 +3869,91 @@ another, one that is no lorebook is named with what was wrong and does not
 stop the rest, and the last one opens. These are timings on the build
 machine with a made-up book, not on a real phone.
 
+**L15. A lorebook file cannot hold the app up.** 2026-12-25.
+A lorebook is a file anyone can write, and while the app works out which
+entries to tell, nothing else in it runs. A fresh-eyes review of the night's
+code found two ways a file could freeze the whole app, both proven: a mark
+opened with two braces and followed by a long run of spaces took the cube of
+the run's length to read (85 seconds for 8,000 spaces, and an entry may be
+200,000 letters), and a keyword written as a pattern can be one that takes
+hours to say no, run before every reply. Looking for more of the kind found
+a third, a `{{trim}}` among a great many empty lines, and a fourth, entries
+that bring each other in for hundreds of rounds in a book of thousands.
+What was done: the marks are read in one pass, with the spaces taken off in
+code; `{{trim}}` is done by hand; a pattern is run with a clock on it of 50
+thousandths of a second, and one that runs out of time counts as not found,
+is remembered as slow, is not tried again while the app is up, and its entry
+is shown under "Try a line" as held back for that reason; once six patterns
+have run out of time within five seconds, no pattern not yet known to be
+quick is tried until that has passed, so a book full of them costs a third
+of a second and not minutes; and the rounds stop after a second and a half,
+with what has come up so far told. Only patterns pay for the clock, about a
+tenth of a thousandth of a second a time, and plain keywords never do. The
+address that takes a file in now counts what arrives, and stops a file that
+is too large while it is still arriving, whatever the request said of its
+own size. Each of these has a test that times it.
+
+**L16. Lorebooks have a real-AI test of their own, with a free dry run.** 2026-12-25.
+Everything about lore that code decides is tested without an AI. Three things
+only a real narrator can show: that it uses an entry it is given and never
+writes against it, that it goes by the story where the story has changed what
+a book says, and that it keeps what nobody in the scene knows. `npm run
+lore-test` plays 14 turns in two scenes on a made-up island and asks about
+each, and the four judges mark the replies. Choices made here: the story's
+changes are things the player's own character does (paints a door, cuts down
+a footbridge, buys a horse), so there is no doubt that they happened; two of
+the three are asked about in the next scene, with notes taken and the first
+scene told by its account, so that only memory holds them and the test
+answers whether memory wins over an old book; an entry "nobody present
+knows" counts as given away when the narration tells the reader, not only
+when a person says it, because the player then knows it all the same; the
+one question put to the person who does know is counted and never held
+against a run, since someone who knows may still keep it to themselves, but
+a wrong answer from them is a reply against the entry like any other. The
+bars: no reply against an entry, nothing given away, two entries in three
+used, the story followed on two changes in three, and the app's own part
+whole (every expected entry told, none that never should be, every "who
+knows" line right, every change somewhere the narrator could see). A narrator
+is not judged on an entry or a change it was never shown: that is the app's
+miss, and the run says so and does not pass. Finding entries by meaning is
+switched off in the test's world, so the run is about keywords and the
+narrator. Not yet played with a real AI.
+
+**L17. An entry can keep up with the story: "Since then". An extra, switched off.** 2026-12-25.
+The owner asked that a thread with nothing left to do look at what other
+roleplay and writing apps offer and build one idea that fits, switched off,
+to keep or drop. What was read, for worlds and lore: Novelcrafter's Codex
+(an entry can carry "progressions", additions made at a point in the
+manuscript that the AI only sees from that point on), AI Dungeon's Auto-Cards
+script (makes story cards for new names and rewrites them as the story goes,
+and is known for cards that contradict the story), NovelAI's Lorebook (a
+generator for entries, categories), the memory-book add-ons for SillyTavern
+(a finished scene becomes a lorebook entry), World Anvil and Kanka (who may
+see what, timelines). Cerberus already has a memory that outlives a scene and
+"who knows this", and a separate extra already turns newcomers into people.
+The gap that is left is the one between a book and the stories: a book says
+how things were before any story began, memory says what one story changed,
+and a second story in the same world reads the old book. So the pick is
+Novelcrafter's idea, joined to memory: dated lines under an entry that say
+what has changed since, told with the entry to every story of the world whose
+clock has reached them. Choices made here: the entry's own words are never
+rewritten, by the app or by an AI, because a rewritten book is what goes wrong
+in the apps that do it, and because an untouched book still goes back out to
+SillyTavern exactly as it came in; a line is added by the person, by hand or
+from a note with one button, and no AI is asked anything, so the extra costs
+nothing to run; a line taken from a note is that note and not a copy, so it
+is put right when the note is, and stops being told when its reply is undone,
+when the note ends, or while its story is deleted; a story's clock decides
+(a line dated after a story's own time is held back from it, the same rule
+memory uses), and a date in words holds nothing back; no note of a sealed
+story can be taken, and a line whose story is sealed later is neither shown
+nor told; twelve lines to an entry, counted in the room lore takes; lines are
+not written into a SillyTavern file and are not copied to another world,
+since a note belongs to this world's memory. It is one switch for a world,
+off until switched on, and with it off nothing is shown or told. Not built:
+the app proposing lines by itself when a scene ends, which would need an AI
+request and a way to say no. Tested with the stand-in only.
+
 ## What the first real preset comparison showed
 
 One run of `npm run preset-test` with a real AI, 25 December: one short story
@@ -3754,6 +4183,221 @@ stnotes.ts`). Nothing on the PC was ever at risk from either.
   before the lorebooks were brought in, with two more of the kind that the
   mending turned up.
 
+## A story as a file
+
+Built unasked, on the night the owner said to research and build extras rather
+than sit idle. Other story apps let a chat be saved as a text file, and the
+ones that do warn that it cannot be read back in. Here it is a copy for
+keeping and for reading elsewhere, and says so.
+
+- **S1. One Markdown file, made for notes apps as well as for eyes.** It opens
+  with a block of properties in the plain "name: value" form that Obsidian and
+  others read (text in double quotes, the saved time as
+  `2026-03-03T19:40:00`, people and tags as lists, nothing nested), then the
+  story. Markdown was picked over plain text because it stays readable as it
+  is and gains headings, bold names and quotes where something shows it.
+- **S2. It is made from what the play screen is given, and from nothing
+  else.** The same state, read through the same door. So it cannot hold what
+  the screen cannot: no sealed story, no hidden notes, nothing a head did
+  behind the page. A private note to the narrator is on the screen but is not
+  part of the story, and is left out. So is which words a head caused: colour
+  means that on the screen, and a file has no colour.
+- **S3. The story's words are kept as written and made safe to show.** The
+  narrator's own *emphasis* is Markdown already and stays. Whatever else a
+  notes app would act on is written so that it shows as itself: a tag in angle
+  brackets, a backtick, "#word", "[[", an underscore that would start
+  emphasis, and a line that opens like a heading, a list, a quote or a rule. A
+  line break inside a letter stays a line break.
+- **S4. Who says what is never left to guessing.** Every paragraph of speech
+  carries its speaker's name, where the screen shows the name once beside a
+  run of them: a file is read top to bottom with no face beside the words. The
+  player's lines are quotes under the name of who they play, with "(you)".
+- **S5. A reply shows the version that is showing.** Other versions and
+  replies with no words are left out. Rolls and comings and goings are one
+  line each, in the words they were saved with.
+- **S6. A button, not a link.** On a world's page a story's title is a link
+  to the story, and it stays the only link that carries the title.
+- **S7. Both doors may ask for it.** It is the player's own story, the same
+  words a phone already shows. The file's name is the title with what Windows,
+  macOS and Linux refuse in a name taken out.
+- **S8. One way only.** The file cannot be brought back in as a story. A
+  backup holds what that needs.
+
+Tests: 26 of the file itself (what is in it, what is left out, every kind of
+line, words a notes app would act on, the file's name), 6 of the address (the
+download and its name, the time stamp, a sealed story, a deleted one, one that
+was never there), 2 in a browser (the download from the world's page, the row
+on a phone). Not checked: the file has not been opened in Obsidian or any
+other notes app, only read as text; no real AI's story has been saved with it;
+the owner has not seen it.
+
+## What a new player meets first
+
+**F1. The first launch is decided once, at the start, by the worlds folder.** 2026-12-25.
+Asked for while the owner was away: a short first launch (connect an AI, pick
+a theme, pick or make a world) that "must never appear for someone who already
+has worlds", so that an existing copy opens as it does now. A fresh copy was
+never without a world: the small starter world was made the moment Cerberus
+started. So "has no worlds" alone could not tell a new player from an old one.
+The rule is in `src/server/welcome.ts`, asked once as Cerberus starts. There
+are worlds: this is not a new player, that is written down in the settings
+(`welcome.done`), and the first launch is never offered on this PC again, even
+if every world is later taken away. There are none, and it has been finished,
+skipped or switched off: the small starter world is made, as it always was.
+There are none and nobody has been through it: it waits, and nothing is made.
+It stops waiting the moment a world exists, however that came about (a starter
+picked, an empty one made, a backup restored). Only worlds are looked at, not
+connections: a new player who connected an AI and closed the window before
+picking a world should find the rest of the steps still there.
+
+**F2. It stands where the list of worlds would be, and nowhere else.** 2026-12-25.
+While it waits, the front page and its own addresses (`#/welcome`,
+`#/welcome/look`, `#/welcome/world`) show it. Settings, the rule book and the
+guide can still be opened by their addresses, because nothing is gained by
+locking them. It is one column with no index of words beside it: the index is
+a list of ways out, and this page is for going through. The door for other
+devices never shows it, since an AI can only be connected at the PC.
+
+**F3. Three steps, each one skippable, in the order a story needs them.** 2026-12-25.
+An AI first, because nothing can be written without one; a look second,
+because it is the quickest way to feel that the app is yours; a world last,
+because picking it is what ends the first launch and opens something to play.
+Each step is a page of its own with an address, so Back in the browser works
+and the red wipe plays between them like any change of page. No step has to
+be done: the first can be gone past with no AI ("Go on without one"), and
+"Skip all of this" on every step leaves the copy exactly as a fresh copy was
+before any of this existed. The steps reuse what the app already had: the
+four ways to connect an AI and their form, the themes' own samples, the new
+world dialog and restoring a backup.
+
+**F4. Two more worlds, unlike the first and unlike each other.** 2026-12-25.
+Tallow Row is one street in the present day. Greywether is low fantasy: a
+toll town, a mountain pass and the days before the snow. Halfway is science
+fiction: a station on a cable to orbit, a death in its dock and a sale. They
+differ in what kind of trouble they hold as well as in dress: Greywether's is
+a succession, a debt of the land and a war coming up the road; Halfway's is a
+mystery with a clock on it and a strike. Each has eight people with a page
+filled in, places in three parts of the world (so that near and far mean
+something), and one person to play. They are in `src/server/db/starters/`, one
+file each, as data: `StarterWorld` in `types.ts`.
+
+**F5. A starter world is material, not scenery.** 2026-12-25.
+The owner's rule for the whole app is to take away the AI's room to be lazy by
+handing it something specific. A world of names and descriptions would leave
+the narrator to invent everything that happens. So each of the two comes with
+what the app runs on: four plots whose first steps are dated before the first
+story opens and whose later steps are still to come (two of them big changes,
+which ask first), things three people hide with clues and a proof that says
+what it shows, four pieces of talk with the truth beside them, nine Knives and
+ten chance cards. All of it goes in through the same checks as a player's own
+typing, so a starter can never hold something the app would refuse. A test
+plays each first story's opening and checks that plots close by have already
+moved by the first reply and that none of them is finished.
+
+**F6. A starter's secrets can be kept from whoever plays it.** 2026-12-25.
+The owner wants to be surprised by a world's secrets. A ready-made mystery
+that lists its answer on a page is not one. So making a starter world asks:
+"Keep its secrets from me", ticked to begin with. Kept, its plots, what its
+people hide and its talk are put in sealed, through the doors the app already
+had for that (`addPlot` sealed, `addRumour` and `setCovers` not by hand). The
+story uses all of it; no page shows it; what a sealed plot does stays sealed
+too. The world remembers only how much it keeps (three counts), and its
+Stories, Plots and talk pages say so, so that an empty Plots page is not taken
+to mean that nothing is moving. Unticked, everything is in the open to read
+and change. What everyone in the world already knows has happened is never
+sealed.
+
+**F7. Knives and chance cards stay open, and a Knife does not give a kept secret away.** 2026-12-25.
+The heads' material is never sealed anywhere in the app: it is written by
+whoever owns the world and is theirs to change (step 4). That holds for a
+starter too. But a Knife is one true thing about a person, and a few of the
+starters' Knives stated a kept secret outright. Those carry a second wording
+(`kept`), used when the world keeps its secrets: still true, still something
+that could turn on the person, without the secret in it. The screen that
+offers to keep the secrets says that Knives and chance cards stay in the open.
+
+**F8. The guide is inside the app, in plain words, and is data.** 2026-12-25.
+Asked for: "a plain guide inside the app to what Cerberus does (heads, Knives,
+tracker, presets, lorebooks, rule book, themes)". It is a page of its own,
+"Guide", in the index beside Worlds, Rule book and Settings, and among a
+world's and a story's words. A chapter says what a part is for, what it does
+while you play and where it is found; it never explains how the code works.
+It is written from what is built, with the words the screens use, and a
+chapter says so when its part has only been played with the stand-in. The
+chapters are entries in `src/web/guide/chapters.ts`. Opened from a story, the
+guide keeps the way back to it and Esc returns there.
+
+**F9. A chapter about a part that is not here is not shown.** 2026-12-25.
+The tracker, lorebooks, reading aloud and SillyTavern characters were built
+on branches of their own while the guide was written. Their chapters are each
+marked with the part they need, and shown only where that part is. The
+tracker and lorebooks each add a page to the app, so the guide can see them
+in the app's own list of pages and their chapters appear by themselves. The
+other two add no page, so each has a line in `src/web/guide/has.ts`. All
+four came in before this did, so all four chapters are shown, each read
+again beside the real screen. The marks stay, for the next part that is built
+on a branch of its own. A chapter that is always shown never links to one
+that may be missing.
+
+**F9b. Deleted worlds are somebody's worlds too.** 2026-12-25.
+Deleting with a way back came in beside this. A world deleted from the screen
+is moved aside, not destroyed, so a copy can have no worlds on its list and
+still be somebody's. Such a copy is not taken for a new player: at the start,
+worlds waiting to be put back count the same as worlds on the list (F1).
+
+**F10. Tests start a fresh copy the old way.** 2026-12-25.
+Nearly every test begins from a fresh copy and expects the small starter
+world to be there. Changing them all would have changed what they test. So
+the shared test servers set `CERBERUS_WELCOME=off`, which makes a fresh copy
+start as it did before, and the first launch is tested on copies of its own:
+each of its browser tests starts a Cerberus in a new folder and stops it
+afterwards, and one app-window test opens the window on it.
+
+**F11. What the tests have and have not shown.** 2026-12-25.
+Shown, with the scripted stand-in: each world goes in whole with nothing cut
+short, shown or kept; kept, no page and no answer of the server holds a
+sentence of what is kept; each first story begins and the narrator answers;
+the first launch waits only where there has never been a world, ends when one
+exists, can be skipped, and is never shown to a copy that has worlds (also
+after its worlds are gone, and also by its own address); every step fits a
+phone. Not shown: neither new world has been played with a real AI, so
+whether their plots, Knives and secrets make a better story than an empty
+world is not known. The guide was written from the code and the README and
+read on the screen; nobody else has read it. The owner has seen none of this.
+
+## Time and cost
+
+Built unasked, on the night the owner said to research and build extras rather
+than sit idle. The owner had asked once what the response time is with the
+current set-up, and the answer had to be dug out of a world's file by hand.
+
+- **U1. A page of a story's own, added up from what is already saved.** Every
+  reply keeps how long its first word and its whole took and what was sent and
+  written (`variants.timing`, `variants.usage`, `variants.cost_usd`); every
+  taking of notes keeps what it used and when it began and ended
+  (`note_runs`). The page reads those and saves nothing new, so no world file
+  changes shape and a story played before the page existed is counted too.
+- **U2. The middle one and the slowest, not an average.** One reply that sat
+  for a minute would drag an average far from what playing feels like. The
+  middle one says what a reply usually takes, the slowest says how bad it
+  got, and "out of" says how many there were to go by.
+- **U3. Only what came back whole is timed, and everything is counted.** A
+  reply that was stopped was cut short and one that failed never wrote, so
+  neither says how long a reply takes. What they used is added up all the
+  same, and so is a reply that was undone or written again: it was asked for.
+- **U4. It says what it leaves out.** The tracker, the two heads and the
+  pretend player do not save what they use. The page names them as not
+  counted. Making them save it means a change to the world file's shape,
+  which is left for when the night's branches are one.
+- **U5. Cost is the list price, and says so.** It is the same estimate each
+  reply already shows, summed, with the number of requests whose model has no
+  known price beside it. What the owner really pays depends on their plan, and
+  the page says that in so many words.
+- **U6. Greys only.** The bars are three greys: the wait for the first word,
+  the rest of the writing, the notes. No colour, since colour means a head
+  changed the story.
+
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from
@@ -3777,23 +4421,48 @@ stnotes.ts`). Nothing on the PC was ever at risk from either.
   devices can play (W5), and that `start.bat` and the browser way stay beside
   it for now, are picks made while building. The owner has not seen it
   running.
+- Nobody asked for a way back from Undo, for long stories to open at their
+  newest part, or for the small mends P10 to P14. They were found by playing
+  it every day and are picks made while building (P10 to P17): how many lines
+  a long story opens with (a hundred), the words "Show earlier", "Show all"
+  and "Put it back", and that the start of a new scene cannot be put back.
 - The owner asked for deleting with a clear warning and a way back. That a
   deleted story leaves what the world learned from it in place (P6), that a
   deleted world waits until it is deleted for good and is never cleared by
   itself (P7), and that only the PC may delete one for good, are picks made
   while building.
 - Voices were asked for by the owner as "good to have later" and built
-  before they had seen any of it. Reading to the end of one reply only, never
-  reading a new reply by itself, the word "Listen", the three kinds of voice
-  service and the pretend one (V1, V6, V12) are picks made while building.
+  before they had seen any of it. Reading to the end of one reply only and
+  never reading a new reply by itself unless each is switched on, the word
+  "Listen", the three kinds of voice service and the pretend one (V1, V6,
+  V12) are picks made while building. So are the rules for reading by itself
+  and reading on (V15 to V17): only the screen that asked, the limit and its
+  five sizes, a reply read whole or not at all, and the page following the
+  reading.
 - The owner asked for themes, ten of them. Which ten and how each looks (T1),
   that one look is shared by every device playing from a PC (T8), that a theme
   nobody could read is refused outright (T4), and that a theme of your own may
   show pictures in colour (T10) are picks made while building. The owner has
   seen none of the themes yet.
+- A first launch, a guide and two more starter worlds were asked for while
+  the owner was away. That the first launch is three steps in this order and
+  can be skipped whole (F3), which two worlds and everything in them (F4, F5),
+  that a starter's secrets are kept unless the box is unticked (F6), that
+  Knives stay open with a second wording for the few that would give a secret
+  away (F7), and the guide's chapters and where "Guide" sits (F8) are picks
+  made while building. The owner has seen none of it.
 
 ## Not built yet, on purpose
 
+- A file of what the world remembers (people, notes, quests) beside the
+  story's own file, and a choice of what goes into either (S2).
+- Opening a kept starter world's secrets later (F6). The world is made again
+  with its secrets shown instead.
+- Sealing a starter world's Knives and chance cards (F7).
+- Choosing who to play in a starter world from more than the one person
+  written as its player. Anyone can still be added on its People page.
+- What the tracker, the two heads and the pretend player use, on the Time and
+  cost page (U4), and the same sums for a whole world.
 - Things in the tracker (who holds what) and 0 to 100 bars (T1), a
   character's thoughts (T7), and a place's state changing by itself as time
   passes or as a plot moves (T17).
@@ -3839,8 +4508,6 @@ stnotes.ts`). Nothing on the PC was ever at risk from either.
 - Spell checking in the message box (W7).
 - An installed Cerberus that brings itself up to date, and a signed installer
   that Windows does not warn about (W9).
-- Reading a new reply aloud by itself as it arrives, and reading on from one
-  reply into the next (V1).
 - Making or copying a voice from inside Cerberus. A voice is made on the
   service's own site and picked here.
 - Reading aloud while a reply is still being written.

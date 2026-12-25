@@ -7,6 +7,7 @@ import type {
   LoreFields,
   LoreLink,
   LoreSettings,
+  LoreSince,
   LoreTouch,
   LoreTry,
   LoreTryInput,
@@ -50,5 +51,8 @@ export const loreApi = {
   deleteEntry: (worldId: string, entryId: number) => request<Both>("DELETE", `${at(worldId)}/entries/${entryId}`),
   copyEntry: (worldId: string, entryId: number) => request<Both & { entry: LoreEntry }>("POST", `${at(worldId)}/entries/${entryId}/copy`, {}),
   moveEntry: (worldId: string, entryId: number, bookId: number) => request<Both>("POST", `${at(worldId)}/entries/${entryId}/move`, { bookId }),
-  touches: (worldId: string, entryId: number) => request<{ touches: LoreTouch[] }>("GET", `${at(worldId)}/entries/${entryId}/touches`),
+  touches: (worldId: string, entryId: number) => request<{ touches: LoreTouch[]; since: LoreSince[] }>("GET", `${at(worldId)}/entries/${entryId}/touches`),
+  addSince: (worldId: string, entryId: number, line: { text?: string; since?: string; factId?: number }) =>
+    request<{ since: LoreSince[] }>("POST", `${at(worldId)}/entries/${entryId}/since`, line),
+  deleteSince: (worldId: string, sinceId: number) => request<{ since: LoreSince[] }>("DELETE", `${at(worldId)}/since/${sinceId}`),
 };

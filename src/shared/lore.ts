@@ -180,6 +180,12 @@ export interface LoreSettings {
   meaning: "off" | "marked" | "all";
   /** The most entries that meaning alone may add to one reply. */
   meaningLines: number;
+  /**
+   * Whether an entry keeps up with the story: lines under it that say what a
+   * story has changed since the book was written ("Since then"). Off, nothing
+   * of the kind is shown or told.
+   */
+  sinceThen: boolean;
 }
 
 export const DEFAULT_LORE_SETTINGS: LoreSettings = {
@@ -195,6 +201,7 @@ export const DEFAULT_LORE_SETTINGS: LoreSettings = {
   lookAtScene: true,
   meaning: "all",
   meaningLines: 4,
+  sinceThen: false,
 };
 
 export const LORE_SETTING_LIMITS = {
@@ -265,6 +272,32 @@ export interface LoreTouch {
   ended: boolean;
   storyTitle: string;
 }
+
+/**
+ * A line under an entry that says what a story has changed since the book was
+ * written. The entry's own text is left as it was; the line is newer, and is
+ * told with it to every story of the world whose clock has reached `since`.
+ */
+export interface LoreSince {
+  id: number;
+  entryId: number;
+  text: string;
+  /** Story time it became true, as "YYYY-MM-DDTHH:MM" or in words. Empty for a line that holds whenever a story is set. */
+  since: string;
+  /** The memory note it was taken from, when it was. Such a line follows its note: undone with it, and over when the note has ended. */
+  factId: number | null;
+  /** The story that showed it, when a note says so. */
+  storyTitle: string;
+  /**
+   * "told": in force. "ended": its note has ended, so the story has moved on
+   * again. "undone": its note's reply was undone or the note was removed.
+   * "away": the story it came from is deleted for now.
+   */
+  state: "told" | "ended" | "undone" | "away";
+  createdAt: string;
+}
+
+export const LORE_SINCE_LIMITS = { text: 600, since: 60, lines: 12 } as const;
 
 /** Trying a line of text against the books without playing anything. */
 export interface LoreTryInput {
@@ -498,6 +531,7 @@ export function cleanSettings(raw: unknown, base: LoreSettings = DEFAULT_LORE_SE
     lookAtScene: flag("lookAtScene"),
     meaning: r.meaning === "off" || r.meaning === "marked" || r.meaning === "all" ? r.meaning : base.meaning,
     meaningLines: num("meaningLines"),
+    sinceThen: flag("sinceThen"),
   };
   // A limit on rounds and "look further back until enough is told" pull against
   // each other, so it is one or the other: the one just set stays.
