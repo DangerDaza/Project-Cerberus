@@ -935,7 +935,10 @@ function checkAsRead(script: WorldScript, run: WorldRun, ties: Ties): Finding[] 
         const witnessHere = f.carriers.some((w) => s.present.includes(w));
         let wrong = false;
         if (e.expect === "never") wrong = inNews || inMemory.length > 0 || inHeard;
-        else if (e.expect === "witness") wrong = inNews || inHeard || (inMemory.length > 0 && !witnessHere);
+        // A secret travels with those who know it. Handed over where one of them stands, it is carried, whether
+        // it comes as a line of memory or as talk that one of them started by telling it; handed over where
+        // none of them is, it has got out, by either road. As news it has got out anywhere.
+        else if (e.expect === "witness") wrong = inNews || ((inHeard || inMemory.length > 0) && !witnessHere);
         else if (e.expect === "talk") wrong = inNews || inMemory.some((l) => !onAWord(l));
         // A big change may not arrive before its question is answered. One the note-taker did not take
         // for big never asks: that is counted on its own line, not as a leak.

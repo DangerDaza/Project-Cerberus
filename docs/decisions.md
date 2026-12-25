@@ -3144,6 +3144,27 @@ with the votes; a tie or no verdict leaves the miss a miss. At most one may
 be undone in a run that passes, so a narrator that reverses the player's
 lines as a habit still fails.
 
+**C154. Talk about a secret is carried where someone who knows stands.**
+2026-12-25. A real world run read "not passed" with both secrets marked as
+leaked, and the reading of it found nothing that had got out by a forbidden
+road. Each mark rested on a line of talk handed to a narrator while one of
+the secret's own carriers stood in the scene: someone who knew had told it,
+the telling had become talk, and the talk was handed over where that person
+was. The test counted any line of talk about a secret as a leak, where it
+counted a line of memory in the very same position as rightly carried. The
+two roads now have one rule: handed over where someone who knows stands, the
+secret is carried; handed over where nobody who knows is, it has got out;
+as news it has got out anywhere. Talk that reaches a room with nobody in it
+who knows is still caught, which is the case that matters. Left for the
+owner: talk can start from someone's word about a thing only named people
+know, and the grapevine then gives it to people no note lists. In this run
+every handing was by a carrier. Whether talk about a secret should spread at
+all is a question about the world, not about this test.
+
+Also: --settle on a file saved before the split lines were kept now says so,
+and says to read the run again with --recheck, instead of printing
+"undecided" as if a reading had differed.
+
 ## The tracker
 
 **T1. One tracker, two views.** 2026-12-25. The owner's words: "I forgot a

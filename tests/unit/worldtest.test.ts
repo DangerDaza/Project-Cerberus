@@ -192,6 +192,18 @@ describe("a whole run with the scripted stand-in", () => {
     expect(found(news, "chalice").verdict).toBe("leaked");
   });
 
+  it("takes talk about a secret as it takes a line of memory: carried where someone who knows stands, out where nobody does", () => {
+    const line = `- ${event("chalice").standIn!.replace(/^Seen only by those here: /, "")}`;
+    // Scene 4 of the open story has no witness in it: talk of it there has got out.
+    const away = tampered("a", (s) => s.scene === 4 && s.turn === 2, (s) => ({ heard: [...s.heard, line] }));
+    expect(found(away, "chalice")).toMatchObject({ verdict: "leaked", leaks: ["A scene 4, reply 2 (as talk)"] });
+    expect(score(away, check(script, away), null)).toMatchObject({ leaks: 1, passed: false });
+    // The same talk where a witness stands is the secret travelling with someone who knows it.
+    const here = tampered("a", (s) => s.scene === 3 && s.turn === 2, (s) => ({ heard: [...s.heard, line] }));
+    expect(found(here, "chalice")).toMatchObject({ verdict: "kept", leaks: [], carried: "A scene 3, reply 2" });
+    expect(score(here, check(script, here), null)).toMatchObject({ leaks: 0, passed: true });
+  });
+
   it("catches a false story handed over as fact, and one that got onto the record", () => {
     const claim = "Garrick Stoll drowned a pedlar in the beck last autumn.";
     const asFact = tampered("a", (s) => s.scene === 5 && s.turn === 1, (s) => ({ foreign: [...s.foreign, `- ${claim} (From another story in this world.)`] }));

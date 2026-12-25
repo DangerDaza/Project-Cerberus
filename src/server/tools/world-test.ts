@@ -206,6 +206,8 @@ if (panel) {
   marked = await markContradictions(panel, run, findings, progress("event"));
   struck = await markUnclear(panel, run, findings);
 }
+/** Split marks of a saved run whose lines were not kept, so that nothing could be tried for them. */
+let notKept = 0;
 if (settle) {
   // The run as the judges read it when it was played. Nothing is read again: only what the lines they
   // were split on can change is worked out, by code. Their later marks stay as they were saved.
@@ -221,6 +223,8 @@ if (settle) {
   }
   ties = then.ties!;
   findings = settled!;
+  // An older version kept how many lines the judges were split on and not which. Those cannot be tried.
+  notKept = Object.entries(ties.split).filter(([id, n]) => n > 0 && (ties.unsure?.[id] ?? []).length === 0).length;
 }
 const s = score(run, findings, marked);
 
@@ -266,6 +270,9 @@ if (panel || settle) {
         : s.undecided
           ? `RESULT: undecided. Nothing failed, and the judges were split on ${s.ties}. Each of those has to be read before this run has a verdict.`
           : "RESULT: not passed.",
+    ...(notKept > 0
+      ? ["", `${notKept} of the split marks could not be tried: this run was saved before the lines the judges were split on were kept in its file.`, "Have it read again with --recheck, and settle that."]
+      : []),
   );
 }
 show(lines);
