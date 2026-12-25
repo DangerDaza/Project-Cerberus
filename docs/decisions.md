@@ -2674,6 +2674,50 @@ that removes what the app set in motion when the scene began (what was
 planted, steps taken, rumours passed), and those rows are kept nowhere. So
 after undoing a scene's start "Put it back" is not offered.
 
+**P18. "Jump to the newest words" from anywhere far up.** 2026-12-25.
+The word that takes the page back to the newest words was only offered while
+a reply was being written. Anyone who had scrolled far up a long story, or
+pressed "Show all", had to scroll the whole way back by hand, which on a
+phone is a great many swipes. It is now offered whenever the reader is more
+than a whole screen above the newest words. Closer than that they are still
+in sight and the word would only be in the way, so there it shows as before:
+only while a reply is being written, when a line or two is enough to be left
+behind. Pressed while a reply is being written, the page is at the newest
+words at once and no longer glides there: the foot moves on while a page
+glides, and a quick narrator could leave it short of where the words were by
+then, no longer following. Across more than three screens it does not glide
+either. Where the reader is (at the words, away, far) is worked out in one
+small place, `src/web/play/away.ts`. This is the first of the larger ideas
+built on its own branch because the owner would rather have extras built than
+waited for; it can be dropped by taking that one branch out.
+
+**P19. A typed letter does not pay for the length of the story.** 2026-12-25.
+Found while timing a story of a thousand replies with "Show all" pressed, so
+that all of its two thousand lines were on the page: a typed letter still took
+22 ms of the page's own work on a slowed phone, against 6 ms with the newest
+hundred lines shown. Two things, both on the story page. Its key listener
+(Tab is "everything else", a letter typed at nothing goes to the line) asked
+the whole page whether a dialog was open before it looked at which key had
+been pressed; it now asks last, and only for a key that would do something,
+so a letter typed on the line never asks. And the list of rows ran its own
+code for every letter, although nothing it is drawn from had changed; it is
+now passed over unless something it is handed has changed. Together: 22 ms
+down to 4 ms on the slowed phone, 5 ms down to under 1 ms on a PC. What is
+left with everything shown (about 70 ms a letter on the slowed phone) is the
+browser painting a very long page, and was left alone.
+
+**P20. A story left scrolled up opens at its newest words again.** 2026-12-25.
+A bug, found while building the next piece. Scroll up a story to read, go to
+one of its other pages without touching the line (on a phone, the word
+"Everything else"; on a PC, Tab with nothing chosen), come back, and the
+story stood at its very top. Coming back has always meant "at its newest
+words": the page lets go of where it was and the story is fetched afresh.
+But the move itself was left to the fresh story being drawn, and since the
+page learned to keep what has not changed (the fresh-eyes review, so that a
+long story is not drawn again for nothing) a story in which nothing changed
+draws nothing, and nothing moved the page. It is now moved as the story's
+page comes back, before it is painted.
+
 ## How a note is worded
 
 Numbering goes on from C123, which is on another branch (another AI behind
@@ -4373,9 +4417,10 @@ current set-up, and the answer had to be dug out of a world's file by hand.
   running.
 - Nobody asked for a way back from Undo, for long stories to open at their
   newest part, or for the small mends P10 to P14. They were found by playing
-  it every day and are picks made while building (P10 to P17): how many lines
+  it every day and are picks made while building (P10 to P20): how many lines
   a long story opens with (a hundred), the words "Show earlier", "Show all"
-  and "Put it back", and that the start of a new scene cannot be put back.
+  and "Put it back", that the start of a new scene cannot be put back, and
+  that "Jump to the newest words" is offered from more than a screen up.
 - The owner asked for deleting with a clear warning and a way back. That a
   deleted story leaves what the world learned from it in place (P6), that a
   deleted world waits until it is deleted for good and is never cleared by

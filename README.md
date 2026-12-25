@@ -229,7 +229,8 @@ box: you write on the last line of the story. Older text is dimmer, and
 brightens when you scroll up to read it. A story that has gone on for a long
 time opens at its newest hundred lines, so it stays as quick as a new one:
 "Show earlier" above them brings back a hundred more, and "Show all" the
-whole of it.
+whole of it. From more than a screen up the story, "Jump to the newest words"
+at the foot of the window takes you back down.
 
 **Undo** under the story takes back the last thing that happened: something
 you did since the last reply, or else the last exchange, and it hands your
