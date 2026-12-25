@@ -1835,6 +1835,18 @@ the app window is still untried on Windows. Not done: the button itself on the "
 updated" page has not been pressed by a person on Windows; the installed
 Cerberus has still only been opened and closed.
 
+**W15. The Windows check runs for every pull request that touches the
+window.** 2026-12-25. Until the one window was merged, the check of W12 and
+W14 ran only when its own branch was pushed. Other work is going on beside
+it, and the things it guards (no console on the screen, one window, an
+installer that works) are easy to break from elsewhere: a child process
+started without being hidden, a change to how the server starts, a new
+package. It now runs for any pull request that changes the app window's
+code, the starters, how the server is started, the tunnel's process, or the
+packages, and once more when such a change lands on `main` or on the branch
+the new look is gathered on. It does not run for changes to the story, the
+rules or the screens, which cannot open a window and would only wait on it.
+
 ## Search by meaning
 
 Numbered M1 onward, apart from the C numbers, because it was built beside
