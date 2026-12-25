@@ -1412,6 +1412,14 @@ details[open] > summary {
   font-size: 0.9em;
 }
 
+/* A person's own ways, opened on their page: a column of boxes, one for each kind of moment. */
+.ways {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 10px;
+}
+
 .story-text em {
   font-style: italic;
 }
@@ -1534,6 +1542,12 @@ details[open] > summary {
 .msg:focus-within .msg-tools,
 .msg-selected .msg-tools {
   opacity: 1;
+}
+
+/* While the narrator writes, or a line is being changed, no other line can be changed. */
+.transcript-inner[data-held] .msg-edit,
+.transcript-inner[data-held] .msg-player .msg-tools {
+  display: none;
 }
 
 .edit-box {

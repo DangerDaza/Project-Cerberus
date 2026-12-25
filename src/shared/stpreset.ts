@@ -18,6 +18,7 @@
 //
 // Pure: no server, no screen.
 
+import { withoutNotes } from "./stnotes.ts";
 import { cleanPatches, cleanSampling, cleanSwitches, EMPTY_PRESET, PRESET_LIMITS, type PresetInput, type PresetPov, type PresetSpeech, type PresetTense, type Sampling } from "./presets.ts";
 
 /** What becomes of a block unless the person says otherwise. */
@@ -205,10 +206,10 @@ export function readStPreset(parsed: unknown): StRead | null {
 
 /** The words SillyTavern swaps for names, put into words the narrator here understands. */
 export function plainMacros(text: string): string {
-  return text
+  const named = text
     .replace(/\{\{\s*user\s*\}\}|<USER>/gi, "the player's character")
-    .replace(/\{\{\s*char\s*\}\}|<BOT>/gi, "the person speaking")
-    .replace(/\{\{\s*\/\/[\s\S]*?\}\}/g, "")
+    .replace(/\{\{\s*char\s*\}\}|<BOT>/gi, "the person speaking");
+  return withoutNotes(named)
     .replace(/\{\{\s*(trim|noop)\s*\}\}/gi, "")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
