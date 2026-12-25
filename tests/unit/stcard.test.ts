@@ -95,9 +95,9 @@ describe("a SillyTavern character card as a person", () => {
   });
 
   it("cuts what is far too long and says so", () => {
-    const read = personFromCard({ name: "Hanne Lund", description: "x".repeat(9000), first_mes: "" })!;
-    expect(read.person.notes).toHaveLength(8000);
-    expect(read.said.join(" ")).toContain("cut at 8,000 characters");
+    const read = personFromCard({ name: "Hanne Lund", description: "x".repeat(17000), first_mes: "" })!;
+    expect(read.person.notes).toHaveLength(16000);
+    expect(read.said.join(" ")).toContain("cut at 16,000 characters");
   });
 });
 

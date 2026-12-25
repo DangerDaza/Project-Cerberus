@@ -17,7 +17,7 @@
 
 import type { PersonInput } from "./types.ts";
 
-export const CARD_LIMITS = { fileBytes: 12_000_000, name: 80, summary: 300, notes: 8000, lines: 3000, own: 12000 } as const;
+export const CARD_LIMITS = { fileBytes: 12_000_000, name: 80, summary: 300, notes: 16000, lines: 6000, own: 20000 } as const;
 
 export interface CardRead {
   person: PersonInput;

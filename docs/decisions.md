@@ -2472,8 +2472,10 @@ A card that carries a lorebook says how many entries it has and where to
 bring the same file in as a book. Reading the book is not done here.
 
 **K6. What has and has not been checked.** 2026-12-25.
-13 unit tests and 2 browser tests, with cards made for the tests. No card
-from a real collection has been tried yet. A second person of a name already
+13 unit tests and 2 browser tests, with cards made for the tests. The shape
+the reader expects was checked by count against a real collection of 82
+cards (all 82 carry a card it can find and a name); none of them has been
+brought in through the screen yet. A second person of a name already
 in the world is allowed and said, not refused.
 
 ## Assumed, not yet confirmed by the owner
