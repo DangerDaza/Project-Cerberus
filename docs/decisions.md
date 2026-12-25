@@ -1535,7 +1535,8 @@ The owner asked for it: every change of page is a red swipe, and then the new
 page. The address changes at once, as before. The page shown follows it only
 when the red has covered the old one, so the new page is never seen arriving:
 160 milliseconds to cover, the change behind it, 220 to leave. It is one slab
-moving left to right without a stop: the two curves are chosen so that it is
+moving without a stop (at first from left to right; see the end of this
+note): the two curves are chosen so that it is
 moving at the same speed as it finishes covering and as it starts to leave.
 The two lengths are written once, in `src/web/wipe.ts`, and both the screen
 and the tests read them from there. Nothing can be pressed through the red,
@@ -1550,6 +1551,23 @@ third thing. And the red is Evil's red, used for something that is not a
 head: it fills the whole screen for under four tenths of a second and is
 never the colour of any words, so it cannot be read as a head's doing. Known
 edge: a dialog that is open stays above the red until its page is replaced.
+Changed the same day, on the owner's ask after trying it: the red crosses
+from the bottom left corner to the top right one. The slab lies along the
+screen's other diagonal, from the top left corner to the bottom right. Lying
+that way its front edge first touches the screen at exactly the bottom left
+corner and its back edge last leaves it at exactly the top right one, on a
+screen of any shape; a slab at a fixed slant would come in along a whole side
+of a wide screen or of a tall one. How far it is turned, its size and how far
+it travels are worked out from the screen's size when a wipe starts
+(`wipeSlab` in `src/web/wipe.ts`) and handed to the stylesheet, which turns
+the slab once and then only moves it, so the move is all that changes while
+it crosses. The times and the two curves are as they were: each half is the
+same distance, so the speeds still meet. Checked: 25 unit tests of the slab
+on six shapes of screen (it covers every point when in the middle, is clear
+of the screen before and after, reaches the bottom left first and the top
+right last), and 2 browser tests that hold the red still part of the way, on
+a wide screen and on a phone held upright, and ask which corners it is over,
+and that it adds no bar to scroll by.
 
 **C110. What changed in the tests, and what has and has not been checked.**
 2026-12-25. No earlier test had to change: the names the tests look for were
