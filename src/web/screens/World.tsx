@@ -18,6 +18,7 @@ import { WorldRulebook } from "../rulebook/WorldRulebook.tsx";
 import { ago, isPickerTime } from "../lib.ts";
 import { Button, Field, Loading, Modal, Notice } from "../ui.tsx";
 import { KeptLine } from "../starters.tsx";
+import { storyBegunHere } from "../voice/byItself.ts";
 
 const SECTION_WORDS: [WorldSection, string][] = [
   ["stories", "Stories"],
@@ -326,6 +327,7 @@ function NewStory({ world, onClose }: { world: WorldDetail; onClose: () => void 
         castIds: castIds.filter((id) => id !== playerId),
         opening,
       });
+      storyBegunHere(world.id, storyId);
       go(href.story(world.id, storyId));
     } catch (err) {
       setError(messageOf(err));
