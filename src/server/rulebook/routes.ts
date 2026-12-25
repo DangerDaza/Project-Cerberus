@@ -22,7 +22,9 @@
 // Playing by the book the Full way (src/server/rulebook/full.ts). Refused
 // unless the world's switch stands at "full".
 //
-//   POST   /api/worlds/:world/stories/:story/book/hp   damage, healing, a Death Saving Throw ...: { personId, action, amount, kind, crit, knockOut }
+//   POST   /api/worlds/:world/stories/:story/book/hp       damage, healing, a Death Saving Throw ...: { personId, action, amount, kind, crit, knockOut }
+//   POST   /api/worlds/:world/stories/:story/book/fight    a fight begins, the turn passes, the app plays a turn, someone joins or leaves, it ends: { do, fighters, fighter, personId }
+//   POST   /api/worlds/:world/stories/:story/book/attack   roll one attack: { personId, targetId, attack, how, close, longRange, crowded, cover, advantage, disadvantage, fearOutOfSight, onGrappler, knockOut }
 
 import type { Context, Hono } from "hono";
 import type { RuleKind } from "../../shared/rulebook.ts";
@@ -30,6 +32,8 @@ import type { WorldDb } from "../db/worlddb.ts";
 import type { Worlds } from "../db/worlds.ts";
 import { UserError, type Play } from "../play.ts";
 import { RULE_KINDS, srd, type Rulebook } from "./library.ts";
+import { attackWith } from "./attack.ts";
+import { fightDo } from "./fight.ts";
 import { changeHitPoints } from "./full.ts";
 import { clearSheet, rollCheck, setSetting, setSheet, skipAsk, worldView } from "./light.ts";
 
@@ -143,6 +147,22 @@ function addPlayRoutes(hono: Hono, { worlds, play }: RulebookDeps): void {
     const w = world(c);
     const s = story(c, w);
     changeHitPoints(w, s, await body(c), { writing: play.isWriting(w, s) });
+    play.nudge(w, s);
+    return c.json(play.getState(w, s));
+  });
+
+  hono.post(`${base}/book/attack`, async (c) => {
+    const w = world(c);
+    const s = story(c, w);
+    attackWith(w, s, await body(c), { writing: play.isWriting(w, s) });
+    play.nudge(w, s);
+    return c.json(play.getState(w, s));
+  });
+
+  hono.post(`${base}/book/fight`, async (c) => {
+    const w = world(c);
+    const s = story(c, w);
+    fightDo(w, s, await body(c), { writing: play.isWriting(w, s) });
     play.nudge(w, s);
     return c.json(play.getState(w, s));
   });

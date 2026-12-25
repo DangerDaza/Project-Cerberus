@@ -151,7 +151,8 @@ Two things to know about Claude with an API key:
 
 ## The screens
 
-A story is one column of words on black, laid out in rows. What someone says
+A story is one column of words, laid out in rows. Out of the box it is on
+true black; [Themes](#themes) below says how to change that. What someone says
 is a row with their picture beside it and their name over it; while the same
 person carries on, the row carries on. Narration is a row with neither. Your
 own lines are in italics, under the name of who you play. There is no message
@@ -162,7 +163,8 @@ A person's picture is chosen on their page, under People in their world. It
 is kept in the world's file, so it goes along when the world is saved as one
 file. PNG, JPEG and WebP pictures can be used, and a large one is made
 smaller before it is saved. Until someone has a picture, the first letter of
-their name stands in. Pictures are shown in greys.
+their name stands in. Pictures are shown in greys, unless a theme of your own
+says otherwise.
 
 Everything else is one key away. **Tab** opens the other pages of a story,
 at the one you last used: who is here, the last reply, memory, owed and
@@ -170,9 +172,10 @@ promised, what you have heard, the two heads, the world, settings. **Esc**
 comes back. Typing while nothing is chosen goes to the line. On a phone, or
 in a narrow window, one word at the top right does what Tab does.
 
-The app is black, white and grey. Colour means one thing: a head changed the
-story. Words Evil caused are red and words Chaos caused are blue, at full
-strength while that reply is the newest and paler after.
+Whatever theme is on, the app is one ground and a few greys of ink. Colour
+means one thing: a head changed the story. Words Evil caused are red and words
+Chaos caused are blue, at full strength while that reply is the newest and
+paler after.
 
 The one other red is the wipe: whenever you go to another page, red crosses
 the screen from the bottom left corner to the top right one, and the new page
@@ -181,6 +184,63 @@ changes.
 
 A word that is underlined does something. A grey word is there if you want
 it. Nothing is an icon.
+
+## Themes
+
+Cerberus starts in **Black**: true black, grey words, plain letters. Ten more
+themes come with it, and you can make your own. They are in **Settings**,
+under **The look**. Pick one and the whole app changes at once; nothing is
+restarted and nothing is loaded again. The choice is saved on the PC, so the
+app window, a browser and a phone playing from that PC all open in it.
+
+| Theme | What it is |
+| --- | --- |
+| Black | True black and plain letters. The look Cerberus starts with. |
+| Ash | Black, turned down. Charcoal and softer greys, with a little more air between the lines. |
+| Teletype | A terminal. Every letter one width, pale green on black, a prompt where you write. |
+| Candle | Warm dark, cream words, a book face. For long nights. |
+| Vigil | Gothic. Black letter headings over an old book face, on a cold black. |
+| Iron | Slab letters and heavy lines on gunmetal, like the plate on a machine. |
+| Narrow | Tall, tight letters in a slim column, with headings that shout. Made for a phone as much as a desk. |
+| Clear | As easy to read as it gets: big letters made for tired eyes, white on black, and nothing fades far. |
+| Bone | Light. Warm paper and dark ink in a book face. |
+| Concrete | Light and hard. Black on grey, wide heavy headings, thick lines, square faces. |
+| Carbon | A typewriter on pale paper. Every letter one width, an underline that waits where you write. |
+
+A theme is more than its colours. Each has its own typeface, sizes, width of
+column, room between rows, weight of line, shape of a face, and its own mark
+and waiting block on the line you write on.
+
+**Red and blue stay.** In every theme red is what Evil did and blue is what
+Chaos did, and the wipe between pages is that theme's red. Each theme has its
+own red and blue, chosen so both can be read on its ground: lighter on a dark
+theme, darker on a light one.
+
+**Making your own.** Under any theme, *Make my own from this* opens it as a
+starting point. The whole page is drawn in your theme as you change it. You
+choose the ground, the colour of the words, the red and the blue; Cerberus
+works the fainter greys and the lines out from those, or you can set each by
+hand. Then typefaces, sizes, the width of the column, and under *Everything
+else* the weights, the room, the lines and the marks. A typeface can be one
+that comes with Cerberus or one that is installed on your device, by its name.
+
+Cerberus measures how far every colour stands off the ground and shows the
+numbers. A theme that could not be read is not saved, and it says why: words
+too faint to read, a red or blue too faint, a red or blue that would pass for
+the ordinary words, or a red and a blue too alike to tell which head acted.
+
+**Giving one to someone.** *Save as a file* under any theme gives you a small
+file, `Name.cerberus-theme.json`. *Bring one in from a file* adds a theme from
+such a file to your list. A theme's file holds colours, numbers and names from
+fixed lists, and nothing else: it cannot carry a stylesheet, a picture or an
+address, and whatever a file says is read and checked before any of it is
+used. A file that is not a theme is refused in plain words.
+
+Nothing is fetched from a font service, in any theme. All eleven typefaces
+are built into the app.
+
+Pictures of every theme, taken from the real app, are made with
+`npm run theme-pictures -- <folder>`.
 
 ## Memory
 
@@ -233,6 +293,72 @@ is a free dry run with no AI, and `npm run memory-test -- --replay` goes back
 over the last real run, also free, to see what today's code would remember.
 Each of them also counts how the notes read: how long they are, how many run
 to more than one sentence, and how many give one name three times or more.
+
+## Lorebooks
+
+A lorebook holds what was written about a world before any story began: its
+places, its past, its customs. A book is a list of entries, and the narrator
+is told an entry only when it matters: with every reply, when one of its
+keywords comes up in what was just said, or, with search by meaning switched
+on, when what was said means nearly the same with no word in common.
+
+Each world has a **Lorebooks** page, in three panels. On the left are the
+books, in folders by where they are in use: the whole world, one story, or
+one person (told while they are in the scene). A book in use for nothing is
+on the shelf and nothing in it is told. In the middle are the entries of the
+book you picked, and on the right the entry you picked, with everything about
+it that can be set. There is no Save button: an entry is written a moment
+after you stop typing. On a narrower screen there are two panels, and on a
+phone one at a time, with a word that leads back.
+
+An entry has keywords (a keyword written `/like this/i` is a pattern), a
+second list that narrows it, an order, a chance, groups whose entries compete
+so that only one is told, and timing: it can stay for some messages once
+told, rest for some after, or wait until the story is long enough. The text
+of an entry that is told can bring in other entries. An entry can say **who
+knows it**: anyone, only the people you tick, or nobody in the story, in
+which case the narrator is told it is for shaping what happens and that
+nobody may say it. It can also be kept to the replies in which someone is,
+or is not, in the scene.
+
+Lore is told ahead of memory, and the narrator is told that where the two
+disagree the story is right: a book says how things were, memory says what
+has happened since. Under an entry, "What memory says" lists the notes from
+your stories that mention its keywords, so a clash can be seen. The words
+that say this to the narrator are among the prompts you can change in
+Settings ("What the narrator is told about lorebooks").
+
+A book kept for a story or a person that you delete stays theirs. Nothing in
+it is told while they are gone, and it is in use again when you put them
+back.
+
+"How books are read" holds the settings for the whole world: how many of the
+last messages are looked at, how much room lore may take in one reply
+(counted at four letters to a token, which is a rule of thumb), whole words,
+capitals, and whether entries are found by meaning. **Try a line** shows
+which entries a sentence would bring in, and why, without playing anything.
+The page also lists what the newest reply was told.
+
+**SillyTavern lorebooks and character cards.** "Bring in a file" takes a
+lorebook file (`.json`), or a character card that carries a book (`.json` or
+`.png`), and several can be picked at once. Every entry comes in, with every setting that decides whether it is
+told. What Cerberus does differently is listed when the file comes in, with
+how many entries each difference touches, and stays on the book's panel. The
+main one: SillyTavern can place an entry at a depth inside the chat, and
+Cerberus never rewrites the story so far, so such an entry is told with the
+notes for the reply instead. Nothing is dropped: what Cerberus does not act
+on is kept with each entry, shown under "Kept from its file", and goes back
+out. "Save as a file" writes the book as a lorebook SillyTavern can read, and
+a book that was not changed goes back out exactly as it came in. A book can
+also be copied into another world.
+
+A character card brought in as a person on the People page brings its
+lorebook with it: once the person is saved, the book comes in as a book of
+its own, in use for that person under whatever name you gave them, and the
+page says so with a way to open it.
+
+Books are kept in the world's own file, so a backup carries them. All of
+this has been played with the scripted stand-in only, not yet with a real AI.
 
 ## People with rules
 
@@ -626,7 +752,8 @@ Everything is saved in the `data` folder next to this file, on this PC only:
 
 Copy the folder to back it up, or use "Save a backup" on a world's page to get
 that one world as a single file. "Restore a backup" on the Worlds page adds
-such a file back as a new world. The folder is never added to the repository.
+such a file back as a new world, beside the one it was saved from; the list
+says which of the two came from a backup. The folder is never added to the repository.
 An API key is kept in `app.db` and is never shown again after you save it. Only
 its last few characters are, so you can tell keys apart.
 
@@ -724,8 +851,13 @@ block, or worked out from a class and level), and "Hit Points" under the line
 you write on deals damage and healing by the book, with falling at 0, Death
 Saving Throws and dying as written. Your own character is not killed by a die
 unless you tick that the dice may. The narrator is told who is hurt, down or
-dead in words, never a number. Attacks, turns in a fight, spells and rests
-are not played by the app yet.
+dead in words, never a number. "Attack" beside it rolls an attack against
+Armor Class and, on a hit, its damage: a sheet lists what someone strikes
+with, taken from a stat block, from the book's weapons, or typed. "Fight"
+rolls Initiative for everyone in it, keeps the order, the rounds and whose
+turn it is, rolls a dying person's Death Saving Throw as their turn starts,
+and can play someone else's turn for you. Spells and rests are not played by
+the app yet.
 
 **Its test.** `npm run book-test` plays a scripted story of 24 turns in a
 world played by the rule book. Eleven of the things the player does are
@@ -778,6 +910,7 @@ npm run check        all of the above, in order
 npm run app          open Cerberus as one window (what Cerberus.bat runs)
 npm run test:app     the tests of the app window (needs a build first, and a screen: on Linux, put xvfb-run -a in front)
 npm run dist         make the installed app into the release folder (see One window)
+npm run theme-pictures -- <folder>   a picture of every theme, from the real app (see Themes)
 npm run memory-test  the long memory test, with the AI from Settings (see Memory)
 npm run meaning-test search by meaning scored against finished memory-test runs, with no AI (see Memory)
 npm run knife        give someone a Knife from a file, sealed; prints numbers only (see src/server/tools/knife.ts)
@@ -821,8 +954,59 @@ Settings you can pass when starting, as environment variables:
 | `CERBERUS_JUDGES` | The models that mark the tests, separated by commas (see How the tests are marked) | the four named there |
 | `CERBERUS_SETTINGS_FROM` | For a test run from a second copy of the code: the data folder of the copy the app runs from, whose AI settings the test borrows | not set |
 
-The typeface is [Instrument Sans](https://github.com/Instrument/instrument-sans),
-under the SIL Open Font License 1.1. It is fetched with the other packages
+### Adding a screen, or changing one
+
+No screen names a colour, a typeface, a size of letter or a weight of line of
+its own. Every one of those is a name in `:root` at the top of
+`src/web/styles.css`, and a theme is nothing but a value for each name. A
+screen that writes `#000` or `font-size: 17px` will look wrong in ten themes
+out of eleven. A unit test fails if the stylesheet names a colour anywhere
+but in those starting values.
+
+| For | Use |
+| --- | --- |
+| The page itself | `--ground` |
+| Words, strongest to faintest | `--now`, `--k1`, `--k2`, `--k3`, `--k4`, `--floor` |
+| A hairline between rows; the stronger line under a box you fill in | `--hair`, `--edge` |
+| What Evil did, what Chaos did; the same once paled | `--evil`, `--chaos`, `--evil-then`, `--chaos-then` |
+| The slab that crosses the screen between pages | `--wipe` |
+| The typeface of words, and of headings | `--type`, `--type-head` |
+| Sizes: words, the story's words, small words, headings, the list of pages, a speaker's name | `--size`, `--size-story`, `--small`, `--size-head`, `--size-index`, `--size-name` |
+| Height of a line: everywhere, and in the story | `--lead`, `--lead-story` |
+| Weights: ordinary, strong, headings, your own line | `--weight`, `--strong`, `--weight-head`, `--weight-you` |
+| Room between letters; headings' letters, their width and their case | `--track`, `--track-head`, `--stretch-head`, `--case-head` |
+| Width of the column; room between parts of a page; above and below a row; between paragraphs | `--column`, `--gap`, `--row`, `--para` |
+| How thick a line is, and the line under a word | `--rule`, `--underline` |
+| A face beside what someone says | `--face-w`, `--face-h`, `--face-w-s`, `--face-h-s`, `--face-ratio`, `--face-round`, `--face-filter`, `--gutter` |
+| The block that waits where you write, and the mark beside it | `--caret-w`, `--caret-h`, `--caret-clip`, `--mark` |
+
+Colour still means one thing. `--evil` and `--chaos` are for what a head did
+and for nothing else; a warning, a link or a button is a grey.
+
+What a theme is, the limits of each number and the checks on its colours are
+in `src/shared/themes.ts`; the eleven that ship are in
+`src/shared/theme-list.ts`. A theme reaches a page only through `themeVars`
+there, which builds every value from a checked colour, a number or a name
+from a fixed list.
+
+### Typefaces
+
+Eleven typefaces come with Cerberus, each under the SIL Open Font License
+1.1: [Instrument Sans](https://github.com/Instrument/instrument-sans),
+[Atkinson Hyperlegible Next](https://github.com/googlefonts/atkinson-hyperlegible-next),
+[Archivo](https://github.com/Omnibus-Type/Archivo),
+[Sofia Sans Condensed](https://github.com/lettersoup/Sofia-Sans),
+[Newsreader](https://github.com/productiontype/Newsreader),
+[Literata](https://github.com/googlefonts/literata),
+[EB Garamond](https://github.com/octaviopardo/EBGaramond12),
+[Bitter](https://github.com/solmatas/BitterPro),
+[JetBrains Mono](https://github.com/JetBrains/JetBrainsMono),
+[Courier Prime](https://github.com/quoteunquoteapps/CourierPrime) and
+[Grenze Gotisch](https://github.com/Omnibus-Type/Grenze-Gotisch). They are
+fetched with the other packages (the `@fontsource` ones in `package.json`)
 and built into the app, so nothing is fetched from a font service while you
-play. Its licence is in `node_modules/@fontsource-variable/instrument-sans/LICENSE`
-once the packages are fetched.
+play, and a browser loads only the ones the theme on screen is drawn in. Each
+one's licence is in its package under `node_modules/@fontsource-variable/` or
+`node_modules/@fontsource/` once the packages are fetched. To add one: its
+package, a line in `src/web/faces.ts`, and a line in `FACES` in
+`src/shared/themes.ts`.
