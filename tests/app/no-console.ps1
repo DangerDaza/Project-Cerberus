@@ -76,20 +76,22 @@ function Watch-Screen([scriptblock]$Done, [int]$Seconds) {
     if (& $Done) { $finished = $true; break }
     Start-Sleep -Milliseconds 40
   }
-  return [pscustomobject]@{ Finished = $finished; Windows = @($seen.Values) }
+  return [pscustomobject]@{ Finished = $finished; Windows = [string[]]@($seen.Values) }
 }
 
+# PowerShell hands back a list of one as the thing itself, so every caller wraps the answer in @( ).
 function Get-Consoles($windows) {
-  return @($windows | Where-Object { $consoleKinds -contains $_.Split('|')[1] })
+  return @($windows) | Where-Object { $consoleKinds -contains ([string]$_).Split('|')[1] }
 }
 
 function Get-LogText {
-  if (Test-Path $logFile) { return (Get-Content $logFile -Raw) }
+  # An empty file reads as nothing at all; [string] makes that "".
+  if (Test-Path $logFile) { return [string](Get-Content $logFile -Raw) }
   return ""
 }
 
 function Get-OurApps($program) {
-  return @(Get-Process electron -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $program })
+  return Get-Process electron -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $program }
 }
 
 # ---- 0. the watcher sees a console when there is one --------------------------------
@@ -99,11 +101,11 @@ function Get-OurApps($program) {
 
 $control = Start-Process cmd.exe -ArgumentList '/c', 'ping -n 3 127.0.0.1 >nul' -PassThru
 $look = Watch-Screen { $control.HasExited } 30
-$controlConsoles = Get-Consoles $look.Windows
+$controlConsoles = @(Get-Consoles $look.Windows)
 if ($controlConsoles.Count -eq 0) {
   throw "The watcher did not see a console that was opened on purpose, so it cannot tell whether Cerberus opens one. Windows seen: $($look.Windows -join '; ')"
 }
-Write-Host "The watcher works: it saw the console opened on purpose ($($controlConsoles[0].Split('|')[1]))."
+Write-Host "The watcher works: it saw the console opened on purpose ($(([string]$controlConsoles[0]).Split('|')[1]))."
 
 # ---- the shortcut -------------------------------------------------------------------
 
@@ -129,7 +131,7 @@ $look = Watch-Screen { $app.HasExited } 120
 if (-not $look.Finished) { throw "Opened from its shortcut, Cerberus did not finish its check in two minutes." }
 $app.WaitForExit()
 Write-Host "Windows that appeared: $($look.Windows -join '; ')"
-$consoles = Get-Consoles $look.Windows
+$consoles = @(Get-Consoles $look.Windows)
 if ($consoles.Count -gt 0) { throw "A console appeared when Cerberus was opened from its shortcut: $($consoles -join '; ')" }
 if (@($look.Windows | Where-Object { $_.Split('|')[1] -like "Chrome_WidgetWin*" }).Count -eq 0) { throw "Cerberus's own window never appeared." }
 if ($app.ExitCode -ne 0) { throw "Opened from its shortcut, Cerberus did not pass its own check: it ended with $($app.ExitCode)." }
@@ -146,12 +148,12 @@ $app = Start-Process -FilePath $program -ArgumentList ($shortcut.Arguments + " -
 # The first run builds and starts the app over; the second run does the check and ends.
 $look = Watch-Screen {
   $now = (Get-LogText)
-  ($now.Length -gt $logBefore) -and ($now.Substring($logBefore) -like "*Check passed*") -and ((Get-OurApps $program).Count -eq 0)
+  ($now.Length -gt $logBefore) -and ($now.Substring($logBefore) -like "*Check passed*") -and (@(Get-OurApps $program).Count -eq 0)
 } 240
 $said = (Get-LogText).Substring($logBefore)
 Write-Host "Windows that appeared: $($look.Windows -join '; ')"
 if (-not $look.Finished) { throw "With newer code, Cerberus did not rebuild and pass its check in four minutes. The log said: $said" }
-$consoles = Get-Consoles $look.Windows
+$consoles = @(Get-Consoles $look.Windows)
 if ($consoles.Count -gt 0) { throw "A console appeared while the window rebuilt itself: $($consoles -join '; ')" }
 if ($said -notlike "*Getting the new version ready*") { throw "The window did not say it was getting the new version ready. The log said: $said" }
 if ($said -notlike "*Built. Starting again with the new version.*") { throw "The window did not start over after building. The log said: $said" }

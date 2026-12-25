@@ -22,6 +22,7 @@ on:
       - "scripts/**"
       - "tests/app/**"
       - "tests/unit/one-window.test.ts"
+      - "tests/unit/no-console.test.ts"
       - "electron-builder.yml"
       - "package.json"
       - "package-lock.json"
@@ -51,7 +52,7 @@ jobs:
       - name: Build
         run: npm run build
       - name: The parts that need no window
-        run: npx vitest run tests/unit/one-window.test.ts
+        run: npx vitest run tests/unit/one-window.test.ts tests/unit/no-console.test.ts
       - name: Fetch the window's own program
         run: node node_modules/electron/install.js
       - name: The app window itself
@@ -105,14 +106,20 @@ jobs:
           path: release/*.exe
           if-no-files-found: error
           retention-days: 14
-      - name: Keep what the failed tests left
+      # The logs lie in three places on two drives; one folder is easier to keep.
+      - name: Gather what the failed steps left
+        if: failure()
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force what-failed | Out-Null
+          foreach ($from in "test-results", "${{ runner.temp }}\cerberus-launcher\logs", "$env:APPDATA\Cerberus\logs") {
+            if (Test-Path $from) { Copy-Item $from (Join-Path what-failed ($from -replace '[:\\/]+', '_')) -Recurse -Force }
+          }
+      - name: Keep what the failed steps left
         if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: what-failed
-          path: |
-            test-results/
-            ${{ runner.temp }}/cerberus-launcher/logs/
-            ~/AppData/Roaming/Cerberus/logs/
+          path: what-failed/
           if-no-files-found: ignore
           retention-days: 7

@@ -1757,6 +1757,36 @@ shows, which the tests can only ask about; the installed Cerberus has been
 opened and closed but not played; the real tunnel is still untried (C90);
 and what the app uses in memory has not been measured.
 
+**W13. A shortcut opens the window with no console, and the window keeps
+itself built.** 2026-12-25. `Cerberus.bat` is a console by nature. It closes
+by itself (on the owner's PC it was there for under a second on a second
+start), but for that moment it is a second window, and the first try on that
+PC showed how unwelcome one is. So on Windows the starter leaves a shortcut,
+"Cerberus", beside the code (`scripts/shortcut.mjs`). It points at the
+window's own program with this copy's folder after it, so opening it shows
+the window and nothing else. A shortcut holds whole paths, so it cannot come
+with the code: it is made on the PC, each time the starter runs, and git
+ignores it. Two things follow from having no starter in front of the window.
+First, a shortcut cannot set the environment, so the three settings that
+decide which Cerberus this is (both ports and the data folder) can also be
+written after the program's name (`src/desktop/args.ts`), where they win
+over the environment, and the shortcut carries the ones the starter was
+given. Second, nothing would build the code again after an update, so the
+window does (`src/desktop/update.ts`). It asks the starter's own code what is
+out of date, so there is one answer and not two. If only the build is, it
+says "Getting the new version ready", has the build run out of sight (the
+app's own program run as plain Node, W11, and every step it starts told to
+show no window), and starts itself over, marked so that it never goes round
+twice. It never fetches packages: that replaces the window's own program,
+which Windows does not allow while it runs. Then the window says so and
+offers two things: "Fetch them now", which closes it and hands over to
+`Cerberus.bat`, told to wait until the window has gone (a console is shown
+for that one job, where the fetching can be watched), or "Not now", which
+opens the version from before, since what is built still fits what is
+fetched. An installed Cerberus is never built on the PC it runs on and never
+looks. The tests switch the looking off (`CERBERUS_NO_UPDATE`), so a touched
+file cannot pull the build out from under them.
+
 ## Search by meaning
 
 Numbered M1 onward, apart from the C numbers, because it was built beside
@@ -2006,8 +2036,11 @@ unit test and one browser test.
 - A picture code to get the address onto a phone. It is copied by hand.
 - More than one player, each with a password of their own (C82).
 - Starting Cerberus when Windows starts.
-- A shortcut on the desktop for a copy run from the code. The installer makes
-  one; from the code there is `Cerberus.bat`.
+- Putting the shortcut on the desktop or in the Start menu for a copy run
+  from the code (W13). It is left beside the code, to move or copy by hand.
+  The installer makes its own.
+- Fetching packages from inside the window (W13). It hands that one job to a
+  console.
 - Spell checking in the message box (W7).
 - An installed Cerberus that brings itself up to date, and a signed installer
   that Windows does not warn about (W9).
