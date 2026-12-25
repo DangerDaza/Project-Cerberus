@@ -40,8 +40,8 @@ import { castSpell } from "./cast.ts";
 import { fightDo } from "./fight.ts";
 import { bringOpponents } from "./opponents.ts";
 import { takeRest } from "./rest.ts";
-import { changeHitPoints } from "./full.ts";
-import { clearSheet, rollCheck, setSetting, setSheet, skipAsk, worldView } from "./light.ts";
+import { changeHitPoints, rollCheckNow } from "./full.ts";
+import { clearSheet, setSetting, setSheet, skipAsk, worldView } from "./light.ts";
 
 /** What the addresses for playing by the book need. Left out, only the reading addresses are added. */
 export interface RulebookDeps {
@@ -144,7 +144,7 @@ function addPlayRoutes(hono: Hono, { worlds, play }: RulebookDeps, book: () => R
   hono.post(`${base}/check`, async (c) => {
     const w = world(c);
     const s = story(c, w);
-    rollCheck(w, s, await body(c), { writing: play.isWriting(w, s) });
+    rollCheckNow(w, s, await body(c), { writing: play.isWriting(w, s) });
     play.nudge(w, s);
     return c.json(play.getState(w, s));
   });

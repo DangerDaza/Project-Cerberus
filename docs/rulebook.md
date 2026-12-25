@@ -467,7 +467,9 @@ The switch of R9 has a third position, "By the rule book: Full". Full is
 everything Light is, with the parts of the book that Light leaves out added
 one at a time. It is an option on a world like Light, never where a world
 starts, and a world moved back to Light or off loses nothing: the sheets and
-the story keep what Full wrote, and it is simply not used.
+the story keep what Full wrote, and it is simply not used. Once built it was
+read against the book a second time; what that found is R34, in
+[rulebook-check.md](rulebook-check.md).
 
 In Full a sheet has a second part, "In a fight":
 
@@ -648,7 +650,7 @@ chosen without them and is one small place in the code:
     taken to be in sight when a fight starts.
 19. What the app rolls for a spell is read from the spell's own sentences,
     and only where they follow one of the book's regular forms (R29). For
-    the other 186 of the 339 spells it spends the slot, rolls nothing, and
+    the other 184 of the 339 spells it spends the slot, rolls nothing, and
     gives the narrator the spell's text.
 20. A new scene ends everyone's Concentration. The app cannot tell how much
     time a scene break covers, and most Concentration lasts up to a minute
@@ -954,14 +956,15 @@ heal in a few regular forms, and those are read from each spell's text:
 - "Make a ranged spell attack ... On a hit, the target takes 1d10 Fire
   damage": the app rolls the attack against each target's Armor Class with
   everything an attack counts (conditions on both, a 20, a 1), and the
-  damage on a hit, doubled on a Critical Hit. 19 spells.
+  damage on a hit, doubled on a Critical Hit. 21 spells.
 - "makes a Dexterity saving throw, taking 8d6 Fire damage on a failed save
   or half as much damage on a successful one", and the other ways the book
   says the same: each target makes the saving throw against the caster's
   spell save DC with everything Light counts for a saving throw, and the
-  damage is rolled once for all of them, as the book says to. 53 spells.
+  damage is rolled once for all of them, as the book says to. 54 spells.
 - A saving throw with nothing to roll after it (Hold Person): the app rolls
-  the saving throw and says who failed. 74 spells.
+  the saving throw and says who failed. 73 spells. For ten of these, and one
+  of the 54 above, the spell asks for it later than the casting (R34).
 - "regains a number of Hit Points equal to 2d8 plus your spellcasting
   ability modifier": 7 spells.
 
@@ -978,7 +981,8 @@ The panel has two ticks for the cases the reader cannot know. "Only cast
 it: roll nothing" spends the slot and leaves the rest to the telling. "It is
 already cast: only roll it again" rolls a spell's work once more and spends
 nothing, for a lasting spell's next round; it is refused for a spell that
-person has not cast in the story.
+person has not cast in the story, and for one that ended with their
+Concentration.
 
 **Concentration.** Who is concentrating on what is read back from the
 story's lines, like everything else in Full. Casting a spell that needs it
@@ -1021,8 +1025,7 @@ level. Or they are typed. A sheet without any spends none.
 one the app rolls the die and adds their Constitution modifier, and they
 regain that many Hit Points, at least 1. It stops as soon as they are at
 their maximum. Pact Magic's spell slots come back, as that feature says.
-Someone knocked out who spends a die comes round, since they stay
-Unconscious only "until it regains any Hit Points".
+Someone knocked out comes round, whether they spend a die or not (R34).
 
 **A Long Rest.** Everyone who takes it regains all lost Hit Points and all
 spent Hit Point Dice, loses any Temporary Hit Points, gets back every spell
