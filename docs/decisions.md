@@ -1827,10 +1827,11 @@ and the screen answered 1.3 seconds after the shortcut was opened. With
 search by meaning's packages the copy takes about 980 MB on disk, of which
 the packages are 965 MB; before them it was 518 MB. npm on that PC did not
 run the install steps of two of those packages (it now asks for each to be
-allowed first). Read through, the step of the search engine's package only
-fetches extras for graphics cards, which the built-in search does not use,
-but search by meaning has not been switched on in that copy, so this is
-read and not run. Not done: the button itself on the "Cerberus has been
+allowed first). The step of the search engine's package only fetches
+extras for graphics cards, and the engine ran on that PC without it when
+search by meaning was measured there (M-decisions below), under Node. In
+this copy search by meaning has not been switched on, so the engine inside
+the app window is still untried on Windows. Not done: the button itself on the "Cerberus has been
 updated" page has not been pressed by a person on Windows; the installed
 Cerberus has still only been opened and closed.
 
