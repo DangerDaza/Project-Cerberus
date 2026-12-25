@@ -1,0 +1,102 @@
+{
+    "version": 1,
+    "type": "full",
+    "data": {
+        "prompts": [
+            {
+                "identifier": "aaaa-1",
+                "name": "Plain words",
+                "role": "system",
+                "content": "Keep to plain words. No similes.",
+                "system_prompt": false,
+                "marker": false,
+                "injection_position": 0,
+                "injection_depth": 4,
+                "injection_order": 100,
+                "injection_trigger": [],
+                "forbid_overrides": false
+            },
+            {
+                "identifier": "aaaa-2",
+                "name": "Carry on",
+                "role": "user",
+                "content": "Carry on from the last word.",
+                "system_prompt": false,
+                "marker": false,
+                "injection_position": 1,
+                "injection_depth": 2,
+                "injection_order": 90,
+                "injection_trigger": [
+                    "continue"
+                ],
+                "forbid_overrides": false
+            },
+            {
+                "identifier": "aaaa-3",
+                "name": "Never listed",
+                "role": "system",
+                "content": "I am in no list.",
+                "system_prompt": false,
+                "marker": false
+            }
+        ],
+        "prompt_order": [
+            {
+                "identifier": "main",
+                "enabled": true
+            },
+            {
+                "identifier": "worldInfoBefore",
+                "enabled": true
+            },
+            {
+                "identifier": "personaDescription",
+                "enabled": true
+            },
+            {
+                "identifier": "charDescription",
+                "enabled": true
+            },
+            {
+                "identifier": "charPersonality",
+                "enabled": true
+            },
+            {
+                "identifier": "scenario",
+                "enabled": true
+            },
+            {
+                "identifier": "enhanceDefinitions",
+                "enabled": false
+            },
+            {
+                "identifier": "nsfw",
+                "enabled": true
+            },
+            {
+                "identifier": "worldInfoAfter",
+                "enabled": true
+            },
+            {
+                "identifier": "dialogueExamples",
+                "enabled": true
+            },
+            {
+                "identifier": "chatHistory",
+                "enabled": true
+            },
+            {
+                "identifier": "jailbreak",
+                "enabled": true
+            },
+            {
+                "identifier": "aaaa-1",
+                "enabled": true
+            },
+            {
+                "identifier": "aaaa-2",
+                "enabled": true
+            }
+        ]
+    }
+}

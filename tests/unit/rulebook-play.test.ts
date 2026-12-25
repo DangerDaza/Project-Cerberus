@@ -332,7 +332,7 @@ describe("a world played by the rule book", () => {
     expect(playView(t.world, storyId)).toBeNull();
     expect(t.play.getState(t.world, storyId).rulebook).toBeNull();
     expect(() => rollCheck(t.world, storyId, check(), { writing: false })).toThrow(/not played by the rule book/);
-    expect(promptOf(storyId).system.map((p) => p.label)).toEqual(["The narrator's rules", "The world", "The cast"]);
+    expect(promptOf(storyId).system.map((p) => p.label)).toEqual(["The narrator's rules", "The world", "The cast", "Other people"]);
   });
 
   it("sends the narrator the same prompt, to the letter, after the switch has been turned on and off again", async () => {
@@ -408,7 +408,7 @@ describe("a world played by the rule book", () => {
     const sent = promptOf(storyId).messages.flatMap((m) => m.parts.map((p) => p.text)).join("\n");
     expect(sent).toContain(`<dice>${line.text}</dice>`);
     expect(lastReply(storyId).text).toContain("Sam Calloway manages it.");
-    expect(promptOf(storyId).system.map((p) => p.label)).toEqual(["The narrator's rules", "The rule book", "The world", "The cast"]);
+    expect(promptOf(storyId).system.map((p) => p.label)).toEqual(["The narrator's rules", "The rule book", "The world", "The cast", "Other people"]);
   });
 
   it("takes the roll back with Undo, like any other roll", async () => {

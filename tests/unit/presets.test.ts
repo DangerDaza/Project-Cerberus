@@ -352,13 +352,13 @@ describe("a preset in the narrator's prompt", () => {
     expect(NARRATOR_RULES).toContain("unless the notes on this world's style say otherwise");
   });
 
-  it("keeps the order of the prompt: rules, world, cast", async () => {
+  it("keeps the order of the prompt: rules, world, cast, everyone else", async () => {
     t.world.setMeta("preset", BUILTIN_PRESETS[0]!.id);
     const storyId = await startStory(t);
     const state = t.play.getState(t.world, storyId);
     const last = state.messages.filter((m) => m.role === "narrator").at(-1)!;
     const view = t.play.promptView(t.world, storyId, last.id, last.variant!.id);
-    expect(view.system.map((p) => p.label)).toEqual(["The narrator's rules", "The world", "The cast"]);
+    expect(view.system.map((p) => p.label)).toEqual(["The narrator's rules", "The world", "The cast", "Other people"]);
     expect(view.system[0]!.text).toBe(NARRATOR_RULES);
   });
 
