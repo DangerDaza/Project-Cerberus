@@ -3934,6 +3934,19 @@ meaning gained a place where a test can hand it an engine, as the voice had;
 nothing else of it changed. Like all of this, it has not been run with the
 real models.
 
+**V27. A PC that will not load the engine is told what it lacks.** 2026-12-25.
+Search by meaning learned to tell two things apart when its engine cannot be
+used: the package is not there, or it is there and Windows would not load the
+program inside it, which is what a PC without Microsoft's Visual C++
+Redistributable does. For the second it names that and where to get it, since
+fetching the packages again cannot help. The voice is run by the same
+package and said "npm install" for both. Now it tells them apart in the same
+way and adds the same sentence, kept in one place for the two
+(`runtimeFix` in `src/server/memory/embedder.ts`), and offers another voice
+service where search by meaning offers a connection. A press on "Download the
+voice" on such a PC shows this on the card and asks nothing of anyone. Tried
+with a made-up failure only: no PC without that part was at hand.
+
 ## SillyTavern characters, brought in as people
 
 **K1. A card becomes a person, in the browser, and nothing is saved until Save.** 2026-12-25.

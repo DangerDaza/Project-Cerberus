@@ -21,6 +21,7 @@ import { pathToFileURL } from "node:url";
 import { BUILTIN_VOICES, type BuiltinVoiceStatus } from "../../shared/voice.ts";
 import { shutUnlessDownloading, whileDownloading } from "../engine-internet.ts";
 import { UserError } from "../errors.ts";
+import { runtimeFix, runtimeRefused } from "../memory/embedder.ts";
 import { pcmToWav, type Spoken } from "./speak.ts";
 
 export interface BuiltinVoiceModel {
@@ -111,15 +112,35 @@ export interface VoiceRuntime {
 
 let runtime: Promise<VoiceRuntime | null> | null = null;
 
-/** The package that runs models, or null if this install came without it. */
+/**
+ * The package that runs models, or null if this install came without it.
+ * Where it is here and this PC would not load it, it fails with words that
+ * say what the PC most likely lacks.
+ */
 function loadRuntime(): Promise<VoiceRuntime | null> {
   // A name the bundler and the type checker cannot follow, on purpose: the package is optional.
   const name = RUNTIME;
   runtime ??= import(name).then(
     (lib: unknown) => lib as VoiceRuntime,
-    () => null,
+    (err: unknown) => {
+      const refused = wontLoad(err);
+      if (refused) throw refused;
+      return null;
+    },
   );
   return runtime;
+}
+
+/**
+ * What to say when the package that runs models is here but this PC would
+ * not load it, or null when that is not what happened. Search by meaning is
+ * run by the same package and says the same of itself (memory/embedder.ts);
+ * "npm install" would not help such a PC.
+ */
+export function wontLoad(err: unknown, on: { platform: string; arch: string } = process): UserError | null {
+  if (!runtimeRefused(err)) return null;
+  const message = (err as Error).message.trim().slice(0, 300);
+  return new UserError(`This PC would not start the part of Cerberus that runs its own voice.${runtimeFix(on)} You can also use another voice service. (${message})`, 424);
 }
 
 /** Whether the program that runs models came with this install. Only looks for its folder. */

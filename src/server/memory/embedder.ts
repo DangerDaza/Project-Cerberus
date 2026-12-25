@@ -154,23 +154,37 @@ function loadRuntime(): Promise<MeaningRuntime> {
 }
 
 /**
+ * Whether the package that runs models is there but this PC would not load
+ * the program inside it. That is what a PC without Microsoft's Visual C++
+ * Redistributable does, and fetching the packages again does not help it.
+ */
+export function runtimeRefused(err: unknown): boolean {
+  return err instanceof Error && (err as Error & { code?: string }).code === "ERR_DLOPEN_FAILED";
+}
+
+/** What such a PC most likely needs, as a sentence to add. Nothing where no remedy is known. */
+export function runtimeFix(on: { platform: string; arch: string } = process): string {
+  return on.platform === "win32"
+    ? ` It most likely needs the Microsoft Visual C++ Redistributable: get it from https://aka.ms/vc14/vc_redist.${on.arch === "arm64" ? "arm64" : "x64"}.exe, open it, then close Cerberus and start it again.`
+    : "";
+}
+
+/**
  * Why the package that runs models could not be loaded. It is either not
- * there, or it is there and Windows would not load the program inside it. The
- * second is what a PC without Microsoft's Visual C++ Redistributable does, and
- * fetching the packages again does not help it.
+ * there, or it is there and Windows would not load the program inside it.
+ * Cerberus's own voice is run by the same package and tells the two apart in
+ * the same way (voice/builtin.ts).
  */
 export function noRuntime(err: unknown, on: { platform: string; arch: string } = process): MeaningError {
-  const { code, message } = (err instanceof Error ? err : new Error(String(err))) as Error & { code?: string };
-  if (code !== "ERR_DLOPEN_FAILED") {
+  if (!runtimeRefused(err)) {
     return new MeaningError(
       "The part of Cerberus that runs the built-in model is not installed. Run \"npm install\" in the Cerberus folder, or choose a connection for search by meaning instead.",
     );
   }
-  const fix =
-    on.platform === "win32"
-      ? ` It most likely needs the Microsoft Visual C++ Redistributable: get it from https://aka.ms/vc14/vc_redist.${on.arch === "arm64" ? "arm64" : "x64"}.exe, open it, then close Cerberus and start it again.`
-      : "";
-  return new MeaningError(`This PC would not start the part of Cerberus that runs the built-in model.${fix} You can also choose a connection for search by meaning instead. (${message.trim().slice(0, 300)})`);
+  const message = (err as Error).message;
+  return new MeaningError(
+    `This PC would not start the part of Cerberus that runs the built-in model.${runtimeFix(on)} You can also choose a connection for search by meaning instead. (${message.trim().slice(0, 300)})`,
+  );
 }
 
 /**

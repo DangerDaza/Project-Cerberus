@@ -14,7 +14,8 @@ import type { PlayState } from "../../src/shared/types.ts";
 import { BUILTIN_PIECE_MAX, BUILTIN_VOICES, SAMPLE_LINE, VOICE_KINDS, piecesOf, type BuiltinTryResult, type VoiceOption, type VoicesView } from "../../src/shared/voice.ts";
 import { createApp } from "../../src/server/app.ts";
 import { Remote } from "../../src/server/remote/remote.ts";
-import { BUILTIN_VOICE_MODEL, BuiltinVoice, forOwnVoice, soundFile, type VoiceRuntime } from "../../src/server/voice/builtin.ts";
+import { runtimeFix } from "../../src/server/memory/embedder.ts";
+import { BUILTIN_VOICE_MODEL, BuiltinVoice, forOwnVoice, soundFile, wontLoad, type VoiceRuntime } from "../../src/server/voice/builtin.ts";
 import { forgetSpoken, listVoices, soundKind, speak, tryService, voiceAddress } from "../../src/server/voice/speak.ts";
 import { getVoiceJob, listVoiceServices, type VoiceService } from "../../src/server/voice/store.ts";
 import { MODEL_FILES, makeEngine, type StandInEngine, type StandInEngineOptions } from "../fixtures/standin-voice-engine.mjs";
@@ -197,6 +198,41 @@ describe("the voice's files", () => {
     expect(voice.status().downloaded).toBe(true);
     expect(engine.calls.fetched).toHaveLength(10);
     expect(engine.calls.disposed).toBe(1);
+  });
+
+  it("says what a PC lacks when the engine is there and will not load, and never sends anyone to fetch the packages again", async () => {
+    const missing = Object.assign(new Error("Cannot find package"), { code: "ERR_MODULE_NOT_FOUND" });
+    const refused = Object.assign(new Error("The specified module could not be found."), { code: "ERR_DLOPEN_FAILED" });
+    // Not there at all is the card's own business ("not installed").
+    expect(wontLoad(missing)).toBeNull();
+    expect(wontLoad("no words")).toBeNull();
+    const windows = { platform: "win32", arch: "x64" };
+    const said = wontLoad(refused, windows)!;
+    // The same remedy search by meaning names for the same engine, in the voice's own words.
+    expect(runtimeFix(windows)).toContain("Visual C++ Redistributable");
+    expect(said.message).toContain(runtimeFix(windows));
+    expect(said.message).toContain("its own voice");
+    expect(said.message).toContain("The specified module could not be found.");
+    expect(said.message).not.toContain("npm install");
+    expect(wontLoad(refused, { platform: "linux", arch: "x64" })!.message).not.toContain("Redistributable");
+
+    // A press on the download then says so on the card, and nothing was asked of anyone.
+    const dir = mkdtempSync(join(tmpdir(), "cerberus-voice-"));
+    dirs.push(dir);
+    const engine = makeEngine();
+    const voice = new BuiltinVoice({
+      modelsDir: dir,
+      runtime: async () => {
+        throw wontLoad(refused, windows)!;
+      },
+      fetch: engine.fetch,
+    });
+    voice.fetch();
+    await voice.settled();
+    expect(voice.status().error).toBe(said.message);
+    expect(voice.status().downloaded).toBe(false);
+    expect(engine.calls.pipelines).toEqual([]);
+    expect(engine.calls.fetched).toEqual([]);
   });
 
   it("takes for a voice only what can be one", async () => {
