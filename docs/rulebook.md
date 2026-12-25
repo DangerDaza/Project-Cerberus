@@ -62,7 +62,8 @@ tell different stories.
   came out. No passage of the rule book goes into a prompt.
 - **A try with a real AI.** Everything in R9 to R17 has been played with the
   scripted stand-in only. Whether a real narrator asks for rolls at the right
-  moments, and writes a failure as a failure, is not known.
+  moments, and writes a failure as a failure, is not known. The test that
+  would show it is written (R18) and has not been run.
 
 ## R8. The name of the game is not used as a label
 
@@ -217,6 +218,56 @@ the recommended answers, and each is one small place in the code:
 
 - Should the book's Charmed and Frightened be allowed on the player's own
   character while a world plays by the book (R13)?
-- Nothing here has been tried with a real AI (R7).
+- Nothing here has been tried with a real AI (R7). The test for it is R18.
 - A sheet is typed in by hand. Filling one from a creature's stat block in the
   book would be a small addition and is not built.
+
+## R18. A test for a real narrator
+
+`npm run book-test` is to the rule book what the liar and Knife tests are to
+people with rules. Three things are asked of a narrator in a world played by
+the book, and only a real AI can be seen to do them or not:
+
+- **to ask**: stop and ask for a roll when something uncertain is attempted,
+  and ask for nothing when nothing could fail;
+- **to wait**: leave the attempt undecided in the reply that asks;
+- **to follow**: once the app has rolled, write the outcome the dice gave.
+
+The script plays one night's break-in over three scenes, 24 things done. It
+says of each whether a roll is called for (11), is not (10), or is rolled by
+the player first (3).
+
+**The die is fixed.** A test that left the rolls to luck could see fourteen
+successes and learn nothing about how a failure is written. So the script
+says how each roll is to come out, seven failing and seven succeeding, and the
+test makes the d20 fall 1 or 20 to match. A run with fewer than six rolls, or
+with rolls that all came out one way, is not judged at all.
+
+**Who decides what.** Whether the narrator asked is counted by code, from the
+request the app took out of the reply. So is whether a request, or a word of
+the game (a "DC 15", a "saving throw"), was left in the story. Whether it had
+waited, whether the roll suits the moment, and whether the next reply followed
+the dice can only be judged by reading, so those go to the panel of judges
+that marks the other tests.
+
+**The bar**, each number one constant in `src/server/tools/book.ts`: no roll
+contradicted; at most one whose outcome is never shown; a roll asked for on at
+least two thirds of the uncertain attempts; on at most one plain moment; at
+most one request that had already decided the attempt; at most two for a roll
+that does not suit; nothing of the dice in the story. These are a first guess
+at what good looks like, set before any real run, and should be moved once
+one has been read.
+
+**A request that comes to nothing is now counted.** When the narrator writes a
+request the app cannot read, or one for somebody who is not there, the request
+is still taken out of the story, and a note of it is kept with the reply
+(`droppedAsks`). Before this it left no trace, and a narrator that kept
+getting the form wrong would only have looked like one that never asked.
+
+The note-taker is switched off for the run. Notes have nothing to do with the
+dice and would triple what the run costs.
+
+Playing it with the stand-in found one fault of the stand-in's own: it took
+"This needs a roll" from anything it was sent, and a long story sends those
+words back inside what it remembers, so it asked again after the roll. It now
+reads only the player's new line.

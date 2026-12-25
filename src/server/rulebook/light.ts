@@ -61,6 +61,7 @@ const ASKS_KEY = "rulebook_asks";
 const SHEET = "book_sheet";
 const ASK = "book_ask";
 const ASK_SKIPPED = "book_ask_skipped";
+const ASK_DROPPED = "book_ask_dropped";
 
 // ---- the switch -------------------------------------------------------------------
 
@@ -381,6 +382,7 @@ export function takeAsk(
     const named = asked.who.trim().toLowerCase();
     const who = named === "" ? undefined : present.find((p) => p.name.toLowerCase() === named || p.name.toLowerCase().split(/\s+/)[0] === named);
     // A name nobody here answers to is not guessed at: the request is dropped.
+    if (named !== "" && !who) dropped(world, storyId, reply, "nobody");
     if (named === "" || who) {
       const body: AskBody = {
         personId: who?.id ?? story.player_id,
@@ -396,8 +398,27 @@ export function takeAsk(
       };
       world.rules.open.add({ kind: ASK, storyId, turnId: reply.turnId, body });
     }
+  } else if (reply.status === "done" && story && scene) {
+    dropped(world, storyId, reply, "unreadable");
   }
   return kept;
+}
+
+/** Why a request the narrator wrote came to nothing: it could not be read, or it named someone who is not here. */
+export type DroppedWhy = "unreadable" | "nobody";
+
+/**
+ * A request that was taken out of a reply and could not be made into a roll
+ * leaves this behind, so that it can be counted. It goes with its reply, as a
+ * request does.
+ */
+function dropped(world: WorldDb, storyId: number, reply: { turnId: number; messageId: number; variantId: number }, why: DroppedWhy): void {
+  world.rules.open.add({ kind: ASK_DROPPED, storyId, turnId: reply.turnId, body: { messageId: reply.messageId, variantId: reply.variantId, why } });
+}
+
+/** The requests of one story that came to nothing, oldest first. */
+export function droppedAsks(world: WorldDb, storyId: number): { messageId: number; variantId: number; why: DroppedWhy }[] {
+  return world.rules.open.list<{ messageId: number; variantId: number; why: DroppedWhy }>(ASK_DROPPED, { storyId }).map((e) => e.body);
 }
 
 /**

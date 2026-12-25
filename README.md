@@ -375,8 +375,22 @@ from it. The narrator may also stop and ask for a roll, which you can make or
 turn down. Classes, levels, hit points, fights and spells are not played by
 the app. Turned off again, a story goes on exactly as it did before.
 
-All of this has been played with the scripted stand-in only, not yet with a
-real AI. `docs/rulebook.md` says why each part is built the way it is.
+**Its test.** `npm run book-test` plays a scripted story of 24 turns in a
+world played by the rule book. Eleven of the things the player does are
+uncertain attempts, where the narrator is meant to stop and ask for a roll;
+ten are plain, where it is meant to ask for nothing; three are rolls the
+player makes first. The test decides beforehand how each roll comes out, half
+of them failing, and fixes the die to match. Code counts when the narrator
+asked and whether anything of the dice was left in the story. The judges read
+whether it had left the attempt undecided when it asked, whether the roll it
+asked for suits the moment, and whether the reply after each roll wrote the
+outcome the dice gave. About 35 requests for a reply and at most 100 short
+ones for the marking; the note-taker is left out. Add `-- --stand-in` for a
+free dry run. It works in `data/book-test`, so Cerberus can stay open.
+
+That test has not been run with a real AI yet, so everything here has been
+played with the scripted stand-in only. `docs/rulebook.md` says why each part
+is built the way it is.
 
 Look something up without starting the app:
 
@@ -420,10 +434,10 @@ means that only ties stand between it and a pass.
 
 | Add to the command | What it does |
 | --- | --- |
-| `-- --roll-call` | Only finds out which judges can take part, and stops. One small request to each. For the liar, Knife and world tests |
+| `-- --roll-call` | Only finds out which judges can take part, and stops. One small request to each. For the liar, Knife, world and rule book tests |
 | `-- --stand-in` | A free dry run with no AI. Only what code decides is measured |
 | `-- --detail` | Saves every reply in full beside the report, which gives away what the story hides |
-| `-- --remark <file>` | Plays nothing. Has the judges mark again the replies a finished run of the liar or Knife test saved |
+| `-- --remark <file>` | Plays nothing. Has the judges mark again the replies a finished run of the liar, Knife or rule book test saved |
 
 A real run of the liar, Knife or world test also leaves a file ending in
 `.sealed` beside its report. It holds every reply and every judge's vote,
@@ -448,6 +462,7 @@ npm run heads-test   the heads test: material against a blank page (see The two 
 npm run blind-replay one scene told twice, heads awake and asleep, to choose between
 npm run world-test   two stories in one world with planted events, and ten blind pairs (see A world that moves)
 npm run playthrough  the same story begun many times, plain against Cerberus
+npm run book-test    the rule book test: when the narrator asks for a roll, and what it writes from one (see The rule book)
 ```
 
 While developing, the screen is at <http://localhost:5173> and talks to the
