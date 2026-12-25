@@ -1103,6 +1103,12 @@ dialog.modal::backdrop {
   list-style: none;
 }
 
+@media (pointer: coarse) {
+  .word-more > summary {
+    padding-block: 9px;
+  }
+}
+
 .fact-ended .fact-text,
 .fact-removed .fact-text {
   color: var(--k3);

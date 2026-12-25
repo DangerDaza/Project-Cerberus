@@ -391,6 +391,33 @@ describe("the page", () => {
     expect(view.unnamed).toMatchObject([{ what: "Someone put a brick through Hollin's window." }]);
   });
 
+  it("leaves out what the player's character could not know of yet", async () => {
+    setArea(SHOP, "Garside");
+    setArea(END, "Moorgate");
+    const TOLD = "Vera Hollin told the police that Sam Calloway broke her window.";
+    // From a story Sam was never in, and from a plot nobody has said yes to.
+    const b = await other("Callum Reyes", { place: SHOP, storyTime: "2026-03-04T10:00" });
+    const line = (more: Partial<NewHappening>): number =>
+      addHappening(t.world, { what: TOLD, who: "Vera Hollin", where: SHOP, when: "2026-03-04T10:00", size: "small", seen: "open", cause: "", from: "story", storyId: b, ...more });
+    line({});
+    line({ what: "Vera Hollin hid a stolen watch in Sam Calloway's coat.", seen: "witnessed" });
+    line({ what: "A price was put on Sam Calloway's head.", from: "plot", storyId: null, size: "big", state: "waiting" });
+
+    // Word of it takes three days to come this far.
+    await nextScene(a, END, "2026-03-05T11:00", ["Nine Coins"]);
+    expect(wordView(t.world, a, true)).toMatchObject({ about: [], quiet: [] });
+    await nextScene(a, END, "2026-03-08T11:00", ["Nine Coins"]);
+    expect(wordView(t.world, a, true)).toMatchObject({ about: [{ what: TOLD }], quiet: [] });
+  });
+
+  it("lists what the player's character was there for in another story, whoever was played in it", async () => {
+    const b = await other("Callum Reyes", { place: SHOP, storyTime: "2026-03-03T10:00" }, [SAM]);
+    await say(b, `For all to see: ${WINDOW}`);
+    const c = await other(SAM, { place: "Far away", storyTime: "2026-03-03T10:30" });
+    setArea(SHOP, "Garside");
+    expect(wordView(t.world, c, true).about).toMatchObject([{ what: WINDOW, storyTitle: "The other story" }]);
+  });
+
   it("has a switch that is off until it is pressed", async () => {
     setWord(t.app, false);
     expect((await call("GET", "/api/state")).json).toMatchObject({ word: false });

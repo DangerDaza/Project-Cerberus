@@ -8,7 +8,7 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { formatStoryTime } from "../../shared/time.ts";
-import { travels, type WordHow, type WordLine, type WordPerson, type WordView } from "../../shared/wordof.ts";
+import { travels, type WordHeard, type WordHow, type WordLine, type WordPerson, type WordView } from "../../shared/wordof.ts";
 import type { HappeningSeen } from "../../shared/world.ts";
 import { api, messageOf } from "../api.ts";
 import { href, PageError } from "../App.tsx";
@@ -82,7 +82,7 @@ export function WordOfYou({ worldId, storyId, stamp }: { worldId: string; storyI
           <h1>Word of you</h1>
           <p>
             What the people in {you}'s way could have heard by now. It is worked out from what your stories have shown, and no AI is asked. What people make of what they hear is up to who they
-            are.
+            are. Anything {you} could not know of yet is left out.
           </p>
         </div>
       </div>
@@ -105,14 +105,12 @@ export function WordOfYou({ worldId, storyId, stamp }: { worldId: string; storyI
               <li key={p.id} className="card" data-word-person={p.name}>
                 <p className="fact-text">{p.name}</p>
                 <p className="fine">{standing(p, you)}</p>
-                {p.heard.length > 0 && (
-                  <ul className="word-heard">
-                    {p.heard.map((h) => (
-                      <li key={h.id}>
-                        {h.what} <span className="fine">{HOW[h.how]}.</span>
-                      </li>
-                    ))}
-                  </ul>
+                {p.heard.length > 0 && <Heard heard={p.heard.slice(0, FEW)} />}
+                {p.heard.length > FEW && (
+                  <details className="word-more" data-word-more>
+                    <summary>{`And ${p.heard.length - FEW} older`}</summary>
+                    <Heard heard={p.heard.slice(FEW)} />
+                  </details>
                 )}
                 {p.firstHand > 0 && (
                   <p className="fine">{`They know ${p.firstHand === 1 ? "one thing" : `${p.firstHand} things`} on this page at first hand.`}</p>
@@ -192,6 +190,21 @@ export function WordOfYou({ worldId, storyId, stamp }: { worldId: string; storyI
         a way to add to it by hand, is on <a href={href.world(worldId, "happened")}>the world's own page</a>. Going there leaves the story, which is kept.
       </p>
     </main>
+  );
+}
+
+/** How much of what has reached one person is shown before the rest is folded away: in a long story it is a great deal, and the same for everyone in the scene. */
+const FEW = 5;
+
+function Heard({ heard }: { heard: readonly WordHeard[] }) {
+  return (
+    <ul className="word-heard">
+      {heard.map((h) => (
+        <li key={h.id}>
+          {h.what} <span className="fine">{HOW[h.how]}.</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
