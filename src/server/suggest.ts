@@ -99,6 +99,13 @@ export function buildSuggestPrompt(ask: SuggestAsk): Prompt {
   };
 }
 
+/**
+ * What is said aloud, in any of the marks a story may use. A single mark
+ * counts as one only where it opens a word and closes one, so that "don't" and
+ * "the dogs' bowl" are not read as speech.
+ */
+const SPEECH = /"[^"]*"|“[^”]*”|«[^»]*»|(?<![\p{L}\p{N}])‘(?:[^’]|’(?=\p{L}))*’|(?<![\p{L}\p{N}])'(?=\S)(?:[^']|'(?=\p{L}))*'/gu;
+
 const SOMEONE_ELSE = new Set(["he", "she", "they", "it", "we", "everyone", "everybody", "someone", "somebody", "nobody", "the", "there"]);
 
 /**
@@ -115,7 +122,7 @@ const SOMEONE_ELSE = new Set(["he", "she", "they", "it", "we", "everyone", "ever
 export function ownPart(idea: string, others: readonly string[] = []): string {
   const names = new Set(others.flatMap((n) => n.toLowerCase().split(/\s+/)).filter((w) => w.length > 2));
   // Speech is blanked out letter for letter, all but the mark it ends on, so that places in the text stay the same.
-  const bare = idea.replace(/"[^"]*"|“[^”]*”/g, (said) => `"${"_".repeat(Math.max(0, said.length - 3))}${said.length > 2 ? said.at(-2) : ""}"`.slice(0, said.length));
+  const bare = idea.replace(SPEECH, (said) => `"${"_".repeat(Math.max(0, said.length - 3))}${said.length > 2 ? said.at(-2) : ""}"`.slice(0, said.length));
   let own = false;
   let from = 0;
   for (const end of [...bare.matchAll(/[.!?…]+["”’)]*\s+/g)].map((m) => m.index + m[0].length).concat(bare.length)) {
