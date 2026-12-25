@@ -271,6 +271,15 @@ describe("what reaches a story", () => {
       expect(going()).toEqual(IDLE.slice(0, MAX_APP_RUMOURS));
     });
 
+    it("counts the talk one reply has already started when the same reply starts more", async () => {
+      for (const claim of IDLE.slice(0, MAX_APP_RUMOURS - 2)) await tell(claim);
+      // Three in one reply, with room for two: the third lets the oldest die down, and no more than eight go round.
+      await say(a, IDLE.slice(MAX_APP_RUMOURS - 2, MAX_APP_RUMOURS + 1).map((claim) => `Sam Calloway tells Nine Coins that ${claim}`).join(" "));
+      expect(going()).toEqual(IDLE.slice(1, MAX_APP_RUMOURS + 1));
+      t.play.undo(t.world, a);
+      expect(going()).toEqual(IDLE.slice(0, MAX_APP_RUMOURS - 2));
+    });
+
     it("always finds room for a grave claim, and it is the last to go", async () => {
       for (const claim of IDLE.slice(0, MAX_APP_RUMOURS)) await tell(claim);
       await tell(HORSE);

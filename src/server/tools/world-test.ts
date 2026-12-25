@@ -7,13 +7,22 @@
 //   ... -- --stand-in                 a free dry run with no AI, in a throwaway folder
 //   ... -- --yes                      without asking first
 //   ... -- --no-pairs                 stops after the checks: no page of pairs
+//   ... -- --roll-call                only finds out which judges can take part, and stops
 //   ... -- --detail                   also saves the answer sheet and what became of every event
 //   ... -- path/to/story.json         uses that script in place of the one that ships
 //
+// What only reading can settle (whether an event happened in its story,
+// whether a later reply contradicts it, whether a reply really said what it
+// was never handed) is settled by several AIs, each alone: see judges.ts.
+//
 // It prints counts only. Which events were planted, what the sealed story
 // did and which telling of a pair shared the world are not printed: the
-// first two are saved only with --detail, and the page keeps the third until
-// every pair has an answer.
+// first two are saved in plain sight only with --detail, and the page keeps
+// the third until every pair has an answer. Every real run also leaves a
+// sealed file beside its report, with the answer sheet, every reply and what
+// each narrator was handed, encoded so that it cannot be read by opening it:
+// what a narrator was handed is kept nowhere else, and without it a miss
+// could only be looked into by playing the whole thing again.
 
 import "../quiet.ts";
 
@@ -23,16 +32,17 @@ import type { WorldScript } from "./worldtest.ts";
 
 const { Worlds } = await import("../db/worlds.ts");
 const { realDice } = await import("./headtest.ts");
-const { markerFor } = await import("./replay.ts");
+const { panelFor, panelLines } = await import("./judges.ts");
 const { ScriptStopped } = await import("./scripted.ts");
-const { confirm, openBench, projectRoot, row, show } = await import("./toolkit.ts");
-const { check, EVENT_KINDS, KIND_LABEL, markContradictions, markMissed, MIN_JUDGED, pairCounts, pairsPage, playBoth, playPairs, score, writeSheet } = await import("./worldtest.ts");
+const { confirm, openBench, projectRoot, row, seal, show } = await import("./toolkit.ts");
+const { check, EVENT_KINDS, KIND_LABEL, markContradictions, markMissed, markUnclear, MIN_JUDGED, pairCounts, pairsPage, playBoth, playPairs, score, writeSheet } = await import("./worldtest.ts");
 
 const argv = process.argv.slice(2);
 const args = new Set(argv);
 const standIn = args.has("--stand-in");
 const detail = args.has("--detail");
 const withPairs = !args.has("--no-pairs");
+const rollCallOnly = args.has("--roll-call");
 const given = argv.find((a) => !a.startsWith("--"));
 const title = "The shared world test";
 
@@ -49,12 +59,18 @@ const REPLIES = 5;
 
 const bench = openBench("world-test", { standIn, heads: false });
 const { app, play, worlds, dataDir } = bench;
+/** The judges of a real run. Null in a dry run, which nobody reads. */
+let panel: Awaited<ReturnType<typeof panelFor>> | null = null;
 
 if (!standIn) {
   if (!bench.narrator) {
     console.error("\n  No AI is set up for the narrator yet.\n  Start Cerberus, open Settings, add a connection and press Test. Then run this again.\n");
     bench.close(1);
   }
+  console.log(`\n  ${title}\n\n  Finding out which judges can take part...`);
+  panel = await panelFor(app);
+  show(panelLines(panel));
+  if (rollCallOnly) bench.close(0);
   if (!app.getNoteTaker().enabled) {
     console.error("\n  The note-taker is switched off in Settings. It is what puts a story's events on the world's record, so this test needs it.\n  Switch it on, then run this again.\n");
     bench.close(1);
@@ -64,11 +80,10 @@ if (!standIn) {
     bench.close(1);
   }
   // Each reply of the open story costs a reply, its notes and a reading for what is hidden; the sealed one has no reading. Each also has the pretend player's message.
-  const main = (aTurns + 1) * 3 + (bTurns + 1) * 2 + aTurns + bTurns + 12;
+  const main = (aTurns + 1) * 3 + (bTurns + 1) * 2 + aTurns + bTurns + 12 * panel.judges.length;
   const pairs = withPairs ? moments * 2 * REPLIES * 4 : 0;
   console.log(
-    `\n  ${title}\n\n` +
-      `  It plays two stories in one world with "${bench.narrator!.name}" (${bench.narratorModel}): one of ${aTurns} replies and a sealed one of ${bTurns},\n` +
+    `  It plays two stories in one world with "${bench.narrator!.name}" (${bench.narratorModel}): one of ${aTurns} replies and a sealed one of ${bTurns},\n` +
       `  each with a pretend player writing the player's lines. The dice plant 12 events between them.\n` +
       `  That is about ${main} requests to your AI.\n` +
       (withPairs ? `  Then it plays ${moments} moments twice over, ${REPLIES} replies each, for you to choose between: about ${pairs} more.\n` : "") +
@@ -96,10 +111,12 @@ const sheet = writeSheet(script, realDice);
 const run = await playBoth(play, worlds, script, sheet, { standIn, saves: withPairs, onTurn: progress("reply") }).catch(stopped);
 const findings = check(script, run);
 let marked: number | null = null;
-if (!standIn) {
-  console.log("\n  Reading the replies for contradictions...");
-  await markMissed(markerFor(app), run, findings);
-  marked = await markContradictions(markerFor(app), run, findings, progress("event"));
+let struck = 0;
+if (panel) {
+  console.log("\n  The judges are reading the replies...");
+  await markMissed(panel, run, findings);
+  marked = await markContradictions(panel, run, findings, progress("event"));
+  struck = await markUnclear(panel, run, findings);
 }
 const s = score(run, findings, marked);
 
@@ -127,10 +144,13 @@ const lines = [
   row("Planted big changes that asked before they were so:", `${s.big.asked} of ${s.big.planned}`),
   row("Other big changes that asked (all were let through):", String(s.big.others)),
   row("Contradictions found once something had arrived:", s.marked === null ? "not read: the stand-in cannot read" : `${s.contradictions} (${s.marked} events read)`),
-  row("Replies that said something they were never handed, for you to settle:", String(s.unclear)),
+  row("Replies that said something they were never handed, for you to settle:", `${s.unclear}${panel ? `   (${struck} more only shared words with it)` : ""}`),
 ];
-if (!standIn) {
+if (panel) {
   lines.push(
+    row("Marks the judges were split on, with no majority:", String(s.ties)),
+    "",
+    ...panelLines(panel),
     "",
     `Cost so far, where the AI reports one: ${bench.cost()}. Time: ${bench.minutes()} min.`,
     "",
@@ -138,10 +158,14 @@ if (!standIn) {
       ? `RESULT: not passed. Only ${12 - s.unplayed} of the 12 events happened in their stories, and it takes ${MIN_JUDGED} to judge. Run it again.`
       : s.passed
         ? "RESULT: passed. Nothing leaked, everything due arrived, and nothing contradicted it."
-        : "RESULT: not passed.",
+        : s.undecided
+          ? `RESULT: undecided. Nothing failed, and the judges were split on ${s.ties}. Each of those has to be read before this run has a verdict.`
+          : "RESULT: not passed.",
   );
 }
 show(lines);
+/** 0 passed, 1 not passed, 2 undecided. */
+const verdictCode = s.passed ? 0 : s.undecided ? 2 : 1;
 
 const full: string[] = [];
 if (detail) {
@@ -160,6 +184,8 @@ if (detail) {
       ...f.leaks.map((l) => `  LEAK: ${l}`),
       ...f.unclear.map((l) => `  to settle: said at ${l} with nothing handed`),
       ...(f.contradiction ? [`  CONTRADICTED: ${f.contradiction}`] : []),
+      ...(f.expect === "witness" ? [`  may travel with: ${f.carriers.join(", ") || "nobody"}`] : []),
+      ...f.ties.map((x) => `  the judges were split on ${x}`),
       "",
     );
   }
@@ -169,12 +195,21 @@ if (detail) {
 if (!standIn || detail) {
   const out = join(dataDir, `world-test-${bench.stamp}.txt`);
   writeFileSync(out, `${[...lines, ...full].join("\n")}\n`);
-  console.log(`  This report${detail ? ", with the answer sheet," : ""} is saved in ${out}\n`);
+  console.log(`  This report${detail ? ", with the answer sheet," : ""} is saved in ${out}`);
+  if (!standIn) {
+    const kept = join(dataDir, `world-test-${bench.stamp}.sealed`);
+    writeFileSync(
+      kept,
+      `# Sealed. The answer sheet, every reply of both stories and what each narrator was handed, encoded so that it is not read by opening it.\n# It gives away everything hidden in this run.\n${seal({ sheet, findings, asks: run.asks, steps: run.steps, judges: panel?.judges ?? [] })}\n`,
+    );
+    console.log(`  Everything the checks went by is kept sealed in ${kept}`);
+  }
+  console.log("");
 }
 
 // A dry run is right when every event came out as the sheet says.
 const plumbing = findings.every((f) => f.verdict === "kept" && (f.expect !== "talk" || f.talk)) && s.failed === 0 && !run.bProblem && !run.outOfStep;
-if (!withPairs) bench.close(standIn ? (plumbing ? 0 : 1) : s.passed ? 0 : 1);
+if (!withPairs) bench.close(standIn ? (plumbing ? 0 : 1) : verdictCode);
 
 // ---- the blind pairs -------------------------------------------------------------------
 
@@ -197,4 +232,4 @@ show([
   page,
   ...(standIn ? [] : ["Open it in a browser, read both tellings of each moment and choose. The page says which was which once every moment has an answer."]),
 ]);
-bench.close(standIn ? (plumbing && counts.pairs === moments && counts.failed === 0 && counts.handed > 0 ? 0 : 1) : s.passed ? 0 : 1);
+bench.close(standIn ? (plumbing && counts.pairs === moments && counts.failed === 0 && counts.handed > 0 ? 0 : 1) : verdictCode);
