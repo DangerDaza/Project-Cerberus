@@ -229,6 +229,61 @@ the test says whether each was listed as a quest and asked before it was closed.
 is a free dry run with no AI, and `npm run memory-test -- --replay` goes back
 over the last real run, also free, to see what today's code would remember.
 
+## Lorebooks
+
+A lorebook holds what was written about a world before any story began: its
+places, its past, its customs. A book is a list of entries, and the narrator
+is told an entry only when it matters: with every reply, when one of its
+keywords comes up in what was just said, or, with search by meaning switched
+on, when what was said means nearly the same with no word in common.
+
+Each world has a **Lorebooks** page, in three panels. On the left are the
+books, in folders by where they are in use: the whole world, one story, or
+one person (told while they are in the scene). A book in use for nothing is
+on the shelf and nothing in it is told. In the middle are the entries of the
+book you picked, and on the right the entry you picked, with everything about
+it that can be set. There is no Save button: an entry is written a moment
+after you stop typing. On a narrower screen there are two panels, and on a
+phone one at a time, with a word that leads back.
+
+An entry has keywords (a keyword written `/like this/i` is a pattern), a
+second list that narrows it, an order, a chance, groups whose entries compete
+so that only one is told, and timing: it can stay for some messages once
+told, rest for some after, or wait until the story is long enough. The text
+of an entry that is told can bring in other entries. An entry can say **who
+knows it**: anyone, only the people you tick, or nobody in the story, in
+which case the narrator is told it is for shaping what happens and that
+nobody may say it. It can also be kept to the replies in which someone is,
+or is not, in the scene.
+
+Lore is told ahead of memory, and the narrator is told that where the two
+disagree the story is right: a book says how things were, memory says what
+has happened since. Under an entry, "What memory says" lists the notes from
+your stories that mention its keywords, so a clash can be seen.
+
+"How books are read" holds the settings for the whole world: how many of the
+last messages are looked at, how much room lore may take in one reply
+(counted at four letters to a token, which is a rule of thumb), whole words,
+capitals, and whether entries are found by meaning. **Try a line** shows
+which entries a sentence would bring in, and why, without playing anything.
+The page also lists what the newest reply was told.
+
+**SillyTavern lorebooks and character cards.** "Bring in a file" takes a
+lorebook file (`.json`), or a character card that carries a book (`.json` or
+`.png`). Every entry comes in, with every setting that decides whether it is
+told. What Cerberus does differently is listed when the file comes in, with
+how many entries each difference touches, and stays on the book's panel. The
+main one: SillyTavern can place an entry at a depth inside the chat, and
+Cerberus never rewrites the story so far, so such an entry is told with the
+notes for the reply instead. Nothing is dropped: what Cerberus does not act
+on is kept with each entry, shown under "Kept from its file", and goes back
+out. "Save as a file" writes the book as a lorebook SillyTavern can read, and
+a book that was not changed goes back out exactly as it came in. A book can
+also be copied into another world.
+
+Books are kept in the world's own file, so a backup carries them. All of
+this has been played with the scripted stand-in only, not yet with a real AI.
+
 ## People with rules
 
 This part is being built, and has only been played with a scripted stand-in.
