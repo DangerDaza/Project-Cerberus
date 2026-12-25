@@ -40,7 +40,7 @@ import { useAiOptions } from "./ai/inforce.ts";
 import { AI_JOBS, AI_OPTION_LIMITS, claudeTakes, cleanAiOptions, hasAiOptions, isAiJob, openAiTakes, readExtra, standInTakes, type AiJobId } from "../shared/aioptions.ts";
 import { markOf, PROMPT_LIST, PROMPT_MAX, promptEdits } from "./promptlist.ts";
 import { makeConnector, resolveModel } from "./ai/connect.ts";
-import { failures } from "./ai/failures.ts";
+import { failures, failuresForOtherDevice } from "./ai/failures.ts";
 import { AiError } from "./ai/types.ts";
 import { toConnectionInfo, type AppDb, type ConnectionRow } from "./db/appdb.ts";
 import { STARTER_WORLD } from "./db/starter.ts";
@@ -346,6 +346,22 @@ export function createApp(deps: AppDeps): Hono {
     hono.use("/api/login", bodyLimit({ maxSize: LOGIN_MAX_BYTES, onError: tooBig }));
     hono.use("/api/logout", bodyLimit({ maxSize: LOGIN_MAX_BYTES, onError: tooBig }));
     hono.use("/api/*", bodyLimit({ maxSize: OUTSIDE_MAX_BYTES, onError: tooBig }));
+
+    // Where a connection points stays with the PC (C86), and a reply that
+    // failed can name it: "Nothing answered at ...", and the technical words
+    // under it. Whatever shape an answer has, a failure in it goes out by
+    // this door without either. Only an answer that holds one is opened up.
+    hono.use("/api/*", async (c, next) => {
+      await next();
+      if (!(c.res.headers.get("content-type") ?? "").startsWith("application/json")) return;
+      const text = await c.res.clone().text();
+      if (!text.includes('"tryThis"')) return;
+      const { status } = c.res;
+      const headers = new Headers(c.res.headers);
+      headers.delete("content-length");
+      c.res = undefined;
+      c.res = new Response(JSON.stringify(failuresForOtherDevice(JSON.parse(text) as unknown)), { status, headers });
+    });
 
     hono.use("*", async (c, next) => {
       const path = c.req.path;

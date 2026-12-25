@@ -684,6 +684,39 @@ describe("the two doors", () => {
       expect(away).toMatchObject({ name: "My key", hasKey: true, keyHint: "", baseUrl: "" });
     });
 
+    it("tells another device that a reply failed and what to try, and not where the connection points", async () => {
+      // A connection that nothing answers at, as when the proxy on the PC is not running.
+      const dead = "http://127.0.0.1:1";
+      t.connect({ name: "My proxy", kind: "openai", baseUrl: dead, apiKey: KEY, model: "some-model" });
+      const story = await startStory(t);
+      const path = `/api/worlds/${t.world.id}/stories/${story}`;
+      const failureIn = (state: PlayState) => state.messages.find((m) => m.variant?.failure)!.variant!.failure!;
+
+      // At the PC the failure says where nothing answered, and keeps the technical words.
+      const atPc = await pc<PlayState>("GET", path);
+      expect(failureIn(atPc.json)).toMatchObject({ kind: "unreachable", title: "Couldn't reach My proxy", detail: `Nothing answered at ${dead}/v1.` });
+      expect(failureIn(atPc.json).raw).not.toBe("");
+
+      // Another device is told the same failure and the same things to try, without the address in any form.
+      const away = await phone<PlayState>("GET", path);
+      expect(away.status).toBe(200);
+      expect(failureIn(away.json)).toEqual({
+        ...failureIn(atPc.json),
+        detail: "Nothing answered at the address saved for it on the PC.",
+        raw: "",
+      });
+      expect(away.text).not.toContain("127.0.0.1");
+      // Everything else in the story reads the same from both doors.
+      const bare = (state: PlayState) => JSON.stringify(state, (key, value: unknown) => (key === "failure" ? null : value));
+      expect(bare(away.json)).toBe(bare(atPc.json));
+
+      // The same holds for every other address a signed-in device can read.
+      for (const p of ["/api/state", `/api/worlds/${t.world.id}`, `/api/worlds/${t.world.id}/memory`, `${path}/now`]) {
+        const res = await phone("GET", p);
+        expect(res.text, p).not.toContain("127.0.0.1");
+      }
+    });
+
     it("cannot be made, changed, tried or removed from another device", async () => {
       const id = t.app.listConnections()[0]!.id;
       const moved = { name: "My key", kind: "anthropic", baseUrl: "https://evil.example", apiKey: "", defaultModel: "" };
