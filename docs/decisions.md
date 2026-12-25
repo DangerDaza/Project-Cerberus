@@ -1787,6 +1787,37 @@ fetched. An installed Cerberus is never built on the PC it runs on and never
 looks. The tests switch the looking off (`CERBERUS_NO_UPDATE`), so a touched
 file cannot pull the build out from under them.
 
+**W14. What the first try on the owner's PC showed, and what is tested
+now.** 2026-12-25. With the owner's yes, a separate copy was opened on their
+PC (Windows 11), with its own empty worlds and ports, beside two other copies
+of Cerberus that were left running and answered before and after. Its own
+check passed in 21 seconds, fetching and building included. With a world
+open, the app used about 450 MB of memory across its five processes, which
+answers what W1 and W12 left unmeasured. One thing went wrong, and not in
+Cerberus: the command used to open the starter for the try lost an empty
+argument on its way through PowerShell, and Windows opened a bare prompt
+instead of running it. It was closed, and it is the reason for W13. Search
+by meaning was merged meanwhile and is the fourth part in the list of W10.
+New tests: 16 unit tests (`no-console.test.ts`: the settings a shortcut
+carries, what the shortcut is made of, and every answer of the window
+bringing itself up to date) and 2 more that open the real app (settings on
+the command line win over the environment; and with a file of the code made
+newer than the build, the app opened with no starter builds, starts over and
+passes its check). There are 708 unit tests, 70 browser tests and 12 tests
+of the app window, and all pass on Linux; the 12 and the new unit tests also
+pass on the Windows machine of W12. There, one more thing is checked that
+the tests cannot ask the app about: what Windows actually puts on the
+screen. A script (`tests/app/no-console.ps1`) lists every window that is
+shown, about 25 times a second, while Cerberus is opened from its shortcut,
+once as it is and once with the code made newer than the build. It first
+opens a console on purpose and has to notice it, so that seeing none means
+something. On that machine it noticed the one opened on purpose, and from
+the shortcut the only windows that ever appeared were Cerberus's own. Not
+done: the shortcut has not been used on the owner's PC yet; "Fetch them
+now" (handing over to a console to fetch packages) has only been read
+through, never run on Windows; the installed Cerberus has still only been
+opened and closed.
+
 ## Search by meaning
 
 Numbered M1 onward, apart from the C numbers, because it was built beside
