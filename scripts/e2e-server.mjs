@@ -17,6 +17,8 @@ process.env.CERBERUS_BOOK_D20 ??= "12";
 // The door for other devices gets its own port, and a script stands in for
 // Cloudflare's tunnel program, so no test ever opens a real tunnel.
 process.env.CERBERUS_OUTSIDE_PORT ??= "42172";
+// The pretend voice hums each paragraph for a third of a second, so reading a reply aloud is over quickly.
+process.env.CERBERUS_PRETEND_VOICE_MS ??= "300";
 process.env.CERBERUS_CLOUDFLARED = fileURLToPath(new URL("../tests/fixtures/standin-cloudflared.mjs", import.meta.url));
 
 await import("../dist/server/main.js");

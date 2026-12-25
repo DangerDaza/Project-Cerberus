@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseBlocks, rowsOf, speakersIn } from "../../src/shared/blocks.ts";
+import { drawnLabel, drawnMark, parseBlocks, rowsOf, speakersIn } from "../../src/shared/blocks.ts";
 import { formatStoryTime } from "../../src/shared/time.ts";
 
 describe("reading the narrator's text", () => {
@@ -92,5 +92,66 @@ describe("putting what was written into rows", () => {
 
   it("makes no rows from nothing", () => {
     expect(rowsOf([])).toEqual([]);
+  });
+});
+
+describe("something written inside the story", () => {
+  it("reads a message, a letter, a note and a sign from their marks", () => {
+    const blocks = parseBlocks(
+      ["The phone buzzes on the table.", "[text from Hanne Lund]\nRunning late. Start without me.", "[letter from Piet Oduya]\nHanne,\nThe keys are under the blue pot.\nPiet", "[note]\nBack at four.", "[sign]\nNO ENTRY AFTER DARK"].join("\n\n"),
+      { knownNames: ["Hanne Lund"] },
+    );
+    expect(blocks).toEqual([
+      { type: "narration", text: "The phone buzzes on the table." },
+      { type: "drawn", kind: "text", from: "Hanne Lund", to: "", text: "Running late. Start without me." },
+      { type: "drawn", kind: "letter", from: "Piet Oduya", to: "", text: "Hanne,\nThe keys are under the blue pot.\nPiet" },
+      { type: "drawn", kind: "note", from: "", to: "", text: "Back at four." },
+      { type: "drawn", kind: "sign", from: "", to: "", text: "NO ENTRY AFTER DARK" },
+    ]);
+  });
+
+  it("takes other words for the same things, any capitals, and who it is to", () => {
+    expect(drawnMark("Message to Piet Oduya")).toEqual({ kind: "text", from: "", to: "Piet Oduya" });
+    expect(drawnMark("NOTICE")).toEqual({ kind: "sign", from: "", to: "" });
+    expect(drawnMark("letter from Hanne Lund to Piet Oduya")).toEqual({ kind: "letter", from: "Hanne Lund", to: "Piet Oduya" });
+    expect(drawnMark("text to Piet from Hanne")).toEqual({ kind: "text", from: "Hanne", to: "Piet" });
+  });
+
+  it("still takes a name for a speaker", () => {
+    expect(drawnMark("Hanne Lund")).toBeNull();
+    expect(drawnMark("Signe")).toBeNull();
+    expect(drawnMark("Note Taker")).toBeNull();
+    expect(parseBlocks('[Texter] "Hello."')[0]).toMatchObject({ type: "speech", speaker: "Texter" });
+  });
+
+  it("spells a known name as the cast has it, and takes quotation marks off the whole", () => {
+    expect(parseBlocks('[text from hanne lund] "On my way."', { knownNames: ["Hanne Lund"] })[0]).toEqual({ type: "drawn", kind: "text", from: "Hanne Lund", to: "", text: "On my way." });
+    // Quotation marks inside the words are the writer's own.
+    expect(parseBlocks('[note]\nShe said "no" twice.')[0]).toMatchObject({ text: 'She said "no" twice.' });
+  });
+
+  it("holds a half-written mark back while the reply is still being written", () => {
+    expect(parseBlocks("Rain.\n\n[text from Han", { streaming: true })).toEqual([{ type: "narration", text: "Rain." }]);
+  });
+
+  it("stands in a row of its own, between whatever comes before and after", () => {
+    const blocks = parseBlocks(["One.", "[note]\nBack at four.", "[sign]\nCLOSED", "Two.", '[Hanne Lund] "Well."'].join("\n\n"));
+    expect(rowsOf(blocks)).toEqual([
+      { speaker: null, blocks: [0] },
+      { speaker: null, blocks: [1], drawn: true },
+      { speaker: null, blocks: [2], drawn: true },
+      { speaker: null, blocks: [3] },
+      { speaker: "Hanne Lund", blocks: [4] },
+    ]);
+  });
+
+  it("is nobody speaking", () => {
+    expect(speakersIn("[text from Hanne Lund]\nLate.")).toEqual([]);
+  });
+
+  it("says what it is in a few words", () => {
+    expect(drawnLabel({ kind: "text", from: "Hanne Lund", to: "" })).toBe("Message from Hanne Lund");
+    expect(drawnLabel({ kind: "letter", from: "", to: "Piet Oduya" })).toBe("Letter to Piet Oduya");
+    expect(drawnLabel({ kind: "sign", from: "", to: "" })).toBe("A sign");
   });
 });

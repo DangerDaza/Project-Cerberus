@@ -15,21 +15,29 @@ import { askWords, Quests } from "../screens/Quests.tsx";
 import { Settings } from "../screens/Settings.tsx";
 import { Button, Loading, Notice } from "../ui.tsx";
 import { CheckAskCard, CheckForm, RulebookContext } from "../rulebook/Check.tsx";
+import { HitPointsForm } from "../rulebook/Full.tsx";
+import { ReadingNotice, ReadingScope } from "../voice/Listen.tsx";
 import { Composer, type Draft } from "./Composer.tsx";
 import { HeadsPanel } from "./HeadsPanel.tsx";
 import { NotesSection, ReplyFacts } from "./ReplyPanel.tsx";
 import { ScenePanel, type SceneActions } from "./ScenePanel.tsx";
+import { NowLine } from "./Tracker.tsx";
+import { Now } from "../screens/Now.tsx";
 import { Transcript, type TranscriptActions } from "./Transcript.tsx";
 import { usePlay } from "./usePlay.ts";
 
 const EMPTY: Draft = { text: "", note: "" };
 
-/** What you were writing survives a refresh, per story, until the tab is closed. */
+/**
+ * What you were writing is kept per story, on this device, until it is sent or
+ * wiped out by hand. It outlives a refresh, and it outlives closing the window
+ * too: a line half written when Cerberus is shut is there the next day.
+ */
 function useDraft(worldId: string, storyId: number): [Draft, (next: Draft) => void] {
   const key = `cerberus.draft.${worldId}.${storyId}`;
   const [draft, setDraft] = useState<Draft>(() => {
     try {
-      const saved = JSON.parse(sessionStorage.getItem(key) ?? "null") as Partial<Draft> | null;
+      const saved = JSON.parse(localStorage.getItem(key) ?? "null") as Partial<Draft> | null;
       return { text: typeof saved?.text === "string" ? saved.text : "", note: typeof saved?.note === "string" ? saved.note : "" };
     } catch {
       return EMPTY;
@@ -39,8 +47,8 @@ function useDraft(worldId: string, storyId: number): [Draft, (next: Draft) => vo
     (next: Draft): void => {
       setDraft(next);
       try {
-        if (next.text || next.note) sessionStorage.setItem(key, JSON.stringify(next));
-        else sessionStorage.removeItem(key);
+        if (next.text || next.note) localStorage.setItem(key, JSON.stringify(next));
+        else localStorage.removeItem(key);
       } catch {
         // Storage can be full or switched off. The draft still works for this visit.
       }
@@ -75,6 +83,7 @@ export function Play({
   const [newFace, setNewFace] = useState<string | null>(null);
   /** The form that rolls a check is open. Only ever in a world played by the rule book. */
   const [checking, setChecking] = useState(false);
+  const [hurting, setHurting] = useState(false);
   const atStory = section === null;
 
   // Stay at the newest words unless the player has scrolled up to read.
@@ -210,11 +219,17 @@ export function Play({
         out: (coverId, reason) => act(() => api.truthOut(worldId, storyId, coverId, reason).then(() => api.story(worldId, storyId))),
         backIn: (coverId) => act(() => api.truthBackIn(worldId, coverId).then(() => api.story(worldId, storyId))),
       },
+      track: {
+        setLine: (input) => act(() => api.setTrackLine(worldId, storyId, input)),
+        setLock: (input) => act(() => api.setTrackLock(worldId, storyId, input)),
+      },
     }),
     [act, play.reload, worldId, storyId],
   );
 
-  if (play.loadError) return <PageError message={play.loadError} onRetry={() => void play.reload()} />;
+  if (play.loadError) {
+    return <PageError message={play.loadError} onRetry={() => void play.reload()} nearer={{ to: href.world(worldId), word: "Open this story's world" }} />;
+  }
   if (!state) {
     return (
       <main className="page page-alone">
@@ -228,9 +243,12 @@ export function Play({
   const book = state.rulebook ?? null;
   const lastNarrator = state.messages.find((m) => m.id === state.lastNarratorId) ?? null;
   const canAct = !busy && editing === null;
-  const toasts = play.notice && (
+  // Said at the top of the window, over whatever part of the story is showing: a long
+  // story's first line is far out of sight, and so was this when it stood there.
+  const toasts = (play.notice || !play.connected) && (
     <div className="toasts">
-      <Notice onDismiss={play.clearNotice}>{play.notice}</Notice>
+      {!play.connected && <Notice kind="info">Lost touch with Cerberus. Trying again…</Notice>}
+      {play.notice && <Notice onDismiss={play.clearNotice}>{play.notice}</Notice>}
     </div>
   );
   const newFaceForm = newFace !== null && (
@@ -268,12 +286,10 @@ export function Play({
           Everything else
         </a>
         <main className="story-col">
-          {!play.connected && (
-            <div className="banner" role="status">
-              Lost touch with Cerberus. Trying again…
-            </div>
-          )}
-          <Transcript worldId={worldId} state={state} live={live} busy={busy} editing={editing} setEditing={setEditing} actions={transcriptActions} />
+          <ReadingScope worldId={worldId} storyId={storyId} busy={busy}>
+            <Transcript worldId={worldId} state={state} live={live} busy={busy} editing={editing} setEditing={setEditing} actions={transcriptActions} />
+          </ReadingScope>
+          <ReadingNotice />
           {state.quests.asking.length > 0 && (
             <QuestAsk asking={state.quests.asking} onAnswer={(offerId, yes) => act(() => api.answerQuest(worldId, storyId, offerId, yes))} />
           )}
@@ -299,6 +315,7 @@ export function Play({
               </a>
             </p>
           )}
+          {state.now && <NowLine now={state.now} to={href.story(worldId, storyId, "who")} />}
           <Composer
             ref={line}
             draft={draft}
@@ -333,11 +350,44 @@ export function Play({
               </Button>
             )}
             {book && (
-              <Button look="quiet" small aria-pressed={checking} onClick={() => setChecking(!checking)} disabled={busy}>
+              <Button
+                look="quiet"
+                small
+                aria-pressed={checking}
+                onClick={() => {
+                  setChecking(!checking);
+                  setHurting(false);
+                }}
+                disabled={busy}
+              >
                 Check
               </Button>
             )}
+            {book?.standing && (
+              <Button
+                look="quiet"
+                small
+                aria-pressed={hurting}
+                onClick={() => {
+                  setHurting(!hurting);
+                  setChecking(false);
+                }}
+                disabled={busy}
+              >
+                Hit Points
+              </Button>
+            )}
           </Composer>
+          {book?.standing && hurting && !busy && (
+            <HitPointsForm
+              book={book}
+              onClose={() => setHurting(false)}
+              onChange={(input) => {
+                stick.current = true;
+                return act(() => api.bookHp(worldId, storyId, input));
+              }}
+            />
+          )}
           {book && checking && !busy && (
             <CheckForm
               state={state}
@@ -386,6 +436,7 @@ export function Play({
   const words: IndexWord[][] = [
     [
       word("who", "Who is here"),
+      word("now", "The world now"),
       word("reply", "The last reply"),
       word("memory", "Memory"),
       word("quests", "Owed and promised", questNote),
@@ -445,6 +496,7 @@ export function Play({
           <HeadsPanel worldId={worldId} storyId={storyId} heads={state.heads} act={act} />
         </main>
       )}
+      {section === "now" && <Now worldId={worldId} storyId={storyId} stamp={`${state.messages.length} ${state.notes.state} ${state.scene.id} ${state.scene.storyTime} ${state.scene.place}`} />}
       {section === "changes" && <Changes worldId={worldId} storyId={storyId} onChanged={() => void play.reload()} />}
       {section === "settings" && <Settings />}
       {toasts}

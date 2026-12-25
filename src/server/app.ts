@@ -46,6 +46,7 @@ import { STARTER_WORLD } from "./db/starter.ts";
 import { parseJson, type WorldDb } from "./db/worlddb.ts";
 import { addRulebookRoutes } from "./rulebook/routes.ts";
 import { BackupError, type Worlds } from "./db/worlds.ts";
+import { deletingRoutes, lastPlayedStillThere } from "./deleting.ts";
 import { MeaningError } from "./memory/embedder.ts";
 import { MEANING_RULE, SEARCH_LINES, standingOut } from "./memory/meaning.ts";
 import { cleanFoundBy } from "./memory/words.ts";
@@ -61,6 +62,7 @@ import { PICTURE_MAX_BYTES, pictureKind } from "./picture.ts";
 import { LONGEST_MS, type Remote } from "./remote/remote.ts";
 import { WINDOW_DEFAULTS, type ServicesView, type ShellKind, type WindowChoices } from "../shared/services.ts";
 import type { Services } from "./services.ts";
+import { voiceRoutes } from "./voice/routes.ts";
 
 export interface AppDeps {
   app: AppDb;
@@ -93,6 +95,8 @@ const CONTENT_RULES = [
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
+  // A line read aloud is fetched by the page and played from its own memory.
+  "media-src 'self' blob:",
   "font-src 'self' data:",
   "connect-src 'self'",
   "object-src 'none'",
@@ -368,7 +372,12 @@ export function createApp(deps: AppDeps): Hono {
 
   const world = (c: Context): WorldDb => {
     const w = worlds.get(c.req.param("world") ?? "");
-    if (!w) throw new UserError("That world doesn't exist.", 404);
+    if (!w) {
+      throw new UserError(
+        worlds.isDeleted(c.req.param("world") ?? "") ? "That world was deleted. It can be put back from the page that lists your worlds." : "That world doesn't exist.",
+        404,
+      );
+    }
     return w;
   };
   const id = (c: Context, name: string): number => {
@@ -400,12 +409,13 @@ export function createApp(deps: AppDeps): Hono {
       .map((info) => (outside ? { ...info, baseUrl: "", keyHint: "" } : info)),
     narrator: appDb.getNarrator(),
     noteTaker: appDb.getNoteTaker(),
+    tracker: appDb.getTracker(),
     evil: appDb.getHead("evil"),
     chaos: appDb.getHead("chaos"),
     pretend: appDb.getPretend(),
     pretendIsNarrator: play.second.sameAsNarrator(),
     heads: appDb.getTuning(),
-    lastPlayed: appDb.getSetting<AppState["lastPlayed"]>("lastPlayed", null),
+    lastPlayed: lastPlayedStillThere(worlds, appDb.getSetting<AppState["lastPlayed"]>("lastPlayed", null)),
     totalCostUsd: appDb.getSetting<number>("cost.total", 0),
     presets: appDb.listPresets(),
   });
@@ -686,6 +696,15 @@ export function createApp(deps: AppDeps): Hono {
       const row = narrator.connectionId === null ? null : (appDb.getConnection(narrator.connectionId) ?? null);
       return { row, model: row ? resolveModel(row, narrator.model) : "", effort: narrator.effort };
     }
+    if (id === "tracker") {
+      // The tracker goes by the note-taker's AI unless it was given one of its own.
+      const notes = jobNow("noteTaker");
+      const tracker = appDb.getTracker();
+      const typed = tracker.model.trim();
+      if (tracker.connectionId === null) return { row: notes.row, model: notes.row && typed ? resolveModel(notes.row, typed) : notes.model, effort: tracker.effort };
+      const row = appDb.getConnection(tracker.connectionId) ?? null;
+      return { row, model: row ? resolveModel(row, typed || (row.id === notes.row?.id ? notes.model : "")) : "", effort: tracker.effort };
+    }
     const own = id === "noteTaker" ? appDb.getNoteTaker() : id === "pretend" ? appDb.getPretend() : appDb.getHead(id);
     const connectionId = own.connectionId ?? narrator.connectionId;
     const row = connectionId === null ? null : (appDb.getConnection(connectionId) ?? null);
@@ -795,6 +814,17 @@ export function createApp(deps: AppDeps): Hono {
     return c.json(state());
   });
 
+  /** Which AI keeps the tracker up to date, and whether it does. */
+  hono.put("/api/tracker", async (c) => {
+    const b = await body(c);
+    const connectionId = b.connectionId === null || b.connectionId === undefined ? null : int(b, "connectionId");
+    if (connectionId !== null && !appDb.getConnection(connectionId)) {
+      throw new UserError("That connection doesn't exist.", 404);
+    }
+    appDb.setTracker({ enabled: b.enabled !== false, connectionId, model: str(b, "model", 200).trim(), effort: oneOf(b, "effort", EFFORTS, "low") });
+    return c.json(state());
+  });
+
   // Search by meaning: a small model that finds memory notes by what they
   // mean, behind the word search. How it stands is asked for by itself,
   // because it changes while a model is being fetched.
@@ -877,6 +907,7 @@ export function createApp(deps: AppDeps): Hono {
     people: w.listPeople(),
     places: w.listPlaces(),
     stories: w.listStories(),
+    deleted: w.listDeleted(),
     suggestedStory: parseJson<SuggestedStory>(w.getMeta("suggested_story") || null),
   });
 
@@ -977,6 +1008,9 @@ export function createApp(deps: AppDeps): Hono {
     if (!w.updatePlace(id(c, "id"), placeInput(await body(c)))) throw new UserError("That place doesn't exist.", 404);
     return c.json(fullWorld(w));
   });
+
+  // Deleting a world, a story, a person or a place, putting it back, and giving a story another title.
+  deletingRoutes(hono, { worlds, play, world, id, fullWorld, atPc, title: async (c) => str(await body(c), "title", 200) });
 
   // memory
 
@@ -1507,6 +1541,31 @@ export function createApp(deps: AppDeps): Hono {
     return c.json(play.getState(w, id(c, "story")));
   });
 
+  // The tracker: lines written or fixed by hand, and the world view.
+
+  hono.put(`${base}/track/line`, async (c) => {
+    const w = world(c);
+    const b = await body(c);
+    play.setTrackLine(w, id(c, "story"), { line: str(b, "line", 40), text: str(b, "text", 400), ...(b.personId === undefined || b.personId === null ? {} : { personId: int(b, "personId") }) });
+    return c.json(play.getState(w, id(c, "story")));
+  });
+
+  hono.put(`${base}/track/lock`, async (c) => {
+    const w = world(c);
+    const b = await body(c);
+    play.setTrackLock(w, id(c, "story"), { what: str(b, "what", 40), locked: b.locked === true, ...(b.personId === undefined || b.personId === null ? {} : { personId: int(b, "personId") }) });
+    return c.json(play.getState(w, id(c, "story")));
+  });
+
+  hono.get(`${base}/now`, (c) => c.json(play.worldNow(world(c), id(c, "story"))));
+
+  hono.get("/api/worlds/:world/tracker-fields", (c) => c.json(play.trackerFields(world(c))));
+
+  hono.put("/api/worlds/:world/tracker-fields", async (c) => {
+    const b = await body(c);
+    return c.json(play.setTrackerFields(world(c), b.fields));
+  });
+
   hono.post(`${base}/scene/end`, async (c) => {
     const w = world(c);
     const b = await body(c);
@@ -1684,6 +1743,9 @@ export function createApp(deps: AppDeps): Hono {
     const view: ChangesPage = { world: { id: w.id, name: w.getMeta("name") || w.id }, story: { id: storyId, title: w.getStory(storyId)?.title ?? "" }, ...play.changes(w, storyId) };
     return c.json(view);
   });
+
+  // Voices: reading a story aloud. Everything about them is in src/server/voice.
+  voiceRoutes(hono, { app: appDb, play, outside, atPc, world, id });
 
   hono.all("/api/*", (c) => c.json({ error: "That address doesn't exist." }, 404));
 
