@@ -486,7 +486,7 @@ export function howOf(attack: Pick<Attack, "reach">, asked: "melee" | "ranged"):
  *   (playing-the-game/combat/cover).
  * - Any number of reasons for Advantage and any number for Disadvantage come
  *   to one die when there is at least one of each
- *   (playing-the-game/d20-tests/advantage-disadvantage).
+ *   (playing-the-game/d20-tests/advantage-disadvantage/they-dont-stack).
  * - Only a melee attack can knock someone out
  *   (rules-glossary/rules-definitions/knocking-out-a-creature).
  */

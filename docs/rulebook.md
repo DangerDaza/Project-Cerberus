@@ -541,6 +541,22 @@ chosen without them and is one small place in the code:
     of Hit Points.
 12. Someone who is down counts as Unconscious for an attack made on them,
     though being down is not a condition card (item 5).
+13. A tie in Initiative is settled by the app, the same way every time: the
+    higher Initiative bonus, then your own character, then the order they
+    were named in (R28). The book leaves a tie to the people at the table.
+14. A fight has two sides, with you and against you. It is used for one
+    thing only: whom someone the app plays goes for.
+15. Someone the app plays makes one attack on their turn, the first on their
+    sheet, at whoever on the other side struck them last, or else the first of
+    that side still standing. It does not move them, does not choose among
+    attacks, and makes one attack where a stat block's Multiattack gives
+    several. Your own character is never played.
+16. A fight ends when you end it, when one of the last two leaves it, or when
+    a new scene begins. The app does not decide that one side has lost.
+17. A turn is not counted out: the app does not hold anyone to one action, a
+    bonus action, a reaction or their speed.
+18. A Frightened person rolls Initiative with Disadvantage: what they fear is
+    taken to be in sight when a fight starts.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): weapon mastery properties; damage a stat
@@ -552,8 +568,13 @@ the sheet names as a note; ammunition; and the six attacks in the book that
 have no bonus of their own because they use a spell attack modifier or hit
 without a roll.
 
-Not built yet in Full: a fight with Initiative and turns, spells and their
-slots, rests, and the features of a class. A Stable creature's own waking after 1d4 hours
+Not played by the app in a fight: positions and distance, movement and
+Opportunity Attacks, the Dodge, Dash, Disengage, Help, Hide and Ready
+actions, one roll for a group of identical creatures, and Initiative scores
+in place of rolls.
+
+Not built yet in Full: spells and their slots, rests, and the features of a
+class. A Stable creature's own waking after 1d4 hours
 is left to the player (heal them 1). A Hit Point maximum lowered by a
 draining effect is changed on the sheet by hand.
 
@@ -632,3 +653,59 @@ an entry in the rules store.
 Code: `src/shared/rulebook-attack.ts` (the rules), `src/server/rulebook/attack.ts`,
 `src/web/rulebook/Attack.tsx`, tests `tests/unit/rulebook-attack.test.ts` and
 the third test of `tests/e2e/13-rulebook-full.spec.ts`.
+
+## R28. A fight: Initiative, rounds and turns, read back from the story
+
+"Fight" stands beside "Hit Points". Before a fight it lists everyone in the
+scene: tick who is in it, say which side each is on, and tick anyone caught
+unawares. The app then rolls Initiative for everyone, which the book makes a
+Dexterity check, with the Initiative bonus on each sheet, and ranks them from
+the highest to the lowest. That order holds for the whole fight.
+
+**What moves the roll.** Surprise is Disadvantage. So is being Incapacitated,
+and so being Paralyzed, Petrified, Stunned or Unconscious, each of which says
+it leaves you Incapacitated. Invisible is Advantage. And since it is an
+ability check, what a condition does to every ability check counts:
+Poisoned, Frightened, and 2 off for each level of Exhaustion. A test reads
+each of the fifteen conditions' own sentences and holds the code to them.
+
+**Turns and rounds.** Everyone has one turn in a round, in the order. "End
+your turn" passes it on, and passing the last one begins the next round. The
+dead are passed over, and so are those lying unconscious with no Death
+Saving Throw to make, and anyone who has left the scene; the line names each.
+Someone dying is not passed over: the book has them make a Death Saving Throw
+as their turn starts, so the app rolls it then, and the one line says both.
+
+**The app can play someone else's turn.** One attack, by a rule that fits in
+a sentence (R26, item 15), and then the turn passes. It is a help, not a
+referee: the player can make that person's move with "Attack" instead, and
+the narrator still writes how it looked. Letting the narrator choose what
+others do in a fight is the more interesting way, and waits for a real-AI
+test of whether it then keeps to the dice.
+
+**Joining, leaving, ending.** Someone can join with a roll of their own and
+takes the place it gives them. Someone can be taken out of it (they fled,
+they yielded). The fight ends when you say so, when one of the last two
+leaves, or when a new scene begins.
+
+**Nothing is stored.** A fight is five kinds of line in the story (it begins,
+the turn passes, someone joins, someone leaves, it ends), each an optional
+field on a `dice` line as an attack is. The round, the order and whose turn it
+is are read back from those lines, so Undo takes back a turn, a joining or
+the whole start, and a reply written again changes nothing.
+
+**What the narrator is told.** Each line, in words: the order by name, the
+round, whose turn it is, who was passed over and why. No Initiative number;
+those are beside the line for the player. A passage in its standing
+instructions says to write the turns the dice lines settle and nothing past
+them, that whoever's turn it is now has not acted yet, and that it does not
+end the fight or bring anyone into it. Before each reply while a fight is on,
+a block gives the round, the order and whose turn it is now.
+
+While a fight is on, a small line under the line you write on says the round
+and whose turn it is, and "Attack" opens on whoever has the turn, aimed at
+the first of the other side still standing.
+
+Code: `src/shared/rulebook-fight.ts` (the rules), `src/server/rulebook/fight.ts`,
+`src/web/rulebook/Fight.tsx`, tests `tests/unit/rulebook-fight.test.ts` and
+the fourth test of `tests/e2e/13-rulebook-full.spec.ts`.

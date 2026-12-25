@@ -70,6 +70,8 @@ export interface PromptInput {
   conditions?: { text: string; shown: string };
   /** In a world played by the rule book the Full way: who here is hurt, down or dead. */
   hurt?: string;
+  /** While a fight is on in such a world: the round, the order and whose turn it is. */
+  fight?: string;
   /** One thing a head has chosen to happen in this reply, with the true thing it rests on. */
   happens?: string;
   /** What has changed in the world outside this story and has reached this scene. */
@@ -106,7 +108,7 @@ export interface MemoryLine {
 }
 
 /** Parts that are written for one reply and never saved into the story. */
-export const FOR_THIS_REPLY = ["Continue", "From memory", "Right now", "As things stand", "What they say", "What is here", "What is going round", "What has changed", "Insight", "Conditions", "How they stand", "What happens", "For this reply only"];
+export const FOR_THIS_REPLY = ["Continue", "From memory", "Right now", "As things stand", "What they say", "What is here", "What is going round", "What has changed", "Insight", "Conditions", "How they stand", "The fight", "What happens", "For this reply only"];
 
 const LENGTHS: Record<ReplyLength, string> = {
   short: "Keep this reply short: one or two brief paragraphs, under about 90 words.",
@@ -408,6 +410,7 @@ export function buildPrompt(input: PromptInput): Prompt {
     push("user", part);
   }
   if (input.hurt?.trim()) push("user", { label: "How they stand", text: input.hurt.trim() });
+  if (input.fight?.trim()) push("user", { label: "The fight", text: input.fight.trim() });
   // Last before the director, so it is the freshest thing the narrator has read.
   if (input.happens?.trim()) push("user", { label: "What happens", text: input.happens.trim() });
   push("user", directorPart(input));
