@@ -13,6 +13,7 @@ import type {
   ConnectionTestResult,
   DeletedWorld,
   FactInput,
+  KeptDraft,
   LiveNow,
   MeaningJob,
   MeaningStatus,
@@ -100,7 +101,7 @@ export function setAway(value: boolean): void {
   away = value;
 }
 
-export async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+export async function call<T>(method: string, path: string, body?: unknown, opts?: { outlive?: boolean }): Promise<T> {
   let res: Response;
   try {
     // A file goes as it is. Everything else goes as JSON.
@@ -109,6 +110,8 @@ export async function call<T>(method: string, path: string, body?: unknown): Pro
       method,
       headers: body === undefined ? undefined : { "content-type": file ? "application/octet-stream" : "application/json" },
       body: body === undefined ? undefined : file ? body : JSON.stringify(body),
+      // A request made as the page is put away is still sent.
+      ...(opts?.outlive ? { keepalive: true } : {}),
     });
   } catch {
     throw new ApiError(
@@ -289,6 +292,9 @@ export const api = {
   live: (worldId: string, storyId: number) => call<LiveNow>("GET", `${storyPath(worldId, storyId)}/live`),
   send: (worldId: string, storyId: number, text: string, note: string) =>
     call<PlayState>("POST", `${storyPath(worldId, storyId)}/send`, { text, note }),
+  /** Keeps the line being written, so that another device opening the story finds it. */
+  keepDraft: (worldId: string, storyId: number, text: string, note: string, outlive = false) =>
+    call<KeptDraft>("PUT", `${storyPath(worldId, storyId)}/draft`, { text, note }, { outlive }),
   continueStory: (worldId: string, storyId: number, note: string) =>
     call<PlayState>("POST", `${storyPath(worldId, storyId)}/continue`, { note }),
   regenerate: (worldId: string, storyId: number) =>
@@ -314,6 +320,8 @@ export const api = {
   // The tracker: a line written by hand, a fact or a line fixed, the world view, and the fields of a world's own.
   setTrackLine: (worldId: string, storyId: number, input: LineInput) => call<PlayState>("PUT", `${storyPath(worldId, storyId)}/track/line`, input),
   setTrackLock: (worldId: string, storyId: number, input: LockInput) => call<PlayState>("PUT", `${storyPath(worldId, storyId)}/track/lock`, input),
+  readBehind: (worldId: string, storyId: number) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/track/behind`, {}),
+  stopReadingBehind: (worldId: string, storyId: number) => call<PlayState>("DELETE", `${storyPath(worldId, storyId)}/track/behind`),
   worldNow: (worldId: string, storyId: number) => call<WorldNow>("GET", `${storyPath(worldId, storyId)}/now`),
   trackerFields: (worldId: string) => call<OwnField[]>("GET", `${worldPath(worldId)}/tracker-fields`),
   setTrackerFields: (worldId: string, fields: Partial<OwnField>[]) => call<OwnField[]>("PUT", `${worldPath(worldId)}/tracker-fields`, { fields }),

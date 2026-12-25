@@ -105,6 +105,10 @@
   --caret-clip: none;
   --mark: "\203a ";
 
+  /* What is typed exactly as it stands: a prompt, a file's name, a key. The same in every theme. */
+  --type-code: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+  --size-code: 13px;
+
   color-scheme: dark;
 }
 
@@ -209,8 +213,8 @@ q {
 
 pre,
 code {
-  font-family: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
-  font-size: 13px;
+  font-family: var(--type-code);
+  font-size: var(--size-code);
 }
 
 ::selection {
@@ -740,6 +744,35 @@ dialog.modal::backdrop {
   gap: 12px;
 }
 
+/*
+ * The list stays put while the page beside it scrolls, so in a window too
+ * short for all of it the last words could never be reached. There it draws
+ * closer together, and if that is still not enough it scrolls by itself. The
+ * room round it is for the line drawn round a word the keyboard is on.
+ */
+@media (min-width: 761px) {
+  .frame-index {
+    flex-basis: 252px;
+    /* 6px higher than the list stood, for the 6px of room above its first word: the word stays level with the page's heading. */
+    top: 90px;
+    max-height: calc(100dvh - 90px - 14px);
+    margin: -6px;
+    padding: 6px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+}
+
+@media (min-width: 761px) and (max-height: 800px) {
+  .frame-index {
+    gap: 20px;
+  }
+
+  .frame-words {
+    gap: 7px;
+  }
+}
+
 .frame-index a {
   color: var(--k3);
   text-decoration: none;
@@ -972,6 +1005,15 @@ dialog.modal::backdrop {
   display: block;
   font-size: var(--small);
   color: var(--k3);
+}
+
+/* On the list of worlds a long description is cut at three lines. The world's own page has all of it. */
+.world-card p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
 }
 
 /* Picking some of a list: a square that fills, and the name. */
@@ -1394,7 +1436,7 @@ details[open] > summary {
 }
 
 .drawn-text .drawn-words {
-  font-family: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+  font-family: var(--type-code);
   font-size: 0.92em;
 }
 
@@ -1667,9 +1709,21 @@ details[open] > summary {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 2px 20px;
+  gap: 2px 44px;
   font-size: var(--small);
   color: var(--floor);
+}
+
+/* The words come in three groups: the story as it stands, your own line, what is rolled. */
+.next-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 20px;
+}
+
+.next-group:first-child {
+  flex: 0 0 100%;
 }
 
 .next .btn {
@@ -2459,6 +2513,29 @@ select.tension-mark-fixed {
   flex: none;
 }
 
+/* ---- find in the story ------------------------------------------------------------------ */
+
+/* A line found, in the list: its words a step back, and the words looked for the brightest and heavier. */
+.found-words {
+  color: var(--k2);
+}
+
+.found-words mark {
+  background: none;
+  color: var(--now);
+  font-weight: var(--strong);
+}
+
+.found-count {
+  margin: 0 0 var(--row);
+}
+
+/* In the story itself the browser paints them, the other way round: the ground on the brightest grey. */
+::highlight(found) {
+  background-color: var(--now);
+  color: var(--ground);
+}
+
 /* ---- small mends from playing it every day -------------------------------------------- */
 
 /* A word with no spaces in it (a web address, a pasted name) breaks where its row
@@ -2495,7 +2572,10 @@ select.tension-mark-fixed {
   gap: 4px var(--words);
 }
 
+/* The name and what is said of it give way to the words that act on the row, which
+   keep to the right on every row, however long the description is. */
 .conn-main {
+  flex: 1 1 260px;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -2777,6 +2857,7 @@ select.tension-mark-fixed {
   }
 
   .next,
+  .next-group,
   .row,
   .fact-actions,
   .side-actions,
@@ -2802,6 +2883,39 @@ select.tension-mark-fixed {
   .check input,
   .pick input {
     top: 0;
+  }
+
+  /* A link that stands by itself, or in a run of links, gets a line a finger can hit. */
+  .section-head > a,
+  .rule-path a,
+  .rule-chapter a,
+  .rule-below a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  /* A link inside a sentence, or with nothing close to it, can be pressed a little above and below its words. Nothing on the page moves for it. */
+  .rule-text :is(h2, h3, h4) a,
+  .guide-body li a,
+  .field-hint a,
+  .fact-quote a,
+  p:not(.rule-path, .rule-chapter > .fine, .now-line) > a:not([class]) {
+    padding-block: 13px;
+  }
+
+  .memory-filters :is(input, select) {
+    min-height: 44px;
+  }
+
+  /* The whole height of the line you write on takes the finger, not only its words. */
+  .line {
+    padding: 0;
+  }
+
+  .line textarea {
+    min-height: 44px;
+    padding: 7px 0;
   }
 }
 
@@ -3001,6 +3115,16 @@ select.tension-mark-fixed {
   margin-bottom: 0.25rem;
 }
 
+/* The always-on features on a sheet: one to a row, its name and then what the rule book says it does. */
+.sheet-features-list {
+  display: grid;
+  gap: 8px;
+  padding-top: 6px;
+}
+.sheet-feature .fine {
+  display: block;
+}
+
 /* What a fight needs, on a sheet in a world played the Full way. */
 .sheet-fight {
   display: grid;
@@ -3143,7 +3267,7 @@ select.tension-mark-fixed {
   justify-content: space-between;
   gap: 4px 16px;
   padding-bottom: 6px;
-  border-bottom: 1px solid var(--hair);
+  border-bottom: var(--rule) solid var(--hair);
 }
 .sheet-spell > span {
   color: var(--k1);
@@ -3164,7 +3288,7 @@ select.tension-mark-fixed {
   align-items: baseline;
   gap: 4px 16px;
   padding-bottom: 6px;
-  border-bottom: 1px solid var(--hair);
+  border-bottom: var(--rule) solid var(--hair);
 }
 .rest-person .fine {
   min-width: 0;
@@ -3207,8 +3331,9 @@ select.tension-mark-fixed {
   align-items: baseline;
   gap: 0 16px;
   padding-left: 12px;
-  border-left: 2px solid transparent;
+  border-left: calc(var(--rule) * 2) solid transparent;
 }
+
 .fight-row[data-turn="true"] {
   border-left-color: var(--now);
 }
@@ -3819,13 +3944,13 @@ button.track-value:hover {
 
 .prompt-edit {
   width: 100%;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.85rem;
-  line-height: 1.5;
+  font-family: var(--type-code);
+  font-size: var(--size-code);
+  line-height: var(--lead);
 }
 
 .ai-missing {
-  font-size: 0.9rem;
+  font-size: var(--small);
 }
 
 .ai-missing ul {
@@ -4225,4 +4350,129 @@ button.track-value:hover {
   flex-direction: column;
   gap: 8px;
   padding-left: 26px;
+}
+
+/* ---- Settings in order: the list at its top, and the heading over each group ----- */
+
+.contents {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 0;
+  border-top: var(--rule) solid var(--hair);
+  border-bottom: var(--rule) solid var(--hair);
+}
+
+.contents-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.contents-row + .contents-row {
+  margin-top: 6px;
+}
+
+.contents-name {
+  font-size: var(--small);
+  color: var(--k3);
+}
+
+.contents-words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--words);
+}
+
+.contents-words a {
+  text-decoration: none;
+}
+
+.contents-words a:hover,
+.contents-words a:focus-visible {
+  text-decoration: underline;
+  text-decoration-thickness: var(--underline);
+}
+
+.settings-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px var(--words);
+  margin-top: 40px;
+  padding-top: 26px;
+  border-top: var(--rule) solid var(--hair);
+  scroll-margin-top: 20px;
+}
+
+.contents + .settings-group {
+  margin-top: 14px;
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* The first group is at the top already. */
+.contents + .settings-group a {
+  display: none;
+}
+
+.settings-group h2 {
+  font-weight: var(--weight);
+  color: var(--k2);
+}
+
+.settings-group a {
+  font-size: var(--small);
+  color: var(--floor);
+  text-decoration: none;
+}
+
+.settings-group a:hover {
+  color: var(--now);
+}
+
+.page > .settings-group + .section {
+  margin-top: 0;
+}
+
+.page > [id^="settings-"] {
+  scroll-margin-top: 28px;
+}
+
+@media (max-width: 760px) {
+  .contents-row + .contents-row {
+    margin-top: 0;
+  }
+
+  .contents-words a,
+  .settings-group a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .contents-words {
+    gap: 0 var(--words);
+  }
+
+  /* On a narrow screen the words under the line stand a little closer, so that the first group keeps to one row. */
+  .next {
+    column-gap: 28px;
+  }
+
+  .next-group {
+    column-gap: 14px;
+  }
+
+  .page > [id^="settings-"] {
+    scroll-margin-top: 12px;
+  }
+
+  /* Nine spell slot levels stand three to a row on a narrow screen, not four, four and one left over. */
+  .sheet-slots > .row {
+    display: grid;
+    grid-template-columns: repeat(3, max-content);
+    justify-content: start;
+  }
 }

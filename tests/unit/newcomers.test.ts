@@ -170,6 +170,22 @@ describe("keeping newcomers in a story", () => {
     expect(t.world.getMeta("newcomer.tries.mrs okafor")).toBe("2");
   });
 
+  it("does not make again someone the player deleted, so putting them back leaves one of them", async () => {
+    setNewcomers(t.app, true);
+    const storyId = await startStory(t);
+    await say(storyId, "Mrs Okafor comes in.");
+    await say(storyId, "Mrs Okafor comes in.");
+    const kept = named("Mrs Okafor")!;
+    t.world.setDeleted("people", kept.id, true);
+    expect(named("Mrs Okafor")).toBeUndefined();
+    // The story still has her speaking in two replies, and now a third.
+    await say(storyId, "Mrs Okafor comes in.");
+    expect(named("Mrs Okafor")).toBeUndefined();
+    expect(t.world.listDeleted().people.map((p) => p.name)).toEqual(["Mrs Okafor"]);
+    t.world.setDeleted("people", kept.id, false);
+    expect(t.world.listPeople().filter((p) => p.name === "Mrs Okafor")).toHaveLength(1);
+  });
+
   it("keeps nobody a second time when asked again for the same reply", async () => {
     setNewcomers(t.app, true);
     const storyId = await startStory(t);
