@@ -68,13 +68,17 @@ const items = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.f
  */
 export function keepSeeds(app: AppDb, world: WorldDb, raw: Partial<Record<keyof SeedKeep, unknown>>): SeedKept {
   if (!getSeeds(app)) throw new UserError("Starting material is switched off. Switch it on in Settings.", 409);
-  const kept: SeedKept = { people: 0, places: 0, knives: 0, cards: 0, plots: 0, leftOut: [] };
+  const kept: SeedKept = { people: 0, places: 0, knives: 0, cards: 0, plots: 0, leftOut: [], missed: [] };
   const same = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase();
+  const leave = (kind: SeedKept["missed"][number]["kind"], at: number, why: string): void => {
+    kept.leftOut.push(why);
+    kept.missed.push({ kind, at });
+  };
 
-  for (const p of items(raw.people).slice(0, SEED_LIMITS.people)) {
+  for (const [at, p] of items(raw.people).slice(0, SEED_LIMITS.people).entries()) {
     const name = text(p.name, 80);
-    if (!name || /[[\]\n]/.test(name)) kept.leftOut.push("A person with no name, or with square brackets in it, was left out.");
-    else if (world.listPeople().some((x) => same(x.name, name))) kept.leftOut.push(`${name} was left out: this world already has someone of that name.`);
+    if (!name || /[[\]\n]/.test(name)) leave("people", at, "A person with no name, or with square brackets in it, was left out.");
+    else if (world.listPeople().some((x) => same(x.name, name))) leave("people", at, `${name} was left out: this world already has someone of that name.`);
     else {
       world.createPerson({
         name,
@@ -92,43 +96,43 @@ export function keepSeeds(app: AppDb, world: WorldDb, raw: Partial<Record<keyof 
     }
   }
 
-  for (const p of items(raw.places).slice(0, SEED_LIMITS.places)) {
+  for (const [at, p] of items(raw.places).slice(0, SEED_LIMITS.places).entries()) {
     const name = text(p.name, 120);
-    if (!name) kept.leftOut.push("A place with no name was left out.");
-    else if (world.listPlaces().some((x) => same(x.name, name))) kept.leftOut.push(`${name} was left out: this world already has a place of that name.`);
+    if (!name) leave("places", at, "A place with no name was left out.");
+    else if (world.listPlaces().some((x) => same(x.name, name))) leave("places", at, `${name} was left out: this world already has a place of that name.`);
     else {
       world.createPlace({ name, description: text(p.description, 4000), area: text(p.area, 120) });
       kept.places += 1;
     }
   }
 
-  for (const k of items(raw.knives).slice(0, SEED_LIMITS.knives)) {
+  for (const [at, k] of items(raw.knives).slice(0, SEED_LIMITS.knives).entries()) {
     const on = text(k.on, 80);
     const person = world.listPeople().find((x) => same(x.name, on));
     if (!person) {
-      kept.leftOut.push(`The Knife on ${on || "nobody"} was left out: they are not one of this world's people. Keep them too, or add them first.`);
+      leave("knives", at, `The Knife on ${on || "nobody"} was left out: they are not one of this world's people. Keep them too, or add them first.`);
       continue;
     }
     try {
       addBlade(world, { personId: person.id, text: k.text });
       kept.knives += 1;
     } catch (err) {
-      kept.leftOut.push(`The Knife on ${person.name} was left out: ${messageOf(err)}`);
+      leave("knives", at, `The Knife on ${person.name} was left out: ${messageOf(err)}`);
     }
   }
 
-  for (const c of items(raw.cards).slice(0, SEED_LIMITS.cards)) {
+  for (const [at, c] of items(raw.cards).slice(0, SEED_LIMITS.cards).entries()) {
     try {
       addCard(world, { luck: c.luck, text: c.text });
       kept.cards += 1;
     } catch (err) {
-      kept.leftOut.push(`A chance card was left out: ${messageOf(err)}`);
+      leave("cards", at, `A chance card was left out: ${messageOf(err)}`);
     }
   }
 
   const plots = items(raw.plots).slice(0, SEED_LIMITS.plots);
   const starts = text(raw.starts, 40);
-  for (const p of plots) {
+  for (const [at, p] of plots.entries()) {
     const title = text(p.title, 120) || "A plot";
     try {
       addPlot(world, {
@@ -141,7 +145,7 @@ export function keepSeeds(app: AppDb, world: WorldDb, raw: Partial<Record<keyof 
       });
       kept.plots += 1;
     } catch (err) {
-      kept.leftOut.push(`The plot "${title}" was left out: ${messageOf(err)}`);
+      leave("plots", at, `The plot "${title}" was left out: ${messageOf(err)}`);
     }
   }
   return kept;

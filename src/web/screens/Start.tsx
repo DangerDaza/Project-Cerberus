@@ -93,9 +93,11 @@ export function Start({ world, onChange }: { world: WorldDetail; onChange: (w: W
       const answer = await api.keepSeeds(world.id, { people: pick("people"), places: pick("places"), knives: pick("knives"), cards: pick("cards"), plots: pick("plots"), starts });
       setKept(answer.kept);
       onChange(answer.world);
-      // What was kept leaves the list; what was not stays, in case it is wanted after all.
+      // What was kept leaves the list. What was not stays, in case it is wanted after all, and so does what
+      // could not go in: a Knife left out because its person was not kept can be kept together with them.
+      const missed = new Set(answer.kept.missed.map((m) => key(m.kind, got[m.kind].map((_, i) => i).filter((i) => ticked.has(key(m.kind, i)))[m.at] ?? -1)));
       const left = { ...got };
-      for (const kind of KINDS) (left[kind] as unknown[]) = got[kind].filter((_, i) => !ticked.has(key(kind, i)));
+      for (const kind of KINDS) (left[kind] as unknown[]) = got[kind].filter((_, i) => !ticked.has(key(kind, i)) || missed.has(key(kind, i)));
       setGot(seedCount(left) > 0 ? left : null);
       setTicked(new Set());
     } catch (err) {

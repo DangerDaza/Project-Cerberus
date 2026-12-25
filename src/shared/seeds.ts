@@ -68,6 +68,8 @@ export interface SeedKept {
   plots: number;
   /** What was picked and could not be added, each with why, in a sentence. */
   leftOut: string[];
+  /** The same pieces by their place in the lists that were sent, so that the screen can keep them to try again. */
+  missed: { kind: keyof SeedSuggestions; at: number }[];
 }
 
 export const seedCount = (s: SeedSuggestions): number => s.people.length + s.places.length + s.knives.length + s.cards.length + s.plots.length;
