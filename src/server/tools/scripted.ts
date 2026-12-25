@@ -268,6 +268,8 @@ export async function playScript(play: Play, worlds: Worlds, script: StoryScript
   const notesFrom = (messageId: number) => notesOfTurn(turnOf(messageId));
   /** The exchange that planted each fact, once it has been played. */
   const plantedOn = new Map<string, number>();
+  /** The player's own line in that exchange. */
+  const plantedBy = new Map<string, number>();
   /**
    * Whether the old fact is off the record: at least one note from before this
    * exchange states it, and every one that does has been marked as ended.
@@ -275,8 +277,11 @@ export async function playScript(play: Play, worlds: Worlds, script: StoryScript
    * Which notes state it cannot be read off its telling words alone: one word
    * or one number turns up in notes about other things, and those rightly
    * stand. So the notes that the exchange which planted it left are the old
-   * fact. Only where that exchange left none that states it does every note
-   * with its words count.
+   * fact, and among those the ones read out of the player's own line: the
+   * reply to that line may take the matter up, and a note read out of the
+   * reply (a question someone asked about it, an aim it gave someone) has the
+   * fact's words and rightly stands when the fact is replaced. Only where that
+   * exchange left none that states it does every note with its words count.
    */
   const endedBefore = (factId: string, messageId: number): boolean => endedBeforeTurn(factId, turnOf(messageId));
   /** The same, by the exchange itself: after an undo its message is gone, and only its number is left to ask by. */
@@ -295,7 +300,9 @@ export async function playScript(play: Play, worlds: Worlds, script: StoryScript
       .filter((f) => (f.source?.turnId ?? 0) < turnId && (f.text.includes(old.plant) || says(f.text, old.expect)));
     const planted = plantedOn.get(factId);
     const own = planted === undefined ? [] : stating.filter((f) => f.source?.turnId === planted);
-    const those = own.length > 0 ? own : stating;
+    const line = plantedBy.get(factId);
+    const said = line === undefined ? [] : own.filter((f) => f.source?.messageId === line);
+    const those = said.length > 0 ? said : own.length > 0 ? own : stating;
     return those.length > 0 && those.every((f) => f.ended !== null);
   };
 
@@ -375,7 +382,10 @@ export async function playScript(play: Play, worlds: Worlds, script: StoryScript
     const plainChange = (turn.replaces ?? []).length > 0 && (turn.replaces ?? []).every((id) => script.facts[id]?.quest === undefined);
     if (plainChange && expected.size === 0 && asking.length > 0) questLog.plainChangesThatAsked += 1;
     const turnId = turnOf(messageId);
-    for (const id of turn.plants ?? []) plantedOn.set(id, turnId);
+    for (const id of turn.plants ?? []) {
+      plantedOn.set(id, turnId);
+      plantedBy.set(id, messageId);
+    }
     // Who holds what is settled once, before any answer changes the list.
     const all = play.quests(world, storyId);
     for (const { quest, offer } of asking) {

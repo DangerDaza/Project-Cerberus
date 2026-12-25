@@ -221,4 +221,66 @@ describe("what the runner does so that the story cannot spoil the test", () => {
       own.cleanup();
     }
   }, 120_000);
+
+  it("reads a replaced fact by the note from the player's own line, not by a note the reply to that line left", async () => {
+    // The story up to the line that replaces the plain fact f51a.
+    const scenes: StoryScript["scenes"] = [];
+    let taken = 0;
+    for (const scene of script.scenes) {
+      const turns = scene.turns.slice(0, Math.max(0, 45 - taken));
+      if (turns.length === 0) break;
+      taken += turns.length;
+      scenes.push({ ...scene, turns });
+    }
+    const planting = script.scenes.flatMap((x) => x.turns).find((x) => x.plants?.includes("f51a"))!;
+    expect(scenes.at(-1)!.turns.at(-1)!.replaces).toEqual(["f51a"]);
+    expect(script.facts.f51a!.quest).toBeUndefined();
+    const words = script.facts.f51a!.expect[0]![0]!;
+    const own = makeTestApp();
+    own.connect({});
+    try {
+      let added = 0;
+      // A real narrator's reply to the planting line took the matter up, and the notes read out of that reply
+      // hold the fact's telling words too. They are not the fact: they stay true when the fact is replaced.
+      const takeUp = (_done: number, _total: number, said: string): void => {
+        if (said !== planting.say) return;
+        const world = own.worlds
+          .ids()
+          .map((id) => own.worlds.get(id)!)
+          .find((w) => w.getWorldInput().name === script.world.name)!;
+        const story = world.listStories().at(-1)!;
+        const fact = world.memory.listFacts({ storyId: story.id }).find((f) => f.text.includes(planting.say))!;
+        const line = world.listMessages(story.id).filter((m) => m.role === "player").at(-1)!;
+        const reply = world.listMessages(story.id).filter((m) => m.role === "narrator").at(-1)!;
+        // The fact's own note was read out of the player's line.
+        expect(fact.source?.messageId).toBe(line.id);
+        const row = world.db.get<{ run_id: number; scene_id: number }>("SELECT run_id, scene_id FROM facts WHERE id = ?", fact.id)!;
+        added = world.memory.addFact({
+          storyId: story.id,
+          sceneId: row.scene_id,
+          runId: row.run_id,
+          messageId: reply.id,
+          text: `Someone asked whether the van on ${words} was locked.`,
+          about: [],
+          aboutIds: [],
+          knowerIds: fact.knowerIds,
+          quote: "",
+          since: "",
+          origin: "notes",
+        });
+      };
+      const played = await playScript(own.play, own.worlds, { ...script, scenes }, { standIn: true, onTurn: takeUp });
+      const world = own.worlds
+        .ids()
+        .map((id) => own.worlds.get(id)!)
+        .find((w) => w.getWorldInput().name === script.world.name)!;
+      const kept = world.memory.listFacts({ storyId: world.listStories().at(-1)!.id }).find((f) => f.id === added)!;
+      // The note from the reply still stands, as it should, and the fact still reads as off the record.
+      expect(kept.ended).toBeNull();
+      expect(played.replacedEnded.f51a).toBe(true);
+      expect(played.undo).toEqual({ notesGone: true, endingBack: true, restored: true });
+    } finally {
+      own.cleanup();
+    }
+  }, 120_000);
 });

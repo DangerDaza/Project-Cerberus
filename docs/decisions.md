@@ -3250,6 +3250,27 @@ planting exchange left and that is the same matter by the app's own measure
 quest. And a planted debt, promise or goal counts as off the record when the
 quest that holds it is no longer open; the words rule stays for plain facts.
 
+**C157. A replaced fact is read by the note from the player's own line.**
+2026-12-25. The fresh memory run with C155 passed on both counts and still
+printed the second "Replaced fact marked as ended" as NO, with the undo
+check "not checked, the old fact was never ended". Read with no AI, the app
+had done its part: the fact's note was ended on the replacing line, the undo
+took that ending back, and the line sent again ended it again. The test
+wanted more. Since C147 it takes the notes of the planting exchange that
+hold the fact's telling words as the fact, and in this run that exchange
+left three: the fact, read out of the player's own line, and two read out
+of the narrator's reply, which had taken the matter up (a question someone
+asked about it, and an aim it gave someone). Those two rightly stand when
+the fact is replaced, so "every one ended" was false. In the run before,
+the reply had left no such note and the same line read yes: the line went
+by the luck of what the reply said. The mend, in the test: among the
+planting exchange's notes with the fact's words, the ones read out of the
+player's own line are the old fact; where there is none, the exchange's
+notes count as before, and where it left none, every note with the words.
+A unit test plays the story to the replacing line with such a note added
+from the reply; it fails without the mend and passes with it. (C156 is on
+the notes salvage branch.)
+
 ## The tracker
 
 **T1. One tracker, two views.** 2026-12-25. The owner's words: "I forgot a
