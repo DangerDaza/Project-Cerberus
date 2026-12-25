@@ -703,6 +703,38 @@ chosen without them and is one small place in the code:
     story: twelve turns, 13 replies. Its story, its bars for a pass, and that
     a narrator's own request for a roll is turned down during it, are first
     guesses made before any real run.
+38. Opponents from the rule book (R33) were built as an extra, on a branch of
+    their own, after a search for what players of this game with an AI
+    narrator miss most. The two things said most often were that the AI goes
+    easy on the player and that it makes numbers up. A step-by-step way to
+    make a character, and features that are spent and come back with a rest,
+    were weighed and left for later.
+39. It has no switch of its own. It is one folded part of the Fight panel,
+    which only a world played the Full way has, and it does nothing until it
+    is opened and pressed. Nothing of it is sent to any AI.
+40. A party of mixed levels is read by adding up each character's own row of
+    the book's table. The book says to multiply one row by the number of
+    characters, which is the same sum when the levels are the same.
+41. A character's level is the number of Hit Point Dice on their sheet (R30).
+    Someone whose sheet has a Challenge Rating has no level, so an ally taken
+    from a stat block is named as left out of the budget. Someone against you
+    with no Challenge Rating is named as left out of the total.
+42. The book's warning about a powerful creature is held against the lowest
+    level among the characters with you.
+43. A stat block's XP in its lair (27 stat blocks have one) is not used. A
+    sheet takes the first XP of the Challenge line, and the box can be typed
+    over.
+44. The Archmage's stat block prints 8,000 XP at Challenge Rating 12, where
+    the book's own table gives 8,400. It is the only one of 331 that differs.
+    A sheet keeps what the stat block prints; a rating picked by hand gets
+    the table's number.
+45. An opponent brought in is a person of the world like any other, named by
+    the stat block ("Bandit", "Bandit 2"). They are not tidied away when the
+    fight ends. Where they came from is written in the player's own notes on
+    them, which no AI is sent, and the narrator is given one line of plain
+    words about them ("A bandit: medium or small humanoid.").
+46. The reading changes nothing. It refuses no fight and makes none easier or
+    harder. It is words for the player to read before they press.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): weapon mastery properties; damage a stat
@@ -740,6 +772,12 @@ Halfling's Brave and the Elf's Fey Ancestry, which turn on what a saving
 throw is against; a Dragonborn's and a Tiefling's Resistance, which follow a
 choice the sheet's notes leave to the player; and the half of Remarkable
 Athlete that moves someone after a Critical Hit.
+
+Not played by the app among opponents: XP given for a fight won and gaining a
+level by it; the book's advice on a whole day of fights and on the ground a
+fight is fought on; a stat block's Legendary Actions and Lair Actions, which
+stay in its text in the rule book; and one roll for a group of the same
+creature.
 
 A Stable creature's own waking after 1d4 hours
 is left to the player (heal them 1). A Hit Point maximum lowered by a
@@ -1136,3 +1174,97 @@ will be one story with one narrator, not proof.
 Where it is: `src/server/tools/fulltest.ts` (playing, counting, marking,
 scoring), `src/server/tools/full-test.ts` (the command),
 `tests/fixtures/full-story.json`, `tests/unit/full-story.test.ts`.
+
+## R33. Opponents from the rule book, and how hard the fight is by the book
+
+Full keeps a fight honestly once it is on. Who is in it was still made up:
+before this, an opponent with the book's numbers took a visit to the world's
+"Rule book" page for every one of them (make a person, open their sheet, look
+the stat block up, save, come back, bring them into the scene). And nothing
+said whether the fight about to begin was a scuffle or a death sentence.
+
+Players who have tried an AI as the narrator of this game say the same two
+things in the threads read for this (links in the pull request): it goes easy
+on them, and it makes numbers up. This part answers both with the book's own
+numbers and no AI at all.
+
+**Bringing opponents in.** The Fight panel has a folded part, "Opponents from
+the rule book". Look up any of the book's 336 stat blocks by name, say how
+many, and press. For each one the app:
+
+- makes a person of the world, in the cast, named by the stat block: "Bandit",
+  then "Bandit 2", "Bandit 3", skipping names already in use;
+- gives them one line of plain words for the narrator, made from the stat
+  block's size and kind ("A bandit: medium or small humanoid."), and writes
+  where they came from in the player's own notes on them, which no AI is sent;
+- gives them the stat block's whole sheet, the same one "Take the numbers from
+  the rule book" gives (R14, R23, R27, R29, R31);
+- brings them into the scene, with the same line in the story as for anyone;
+- and, when a fight is on, has them join it against you, each with an
+  Initiative roll of their own (R28).
+
+Everything asked for is checked before anybody is made. At most 12 are
+brought in at once, and a fight holds 24. Undo takes each line back as it
+would for anyone.
+
+**A Challenge Rating on a sheet.** A sheet may now say what its owner is
+worth as an opponent: a Challenge Rating and XP. A stat block's sheet takes
+them from its own Challenge line. In a world played the Full way the sheet's
+form has the two boxes, and picking a rating fills the XP from the book's
+"Experience Points by Challenge Rating" table
+(`monsters/parts-of-a-stat-block/challenge-rating/experience-points`). The
+table gives Challenge Rating 0 as "0 or 10"; picking 0 fills 10.
+
+**How hard the fight is.** The book's "Combat Encounter Difficulty"
+(`gameplay-toolbox/combat-encounters/combat-encounter-difficulty`) gives three
+steps, and the app follows them as written:
+
+1. Its "XP Budget per Character" table gives each level a budget for a fight
+   of low, moderate and high difficulty. The app adds up the row of each
+   character who is with you.
+2. It adds up the XP of everyone against you.
+3. The book says "Spend as much of your XP budget as you can without going
+   over", so a total is read as the lowest of the three it fits inside. A
+   total over the high budget is said to be harder than a fight of high
+   difficulty.
+
+The line is in the Fight panel before the fight begins and while it is on,
+and in the folded part it shows how the fight would read with the picked
+opponents in it, before anyone is made. It says the total, the three budgets,
+and what the book says such a fight is like, in the book's own terms. Under
+it come the book's own warnings, each only when it applies
+(`gameplay-toolbox/combat-encounters/troubleshooting`):
+
+- more than two opponents for each character;
+- an opponent whose Challenge Rating is above a character's level (the book's
+  own example is an Ogre against a level 1 Wizard);
+- an opponent worth 0 XP, who adds nothing to the sum.
+
+**Who is counted.** With you: everyone whose sheet has Hit Point Dice and no
+Challenge Rating. The number of dice is their level. Against you: everyone
+whose sheet has a Challenge Rating. Anyone else in the fight is named as left
+out, with the reason, so the line never looks more sure than it is. With
+nobody to count on one side, the line says so and gives no reading.
+
+**What the narrator is told.** That the new people are in the scene, by name
+and by their one line, as for anyone. Nothing of the sums: no XP, no
+Challenge Rating, no budget, no reading. A test reads the whole request and
+holds that. The reading is worked out on the page from the sheets the play
+screen already has, and no request to any AI is made for any of it.
+
+**Held against the book.** Both tables in the code are compared with the
+book's tables row for row. Every one of the 331 stat blocks that has a
+rating is held against the XP table, which found the one the book prints
+otherwise (R26, item 44). The three worked examples in the book's own text
+(four characters of level 1 with 200 XP to spend, five of level 3 with 1,125,
+six of level 15 with 46,800) come out low, moderate and high. The sentences
+the code follows are looked up in the book by the tests, so a change to the
+book's data that moved them would fail.
+
+Where it is: `src/shared/rulebook-encounter.ts` (the tables, the sums, the
+words), `src/server/rulebook/opponents.ts` (making the opponents), POST
+`/api/worlds/:world/stories/:story/book/opponents`,
+`src/web/rulebook/Opponents.tsx` (the folded part and the line), the
+Challenge Rating row in `src/web/rulebook/WorldRulebook.tsx`, tests
+`tests/unit/rulebook-encounter.test.ts` and
+`tests/e2e/13-rulebook-opponents.spec.ts`.
