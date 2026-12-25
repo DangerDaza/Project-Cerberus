@@ -273,7 +273,8 @@ test("an entry is switched off from its line, moved to another book, and deleted
   // The book's own page: renamed, and put to use for one person only.
   await book(page).getByRole("button", { name: "This book" }).click();
   const own = page.getByRole("dialog");
-  await own.getByLabel("Name").fill("Renamed book");
+  // The box, and not the list of worlds to copy into, whose label says "matched by name".
+  await own.getByRole("textbox", { name: /^Name/ }).fill("Renamed book");
   await own.getByRole("checkbox", { name: /^The whole world/ }).uncheck();
   await own.getByRole("checkbox", { name: /^Nine Coins/ }).check();
   await own.getByRole("button", { name: "Save" }).click();
