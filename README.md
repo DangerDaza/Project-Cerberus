@@ -1260,7 +1260,8 @@ The four judges were split on nothing. One fight with one narrator is not
 proof that it always goes so, and the rest of Full has met the scripted
 stand-in only.
 
-`docs/rulebook.md` says why each part is built the way it is.
+`docs/rulebook.md` says why each part is built the way it is, and
+`docs/rulebook-check.md` what a second reading of Full against the book found.
 
 Look something up without starting the app:
 
