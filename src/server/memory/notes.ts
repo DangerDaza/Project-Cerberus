@@ -36,14 +36,14 @@ import { isUnreadScene, unreadSteps, type OldStep } from "./unread.ts";
 import { UserError } from "../errors.ts";
 import { STARTER_CONDITIONS, type HeadName, type Luck } from "../../shared/rules.ts";
 import { askedOf, buildHeadPrompt, drawIdea, drawMaterial, momentOf, readIdeas, recordEvent, recordResult, recordTension, refreshEarned, whoActs, type HeadAsk } from "../rules/heads.ts";
-import { endCondition, giveCondition, listConditions } from "../rules/conditions.ts";
+import { countsAt, endCondition, giveCondition, listConditions } from "../rules/conditions.ts";
 import { buildKeeperPrompt, keeperHasWork, readKeeper, type KeeperInput } from "../rules/keeper.ts";
 import { listArcs, movePhase, triggersOf } from "../rules/phases.ts";
 import { coverOut, coversToCheck, listCovers, offeredCovers, recordDoubt, recordFound, recordTelling, strainFrom } from "../rules/covers.ts";
 import { anyRumours, buildBendPrompt, graveByWords, offeredRumours, passOn, recordHeard, startTalk } from "../rules/rumours.ts";
 import { nameWords, offerEnd, openQuests } from "../rules/quests.ts";
 import { isStoryDate } from "../../shared/time.ts";
-import { addHappening, factsReaching, findPlace, happeningEntries, newsAsked, recordTold, toldByWords } from "../rules/happenings.ts";
+import { addHappening, factsReaching, findPlace, happeningEntries, newsAsked, onTheListAlready, recordTold, toldByWords } from "../rules/happenings.ts";
 import { buildHandPrompt, dueStep, knifeArcIds, listKnives, moveMasks, readHand, takeStep, type HandInput, type KnifeState, type KnifeStep } from "../rules/knife.ts";
 import { holdUnrecorded, recordReading, trackerInput, unreadReplies } from "../rules/tracker.ts";
 import { buildTrackerPrompt, readTracker, type TrackerFound } from "../rules/tracker-reader.ts";
@@ -236,7 +236,8 @@ export class Notes {
     // so it still stands for this one.
     const endedHere = new Set(world.memory.factsEndedBy(turn.id).map((f) => f.id));
     // What another story holds is on record here only as far as it may reach this story.
-    const all = factsReaching(world, storyId, world.memory.listFacts()).map((f) => (f.ended !== null && endedHere.has(f.id) ? { ...f, ended: null } : f));
+    const everything = world.memory.listFacts();
+    const all = factsReaching(world, storyId, everything).map((f) => (f.ended !== null && endedHere.has(f.id) ? { ...f, ended: null } : f));
     const carried = all.filter((f) => f.source?.turnId === turn.id && (f.edited || f.pinned) && !f.ended);
     // Every debt, promise and goal that is still open is put in front of the
     // reader, whether or not the passage shares a word with it: one that is
@@ -268,7 +269,7 @@ export class Notes {
       // Only what the screen may know about, and only for those who are here.
       // A condition this same reply started is about to be read again.
       conditions: listConditions(world.rules.open, { ignoreRuns: earlierRuns })
-        .filter((c) => c.rank !== "always" && presentIds.includes(c.personId))
+        .filter((c) => c.rank !== "always" && presentIds.includes(c.personId) && countsAt(c, storyId, scene.storyTime))
         .map((c) => ({ id: c.id, personId: c.personId, name: c.name, target: c.target, endsWhen: c.endsWhen })),
       // In a story nobody may read yet, nobody's phase turns: the turn would show on that person's page.
       triggers: story.sealed === 1 ? [] : triggersOf(listArcs(world, world.rules.open, { ignoreRuns: earlierRuns }), presentIds),
@@ -281,6 +282,8 @@ export class Notes {
       hidden: happeningEntries(world.rules.all)
         .filter((h) => h.storyId === storyId && h.body.seen === "witnessed" && (h.runId === null || !earlierRuns.has(h.runId)))
         .map((h) => ({ text: h.body.what, aboutIds: h.body.whoIds })),
+      // For the code alone, once the answer is in: what is on the world's list already and is only being told again.
+      elsewhere: onTheListAlready(world, storyId, [...presentIds, story.player_id], everything),
     };
   }
 
@@ -297,7 +300,7 @@ export class Notes {
       scene: input.scene,
       passage: input.passage,
       conditions: listConditions(world.rules.all, { ignoreRuns: earlierRuns })
-        .filter((c) => c.seen === "sealed" && c.rank !== "always" && input.presentIds.includes(c.personId))
+        .filter((c) => c.seen === "sealed" && c.rank !== "always" && input.presentIds.includes(c.personId) && countsAt(c, turn.story_id, input.scene.storyTime))
         .map((c) => ({ id: c.id, personId: c.personId, name: c.name, target: c.target, endsWhen: c.endsWhen })),
       // Phases that a Knife moves go by count, so nobody is asked to judge them.
       triggers: triggersOf(
@@ -850,7 +853,7 @@ export class Notes {
         if (judged.said.length + judged.found.length + judged.doubt.length > 0) {
           const all = world.rules.all;
           const visible = new Set(listCovers(world.rules.open, { includeOut: true, ignoreRuns }).map((c) => c.id));
-          const conditions = listConditions(all, { ignoreRuns });
+          const conditions = listConditions(all, { ignoreRuns }).filter((c) => countsAt(c, turn.story_id, clock));
           for (const f of judged.found) {
             const clue = recordFound(all, f.clueId, { quote: f.quote, at: clock, messageId: f.messageId, runId, ignoreRuns });
             if (!clue) continue;

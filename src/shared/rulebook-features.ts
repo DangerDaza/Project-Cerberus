@@ -190,14 +190,19 @@ export function featureWords(features: readonly string[] | undefined): string {
 /**
  * The d20 of someone with Luck: "When you roll a 1 on the d20 of a D20 Test,
  * you can reroll the die, and you must use the new roll"
- * (character-origins/character-species/species-descriptions/halfling). Each
- * die that came up 1 is thrown once more, and a line says so.
+ * (character-origins/character-species/species-descriptions/halfling). A die
+ * that came up 1 is thrown once more, and a line says so. Made anew for every
+ * roll, because with Advantage or Disadvantage "you can reroll or replace only
+ * one die, not both" (playing-the-game/d20-tests/advantage-disadvantage/
+ * interactions-with-rerolls): of two that both came up 1, the second stands.
  */
 export function withLuck(d20: () => number, lucky: boolean, notes: string[]): () => number {
   if (!lucky) return d20;
+  let spent = false;
   return () => {
     const first = d20();
-    if (first !== 1) return first;
+    if (first !== 1 || spent) return first;
+    spent = true;
     const second = d20();
     notes.push(`Luck: a 1 on the die was rolled again, and came up ${second}.`);
     return second;

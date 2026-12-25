@@ -7,7 +7,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { Fact } from "../../src/shared/types.ts";
-import { NOTE_RULES, buildNotesPrompt, checkNotes, forTheList, leansOn, saysAgain, speakerOf, type NotesInput, type RawNotes } from "../../src/server/memory/notetaker.ts";
+import { NOTE_RULES, buildNotesPrompt, checkNotes, forTheList, leansOn, saysAgain, speakerOf, speaksOf, type NotesInput, type RawNotes } from "../../src/server/memory/notetaker.ts";
 import { nameWords } from "../../src/server/rules/quests.ts";
 import { claimOf } from "../../src/server/rules/rumours.ts";
 
@@ -279,5 +279,88 @@ describe("a debt, a promise or a goal taken on because of what someone said", ()
 
   it("tells its reader so", () => {
     expect(NOTE_RULES).toContain("The same holds inside one passage.");
+  });
+});
+
+describe("a debt, a promise or a goal that only shares words with what someone said", () => {
+  const people = [...PEOPLE, { id: 4, name: "Arne Vik" }];
+  const who = nameWords(people);
+  const promiseBy = (text: string, quote: string, more: Record<string, unknown> = {}) => ({ text, about: ["Hanne Lund", "Piet Oduya"], knows: "present", said_by: "", open: "promise", quote, ...more });
+  const sayerOf = (passage: string, onRecord: Fact[], note: Record<string, unknown>, places: string[] = []): number | null => {
+    const out = checkNotes(raw([note]), { ...input(passage, onRecord), people, places });
+    return out.notes.find((n) => n.quest !== "")!.saidById;
+  };
+
+  it("counts what was claimed, not when, how many or where", () => {
+    // A weekday and a sum are all the two share.
+    expect(speaksOf("Piet Oduya said that Arne Vik took thirty crowns from the till on Friday.", "Hanne Lund promised to pay Piet Oduya thirty crowns on Friday.", who)).toBeNull();
+    // Said again in other words: most of what was claimed is there.
+    expect(speaksOf("Piet Oduya said that Arne Vik took thirty crowns from the till on Friday.", "Hanne Lund means to make Arne Vik give back what he took from the till.", who)).toEqual({ hit: 2, of: 3 });
+    // Nothing is left of a claim that was only a day and a number.
+    expect(speaksOf("Piet Oduya said that it was on Friday at nine.", "Hanne Lund promised to come on Friday at nine.", who)).toBeNull();
+  });
+
+  it("is left plain when it shares only a day and a sum with a claim on record", () => {
+    const passage = '[Hanne Lund] "You will have your thirty crowns on Friday, Piet."';
+    const claim = line(21, "Piet Oduya said that Arne Vik took thirty crowns from the till on Friday.", { saidById: PIET, about: ["Arne Vik", "Piet Oduya"], aboutIds: [4, PIET] });
+    expect(sayerOf(passage, [claim, BOAT], promiseBy("Hanne Lund promised to pay Piet Oduya thirty crowns on Friday.", "You will have your thirty crowns on Friday"))).toBeNull();
+  });
+
+  it("is left plain when it shares only the name of a place with a claim on record", () => {
+    const passage = '[Hanne Lund] "I will bring the nets round to the Old Salt Store myself, Piet."';
+    const claim = line(22, "Piet Oduya said that Jory sleeps at the Old Salt Store.", { saidById: PIET, about: ["Jory", "Piet Oduya"], aboutIds: [JORY, PIET] });
+    const note = promiseBy("Hanne Lund promised to bring Piet Oduya's nets to the Old Salt Store.", "I will bring the nets round to the Old Salt Store myself");
+    // Without the world's places the words of the name would pass for the matter itself.
+    expect(speaksOf(claim.text, note.text, who)).not.toBeNull();
+    expect(sayerOf(passage, [{ ...claim, about: ["Jory", "Piet Oduya"], aboutIds: [JORY, PIET] }, BOAT], { ...note, about: ["Hanne Lund", "Piet Oduya", "Jory"] }, ["The Old Salt Store"])).toBeNull();
+  });
+
+  it("borrows nothing from a line that is itself a debt, a promise or a goal", () => {
+    const passage = '[Hanne Lund] "Then I will mend the sail before the regatta as well."';
+    // A promise that rests on a word (rightly or not) is someone's undertaking, not word about the world.
+    const sworn = line(23, "Jory promised to mend Piet Oduya's sail before the regatta.", { saidById: PIET, quest: "promise", about: ["Jory", "Piet Oduya"], aboutIds: [JORY, PIET] });
+    expect(sayerOf(passage, [sworn, BOAT], promiseBy("Hanne Lund promised to mend Piet Oduya's sail before the regatta.", "Then I will mend the sail before the regatta as well"))).toBeNull();
+  });
+
+  it("rests on the claim it says most of, not on the first one found", () => {
+    const passage = '[Hanne Lund] "If Arne has been watering the lamp oil, I will have him answer for it."';
+    const first = line(24, "Jory said that Arne Vik has been short with the lamp boys.", { saidById: JORY, about: ["Arne Vik", "Jory"], aboutIds: [4, JORY] });
+    const best = line(25, "Piet Oduya said that Arne Vik has been watering the lamp oil.", { saidById: PIET, about: ["Arne Vik", "Piet Oduya"], aboutIds: [4, PIET] });
+    const goal = { text: "Hanne Lund means to make Arne Vik answer for watering the lamp oil.", about: ["Hanne Lund", "Arne Vik"], knows: "present", said_by: "", open: "goal", quote: "I will have him answer for it" };
+    expect(sayerOf(passage, [first, best, BOAT], goal)).toBe(PIET);
+    expect(sayerOf(passage, [best, first, BOAT], goal)).toBe(PIET);
+  });
+
+  it("does not borrow a name for someone who owns up to what is said of them: that is their own voice", () => {
+    const passage = '[Piet Oduya] "It is true, I broke the lock on the net shed. I will pay for a new lock by the end of the week."';
+    const claim = line(26, "Jory said that Piet Oduya broke the lock on the net shed.", { saidById: JORY, about: ["Piet Oduya", "Jory"], aboutIds: [PIET, JORY] });
+    const note = { text: "Piet Oduya promised to pay for a new lock for the net shed he broke.", about: ["Piet Oduya"], knows: "present", said_by: "", open: "promise", quote: "I will pay for a new lock by the end of the week" };
+    // Not Jory's word. He says it himself, so it is his own word that it rests on.
+    expect(sayerOf(passage, [claim, BOAT], note)).toBe(PIET);
+  });
+});
+
+describe("who knows a note read out of the player's own line", () => {
+  const OWN = "Piet Oduya owes me for the nets I mended in March.";
+  const told = (): NotesInput => ({
+    ...input("The gulls wheel over the jetty. Piet Oduya coils a rope and says nothing."),
+    onRecord: [],
+    passage: [
+      { kind: "player", messageId: 76, text: OWN },
+      { kind: "narrator", messageId: 77, text: "The gulls wheel over the jetty. Piet Oduya coils a rope and says nothing." },
+    ],
+  });
+  const note = (knows: unknown, quote = "Piet Oduya owes me for the nets") => raw([{ text: "Piet Oduya owes Hanne Lund for nets she mended in March.", about: ["Piet Oduya", "Hanne Lund"], knows, said_by: "", quote }]);
+
+  it("is the player's character at the least, though the reader said nobody knows it", () => {
+    expect(checkNotes(note([]), told()).notes).toMatchObject([{ knowerIds: [HANNE] }]);
+    // Named or not, they are there once.
+    expect(checkNotes(note(["Piet Oduya"]), told()).notes[0]!.knowerIds.sort()).toEqual([HANNE, PIET].sort());
+    expect(checkNotes(note("present"), told()).notes[0]!.knowerIds.sort()).toEqual([HANNE, PIET].sort());
+  });
+
+  it("leaves a note read out of the storyteller's words as the reader gave it", () => {
+    const out = checkNotes(raw([{ text: "Piet Oduya coiled a rope on the jetty.", about: ["Piet Oduya"], knows: [], said_by: "", quote: "Piet Oduya coils a rope" }]), told());
+    expect(out.notes).toMatchObject([{ knowerIds: [] }]);
   });
 });

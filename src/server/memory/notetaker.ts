@@ -11,6 +11,7 @@ import type { Fact } from "../../shared/types.ts";
 import type { Prompt } from "../ai/types.ts";
 import { MAX_TURNED_DOWN_SHOWN, isQuestKind, nameWords, questKindFromWords, sameLine, sameMatter, type OpenQuest } from "../rules/quests.ts";
 import { claimOf } from "../rules/rumours.ts";
+import { toldByWords } from "../rules/happenings.ts";
 import { parseBlocks } from "../../shared/blocks.ts";
 import { BEATS, type Beat, type QuestEnd, type QuestKind } from "../../shared/rules.ts";
 import { cleanFoundBy, containsQuote, flatten, words } from "./words.ts";
@@ -77,7 +78,7 @@ You may be given a list of the debts, promises and goals that are still open, ea
 - If the passage changes one without finishing it, such as part of a debt paid or a new day agreed, write the new state as a note with its kind in "open" and the number of the one it carries on from in "carries". Do not end the old one.
 - If the passage shows one finished, report it under "settled": its number, the quote that shows it, "how", and a few words of reason. "how" is "done" when the debt was paid or returned in full, the promise was kept, or the goal was reached. "how" is "failed" when the passage shows it will not happen: the promise was broken, the debt was refused or written off, the goal was given up or can no longer be reached. Be strict. It must happen in the passage. Paying part, meaning to, being reminded or running late is not finishing. Then write what is now true as a plain note, if there is something to say.
 - If the passage does not show it and someone only says that one is finished, report it under "settled" all the same, with the line in which they say it as the quote and their name in "said_by" there: that the debt was paid somewhere else, that the promise was kept while nobody here was looking. Jory tells Hanne Lund that Piet Oduya paid her brother the thirty crowns last night. That is "settled" with "said_by": "Jory". The person at the screen is asked and is told whose word it is. Note what was said as you note anything that rests on a word. When the passage shows it happening, "said_by" there stays "".
-- One of them may say that it was asked about before and that the answer was no, with the line it was asked about. That line did not finish it, however it reads. Report it again only when this passage itself shows something new that finishes it: the rest is paid now, the thing is done now. A passage that looks back on that moment, says it again or carries on as if it were finished shows nothing new, and you write nothing about it.
+- One of them may say that it was asked about before and that the answer was no, with the line it was asked about. That line did not finish it, however it reads. Report it again only when this passage itself shows something new that finishes it: the rest is paid now, the thing is done now. A passage that looks back on that moment, says it again or carries on as if it were finished shows nothing new, and you write nothing about it. Someone only saying that it is finished is not enough after a no either: it takes the passage itself showing it.
 - Never list one of them under "ended". Nothing is closed by your report: someone is asked first.
 
 # What the rest of the world could come to know
@@ -180,6 +181,13 @@ export interface NotesInput {
    * with something anyone could come to know.
    */
   hidden?: { text: string; aboutIds: number[] }[];
+  /**
+   * What is on the world's dated list from elsewhere and could be spoken of
+   * here. Only for the code that reads the answer, so that telling it again
+   * does not make it happen twice. It holds what stories nobody may read yet
+   * did as well: it never goes into the request, and nothing says it was used.
+   */
+  elsewhere?: { what: string; who: string; where: string }[];
 }
 
 /** A condition as the note-taker is shown it. */
@@ -668,6 +676,73 @@ function sameNews(news: string, note: string): boolean {
   return theirs.filter((w) => mine.has(w)).length >= Math.ceil(theirs.length * 0.7);
 }
 
+/** Words that come with telling a thing again and change nothing about it. "Burned to the ground" is no more than burned. */
+const TELLING = new Set(
+  words(
+    "told tells telling said says heard hears hearing learned knows known news word saw seen remembers mentioned happened morning evening night noon today tonight yesterday day days week weeks hour hours ago since earlier before already still now ground completely",
+  ),
+);
+
+/** "Sam told Callum that ...": who says it and to whom is no part of what happened. */
+const SAYING = /^[^.]*?\b(?:told|tells?|said|says?|heard|hears?|learned|knows?|remembers?|mentioned)\b[^.]*?\bthat\s+/i;
+
+/** How long ago it was, which is said when a thing is told and not when it happens. */
+const LONG_AGO = /\blast (?:night|week|month|year|evening)\b|\b(?:(?:about|almost|nearly|just|only|over|some|a) )*(?:couple of|\w+) (?:minutes?|hours?|days?|weeks?|months?|years?) ago\b/gi;
+
+/** Words that turn a thing round, or say that it came a second time. Comparing by words passes over them. */
+const TURNED = /\b(?:no|not|never|nobody|nothing|again|anymore)\b|n['’]t\b/i;
+
+/** Words that say a thing has not come about: meant, tried, threatened or only nearly so. The day it does is news. */
+const NOT_YET =
+  /\b(?:almost|nearly|going to|about to|will|would|could|might|should|plan(?:s|ned|ning)?|mean(?:s|t)? to|want(?:s|ed)?|hop(?:es|ed|ing)|tr(?:y|ies|ied|ying)|attempt(?:s|ed|ing)?|threaten(?:s|ed|ing)?|promis(?:es|ed|ing)|intend(?:s|ed|ing)?|offer(?:s|ed|ing)?|agreed?|refus(?:es|ed|ing))\b/i;
+
+/** Small words that are each other's opposite. Comparing by words passes over these too: a toll goes up, and a toll goes down. */
+const SIDES = [
+  [/\bup\b/i, /\bdown\b/i],
+  [/\bon\b/i, /\boff\b/i],
+  [/\bin\b/i, /\bout\b/i],
+] as const;
+
+/** Whether one text has only the one of such a pair, and the other text only the other. */
+function opposite(a: string, b: string): boolean {
+  const only = (text: string, x: RegExp, y: RegExp): boolean => x.test(text) && !y.test(text);
+  return SIDES.some(([x, y]) => (only(a, x, y) && only(b, y, x)) || (only(a, y, x) && only(b, x, y)));
+}
+
+/**
+ * Whether a note only tells again what is on the world's list from elsewhere.
+ * It has to say what changed there, and next to nothing besides: "the mill
+ * has been rebuilt since it burned" speaks of the fire, and is something new.
+ * When in doubt it is new. A thing told twice is a nuisance, and a death that
+ * is taken for the fire it happened in is lost to every other story.
+ */
+function toldAgain(on: { what: string; who: string; where: string }, text: string, whoWords: ReadonlySet<string>): boolean {
+  const note = text.replace(SAYING, "").replace(LONG_AGO, "");
+  const said = [...new Set(words(note))];
+  const listed = [...new Set(words(on.what))];
+  const where = new Set(words(on.where));
+  if (!sameNews(on.what, note) && !(said.some((w) => where.has(w)) && toldByWords(on, note))) return false;
+  if (TURNED.test(note) !== TURNED.test(on.what) || NOT_YET.test(note) !== NOT_YET.test(on.what) || opposite(note, on.what)) return false;
+  // The same thing done by, or to, someone else is another thing, and so is a name the list has not got. So is one done the other way round.
+  const who = new Set([...words(on.who), ...listed.filter((w) => whoWords.has(w))]);
+  const named = said.filter((w) => whoWords.has(w) && !where.has(w));
+  if (!named.every((w) => who.has(w))) return false;
+  const first = (ws: readonly string[], of: readonly string[]): string => ws.find((w) => of.includes(w)) ?? "";
+  const both = named.filter((w) => listed.includes(w));
+  if (first(said, both) !== first(listed, both) && /\bby\b/i.test(note) === /\bby\b/i.test(on.what)) return false;
+  // What each says beyond who and where.
+  const names = new Set([...whoWords, ...who, ...where, ...TELLING]);
+  const change = said.filter((w) => !names.has(w));
+  const old = listed.filter((w) => !names.has(w));
+  const fresh = change.filter((w) => !listed.includes(w));
+  const gone = old.filter((w) => !said.includes(w));
+  // One word in the place of another is another horse, another number, or the opposite.
+  if (fresh.length > 0 && gone.length > 0) return false;
+  // With so little to go by, all of it has to be there: a mill that burned is not the town.
+  if (old.length < 2 && listed.some((w) => !who.has(w) && !said.includes(w))) return false;
+  return change.length - fresh.length >= change.length * 0.8;
+}
+
 /**
  * Which of the news the storyteller was given the passage really told. A
  * number that was not handed over, or a quote that is not in the storyteller's
@@ -731,6 +806,38 @@ export function leansOn(line: string, note: string, nameWordSet: ReadonlySet<str
 }
 
 /**
+ * Words that only say when or how many. A weekday or a sum turns up in notes
+ * about quite other things, so sharing one is no sign that two notes speak of
+ * the same matter.
+ */
+const WHEN_OR_HOW_MANY = new Set(
+  words(
+    "one two three four five six seven eight nine ten eleven twelve twenty thirty forty fifty sixty seventy eighty ninety hundred thousand " +
+      "half dozen couple few several first second third " +
+      "monday tuesday wednesday thursday friday saturday sunday " +
+      "january february march april may june july august september october november december " +
+      "today tonight tomorrow yesterday morning afternoon evening night noon midnight day week weekend fortnight month year hour minute clock",
+  ),
+);
+const whenOrHowMany = (word: string): boolean => /^\p{N}+$/u.test(word) || WHEN_OR_HOW_MANY.has(word);
+
+/**
+ * How much of a line that rests on someone's word a note says again: how
+ * many of the words of what was claimed the note has, and out of how many.
+ * The words of names (of people, and of places) are left out of the count,
+ * and so are words that only say when or how many. Nothing when the note
+ * does not say it again: fewer than two such words in the claim, fewer than
+ * two of them in the note, or fewer than half.
+ */
+export function speaksOf(line: string, note: string, nameWordSet: ReadonlySet<string>): { hit: number; of: number } | null {
+  const claim = [...new Set(words(claimOf(line) ?? line))].filter((w) => !nameWordSet.has(w) && !whenOrHowMany(w));
+  if (claim.length < 2) return null;
+  const mine = new Set(words(note));
+  const hit = claim.filter((w) => mine.has(w)).length;
+  return hit >= 2 && hit >= Math.ceil(claim.length / 2) ? { hit, of: claim.length } : null;
+}
+
+/**
  * What of a note goes on the world's dated list, where other stories read
  * it. For something anyone could come to know that is the sentence written
  * for outsiders and only the people that sentence names: the note may be
@@ -773,10 +880,25 @@ export function checkNotes(raw: RawNotes, input: NotesInput): Checked {
   // Their notes are on record whether or not they were listed with the rest.
   for (const q of quests) for (const text of [q.text, ...q.also]) known.add(flatten(text));
   const whoWords = nameWords(input.people);
+  // The words of the names of places, the counterpart of people's: two notes that both name the mill are not thereby about the same matter.
+  const namedWords = new Set([...whoWords, ...input.places.flatMap((p) => words(p)), ...words(input.scene.place)]);
+  /** The person a text speaks of first, among these: the one a claim is about, where it is about several. */
+  const firstNamed = (line: string, ids: readonly number[]): number | null => {
+    const ordered = words(line);
+    let best: { id: number; at: number } | null = null;
+    for (const id of ids) {
+      const theirs = new Set(words(nameOf(input, id)));
+      const at = ordered.findIndex((w) => theirs.has(w));
+      if (at >= 0 && (best === null || at < best.at)) best = { id, at };
+    }
+    return best?.id ?? null;
+  };
   // Notes that are part of a quest only because the reader tied them to one, without calling them unfinished.
   const borrowed = new Set<CheckedNote>();
   // Lines on record that rest on someone's word and still stand.
-  const wordOnly: { text: string; aboutIds: number[]; saidById: number | null }[] = input.onRecord.filter((f) => f.saidById !== null && f.ended === null);
+  const wordOnly: { text: string; aboutIds: number[]; saidById: number | null; quest: boolean }[] = input.onRecord
+    .filter((f) => f.saidById !== null && f.ended === null)
+    .map((f) => ({ text: f.text, aboutIds: f.aboutIds, saidById: f.saidById, quest: f.quest !== "" }));
   // And what this very answer has on someone's word. A claim and what someone
   // makes of it are often read out of the same passage, in either order.
   for (const item of raw.notes) {
@@ -784,7 +906,7 @@ export function checkNotes(raw: RawNotes, input: NotesInput): Checked {
     const saidById = idOf(str(o.said_by));
     const text = str(o.text);
     if (saidById === undefined || !text) continue;
-    wordOnly.push({ text, saidById, aboutIds: names(o.about).map(idOf).filter((id): id is number => id !== undefined) });
+    wordOnly.push({ text, saidById, aboutIds: names(o.about).map(idOf).filter((id): id is number => id !== undefined), quest: isQuestKind(o.open) || questKindFromWords(text) !== "" });
   }
   /** Whether a text names one of these people, by a word of their name. */
   const namesOneOf = (text: string, ids: readonly number[]): boolean => {
@@ -840,29 +962,63 @@ export function checkNotes(raw: RawNotes, input: NotesInput): Checked {
         : names(knows)
             .map(idOf)
             .filter((id): id is number => id !== undefined);
+    // What is read out of the player's own line, the player's character knows:
+    // they said it or did it. The reader sometimes answers that nobody does,
+    // taking the line for narration, and the note then went to the narrator
+    // marked as known to nobody present, the one who had just said it included.
+    if (input.passage.some((p) => p.kind === "player" && p.messageId === messageId) && !knowerIds.includes(input.playerId)) knowerIds.push(input.playerId);
     let saidById = idOf(str(o.said_by)) ?? null;
     // A debt, a promise or a goal that someone takes on because of what they
-    // were told shows nothing. Where its note speaks of such a claim
-    // about the same person, it rests on the word the claim rests on: not on the word of whoever
-    // takes it on, though it is read out of their mouth.
+    // were told shows nothing. Where its note says such a claim again about
+    // the same person, it rests on the word the claim rests on: not on the
+    // word of whoever takes it on, though it is read out of their mouth.
+    //
+    // Narrowly, since a real run gave 16 quest notes a sayer this way and 2
+    // of them the right one. The claim is not itself a debt, a promise or a
+    // goal: that is someone's undertaking, not word about the world, and a
+    // borrowed name would be handed on from one quest to the next. The note
+    // has to say the claim again, not share a weekday, a sum or the name of
+    // a place with it. A claim about the very person who speaks the note's
+    // line is not one they were told and act on: they are owning up, in
+    // their own voice. And of several claims the one the note says most of
+    // wins, not the first found.
     if (saidById === null && quest !== "") {
-      const claim = wordOnly.find((f) => f.text !== text && f.saidById !== null && namesOneOf(text, f.aboutIds) && leansOn(f.text, text, whoWords));
-      if (claim) saidById = claim.saidById;
+      const voice = speakerOf(quote, input.passage, input.people);
+      const voiceId = voice === null ? undefined : idOf(voice);
+      let best: { saidById: number; hit: number; of: number } | null = null;
+      for (const f of wordOnly) {
+        if (f.text === text || f.saidById === null || f.quest || !namesOneOf(text, f.aboutIds)) continue;
+        if (voiceId !== undefined && firstNamed(claimOf(f.text) ?? f.text, f.aboutIds) === voiceId) continue;
+        const said = speaksOf(f.text, text, namedWords);
+        if (said && (best === null || said.hit > best.hit || (said.hit === best.hit && said.hit / said.of > best.hit / best.of))) best = { saidById: f.saidById, ...said };
+      }
+      if (best) saidById = best.saidById;
     }
     // Someone saying again what the record only has on someone's word has not
     // shown it. A note read out of their mouth that says such a line again
     // rests on a word too: theirs.
+    //
+    // For a plain note the loose measure stays: taking a fact for someone's
+    // word costs little, and taking a false story for a fact puts it on the
+    // world's record. A debt, a promise or a goal never goes on that record,
+    // and someone who gives their word on the page has done so. So for those
+    // the narrow measure holds here too, and another's undertaking is not a
+    // claim they are repeating.
     if (saidById === null) {
       const voice = speakerOf(quote, input.passage, input.people);
       const voiceId = voice === null ? undefined : idOf(voice);
-      if (voiceId !== undefined && wordOnly.some((f) => f.text !== text && f.aboutIds.some((id) => aboutIds.includes(id)) && saysAgain(f.text, text, whoWords))) saidById = voiceId;
+      const again = (f: (typeof wordOnly)[number]): boolean => (quest === "" ? saysAgain(f.text, text, whoWords) : !f.quest && speaksOf(f.text, text, namedWords) !== null);
+      if (voiceId !== undefined && wordOnly.some((f) => f.text !== text && f.aboutIds.some((id) => aboutIds.includes(id)) && again(f))) saidById = voiceId;
     }
     // What rests on one person's word never becomes something that happened:
     // that is how a false story stays talk and the record keeps the truth.
     // Unfinished business is not an event either, and neither is news of
     // something that happened elsewhere, which this passage only passed on.
+    // Nor is what someone here did or saw in another story and speaks of now.
     const marked = flatten(str(o.happened));
-    const passedOn = (input.news ?? []).some((n) => sameNews(n.text, text));
+    const passedOn =
+      (input.news ?? []).some((n) => sameNews(n.text, text)) ||
+      (input.elsewhere ?? []).some((e) => [text, str(o.outside)].some((said) => said !== "" && toldAgain(e, said, whoWords)));
     let happened: CheckedNote["happened"] = saidById !== null || quest !== "" || passedOn ? "" : marked === "open" ? "open" : marked === "witnessed" ? "witnessed" : "";
     // What is passed on of something anyone could come to know is a sentence
     // written for that, never the note. With none given, or with one that
@@ -910,6 +1066,13 @@ export function checkNotes(raw: RawNotes, input: NotesInput): Checked {
     // of this same answer rests on a word and quotes the line, so does this.
     const claim = saidById === null ? out.notes.find((n) => n.saidById !== null && n.quote.trim() !== "" && (sameLine(n.quote, quote) || within(n.quote, quote) || within(quote, n.quote))) : undefined;
     const by = saidById ?? claim?.saidById ?? null;
+    // After a no, nobody's word asks again. The person at the screen has ruled
+    // that it stands, and someone speaking as if it were finished is the very
+    // thing they ruled on. Only the story showing it raises it once more.
+    if (by !== null && (q.turnedDown ?? []).length > 0) {
+      out.rejected.push({ text: `Finished: ${q.text}`, reason: "It was asked about before and the answer was no. After that, someone saying it is finished does not ask again: the story has to show it." });
+      return;
+    }
     out.settled.push({ questId: q.id, how, quote, reason, messageId, saidBy: by === null ? "" : nameOf(input, by) });
   };
 

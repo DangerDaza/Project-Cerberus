@@ -27,7 +27,7 @@ import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { speakerOf } from "../memory/notetaker.ts";
 import { flatten, words } from "../memory/words.ts";
-import { listConditions } from "./conditions.ts";
+import { countsAt, listConditions } from "./conditions.ts";
 import { listCovers, strainFrom, type CoverLines, type CoverState } from "./covers.ts";
 import { claimOf, listRumours } from "./rumours.ts";
 
@@ -150,7 +150,7 @@ export function readPerson(world: WorldDb, storyId: number, factId: number, die:
   if (!line.canRead) throw new UserError("A person is read as they speak. That moment has passed.");
   const fact = world.memory.listFacts({ storyId }).find((f) => f.id === factId)!;
   const skill = hidingSkill(world, storyId, fact);
-  const strain = strainFrom(listConditions(world.rules.all), line.saidById);
+  const strain = strainFrom(listConditions(world.rules.all).filter((c) => countsAt(c, storyId, world.currentScene(storyId)?.storyTime ?? "")), line.saidById);
   const dc = (skill === null ? SINCERE_DC : HIDING_DC[skill]) - (strain.wornDown || strain.cornered ? STRAIN_EASES : 0);
   const read: InsightRead = die >= dc ? (skill === null ? "sincere" : "hiding") : "unclear";
   const body: InsightBody = { factId, read, at: world.currentScene(storyId)?.storyTime ?? "" };

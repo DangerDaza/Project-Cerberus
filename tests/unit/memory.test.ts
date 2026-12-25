@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Fact } from "../../src/shared/types.ts";
+import { unwrapBackup } from "../../src/server/db/backupfile.ts";
 import { containsQuote } from "../../src/server/memory/words.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
 import { asWrittenBy } from "../helpers/older.ts";
@@ -596,7 +597,7 @@ describe("a world as one file", () => {
     const storyId = await startStory(t);
     await say(storyId, "The well in the yard is forty feet deep.");
     const backup = t.worlds.backup(t.world.id)!;
-    expect(backup.name).toMatch(/^tallow-row-[0-9a-f]+-\d{4}-\d{2}-\d{2}\.cerberus\.db$/);
+    expect(backup.name).toMatch(/^tallow-row-[0-9a-f]+-\d{4}-\d{2}-\d{2}\.cerberus$/);
 
     const restored = t.worlds.restore(backup.bytes);
     expect(restored.id).not.toBe(t.world.id);
@@ -616,7 +617,7 @@ describe("a world as one file", () => {
 
     // That build knew the first two upgrades. Worlds it saved are on a real disk.
     const file = join(t.dir, "older.db");
-    writeFileSync(file, backup.bytes);
+    writeFileSync(file, unwrapBackup(backup.bytes));
     asWrittenBy(file, 2);
     const look = new DatabaseSync(file);
     const noteColumns = (look.prepare('PRAGMA table_info("facts")').all() as unknown as { name: string }[]).map((c) => c.name);
