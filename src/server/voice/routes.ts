@@ -13,12 +13,18 @@
 //   - Trying a voice reads one fixed sentence.
 //   - A key is typed, changed and tried at the PC only, and no answer of
 //     these addresses holds one.
+//   - Cerberus's own voice is fetched, tried and removed at the PC only, and
+//     its files are fetched only by the button that says so.
 
 import type { Context, Handler, Hono } from "hono";
 import { parseBlocks } from "../../shared/blocks.ts";
 import {
+  BUILTIN_PIECE_MAX,
+  BUILTIN_VOICES,
+  PIECE_MAX,
   SAMPLE_LINE,
   VOICE_KINDS,
+  VOICE_KIND_LABEL,
   piecesOf,
   readAutoLimit,
   readPick,
@@ -29,6 +35,7 @@ import {
   type VoiceKind,
   type VoicePick,
   type VoiceServiceInput,
+  type BuiltinTryResult,
   type VoiceTestResult,
   type VoicesView,
 } from "../../shared/voice.ts";
@@ -36,6 +43,7 @@ import type { AppDb } from "../db/appdb.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import type { Play } from "../play.ts";
+import type { BuiltinVoice } from "./builtin.ts";
 import { forgetSpoken, listVoices, speak, tryService, voiceAddress, type Spoken } from "./speak.ts";
 import {
   createVoiceService,
@@ -54,6 +62,8 @@ import {
 export interface VoiceRouteDeps {
   app: AppDb;
   play: Play;
+  /** Cerberus's own voice. One for the whole app, whichever door asks. */
+  builtin: BuiltinVoice;
   /** True for the door other devices come in by. */
   outside: boolean;
   /** Wraps what only the PC's own door does. */
@@ -99,6 +109,8 @@ function serviceInput(b: Body): VoiceServiceInput {
     apiKey: text(b, "apiKey", 500),
     model: text(b, "model", 200).trim(),
   };
+  // It has no address or key to type: it is fetched and removed with its own buttons.
+  if (input.kind === "builtin") throw new UserError("Cerberus's own voice is not set up here. It has its own buttons in Settings, under Voices.");
   if (!input.name) throw new UserError("Give the voice service a name.");
   if (input.kind !== "pretend") {
     if (input.baseUrl && !/^https?:\/\//i.test(input.baseUrl)) throw new UserError("The address should start with http:// or https://.");
@@ -118,8 +130,24 @@ function sound(c: Context, spoken: Spoken, more: boolean): Response {
 const OFF = "Voices are switched off. They are switched on in Settings, under Voices.";
 const NO_NARRATOR = "No voice is picked for the Narrator yet. Pick one in Settings, under Voices.";
 
+const OWN_ONLY = "Cerberus's own voice is not changed or deleted here. It has its own buttons in Settings, under Voices.";
+
 export function voiceRoutes(hono: Hono, deps: VoiceRouteDeps): void {
-  const { app, play, outside, atPc, world, id } = deps;
+  const { app, play, builtin, outside, atPc, world, id } = deps;
+
+  /**
+   * Once Cerberus's own voice is on this PC, it is one of the voice services
+   * to pick from, and the Narrator is given it if the Narrator had no voice.
+   * A voice someone picked is never replaced.
+   */
+  const ownIsHere = (): void => {
+    if (!builtin.downloaded()) return;
+    const service = listVoiceServices(app).find((s) => s.kind === "builtin") ?? createVoiceService(app, { name: VOICE_KIND_LABEL.builtin, kind: "builtin", baseUrl: "", apiKey: "", model: "" });
+    const job = getVoiceJob(app);
+    if (!job.narrator) setVoiceJob(app, { ...job, narrator: { service: service.id, voice: BUILTIN_VOICES[0]!.id, label: BUILTIN_VOICES[0]!.name } });
+  };
+  // Its files may have been put there by hand, or fetched just before Cerberus was closed.
+  ownIsHere();
 
   const view = (): VoicesView => {
     const services = listVoiceServices(app);
@@ -141,6 +169,7 @@ export function voiceRoutes(hono: Hono, deps: VoiceRouteDeps): void {
       services: services.map(toVoiceServiceInfo).map((info) => (outside ? { ...info, baseUrl: "", keyHint: "" } : info)),
       ready: job.enabled && narratorThere,
       missing,
+      builtin: builtin.status(),
     };
   };
 
@@ -180,6 +209,7 @@ export function voiceRoutes(hono: Hono, deps: VoiceRouteDeps): void {
   hono.put(
     "/api/voices/services/:id",
     atPc(async (c) => {
+      if (getVoiceService(app, id(c, "id"))?.kind === "builtin") throw new UserError(OWN_ONLY, 409);
       if (!updateVoiceService(app, id(c, "id"), serviceInput(await read(c)))) throw new UserError("That voice service doesn't exist.", 404);
       // What it said before may not be what it would say now.
       forgetSpoken();
@@ -190,7 +220,49 @@ export function voiceRoutes(hono: Hono, deps: VoiceRouteDeps): void {
   hono.delete(
     "/api/voices/services/:id",
     atPc((c) => {
+      if (getVoiceService(app, id(c, "id"))?.kind === "builtin") throw new UserError(OWN_ONLY, 409);
       deleteVoiceService(app, id(c, "id"));
+      forgetSpoken();
+      return c.json(view());
+    }),
+  );
+
+  // ---- Cerberus's own voice: fetched, tried and removed at the PC only -----------------
+
+  // The one thing that ever fetches its files. The screen shows what it is, how
+  // large, and what its makers forbid, and sends "agreed" with the button under that.
+  hono.post(
+    "/api/voices/builtin/fetch",
+    atPc(async (c) => {
+      const b = await read(c);
+      if (b.agreed !== true) throw new UserError("Read what the voice may not be used for first, then fetch it with the button under that.");
+      if (!builtin.status().installed) throw new UserError('The part of Cerberus that runs its own voice is not installed. Run "npm install" in the Cerberus folder first.', 409);
+      builtin.fetch(ownIsHere);
+      return c.json(view());
+    }),
+  );
+
+  // Has it read one fixed sentence, to find out that it works and how fast it is on this PC.
+  hono.post(
+    "/api/voices/builtin/try",
+    atPc(async (c) => {
+      let result: BuiltinTryResult;
+      try {
+        result = { ok: true, ...(await builtin.measure(BUILTIN_VOICES[0]!.id, SAMPLE_LINE)), error: "" };
+      } catch (err) {
+        if (!(err instanceof UserError)) throw err;
+        result = { ok: false, ms: 0, soundMs: 0, warm: false, error: err.message };
+      }
+      return c.json(result);
+    }),
+  );
+
+  // Takes its files off this PC again. Anyone who was read in it is read in the Narrator's voice from then on.
+  hono.delete(
+    "/api/voices/builtin",
+    atPc(async (c) => {
+      await builtin.remove();
+      for (const s of listVoiceServices(app)) if (s.kind === "builtin") deleteVoiceService(app, s.id);
       forgetSpoken();
       return c.json(view());
     }),
@@ -237,7 +309,7 @@ export function voiceRoutes(hono: Hono, deps: VoiceRouteDeps): void {
     const pick = readPick(await read(c));
     const service = serviceOf(pick);
     if (!pick || !service) throw new UserError("That voice service doesn't exist.", 404);
-    return sound(c, await speak(service, pick.voice, SAMPLE_LINE, c.req.raw.signal), false);
+    return sound(c, await speak(service, pick.voice, SAMPLE_LINE, c.req.raw.signal, builtin), false);
   });
 
   // ---- each person's own voice, kept with their world -----------------------------------
@@ -286,10 +358,6 @@ export function voiceRoutes(hono: Hono, deps: VoiceRouteDeps): void {
     const blocks = parseBlocks(message.text, { knownNames: people.map((p) => p.name) });
     const block = blocks[blockIndex];
     if (!block) throw new UserError("That line is not in this reply any more.", 404);
-    const pieces = piecesOf(saidOf(block));
-    const piece = pieces[part];
-    // Nothing to say: a line of marks alone, or a piece past the end.
-    if (piece === undefined) return c.body(null, 204, { "x-cerberus-more": "0" });
 
     // Whoever speaks is read in their own voice when they have one on a service that is still there.
     // Narration, something written inside the story, and everyone else, is read in the Narrator's.
@@ -302,9 +370,15 @@ export function voiceRoutes(hono: Hono, deps: VoiceRouteDeps): void {
     }
     if (!voice) {
       const service = serviceOf(job.narrator);
-      if (!job.narrator || !service) throw new UserError(NO_NARRATOR, 409);
-      voice = { service, voice: job.narrator.voice };
+      if (job.narrator && service) voice = { service, voice: job.narrator.voice };
     }
-    return sound(c, await speak(voice.service, voice.voice, piece, c.req.raw.signal), part + 1 < pieces.length);
+
+    // Cerberus's own voice is handed a few sentences at a time; a service takes a paragraph.
+    const pieces = piecesOf(saidOf(block), voice?.service.kind === "builtin" ? BUILTIN_PIECE_MAX : PIECE_MAX);
+    const piece = pieces[part];
+    // Nothing to say: a line of marks alone, or a piece past the end.
+    if (piece === undefined) return c.body(null, 204, { "x-cerberus-more": "0" });
+    if (!voice) throw new UserError(NO_NARRATOR, 409);
+    return sound(c, await speak(voice.service, voice.voice, piece, c.req.raw.signal, builtin), part + 1 < pieces.length);
   });
 }

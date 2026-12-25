@@ -675,7 +675,24 @@ another device sees without a tunnel.
 Cerberus can read a reply aloud. It is off until you switch it on, and while
 it is off nothing is ever sent to a voice service.
 
-**Set it up**, in Settings under "Voices", at the PC Cerberus runs on:
+**The quickest way: Cerberus's own voice.** In Settings under "Voices", at
+the PC Cerberus runs on, the first card is a voice Cerberus runs itself: no
+key, no other program to keep open, nothing to pay, and nothing it reads
+leaves the PC. It reads English only, in ten voices. Its files (about
+263 MB) are not part of Cerberus. Press "Download the voice", read what its
+makers forbid it to be used for, and press the button under that; it is
+fetched once from huggingface.co into the data folder, under `models`, and
+works with no internet after that. "Try it" has it read one line and says
+how fast it is on your PC. Then tick "Read stories aloud". "Remove" takes it
+off the PC again. Nothing is ever downloaded unless you press that button.
+`npm run voice-test` tries it without the screens (add `-- --download` to
+fetch it first).
+
+It has not yet been run with the real model by anyone: it was built and
+tested with a stand-in. If the first download or "Try it" fails, the card
+says why.
+
+**Or set up a voice service**, in the same place:
 
 1. "Add a voice service" and say what kind it is:
    - **ElevenLabs.** Paste your ElevenLabs API key. Leave the address empty.
@@ -727,7 +744,8 @@ thought, memory notes and anything sealed are never sent: the screen names a
 reply and a paragraph by number and the PC takes the words from the story, so
 there is no way to ask for anything else. A key is typed, changed and tried
 at the PC only and is never sent to another device. Sound is never saved to
-the data folder.
+the data folder. With Cerberus's own voice nothing is sent anywhere at all:
+the words are read on the PC itself.
 
 **What it costs**, as each service listed it on 2026-12-25. Prices change, so
 look at the service's own page before you rely on these:

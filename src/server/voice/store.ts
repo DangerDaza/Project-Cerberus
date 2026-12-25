@@ -71,7 +71,8 @@ export function getVoiceService(app: AppDb, id: number): VoiceService | undefine
 }
 
 function clean(input: VoiceServiceInput, key: string): Omit<VoiceService, "id"> {
-  const pretend = input.kind === "pretend";
+  // Neither the pretend voice nor Cerberus's own has an address, a key or a model to name.
+  const pretend = input.kind === "pretend" || input.kind === "builtin";
   return {
     name: input.name.trim(),
     kind: input.kind,

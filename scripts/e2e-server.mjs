@@ -20,6 +20,9 @@ process.env.CERBERUS_BOOK_DIE ??= "3";
 process.env.CERBERUS_OUTSIDE_PORT ??= "42172";
 // The pretend voice hums each paragraph for a third of a second, so reading a reply aloud is over quickly.
 process.env.CERBERUS_PRETEND_VOICE_MS ??= "300";
+// A stand-in for the engine behind Cerberus's own voice, and for the place its files come from:
+// it hums and writes a few small files, so no test ever downloads the real model.
+process.env.CERBERUS_VOICE_ENGINE ??= fileURLToPath(new URL("../tests/fixtures/standin-voice-engine.mjs", import.meta.url));
 process.env.CERBERUS_CLOUDFLARED = fileURLToPath(new URL("../tests/fixtures/standin-cloudflared.mjs", import.meta.url));
 
 await import("../dist/server/main.js");
