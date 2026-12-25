@@ -60,7 +60,7 @@ export function BooksPanel({
   bookId,
   busy,
   onNewBook,
-  onFile,
+  onFiles,
   onView,
 }: {
   worldId: string;
@@ -69,7 +69,8 @@ export function BooksPanel({
   bookId: number | null;
   busy: boolean;
   onNewBook: () => void;
-  onFile: (file: File) => void;
+  /** Files were picked to be brought in: one, or several at once. */
+  onFiles: (files: File[]) => void;
   /** The settings were changed and this is the world's lore as it now stands. */
   onView: (view: LoreView) => void;
 }) {
@@ -93,7 +94,7 @@ export function BooksPanel({
         <Button small look="primary" disabled={busy} onClick={onNewBook}>
           New book
         </Button>
-        <Button small disabled={busy} onClick={() => file.current?.click()} title="A SillyTavern lorebook, or a character card that carries one (a .json or a .png file).">
+        <Button small disabled={busy} onClick={() => file.current?.click()} title="A SillyTavern lorebook, or a character card that carries one (a .json or a .png file). Several can be picked at once.">
           Bring in a file
         </Button>
         <input
@@ -102,11 +103,12 @@ export function BooksPanel({
           className="sr-only"
           aria-label="A lorebook or character card file"
           accept=".json,.png,application/json,image/png"
+          multiple
           tabIndex={-1}
           onChange={(e) => {
-            const picked = e.target.files?.[0];
+            const picked = [...(e.target.files ?? [])];
             e.target.value = "";
-            if (picked) onFile(picked);
+            if (picked.length > 0) onFiles(picked);
           }}
         />
       </div>

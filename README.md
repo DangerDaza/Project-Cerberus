@@ -324,7 +324,13 @@ or is not, in the scene.
 Lore is told ahead of memory, and the narrator is told that where the two
 disagree the story is right: a book says how things were, memory says what
 has happened since. Under an entry, "What memory says" lists the notes from
-your stories that mention its keywords, so a clash can be seen.
+your stories that mention its keywords, so a clash can be seen. The words
+that say this to the narrator are among the prompts you can change in
+Settings ("What the narrator is told about lorebooks").
+
+A book kept for a story or a person that you delete stays theirs. Nothing in
+it is told while they are gone, and it is in use again when you put them
+back.
 
 "How books are read" holds the settings for the whole world: how many of the
 last messages are looked at, how much room lore may take in one reply
@@ -335,7 +341,7 @@ The page also lists what the newest reply was told.
 
 **SillyTavern lorebooks and character cards.** "Bring in a file" takes a
 lorebook file (`.json`), or a character card that carries a book (`.json` or
-`.png`). Every entry comes in, with every setting that decides whether it is
+`.png`), and several can be picked at once. Every entry comes in, with every setting that decides whether it is
 told. What Cerberus does differently is listed when the file comes in, with
 how many entries each difference touches, and stays on the book's panel. The
 main one: SillyTavern can place an entry at a depth inside the chat, and
@@ -345,6 +351,11 @@ on is kept with each entry, shown under "Kept from its file", and goes back
 out. "Save as a file" writes the book as a lorebook SillyTavern can read, and
 a book that was not changed goes back out exactly as it came in. A book can
 also be copied into another world.
+
+A character card brought in as a person on the People page brings its
+lorebook with it: once the person is saved, the book comes in as a book of
+its own, in use for that person under whatever name you gave them, and the
+page says so with a way to open it.
 
 Books are kept in the world's own file, so a backup carries them. All of
 this has been played with the scripted stand-in only, not yet with a real AI.

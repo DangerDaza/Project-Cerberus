@@ -312,3 +312,91 @@ test.describe("on a phone", () => {
     await expect(book(page)).toBeHidden();
   });
 });
+
+test("a person who is deleted keeps their book and their entries, unseen, and has them again when put back", async ({ page, request }) => {
+  await ensureConnected(request);
+  const story = await newStory(request);
+  const view = await json<LoreView>(await request.get(at(story.worldId)));
+  const nine = view.people.find((p) => p.name === "Nine Coins")!.id;
+  const hers = await makeBook(request, story.worldId, "Her kitchen", [{ kind: "person", id: nine }], [
+    { title: "The drawer", keys: ["drawer"], content: "The good knives are kept in the left drawer.", known: "some", knowerIds: [nine] },
+  ]);
+
+  await json(await request.delete(`/api/worlds/${story.worldId}/people/${nine}`));
+  await page.goto(`/#/world/${story.worldId}/lore/${hers.id}/${hers.entries[0]!.id}`);
+
+  // Nothing in it can be told while she is gone, and the page says whose it still is.
+  await expect(books(page).locator('[data-folder="shelf"]')).toContainText("Her kitchen");
+  await expect(book(page)).toContainText("Still kept for Nine Coins, deleted for now");
+  await expect(entry(page).locator("[data-gone]")).toContainText("Also Nine Coins, deleted for now.");
+
+  // Changing the entry meanwhile does not cut her out of it.
+  await entry(page).getByLabel("What it says").fill("The good knives are kept in the left drawer, under the tea towels.");
+  await expect(saved(page)).toHaveAttribute("data-save", "saved");
+
+  await json(await request.post(`/api/worlds/${story.worldId}/people/${nine}/restore`));
+  await page.reload();
+  await expect(books(page).locator(`[data-folder="person-${nine}"]`)).toContainText("Her kitchen");
+  await expect(book(page).getByText("In use for Nine Coins.")).toBeVisible();
+  await expect(entry(page).getByRole("checkbox", { name: /^Nine Coins/ })).toBeChecked();
+  await expect(entry(page).locator("[data-gone]")).toHaveCount(0);
+});
+
+test("a character card brought in as a person brings its lorebook with it, in use for them whatever they are called", async ({ page, request }) => {
+  await ensureConnected(request);
+  const story = await newStory(request);
+  const cardFile = {
+    spec: "chara_card_v2",
+    data: {
+      name: "Odile Marsh",
+      description: "{{char}} keeps the signal box at the junction.",
+      personality: "exact, unhurried",
+      character_book: {
+        name: "The junction",
+        entries: [
+          { keys: ["lever"], content: "{{char}} oils the levers every Sunday.", enabled: true, insertion_order: 10 },
+          { keys: ["down line"], content: "The down line floods in March.", enabled: true, insertion_order: 20 },
+        ],
+      },
+    },
+  };
+
+  await page.goto(`/#/world/${story.worldId}/people`);
+  await page.getByLabel("A SillyTavern character card").setInputFiles({ name: "Odile Marsh.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(cardFile)) });
+  const form = page.getByRole("dialog", { name: "A new person" });
+  await expect(form.locator("[data-card-said]")).toContainText("lorebook of 2 entries. It comes in with them");
+  // Called something else on the way in: the book is still hers.
+  await form.getByLabel("Name", { exact: true }).fill("Odile of the junction");
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(form).toBeHidden();
+
+  const said = page.locator("[data-card-book]");
+  await expect(said).toContainText("The card's lorebook came in too: “The junction”, 2 entries, in use for Odile of the junction.");
+  await said.getByRole("link", { name: "Open it" }).click();
+
+  await expect(book(page).getByRole("heading", { name: "The junction" })).toBeVisible();
+  await expect(book(page).getByText("In use for Odile of the junction.")).toBeVisible();
+  const view = await json<LoreView>(await request.get(at(story.worldId)));
+  const odile = view.people.find((p) => p.name === "Odile of the junction")!.id;
+  await expect(books(page).locator(`[data-folder="person-${odile}"]`)).toContainText("The junction");
+  expect(view.books.find((b) => b.name === "The junction")?.links).toEqual([{ kind: "person", id: odile }]);
+});
+
+test("several files are brought in at once, and one that is no lorebook is named without stopping the rest", async ({ page, request }) => {
+  await ensureConnected(request);
+  const story = await newStory(request);
+  await page.goto(`/#/world/${story.worldId}/lore`);
+
+  const file = (name: string, about: unknown) => ({ name, mimeType: "application/json", buffer: Buffer.from(JSON.stringify(about)) });
+  const small = (key: string, content: string) => ({ entries: { "0": { uid: 0, key: [key], keysecondary: [], comment: key, content, constant: false, selective: false, order: 100, position: 0, disable: false, probability: 100, useProbability: true } } });
+  await books(page)
+    .getByLabel("A lorebook or character card file")
+    .setInputFiles([file("The mill.json", small("mill", "The mill grinds on Thursdays.")), file("shopping.json", { eggs: 6 }), file("The weir.json", small("weir", "The weir is fished at dawn."))]);
+
+  // Both books are there, the last one open, and the one that was no book is named.
+  await expect(book(page).getByRole("heading", { name: "The weir" })).toBeVisible();
+  await expect(books(page).locator("[data-book-line]")).toHaveCount(2);
+  await expect(page.getByRole("main")).toContainText("2 books came in: “The mill”, “The weir”.");
+  await expect(page.getByRole("alert")).toContainText("1 of 3 files was not brought in. shopping.json:");
+  expect((await json<LoreView>(await request.get(at(story.worldId)))).books.map((b) => b.name).sort()).toEqual(["The mill", "The weir"]);
+});

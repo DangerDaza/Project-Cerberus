@@ -39,6 +39,7 @@ import { fillMacros, readDecorators, varies } from "./macros.ts";
 import type { Candidate, HeldWhy, ToldEntry } from "./match.ts";
 import { canStayWithWorld, keyIn, matchLore, messagesNeeded } from "./match.ts";
 import { LoreMeaning } from "./meaning.ts";
+import { loreWords } from "./words.ts";
 
 /** The moment a reply is written in, as far as the books care. */
 export interface LoreMoment {
@@ -73,14 +74,6 @@ export interface LoreForReply {
 }
 
 const NOTHING: LoreForReply = { prompt: { world: "", reply: "", last: "" }, told: [], held: [], count: 0, tokens: 0, budget: 0, byMeaning: 0 };
-
-const WORLD_HEAD =
-  "# What the world's lorebooks say\nWritten about this world before any story in it began. Take it as how things stand, and as common knowledge unless an entry says who knows it. Where the story so far or your memory shows that something has changed since, the story is right.";
-
-const REPLY_HEAD =
-  "From the world's lorebooks, because it bears on this moment. It was written before this story began: it is background to draw on, not news to announce, and it is common knowledge unless an entry says who knows it. Where the story so far or your memory shows that something has changed since, the story is right.";
-
-const LAST_HEAD = "From the world's lorebooks, to keep in mind as you write this reply:";
 
 function card(p: Person): string {
   return [p.name, p.summary, p.look, p.voice, p.want, p.refuses, p.notes].filter((s) => s.trim()).join("\n");
@@ -227,6 +220,7 @@ export class Lore {
     });
 
     const texts = (place: ToldEntry["place"]): string[] => matched.told.filter((t) => t.place === place && t.text.trim()).map((t) => t.text.trim());
+    const words = loreWords();
     const inWorld = texts("world");
     const inReply = texts("reply");
     const atLast = texts("last");
@@ -234,9 +228,9 @@ export class Lore {
       active,
       result: {
         prompt: {
-          world: inWorld.length > 0 ? `${WORLD_HEAD}\n\n${inWorld.join("\n\n")}` : "",
-          reply: inReply.length > 0 ? `<lore>\n${REPLY_HEAD}\n\n${inReply.join("\n\n")}\n</lore>` : "",
-          last: atLast.length > 0 ? `<lore>\n${LAST_HEAD}\n\n${atLast.join("\n\n")}\n</lore>` : "",
+          world: inWorld.length > 0 ? `${words.world}\n\n${inWorld.join("\n\n")}` : "",
+          reply: inReply.length > 0 ? `<lore>\n${words.reply}\n\n${inReply.join("\n\n")}\n</lore>` : "",
+          last: atLast.length > 0 ? `<lore>\n${words.last}\n\n${atLast.join("\n\n")}\n</lore>` : "",
         },
         told: matched.told,
         held: matched.held,
@@ -371,6 +365,7 @@ export class Lore {
       settings: lore.getSettings(),
       people: world.listPeople().map((p) => ({ id: p.id, name: p.name, role: p.role })),
       stories: stories.map((s) => ({ id: s.id, title: s.title })),
+      gone: lore.gone(),
       meaningOn: this.meaning.on(),
       last: newest && told.length > 0 ? { storyId: newest.id, storyTitle: newest.title, told, tokens: told.reduce((sum, t) => sum + t.tokens, 0) } : null,
     };

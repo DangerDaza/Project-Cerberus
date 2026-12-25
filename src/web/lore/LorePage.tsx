@@ -113,7 +113,8 @@ function useSaver(worldId: string, onSaved: (r: { entry: LoreEntry; book: LoreBo
   const queue = useCallback(
     (entryId: number, change: Partial<LoreFields>): void => {
       waiting.current.set(entryId, { ...waiting.current.get(entryId), ...change });
-      setState({ at: "waiting" });
+      // Said once, not with every letter: the page around it is not drawn again for a state it is already in.
+      setState((s) => (s.at === "waiting" ? s : { at: "waiting" }));
       window.clearTimeout(timer.current);
       timer.current = window.setTimeout(() => void flush(), SAVE_AFTER_MS);
     },
@@ -275,16 +276,34 @@ export function LorePage({ worldId }: { worldId: string }) {
 
   // ---- what the panels ask for ----
 
-  const bringIn = (file: File): void => {
-    if (file.size > LORE_LIMITS.fileBytes) {
-      setTrouble("That file is too large to be a lorebook or a character card.");
-      return;
-    }
+  /**
+   * Bring files in, one after another. One that cannot be read does not stop
+   * the rest: each that failed is named with what was wrong with it.
+   */
+  const bringIn = (files: File[]): void => {
     void act(async () => {
-      const both = await loreApi.importFile(worldId, file);
-      take(both);
-      setJustIn(both.book.book.id);
-      go(href.lore(worldId, both.book.book.id));
+      const came: Both[] = [];
+      const failed: string[] = [];
+      for (const file of files) {
+        if (file.size > LORE_LIMITS.fileBytes) {
+          failed.push(`${file.name}: it is too large to be a lorebook or a character card.`);
+          continue;
+        }
+        try {
+          came.push(await loreApi.importFile(worldId, file));
+        } catch (err) {
+          failed.push(files.length === 1 ? messageOf(err) : `${file.name}: ${messageOf(err)}`);
+        }
+      }
+      const last = came.at(-1);
+      if (last) {
+        take(last);
+        // One book opens with what bringing it in changed. Several are named, and each keeps its own list on its panel.
+        setJustIn(came.length === 1 ? last.book.book.id : null);
+        if (came.length > 1) setSaid(`${came.length} books came in: ${came.map((b) => `“${b.book.book.name}”`).join(", ")}. Each one's panel says what bringing it in changed.`);
+        go(href.lore(worldId, last.book.book.id));
+      }
+      if (failed.length > 0) setTrouble(files.length === 1 ? failed[0]! : `${failed.length} of ${files.length} files ${failed.length === 1 ? "was" : "were"} not brought in. ${failed.join(" ")}`);
     });
   };
 
@@ -344,7 +363,7 @@ export function LorePage({ worldId }: { worldId: string }) {
 
       <div className="lore-panels">
         <section className="lore-panel lore-panel-books" aria-label="Lorebooks">
-          <BooksPanel worldId={worldId} view={view} bookId={place.bookId} busy={busy} onNewBook={() => setAsking({ what: "new-book" })} onFile={bringIn} onView={setView} />
+          <BooksPanel worldId={worldId} view={view} bookId={place.bookId} busy={busy} onNewBook={() => setAsking({ what: "new-book" })} onFiles={bringIn} onView={setView} />
         </section>
 
         <section className="lore-panel lore-panel-entries" aria-label="The book">

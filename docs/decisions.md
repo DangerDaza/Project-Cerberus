@@ -3002,6 +3002,7 @@ it. A JSON card comes in with no picture.
 **K5. The book inside a card is the lorebook system's.** 2026-12-25.
 A card that carries a lorebook says how many entries it has and where to
 bring the same file in as a book. Reading the book is not done here.
+(Since L13, below, the book comes in with the person by itself.)
 
 **K6. What has and has not been checked.** 2026-12-25.
 13 unit tests and 2 browser tests, with cards made for the tests. The shape
@@ -3325,6 +3326,57 @@ between two entries. What is typed is written 600 thousandths of a second
 after the last keystroke, changes to one entry are laid over each other
 while they wait, and requests go one after another, so an older copy cannot
 land on a newer one. Deleting a book or an entry asks first.
+
+**L11. Someone who is deleted keeps their lore for when they are put back.** 2026-12-25.
+A story or a person that is deleted is only written down as deleted and can
+be put back as it was. Lore follows that. A book kept for them stays kept
+for them: nothing in it is told meanwhile, the page shows it on the shelf
+and says whose it still is, and what the page sends cannot take it from
+them, because the page cannot see them. An entry that names them as someone
+who knows it, or someone who has to be there, keeps the name through any
+change made meanwhile, and the file a book is saved as still names them.
+Before this, saving such an entry or such a book while they were gone cut
+them out of it for good, which nobody would have seen until they came back.
+
+**L12. The words lore is told with are a prompt like any other.** 2026-12-25.
+The owner had asked for every prompt and every injection to be open to
+change in Settings, with a way back. The three short texts that go in front
+of what the lorebooks say (with the world, for a reply, for last) are one
+entry on that list, "What the narrator is told about lorebooks", written
+one under the other with a line of dashes between them. A part whose line
+of dashes was lost falls back to the default, so lore is never told bare.
+The browser test of that page now counts the prompts from the app's own
+list and not from a number written in the test, so a new prompt from any
+part of the app does not break it.
+
+**L13. A card brought in as a person brings its book with it.** 2026-12-25.
+The character cards and the lorebooks were built side by side the same
+night, so at first a card only said that it carried a book and that the
+same file could be brought in again on the Lorebooks page. With both in one
+tree, saving the person brings the book in as well: a book of its own, in
+use for that person. The page names the person to the import outright, so
+the book is theirs whatever they were called on the way in, and a second
+person of a name already in the world gets their own book and not the
+first one's. A book that cannot be read does not stop the person from being
+saved; the page says what went wrong and where the file can be brought in
+again. There is no tick box to leave the book behind: it can be switched
+off or deleted on the Lorebooks page.
+
+**L14. A very large book, and several files at once.** 2026-12-25.
+A made-up book of 1,500 entries was brought in and used: the file came in
+in about a seventh of a second, a line was tried against it in about a
+thirtieth, and the page opened it in about a fifth. Typing in one of its
+entries was slow on a processor slowed to a phone's speed, because the
+whole list of 1,500 lines was drawn again with every letter. Now the page
+is told that something waits to be saved once and not with every letter,
+a line is drawn again only when its entry changes, and a line far off the
+screen is not laid out until it nears it. On a processor slowed six times,
+the time from a key to the letter on the screen went from about 115
+thousandths of a second to about 43; with a small book it is about 26.
+"Bring in a file" takes several files at once. They come in one after
+another, one that is no lorebook is named with what was wrong and does not
+stop the rest, and the last one opens. These are timings on the build
+machine with a made-up book, not on a real phone.
 
 ## Assumed, not yet confirmed by the owner
 

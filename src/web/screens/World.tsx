@@ -7,8 +7,9 @@ import { api, messageOf } from "../api.ts";
 import { ConfirmDelete, DeletedList } from "../deleting.tsx";
 import { Frame, go, href, PageError, useApp, useSettingsHref, type IndexWord, type WorldSection } from "../App.tsx";
 import { PersonForm } from "../forms.tsx";
-import { shrinkPicture } from "../pictures.tsx";
 import { LorePage } from "../lore/LorePage.tsx";
+import { loreApi } from "../lore/api.ts";
+import { shrinkPicture } from "../pictures.tsx";
 import { Material } from "./Material.tsx";
 import { Memory } from "./Memory.tsx";
 import { Happened, Plots, SecondStory } from "./Moves.tsx";
@@ -492,8 +493,10 @@ function People({ world, onChange, onWorld }: { world: WorldDetail; onChange: ()
   const [editing, setEditing] = useState<Person | "new" | null>(null);
   const [deleting, setDeleting] = useState<Person | null>(null);
   // A SillyTavern character card that has been read and waits in the form. Nothing is saved until Save is pressed.
-  const [card, setCard] = useState<{ read: CardRead; picture: Blob | undefined } | null>(null);
+  const [card, setCard] = useState<{ read: CardRead; picture: Blob | undefined; file: File } | null>(null);
   const [cardError, setCardError] = useState<string | null>(null);
+  // What became of the lorebook a card carried, once its person was saved.
+  const [cardBook, setCardBook] = useState<{ text: string; bookId: number | null } | null>(null);
   const [reading, setReading] = useState(false);
   const chooser = useRef<HTMLInputElement>(null);
 
@@ -520,7 +523,7 @@ function People({ world, onChange, onWorld }: { world: WorldDetail; onChange: ()
           said.push("The card's picture could not be read as a picture, so they come in without one.");
         }
       }
-      setCard({ read: { ...found.card, said }, picture });
+      setCard({ read: { ...found.card, said }, picture, file });
     } catch (err) {
       setCardError(messageOf(err));
     } finally {
@@ -549,6 +552,16 @@ function People({ world, onChange, onWorld }: { world: WorldDetail; onChange: ()
         />
       </div>
       {cardError && <Notice onDismiss={() => setCardError(null)}>{cardError}</Notice>}
+      {cardBook && (
+        <p className="fine" data-card-book role="status">
+          {cardBook.text}{" "}
+          {cardBook.bookId !== null && (
+            <a href={href.lore(world.id, cardBook.bookId)}>
+              Open it
+            </a>
+          )}
+        </p>
+      )}
       {world.people.length === 0 ? (
         <div className="empty">
           <p>Nobody lives here yet. Add the character you'll play, and whoever they'll meet first.</p>
@@ -618,9 +631,22 @@ function People({ world, onChange, onWorld }: { world: WorldDetail; onChange: ()
             ...card.read.said,
           ]}
           onClose={() => setCard(null)}
-          onSaved={() => {
+          onSaved={(person) => {
+            const { file, read } = card;
             setCard(null);
             onChange();
+            if (read.bookEntries === 0) return;
+            // The card's lorebook comes in with them, as a book of its own in use for them.
+            setCardBook(null);
+            void loreApi
+              .importFile(world.id, file, person.id)
+              .then((got) => {
+                const n = got.book.entries.length;
+                setCardBook({ text: `The card's lorebook came in too: “${got.book.book.name}”, ${n} ${n === 1 ? "entry" : "entries"}, in use for ${person.name}.`, bookId: got.book.book.id });
+              })
+              .catch((err: unknown) => {
+                setCardBook({ text: `${person.name} is saved. The card's lorebook could not be brought in: ${messageOf(err)} You can bring the same file in on the Lorebooks page.`, bookId: null });
+              });
           }}
         />
       )}
