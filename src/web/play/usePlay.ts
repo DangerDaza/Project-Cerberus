@@ -7,8 +7,11 @@
 // missed, even if the connection drops and comes back half way through.
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { keepSame } from "../../shared/keep.ts";
 import type { LiveInfo, PlayState, StreamEvent } from "../../shared/types.ts";
+import type { AskedReply } from "../../shared/voice.ts";
 import { api, ApiError, messageOf } from "../api.ts";
+import { takeBegunHere } from "../voice/byItself.ts";
 
 /** How long a newly opened stream gets to say its first words before the screen asks instead. */
 const STREAM_PROOF_MS = 3000;
@@ -33,11 +36,19 @@ export interface PlayHandle {
   notice: string | null;
   /** False while the screen has lost touch with the server. */
   connected: boolean;
+  /**
+   * The newest reply this screen itself asked for: by sending a line, asking
+   * for another version, or beginning the story. A reply started on another
+   * device is never one. Reading aloud by itself goes by it.
+   */
+  asked: AskedReply | null;
   clearNotice: () => void;
   reload: () => Promise<void>;
   /** Run something that answers with the story as it now stands. True if it worked. */
   act: (request: () => Promise<PlayState>) => Promise<boolean>;
   undo: () => Promise<{ text: string; note: string } | null>;
+  /** Puts back what Undo last took off. Answers with what Undo had handed to the line. */
+  redo: () => Promise<{ text: string; note: string } | null>;
   stop: () => void;
 }
 
@@ -47,6 +58,7 @@ export function usePlay(worldId: string, storyId: number): PlayHandle {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [connected, setConnected] = useState(true);
+  const [asked, setAsked] = useState<AskedReply | null>(null);
 
   // Answers can arrive out of order. Each request takes a number when it is
   // sent, and an answer is only used if nothing newer has been used already.
@@ -59,8 +71,11 @@ export function usePlay(worldId: string, storyId: number): PlayHandle {
   const use = useCallback((n: number, next: PlayState): void => {
     if (n <= used.current) return;
     used.current = n;
-    stateRef.current = next;
-    setState(next);
+    // A story comes whole every time. Whatever in it says what it said before is kept
+    // as the very thing held before, so that only what changed is drawn again.
+    const kept = keepSame(stateRef.current, next);
+    stateRef.current = kept;
+    setState(kept);
     if (!next.live) setLive(null);
   }, []);
 
@@ -71,8 +86,15 @@ export function usePlay(worldId: string, storyId: number): PlayHandle {
     const n = ++sent.current;
     window.clearTimeout(again.current);
     try {
-      use(n, await api.story(worldId, storyId));
+      const next = await api.story(worldId, storyId);
+      use(n, next);
       setLoadError(null);
+      // A story this screen has just begun: its opening is a reply this screen asked for.
+      if (takeBegunHere(worldId, storyId)) {
+        const opening = next.messages.find((m) => m.id === next.lastNarratorId);
+        if (next.live) setAsked({ messageId: next.live.messageId, variantId: next.live.variantId });
+        else if (opening?.variant) setAsked({ messageId: opening.id, variantId: opening.variant.id });
+      }
     } catch (err) {
       const unreachable = err instanceof ApiError && err.status === 0;
       // With the story already on screen, "lost touch, trying again" says it, and goes
@@ -281,8 +303,12 @@ export function usePlay(worldId: string, storyId: number): PlayHandle {
   const act = useCallback(
     async (request: () => Promise<PlayState>): Promise<boolean> => {
       const n = ++sent.current;
+      // A reply already being written when this was pressed was asked for elsewhere.
+      const before = (stateRef.current?.live ?? liveRef.current)?.variantId ?? null;
       try {
-        use(n, await request());
+        const next = await request();
+        use(n, next);
+        if (next.live && next.live.variantId !== before) setAsked({ messageId: next.live.messageId, variantId: next.live.variantId });
         setNotice(null);
         return true;
       } catch (err) {
@@ -306,6 +332,21 @@ export function usePlay(worldId: string, storyId: number): PlayHandle {
     }
   }, [worldId, storyId, use]);
 
+  const redo = useCallback(async (): Promise<{ text: string; note: string } | null> => {
+    const n = ++sent.current;
+    try {
+      const result = await api.redo(worldId, storyId);
+      use(n, result.state);
+      setNotice(null);
+      return result.line;
+    } catch (err) {
+      setNotice(messageOf(err));
+      // Something else happened to the story in between: show it as it stands.
+      void reload();
+      return null;
+    }
+  }, [worldId, storyId, use, reload]);
+
   const stop = useCallback((): void => {
     api.stop(worldId, storyId).catch((err: unknown) => setNotice(messageOf(err)));
   }, [worldId, storyId]);
@@ -317,10 +358,12 @@ export function usePlay(worldId: string, storyId: number): PlayHandle {
     loadError,
     notice,
     connected,
+    asked,
     clearNotice: useCallback(() => setNotice(null), []),
     reload,
     act,
     undo,
+    redo,
     stop,
   };
 }

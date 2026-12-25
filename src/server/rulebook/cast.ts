@@ -1,0 +1,390 @@
+// Playing by the rule book, the Full way: casting a spell.
+//
+// The app spends the spell slot and throws every die, never the AI and never
+// the browser. A casting goes into the story as one dice line. What the spell
+// did to each target's Hit Points is carried inside that line, target by
+// target, so how people stand is still read back from the story and from
+// nowhere else, and one Undo takes the whole casting back, slot and all.
+//
+// What the app rolls for a spell is read from the spell's own sentences in
+// the book (src/shared/rulebook-spells.ts): a spell attack, a saving throw,
+// the damage or the healing. Anything else a spell does is handed to the
+// narrator in the book's words, for the reply that follows the casting.
+
+import type { SpellEntry } from "../../shared/rulebook.ts";
+import { ATTACK_EFFECTS, PLAIN_ATTACK, conditionsFor, damageTaken, planAttack, rollDamage, throwAttack, type Attack, type DamageRolled } from "../../shared/rulebook-attack.ts";
+import { applyEvent, eventLine, standingOf, vitalsOf, type BookEvent, type Stood } from "../../shared/rulebook-full.ts";
+import { abilityModifier, bookCondition, planCheck, throwCheck, type RulebookPlay } from "../../shared/rulebook-play.ts";
+import {
+  castHead,
+  castHolds,
+  castRollLine,
+  castingOf,
+  effectDice,
+  heldLine,
+  pickSlot,
+  slotsLeft,
+  spellAttackBonus,
+  spellEffect,
+  spellSaveDc,
+  type CastHow,
+  type CastResult,
+  type CastRoll,
+  type CastingView,
+  type Held,
+  type SpellEffect,
+  type SpellView,
+} from "../../shared/rulebook-spells.ts";
+import type { DiceRoll } from "../../shared/types.ts";
+import { parseJson, type WorldDb } from "../db/worlddb.ts";
+import { UserError } from "../errors.ts";
+import { bookPartFight, playViewFight } from "./fight.ts";
+import { bookEvents, fateOf, requireFull, sceneIds } from "./full.ts";
+import { holdCheck, spellEvents } from "./hold.ts";
+import { spellNamed, spellText } from "./library.ts";
+import { bookDice, countedConditions, getSetting, sheetOf } from "./light.ts";
+
+export const CAST_TARGETS_MOST = 12;
+
+const id = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v : Number.NaN);
+
+const effects = new Map<string, SpellEffect | null>();
+
+/** What the app rolls for one of the book's spells. Read once from its text and kept. */
+export function effectOf(entry: SpellEntry): SpellEffect | null {
+  if (!effects.has(entry.id)) effects.set(entry.id, spellEffect(entry, spellText(entry)));
+  return effects.get(entry.id) ?? null;
+}
+
+const metaOf = (e: SpellEntry): string =>
+  `${e.level === 0 ? `${e.school} cantrip` : `Level ${e.level} ${e.school}`}. ${e.castingTime}. ${e.range}. ${e.duration}.`;
+
+// ---- what the play screen is told ----------------------------------------------------
+
+/** The spellcasting of everyone in the scene who has any on their sheet, the player's own character first. */
+export function castingView(world: WorldDb, storyId: number): CastingView[] {
+  const events = spellEvents(world, storyId);
+  const out: CastingView[] = [];
+  for (const personId of sceneIds(world, storyId)) {
+    const person = world.getPerson(personId);
+    const sheet = sheetOf(world, personId);
+    const casting = sheet.casting;
+    if (!person || !casting) continue;
+    const state = castingOf(events, personId);
+    const spells: SpellView[] = [];
+    for (const s of casting.spells) {
+      const entry = spellNamed(s.name);
+      if (!entry) continue;
+      const how: SpellView["how"] = entry.level === 0 ? "cantrip" : s.per === -1 ? "will" : s.per > 0 ? "day" : "slot";
+      spells.push({
+        name: entry.name,
+        level: entry.level,
+        meta: metaOf(entry),
+        section: entry.section,
+        concentration: entry.concentration,
+        ritual: entry.ritual,
+        how,
+        left: how === "day" ? Math.max(0, s.per - (state.used[entry.name.toLowerCase()] ?? 0)) : 0,
+        asLevel: how === "will" || how === "day" ? s.asLevel || entry.level : 0,
+        effect: effectOf(entry),
+      });
+    }
+    spells.sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
+    out.push({
+      personId,
+      name: person.name,
+      ability: casting.ability,
+      level: casting.level,
+      modifier: abilityModifier(sheet.scores[casting.ability]),
+      dc: spellSaveDc(sheet, casting),
+      bonus: spellAttackBonus(sheet, casting),
+      slots: slotsLeft(casting, state),
+      holding: state.holding,
+      spells,
+    });
+  }
+  return out;
+}
+
+/** What the play screen needs: Light's, Hit Points, the fight, and everyone's spellcasting. */
+export function playViewSpells(world: WorldDb, storyId: number): RulebookPlay | null {
+  const view = playViewFight(world, storyId);
+  if (!view || view.mode !== "full") return view;
+  return { ...view, casting: castingView(world, storyId) };
+}
+
+// ---- one casting ---------------------------------------------------------------------
+
+/**
+ * Cast one spell from someone's sheet, or let go of the one they are
+ * concentrating on. The result goes into the story as a dice line, belongs to
+ * the next reply, and comes off with Undo like any other roll.
+ */
+export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean }): DiceRoll {
+  const story = world.getStory(storyId);
+  if (!story) throw new UserError("That story doesn't exist in this world.", 404);
+  requireFull(world);
+  if (opts.writing) throw new UserError("The narrator is still writing. Wait for it to finish, or press Stop.", 409);
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const scene = world.currentScene(storyId);
+  const caster = world.getPerson(id(r.personId));
+  if (!scene || !caster) throw new UserError("Say who casts the spell.", 404);
+  const here = sceneIds(world, storyId);
+  if (!here.includes(caster.id)) throw new UserError(`${caster.name} is not in the scene.`);
+  const sheet = sheetOf(world, caster.id);
+  const casting = sheet.casting;
+  if (!casting) throw new UserError(`${caster.name} has no spellcasting on their sheet. It is added on the world's Rule book page.`);
+
+  const events = bookEvents(world, storyId);
+  const spellsSoFar = spellEvents(world, storyId);
+  const state = castingOf(spellsSoFar, caster.id);
+  const own = standingOf(events, caster.id, vitalsOf(sheet).hpMax);
+  const write = (text: string, roll: DiceRoll): DiceRoll => {
+    world.addMessage({ storyId, sceneId: scene.id, turnId: null, role: "event", kind: "dice", text, data: roll });
+    return roll;
+  };
+
+  if (r.stop === true) {
+    if (!state.holding) throw new UserError(`${caster.name} is not concentrating on a spell.`, 409);
+    const held: Held = { personId: caster.id, who: caster.name, spell: state.holding, why: "stopped", mode: "normal", dice: [], bonus: 0, penalty: 0, dc: 0, kept: false, because: [] };
+    return write(heldLine(held), { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, held });
+  }
+
+  if (own.state === "dead") throw new UserError(`${caster.name} is dead, and casts nothing.`, 409);
+  if (own.state !== "up") throw new UserError(`${caster.name} is down, and casts nothing.`, 409);
+  const names = (personId: number): string[] => countedConditions(world, storyId, personId).map((c) => c.name);
+  // rules-glossary/rules-definitions/incapacitated: no action, Bonus Action or Reaction, so no spell either.
+  const stuck = names(caster.id).find((n) => ATTACK_EFFECTS[bookCondition(n)?.key ?? ""]?.noAction);
+  if (stuck) throw new UserError(`${stuck.trim()}: ${caster.name} cannot cast a spell.`, 409);
+
+  const wanted = typeof r.spell === "string" ? r.spell : "";
+  const entry = spellNamed(wanted);
+  const known = entry ? casting.spells.find((s) => s.name.toLowerCase() === entry.name.toLowerCase()) : undefined;
+  if (!entry || !known) throw new UserError(`${caster.name} does not have that spell. Their spells are on their sheet, on the world's Rule book page.`);
+
+  // How it is paid for.
+  const asked = r.slot === undefined || r.slot === null ? 0 : id(r.slot);
+  if (!(asked >= 0 && asked <= 9)) throw new UserError("A spell slot has a level from 1 to 9.");
+  let how: CastHow;
+  let slot = 0;
+  if (r.again === true) {
+    const before = [...spellsSoFar].reverse().find((e) => e.type === "cast" && e.personId === caster.id && e.how !== "again" && e.spell === entry.name);
+    if (!before || before.type !== "cast") throw new UserError(`${caster.name} has not cast ${entry.name} in this story, so there is nothing of it to roll again.`, 409);
+    how = "again";
+    slot = before.slot;
+  } else if (entry.level === 0) {
+    how = "cantrip";
+  } else if (known.per === -1) {
+    how = "will";
+    slot = known.asLevel || entry.level;
+  } else if (known.per > 0) {
+    const used = state.used[entry.name.toLowerCase()] ?? 0;
+    if (used >= known.per) {
+      throw new UserError(`${caster.name} has cast ${entry.name} ${known.per === 1 ? "once" : `${known.per} times`} today already. It comes back with a Long Rest.`, 409);
+    }
+    how = "day";
+    slot = known.asLevel || entry.level;
+  } else if (r.ritual === true) {
+    if (!entry.ritual) throw new UserError(`${entry.name} cannot be cast as a Ritual.`);
+    how = "ritual";
+    slot = entry.level;
+  } else {
+    const picked = pickSlot(casting, state, entry.level, asked);
+    if ("problem" in picked) throw new UserError(`${caster.name}: ${picked.problem.replace(/^They have/, "they have")}`, 409);
+    how = picked.pact ? "pact" : "slot";
+    slot = picked.level;
+  }
+
+  const effect = r.plain === true ? null : effectOf(entry);
+  if (how === "again" && !effect) throw new UserError(`The app rolls nothing for ${entry.name}, so there is nothing to roll again.`);
+
+  // Who it is cast at.
+  const targetIds = [...new Set(Array.isArray(r.targets) ? r.targets.map(id) : [])];
+  if (targetIds.length > CAST_TARGETS_MOST) throw new UserError(`A casting takes at most ${CAST_TARGETS_MOST} targets at once.`);
+  const targets = targetIds.map((t) => {
+    const person = world.getPerson(t);
+    if (!person) throw new UserError("One of the targets isn't in this world.", 404);
+    if (!here.includes(person.id)) throw new UserError(`${person.name} is not in the scene.`);
+    return person;
+  });
+  if (effect && targets.length === 0) throw new UserError(`Say who ${entry.name} is cast at.`);
+  if (effect?.attack && targets.some((t) => t.id === caster.id)) throw new UserError("Nobody attacks themselves.");
+
+  const modifier = abilityModifier(sheet.scores[casting.ability]);
+  const dc = spellSaveDc(sheet, casting);
+  const bonus = spellAttackBonus(sheet, casting);
+  const dice = effect ? effectDice(effect, { above: entry.level > 0 ? slot - entry.level : 0, casterLevel: casting.level, modifier }) : { damage: [], heal: null };
+  const die = (sides: number): number => bookDice.die(sides);
+
+  // playing-the-game/damage-and-healing/saving-throws-and-damage/damage-against-multiple-targets:
+  // "roll the damage once for all the targets". Healing for several is rolled once the same way.
+  let rolled: DamageRolled[] = [];
+  if (effect?.save && dice.damage.length > 0) rolled = rollDamage(dice.damage, false, die);
+  if (effect?.heal && dice.heal) rolled = rollDamage([dice.heal], false, die);
+  const halved = rolled.map((d) => ({ ...d, total: Math.floor(d.total / 2) }));
+
+  const results: CastResult[] = [];
+  for (const target of targets) {
+    const targetSheet = sheetOf(world, target.id);
+    const vitals = vitalsOf(targetSheet);
+    const max = vitals.hpMax;
+    const before = standingOf(events, target.id, max);
+    if (effect && before.state === "dead") throw new UserError(`${target.name} is dead. Leave them out of it.`, 409);
+    const result: CastResult = { targetId: target.id, target: target.name, damage: [] };
+    let crit = false;
+    if (effect?.attack) {
+      const attack: Attack = { name: entry.name, reach: effect.attack, span: entry.range, bonus, damage: dice.damage, rider: "" };
+      const plan = planAttack(attack, conditionsFor(names(caster.id), own), conditionsFor(names(target.id), before), vitals.ac, {
+        ...PLAIN_ATTACK,
+        how: effect.attack,
+        close: effect.attack === "melee",
+        advantage: r.advantage === true,
+        disadvantage: r.disadvantage === true,
+      });
+      if (plan.cannot) throw new UserError(plan.cannot, 409);
+      const thrown = throwAttack(plan, () => bookDice.d20());
+      crit = thrown.crit;
+      result.attack = { how: plan.how, mode: plan.mode, dice: thrown.dice, bonus: plan.bonus, penalty: plan.penalty, ac: plan.ac, hit: thrown.hit, crit: thrown.crit, because: plan.because };
+      if (thrown.hit) result.damage = rollDamage(dice.damage, thrown.crit, die);
+    } else if (effect?.save) {
+      const plan = planCheck(targetSheet, conditionsFor(names(target.id), before), {
+        kind: "save",
+        ability: effect.save,
+        skill: "",
+        advantage: r.advantage === true,
+        disadvantage: r.disadvantage === true,
+        needsSight: false,
+        needsHearing: false,
+        fearOutOfSight: false,
+      });
+      const thrown = throwCheck(plan, dc, () => bookDice.d20());
+      result.save = { ability: effect.save, mode: plan.mode, dice: thrown.dice, bonus: plan.modifier + plan.proficiency, penalty: plan.penalty, dc, success: thrown.success, because: plan.because };
+      result.damage = thrown.success ? (effect.half ? halved : []) : rolled;
+    }
+
+    let event: BookEvent | undefined;
+    if (effect?.heal && rolled[0]) {
+      event = { type: "heal", personId: target.id, who: target.name, amount: Math.max(1, rolled[0].total), max };
+    } else if (result.damage.length > 0) {
+      const { dealt, taken, because } = damageTaken(result.damage, vitals);
+      const kinds = new Set(result.damage.map((d) => d.kind));
+      event = {
+        type: "damage",
+        personId: target.id,
+        who: target.name,
+        amount: dealt,
+        kind: kinds.size === 1 ? result.damage[0]!.kind : "",
+        taken,
+        crit,
+        knockOut: false,
+        max,
+        fate: fateOf(world, storyId, target.id),
+        because,
+      };
+    }
+    if (event) {
+      const stood: Stood = { before, after: applyEvent(before, event), max };
+      result.book = event;
+      result.stood = stood;
+      // Their own Concentration, if this hurt them while they held a spell.
+      const held = holdCheck(world, storyId, target, event.type === "damage" ? event.taken : 0, stood.after, spellsSoFar);
+      if (held) result.held = held;
+      // Someone named twice is not; but the next target must see what this one's blow did to the story so far.
+      events.push(event);
+    }
+    results.push(result);
+  }
+
+  const concentration = entry.concentration && how !== "again";
+  const made: CastRoll = {
+    personId: caster.id,
+    who: caster.name,
+    spell: entry.name,
+    level: entry.level,
+    how,
+    slot,
+    concentration,
+    dropped: concentration && state.holding && state.holding !== entry.name ? state.holding : "",
+    dc,
+    bonus,
+    rolled,
+    results,
+  };
+  const parts: string[] = [castHead(made)];
+  for (const res of results) {
+    parts.push(castRollLine(made, res));
+    if (res.book && res.stood) parts.push(eventLine(res.book, res.stood));
+    else if (res.attack?.hit) parts.push("It does no damage of its own.");
+    if (res.held) parts.push(heldLine(res.held));
+  }
+  parts.push(castHolds(made));
+  return write(parts.filter((p) => p !== "").join(" "), { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, cast: made });
+}
+
+// ---- what the narrator is told ---------------------------------------------------------
+
+const SPELLS = `Spells
+A spell that the dice have a say in is cast by the dice, too. A dice line that begins "Spell" says who cast which spell, at whom, and how it came out for each of them: an attack roll that hit or missed, a saving throw that succeeded or failed, who was hurt or healed by it. Before your reply a block named <spells> may give what a spell just cast does, in the rule book's own words, and say who is concentrating on a spell. Both are settled.
+- Write the spell as it came out. A miss is a miss. A saving throw that succeeded means the spell did not take hold of them, or took hold less than it would have.
+- The rule book's words tell you what the spell does and how long it lasts. Show that in the story's own words. Never quote them, and never write a spell slot, a spell's level, a saving throw or any other word of the game.
+- Someone concentrating on a spell keeps it up, and it shows in what they can give their attention to. It lasts until a line says it ended. You do not end it, and you do not have them cast another like it.
+- You do not decide that a spell harms, heals or takes hold of someone. If the story reaches a moment where someone would cast such a spell, write up to it and stop there; the dice decide it, and the next line tells you how it came out.`;
+
+/** The rule book's standing part of the prompt: everything before it, and in a world played the Full way what a spell is. */
+export function bookPartSpells(world: WorldDb): string {
+  const part = bookPartFight(world);
+  return getSetting(world).mode === "full" ? `${part}\n\n${SPELLS}` : part;
+}
+
+const TOLD_MOST = 1400;
+
+/** A spell's description for the narrator: its range and how long it lasts, then the book's words, without the lines about spell slots. */
+export function toldOf(entry: SpellEntry): string {
+  const lines = spellText(entry).split("\n");
+  const from = lines.findIndex((l) => l.startsWith("Duration:"));
+  const body = lines
+    .slice(from + 1)
+    .filter((l) => !/^(Using a Higher-Level Spell Slot|Cantrip Upgrade)\./.test(l))
+    .join(" ")
+    .trim();
+  let text = body;
+  if (text.length > TOLD_MOST) {
+    const cut = text.slice(0, TOLD_MOST);
+    const end = cut.lastIndexOf(". ");
+    text = end > 0 ? cut.slice(0, end + 1) : cut;
+  }
+  return `Range: ${entry.range}. It lasts: ${entry.duration.replace(/^Concentration, up to/, "for as long as its caster concentrates, up to")}. ${text}`;
+}
+
+/**
+ * For the reply about to be written: who is concentrating on what, and what
+ * each spell cast since the last reply does, in the rule book's words. Empty
+ * when there is nothing to say.
+ */
+export function spellLines(world: WorldDb, storyId: number): string {
+  if (getSetting(world).mode !== "full") return "";
+  const events = spellEvents(world, storyId);
+  const lines: string[] = [];
+  for (const personId of sceneIds(world, storyId)) {
+    const holding = castingOf(events, personId).holding;
+    const person = world.getPerson(personId);
+    if (holding && person) lines.push(`- ${person.name} is concentrating on ${holding}.`);
+  }
+  const cast: string[] = [];
+  for (const m of world.listMessages(storyId)) {
+    if (m.role === "narrator") cast.length = 0;
+    else if (m.kind === "dice") {
+      const spell = parseJson<DiceRoll>(m.data)?.cast?.spell;
+      if (spell && !cast.includes(spell)) cast.push(spell);
+    }
+  }
+  for (const holding of new Set(sceneIds(world, storyId).map((p) => castingOf(events, p).holding))) {
+    if (holding && !cast.includes(holding)) cast.push(holding);
+  }
+  for (const name of cast) {
+    const entry = spellNamed(name);
+    if (entry) lines.push(`What ${entry.name} does, in the rule book's words. ${toldOf(entry)}`);
+  }
+  if (lines.length === 0) return "";
+  return `<spells>\n${lines.join("\n")}\n</spells>`;
+}

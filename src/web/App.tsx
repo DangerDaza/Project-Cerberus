@@ -9,25 +9,38 @@ import { api, messageOf, setAway, SIGN_IN_EVENT } from "./api.ts";
 import { Play } from "./play/Play.tsx";
 import { RulebookPage } from "./rulebook/RulebookPage.tsx";
 import { Login } from "./screens/Login.tsx";
+import { notePlace } from "./guide/from.ts";
+import { Guide } from "./guide/Guide.tsx";
 import { Settings } from "./screens/Settings.tsx";
+import { Welcome } from "./screens/Welcome.tsx";
 import { World } from "./screens/World.tsx";
 import { Worlds } from "./screens/Worlds.tsx";
+import { themeOf } from "../shared/theme-list.ts";
+import { applyTheme } from "./theme.ts";
 import { Button, Loading, Notice } from "./ui.tsx";
 import { WIPE_COVER_MS, WIPE_REVEAL_MS, wipeSlab } from "./wipe.ts";
 
 // ---- which screen -------------------------------------------------------------
 
 /** The pages of a world. */
-export const WORLD_SECTIONS = ["stories", "people", "places", "happened", "plots", "talk", "material", "rulebook", "about", "memory"] as const;
+export const WORLD_SECTIONS = ["stories", "people", "places", "happened", "plots", "talk", "material", "rulebook", "lore", "about", "memory"] as const;
 export type WorldSection = (typeof WORLD_SECTIONS)[number];
 
 /** Everything a story has besides its words. */
-export const STORY_SECTIONS = ["who", "now", "reply", "memory", "quests", "heard", "heads", "changes", "settings"] as const;
+export const STORY_SECTIONS = ["who", "now", "reply", "memory", "quests", "heard", "heads", "changes", "time", "settings"] as const;
 export type StorySection = (typeof STORY_SECTIONS)[number];
+
+/** The steps of the first launch, in order. */
+export const WELCOME_STEPS = ["ai", "look", "world"] as const;
+export type WelcomeStep = (typeof WELCOME_STEPS)[number];
 
 export type Route =
   | { screen: "worlds" }
   | { screen: "settings" }
+  /** The first launch. Only shown on a PC that has never had a world; anywhere else it is the Worlds page. */
+  | { screen: "welcome"; step: WelcomeStep }
+  /** The guide to what Cerberus does. `chapter` empty is its list of chapters. */
+  | { screen: "guide"; chapter: string }
   /** The rule book, to read. `at` is where in it: nothing for the front, "section/<id>" or "entry/<id>". */
   | { screen: "rulebook"; at: string }
   /** `index` is the list of a world's pages alone, which a narrow screen shows as a page of its own. */
@@ -39,6 +52,8 @@ function parseRoute(hash: string): Route {
   const parts = hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
   if (parts[0] === "settings") return { screen: "settings" };
   if (parts[0] === "rulebook") return { screen: "rulebook", at: parts.slice(1).join("/") };
+  if (parts[0] === "welcome") return { screen: "welcome", step: WELCOME_STEPS.find((x) => x === parts[1]) ?? "ai" };
+  if (parts[0] === "guide") return { screen: "guide", chapter: parts[1] ?? "" };
   if (parts[0] === "world" && parts[1]) {
     const worldId = parts[1];
     const storyId = Number(parts[3]);
@@ -61,6 +76,14 @@ export const href = {
   /** The list of a world's pages, for a screen too narrow to show it beside one of them. */
   worldPages: (worldId: string): string => `${world(worldId)}/pages`,
   memory: (worldId: string): string => `${world(worldId)}/memory`,
+  /**
+   * A world's lorebooks, at one of its books, at one of that book's entries.
+   * The book and the entry are read by the page itself (lore/LorePage.tsx):
+   * to the rest of the app it is one page, so going from one entry to the
+   * next does not send the red across the screen.
+   */
+  lore: (worldId: string, bookId?: number, entryId?: number): string =>
+    `${world(worldId)}/lore${bookId ? `/${bookId}${entryId ? `/${entryId}` : ""}` : ""}`,
   story: (worldId: string, storyId: number, section?: StorySection): string => `${world(worldId)}/story/${storyId}${section ? `/${section}` : ""}`,
   /** Everything a story has besides its words, starting from the list of it. */
   storyElse: (worldId: string, storyId: number): string => `${world(worldId)}/story/${storyId}/else`,
@@ -69,6 +92,10 @@ export const href = {
   changes: (worldId: string, storyId: number): string => `${world(worldId)}/story/${storyId}/changes`,
   now: (worldId: string, storyId: number): string => `${world(worldId)}/story/${storyId}/now`,
   settings: (): string => "#/settings",
+  /** A step of the first launch. */
+  welcome: (step: WelcomeStep = "ai"): string => (step === "ai" ? "#/welcome" : `#/welcome/${step}`),
+  /** The guide, or one chapter of it. */
+  guide: (chapter = ""): string => (chapter ? `#/guide/${encodeURIComponent(chapter)}` : "#/guide"),
   /** The rule book, or one part of it: "section/<id>" or "entry/<id>". */
   rulebook: (at = ""): string => (at ? `#/rulebook/${at.split("/").map(encodeURIComponent).join("/")}` : "#/rulebook"),
 };
@@ -145,8 +172,13 @@ function useRoute(): { route: Route; wipe: Wipe } {
         timer.current = window.setTimeout(() => to(null), WIPE_REVEAL_MS);
       }, WIPE_COVER_MS);
     };
+    // The guide offers the way back to wherever it was opened from.
+    const note = (): void => notePlace(window.location.hash);
+    note();
+    window.addEventListener("hashchange", note);
     window.addEventListener("hashchange", onChange);
     return () => {
+      window.removeEventListener("hashchange", note);
       window.removeEventListener("hashchange", onChange);
       window.clearTimeout(timer.current);
     };
@@ -205,6 +237,7 @@ export function Frame({
   indexAt,
   atIndex = false,
   back,
+  wide = false,
   children,
 }: {
   /** What the list of words is a list of: "Everything else", or a world's name. */
@@ -219,6 +252,11 @@ export function Frame({
   atIndex?: boolean;
   /** The way back to the story, when this is one of a story's pages. */
   back?: string;
+  /**
+   * The page needs the whole width of the screen, so the list of words is a
+   * page of its own at every width, as it is on a narrow screen.
+   */
+  wide?: boolean;
   children: ReactNode;
 }) {
   // Esc goes back to the story, unless it is busy closing something else.
@@ -236,7 +274,7 @@ export function Frame({
   }, [back]);
 
   return (
-    <div className="frame" data-at={atIndex ? "index" : "page"} data-index={indexAt ? "apart" : "above"}>
+    <div className="frame" data-at={atIndex ? "index" : "page"} data-index={indexAt ? "apart" : "above"} data-wide={wide && indexAt && !atIndex ? "" : undefined}>
       {(indexAt || back) && (
         <div className="frame-top">
           {indexAt && !atIndex ? <a href={indexAt}>{indexWord ?? name}</a> : <span className="frame-name">{indexAt ? name : ""}</span>}
@@ -269,14 +307,30 @@ export function Frame({
 }
 
 /** The words down the left of the pages that belong to no world. */
-function rootWords(at: "worlds" | "settings" | "rulebook"): IndexWord[][] {
+export function rootWords(at: "worlds" | "settings" | "rulebook" | "guide"): IndexWord[][] {
   return [
     [
       { to: href.worlds(), word: "Worlds", current: at === "worlds" },
       { to: href.rulebook(), word: "Rule book", current: at === "rulebook" },
+      { to: href.guide(), word: "Guide", current: at === "guide" },
       { to: href.settings(), word: "Settings", current: at === "settings" },
     ],
   ];
+}
+
+/**
+ * Go somewhere and change what the app knows, without the old page being
+ * seen in its new state on the way out: the change is made once the red has
+ * covered it. Where the address does not change, there is no red to wait for.
+ */
+export function leaveThen(to: string, then: () => void): void {
+  const here = window.location.hash || "#/";
+  if (here === to) {
+    then();
+    return;
+  }
+  go(to);
+  window.setTimeout(then, still() ? 0 : WIPE_COVER_MS + 30);
 }
 
 export function App() {
@@ -316,6 +370,12 @@ export function App() {
     return () => window.removeEventListener(SIGN_IN_EVENT, onSignIn);
   }, [refreshApp]);
 
+  // The page is drawn in whichever theme is chosen, from the moment the choice is known.
+  const look = app?.look;
+  useEffect(() => {
+    if (look) applyTheme(themeOf(look));
+  }, [look]);
+
   const value = useMemo(() => (app ? { app, setApp, refreshApp } : null), [app, refreshApp]);
 
   if (signIn) return <Login door={signIn} onSignedIn={() => void refreshApp()} />;
@@ -337,13 +397,18 @@ export function App() {
     );
   }
 
+  // The first launch stands where the list of worlds would be, on a PC that has never had one.
+  const welcome = value.app.firstLaunch && (route.screen === "worlds" || route.screen === "welcome");
+
   return (
     <AppContext.Provider value={value}>
-      {route.screen === "worlds" && (
+      {welcome && <Welcome step={route.screen === "welcome" ? route.step : "ai"} />}
+      {!welcome && (route.screen === "worlds" || route.screen === "welcome") && (
         <Frame name="Cerberus" words={rootWords("worlds")}>
           <Worlds />
         </Frame>
       )}
+      {route.screen === "guide" && <Guide chapter={route.chapter} />}
       {route.screen === "settings" && (
         <Frame name="Cerberus" words={rootWords("settings")}>
           <Settings />

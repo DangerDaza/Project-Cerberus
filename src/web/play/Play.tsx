@@ -15,6 +15,10 @@ import { askWords, Quests } from "../screens/Quests.tsx";
 import { Settings } from "../screens/Settings.tsx";
 import { Button, Loading, Notice } from "../ui.tsx";
 import { CheckAskCard, CheckForm, RulebookContext } from "../rulebook/Check.tsx";
+import { AttackForm } from "../rulebook/Attack.tsx";
+import { CastForm } from "../rulebook/Cast.tsx";
+import { FightForm, FightNow } from "../rulebook/Fight.tsx";
+import { RestForm } from "../rulebook/Rest.tsx";
 import { HitPointsForm } from "../rulebook/Full.tsx";
 import { ReadingNotice, ReadingScope } from "../voice/Listen.tsx";
 import { Composer, type Draft } from "./Composer.tsx";
@@ -23,6 +27,7 @@ import { NotesSection, ReplyFacts } from "./ReplyPanel.tsx";
 import { ScenePanel, type SceneActions } from "./ScenePanel.tsx";
 import { NowLine } from "./Tracker.tsx";
 import { Now } from "../screens/Now.tsx";
+import { Time } from "../screens/Time.tsx";
 import { Transcript, type TranscriptActions } from "./Transcript.tsx";
 import { usePlay } from "./usePlay.ts";
 
@@ -73,9 +78,12 @@ export function Play({
   /** On a narrow screen: the list of those pages alone. */
   atIndex: boolean;
 }) {
-  const { refreshApp } = useApp();
+  const { refreshApp, app } = useApp();
   const play = usePlay(worldId, storyId);
   const { state, live, busy, act } = play;
+  // The names the story's rows are split by. Reading aloud splits a reply the same way.
+  const people = state?.people;
+  const names = useMemo(() => (people ?? []).map((p) => p.name), [people]);
   const [draft, setDraft] = useDraft(worldId, storyId);
   /** The reply whose facts "The last reply" shows. Null is the newest. */
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -84,6 +92,10 @@ export function Play({
   /** The form that rolls a check is open. Only ever in a world played by the rule book. */
   const [checking, setChecking] = useState(false);
   const [hurting, setHurting] = useState(false);
+  const [attacking, setAttacking] = useState(false);
+  const [fighting, setFighting] = useState(false);
+  const [casting, setCasting] = useState(false);
+  const [resting, setResting] = useState(false);
   const atStory = section === null;
 
   // Stay at the newest words unless the player has scrolled up to read.
@@ -194,6 +206,17 @@ export function Play({
     [act, play.undo, worldId, storyId, setDraft],
   );
 
+  // The way back from Undo. Undo handed what you wrote to the line; it is in the story again, so it comes off the line, unless you have changed it since.
+  const redo = play.redo;
+  const putBack = useCallback((): void => {
+    stick.current = true;
+    void redo().then((back) => {
+      const now = draftRef.current;
+      if (!back || !(back.text || back.note) || now.text !== back.text) return;
+      setDraft({ text: "", note: now.note === back.note ? "" : now.note });
+    });
+  }, [redo, setDraft]);
+
   const sceneActions = useMemo<SceneActions>(
     () => ({
       updateScene: (scene) => act(() => api.updateScene(worldId, storyId, scene)),
@@ -286,7 +309,7 @@ export function Play({
           Everything else
         </a>
         <main className="story-col">
-          <ReadingScope worldId={worldId} storyId={storyId} busy={busy}>
+          <ReadingScope worldId={worldId} storyId={storyId} busy={busy} messages={state.messages} names={names} asked={play.asked}>
             <Transcript worldId={worldId} state={state} live={live} busy={busy} editing={editing} setEditing={setEditing} actions={transcriptActions} />
           </ReadingScope>
           <ReadingNotice />
@@ -327,6 +350,7 @@ export function Play({
               stick.current = true;
               return act(() => api.dice(worldId, storyId, label, sides, bonus));
             }}
+            onIdeas={app.ideas ? async () => (await api.ideas(worldId, storyId)).ideas : undefined}
             playerName={playerName}
           >
             {canAct && lastNarrator && lastNarrator.variant?.status !== "failed" && (
@@ -349,6 +373,11 @@ export function Play({
                 Undo
               </Button>
             )}
+            {canAct && state.canRedo && (
+              <Button look="quiet" small onClick={putBack}>
+                Put it back
+              </Button>
+            )}
             {book && (
               <Button
                 look="quiet"
@@ -357,6 +386,10 @@ export function Play({
                 onClick={() => {
                   setChecking(!checking);
                   setHurting(false);
+                  setAttacking(false);
+                  setFighting(false);
+                  setCasting(false);
+                  setResting(false);
                 }}
                 disabled={busy}
               >
@@ -367,17 +400,134 @@ export function Play({
               <Button
                 look="quiet"
                 small
+                aria-pressed={attacking}
+                onClick={() => {
+                  setAttacking(!attacking);
+                  setChecking(false);
+                  setHurting(false);
+                  setFighting(false);
+                  setCasting(false);
+                  setResting(false);
+                }}
+                disabled={busy}
+              >
+                Attack
+              </Button>
+            )}
+            {book?.standing && (
+              <Button
+                look="quiet"
+                small
+                aria-pressed={casting}
+                onClick={() => {
+                  setCasting(!casting);
+                  setResting(false);
+                  setChecking(false);
+                  setAttacking(false);
+                  setHurting(false);
+                  setFighting(false);
+                }}
+                disabled={busy}
+              >
+                Cast
+              </Button>
+            )}
+            {book?.standing && (
+              <Button
+                look="quiet"
+                small
                 aria-pressed={hurting}
                 onClick={() => {
                   setHurting(!hurting);
                   setChecking(false);
+                  setAttacking(false);
+                  setFighting(false);
+                  setCasting(false);
+                  setResting(false);
                 }}
                 disabled={busy}
               >
                 Hit Points
               </Button>
             )}
+            {book?.standing && (
+              <Button
+                look="quiet"
+                small
+                aria-pressed={fighting}
+                onClick={() => {
+                  setFighting(!fighting);
+                  setChecking(false);
+                  setAttacking(false);
+                  setHurting(false);
+                  setCasting(false);
+                  setResting(false);
+                }}
+                disabled={busy}
+              >
+                Fight
+              </Button>
+            )}
+            {book?.standing && (
+              <Button
+                look="quiet"
+                small
+                aria-pressed={resting}
+                onClick={() => {
+                  setResting(!resting);
+                  setChecking(false);
+                  setAttacking(false);
+                  setHurting(false);
+                  setFighting(false);
+                  setCasting(false);
+                }}
+                disabled={busy}
+              >
+                Rest
+              </Button>
+            )}
           </Composer>
+          {book?.fight && <FightNow fight={book.fight} />}
+          {book?.standing && fighting && !busy && (
+            <FightForm
+              book={book}
+              onClose={() => setFighting(false)}
+              onDo={(input) => {
+                stick.current = true;
+                return act(() => api.bookFight(worldId, storyId, input));
+              }}
+            />
+          )}
+          {book?.standing && resting && !busy && (
+            <RestForm
+              book={book}
+              onClose={() => setResting(false)}
+              onRest={(input) => {
+                stick.current = true;
+                return act(() => api.bookRest(worldId, storyId, input));
+              }}
+            />
+          )}
+          {book?.standing && casting && !busy && (
+            <CastForm
+              book={book}
+              onClose={() => setCasting(false)}
+              onCast={(input) => {
+                stick.current = true;
+                return act(() => api.bookCast(worldId, storyId, input));
+              }}
+            />
+          )}
+          {book?.standing && attacking && !busy && (
+            <AttackForm
+              book={book}
+              onClose={() => setAttacking(false)}
+              onAttack={(input) => {
+                stick.current = true;
+                return act(() => api.bookAttack(worldId, storyId, input));
+              }}
+            />
+          )}
           {book?.standing && hurting && !busy && (
             <HitPointsForm
               book={book}
@@ -443,9 +593,13 @@ export function Play({
       word("heard", "What you have heard"),
       word("heads", "The two heads"),
       word("changes", "The world", changeNote),
+      word("time", "Time and cost"),
       word("settings", "Settings"),
     ],
-    [{ to: href.world(worldId), word: "Leave the story" }],
+    [
+      { to: href.world(worldId), word: "Leave the story" },
+      { to: href.guide(), word: "Guide" },
+    ],
   ];
   const shown = state.messages.find((m) => m.id === (selectedId ?? state.lastNarratorId)) ?? null;
   const shownIsLatest = shown?.id === state.lastNarratorId;
@@ -498,6 +652,7 @@ export function Play({
       )}
       {section === "now" && <Now worldId={worldId} storyId={storyId} stamp={`${state.messages.length} ${state.notes.state} ${state.scene.id} ${state.scene.storyTime} ${state.scene.place}`} />}
       {section === "changes" && <Changes worldId={worldId} storyId={storyId} onChanged={() => void play.reload()} />}
+      {section === "time" && <Time worldId={worldId} storyId={storyId} stamp={`${state.messages.length} ${state.notes.state}`} />}
       {section === "settings" && <Settings />}
       {toasts}
     </Frame>

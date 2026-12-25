@@ -21,7 +21,7 @@
 
 import { edited } from "../edited.ts";
 import type { SceneEventData, CastEventData } from "../../shared/events.ts";
-import { formatStoryTime } from "../../shared/time.ts";
+import { countsFromItsDay, formatStoryTime, isStoryDate, sameStoryDay } from "../../shared/time.ts";
 import type { DiceRoll, Person, Place, ReplyLength, Scene } from "../../shared/types.ts";
 import type { Prompt, PromptMessage, PromptPart } from "../ai/types.ts";
 import { parseJson, type MessageRow } from "../db/worlddb.ts";
@@ -70,12 +70,24 @@ export interface PromptInput {
   conditions?: { text: string; shown: string };
   /** In a world played by the rule book the Full way: who here is hurt, down or dead. */
   hurt?: string;
+  /** While a fight is on in such a world: the round, the order and whose turn it is. */
+  fight?: string;
+  /** In such a world: who is concentrating on a spell, and what a spell just cast does, in the rule book's words. */
+  spells?: string;
   /** One thing a head has chosen to happen in this reply, with the true thing it rests on. */
   happens?: string;
   /** What has changed in the world outside this story and has reached this scene. */
   news?: { text: string; shown: string };
+  /**
+   * What the world's lorebooks say for this reply, already chosen and worded
+   * (lore/lore.ts): what stays with the world's description, what is for
+   * this reply only, and what is to be heard last.
+   */
+  lore?: { world: string; reply: string; last: string };
   /** What the tracker holds about the people here: what each is doing and how they look. Nothing sealed. */
   standing?: string;
+  /** Each person's own way of showing a moment, dealt for this reply. Empty or left out when fresh material is off, which then adds nothing. */
+  fresh?: string;
   /** How a world played by the rule book has its rolls made. Empty or left out in every other world, which then adds nothing. */
   rulebook?: string;
 }
@@ -98,6 +110,8 @@ export interface MemoryLine {
   hidden?: boolean;
   /** The name of the person whose word it rests on, if the story only showed them saying it. */
   saidBy?: string;
+  /** Story time of the scene the note was written in. Empty when it was written by hand or the scene has no date. */
+  writtenOn?: string;
   /**
    * For a debt, a promise or a goal that the story has since shown over, while
    * nobody has ruled on it yet: the line of the story that showed it.
@@ -112,7 +126,26 @@ export interface MemoryLine {
 }
 
 /** Parts that are written for one reply and never saved into the story. */
-export const FOR_THIS_REPLY = ["Continue", "From memory", "Right now", "As things stand", "What they say", "What is here", "What is going round", "What has changed", "Insight", "Conditions", "How they stand", "What happens", "For this reply only"];
+export const FOR_THIS_REPLY = [
+  "Continue",
+  "From the lorebooks",
+  "From memory",
+  "Right now",
+  "As things stand",
+  "What they say",
+  "What is here",
+  "What is going round",
+  "What has changed",
+  "Insight",
+  "Conditions",
+  "How they stand",
+  "Fresh material",
+  "The fight",
+  "Spells",
+  "Lore to keep in mind",
+  "What happens",
+  "For this reply only",
+];
 
 const LENGTHS: Record<ReplyLength, string> = {
   short: "Keep this reply short: one or two brief paragraphs, under about 90 words.",
@@ -276,8 +309,15 @@ function accountPart(scene: Scene, data: SceneEventData | null, account: string,
 function memoryPart(input: PromptInput): PromptPart | null {
   const lines = input.memory ?? [];
   if (lines.length === 0) return null;
+  const today = input.scenes.at(-1)?.storyTime ?? "";
   const render = (m: MemoryLine): string => {
     const bits: string[] = [];
+    // "Next week" in a note written eight days ago is not next week any more. Such a
+    // note is handed over with the day its words count from.
+    const writtenOn = m.writtenOn?.trim() ?? "";
+    if (isStoryDate(writtenOn) && !sameStoryDay(writtenOn, today) && countsFromItsDay(`${m.text} ${m.since}`)) {
+      bits.push(`Written on ${formatStoryTime(writtenOn.slice(0, 10))}: its words that count from a day, such as "tomorrow" or "last week", count from that day.`);
+    }
     if (m.since.trim()) bits.push(`Since ${formatStoryTime(m.since)}.`);
     if (m.hidden) bits.push("From another story in this world.");
     else if (m.fromStory.trim()) bits.push(`From another story in this world, "${m.fromStory.trim()}".`);
@@ -319,6 +359,11 @@ export function buildPrompt(input: PromptInput): Prompt {
     { label: "The world", text: worldPart(input), cache: true },
     { label: "The cast", text: castPart(input), cache: true },
   ];
+  // Lore that is told with every reply stands between the world and the
+  // cast. It carries no mark of its own: while it reads the same, the mark
+  // on the cast covers it, and when a book is changed the world above it is
+  // still re-read at the cached price.
+  if (input.lore?.world.trim()) system.splice(2, 0, { label: "The lorebooks", text: input.lore.world.trim() });
   // A world played by the rule book says so before the world itself: it changes
   // as rarely as the world does, and so is read again at the cached price.
   if (input.rulebook?.trim()) system.splice(1, 0, { label: RULEBOOK_LABEL, text: input.rulebook.trim() });
@@ -364,6 +409,8 @@ export function buildPrompt(input: PromptInput): Prompt {
       text: "<event>The player waits. Carry the scene on from where it stopped; the player's character does nothing new.</event>",
     });
   }
+  // Lore before memory: what was written beforehand, then what the story showed since.
+  if (input.lore?.reply.trim()) push("user", { label: "From the lorebooks", text: input.lore.reply.trim() });
   const memory = memoryPart(input);
   if (memory) push("user", memory);
   const phases = input.now;
@@ -375,7 +422,7 @@ export function buildPrompt(input: PromptInput): Prompt {
   if (input.standing?.trim()) {
     push("user", {
       label: "As things stand",
-      text: `<standing>\nHow the people here are at this moment, kept from what the story has shown so far. Carry on from it. The story may change any of it, and then it changes here too.\n${input.standing.trim()}\n</standing>`,
+      text: `<standing>\nHow this place and the people here are at this moment, kept from what the story has shown so far. Carry on from it. The story may change any of it, and then it changes here too.\n${input.standing.trim()}\n</standing>`,
     });
   }
   const says = input.says;
@@ -415,6 +462,10 @@ export function buildPrompt(input: PromptInput): Prompt {
     push("user", part);
   }
   if (input.hurt?.trim()) push("user", { label: "How they stand", text: input.hurt.trim() });
+  if (input.fresh?.trim()) push("user", { label: "Fresh material", text: input.fresh.trim() });
+  if (input.fight?.trim()) push("user", { label: "The fight", text: input.fight.trim() });
+  if (input.spells?.trim()) push("user", { label: "Spells", text: input.spells.trim() });
+  if (input.lore?.last.trim()) push("user", { label: "Lore to keep in mind", text: input.lore.last.trim() });
   // Last before the director, so it is the freshest thing the narrator has read.
   if (input.happens?.trim()) push("user", { label: "What happens", text: input.happens.trim() });
   push("user", directorPart(input));

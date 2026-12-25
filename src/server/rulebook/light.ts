@@ -52,11 +52,14 @@ import {
   type SkillId,
 } from "../../shared/rulebook-play.ts";
 import type { Ability } from "../../shared/rulebook.ts";
+import { readAttacks } from "../../shared/rulebook-attack.ts";
 import { readVitals } from "../../shared/rulebook-full.ts";
+import { readCasting } from "../../shared/rulebook-spells.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { listConditions } from "../rules/conditions.ts";
+import { spellNamed } from "./library.ts";
 import { linked } from "../rules/happenings.ts";
 
 const MODE_KEY = "rulebook";
@@ -144,6 +147,25 @@ export function checkSheet(raw: unknown): Sheet {
     if ("problem" in read) throw new UserError(read.problem);
     sheet.vitals = read.vitals;
   }
+  // What they attack with. A sheet may leave it out, and one with none keeps no empty list.
+  if (r.attacks !== undefined && r.attacks !== null) {
+    const read = readAttacks(r.attacks);
+    if ("problem" in read) throw new UserError(read.problem);
+    if (read.attacks.length > 0) sheet.attacks = read.attacks;
+  }
+  // Their spellcasting. A sheet may leave it out. Every spell on it is one of the rule book's, kept under the book's own spelling.
+  if (r.casting !== undefined && r.casting !== null) {
+    const read = readCasting(r.casting);
+    if ("problem" in read) throw new UserError(read.problem);
+    if (read.casting) {
+      for (const spell of read.casting.spells) {
+        const entry = spellNamed(spell.name);
+        if (!entry) throw new UserError(`"${spell.name}" is not a spell of the rule book.`);
+        spell.name = entry.name;
+      }
+      sheet.casting = read.casting;
+    }
+  }
   return sheet;
 }
 
@@ -190,7 +212,7 @@ export function worldView(world: WorldDb): RulebookWorldView {
  * CERBERUS_BOOK_D20 set to numbers ("14,3"), the browser tests get those
  * numbers in turn, over and over, so a run plays the same every time.
  */
-export const bookDice: { d20: () => number } = { d20: makeDie() };
+export const bookDice: { d20: () => number; die: (sides: number) => number } = { d20: makeDie(), die: makeDamageDie() };
 
 function makeDie(): () => number {
   const fixed = (process.env.CERBERUS_BOOK_D20 ?? "")
@@ -200,6 +222,21 @@ function makeDie(): () => number {
   if (fixed.length === 0) return () => randomInt(1, 21);
   let i = 0;
   return () => fixed[i++ % fixed.length]!;
+}
+
+/**
+ * The dice damage is rolled with, of any number of sides. With
+ * CERBERUS_BOOK_DIE set to numbers ("3,1"), the browser tests get those in
+ * turn, each no higher than the die has sides.
+ */
+function makeDamageDie(): (sides: number) => number {
+  const fixed = (process.env.CERBERUS_BOOK_DIE ?? "")
+    .split(",")
+    .map((x) => Number(x.trim()))
+    .filter((n) => Number.isInteger(n) && n >= 1);
+  if (fixed.length === 0) return (sides) => randomInt(1, Math.max(1, Math.floor(sides)) + 1);
+  let i = 0;
+  return (sides) => Math.min(Math.max(1, Math.floor(sides)), fixed[i++ % fixed.length]!);
 }
 
 // ---- a check ----------------------------------------------------------------------
@@ -250,7 +287,7 @@ function inScene(world: WorldDb, storyId: number, personId: number): boolean {
  * screen may see, still in force, and not left behind in another story when
  * the stories of this world have been cut apart.
  */
-function countedConditions(world: WorldDb, storyId: number, personId: number): Condition[] {
+export function countedConditions(world: WorldDb, storyId: number, personId: number): Condition[] {
   const apart = !linked(world);
   return listConditions(world.rules.open, { personId }).filter((c) => !(apart && c.origin !== "player" && c.storyId !== null && c.storyId !== storyId));
 }

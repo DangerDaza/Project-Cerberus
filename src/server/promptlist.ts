@@ -8,10 +8,14 @@
 import { createHash } from "node:crypto";
 import type { PromptEdit } from "../shared/types.ts";
 import { ACCOUNT_RULES, NOTE_RULES } from "./memory/notetaker.ts";
+import { LORE_WORDS } from "./lore/words.ts";
 import { NARRATOR_RULES } from "./narrator/rules.ts";
 import { PRETEND_RULES } from "./pretend.ts";
+import { SUGGEST_RULES } from "./suggest.ts";
 import { CHAOS_RULES, EVIL_RULES } from "./rules/heads.ts";
 import { KEEPER_RULES } from "./rules/keeper.ts";
+import { NEWCOMER_RULES } from "./newcomers/newcomers.ts";
+import { STOCK_RULES } from "./fresh/stock.ts";
 import { TRACKER_RULES } from "./rules/tracker-reader.ts";
 import { HAND_RULES } from "./rules/knife.ts";
 import { GRAPEVINE_RULES } from "./rules/rumours.ts";
@@ -55,12 +59,35 @@ export const PROMPT_LIST: readonly Listed[] = [
     theDefault: ACCOUNT_RULES,
   },
   {
+    id: "lore",
+    name: "What the narrator is told about lorebooks",
+    about:
+      "The words that go in front of what a world's lorebooks say, whenever any of it is told to the narrator.",
+    leansOn:
+      "It is three texts with a line of three dashes between them, and the two lines of dashes must stay: the app cuts it there. The first goes before entries told with the world's description, the second before entries that come up for a reply, the third before entries kept for last. The sentence that says the story is right where it has moved on is what stops an old book from overruling the story.",
+    theDefault: LORE_WORDS,
+  },
+  {
     id: "tracker",
     name: "The tracker's rules",
     about:
       "How a reply is read for what it changed in the scene: the time, the place, the weather, who came and went, and what can be seen of each person.",
     leansOn: `${JSON_SHAPE} Every change has to quote the story, and the quotes are checked word for word. Time is asked for as minutes gone by or a jump of days to a time of day, never as a date: the app does the sums, and it never turns the clock back.`,
     theDefault: TRACKER_RULES,
+  },
+  {
+    id: "newcomer",
+    name: "The rules for a newcomer's card",
+    about: "How someone the narrator made up is given a card, once they have spoken in two replies. Only used when keeping newcomers is switched on in Settings.",
+    leansOn: `${JSON_SHAPE} What they want is decided by the app and handed over in one line; a want that comes back without the name it was given is thrown away.`,
+    theDefault: NEWCOMER_RULES,
+  },
+  {
+    id: "stock",
+    name: "The rules for a person's own ways",
+    about: "How each person's own ways of showing a moment are written, once, from their card. Only used when fresh material is switched on in Settings.",
+    leansOn: `${JSON_SHAPE} The six kinds of moment are fixed names in the answer; a kind that is left out simply has nothing to deal.`,
+    theDefault: STOCK_RULES,
   },
   {
     id: "keeper",
@@ -107,6 +134,13 @@ export const PROMPT_LIST: readonly Listed[] = [
     leansOn:
       "The answer is sent to that story's narrator as the player's message.",
     theDefault: PRETEND_RULES,
+  },
+  {
+    id: "suggest",
+    name: "The rules for ideas of what to do next",
+    about: "How the app writes three things your character could do, when you ask for ideas. Off until switched on in Settings.",
+    leansOn: "The answer must be one JSON object with a list called moves. Anything else is read as no ideas.",
+    theDefault: SUGGEST_RULES,
   },
 ];
 

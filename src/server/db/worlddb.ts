@@ -374,6 +374,9 @@ export interface VariantRow {
   created_at: string;
 }
 
+/** A version of a reply without its words and without the prompt saved with it. */
+export type VariantFacts = Omit<VariantRow, "text" | "prompt" | "created_at">;
+
 function toPerson(r: PersonRow): Person {
   return {
     id: r.id,
@@ -956,6 +959,20 @@ export class WorldDb {
     this.db.run("UPDATE messages SET undone_at = ? WHERE turn_id = ? AND undone_at IS NULL", t, id);
   }
 
+  /** The opposite of `markMessageUndone`, for an event that belongs to no turn yet. False when there was nothing to bring back. */
+  restoreMessage(id: number): boolean {
+    return this.db.run("UPDATE messages SET undone_at = NULL WHERE id = ? AND turn_id IS NULL AND undone_at IS NOT NULL", id).changes > 0;
+  }
+
+  /** The opposite of `markTurnUndone`: the turn is part of the story again, with the lines that were taken off with it. */
+  restoreTurn(id: number): boolean {
+    const turn = this.db.get<{ undone_at: string | null }>("SELECT undone_at FROM turns WHERE id = ?", id);
+    if (!turn || turn.undone_at === null) return false;
+    this.db.run("UPDATE messages SET undone_at = NULL WHERE turn_id = ? AND undone_at = ?", id, turn.undone_at);
+    this.db.run("UPDATE turns SET undone_at = NULL WHERE id = ?", id);
+    return true;
+  }
+
   addVariant(v: {
     messageId: number;
     text?: string;
@@ -986,6 +1003,30 @@ export class WorldDb {
 
   listVariants(messageId: number): VariantRow[] {
     return this.db.all<VariantRow>("SELECT * FROM variants WHERE message_id = ? ORDER BY id", messageId);
+  }
+
+  /**
+   * Every version of every reply in a story, by reply, oldest first, for
+   * showing the story. Without each version's words and without the prompt
+   * saved with it: the prompt alone is tens of thousands of letters, a story
+   * is asked for several times for every reply, and nothing that lists a
+   * story reads either.
+   */
+  storyVariants(storyId: number): Map<number, VariantFacts[]> {
+    const rows = this.db.all<VariantFacts>(
+      `SELECT v.id, v.message_id, v.status, v.edited, v.connection_name, v.model, v.stop_reason, v.usage, v.timing, v.cost_usd, v.failure
+         FROM variants v JOIN messages m ON m.id = v.message_id
+        WHERE m.story_id = ? AND m.undone_at IS NULL
+        ORDER BY v.id`,
+      storyId,
+    );
+    const out = new Map<number, VariantFacts[]>();
+    for (const r of rows) {
+      const list = out.get(r.message_id);
+      if (list) list.push(r);
+      else out.set(r.message_id, [r]);
+    }
+    return out;
   }
 
   finishVariant(

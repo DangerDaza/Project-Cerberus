@@ -389,6 +389,12 @@ function makeWindow(): BrowserWindow {
 
   const contents = made.webContents;
 
+  // The window's own ground, seen at its edge while it is dragged larger, is
+  // the ground of the theme that is on. The page says which colour that is.
+  contents.on("did-change-theme-color", (_event, colour) => {
+    if (typeof colour === "string" && /^#[0-9a-f]{6}$/i.test(colour) && !made.isDestroyed()) made.setBackgroundColor(colour);
+  });
+
   // The window shows Cerberus and its own two pages. Any other address a
   // link leads to is opened in the PC's browser, never inside the window.
   contents.on("will-navigate", (event, url) => {

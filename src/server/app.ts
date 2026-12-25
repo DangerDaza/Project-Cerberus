@@ -6,6 +6,7 @@ import { join, relative } from "node:path";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono, type Context, type Handler, type MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { compress } from "hono/compress";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { streamSSE } from "hono/streaming";
 import type {
@@ -39,19 +40,23 @@ import { useAiOptions } from "./ai/inforce.ts";
 import { AI_JOBS, AI_OPTION_LIMITS, claudeTakes, cleanAiOptions, hasAiOptions, isAiJob, openAiTakes, readExtra, standInTakes, type AiJobId } from "../shared/aioptions.ts";
 import { markOf, PROMPT_LIST, PROMPT_MAX, promptEdits } from "./promptlist.ts";
 import { makeConnector, resolveModel } from "./ai/connect.ts";
-import { failures } from "./ai/failures.ts";
+import { failures, failuresForOtherDevice } from "./ai/failures.ts";
 import { AiError } from "./ai/types.ts";
 import { toConnectionInfo, type AppDb, type ConnectionRow } from "./db/appdb.ts";
-import { STARTER_WORLD } from "./db/starter.ts";
+import { keptOf, seedStarter, starterInfo, starterOf, STARTERS } from "./db/starter.ts";
+import { Welcome } from "./welcome.ts";
 import { parseJson, type WorldDb } from "./db/worlddb.ts";
 import { addRulebookRoutes } from "./rulebook/routes.ts";
 import { BackupError, type Worlds } from "./db/worlds.ts";
 import { deletingRoutes, lastPlayedStillThere } from "./deleting.ts";
+import { storyFileRoutes } from "./storyfile.ts";
+import { usageRoutes } from "./usage.ts";
 import { MeaningError } from "./memory/embedder.ts";
 import { MEANING_RULE, SEARCH_LINES, standingOut } from "./memory/meaning.ts";
 import { cleanFoundBy } from "./memory/words.ts";
 import type { ChangesPage } from "../shared/world.ts";
 import { Play, UserError } from "./play.ts";
+import { loreRoutes } from "./lore/routes.ts";
 import type { ConditionInput, ConditionRank, ClueInput, CoverInput, HeadsTuning, MaterialView, PhaseCard, RumourInput, Seen } from "../shared/rules.ts";
 import { endCondition, giveCondition, listConditions, removeCondition } from "./rules/conditions.ts";
 import { listArcs, toArc } from "./rules/phases.ts";
@@ -59,6 +64,11 @@ import { listCovers, toCover } from "./rules/covers.ts";
 import { listRumours, toRumour } from "./rules/rumours.ts";
 import type { DoorInfo, DoorKind, LoginResult } from "../shared/remote.ts";
 import { PICTURE_MAX_BYTES, pictureKind } from "./picture.ts";
+import { getNewcomers, setNewcomers } from "./newcomers/keeping.ts";
+import { getSuggest, setSuggest, suggestMoves } from "./suggesting.ts";
+import { Look } from "./look.ts";
+import { themeFileName } from "../shared/themes.ts";
+import { getFresh, setFresh, setStock, setWays, waysView, writeStock } from "./fresh/freshening.ts";
 import { LONGEST_MS, type Remote } from "./remote/remote.ts";
 import { WINDOW_DEFAULTS, type ServicesView, type ShellKind, type WindowChoices } from "../shared/services.ts";
 import type { Services } from "./services.ts";
@@ -87,6 +97,8 @@ export interface AppDeps {
   shell?: ShellKind;
   /** Made up at every start. Tells this running Cerberus from any other on the PC. */
   instance?: string;
+  /** Whether the first launch is waiting. Left out, one is made that goes by the worlds folder alone. */
+  welcome?: Welcome;
 }
 
 /** What a browser may load and do on a Cerberus page: only Cerberus's own files, and no other site may frame it. */
@@ -114,6 +126,8 @@ const OUTSIDE_MAX_BYTES = 2 * 1024 * 1024;
 /** The most anyone may send before they have signed in: a password and nothing else. */
 const LOGIN_MAX_BYTES = 8 * 1024;
 const LOCAL_DOOR: DoorInfo = { door: "local", signedIn: true, waitSeconds: 0, shut: false };
+/** The most a theme's file may hold. A real one is about two thousand letters. */
+const THEME_FILE_MAX = 64 * 1024;
 
 // ---- reading what came in ---------------------------------------------------
 
@@ -129,11 +143,34 @@ async function body(c: Context): Promise<Body> {
   throw new UserError("The request was not understood.");
 }
 
+/** What the screen calls the boxes that are most often given more than they hold. */
+const BOX_NAMES: Readonly<Record<string, string>> = {
+  summary: "In one line",
+  look: "How they look",
+  voice: "How they talk",
+  sampleLines: "A few lines in their voice",
+  want: "What they want",
+  refuses: "What they will not do",
+  notes: "Anything else the narrator should know",
+  privateNotes: "Your own notes",
+  premise: "What is this world",
+  style: "How it should be written",
+  description: "What it is like",
+  opening: "How it opens",
+};
+
+/** Says which box holds too much, how much, and by how much to cut it. */
+function tooLong(key: string, length: number, max: number): string {
+  const n = (count: number): string => count.toLocaleString("en-GB");
+  const box = BOX_NAMES[key] ? `\u201c${BOX_NAMES[key]}\u201d` : `One of the boxes ("${key}")`;
+  return `${box} holds ${n(length)} characters, and ${n(max)} is the most it can take. Shorten it by ${n(length - max)} and save again.`;
+}
+
 function str(b: Body, key: string, max = 20_000): string {
   const v = b[key];
   if (v === undefined || v === null) return "";
   if (typeof v !== "string") throw new UserError(`"${key}" should be text.`);
-  if (v.length > max) throw new UserError(`"${key}" is too long.`);
+  if (v.length > max) throw new UserError(tooLong(key, v.length, max));
   return v;
 }
 
@@ -253,6 +290,8 @@ function worldInput(b: Body): WorldInput {
 export function createApp(deps: AppDeps): Hono {
   const { app: appDb, worlds, play } = deps;
   const hono = new Hono();
+  const look = new Look(appDb);
+  const welcome = deps.welcome ?? new Welcome(appDb, worlds);
   const hosts = new Set(["localhost", "127.0.0.1", "[::1]", ...(deps.allowedHosts ?? [])].map((h) => h.toLowerCase()));
   const outside = deps.door === "outside";
   const remote = deps.remote;
@@ -303,11 +342,35 @@ export function createApp(deps: AppDeps): Hono {
       await next();
     });
   } else if (remote) {
+    // What goes out by this door crosses the internet, on this PC's own upload,
+    // and a story is fetched whole several times for every reply. Words pack
+    // down to a fraction of their size, so they are packed for any browser that
+    // says it can unpack them. The stream of a reply being written is left as
+    // it is (packing would hold its words back), and so are pictures, sound and
+    // a world's backup, which are packed already or are not text.
+    hono.use("*", compress());
+
     // Nobody outside gets to fill this PC's memory with one enormous request.
     const tooBig = (c: Context): Response => c.json({ error: "That is more than Cerberus takes in one go." }, 413);
     hono.use("/api/login", bodyLimit({ maxSize: LOGIN_MAX_BYTES, onError: tooBig }));
     hono.use("/api/logout", bodyLimit({ maxSize: LOGIN_MAX_BYTES, onError: tooBig }));
     hono.use("/api/*", bodyLimit({ maxSize: OUTSIDE_MAX_BYTES, onError: tooBig }));
+
+    // Where a connection points stays with the PC (C86), and a reply that
+    // failed can name it: "Nothing answered at ...", and the technical words
+    // under it. Whatever shape an answer has, a failure in it goes out by
+    // this door without either. Only an answer that holds one is opened up.
+    hono.use("/api/*", async (c, next) => {
+      await next();
+      if (!(c.res.headers.get("content-type") ?? "").startsWith("application/json")) return;
+      const text = await c.res.clone().text();
+      if (!text.includes('"tryThis"')) return;
+      const { status } = c.res;
+      const headers = new Headers(c.res.headers);
+      headers.delete("content-length");
+      c.res = undefined;
+      c.res = new Response(JSON.stringify(failuresForOtherDevice(JSON.parse(text) as unknown)), { status, headers });
+    });
 
     hono.use("*", async (c, next) => {
       const path = c.req.path;
@@ -397,6 +460,15 @@ export function createApp(deps: AppDeps): Hono {
   };
   hono.use("/api/worlds/:world/stories/:story", unsealed);
   hono.use("/api/worlds/:world/stories/:story/*", unsealed);
+  /**
+   * A story that is named in what was sent, not in the address. The same rule
+   * holds: a sealed one is no story at all, so nothing is filed in it and
+   * nothing of it, not even its clock, comes back.
+   */
+  const namedStory = (w: WorldDb, storyId: number | null | undefined) => {
+    const story = storyId == null ? undefined : w.getStory(storyId);
+    return story && story.sealed !== 1 ? story : undefined;
+  };
 
   const state = (): AppState => ({
     version: deps.version,
@@ -410,13 +482,19 @@ export function createApp(deps: AppDeps): Hono {
     narrator: appDb.getNarrator(),
     noteTaker: appDb.getNoteTaker(),
     tracker: appDb.getTracker(),
+    newcomers: getNewcomers(appDb),
+    fresh: getFresh(appDb),
     evil: appDb.getHead("evil"),
     chaos: appDb.getHead("chaos"),
     pretend: appDb.getPretend(),
     pretendIsNarrator: play.second.sameAsNarrator(),
+    ideas: getSuggest(appDb),
     heads: appDb.getTuning(),
     lastPlayed: lastPlayedStillThere(worlds, appDb.getSetting<AppState["lastPlayed"]>("lastPlayed", null)),
     totalCostUsd: appDb.getSetting<number>("cost.total", 0),
+    look: look.state(),
+    // The first launch is gone through at the PC, where an AI can be connected.
+    firstLaunch: !outside && welcome.waiting(),
     presets: appDb.listPresets(),
   });
 
@@ -814,6 +892,20 @@ export function createApp(deps: AppDeps): Hono {
     return c.json(state());
   });
 
+  /** Whether people the narrator makes up are kept as people of the world. Off until switched on. */
+  hono.put("/api/newcomers", async (c) => {
+    const b = await body(c);
+    setNewcomers(appDb, b.on === true);
+    return c.json(state());
+  });
+
+  /** Fresh material: worn phrases cut from what the narrator rereads, and each person's own ways dealt out. Both off until switched on. */
+  hono.put("/api/fresh", async (c) => {
+    const b = await body(c);
+    setFresh(appDb, { ...(typeof b.trim === "boolean" ? { trim: b.trim } : {}), ...(typeof b.stock === "boolean" ? { stock: b.stock } : {}) });
+    return c.json(state());
+  });
+
   /** Which AI keeps the tracker up to date, and whether it does. */
   hono.put("/api/tracker", async (c) => {
     const b = await body(c);
@@ -876,6 +968,13 @@ export function createApp(deps: AppDeps): Hono {
     return c.json(state());
   });
 
+  /** Whether the play screen offers ideas for what to do next. Off until switched on. */
+  hono.put("/api/ideas", async (c) => {
+    const b = await body(c);
+    setSuggest(appDb, b.on === true);
+    return c.json(state());
+  });
+
   /** Which AI plays the pretend player of a second story. */
   hono.put("/api/pretend", async (c) => {
     const b = await body(c);
@@ -899,6 +998,44 @@ export function createApp(deps: AppDeps): Hono {
     return c.json(state());
   });
 
+  // the look
+  //
+  // Which theme is on, and the themes made here, are saved on the PC, and any
+  // device that is signed in may change them: a theme holds colours, sizes
+  // and the name of a typeface, and every one is read and checked before it
+  // is kept (src/shared/themes.ts), wherever it came from.
+
+  hono.put("/api/look", async (c) => {
+    look.choose(str(await body(c), "chosen", 60));
+    return c.json(state());
+  });
+
+  /** Keep a theme: one made on the screen (`theme`), or the text of a theme's file (`file`). */
+  hono.post("/api/look/themes", async (c) => {
+    const b = await body(c);
+    const kept = typeof b.file === "string" ? look.bringIn(str(b, "file", THEME_FILE_MAX)) : look.save(b.theme);
+    if (b.choose === true) look.choose(kept.id);
+    return c.json({ id: kept.id, app: state() });
+  });
+
+  hono.delete("/api/look/themes/:theme", (c) => {
+    look.remove(c.req.param("theme") ?? "");
+    return c.json(state());
+  });
+
+  /** Any theme as a file, to keep or to give to someone. */
+  hono.get("/api/look/themes/:theme/file", (c) => {
+    const { theme, file } = look.file(c.req.param("theme") ?? "");
+    // The name in the header is plain letters only; the full name rides beside it for browsers that read it.
+    const name = themeFileName(theme);
+    const plain = name.replace(/[^A-Za-z0-9._-]/g, "-");
+    return c.body(`${JSON.stringify(file, null, 2)}\n`, 200, {
+      "content-type": "application/json; charset=utf-8",
+      "content-disposition": `attachment; filename="${plain}"; filename*=UTF-8''${encodeURIComponent(name)}`,
+      "cache-control": "no-store",
+    });
+  });
+
   // worlds
 
   const fullWorld = (w: WorldDb): WorldDetail => ({
@@ -909,14 +1046,39 @@ export function createApp(deps: AppDeps): Hono {
     stories: w.listStories(),
     deleted: w.listDeleted(),
     suggestedStory: parseJson<SuggestedStory>(w.getMeta("suggested_story") || null),
+    kept: keptOf(w),
   });
 
   hono.get("/api/worlds", (c) => c.json({ worlds: worlds.summaries() }));
 
+  /** The worlds Cerberus comes with, for whoever is choosing one. Nothing in the answer gives anything away. */
+  hono.get("/api/starters", (c) => c.json({ starters: STARTERS.map(starterInfo) }));
+
+  /**
+   * A new world: one of the starters (`starter` is its id, or true for the
+   * first), or an empty one with a name. `kept` puts a starter's plots, hidden
+   * things and talk in sealed, so the story can surprise whoever plays it.
+   */
   hono.post("/api/worlds", async (c) => {
     const b = await body(c);
-    const w = b.starter === true ? worlds.create(STARTER_WORLD, { starter: true }) : worlds.create(worldInput(b));
+    let w: WorldDb;
+    if (b.starter !== undefined && b.starter !== false) {
+      const starter = starterOf(b.starter);
+      if (!starter) throw new UserError("Cerberus has no starter world of that name.", 404);
+      w = worlds.create(starter.world, { seed: (world) => seedStarter(world, starter, { kept: b.kept === true }) });
+    } else {
+      w = worlds.create(worldInput(b));
+    }
+    // Whoever has a world is past the first launch.
+    welcome.finish();
     return c.json(fullWorld(w));
+  });
+
+  /** "Skip all of this" on the first launch: the PC is left as a fresh copy always was. */
+  hono.post("/api/welcome/skip", (c) => {
+    if (outside) throw new UserError(PC_ONLY, 403);
+    welcome.skip();
+    return c.json(state());
   });
 
   /** Bring a world back from a backup file. It arrives as a new world; nothing is replaced. */
@@ -928,7 +1090,9 @@ export function createApp(deps: AppDeps): Hono {
     const bytes = new Uint8Array(await c.req.arrayBuffer());
     if (bytes.length > MAX_BACKUP_BYTES) throw new UserError("That file is too large to be a world backup.", 413);
     try {
-      return c.json(fullWorld(worlds.restore(bytes)));
+      const restored = worlds.restore(bytes);
+      welcome.finish();
+      return c.json(fullWorld(restored));
     } catch (err) {
       if (err instanceof BackupError) throw new UserError(err.message);
       throw err;
@@ -965,6 +1129,31 @@ export function createApp(deps: AppDeps): Hono {
     const w = world(c);
     if (!w.updatePerson(id(c, "id"), personInput(await body(c)))) throw new UserError("That person doesn't exist.", 404);
     return c.json(fullWorld(w));
+  });
+
+  // A person's own ways of showing a moment: read, typed by hand, or written again by the AI.
+  hono.get("/api/worlds/:world/people/:id/ways", (c) => {
+    const w = world(c);
+    if (!w.getPerson(id(c, "id"))) throw new UserError("That person doesn't exist.", 404);
+    return c.json(waysView(appDb, w, id(c, "id")));
+  });
+
+  hono.put("/api/worlds/:world/people/:id/ways", async (c) => {
+    const w = world(c);
+    if (!w.getPerson(id(c, "id"))) throw new UserError("That person doesn't exist.", 404);
+    setWays(w, id(c, "id"), (await body(c)).ways);
+    return c.json(waysView(appDb, w, id(c, "id")));
+  });
+
+  hono.post("/api/worlds/:world/people/:id/ways/write", async (c) => {
+    const w = world(c);
+    const person = w.getPerson(id(c, "id"));
+    if (!person) throw new UserError("That person doesn't exist.", 404);
+    if (!getFresh(appDb).stock) throw new UserError("Each person's own ways are switched off. Switch them on in Settings.", 409);
+    const stock = await writeStock(appDb, person, c.req.raw.signal);
+    if (!stock) throw new UserError("The AI wrote no ways that could be read. Try again.", 502);
+    setStock(w, person.id, stock);
+    return c.json(waysView(appDb, w, person.id));
   });
 
   // A person's picture, shown beside what they say. The screen makes it small
@@ -1011,6 +1200,10 @@ export function createApp(deps: AppDeps): Hono {
 
   // Deleting a world, a story, a person or a place, putting it back, and giving a story another title.
   deletingRoutes(hono, { worlds, play, world, id, fullWorld, atPc, title: async (c) => str(await body(c), "title", 200) });
+  storyFileRoutes(hono, { play, world, id });
+
+  // How long a story's replies took and what was sent for them, added up from what each request saved.
+  usageRoutes(hono, { world, id });
 
   // memory
 
@@ -1064,7 +1257,7 @@ export function createApp(deps: AppDeps): Hono {
   hono.post("/api/worlds/:world/memory", async (c) => {
     const w = world(c);
     const input = factInput(await body(c));
-    const story = input.storyId ? w.getStory(input.storyId) : undefined;
+    const story = namedStory(w, input.storyId);
     const scene = story ? w.currentScene(story.id) : undefined;
     w.memory.addFact({
       storyId: story?.id ?? null,
@@ -1184,8 +1377,10 @@ export function createApp(deps: AppDeps): Hono {
   };
 
   /** The story clock right now, if a story is being played. */
-  const clockOf = (w: WorldDb, storyId: number | null | undefined): string =>
-    storyId != null && w.getStory(storyId) ? (w.currentScene(storyId)?.storyTime ?? "") : "";
+  const clockOf = (w: WorldDb, storyId: number | null | undefined): string => {
+    const story = namedStory(w, storyId);
+    return story ? (w.currentScene(story.id)?.storyTime ?? "") : "";
+  };
 
   hono.get("/api/worlds/:world/conditions", (c) => {
     const w = world(c);
@@ -1194,7 +1389,9 @@ export function createApp(deps: AppDeps): Hono {
 
   hono.post("/api/worlds/:world/people/:id/conditions", async (c) => {
     const w = world(c);
-    const input = conditionInput(await body(c));
+    const sent = conditionInput(await body(c));
+    // Given in a story the screen may see, or in none.
+    const input = { ...sent, storyId: namedStory(w, sent.storyId)?.id ?? null };
     giveCondition(w, input, { personId: id(c, "id"), origin: "player", since: clockOf(w, input.storyId) });
     return c.json({ conditions: listConditions(w.rules.open) });
   });
@@ -1510,6 +1707,13 @@ export function createApp(deps: AppDeps): Hono {
     return c.json({ restored, state: play.getState(w, id(c, "story")) });
   });
 
+  // The way back from Undo. `line` is what Undo had handed to the line, so the screen can take it off again.
+  hono.post(`${base}/redo`, (c) => {
+    const w = world(c);
+    const line = play.redo(w, id(c, "story"));
+    return c.json({ line, state: play.getState(w, id(c, "story")) });
+  });
+
   hono.put(`${base}/messages/:message`, async (c) => {
     const w = world(c);
     const b = await body(c);
@@ -1577,6 +1781,12 @@ export function createApp(deps: AppDeps): Hono {
     const w = world(c);
     play.retryNotes(w, id(c, "story"));
     return c.json(play.getState(w, id(c, "story")));
+  });
+
+  /** Three ideas for what the player's character could do now. Nothing is sent or saved: the screen puts one on the line if the player picks it. */
+  hono.post(`${base}/ideas`, async (c) => {
+    const ideas = await suggestMoves(appDb, play, world(c), id(c, "story"), c.req.raw.signal);
+    return c.json({ ideas });
   });
 
   hono.post(`${base}/dice`, async (c) => {
@@ -1744,6 +1954,8 @@ export function createApp(deps: AppDeps): Hono {
     return c.json(view);
   });
 
+  // The world's lorebooks have their addresses in a file of their own.
+  loreRoutes(hono, { world, id, otherWorld: (worldId) => worlds.get(worldId), lore: play.lore });
   // Voices: reading a story aloud. Everything about them is in src/server/voice.
   voiceRoutes(hono, { app: appDb, play, outside, atPc, world, id });
 
@@ -1753,9 +1965,17 @@ export function createApp(deps: AppDeps): Hono {
 
   if (deps.webDir && existsSync(join(deps.webDir, "index.html"))) {
     const webDir = deps.webDir;
+    // The page is handed out already in the theme that is on, so it never shows
+    // another look first. It is never kept by a browser: the theme may have changed.
+    const page = (c: Context): Response => {
+      c.header("Cache-Control", "no-store");
+      return c.html(look.page(readFileSync(join(webDir, "index.html"), "utf8")));
+    };
+    hono.get("/", page);
+    hono.get("/index.html", page);
     hono.use("/*", serveStatic({ root: relative(process.cwd(), webDir) || "." }));
     // Any other address is a page inside the app, which the screen works out itself.
-    hono.get("/*", (c) => c.html(readFileSync(join(webDir, "index.html"), "utf8")));
+    hono.get("/*", page);
   } else {
     hono.get("/", (c) =>
       c.text("Cerberus is running, but its screen has not been built yet. Run: npm run build"),

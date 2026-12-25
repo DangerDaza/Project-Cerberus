@@ -9,6 +9,7 @@
 import {
   DEFAULT_VOICE_JOB,
   VOICE_KINDS,
+  readAutoLimit,
   readPick,
   readSpeed,
   type PersonVoices,
@@ -118,11 +119,22 @@ export function getVoiceJob(app: AppDb): VoiceJob {
     enabled: saved.enabled === true ? true : DEFAULT_VOICE_JOB.enabled,
     narrator: readPick(saved.narrator),
     speed: readSpeed(saved.speed),
+    // Both are off unless the saved settings say on in so many words.
+    auto: saved.auto === true,
+    autoLimit: readAutoLimit(saved.autoLimit),
+    readOn: saved.readOn === true,
   };
 }
 
 export function setVoiceJob(app: AppDb, job: VoiceJob): VoiceJob {
-  app.setSetting(JOB, { enabled: job.enabled === true, narrator: readPick(job.narrator), speed: readSpeed(job.speed) });
+  app.setSetting(JOB, {
+    enabled: job.enabled === true,
+    narrator: readPick(job.narrator),
+    speed: readSpeed(job.speed),
+    auto: job.auto === true,
+    autoLimit: readAutoLimit(job.autoLimit),
+    readOn: job.readOn === true,
+  });
   return getVoiceJob(app);
 }
 

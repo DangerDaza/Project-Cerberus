@@ -305,3 +305,43 @@ test("opened with no starter and newer code, the window rebuilds itself out of s
   expect(statSync(join(root, "dist", ".built")).mtimeMs).toBeGreaterThanOrEqual(touched.getTime() - 2000);
   expect(await until(async () => !(await answers(42324)) && note(data) === null)).toBe(true);
 });
+
+test("the window's own ground is the ground of the theme that is on", async () => {
+  const { app, win, port } = await open(42340);
+  apps.push(app);
+  const ground = (): Promise<string> => app.evaluate(({ BrowserWindow }) => (BrowserWindow.getAllWindows()[0]?.getBackgroundColor() ?? "").toLowerCase());
+  const choose = (chosen: string): Promise<Response> =>
+    fetch(`http://127.0.0.1:${port}/api/look`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ chosen }) });
+
+  expect(await ground()).toBe("#000000");
+  expect(await win.locator("html").getAttribute("data-theme")).toBe("black");
+
+  // A light theme: the page arrives in it, and the window behind the page follows.
+  expect((await choose("bone")).ok).toBe(true);
+  await win.reload();
+  await expect(win.locator("html")).toHaveAttribute("data-theme", "bone");
+  expect(await until(async () => (await ground()) === "#f0eadd"), await ground()).toBe(true);
+
+  expect((await choose("black")).ok).toBe(true);
+  await win.reload();
+  expect(await until(async () => (await ground()) === "#000000"), await ground()).toBe(true);
+});
+
+test("on a PC that has never had a world, the window opens on the first launch", async () => {
+  // Every other test here starts the old way. This one asks for what a new player gets.
+  const { app, win, port } = await launch(42344, emptyData(), { CERBERUS_WELCOME: "on" });
+  apps.push(app);
+  await win.waitForURL(`http://127.0.0.1:${port}/**`);
+  await expect(win.getByRole("heading", { name: "An AI to tell the story" })).toBeVisible();
+  await expect(win.getByRole("heading", { name: "Worlds" })).toHaveCount(0);
+  expect(app.windows()).toHaveLength(1);
+
+  // Nothing was made behind the player's back: the world they pick will be the first.
+  const worlds = async (): Promise<string[]> => ((await (await fetch(`http://127.0.0.1:${port}/api/worlds`)).json()) as { worlds: { name: string }[] }).worlds.map((w) => w.name);
+  expect(await worlds()).toEqual([]);
+
+  // Skipped, the window is where a fresh copy always opened: the list of worlds, with the small starter world in it.
+  await win.getByRole("button", { name: "Skip all of this" }).click();
+  await expect(win.getByRole("heading", { name: "Worlds" })).toBeVisible();
+  expect(await worlds()).toEqual(["Tallow Row"]);
+});

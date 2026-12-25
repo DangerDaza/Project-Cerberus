@@ -26,6 +26,8 @@ import {
   AC_HIGH,
   AC_LOW,
   DAMAGE_TYPES,
+  HIT_DICE_MOST,
+  HIT_DIE_SIZES,
   HP_HIGH,
   HP_LOW,
   INITIATIVE_HIGH,
@@ -38,12 +40,16 @@ import {
   type DamageType,
   type Vitals,
 } from "../../shared/rulebook-full.ts";
+import { attacksOf, type Attack } from "../../shared/rulebook-attack.ts";
 import { LEVEL_MAX, LEVEL_MIN, sheetFromClass, startedFrom } from "../../shared/rulebook-character.ts";
 import { sheetFromStatBlock, type SheetFromBook } from "../../shared/rulebook-sheet.ts";
 import type { Person, WorldDetail } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
 import { href } from "../App.tsx";
 import { Button, Field, Loading, Modal, Notice } from "../ui.tsx";
+import { SheetAttacks } from "./Attack.tsx";
+import { SheetCasting } from "./Cast.tsx";
+import { slotWords, type Casting } from "../../shared/rulebook-spells.ts";
 import { sheetWords } from "./Check.tsx";
 import { Credit } from "./RulebookPage.tsx";
 
@@ -185,6 +191,21 @@ export function WorldRulebook({ world }: { world: WorldDetail }) {
                         {vitalsWords(vitalsOf(sheet ?? plainSheet()))}
                       </div>
                     )}
+                    {full && (
+                      <div className="list-row-sub" data-attacks-of={p.name}>
+                        Attacks:{" "}
+                        {attacksOf(sheet ?? plainSheet())
+                          .map((a) => a.name)
+                          .join(", ")}
+                        .
+                      </div>
+                    )}
+                    {full && sheet?.casting && (
+                      <div className="list-row-sub" data-casting-of={p.name}>
+                        Casts spells with {ABILITY_NAME[sheet.casting.ability]}. {slotWords(sheet.casting)}{" "}
+                        {sheet.casting.spells.length > 0 ? `Spells: ${sheet.casting.spells.map((s) => s.name).join(", ")}.` : "No spells on the sheet yet."}
+                      </div>
+                    )}
                   </div>
                 </button>
               );
@@ -263,7 +284,7 @@ function FromBook({ onTaken }: { onTaken: (taken: SheetFromBook, from: { name: s
       .rulebookEntry(hit.id)
       .then((view) => {
         if (view.entry.kind !== "creature") throw new Error("That is not one of the book's stat blocks.");
-        onTaken(sheetFromStatBlock(view.entry), { name: view.entry.name, page: view.entry.page });
+        onTaken(sheetFromStatBlock(view.entry, view.statBlock), { name: view.entry.name, page: view.entry.page });
         setQ("");
         setHits(null);
         setError(null);
@@ -452,6 +473,13 @@ function SheetForm({
   const [immune, setImmune] = useState<DamageType[]>(startVitals.immune);
   const [vulnerable, setVulnerable] = useState<DamageType[]>(startVitals.vulnerable);
   const [deathSaves, setDeathSaves] = useState(startVitals.deathSaves);
+  // Hit Point Dice, spent in a Short Rest: how many, and of what size. None is 0.
+  const [hitDice, setHitDice] = useState(String(startVitals.hitDice?.count ?? 0));
+  const [hitDie, setHitDie] = useState(startVitals.hitDice?.die ?? 8);
+  // What they attack with. Like the rest of what a fight needs, Light neither shows nor changes it.
+  const [attacks, setAttacks] = useState<Attack[]>(start.attacks ?? []);
+  // Their spellcasting, the same way: kept as it is in a world played Light.
+  const [casting, setCasting] = useState<Casting | null>(start.casting ?? null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /** The stat block the boxes were last filled from, and what it could not hand over exactly. */
@@ -470,6 +498,12 @@ function SheetForm({
     setImmune(v.immune);
     setVulnerable(v.vulnerable);
     setDeathSaves(v.deathSaves);
+    setHitDice(String(v.hitDice?.count ?? 0));
+    setHitDie(v.hitDice?.die ?? 8);
+    // A stat block brings its attacks. A class brings none, and leaves the ones already here.
+    if (sheet.attacks) setAttacks(sheet.attacks);
+    // A stat block or a spellcasting class brings its spellcasting; the spells already chosen stay when a class brings none.
+    if (sheet.casting) setCasting({ ...sheet.casting, spells: sheet.casting.spells.length > 0 ? sheet.casting.spells : (casting?.spells ?? []) });
     setScores(Object.fromEntries(ABILITIES.map((a) => [a, String(sheet.scores[a])])) as Record<Ability, string>);
     setProficiency(String(sheet.proficiency));
     setSkills(sheet.skills);
@@ -487,6 +521,13 @@ function SheetForm({
 
   const numberOf = (text: string): number => (/^\d+$/.test(text.trim()) ? Number(text.trim()) : Number.NaN);
   const signedOf = (text: string): number => (/^[+-]?\d+$/.test(text.trim()) ? Number(text.trim()) : Number.NaN);
+  /** The scores and Proficiency Bonus as the boxes hold them now, or null while one of them is no number in bounds. */
+  const typedSheet = (): Pick<Sheet, "scores" | "proficiency"> | null => {
+    const typed = Object.fromEntries(ABILITIES.map((a) => [a, numberOf(scores[a])])) as Record<Ability, number>;
+    const bonus = numberOf(proficiency);
+    const ok = ABILITIES.every((a) => typed[a] >= SCORE_MIN && typed[a] <= SCORE_MAX) && bonus >= PROFICIENCY_MIN && bonus <= PROFICIENCY_MAX;
+    return ok ? { scores: typed, proficiency: bonus } : null;
+  };
 
   function save(e: FormEvent): void {
     e.preventDefault();
@@ -502,9 +543,12 @@ function SheetForm({
     };
     if (full) {
       sheet.vitals = { hpMax: numberOf(hpMax), ac: numberOf(ac), speed: numberOf(speed), initiative: signedOf(initiative), resist, immune, vulnerable, deathSaves };
+      if (numberOf(hitDice) > 0) sheet.vitals.hitDice = { count: numberOf(hitDice), die: hitDie };
     } else if (kept) {
       sheet.vitals = kept;
     }
+    if (attacks.length > 0) sheet.attacks = attacks;
+    if (casting) sheet.casting = casting;
     api
       .setSheet(worldId, person.id, sheet)
       .then(onSaved)
@@ -693,7 +737,23 @@ function SheetForm({
                 <input type="number" value={initiative} onChange={(e) => setInitiative(e.target.value)} min={INITIATIVE_LOW} max={INITIATIVE_HIGH} step={1} required />
               </Field>
             </div>
+            <div className="sheet-scores sheet-hit-dice" data-sheet-hit-dice>
+              <Field label="Hit Point Dice" hint="Spent in a Short Rest to regain Hit Points. A character has one for each level; 0 is none.">
+                <input type="number" value={hitDice} onChange={(e) => setHitDice(e.target.value)} min={0} max={HIT_DICE_MOST} step={1} />
+              </Field>
+              <Field label="Size of the die">
+                <select value={hitDie} onChange={(e) => setHitDie(Number(e.target.value))}>
+                  {HIT_DIE_SIZES.map((size) => (
+                    <option key={size} value={size}>
+                      d{size}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </div>
             <FromArmor dexterity={numberOf(scores.dex)} onUse={(n) => setAc(String(n))} />
+            <SheetAttacks attacks={attacks} onChange={setAttacks} sheet={typedSheet()} />
+            <SheetCasting casting={casting} onChange={setCasting} />
             <details className="sheet-damage" data-sheet-damage>
               <summary>
                 <span className="field-label">Damage they shrug off, or that hurts them more</span>

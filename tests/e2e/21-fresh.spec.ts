@@ -1,0 +1,65 @@
+import { expect, test } from "@playwright/test";
+import type { WaysView } from "../../src/shared/fresh.ts";
+import type { AppState, WorldDetail } from "../../src/shared/types.ts";
+import { composer, finished, json, openStory, say } from "./helpers.ts";
+
+// Fresh material: each person's own ways of showing a moment, and worn
+// phrases cut from what the narrator rereads. Both off until switched on.
+
+test.afterEach(async ({ request }) => {
+  await request.put("/api/fresh", { data: { trim: false, stock: false } });
+});
+
+test("both switches are off to begin with, and a person's page says nothing of their ways", async ({ page, request }) => {
+  const story = await openStory(page, request);
+  expect((await json<AppState>(await request.get("/api/state"))).fresh).toEqual({ trim: false, stock: false });
+  const world = await json<WorldDetail>(await request.get(`/api/worlds/${story.worldId}`));
+  const nine = world.people.find((p) => p.name === "Nine Coins")!;
+  const ways = await json<WaysView>(await request.get(`/api/worlds/${story.worldId}/people/${nine.id}/ways`));
+  expect(ways.on).toBe(false);
+  expect(ways.moments.every((m) => m.lines.length === 0)).toBe(true);
+  expect((await request.post(`/api/worlds/${story.worldId}/people/${nine.id}/ways/write`, { data: {} })).status()).toBe(409);
+});
+
+test("switched on, a person gets ways of their own, the narrator is handed them, and they can be changed by hand", async ({ page, request }) => {
+  const story = await openStory(page, request);
+  await page.goto("/#/settings");
+  const section = page.locator("[data-fresh]");
+  await section.getByLabel("Give each person their own ways of showing a moment").click();
+  await section.getByLabel("Cut worn phrases from what the narrator rereads").click();
+  await expect.poll(async () => (await json<AppState>(await request.get("/api/state"))).fresh).toEqual({ trim: true, stock: true });
+
+  await page.goto(`/#/world/${story.worldId}/story/${story.storyId}`);
+  await finished(page);
+  await say(page, "I wait.");
+  const world = await json<WorldDetail>(await request.get(`/api/worlds/${story.worldId}`));
+  const nine = world.people.find((p) => p.name === "Nine Coins")!;
+  const waysAt = `/api/worlds/${story.worldId}/people/${nine.id}/ways`;
+  // Written in the background after the reply.
+  await expect.poll(async () => (await json<WaysView>(await request.get(waysAt))).moments[0]!.lines.length).toBe(4);
+  await say(page, "Show how they are.");
+  await expect(page.locator('article[aria-label="Narrator"]').last()).toContainText("Sets the nine");
+  await expect(composer(page)).toBeVisible();
+
+  // On their page: read, change by hand, have them written again.
+  await page.goto(`/#/world/${story.worldId}/people`);
+  await page
+    .getByRole("button", { name: /Nine Coins/ })
+    .first()
+    .click();
+  const field = page.locator("[data-ways]");
+  await expect(field).toContainText("24 things only they would do");
+  await field.getByRole("button", { name: "Read or change them" }).click();
+  const uneasy = field.getByLabel("When they are uneasy or on edge");
+  await uneasy.fill("Turns her nine coins over in a row on the table.\nCounts the coins again from the far end.");
+  await field.getByRole("button", { name: "Save their ways" }).click();
+  await expect(field).toContainText("Their ways are saved.");
+  expect((await json<WaysView>(await request.get(waysAt))).moments[0]!.lines).toEqual(["Turns her nine coins over in a row on the table.", "Counts the coins again from the far end."]);
+  await field.getByRole("button", { name: "Have them written again" }).click();
+  await expect(field).toContainText("Written again");
+  await expect(uneasy).toHaveValue(/Sets the nine/);
+
+  // No wider than a phone.
+  await page.setViewportSize({ width: 390, height: 800 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});

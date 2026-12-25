@@ -9,17 +9,25 @@ import { Hono } from "hono";
 import { parseBlocks } from "../../src/shared/blocks.ts";
 import type { PlayState } from "../../src/shared/types.ts";
 import {
+  AUTO_LIMITS,
+  DEFAULT_AUTO_LIMIT,
   DEFAULT_VOICE_JOB,
   GOOGLE_VOICES,
   PIECE_MAX,
   PRETEND_VOICES,
   SAMPLE_LINE,
+  lettersOf,
   piecesOf,
+  readAutoLimit,
   readFrom,
   readPick,
+  readsByItself,
+  replyAfter,
   saidOf,
   spokenText,
+  withinLimit,
   type PersonVoices,
+  type ReadableMessage,
   type VoiceOption,
   type VoiceTestResult,
   type VoicesView,
@@ -415,7 +423,7 @@ describe("voices are off until someone switches them on", () => {
   it("start off, with no service and no voice", async () => {
     expect(DEFAULT_VOICE_JOB.enabled).toBe(false);
     const view = (await call<VoicesView>("GET", "/api/voices")).json;
-    expect(view).toEqual({ job: { enabled: false, narrator: null, speed: 1 }, services: [], ready: false, missing: "" });
+    expect(view).toEqual({ job: { enabled: false, narrator: null, speed: 1, auto: false, autoLimit: 20_000, readOn: false }, services: [], ready: false, missing: "" });
   });
 
   it("read nothing while off, even with a service and a voice ready", async () => {
@@ -449,11 +457,155 @@ describe("voices are off until someone switches them on", () => {
     const id = await setUp("pretend", "low");
     await call("PUT", "/api/voices", { speed: 1.25 });
     await switchOn();
-    expect(getVoiceJob(t.app)).toEqual({ enabled: true, narrator: { service: id, voice: "low", label: "The narrator's" }, speed: 1.25 });
+    expect(getVoiceJob(t.app)).toEqual({ enabled: true, narrator: { service: id, voice: "low", label: "The narrator's" }, speed: 1.25, auto: false, autoLimit: 20_000, readOn: false });
     expect((await call<VoicesView>("PUT", "/api/voices", { speed: 99 })).json.job.speed).toBe(2);
     expect((await call<VoicesView>("PUT", "/api/voices", { enabled: false })).json.job).toMatchObject({ enabled: false, narrator: { voice: "low" } });
     expect((await call("PUT", "/api/voices", { narrator: { service: 999, voice: "x", label: "x" } })).status).toBe(404);
     expect((await call("PUT", "/api/voices", { narrator: "Kore" })).status).toBe(400);
+  });
+});
+
+// ---- reading without a press, and reading on --------------------------------------------
+
+describe("reading new replies by themselves, and reading on into the next reply", () => {
+  const line = (id: number, role: string, text: string, status: string | null = "done", variantId = id * 10): ReadableMessage => ({
+    id,
+    role,
+    text,
+    variant: status === null ? null : { id: variantId, status },
+  });
+
+  it("are both off until someone switches them on, and nothing but a plain yes does", async () => {
+    expect(DEFAULT_VOICE_JOB).toMatchObject({ auto: false, readOn: false, autoLimit: DEFAULT_AUTO_LIMIT });
+    await setUp("pretend", "low");
+    await switchOn();
+    // Voices switched on does not switch either of them on.
+    expect(getVoiceJob(t.app)).toMatchObject({ enabled: true, auto: false, readOn: false });
+    for (const not of ["yes", 1, "true", null, {}]) {
+      const job = (await call<VoicesView>("PUT", "/api/voices", { auto: not, readOn: not })).json.job;
+      expect(job).toMatchObject({ auto: false, readOn: false });
+    }
+    // Whatever a settings file holds there, only true counts.
+    t.app.setSetting("voice.job", { enabled: true, auto: "on", readOn: 1, autoLimit: -5 });
+    expect(getVoiceJob(t.app)).toMatchObject({ auto: false, readOn: false, autoLimit: DEFAULT_AUTO_LIMIT });
+  });
+
+  it("are kept, each changed alone, and leave the rest as it was", async () => {
+    const id = await setUp("pretend", "low");
+    await switchOn();
+    expect((await call<VoicesView>("PUT", "/api/voices", { auto: true })).json.job).toMatchObject({ auto: true, readOn: false, enabled: true });
+    expect((await call<VoicesView>("PUT", "/api/voices", { readOn: true })).json.job).toMatchObject({ auto: true, readOn: true });
+    expect((await call<VoicesView>("PUT", "/api/voices", { autoLimit: 50_000 })).json.job).toMatchObject({ auto: true, readOn: true, autoLimit: 50_000 });
+    expect((await call<VoicesView>("PUT", "/api/voices", { auto: false })).json.job).toMatchObject({ auto: false, readOn: true, autoLimit: 50_000 });
+    expect(getVoiceJob(t.app)).toEqual({ enabled: true, narrator: { service: id, voice: "low", label: "The narrator's" }, speed: 1, auto: false, autoLimit: 50_000, readOn: true });
+    // Switching voices off keeps them for the day voices are switched on again, and reads nothing meanwhile.
+    await call("PUT", "/api/voices", { auto: true, enabled: false });
+    const s = await story();
+    expect((await call("POST", `${s.base}/speak`, { message: s.reply.id, block: 0 })).status).toBe(409);
+  });
+
+  it("take only a limit the screen offers: anything else is the usual one, and nothing is no limit", async () => {
+    expect(AUTO_LIMITS).toContain(DEFAULT_AUTO_LIMIT);
+    for (const limit of AUTO_LIMITS) expect(readAutoLimit(limit)).toBe(limit);
+    for (const odd of [7, -1, 1e9, "5000", null, undefined, Number.NaN]) expect(readAutoLimit(odd)).toBe(DEFAULT_AUTO_LIMIT);
+    expect((await call<VoicesView>("PUT", "/api/voices", { autoLimit: 123 })).json.job.autoLimit).toBe(DEFAULT_AUTO_LIMIT);
+    expect((await call<VoicesView>("PUT", "/api/voices", { autoLimit: 0 })).json.job.autoLimit).toBe(0);
+  });
+
+  it("read a reply by itself only once it is written, whole, and still the version on screen", () => {
+    const asked = { messageId: 4, variantId: 40 };
+    const before = [line(1, "narrator", "The opening."), line(3, "player", "I knock.", null)];
+    // Nothing was asked for from this screen: nothing is read.
+    expect(readsByItself(null, [...before, line(4, "narrator", "The door opens.")], false)).toBe("leave");
+    // Still being written, by either sign.
+    expect(readsByItself(asked, [...before, line(4, "narrator", "The door", "writing")], true)).toBe("wait");
+    expect(readsByItself(asked, [...before, line(4, "narrator", "The door opens.")], true)).toBe("wait");
+    expect(readsByItself(asked, [...before, line(4, "narrator", "The door", "writing")], false)).toBe("wait");
+    // Written.
+    expect(readsByItself(asked, [...before, line(4, "narrator", "The door opens.")], false)).toBe("read");
+    // Stopped, failed, empty, taken back, or another version showing: left alone for good.
+    expect(readsByItself(asked, [...before, line(4, "narrator", "The door", "stopped")], false)).toBe("leave");
+    expect(readsByItself(asked, [...before, line(4, "narrator", "", "failed")], false)).toBe("leave");
+    expect(readsByItself(asked, [...before, line(4, "narrator", "  ")], false)).toBe("leave");
+    expect(readsByItself(asked, before, false)).toBe("leave");
+    expect(readsByItself(asked, [...before, line(4, "narrator", "Another telling.", "done", 41)], false)).toBe("leave");
+    // Never anything but what the narrator wrote.
+    expect(readsByItself({ messageId: 3, variantId: 30 }, [line(3, "player", "I knock.", "done")], false)).toBe("leave");
+  });
+
+  it("count what a reply sends in letters as they are said, and keep to the limit", () => {
+    const blocks = parseBlocks('The **kettle** clicks off.\n\n***\n\n[Nine Coins] "Sit down."', { knownNames: ["Nine Coins"] });
+    const which = readFrom(blocks, 0);
+    // The marks for emphasis are not said, a line of marks alone is not read, and a name over a line is not said.
+    expect(lettersOf(blocks, which)).toBe("The kettle clicks off.".length + '"Sit down."'.length);
+    expect(lettersOf(blocks, [])).toBe(0);
+    expect(lettersOf(blocks, [99])).toBe(0);
+    expect(withinLimit(0, 5_000, 5_000)).toBe(true);
+    expect(withinLimit(1, 5_000, 5_000)).toBe(false);
+    expect(withinLimit(4_990, 11, 5_000)).toBe(false);
+    // No limit is no limit.
+    expect(withinLimit(1e9, 1e9, 0)).toBe(true);
+  });
+
+  it("go on to the next thing the narrator wrote, passing over what was typed, a roll, and anything unfinished", () => {
+    const names = ["Nine Coins"];
+    const lines = [
+      line(1, "narrator", "The opening.\n\nIt rains."),
+      line(2, "player", "I knock.", null),
+      line(3, "event", "A roll of the dice.", null),
+      line(4, "narrator", "", "failed"),
+      line(5, "narrator", "***"),
+      line(6, "narrator", '[Nine Coins] "Sit down."\n\n***\n\nShe pours.'),
+      line(7, "player", "I sit.", null),
+      line(8, "narrator", "She waits", "writing"),
+    ];
+    // The paragraphs of the next reply that have something to say, by their place in it.
+    expect(replyAfter(lines, 1, names)).toEqual({ messageId: 6, blocks: [0, 2] });
+    // From something that is not the narrator's, too: the next reply is the same one.
+    expect(replyAfter(lines, 2, names)).toEqual({ messageId: 6, blocks: [0, 2] });
+    // A reply still being written is not read on into. That is the story's newest words.
+    expect(replyAfter(lines, 6, names)).toBeNull();
+    expect(replyAfter(lines, 8, names)).toBeNull();
+    // A reply that is no longer in the story leads nowhere.
+    expect(replyAfter(lines, 99, names)).toBeNull();
+    expect(replyAfter([], 1, names)).toBeNull();
+  });
+
+  it("put a limit into words, and count one visit's reading", async () => {
+    const { allowance, limitInWords, limitSentence, storyBegunHere, takeBegunHere, asked } = await import("../../src/web/voice/byItself.ts");
+    expect(AUTO_LIMITS.map(limitInWords)).toEqual([
+      "About 5 minutes (5,000 letters)",
+      "About 20 minutes (20,000 letters)",
+      "About an hour (50,000 letters)",
+      "About 3 hours (150,000 letters)",
+      "No limit",
+    ]);
+    expect(limitSentence(5_000)).toMatch(/has stopped for this visit.*about 5 minutes \(5,000 letters\).*Listen still reads any line/);
+
+    expect(allowance.spent()).toBe(0);
+    expect(allowance.room(5_000, 5_000)).toBe(true);
+    allowance.count(3_000);
+    allowance.count(1_500);
+    expect(allowance.spent()).toBe(4_500);
+    expect(allowance.room(500, 5_000)).toBe(true);
+    expect(allowance.room(501, 5_000)).toBe(false);
+    expect(allowance.room(1e6, 0)).toBe(true);
+    // That the limit is reached is said once in a visit.
+    expect(allowance.tellOnce()).toBe(true);
+    expect(allowance.tellOnce()).toBe(false);
+
+    // The story a screen has just begun is known once, on that story's page only.
+    storyBegunHere("w1", 7);
+    expect(takeBegunHere("w1", 8)).toBe(false);
+    expect(takeBegunHere("w2", 7)).toBe(false);
+    expect(takeBegunHere("w1", 7)).toBe(true);
+    expect(takeBegunHere("w1", 7)).toBe(false);
+
+    // A reply is settled once.
+    expect(asked.isSettled("w1/7/4:40")).toBe(false);
+    asked.settle("w1/7/4:40");
+    expect(asked.isSettled("w1/7/4:40")).toBe(true);
+    expect(asked.isSettled("w1/7/4:41")).toBe(false);
   });
 });
 

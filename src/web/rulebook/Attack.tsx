@@ -1,0 +1,479 @@
+// Playing by the rule book, the Full way: attacks. The panel on the play
+// screen that rolls one, the line an attack leaves in the story, and the list
+// of attacks on a person's sheet. The app does the rolling and the sums; this
+// only asks for them and shows what a roll will be before it is made.
+
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  ATTACKS_MOST,
+  ATTACK_BONUS_HIGH,
+  ATTACK_BONUS_LOW,
+  ATTACK_NAME_MOST,
+  ATTACK_RIDER_MOST,
+  COVERS,
+  PLAIN_ATTACK,
+  attackFromWeapon,
+  attackWords,
+  attacksOf,
+  conditionsFor,
+  damageNumbers,
+  damageWords,
+  howOf,
+  planAttack,
+  readDice,
+  unarmedStrike,
+  type Attack,
+  type AttackInput,
+  type AttackReach,
+  type AttackRequest,
+  type Cover,
+} from "../../shared/rulebook-attack.ts";
+import { DAMAGE_TYPES, eventNumbers, vitalsOf, type DamageType } from "../../shared/rulebook-full.ts";
+import { bookCondition, plainSheet, signed, type RulebookPlay, type Sheet } from "../../shared/rulebook-play.ts";
+import type { WeaponEntry } from "../../shared/rulebook.ts";
+import type { DiceRoll } from "../../shared/types.ts";
+import { api, messageOf } from "../api.ts";
+import { Button, Field, Notice } from "../ui.tsx";
+
+// ---- the Attack panel under the line you write on ------------------------------------
+
+export function AttackForm({ book, onAttack, onClose }: { book: RulebookPlay; onAttack: (input: AttackRequest) => Promise<boolean>; onClose: () => void }) {
+  const standing = book.standing ?? [];
+  const alive = standing.filter((s) => s.standing.state !== "dead");
+  // In a fight the panel opens on whoever's turn it is, aimed at the first of the other side still standing.
+  const fight = book.fight ?? null;
+  const sideOf = (personId: number | undefined): string | undefined => fight?.fighters.find((f) => f.personId === personId)?.side;
+  const turn = fight ? alive.find((s) => s.personId === fight.turn && s.standing.state === "up") : undefined;
+  const [attackerId, setAttackerId] = useState((turn ?? alive[0])?.personId ?? 0);
+  const attacker = alive.find((s) => s.personId === attackerId) ?? alive[0];
+  const others = alive.filter((s) => s.personId !== attacker?.personId);
+  const foe = fight
+    ? fight.fighters.map((f) => others.find((s) => s.personId === f.personId)).find((s) => s && s.standing.state === "up" && sideOf(s.personId) !== sideOf(attacker?.personId))
+    : undefined;
+  const [targetId, setTargetId] = useState((foe ?? others[0])?.personId ?? 0);
+  const target = others.find((s) => s.personId === targetId) ?? others[0];
+  const sheetOf = (personId: number | undefined): Sheet => (personId !== undefined ? book.sheets[personId] : undefined) ?? plainSheet();
+  const attacks = attacksOf(sheetOf(attacker?.personId));
+  const [picked, setPicked] = useState("");
+  const attack = attacks.find((a) => a.name === picked) ?? attacks[0]!;
+  const [asked, setAsked] = useState<"melee" | "ranged">("melee");
+  const how = howOf(attack, asked);
+  /** Unset, a blow by hand is struck from beside them and a shot is not. */
+  const [beside, setBeside] = useState<boolean | null>(null);
+  const close = beside ?? how === "melee";
+  const [longRange, setLongRange] = useState(false);
+  const [crowded, setCrowded] = useState(false);
+  const [cover, setCover] = useState<Cover>("none");
+  const [edge, setEdge] = useState<"none" | "advantage" | "disadvantage">("none");
+  const [fearOutOfSight, setFearOutOfSight] = useState(false);
+  const [onGrappler, setOnGrappler] = useState(false);
+  const [knockOut, setKnockOut] = useState(false);
+  const [working, setWorking] = useState(false);
+  const ref = useRef<HTMLFormElement>(null);
+
+  useEffect(() => {
+    ref.current?.scrollIntoView({ block: "nearest" });
+    const onKey = (e: globalThis.KeyboardEvent): void => {
+      if (e.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const own = conditionsFor(attacker ? (book.counted[attacker.personId] ?? []) : [], attacker?.standing);
+  const theirs = conditionsFor(target ? (book.counted[target.personId] ?? []) : [], target?.standing);
+  const under = (key: string): boolean => own.some((n) => bookCondition(n)?.key === key);
+  const input: AttackInput = {
+    ...PLAIN_ATTACK,
+    how,
+    close,
+    longRange: how === "ranged" && longRange,
+    crowded: how === "ranged" && crowded,
+    cover,
+    advantage: edge === "advantage",
+    disadvantage: edge === "disadvantage",
+    fearOutOfSight: under("frightened") && fearOutOfSight,
+    onGrappler: under("grappled") && onGrappler,
+    knockOut: how === "melee" && knockOut,
+  };
+  const plan = target ? planAttack(attack, own, theirs, vitalsOf(sheetOf(target.personId)).ac, input) : null;
+
+  function submit(e: FormEvent): void {
+    e.preventDefault();
+    if (!attacker || !target || !plan || plan.cannot) return;
+    setWorking(true);
+    void onAttack({ personId: attacker.personId, targetId: target.personId, attack: attack.name, ...input }).then(() => setWorking(false));
+  }
+
+  if (alive.length < 2) {
+    return (
+      <form ref={ref} className="popover form attack-form" aria-label="Attack" onSubmit={(e) => e.preventDefault()}>
+        <p className="muted">An attack needs two people in the scene who are alive. Bring someone in from the cast first.</p>
+        <div className="row">
+          <Button onClick={onClose}>Close</Button>
+        </div>
+      </form>
+    );
+  }
+
+  const dice = plan?.mode === "advantage" ? "The higher of two d20" : plan?.mode === "disadvantage" ? "The lower of two d20" : "d20";
+  return (
+    <form ref={ref} className="popover form attack-form" aria-label="Attack" onSubmit={submit}>
+      <div className="form-two">
+        <Field label="Who attacks">
+          <select value={attacker?.personId ?? 0} onChange={(e) => setAttackerId(Number(e.target.value))}>
+            {alive.map((s) => (
+              <option key={s.personId} value={s.personId}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Whom">
+          <select value={target?.personId ?? 0} onChange={(e) => setTargetId(Number(e.target.value))}>
+            {others.map((s) => (
+              <option key={s.personId} value={s.personId}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+      </div>
+      <div className="form-two">
+        <Field label="With">
+          <select value={attack.name} onChange={(e) => setPicked(e.target.value)}>
+            {attacks.map((a) => (
+              <option key={a.name} value={a.name}>
+                {a.name} ({signed(a.bonus)}, {damageWords(a.damage)})
+              </option>
+            ))}
+          </select>
+        </Field>
+        {attack.reach === "either" ? (
+          <Field label="How">
+            <select value={how} onChange={(e) => setAsked(e.target.value === "ranged" ? "ranged" : "melee")}>
+              <option value="melee">By hand</option>
+              <option value="ranged">Thrown or shot</option>
+            </select>
+          </Field>
+        ) : (
+          <Field label="Cover the target has">
+            <select value={cover} onChange={(e) => setCover(e.target.value as Cover)}>
+              {COVERS.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
+      </div>
+      <div className="form-two">
+        {attack.reach === "either" && (
+          <Field label="Cover the target has">
+            <select value={cover} onChange={(e) => setCover(e.target.value as Cover)}>
+              {COVERS.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
+        <Field label="How the moment leans" hint="For a reason the app does not know: a flank, a hiding place, the dark.">
+          <select value={edge} onChange={(e) => setEdge(e.target.value as typeof edge)}>
+            <option value="none">Neither way</option>
+            <option value="advantage">Advantage</option>
+            <option value="disadvantage">Disadvantage</option>
+          </select>
+        </Field>
+      </div>
+      <div className="row hp-ticks">
+        <label className="check">
+          <input type="checkbox" checked={close} onChange={(e) => setBeside(e.target.checked)} />
+          <span>Within 5 feet of the target</span>
+        </label>
+        {how === "ranged" && (
+          <>
+            <label className="check">
+              <input type="checkbox" checked={longRange} onChange={(e) => setLongRange(e.target.checked)} />
+              <span>Beyond normal range</span>
+            </label>
+            <label className="check">
+              <input type="checkbox" checked={crowded} onChange={(e) => setCrowded(e.target.checked)} />
+              <span>Another enemy is within 5 feet of them</span>
+            </label>
+          </>
+        )}
+        {how === "melee" && (
+          <label className="check">
+            <input type="checkbox" checked={knockOut} onChange={(e) => setKnockOut(e.target.checked)} />
+            <span>Knock them out rather than bring them to 0</span>
+          </label>
+        )}
+        {under("frightened") && (
+          <label className="check">
+            <input type="checkbox" checked={fearOutOfSight} onChange={(e) => setFearOutOfSight(e.target.checked)} />
+            <span>What they fear is out of sight</span>
+          </label>
+        )}
+        {under("grappled") && (
+          <label className="check">
+            <input type="checkbox" checked={onGrappler} onChange={(e) => setOnGrappler(e.target.checked)} />
+            <span>The target is the one holding them</span>
+          </label>
+        )}
+      </div>
+      {plan && target && (
+        <p className="check-plan" data-attack-plan>
+          {plan.cannot ? (
+            <b>No attack. </b>
+          ) : (
+            <>
+              <b>{dice}</b> {signed(plan.bonus - plan.penalty)} against Armor Class {plan.ac}. A hit deals {damageWords(attack.damage)}.{" "}
+            </>
+          )}
+          {plan.because.map((line) => (
+            <span key={line} className="fine">
+              {line}{" "}
+            </span>
+          ))}
+          {attack.span && <span className="fine">{attack.span[0]!.toUpperCase() + attack.span.slice(1)} </span>}
+          {attack.rider && <span className="fine">The book adds, for you to see to: {attack.rider}</span>}
+        </p>
+      )}
+      <div className="row">
+        <Button look="primary" type="submit" disabled={working || !plan || !!plan.cannot}>
+          Roll the attack
+        </Button>
+        <Button onClick={onClose}>Close</Button>
+      </div>
+    </form>
+  );
+}
+
+/** The line an attack left in the story: the words the narrator read, and the numbers for the player. */
+export function AttackLine({ roll, text }: { roll: DiceRoll; text: string }) {
+  const a = roll.attack;
+  if (!a) return <>{text}</>;
+  const numbers = [a.hit && a.damage.length > 0 ? `Damage: ${damageNumbers(a.damage)}` : "", roll.book && roll.stood ? eventNumbers(roll.book, roll.stood) : ""].filter(Boolean).join(". ");
+  return (
+    <>
+      {text}
+      {numbers && <span className="fine book-numbers"> {numbers}.</span>}
+      {a.because.length > 0 && <span className="fine book-because"> {a.because.join(" ")}</span>}
+      {a.hit && a.rider && <span className="fine book-rider"> The book adds, for you to see to: {a.rider}</span>}
+    </>
+  );
+}
+
+// ---- the attacks on a sheet ----------------------------------------------------------
+
+const REACH_NAME: Record<AttackReach, string> = { melee: "By hand", ranged: "From a distance", either: "Either way" };
+
+/**
+ * The attacks a sheet keeps, with three ways to add one: from the book's
+ * weapons, by hand, or (outside this part) with everything else a stat block
+ * gives. `sheet` is the sheet as the boxes above stand now, or null while one
+ * of them holds no number.
+ */
+export function SheetAttacks({ attacks, onChange, sheet }: { attacks: Attack[]; onChange: (next: Attack[]) => void; sheet: Pick<Sheet, "scores" | "proficiency"> | null }) {
+  const full = attacks.length >= ATTACKS_MOST;
+  const taken = (name: string): boolean => attacks.some((a) => a.name.toLowerCase() === name.trim().toLowerCase());
+  const add = (a: Attack): void => onChange([...attacks, a]);
+  return (
+    <div className="sheet-attacks" role="group" aria-label="Attacks" data-sheet-attacks>
+      <span className="field-label">Attacks</span>
+      <span className="field-hint">
+        What they strike with. Each keeps the numbers it was given: change a score above and an attack worked out from it must be added again.
+      </span>
+      {attacks.length === 0 && <p className="muted">None of their own yet.</p>}
+      {attacks.map((a) => (
+        <div key={a.name} className="sheet-attack" data-attack-of={a.name}>
+          <span>
+            {attackWords(a)}
+            {a.rider && <span className="fine"> {a.rider}</span>}
+          </span>
+          <Button small look="quiet" aria-label={`Take away ${a.name}`} onClick={() => onChange(attacks.filter((x) => x !== a))}>
+            Take away
+          </Button>
+        </div>
+      ))}
+      {sheet && <p className="fine">Everyone also has the {attackWords(unarmedStrike(sheet))}</p>}
+      {full ? (
+        <p className="muted">A sheet holds at most {ATTACKS_MOST} attacks.</p>
+      ) : (
+        <>
+          <FromWeapon sheet={sheet} taken={taken} onAdd={add} />
+          <ByHand taken={taken} onAdd={add} />
+        </>
+      )}
+    </div>
+  );
+}
+
+function FromWeapon({ sheet, taken, onAdd }: { sheet: Pick<Sheet, "scores" | "proficiency"> | null; taken: (name: string) => boolean; onAdd: (a: Attack) => void }) {
+  const [open, setOpen] = useState(false);
+  const [weapons, setWeapons] = useState<WeaponEntry[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [id, setId] = useState("");
+  const [proficient, setProficient] = useState(true);
+  const [twoHands, setTwoHands] = useState(false);
+
+  useEffect(() => {
+    if (!open || weapons) return;
+    let gone = false;
+    api
+      .rulebookEntries("weapon")
+      .then((found) => {
+        if (!gone) setWeapons(found.filter((e): e is WeaponEntry => e.kind === "weapon"));
+      })
+      .catch((err: unknown) => {
+        if (!gone) setError(messageOf(err));
+      });
+    return () => {
+      gone = true;
+    };
+  }, [open, weapons]);
+
+  const weapon = weapons?.find((w) => w.id === id) ?? null;
+  const versatile = weapon?.properties.some((p) => p.startsWith("Versatile")) ?? false;
+  const made = weapon && sheet ? attackFromWeapon(weapon, sheet, { proficient, twoHands: versatile && twoHands }) : null;
+  return (
+    <details className="sheet-from-armor" open={open} onToggle={(e) => setOpen(e.currentTarget.open)} data-add-weapon>
+      <summary>
+        <span className="field-label">Add a weapon from the rule book</span>
+      </summary>
+      {error && <Notice>{error}</Notice>}
+      {!weapons && !error && <p className="muted">Opening the rule book...</p>}
+      {weapons && !sheet && <p className="muted">Fill in the six scores and the Proficiency Bonus first: a weapon's numbers come from them.</p>}
+      {weapons && sheet && (
+        <>
+          <div className="form-two">
+            <Field label="Weapon">
+              <select value={id} onChange={(e) => setId(e.target.value)}>
+                <option value="">Choose one</option>
+                {weapons.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.name} ({w.damage})
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <div className="field">
+              <label className="check">
+                <input type="checkbox" checked={proficient} onChange={(e) => setProficient(e.target.checked)} />
+                <span>Proficient with it</span>
+              </label>
+              {versatile && (
+                <label className="check">
+                  <input type="checkbox" checked={twoHands} onChange={(e) => setTwoHands(e.target.checked)} />
+                  <span>Held in two hands</span>
+                </label>
+              )}
+            </div>
+          </div>
+          {made && (
+            <p className="check-plan" data-weapon-made>
+              {attackWords(made)} <span className="fine">{made.rider}</span>
+            </p>
+          )}
+          {made && taken(made.name) && <p className="muted">They already have an attack called {made.name}. Take that one away first.</p>}
+          <div className="row">
+            <Button
+              small
+              disabled={!made || taken(made.name)}
+              onClick={() => {
+                if (made) onAdd(made);
+                setId("");
+              }}
+            >
+              Add this weapon
+            </Button>
+          </div>
+        </>
+      )}
+    </details>
+  );
+}
+
+function ByHand({ taken, onAdd }: { taken: (name: string) => boolean; onAdd: (a: Attack) => void }) {
+  const [name, setName] = useState("");
+  const [reach, setReach] = useState<AttackReach>("melee");
+  const [bonus, setBonus] = useState("0");
+  const [dice, setDice] = useState("");
+  const [kind, setKind] = useState<DamageType | "">("");
+  const [rider, setRider] = useState("");
+  const n = /^[+-]?\d+$/.test(bonus.trim()) ? Number(bonus.trim()) : Number.NaN;
+  const part = dice.trim() === "" ? null : readDice(dice, kind);
+  const problem =
+    name.trim() === ""
+      ? ""
+      : taken(name)
+        ? `They already have an attack called ${name.trim()}.`
+        : !(n >= ATTACK_BONUS_LOW && n <= ATTACK_BONUS_HIGH)
+          ? `The bonus is a whole number from ${ATTACK_BONUS_LOW} to ${ATTACK_BONUS_HIGH}.`
+          : part === undefined
+            ? 'Write the damage as dice and a number, such as "1d8 + 3", or leave it empty for none.'
+            : "";
+  const ready = name.trim() !== "" && problem === "";
+  return (
+    <details className="sheet-from-armor" data-add-attack>
+      <summary>
+        <span className="field-label">Add an attack by hand</span>
+      </summary>
+      <div className="form-two">
+        <Field label="Name of the attack">
+          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={ATTACK_NAME_MOST} />
+        </Field>
+        <Field label="Made">
+          <select value={reach} onChange={(e) => setReach(e.target.value as AttackReach)}>
+            {(Object.keys(REACH_NAME) as AttackReach[]).map((r) => (
+              <option key={r} value={r}>
+                {REACH_NAME[r]}
+              </option>
+            ))}
+          </select>
+        </Field>
+      </div>
+      <div className="form-two">
+        <Field label="Bonus to hit">
+          <input value={bonus} onChange={(e) => setBonus(e.target.value)} inputMode="numeric" />
+        </Field>
+        <Field label="Damage" hint='Dice and what is added, such as "1d8 + 3".'>
+          <input value={dice} onChange={(e) => setDice(e.target.value)} />
+        </Field>
+      </div>
+      <div className="form-two">
+        <Field label="Type of its damage">
+          <select value={kind} onChange={(e) => setKind(e.target.value as DamageType | "")}>
+            <option value="">No type</option>
+            {DAMAGE_TYPES.map((t) => (
+              <option key={t} value={t}>
+                {t}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="What else it does" hint="Shown to you after a hit. The app does not play it.">
+          <input value={rider} onChange={(e) => setRider(e.target.value)} maxLength={ATTACK_RIDER_MOST} />
+        </Field>
+      </div>
+      {problem && <p className="muted">{problem}</p>}
+      <div className="row">
+        <Button
+          small
+          disabled={!ready}
+          onClick={() => {
+            onAdd({ name: name.trim(), reach, span: "", bonus: n, damage: part ? [part] : [], rider: rider.trim() });
+            setName("");
+            setDice("");
+            setRider("");
+          }}
+        >
+          Add this attack
+        </Button>
+      </div>
+    </details>
+  );
+}

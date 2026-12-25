@@ -26,9 +26,11 @@ import type { RulebookPlay } from "../../shared/rulebook-play.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
+import { heldLine } from "../../shared/rulebook-spells.ts";
+import { holdCheck } from "./hold.ts";
 import { bookDice, bookPart, getSetting, playView, sheetOf } from "./light.ts";
 
-function requireFull(world: WorldDb): void {
+export function requireFull(world: WorldDb): void {
   if (getSetting(world).mode !== "full") {
     throw new UserError("Hit Points are kept only in a world played by the rule book the Full way. That is chosen on the world's Rule book page.", 409);
   }
@@ -39,8 +41,12 @@ export function bookEvents(world: WorldDb, storyId: number): BookEvent[] {
   const events: BookEvent[] = [];
   for (const m of world.listMessages(storyId)) {
     if (m.kind !== "dice") continue;
-    const book = parseJson<DiceRoll>(m.data)?.book;
-    if (book) events.push(book);
+    const d = parseJson<DiceRoll>(m.data);
+    if (d?.book) events.push(d.book);
+    // A spell does its work on each of its targets inside the one line that cast it.
+    for (const r of d?.cast?.results ?? []) if (r.book) events.push(r.book);
+    // A rest mends each of the people who took it inside its one line.
+    for (const r of d?.rest?.results ?? []) if (r.book) events.push(r.book);
   }
   return events;
 }
@@ -55,7 +61,8 @@ export function fateOf(world: WorldDb, storyId: number, personId: number): Fate 
   return vitalsOf(sheetOf(world, personId)).deathSaves ? "saves" : "dies";
 }
 
-function sceneIds(world: WorldDb, storyId: number): number[] {
+/** Everyone in the scene of a story as it stands: the player's own character and whoever is present. */
+export function sceneIds(world: WorldDb, storyId: number): number[] {
   const story = world.getStory(storyId);
   const scene = world.currentScene(storyId);
   if (!story || !scene) return [];
@@ -167,8 +174,10 @@ export function changeHitPoints(world: WorldDb, storyId: number, raw: unknown, o
 
   const after = applyEvent(before, event);
   const stood = { before, after, max };
-  const roll: DiceRoll = { label: "", sides: rolled > 0 ? 20 : 0, rolled, bonus: 0, total: rolled, book: event, stood };
-  world.addMessage({ storyId, sceneId: scene.id, turnId: null, role: "event", kind: "dice", text: eventLine(event, stood), data: roll });
+  // Hurt, down or dead while concentrating on a spell: what becomes of it, in the same line.
+  const held = holdCheck(world, storyId, person, event.type === "damage" ? event.taken : 0, after);
+  const roll: DiceRoll = { label: "", sides: rolled > 0 ? 20 : 0, rolled, bonus: 0, total: rolled, book: event, stood, ...(held ? { held } : {}) };
+  world.addMessage({ storyId, sceneId: scene.id, turnId: null, role: "event", kind: "dice", text: `${eventLine(event, stood)}${held ? ` ${heldLine(held)}` : ""}`, data: roll });
   return roll;
 }
 
@@ -180,7 +189,8 @@ This world keeps Hit Points for everyone, and you are never given a number of th
 - Someone hurt, or badly hurt, is still on their feet and can act. Let it show in how they move, sound and choose.
 - Someone who is down is unconscious on the ground. They do not act, speak, stand or notice anything until a dice line says they have come round.
 - Someone who is dead stays dead. They do nothing, and nobody treats them as alive.
-- You do not decide that someone is wounded, falls, dies or is healed. If the story reaches a moment where that would happen, write up to it and stop there; the dice decide it, and the next line tells you how it came out.`;
+- You do not decide that someone is wounded, falls, dies or is healed. If the story reaches a moment where that would happen, write up to it and stop there; the dice decide it, and the next line tells you how it came out.
+- A blow is rolled, too. A dice line that begins "Attack roll" says who struck at whom, with what, and whether it hit. Write a hit as a hit and a miss as a miss, each in a way that fits the moment, and never write a blow landing or missing that no dice line has settled.`;
 
 /** The rule book's standing part of the prompt: Light's, and in a world played the Full way what Hit Points mean. */
 export function bookPartFull(world: WorldDb): string {

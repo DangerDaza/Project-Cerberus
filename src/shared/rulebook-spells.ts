@@ -1,0 +1,786 @@
+// Playing by the rule book, the Full way: spells and spell slots. Shared by
+// the server and the screen. Nothing here touches a world or throws a die.
+//
+// Three things are kept here. What a sheet says about someone's spellcasting
+// (their spellcasting ability, their spell slots, the spells they have). What
+// a spell asks of the dice, read from the spell's own sentences in the book:
+// a spell attack, a saving throw, the damage or the healing. And how spell
+// slots, uses and Concentration stand part way through a story, which is
+// never stored: it is read back from the story's own lines, like Hit Points.
+//
+// Every table and number below is held against the book's data by the unit
+// tests, section by section.
+
+import type { Ability, RuleStatBlock, SpellEntry } from "./rulebook.ts";
+import type { DamagePart, DamageRolled } from "./rulebook-attack.ts";
+import { DAMAGE_TYPES, type BookEvent, type DamageType, type Stood } from "./rulebook-full.ts";
+import { ABILITIES, ABILITY_NAME, abilityFrom, abilityModifier, signed, type RollMode, type Sheet } from "./rulebook-play.ts";
+
+// ---- spell slots ---------------------------------------------------------------------
+
+/** Spell slots come in levels 1 to 9 (spells/casting-spells/spell-level/spell-slots). */
+export const SLOT_LEVELS = 9;
+export const CASTER_LEVEL_MAX = 20;
+
+/**
+ * The spell slots of a Bard, Cleric, Druid, Sorcerer or Wizard at each level,
+ * 1 to 20: the columns "1" to "9" of each of those classes' Features table.
+ */
+export const FULL_CASTER_SLOTS: readonly (readonly number[])[] = [
+  [2],
+  [3],
+  [4, 2],
+  [4, 3],
+  [4, 3, 2],
+  [4, 3, 3],
+  [4, 3, 3, 1],
+  [4, 3, 3, 2],
+  [4, 3, 3, 3, 1],
+  [4, 3, 3, 3, 2],
+  [4, 3, 3, 3, 2, 1],
+  [4, 3, 3, 3, 2, 1],
+  [4, 3, 3, 3, 2, 1, 1],
+  [4, 3, 3, 3, 2, 1, 1],
+  [4, 3, 3, 3, 2, 1, 1, 1],
+  [4, 3, 3, 3, 2, 1, 1, 1],
+  [4, 3, 3, 3, 2, 1, 1, 1, 1],
+  [4, 3, 3, 3, 3, 1, 1, 1, 1],
+  [4, 3, 3, 3, 3, 2, 1, 1, 1],
+  [4, 3, 3, 3, 3, 2, 2, 1, 1],
+];
+
+/** The spell slots of a Paladin or Ranger at each level: the columns "1" to "5" of their Features tables. */
+export const HALF_CASTER_SLOTS: readonly (readonly number[])[] = [
+  [2],
+  [2],
+  [3],
+  [3],
+  [4, 2],
+  [4, 2],
+  [4, 3],
+  [4, 3],
+  [4, 3, 2],
+  [4, 3, 2],
+  [4, 3, 3],
+  [4, 3, 3],
+  [4, 3, 3, 1],
+  [4, 3, 3, 1],
+  [4, 3, 3, 2],
+  [4, 3, 3, 2],
+  [4, 3, 3, 3, 1],
+  [4, 3, 3, 3, 1],
+  [4, 3, 3, 3, 2],
+  [4, 3, 3, 3, 2],
+];
+
+/**
+ * A Warlock's Pact Magic at each level: how many slots, and the one level they
+ * all are (the columns "Spell Slots" and "Slot Level" of the Warlock Features
+ * table; classes/warlock/warlock-class-features/level-1-pact-magic).
+ */
+export const PACT_SLOTS: readonly (readonly [count: number, level: number])[] = [
+  [1, 1],
+  [2, 1],
+  [2, 2],
+  [2, 2],
+  [2, 3],
+  [2, 3],
+  [2, 4],
+  [2, 4],
+  [2, 5],
+  [2, 5],
+  [3, 5],
+  [3, 5],
+  [3, 5],
+  [3, 5],
+  [3, 5],
+  [3, 5],
+  [4, 5],
+  [4, 5],
+  [4, 5],
+  [4, 5],
+];
+
+/**
+ * The classes of the book that cast spells: each one's spellcasting ability
+ * (the sentence "... is your spellcasting ability for your ... spells" of its
+ * Spellcasting or Pact Magic feature) and which table its slots follow.
+ */
+export const CASTER_CLASSES: Record<string, { ability: Ability; slots: "full" | "half" | "pact"; section: string }> = {
+  bard: { ability: "cha", slots: "full", section: "classes/bard/bard-class-features/level-1-spellcasting" },
+  cleric: { ability: "wis", slots: "full", section: "classes/cleric/cleric-class-features/level-1-spellcasting" },
+  druid: { ability: "wis", slots: "full", section: "classes/druid/druid-class-features/level-1-spellcasting" },
+  paladin: { ability: "cha", slots: "half", section: "classes/paladin/paladin-class-features/level-1-spellcasting" },
+  ranger: { ability: "wis", slots: "half", section: "classes/ranger/ranger-class-features/level-1-spellcasting" },
+  sorcerer: { ability: "cha", slots: "full", section: "classes/sorcerer/sorcerer-class-features/level-1-spellcasting" },
+  warlock: { ability: "cha", slots: "pact", section: "classes/warlock/warlock-class-features/level-1-pact-magic" },
+  wizard: { ability: "int", slots: "full", section: "classes/wizard/wizard-class-features/level-1-spellcasting" },
+};
+
+const nine = (row: readonly number[]): number[] => Array.from({ length: SLOT_LEVELS }, (_, i) => row[i] ?? 0);
+const levelOf = (level: number): number => Math.min(CASTER_LEVEL_MAX, Math.max(1, Math.round(level) || 1));
+
+/** What a sheet says about someone's spellcasting. */
+export interface Casting {
+  /** Their spellcasting ability. */
+  ability: Ability;
+  /** Their level as a caster, 1 to 20: what a cantrip's damage grows by. */
+  level: number;
+  /** Spell slots of levels 1 to 9, in that order. They come back with a Long Rest. */
+  slots: number[];
+  /** Pact Magic: slots that are all of one level and come back with a Short or a Long Rest. */
+  pact: { count: number; level: number } | null;
+  /** The spell save DC, when it is given outright (a stat block prints it). Null: worked out by the book's sum. */
+  dc: number | null;
+  /** The spell attack bonus, when it is given outright. Null: worked out. */
+  attack: number | null;
+  spells: SheetSpell[];
+}
+
+/** One spell on a sheet. */
+export interface SheetSpell {
+  /** Its name in the rule book. */
+  name: string;
+  /**
+   * How often it can be cast: 0 with a spell slot (a cantrip needs none), -1
+   * at will, or a number of times a day (a stat block's "2/Day Each").
+   */
+  per: number;
+  /** For a spell cast at will or by the day: the level it is cast at, when a stat block says ("level 3 version"). 0 for its own. */
+  asLevel: number;
+}
+
+export const SPELLS_MOST = 60;
+export const SLOTS_MOST = 9;
+export const PER_DAY_MOST = 9;
+export const SPELL_DC_LOW = 1;
+export const SPELL_DC_HIGH = 40;
+
+/** The spell slots a class of the book has at a level, or nothing for a class that casts none. */
+export function slotsFor(classId: string, level: number): Pick<Casting, "ability" | "level" | "slots" | "pact"> | undefined {
+  const c = CASTER_CLASSES[classId.trim().toLowerCase().replace(/^class:/, "")];
+  if (!c) return undefined;
+  const at = levelOf(level);
+  if (c.slots === "pact") {
+    const [count, slotLevel] = PACT_SLOTS[at - 1]!;
+    return { ability: c.ability, level: at, slots: nine([]), pact: { count, level: slotLevel } };
+  }
+  return { ability: c.ability, level: at, slots: nine((c.slots === "full" ? FULL_CASTER_SLOTS : HALF_CASTER_SLOTS)[at - 1]!), pact: null };
+}
+
+/**
+ * spells/casting-spells/effects/saving-throws: "Spell save DC = 8 + your
+ * spellcasting ability modifier + your Proficiency Bonus". A stat block's own
+ * number stands in its place.
+ */
+export function spellSaveDc(sheet: Pick<Sheet, "scores" | "proficiency">, casting: Pick<Casting, "ability" | "dc">): number {
+  return casting.dc ?? 8 + abilityModifier(sheet.scores[casting.ability]) + sheet.proficiency;
+}
+
+/**
+ * spells/casting-spells/effects/attack-rolls: "Spell attack modifier = your
+ * spellcasting ability modifier + your Proficiency Bonus".
+ */
+export function spellAttackBonus(sheet: Pick<Sheet, "scores" | "proficiency">, casting: Pick<Casting, "ability" | "attack">): number {
+  return casting.attack ?? abilityModifier(sheet.scores[casting.ability]) + sheet.proficiency;
+}
+
+const whole = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v : Number.NaN);
+
+/** Reads the spellcasting part of a sheet as it was sent in. A sheet with none sends nothing. */
+export function readCasting(raw: unknown): { casting: Casting | undefined } | { problem: string } {
+  if (raw === undefined || raw === null) return { casting: undefined };
+  if (typeof raw !== "object") return { problem: "Spellcasting should be a spellcasting ability, spell slots and a list of spells." };
+  const r = raw as Record<string, unknown>;
+  const ability = ABILITIES.find((a) => a === r.ability);
+  if (!ability) return { problem: "Say which ability they cast spells with." };
+  const level = r.level === undefined || r.level === null ? 1 : whole(r.level);
+  if (!(level >= 1 && level <= CASTER_LEVEL_MAX)) return { problem: `A caster's level should be a whole number from 1 to ${CASTER_LEVEL_MAX}.` };
+  const slots = nine([]);
+  if (r.slots !== undefined && r.slots !== null) {
+    if (!Array.isArray(r.slots) || r.slots.length > SLOT_LEVELS) return { problem: "Spell slots should be nine numbers, for levels 1 to 9." };
+    for (let i = 0; i < r.slots.length; i++) {
+      const n = whole(r.slots[i]);
+      if (!(n >= 0 && n <= SLOTS_MOST)) return { problem: `Spell slots of a level should be a whole number from 0 to ${SLOTS_MOST}.` };
+      slots[i] = n;
+    }
+  }
+  let pact: Casting["pact"] = null;
+  if (r.pact !== undefined && r.pact !== null) {
+    const p = r.pact as Record<string, unknown>;
+    const count = whole(p.count);
+    const slotLevel = whole(p.level);
+    if (!(count >= 0 && count <= SLOTS_MOST)) return { problem: `Pact Magic slots should be a whole number from 0 to ${SLOTS_MOST}.` };
+    if (count > 0) {
+      if (!(slotLevel >= 1 && slotLevel <= SLOT_LEVELS)) return { problem: "Pact Magic slots have a level from 1 to 9." };
+      pact = { count, level: slotLevel };
+    }
+  }
+  const given = (v: unknown, low: number, high: number, what: string): number | null | { problem: string } => {
+    if (v === undefined || v === null || v === "") return null;
+    const n = whole(v);
+    return n >= low && n <= high ? n : { problem: `${what} should be a whole number from ${low} to ${high}, or left empty to be worked out.` };
+  };
+  const dc = given(r.dc, SPELL_DC_LOW, SPELL_DC_HIGH, "A spell save DC");
+  if (dc !== null && typeof dc === "object") return dc;
+  const attack = given(r.attack, -10, 30, "A spell attack bonus");
+  if (attack !== null && typeof attack === "object") return attack;
+  const spells: SheetSpell[] = [];
+  if (r.spells !== undefined && r.spells !== null) {
+    if (!Array.isArray(r.spells)) return { problem: "Spells should be a list." };
+    if (r.spells.length > SPELLS_MOST) return { problem: `A sheet holds at most ${SPELLS_MOST} spells.` };
+    for (const item of r.spells) {
+      const s = (item && typeof item === "object" ? item : {}) as Record<string, unknown>;
+      const name = typeof s.name === "string" ? s.name.trim() : "";
+      if (name === "") return { problem: "Every spell on a sheet needs its name." };
+      if (name.length > 80) return { problem: "A spell's name is at most 80 letters." };
+      if (spells.some((x) => x.name.toLowerCase() === name.toLowerCase())) return { problem: `${name} is on the sheet twice.` };
+      const per = s.per === undefined || s.per === null ? 0 : whole(s.per);
+      if (!(per >= -1 && per <= PER_DAY_MOST)) return { problem: `How often ${name} can be cast should be with a spell slot, at will, or 1 to ${PER_DAY_MOST} times a day.` };
+      const asLevel = s.asLevel === undefined || s.asLevel === null ? 0 : whole(s.asLevel);
+      if (!(asLevel >= 0 && asLevel <= SLOT_LEVELS)) return { problem: `The level ${name} is cast at should be from 1 to 9, or left out.` };
+      spells.push({ name, per, asLevel: per === 0 ? 0 : asLevel });
+    }
+  }
+  return { casting: { ability, level, slots, pact, dc, attack, spells } };
+}
+
+/** "Spell slots: 4 of level 1, 2 of level 2." and, for a Warlock, "Pact Magic: 2 of level 3." */
+export function slotWords(c: Pick<Casting, "slots" | "pact">): string {
+  const parts = c.slots.map((n, i) => (n > 0 ? `${n} of level ${i + 1}` : "")).filter((t) => t !== "");
+  const out = [parts.length > 0 ? `Spell slots: ${parts.join(", ")}.` : "", c.pact ? `Pact Magic: ${c.pact.count} of level ${c.pact.level}.` : ""].filter((t) => t !== "");
+  return out.length === 0 ? "No spell slots." : out.join(" ");
+}
+
+// ---- a stat block's Spellcasting -------------------------------------------------------
+
+const ITALIC = /\*([^*]+)\*(?:\s*\(level (\d+) version\))?/g;
+
+/**
+ * What a stat block prints under "Spellcasting": the ability, the spell save
+ * DC and attack bonus it states, and its spells by how often each can be cast
+ * ("At Will", "2/Day Each", "1/Day"). A stat block has no spell slots.
+ */
+export function castingFromStatBlock(block: Pick<RuleStatBlock, "name" | "sections">): { casting?: Casting; notes: string[] } {
+  const notes: string[] = [];
+  for (const section of block.sections) {
+    for (const entry of section.entries) {
+      if (!/^Spellcasting\b/.test(entry.name)) continue;
+      const head = entry.text.split("\n")[0] ?? "";
+      const ability = abilityFrom(/using (\w+) as (?:the )?spellcasting ability/.exec(head)?.[1] ?? "");
+      if (!ability) {
+        notes.push(`The rule book's Spellcasting for ${block.name} names no spellcasting ability, so it was left off the sheet.`);
+        continue;
+      }
+      const dc = /spell save DC (\d+)/.exec(head);
+      const attack = /([+-]\d+) to hit with spell attacks/.exec(head);
+      const spells: SheetSpell[] = [];
+      for (const line of entry.text.split("\n").slice(1)) {
+        const label = /^\*\*([^*]+?):?\*\*:?/.exec(line.trim());
+        if (!label) continue;
+        const day = /^(\d+)\/Day/i.exec(label[1]!);
+        const per = /^At Will/i.test(label[1]!) ? -1 : day ? Number(day[1]) : Number.NaN;
+        if (Number.isNaN(per)) continue;
+        for (const m of line.slice(label[0].length).matchAll(ITALIC)) {
+          const name = m[1]!.trim();
+          if (spells.some((s) => s.name.toLowerCase() === name.toLowerCase()) || spells.length >= SPELLS_MOST) continue;
+          spells.push({ name, per: Math.min(PER_DAY_MOST, per), asLevel: m[2] ? Number(m[2]) : 0 });
+        }
+      }
+      return {
+        casting: { ability, level: 1, slots: nine([]), pact: null, dc: dc ? Number(dc[1]) : null, attack: attack ? Number(attack[1]) : null, spells },
+        notes,
+      };
+    }
+  }
+  return { notes };
+}
+
+// ---- what a spell asks of the dice -----------------------------------------------------
+
+/** Dice a spell rolls: so many dice, a fixed amount, and whether the caster's spellcasting ability modifier is added. */
+export interface SpellDice {
+  count: number;
+  sides: number;
+  plus: number;
+  kind: DamageType | "";
+  mod: boolean;
+}
+
+/**
+ * What the app rolls for a spell, read from the spell's own sentences. Null
+ * for a spell the app only casts: its slot is spent and the rest is told.
+ */
+export interface SpellEffect {
+  /** A spell attack against each target's Armor Class. */
+  attack: "melee" | "ranged" | null;
+  /** The saving throw each target makes against the caster's spell save DC. */
+  save: Ability | null;
+  /** On a successful save: half the damage. Otherwise none. */
+  half: boolean;
+  /** Dealt on a hit, or on a failed save. Empty when the app rolls only the attack or the saving throw. */
+  damage: SpellDice[];
+  heal: SpellDice | null;
+  /** More for each spell slot level above the spell's own: dice or an amount added to the damage or the healing. */
+  perSlot: { count: number; sides: number; plus: number; kind: DamageType | ""; all: boolean } | null;
+  /** A cantrip's damage grows by this many dice at caster levels 5, 11 and 17. */
+  cantrip: { count: number; sides: number } | null;
+}
+
+const TYPE = DAMAGE_TYPES.join("|");
+const DICE = String.raw`(\d+)d(\d+)(?: \+ (\d+))?`;
+const DAMAGE = String.raw`${DICE} (?:(${TYPE}) )?damage`;
+const ABIL = "Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma";
+
+const part = (m: RegExpExecArray | RegExpMatchArray, at: number, mod = false): SpellDice => ({
+  count: Number(m[at]),
+  sides: Number(m[at + 1]),
+  plus: m[at + 2] ? Number(m[at + 2]) : 0,
+  kind: (m[at + 3] as DamageType | undefined) ?? "",
+  mod,
+});
+
+function attackDamage(text: string): SpellDice[] {
+  const hit = text.indexOf("On a hit");
+  if (hit < 0) return [];
+  const sentence = text.slice(hit, hit + 400).split(/\.(?:\s|$)/)[0] ?? "";
+  const equal = new RegExp(String.raw`takes (${TYPE}) damage equal to (\d+)d(\d+) plus your spellcasting ability modifier`).exec(sentence);
+  if (equal) return [{ count: Number(equal[2]), sides: Number(equal[3]), plus: 0, kind: equal[1] as DamageType, mod: true }];
+  const plain = new RegExp(String.raw`takes ${DAMAGE}`).exec(sentence);
+  return plain ? [part(plain, 1)] : [];
+}
+
+/** The damage a saving throw decides, and where in the text it is said. */
+function saveDamage(text: string): { parts: SpellDice[]; at: number } {
+  const second = String.raw`(?: and ${DAMAGE})?`;
+  const forms = [
+    new RegExp(String.raw`tak(?:ing|es?) ${DAMAGE}${second} on a failed save`),
+    new RegExp(String.raw`saving throw or take ${DAMAGE}${second}`),
+    new RegExp(String.raw`[Oo]n a failed save, [^.]*?takes? ${DAMAGE}${second}`),
+  ];
+  for (const form of forms) {
+    const m = form.exec(text);
+    if (!m) continue;
+    return { parts: m[5] ? [part(m, 1), part(m, 5)] : [part(m, 1)], at: m.index + m[0].length };
+  }
+  return { parts: [], at: -1 };
+}
+
+/**
+ * The saving throws a spell's text asks of its targets, each with where it is
+ * said. "Advantage on Strength saving throws" is not one, and neither is a
+ * saving throw against a number the spell fixes itself ("a DC 15 Intelligence
+ * saving throw"), which is not made against the caster's spell save DC.
+ */
+function savesIn(text: string): { ability: Ability; at: number }[] {
+  const out: { ability: Ability; at: number }[] = [];
+  for (const m of text.matchAll(new RegExp(String.raw`(DC \d+ )?(${ABIL}) saving throw(?!s)`, "g"))) {
+    const ability = abilityFrom(m[2]!);
+    if (ability && !m[1]) out.push({ ability, at: m.index });
+  }
+  return out;
+}
+
+function healing(text: string): SpellDice | null {
+  const equal = /regains? (?:a number of )?Hit Points equal to (\d+)d(\d+)(?! plus the spell)( plus your spellcasting ability modifier)?/.exec(text);
+  if (equal) return { count: Number(equal[1]), sides: Number(equal[2]), plus: 0, kind: "", mod: !!equal[3] };
+  const plain = /regains? (\d+)d(\d+)(?: \+ (\d+))? Hit Points/.exec(text);
+  if (plain) return { count: Number(plain[1]), sides: Number(plain[2]), plus: plain[3] ? Number(plain[3]) : 0, kind: "", mod: false };
+  const flat = /restoring (\d+) Hit Points/.exec(text);
+  return flat ? { count: 0, sides: 0, plus: Number(flat[1]), kind: "", mod: false } : null;
+}
+
+/**
+ * Reads what a spell asks of the dice from its text in the book. Only the
+ * book's regular forms are read: "Make a ranged spell attack ... On a hit, the
+ * target takes 1d10 Fire damage", "makes a Dexterity saving throw, taking 8d6
+ * Fire damage on a failed save or half as much damage on a successful one",
+ * "regains a number of Hit Points equal to 2d8 plus your spellcasting ability
+ * modifier". Anything else a spell does is left as the book wrote it.
+ */
+export function spellEffect(entry: Pick<SpellEntry, "level" | "scaling">, text: string): SpellEffect | null {
+  const made = /[Mm]ake a (melee|ranged) spell attack/.exec(text);
+  const attack = made ? (made[1] as "melee" | "ranged") : null;
+  const saves = attack ? [] : savesIn(text);
+  const bySave = saves.length > 0 ? saveDamage(text) : { parts: [], at: -1 };
+  // The saving throw that decides the damage is the one named last before it; with no damage, the first the spell names.
+  const save = saves.length === 0 ? null : (bySave.parts.length > 0 ? (saves.filter((x) => x.at < bySave.at).pop() ?? saves[0]!) : saves[0]!).ability;
+  const damage = attack ? attackDamage(text) : bySave.parts;
+  let heal = attack ? null : healing(text);
+  // A spell that both harms and heals (one or the other, as its caster chooses) is not guessed at.
+  if (heal && damage.length > 0) return null;
+  if (heal && save) heal = null;
+  if (!attack && !save && !heal) return null;
+
+  const scaling = entry.scaling ?? "";
+  let perSlot: SpellEffect["perSlot"] = null;
+  let cantrip: SpellEffect["cantrip"] = null;
+  if (damage.length > 0) {
+    const both = new RegExp(String.raw`The (?:${TYPE}) damage and the (?:${TYPE}) damage increase by (\d+)d(\d+) for each spell slot level above`).exec(scaling);
+    const more = new RegExp(String.raw`[Tt]he (?:(${TYPE}) )?(?:base |initial )?damage(?: \(both initial and later\))? increases by (\d+)d(\d+) for each spell slot level above`).exec(scaling);
+    if (both) perSlot = { count: Number(both[1]), sides: Number(both[2]), plus: 0, kind: "", all: true };
+    else if (more && (!more[1] || damage.some((d) => d.kind === more[1]))) {
+      perSlot = { count: Number(more[2]), sides: Number(more[3]), plus: 0, kind: (more[1] as DamageType | undefined) ?? "", all: false };
+    }
+    const grows = /Cantrip Upgrade\. The damage increases by (\d+)d(\d+) when you reach levels 5/.exec(scaling);
+    if (grows && entry.level === 0) cantrip = { count: Number(grows[1]), sides: Number(grows[2]) };
+  }
+  if (heal) {
+    const dice = /healing increases by (\d+)d(\d+) for each spell slot level above/.exec(scaling);
+    const flat = /healing increases by (\d+) for each spell slot level above/.exec(scaling);
+    if (dice) perSlot = { count: Number(dice[1]), sides: Number(dice[2]), plus: 0, kind: "", all: false };
+    else if (flat) perSlot = { count: 0, sides: 0, plus: Number(flat[1]), kind: "", all: false };
+  }
+  return { attack, save, half: damage.length > 0 && save !== null && /half as much damage|half the initial damage/.test(text), damage, heal, perSlot, cantrip };
+}
+
+/** The tier a cantrip has reached: 0 below level 5, then 1, 2 and 3 at levels 5, 11 and 17 (the "Cantrip Upgrade" lines). */
+export function cantripTier(casterLevel: number): number {
+  return casterLevel >= 17 ? 3 : casterLevel >= 11 ? 2 : casterLevel >= 5 ? 1 : 0;
+}
+
+/**
+ * The dice of one casting: the spell's own, with what a higher spell slot or
+ * a cantrip's level adds, and the caster's spellcasting ability modifier put
+ * in where the spell says "plus your spellcasting ability modifier".
+ * `above` is how many levels the slot is above the spell's own.
+ */
+export function effectDice(effect: SpellEffect, opts: { above: number; casterLevel: number; modifier: number }): { damage: DamagePart[]; heal: DamagePart | null } {
+  const above = Math.max(0, opts.above);
+  const tier = effect.cantrip ? cantripTier(opts.casterLevel) : 0;
+  const grown = (d: SpellDice, first: boolean, healing: boolean): DamagePart => {
+    let count = d.count;
+    let plus = d.plus + (d.mod ? opts.modifier : 0);
+    const s = effect.perSlot;
+    if (s && above > 0 && (healing || s.all || (s.kind ? s.kind === d.kind : first))) {
+      if (s.sides === d.sides || d.sides === 0) count += s.count * above;
+      plus += s.plus * above;
+    }
+    if (effect.cantrip && first && effect.cantrip.sides === d.sides) count += effect.cantrip.count * tier;
+    return { count, sides: d.sides === 0 && count > 0 ? (s?.sides ?? 0) : d.sides, plus, kind: d.kind };
+  };
+  return {
+    damage: effect.damage.map((d, i) => grown(d, i === 0, false)),
+    heal: effect.heal ? grown(effect.heal, true, true) : null,
+  };
+}
+
+const diceWords = (p: DamagePart): string => {
+  const dice = p.count > 0 ? `${p.count}d${p.sides}` : "";
+  const plus = p.count > 0 ? (p.plus > 0 ? ` + ${p.plus}` : p.plus < 0 ? ` - ${Math.abs(p.plus)}` : "") : String(p.plus);
+  return `${dice}${plus}${p.kind ? ` ${p.kind}` : ""}`;
+};
+
+/** What the app will roll for a casting, in a line for the Cast panel. Empty when it rolls nothing. */
+export function effectWords(effect: SpellEffect | null, dice: { damage: DamagePart[]; heal: DamagePart | null }, numbers: { dc: number; bonus: number }): string {
+  if (!effect) return "";
+  const damage = dice.damage.map(diceWords).join(" and ");
+  if (effect.attack) {
+    const head = `A ${effect.attack} spell attack, ${signed(numbers.bonus)} to hit, against each target.`;
+    return damage ? `${head} On a hit: ${damage} damage.` : `${head} The app rolls the attack only.`;
+  }
+  if (effect.save) {
+    const head = `Each target makes a ${ABILITY_NAME[effect.save]} saving throw against ${numbers.dc}.`;
+    if (!damage) return `${head} The app rolls the saving throw only.`;
+    return `${head} ${damage} damage, rolled once for all of them, ${effect.half ? "half on a success" : "none on a success"}.`;
+  }
+  return dice.heal ? `Each target regains ${diceWords(dice.heal)} Hit Points.` : "";
+}
+
+// ---- Concentration ---------------------------------------------------------------------
+
+/**
+ * rules-glossary/rules-definitions/concentration: "The DC equals 10 or half
+ * the damage taken (round down), whichever number is higher, up to a maximum
+ * DC of 30."
+ */
+export function concentrationDc(damage: number): number {
+  return Math.min(30, Math.max(10, Math.floor(damage / 2)));
+}
+
+/** Concentration at stake: a Constitution saving throw after damage, or its end without one. */
+export interface Held {
+  personId: number;
+  who: string;
+  /** The spell they were concentrating on. */
+  spell: string;
+  /** Damage: a saving throw was made. Fell: they are down or dead, and it ended with no roll. Stopped: they let it go. */
+  why: "damage" | "fell" | "stopped";
+  mode: RollMode;
+  /** The d20s thrown. None when no saving throw was made. */
+  dice: number[];
+  bonus: number;
+  penalty: number;
+  dc: number;
+  kept: boolean;
+  because: string[];
+}
+
+const heldUsed = (h: Pick<Held, "dice" | "mode">): number => (h.mode === "advantage" ? Math.max(...h.dice) : h.mode === "disadvantage" ? Math.min(...h.dice) : (h.dice[0] ?? 0));
+
+/** One line about Concentration, for the story and the narrator. No game word but the spell's name. */
+export function heldLine(h: Held): string {
+  if (h.why === "stopped") return `${h.who} stops concentrating on ${h.spell}. It ends.`;
+  if (h.why === "fell") return `${h.who} is no longer concentrating on ${h.spell}. It ends.`;
+  return h.kept ? `${h.who} keeps concentrating on ${h.spell}.` : `${h.who} loses concentration on ${h.spell}. It ends.`;
+}
+
+/** The saving throw behind it, for the player's screen. */
+export function heldNumbers(h: Held): string {
+  if (h.dice.length === 0) return "";
+  const used = heldUsed(h);
+  const two = h.dice.length === 2 ? ` (the ${h.mode === "advantage" ? "higher" : "lower"} of ${h.dice[0]} and ${h.dice[1]})` : "";
+  const net = h.bonus - h.penalty;
+  return `Concentration, a Constitution saving throw: d20 ${used}${two} ${net < 0 ? "-" : "+"} ${Math.abs(net)} = ${used + net} against ${h.dc}.`;
+}
+
+// ---- one casting, as it was made -------------------------------------------------------
+
+/**
+ * How a casting is paid for. "again" is not a new casting: a spell already
+ * cast does its work once more (a lasting spell's next round, a second ray),
+ * and nothing is spent.
+ */
+export type CastHow = "cantrip" | "slot" | "pact" | "will" | "day" | "ritual" | "again";
+
+/** How a casting came out for one target. */
+export interface CastResult {
+  targetId: number;
+  target: string;
+  attack?: { how: "melee" | "ranged"; mode: RollMode; dice: number[]; bonus: number; penalty: number; ac: number; hit: boolean; crit: boolean; because: string[] };
+  save?: { ability: Ability; mode: RollMode; dice: number[]; bonus: number; penalty: number; dc: number; success: boolean; because: string[] };
+  /** The damage dealt to them before their defences: the dice as rolled, halved on a successful save where the spell says so. */
+  damage: DamageRolled[];
+  /** What happened to their Hit Points, and how they stood before and after. */
+  book?: BookEvent;
+  stood?: Stood;
+  /** Their own Concentration, when this hurt them while they held a spell. */
+  held?: Held;
+}
+
+/** One casting, kept with the dice line it made. */
+export interface CastRoll {
+  personId: number;
+  who: string;
+  /** The spell's name in the rule book. */
+  spell: string;
+  /** The spell's own level; 0 for a cantrip. */
+  level: number;
+  how: CastHow;
+  /** The level of the spell slot spent, or the level it was cast at. 0 for a cantrip. */
+  slot: number;
+  concentration: boolean;
+  /** The spell whose Concentration this casting ended, when they held another. */
+  dropped: string;
+  dc: number;
+  bonus: number;
+  /** The dice rolled once for everyone, for a spell with a saving throw or one that heals. */
+  rolled: DamageRolled[];
+  results: CastResult[];
+}
+
+/** What the screen sends to cast a spell. */
+export interface CastRequest {
+  personId: number;
+  spell: string;
+  /** The level of the spell slot to spend. 0 or left out: the lowest they have that is high enough. */
+  slot?: number;
+  /** Who it is cast at, for a spell the app rolls for. */
+  targets?: number[];
+  /** Cast as a Ritual: no spell slot (spells/casting-spells/spell-level/casting-without-slots). */
+  ritual?: boolean;
+  /** Spend the slot and roll nothing. */
+  plain?: boolean;
+  /** The spell is already cast: roll what it does once more, and spend nothing. */
+  again?: boolean;
+  advantage?: boolean;
+  disadvantage?: boolean;
+  /** Not a casting: they stop concentrating. */
+  stop?: boolean;
+}
+
+const usedOf = (r: { dice: number[]; mode: RollMode }): number => (r.mode === "advantage" ? Math.max(...r.dice) : r.mode === "disadvantage" ? Math.min(...r.dice) : (r.dice[0] ?? 0));
+const twoOf = (r: { dice: number[]; mode: RollMode }): string => (r.dice.length === 2 ? ` (the ${r.mode === "advantage" ? "higher" : "lower"} of ${r.dice[0]} and ${r.dice[1]})` : "");
+const netWords = (net: number): string => (net === 0 ? "" : net > 0 ? `, plus ${net}` : `, minus ${Math.abs(net)}`);
+const list = (names: readonly string[]): string => (names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
+
+/** The first sentence of a casting's line: "Spell. Mara casts Fireball at Sam Calloway and Nine Coins." */
+export function castHead(c: Pick<CastRoll, "who" | "spell" | "results" | "how">): string {
+  const at = c.results.length > 0 ? ` at ${list(c.results.map((r) => r.target))}` : "";
+  if (c.how === "again") return `Spell. ${c.who}'s ${c.spell}, cast before, works again${at}.`;
+  return `Spell. ${c.who} casts ${c.spell}${at}${c.how === "ritual" ? ", as a ritual" : ""}.`;
+}
+
+/** The roll one target met: the spell attack against their Armor Class, or their saving throw. Empty when neither was rolled. */
+export function castRollLine(c: Pick<CastRoll, "who" | "spell">, r: CastResult): string {
+  if (r.attack) {
+    const a = r.attack;
+    const used = usedOf(a);
+    const net = a.bonus - a.penalty;
+    const head = `Attack roll for ${c.who} against ${r.target}, with ${c.spell}: d20 rolled ${used}${twoOf(a)}${netWords(net)}, total ${used + net} against Armor Class ${a.ac}.`;
+    if (!a.hit) return `${head} ${used === 1 ? "A 1 on the die: it misses, whatever the total." : "It misses."}`;
+    if (used === 20) return `${head} A 20 on the die: a Critical Hit.`;
+    return `${head} ${a.crit ? "It hits, and it is a Critical Hit." : "It hits."}`;
+  }
+  if (r.save) {
+    const s = r.save;
+    if (s.dice.length === 0) return `Saving throw for ${r.target}, ${ABILITY_NAME[s.ability]}, against ${c.spell}: failed without a roll.`;
+    const used = usedOf(s);
+    const net = s.bonus - s.penalty;
+    return `Saving throw for ${r.target}, ${ABILITY_NAME[s.ability]}, against ${c.spell}: d20 rolled ${used}${twoOf(s)}${netWords(net)}, total ${used + net} against ${s.dc}. ${s.success ? "Succeeded" : "Failed"}.`;
+  }
+  return "";
+}
+
+/** What a casting says about the caster's own Concentration. */
+export function castHolds(c: Pick<CastRoll, "who" | "spell" | "concentration" | "dropped">): string {
+  const dropped = c.dropped ? `${c.who} is no longer concentrating on ${c.dropped}. It ends. ` : "";
+  return c.concentration ? `${dropped}${c.who} is concentrating on ${c.spell} now.` : dropped.trim();
+}
+
+/** What a casting cost, for the player's screen: "A level 3 spell slot." */
+export function castCost(c: Pick<CastRoll, "how" | "slot" | "level">): string {
+  switch (c.how) {
+    case "cantrip":
+      return "A cantrip: no spell slot.";
+    case "slot":
+      return `A level ${c.slot} spell slot${c.slot > c.level ? `, above the spell's own level ${c.level}` : ""}.`;
+    case "pact":
+      return `A level ${c.slot} Pact Magic slot${c.slot > c.level ? `, above the spell's own level ${c.level}` : ""}.`;
+    case "will":
+      return "Cast at will: no spell slot.";
+    case "day":
+      return "One of its castings for the day: no spell slot.";
+    case "ritual":
+      return "Cast as a Ritual: no spell slot.";
+    case "again":
+      return "Cast before: nothing more is spent.";
+  }
+}
+
+// ---- slots, uses and Concentration through a story ---------------------------------------
+
+/** What changes someone's spellcasting part way through a story, in the order it happened. */
+export type SpellEvent =
+  | { type: "cast"; personId: number; spell: string; how: CastHow; slot: number; concentration: boolean }
+  /** Their Concentration ended: a failed saving throw, falling, or letting it go. */
+  | { type: "lost"; personId: number }
+  /** A rest: a Long Rest brings back spell slots and the day's castings, a Short Rest only Pact Magic. */
+  | { type: "rest"; personId: number; kind: "short" | "long" }
+  /** A new scene: nobody is still concentrating. */
+  | { type: "scene" };
+
+/** How someone's spellcasting stands now. */
+export interface CastingState {
+  /** Spell slots spent, by level, 1 to 9. */
+  spent: number[];
+  /** Pact Magic slots spent. */
+  pactSpent: number;
+  /** Castings by the day already made, by the spell's name in small letters. */
+  used: Record<string, number>;
+  /** The spell they are concentrating on, or nothing. */
+  holding: string;
+}
+
+export const FRESH_CASTING: CastingState = { spent: nine([]), pactSpent: 0, used: {}, holding: "" };
+
+/** Reads one person's spellcasting back from everything that happened in the story. */
+export function castingOf(events: readonly SpellEvent[], personId: number): CastingState {
+  let s: CastingState = { ...FRESH_CASTING, spent: nine([]), used: {} };
+  for (const e of events) {
+    if (e.type === "scene") {
+      if (s.holding) s = { ...s, holding: "" };
+      continue;
+    }
+    if (e.personId !== personId) continue;
+    if (e.type === "lost") s = { ...s, holding: "" };
+    else if (e.type === "rest") {
+      // A Long Rest is slept through, and "During sleep, you have the Unconscious condition"
+      // (rules-glossary/rules-definitions/long-rest), which ends Concentration.
+      s = e.kind === "long" ? { spent: nine([]), pactSpent: 0, used: {}, holding: "" } : { ...s, pactSpent: 0 };
+    } else {
+      const spent = [...s.spent];
+      let { pactSpent } = s;
+      const used = { ...s.used };
+      if (e.how === "slot" && e.slot >= 1 && e.slot <= SLOT_LEVELS) spent[e.slot - 1] = (spent[e.slot - 1] ?? 0) + 1;
+      if (e.how === "pact") pactSpent += 1;
+      if (e.how === "day") used[e.spell.toLowerCase()] = (used[e.spell.toLowerCase()] ?? 0) + 1;
+      s = { spent, pactSpent, used, holding: e.concentration && e.how !== "again" ? e.spell : s.holding };
+    }
+  }
+  return s;
+}
+
+/** Spell slots still to spend, by level: `left` of `of`. Pact Magic's slots are a row of their own. */
+export interface SlotLeft {
+  level: number;
+  left: number;
+  of: number;
+  pact: boolean;
+}
+
+export function slotsLeft(c: Pick<Casting, "slots" | "pact">, s: CastingState): SlotLeft[] {
+  const out: SlotLeft[] = [];
+  c.slots.forEach((of, i) => {
+    if (of > 0) out.push({ level: i + 1, left: Math.max(0, of - (s.spent[i] ?? 0)), of, pact: false });
+  });
+  if (c.pact) out.push({ level: c.pact.level, left: Math.max(0, c.pact.count - s.pactSpent), of: c.pact.count, pact: true });
+  return out;
+}
+
+/**
+ * Chooses the spell slot a casting spends: the level asked for, or the lowest
+ * that is high enough and still to spend ("you expend a slot of that spell's
+ * level or higher"). An ordinary slot goes before a Pact Magic slot of the
+ * same level.
+ */
+export function pickSlot(c: Pick<Casting, "slots" | "pact">, s: CastingState, spellLevel: number, asked: number): { level: number; pact: boolean } | { problem: string } {
+  const open = slotsLeft(c, s)
+    .filter((x) => x.left > 0 && x.level >= spellLevel)
+    .sort((a, b) => a.level - b.level || Number(a.pact) - Number(b.pact));
+  if (asked > 0) {
+    if (asked < spellLevel) return { problem: `A level ${spellLevel} spell needs a spell slot of level ${spellLevel} or higher.` };
+    const found = open.find((x) => x.level === asked);
+    return found ? { level: found.level, pact: found.pact } : { problem: `They have no level ${asked} spell slot left.` };
+  }
+  const first = open[0];
+  return first ? { level: first.level, pact: first.pact } : { problem: `They have no spell slot of level ${spellLevel} or higher left.` };
+}
+
+
+// ---- for the screen ----------------------------------------------------------------------
+
+/** One spell someone can cast, as the Cast panel shows it. */
+export interface SpellView {
+  name: string;
+  level: number;
+  /** "Level 3 Evocation. Action. 150 feet. Instantaneous." */
+  meta: string;
+  /** Where it is in the rule book. */
+  section: string;
+  concentration: boolean;
+  ritual: boolean;
+  /** How it is paid for when not cast as a Ritual. */
+  how: Exclude<CastHow, "ritual" | "pact" | "again">;
+  /** Castings left today, for a spell cast by the day. */
+  left: number;
+  /** The level it is cast at, for a spell cast at will or by the day. */
+  asLevel: number;
+  /** What the app rolls for it; null when it only casts it. */
+  effect: SpellEffect | null;
+}
+
+/** One person's spellcasting in play. */
+export interface CastingView {
+  personId: number;
+  name: string;
+  ability: Ability;
+  level: number;
+  modifier: number;
+  dc: number;
+  bonus: number;
+  slots: SlotLeft[];
+  /** The spell they are concentrating on, or nothing. */
+  holding: string;
+  spells: SpellView[];
+}
