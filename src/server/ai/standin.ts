@@ -139,6 +139,11 @@ export function standinReply(req: AiRequest, salt = 0): string {
   if (!last.includes("No news may come now.")) {
     for (const m of last.matchAll(/^- New, [^:]+: (.+?) \(Where: /gm)) parts.push(`Word reaches you: ${m[1] ?? ""}`);
   }
+  // What people have heard of the player's character is let slip, word for
+  // word, by the first of them it reached, unless the player's line says
+  // "Nobody lets on."
+  const word = last.includes("Nobody lets on.") ? null : /^- (.+?) \(Where: .*\) It has reached (.+?)(?:,| and| as| because| through) /m.exec(last);
+  if (word) parts.push(`${word[2] ?? ""} has heard about you: ${word[1] ?? ""}`);
   // In a world played by the rule book, a roll the app made is carried into
   // the story as it came out. And where the narrator may ask for a roll, a
   // player's line that says "This needs a roll: Dexterity (Stealth), hard."

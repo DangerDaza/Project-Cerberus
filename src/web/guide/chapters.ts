@@ -305,6 +305,28 @@ export const GUIDE: GuideGroup[] = [
         ],
       },
       {
+        id: "word",
+        title: "Word of you",
+        line: "What your character does gets about, and who has heard of it. Off until you switch it on.",
+        body: [
+          { p: "The same question as in [[moves|What has happened, and what reaches you]], turned round: would this, which your character did, have reached the person now in front of them? With it on, the narrator is told the answer for everyone in the scene." },
+          {
+            list: [
+              "Where it happened, the place talks within the hour.",
+              "In the same part of the world it takes a few hours.",
+              "Someone who knows your character, or anyone else it is about, has word of it in a few days, wherever they are.",
+              "News for the whole world takes about a week.",
+              "Anyone else never hears. A stranger who has heard nothing does not know your character's name.",
+            ],
+          },
+          { p: "Someone you have met before gets only what has reached them since you last met. What a line leaves out, nobody hears: people can know that a window was broken and not who broke it. Give each place the part of the world it is in, on a world's *Places* page, or every place counts as near every other." },
+          { p: "The page shows who has heard what, and what only those who were there know. *Hush it up* keeps a thing to them from then on, and *Let it get about* does the opposite. Both hold for every story in the world." },
+          { p: "No AI is asked anything for this. It adds a few lines to what the narrator is sent with a reply." },
+          { where: "The switch is in *Settings*, under *Word of you*. Once it is on, the page is in a story, under the same name." },
+          { young: STAND_IN },
+        ],
+      },
+      {
         id: "plots",
         title: "Plots and big changes",
         line: "What is moving whether or not anyone is in the room.",

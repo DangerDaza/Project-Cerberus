@@ -326,6 +326,29 @@ export function Settings() {
           </label>
         </section>
 
+        <section className="section" id="settings-word" data-word>
+          <h3>Word of you</h3>
+          <p className="muted">
+            What your character does gets about. With this on, the narrator is told what the people in a scene could have heard of it by now, and who has heard nothing at all. It goes by what
+            your stories have shown: how long ago it was, how far off, who was there, and who knows whom. The barman across the river has heard who broke the window. A stranger off the train
+            does not even know your name. A story gains a page, Word of you, that shows who has heard what, where you can also hush a thing up or let it get about. No AI is asked anything more
+            for this. It adds a few lines to what the narrator is sent with a reply.
+          </p>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={app.word}
+              onChange={(e) => {
+                api
+                  .setWord(e.target.checked)
+                  .then(() => refreshApp())
+                  .catch((err: unknown) => setError(messageOf(err)));
+              }}
+            />
+            <span>Let word of my character get about</span>
+          </label>
+        </section>
+
         <section className="section" id="settings-voices">
           <h3>Voices</h3>
           <VoicesSection />
