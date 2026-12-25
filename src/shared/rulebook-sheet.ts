@@ -9,7 +9,8 @@
 // (monsters/parts-of-a-stat-block/challenge-rating/proficiency-bonus:
 // the bonus "is reflected in saving throws, skills, and other statistics").
 
-import type { Ability, CreatureEntry } from "./rulebook.ts";
+import type { Ability, CreatureEntry, RuleStatBlock } from "./rulebook.ts";
+import { attacksFromStatBlock } from "./rulebook-attack.ts";
 import { vitalsFromStatBlock } from "./rulebook-full.ts";
 import {
   ABILITIES,
@@ -90,7 +91,7 @@ export function readGearLine(line: string): ToolId[] {
  * - Where the sheet's number then differs from the one printed, a note says
  *   both. The sheet keeps to the book's rules, not to the slip.
  */
-export function sheetFromStatBlock(block: StatBlockNumbers): SheetFromBook {
+export function sheetFromStatBlock(block: StatBlockNumbers, asPrinted?: Pick<RuleStatBlock, "name" | "sections">): SheetFromBook {
   const notes: string[] = [];
   const scores = Object.fromEntries(ABILITIES.map((a) => [a, within(block.abilities[a].score, SCORE_MIN, SCORE_MAX)])) as Record<Ability, number>;
 
@@ -134,9 +135,20 @@ export function sheetFromStatBlock(block: StatBlockNumbers): SheetFromBook {
   // What a fight needs: read off the same stat block. A world played the Light
   // way keeps it and does not use it.
   const fight = vitalsFromStatBlock(block);
+  // Its attacks are in the stat block as printed, under Actions, when that was handed over too.
+  const struck = asPrinted ? attacksFromStatBlock(asPrinted) : { attacks: [], notes: [] };
   return {
-    sheet: { scores, proficiency, skills, expertise, saves, tools: readGearLine(block.fields.Gear ?? ""), vitals: fight.vitals },
+    sheet: {
+      scores,
+      proficiency,
+      skills,
+      expertise,
+      saves,
+      tools: readGearLine(block.fields.Gear ?? ""),
+      vitals: fight.vitals,
+      ...(struck.attacks.length > 0 ? { attacks: struck.attacks } : {}),
+    },
     notes,
-    fightNotes: fight.notes,
+    fightNotes: [...fight.notes, ...struck.notes],
   };
 }

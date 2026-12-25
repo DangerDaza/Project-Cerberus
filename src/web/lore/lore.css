@@ -216,7 +216,7 @@
 .lore .lore-list {
   display: flex;
   flex-direction: column;
-  border-bottom: 1px solid var(--hair);
+  border-bottom: var(--rule) solid var(--hair);
 }
 
 .lore .lore-line {
@@ -224,7 +224,7 @@
   align-items: baseline;
   gap: 12px;
   padding: 10px 0;
-  border-top: 1px solid var(--hair);
+  border-top: var(--rule) solid var(--hair);
   /* A book can hold thousands of entries. A line far off the screen is not laid out or painted until it nears it. */
   content-visibility: auto;
   contain-intrinsic-size: auto 3.6rem;
@@ -258,7 +258,7 @@
 /* The line you are on is said louder. */
 .lore .lore-line > a[aria-current] .lore-line-name {
   color: var(--now);
-  font-weight: 600;
+  font-weight: var(--strong);
 }
 
 .lore .lore-line[data-off] .lore-line-name {
@@ -294,7 +294,7 @@
 .lore .lore-fold > summary {
   padding: 4px 0;
   text-decoration: underline;
-  text-decoration-thickness: 1px;
+  text-decoration-thickness: var(--underline);
   text-underline-offset: 4px;
   text-decoration-color: var(--edge);
 }
@@ -323,7 +323,7 @@
 
 .lore .lore-kept > li {
   padding-left: 14px;
-  border-left: 1px solid var(--hair);
+  border-left: var(--rule) solid var(--hair);
   overflow-wrap: anywhere;
 }
 
@@ -399,7 +399,7 @@
 
 .lore .lore-foot {
   flex: none;
-  border-top: 1px solid var(--hair);
+  border-top: var(--rule) solid var(--hair);
   padding-top: 12px;
 }
 

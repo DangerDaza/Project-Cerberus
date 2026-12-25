@@ -134,6 +134,33 @@ describe("what is believed of the tracker's answer", () => {
     expect(found.rejected.map((r) => r.reason)).toEqual(["Nobody of that name is in this world.", "Your own character is always in the scene."]);
   });
 
+  it("takes someone who speaks in the passage and is only heard to be apart, with the words that show it", () => {
+    const joined = { before: { ...input().before, joinedIds: [3] } };
+    const found = read({ apart: [{ who: "Piet Oduya", quote: "comes in through the yard door" }], people: [{ who: "Piet Oduya", doing: "Talking.", quote: "mud to his knees" }] }, joined);
+    expect(found.here).toEqual([{ personId: 3, here: false, quote: "comes in through the yard door", messageId: 12, apart: true }]);
+    // Nothing is kept about how someone looks who is not there to be seen.
+    expect(found.lines).toEqual([]);
+    expect(found.rejected).toEqual([{ text: "Piet Oduya: Talking.", reason: "They are not in the scene." }]);
+  });
+
+  it("only believes that of someone the passage itself brought in", () => {
+    // Hanne was there before the reply: being heard does not take her out of the room.
+    expect(read({ apart: [{ who: "Hanne Lund", quote: "hangs it by the stove" }] }).rejected).toEqual([
+      { text: "Hanne Lund is only heard", reason: "They were in the scene before this reply. If they have gone, that is leaving." },
+    ]);
+    // Piet did not speak in it, so nothing put him in the scene.
+    expect(read({ apart: [{ who: "Piet Oduya", quote: "mud to his knees" }] }).rejected).toEqual([{ text: "Piet Oduya is only heard", reason: "This reply did not bring them into the scene." }]);
+    const joined = { before: { ...input().before, joinedIds: [3] } };
+    expect(read({ apart: [{ who: "Piet Oduya", quote: "words that are not there at all" }] }, joined).here).toEqual([]);
+  });
+
+  it("is told who joined by speaking, apart from who was there before", () => {
+    const text = buildTrackerPrompt(input({ before: { ...input().before, joinedIds: [3] } })).messages[0]!.parts[0]!.text;
+    expect(text).toContain("Present: Edda Marsh, Hanne Lund.");
+    expect(text).toContain("Joined by speaking in this passage: Piet Oduya.");
+    expect(buildTrackerPrompt(input()).messages[0]!.parts[0]!.text).not.toContain("Joined by speaking");
+  });
+
   it("says nothing new about someone who was already here, or already gone", () => {
     expect(read({ arrived: [{ who: "Hanne Lund", quote: "hangs it by the stove" }] }).here).toEqual([]);
     expect(read({ left: [{ who: "Piet Oduya", quote: "comes in through the yard door" }] }).here).toEqual([]);
@@ -308,6 +335,54 @@ describe("the tracker in a story", () => {
     expect(present()).toContain("Dawn Reyes");
     expect(now().read.rejected).toEqual([{ text: "A stranger arrived", reason: "Nobody of that name is in this world." }]);
     expect(t.world.storyCastIds(a)).toContain(id("Dawn Reyes"));
+  });
+
+  /** Rewrites the newest reply, the way "Edit" does. Whoever speaks in the new words is put in the scene. */
+  const rewrite = async (text: string): Promise<void> => {
+    const reply = t.play.getState(t.world, a).messages.filter((m) => m.role === "narrator").at(-1)!;
+    t.play.editMessage(t.world, a, reply.id, text);
+    await t.play.settled(t.world, a);
+  };
+  const listed = (): string[] => t.play.getState(t.world, a).cast.map((c) => t.world.getPerson(c.personId)!.name);
+
+  it("leaves someone who is only a voice on the telephone out of the scene", async () => {
+    await say("Dawn is only a voice.");
+    // The reply has Dawn speak, which by itself would put her in the room.
+    await rewrite('The telephone rings in the hall.\n\n[Dawn Reyes] "Are you still up? I am at the depot till six."');
+    expect(present()).not.toContain("Dawn Reyes");
+    expect(listed()).not.toContain("Dawn Reyes");
+    expect(now().read.changes).toEqual([{ about: "Dawn Reyes", text: "Only heard, not in the scene.", quote: "Dawn is only a voice." }]);
+    // Nobody saw her anywhere: she is not placed by that call.
+    expect(lastSeen(t.world, a).get(id("Dawn Reyes"))).toBeUndefined();
+  });
+
+  it("still takes someone who speaks to be there when the reader says nothing against it", async () => {
+    await say("I look up from the table.");
+    await rewrite('The back door opens.\n\n[Dawn Reyes] "Only me."');
+    expect(present()).toContain("Dawn Reyes");
+  });
+
+  it("keeps someone who had left as gone when they are heard from again", async () => {
+    await say("Walter walks out.");
+    await say("Walter is only a voice.");
+    await rewrite('From the yard, through the shut door:\n\n[Walter Brask] "Have you seen my torch?"');
+    expect(present()).not.toContain("Walter Brask");
+    expect(now().people.find((p) => p.name === "Walter Brask")).toMatchObject({ present: false });
+    // When he walks back in, he is back.
+    await say("Walter walks in.");
+    expect(present()).toContain("Walter Brask");
+  });
+
+  it("takes a voice back when the reply that carried it is undone", async () => {
+    await say("Dawn is only a voice.");
+    await rewrite('[Dawn Reyes] "Hello?"');
+    await say("Dawn walks in.");
+    expect(present()).toContain("Dawn Reyes");
+    t.play.undo(t.world, a);
+    expect(present()).not.toContain("Dawn Reyes");
+    expect(listed()).not.toContain("Dawn Reyes");
+    t.play.undo(t.world, a);
+    expect(listed()).not.toContain("Dawn Reyes");
   });
 
   it("keeps someone the story brought in on the scene's list once the story shows them going", async () => {

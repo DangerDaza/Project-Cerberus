@@ -117,6 +117,7 @@ export class Worlds {
         storyCount: stories.length,
         peopleCount: world.listPeople().length,
         lastPlayedAt: last ?? null,
+        restoredAt: world.getMeta("restored_at") || null,
       });
     }
     return out;
@@ -175,6 +176,8 @@ export class Worlds {
     try {
       const world = new WorldDb(id, this.path(id));
       world.setMeta("id", id);
+      // The copy and the world it was saved from share a name; this tells them apart.
+      world.setMeta("restored_at", new Date().toISOString());
       world.failInterruptedVariants(failures.interrupted());
       world.memory.failInterruptedRuns(failures.notesInterrupted());
       this.open.set(id, world);

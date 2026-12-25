@@ -61,7 +61,8 @@ Report "weather" only when the passage shows what the weather is doing now and t
 
 "left": someone who was present and, by the end of the passage, is no longer where the scene is. They walked out, were carried off, or were left behind when the scene moved. Crossing the room is not leaving.
 "arrived": someone from the list of people who was not present and now is. Only people on the list: a stranger whose name is not on it is not reported.
-Never report the player's character under either.
+"apart": the program takes anyone who speaks in the passage to have joined the scene, and lists them under "Joined by speaking". Most of them really did walk in, and need no report. But someone who is only heard, over a telephone or a radio, through a wall, in a recording, or whose words are read out or remembered, is not where the scene is. Report such a person under "apart", with the words that show how they are heard.
+Never report the player's character under any of these.
 
 # People
 
@@ -79,7 +80,7 @@ The passage may come with a list of further fields that whoever plays this story
 
 Answer with one JSON object and nothing else. Leave out whatever did not change.
 
-{"minutes": 3, "quote": "", "jump": {"days": 1, "clock": "07:00", "quote": "..."}, "place": {"name": "...", "quote": "..."}, "weather": {"now": "...", "quote": "..."}, "left": [{"who": "...", "quote": "..."}], "arrived": [{"who": "...", "quote": "..."}], "people": [{"who": "...", "doing": "...", "look": "...", "seems": "...", "quote": "..."}], "fields": [{"field": "...", "who": "", "now": "...", "quote": "..."}]}`;
+{"minutes": 3, "quote": "", "jump": {"days": 1, "clock": "07:00", "quote": "..."}, "place": {"name": "...", "quote": "..."}, "weather": {"now": "...", "quote": "..."}, "left": [{"who": "...", "quote": "..."}], "arrived": [{"who": "...", "quote": "..."}], "apart": [{"who": "...", "quote": "..."}], "people": [{"who": "...", "doing": "...", "look": "...", "seems": "...", "quote": "..."}], "fields": [{"field": "...", "who": "", "now": "...", "quote": "..."}]}`;
 
 export interface TrackerInput {
   people: { id: number; name: string }[];
@@ -92,6 +93,8 @@ export interface TrackerInput {
     storyTime: string;
     weather: string;
     presentIds: number[];
+    /** Whoever the passage itself put in the scene, because they speak in it. They are not among the present. */
+    joinedIds?: number[];
     /** What is kept about each person, by person and then by line. */
     lines: Map<number | null, Record<string, { text: string; locked: boolean }>>;
   };
@@ -119,6 +122,8 @@ function stoodSection(input: TrackerInput): string {
   out.push(`Weather: ${b.weather.trim() || "not said"}.${fixed("weather")}`);
   const present = b.presentIds.map((id) => nameOf(input, id)).filter(Boolean);
   out.push(`Present: ${present.join(", ") || "nobody"}.`);
+  const joined = (b.joinedIds ?? []).map((id) => nameOf(input, id)).filter(Boolean);
+  if (joined.length > 0) out.push(`Joined by speaking in this passage: ${joined.join(", ")}.`);
   for (const id of b.presentIds) {
     if (id === input.playerId) continue;
     const kept = b.lines.get(id) ?? {};
@@ -166,7 +171,7 @@ export interface TrackerFound {
   facts: { fact: SceneFact; value: string; move?: TimeMove; quote: string; messageId: number | null }[];
   /** `personId` null is a field of the scene's own. */
   lines: { personId: number | null; line: string; text: string; quote: string; messageId: number | null }[];
-  here: { personId: number; here: boolean; quote: string; messageId: number | null }[];
+  here: { personId: number; here: boolean; quote: string; messageId: number | null; apart?: boolean }[];
   rejected: { text: string; reason: string }[];
 }
 
@@ -331,11 +336,32 @@ export function readTracker(answer: string, input: TrackerInput): TrackerFound |
       else moves.set(id, { here, quote: said, messageId: source, both: moves.has(id) });
     }
   }
+  // Someone who speaks in the passage and is only heard: the passage did not bring them in.
+  const joined = new Set(b.joinedIds ?? []);
+  const voices = new Set<number>();
+  for (const item of list(raw.apart).slice(0, 12)) {
+    const name = str(item.who);
+    const words = `${name || "Someone"} is only heard`;
+    const id = who(item.who);
+    const said = str(item.quote);
+    const source = said ? sourceOf(said, input.passage) : null;
+    if (id === undefined) reject(words, "Nobody of that name is in this world.");
+    else if (id === input.playerId) reject(words, "Your own character is always in the scene.");
+    else if (source === null) reject(words, NO_QUOTE);
+    // Someone who was there before the passage, or who never spoke in it, is not changed by this.
+    else if (!joined.has(id)) reject(words, wasHere.has(id) ? "They were in the scene before this reply. If they have gone, that is leaving." : "This reply did not bring them into the scene.");
+    else if (moves.get(id)?.here === true) reject(words, "The same report says they arrived.");
+    else if (!voices.has(id)) {
+      voices.add(id);
+      moves.delete(id);
+      found.here.push({ personId: id, here: false, quote: said, messageId: source, apart: true });
+    }
+  }
   for (const [personId, m] of moves) {
     // Someone who came and went within the passage is written down as gone: by speaking they may have been put in the scene.
-    if (m.here !== wasHere.has(personId) || m.both) found.here.push({ personId, here: m.here, quote: m.quote, messageId: m.messageId });
+    if (m.here !== wasHere.has(personId) || m.both || (!m.here && joined.has(personId))) found.here.push({ personId, here: m.here, quote: m.quote, messageId: m.messageId });
   }
-  const hereNow = (id: number): boolean => wasHere.has(id) || moves.get(id)?.here === true;
+  const hereNow = (id: number): boolean => !voices.has(id) && (moves.has(id) ? moves.get(id)!.here : wasHere.has(id) || joined.has(id));
 
   // ---- people ----
   for (const item of list(raw.people).slice(0, 16)) {

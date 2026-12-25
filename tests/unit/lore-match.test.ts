@@ -1,6 +1,8 @@
 // Which lorebook entries are told: the matching by itself, with loaded dice.
 // Every book here is made up for the test.
 
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import type { LoreFields, LoreSettings } from "../../src/shared/lore.ts";
 import { DEFAULT_LORE_SETTINGS, aboutTokens, blankFields, cleanSettings, keysFromText } from "../../src/shared/lore.ts";
@@ -596,5 +598,17 @@ describe("a file that would hold the app up", () => {
     const r = timed(() => run([...chain, ...crowd], "We start here.", { set: { budget: 0, maxSteps: 0 } }));
     expect(r.got.told.length).toBeGreaterThan(0);
     expect(r.ms).toBeLessThan(MOST_MATCH_MS + 1500);
+  });
+});
+
+describe("the Lorebooks page's own sheet", () => {
+  it("names no colour, weight or line thickness of its own, so every theme draws it", () => {
+    const css = readFileSync(fileURLToPath(new URL("../../src/web/lore/lore.css", import.meta.url)), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(css.match(/#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/g) ?? []).toEqual([]);
+    expect(css.match(/font-weight:\s*\d+|font-family:|\b\d+px solid\b|text-decoration-thickness:\s*\d/g) ?? []).toEqual([]);
+    // Every rule starts at the page's own class, or at the wide frame it asks for.
+    for (const m of css.matchAll(/^([^@{}\n][^{}]*)\{/gm)) {
+      for (const sel of m[1]!.split(",")) expect(sel.trim(), sel).toMatch(/^(\.lore\b|\.frame\[data-wide\])/);
+    }
   });
 });
