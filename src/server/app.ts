@@ -1703,6 +1703,13 @@ export function createApp(deps: AppDeps): Hono {
     return c.json({ restored, state: play.getState(w, id(c, "story")) });
   });
 
+  // The way back from Undo. `line` is what Undo had handed to the line, so the screen can take it off again.
+  hono.post(`${base}/redo`, (c) => {
+    const w = world(c);
+    const line = play.redo(w, id(c, "story"));
+    return c.json({ line, state: play.getState(w, id(c, "story")) });
+  });
+
   hono.put(`${base}/messages/:message`, async (c) => {
     const w = world(c);
     const b = await body(c);

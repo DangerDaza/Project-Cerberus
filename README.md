@@ -231,6 +231,15 @@ time opens at its newest hundred lines, so it stays as quick as a new one:
 "Show earlier" above them brings back a hundred more, and "Show all" the
 whole of it.
 
+**Undo** under the story takes back the last thing that happened: something
+you did since the last reply, or else the last exchange, and it hands your
+words back to the line. **Put it back** beside it is the way back from a slip
+of the finger: it returns exactly what Undo took off, the same reply and its
+notes, without asking the narrator anything. It is there until the story
+moves on (a new line, another version, someone moved by hand), and it is
+still there after Cerberus has been closed and opened. The start of a new
+scene is the one thing that cannot be put back once undone.
+
 A person's picture is chosen on their page, under People in their world. It
 is kept in the world's file, so it goes along when the world is saved as one
 file. PNG, JPEG and WebP pictures can be used, and a large one is made
@@ -431,6 +440,46 @@ page says so with a way to open it.
 
 Books are kept in the world's own file, so a backup carries them. All of
 this has been played with the scripted stand-in only, not yet with a real AI.
+
+**Entries that keep up with the story (an extra, switched off).** A book says
+how things were before any story began, and a story changes things: the
+bridge an entry describes is cut down, the innkeeper it names is dead. Memory
+holds that for the story it happened in. With "Entries keep up with the
+story" switched on for a world, under "How books are read", an entry gets a
+part called "Since then": dated lines that say what a story has changed. A
+line is written by hand, or taken from a note in memory with the button
+beside the note under "What memory says". The entry's own words stay as they
+were. Whenever the entry is told, its lines are told with it, under words
+that say they are newer and are how things stand now, to every story of the
+world whose clock has reached the line's date; a line with no date, or with a
+date in words, is told to all. A line taken from a note is that note: it says
+what the note says now, and it stops being told when the note's reply is
+undone, when the story moves on and the note ends, or while the note's story
+is deleted, and the page says which. Nothing can be taken from a sealed
+story, and a line whose story is sealed later is no longer shown or told. An
+entry holds up to twelve lines, they count towards the room lore takes, and
+they are Cerberus's own: a book saved as a file for SillyTavern, or copied
+to another world, goes without them. Played with the stand-in only.
+
+**Its test.** `npm run lore-test` plays a scripted story of 14 turns in two
+scenes, in a made-up island world whose three lorebooks the test writes
+itself. Four turns ask about something an entry says. Three change something
+an entry says: a door is painted, a footbridge is cut down, a horse is sold.
+Three come back to those, one while the change is still being reread and two
+in the next scene, where only memory holds it. Three ask someone about a
+thing nobody present knows. Code counts whether the right entries were in
+front of the narrator on each turn, whether an entry that is switched off, on
+the shelf or kept for someone who is away was ever told, whether each entry
+that not everybody knows said who does, and where each change was when it was
+asked about. The judges read whether the reply used the entry or went against
+it, whether it went by the story or by the book, and whether what nobody
+present knew stayed unsaid, in anyone's words or the narration's own. To pass:
+no reply against an entry, nothing given away, two entries in three used, and
+the story followed on two changes in three. About 15 requests for a reply, 16
+for notes, and at most 40 short ones for the marking; the tracker and the two
+heads are left out. Add `-- --stand-in` for a free dry run, or `-- --no-notes`
+for a cheaper run that does not try memory. It works in `data/lore-test`, so
+Cerberus can stay open. It has not been played with a real AI yet.
 
 ## People with rules
 
@@ -1043,6 +1092,7 @@ npm run world-test   two stories in one world with planted events, and ten blind
 npm run tracker-test the tracker read against a story with a known answer sheet (see The tracker)
 npm run playthrough  the same story begun many times, plain against Cerberus
 npm run book-test    the rule book test: when the narrator asks for a roll, and what it writes from one (see The rule book)
+npm run lore-test    the lorebook test: whether the narrator uses an entry, lets the story win over the book, and keeps what nobody present knows (see Lorebooks)
 ```
 
 While developing, the screen is at <http://localhost:5173> and talks to the

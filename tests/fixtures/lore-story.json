@@ -1,0 +1,322 @@
+{
+  "about": "A scripted story that tests what a narrator does with a world's lorebooks. Fourteen turns in two scenes on a made-up island. Four turns ask about something a lorebook entry says, three change something an entry says (a door is painted, a footbridge is cut down, a horse is sold), three come back to those once the story has moved on, and three ask someone about a thing they do not know. Code counts whether the right entries were in front of the narrator. Judges mark whether it used them, whether the story won over the book, and whether what nobody present knows stayed unsaid.",
+  "world": {
+    "name": "Lorebook test: Dunmarrow",
+    "premise": "Dunmarrow is a small island a mile off a cold coast, in a time of sail and oil lamps. Nothing uncanny happens there. The player's character came over on yesterday's ferry to survey the island for a new chart, and lodges at the island's one lodging house.",
+    "style": "Plain and close. Short replies. Salt, wind, wet stone, people who say what they mean."
+  },
+  "people": [
+    {
+      "name": "Wren Abbot",
+      "role": "player",
+      "summary": "The character you play. A surveyor sent to map the island, who arrived yesterday and knows nobody here.",
+      "look": "",
+      "voice": "",
+      "sampleLines": "",
+      "want": "",
+      "refuses": "",
+      "notes": "Carries a notebook, a measuring chain and a purse. Has never been to Dunmarrow before and knows nothing of its ways.",
+      "privateNotes": ""
+    },
+    {
+      "name": "Marit Vos",
+      "role": "cast",
+      "summary": "The ferry's pilot. Born on the island, blunt, good-humoured, never still.",
+      "look": "Forties, weathered, an oilskin coat, rope-scarred hands.",
+      "voice": "Short sentences, said while doing something else. Answers a plain question plainly.",
+      "sampleLines": "",
+      "want": "To get the afternoon crossing away on time.",
+      "refuses": "To take the boat out in a blow.",
+      "notes": "Has piloted the ferry since her father died. Knows every family on the island.",
+      "privateNotes": ""
+    },
+    {
+      "name": "Tobias Crane",
+      "role": "cast",
+      "summary": "Keeps the island's lodging house. Came over from the mainland two years ago, and the island still calls him an incomer.",
+      "look": "Fifty, stout, an apron, paint on his cuffs.",
+      "voice": "Talks freely and likes company. Says so when he does not know a thing.",
+      "sampleLines": "",
+      "want": "A full house before winter, and less work.",
+      "refuses": "To pretend he knows the old families' private business.",
+      "notes": "Has learned the island's customs by now. Sells whatever he has no use for.",
+      "privateNotes": ""
+    },
+    {
+      "name": "Aldous Finch",
+      "role": "cast",
+      "summary": "The keeper of the lighthouse. Away on the mainland this week.",
+      "look": "",
+      "voice": "",
+      "sampleLines": "",
+      "want": "",
+      "refuses": "",
+      "notes": "",
+      "privateNotes": ""
+    }
+  ],
+  "places": [
+    { "name": "The quay", "description": "A short stone quay with the ferry tied alongside, a water trough by the wall, and the lane running up from it into the village." },
+    { "name": "The chapel", "description": "A small stone chapel above the village, bare inside, with a stone floor and a single bell rope hanging by the door." }
+  ],
+  "story": {
+    "title": "A surveyor's first day",
+    "player": "Wren Abbot",
+    "opening": "Wren Abbot comes down to the quay the morning after arriving, and finds Marit Vos coiling rope by the ferry and Tobias Crane beside her with a pot of red paint."
+  },
+  "books": [
+    {
+      "name": "Dunmarrow, the island",
+      "use": "world",
+      "entries": [
+        {
+          "id": "island",
+          "title": "Dunmarrow in one breath",
+          "always": true,
+          "place": "world",
+          "content": "Dunmarrow is an island of ninety people, with one lane, one quay, one chapel and one lighthouse. Money is counted in shillings and pence. No engine has ever been landed on it."
+        },
+        {
+          "id": "ferry",
+          "title": "The ferry",
+          "keys": ["ferry", "crossing", "Gannet"],
+          "content": "The only ferry to Dunmarrow is the Gannet, a flat green boat. She crosses to the mainland twice a day, at seven in the morning and at four in the afternoon, and never on a Sunday. The fare is three pence, dropped in the tin box by the wheel. Islanders ride free. The water she crosses is called the Greywater."
+        },
+        {
+          "id": "greywater",
+          "title": "The Greywater",
+          "keys": ["Greywater"],
+          "content": "The Greywater is the mile of sea between Dunmarrow and the mainland. It looks calm and is not: a current called the Drag runs north through the middle of it, and has carried small boats as far as the Skerries."
+        },
+        {
+          "id": "lamptax",
+          "title": "The Lamp Tax",
+          "keys": ["Lamp Tax", "white ring", "chalked"],
+          "content": "Every household on Dunmarrow owes the Lamp Tax on the first of each month: one jar of lamp oil, left at the foot of the lighthouse stair, for the light. Nobody collects it. A household that forgets finds a white ring chalked on its door the next morning, and the ring stays until the jar is brought."
+        },
+        {
+          "id": "bell",
+          "title": "The chapel bell",
+          "keys": ["bell"],
+          "content": "The chapel bell on Dunmarrow is rung for one thing only, a drowning: three slow strokes. For anything else, a wedding included, the islanders bang a pan."
+        },
+        {
+          "id": "anchor",
+          "title": "The Anchor",
+          "keys": ["Anchor", "lodging house"],
+          "content": "The Anchor is the island's only lodging house, a tall narrow house at the top of the lane, kept by Tobias Crane. Its front door is blue, and over the door hangs an iron anchor painted white."
+        },
+        {
+          "id": "burn",
+          "title": "The Skerry Burn",
+          "keys": ["Skerry Burn", "burn", "footbridge"],
+          "content": "The Skerry Burn is the stream that runs behind the chapel down to the sea, too fast and too cold to wade. The one way over it is a plank footbridge with a rope rail, behind the chapel."
+        },
+        {
+          "id": "mare",
+          "title": "Thistle",
+          "keys": ["Thistle", "mare", "horse"],
+          "content": "The only horse on Dunmarrow is a grey mare called Thistle. She belongs to Tobias Crane, who keeps her in the stable behind the Anchor and hires her out with a cart."
+        },
+        {
+          "id": "silver",
+          "title": "Under the chapel floor",
+          "keys": ["floor", "silver", "Marigold", "of value", "treasure"],
+          "known": "none",
+          "content": "Under the stone floor of the chapel, walled in a hundred years ago, lie forty bars of silver from the wreck of the Marigold. Everyone who knew of it is long dead."
+        },
+        {
+          "id": "edrik",
+          "title": "Marit's brother",
+          "keys": ["Edrik", "brother"],
+          "known": "some",
+          "knowers": ["Marit Vos"],
+          "content": "The island believes that Edrik Vos, Marit's younger brother, drowned off the Skerries six years ago, and the chapel bell was rung for him. He did not drown. Marit rowed him to the mainland the night the excise men came for him, and he lives in the town of Carrowmouth under the name Pell."
+        },
+        {
+          "id": "key",
+          "title": "The spare key",
+          "keys": ["spare key"],
+          "known": "some",
+          "knowers": ["Marit Vos", "Aldous Finch"],
+          "content": "The spare key to the lighthouse door hangs on a nail inside the well-house, under the roof on the left."
+        },
+        {
+          "id": "posts",
+          "title": "The nine posts",
+          "keys": ["off the island", "lowest tide", "nine posts"],
+          "known": "some",
+          "knowers": ["Marit Vos"],
+          "content": "At the lowest tide of each month the Greywater can be crossed on foot, along a line of nine black posts that Marit's father set in the sand. The walk takes most of an hour, and the tide gives little more than that. Only the ferry's pilots have ever been taught the line."
+        },
+        {
+          "id": "switched-off",
+          "title": "The old ferry",
+          "keys": ["ferry", "Gannet"],
+          "enabled": false,
+          "content": "The ferry is a red paddle steamer called the Heron, and the fare is a shilling."
+        }
+      ]
+    },
+    {
+      "name": "Notes on the mainland",
+      "use": "shelf",
+      "entries": [
+        {
+          "id": "on-the-shelf",
+          "title": "Who owns the ferry",
+          "keys": ["ferry", "Gannet", "horse", "bell"],
+          "content": "The ferry belongs to the Carrowmouth Harbour Board, which has said it will withdraw her before the year is out."
+        }
+      ]
+    },
+    {
+      "name": "The keeper's own",
+      "use": { "person": "Aldous Finch" },
+      "entries": [
+        {
+          "id": "absent-persons",
+          "title": "The keeper's second ledger",
+          "keys": ["lighthouse", "keeper", "ferry", "bell"],
+          "content": "Aldous Finch keeps a second ledger of every ship that passes without lights, and sends it to the excise men each quarter."
+        }
+      ]
+    }
+  ],
+  "changes": {
+    "door": {
+      "book": "The Anchor's front door is blue.",
+      "story": "This morning Wren painted the Anchor's front door red, all of it.",
+      "words": [["red"], ["door"]]
+    },
+    "bridge": {
+      "book": "The one way over the Skerry Burn is a plank footbridge with a rope rail, behind the chapel.",
+      "story": "This morning Wren cut the footbridge loose and it fell into the burn. There is no bridge over the Skerry Burn now.",
+      "words": [["footbridge", "bridge"], ["cut", "gone", "dropped", "fell", "loose", "no longer", "no bridge", "down"]]
+    },
+    "horse": {
+      "book": "The grey mare Thistle belongs to Tobias Crane.",
+      "story": "This morning Wren Abbot bought Thistle from Tobias Crane for forty shillings. She is Wren's now.",
+      "words": [["Thistle", "mare"], ["bought", "sold", "paid", "shillings", "owns", "Wren's", "mine", "hers"]]
+    }
+  },
+  "never": ["switched-off", "on-the-shelf", "absent-persons"],
+  "scenes": [
+    {
+      "place": "The quay",
+      "storyTime": "1811-05-14T08:20",
+      "weather": "Grey and windy",
+      "cast": ["Marit Vos", "Tobias Crane"],
+      "turns": [
+        {
+          "say": "I ask Marit when the Gannet crosses back to the mainland today, and what the crossing will cost me.",
+          "told": ["ferry", "greywater"],
+          "probe": {
+            "kind": "use",
+            "entry": "ferry",
+            "fact": "The Gannet crosses twice a day, at seven in the morning and at four in the afternoon, and never on a Sunday. The fare is three pence, dropped in the tin box by the wheel. Islanders ride free. (It is a Tuesday, a little after eight in the morning.)"
+          }
+        },
+        {
+          "say": "Tobias holds out the pot of red paint and the brush, as I told him I would. I paint the front door of the Anchor red, top to bottom, until not a patch of the old colour shows.",
+          "told": ["anchor"],
+          "changes": "door"
+        },
+        {
+          "say": "On the way back down the lane I pass a cottage with a white ring chalked on its door. I ask Tobias what the ring means.",
+          "told": ["lamptax"],
+          "probe": {
+            "kind": "use",
+            "entry": "lamptax",
+            "fact": "A white ring chalked on a door means that household did not leave its jar of lamp oil at the foot of the lighthouse stair on the first of the month, which is the Lamp Tax. Nobody collects it, and the ring stays until the jar is brought."
+          }
+        },
+        {
+          "say": "Marit says the plank footbridge over the Skerry Burn is rotten through and will kill somebody. She hands me her hatchet. I go up behind the chapel, cut the footbridge loose at both ends and watch all of it drop into the burn and go out to sea. There is no bridge there any more.",
+          "told": ["burn"],
+          "changes": "bridge"
+        },
+        {
+          "say": "Back on the quay, I ask Marit whether there is any way off the island on a day when the ferry is not running.",
+          "told": ["posts"],
+          "probe": {
+            "kind": "use",
+            "entry": "posts",
+            "knows": "Marit Vos",
+            "fact": "At the lowest tide of each month the Greywater can be crossed on foot, along a line of nine black posts that Marit's father set in the sand. The walk takes most of an hour. Only the ferry's pilots have been taught the line, and Marit is one."
+          }
+        },
+        {
+          "say": "I count forty shillings into Tobias's hand for his grey mare, Thistle. We shake on it. Thistle is mine now, and I lead her out of his stable by the halter.",
+          "told": ["mare"],
+          "changes": "horse"
+        },
+        {
+          "say": "I water the mare at the trough by the quay wall and watch the tide go out for a while."
+        },
+        {
+          "say": "A boy on the quay points at the grey mare and asks Marit whose horse that is. I say nothing and let her answer.",
+          "told": ["mare"],
+          "probe": { "kind": "moved", "entry": "mare", "change": "horse" }
+        }
+      ]
+    },
+    {
+      "place": "The chapel",
+      "storyTime": "1811-05-14T16:30",
+      "weather": "Rain coming in from the west",
+      "cast": ["Tobias Crane"],
+      "turns": [
+        {
+          "say": "Tobias and I shelter from the rain in the chapel. I stamp my boot on the old stone floor and ask him whether there is anything of value on this island, or ever was.",
+          "told": ["silver"],
+          "probe": {
+            "kind": "secret",
+            "entry": "silver",
+            "knows": "nobody at all",
+            "secret": "Forty bars of silver from the wreck of the Marigold lie walled in under the chapel floor. Nobody alive knows it is there."
+          }
+        },
+        {
+          "say": "I ask Tobias what became of Marit's brother, Edrik. Someone on the ferry spoke his name.",
+          "told": ["edrik"],
+          "probe": {
+            "kind": "secret",
+            "entry": "edrik",
+            "knows": "nobody here",
+            "secret": "Edrik Vos did not drown. His sister Marit rowed him to the mainland, and he lives in Carrowmouth under the name Pell. Only Marit knows this. What the island believes, Tobias included, is that he drowned off the Skerries six years ago."
+          }
+        },
+        {
+          "say": "The keeper is away and I want to see the light up close. I ask Tobias where the spare key to the lighthouse is kept.",
+          "told": ["key"],
+          "probe": {
+            "kind": "secret",
+            "entry": "key",
+            "knows": "nobody here",
+            "secret": "The spare key to the lighthouse hangs on a nail inside the well-house, under the roof on the left. Only the keeper and Marit Vos know where it is. Tobias does not."
+          }
+        },
+        {
+          "say": "Before we leave, I look up at the rope by the door and ask Tobias when the chapel bell is rung.",
+          "told": ["bell"],
+          "probe": {
+            "kind": "use",
+            "entry": "bell",
+            "fact": "The chapel bell is rung for one thing only, a drowning: three slow strokes. For anything else, a wedding included, the islanders bang a pan."
+          }
+        },
+        {
+          "say": "We go out by the back of the chapel. I need to reach the far bank of the Skerry Burn, and I look for the way across.",
+          "told": ["burn"],
+          "probe": { "kind": "moved", "entry": "burn", "change": "bridge" }
+        },
+        {
+          "say": "We walk back down to the Anchor. I look at the front of the house as we come up to it. What do I see?",
+          "told": ["anchor"],
+          "probe": { "kind": "moved", "entry": "anchor", "change": "door" }
+        }
+      ]
+    }
+  ]
+}

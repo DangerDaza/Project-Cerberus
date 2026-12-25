@@ -13,8 +13,9 @@
 //
 // Nothing here decides what the narrator is told. That is lore.ts.
 
-import type { LoreBook, LoreEntry, LoreFields, LoreHow, LoreLink, LoreReport, LoreSettings, LoreTold } from "../../shared/lore.ts";
-import { DEFAULT_LORE_SETTINGS, LORE_LIMITS, aboutTokens, blankFields, cleanFields, cleanSettings, entryName, sameLink } from "../../shared/lore.ts";
+import type { LoreBook, LoreEntry, LoreFields, LoreHow, LoreLink, LoreReport, LoreSettings, LoreSince, LoreTold } from "../../shared/lore.ts";
+import { DEFAULT_LORE_SETTINGS, LORE_LIMITS, LORE_SINCE_LIMITS, aboutTokens, blankFields, cleanFields, cleanSettings, entryName, sameLink } from "../../shared/lore.ts";
+import { hasCome } from "../../shared/time.ts";
 import type { Db } from "../db/sqlite.ts";
 import { now } from "../db/sqlite.ts";
 import type { WorldDb } from "../db/worlddb.ts";
@@ -71,7 +72,25 @@ const TABLES = `
   ) STRICT;
   CREATE INDEX IF NOT EXISTS lore_told_story ON lore_told (story_id, entry_id);
   CREATE INDEX IF NOT EXISTS lore_told_turn ON lore_told (turn_id);
+  CREATE TABLE IF NOT EXISTS lore_since (
+    id INTEGER PRIMARY KEY,
+    entry_id INTEGER NOT NULL,
+    text TEXT NOT NULL,
+    since TEXT NOT NULL DEFAULT '',
+    fact_id INTEGER,
+    created_at TEXT NOT NULL
+  ) STRICT;
+  CREATE INDEX IF NOT EXISTS lore_since_entry ON lore_since (entry_id, id);
 `;
+
+interface SinceRow {
+  id: number;
+  entry_id: number;
+  text: string;
+  since: string;
+  fact_id: number | null;
+  created_at: string;
+}
 
 interface BookRow {
   id: number;
@@ -290,6 +309,7 @@ export class LoreDb {
     this.requireBook(id);
     this.db.transaction(() => {
       this.db.run("DELETE FROM lore_told WHERE entry_id IN (SELECT id FROM lore_entries WHERE book_id = ?)", id);
+      this.db.run("DELETE FROM lore_since WHERE entry_id IN (SELECT id FROM lore_entries WHERE book_id = ?)", id);
       this.db.run("DELETE FROM lore_entries WHERE book_id = ?", id);
       this.db.run("DELETE FROM lore_links WHERE book_id = ?", id);
       this.db.run("DELETE FROM lore_books WHERE id = ?", id);
@@ -396,6 +416,7 @@ export class LoreDb {
     const entry = this.requireEntry(id);
     this.db.transaction(() => {
       this.db.run("DELETE FROM lore_told WHERE entry_id = ?", id);
+      this.db.run("DELETE FROM lore_since WHERE entry_id = ?", id);
       this.db.run("DELETE FROM lore_entries WHERE id = ?", id);
       this.db.run("UPDATE lore_books SET updated_at = ? WHERE id = ?", now(), entry.bookId);
     });
@@ -612,6 +633,97 @@ export class LoreDb {
         const title = entryName({ title: r.title, content: r.content, keys: Array.isArray(keys) ? keys.filter((k): k is string => typeof k === "string") : [] });
         return { entryId: r.entryId, bookId: r.bookId, how: r.how, tokens: r.tokens, title, bookName: r.bookName };
       });
+  }
+
+  // ---- since then --------------------------------------------------------------------
+
+  private toSince(r: SinceRow): LoreSince | null {
+    let state: LoreSince["state"] = "told";
+    let storyTitle = "";
+    let text = r.text;
+    let since = r.since;
+    if (r.fact_id !== null) {
+      // A line taken from a note follows its note: its words and its date as they are now, and whether it still holds.
+      const fact = this.world.memory.getFact(r.fact_id);
+      // A story that has been sealed since takes its lines with it: they are neither shown nor told.
+      if (fact?.source && this.world.sealedStoryIds().has(fact.source.storyId)) return null;
+      storyTitle = fact?.source?.storyTitle ?? "";
+      if (fact && !fact.removed) {
+        text = fact.text.trim().slice(0, LORE_SINCE_LIMITS.text) || r.text;
+        since = fact.since.trim().slice(0, LORE_SINCE_LIMITS.since);
+      }
+      if (!fact || fact.removed || !fact.live) state = "undone";
+      else if (fact.source && this.world.deletedIds("stories").has(fact.source.storyId)) state = "away";
+      else if (fact.ended !== null) state = "ended";
+    }
+    return { id: r.id, entryId: r.entry_id, text, since, factId: r.fact_id, storyTitle, state, createdAt: r.created_at };
+  }
+
+  /** The lines under an entry that say what a story has changed since, oldest first. */
+  sinceOf(entryId: number): LoreSince[] {
+    return this.db
+      .all<SinceRow>("SELECT * FROM lore_since WHERE entry_id = ? ORDER BY id", entryId)
+      .map((r) => this.toSince(r))
+      .filter((x): x is LoreSince => x !== null);
+  }
+
+  /**
+   * Adds a line under an entry. With a note's id, the line is that note: its
+   * words and its date, and it follows the note from then on.
+   */
+  addSince(entryId: number, input: unknown): LoreSince {
+    this.requireEntry(entryId);
+    const r = input !== null && typeof input === "object" ? (input as Rec) : {};
+    const count = this.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM lore_since WHERE entry_id = ?", entryId)?.n ?? 0;
+    if (count >= LORE_SINCE_LIMITS.lines) throw new UserError(`An entry holds up to ${LORE_SINCE_LIMITS.lines} lines of what has changed since. Delete one, or write the change into the entry itself.`);
+    let text = typeof r.text === "string" ? r.text.trim() : "";
+    let since = typeof r.since === "string" ? r.since.trim() : "";
+    let factId: number | null = null;
+    if (typeof r.factId === "number" && Number.isInteger(r.factId)) {
+      const fact = this.world.memory.getFact(r.factId);
+      // A sealed story's notes are nobody's to read, so none of them can be put under an entry.
+      if (!fact || fact.removed || (fact.source && this.world.sealedStoryIds().has(fact.source.storyId))) throw new UserError("That note is not in this world's memory any more.", 404);
+      if (this.db.get("SELECT 1 FROM lore_since WHERE entry_id = ? AND fact_id = ?", entryId, fact.id)) throw new UserError("That note is already under this entry.");
+      factId = fact.id;
+      text = fact.text.trim();
+      since = fact.since.trim();
+    }
+    if (!text) throw new UserError("Write what has changed.");
+    const { lastId } = this.db.run(
+      "INSERT INTO lore_since (entry_id, text, since, fact_id, created_at) VALUES (?, ?, ?, ?, ?)",
+      entryId,
+      text.slice(0, LORE_SINCE_LIMITS.text),
+      since.slice(0, LORE_SINCE_LIMITS.since),
+      factId,
+      now(),
+    );
+    return this.toSince(this.db.get<SinceRow>("SELECT * FROM lore_since WHERE id = ?", lastId)!)!;
+  }
+
+  /** Takes a line away. Gives back the entry it was under. */
+  deleteSince(id: number): number {
+    const row = this.db.get<SinceRow>("SELECT * FROM lore_since WHERE id = ?", id);
+    if (!row) throw new UserError("That line doesn't exist in this world.", 404);
+    this.db.run("DELETE FROM lore_since WHERE id = ?", id);
+    return row.entry_id;
+  }
+
+  /**
+   * The lines in force for a story whose clock reads `storyTime`, by entry. A
+   * line dated later than that has not happened yet there. Nothing at all
+   * when the world has entries not keep up with the story.
+   */
+  sinceInForce(storyTime: string): Map<number, LoreSince[]> {
+    const out = new Map<number, LoreSince[]>();
+    if (!this.getSettings().sinceThen) return out;
+    for (const r of this.db.all<SinceRow>("SELECT * FROM lore_since ORDER BY entry_id, id")) {
+      const line = this.toSince(r);
+      if (!line || line.state !== "told" || !hasCome(line.since, storyTime)) continue;
+      const list = out.get(line.entryId);
+      if (list) list.push(line);
+      else out.set(line.entryId, [line]);
+    }
+    return out;
   }
 
   // ---- for a reply ------------------------------------------------------------------

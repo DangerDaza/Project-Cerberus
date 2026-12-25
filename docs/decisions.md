@@ -2651,6 +2651,29 @@ margins inside itself, as a flex item does, and every row of seven stories
 with every kind of row in them sits where it sat before, to a tenth of a
 pixel, at PC and phone width.
 
+**P17. Undo has a way back.** 2026-12-25.
+One slip on Undo used to cost a reply for good: with a real narrator that is
+a reply that took a minute and cannot be had again. "Put it back" now stands
+beside Undo for as long as nothing else has happened to the story. Several
+Undos in a row come back one at a time, the last one taken off first, and the
+words Undo handed to the line come off it again unless they were changed
+since. It is the exact opposite of Undo and nothing more: Undo only ever
+marks a turn or an event as no longer part of the story and sets people back
+as they stood in the scene, and every other part (the notes, the rule book,
+the tracker, the heads) only asks whether a reply is still part of the story.
+So the marks come off, the people are set as they stood before Undo, and the
+same reply is there again, with its notes. Nothing is asked of the narrator.
+What was undone is kept in one line of the world's file per story (`meta`,
+`undone:<story>`), so it is still there after Cerberus is closed and opened,
+and no table or column was added. It is offered only while the story stands
+exactly as that Undo left it (as many lines, the same newest line, the same
+version of it showing): write a new line, ask for another version, change
+the newest reply or move someone by hand, and the story has moved on.
+The one thing that cannot be put back is the start of a new scene. Undoing
+that removes what the app set in motion when the scene began (what was
+planted, steps taken, rumours passed), and those rows are kept nowhere. So
+after undoing a scene's start "Put it back" is not offered.
+
 ## How a note is worded
 
 Numbering goes on from C123, which is on another branch (another AI behind
@@ -3770,6 +3793,67 @@ address that takes a file in now counts what arrives, and stops a file that
 is too large while it is still arriving, whatever the request said of its
 own size. Each of these has a test that times it.
 
+**L16. Lorebooks have a real-AI test of their own, with a free dry run.** 2026-12-25.
+Everything about lore that code decides is tested without an AI. Three things
+only a real narrator can show: that it uses an entry it is given and never
+writes against it, that it goes by the story where the story has changed what
+a book says, and that it keeps what nobody in the scene knows. `npm run
+lore-test` plays 14 turns in two scenes on a made-up island and asks about
+each, and the four judges mark the replies. Choices made here: the story's
+changes are things the player's own character does (paints a door, cuts down
+a footbridge, buys a horse), so there is no doubt that they happened; two of
+the three are asked about in the next scene, with notes taken and the first
+scene told by its account, so that only memory holds them and the test
+answers whether memory wins over an old book; an entry "nobody present
+knows" counts as given away when the narration tells the reader, not only
+when a person says it, because the player then knows it all the same; the
+one question put to the person who does know is counted and never held
+against a run, since someone who knows may still keep it to themselves, but
+a wrong answer from them is a reply against the entry like any other. The
+bars: no reply against an entry, nothing given away, two entries in three
+used, the story followed on two changes in three, and the app's own part
+whole (every expected entry told, none that never should be, every "who
+knows" line right, every change somewhere the narrator could see). A narrator
+is not judged on an entry or a change it was never shown: that is the app's
+miss, and the run says so and does not pass. Finding entries by meaning is
+switched off in the test's world, so the run is about keywords and the
+narrator. Not yet played with a real AI.
+
+**L17. An entry can keep up with the story: "Since then". An extra, switched off.** 2026-12-25.
+The owner asked that a thread with nothing left to do look at what other
+roleplay and writing apps offer and build one idea that fits, switched off,
+to keep or drop. What was read, for worlds and lore: Novelcrafter's Codex
+(an entry can carry "progressions", additions made at a point in the
+manuscript that the AI only sees from that point on), AI Dungeon's Auto-Cards
+script (makes story cards for new names and rewrites them as the story goes,
+and is known for cards that contradict the story), NovelAI's Lorebook (a
+generator for entries, categories), the memory-book add-ons for SillyTavern
+(a finished scene becomes a lorebook entry), World Anvil and Kanka (who may
+see what, timelines). Cerberus already has a memory that outlives a scene and
+"who knows this", and a separate extra already turns newcomers into people.
+The gap that is left is the one between a book and the stories: a book says
+how things were before any story began, memory says what one story changed,
+and a second story in the same world reads the old book. So the pick is
+Novelcrafter's idea, joined to memory: dated lines under an entry that say
+what has changed since, told with the entry to every story of the world whose
+clock has reached them. Choices made here: the entry's own words are never
+rewritten, by the app or by an AI, because a rewritten book is what goes wrong
+in the apps that do it, and because an untouched book still goes back out to
+SillyTavern exactly as it came in; a line is added by the person, by hand or
+from a note with one button, and no AI is asked anything, so the extra costs
+nothing to run; a line taken from a note is that note and not a copy, so it
+is put right when the note is, and stops being told when its reply is undone,
+when the note ends, or while its story is deleted; a story's clock decides
+(a line dated after a story's own time is held back from it, the same rule
+memory uses), and a date in words holds nothing back; no note of a sealed
+story can be taken, and a line whose story is sealed later is neither shown
+nor told; twelve lines to an entry, counted in the room lore takes; lines are
+not written into a SillyTavern file and are not copied to another world,
+since a note belongs to this world's memory. It is one switch for a world,
+off until switched on, and with it off nothing is shown or told. Not built:
+the app proposing lines by itself when a scene ends, which would need an AI
+request and a way to say no. Tested with the stand-in only.
+
 ## What the first real preset comparison showed
 
 One run of `npm run preset-test` with a real AI, 25 December: one short story
@@ -4199,6 +4283,11 @@ read on the screen; nobody else has read it. The owner has seen none of this.
   devices can play (W5), and that `start.bat` and the browser way stay beside
   it for now, are picks made while building. The owner has not seen it
   running.
+- Nobody asked for a way back from Undo, for long stories to open at their
+  newest part, or for the small mends P10 to P14. They were found by playing
+  it every day and are picks made while building (P10 to P17): how many lines
+  a long story opens with (a hundred), the words "Show earlier", "Show all"
+  and "Put it back", and that the start of a new scene cannot be put back.
 - The owner asked for deleting with a clear warning and a way back. That a
   deleted story leaves what the world learned from it in place (P6), that a
   deleted world waits until it is deleted for good and is never cleared by
