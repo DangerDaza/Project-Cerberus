@@ -3,6 +3,8 @@
 //   npm run memory-test                 plays the scripted story and scores it
 //   npm run memory-test -- --yes        the same, without asking first
 //   npm run memory-test -- --stand-in   a free dry run with no AI, in a throwaway folder
+//   npm run memory-test -- --notes-model NAME   has that model take the notes for this run, in
+//                                       place of the one set up, to see what a cheaper one keeps
 //   npm run memory-test -- --replay     goes back over the last run with no story AI: what would
 //                                       today's code hand the narrator at each question?
 //   npm run memory-test -- --replay --mark   also has the AI mark the answers of that run again
@@ -38,6 +40,7 @@ const { playScript, ScriptStopped } = await import("./scripted.ts");
 const { replay, mark, recordAbout } = await import("./replay.ts");
 const { wordingOf, wordingLines } = await import("./wording.ts");
 const { agreementLines, panelFor, panelLines } = await import("./judges.ts");
+const { storyUsage } = await import("../usage.ts");
 const { borrowSettings } = await import("./toolkit.ts");
 
 const PASS_MARK = 45;
@@ -48,6 +51,12 @@ const argv = process.argv.slice(2);
 const args = new Set(argv);
 const standIn = args.has("--stand-in");
 const replaying = args.has("--replay");
+/** Another model for the note-taker, for this run only. The narrator and the judges stay as they are. */
+const notesModel = argv.includes("--notes-model") ? (argv[argv.indexOf("--notes-model") + 1] ?? "").trim() : "";
+if (argv.includes("--notes-model") && (notesModel === "" || notesModel.startsWith("--") || standIn || replaying)) {
+  console.error("\n  --notes-model takes the name of a model after it, and goes with a real run only: not with --stand-in or --replay.\n");
+  process.exit(1);
+}
 
 const script = JSON.parse(readFileSync(join(root, "tests", "fixtures", "memory-story.json"), "utf8")) as StoryScript;
 const turns = script.scenes.reduce((n, s) => n + s.turns.length, 0);
@@ -76,6 +85,28 @@ function show(lines: string[]): void {
 }
 
 const yes = (b: boolean): string => (b ? "yes" : "NO");
+
+/**
+ * Who the money and the waiting went to, from what the story's "Time and
+ * cost" page adds up. A sum that cannot be worked out must not cost the run
+ * its report, so a failure here is one line and nothing more.
+ */
+function splitByJob(world: World, storyId: number): string[] {
+  try {
+    const used = storyUsage(world, storyId);
+    const secs = (ms: number | undefined): string => (ms === undefined ? "no time kept" : `${(ms / 1000).toFixed(1)} s`);
+    const taker = app.getNoteTaker();
+    const takenBy = taker.model.trim() || "the narrator's model";
+    return [
+      `  The narrator's replies:  $${used.reply.costUsd.toFixed(2)} for ${used.reply.requests}, ${secs(used.reply.total?.middle)} in the middle`,
+      `  The notes after them:    $${used.notes.costUsd.toFixed(2)} for ${used.notes.requests}, ${secs(used.notes.total?.middle)} in the middle, taken by ${takenBy} at effort ${taker.effort}`,
+      `  Scene accounts:          $${used.scene.costUsd.toFixed(2)} for ${used.scene.requests}`,
+      ...(used.all.unpriced > 0 ? [`  ${used.all.unpriced} of those requests used a model whose price is not known, and are not in these sums.`] : []),
+    ];
+  } catch {
+    return ["  How that splits between the narrator and the notes could not be worked out."];
+  }
+}
 
 /**
  * What became of the debts, promises and goals the story plants. It passes
@@ -256,6 +287,8 @@ if (standIn) {
     console.error("\n  No AI is set up for the narrator yet.\n  Start Cerberus, open Settings, add a connection and press Test. Then run this again.\n");
     close(1);
   }
+  // This run's own settings only: the folder it plays in has a copy, and the app's are left as they are.
+  if (notesModel) app.setNoteTaker({ ...app.getNoteTaker(), model: notesModel });
   const notes = app.getNoteTaker();
   const model = narrator.model || connection.default_model || "its default model";
   const requests = turns * (notes.enabled ? 2 : 1) + script.scenes.length + 50;
@@ -264,6 +297,7 @@ if (standIn) {
       `  It plays a scripted story of ${turns} turns with "${connection.name}" (${model}).\n` +
       `  That is about ${requests} requests to your AI: a reply${notes.enabled ? " and a set of notes" : ""} for every turn, then one to mark each answer.\n` +
       `  Expect it to take twenty minutes or more. Close Cerberus first if it uses the same data folder.\n` +
+      (notesModel ? `  For this run the notes are taken by ${notesModel}, not by the model set up for them.\n` : "") +
       (notes.enabled ? "" : "  The note-taker is switched off in Settings, so nothing will be remembered. Switch it on for a real result.\n"),
   );
   if (!args.has("--yes")) {
@@ -333,6 +367,8 @@ const quests = questsReport(report.quests);
 lines.push("", ...quests.lines);
 if (!standIn) {
   lines.push("", `Cost, where the AI reports one: $${report.costUsd.toFixed(2)} (the marking is not counted). Time: ${minutes} min.`);
+  // Who the money and the waiting went to: the same sums the story's "Time and cost" page shows.
+  if (played) lines.push(...splitByJob(played, report.storyId));
   lines.push(
     "",
     passed ? "RESULT: passed." : undecided ? "RESULT: undecided. Nothing failed, and the judges were split on answers that could decide it. Each has to be read before this run has a verdict." : "RESULT: not passed.",
