@@ -25,6 +25,7 @@
 // sealed: nothing of it reaches a screen except what someone says out loud
 // in the story.
 
+import { edited } from "../edited.ts";
 import { MAX_RUMOURS, type BendKind, type Rumour, type RumourCard, type RumourHeard, type RumourInput, type RumourVersion } from "../../shared/rules.ts";
 import type { Prompt } from "../ai/types.ts";
 import type { Ledger } from "../db/rulesdb.ts";
@@ -412,7 +413,7 @@ Your answer is the new telling and nothing else.`;
 export function buildBendPrompt(ask: BendAsk): Prompt {
   const lines = [`What it is about: ${ask.about}`, `How the teller has it: ${ask.text}`, `How it changes: ${ask.bend}${ask.bend === "blame" ? `. The name: ${ask.blame}` : ""}`];
   return {
-    system: [{ label: GRAPEVINE_RULES_LABEL, text: GRAPEVINE_RULES, cache: true }],
+    system: [{ label: GRAPEVINE_RULES_LABEL, text: edited("grapevine", GRAPEVINE_RULES), cache: true }],
     messages: [{ role: "user", parts: [{ label: "The telling", text: lines.join("\n") }] }],
   };
 }

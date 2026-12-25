@@ -19,6 +19,7 @@
 // a person who has moved on to a new phase stops being outvoted by pages of
 // their own earlier lines.
 
+import { edited } from "../edited.ts";
 import type { SceneEventData, CastEventData } from "../../shared/events.ts";
 import { formatStoryTime } from "../../shared/time.ts";
 import type { DiceRoll, Person, Place, ReplyLength, Scene } from "../../shared/types.ts";
@@ -298,7 +299,7 @@ export const NARRATOR_RULES_LABEL = "The narrator's rules";
 
 export function buildPrompt(input: PromptInput): Prompt {
   const system: PromptPart[] = [
-    { label: NARRATOR_RULES_LABEL, text: NARRATOR_RULES },
+    { label: NARRATOR_RULES_LABEL, text: edited("narrator", NARRATOR_RULES) },
     { label: "The world", text: worldPart(input), cache: true },
     { label: "The cast", text: castPart(input), cache: true },
   ];

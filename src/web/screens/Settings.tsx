@@ -20,6 +20,7 @@ import { dollars, seconds } from "../lib.ts";
 import { Button, Field, Modal, Notice, Spinner } from "../ui.tsx";
 import { MeaningSection } from "./Meaning.tsx";
 import { PresetsSection } from "./Presets.tsx";
+import { PromptsSection } from "./Prompts.tsx";
 import { RemoteSection } from "./Remote.tsx";
 
 const EFFORTS: [Effort, string][] = [
@@ -158,6 +159,8 @@ export function Settings() {
             <RemoteSection />
           )}
         </section>
+
+        <PromptsSection />
 
         <section className="section">
           <h3>Spent so far</h3>

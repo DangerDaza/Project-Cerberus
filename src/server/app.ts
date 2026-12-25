@@ -32,6 +32,9 @@ import type {
   WorldInput,
 } from "../shared/types.ts";
 import { cleanPreset, type PresetInput } from "../shared/presets.ts";
+import type { PromptEdit } from "../shared/types.ts";
+import { usePromptEdits } from "./edited.ts";
+import { markOf, PROMPT_LIST, PROMPT_MAX, promptEdits } from "./promptlist.ts";
 import { makeConnector, resolveModel } from "./ai/connect.ts";
 import { failures } from "./ai/failures.ts";
 import { AiError } from "./ai/types.ts";
@@ -587,6 +590,47 @@ export function createApp(deps: AppDeps): Hono {
     };
     appDb.setNarrator(job);
     return c.json(state());
+  });
+
+  // every prompt the app runs on, and the person's own version of any of them
+
+  /** What Settings is shown, with only real changes put in force. */
+  const prompts = (): PromptEdit[] => {
+    const list = promptEdits(appDb.getPromptEdits());
+    usePromptEdits(Object.fromEntries(list.filter((p) => p.text !== null).map((p) => [p.id, p.text as string])));
+    return list;
+  };
+  // In force from the moment the app is up.
+  prompts();
+
+  hono.get("/api/prompts", (c) => {
+    if (outside) throw new UserError(PC_ONLY, 403);
+    return c.json({ prompts: prompts() });
+  });
+
+  hono.put("/api/prompts/:id", async (c) => {
+    if (outside) throw new UserError(PC_ONLY, 403);
+    const listed = PROMPT_LIST.find((p) => p.id === c.req.param("id"));
+    if (!listed) throw new UserError("That prompt doesn't exist.", 404);
+    const text = str(await body(c), "text", PROMPT_MAX).replace(/\r\n/g, "\n");
+    if (!text.trim()) throw new UserError("A prompt can't be empty. To go back to how it was, restore the default.");
+    // Saving the default's own words is going back to the default.
+    appDb.setPromptEdit(listed.id, text === listed.theDefault ? null : { text, base: markOf(listed.theDefault) });
+    return c.json({ prompts: prompts() });
+  });
+
+  hono.delete("/api/prompts/:id", (c) => {
+    if (outside) throw new UserError(PC_ONLY, 403);
+    const listed = PROMPT_LIST.find((p) => p.id === c.req.param("id"));
+    if (!listed) throw new UserError("That prompt doesn't exist.", 404);
+    appDb.setPromptEdit(listed.id, null);
+    return c.json({ prompts: prompts() });
+  });
+
+  hono.delete("/api/prompts", (c) => {
+    if (outside) throw new UserError(PC_ONLY, 403);
+    appDb.clearPromptEdits();
+    return c.json({ prompts: prompts() });
   });
 
   // presets: ways of writing that a world can be set to

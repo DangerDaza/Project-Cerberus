@@ -24,6 +24,7 @@
 // and its ordinary explanation, when the time comes; and it is told the phase
 // the person is in, like any other. Everything here is sealed.
 
+import { edited } from "../edited.ts";
 import { MAX_PHASES, type CoverCard, type LiarSkill, type PhaseCard } from "../../shared/rules.ts";
 import type { Prompt } from "../ai/types.ts";
 import type { Ledger } from "../db/rulesdb.ts";
@@ -401,7 +402,7 @@ export function buildHandPrompt(input: HandInput): Prompt {
     `# On record\n${input.record.length > 0 ? input.record.map((r) => `[${r.number}] ${r.text}`).join("\n") : "Nothing yet."}`,
   ];
   return {
-    system: [{ label: HAND_RULES_LABEL, text: HAND_RULES, cache: true }],
+    system: [{ label: HAND_RULES_LABEL, text: edited("hand", HAND_RULES), cache: true }],
     messages: [{ role: "user", parts: [{ label: "The step", text: sections.join("\n\n") }] }],
   };
 }

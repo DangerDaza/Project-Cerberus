@@ -2635,3 +2635,10 @@ select.tension-mark-fixed {
 .preset-map-yours {
   font-weight: 600;
 }
+
+.prompt-edit {
+  width: 100%;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.85rem;
+  line-height: 1.5;
+}

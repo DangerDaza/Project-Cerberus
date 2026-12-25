@@ -136,6 +136,20 @@ export interface AppState {
   presets: Preset[];
 }
 
+/** One of the prompts the app runs on, as Settings shows it. */
+export interface PromptEdit {
+  id: string;
+  name: string;
+  about: string;
+  /** What in the text the code depends on, as a warning. */
+  leansOn: string;
+  theDefault: string;
+  /** The person's own version, or null when the default is in use. */
+  text: string | null;
+  /** True when an update has rewritten the default since the person made theirs. Theirs is still what is used. */
+  defaultChanged: boolean;
+}
+
 export interface ConnectionTestResult {
   ok: boolean;
   model: string;

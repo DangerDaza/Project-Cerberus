@@ -1860,7 +1860,60 @@ better, or more alike, can only be shown by real replies side by side, and
 that has not been run. The two presets that ship are a place to start from,
 written for the app, and unproven in the same way. Still locked: the
 narrator's rules. The owner has since asked for every prompt to be editable
-in Settings with a way back to the default; that is its own piece of work.
+in Settings with a way back to the default; that is E1 to E7 below.
+
+## Every prompt, open to change
+
+**E1. Every prompt the app runs on can be changed in Settings, and put
+back.** 2026-12-25. The owner asked for it in these words: "I want all
+prompts and injections to be editable in the settings. but we need a restore
+defaults button". Nine texts are listed (`src/server/promptlist.ts`): the
+narrator's rules, the note-taker's, the scene account's, the keeper's, the
+two heads', the slow secret's, the grapevine's and the pretend player's. The
+narrator's rules are no longer locked. Each one can be restored alone, or all
+at once, and a card says whether it is the default or the person's version.
+Saving the default's own words is the same as restoring it. The injections a
+preset makes were already open to change (P1 to P5).
+
+**E2. A plain warning stands in front of them.** 2026-12-25. The owner's
+words for it: "You can seriously fuck your shit up here". That is the
+warning's heading. Under it: what a bad edit can do, and that restoring a
+prompt does not undo what a story already wrote, remembered or gave away
+with it. The two buttons are "Let me in" and "Get me out of here". Nothing is
+read from the app until the first is pressed, and it is asked again each time
+Settings is opened.
+
+**E3. The app's code is not made tolerant of an edited prompt; the person is
+told what the code leans on.** 2026-12-25. My choice. Several jobs answer in
+a set shape that code then reads (the note-taker's, the keeper's and the
+heads' answers by key, a quote word for word, the narrator's rules naming
+blocks that code writes and that sealed things rest on). Each prompt's card
+says in a sentence or two what must stay for the app to keep working. An
+answer the code can't read is already handled as before: that job's work is
+dropped for that turn and the story goes on. The name each prompt is sent
+under is not editable, because the app tells the jobs apart by it.
+
+**E4. An edit is in force only in the running app.** 2026-12-25. Each job
+asks `edited(id, default)` (`src/server/edited.ts`), and only `createApp`
+puts anything in, at the start and when Settings saves. The tools that play
+a test story never do, so a test always measures the defaults, even when it
+borrows its connections from settings that hold an edit. Unit tests read the
+default texts themselves.
+
+**E5. An update never writes over the person's version.** 2026-12-25. A
+saved version carries a mark of the default it was made from. When an update
+ships a different default, the person's version stays in use and its card
+says the default has been rewritten since; restoring shows the new one.
+There is no merge of the two.
+
+**E6. Only at the PC.** 2026-12-25. My choice. The prompts can be neither
+read nor changed from another device, signed in or not, like connections.
+Nothing sealed is in them: they are the instructions as written in the code,
+never a world's content.
+
+**E7. What has and has not been checked.** 2026-12-25. 10 unit tests, one
+more beside the two doors' tests, and 2 browser tests, with the stand-in.
+No edited prompt has been played with a real AI.
 
 ## Assumed, not yet confirmed by the owner
 
