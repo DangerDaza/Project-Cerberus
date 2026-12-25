@@ -57,7 +57,7 @@ import { Second } from "./second.ts";
 import { getNewcomers, keepNewcomers } from "./newcomers/keeping.ts";
 import { dealFor, fillStocks, getFresh, settle, trimmedHistory } from "./fresh/freshening.ts";
 import { carryOver, changeScene, ownFields, sceneNow, setLine, setLock, setOwnFields, standingLines, worldNow } from "./rules/tracker.ts";
-import type { LineInput, LockInput, OwnField, WorldNow } from "../shared/tracker.ts";
+import type { LineInput, LockInput, OwnField, SceneNow, WorldNow } from "../shared/tracker.ts";
 import { aiOptions } from "./ai/inforce.ts";
 import { hurtLines } from "./rulebook/full.ts";
 import { spellLines } from "./rulebook/cast.ts";
@@ -340,7 +340,7 @@ export class Play {
       changes: waitingChanges(world, storyId),
       heads: headsNow(world, storyId, this.app.getTuning(), { evil: this.app.getHead("evil").enabled, chaos: this.app.getHead("chaos").enabled }, this.notes.headThinking(world, storyId)),
       marks,
-      now: this.notes.trackerOn() ? sceneNow(world, storyId) : null,
+      now: this.sceneNow(world, storyId),
       rulebook: playViewRest(world, storyId),
     };
   }
@@ -1221,6 +1221,24 @@ export class Play {
   setTrackLock(world: WorldDb, storyId: number, input: LockInput): void {
     this.requireStory(world, storyId);
     setLock(world, storyId, input);
+  }
+
+  /** The scene view, with whether the tracker is reading what it missed right now. Null while the tracker is off. */
+  private sceneNow(world: WorldDb, storyId: number): SceneNow | null {
+    const now = this.notes.trackerOn() ? sceneNow(world, storyId) : null;
+    return now ? { ...now, behind: this.notes.behind(world, storyId) } : null;
+  }
+
+  /** Have the tracker read the replies of this scene that it has not read. */
+  readBehind(world: WorldDb, storyId: number): void {
+    this.requireStory(world, storyId);
+    this.notes.readLate(world, storyId);
+  }
+
+  /** Stop that reading. What was read stays. */
+  stopReadingBehind(world: WorldDb, storyId: number): void {
+    this.requireStory(world, storyId);
+    this.notes.stopReadingLate(world, storyId);
   }
 
   /** The world view: where everyone was last seen, the places, the plots and the news. */

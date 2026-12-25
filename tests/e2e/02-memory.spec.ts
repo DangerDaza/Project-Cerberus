@@ -16,6 +16,9 @@ async function setNoteTaker(request: APIRequestContext, change: Partial<AppState
 
 async function openMemory(page: Page, worldId: string): Promise<void> {
   await page.goto(`/#/world/${worldId}/memory`);
+  // A story's own Memory page has the same heading. Coming from there, it stands until the red has covered it,
+  // and anything opened on it goes with it: the world's list of pages says that the world's page has arrived.
+  await expect(page.locator(".frame-index").getByRole("link", { name: "Stories", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "What this world remembers" })).toBeVisible();
 }
 

@@ -568,7 +568,7 @@ const NarratorMessage = memo(function NarratorMessage({
                 Try again
               </Button>
             )}
-            {SETTINGS_KINDS.has(failure.kind) && <a href={settings}>Open Settings</a>}
+            {SETTINGS_KINDS.has(failure.kind) && <a href={`${settings}/connections`}>Open Settings</a>}
           </div>
         </div>
       )}

@@ -6,8 +6,8 @@
 // with the sentence itself as its quote.
 
 import { expect, test, type Page } from "@playwright/test";
-import type { AppState } from "../../src/shared/types.ts";
-import { backToStory, json, openElse, openStory, say, sayFrom, undoFrom, who } from "./helpers.ts";
+import type { AppState, PlayState } from "../../src/shared/types.ts";
+import { backToStory, finished, json, openElse, openStory, say, sayFrom, undoFrom, who } from "./helpers.ts";
 
 /** The one line that sits with the story. */
 const nowLine = (page: Page) => page.locator("[data-now-line]");
@@ -150,6 +150,41 @@ test("switched off, the scene moves only by hand again", async ({ page, request 
     await expect(who(page).getByRole("button", { name: "How are they right now?" }).first()).toBeVisible();
     await expect(read(page)).toHaveCount(0);
     await backToStory(page);
+  } finally {
+    await json(await request.put("/api/tracker", { data: app.tracker }));
+  }
+});
+
+test("replies written while the tracker was off are read when asked, from the scene's page", async ({ page, request }) => {
+  const app = await json<AppState>(await request.get("/api/state"));
+  try {
+    await json(await request.put("/api/tracker", { data: { ...app.tracker, enabled: false } }));
+    const { worldId, storyId } = await openStory(page, request);
+    await say(page, "An hour passes. The weather turns to sleet.");
+    // The notes of that reply are in before the tracker is switched on again, so it is a reply the tracker never read.
+    // The story's opening is another: the story began with the tracker off.
+    await expect.poll(async () => (await json<PlayState>(await request.get(`/api/worlds/${worldId}/stories/${storyId}`))).notes.state).toBe("done");
+    await json(await request.put("/api/tracker", { data: { ...app.tracker, enabled: true } }));
+    await page.reload();
+    await finished(page);
+
+    await openElse(page, "Who is here");
+    const behind = page.locator("[data-track-behind]");
+    await expect(behind).toContainText("The tracker has not read 2 replies of this scene.");
+    await expect(row(page, "the time")).toContainText("7:40 pm");
+    await expect(row(page, "the weather")).toContainText("Rain");
+
+    await behind.getByRole("button", { name: "Read them now" }).click();
+    // Read, it is laid where it belongs, and the note about it is gone.
+    await expect(row(page, "the time")).toContainText("8:40 pm");
+    await expect(row(page, "the weather")).toContainText("sleet");
+    await expect(behind).toHaveCount(0);
+    await expect(read(page)).toContainText("An hour passes.");
+
+    // It belongs to its reply like any reading: Undo takes it back.
+    await undoFrom(page, "Who is here");
+    await expect(row(page, "the time")).toContainText("7:40 pm");
+    await expect(behind).toHaveCount(0);
   } finally {
     await json(await request.put("/api/tracker", { data: app.tracker }));
   }

@@ -277,6 +277,8 @@ export function Play({
       track: {
         setLine: (input) => act(() => api.setTrackLine(worldId, storyId, input)),
         setLock: (input) => act(() => api.setTrackLock(worldId, storyId, input)),
+        readBehind: () => act(() => api.readBehind(worldId, storyId)),
+        stopBehind: () => act(() => api.stopReadingBehind(worldId, storyId)),
       },
     }),
     [act, play.reload, worldId, storyId],
@@ -385,6 +387,118 @@ export function Play({
             }}
             onIdeas={app.ideas ? async () => (await api.ideas(worldId, storyId)).ideas : undefined}
             playerName={playerName}
+            rolls={
+              book && (
+                <>
+                  <Button
+                    look="quiet"
+                    small
+                    aria-pressed={checking}
+                    onClick={() => {
+                      setChecking(!checking);
+                      setHurting(false);
+                      setAttacking(false);
+                      setFighting(false);
+                      setCasting(false);
+                      setResting(false);
+                    }}
+                    disabled={busy}
+                  >
+                    Check
+                  </Button>
+                  {book?.standing && (
+                    <Button
+                      look="quiet"
+                      small
+                      aria-pressed={attacking}
+                      onClick={() => {
+                        setAttacking(!attacking);
+                        setChecking(false);
+                        setHurting(false);
+                        setFighting(false);
+                        setCasting(false);
+                        setResting(false);
+                      }}
+                      disabled={busy}
+                    >
+                      Attack
+                    </Button>
+                  )}
+                  {book?.standing && (
+                    <Button
+                      look="quiet"
+                      small
+                      aria-pressed={casting}
+                      onClick={() => {
+                        setCasting(!casting);
+                        setResting(false);
+                        setChecking(false);
+                        setAttacking(false);
+                        setHurting(false);
+                        setFighting(false);
+                      }}
+                      disabled={busy}
+                    >
+                      Cast
+                    </Button>
+                  )}
+                  {book?.standing && (
+                    <Button
+                      look="quiet"
+                      small
+                      aria-pressed={hurting}
+                      onClick={() => {
+                        setHurting(!hurting);
+                        setChecking(false);
+                        setAttacking(false);
+                        setFighting(false);
+                        setCasting(false);
+                        setResting(false);
+                      }}
+                      disabled={busy}
+                    >
+                      Hit Points
+                    </Button>
+                  )}
+                  {book?.standing && (
+                    <Button
+                      look="quiet"
+                      small
+                      aria-pressed={fighting}
+                      onClick={() => {
+                        setFighting(!fighting);
+                        setChecking(false);
+                        setAttacking(false);
+                        setHurting(false);
+                        setCasting(false);
+                        setResting(false);
+                      }}
+                      disabled={busy}
+                    >
+                      Fight
+                    </Button>
+                  )}
+                  {book?.standing && (
+                    <Button
+                      look="quiet"
+                      small
+                      aria-pressed={resting}
+                      onClick={() => {
+                        setResting(!resting);
+                        setChecking(false);
+                        setAttacking(false);
+                        setHurting(false);
+                        setFighting(false);
+                        setCasting(false);
+                      }}
+                      disabled={busy}
+                    >
+                      Rest
+                    </Button>
+                  )}
+                </>
+              )
+            }
           >
             {canAct && lastNarrator && lastNarrator.variant?.status !== "failed" && (
               <>
@@ -414,114 +528,6 @@ export function Play({
             {canAct && state.tellings.length > 0 && (
               <Button look="quiet" small aria-pressed={telling} onClick={() => setTelling(!telling)}>
                 Other tellings
-              </Button>
-            )}
-            {book && (
-              <Button
-                look="quiet"
-                small
-                aria-pressed={checking}
-                onClick={() => {
-                  setChecking(!checking);
-                  setHurting(false);
-                  setAttacking(false);
-                  setFighting(false);
-                  setCasting(false);
-                  setResting(false);
-                }}
-                disabled={busy}
-              >
-                Check
-              </Button>
-            )}
-            {book?.standing && (
-              <Button
-                look="quiet"
-                small
-                aria-pressed={attacking}
-                onClick={() => {
-                  setAttacking(!attacking);
-                  setChecking(false);
-                  setHurting(false);
-                  setFighting(false);
-                  setCasting(false);
-                  setResting(false);
-                }}
-                disabled={busy}
-              >
-                Attack
-              </Button>
-            )}
-            {book?.standing && (
-              <Button
-                look="quiet"
-                small
-                aria-pressed={casting}
-                onClick={() => {
-                  setCasting(!casting);
-                  setResting(false);
-                  setChecking(false);
-                  setAttacking(false);
-                  setHurting(false);
-                  setFighting(false);
-                }}
-                disabled={busy}
-              >
-                Cast
-              </Button>
-            )}
-            {book?.standing && (
-              <Button
-                look="quiet"
-                small
-                aria-pressed={hurting}
-                onClick={() => {
-                  setHurting(!hurting);
-                  setChecking(false);
-                  setAttacking(false);
-                  setFighting(false);
-                  setCasting(false);
-                  setResting(false);
-                }}
-                disabled={busy}
-              >
-                Hit Points
-              </Button>
-            )}
-            {book?.standing && (
-              <Button
-                look="quiet"
-                small
-                aria-pressed={fighting}
-                onClick={() => {
-                  setFighting(!fighting);
-                  setChecking(false);
-                  setAttacking(false);
-                  setHurting(false);
-                  setCasting(false);
-                  setResting(false);
-                }}
-                disabled={busy}
-              >
-                Fight
-              </Button>
-            )}
-            {book?.standing && (
-              <Button
-                look="quiet"
-                small
-                aria-pressed={resting}
-                onClick={() => {
-                  setResting(!resting);
-                  setChecking(false);
-                  setAttacking(false);
-                  setHurting(false);
-                  setFighting(false);
-                  setCasting(false);
-                }}
-                disabled={busy}
-              >
-                Rest
               </Button>
             )}
           </Composer>
@@ -633,23 +639,16 @@ export function Play({
       : `${quests.open} open${quests.asking.length > 0 ? ", one is waiting for your answer" : ""}`;
   const changeNote = state.changes > 0 ? `${plural(state.changes, "big change is", "big changes are")} waiting for your answer` : undefined;
   const word = (s: StorySection, text: string, note?: string): IndexWord => ({ to: at(s), word: text, current: section === s, note });
+  // In four groups: where the story stands, what has been kept from it, what
+  // works behind it, and the ways out.
   const words: IndexWord[][] = [
+    [word("who", "Who is here"), word("now", "The world now"), word("changes", "Big changes", changeNote)],
+    [word("memory", "Memory"), word("quests", "Owed and promised", questNote), word("heard", "What you have heard"), word("find", "Find in the story")],
+    [word("heads", "The two heads"), word("reply", "The last reply"), word("time", "Time and cost")],
     [
-      word("who", "Who is here"),
-      word("now", "The world now"),
-      word("reply", "The last reply"),
-      word("memory", "Memory"),
-      word("quests", "Owed and promised", questNote),
-      word("heard", "What you have heard"),
-      word("heads", "The two heads"),
-      word("changes", "The world", changeNote),
-      word("find", "Find in the story"),
-      word("time", "Time and cost"),
       word("settings", "Settings"),
-    ],
-    [
-      { to: href.world(worldId), word: "Leave the story" },
       { to: href.guide(), word: "Guide" },
+      { to: href.world(worldId), word: "Leave the story" },
     ],
   ];
   const shown = state.messages.find((m) => m.id === (selectedId ?? state.lastNarratorId)) ?? null;
