@@ -617,7 +617,7 @@ export function standinIdeas(req: AiRequest): string {
   const text = req.prompt.messages[0]?.parts.map((p) => p.text).join("\n") ?? "";
   const first = /Present: ([^,.]+)/.exec(text)?.[1]?.trim();
   const moves = first ? [`I ask ${first} what they want from me.`, `I take a closer look at ${first}.`, "I get up and walk out without a word."] : ["I look for what I came for.", "I take a closer look at the room.", "I get up and walk out without a word."];
-  return JSON.stringify({ moves });
+  return JSON.stringify({ moves: moves.map((move) => ({ leaves: "what comes of it", move })) });
 }
 
 /** The scripted account of a scene: what the player wrote in it, and nothing else. */

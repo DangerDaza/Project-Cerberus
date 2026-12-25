@@ -2455,9 +2455,9 @@ an extra that is off until switched on, so it can be kept or dropped.
   an idea cannot give away what is sealed.
 - **I4. Three different kinds of move,** so they are not three wordings of
   one: straight at what the character wants, finding something out, and one
-  the story would not expect. Each must name a person or thing that is there:
-  the owner's rule that the AI is given material and not asked to invent
-  freely.
+  nobody in the scene would expect. Each must name a person or thing that is
+  there: the owner's rule that the AI is given material and not asked to
+  invent freely.
 - **I5. The pretend player's AI writes them,** or the narrator's when none is
   picked. It is the job that already writes player lines. Its own switches
   apply.
@@ -2466,7 +2466,50 @@ an extra that is off until switched on, so it can be kept or dropped.
 - **I7. Each press is one request and nothing is asked unpressed.** An answer
   that can't be read is said so; nothing is retried by itself.
 
-Not checked with a real AI: only the scripted stand-in has answered it.
+- **I8. An idea stops where somebody else, or luck, has to answer.** 2026-12-25,
+  after its first real run (below). It holds what the player's own character
+  says, does or tries, and never how it turns out or what anybody else does.
+  "I hold out my hand for the letter", not "I take the letter from Hanne".
+  Three things hold it to that:
+  - *The rules say where to stop,* with a right and a wrong line for each way
+    of going too far. Three things in the old rules left room for it and are
+    reworded: "it changes the place" (which can take the others along),
+    "something from earlier in the story that everyone has forgotten" (the
+    request holds only the newest eight messages, so this invites the AI to
+    make one up), and "must differ in what happens" (now, in what the character does).
+  - *Before each move the AI says what it leaves open,* and that is thrown
+    away unread. It gives how it turns out a place to go other than the move.
+    A changed prompt that still asks for a plain list of lines works as it did.
+  - *The app cuts an idea at a whole sentence about somebody or something
+    else* that follows one of the character's own: "I hold out the key. Tobias
+    takes it." reaches the player as "I hold out the key." Speech, questions
+    and calling someone by name are left alone. An act of someone else's inside
+    one of the character's own sentences is past what code can tell.
+- **I9. The judges see what the writer of the ideas saw.** The first run
+  showed them only the last four messages. The AI is given eight, the
+  character's card (what they want is the whole of the first kind of move),
+  the place and who is there. So a judge told to mark down "something the story
+  never showed" could not tell an invention from something it had not been
+  given. On 10 of the 14 askings the AI had been shown more of the story than
+  the judges had, and on all 14 the card. They now get the same text, word for
+  word.
+- **I10. Each idea is marked by itself,** with the way it oversteps: somebody
+  else acts, it says how it turns out, or it was never shown. The first run
+  marked three ideas at once with one word and threw the judges' reasons away,
+  so it could say that something was wrong and not what. The report now lists
+  every idea that was marked down, with a judge's reason. Its counts by the
+  idea can't be set beside the first run's counts by the set; the line "Sets in
+  which all three ideas keep to it" is the nearest to it.
+
+**The first real run,** 2026-12-25 09:29 UTC, once, 14 askings, before I8 to
+I10: three ideas came back every time, all in the first person, and all 14
+sets were three really different moves by the judges. 8 of 14 sets kept to the
+player's own character, 3 overstepped and 3 were ties. Why was worked out from
+what the app sends and how the test marked it, not from the 42 ideas
+themselves, which had not been opened. **Nothing has been run with a real AI
+since the change:** only the scripted stand-in and a pretend service have
+answered it. `npm run ideas-test` is the way to find out.
+
 ## Messages, letters and signs, drawn by the page
 
 **W1. The narrator marks it; the page draws it.** 2026-12-25.
