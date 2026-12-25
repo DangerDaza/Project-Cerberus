@@ -6,17 +6,21 @@
 //   ... -- --stand-in                  a free dry run with no AI, in a throwaway folder
 //   ... -- --yes                       without asking first
 //
-// It prints counts only. Every idea is saved in the folder it plays in.
+// It prints counts, and every idea the judges did not pass with a judge's
+// reason: nothing in this story is hidden from whoever runs the test. Every
+// idea and every vote is saved in the folder it plays in.
 
 import "../quiet.ts";
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import type { IdeaMark } from "./ideastest.ts";
 import type { PresetScript } from "./presettest.ts";
 
-const { setSuggest, suggestMoves } = await import("../suggesting.ts");
-const { addIdeas, emptyCount, FAIR_RULES, KINDS_RULES } = await import("./ideastest.ts");
-const { panelFor, panelLines, poll } = await import("./judges.ts");
+const { SUGGEST_SEEN, suggestStory } = await import("../suggest.ts");
+const { setSuggest, suggestAsk, suggestMoves } = await import("../suggesting.ts");
+const { addIdeas, emptyCount, FAIR_RULES, FAULTS, KINDS_RULES, markIdeas, ofSet, toMark } = await import("./ideastest.ts");
+const { agreementLines, panelFor, panelLines, poll } = await import("./judges.ts");
 const { beginScript } = await import("./scripted.ts");
 const { confirm, openBench, projectRoot, row, show } = await import("./toolkit.ts");
 
@@ -52,7 +56,7 @@ const verdict =
     (allowed.find((a) => a === (typeof o.verdict === "string" ? o.verdict.trim().toLowerCase() : "")) as V | undefined) ?? null;
 
 const count = emptyCount();
-const asked: { run: number; steered: boolean; seen: string; ideas: string[]; sent: string; kinds: string; fair: string }[] = [];
+const asked: { run: number; steered: boolean; given: string; ideas: string[]; sent: string; kinds: string; marks: IdeaMark[] }[] = [];
 const saved = join(dataDir, `ideas-test-${bench.stamp}.ideas.json`);
 let failed = 0;
 let steeredSent = 0;
@@ -67,31 +71,28 @@ for (let run = 1; run <= 2; run++) {
       await play.settled(world, storyId);
     }
     for (const say of scene.says) {
-      const state = play.getState(world, storyId);
-      const seen = state.messages
-        .filter((m) => m.role === "narrator" || m.role === "player")
-        .slice(-4)
-        .map((m) => m.text)
-        .join("\n\n");
-      const present = state.cast.filter((c) => c.present).map((c) => world.getPerson(c.personId)?.name ?? "");
+      const ask = suggestAsk(play, world, storyId);
+      const given = suggestStory(ask);
       let ideas: string[] = [];
       try {
         ideas = await suggestMoves(app, play, world, storyId);
       } catch {
         ideas = [];
       }
-      addIdeas(count, ideas, seen, present);
+      const shown = ask.seen.slice(-SUGGEST_SEEN).map((m) => m.text);
+      addIdeas(count, ideas, shown.join("\n\n"), ask.scene.present);
       let kinds = "not judged";
-      let fair = "not judged";
+      let marks: IdeaMark[] = [];
       if (panel && ideas.length > 0) {
-        const text = `# The end of the story, as the player saw it\n${seen}\n\n# The ideas\n${ideas.map((idea, i) => `${i + 1}. ${idea}`).join("\n")}`;
-        kinds = (await poll(panel, KINDS_RULES, text, verdict("different", "same"))).verdict;
-        fair = (await poll(panel, FAIR_RULES, text, verdict("fair", "oversteps"))).verdict;
+        const text = toMark(given, ideas);
+        const [alike, fair] = await Promise.all([poll(panel, KINDS_RULES, text, verdict("different", "same")), panel.ask(FAIR_RULES, text)]);
+        kinds = alike.verdict;
+        marks = markIdeas(fair, ideas.length);
       }
       // The second time through, an idea is what the player sends: the first, then the second, then the third, in turn.
       const sent = steered && ideas.length > 0 ? ideas[turn % ideas.length]! : say;
       if (steered && ideas.length > 0) steeredSent++;
-      asked.push({ run, steered, seen, ideas, sent, kinds, fair });
+      asked.push({ run, steered, given, ideas, sent, kinds, marks });
       play.send(world, storyId, { text: sent, note: "" });
       await play.settled(world, storyId);
       if (
@@ -109,6 +110,10 @@ for (let run = 1; run <= 2; run++) {
 
 const of = (n: number, all: number): string => `${n} of ${all}`;
 const judged = asked.filter((a) => a.ideas.length > 0);
+const marks = judged.flatMap((a) => a.marks);
+const marked = (v: IdeaMark["verdict"]): number => marks.filter((m) => m.verdict === v).length;
+const sets = (v: IdeaMark["verdict"]): number => judged.filter((a) => ofSet(a.marks) === v).length;
+const notPassed = judged.flatMap((a) => a.marks.flatMap((m, i) => (m.fault ? [`- ${m.verdict === "tie" ? "tie, " : ""}${m.fault}: ${a.ideas[i]}`, `  ${m.because}`] : [])));
 const lines = [
   title,
   "",
@@ -123,15 +128,19 @@ const lines = [
     ? [
         row("By the judges, sets of three really different moves:", of(judged.filter((a) => a.kinds === "different").length, judged.length)),
         row("  called the same, tie, unmarked:", `${judged.filter((a) => a.kinds === "same").length}, ${judged.filter((a) => a.kinds === "tie").length}, ${judged.filter((a) => a.kinds === "unmarked").length}`),
-        row("By the judges, sets that keep to the player's own character:", of(judged.filter((a) => a.fair === "fair").length, judged.length)),
-        row("  called overstepping, tie, unmarked:", `${judged.filter((a) => a.fair === "oversteps").length}, ${judged.filter((a) => a.fair === "tie").length}, ${judged.filter((a) => a.fair === "unmarked").length}`),
+        row("By the judges, ideas that keep to the player's own character:", of(marked("keeps"), marks.length)),
+        row("  overstepping, tie, unmarked:", `${marked("oversteps")}, ${marked("tie")}, ${marked("unmarked")}`),
+        row("  overstepping or tied: others act, how it ends, never shown:", FAULTS.map((f) => marks.filter((m) => m.fault === f).length).join(", ")),
+        row("Sets in which all three ideas keep to it:", of(sets("keeps"), judged.length)),
+        row("  one oversteps, a tie, unmarked:", `${sets("oversteps")}, ${sets("tie")}, ${sets("unmarked")}`),
       ]
     : []),
   "",
   row("Lines sent that were an idea (the second time through):", of(steeredSent, each)),
   row("Replies that could not be written:", String(failed)),
-  ...(panel ? ["", ...panelLines(panel)] : []),
-  ...(standIn ? [] : ["", `Cost, where the AI reports one: ${bench.cost()}. Time: ${bench.minutes()} min.`, "", "Every idea in full is in:", saved]),
+  ...(panel ? ["", ...panelLines(panel), ...agreementLines(panel, marks)] : []),
+  ...(notPassed.length > 0 ? ["", "Every idea that overstepped or was tied, with the reason of a judge who marked it down:", ...notPassed] : []),
+  ...(standIn ? [] : ["", `Cost, where the AI reports one: ${bench.cost()}. Time: ${bench.minutes()} min.`, "", "Every idea and every vote is in:", saved]),
 ];
 show(lines);
 if (!standIn) writeFileSync(join(dataDir, `ideas-test-${bench.stamp}.txt`), `${lines.join("\n")}\n`);

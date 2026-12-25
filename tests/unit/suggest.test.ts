@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { standinIdeas } from "../../src/server/ai/standin.ts";
 import { PROMPT_LIST } from "../../src/server/promptlist.ts";
-import { buildSuggestPrompt, readIdeas, SUGGEST_RULES, SUGGEST_SEEN, type SuggestAsk } from "../../src/server/suggest.ts";
+import { buildSuggestPrompt, ownPart, readIdeas, SUGGEST_RULES, SUGGEST_SEEN, suggestStory, type SuggestAsk } from "../../src/server/suggest.ts";
 
 const ask: SuggestAsk = {
   name: "Mara Quist",
@@ -45,10 +45,49 @@ describe("ideas for what to do next", () => {
     expect(long.endsWith("…")).toBe(true);
   });
 
+  it("reads the move and never what the move leaves open", () => {
+    expect(readIdeas('{"moves": [{"leaves": "whether he answers", "move": "I ask Tobias about the pass."}, {"leaves": "what is there"}, "I check the radio.", null]}')).toEqual(["I ask Tobias about the pass.", "I check the radio."]);
+  });
+
+  it("asks for what a move leaves open before the move, and shows the shape in the rules it gives", () => {
+    const shape = SUGGEST_RULES.slice(SUGGEST_RULES.indexOf('{"moves"'));
+    expect(shape.indexOf('"leaves"')).toBeLessThan(shape.indexOf('"move":'));
+    expect(readIdeas(shape)).toEqual(["..."]);
+  });
+
+  it("cuts an idea where somebody or something else begins to act", () => {
+    const present = ["Tobias Renn", "Colette Abara"];
+    expect(ownPart("I hold out the key. Tobias takes it. I thank him.", present)).toBe("I hold out the key.");
+    expect(ownPart("I ask about the pass. He sighs and tells me.", present)).toBe("I ask about the pass.");
+    expect(ownPart("I try the cellar door. The lock gives.", present)).toBe("I try the cellar door.");
+    expect(ownPart("I say, “Come with me.” Colette's face falls.", present)).toBe("I say, “Come with me.”");
+    expect(readIdeas('{"moves": [{"leaves": "whether he takes it", "move": "I hold out the key. Tobias takes it."}]}', present)).toEqual(["I hold out the key."]);
+  });
+
+  it("leaves alone what the character says or does, however it is put", () => {
+    const present = ["Tobias Renn", "Colette Abara"];
+    for (const idea of [
+      'I look at Tobias. "He knows the way. The pass is shut." Then I go back to the stove.',
+      "No more waiting. I pull on my coat and go out to the porch.",
+      "I turn around. Tobias, where is the key?",
+      "I turn around. Tobias, give me the key.",
+      "I look her in the eye. Is he dead?",
+      '"Where is Dov?" I ask Colette. "And why did you leave?"',
+      "I walk out onto the porch. No lamp, no coat.",
+      "Tobias, wait.",
+      "Pytam Tobiasa o klucz. Tobias milczy.",
+    ])
+      expect(ownPart(idea, present)).toBe(idea);
+  });
+
   it("reads nothing out of an answer with no list", () => {
     expect(readIdeas("I have no ideas.")).toEqual([]);
     expect(readIdeas('{"moves": "I wait."}')).toEqual([]);
     expect(readIdeas("{broken")).toEqual([]);
+  });
+
+  it("tells the AI the story and nothing else but the asking", () => {
+    expect(buildSuggestPrompt(ask).messages[0]!.parts[0]!.text).toBe(`${suggestStory(ask)}\n\nWrite the three ideas.`);
   });
 
   it("has rules that can be changed in Settings like every other prompt", () => {

@@ -45,14 +45,15 @@ export async function suggestMoves(app: AppDb, play: Play, world: WorldDb, story
   const row = connectionId === null ? undefined : app.getConnection(connectionId);
   if (!row) throw new UserError("No AI is set up to write ideas. Add a connection in Settings.", 409);
   const model = resolveModel(row, own.model.trim() || (connectionId === narrator.connectionId ? narrator.model : ""));
+  const ask = suggestAsk(play, world, storyId);
   const result = await makeConnector(row).stream(
-    { prompt: buildSuggestPrompt(suggestAsk(play, world, storyId)), model, effort: own.effort, maxTokens: 1200, signal: signal ?? new AbortController().signal, options: aiOptions("pretend") },
+    { prompt: buildSuggestPrompt(ask), model, effort: own.effort, maxTokens: 1200, signal: signal ?? new AbortController().signal, options: aiOptions("pretend") },
     () => {},
   );
   const costUsd = estimateCostUsd(result.model || model, result.usage);
   if (costUsd) app.addCost(costUsd);
   if (result.problem === "refusal") throw new UserError("The AI declined to write ideas for this moment.", 502);
-  const ideas = readIdeas(result.text);
+  const ideas = readIdeas(result.text, ask.scene.present);
   if (ideas.length === 0) throw new UserError("The AI wrote no ideas that could be read. Try again.", 502);
   return ideas;
 }
