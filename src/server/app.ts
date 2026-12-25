@@ -57,6 +57,7 @@ import { cleanFoundBy } from "./memory/words.ts";
 import type { ChangesPage } from "../shared/world.ts";
 import { Play, UserError } from "./play.ts";
 import { loreRoutes } from "./lore/routes.ts";
+import { chatRoutes } from "./chatimport.ts";
 import type { ConditionInput, ConditionRank, ClueInput, CoverInput, HeadsTuning, MaterialView, PhaseCard, RumourInput, Seen } from "../shared/rules.ts";
 import { endCondition, giveCondition, listConditions, removeCondition } from "./rules/conditions.ts";
 import { listArcs, toArc } from "./rules/phases.ts";
@@ -1683,6 +1684,13 @@ export function createApp(deps: AppDeps): Hono {
     return c.json(play.getState(w, id(c, "story")));
   });
 
+  // The line being written, kept so that it follows you from one device to the next.
+  // It takes what a sent line takes, and answers only the copy kept, not the story.
+  hono.put(`${base}/draft`, async (c) => {
+    const b = await body(c);
+    return c.json(play.keepDraft(world(c), id(c, "story"), { text: str(b, "text", 20_000), note: str(b, "note", 4000) }));
+  });
+
   hono.post(`${base}/continue`, async (c) => {
     const w = world(c);
     const b = await body(c);
@@ -1761,6 +1769,19 @@ export function createApp(deps: AppDeps): Hono {
     const w = world(c);
     const b = await body(c);
     play.setTrackLock(w, id(c, "story"), { what: str(b, "what", 40), locked: b.locked === true, ...(b.personId === undefined || b.personId === null ? {} : { personId: int(b, "personId") }) });
+    return c.json(play.getState(w, id(c, "story")));
+  });
+
+  // The replies of the scene the tracker has not read: read them now, or stop reading them.
+  hono.post(`${base}/track/behind`, (c) => {
+    const w = world(c);
+    play.readBehind(w, id(c, "story"));
+    return c.json(play.getState(w, id(c, "story")));
+  });
+
+  hono.delete(`${base}/track/behind`, (c) => {
+    const w = world(c);
+    play.stopReadingBehind(w, id(c, "story"));
     return c.json(play.getState(w, id(c, "story")));
   });
 
@@ -1959,6 +1980,7 @@ export function createApp(deps: AppDeps): Hono {
 
   // The world's lorebooks have their addresses in a file of their own.
   loreRoutes(hono, { world, id, otherWorld: (worldId) => worlds.get(worldId), lore: play.lore });
+  chatRoutes(hono, { world, id, notes: play.notes, fullWorld });
   // Voices: reading a story aloud. Everything about them is in src/server/voice.
   voiceRoutes(hono, { app: appDb, play, builtin: deps.builtinVoice ?? new BuiltinVoice({ modelsDir: null }), outside, atPc, world, id });
 

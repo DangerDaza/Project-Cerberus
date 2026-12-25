@@ -17,7 +17,7 @@ import { moveClock } from "../../src/server/db/trackdb.ts";
 import { TRACK, TRACK_HERE, TRACK_READ } from "../../src/server/db/trackdb.ts";
 import type { PassagePiece } from "../../src/server/memory/notetaker.ts";
 import { lastSeen, ownFields, sceneNow, setOwnFields, standingLines, worldNow } from "../../src/server/rules/tracker.ts";
-import { TRACKER_RULES, TRACKER_RULES_LABEL, buildTrackerPrompt, readTracker, type TrackerInput } from "../../src/server/rules/tracker-reader.ts";
+import { TRACKER_RULES, TRACKER_RULES_LABEL, buildTrackerPrompt, cutLine, readTracker, type TrackerInput } from "../../src/server/rules/tracker-reader.ts";
 import { ownKey } from "../../src/shared/tracker.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
 
@@ -269,6 +269,29 @@ describe("what is believed of the tracker's answer", () => {
   it("reads an answer with words around it, and gives up on one with no object in it", () => {
     expect(readTracker('Here you go:\n```json\n{"minutes": 2,}\n```', input())?.facts).toHaveLength(1);
     expect(readTracker("Nothing changed.", input())).toBeNull();
+  });
+
+  it("ends a line that runs too long after its last whole clause, never in the middle of one", () => {
+    const long = "Grey coat over a work shirt, one cuff torn, both hands black with oil, a rag tied round the left palm, hair stuck down with rain, a split lip going dark at the corner and still bleeding";
+    expect(long.length).toBeGreaterThan(160);
+    const kept = cutLine(long, 160);
+    expect(kept.length).toBeLessThanOrEqual(160);
+    expect(long.startsWith(`${kept}, `)).toBe(true);
+    expect(kept.endsWith("hair stuck down with rain")).toBe(true);
+    // A line that fits is left as it is.
+    expect(cutLine("Left sleeve torn, a cut over one eye.", 160)).toBe("Left sleeve torn, a cut over one eye.");
+    // With no such place in its second half, the end of a word has to do.
+    const flat = `${"very ".repeat(40)}muddy`;
+    expect(cutLine(flat, 160).length).toBeLessThanOrEqual(160);
+    expect(cutLine(flat, 160).endsWith("very")).toBe(true);
+    // It is what a line the reader reports goes through.
+    const found = read({ people: [{ who: "Hanne Lund", look: long, quote: "hangs it by the stove" }] });
+    expect(found.lines[0]?.text).toBe(kept);
+  });
+
+  it("tells the reader that a line takes the place of the one before, and how long it may be", () => {
+    expect(TRACKER_RULES).toContain("takes the place of the line that stood");
+    expect(TRACKER_RULES).toContain("under 25 words");
   });
 
   it("is shown how things stood, and nothing about anyone's thoughts", () => {
@@ -537,6 +560,38 @@ describe("the tracker in a story", () => {
     // Undo takes the hour back, and what was set by hand stays.
     t.play.undo(t.world, a);
     expect(scene().storyTime).toBe("2026-03-05T09:00");
+  });
+
+  it("gives the clock of any moment the same, whichever moment is asked for first", async () => {
+    await say("20 minutes pass.");
+    await say("An hour passes.");
+    await say("The next morning comes.");
+    await say("5 minutes pass.");
+    const replies = (): number[] =>
+      t.play
+        .getState(t.world, a)
+        .messages.filter((m) => m.role === "narrator")
+        .map((m) => m.id);
+    const first = replies().slice(-4);
+    const clock = (messageId: number): string => t.world.track.clockAt(a, scene().id, t.world.rawScene(scene().id)!, messageId);
+    const want = ["2026-03-03T20:00", "2026-03-03T21:00", "2026-03-04T07:00", "2026-03-04T07:05"];
+    // The clock after each move is worked out once and kept. Asked for latest first, then earlier, then in order: the same sums.
+    expect([3, 0, 2, 1].map((i) => clock(first[i]!))).toEqual([3, 0, 2, 1].map((i) => want[i]));
+    expect(first.map(clock)).toEqual(want);
+
+    // Set by hand with the fourth reply on the screen: the clock counts on from there, and every moment before is still what it was.
+    t.play.updateScene(t.world, a, { place: "The kitchen at home", storyTime: "2026-03-05T09:00", weather: "Rain" });
+    await say("An hour passes.");
+    const last = replies().at(-1)!;
+    const after = [...want.slice(0, 3), "2026-03-05T09:00"];
+    expect(clock(last)).toBe("2026-03-05T10:00");
+    expect(first.map(clock)).toEqual(after);
+    expect(clock(last)).toBe("2026-03-05T10:00");
+
+    // Undone, the hour is gone and the rest stands.
+    t.play.undo(t.world, a);
+    expect(scene().storyTime).toBe("2026-03-05T09:00");
+    expect(first.map(clock)).toEqual(after);
   });
 
   it("leaves a fact that is fixed alone until it is let go", async () => {
@@ -818,6 +873,47 @@ describe("where everyone was last seen", () => {
     expect(t.world.rules.all.list(TRACK, { storyId: b }).length).toBe(2);
     // The engine still plays it by the clock the tracker keeps.
     expect(t.world.currentScene(b)?.storyTime).toBe("2026-03-05T11:00");
+  });
+
+  it("reads the open stories of a world together, and gives each exactly what is its own", async () => {
+    const other = (title: string): number =>
+      t.play.createStory(t.world, {
+        title,
+        playerId: id("Callum Reyes"),
+        scene: { place: "Hollin's corner shop", storyTime: "2026-03-05T10:00", weather: "" },
+        castIds: [id("Dawn Reyes")],
+        opening: "Callum is out and about.",
+      });
+    const b = other("The other story");
+    const c = other("The one nobody may read");
+    await t.play.settled(t.world, b);
+    await t.play.settled(t.world, c);
+    t.world.setStorySealed(c, true);
+    await say("An hour passes. Walter walks out. This place is now strewn with glass.");
+    await say("20 minutes pass. Dawn seems worried.", b);
+    await say("We go to The end of the row. Dawn walks out.", c);
+    await say("Walter walks in.");
+    t.play.undo(t.world, a);
+
+    const kinds = [TRACK, TRACK_HERE, TRACK_READ];
+    const together = t.world.rules.open.listOfKinds(kinds);
+    // One pass over the world answers what asking story by story answers, undone replies left out of both.
+    for (const story of [a, b, c]) expect(together.filter((e) => e.storyId === story).map((e) => e.id)).toEqual(t.world.rules.open.listOfStory(kinds, story).map((e) => e.id));
+    expect(together.filter((e) => e.storyId === a).length).toBeGreaterThan(3);
+    // What the sealed story has written since it was sealed is behind the other door only, and it still keeps its own tracker there.
+    const behind = t.world.rules.all.listOfKinds(kinds).filter((e) => e.storyId === c);
+    expect(together.filter((e) => e.storyId === c).every((e) => !e.sealed)).toBe(true);
+    expect(behind.filter((e) => e.sealed).length).toBeGreaterThan(1);
+    expect(behind.map((e) => e.id)).toEqual(t.world.rules.all.listOfStory(kinds, c).map((e) => e.id));
+    expect(t.world.currentScene(c)?.place).toBe("The end of the row");
+
+    // Each story's view is its own: the clock, who is here, and the glass only where it was left.
+    expect(sceneNow(t.world, a)).toMatchObject({ storyTime: "2026-03-03T20:40", place: "The kitchen at home" });
+    expect(sceneNow(t.world, a)!.stands?.text).toBe("strewn with glass");
+    expect(sceneNow(t.world, b)).toMatchObject({ storyTime: "2026-03-05T10:20", place: "Hollin's corner shop" });
+    expect(sceneNow(t.world, b)!.stands).toBeNull();
+    expect(seen("Walter Brask")).toMatchObject({ there: false });
+    expect(seen("Dawn Reyes")).toMatchObject({ place: "Hollin's corner shop", story: "The other story", there: true });
   });
 
   it("lays the world out by how far from the story it is", async () => {

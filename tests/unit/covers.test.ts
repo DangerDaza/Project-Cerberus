@@ -352,9 +352,17 @@ describe("the keeper's reading of what was said", () => {
   it("is shown the answer and what is really so, for each matter of someone present", () => {
     const text = buildKeeperPrompt(input).messages[0]!.parts[0]!.text;
     expect(text).toContain(
-      "# Matters\n(7) Nine Coins, about MATTER-ONE where she was on Monday night.\n    Their answer: STORY-ONE she worked late and came straight home.\n    What is really so: TRUTH-ONE she was somewhere she will not name.",
+      "# Matters\n(7) Nine Coins, about MATTER-ONE where she was on Monday night.\n    Their answer: STORY-ONE she worked late and came straight home.\n    May own up to, when it can be seen or checked on the spot: ADMITS-ONE that she was out late.\n    What is really so: TRUTH-ONE she was somewhere she will not name.",
     );
-    expect(text).toContain("(8) Nine Coins, about MATTER-TWO the letter from the bank.");
+    // A matter whose card sets nothing to own up to says nothing of it.
+    expect(text).toContain("(8) Nine Coins, about MATTER-TWO the letter from the bank.\n    Their answer: STORY-TWO no letter ever came.\n    What is really so: TRUTH-TWO she opened it and burned it.");
+    // The keeper is told that owning up to that much is part of the answer, not a slip and not the truth coming out.
+    const rules = buildKeeperPrompt(input).system[0]!.text;
+    expect(rules).toContain('Owning up to what the matter says they may own up to, and to no more than that, is "told" as well');
+    expect(rules).toContain("and neither is owning up to what they may own up to");
+    // A clumsy liar owns up to nothing, and the narrator is not told it for them either.
+    expect(coversToCheck([cover({ id: 7, skill: "clumsy" })], [1])[0]!.admits).toBe("");
+    expect(coversToCheck([cover({ id: 7 })], [1])[0]!.admits).toBe("ADMITS-ONE that she was out late");
     expect(keeperHasWork(input)).toBe(true);
     expect(keeperHasWork({ ...input, covers: [] })).toBe(false);
     // Someone who is not in the room cannot say anything about it.

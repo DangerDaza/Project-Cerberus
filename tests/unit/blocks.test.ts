@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { drawnLabel, drawnMark, parseBlocks, rowsOf, speakersIn } from "../../src/shared/blocks.ts";
-import { formatStoryTime } from "../../src/shared/time.ts";
+import { countsFromItsDay, formatStoryTime, sameStoryDay } from "../../src/shared/time.ts";
 
 describe("reading the narrator's text", () => {
   it("splits narration from speech by the name tag", () => {
@@ -48,6 +48,43 @@ describe("story time", () => {
     expect(formatStoryTime("2026-03-03T19:40")).toBe("Tuesday 3 March 2026, 7:40 pm");
     expect(formatStoryTime("2026-03-03T19:40", { short: true })).toBe("Tuesday, 7:40 pm");
     expect(formatStoryTime("2026-03-04T00:05")).toBe("Wednesday 4 March 2026, 12:05 am");
+  });
+
+  it("knows words that count from the day they were written", () => {
+    for (const text of [
+      "The shed burned down last night.",
+      "Hanne Lund starts at the yard next week.",
+      "Piet Oduya left three days ago.",
+      "The boat is back in a fortnight? No: in two weeks.",
+      "Jory sails tomorrow.",
+      "It was sold yesterday",
+      "She is due the day after tomorrow.",
+      "He said so this morning.",
+      "Next Tuesday the harbour master comes.",
+      "A few weeks back the pump failed.",
+    ]) {
+      expect(countsFromItsDay(text), text).toBe(true);
+    }
+    for (const text of [
+      "The shed burned down on the night of Monday 2 March.",
+      "Hanne Lund starts at the yard in the week of 9 March.",
+      "Piet Oduya owes Jory thirty crowns.",
+      "The last week of the season is the busiest.",
+      "She came in one piece.",
+      "It took three days to mend.",
+      "The next berth along is empty.",
+      "",
+    ]) {
+      expect(countsFromItsDay(text), text).toBe(false);
+    }
+  });
+
+  it("tells whether two story times are the same day", () => {
+    expect(sameStoryDay("2026-03-03T19:40", "2026-03-03T08:00")).toBe(true);
+    expect(sameStoryDay("2026-03-03T19:40", "2026-03-03")).toBe(true);
+    expect(sameStoryDay("2026-03-03T19:40", "2026-03-04T19:40")).toBe(false);
+    expect(sameStoryDay("the third day", "the third day")).toBe(false);
+    expect(sameStoryDay("2026-03-03T19:40", "")).toBe(false);
   });
 
   it("leaves anything that is not a date as it was written", () => {

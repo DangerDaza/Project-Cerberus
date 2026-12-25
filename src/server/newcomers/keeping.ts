@@ -53,7 +53,10 @@ export async function keepNewcomers(app: AppDb, world: WorldDb, storyId: number,
       .listMessages(storyId)
       .filter((m) => m.role === "narrator" && m.text.trim())
       .map((m) => m.text);
-    for (const stranger of toKeep(replies, world.listPeople())) {
+    // Someone the player deleted is no stranger. Making them again would undo the deleting, and putting
+    // the first one back would then leave two people of one name.
+    const known = [...world.listPeople(), ...world.listDeleted().people];
+    for (const stranger of toKeep(replies, known)) {
       const key = `${world.id}:${stranger.name.toLowerCase()}`;
       const triesKey = `newcomer.tries.${stranger.name.toLowerCase()}`;
       const tries = Number(world.getMeta(triesKey) || "0");
