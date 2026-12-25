@@ -240,11 +240,8 @@ function minutesWords(minutes: number): string {
 
 /** What the reader's newest reading changed, in words. */
 function readOf(world: WorldDb, storyId: number, fields: readonly OwnField[]): TrackRead {
-  const last = world
-    .listMessages(storyId)
-    .filter((m) => m.role === "narrator")
-    .at(-1);
-  const read = last ? world.track.readOf(storyId, last.id) : null;
+  const last = world.track.newestReply(storyId);
+  const read = last === null ? null : world.track.readOf(storyId, last);
   if (!read || read.runId === null) return { state: "none", changes: [], rejected: [] };
   const { changes, here } = world.track.changesOf(storyId, read.runId);
   const name = (id: number | null): string => (id === null ? "" : (world.getPerson(id)?.name ?? ""));

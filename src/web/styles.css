@@ -3171,6 +3171,16 @@ select.tension-mark-fixed {
   margin-bottom: 0.25rem;
 }
 
+/* The always-on features on a sheet: one to a row, its name and then what the rule book says it does. */
+.sheet-features-list {
+  display: grid;
+  gap: 8px;
+  padding-top: 6px;
+}
+.sheet-feature .fine {
+  display: block;
+}
+
 /* What a fight needs, on a sheet in a world played the Full way. */
 .sheet-fight {
   display: grid;

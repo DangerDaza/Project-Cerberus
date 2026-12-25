@@ -32,6 +32,8 @@ import {
   type PassagePiece,
 } from "./notetaker.ts";
 import { recallForNotes } from "./recall.ts";
+import { isUnreadScene, unreadSteps, type OldStep } from "./unread.ts";
+import { UserError } from "../errors.ts";
 import { STARTER_CONDITIONS, type HeadName, type Luck } from "../../shared/rules.ts";
 import { askedOf, buildHeadPrompt, drawIdea, drawMaterial, momentOf, readIdeas, recordEvent, recordResult, recordTension, refreshEarned, whoActs, type HeadAsk } from "../rules/heads.ts";
 import { endCondition, giveCondition, listConditions } from "../rules/conditions.ts";
@@ -323,12 +325,14 @@ export class Notes {
     world.memory.finishRun(runId, { status: "failed", failure });
   }
 
-  private async runReply(world: WorldDb, storyId: number, runId: number, job: Job): Promise<void> {
+  private async runReply(world: WorldDb, storyId: number, runId: number, job: Job, notesOnly = false): Promise<void> {
     const run = world.memory.getRun(runId);
     if (!run || run.status !== "writing" || run.turn_id === null) return;
     let taken: { turn: TurnRow; keeper: KeeperInput } | null = null;
     // The tracker reads the same reply at the same time as the note-taker, so neither waits for the other.
-    const tracking = this.track(world, storyId, run.turn_id, run.variant_id, job);
+    // An old line that is read long after it was written is read for its notes alone: one request, and
+    // neither the tracker, the keeper nor the heads act on a moment the story left behind.
+    const tracking = notesOnly ? Promise.resolve(null) : this.track(world, storyId, run.turn_id, run.variant_id, job);
     try {
       taken = await this.takeNotes(world, storyId, runId, run.turn_id, run.variant_id, job);
       // What the tracker found belongs to this reading, and counts once the reading does.
@@ -348,6 +352,7 @@ export class Notes {
       // The screen hears about the notes once, here. What the keeper does next is silent.
       this.notify(world, storyId);
     }
+    if (notesOnly) return;
     // A story nobody may read yet has no keeper: what it found out about the
     // things people hide would show on the world's own pages.
     if (taken && world.getStory(storyId)?.sealed !== 1 && (await this.keep(world, runId, job, taken.turn, taken.keeper))) {
@@ -960,6 +965,91 @@ export class Notes {
     } finally {
       this.notify(world, storyId);
     }
+  }
+
+  // ---- lines that were brought in ----------------------------------------------------
+
+  /** The stories whose old lines are being read into memory right now. */
+  private readonly catching = new Map<string, { done: number; of: number; failedInARow: number; stop: boolean }>();
+
+  /** How far the reading of a story's old lines has come, or null when none is going on. */
+  catchingUp(world: WorldDb, storyId: number): { done: number; of: number } | null {
+    const state = this.catching.get(`${world.id}:${storyId}`);
+    return state ? { done: state.done, of: state.of } : null;
+  }
+
+  /** Whether notes can be taken at all: they are switched on and an AI is connected for them. */
+  canTake(): boolean {
+    return this.job() !== null;
+  }
+
+  /**
+   * Read a story's old lines into memory, in the background: notes for every
+   * reply that has none, then the account of every finished scene that still
+   * stands under its stand-in. One request each, one after another, in the
+   * story's own order. A reply written meanwhile has its notes taken in
+   * between, so playing on is never held up. Three failures in a row stop it.
+   */
+  catchUp(world: WorldDb, storyId: number): void {
+    const key = `${world.id}:${storyId}`;
+    if (this.catching.has(key)) return;
+    if (!this.job()) throw new UserError("Notes are switched off, or no AI is connected to take them. Switch them on in Settings, and the old lines can be read.");
+    const steps = unreadSteps(world, storyId);
+    if (steps.length === 0) return;
+    const state = { done: 0, of: steps.length, failedInARow: 0, stop: false };
+    this.catching.set(key, state);
+    const next = (at: number): void => {
+      this.enqueue(world, storyId, async () => {
+        const step = steps[at];
+        try {
+          if (step && !state.stop) {
+            const read = await this.readOld(world, storyId, step).catch(() => false);
+            state.done += 1;
+            state.failedInARow = read ? 0 : state.failedInARow + 1;
+          }
+        } finally {
+          if (!step || state.stop || at + 1 >= steps.length || state.failedInARow >= 3) this.catching.delete(key);
+          else next(at + 1);
+          this.notify(world, storyId);
+        }
+      });
+    };
+    next(0);
+  }
+
+  /** Stop reading old lines once the request that is out has come back. What was read stays. */
+  stopCatchUp(world: WorldDb, storyId: number): void {
+    const state = this.catching.get(`${world.id}:${storyId}`);
+    if (state) state.stop = true;
+  }
+
+  /** One step of the reading. False when the AI could not be asked or its answer could not be used. */
+  private async readOld(world: WorldDb, storyId: number, step: OldStep): Promise<boolean> {
+    const job = this.job();
+    // A story that was deleted meanwhile is not read any further.
+    if (!job || !world.getStory(storyId) || world.deletedIds("stories").has(storyId)) return false;
+    if ("turnId" in step) {
+      const reply = this.replyOf(world, step.turnId);
+      if (!reply) return true;
+      const earlier = world.memory.runForReply(step.turnId, reply.variantId);
+      if (earlier && earlier.status !== "failed") return true;
+      const runId = world.memory.startRun({
+        storyId,
+        kind: "reply",
+        turnId: step.turnId,
+        messageId: reply.message.id,
+        variantId: reply.variantId,
+        connectionName: job.row.name,
+        model: job.model,
+      });
+      await this.runReply(world, storyId, runId, job, true);
+      return world.memory.getRun(runId)?.status !== "failed";
+    }
+    // The account was written by hand, or the scene reopened, since this was queued.
+    if (world.getScene(step.sceneId)?.status !== "ended" || !isUnreadScene(world, step.sceneId)) return true;
+    const runId = world.memory.startRun({ storyId, kind: "scene", sceneId: step.sceneId, connectionName: job.row.name, model: job.model });
+    await this.runScene(world, storyId, runId, job);
+    return world.memory.getRun(runId)?.status !== "failed";
   }
 
   // ---- for the screen --------------------------------------------------------------
