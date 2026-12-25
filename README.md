@@ -853,8 +853,11 @@ Saving Throws and dying as written. Your own character is not killed by a die
 unless you tick that the dice may. The narrator is told who is hurt, down or
 dead in words, never a number. "Attack" beside it rolls an attack against
 Armor Class and, on a hit, its damage: a sheet lists what someone strikes
-with, taken from a stat block, from the book's weapons, or typed. Turns in a
-fight, spells and rests are not played by the app yet.
+with, taken from a stat block, from the book's weapons, or typed. "Fight"
+rolls Initiative for everyone in it, keeps the order, the rounds and whose
+turn it is, rolls a dying person's Death Saving Throw as their turn starts,
+and can play someone else's turn for you. Spells and rests are not played by
+the app yet.
 
 **Its test.** `npm run book-test` plays a scripted story of 24 turns in a
 world played by the rule book. Eleven of the things the player does are
