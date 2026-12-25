@@ -1,6 +1,7 @@
 // Every request the screen makes to the Cerberus server, in one place.
 
 import type { DoorInfo, LoginResult, RemoteStatus } from "../shared/remote.ts";
+import type { ServicesView, WindowChoices } from "../shared/services.ts";
 import type {
   AppState,
   CastMember,
@@ -8,6 +9,9 @@ import type {
   ConnectionTestResult,
   FactInput,
   LiveNow,
+  MeaningJob,
+  MeaningStatus,
+  MemoryAlike,
   MemoryView,
   HeadJob,
   NarratorJob,
@@ -138,6 +142,10 @@ export const api = {
   /** Sign one device out, or every device when no id is given. */
   remoteSignOut: (id?: string) => call<RemoteStatus>("POST", "/api/remote/sign-out", id === undefined ? {} : { id }),
 
+  // What runs in the background, and what closing the app window does. The PC only.
+  services: () => call<ServicesView>("GET", "/api/services"),
+  setWindow: (choices: WindowChoices) => call<ServicesView>("PUT", "/api/window", choices),
+
   createConnection: (input: ConnectionInput) => call<AppState>("POST", "/api/connections", input),
   updateConnection: (id: number, input: ConnectionInput) => call<AppState>("PUT", `/api/connections/${id}`, input),
   deleteConnection: (id: number) => call<AppState>("DELETE", `/api/connections/${id}`),
@@ -146,6 +154,12 @@ export const api = {
   models: (id: number) => call<{ models: string[] }>("GET", `/api/connections/${id}/models`),
   setNarrator: (job: NarratorJob) => call<AppState>("PUT", "/api/narrator", job),
   setNoteTaker: (job: NoteTakerJob) => call<AppState>("PUT", "/api/note-taker", job),
+  // Search by meaning. How it stands is asked for by itself, because it changes while a model is fetched.
+  meaning: () => call<MeaningStatus>("GET", "/api/meaning"),
+  setMeaning: (job: MeaningJob) => call<MeaningStatus>("PUT", "/api/meaning", job),
+  downloadMeaning: (model: string) => call<MeaningStatus>("POST", "/api/meaning/download", { model }),
+  /** Which notes are close in meaning to what was typed in the Memory page's search box. */
+  memoryAlike: (worldId: string, text: string) => call<MemoryAlike>("POST", `/api/worlds/${worldId}/memory/alike`, { text }),
   setHead: (head: HeadName, job: HeadJob) => call<AppState>("PUT", `/api/heads/${head}`, job),
   setPretend: (job: PretendJob) => call<AppState>("PUT", "/api/pretend", job),
   /** Only what is sent changes. */

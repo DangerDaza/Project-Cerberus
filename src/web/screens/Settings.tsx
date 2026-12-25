@@ -18,7 +18,9 @@ import { useApp } from "../App.tsx";
 import { ConnectionForm, FailureView, kindLabel, PRESETS, type ConnectionPreset } from "../forms.tsx";
 import { dollars, seconds } from "../lib.ts";
 import { Button, Field, Modal, Notice, Spinner } from "../ui.tsx";
+import { MeaningSection } from "./Meaning.tsx";
 import { RemoteSection } from "./Remote.tsx";
+import { ServicesSection } from "./Services.tsx";
 
 const EFFORTS: [Effort, string][] = [
   ["default", "The model's own default"],
@@ -107,6 +109,11 @@ export function Settings() {
         </section>
 
         <section className="section">
+          <h3>Search by meaning</h3>
+          <MeaningSection />
+        </section>
+
+        <section className="section">
           <h3>The two heads</h3>
           <p className="muted">
             Evil and Chaos change what happens in a story. Neither writes any of it, and neither makes anything up: each is handed things that are already true and says how one of them could arrive
@@ -149,6 +156,13 @@ export function Settings() {
             <RemoteSection />
           )}
         </section>
+
+        {!away && (
+          <section className="section">
+            <h3>Running in the background</h3>
+            <ServicesSection />
+          </section>
+        )}
 
         <section className="section">
           <h3>Spent so far</h3>
