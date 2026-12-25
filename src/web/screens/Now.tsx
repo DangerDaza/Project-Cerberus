@@ -215,7 +215,7 @@ export function Now({
                 <span className="now-name">{p.title}</span>
                 <span className="fine">
                   {" "}
-                  {[p.where, `${p.done} of ${p.steps} ${p.steps === 1 ? "step" : "steps"} have happened`, PLOT_WORD[p.state], p.next ? `next move due ${when(p.next)}` : ""].filter(Boolean).join(". ")}.
+                  {[p.where, `${p.done} of ${p.steps} ${p.steps === 1 ? "step" : "steps"} have happened`, PLOT_WORD[p.state], p.next ? `Next move due ${when(p.next)}` : ""].filter(Boolean).join(". ")}.
                 </span>
               </li>
             ))}
