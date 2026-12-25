@@ -2896,6 +2896,19 @@ put into Cerberus's switches, and a SillyTavern preset brought over as it is.
 - **R5. Not acted on:** the owner's own preset shared more phrases between
   its tellings than any other. It has the most instructions, which may be
   why; one run cannot say.
+- **R6. The second run (25 December, after R2's rewording).** No preset
+  against the shipped preset only, three tellings each, 24 replies each,
+  none failed. No preset, then the shipped preset: words per reply 238 and
+  244; three-word phrases shared 3.9% and 4.1%; four-word phrases across
+  tellings 5.3% and 5.0%; the player's own words back 2.6% and 1.3%; long
+  dashes none; what happened came again 44% and 44% of 18; reasons came
+  again 17% and 25% of 12. Six blind rounds, 24 votes: most worth reading
+  on 12 and 12; most like stock prose 4 and 3; 17 votes called neither
+  stock. Read plainly: the reworded switch halved the echo in this run,
+  which is the one thing it was changed to do. Head to head the judges
+  could not tell the shipped preset from no preset, so R1's "reads better"
+  is weaker than the first run made it look. Both runs agree that a preset
+  does not change what happens.
 
 ## Assumed, not yet confirmed by the owner
 
