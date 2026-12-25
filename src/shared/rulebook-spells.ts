@@ -695,7 +695,9 @@ export function castingOf(events: readonly SpellEvent[], personId: number): Cast
     if (e.personId !== personId) continue;
     if (e.type === "lost") s = { ...s, holding: "" };
     else if (e.type === "rest") {
-      s = e.kind === "long" ? { ...s, spent: nine([]), pactSpent: 0, used: {} } : { ...s, pactSpent: 0 };
+      // A Long Rest is slept through, and "During sleep, you have the Unconscious condition"
+      // (rules-glossary/rules-definitions/long-rest), which ends Concentration.
+      s = e.kind === "long" ? { spent: nine([]), pactSpent: 0, used: {}, holding: "" } : { ...s, pactSpent: 0 };
     } else {
       const spent = [...s.spent];
       let { pactSpent } = s;
@@ -745,12 +747,6 @@ export function pickSlot(c: Pick<Casting, "slots" | "pact">, s: CastingState, sp
   return first ? { level: first.level, pact: first.pact } : { problem: `They have no spell slot of level ${spellLevel} or higher left.` };
 }
 
-/** A rest, kept with the dice line it made: who rested, and how long. */
-export interface RestRoll {
-  kind: "short" | "long";
-  /** Everyone who rested, by person id. */
-  people: number[];
-}
 
 // ---- for the screen ----------------------------------------------------------------------
 
