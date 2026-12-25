@@ -1,0 +1,258 @@
+// Playing by the rule book, the Full way: a fight. The panel on the play
+// screen that begins one and passes the turn, the line a fight leaves in the
+// story, and the small line that says whose turn it is. The app rolls and
+// keeps the order; this only asks and shows.
+
+import { useEffect, useRef, useState, type FormEvent, type Ref } from "react";
+import { SIDES, fightBecause, fightNumbers, type FightRequest, type FightState, type Side } from "../../shared/rulebook-fight.ts";
+import { eventNumbers, type StandingView } from "../../shared/rulebook-full.ts";
+import type { RulebookPlay } from "../../shared/rulebook-play.ts";
+import type { DiceRoll } from "../../shared/types.ts";
+import { Button, Field } from "../ui.tsx";
+
+const SIDE_NAME: Record<Side, string> = { with: "With you", against: "Against you" };
+
+/** "Fight, round 2. Sam Calloway's turn." Shown under the line you write on for as long as a fight is on. */
+export function FightNow({ fight }: { fight: FightState }) {
+  const now = fight.fighters.find((f) => f.personId === fight.turn);
+  return (
+    <p className="fine fight-now" data-fight-now>
+      Fight, round {fight.round}. {now ? `${now.name}'s turn.` : ""}
+    </p>
+  );
+}
+
+/** The Fight panel under the line you write on. */
+export function FightForm({ book, onDo, onClose }: { book: RulebookPlay; onDo: (input: FightRequest) => Promise<boolean>; onClose: () => void }) {
+  const standing = book.standing ?? [];
+  const fight = book.fight ?? null;
+  const [working, setWorking] = useState(false);
+  const ref = useRef<HTMLFormElement>(null);
+
+  useEffect(() => {
+    ref.current?.scrollIntoView({ block: "nearest" });
+    const onKey = (e: globalThis.KeyboardEvent): void => {
+      if (e.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const send = (input: FightRequest): void => {
+    setWorking(true);
+    void onDo(input).then(() => setWorking(false));
+  };
+
+  return fight ? (
+    <FightOn ref={ref} fight={fight} standing={standing} working={working} send={send} onClose={onClose} />
+  ) : (
+    <FightStart ref={ref} standing={standing} working={working} send={send} onClose={onClose} />
+  );
+}
+
+interface Chosen {
+  inIt: boolean;
+  side: Side;
+  surprised: boolean;
+}
+
+/** Before a fight: who is in it, on which side, and who is caught unawares. */
+function FightStart({
+  ref,
+  standing,
+  working,
+  send,
+  onClose,
+}: {
+  ref: Ref<HTMLFormElement>;
+  standing: StandingView[];
+  working: boolean;
+  send: (input: FightRequest) => void;
+  onClose: () => void;
+}) {
+  const alive = standing.filter((s) => s.standing.state !== "dead");
+  const [chosen, setChosen] = useState<Record<number, Chosen>>({});
+  const of = (s: StandingView): Chosen => chosen[s.personId] ?? { inIt: true, side: s.own ? "with" : "against", surprised: false };
+  const set = (s: StandingView, change: Partial<Chosen>): void => setChosen((c) => ({ ...c, [s.personId]: { ...of(s), ...change } }));
+  const fighters = alive.filter((s) => of(s).inIt);
+
+  function submit(e: FormEvent): void {
+    e.preventDefault();
+    if (fighters.length < 2) return;
+    send({ do: "start", fighters: fighters.map((s) => ({ personId: s.personId, side: of(s).side, surprised: of(s).surprised })) });
+  }
+
+  if (alive.length < 2) {
+    return (
+      <form ref={ref} className="popover form fight-form" aria-label="Fight" onSubmit={(e) => e.preventDefault()}>
+        <p className="muted">A fight needs two people in the scene who are alive. Bring someone in from the cast first.</p>
+        <div className="row">
+          <Button onClick={onClose}>Close</Button>
+        </div>
+      </form>
+    );
+  }
+
+  return (
+    <form ref={ref} className="popover form fight-form" aria-label="Fight" onSubmit={submit}>
+      <p className="muted">
+        Everyone in a fight rolls Initiative, a Dexterity check with the bonus on their sheet, and acts in that order, one turn each in a round. The app rolls for
+        everyone. Someone caught unawares rolls two dice and keeps the lower.
+      </p>
+      <div className="fight-setup" role="group" aria-label="Who is in the fight">
+        {alive.map((s) => {
+          const c = of(s);
+          return (
+            <div className="fight-setup-row" key={s.personId} data-fight-setup={s.name}>
+              <label className="check">
+                <input type="checkbox" checked={c.inIt} onChange={(e) => set(s, { inIt: e.target.checked })} />
+                <span>{s.name}</span>
+              </label>
+              <select aria-label={`Side of ${s.name}`} value={c.side} disabled={!c.inIt} onChange={(e) => set(s, { side: e.target.value as Side })}>
+                {SIDES.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.label}
+                  </option>
+                ))}
+              </select>
+              <label className="check">
+                <input type="checkbox" aria-label={`${s.name} is surprised`} checked={c.surprised} disabled={!c.inIt} onChange={(e) => set(s, { surprised: e.target.checked })} />
+                <span>Surprised</span>
+              </label>
+            </div>
+          );
+        })}
+      </div>
+      <div className="row">
+        <Button look="primary" type="submit" disabled={working || fighters.length < 2}>
+          Roll Initiative
+        </Button>
+        <Button onClick={onClose}>Close</Button>
+      </div>
+    </form>
+  );
+}
+
+/** While a fight is on: the order, whose turn it is, and what can be done about it. */
+function FightOn({
+  ref,
+  fight,
+  standing,
+  working,
+  send,
+  onClose,
+}: {
+  ref: Ref<HTMLFormElement>;
+  fight: FightState;
+  standing: StandingView[];
+  working: boolean;
+  send: (input: FightRequest) => void;
+  onClose: () => void;
+}) {
+  const now = fight.fighters.find((f) => f.personId === fight.turn);
+  const stands = (personId: number): StandingView | undefined => standing.find((s) => s.personId === personId);
+  const up = (personId: number): boolean => stands(personId)?.standing.state === "up";
+  const sideDown = SIDES.find((side) => fight.fighters.some((f) => f.side === side.id) && !fight.fighters.some((f) => f.side === side.id && up(f.personId)));
+  const outside = standing.filter((s) => s.standing.state !== "dead" && !fight.fighters.some((f) => f.personId === s.personId));
+  const [joinerId, setJoinerId] = useState(0);
+  const joiner = outside.find((s) => s.personId === joinerId) ?? outside[0];
+  const [joinSide, setJoinSide] = useState<Side>("against");
+  const [joinSurprised, setJoinSurprised] = useState(false);
+
+  return (
+    <form ref={ref} className="popover form fight-form" aria-label="Fight" onSubmit={(e) => e.preventDefault()}>
+      <p className="fight-round" data-fight-round>
+        Round {fight.round}
+      </p>
+      <ol className="fight-order" aria-label="The order they act in">
+        {fight.fighters.map((f) => {
+          const s = stands(f.personId);
+          return (
+            <li className="fight-row" key={f.personId} data-fighter={f.name} data-turn={f.personId === fight.turn ? "true" : undefined} data-side={f.side}>
+              <span className="fight-name">{f.name}</span>
+              <span className="fine fight-words">
+                {SIDE_NAME[f.side]}. Initiative {f.total}. {s ? `${s.words[0]?.toUpperCase() ?? ""}${s.words.slice(1)}.` : "No longer here."}
+              </span>
+              <Button look="quiet" small disabled={working} aria-label={`${f.name} is out of the fight`} onClick={() => send({ do: "leave", personId: f.personId })}>
+                Out of it
+              </Button>
+            </li>
+          );
+        })}
+      </ol>
+      {now && (
+        <p className="muted" data-fight-hint>
+          {now.own
+            ? "It is your turn. Make your move with Attack or Check, write it, and end your turn."
+            : `It is ${now.name}'s turn. The app can play it: their first attack, at whoever struck them last. Or make their move yourself with Attack, and end their turn.`}
+          {sideDown ? " Nobody on one side is still standing: end the fight when the story has." : ""}
+        </p>
+      )}
+      <div className="row">
+        <Button look="primary" disabled={working} onClick={() => send({ do: "next" })}>
+          {now?.own ? "End your turn" : "End their turn"}
+        </Button>
+        {now && !now.own && (
+          <Button disabled={working} onClick={() => send({ do: "play" })}>
+            Play their turn
+          </Button>
+        )}
+        <Button disabled={working} onClick={() => send({ do: "end" })}>
+          End the fight
+        </Button>
+        <Button onClick={onClose}>Close</Button>
+      </div>
+      {joiner && (
+        <details className="fight-join" data-fight-join>
+          <summary>Someone joins the fight</summary>
+          <div className="form-two">
+            <Field label="Who joins">
+              <select value={joiner.personId} onChange={(e) => setJoinerId(Number(e.target.value))}>
+                {outside.map((s) => (
+                  <option key={s.personId} value={s.personId}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="On which side">
+              <select value={joinSide} onChange={(e) => setJoinSide(e.target.value as Side)}>
+                {SIDES.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
+          <div className="row">
+            <label className="check">
+              <input type="checkbox" checked={joinSurprised} onChange={(e) => setJoinSurprised(e.target.checked)} />
+              <span>Surprised</span>
+            </label>
+            <Button disabled={working} onClick={() => send({ do: "join", fighter: { personId: joiner.personId, side: joinSide, surprised: joinSurprised } })}>
+              Roll their Initiative
+            </Button>
+          </div>
+        </details>
+      )}
+    </form>
+  );
+}
+
+/** A line a fight left in the story: the words the narrator read, and the rolls for the player. */
+export function FightLine({ roll, text }: { roll: DiceRoll; text: string }) {
+  const fight = roll.fight;
+  if (!fight) return <>{text}</>;
+  const numbers = fightNumbers(fight);
+  const save = roll.book && roll.stood ? eventNumbers(roll.book, roll.stood) : "";
+  const because = fightBecause(fight);
+  return (
+    <>
+      {text}
+      {numbers && <span className="fine book-numbers"> {numbers}</span>}
+      {save && <span className="fine book-numbers"> {save}.</span>}
+      {because.length > 0 && <span className="fine book-because"> {because.join(" ")}</span>}
+    </>
+  );
+}

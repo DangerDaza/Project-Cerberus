@@ -119,41 +119,44 @@ export function Quests({
         </div>
         {problem && <Notice onDismiss={() => setProblem(null)}>{problem}</Notice>}
 
-        <div className="quest-columns">
-          {QUEST_KINDS.map((kind) => {
-            const mine = open.filter((q) => q.kind === kind);
-            return (
-              <section key={kind} className="section" data-quests={kind}>
-                <div className="section-head">
-                  <h3>
-                    {SECTION[kind].title} <span className="fine">{mine.length > 0 ? mine.length : ""}</span>
-                  </h3>
-                </div>
-                {mine.length === 0 ? (
-                  <p className="fine">{SECTION[kind].none}</p>
-                ) : (
-                  <ul className="memory-list">
-                    {mine.map((q) => (
-                      <li key={q.id} className="card fact quest" data-quest={q.id}>
-                        {q.offer && <Ask quest={q} offer={q.offer} busy={busy} onAnswer={(yes) => void run(() => api.answerQuest(worldId, storyId, q.offer!.id, yes))} />}
-                        <p className="fact-text">{q.text}</p>
-                        <QuestTrail quest={q} nameOf={(id) => view.people.find((p) => p.id === id)?.name ?? "someone"} />
-                        <div className="fact-actions">
-                          <Button small onClick={() => setClosing(q)} disabled={busy}>
-                            Close it
-                          </Button>
-                          <Button small onClick={() => setEditing(q)} disabled={busy}>
-                            Change
-                          </Button>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
-            );
-          })}
-        </div>
+        {/* With nothing on the page at all, the line at its foot says so once. */}
+        {view.quests.length > 0 && (
+          <div className="quest-columns">
+            {QUEST_KINDS.map((kind) => {
+              const mine = open.filter((q) => q.kind === kind);
+              return (
+                <section key={kind} className="section" data-quests={kind}>
+                  <div className="section-head">
+                    <h3>
+                      {SECTION[kind].title} <span className="fine">{mine.length > 0 ? mine.length : ""}</span>
+                    </h3>
+                  </div>
+                  {mine.length === 0 ? (
+                    <p className="fine">{SECTION[kind].none}</p>
+                  ) : (
+                    <ul className="memory-list">
+                      {mine.map((q) => (
+                        <li key={q.id} className="card fact quest" data-quest={q.id}>
+                          {q.offer && <Ask quest={q} offer={q.offer} busy={busy} onAnswer={(yes) => void run(() => api.answerQuest(worldId, storyId, q.offer!.id, yes))} />}
+                          <p className="fact-text">{q.text}</p>
+                          <QuestTrail quest={q} nameOf={(id) => view.people.find((p) => p.id === id)?.name ?? "someone"} />
+                          <div className="fact-actions">
+                            <Button small onClick={() => setClosing(q)} disabled={busy}>
+                              Close it
+                            </Button>
+                            <Button small onClick={() => setEditing(q)} disabled={busy}>
+                              Change
+                            </Button>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              );
+            })}
+          </div>
+        )}
 
         {closed.length > 0 && (
           <details className="section quest-closed" data-quests="closed">

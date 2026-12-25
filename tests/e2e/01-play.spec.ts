@@ -244,6 +244,30 @@ test("the story and a half-written message are still there after the page is rel
   await expect(composer(page)).toHaveValue("Not sent yet");
 });
 
+test("an old line is left alone when a new reply arrives", async ({ page, request }) => {
+  // In a long story nearly every line is an old one. If each new reply touched them all, a phone would stall on every turn.
+  await openStory(page, request);
+  for (const text of ["One.", "Two.", "Three.", "Four."]) await say(page, text);
+  await page.evaluate(() => {
+    const touched: string[] = [];
+    (window as unknown as { touched: string[] }).touched = touched;
+    // The oldest lines: the opening reply, and the first thing said.
+    for (const old of [document.querySelector('article[aria-label="Narrator"]'), document.querySelector(".msg-player")]) {
+      if (!old) throw new Error("The story has no old line to watch.");
+      new MutationObserver((list) => {
+        for (const m of list) touched.push(`${m.type} ${m.attributeName ?? ""}`.trim());
+      }).observe(old, { attributes: true, childList: true, characterData: true, subtree: true });
+    }
+  });
+  await say(page, "Five.");
+  await say(page, "Six.");
+  expect(await page.evaluate(() => (window as unknown as { touched: string[] }).touched)).toEqual([]);
+  // The newest ones are still told apart by how long ago they were written.
+  await expect(replies(page).last()).toHaveAttribute("data-age", "0");
+  await expect(replies(page).nth(-2)).toHaveAttribute("data-age", "1");
+  await expect(replies(page).first()).toHaveAttribute("data-age", "3");
+});
+
 test("a reply that began before the page opened is picked up part way through", async ({ page, request }) => {
   await ensureConnected(request);
   const story = await newStory(request);

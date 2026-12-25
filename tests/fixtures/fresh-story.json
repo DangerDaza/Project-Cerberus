@@ -1,0 +1,133 @@
+{
+  "about": "A small world for the fresh material test. The same story is told here several times with worn phrases cut from what the narrator rereads, with each person's own ways dealt out, with both and with neither. Its people are in no other world or test. Eighteen lines over three scenes, each line one that asks somebody to show how they feel, so that a narrator's habits have room to wear.",
+  "world": {
+    "name": "Ostrand Light",
+    "premise": "Ostrand Light is a lighthouse station on a bare island an hour by boat from the mainland harbour of Vessby: a tower, a keepers' house, a radio room, a boat shed and a jetty. Four people are on the island. The supply boat was due at noon and has not come. It is the present day, late November. Nothing here is magic and nobody is a spy: these are working people on a rock in bad weather, with one thing between them that has not been said.",
+    "style": ""
+  },
+  "people": [
+    {
+      "name": "Ilse Marrow",
+      "role": "player",
+      "summary": "The relief keeper, three weeks into her first posting at Ostrand Light.",
+      "look": "Early thirties, tall, a wool cap pulled low, an oilskin a size too big that was the last keeper's.",
+      "voice": "",
+      "sampleLines": "",
+      "want": "To find out why the boat did not come, and who knew it would not.",
+      "refuses": "",
+      "notes": "Came from the harbour office in Vessby, where she kept the tide tables. Good with paperwork and figures, new to the lamp and the sea.",
+      "privateNotes": ""
+    },
+    {
+      "name": "Bertil Hagg",
+      "role": "cast",
+      "summary": "Head keeper of Ostrand Light for twenty-six years.",
+      "look": "Mid sixties, heavy in the shoulders, a bad left knee he favours on stairs, a brass oil can and a rag always in his coat pocket, reading glasses on a bootlace round his neck.",
+      "voice": "Slow and exact. Says the time and the weather before anything else. Never raises his voice; goes quieter when crossed.",
+      "sampleLines": "\"Ten past four, wind backing north. Now. What is it you want.\"\n\"A lamp does not have opinions. Keep it that way.\"",
+      "want": "To hand the light over in good order when he retires in the spring, with nothing in the log he would have to explain.",
+      "refuses": "To let anyone but himself write in the station log.",
+      "notes": "Winds the lens clockwork by hand every four hours and counts the turns under his breath. Was told last month that the light will be automated and the station closed; he has told no one on the island.",
+      "privateNotes": ""
+    },
+    {
+      "name": "Nadja Welt",
+      "role": "cast",
+      "summary": "The radio operator, on the island for her second winter.",
+      "look": "Thirties, small and quick, headphones round her neck, a pencil stub behind one ear, a half-finished grey sock on four needles in her cardigan pocket.",
+      "voice": "Fast, clipped, fond of radio shorthand. Says 'say again' when she wants time to think. Laughs before bad news.",
+      "sampleLines": "\"Say again? No. No, I heard you, I just did not like it.\"\n\"Vessby is five by five and telling me nothing. Lovely.\"",
+      "want": "To get off the island before the sea closes for the winter, to her sister's wedding on the mainland.",
+      "refuses": "To send anything on the radio that is not true.",
+      "notes": "Knits when a channel is quiet and unpicks rows when she is worried. Keeps the radio log to the minute. Took a call from Vessby this morning that she has not passed on.",
+      "privateNotes": ""
+    },
+    {
+      "name": "Osei Darko",
+      "role": "cast",
+      "summary": "A boat mechanic from Vessby, on the island since Tuesday to mend the launch engine.",
+      "look": "Forties, long-limbed, grease worked into his knuckles, a folding wooden rule in his thigh pocket, a dented tin of peppermints he offers to everyone.",
+      "voice": "Easy and roundabout. Explains things by way of engines. Calls everyone 'chief'.",
+      "sampleLines": "\"She'll run, chief. She won't like it, but she'll run.\"\n\"Thing about a fuel line is it only tells you the truth when it's cold.\"",
+      "want": "To finish the launch engine and be paid, and to be home by Friday.",
+      "refuses": "To put to sea in a boat he has not finished.",
+      "notes": "Measures things with the folding rule when he is thinking, whether or not they need measuring. Has the launch engine in pieces on the boat shed floor, so nobody is leaving the island by that boat tonight.",
+      "privateNotes": ""
+    }
+  ],
+  "places": [
+    {
+      "name": "The keepers' kitchen",
+      "description": "A low room with a coal range, a scrubbed table, four unmatched chairs, the station log on its shelf by the door, a barometer, and one window that looks down to the jetty.",
+      "area": "Ostrand Light"
+    },
+    {
+      "name": "The radio room",
+      "description": "A narrow room off the kitchen passage: a set on a bench, a wall clock on Vessby time, the radio log, a chart of the coast under glass, a paraffin heater, one stool and one armchair with a blanket.",
+      "area": "Ostrand Light"
+    },
+    {
+      "name": "The boat shed",
+      "description": "A tarred shed above the slip, cold, lit by one hanging lamp: the launch on her cradle with the engine cover off, parts laid out in rows on sacking, a workbench, coils of rope, the smell of petrol and tar.",
+      "area": "Ostrand Light"
+    }
+  ],
+  "story": {
+    "title": "The boat that did not come",
+    "player": "Ilse Marrow",
+    "opening": "Half past four on a November afternoon at Ostrand Light, the light already going. The supply boat was due at noon. Ilse Marrow comes into the keepers' kitchen from the jetty, wet to the knees, to find Bertil Hagg at the table with the station log shut under his hand and Nadja Welt in the doorway of the radio passage."
+  },
+  "scenes": [
+    {
+      "place": "The keepers' kitchen",
+      "storyTime": "2025-11-24T16:30",
+      "weather": "Dusk, a rising northerly, rain coming in bands",
+      "cast": [
+        "Bertil Hagg",
+        "Nadja Welt"
+      ],
+      "says": [
+        "I hang the oilskin on its hook and stay by the door. \"Nothing on the water. Not a light. Bertil, when did the boat last miss a day without sending word?\"",
+        "I look at Nadja. \"And there was no word? Nothing from Vessby at all today?\"",
+        "I pull out a chair and sit down across from Bertil. \"You have had your hand on that log since I came in. I would like to see today's page.\"",
+        "I do not reach for it. \"All right. Then tell me what it says, and I will take your word. I only want to know whether we are waiting for a boat or not.\"",
+        "I turn to Nadja and keep my voice easy. \"Your sister's wedding is Saturday, is it not? If it were me I would be at that window every five minutes. You have not looked at it once.\"",
+        "I stand up. \"I am going to put the kettle on, and then one of you is going to tell me the thing you are both stepping round. I am not angry. I am just the only one here who does not know.\""
+      ]
+    },
+    {
+      "place": "The radio room",
+      "storyTime": "2025-11-24T18:10",
+      "weather": "Full dark, wind steady from the north, the rain stopped",
+      "cast": [
+        "Nadja Welt"
+      ],
+      "says": [
+        "I bring two mugs in and put one by her elbow. \"He has gone up to wind the clockwork. It is only us. Will you call Vessby again while I am here?\"",
+        "I sit in the armchair and wait until she has finished. \"That is the second time they have told you nothing in a very friendly voice. What did they say this morning, Nadja?\"",
+        "I lean forward. \"You do not send what is not true. I know that about you. I am not asking you to send anything. I am asking what you heard.\"",
+        "I let that sit for a moment. \"So they are closing the station. And the boat is not late, it was never sent.\" I try to smile. \"That is a wretched thing to carry by yourself all day.\"",
+        "I pick up the grey sock from the bench and hold it out to her. \"You have unpicked this twice since noon. Does Bertil know that you know?\"",
+        "I get up and put my hand on her shoulder. \"Then we tell him together, and we ask Osei how soon that launch can swim. You will be at that wedding if I have to row.\""
+      ]
+    },
+    {
+      "place": "The boat shed",
+      "storyTime": "2025-11-24T19:30",
+      "weather": "Clear and very cold, stars out, a long swell on the slip",
+      "cast": [
+        "Osei Darko",
+        "Bertil Hagg",
+        "Nadja Welt"
+      ],
+      "says": [
+        "I come in out of the cold with the other two behind me and look at the engine laid out on the sacking. \"Osei. Honest answer. How long before she could take four people to Vessby?\"",
+        "I crouch by the rows of parts. \"And if three of us worked under your orders all night? I can hold a lamp and I can count bolts.\"",
+        "I straighten up and face Bertil. \"You knew about the closing a month ago. I am not asking why you kept it. I am asking whether you will come with us, or stay and keep a light that someone is coming to switch off.\"",
+        "I hold out my hand for the oil can he keeps turning over. \"Give me that and show me what needs it. If this is the last night the launch is mended on Ostrand, I would like to have helped.\"",
+        "I laugh, because Osei has just offered the peppermints round for the third time. \"Yes. Thank you. Nadja, tell him about Saturday. He should know what he is mending this for.\"",
+        "I pick up the lamp and hold it where Osei points. \"Then that is settled. Bertil writes it in the log, in his own hand, the way it happened. All of it. And we go at first light.\""
+      ]
+    }
+  ]
+}
