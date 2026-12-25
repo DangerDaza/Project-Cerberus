@@ -289,6 +289,13 @@ function ReadSettings({ worldId, view, onView }: { worldId: string; view: LoreVi
           </select>
         </Field>
         <NumberBox label="The most entries meaning alone may add" value={s.meaningLines} min={0} max={L.meaningLines} onChange={(v) => v !== null && set({ meaningLines: v })} />
+        <Check checked={s.sinceThen} onChange={(sinceThen) => set({ sinceThen })}>
+          Entries keep up with the story
+        </Check>
+        <p className="fine">
+          Switched on, an entry can carry dated lines under “Since then” that say what a story has changed, by hand or from a note in memory. They are told with the entry to every story of this world set at or
+          after their date.
+        </p>
       </div>
     </details>
   );

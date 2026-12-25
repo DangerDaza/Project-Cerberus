@@ -580,6 +580,7 @@ export class Play {
             note: opts.note,
             kind: opts.again ? "again" : opts.action === "send" ? "send" : "continue",
             turnId: replyTurnId,
+            storyTime: scene.storyTime,
             world: world.getWorldInput(),
           },
           recentText,
