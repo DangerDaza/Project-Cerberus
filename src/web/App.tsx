@@ -91,7 +91,8 @@ export const href = {
   quests: (worldId: string, storyId: number): string => `${world(worldId)}/story/${storyId}/quests`,
   changes: (worldId: string, storyId: number): string => `${world(worldId)}/story/${storyId}/changes`,
   now: (worldId: string, storyId: number): string => `${world(worldId)}/story/${storyId}/now`,
-  settings: (): string => "#/settings",
+  /** Settings, or one part of it by the id it has in screens/settingsOrder.ts: "voices", "presets". */
+  settings: (part = ""): string => (part ? `#/settings/${part}` : "#/settings"),
   /** A step of the first launch. */
   welcome: (step: WelcomeStep = "ai"): string => (step === "ai" ? "#/welcome" : `#/welcome/${step}`),
   /** The guide, or one chapter of it. */
@@ -205,6 +206,9 @@ export function useApp(): AppContextValue {
 /**
  * Where "Settings" leads from the page being shown. Inside a story it is one
  * of the story's own pages, so that the way back to the story stays in reach.
+ * One part of Settings is that address, a slash and the part's id; the page
+ * is the same page whichever part is named, so no red crosses the screen
+ * between two parts.
  */
 const SettingsContext = createContext<string>(href.settings());
 

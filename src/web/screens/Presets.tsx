@@ -135,7 +135,7 @@ export function PresetsSection() {
   }
 
   return (
-    <section className="section" data-presets>
+    <section className="section" id="settings-presets" data-presets>
       <div className="section-head">
         <h3>Presets</h3>
         <div className="row">

@@ -436,7 +436,17 @@ export function LorePage({ worldId }: { worldId: string }) {
           ? "No books yet."
           : `${count(used.length)} of ${count(view.books.length)} ${view.books.length === 1 ? "book" : "books"} in use, with ${count(usedOn)} ${usedOn === 1 ? "entry" : "entries"} switched on in ${used.length === 1 ? "it" : "them"}.`}{" "}
         {view.settings.budget > 0 ? `Room for lore in one reply: about ${count(view.settings.budget)} tokens.` : "No limit on the room lore may take in one reply."}{" "}
-        {view.meaningOn ? (view.settings.meaning === "off" ? "Entries are found by keyword only." : "Entries are found by keyword and by meaning.") : "Search by meaning is switched off in Settings, so entries are found by keyword only."}
+        {view.meaningOn ? (
+          view.settings.meaning === "off" ? (
+            "Entries are found by keyword only."
+          ) : (
+            "Entries are found by keyword and by meaning."
+          )
+        ) : (
+          <>
+            Search by meaning is switched off in <a href={href.settings("meaning")}>Settings</a>, so entries are found by keyword only.
+          </>
+        )}
       </p>
 
       {asking?.what === "new-book" && (
