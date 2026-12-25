@@ -117,10 +117,11 @@ clock, the shortcut and the installer are tested on Linux and on a Windows
 machine of GitHub's. There the screen itself is watched while Cerberus opens
 from its shortcut: no console appears, also while it rebuilds itself after an
 update, and the console that fetches new packages closes by itself. On the
-owner's PC it has been opened once, as a separate
-copy with empty worlds: its check passed, and with a world open it used about
-450 MB of memory. It has not been played there with real worlds, and the icon
-by the clock has only been checked by the tests, not looked at.
+owner's PC it runs as a separate copy with empty worlds: its check passed,
+opened from its shortcut no console appeared and its screen was there in
+about a second, and with a world open it used about 450 MB of memory. It has
+not been played there with real worlds, and the icon by the clock has only
+been checked by the tests, not looked at.
 
 ## Connect an AI
 

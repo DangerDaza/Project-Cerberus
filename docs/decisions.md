@@ -1819,10 +1819,20 @@ beforehand to fetch (`CERBERUS_WHEN_PACKAGES=fetch`, which stands in for
 pressing the button on its page), and it has to close, a console has to
 appear and fetch, that console has to be gone at the end, and Cerberus has
 to open again and pass its check. On that machine all of it happened, in
-about 20 seconds. Not done: the shortcut has not been used on the owner's
-PC yet; the button itself on the "Cerberus has been updated" page has not
-been pressed by a person on Windows; the installed Cerberus has still only
-been opened and closed.
+about 20 seconds. Later the same day, again with the owner's yes, the copy
+on their PC was moved to this version and opened from its shortcut the way
+a double-click opens it, with the same list of windows taken about 20 times
+a second: the one new window on the screen was Cerberus's own, no console,
+and the screen answered 1.3 seconds after the shortcut was opened. With
+search by meaning's packages the copy takes about 980 MB on disk, of which
+the packages are 965 MB; before them it was 518 MB. npm on that PC did not
+run the install steps of two of those packages (it now asks for each to be
+allowed first). Read through, the step of the search engine's package only
+fetches extras for graphics cards, which the built-in search does not use,
+but search by meaning has not been switched on in that copy, so this is
+read and not run. Not done: the button itself on the "Cerberus has been
+updated" page has not been pressed by a person on Windows; the installed
+Cerberus has still only been opened and closed.
 
 ## Search by meaning
 
