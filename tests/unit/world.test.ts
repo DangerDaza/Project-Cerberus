@@ -754,7 +754,8 @@ describe("the second story", () => {
   it("is refused by every address a story has, whichever part of the app added it", async () => {
     const b = begin();
     await nextScene("2026-03-04T08:00");
-    const sealedBefore = JSON.stringify(t.world.db.all("SELECT id, text FROM messages WHERE story_id = :story ORDER BY id", { story: b }));
+    const lines = (): string => JSON.stringify(t.world.db.all("SELECT id, text FROM messages WHERE story_id = ? ORDER BY id", b));
+    const sealedBefore = lines();
     // Every address of a story, as the app itself lists them, so one added later is tried too.
     const addresses = new Map<string, { method: string; path: string }>();
     for (const r of api.routes) {
@@ -774,7 +775,7 @@ describe("the second story", () => {
       expect(await res.json(), `${method} ${path}`).toEqual({ error: "That story doesn't exist in this world." });
     }
     // And nothing was done to it on the way.
-    expect(JSON.stringify(t.world.db.all("SELECT id, text FROM messages WHERE story_id = :story ORDER BY id", { story: b }))).toBe(sealedBefore);
+    expect(lines()).toBe(sealedBefore);
     expect(t.world.getStory(b)).toMatchObject({ sealed: 1 });
   });
 
