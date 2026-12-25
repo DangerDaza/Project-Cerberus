@@ -56,9 +56,9 @@ is not in the scene. A name the world does not know is offered as "new face",
 never added silently.
 
 **C7. The prompt is ordered so the AI can reread most of it cheaply.** 2026-12-24.
-Order: the narrator's rules, the world, the cast, the story so far, and last a
-short block that applies to this reply only (who is present, how long to write,
-your private note). Only the last block changes between replies, so everything
+Order: the narrator's rules, the world, the cast (and since J2 the world's
+other people), the story so far, and last a short block that applies to this
+reply only (who is present, how long to write, your private note). Only the last block changes between replies, so everything
 before it can be served from the AI's cache at a fraction of the price. Two
 rules protect that: a scene saves how it began, so changing the place or the
 weather part way through is told to the narrator in the last block instead of
@@ -4967,6 +4967,71 @@ same browser waits until another is closed. It has been so since the stream
 was built. It cannot happen in the app's own window, and moving about in one
 tab leaves nothing open behind it. Letting a hidden tab give its stream up
 would mend it.
+
+## What the narrator is told with every reply, looked at as a whole
+
+Nobody had looked at a whole request since the night's pieces came together:
+the tracker, the lorebooks, the rule book, quests, the heads. It was measured
+with the stand-in, letter by letter: with the defaults, with everything on,
+and in a story of thirty scenes in a world of 45 people. Four letters
+are counted as one token, so the shares are sound and the totals are rough.
+
+**J1. Only what changes no wording was mended.** 2026-12-25.
+The narrator reads the same sentences as before. What moved is where one list
+stands and where the marks for re-reading are set. Shorter rules, or notes
+said another way, could change how a story reads, and that needs a run with a
+real AI first.
+
+**J2. The people who are not in the story yet stand after the cast.**
+2026-12-25. Their list stood inside the world's description, near the top.
+Each time one of them walked in, the list lost a line, and everything after
+that line was paid for in full: the mark that should have saved the rules
+stands after the list, so the rules went too. The cast changes at the same
+moment, so the list now stands with it. The rules, the rule book and the world
+are re-read at the cached price when someone new walks in. It is a part of its
+own on the page that shows what was sent, "Other people".
+
+**J3. The second mark moves into the story once a scene is told in short.**
+2026-12-25. It stood at the end of the cast, which was of use only when a
+scene ended, and then saved nothing of the scenes told in short, though every
+one of them but the newest read the same as before. It now stands on the
+newest scene told in short. In the long story a scene's end wrote about 42,000
+letters afresh; it writes about 13,600 now. Until a scene is told in short the
+mark stands where it did, at the end of what comes before the story.
+
+**J4. Three marks, not four.** 2026-12-25.
+Claude takes
+[up to four](https://platform.claude.com/docs/en/build-with-claude/prompt-caching)
+and refuses a request with more. Three are enough for the three things that
+happen: a reply, a scene's end, someone new. The fourth is left free because
+people play through proxies, and one that sets a mark of its own would turn
+every reply into an error.
+
+**J5. The same words from two lorebooks are said once.** 2026-12-25.
+A character's file and a lorebook often carry copies of one another. The last
+copy keeps its place, because later is heard louder. An entry kept for last is
+left alone, since hearing it again is what it is for. Both books still count
+as told, so an entry that stays or rests does so as before.
+
+**J6. What it comes to.** 2026-12-25.
+Over the whole long story, what had to be written to the cache afresh fell by
+about four tenths, and the price of what is sent by 8 to 12 in a hundred at
+Anthropic's list price. It assumes replies less than five minutes apart, which
+is how long the cache is kept; after a longer break everything is written once
+more, as before. With another service that remembers an unchanged beginning by
+itself, J2 helps and J3 makes no difference.
+
+**J7. Seen and left alone.** 2026-12-25.
+
+- A lorebook entry that is told with every reply and says `{{char}}`, in a
+  book that is not one person's, reads differently as people come and go, and
+  then the cast and the story are written again. Telling it with the notes for
+  the reply would cost more in a story of two people, so it stays.
+- Claude looks back over twenty parts from a mark. A fight with nineteen or
+  more dice lines between two replies would go past that, and the scenes still
+  told whole would be written again, once.
+- "Fresh material", cutting worn phrases (off to begin with), changes older
+  replies each time a phrase wears out, and the story is written again.
 
 ## Assumed, not yet confirmed by the owner
 
