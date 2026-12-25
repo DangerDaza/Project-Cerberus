@@ -2988,6 +2988,28 @@ after the last keystroke, changes to one entry are laid over each other
 while they wait, and requests go one after another, so an older copy cannot
 land on a newer one. Deleting a book or an entry asks first.
 
+**L11. Someone who is deleted keeps their lore for when they are put back.** 2026-12-25.
+A story or a person that is deleted is only written down as deleted and can
+be put back as it was. Lore follows that. A book kept for them stays kept
+for them: nothing in it is told meanwhile, the page shows it on the shelf
+and says whose it still is, and what the page sends cannot take it from
+them, because the page cannot see them. An entry that names them as someone
+who knows it, or someone who has to be there, keeps the name through any
+change made meanwhile, and the file a book is saved as still names them.
+Before this, saving such an entry or such a book while they were gone cut
+them out of it for good, which nobody would have seen until they came back.
+
+**L12. The words lore is told with are a prompt like any other.** 2026-12-25.
+The owner had asked for every prompt and every injection to be open to
+change in Settings, with a way back. The three short texts that go in front
+of what the lorebooks say (with the world, for a reply, for last) are one
+entry on that list, "What the narrator is told about lorebooks", written
+one under the other with a line of dashes between them. A part whose line
+of dashes was lost falls back to the default, so lore is never told bare.
+The browser test of that page now counts the prompts from the app's own
+list and not from a number written in the test, so a new prompt from any
+part of the app does not break it.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from

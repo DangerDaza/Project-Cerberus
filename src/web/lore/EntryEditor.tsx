@@ -306,7 +306,7 @@ export function EntryEditor({
             ))}
           </select>
         </Field>
-        {d.known === "some" && <PeoplePick legend="The people who know it" people={view.people} picked={d.knowerIds} onChange={(knowerIds) => set({ knowerIds })} />}
+        {d.known === "some" && <PeoplePick legend="The people who know it" people={view.people} gone={view.gone.people} picked={d.knowerIds} onChange={(knowerIds) => set({ knowerIds })} />}
 
         <Field label="Who has to be there">
           <select value={d.who} onChange={(e) => set({ who: e.target.value as LoreWho })}>
@@ -317,7 +317,7 @@ export function EntryEditor({
             ))}
           </select>
         </Field>
-        {d.who !== "any" && <PeoplePick legend="Those people" people={view.people} picked={d.whoIds} onChange={(whoIds) => set({ whoIds })} />}
+        {d.who !== "any" && <PeoplePick legend="Those people" people={view.people} gone={view.gone.people} picked={d.whoIds} onChange={(whoIds) => set({ whoIds })} />}
         {d.whoMissing.length > 0 && (
           <p className="fine">
             Its file also names {d.whoMissing.join(", ")}, who {d.whoMissing.length === 1 ? "is" : "are"} nobody in this world. The {d.whoMissing.length === 1 ? "name is" : "names are"} kept and

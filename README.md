@@ -264,7 +264,13 @@ or is not, in the scene.
 Lore is told ahead of memory, and the narrator is told that where the two
 disagree the story is right: a book says how things were, memory says what
 has happened since. Under an entry, "What memory says" lists the notes from
-your stories that mention its keywords, so a clash can be seen.
+your stories that mention its keywords, so a clash can be seen. The words
+that say this to the narrator are among the prompts you can change in
+Settings ("What the narrator is told about lorebooks").
+
+A book kept for a story or a person that you delete stays theirs. Nothing in
+it is told while they are gone, and it is in use again when you put them
+back.
 
 "How books are read" holds the settings for the whole world: how many of the
 last messages are looked at, how much room lore may take in one reply

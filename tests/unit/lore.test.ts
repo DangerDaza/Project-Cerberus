@@ -9,6 +9,9 @@ import { createApp } from "../../src/server/app.ts";
 import { loreOf } from "../../src/server/lore/loredb.ts";
 import { knowLine } from "../../src/server/lore/lore.ts";
 import { blankSt } from "../../src/server/lore/sillytavern.ts";
+import { LORE_WORDS, splitLoreWords } from "../../src/server/lore/words.ts";
+import { usePromptEdits } from "../../src/server/edited.ts";
+import { PROMPT_LIST } from "../../src/server/promptlist.ts";
 import { StandInEmbedder } from "../../src/server/memory/embedder.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
 
@@ -359,6 +362,90 @@ describe("the world keeps its books", () => {
     const lore = loreOf(t.world);
     expect(lore.createBook({ name: "Harbour" }).name).toBe("Harbour");
     expect(lore.createBook({ name: "harbour" }).name).toBe("harbour (2)");
+  });
+});
+
+describe("the words lore is told with", () => {
+  afterEach(() => usePromptEdits({}));
+
+  it("are one of the prompts Settings lists, and a person's own version is what the narrator reads", async () => {
+    expect(PROMPT_LIST.find((p) => p.id === "lore")?.theDefault).toBe(LORE_WORDS);
+    begin();
+    const storyId = await startStory(t);
+    book("Harrowgate", [
+      { always: true, place: "world", content: "Harrowgate floods every spring." },
+      { keys: ["ferry"], content: "The ferry runs on the hour." },
+      { keys: ["ferry"], place: "last", content: "The ferryman never gives change." },
+    ]);
+
+    await say(storyId, "I walk down to the ferry.");
+    expect(part(storyId, "The lorebooks")).toContain("the story is right");
+    expect(part(storyId, "From the lorebooks")).toContain("because it bears on this moment");
+    expect(part(storyId, "Lore to keep in mind")).toContain("to keep in mind as you write this reply");
+
+    usePromptEdits({ lore: "MY WORLD WORDS\n\n---\n\nMY REPLY WORDS\n---\nMY LAST WORDS" });
+    await say(storyId, "I ask when the ferry leaves.");
+    expect(part(storyId, "The lorebooks")).toBe("MY WORLD WORDS\n\nHarrowgate floods every spring.");
+    expect(part(storyId, "From the lorebooks")).toContain("MY REPLY WORDS\n\nThe ferry runs on the hour.");
+    expect(part(storyId, "From the lorebooks")).not.toContain("because it bears on this moment");
+    expect(part(storyId, "Lore to keep in mind")).toContain("MY LAST WORDS\n\nThe ferryman never gives change.");
+  });
+
+  it("fall back to the default for a part whose line of dashes was lost", () => {
+    begin();
+    const whole = splitLoreWords(LORE_WORDS);
+    expect(whole.world).toMatch(/^# What the world's lorebooks say/);
+    expect(whole.last).toBe("From the world's lorebooks, to keep in mind as you write this reply:");
+    const one = splitLoreWords("Only this.");
+    expect(one).toEqual({ world: "Only this.", reply: whole.reply, last: whole.last });
+    expect(splitLoreWords("A\n---\n\n---\nC")).toEqual({ world: "A", reply: whole.reply, last: "C" });
+  });
+});
+
+describe("a person or a story that was deleted and can be put back", () => {
+  it("keeps the book that was theirs, unseen, and it is theirs again when they are back", async () => {
+    begin();
+    const storyId = await startStory(t);
+    const nine = personId(t.world, "Nine Coins");
+    const lore = loreOf(t.world);
+    const id = book("Her kitchen", [{ always: true, content: "The good knives are kept in the left drawer." }], [{ kind: "person", id: nine }, { kind: "story", id: storyId }]);
+
+    t.world.setDeleted("people", nine, true);
+    const while_ = (await call<LoreView>("GET", "")).json;
+    expect(while_.people.map((p) => p.id)).not.toContain(nine);
+    expect(while_.gone.people).toEqual([{ id: nine, name: "Nine Coins" }]);
+
+    // The page cannot see her, so what it sends does not name her. She keeps the book all the same.
+    await call("PATCH", `/books/${id}`, { links: [{ kind: "world" }] });
+    expect(lore.requireBook(id).links).toEqual(expect.arrayContaining([{ kind: "world" }, { kind: "person", id: nine }]));
+    expect(lore.requireBook(id).links).not.toContainEqual({ kind: "story", id: storyId });
+
+    t.world.setDeleted("people", nine, false);
+    const after = (await call<LoreView>("GET", "")).json;
+    expect(after.gone.people).toEqual([]);
+    expect(after.books.find((b) => b.id === id)?.links).toContainEqual({ kind: "person", id: nine });
+  });
+
+  it("keeps them in an entry that is saved meanwhile, and in the file the book is saved as", async () => {
+    begin();
+    await startStory(t);
+    const nine = personId(t.world, "Nine Coins");
+    const lore = loreOf(t.world);
+    const id = book("What she knows", [{ keys: ["cellar"], content: "The cellar door sticks.", known: "some", knowerIds: [nine], who: "only", whoIds: [nine] }]);
+    const entry = lore.listEntries(id)[0]!;
+
+    t.world.setDeleted("people", nine, true);
+    const saved = (await call<{ entry: LoreEntry }>("PATCH", `/entries/${entry.id}`, { content: "The cellar door sticks in wet weather.", knowerIds: [nine], whoIds: [nine] })).json.entry;
+    expect(saved.knowerIds).toEqual([nine]);
+    expect(saved.whoIds).toEqual([nine]);
+
+    const res = await api.request(`http://localhost/api/worlds/${t.world.id}/lore/books/${id}/export`, { headers: { host: "localhost:42070" } });
+    const file = (await res.json()) as { entries: Record<string, { characterFilter?: { names?: string[] } }> };
+    expect(Object.values(file.entries)[0]?.characterFilter?.names).toEqual(["Nine Coins"]);
+
+    // Somebody who was never in this world is still left out.
+    const stray = (await call<{ entry: LoreEntry }>("PATCH", `/entries/${entry.id}`, { knowerIds: [nine, 987654] })).json.entry;
+    expect(stray.knowerIds).toEqual([nine]);
   });
 });
 

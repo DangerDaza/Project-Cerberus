@@ -30,11 +30,21 @@ export function usedNames(links: readonly LoreLink[], view: LoreView): string[] 
   return names;
 }
 
+/** The deleted people and stories a book is still kept for, as names. */
+export function goneNames(links: readonly LoreLink[], view: LoreView): string[] {
+  const names: string[] = [];
+  for (const s of view.gone.stories) if (links.some((l) => l.kind === "story" && l.id === s.id)) names.push(`the story “${s.title}”`);
+  for (const p of view.gone.people) if (links.some((l) => l.kind === "person" && l.id === p.id)) names.push(p.name);
+  return names;
+}
+
 /** Where a book is in use, as a sentence. */
 export function usedWords(book: LoreBook, view: LoreView): string {
   const names = usedNames(book.links, view);
-  if (names.length === 0) return "On the shelf. Nothing in it is told until it is put to use.";
-  return `In use for ${listed(names)}.${book.enabled ? "" : " Switched off, so nothing in it is told."}`;
+  const gone = goneNames(book.links, view);
+  const kept = gone.length === 0 ? "" : ` Still kept for ${listed(gone)}, deleted for now: put back, and the book is in use there again.`;
+  if (names.length === 0) return `On the shelf. Nothing in it is told until it is put to use.${kept}`;
+  return `In use for ${listed(names)}.${book.enabled ? "" : " Switched off, so nothing in it is told."}${kept}`;
 }
 
 /** Whether anything in a book can be told at all. */
@@ -138,13 +148,28 @@ export function PeoplePick({
   people,
   picked,
   onChange,
+  gone,
 }: {
   legend: string;
   people: LoreView["people"];
   picked: readonly number[];
   onChange: (ids: number[]) => void;
+  /** People who were deleted and can be put back. One who is picked stays picked, unseen. */
+  gone?: LoreView["gone"]["people"];
 }) {
-  if (people.length === 0) return <p className="fine">This world has no people yet.</p>;
+  const unseen = (gone ?? []).filter((g) => picked.includes(g.id)).map((g) => g.name);
+  const kept = unseen.length > 0 && (
+    <p className="fine" data-gone>
+      Also {listed(unseen)}, deleted for now. The entry keeps {unseen.length === 1 ? "that name" : "those names"} for when {unseen.length === 1 ? "it is" : "they are"} put back.
+    </p>
+  );
+  if (people.length === 0)
+    return (
+      <>
+        <p className="fine">This world has no people yet.</p>
+        {kept}
+      </>
+    );
   return (
     <fieldset className="lore-people">
       <legend className="field-label">{legend}</legend>
@@ -163,6 +188,7 @@ export function PeoplePick({
           </label>
         ))}
       </div>
+      {kept}
     </fieldset>
   );
 }

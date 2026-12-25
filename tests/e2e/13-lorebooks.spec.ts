@@ -312,3 +312,32 @@ test.describe("on a phone", () => {
     await expect(book(page)).toBeHidden();
   });
 });
+
+test("a person who is deleted keeps their book and their entries, unseen, and has them again when put back", async ({ page, request }) => {
+  await ensureConnected(request);
+  const story = await newStory(request);
+  const view = await json<LoreView>(await request.get(at(story.worldId)));
+  const nine = view.people.find((p) => p.name === "Nine Coins")!.id;
+  const hers = await makeBook(request, story.worldId, "Her kitchen", [{ kind: "person", id: nine }], [
+    { title: "The drawer", keys: ["drawer"], content: "The good knives are kept in the left drawer.", known: "some", knowerIds: [nine] },
+  ]);
+
+  await json(await request.delete(`/api/worlds/${story.worldId}/people/${nine}`));
+  await page.goto(`/#/world/${story.worldId}/lore/${hers.id}/${hers.entries[0]!.id}`);
+
+  // Nothing in it can be told while she is gone, and the page says whose it still is.
+  await expect(books(page).locator('[data-folder="shelf"]')).toContainText("Her kitchen");
+  await expect(book(page)).toContainText("Still kept for Nine Coins, deleted for now");
+  await expect(entry(page).locator("[data-gone]")).toContainText("Also Nine Coins, deleted for now.");
+
+  // Changing the entry meanwhile does not cut her out of it.
+  await entry(page).getByLabel("What it says").fill("The good knives are kept in the left drawer, under the tea towels.");
+  await expect(saved(page)).toHaveAttribute("data-save", "saved");
+
+  await json(await request.post(`/api/worlds/${story.worldId}/people/${nine}/restore`));
+  await page.reload();
+  await expect(books(page).locator(`[data-folder="person-${nine}"]`)).toContainText("Her kitchen");
+  await expect(book(page).getByText("In use for Nine Coins.")).toBeVisible();
+  await expect(entry(page).getByRole("checkbox", { name: /^Nine Coins/ })).toBeChecked();
+  await expect(entry(page).locator("[data-gone]")).toHaveCount(0);
+});

@@ -237,6 +237,12 @@ export interface LoreView {
   settings: LoreSettings;
   people: { id: number; name: string; role: "player" | "cast" }[];
   stories: { id: number; title: string }[];
+  /**
+   * People and stories that were deleted and can still be put back. A book
+   * kept for one of them stays kept for them, unseen, and is theirs again
+   * when they come back.
+   */
+  gone: { people: { id: number; name: string }[]; stories: { id: number; title: string }[] };
   /** Whether search by meaning is switched on in Settings. */
   meaningOn: boolean;
   /** What the newest reply of the story played last was told. */

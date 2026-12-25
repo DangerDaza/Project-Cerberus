@@ -8,6 +8,7 @@
 import { createHash } from "node:crypto";
 import type { PromptEdit } from "../shared/types.ts";
 import { ACCOUNT_RULES, NOTE_RULES } from "./memory/notetaker.ts";
+import { LORE_WORDS } from "./lore/words.ts";
 import { NARRATOR_RULES } from "./narrator/rules.ts";
 import { PRETEND_RULES } from "./pretend.ts";
 import { CHAOS_RULES, EVIL_RULES } from "./rules/heads.ts";
@@ -53,6 +54,15 @@ export const PROMPT_LIST: readonly Listed[] = [
     leansOn:
       "The account is sent to the narrator as what happened. One that leaves things out is how a story forgets.",
     theDefault: ACCOUNT_RULES,
+  },
+  {
+    id: "lore",
+    name: "What the narrator is told about lorebooks",
+    about:
+      "The words that go in front of what a world's lorebooks say, whenever any of it is told to the narrator.",
+    leansOn:
+      "It is three texts with a line of three dashes between them, and the two lines of dashes must stay: the app cuts it there. The first goes before entries told with the world's description, the second before entries that come up for a reply, the third before entries kept for last. The sentence that says the story is right where it has moved on is what stops an old book from overruling the story.",
+    theDefault: LORE_WORDS,
   },
   {
     id: "tracker",

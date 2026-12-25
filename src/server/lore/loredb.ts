@@ -248,15 +248,36 @@ export class LoreDb {
     return this.requireBook(id);
   }
 
-  /** Where a book is in use. Places that are nothing in this world are left out. */
+  /**
+   * The people and stories that were deleted and can still be put back. A
+   * story nobody may read yet is never named.
+   */
+  gone(): { people: { id: number; name: string }[]; stories: { id: number; title: string }[] } {
+    const deleted = this.world.listDeleted();
+    return {
+      people: deleted.people.map((p) => ({ id: p.id, name: p.name })),
+      stories: deleted.stories.map((s) => ({ id: s.id, title: s.name })),
+    };
+  }
+
+  /**
+   * Where a book is in use. Places that are nothing in this world are left
+   * out. A book kept for a story or a person who was deleted stays kept for
+   * them whatever is sent: the page cannot see them, so it cannot have meant
+   * to take the book from them, and they may be put back.
+   */
   setLinks(id: number, links: readonly LoreLink[]): LoreBook {
-    this.requireBook(id);
+    const book = this.requireBook(id);
+    const goneStories = this.world.deletedIds("stories");
+    const gonePeople = this.world.deletedIds("people");
+    const unseen = book.links.filter((l) => (l.kind === "story" && goneStories.has(l.id)) || (l.kind === "person" && gonePeople.has(l.id)));
     const real: LoreLink[] = [];
     for (const l of links) {
       if (l.kind === "story" && !this.world.getStory(l.id)) continue;
       if (l.kind === "person" && !this.world.getPerson(l.id)) continue;
       if (!real.some((r) => sameLink(r, l))) real.push(l);
     }
+    for (const l of unseen) if (!real.some((r) => sameLink(r, l))) real.push(l);
     this.db.transaction(() => {
       this.db.run("DELETE FROM lore_links WHERE book_id = ?", id);
       for (const l of real) this.db.run("INSERT INTO lore_links (book_id, kind, ref_id) VALUES (?, ?, ?)", id, l.kind, l.kind === "world" ? 0 : l.id);
@@ -310,9 +331,13 @@ export class LoreDb {
     return entry;
   }
 
-  /** People an entry names who are nobody here any more are quietly left out of it. */
+  /**
+   * People an entry names who are nobody here are quietly left out of it.
+   * Someone who was deleted and can be put back is still somebody: the entry
+   * keeps them, so it is theirs again when they come back.
+   */
   private real(f: LoreFields): LoreFields {
-    const here = new Set(this.world.listPeople().map((p) => p.id));
+    const here = new Set([...this.world.listPeople().map((p) => p.id), ...this.world.deletedIds("people")]);
     return { ...f, knowerIds: f.knowerIds.filter((id) => here.has(id)), whoIds: f.whoIds.filter((id) => here.has(id)) };
   }
 
@@ -498,7 +523,8 @@ export class LoreDb {
   private toWrite(id: number): BookToWrite {
     const book = this.requireBook(id);
     const row = this.db.get<{ original: string | null }>("SELECT original FROM lore_books WHERE id = ?", id);
-    const names = new Map(this.world.listPeople().map((p) => [p.id, p.name]));
+    // A file names everyone an entry is kept to, the deleted too: left out, the entry would read as kept to nobody.
+    const names = new Map([...this.world.listPeople().map((p): [number, string] => [p.id, p.name]), ...this.gone().people.map((p): [number, string] => [p.id, p.name])]);
     const rows = this.db.all<EntryRow>("SELECT * FROM lore_entries WHERE book_id = ? ORDER BY sort, id", id);
     return {
       name: book.name,
