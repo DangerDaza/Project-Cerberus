@@ -546,7 +546,7 @@ export class Notes {
       // A debt, a promise or a goal that the passage showed finished is not
       // closed here. It is kept as a question for whoever is playing.
       for (const q of checked.settled) {
-        offerEnd(world, { storyId, questId: q.questId, how: q.how, quote: q.quote, reason: q.reason, messageId: q.messageId, at: clock, runId, turnId: reply.turn.id, ignoreRuns });
+        offerEnd(world, { storyId, questId: q.questId, how: q.how, quote: q.quote, reason: q.reason, messageId: q.messageId, at: clock, runId, turnId: reply.turn.id, ignoreRuns, saidBy: q.saidBy });
       }
       for (const o of checked.over) {
         endCondition(world.rules.open, o.conditionId, {

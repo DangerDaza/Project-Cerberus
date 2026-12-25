@@ -8,7 +8,7 @@
 import { formatStoryTime } from "../../shared/time.ts";
 import type { Fact } from "../../shared/types.ts";
 import type { Prompt } from "../ai/types.ts";
-import { isQuestKind, nameWords, questKindFromWords, sameMatter, type OpenQuest } from "../rules/quests.ts";
+import { MAX_TURNED_DOWN_SHOWN, isQuestKind, nameWords, questKindFromWords, sameLine, sameMatter, type OpenQuest } from "../rules/quests.ts";
 import { claimOf } from "../rules/rumours.ts";
 import { parseBlocks } from "../../shared/blocks.ts";
 import { BEATS, type Beat, type QuestEnd, type QuestKind } from "../../shared/rules.ts";
@@ -75,6 +75,8 @@ You may be given a list of the debts, promises and goals that are still open, ea
 - If the passage only says one of them again, write nothing.
 - If the passage changes one without finishing it, such as part of a debt paid or a new day agreed, write the new state as a note with its kind in "open" and the number of the one it carries on from in "carries". Do not end the old one.
 - If the passage shows one finished, report it under "settled": its number, the quote that shows it, "how", and a few words of reason. "how" is "done" when the debt was paid or returned in full, the promise was kept, or the goal was reached. "how" is "failed" when the passage shows it will not happen: the promise was broken, the debt was refused or written off, the goal was given up or can no longer be reached. Be strict. It must happen in the passage. Paying part, meaning to, being reminded or running late is not finishing. Then write what is now true as a plain note, if there is something to say.
+- If the passage does not show it and someone only says that one is finished, report it under "settled" all the same, with the line in which they say it as the quote and their name in "said_by" there: that the debt was paid somewhere else, that the promise was kept while nobody here was looking. Jory tells Hanne Lund that Piet Oduya paid her brother the thirty crowns last night. That is "settled" with "said_by": "Jory". The person at the screen is asked and is told whose word it is. Note what was said as you note anything that rests on a word. When the passage shows it happening, "said_by" there stays "".
+- One of them may say that it was asked about before and that the answer was no, with the line it was asked about. That line did not finish it, however it reads. Report it again only when this passage itself shows something new that finishes it: the rest is paid now, the thing is done now. A passage that looks back on that moment, says it again or carries on as if it were finished shows nothing new, and you write nothing about it.
 - Never list one of them under "ended". Nothing is closed by your report: someone is asked first.
 
 # What the rest of the world could come to know
@@ -131,7 +133,7 @@ You may be given one thing the storyteller was asked to make happen in this pass
 # Your answer
 
 One JSON object and nothing else, in this shape. Leave a list empty, or leave it out, when there is nothing for it. "tension" is always given. "brought" is given only when you were told what the storyteller was asked to bring in.
-{"tension":{"score":2,"beat":"quiet","quote":"..."},"brought":{"shown":true,"quote":"..."},"notes":[{"text":"...","about":["..."],"knows":"present","since":"","said_by":"","grave":false,"open":"","carries":0,"happened":"","outside":"","big":false,"wide":false,"asked_as":["..."],"quote":"..."}],"arrived":[{"number":3,"quote":"..."}],"ended":[{"number":12,"quote":"...","reason":"..."}],"settled":[{"number":9,"quote":"...","how":"done","reason":"..."}],"learned":[{"number":7,"who":["..."],"quote":"..."}],"over":[{"number":2,"quote":"...","reason":"..."}],"body":[{"who":"...","name":"Hurt","what":"...","quote":"..."}],"moved":[{"number":5,"quote":"...","reason":"..."}]}`;
+{"tension":{"score":2,"beat":"quiet","quote":"..."},"brought":{"shown":true,"quote":"..."},"notes":[{"text":"...","about":["..."],"knows":"present","since":"","said_by":"","grave":false,"open":"","carries":0,"happened":"","outside":"","big":false,"wide":false,"asked_as":["..."],"quote":"..."}],"arrived":[{"number":3,"quote":"..."}],"ended":[{"number":12,"quote":"...","reason":"..."}],"settled":[{"number":9,"quote":"...","how":"done","reason":"...","said_by":""}],"learned":[{"number":7,"who":["..."],"quote":"..."}],"over":[{"number":2,"quote":"...","reason":"..."}],"body":[{"who":"...","name":"Hurt","what":"...","quote":"..."}],"moved":[{"number":5,"quote":"...","reason":"..."}]}`;
 
 /** The rules with the list of beats written in, so the list is kept in one place. */
 export const NOTE_RULES = NOTE_RULES_TEXT.replace("__BEATS__", BEATS.join(", "));
@@ -244,7 +246,11 @@ export function questsSection(input: Pick<NotesInput, "quests">): string {
     .filter((q) => !q.waiting)
     .map((q) => {
       const also = q.also.length > 0 ? `\n    Also on record about it: ${q.also.join(" ")}` : "";
-      return `[${q.id}] (${KIND_WORD[q.kind]}) ${q.text}${also}`;
+      const no = (q.turnedDown ?? [])
+        .slice(-MAX_TURNED_DOWN_SHOWN)
+        .map((line) => `\n    Asked about before, and the answer was no, it is not finished. The line it was asked about: "${line.replace(/\s+/g, " ").trim().replace(/"/g, "'")}"`)
+        .join("");
+      return `[${q.id}] (${KIND_WORD[q.kind]}) ${q.text}${also}${no}`;
     })
     .join("\n");
   return lines ? `# Open debts, promises and goals\n${lines}` : "";
@@ -408,6 +414,8 @@ export interface CheckedSettled {
   quote: string;
   reason: string;
   messageId: number;
+  /** The name of whoever says so, when the passage only has someone saying it. "" when the passage shows it. */
+  saidBy: string;
 }
 
 export interface CheckedEnding {
@@ -608,6 +616,12 @@ export function forTheList(n: Pick<CheckedNote, "happened" | "outside" | "text" 
   return { what: n.outside, whoIds: n.aboutIds.filter(named) };
 }
 
+/** Whether one quoted line holds the whole of another, whatever the spacing and the case. */
+function within(whole: string, part: string): boolean {
+  const p = flatten(part);
+  return p.length >= 12 && flatten(whole).includes(p);
+}
+
 /** Decides which of the note-taker's notes are kept. Nothing here trusts the AI. */
 export function checkNotes(raw: RawNotes, input: NotesInput): Checked {
   const byName = new Map(input.people.map((p) => [flatten(p.name), p.id]));
@@ -756,10 +770,19 @@ export function checkNotes(raw: RawNotes, input: NotesInput): Checked {
   }
 
   /** A quest is never closed by the reader. What it reports is kept for someone to answer. */
-  const settle = (q: OpenQuest, how: QuestEnd, quote: string, reason: string, messageId: number): void => {
+  const settle = (q: OpenQuest, how: QuestEnd, quote: string, reason: string, messageId: number, saidById: number | null = null): void => {
     // Already asked about and not yet answered, or asked about twice in one answer.
     if (q.waiting || out.settled.some((x) => x.questId === q.id)) return;
-    out.settled.push({ questId: q.id, how, quote, reason, messageId });
+    // A line that was asked about and answered no does not ask again.
+    if ((q.turnedDown ?? []).some((line) => sameLine(line, quote))) {
+      out.rejected.push({ text: `Finished: ${q.text}`, reason: "That line was asked about before, and the answer was no." });
+      return;
+    }
+    // One line cannot be both someone's word and the proof of it. When a note
+    // of this same answer rests on a word and quotes the line, so does this.
+    const claim = saidById === null ? out.notes.find((n) => n.saidById !== null && n.quote.trim() !== "" && (sameLine(n.quote, quote) || within(n.quote, quote) || within(quote, n.quote))) : undefined;
+    const by = saidById ?? claim?.saidById ?? null;
+    out.settled.push({ questId: q.id, how, quote, reason, messageId, saidBy: by === null ? "" : nameOf(input, by) });
   };
 
   for (const item of raw.settled) {
@@ -778,7 +801,7 @@ export function checkNotes(raw: RawNotes, input: NotesInput): Checked {
       continue;
     }
     const how = flatten(str(o.how));
-    settle(quest, how === "failed" || how === "fail" || how === "broken" ? "failed" : "done", quote, str(o.reason), messageId);
+    settle(quest, how === "failed" || how === "fail" || how === "broken" ? "failed" : "done", quote, str(o.reason), messageId, idOf(str(o.said_by)) ?? null);
   }
 
   for (const item of raw.ended) {

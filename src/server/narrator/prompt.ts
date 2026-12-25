@@ -94,6 +94,12 @@ export interface MemoryLine {
    * nobody has ruled on it yet: the line of the story that showed it.
    */
   shownSince?: string;
+  /**
+   * For a debt, a promise or a goal that was asked about and answered no: the
+   * line of the story that raised the question. It reads as an ending and was
+   * ruled not to be one.
+   */
+  ruledOpen?: string;
 }
 
 /** Parts that are written for one reply and never saved into the story. */
@@ -267,6 +273,7 @@ function memoryPart(input: PromptInput): PromptPart | null {
     else if (m.knownBy.length >= m.presentCount) bits.push("Everyone here knows this.");
     else bits.push(`Here, only ${m.knownBy.join(" and ")} ${m.knownBy.length === 1 ? "knows" : "know"} this.`);
     if (m.shownSince?.trim()) bits.push(`Since then the story has shown: "${m.shownSince.trim().replace(/"/g, "'")}" Go by that.`);
+    if (m.ruledOpen?.trim()) bits.push(`The story later had: "${m.ruledOpen.trim().replace(/"/g, "'")}" The player has ruled that this did not finish it. It still stands as written here.`);
     return `- ${m.text.trim()} (${bits.join(" ")})`;
   };
   const block = (ls: MemoryLine[]): string => (ls.length === 0 ? "" : `<memory>\n${ls.map(render).join("\n")}\n</memory>`);

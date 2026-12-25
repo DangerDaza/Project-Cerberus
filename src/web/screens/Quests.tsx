@@ -27,9 +27,15 @@ export function endLabel(q: Quest): string {
 }
 
 /** The question a waiting quest asks, and the two answers to it. Used here and on the play screen. */
-export function askWords(kind: QuestKind, how: QuestEnd): { question: string; yes: string } {
-  if (how === "done") return { question: "The story shows this done. Mark it done?", yes: "Mark done" };
+export function askWords(kind: QuestKind, how: QuestEnd, saidBy = ""): { question: string; yes: string } {
   const fell = QUEST_FAILED_LABEL[kind].toLowerCase();
+  // When someone only says so, the question says whose word it is. The story has shown nothing.
+  if (saidBy.trim()) {
+    const who = saidBy.trim();
+    if (how === "done") return { question: `${who} says this is done. The story has not shown it. Mark it done?`, yes: "Mark done" };
+    return { question: `${who} says this is ${fell}. The story has not shown it. Close it as ${fell}?`, yes: `Mark ${fell}` };
+  }
+  if (how === "done") return { question: "The story shows this done. Mark it done?", yes: "Mark done" };
   return { question: `The story shows this ${fell}. Close it as ${fell}?`, yes: `Mark ${fell}` };
 }
 
@@ -220,7 +226,7 @@ export function Quests({
 
 /** The question a quest is waiting on, with the line that raised it. */
 export function Ask({ quest, offer, busy, onAnswer }: { quest: Quest; offer: QuestOffer; busy: boolean; onAnswer: (yes: boolean) => void }) {
-  const words = askWords(quest.kind, offer.how);
+  const words = askWords(quest.kind, offer.how, offer.saidBy);
   return (
     <div className="quest-ask-inline" data-ask={offer.id}>
       <p className="quest-ask-question">{words.question}</p>

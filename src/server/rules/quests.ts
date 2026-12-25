@@ -16,6 +16,12 @@
 //      paid debt is not asked for again, and an unpaid one is not forgotten.
 //   3. A yes belongs to the reply that showed the ending. Undo that reply and
 //      the quest is open again, with nothing asked.
+//   4. A no is remembered. The line that was turned down did not finish the
+//      quest, however it read: the reader of later replies is shown it and may
+//      not raise it again, and the narrator is told the quest still stands.
+//   5. A quest that someone only says is finished is asked about too, and the
+//      question says whose word it rests on. The narrator is not told to go by
+//      it: a word is not what the story has shown.
 
 import {
   MAX_QUEST_TEXT,
@@ -44,6 +50,8 @@ interface OfferBody {
   reason: string;
   messageId: number | null;
   at: string;
+  /** Who says so, when nothing was shown. Left out when the story showed it. */
+  saidBy?: string;
 }
 
 interface AnswerBody {
@@ -140,6 +148,8 @@ export interface QuestView {
 interface Built extends Quest {
   /** The notes about it that still stand. */
   standingIds: number[];
+  /** The lines that raised the question and were answered no, oldest first. */
+  turnedDown: string[];
 }
 
 function build(world: WorldDb, storyId: number, view?: QuestView): Built[] {
@@ -193,6 +203,7 @@ function build(world: WorldDb, storyId: number, view?: QuestView): Built[] {
       stands: stands(f),
     }));
     const mine = offers.filter((o) => o.body.questId === rootId);
+    const turnedDown = mine.filter((o) => answers.get(o.id)?.body.yes === false && o.body.quote.trim() !== "").map((o) => o.body.quote);
     let state: Quest["state"] = "open";
     let closed: Quest["closed"] = null;
     let offer: QuestOffer | null = null;
@@ -226,17 +237,18 @@ function build(world: WorldDb, storyId: number, view?: QuestView): Built[] {
       closed,
       offer,
       standingIds: standing.map((f) => f.id),
+      turnedDown,
     });
   }
   return out;
 }
 
 function toOffer(e: Entry<OfferBody>): QuestOffer {
-  return { id: e.id, how: e.body.how, quote: e.body.quote, reason: e.body.reason, messageId: e.body.messageId, at: e.body.at };
+  return { id: e.id, how: e.body.how, quote: e.body.quote, reason: e.body.reason, messageId: e.body.messageId, at: e.body.at, saidBy: e.body.saidBy ?? "" };
 }
 
 function toQuest(b: Built): Quest {
-  const { standingIds: _standing, ...quest } = b;
+  const { standingIds: _standing, turnedDown: _turnedDown, ...quest } = b;
   return quest;
 }
 
@@ -268,7 +280,12 @@ export interface OpenQuest {
   memberIds: number[];
   /** The story has already shown it over, and the answer is awaited. It is not asked about twice. */
   waiting: boolean;
+  /** The lines that raised the question before and were answered no, newest last. None of them may raise it again. */
+  turnedDown: string[];
 }
+
+/** How many turned-down lines the reader of a reply is shown for one quest. The newest count. */
+export const MAX_TURNED_DOWN_SHOWN = 3;
 
 /** How many open quests the reader of a reply is shown. The newest come first when there are more. */
 export const MAX_OPEN_SHOWN = 40;
@@ -280,19 +297,37 @@ export function openQuests(world: WorldDb, storyId: number, view: QuestView): Op
     .slice(-MAX_OPEN_SHOWN)
     .map((q) => {
       const texts = q.notes.filter((n) => n.stands).map((n) => n.text);
-      return { id: q.id, kind: q.kind, text: q.text, also: texts.slice(0, -1), memberIds: q.standingIds, waiting: q.offer !== null };
+      return { id: q.id, kind: q.kind, text: q.text, also: texts.slice(0, -1), memberIds: q.standingIds, waiting: q.offer !== null, turnedDown: q.turnedDown };
     });
 }
 
 /**
  * For the narrator: the notes of quests that are waiting for an answer, each
- * with the line that may have settled it.
+ * with the line that may have settled it. Only what the story showed: when
+ * the question rests on someone's word, that word is on record as a claim
+ * and the narrator is told nothing more.
  */
 export function waitingProof(world: WorldDb, storyId: number): Map<number, string> {
   const out = new Map<number, string>();
   for (const q of build(world, storyId)) {
-    if (!q.offer) continue;
+    if (!q.offer || q.offer.saidBy !== "") continue;
     for (const id of q.standingIds) out.set(id, q.offer.quote);
+  }
+  return out;
+}
+
+/**
+ * For the narrator: the notes of open quests that were asked about and
+ * answered no, each with the newest line that was turned down. That line is
+ * still in the story and still reads as an ending, so the narrator is told
+ * that it was not one.
+ */
+export function ruledOpen(world: WorldDb, storyId: number): Map<number, string> {
+  const out = new Map<number, string>();
+  for (const q of build(world, storyId)) {
+    const last = q.turnedDown.at(-1);
+    if (q.state !== "open" || q.offer || last === undefined) continue;
+    for (const id of q.standingIds) out.set(id, last);
   }
   return out;
 }
@@ -316,17 +351,29 @@ export function offerEnd(
     runId: number;
     turnId: number;
     ignoreRuns: ReadonlySet<number>;
+    /** Who says it is finished, when the story only has someone saying so. */
+    saidBy?: string;
   },
 ): boolean {
   const quest = build(world, e.storyId, { turnId: e.turnId, ignoreRuns: e.ignoreRuns }).find((q) => q.id === e.questId);
   if (!quest || quest.state !== "open" || quest.offer !== null) return false;
+  // The same line does not ask twice, whoever reads it.
+  if (quest.turnedDown.some((t) => sameLine(t, e.quote))) return false;
+  const saidBy = e.saidBy?.trim() ?? "";
   world.rules.open.add({
     kind: OFFER,
     storyId: e.storyId,
     runId: e.runId,
-    body: { questId: e.questId, how: e.how, quote: e.quote, reason: e.reason.slice(0, 300), messageId: e.messageId, at: e.at } satisfies OfferBody,
+    body: { questId: e.questId, how: e.how, quote: e.quote, reason: e.reason.slice(0, 300), messageId: e.messageId, at: e.at, ...(saidBy ? { saidBy } : {}) } satisfies OfferBody,
   });
   return true;
+}
+
+/** Whether two quoted lines are the same line, whatever the spacing, the case or the quote marks. */
+export function sameLine(a: string, b: string): boolean {
+  const flat = (s: string): string => words(s).join(" ");
+  const x = flat(a);
+  return x !== "" && x === flat(b);
 }
 
 function requireOffer(world: WorldDb, storyId: number, offerId: number): { offer: Entry<OfferBody>; quest: Built } {
