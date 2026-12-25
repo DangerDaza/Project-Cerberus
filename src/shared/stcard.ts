@@ -185,7 +185,7 @@ export function personFromCard(parsed: unknown): CardRead | null {
   if (!description && !personality) said.push("The card says nothing about who they are, so only the name came over.");
   if (first || scenario) said.push("The card's first message and scenario are in your own notes at the bottom, which no AI reads. In Cerberus a story's opening is written when you begin the story.");
   if (others > 0) said.push(`The card has ${others} more first message${others === 1 ? "" : "s"}. ${others === 1 ? "It was" : "They were"} not brought in.`);
-  if (book > 0) said.push(`The card carries a lorebook of ${book} ${book === 1 ? "entry" : "entries"}. It is not part of the person: bring the same file in as a lorebook to have it.`);
+  if (book > 0) said.push(`The card carries a lorebook of ${book} ${book === 1 ? "entry" : "entries"}. It comes in with them as a lorebook of its own, in use for this person, and can be read, changed or deleted on the Lorebooks page.`);
   if (str(d.system_prompt) || str(d.post_history_instructions)) said.push("The card has instructions of its own for the AI. They were not brought in: how the narrator writes is a preset's work here.");
 
   return {

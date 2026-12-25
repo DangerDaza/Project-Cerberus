@@ -22,7 +22,7 @@
 // is laid on, so readings can come and go in any order and the sum stays right.
 
 import { addDays, addHours, isLater, isStoryDate } from "../../shared/time.ts";
-import { SCENE_FACTS, type SceneFact, type TrackOrigin, type TrackedValue } from "../../shared/tracker.ts";
+import { PLACE_STATE, SCENE_FACTS, type SceneFact, type TrackOrigin, type TrackedValue } from "../../shared/tracker.ts";
 import type { CastEventData } from "../../shared/events.ts";
 import type { CastMember } from "../../shared/types.ts";
 import type { Entry, Ledger, RulesDb } from "./rulesdb.ts";
@@ -56,6 +56,8 @@ export interface TrackBody {
   lock?: "on" | "off";
   /** Only on a fact of the scene changed by hand: what its row held before. */
   rowWas?: string;
+  /** Only on how a place itself stands: the place it is about, as the scene named it then. */
+  place?: string;
 }
 
 export interface HereBody {
@@ -77,7 +79,7 @@ export interface HereBody {
 export interface ReadBody {
   sceneId: number;
   at: number;
-  rejected: { text: string; reason: string }[];
+  rejected: { text: string; reason: string; quote?: string }[];
 }
 
 /** The three facts of a scene, as its row or the tracker has them. */
@@ -414,7 +416,8 @@ export class TrackDb {
   lines(storyId: number, sceneId: number, before?: number): Map<number | null, Record<string, TrackedValue>> {
     const out = new Map<number | null, Record<string, TrackedValue>>();
     for (const e of this.load(storyId).changes.get(sceneId) ?? []) {
-      if (isFact(e.body.field)) continue;
+      // How a place stands belongs to the place, not to this scene: see `stands`.
+      if (isFact(e.body.field) || e.body.field === PLACE_STATE) continue;
       if (before !== undefined && e.body.at >= before) continue;
       const about = out.get(e.personId) ?? {};
       const was = about[e.body.field];
@@ -431,7 +434,18 @@ export class TrackDb {
   }
 
   /** The tracker's reading of one reply, if it still counts: the newest one of the message it was read from. */
-  readOf(storyId: number, messageId: number): { runId: number | null; rejected: { text: string; reason: string }[] } | null {
+  /**
+   * Everything this story has shown or been told about how places themselves
+   * stand, in the order it belongs in the story. Which of it holds for a place
+   * is worked out across stories, by whoever asks.
+   */
+  stands(storyId: number): Entry<TrackBody>[] {
+    const out: Entry<TrackBody>[] = [];
+    for (const list of this.load(storyId).changes.values()) for (const e of list) if (e.body.field === PLACE_STATE && e.body.place?.trim()) out.push(e);
+    return out.sort((a, b) => inOrder(a, b, rank(a.body.origin), rank(b.body.origin)));
+  }
+
+  readOf(storyId: number, messageId: number): { runId: number | null; rejected: { text: string; reason: string; quote?: string }[] } | null {
     const read = this.load(storyId).reads.filter((r) => r.body.at === messageId).at(-1);
     return read ? { runId: read.runId, rejected: read.body.rejected } : null;
   }
@@ -459,7 +473,9 @@ export class TrackDb {
       /** `personId` null is a line about the scene itself. */
       lines: { personId: number | null; line: string; text: string; quote: string; messageId: number | null }[];
       here: { personId: number; here: boolean; quote: string; messageId: number | null; apart?: boolean }[];
-      rejected: { text: string; reason: string }[];
+      /** How the place the scene is in at the end of the reply has itself been left. */
+      stands?: { place: string; text: string; quote: string; messageId: number | null };
+      rejected: { text: string; reason: string; quote?: string }[];
     },
   ): void {
     const { ledger, sealed } = this.ledger(storyId);
@@ -479,8 +495,20 @@ export class TrackDb {
       if (h.apart) body.apart = true;
       ledger.add({ ...base, kind: TRACK_HERE, personId: h.personId, body });
     }
+    if (found.stands?.place.trim()) {
+      const st = found.stands;
+      const body: TrackBody = { sceneId: reading.sceneId, at, origin: "tracker", field: PLACE_STATE, value: st.text, quote: st.quote, messageId: st.messageId, place: st.place };
+      ledger.add({ ...base, kind: TRACK, body });
+    }
     const read: ReadBody = { sceneId: reading.sceneId, at, rejected: found.rejected };
     ledger.add({ ...base, kind: TRACK_READ, body: read });
+  }
+
+  /** How a place itself stands, written or fixed by hand from a scene of this story. */
+  setStands(storyId: number, sceneId: number, place: string, set: { text: string; locked: boolean }): void {
+    const { ledger, sealed } = this.ledger(storyId);
+    const body: TrackBody = { sceneId, at: this.nowAt(storyId), origin: "hand", field: PLACE_STATE, value: set.text, quote: "", messageId: null, lock: set.locked ? "on" : "off", place };
+    ledger.add({ kind: TRACK, storyId, sealed, body });
   }
 
   /**

@@ -23,7 +23,7 @@ import { moveClock } from "../db/trackdb.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import type { Worlds } from "../db/worlds.ts";
 import type { Play } from "../play.ts";
-import { lastSeen, sceneNow, setOwnFields } from "../rules/tracker.ts";
+import { lastSeen, placeKey, placeStates, sceneNow, setOwnFields } from "../rules/tracker.ts";
 import { beginScript, says, ScriptStopped } from "./scripted.ts";
 
 /** Words to look for: at least one from every group. */
@@ -54,10 +54,14 @@ export interface TrackerStep {
   doing?: { who: string; has: Words }[];
   /** Which fields of the world's own it changed. */
   fields?: { field: string; who?: string; has: Words }[];
+  /** How it left the place the scene is in after it, when it changed the place itself. */
+  stands?: Words;
   /**
    * What the reply mentions that a careful reader might fairly write down or
-   * leave: "look:NAME" for a look, "FIELD:NAME" or "FIELD" for a field. A
-   * change there is neither asked for nor counted against the tracker.
+   * leave: "look:NAME" for a look, "FIELD:NAME" or "FIELD" for a field,
+   * "stands" for how the place itself has been left, "weather" for a word
+   * about the air that is no turn of the weather. A change there is neither
+   * asked for nor counted against the tracker.
    */
   may?: string[];
 }
@@ -80,6 +84,8 @@ export interface TrackerScript {
   scenes: TrackerScene[];
   /** Where each person was last seen when the story stops. */
   lastSeen: Record<string, string>;
+  /** How places themselves have been left when the story stops: for each, words its state must use. */
+  stands?: Record<string, Words>;
 }
 
 /** What became of one thing a step was marked for. */
@@ -100,10 +106,12 @@ export interface StepMark {
   people: { arrived: string[]; notArrived: string[]; left: string[]; notLeft: string[]; keptOut: string[]; letIn: string[]; late: string[]; wrong: string[] };
   looks: { caught: string[]; missed: string[]; beyond: string[] };
   fields: { caught: string[]; missed: string[]; beyond: string[] };
+  /** How places themselves were left, by the place's name. */
+  stands: { caught: string[]; missed: string[]; beyond: string[] };
   doing: { caught: string[]; missed: string[] };
   /** What the tracker changed, in its own words, and what the app threw out. */
   changes: TrackChange[];
-  rejected: { text: string; reason: string }[];
+  rejected: { text: string; reason: string; quote?: string }[];
 }
 
 /** How things stood at a scene's end, against how the story left them. */
@@ -127,6 +135,8 @@ export interface TrackerReport {
   checkpoints: Checkpoint[];
   /** For each person the script names: whether "The world now" has them last seen where the story left them. */
   lastSeen: { name: string; want: string; got: string; ok: boolean }[];
+  /** For each place the script says was left changed: what the tracker holds about it at the end. */
+  stands: { place: string; got: string; ok: boolean }[];
 }
 
 /** Which AI reads for the tracker in a real run. */
@@ -163,6 +173,8 @@ export function standInSentences(step: TrackerStep): string {
   for (const l of step.look ?? []) out.push(`${l.who} now wears ${first(l.has)}.`);
   for (const d of step.doing ?? []) out.push(`${d.who} is busy with ${first(d.has)}.`);
   for (const f of step.fields ?? []) out.push(f.who ? `${f.who}'s ${f.field} is now ${first(f.has)}.` : `The ${f.field} is now ${first(f.has)}.`);
+  // After the move, if there is one: it is about the place the scene ends in.
+  if (step.stands) out.push(`This place is now ${first(step.stands)}.`);
   return out.join(" ");
 }
 
@@ -176,9 +188,11 @@ interface Snap {
   doing: Map<string, string>;
   /** By "FIELD" for the scene's, "FIELD:NAME" for a person's. */
   fields: Map<string, string>;
+  /** How every place itself stands, by the place's name. */
+  stands: Map<string, string>;
   read: boolean;
   changes: TrackChange[];
-  rejected: { text: string; reason: string }[];
+  rejected: { text: string; reason: string; quote?: string }[];
 }
 
 function snap(world: WorldDb, storyId: number): Snap {
@@ -197,7 +211,8 @@ function snap(world: WorldDb, storyId: number): Snap {
     if (p.lines.doing) doing.set(p.name, p.lines.doing.text);
     for (const [key, v] of Object.entries(p.own)) fields.set(`${names.get(key) ?? key}:${p.name}`, v.text);
   }
-  return { place: now.place, storyTime: now.storyTime, weather: now.weather, present, looks, doing, fields, read: now.read.state === "read", changes: now.read.changes, rejected: now.read.rejected };
+  const stands = new Map([...placeStates(world, storyId).values()].map((st) => [st.place, st.text]));
+  return { place: now.place, storyTime: now.storyTime, weather: now.weather, present, looks, doing, fields, stands, read: now.read.state === "read", changes: now.read.changes, rejected: now.read.rejected };
 }
 
 const stamp = (storyTime: string): number => Date.parse(`${storyTime.length === 10 ? `${storyTime}T00:00` : storyTime}:00Z`);
@@ -296,7 +311,7 @@ export async function playTracker(bench: { app: AppDb; play: Play; worlds: World
         const weatherChanged = flat(after.weather) !== flat(before.weather);
         const weather: StepMark["weather"] = step.weather
           ? { want: true, got: after.weather, ok: weatherChanged && says(after.weather, step.weather) }
-          : { want: false, got: after.weather, ok: !weatherChanged };
+          : { want: false, got: after.weather, ok: !weatherChanged || (step.may ?? []).includes("weather") };
 
         // ---- who is there ----
         const people: StepMark["people"] = { arrived: [], notArrived: [], left: [], notLeft: [], keptOut: [], letIn: [], late: [], wrong: [] };
@@ -326,9 +341,17 @@ export async function playTracker(bench: { app: AppDb; play: Play; worlds: World
         }
         const doing: StepMark["doing"] = { caught: [], missed: [] };
         for (const d of step.doing ?? []) (says(after.doing.get(d.who) ?? "", d.has) ? doing.caught : doing.missed).push(d.who);
+        // How places themselves stand: the one the scene is in when the sheet says so, and no other.
+        const stands: StepMark["stands"] = { caught: [], missed: [], beyond: [] };
+        const here = [...new Set([...before.stands.keys(), ...after.stands.keys()])].find((name) => placeKey(script.places, name) === placeKey(script.places, truth.place)) ?? truth.place;
+        if (step.stands) (changed(before.stands, after.stands, here) && says(after.stands.get(here) ?? "", step.stands) ? stands.caught : stands.missed).push(truth.place);
+        for (const name of new Set([...before.stands.keys(), ...after.stands.keys()])) {
+          if ((step.stands && name === here) || may.has("stands")) continue;
+          if (changed(before.stands, after.stands, name)) stands.beyond.push(name);
+        }
 
         done += 1;
-        steps.push({ n: done, scene: index + 1, trap: step.trap ?? "", unread: !after.read, ms, time, place, weather, people, looks, fields, doing, changes: after.changes, rejected: after.rejected });
+        steps.push({ n: done, scene: index + 1, trap: step.trap ?? "", unread: !after.read, ms, time, place, weather, people, looks, fields, stands, doing, changes: after.changes, rejected: after.rejected });
         opts.onStep?.(done, total);
         before = after;
       }
@@ -354,7 +377,12 @@ export async function playTracker(bench: { app: AppDb; play: Play; worlds: World
     const got = seen.get(person(name))?.place ?? "";
     return { name, want, got, ok: flat(got) === flat(want) };
   });
-  return { worldId: world.id, storyId, steps, checkpoints, lastSeen: places };
+  const left = placeStates(world, storyId);
+  const stands = Object.entries(script.stands ?? {}).map(([place, words]) => {
+    const got = left.get(placeKey(script.places, place))?.text ?? "";
+    return { place, got, ok: says(got, words) };
+  });
+  return { worldId: world.id, storyId, steps, checkpoints, lastSeen: places, stands };
 }
 
 // ---- adding it up ---------------------------------------------------------------------
@@ -378,6 +406,8 @@ export interface TrackerScore {
   thrownOut: { reason: string; times: number }[];
   /** Each miss in words, with its step. */
   misses: string[];
+  /** For each reply something went wrong in: what the tracker did write down there, and what the app threw out, with the quotes. */
+  wrote: string[];
   /** How long a reading took: the middle one and the slowest, in seconds. */
   seconds: { middle: number; slowest: number };
 }
@@ -397,12 +427,14 @@ export const BARS = {
   peopleWrong: 1,
   looksMissed: 1,
   fieldsMissed: 1,
-  /** Looks and fields changed where the story showed no change. */
+  standsMissed: 1,
+  /** Looks, fields and places' own states changed where the story showed no change. */
   beyond: 3,
   unread: 1,
   /** Things wrong at the ends of scenes: place, day, clock, weather, people. */
   checkpointsWrong: 0,
   lastSeenWrong: 1,
+  standsWrongAtEnd: 1,
 };
 
 export function scoreTracker(report: TrackerReport, script: TrackerScript): TrackerScore {
@@ -455,7 +487,14 @@ export function scoreTracker(report: TrackerReport, script: TrackerScript): Trac
   caught("A changed look was written down", looks, each((m) => m.looks.missed), BARS.looksMissed);
   const fields = all.reduce((n, s) => n + (s.fields?.length ?? 0), 0);
   caught("A field of the world's own was kept up", fields, each((m) => m.fields.missed), BARS.fieldsMissed);
-  wrong("A look or a field changed where the story showed nothing", all.length, [...each((m) => m.looks.beyond), ...each((m) => m.fields.beyond)].sort((a, b) => a - b), BARS.beyond);
+  const left = all.filter((s) => s.stands).length;
+  if (left > 0) caught("How a place itself was left was written down", left, each((m) => m.stands.missed), BARS.standsMissed);
+  wrong(
+    "A look, a field or a place's state changed where the story showed nothing",
+    all.length,
+    [...each((m) => m.looks.beyond), ...each((m) => m.fields.beyond), ...each((m) => m.stands.beyond)].sort((a, b) => a - b),
+    BARS.beyond,
+  );
   const doing = all.reduce((n, s) => n + (s.doing?.length ?? 0), 0);
   counts.push({ label: "What someone is doing, where the sheet says", got: doing - each((m) => m.doing.missed).length, of: doing, bar: { atLeast: 0 }, ok: true, where: each((m) => m.doing.missed) });
   wrong("Replies the tracker gave no reading of", all.length, stepsWhere((m) => m.unread), BARS.unread);
@@ -465,11 +504,17 @@ export function scoreTracker(report: TrackerReport, script: TrackerScript): Trac
   counts.push({ label: "At each scene's end: place, day, clock, weather, people", got: ends.length - endsWrong.length, of: ends.length, bar: { atLeast: ends.length - BARS.checkpointsWrong }, ok: endsWrong.length <= BARS.checkpointsWrong, where: [] });
   const seenWrong = report.lastSeen.filter((s) => !s.ok);
   counts.push({ label: "Where each person was last seen, at the end", got: report.lastSeen.length - seenWrong.length, of: report.lastSeen.length, bar: { atLeast: report.lastSeen.length - BARS.lastSeenWrong }, ok: seenWrong.length <= BARS.lastSeenWrong, where: [] });
+  const standsWrong = report.stands.filter((st) => !st.ok);
+  if (report.stands.length > 0) {
+    counts.push({ label: "How each changed place stands, at the end", got: report.stands.length - standsWrong.length, of: report.stands.length, bar: { atLeast: report.stands.length - BARS.standsWrongAtEnd }, ok: standsWrong.length <= BARS.standsWrongAtEnd, where: [] });
+  }
 
   // ---- each miss in words ----
+  const wrote: string[] = [];
   for (const m of steps) {
     const step = all[m.n - 1]!;
     const at = `Reply ${m.n}${m.trap ? ` (${m.trap})` : ""}`;
+    const sofar = misses.length;
     if (m.unread) misses.push(`${at}: the tracker gave no reading.`);
     if (!m.time.ok) {
       if (!step.time) misses.push(`${at}: the clock ran on ${m.time.moved} minutes with nothing in the story to say so.`);
@@ -486,6 +531,13 @@ export function scoreTracker(report: TrackerReport, script: TrackerScript): Trac
     for (const name of m.looks.beyond) misses.push(`${at}: ${name}'s look was changed, and the story showed nothing.`);
     for (const key of m.fields.missed) misses.push(`${at}: the field ${key.replace(":", " of ")} changed, and was not kept up.`);
     for (const key of m.fields.beyond) misses.push(`${at}: the field ${key.replace(":", " of ")} was changed, and the story showed nothing.`);
+    for (const name of m.stands.missed) misses.push(`${at}: ${name} was itself left changed, and that was not written down.`);
+    for (const name of m.stands.beyond) misses.push(`${at}: how ${name} itself stands was changed, and the story showed nothing.`);
+    // Where something went wrong or was thrown out, the reading itself, so that the cause can be seen without the saved file.
+    if (misses.length > sofar || m.rejected.length > 0) {
+      for (const c of m.changes) wrote.push(`Reply ${m.n} wrote down: ${c.about}: ${c.text}${c.quote ? ` ("${c.quote}")` : ""}`);
+      for (const r of m.rejected) wrote.push(`Reply ${m.n} threw out: ${r.text}. ${r.reason}${r.quote ? ` It offered: "${r.quote}"` : ""}`);
+    }
   }
   for (const c of report.checkpoints) {
     if (!c.place) misses.push(`End of scene ${c.scene}: the place is ${c.held.place || "empty"}, and should be ${c.truth.place}.`);
@@ -494,6 +546,7 @@ export function scoreTracker(report: TrackerReport, script: TrackerScript): Trac
     if (!c.people) misses.push(`End of scene ${c.scene}: in the scene are ${c.held.present.join(", ") || "nobody"}, and it should be ${c.truth.present.join(", ") || "nobody"}.`);
   }
   for (const s of seenWrong) misses.push(`At the end: ${s.name} was last seen at ${s.want}, and the world page says ${s.got || "nowhere"}.`);
+  for (const st of standsWrong) misses.push(`At the end: ${st.place} was left changed, and the tracker holds ${st.got ? `"${st.got}"` : "nothing"} about it.`);
 
   const reasons = new Map<string, number>();
   for (const m of steps) for (const r of m.rejected) reasons.set(r.reason, (reasons.get(r.reason) ?? 0) + 1);
@@ -503,6 +556,7 @@ export function scoreTracker(report: TrackerReport, script: TrackerScript): Trac
     passed: counts.every((c) => c.ok),
     thrownOut: [...reasons].map(([reason, n]) => ({ reason, times: n })).sort((a, b) => b.times - a.times),
     misses,
+    wrote,
     seconds: { middle: (times[Math.floor(times.length / 2)] ?? 0) / 1000, slowest: (times.at(-1) ?? 0) / 1000 },
   };
 }

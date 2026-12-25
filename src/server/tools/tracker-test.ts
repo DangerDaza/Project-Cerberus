@@ -121,6 +121,7 @@ const value = (c: Count): string => {
 const lines = [`${title}: ${score.passed ? "PASSED" : "NOT PASSED"}`, "", ...score.counts.map((c) => row(c.label, value(c)))];
 if (score.misses.length > 0) lines.push("", "What went wrong, reply by reply", ...score.misses.map((m) => `  ${m}`));
 if (score.thrownOut.length > 0) lines.push("", "What the app threw out of the tracker's reports", ...score.thrownOut.map((r) => `  ${String(r.times).padStart(3)}  ${r.reason}`));
+if (score.wrote.length > 0) lines.push("", "The readings of those replies, as they were kept", ...score.wrote.slice(0, 120).map((w) => `  ${w}`));
 if (!standIn) {
   lines.push("", `A reading took ${score.seconds.middle.toFixed(1)} s in the middle and ${score.seconds.slowest.toFixed(1)} s at the slowest. The run took ${bench.minutes()} minutes and cost ${bench.cost()}.`);
   const saved = join(bench.dataDir, `tracker-run-${bench.stamp}.json`);

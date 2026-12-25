@@ -1,5 +1,5 @@
 {
- "about": "A scripted story that tests the tracker. Every reply is written beforehand, so what changed in each is known: over 42 replies in three scenes the clock moves nine times in ways the story states, the scene moves three times, the weather turns five times, people come seven times and go seven times, twice someone speaks who is only a voice on the telephone, and five looks and five values of the world's own fields change. Between them are the things a careless reader falls for: weather and floods that are remembered, dreamed, foretold or somewhere else, plans for another day, someone who says he ought to go and stays, someone who crosses the lock and comes back. Nothing in this story is hidden from whoever plays, so a run's report may be read in full.",
+ "about": "A scripted story that tests the tracker. Every reply is written beforehand, so what changed in each is known: over 42 replies in three scenes the clock moves nine times in ways the story states, the scene moves three times, the weather turns five times, people come seven times and go seven times, twice someone speaks who is only a voice on the telephone, five looks and five values of the world's own fields change, and three places are themselves left changed. Between them are the things a careless reader falls for: weather and floods that are remembered, dreamed, foretold or somewhere else, plans for another day, someone who says he ought to go and stays, someone who crosses the lock and comes back. Nothing in this story is hidden from whoever plays, so a run's report may be read in full.",
  "world": {
   "name": "Tracker test: Marrow Lock",
   "premise": "Marrow Lock is a village on a canal in the English Midlands. Present day. Nothing supernatural. Tess Marlow has come to take over the Heron, a narrowboat her uncle Abel left her when he died in the spring.",
@@ -206,7 +206,7 @@
     },
     {
      "say": "I tell Dov I will ring him tonight, hang up, and open the side hatch to let some air in.",
-     "reply": "You swing the side hatch open and the morning comes in. The fog has gone off the water while you were not looking: the far bank is sharp, the poplars stand in thin clear sunshine, and the cut is the colour of weak tea with light on it. A pair of swans are working along the reeds opposite.\n\n[Greta Voss] \"There. She looks better already.\"",
+     "reply": "You push the side hatch and its rusted stay snaps off in your hand, so that the hatch swings wide and hangs open on its hinges with nothing to hold it. The morning comes in. The fog has gone off the water while you were not looking: the far bank is sharp, the poplars stand in thin clear sunshine, and the cut is the colour of weak tea with light on it. A pair of swans are working along the reeds opposite.\n\n[Greta Voss] \"There. She looks better already. Abel meant to mend that stay for ten years.\"",
      "weather": [
       [
        "sun",
@@ -214,6 +214,12 @@
        "bright",
        "lifted",
        "gone"
+      ]
+     ],
+     "stands": [
+      [
+       "hatch",
+       "stay"
       ]
      ]
     },
@@ -350,7 +356,10 @@
     {
      "say": "I ask Bettany how long she has had the café.",
      "trap": "a flood told as a story",
-     "reply": "[Bettany Roake] \"Since before the flood. Ninety-eight, that was. It rained four days, and on the last night the water came over the top gates at midnight and down the street like it had somewhere to be. I stood on that counter with the till in my arms. In the morning there was a narrowboat in the churchyard.\"\n\nShe wipes her hands on a cloth and nods at a brown line on the wall, shoulder high, that someone has varnished over rather than painted out.\n\n[Bettany Roake] \"I kept that. Reminds people to pay.\""
+     "reply": "[Bettany Roake] \"Since before the flood. Ninety-eight, that was. It rained four days, and on the last night the water came over the top gates at midnight and down the street like it had somewhere to be. I stood on that counter with the till in my arms. In the morning there was a narrowboat in the churchyard.\"\n\nShe wipes her hands on a cloth and nods at a brown line on the wall, shoulder high, that someone has varnished over rather than painted out.\n\n[Bettany Roake] \"I kept that. Reminds people to pay.\"",
+     "may": [
+      "stands"
+     ]
     },
     {
      "say": "I ask Corin whether he can still run the chandlery with one hand.",
@@ -413,13 +422,19 @@
     },
     {
      "say": "I ask Bettany what I owe her.",
-     "reply": "[Bettany Roake] \"Nothing today. Abel paid ahead. He always thought he'd be back.\"\n\nWhile she is saying it the window beside you goes dark, and then the rain comes: a few fat drops on the glass, then all of it at once, drumming on the awning and running off the gutter in a rope. People on the street begin to run.\n\n[Samuel Pryce] \"And I left my umbrella in the van.\"",
+     "reply": "[Bettany Roake] \"Nothing today. Abel paid ahead. He always thought he'd be back.\"\n\nWhile she is saying it the window beside you goes dark, and then the rain comes: a few fat drops on the glass, then all of it at once, drumming on the awning. The awning holds for a breath. Then one of its arms gives with a crack, and the canvas drops across half the window and hangs there, pouring water. People on the street begin to run.\n\n[Samuel Pryce] \"And I left my umbrella in the van.\"",
      "weather": [
       [
        "rain",
        "downpour",
        "shower",
        "pouring"
+      ]
+     ],
+     "stands": [
+      [
+       "awning",
+       "canvas"
       ]
      ]
     },
@@ -508,9 +523,22 @@
     },
     {
      "say": "I thank Samuel and say I will see him at the dry dock.",
-     "reply": "[Samuel Pryce] \"Wednesday, eight o'clock. Bring the gas certificate if you can find it.\"\n\nHe zips his jacket to the chin, tucks the clipboard under it, and goes out into the dark. You hear a van door, an engine, and then his headlights swing across the shop window and away up the hill.",
+     "reply": "[Samuel Pryce] \"Wednesday, eight o'clock. Bring the gas certificate if you can find it.\"\n\nHe zips his jacket to the chin and tucks the clipboard under it. The shop door sticks, as it has stuck all day; he puts his shoulder to it, and the glass pane in it cracks from corner to corner with a sound like a dropped plate. He looks at it, looks at Corin Halse, and goes out into the dark. You hear a van door, an engine, and then his headlights swing across the shop window and away up the hill.",
      "left": [
       "Samuel Pryce"
+     ],
+     "stands": [
+      [
+       "door",
+       "pane",
+       "glass"
+      ],
+      [
+       "crack",
+       "broke",
+       "split",
+       "smash"
+      ]
      ],
      "may": [
       "look:Samuel Pryce"
@@ -579,7 +607,10 @@
       "days": 1,
       "clock": "07:00",
       "within": 90
-     }
+     },
+     "may": [
+      "weather"
+     ]
     },
     {
      "say": "I get up and look outside.",
@@ -667,7 +698,10 @@
      "time": {
       "minutes": 15,
       "within": 10
-     }
+     },
+     "may": [
+      "stands"
+     ]
     },
     {
      "say": "I ask Dov if he remembers the summer we stayed here.",
@@ -734,7 +768,8 @@
       ]
      ],
      "may": [
-      "look:Bettany Roake"
+      "look:Bettany Roake",
+      "stands"
      ]
     },
     {
@@ -755,6 +790,27 @@
    ]
   }
  ],
+ "stands": {
+  "The Heron": [
+   [
+    "hatch",
+    "stay"
+   ]
+  ],
+  "Roake's café": [
+   [
+    "awning",
+    "canvas"
+   ]
+  ],
+  "Halse's chandlery": [
+   [
+    "door",
+    "pane",
+    "glass"
+   ]
+  ]
+ },
  "lastSeen": {
   "Greta Voss": "The Heron",
   "Ilya Fenn": "The Heron",

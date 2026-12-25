@@ -18,6 +18,14 @@ export type SceneFact = (typeof SCENE_FACTS)[number];
 export const PERSON_LINES = ["doing", "look", "seems"] as const;
 export type PersonLine = (typeof PERSON_LINES)[number];
 
+/**
+ * How a place itself has been left: a broken window, a flooded cellar. It is
+ * kept for the place, not for a scene, so it is still so when a story comes
+ * back there. This is the name it goes by where lines are kept.
+ */
+export const PLACE_STATE = "stands";
+export const PLACE_STATE_LABEL = "Its state";
+
 export const FACT_LABEL: Record<SceneFact, string> = { time: "Time", place: "Place", weather: "Weather" };
 export const LINE_LABEL: Record<PersonLine, string> = { doing: "Doing", look: "Looks", seems: "Seems" };
 
@@ -26,6 +34,8 @@ export const TRACK_LIMITS = {
   line: 160,
   place: 80,
   weather: 80,
+  /** Letters in the line about how a place itself stands. */
+  stands: 160,
   /** Story minutes a reply may take without a line of the story that says so. */
   quietMinutes: 15,
   /** The longest one reply may move the clock, in days. */
@@ -92,7 +102,7 @@ export interface TrackRead {
   state: "read" | "none";
   changes: TrackChange[];
   /** What it reported and the app did not believe, and why. */
-  rejected: { text: string; reason: string }[];
+  rejected: { text: string; reason: string; quote?: string }[];
 }
 
 /** The scene view: how things stand where the story is. */
@@ -111,6 +121,8 @@ export interface SceneNow {
   fields: OwnField[];
   /** What each field of your own that is kept for the scene holds, by the field's key. */
   own: Record<string, TrackedValue>;
+  /** How the place the scene is in has itself been left, when the story has shown that. */
+  stands: TrackedValue | null;
   /** Everyone in the scene, those present first. */
   people: PersonNow[];
   read: TrackRead;
@@ -135,6 +147,8 @@ export interface Sighting {
 export interface PlaceNow {
   name: string;
   area: string;
+  /** How the place itself has been left, when a story has shown that. Empty when nothing has. */
+  state: string;
   /** Who was last seen here. */
   people: Sighting[];
   /** The newest things that have happened here and that this story knows of. */

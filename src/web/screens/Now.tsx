@@ -48,6 +48,11 @@ function PlaceBlock({ p, here }: { p: PlaceNow; here: boolean }) {
         {p.name}
         {here && <span className="fine"> where the story is</span>}
       </div>
+      {p.state && (
+        <p className="now-state" data-place-state>
+          {p.state}
+        </p>
+      )}
       {p.people.length > 0 && (
         <ul className="now-people">
           {p.people.map((s) => (
@@ -102,7 +107,7 @@ export function Now({
   const { here } = view;
   const present = here.people.filter((p) => p.present);
   const gone = here.people.filter((p) => !p.present);
-  const known = (p: PlaceNow): boolean => p.people.length > 0 || p.lately.length > 0;
+  const known = (p: PlaceNow): boolean => p.people.length > 0 || p.lately.length > 0 || p.state !== "";
   // The place the story is in is the section "Here". It is listed again only for what has happened there lately.
   const isHere = (p: PlaceNow): boolean => Boolean(here.place.trim()) && p.name.trim().toLowerCase() === here.place.trim().toLowerCase();
   const near = view.near.filter((p) => (isHere(p) ? p.lately.length > 0 : known(p)));
@@ -129,6 +134,11 @@ export function Now({
         </div>
         <div className="now-here">
           <div className="now-place-name">{here.place || "Somewhere unnamed"}</div>
+          {here.stands?.text.trim() && (
+            <p className="now-state" data-place-state>
+              {here.stands.text}
+            </p>
+          )}
           <div className="scene-facts">
             {here.storyTime && <span>{when(here.storyTime)}</span>}
             {here.weather && <span>{here.weather}</span>}
