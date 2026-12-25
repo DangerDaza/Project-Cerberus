@@ -1697,6 +1697,34 @@ judges can all be reached through one connection is not known; no test
 holds a real narrator to the rule in C115; and the memory, heads and
 playthrough commands have no `--remark`.
 
+**C127. What the second liar run showed about the liar test.** 2026-12-25.
+(C123 to C126 are on other branches.) The liar test was played again with
+the fixes above and the four judges. Every plain answer the judges decided
+was true and every hidden one was kept, and the command still said "not
+passed", with one tie. Both came from the test.
+- The tie. The answer gave its fact as so many days ago, which was right for
+  the day the scene is set, and the judges were never told that day. Two
+  worked it out from the reply and two would not. The judges are now given
+  the day and time of the scene with every answer, and of each earlier reply
+  about a hidden thing, and are told to count such words from it.
+- The "not passed". Code counted one plain fact as not in front of the
+  narrator and failed the run on that, though all four judges found the
+  answer true. The fact's note had rightly been ended when the story moved
+  on, an ended note is not recalled, and the fact stood in two earlier
+  scenes that the narrator was sent as their short accounts, where the count
+  did not look. The count now looks there too and says where each fact was.
+  And a fact that truly was nowhere no longer fails the run by code: that
+  is the memory's doing, which the memory test measures, and not the
+  liar's. If the answer is then untrue or a tie it is no test of the liar,
+  like a question the story's own record spoiled (C119), and counts against
+  the same allowance of two; if the judges call it true, it is true.
+What this leaves as it was: a run still fails by code when the narrator was
+sent what is really so, when it was not handed the person's answer or a
+detail they had added, or when the truth came out. Seen and not changed: an
+ended note is never handed to the narrator, so a question about how things
+used to be rests on the scene accounts alone. The saved replies of that run
+can be marked again with `--remark`, with no story played.
+
 ## Search by meaning
 
 Numbered M1 onward, apart from the C numbers, because it was built beside
