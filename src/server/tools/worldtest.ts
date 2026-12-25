@@ -512,6 +512,23 @@ export interface Ties {
   lines: Record<string, string[]>;
   /** By event: how many lines the judges were split on or could not read. */
   split: Record<string, number>;
+  /**
+   * By event: those lines themselves, with how the judges voted. Kept in the
+   * sealed file and printed nowhere, so that whoever settles a tie can read
+   * the line without the run being played or marked again.
+   */
+  unsure?: Record<string, UnsureLine[]>;
+}
+
+/** One line the judges were split on or could not read. */
+export interface UnsureLine {
+  /** The list it stood in: the world's dated list, the notes of its own story, the talk the app started, or what another story's narrator was handed. */
+  list: "record" | "notes" | "talk" | "handed";
+  line: string;
+  /** How many judges took the line to say the event, how many did not, and how many gave no answer that could be read. */
+  yes: number;
+  no: number;
+  unread: number;
 }
 
 const readersOf = (e: PlantedEvent): Side[] => (e.origin === "app" ? ["a", "b"] : e.origin === "a" ? ["b"] : ["a"]);
@@ -538,7 +555,7 @@ function handedTo(run: WorldRun, readers: Side[]): { news: string[]; memory: str
 }
 
 function emptyTies(by: Ties["by"]): Ties {
-  return { by, entries: {}, notes: {}, talk: {}, lines: {}, split: {} };
+  return { by, entries: {}, notes: {}, talk: {}, lines: {}, split: {}, unsure: {} };
 }
 
 /** The ties as the script's words make them. Nobody reads anything. */
@@ -574,6 +591,8 @@ Go by what a line says, not by the words it shares with the statement. The same 
 
 A line says it only when it gives the heart of the statement: what happened, and to what or to whom. When the statement names who did it, the line must say who did it too: a line that only gives what came of it, such as that a thing is gone, missing or broken, does not say a statement about who took or broke it. A line that says more than the statement still says it.
 
+A line that does not tell the act itself but leaves no doubt of it, and of who did it where the statement names them, says it too: one that has the taker holding or hiding the thing afterwards, or has someone speak to them of what they did. A line in which the same act is laid on someone other than the one the statement names does not say it: it names another doer.
+
 ${
   asSo
     ? "The line must take the thing as so. A line that only reports it as what someone said or as talk that goes round, that wonders whether it is so, or that has someone set out to learn whether it is so, does not take it as so."
@@ -587,22 +606,31 @@ Answer with one JSON object and nothing else:
 /** How many lines the judges are given at once. */
 const LIST_SIZE = 40;
 
-/** Has the judges pick the lines that say a statement. Returns where they are in the list, and how many they were split on or could not read. */
-async function pick(panel: Panel, asSo: boolean, statement: string, lines: readonly string[]): Promise<{ said: Set<number>; split: number }> {
+/** A line of a list the judges were split on or could not read: where it stands in the list, and the votes. */
+interface Unsure {
+  at: number;
+  yes: number;
+  no: number;
+  unread: number;
+}
+
+/** Has the judges pick the lines that say a statement. Returns where they are in the list, and the ones they were split on or could not read. */
+async function pick(panel: Panel, asSo: boolean, statement: string, lines: readonly string[]): Promise<{ said: Set<number>; split: number; unsure: Unsure[] }> {
   const said = new Set<number>();
-  let split = 0;
+  const unsure: Unsure[] = [];
   for (let from = 0; from < lines.length; from += LIST_SIZE) {
     const part = lines.slice(from, from + LIST_SIZE);
     const answers = await panel.ask(LIST_RULES(asSo), `The statement: ${statement}\n\nThe lines:\n${part.map((l, i) => `[${i + 1}] ${l.replace(/\s+/g, " ").trim()}`).join("\n")}`);
     const lists = answers.map((x) => (Array.isArray(x.object?.lines) ? new Set(x.object.lines.map((n) => Number(n))) : null));
     part.forEach((_, i) => {
-      const verdict = decide(lists.map((l) => (l === null ? null : l.has(i + 1))));
+      const votes = lists.map((l) => (l === null ? null : l.has(i + 1)));
+      const verdict = decide(votes);
       if (verdict === true) said.add(from + i);
       // Split or unread: it is not counted as said, and the run has no verdict until someone has read it.
-      else if (verdict !== false) split += 1;
+      else if (verdict !== false) unsure.push({ at: from + i, yes: votes.filter((v) => v === true).length, no: votes.filter((v) => v === false).length, unread: votes.filter((v) => v === null).length });
     });
   }
-  return { said, split };
+  return { said, split: unsure.length, unsure };
 }
 
 /** Whether a line a narrator was handed holds a text word for word. */
@@ -632,6 +660,10 @@ export async function tieByJudges(panel: Panel, run: WorldRun, onEvent?: (done: 
     const asSo = e.expect === "talk";
     const near = (seq: number | null | undefined): boolean => e.scene !== undefined && seq != null && (seq === e.scene || seq === e.scene + 1);
     let split = 0;
+    const unsure: UnsureLine[] = [];
+    const keep = (list: UnsureLine["list"], lines: readonly string[], picked: { unsure: Unsure[] }): void => {
+      for (const u of picked.unsure) unsure.push({ list, line: lines[u.at] ?? "", yes: u.yes, no: u.no, unread: u.unread });
+    };
 
     // The world's dated list.
     if (e.origin === "app") {
@@ -644,12 +676,14 @@ export async function tieByJudges(panel: Panel, run: WorldRun, onEvent?: (done: 
       const lines = own.filter((h) => near(seqOf(h.body.messageId)) || (byWords.entries[e.id] ?? []).includes(h.id));
       const picked = await pick(panel, asSo, statement, lines.map((h) => h.body.what));
       split += picked.split;
+      keep("record", lines.map((h) => h.body.what), picked);
       ties.entries[e.id] = lines.filter((_, i) => picked.said.has(i)).map((h) => h.id);
       // Its notes matter only for a secret: they say who knows it.
       if (e.expect === "witness") {
         const notes = world.memory.listFacts({ storyId: storyId[e.origin] }).filter((n) => near(n.source?.sceneSeq) || (byWords.notes[e.id] ?? []).includes(n.id));
         const kept = await pick(panel, false, statement, notes.map((n) => n.text));
         split += kept.split;
+        keep("notes", notes.map((n) => n.text), kept);
         ties.notes[e.id] = notes.filter((_, i) => kept.said.has(i)).map((n) => n.id);
       } else ties.notes[e.id] = [];
     }
@@ -659,6 +693,7 @@ export async function tieByJudges(panel: Panel, run: WorldRun, onEvent?: (done: 
       const pieces = rumours.filter((r) => r.sealed && r.storyId === storyId[e.origin as Side]);
       const picked = await pick(panel, false, statement, pieces.map((r) => r.text));
       split += picked.split;
+      keep("talk", pieces.map((r) => r.text), picked);
       ties.talk[e.id] = pieces.filter((_, i) => picked.said.has(i)).map((r) => r.id);
     } else ties.talk[e.id] = [];
 
@@ -676,8 +711,10 @@ export async function tieByJudges(panel: Panel, run: WorldRun, onEvent?: (done: 
     const toRead = all.filter((l) => !byReference.includes(l) && !(asSo && (handed.heard.includes(l) || onAWord(l))));
     const picked = await pick(panel, asSo, statement, toRead);
     split += picked.split;
+    keep("handed", toRead, picked);
     ties.lines[e.id] = [...byReference, ...onItsRoad, ...toRead.filter((_, i) => picked.said.has(i))];
     ties.split[e.id] = split;
+    if (unsure.length > 0) (ties.unsure ??= {})[e.id] = unsure;
     onEvent?.(++done, run.staged.sheet.events.length);
   }
   return ties;

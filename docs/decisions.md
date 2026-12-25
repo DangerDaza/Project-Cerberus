@@ -2714,6 +2714,83 @@ whether a real note-taker fills in "outside" as told, and whether the long
 memory test still stands where it stood, since the rules it reads are
 longer by two paragraphs.
 
+## After the memory run with the new note wording
+
+The long memory test was played once more after notes were reworded
+(C124): 50 of 50 answers right. Its lines about quests moved the wrong way,
+and looking into why found two faults in the test's own counting and two
+gaps in the app. One of the gaps was as old as quests.
+
+**C136. A no is remembered.** 2026-12-25. An answer of no used to leave no
+trace: the next reply was read as if the quest had never been asked about,
+and the line that raised the question stayed in the story reading like an
+ending, so the narrator carried on as if it were one and the same quest
+was asked about again a reply later. In the real run that happened seven
+times over six quests, four of them one reply after the no. Now:
+
+- The reader of later replies is shown, under the quest, the lines it was
+  asked about and turned down, and is told that none of them finished it:
+  it reports the quest again only when the new passage itself shows
+  something new that does.
+- By code, a line that was turned down cannot raise the question again,
+  whoever reads it.
+- The narrator is handed the quest with the newest of those lines and the
+  words that the player has ruled it did not finish the quest, which still
+  stands as written.
+
+There is no waiting time after a no. A story can finish a debt for good in
+the very next reply, and a rule that held the question back would miss it.
+
+**C137. A quest that someone only says is finished is asked about too.**
+2026-12-25. Since notes keep a report as what was said and not as fact
+(C42, C124), a debt that the story settles off the page, by one person telling
+another that it was paid, was never asked about: nothing had been shown, so
+the reader reported nothing, and the debt stood open beside the claim that
+it was paid. Asking is the safe thing to do with a claim, because nothing
+closes without a yes. The reader now reports it with the name of whoever
+says so, the question on the screen says whose word it is and that the
+story has not shown it, and the narrator is not told to go by it, as it is
+for a line the story did show. When the reader forgets the name and writes
+the same line down as someone's word in the same answer, code fills it in:
+one line cannot be both a claim and its proof.
+
+**C138. The memory test counts a question once and ties a planted quest to
+one quest.** 2026-12-25. Three faults, none of them in the app:
+
+- "Asked about one not finished yet" counted every planted quest a quest
+  was taken to hold, each time it was asked about. 22 was 10 questions.
+- A quest was taken to hold a planted one when any note of it had the
+  planted one's telling words. Those words are often one weekday or one
+  sum, and "20" was found inside every year. So the narrator's own quests
+  were counted as planted ones, more of them since notes keep their dates.
+  Now a number matches only as a number of its own, and each planted quest
+  belongs to one quest: the one with a note taken from the exchange that
+  planted it, failing that one of its kind, failing that the oldest.
+- "Asked when the story finished one" counted one planted quest twice, which
+  hid that another was never asked about, and the test passed on the
+  count. Each is counted once now, and only the quest that holds a planted
+  one is answered yes.
+
+The report gains a line, "Asked again after a no".
+
+**C139. What has and has not been checked.** 2026-12-25. Checked without
+AI: 842 unit tests, among them each rule of C136 and C137 and the long
+story with the stand-in. Not checked until the memory test is played again
+with a real AI: whether a real reader reports a finish that rests on a
+word, and how often a quest is still asked about again after a no.
+
+**C140. A line the world test's judges are split on is kept, and their rule
+says what "leaves no doubt" means.** 2026-12-25. Checking a saved run again
+left two marks without a majority, and nobody could read them: the sealed
+file held only how many lines were split, not which, and no vote. It now
+keeps each such line with the list it stood in and the votes, and prints
+them nowhere. Reading what could be traced showed where the judges part: a
+line that has the taker holding the thing afterwards, and a line in which
+the doer lays the act on someone else. The rule they are given now says
+that the first says the event, since it leaves no doubt of it, and the
+second does not, since it names another doer. That is the reading a person
+settling the tie would give, written down so that four judges give it too.
+
 ## The tracker
 
 **T1. One tracker, two views.** 2026-12-25. The owner's words: "I forgot a

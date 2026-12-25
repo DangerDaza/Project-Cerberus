@@ -407,6 +407,14 @@ export function standinNotes(req: AiRequest): string {
       bodies.push({ who, name: struck[2], what: struck[3] ?? "", quote });
       continue;
     }
+    // "NAME says it is done: X." reports the open quest that says X as finished on NAME's word alone.
+    const vouched = /^(.+?) says it is done: (.+)$/i.exec(sentence);
+    const voucher = vouched && people.find((name) => mentions(vouched[1] ?? "", name));
+    if (vouched && voucher) {
+      const number = openOne(vouched[2] ?? "");
+      if (number !== undefined) settled.push({ number, quote, how: "done", reason: "Someone said so.", said_by: voucher });
+      continue;
+    }
     const finished = /^it is done: (.+)$/i.exec(sentence) ?? /^it has fallen through: (.+)$/i.exec(sentence);
     if (finished) {
       const number = openOne(finished[1] ?? "");

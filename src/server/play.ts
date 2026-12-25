@@ -46,7 +46,7 @@ import { containsQuote } from "../shared/quote.ts";
 import type { HeadMark, HeadVerdict, MaterialView } from "../shared/rules.ts";
 import { addRumour, heardLines, listRumours, recordHeardOffers, removeRumour, unpass, updateRumour, type HeardOffer } from "./rules/rumours.ts";
 import { heardBy, insightLines, readPerson } from "./rules/insight.ts";
-import { addQuest, answerOffer, changeQuest, closeQuest, dropQuest, listQuests, questsNow, reopenQuest, waitingProof } from "./rules/quests.ts";
+import { addQuest, answerOffer, changeQuest, closeQuest, dropQuest, listQuests, questsNow, reopenQuest, ruledOpen, waitingProof } from "./rules/quests.ts";
 import type { CoverInput, HeardLine, InsightRead, PhaseCard, Quest, RumourInput } from "../shared/rules.ts";
 import type { ChangesView, WorldMoves } from "../shared/world.ts";
 import { addByHand, answerChange, changeByHand, changesView, factsReaching, heldBack, linked, listHappenings, newsFor, raiseAsks, recordNewsGiven, removeHappening, storyArea, waitingChanges } from "./rules/happenings.ts";
@@ -435,6 +435,9 @@ export class Play {
     // A debt, a promise or a goal that the story has shown over, and that
     // nobody has ruled on yet, is handed over with the line that showed it.
     const maybeOver = waitingProof(world, storyId);
+    // One that was asked about and answered no still stands, though the line
+    // that raised the question is still in the story and reads as an ending.
+    const stillOpen = ruledOpen(world, storyId);
     // What another story showed reaches this one through someone who was
     // there, with two exceptions: a big change nobody has let through yet
     // stays out, and so does everything when the stories of this world have
@@ -468,6 +471,7 @@ export class Play {
       hidden: fact.source !== null && fact.source.storyId !== storyId && sealedStories.has(fact.source.storyId),
       saidBy: fact.saidById === null ? "" : (people.find((p) => p.id === fact.saidById)?.name ?? ""),
       shownSince: maybeOver.get(fact.id) ?? "",
+      ruledOpen: stillOpen.get(fact.id) ?? "",
     }));
 
     // What the people here must and cannot do for now. The app has already

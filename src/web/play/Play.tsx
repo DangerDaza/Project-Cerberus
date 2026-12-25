@@ -513,7 +513,7 @@ export function Play({
 function QuestAsk({ asking, onAnswer }: { asking: QuestsNow["asking"]; onAnswer: (offerId: number, yes: boolean) => Promise<boolean> }) {
   const [sent, setSent] = useState<number | null>(null);
   const { quest, offer } = asking[0]!;
-  const words = askWords(quest.kind, offer.how);
+  const words = askWords(quest.kind, offer.how, offer.saidBy);
   const waiting = sent === offer.id;
   /** One answer at a time. If it did not go through, the words come back. */
   const answer = (yes: boolean): void => {

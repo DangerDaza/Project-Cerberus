@@ -241,23 +241,6 @@ export function graveByWords(claim: string): boolean {
   return GRAVE_WORDS.test(claim);
 }
 
-/**
- * Talk the app starts itself. A story showed one person telling others
- * something about someone who is not the speaker, on their word alone. That is how a false story gets
- * about: the record never takes it for true (notetaker.ts), and here it
- * becomes something those who heard it may pass on. It is sealed, so no
- * screen shows it; it is heard in a story or not at all.
- *
- * The app keeps only so much talk going. When there is no room, old talk
- * dies down to let the new in: idle talk before a grave claim, the oldest
- * first, and never talk that someone playing has already been told or is
- * being told now. Without this the first handful of remarks in a story would
- * hold every place for good, and the lie told in the third scene would go
- * nowhere. What dies down belongs to the reading of the reply that crowded it
- * out: undo that reply and it is going round again.
- *
- * Returns the rumour, or null when the note is not the makings of one.
- */
 /** How many pieces of talk one reading of one reply may start. */
 export const MAX_TALK_PER_READING = 2;
 
@@ -294,6 +277,22 @@ export function restRank(r: Pick<RumourState, "grave" | "heard" | "runId">, by: 
   return heard ? 2 : 3;
 }
 
+/**
+ * Talk the app starts itself. A story showed one person telling others
+ * something about someone who is not the speaker, on their word alone. That is how a false story gets
+ * about: the record never takes it for true (notetaker.ts), and here it
+ * becomes something those who heard it may pass on. It is sealed, so no
+ * screen shows it; it is heard in a story or not at all.
+ *
+ * The app keeps only so much talk going. When there is no room, old talk
+ * dies down to let the new in, in the order `restRank` gives, and never talk
+ * that someone playing is being told now. Without this the first handful of
+ * remarks in a story would hold every place for good, and the lie told in
+ * the third scene would go nowhere. What dies down belongs to the reading of
+ * the reply that crowded it out: undo that reply and it is going round again.
+ *
+ * Returns the rumour, or null when the note is not the makings of one.
+ */
 export function startTalk(
   world: WorldDb,
   t: { storyId: number; runId: number; turnId?: number; note: string; saidById: number; aboutIds: readonly number[]; knowerIds: readonly number[]; grave?: boolean },
