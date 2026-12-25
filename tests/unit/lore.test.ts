@@ -4,10 +4,11 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Hono } from "hono";
-import type { LoreBookView, LoreEntry, LoreTry, LoreView } from "../../src/shared/lore.ts";
+import type { LoreBookView, LoreEntry, LoreSince, LoreTouch, LoreTry, LoreView } from "../../src/shared/lore.ts";
+import { LORE_LIMITS, LORE_SINCE_LIMITS } from "../../src/shared/lore.ts";
 import { createApp } from "../../src/server/app.ts";
 import { loreOf } from "../../src/server/lore/loredb.ts";
-import { knowLine } from "../../src/server/lore/lore.ts";
+import { SINCE_HEAD, knowLine, sinceBlock } from "../../src/server/lore/lore.ts";
 import { blankSt } from "../../src/server/lore/sillytavern.ts";
 import { LORE_WORDS, splitLoreWords } from "../../src/server/lore/words.ts";
 import { usePromptEdits } from "../../src/server/edited.ts";
@@ -449,6 +450,212 @@ describe("a person or a story that was deleted and can be put back", () => {
   });
 });
 
+describe("an entry that keeps up with the story", () => {
+  const BRIDGE = "The one way over the burn is a plank footbridge behind the mill.";
+  /** A note in memory, as the note-taker or the player would leave it. */
+  const note = (text: string, since = "", storyId: number | null = null): number =>
+    t.world.memory.addFact({ storyId, sceneId: null, runId: null, messageId: null, text, about: [], aboutIds: [], knowerIds: [], quote: "", since, origin: "player" });
+  const bridgeBook = (): LoreEntry => {
+    const id = book("The mill", [{ title: "The burn", keys: ["burn"], content: BRIDGE }]);
+    return loreOf(t.world).listEntries(id)[0]!;
+  };
+  const keepUp = (): void => {
+    loreOf(t.world).setSettings({ sinceThen: true });
+  };
+
+  it("is switched off until the world says otherwise: a line can be kept, and is not told", async () => {
+    begin();
+    const lore = loreOf(t.world);
+    expect(lore.getSettings().sinceThen).toBe(false);
+    const entry = bridgeBook();
+    lore.addSince(entry.id, { text: "The footbridge was cut down. There is no way over now." });
+    const storyId = await startStory(t);
+    await say(storyId, "I walk down to the burn.");
+    expect(part(storyId, "From the lorebooks")).toContain(BRIDGE);
+    expect(part(storyId, "From the lorebooks")).not.toContain("cut down");
+    expect(lore.sinceInForce("2026-03-03T19:40").size).toBe(0);
+  });
+
+  it("tells a line with its entry, under words that say it is newer, and before who knows it", async () => {
+    begin();
+    keepUp();
+    const lore = loreOf(t.world);
+    const id = book("The mill", [{ title: "The burn", keys: ["burn"], content: BRIDGE, known: "none" }]);
+    const entry = lore.listEntries(id)[0]!;
+    lore.addSince(entry.id, { text: "The footbridge was cut down. There is no way over now.", since: "2026-03-01T09:00" });
+    lore.addSince(entry.id, { text: "A rope has been strung across where it stood." });
+    const storyId = await startStory(t);
+    await say(storyId, "I walk down to the burn.");
+    const told = part(storyId, "From the lorebooks");
+    expect(told).toContain(
+      [BRIDGE, SINCE_HEAD, "- Since Sunday 1 March 2026, 9:00 am: The footbridge was cut down. There is no way over now.", "- A rope has been strung across where it stood.", "(Nobody in the story knows this."].join("\n"),
+    );
+    // The entry's own words are left as they were.
+    expect(lore.requireEntry(entry.id).content).toBe(BRIDGE);
+    // The lines count towards the room the entry takes.
+    const tokens = lore.toldLast(storyId).find((x) => x.entryId === entry.id)!.tokens;
+    expect(tokens).toBeGreaterThan(Math.ceil(BRIDGE.length / 4) + 20);
+  });
+
+  it("holds a line back from a story whose clock has not reached it", async () => {
+    begin();
+    keepUp();
+    const lore = loreOf(t.world);
+    const entry = bridgeBook();
+    // The story begins on 3 March 2026 at 7:40 pm.
+    lore.addSince(entry.id, { text: "The footbridge burned.", since: "2026-03-03T19:40" });
+    lore.addSince(entry.id, { text: "A stone bridge was built in its place.", since: "2026-06-01T12:00" });
+    const storyId = await startStory(t);
+    await say(storyId, "I walk down to the burn.");
+    const told = part(storyId, "From the lorebooks");
+    expect(told).toContain("The footbridge burned.");
+    expect(told).not.toContain("stone bridge");
+    expect([...lore.sinceInForce("2026-03-03T19:39").values()].flat()).toHaveLength(0);
+    expect([...lore.sinceInForce("2026-06-01T12:00").values()].flat().map((x) => x.text)).toEqual(["The footbridge burned.", "A stone bridge was built in its place."]);
+    // A date in words holds nothing back, and neither does a story with no clock to go by.
+    lore.addSince(entry.id, { text: "The mill wheel stopped.", since: "the winter of the flood" });
+    expect([...lore.sinceInForce("2026-03-03T19:39").values()].flat().map((x) => x.text)).toEqual(["The mill wheel stopped."]);
+    expect([...lore.sinceInForce("").values()].flat()).toHaveLength(3);
+  });
+
+  it("takes a line from a note in memory, with the note's words and date, and follows the note from then on", async () => {
+    begin();
+    keepUp();
+    const lore = loreOf(t.world);
+    const entry = bridgeBook();
+    const storyId = await startStory(t);
+    const factId = note("Sam cut the footbridge loose and it fell into the burn.", "2026-03-03T19:40", storyId);
+    const line = lore.addSince(entry.id, { factId });
+    expect(line).toMatchObject({ text: "Sam cut the footbridge loose and it fell into the burn.", since: "2026-03-03T19:40", factId, storyTitle: "A quiet night", state: "told" });
+    // The same note is not put under the entry twice.
+    expect(() => lore.addSince(entry.id, { factId })).toThrow("already under this entry");
+
+    await say(storyId, "I walk down to the burn.");
+    expect(part(storyId, "From the lorebooks")).toContain("- Since Tuesday 3 March 2026, 7:40 pm: Sam cut the footbridge loose and it fell into the burn.");
+
+    // The story moves on again: the note has ended, so the line is no longer told. It is kept, and says why.
+    t.world.memory.endFact({ factId, runId: null, messageId: null, until: "2026-03-04T08:00", reason: "A new bridge was built.", quote: "", origin: "player" });
+    expect(lore.sinceOf(entry.id)[0]!.state).toBe("ended");
+    await say(storyId, "I look at the burn again.");
+    expect(part(storyId, "From the lorebooks")).toContain(BRIDGE);
+    expect(part(storyId, "From the lorebooks")).not.toContain(SINCE_HEAD);
+  });
+
+  it("says what its note says now: a note that is put right puts its line right", () => {
+    begin();
+    keepUp();
+    const lore = loreOf(t.world);
+    const entry = bridgeBook();
+    const factId = note("The footbrige is gone.", "2026-03-03T19:40");
+    lore.addSince(entry.id, { factId, text: "Words of my own.", since: "1900-01-01" });
+    // With a note, the line is the note: nothing else can be written in its place.
+    expect(lore.sinceOf(entry.id)[0]).toMatchObject({ text: "The footbrige is gone.", since: "2026-03-03T19:40" });
+    t.world.db.run("UPDATE facts SET text = ?, since = ? WHERE id = ?", "The footbridge is gone.", "2026-03-05T08:00", factId);
+    expect(lore.sinceOf(entry.id)[0]).toMatchObject({ text: "The footbridge is gone.", since: "2026-03-05T08:00" });
+    // Its date is the note's too, so it is held back from a story set before it.
+    expect(lore.sinceInForce("2026-03-04T12:00").size).toBe(0);
+    expect(lore.sinceInForce("2026-03-05T08:00").get(entry.id)?.[0]?.text).toBe("The footbridge is gone.");
+  });
+
+  it("stops telling a line whose note was taken out of memory, and tells it again when the note is put back", () => {
+    begin();
+    keepUp();
+    const lore = loreOf(t.world);
+    const entry = bridgeBook();
+    const factId = note("The footbridge is gone.");
+    lore.addSince(entry.id, { factId });
+    expect(lore.sinceInForce("").get(entry.id)).toHaveLength(1);
+    t.world.memory.removeFact(factId);
+    expect(lore.sinceOf(entry.id)[0]!.state).toBe("undone");
+    expect(lore.sinceInForce("").size).toBe(0);
+    t.world.memory.restoreFact(factId);
+    expect(lore.sinceOf(entry.id)[0]!.state).toBe("told");
+    expect(lore.sinceInForce("").get(entry.id)).toHaveLength(1);
+  });
+
+  it("does not tell a line from a story that is deleted for now, and never takes one from a sealed story", async () => {
+    begin();
+    keepUp();
+    const lore = loreOf(t.world);
+    const entry = bridgeBook();
+    const storyId = await startStory(t);
+    const factId = note("The footbridge is gone.", "", storyId);
+    lore.addSince(entry.id, { factId });
+    t.world.setDeleted("stories", storyId, true);
+    expect(lore.sinceOf(entry.id)[0]!.state).toBe("away");
+    expect(lore.sinceInForce("").size).toBe(0);
+    t.world.setDeleted("stories", storyId, false);
+    expect(lore.sinceOf(entry.id)[0]!.state).toBe("told");
+
+    // What a sealed story holds is nobody's to read, so none of its notes can be put under an entry,
+    // and a line taken before the story was sealed is neither shown nor told from then on.
+    t.world.db.run("UPDATE stories SET sealed = 1 WHERE id = ?", storyId);
+    const hidden = note("The miller is dead.", "", storyId);
+    expect(() => lore.addSince(entry.id, { factId: hidden })).toThrow("not in this world's memory");
+    expect(() => lore.addSince(entry.id, { factId: 99_999 })).toThrow("not in this world's memory");
+    expect(lore.sinceOf(entry.id)).toEqual([]);
+    expect(lore.sinceInForce("").size).toBe(0);
+  });
+
+  it("needs words, keeps to its limits, and goes when its entry or its book goes", () => {
+    begin();
+    const lore = loreOf(t.world);
+    const entry = bridgeBook();
+    expect(() => lore.addSince(entry.id, {})).toThrow("Write what has changed.");
+    expect(() => lore.addSince(entry.id, { text: "   " })).toThrow("Write what has changed.");
+    expect(() => lore.addSince(99_999, { text: "x" })).toThrow();
+    const long = lore.addSince(entry.id, { text: "x".repeat(2000), since: "y".repeat(200) });
+    expect(long.text).toHaveLength(LORE_SINCE_LIMITS.text);
+    expect(long.since).toHaveLength(LORE_SINCE_LIMITS.since);
+    for (let i = 1; i < LORE_SINCE_LIMITS.lines; i += 1) lore.addSince(entry.id, { text: `Change ${i}.` });
+    expect(() => lore.addSince(entry.id, { text: "One too many." })).toThrow(`up to ${LORE_SINCE_LIMITS.lines} lines`);
+    expect(lore.deleteSince(long.id)).toBe(entry.id);
+    expect(() => lore.deleteSince(long.id)).toThrow();
+    expect(lore.sinceOf(entry.id)).toHaveLength(LORE_SINCE_LIMITS.lines - 1);
+
+    const count = (): number => t.world.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM lore_since")!.n;
+    lore.deleteEntry(entry.id);
+    expect(count()).toBe(0);
+    const again = bridgeBook();
+    lore.addSince(again.id, { text: "Gone." });
+    lore.deleteBook(again.bookId);
+    expect(count()).toBe(0);
+  });
+
+  it("words the lines oldest first, each with its date where it has one", () => {
+    begin();
+    expect(sinceBlock([])).toBe("");
+    expect(sinceBlock([{ text: " The door is red. ", since: "2026-03-03" }, { text: "The sign is down.", since: "" }, { text: "The well is dry.", since: "the dry summer" }])).toBe(
+      [SINCE_HEAD, "- Since Tuesday 3 March 2026: The door is red.", "- The sign is down.", "- Since the dry summer: The well is dry."].join("\n"),
+    );
+  });
+
+  it("is reached through the page's addresses: read with what memory says, added by hand or from a note, and taken away", async () => {
+    begin();
+    const entry = bridgeBook();
+    const factId = note("The burn froze over.", "2026-01-10T08:00");
+    const first = await call<{ touches: LoreTouch[]; since: LoreSince[] }>("GET", `/entries/${entry.id}/touches`);
+    expect(first.json.touches.map((x) => x.factId)).toEqual([factId]);
+    expect(first.json.since).toEqual([]);
+
+    const byHand = await call<{ since: LoreSince[] }>("POST", `/entries/${entry.id}/since`, { text: "The footbridge was cut down.", since: "2026-03-01T09:00" });
+    expect(byHand.status).toBe(200);
+    expect(byHand.json.since).toMatchObject([{ text: "The footbridge was cut down.", since: "2026-03-01T09:00", factId: null, state: "told" }]);
+    const fromNote = await call<{ since: LoreSince[] }>("POST", `/entries/${entry.id}/since`, { factId });
+    expect(fromNote.json.since.map((x) => x.text)).toEqual(["The footbridge was cut down.", "The burn froze over."]);
+    expect((await call<{ error: string }>("POST", `/entries/${entry.id}/since`, { factId })).status).toBe(400);
+    expect((await call<{ error: string }>("POST", `/entries/${entry.id}/since`, { text: "" })).status).toBe(400);
+
+    const after = await call<{ since: LoreSince[] }>("DELETE", `/since/${byHand.json.since[0]!.id}`);
+    expect(after.json.since.map((x) => x.text)).toEqual(["The burn froze over."]);
+    expect((await call<{ error: string }>("DELETE", "/since/99999")).status).toBe(404);
+
+    // The switch is one of the world's ways of reading its books.
+    const set = await call<LoreView>("PUT", "/settings", { sinceThen: true });
+    expect(set.json.settings.sinceThen).toBe(true);
+  });
+});
+
 describe("the addresses the page talks to", () => {
   const file = {
     entries: {
@@ -501,6 +708,19 @@ describe("the addresses the page talks to", () => {
     // Somebody who is nobody here is not a person a book can be for: the card's own name decides, and failing that the whole world.
     const stray = await upload("else.json", JSON.stringify(card), "&person=987654");
     expect(stray.json.book.book.links).toEqual([{ kind: "world" }]);
+  });
+
+  it("refuse a file that is larger than a book may be, whatever it says of its own size", async () => {
+    begin();
+    const big = new Uint8Array(LORE_LIMITS.fileBytes + 1).fill(32);
+    const res = await api.request(`http://localhost/api/worlds/${t.world.id}/lore/import?name=big.json`, {
+      method: "POST",
+      headers: { host: "localhost:42070", "content-type": "application/octet-stream", "content-length": "10" },
+      body: big,
+    });
+    expect(res.status).toBe(413);
+    expect(((await res.json()) as { error: string }).error).toContain("too large");
+    expect(loreOf(t.world).listBooks()).toEqual([]);
   });
 
   it("refuse a file that is not a book, in plain words, and keep nothing of it", async () => {

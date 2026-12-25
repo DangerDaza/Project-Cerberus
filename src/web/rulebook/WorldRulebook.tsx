@@ -26,6 +26,8 @@ import {
   AC_HIGH,
   AC_LOW,
   DAMAGE_TYPES,
+  HIT_DICE_MOST,
+  HIT_DIE_SIZES,
   HP_HIGH,
   HP_LOW,
   INITIATIVE_HIGH,
@@ -41,13 +43,24 @@ import {
 import { attacksOf, type Attack } from "../../shared/rulebook-attack.ts";
 import { LEVEL_MAX, LEVEL_MIN, sheetFromClass, startedFrom } from "../../shared/rulebook-character.ts";
 import { sheetFromStatBlock, type SheetFromBook } from "../../shared/rulebook-sheet.ts";
+import { FEATURES, featureOf, featureWords, type Feature, type FeatureId } from "../../shared/rulebook-features.ts";
 import type { Person, WorldDetail } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
 import { href } from "../App.tsx";
 import { Button, Field, Loading, Modal, Notice } from "../ui.tsx";
 import { SheetAttacks } from "./Attack.tsx";
+import { SheetCasting } from "./Cast.tsx";
+import { slotWords, type Casting } from "../../shared/rulebook-spells.ts";
 import { sheetWords } from "./Check.tsx";
 import { Credit } from "./RulebookPage.tsx";
+
+/** Every feature the app knows, as one plain list. */
+const FEATURE_LIST: readonly Feature[] = FEATURES;
+
+/** "Features: Danger Sense, Luck." for a list of sheets. A world played the Light way names only the ones that change a check or a saving throw. */
+function featuresShown(features: readonly FeatureId[] | undefined, full: boolean): string {
+  return featureWords((features ?? []).filter((id) => full || !featureOf(id)?.full));
+}
 
 export function WorldRulebook({ world }: { world: WorldDetail }) {
   const [view, setView] = useState<RulebookWorldView | null>(null);
@@ -194,6 +207,17 @@ export function WorldRulebook({ world }: { world: WorldDetail }) {
                           .map((a) => a.name)
                           .join(", ")}
                         .
+                      </div>
+                    )}
+                    {featuresShown(sheet?.features, full) && (
+                      <div className="list-row-sub" data-features-of={p.name}>
+                        {featuresShown(sheet?.features, full)}
+                      </div>
+                    )}
+                    {full && sheet?.casting && (
+                      <div className="list-row-sub" data-casting-of={p.name}>
+                        Casts spells with {ABILITY_NAME[sheet.casting.ability]}. {slotWords(sheet.casting)}{" "}
+                        {sheet.casting.spells.length > 0 ? `Spells: ${sheet.casting.spells.map((s) => s.name).join(", ")}.` : "No spells on the sheet yet."}
                       </div>
                     )}
                   </div>
@@ -452,6 +476,9 @@ function SheetForm({
   const [tools, setTools] = useState<ToolId[]>(start.tools);
   // Thirty-seven tools are a long list for the few a person has: it stays folded until asked for, or until one is ticked.
   const [toolsOpen, setToolsOpen] = useState(start.tools.length > 0);
+  // The always-on features that change a roll of theirs. Folded the same way.
+  const [features, setFeatures] = useState<FeatureId[]>(start.features ?? []);
+  const [featuresOpen, setFeaturesOpen] = useState((start.features ?? []).length > 0);
   // What a fight needs. In Light it is neither shown nor changed, and what a sheet already holds is kept as it is.
   const startVitals = vitalsOf(start);
   const [kept, setKept] = useState<Vitals | undefined>(start.vitals);
@@ -463,8 +490,13 @@ function SheetForm({
   const [immune, setImmune] = useState<DamageType[]>(startVitals.immune);
   const [vulnerable, setVulnerable] = useState<DamageType[]>(startVitals.vulnerable);
   const [deathSaves, setDeathSaves] = useState(startVitals.deathSaves);
+  // Hit Point Dice, spent in a Short Rest: how many, and of what size. None is 0.
+  const [hitDice, setHitDice] = useState(String(startVitals.hitDice?.count ?? 0));
+  const [hitDie, setHitDie] = useState(startVitals.hitDice?.die ?? 8);
   // What they attack with. Like the rest of what a fight needs, Light neither shows nor changes it.
   const [attacks, setAttacks] = useState<Attack[]>(start.attacks ?? []);
+  // Their spellcasting, the same way: kept as it is in a world played Light.
+  const [casting, setCasting] = useState<Casting | null>(start.casting ?? null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /** The stat block the boxes were last filled from, and what it could not hand over exactly. */
@@ -483,8 +515,12 @@ function SheetForm({
     setImmune(v.immune);
     setVulnerable(v.vulnerable);
     setDeathSaves(v.deathSaves);
+    setHitDice(String(v.hitDice?.count ?? 0));
+    setHitDie(v.hitDice?.die ?? 8);
     // A stat block brings its attacks. A class brings none, and leaves the ones already here.
     if (sheet.attacks) setAttacks(sheet.attacks);
+    // A stat block or a spellcasting class brings its spellcasting; the spells already chosen stay when a class brings none.
+    if (sheet.casting) setCasting({ ...sheet.casting, spells: sheet.casting.spells.length > 0 ? sheet.casting.spells : (casting?.spells ?? []) });
     setScores(Object.fromEntries(ABILITIES.map((a) => [a, String(sheet.scores[a])])) as Record<Ability, string>);
     setProficiency(String(sheet.proficiency));
     setSkills(sheet.skills);
@@ -492,6 +528,8 @@ function SheetForm({
     setSaves(sheet.saves);
     setTools(sheet.tools);
     if (sheet.tools.length > 0) setToolsOpen(true);
+    setFeatures(sheet.features ?? []);
+    if ((sheet.features ?? []).length > 0) setFeaturesOpen(true);
     setTaken({ ...from, notes: full ? [...notes, ...(fightNotes ?? [])] : notes });
     setError(null);
   }
@@ -524,10 +562,13 @@ function SheetForm({
     };
     if (full) {
       sheet.vitals = { hpMax: numberOf(hpMax), ac: numberOf(ac), speed: numberOf(speed), initiative: signedOf(initiative), resist, immune, vulnerable, deathSaves };
+      if (numberOf(hitDice) > 0) sheet.vitals.hitDice = { count: numberOf(hitDice), die: hitDie };
     } else if (kept) {
       sheet.vitals = kept;
     }
     if (attacks.length > 0) sheet.attacks = attacks;
+    if (casting) sheet.casting = casting;
+    if (features.length > 0) sheet.features = features;
     api
       .setSheet(worldId, person.id, sheet)
       .then(onSaved)
@@ -695,6 +736,39 @@ function SheetForm({
             </div>
           ))}
         </details>
+        <details className="field sheet-tools sheet-features" open={featuresOpen} onToggle={(e) => setFeaturesOpen(e.currentTarget.open)} data-sheet-features>
+          <summary>
+            <span className="field-label">Features that change a roll</span>
+            <span className="fine" data-sheet-features-ticked>
+              {features.length === 0
+                ? "None"
+                : FEATURE_LIST.filter((f) => features.includes(f.id as FeatureId))
+                    .map((f) => f.name)
+                    .join(", ")}
+            </span>
+          </summary>
+          <span className="field-hint">
+            Always on, each as the rule book has it, and the app applies them by itself. A sheet started from a class or a stat block ticks its own;
+            a subclass's are ticked here.
+          </span>
+          <div className="sheet-features-list" role="group" aria-label="Features that change a roll">
+            {FEATURE_LIST.filter((f) => full || !f.full || features.includes(f.id as FeatureId)).map((f) => (
+              <label key={f.id} className="pick sheet-feature" data-feature={f.id}>
+                <input
+                  type="checkbox"
+                  checked={features.includes(f.id as FeatureId)}
+                  onChange={(e) => setFeatures(e.target.checked ? [...features, f.id as FeatureId] : features.filter((x) => x !== f.id))}
+                />
+                <span>
+                  <span className="pick-name">{f.name}</span>
+                  <small className="fine">
+                    {f.from}. {f.does}
+                  </small>
+                </span>
+              </label>
+            ))}
+          </div>
+        </details>
         {full && (
           <div className="sheet-fight" role="group" aria-label="In a fight" data-sheet-fight>
             <span className="field-label">In a fight</span>
@@ -716,8 +790,23 @@ function SheetForm({
                 <input type="number" value={initiative} onChange={(e) => setInitiative(e.target.value)} min={INITIATIVE_LOW} max={INITIATIVE_HIGH} step={1} required />
               </Field>
             </div>
+            <div className="sheet-scores sheet-hit-dice" data-sheet-hit-dice>
+              <Field label="Hit Point Dice" hint="Spent in a Short Rest to regain Hit Points. A character has one for each level; 0 is none.">
+                <input type="number" value={hitDice} onChange={(e) => setHitDice(e.target.value)} min={0} max={HIT_DICE_MOST} step={1} />
+              </Field>
+              <Field label="Size of the die">
+                <select value={hitDie} onChange={(e) => setHitDie(Number(e.target.value))}>
+                  {HIT_DIE_SIZES.map((size) => (
+                    <option key={size} value={size}>
+                      d{size}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </div>
             <FromArmor dexterity={numberOf(scores.dex)} onUse={(n) => setAc(String(n))} />
             <SheetAttacks attacks={attacks} onChange={setAttacks} sheet={typedSheet()} />
+            <SheetCasting casting={casting} onChange={setCasting} />
             <details className="sheet-damage" data-sheet-damage>
               <summary>
                 <span className="field-label">Damage they shrug off, or that hurts them more</span>

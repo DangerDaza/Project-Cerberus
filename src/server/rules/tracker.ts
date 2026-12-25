@@ -47,6 +47,8 @@ import {
   type WorldNow,
 } from "../../shared/tracker.ts";
 import type { CastMember, Scene, SceneInput } from "../../shared/types.ts";
+import type { SceneEventData } from "../../shared/events.ts";
+import type { UnreadReply } from "../db/trackdb.ts";
 import type { MessageRow, TurnRow, WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import type { PassagePiece } from "../memory/notetaker.ts";
@@ -229,6 +231,51 @@ export function recordReading(world: WorldDb, storyId: number, reading: { runId:
   );
 }
 
+// ---- replies read late ---------------------------------------------------------------
+
+/** The replies of the scene the story is in that have their notes and that the tracker has not read, oldest first. */
+export function unreadReplies(world: WorldDb, storyId: number): UnreadReply[] {
+  const scene = world.currentScene(storyId);
+  return scene ? world.track.unread(storyId, scene.id) : [];
+}
+
+/** Where and when a scene began, as the story's own record of its opening has it. */
+function sceneBegan(world: WorldDb, sceneId: number): SceneInput | null {
+  const row = world.db.get<{ data: string | null }>("SELECT data FROM messages WHERE scene_id = ? AND kind = 'scene' ORDER BY id LIMIT 1", sceneId);
+  try {
+    const start = row?.data ? (JSON.parse(row.data) as SceneEventData).start : undefined;
+    return start && typeof start.place === "string" && typeof start.storyTime === "string" && typeof start.weather === "string" ? start : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Called before replies from earlier in a scene are read late. A fact that
+ * the scene holds differently from how the scene began, with no record of
+ * when it was changed, was changed by hand before such records were kept.
+ * Nothing says where in the scene that was, so it is written down as changed
+ * now: it stands over everything read from earlier in the scene, and only a
+ * reply after this moment moves it. Gives back the facts it did that for.
+ */
+export function holdUnrecorded(world: WorldDb, storyId: number): SceneFact[] {
+  const scene = world.currentScene(storyId);
+  const row = scene ? world.rawScene(scene.id) : undefined;
+  const began = scene ? sceneBegan(world, scene.id) : null;
+  if (!scene || !row || !began) return [];
+  const known = world.track.byHand(storyId, scene.id);
+  const held: SceneFact[] = [];
+  world.db.transaction(() => {
+    for (const fact of SCENE_FACTS) {
+      const key = FACT_KEY[fact];
+      if (known.has(fact) || row[key].trim() === began[key].trim()) continue;
+      world.track.handFact(storyId, scene.id, fact, { value: row[key], rowWas: began[key], locked: false });
+      held.push(fact);
+    }
+  });
+  return held;
+}
+
 // ---- the scene view -------------------------------------------------------------------
 
 function minutesWords(minutes: number): string {
@@ -240,25 +287,25 @@ function minutesWords(minutes: number): string {
 
 /** What the reader's newest reading changed, in words. */
 function readOf(world: WorldDb, storyId: number, fields: readonly OwnField[]): TrackRead {
-  const last = world
-    .listMessages(storyId)
-    .filter((m) => m.role === "narrator")
-    .at(-1);
-  const read = last ? world.track.readOf(storyId, last.id) : null;
+  const last = world.track.newestReply(storyId);
+  const read = last === null ? null : world.track.readOf(storyId, last);
   if (!read || read.runId === null) return { state: "none", changes: [], rejected: [] };
   const { changes, here } = world.track.changesOf(storyId, read.runId);
   const name = (id: number | null): string => (id === null ? "" : (world.getPerson(id)?.name ?? ""));
   const fieldName = (key: string): string => fields.find((f) => ownKey(f.id) === key)?.name ?? "";
   const out: TrackChange[] = [];
+  // Someone who has been deleted since is not there, to this list as to every other.
+  const gone = (id: number | null): boolean => id !== null && !world.getPerson(id);
   for (const c of changes) {
     const b = c.body;
+    if (gone(c.personId)) continue;
     if (b.field === "time") out.push({ about: FACT_LABEL.time, text: b.move && "minutes" in b.move ? minutesWords(b.move.minutes) : formatStoryTime(b.value), quote: b.quote });
     else if (isFact(b.field)) out.push({ about: FACT_LABEL[b.field], text: b.value, quote: b.quote });
     else if (b.field === PLACE_STATE) out.push({ about: b.place ?? FACT_LABEL.place, text: `${PLACE_STATE_LABEL}: ${b.value}`, quote: b.quote });
     else if (isLine(b.field)) out.push({ about: name(c.personId), text: `${LINE_LABEL[b.field]}: ${b.value}`, quote: b.quote });
     else if (fieldName(b.field)) out.push({ about: c.personId === null ? fieldName(b.field) : name(c.personId), text: c.personId === null ? b.value : `${fieldName(b.field)}: ${b.value}`, quote: b.quote });
   }
-  for (const h of here) out.push({ about: name(h.personId), text: h.body.apart ? "Only heard, not in the scene." : h.body.here ? "Came into the scene." : "Left the scene.", quote: h.body.quote });
+  for (const h of here) if (!gone(h.personId)) out.push({ about: name(h.personId), text: h.body.apart ? "Only heard, not in the scene." : h.body.here ? "Came into the scene." : "Left the scene.", quote: h.body.quote });
   return { state: "read", changes: out, rejected: read.rejected };
 }
 
@@ -307,6 +354,8 @@ export function sceneNow(world: WorldDb, storyId: number): SceneNow | null {
     stands: standsAt(world, storyId, facts.place),
     people,
     read: readOf(world, storyId, fields),
+    // Whether they are being read right now is known to whoever does the reading, and added there.
+    behind: { unread: world.track.unread(storyId, scene.id).length, reading: null, said: "" },
   };
 }
 
@@ -540,7 +589,8 @@ export function worldNow(world: WorldDb, storyId: number): WorldNow | null {
     lately: news.filter((n) => samePlace(n.where, p.name)).slice(0, 3).map((n) => ({ what: n.what, when: n.when })),
   }));
   // A place the story named itself, which is not on the world's list, is still a place once something is kept about it.
-  const listed = new Set(places.map((p) => flatten(p.name)));
+  // A place that was deleted from the list stays off this page, whatever is kept about it.
+  const listed = new Set([...places, ...world.listDeleted().places].map((p) => flatten(p.name)));
   for (const [key, st] of states) {
     if (listed.has(key) || !st.text.trim() || key === flatten(here.place)) continue;
     const found = seen.filter((sg) => !placed.has(sg.personId) && flatten(sg.place) === key);

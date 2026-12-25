@@ -19,6 +19,7 @@ import type {
   RuleSectionView,
   RuleStatBlock,
   RulebookInfo,
+  SpellEntry,
 } from "../../shared/rulebook.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -375,4 +376,19 @@ let loaded: Rulebook | undefined;
 export function srd(): Rulebook {
   loaded ??= Rulebook.load();
   return loaded;
+}
+
+let spellsByName: Map<string, SpellEntry> | undefined;
+const spellKey = (name: string): string => name.trim().toLowerCase().replace(/[\u2018\u2019]/g, "'");
+
+/** One of the rule book's spells by its name, however it is capitalised and whichever apostrophe it is typed with. */
+export function spellNamed(name: string): SpellEntry | undefined {
+  spellsByName ??= new Map((srd().ofKind("spell") as SpellEntry[]).map((e) => [spellKey(e.name), e]));
+  return spellsByName.get(spellKey(name));
+}
+
+/** A spell's text as the book prints it, plain words. */
+export function spellText(entry: SpellEntry): string {
+  const view = srd().entry(entry.id);
+  return view ? srd().textOf(view) : "";
 }

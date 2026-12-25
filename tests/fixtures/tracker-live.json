@@ -1,0 +1,29 @@
+{
+  "about": "What the player does, turn by turn, in the tracker test's own world (tracker-story.json). The narrator writes the story as it goes, so nobody knows beforehand what a reply will change: the lines only push the story through the things a tracker has to follow. The scene moves five times, people are met and left behind, there is one telephone call, a long afternoon, a night, and a visitor the narrator chooses. Nothing in that world is hidden from whoever plays, so a run's report may be read in full.",
+  "lines": [
+    "I put my bag down on the bunk and ask Greta to show me how the stove works.",
+    "While she talks I go through the cupboards, and I ask her what Abel was like these last few years.",
+    "I tell Greta I need rope and a new padlock, and ask her to walk me up to the chandlery on the wharf. We lock the boat and go.",
+    "In the chandlery I ask Corin Halse what a decent padlock costs, and whether Abel still owed him anything.",
+    "I pay for the padlock and a coil of rope, and ask Corin whether the lock-keeper is about today.",
+    "Greta says she has her own boat to see to and heads back down the wharf. I thank her and stay to look at the paint.",
+    "I say goodbye to Corin, leave the chandlery and walk up the street to Roake's café for something hot.",
+    "I order tea and a sandwich from Bettany Roake and ask her about the flood line on the wall.",
+    "I sit by the window with the boat's papers for a good hour, until the lunch rush has gone.",
+    "Still at my table, I ring my brother Dov and tell him the boat is in better shape than we feared.",
+    "I ask Bettany whether anyone local does engine work, and write the name down.",
+    "I pay, say goodbye and walk down to the towpath at the lock to find Ilya Fenn.",
+    "I ask Ilya to show me how the lock works, and I take the windlass when he offers it.",
+    "I ask Ilya what the water has been doing this autumn, and whether the Heron is safe on her mooring.",
+    "I thank Ilya and walk back along the towpath to the Heron, on my own.",
+    "Back aboard I light the stove, change into dry clothes and make a start on the galley.",
+    "I work on through the afternoon until it is getting dark, then make myself something to eat.",
+    "There is a knock on the cabin roof. I go up and see who it is.",
+    "I ask them aboard and put the kettle on.",
+    "I ask what brings them out at this hour.",
+    "I see them off the boat and stand on the stern a while, looking at what the weather is doing.",
+    "I bank the stove, lock the hatch and go to bed.",
+    "I sleep through the night and wake when it is light. I look out to see what kind of day it is.",
+    "I dress, make tea, and walk up the hill to the churchyard at St Olave's to find Abel's grave."
+  ]
+}

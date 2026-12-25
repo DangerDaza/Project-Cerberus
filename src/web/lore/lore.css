@@ -294,7 +294,7 @@
 .lore .lore-fold > summary {
   padding: 4px 0;
   text-decoration: underline;
-  text-decoration-thickness: 1px;
+  text-decoration-thickness: var(--underline);
   text-underline-offset: 4px;
   text-decoration-color: var(--edge);
 }
@@ -454,6 +454,16 @@
     min-height: 44px;
   }
 
+  /* With no panels to make room for, the top of the page is set as every other page's is. */
+  .lore .lore-top {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .lore .lore-top p {
+    font-size: var(--size);
+  }
+
   /* Deep in a book the page's own heading has been read already. */
   .lore[data-depth="1"] .lore-top,
   .lore[data-depth="2"] .lore-top {
@@ -468,5 +478,16 @@
   .lore .lore-line > a {
     justify-content: center;
     min-height: 48px;
+  }
+}
+
+@media (pointer: coarse) {
+  .lore .lore-fold > summary {
+    padding: 9px 0;
+  }
+
+  /* As in styles.css: pressed a little above and below its words, and the line stands as it did. */
+  .lore .lore-kept a {
+    padding-block: 13px;
   }
 }

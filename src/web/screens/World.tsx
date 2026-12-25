@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { readCardFile, type CardRead } from "../../shared/stcard.ts";
 import type { Person, Place, StorySummary, WorldDetail } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
+import { ChatImport } from "../chat/ChatImport.tsx";
 import { ConfirmDelete, DeletedList } from "../deleting.tsx";
 import { Frame, go, href, PageError, useApp, useSettingsHref, type IndexWord, type WorldSection } from "../App.tsx";
 import { PersonForm } from "../forms.tsx";
@@ -17,19 +18,31 @@ import { Rumours } from "./Rumours.tsx";
 import { WorldRulebook } from "../rulebook/WorldRulebook.tsx";
 import { ago, isPickerTime } from "../lib.ts";
 import { Button, Field, Loading, Modal, Notice } from "../ui.tsx";
+import { KeptLine } from "../starters.tsx";
+import { storyBegunHere } from "../voice/byItself.ts";
 
-const SECTION_WORDS: [WorldSection, string][] = [
-  ["stories", "Stories"],
-  ["people", "People"],
-  ["places", "Places"],
-  ["happened", "What has happened"],
-  ["plots", "Plots"],
-  ["talk", "What people are saying"],
-  ["material", "Knives and chance"],
-  ["rulebook", "Rule book"],
-  ["lore", "Lorebooks"],
-  ["about", "About this world"],
-  ["memory", "Memory"],
+/**
+ * A world's pages, in three groups: what the world is made of, what is moving
+ * in it, and how it is run.
+ */
+const SECTION_WORDS: [WorldSection, string][][] = [
+  [
+    ["stories", "Stories"],
+    ["people", "People"],
+    ["places", "Places"],
+    ["lore", "Lorebooks"],
+  ],
+  [
+    ["happened", "What has happened"],
+    ["plots", "Plots"],
+    ["talk", "What people are saying"],
+    ["memory", "Memory"],
+  ],
+  [
+    ["material", "Knives and chance"],
+    ["rulebook", "Rule book"],
+    ["about", "About this world"],
+  ],
 ];
 
 /**
@@ -81,10 +94,11 @@ export function World({
   }, [world]);
 
   const words: IndexWord[][] = [
-    SECTION_WORDS.map(([id, word]) => ({ to: href.world(worldId, id), word, current: section === id })),
+    ...SECTION_WORDS.map((group) => group.map(([id, word]) => ({ to: href.world(worldId, id), word, current: section === id }))),
     [
       { to: api.backupUrl(worldId), word: "Save a backup", download: true, title: "Everything in this world as one file. AI keys are not in it." },
       { to: href.worlds(), word: "All worlds" },
+      { to: href.guide(), word: "Guide" },
       { to: href.settings(), word: "Settings" },
     ],
   ];
@@ -148,9 +162,11 @@ function Stories({ world, onChange }: { world: WorldDetail; onChange: (w: WorldD
 
       {app.connections.length === 0 && (
         <Notice kind="info">
-          No AI is connected yet, so nothing can narrate. <a href={settings}>Connect one in Settings</a> first.
+          No AI is connected yet, so nothing can narrate. <a href={`${settings}/connections`}>Connect one in Settings</a> first.
         </Notice>
       )}
+
+      <KeptLine kept={world.kept} />
 
       {world.stories.length === 0 ? (
         <div className="empty">
@@ -192,6 +208,8 @@ function Stories({ world, onChange }: { world: WorldDetail; onChange: (w: WorldD
           ))}
         </div>
       )}
+
+      <ChatImport world={world} onChange={onChange} />
 
       <DeletedList title="Deleted stories" things={world.deleted.stories} onPutBack={async (id) => onChange(await api.restoreStory(world.id, id))} />
 
@@ -322,6 +340,7 @@ function NewStory({ world, onClose }: { world: WorldDetail; onClose: () => void 
         castIds: castIds.filter((id) => id !== playerId),
         opening,
       });
+      storyBegunHere(world.id, storyId);
       go(href.story(world.id, storyId));
     } catch (err) {
       setError(messageOf(err));
@@ -867,7 +886,7 @@ function About({ world, onChange }: { world: WorldDetail; onChange: (w: WorldDet
           label="Preset"
           hint={
             <>
-              A way of writing, made and changed under <a href={href.settings()}>Settings</a>. What you write in the box below is added to it, and wins where the two differ.
+              A way of writing, made and changed under <a href={href.settings("presets")}>Settings</a>. What you write in the box below is added to it, and wins where the two differ.
             </>
           }
         >

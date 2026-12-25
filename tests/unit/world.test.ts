@@ -9,7 +9,7 @@ import { addDays, addHours, hasCome } from "../../src/shared/time.ts";
 import { standinHeard } from "../../src/server/ai/standin.ts";
 import { changesView, listHappenings, samePlace, toldByWords, toldIn, waitingChanges } from "../../src/server/rules/happenings.ts";
 import { addPlot, advancePlots, listPlots } from "../../src/server/rules/plots.ts";
-import { addRumour, graveByWords, listRumours, MAX_APP_RUMOURS } from "../../src/server/rules/rumours.ts";
+import { addRumour, graveByWords, listRumours, MAX_APP_RUMOURS, MAX_TALK_PER_READING, restRank, TALK_LIFE } from "../../src/server/rules/rumours.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
 
 describe("story dates", () => {
@@ -267,9 +267,17 @@ describe("what reaches a story", () => {
       expect(graveByWords("Piet Oduya is always late with the boat")).toBe(false);
     });
 
-    it("lets the oldest idle talk die down when there is no room for the new", async () => {
+    it("does not let new plain talk chase out plain talk that has not had its time", async () => {
       for (const claim of IDLE.slice(0, MAX_APP_RUMOURS)) await tell(claim);
       expect(going()).toEqual(IDLE.slice(0, MAX_APP_RUMOURS));
+      await tell(IDLE[MAX_APP_RUMOURS]!);
+      expect(going()).toEqual(IDLE.slice(0, MAX_APP_RUMOURS));
+    });
+
+    it("lets the oldest plain talk die down for the new once it has had its time", async () => {
+      for (const claim of IDLE.slice(0, MAX_APP_RUMOURS)) await tell(claim);
+      // Replies in which nobody claims anything: each is one reading, and the talk has that long to travel.
+      for (let i = 0; i < TALK_LIFE; i++) await say(a, "Sam says good morning.");
       await tell(IDLE[MAX_APP_RUMOURS]!);
       expect(going()).toEqual(IDLE.slice(1, MAX_APP_RUMOURS + 1));
       // It died down with the reply that crowded it out: undo that reply and it is going round again.
@@ -277,13 +285,42 @@ describe("what reaches a story", () => {
       expect(going()).toEqual(IDLE.slice(0, MAX_APP_RUMOURS));
     });
 
-    it("counts the talk one reply has already started when the same reply starts more", async () => {
+    it("starts no more than two pieces of talk from one reply, and counts them at once", async () => {
       for (const claim of IDLE.slice(0, MAX_APP_RUMOURS - 2)) await tell(claim);
-      // Three in one reply, with room for two: the third lets the oldest die down, and no more than eight go round.
+      // Three in one reply, with room for two: two start, the third is left as a note, and no more than eight go round.
       await say(a, IDLE.slice(MAX_APP_RUMOURS - 2, MAX_APP_RUMOURS + 1).map((claim) => `Sam Calloway tells Nine Coins that ${claim}`).join(" "));
-      expect(going()).toEqual(IDLE.slice(1, MAX_APP_RUMOURS + 1));
+      expect(MAX_TALK_PER_READING).toBe(2);
+      expect(going()).toEqual(IDLE.slice(0, MAX_APP_RUMOURS));
       t.play.undo(t.world, a);
       expect(going()).toEqual(IDLE.slice(0, MAX_APP_RUMOURS - 2));
+    });
+
+    it("starts the grave claim first when one reply holds more claims than it may start", async () => {
+      await say(a, [IDLE[0]!, IDLE[1]!, HORSE].map((claim) => `Sam Calloway tells Nine Coins that ${claim}`).join(" "));
+      expect(going()).toHaveLength(MAX_TALK_PER_READING);
+      expect(going()).toContain(HORSE);
+      expect(going()).toContain(IDLE[0]!);
+    });
+
+    it("ranks what may go to rest: heard plain talk first, then plain talk that has had its time, and grave talk only for a grave claim", () => {
+      const heard = [{ storyId: 1, versionId: 1, fromId: null, quote: "", at: "" }];
+      const now = 100;
+      const plain = { grave: false, runId: now };
+      const grave = { grave: true, runId: now };
+      // Plain talk a player has heard has done its work.
+      expect(restRank({ grave: false, heard, runId: now - 1 }, plain)).toBe(0);
+      // Plain talk nobody has heard: only once it has had its time, unless the newcomer is grave.
+      expect(restRank({ grave: false, heard: [], runId: now - TALK_LIFE + 1 }, plain)).toBeNull();
+      expect(restRank({ grave: false, heard: [], runId: now - TALK_LIFE }, plain)).toBe(1);
+      expect(restRank({ grave: false, heard: [], runId: now - 1 }, grave)).toBe(1);
+      // Grave talk never makes room for plain talk, heard or not.
+      expect(restRank({ grave: true, heard, runId: 1 }, plain)).toBeNull();
+      expect(restRank({ grave: true, heard: [], runId: 1 }, plain)).toBeNull();
+      // For a grave claim it does, heard talk before unheard.
+      expect(restRank({ grave: true, heard, runId: 1 }, grave)).toBe(2);
+      expect(restRank({ grave: true, heard: [], runId: 1 }, grave)).toBe(3);
+      // Nothing is sent to rest by the reading that started it.
+      expect(restRank({ grave: false, heard, runId: now }, grave)).toBeNull();
     });
 
     it("always finds room for a grave claim, and it is the last to go", async () => {
@@ -749,6 +786,34 @@ describe("the second story", () => {
     expect(moves.json.second.replies).toBe(2);
     // The file itself holds none of it in plain words either.
     expect(JSON.stringify(t.world.db.all("SELECT body FROM entries WHERE kind IN ('happening', 'second_story')"))).not.toContain("low wall");
+  });
+
+  it("is refused by every address a story has, whichever part of the app added it", async () => {
+    const b = begin();
+    await nextScene("2026-03-04T08:00");
+    const lines = (): string => JSON.stringify(t.world.db.all("SELECT id, text FROM messages WHERE story_id = ? ORDER BY id", b));
+    const sealedBefore = lines();
+    // Every address of a story, as the app itself lists them, so one added later is tried too.
+    const addresses = new Map<string, { method: string; path: string }>();
+    for (const r of api.routes) {
+      if (r.method === "ALL" || !r.path.includes("/stories/:story")) continue;
+      addresses.set(`${r.method} ${r.path}`, { method: r.method, path: r.path });
+    }
+    expect(addresses.size).toBeGreaterThan(40);
+    const fill = (path: string, story: number): string =>
+      path.replace(":world", t.world.id).replace(":story", String(story)).replace(/:[a-zA-Z]+/g, "1");
+    for (const { method, path } of addresses.values()) {
+      const res = await api.request(`http://localhost${fill(path, b)}`, {
+        method,
+        headers: { host: "localhost:42070", "content-type": "application/json" },
+        body: method === "GET" ? undefined : "{}",
+      });
+      expect(res.status, `${method} ${path}`).toBe(404);
+      expect(await res.json(), `${method} ${path}`).toEqual({ error: "That story doesn't exist in this world." });
+    }
+    // And nothing was done to it on the way.
+    expect(lines()).toBe(sealedBefore);
+    expect(t.world.getStory(b)).toMatchObject({ sealed: 1 });
   });
 
   it("is no story at all when it is named in what is sent, not in the address", async () => {

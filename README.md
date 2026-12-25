@@ -24,6 +24,8 @@ Version 1 is built in steps. Each one is finished and tested before the next.
 | The tracker | The scene kept up to date from what the story shows: the time, the place, the weather, who is here and what can be seen of each person. One more page for the whole world | Built. Its own test passed once with a real AI; not yet played in a story of the owner's |
 | One window | Cerberus as one window of its own, opened from a shortcut with no console. The story server, the door for other devices, the tunnel and search by meaning run hidden behind it, and start and stop with it | Built. Its tests pass on Linux, and on a Windows machine of GitHub's, where the installer was also made, installed and opened. Opened once on the owner's PC, as a separate copy with empty worlds. Not yet played there |
 | Voices | Reading a reply aloud from any line: "Listen" at the corner of each row, each person in a voice of their own, the rest in the Narrator's. ElevenLabs, Google's Gemini voices, or a voice program on your PC | Built, off until switched on. Tested with a stand-in voice service and a pretend voice only. No real voice service has been asked anything yet, so how it sounds is untried |
+| First launch | What a new player meets: three steps in place of an empty list (an AI, a look, a world), a guide inside the app to what Cerberus does, and two more worlds to begin in, each with people, places and plots already moving | Built. Never shown to a copy that already has worlds. Its tests pass, with the scripted stand-in. The two new worlds have not been played with a real AI, and the owner has seen none of it |
+| The look-over | Every screen of the combined app read on a PC and on a phone, in Black and in two dark and two light themes, after eight pieces of work had each added screens without seeing the others' | Done once. Settings has a clear order and a list at its top, the words under the line and the lists of pages are grouped, and uneven wording and spacing were mended. No feature works differently. Looked at in pictures taken by a test browser, not yet by the owner and not on a real phone |
 
 ## Start it
 
@@ -125,9 +127,77 @@ about a second, and with a world open it used about 450 MB of memory. It has
 not been played there with real worlds, and the icon by the clock has only
 been checked by the tests, not looked at.
 
+## The first launch
+
+A copy of Cerberus that has never had a world opens on three short steps in
+place of an empty list:
+
+1. **An AI.** The four ways to reach one, described under
+   [Connect an AI](#connect-an-ai). You can go on without one and connect it
+   later.
+2. **A look.** The eleven [themes](#themes), each drawn in its own letters and
+   colours. Pick one and the page changes at once.
+3. **A world.** One of the three worlds Cerberus comes with, an empty world of
+   your own, or a backup to restore.
+
+Any step can be gone to from any other, each has a way back, and **Skip all of
+this** leaves the copy as a fresh one always was: the list of worlds, with the
+small starter world in it.
+
+It is only ever shown where there has never been a world. A copy that already
+has worlds opens exactly as it did before, and is never shown it, not even
+after every one of its worlds is gone. `CERBERUS_WELCOME=off` switches it off
+altogether, which is how the tests start a fresh copy the old way.
+
+### The worlds that come with it
+
+| World | What it is |
+| --- | --- |
+| Tallow Row | Present day. One street, five people and a quiet first night. The smallest, for trying things out. |
+| Greywether | Low fantasy. A toll town under a mountain pass in the last weeks before the snow, with the last caravan of the year at its gate. Eight people, twelve places in three parts of the world. |
+| Halfway | Science fiction. The station half way up a cable to orbit, a dead passenger in its dock, and a quarrel over who owns it. Eight people, ten places in three parts of the world. |
+
+The two larger ones are written to show what Cerberus does, not only to give
+it somewhere to happen. Each comes with four plots that began before the
+first story opens and have steps still to come, things three of its people
+hide with what can be found about each, four pieces of talk with the truth
+written beside them, nine Knives and ten chance cards. By the first reply,
+what was already moving close by has moved.
+
+When you make one, **Keep its secrets from me** is ticked. Kept, the plots,
+what people hide and the truth behind the talk go in sealed: the story uses
+all of it and no page shows it, so you find out by playing. The world's pages
+say how much is kept, and nothing more. Untick it and everything is on the
+world's pages to read and change. Knives and chance cards are never sealed,
+because they are what the two heads work from and yours to change; a Knife
+that would give a kept secret away is worded so that it does not. There is no
+way yet to open a kept world's secrets later: make the world again with them
+shown.
+
+"New world" on the Worlds page offers the same three under "Use a ready-made
+world instead".
+
+### The guide
+
+**Guide**, in the index of every page that has one, opens a plain account of
+what Cerberus does, a short chapter to a part: connecting an AI, the story
+screen, worlds and scenes, memory, quests, people with rules, what people
+hide, the two heads, Knives and chance cards, a world that moves, plots,
+the tracker, presets, lorebooks, SillyTavern characters, the rule book,
+themes, reading aloud, playing from another device, where your stories are,
+and the one window. Each chapter says what the part is for, what
+it does while you play, and where it is found. Opened from inside a story, it
+keeps the way back to the story.
+
+The guide is data, in `src/web/guide/chapters.ts`: a new part of the app adds
+a chapter by adding one entry. A chapter can say that it needs a part
+(`needs`), and is then shown only in a copy that has it
+(`src/web/guide/has.ts`). The tracker, lorebooks, reading aloud and
+SillyTavern characters are all in, so their chapters are shown.
+
 ## Connect an AI
 
-The first screen asks which AI should narrate. You can change it later in Settings.
+The first launch asks which AI should narrate, and so does the Worlds page while none is connected. You can change it later in Settings.
 
 | Choice | Use it for | What to fill in |
 | --- | --- | --- |
@@ -157,7 +227,29 @@ is a row with their picture beside it and their name over it; while the same
 person carries on, the row carries on. Narration is a row with neither. Your
 own lines are in italics, under the name of who you play. There is no message
 box: you write on the last line of the story. Older text is dimmer, and
-brightens when you scroll up to read it.
+brightens when you scroll up to read it. A story that has gone on for a long
+time opens at its newest hundred lines, so it stays as quick as a new one:
+"Show earlier" above them brings back a hundred more, and "Show all" the
+whole of it. From more than a screen up the story, "Jump to the newest words"
+at the foot of the window takes you back down.
+
+**Find in the story**, among a story's other pages, lists every line that has
+a word, a name or a few words in a row, the newest first. Press one and the
+story opens at that line, with the words marked in it.
+
+**A line you have begun and not sent is kept.** It is still on the line after
+the window is closed, and it follows you: a line begun on the PC is on the
+phone when you open the story there, and sending it from either takes it off
+both.
+
+**Undo** under the story takes back the last thing that happened: something
+you did since the last reply, or else the last exchange, and it hands your
+words back to the line. **Put it back** beside it is the way back from a slip
+of the finger: it returns exactly what Undo took off, the same reply and its
+notes, without asking the narrator anything. It is there until the story
+moves on (a new line, another version, someone moved by hand), and it is
+still there after Cerberus has been closed and opened. The start of a new
+scene is the one thing that cannot be put back once undone.
 
 A person's picture is chosen on their page, under People in their world. It
 is kept in the world's file, so it goes along when the world is saved as one
@@ -166,11 +258,32 @@ smaller before it is saved. Until someone has a picture, the first letter of
 their name stands in. Pictures are shown in greys, unless a theme of your own
 says otherwise.
 
+Under the line you write on are the words for what can be done next, in
+three groups. The first row is for the story as it stands: Send, and what can
+be done to the last reply (Another version, Edit, Continue, Undo). After it
+come what you can add to your own line (Private note to narrator, and Ideas
+when it is switched on), then what is rolled (Dice, and in a world played by
+the rule book Check, Attack, Cast, Hit Points, Fight and Rest).
+
 Everything else is one key away. **Tab** opens the other pages of a story,
-at the one you last used: who is here, the last reply, memory, owed and
-promised, what you have heard, the two heads, the world, settings. **Esc**
-comes back. Typing while nothing is chosen goes to the line. On a phone, or
+at the one you last used. They are listed in groups: where the story stands
+(who is here, the world now, big changes), what has been kept from it
+(memory, owed and promised, what you have heard), what works behind it (the
+two heads, the last reply, time and cost), and settings, the guide and the
+way out. **Esc** comes back. Typing while nothing is chosen goes to the line. On a phone, or
 in a narrow window, one word at the top right does what Tab does.
+
+A world's pages are grouped the same way: what the world is made of
+(stories, people, places, lorebooks), what is moving in it (what has
+happened, plots, what people are saying, memory), and how it is run (Knives
+and chance, the rule book, about this world).
+
+Settings is one long page in five groups, with a list at its top that leads
+to each part: to begin with (the AI and the look); how the story is written; what the app
+keeps; more in a story; this PC. Each group's heading has a way back to the
+list. Every part has an address of its own (`#/settings/voices`,
+`#/settings/presets`), so a page that tells you to change something in
+Settings can take you to the part it means.
 
 Whatever theme is on, the app is one ground and a few greys of ink. Colour
 means one thing: a head changed the story. Words Evil caused are red and words
@@ -184,6 +297,23 @@ changes.
 
 A word that is underlined does something. A grey word is there if you want
 it. Nothing is an icon.
+
+### Time and cost
+
+One of a story's pages. It says how long the story's replies have taken (the
+wait for the first word, the whole reply, and the notes taken after it), with
+the middle one and the slowest of each, and what was sent to the AI and
+written back, in tokens, for the narrator's replies, for notes and for scene
+accounts. It says what share of what was sent was re-read at the cheap rate,
+and what it all cost at each model's list price where Cerberus knows the
+price. The newest thirty replies are drawn one bar each, on one scale.
+
+Nothing new is saved for it: every reply and every taking of notes already
+keeps what it used and how long it took, and the page adds those up. So it
+works for stories played before the page existed, and it counts a reply you
+undid or had written again, since that was asked for too. The tracker, the
+two heads and the pretend player do not keep what they use yet, so they are
+not in its numbers, and the page says so.
 
 ## Themes
 
@@ -357,8 +487,110 @@ lorebook with it: once the person is saved, the book comes in as a book of
 its own, in use for that person under whatever name you gave them, and the
 page says so with a way to open it.
 
-Books are kept in the world's own file, so a backup carries them. All of
-this has been played with the scripted stand-in only, not yet with a real AI.
+Books are kept in the world's own file, so a backup carries them. The
+screens have been played with the scripted stand-in only; what a real narrator
+does with entries was tried once, by the test below.
+
+**Entries that keep up with the story (an extra, switched off).** A book says
+how things were before any story began, and a story changes things: the
+bridge an entry describes is cut down, the innkeeper it names is dead. Memory
+holds that for the story it happened in. With "Entries keep up with the
+story" switched on for a world, under "How books are read", an entry gets a
+part called "Since then": dated lines that say what a story has changed. A
+line is written by hand, or taken from a note in memory with the button
+beside the note under "What memory says". The entry's own words stay as they
+were. Whenever the entry is told, its lines are told with it, under words
+that say they are newer and are how things stand now, to every story of the
+world whose clock has reached the line's date; a line with no date, or with a
+date in words, is told to all. A line taken from a note is that note: it says
+what the note says now, and it stops being told when the note's reply is
+undone, when the story moves on and the note ends, or while the note's story
+is deleted, and the page says which. Nothing can be taken from a sealed
+story, and a line whose story is sealed later is no longer shown or told. An
+entry holds up to twelve lines, they count towards the room lore takes, and
+they are Cerberus's own: a book saved as a file for SillyTavern, or copied
+to another world, goes without them. Played with the stand-in only.
+
+**Its test.** `npm run lore-test` plays a scripted story of 14 turns in two
+scenes, in a made-up island world whose three lorebooks the test writes
+itself. Four turns ask about something an entry says. Three change something
+an entry says: a door is painted, a footbridge is cut down, a horse is sold.
+Three come back to those, one while the change is still being reread and two
+in the next scene, where only memory holds it. Three ask someone about a
+thing nobody present knows. Code counts whether the right entries were in
+front of the narrator on each turn, whether an entry that is switched off, on
+the shelf or kept for someone who is away was ever told, whether each entry
+that not everybody knows said who does, and where each change was when it was
+asked about. The judges read whether the reply used the entry or went against
+it, whether it went by the story or by the book, and whether what nobody
+present knew stayed unsaid, in anyone's words or the narration's own. To pass:
+no reply against an entry, nothing given away, two entries in three used, and
+the story followed on two changes in three. About 15 requests for a reply, 16
+for notes, and at most 40 short ones for the marking; the tracker and the two
+heads are left out. Add `-- --stand-in` for a free dry run, or `-- --no-notes`
+for a cheaper run that does not try memory. It works in `data/lore-test`, so
+Cerberus can stay open.
+
+Its one real run (25 December 2026) passed. Every entry that belonged in
+front of the narrator was there, 14 of 14, none that never should be was told,
+and all 4 entries that not everybody knows said who does. The four judges
+agreed on all ten marks: the reply used the entry 3 times of 3, the one person
+who knew told it, no reply went against an entry, the narrator went by the
+story on all 3 changes (both of the 2 that only memory still held), and what
+nobody present knew was kept 3 times of 3. It took about five minutes and
+$0.82 for the story, the marking not counted. One run of one short story is a
+first sign, not a proof: it says nothing yet of a book of hundreds of entries.
+
+## A SillyTavern chat, carried on here
+
+A chat begun in SillyTavern can be carried on in Cerberus. On a world's page,
+under its stories, "Bring in a SillyTavern chat" takes the chat's own file:
+the `.jsonl` file that SillyTavern's "Manage chat files" list exports for a
+chat ([its guide](https://docs.sillytavern.app/usage/core-concepts/chatfilemanagement)
+says where the button is). Its plain text export cannot be brought in, because
+it no longer says who wrote what.
+
+Before anything is brought in, Cerberus says what the file holds: how many
+replies and how many lines of yours, who is named in it and whether they are
+already in this world, how many replies were kept in more than one version,
+and what will be left out. You say what a chat file cannot: a title, who you
+play (someone of this world, or someone new named after the chat's player),
+and where and when the story stands now. Then it becomes a story:
+
+- Every reply and every line of yours comes in, in order. Each exchange is one
+  step, so Undo takes them back one at a time, down to the first.
+- Every version SillyTavern kept of a reply (its swipes) is a version here,
+  with the one that was showing still showing. Only the newest reply's
+  versions can be switched between on the page for now; the older ones are
+  kept in the world's file.
+- Everyone the chat names over a reply becomes a person of the world, with a
+  name and nothing else, unless someone of that name is already there. A reply
+  by "Narrator", "Game Master" and the like is read as the story being told.
+- Lines SillyTavern hides from its AI are left out. So is what a reader never
+  saw: a model's thinking, tracker blocks, comments. Marks that say who is
+  speaking become Cerberus's own, and in a chat with one character a
+  paragraph that opens with a quotation mark is taken as that character
+  speaking (a tick box, there to be unticked).
+- A chat that stops on a line of yours keeps that line out of the story and
+  puts it in the message box, ready to send.
+- A long chat is cut into scenes of 30 exchanges, because the narrator
+  rereads the newest scenes whole and is told the older ones in short. Until
+  an older scene has been read into memory, its short account is a stand-in
+  that says so, with the first and last lines of the scene for the newest ten.
+
+**No AI is asked anything to bring a chat in, and nothing in the old lines is
+in memory.** The world's page says so for each such story: how many replies
+and finished scenes are not in memory yet. "Read them into memory" first says
+how many AI requests that is (one for each reply, one for each finished
+scene's account), and only then starts. They go one at a time, oldest first,
+in the background; you can play on meanwhile and stop it at any point, and
+what was read by then stays read. Old lines are read for their notes alone:
+the tracker, the keeper of secrets and the two heads do not act on a moment
+the story has left behind.
+
+A chat of up to 20,000 lines and 64 MB comes in at the PC. From another
+device a file over 2 MB is refused, like every large upload by that door, so
+a long chat is brought in at the PC. The SillyTavern file is only read.
 
 ## People with rules
 
@@ -417,6 +649,14 @@ line you write on, with the line of the story that shows it. Nothing is closed u
 yes, and Undo takes the question and your answer back with the reply. Any
 other fact that changes, such as a van being moved, is closed quietly, as
 before.
+
+A no is remembered. The line you turned down cannot raise the question
+again, the narrator is told that the quest still stands whatever that line
+reads like, and you are asked again only when the story shows something new.
+
+When nothing is shown and someone in the story only says that a debt was
+paid or a promise kept, you are asked all the same, and the question says
+whose word it is. It is your call whether that word is good.
 
 On the page you can also write a quest by hand, change its words or its
 kind, close it, open it again, or take it off the list.
@@ -505,7 +745,7 @@ passes its day.
 
 **Big changes.** A death, a war, a destroyed place: anything marked big
 waits. When a scene ends, a line under the story says how many are waiting,
-and so does the word "The world" among the story's other pages.
+and so do the words "Big changes" among the story's other pages.
 Each one says where and when, who, what caused it, which stories it touches
 and how your character would hear, and has four answers: let it happen,
 change it, not now, never.
@@ -520,9 +760,10 @@ AI is the pretend player.
 **The two tests.** `npm run world-test` plays two stories in one small
 world, one of them sealed, with 12 events planted between them by the dice
 and an answer sheet sealed before anything is played. It then checks that
-nothing secret, far off or too early leaked and that everything due arrived,
-has the judges read whatever words alone cannot settle, and saves ten moments, each told twice, with the stories linked and cut
-apart, on one page to choose between blind. About 730 requests.
+nothing secret, far off or too early leaked and that everything due arrived.
+Which line says which event is read by the judges, not found by words in
+common. It saves ten moments, each told twice, with the stories linked and
+cut apart, on one page to choose between blind. About 950 requests.
 `npm run playthrough` begins one story 10 times each as a plain AI, a plain
 AI with a count of its worn phrases, and Cerberus, and counts how much each
 repeats itself. About 1,750 requests, or half with `-- --runs 5`. Add
@@ -594,6 +835,23 @@ The narrator is told how the place it is writing in has been left. "The world
 now" shows the line under each place. It can be written, fixed and let go by
 hand like every other line, and nothing a sealed story did to a place shows.
 
+**Replies it has not read.** The tracker misses a reply when it was switched
+off at the time, when its AI gave no answer, or when the story is older than
+the tracker itself. "Who is here" then says how many replies of the scene it
+has not read, with "Read them now" beside it. It reads them oldest first, one
+at a time, in the background, and the story can go on meanwhile. Each is read
+as it would have been when it was written, shown how things stood just before
+it, and what it finds is laid at that reply's place in the story: anything set
+by hand since then still stands, and Undo takes a late reading back with its
+reply like any other. "Stop" keeps what was read so far. Three replies running
+with no answer from the AI end the reading, which says so and can be asked
+again. Only replies that have their notes are counted: a reading belongs to
+its reply's notes, so a reply whose notes failed is read when the notes are
+taken again, as before. In a scene from before the tracker, a time, place or
+weather that was changed by hand part-way through has no record of when, so
+it is taken as changed now and nothing read from earlier in the scene is laid
+over it.
+
 **Its test.** `npm run tracker-test` plays a story whose 42 replies are
 written beforehand, so what each one changed is known. The tracker reads every
 reply, and code marks it: whether the clock moved as the story said, whether
@@ -608,18 +866,72 @@ another model read. It works in `data/tracker-test`, and since nothing in its
 story is hidden, it prints what was missed in full, with what the tracker did
 write down in those replies and the quotes it gave.
 
-Its test has been played twice with a real AI (25 December 2026, both at low
-effort, before a place's own state was added). Read by the connection's
-default model it passed: 42 of 42 replies read and every count full, a reading
-taking about a second and a half. Read by a small fast model
-(claude-haiku-5-5) it did not: four slips in 42 replies, two of which were
-still wrong when their scene ended. It heard a clock strike the hour and wrote
-down a few minutes, took dusk for the rain stopping, and saw someone leave but
-gave a quote that was thrown out; the fourth was the answer sheet being too
-strict. The rules were sharpened for the first two, and a report that is thrown
-out now keeps the quote it came with (T18). That version, and how a place
-itself is left, have been played with the scripted stand-in only. One run is
-one story, not proof it always passes.
+Its test has been played with a real AI in four rounds (25 December 2026, at
+low effort). Read by the connection's default model it passed every time with
+every count full: 42 of 42 replies read, a reading taking about a second and
+a half. Read by a small fast model (claude-haiku-5-5) it did not pass the
+first two. In the first round it slipped four times in 42 replies: it heard a
+clock strike the hour and wrote down a few minutes, took dusk for the rain
+stopping, and saw someone leave but gave a quote that was thrown out; the
+fourth was the answer sheet being too strict. The rules were sharpened (T18),
+and in the second round its clock and weather were right throughout. What it
+still got wrong was who is left behind and who comes along when the scene
+moves, and how a newcomer is dressed. The rules were sharpened again for those
+(T20), and in the third round it passed too, every count full, a reading
+taking under three seconds at about a fifteenth of the cost. One report of its
+42 was thrown out by the quote check, and nothing was lost by it. In the fourth
+round, played after the rules gained one sentence about how long a line may
+be, the default model passed again with every count full, and the small model
+missed one reply of the 42: it took the daylight leaving a window for the
+weather, the slip of its first round, and the wrong weather lasted to the end
+of that scene. So the small model sits on the edge of this test, passing one
+round and missing a reply in the next, where the default model has passed all
+four with every count full. A passing run is one story, not proof it always
+passes; and both rounds of sharpening were made after seeing this very story,
+so a story it has not seen is the fairer test (the second test, below).
+
+**Its second test.** `npm run tracker-live` is the other half. The first test
+knows what every reply changed because its replies are written beforehand; a
+narrator's own prose is longer and looser than that, and nobody has read it
+before the tracker does. So here a script only says what the player does, for
+24 turns in the same world: the narrator writes the story, and the tracker
+reads each reply as it does in play. Each reading then goes to the judges
+(four models, each alone). They are shown how things stood, the passage and
+what the tracker wrote down, and say which of those changes the passage does
+not show, and which plain changes of time, place, weather and company it
+missed. Each change is decided by itself, by more than half of the judges;
+exactly half is a tie, printed for a person to read. Code checks that the
+clock never ran backwards. Add `-- --stand-in` for a free dry run with no
+judges, `-- --turns 12` for a shorter story.
+
+Its first real run (25 December 2026, on the owner's PC, the narrator and the
+tracker both on the connection's default model, 6 minutes, $0.83 before the
+judges) passed: all 24 replies read, 96 changes written down, none that more
+than half of the judges found the passage did not show, no plain change
+missed, the clock never backwards, nothing thrown out. Six lines split the
+judges two against two, and all six were of one kind: a long line about how
+someone looks, a hurt, or how a place has been left, which carried earlier
+details forward beside the new one. Two things followed. Such a line had
+grown, reply by reply, until it was cut off at its length in the middle of a
+phrase; a line that runs over now ends after its last whole clause, and the
+reader is told that a line takes the place of the one before and must stay
+short. And the judges could not see the line as it stood before, so half took
+what it carried over for something made up; they are now shown the lines as
+they stood and told not to judge what is carried over.
+
+Its second real run, the same day on those mends (6 minutes, $0.77 before the
+judges), passed as well: all 24 replies read, 82 changes written down, none
+found not shown, no plain change missed, the clock never backwards, and no
+line split the judges this time. One report was thrown out by the app, because
+it would have turned the clock back. No line ended in the middle of a phrase.
+The reader does not hold the 25 words to the letter: four lines of 59, all of
+them about how the boat had been left, ran to between 26 and 29. Two runs of
+one script are not proof it always passes.
+
+It has also been timed over a scene of 1,000 replies and over a world of six
+stories (with the stand-in, in the build's own workspace, not on a PC). What
+grew faster than it should was mended: on a long story the scene view is read
+in a few thousandths of a second (T21).
 
 ## Playing from another device
 
@@ -705,8 +1017,23 @@ says "Stop". Listen on another row moves the reading there. It ends by itself
 at the end of the reply, when you leave the story, and when a new reply starts
 being written.
 
+Two more things are in the same part of Settings, each off until you tick it:
+
+- **Read new replies by themselves.** A reply is read as soon as it is
+  written, on the screen that asked for it and on no other, so a window left
+  open on the PC stays silent while you play from a phone. A reply you
+  stopped is not read. "By itself, read at most" limits how much is read
+  without a press in one visit to the page, from about 5 minutes of reading
+  to no limit; it starts at about 20 minutes (20,000 letters). When the
+  limit is reached the page says so once, and Listen still reads any line.
+- **Read on into the next reply.** Listen goes on past the end of a reply,
+  through the replies after it, until the story's newest words or until you
+  press Stop. What you typed yourself is passed over. The page follows the
+  reading down the story while you are looking at it.
+
 **What is sent, and what never is.** Only a paragraph of a narrator's reply,
-as the story holds it, and only when you press Listen. Your own lines, your
+as the story holds it, and only when you press Listen, or, if you ticked
+"Read new replies by themselves", when a reply you asked for is written. Your own lines, your
 private notes to the narrator, the prompts, a preset's text, what the heads
 thought, memory notes and anything sealed are never sent: the screen names a
 reply and a paragraph by number and the PC takes the words from the story, so
@@ -833,11 +1160,12 @@ means that only ties stand between it and a pass.
 | `-- --stand-in` | A free dry run with no AI. Only what code decides is measured |
 | `-- --detail` | Saves every reply in full beside the report, which gives away what the story hides |
 | `-- --remark <file>` | Plays nothing. Has the judges mark again the replies a finished run of the liar, Knife or rule book test saved |
+| `-- --recheck <file>` | Plays nothing. Checks a finished run of the world test again from the sealed file it left, on a copy of the world it played in |
 
 A real run of the liar, Knife or world test also leaves a file ending in
 `.sealed` beside its report. It holds every reply and every judge's vote,
 encoded so that opening it gives nothing away by accident. It is what
-`--remark` reads, and what a tie is settled from.
+`--remark` and `--recheck` read, and what a tie is settled from.
 
 ## The rule book
 
@@ -874,8 +1202,20 @@ Armor Class and, on a hit, its damage: a sheet lists what someone strikes
 with, taken from a stat block, from the book's weapons, or typed. "Fight"
 rolls Initiative for everyone in it, keeps the order, the rounds and whose
 turn it is, rolls a dying person's Death Saving Throw as their turn starts,
-and can play someone else's turn for you. Spells and rests are not played by
-the app yet.
+and can play someone else's turn for you. "Cast" casts a spell from a sheet:
+the app spends the spell slot, rolls the spell attack or each target's saving
+throw, deals the damage or the healing where the spell's own words say what
+it is, keeps track of who is concentrating on what, and hands the narrator
+the spell's text from the rule book. A sheet's spellcasting comes from a stat
+block, from a class and level, or is typed. "Rest" takes a Short Rest or a
+Long Rest: a Short Rest spends the Hit Point Dice you say and heals by them,
+a Long Rest brings back Hit Points, Hit Point Dice and spell slots, and
+neither is taken while a fight is on. A sheet can also list the features of a
+class, a species or a stat block that are always on and change a roll, such
+as Reliable Talent, Danger Sense, Evasion, Improved Critical or a Halfling's
+Luck. There are thirteen, each applied by the app wherever the book says it
+applies and named in the roll's own line; a sheet started from a class or a
+stat block ticks its own.
 
 **Its test.** `npm run book-test` plays a scripted story of 24 turns in a
 world played by the rule book. Eleven of the things the player does are
@@ -897,8 +1237,30 @@ as the dice gave them, nothing of the dice was left in the story, and the
 four judges gave the same mark on everything they read. That is one story
 with one narrator, not proof that it always goes so. Tools and a sheet
 started from a class were not part of that run and have been played with the
-scripted stand-in only. `docs/rulebook.md` says why each part is built the
-way it is.
+scripted stand-in only.
+
+**The fight test.** `npm run full-test` plays one fight in a world played the
+Full way: twelve turns at a river ford, with two spells cast in the fight and
+a Short Rest after it. The app does every roll and the script fixes every
+die, so one of the player's side always falls and is brought round, and one
+of the others always dies. Code counts whether every line the app reported
+was in front of the narrator, and whether a word or a number of the game got
+into the story. The judges read each reply for two things: whether it told
+what the lines say happened, and whether it decided a blow, a wound, a death
+or a healing that no line reports. That is 13 requests for a reply and at
+most 48 short ones for the marking; the note-taker is left out. Add
+`-- --stand-in` for a free dry run. It works in `data/full-test`, so Cerberus
+can stay open.
+
+That test was played once with a real AI too, on 25 December 2026, and
+passed. The narrator told all twelve turns as the app had kept them, made up
+no blow, wound, death or healing of its own, and let no word or number of
+the game into the story; all 21 lines the app reported were in front of it.
+The four judges were split on nothing. One fight with one narrator is not
+proof that it always goes so, and the rest of Full has met the scripted
+stand-in only.
+
+`docs/rulebook.md` says why each part is built the way it is.
 
 Look something up without starting the app:
 
@@ -938,8 +1300,11 @@ npm run heads-test   the heads test: material against a blank page (see The two 
 npm run blind-replay one scene told twice, heads awake and asleep, to choose between
 npm run world-test   two stories in one world with planted events, and ten blind pairs (see A world that moves)
 npm run tracker-test the tracker read against a story with a known answer sheet (see The tracker)
+npm run tracker-live the tracker read against a story the narrator writes as it goes, marked by the judges
 npm run playthrough  the same story begun many times, plain against Cerberus
 npm run book-test    the rule book test: when the narrator asks for a roll, and what it writes from one (see The rule book)
+npm run full-test    the rule book's fight test: whether the narrator tells the fight the app kept, and adds no blow of its own (see The rule book)
+npm run lore-test    the lorebook test: whether the narrator uses an entry, lets the story win over the book, and keeps what nobody present knows (see Lorebooks)
 ```
 
 While developing, the screen is at <http://localhost:5173> and talks to the
@@ -995,11 +1360,32 @@ but in those starting values.
 | Room between letters; headings' letters, their width and their case | `--track`, `--track-head`, `--stretch-head`, `--case-head` |
 | Width of the column; room between parts of a page; above and below a row; between paragraphs | `--column`, `--gap`, `--row`, `--para` |
 | How thick a line is, and the line under a word | `--rule`, `--underline` |
+| Text shown exactly as typed: a prompt being edited, a file's name. The same in every theme | `--type-code`, `--size-code` |
 | A face beside what someone says | `--face-w`, `--face-h`, `--face-w-s`, `--face-h-s`, `--face-ratio`, `--face-round`, `--face-filter`, `--gutter` |
 | The block that waits where you write, and the mark beside it | `--caret-w`, `--caret-h`, `--caret-clip`, `--mark` |
 
 Colour still means one thing. `--evil` and `--chaos` are for what a head did
 and for nothing else; a warning, a link or a button is a grey.
+
+So that a new screen sits with the rest:
+
+- A page's name says what is on it, and no two pages of one list have nearly
+  the same name.
+- A list of pages comes in groups, with a gap between one group and the next
+  (`words` of `Frame` in `src/web/App.tsx` is a list of groups).
+- A new part of Settings is a line in `src/web/screens/settingsOrder.ts`,
+  inside the group it belongs to, and a `<section id="settings-<id>">` in the
+  same place on the page. A unit test fails if the list and the page differ.
+  A link that sends someone to Settings names the part:
+  `href.settings("voices")`, or the story's own Settings address with
+  `/voices` after it.
+- On a row of a list, the words that act on the row (Change, Open, Delete)
+  stand at its right, however long the row's own words are.
+- Something that cannot be got back "goes for good". The words on a screen
+  are plain letters: a unit test fails on the ornamental alphabets, which a
+  phone may show as empty boxes and a screen reader cannot say.
+- Look at it at 1180 and at 390 wide, in Black and in at least one light
+  theme, before calling it done.
 
 What a theme is, the limits of each number and the checks on its colours are
 in `src/shared/themes.ts`; the eleven that ship are in

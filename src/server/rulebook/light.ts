@@ -54,10 +54,13 @@ import {
 import type { Ability } from "../../shared/rulebook.ts";
 import { readAttacks } from "../../shared/rulebook-attack.ts";
 import { readVitals } from "../../shared/rulebook-full.ts";
+import { readFeatures } from "../../shared/rulebook-features.ts";
+import { readCasting } from "../../shared/rulebook-spells.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { listConditions } from "../rules/conditions.ts";
+import { spellNamed } from "./library.ts";
 import { linked } from "../rules/happenings.ts";
 
 const MODE_KEY = "rulebook";
@@ -150,6 +153,25 @@ export function checkSheet(raw: unknown): Sheet {
     const read = readAttacks(r.attacks);
     if ("problem" in read) throw new UserError(read.problem);
     if (read.attacks.length > 0) sheet.attacks = read.attacks;
+  }
+  // Their spellcasting. A sheet may leave it out. Every spell on it is one of the rule book's, kept under the book's own spelling.
+  if (r.casting !== undefined && r.casting !== null) {
+    const read = readCasting(r.casting);
+    if ("problem" in read) throw new UserError(read.problem);
+    if (read.casting) {
+      for (const spell of read.casting.spells) {
+        const entry = spellNamed(spell.name);
+        if (!entry) throw new UserError(`"${spell.name}" is not a spell of the rule book.`);
+        spell.name = entry.name;
+      }
+      sheet.casting = read.casting;
+    }
+  }
+  // The always-on features that change a roll of theirs. A sheet with none keeps no empty list.
+  if (r.features !== undefined && r.features !== null) {
+    const read = readFeatures(r.features);
+    if ("problem" in read) throw new UserError(read.problem);
+    if (read.features.length > 0) sheet.features = read.features;
   }
   return sheet;
 }
@@ -340,14 +362,14 @@ export function rollCheck(world: WorldDb, storyId: number, raw: unknown, opts: {
     proficiency: plan.proficiency,
     penalty: plan.penalty,
     success: thrown.success,
-    because: plan.because,
+    because: [...plan.because, ...thrown.notes],
     askId,
   };
   const roll: DiceRoll = {
     label: input.label,
     sides: 20,
     rolled: thrown.used,
-    bonus: plan.modifier + plan.proficiency - plan.penalty,
+    bonus: plan.modifier + plan.proficiency + plan.extra - plan.penalty,
     total: thrown.total,
     check,
   };

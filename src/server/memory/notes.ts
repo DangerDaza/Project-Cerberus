@@ -25,25 +25,29 @@ import {
   checkBrought,
   checkNotes,
   checkTension,
+  forTheList,
   parseNotes,
   renderPassage,
   type NotesInput,
   type PassagePiece,
 } from "./notetaker.ts";
 import { recallForNotes } from "./recall.ts";
+import { isUnreadScene, unreadSteps, type OldStep } from "./unread.ts";
+import { UserError } from "../errors.ts";
 import { STARTER_CONDITIONS, type HeadName, type Luck } from "../../shared/rules.ts";
 import { askedOf, buildHeadPrompt, drawIdea, drawMaterial, momentOf, readIdeas, recordEvent, recordResult, recordTension, refreshEarned, whoActs, type HeadAsk } from "../rules/heads.ts";
 import { endCondition, giveCondition, listConditions } from "../rules/conditions.ts";
 import { buildKeeperPrompt, keeperHasWork, readKeeper, type KeeperInput } from "../rules/keeper.ts";
 import { listArcs, movePhase, triggersOf } from "../rules/phases.ts";
 import { coverOut, coversToCheck, listCovers, offeredCovers, recordDoubt, recordFound, recordTelling, strainFrom } from "../rules/covers.ts";
-import { anyRumours, buildBendPrompt, offeredRumours, passOn, recordHeard, startTalk } from "../rules/rumours.ts";
+import { anyRumours, buildBendPrompt, graveByWords, offeredRumours, passOn, recordHeard, startTalk } from "../rules/rumours.ts";
 import { nameWords, offerEnd, openQuests } from "../rules/quests.ts";
 import { isStoryDate } from "../../shared/time.ts";
-import { addHappening, factsReaching, findPlace, newsAsked, recordTold, toldByWords } from "../rules/happenings.ts";
+import { addHappening, factsReaching, findPlace, happeningEntries, newsAsked, recordTold, toldByWords } from "../rules/happenings.ts";
 import { buildHandPrompt, dueStep, knifeArcIds, listKnives, moveMasks, readHand, takeStep, type HandInput, type KnifeState, type KnifeStep } from "../rules/knife.ts";
-import { recordReading, trackerInput } from "../rules/tracker.ts";
+import { holdUnrecorded, recordReading, trackerInput, unreadReplies } from "../rules/tracker.ts";
 import { buildTrackerPrompt, readTracker, type TrackerFound } from "../rules/tracker-reader.ts";
+import type { TrackBehind } from "../../shared/tracker.ts";
 
 interface Job {
   row: ConnectionRow;
@@ -79,6 +83,22 @@ function pieceOf(m: MessageRow, opening: string): PassagePiece | null {
   return null;
 }
 
+/** A go at reading the replies of a scene that the tracker missed. */
+interface ReadingLate {
+  /** How many there were to read when it began. */
+  of: number;
+  /** How many it has been through, read or not. */
+  done: number;
+  /** How many of those the tracker's AI gave no usable answer for. */
+  missed: number;
+  inARow: number;
+  /** The replies it has been through, so that one it could not read is not asked for again in the same go. */
+  tried: Set<number>;
+  stop: boolean;
+  over: boolean;
+  said: string;
+}
+
 export class Notes {
   private readonly app: AppDb;
   /** Tells the screen that the notes of a story changed. */
@@ -87,6 +107,8 @@ export class Notes {
   private readonly aborts = new Set<AbortController>();
   /** The stories in which a head is thinking right now. */
   private readonly thinking = new Set<string>();
+  /** Where a go at reading the replies the tracker missed stands, by story. */
+  private readonly late = new Map<string, ReadingLate>();
   /** The dice that decide how talk moves between people: a whole number from 0 up to, not including, n. Tests put loaded ones in. */
   dice: (n: number) => number = (n) => randomInt(0, n);
   /**
@@ -149,6 +171,8 @@ export class Notes {
 
   stopAll(): void {
     for (const a of this.aborts) a.abort();
+    // Nothing is read late once everything has been told to stop.
+    for (const state of this.late.values()) if (!state.over) state.stop = true;
   }
 
   // ---- after a reply ---------------------------------------------------------------
@@ -253,6 +277,10 @@ export class Notes {
       asked: askedOf(world.rules.open, storyId, turn.id)?.idea ?? "",
       // And the news from elsewhere it was handed, so its reader can say what of it the reply told.
       news: newsAsked(world, storyId, turn.id),
+      // What only those who were there could know, of this story's own. Nothing of it may go out with what anyone could come to know.
+      hidden: happeningEntries(world.rules.all)
+        .filter((h) => h.storyId === storyId && h.body.seen === "witnessed" && (h.runId === null || !earlierRuns.has(h.runId)))
+        .map((h) => ({ text: h.body.what, aboutIds: h.body.whoIds })),
     };
   }
 
@@ -318,12 +346,14 @@ export class Notes {
     world.memory.finishRun(runId, { status: "failed", failure });
   }
 
-  private async runReply(world: WorldDb, storyId: number, runId: number, job: Job): Promise<void> {
+  private async runReply(world: WorldDb, storyId: number, runId: number, job: Job, notesOnly = false): Promise<void> {
     const run = world.memory.getRun(runId);
     if (!run || run.status !== "writing" || run.turn_id === null) return;
     let taken: { turn: TurnRow; keeper: KeeperInput } | null = null;
     // The tracker reads the same reply at the same time as the note-taker, so neither waits for the other.
-    const tracking = this.track(world, storyId, run.turn_id, run.variant_id, job);
+    // An old line that is read long after it was written is read for its notes alone: one request, and
+    // neither the tracker, the keeper nor the heads act on a moment the story left behind.
+    const tracking = notesOnly ? Promise.resolve(null) : this.track(world, storyId, run.turn_id, run.variant_id, job);
     try {
       taken = await this.takeNotes(world, storyId, runId, run.turn_id, run.variant_id, job);
       // What the tracker found belongs to this reading, and counts once the reading does.
@@ -343,6 +373,7 @@ export class Notes {
       // The screen hears about the notes once, here. What the keeper does next is silent.
       this.notify(world, storyId);
     }
+    if (notesOnly) return;
     // A story nobody may read yet has no keeper: what it found out about the
     // things people hide would show on the world's own pages.
     if (taken && world.getStory(storyId)?.sealed !== 1 && (await this.keep(world, runId, job, taken.turn, taken.keeper))) {
@@ -411,6 +442,91 @@ export class Notes {
       console.error("The tracker stopped unexpectedly:", err);
     }
     return null;
+  }
+
+  // ---- the tracker, reading what it missed -----------------------------------------------
+
+  /** How far behind the tracker is in the scene a story is in, and whether it is catching up right now. */
+  behind(world: WorldDb, storyId: number): TrackBehind {
+    const state = this.late.get(`${world.id}:${storyId}`);
+    const going = state !== undefined && !state.over && !state.stop;
+    return {
+      unread: unreadReplies(world, storyId).length,
+      reading: going ? { of: state.of, done: state.done } : null,
+      said: state?.over ? state.said : "",
+    };
+  }
+
+  /**
+   * Have the tracker read the replies of the scene that it has not read:
+   * those written while it was switched off, before there was a tracker, or
+   * at a moment its AI gave no answer. Oldest first, one at a time, in the
+   * background, each exactly as it would have been read when it was written:
+   * shown how things stood just before it, and written down under the notes
+   * that reply already has, so Undo and another version treat it like any
+   * reading. Between two of them the note-taker gets its turn, so the story
+   * can go on meanwhile.
+   */
+  readLate(world: WorldDb, storyId: number): void {
+    const key = `${world.id}:${storyId}`;
+    const earlier = this.late.get(key);
+    if (earlier && !earlier.over) {
+      // Asked again after Stop, before the reply being read was done: carry on.
+      earlier.stop = false;
+      return;
+    }
+    if (!this.trackerOn()) throw new UserError("The tracker is switched off. Switch it on in Settings first.");
+    const job = this.job();
+    if (!job) throw new UserError("The tracker reads with the note-taker, and the note-taker has no AI to ask. Connect one in Settings first.");
+    const todo = unreadReplies(world, storyId);
+    if (todo.length === 0) {
+      this.late.delete(key);
+      return;
+    }
+    holdUnrecorded(world, storyId);
+    const state: ReadingLate = { of: todo.length, done: 0, missed: 0, inARow: 0, tried: new Set(), stop: false, over: false, said: "" };
+    this.late.set(key, state);
+    this.enqueue(world, storyId, () => this.readNextLate(world, storyId, state, job));
+  }
+
+  /** Stop reading what was missed. The reply being read right now is still finished. */
+  stopReadingLate(world: WorldDb, storyId: number): void {
+    const state = this.late.get(`${world.id}:${storyId}`);
+    if (state && !state.over) state.stop = true;
+  }
+
+  private async readNextLate(world: WorldDb, storyId: number, state: ReadingLate, job: Job): Promise<void> {
+    const end = (said: string): void => {
+      state.over = true;
+      state.said = said;
+      this.notify(world, storyId);
+    };
+    try {
+      if (state.stop || !this.trackerOn()) return end("");
+      const next = unreadReplies(world, storyId).find((u) => !state.tried.has(u.messageId));
+      if (!next) return end(state.missed > 0 ? `${state.missed === 1 ? "One reply" : `${state.missed} replies`} could not be read: the tracker's AI gave no answer that could be used. Reading again tries ${state.missed === 1 ? "it" : "them"} once more.` : "");
+      state.tried.add(next.messageId);
+      const read = await this.track(world, storyId, next.turnId, next.variantId, job);
+      // Stopped while it was being asked, and nothing came of it: the app may be closing, so nothing more is looked up.
+      if (!read && state.stop) return end("");
+      // The reply may have been undone, swapped for another version, or read by the usual way meanwhile.
+      const still = unreadReplies(world, storyId).some((u) => u.runId === next.runId);
+      const reply = still ? this.replyOf(world, next.turnId) : null;
+      if (read && reply) {
+        world.db.transaction(() => recordReading(world, storyId, { runId: next.runId, turn: reply.turn, messageId: read.messageId }, read.found));
+        state.inARow = 0;
+      } else if (!read && still) {
+        state.missed++;
+        state.inARow++;
+      }
+      state.done++;
+      if (state.inARow >= 3) return end("The tracker's AI gave no answer that could be used three times running, so the reading stopped. Reading again carries on from there.");
+      this.notify(world, storyId);
+      this.enqueue(world, storyId, () => this.readNextLate(world, storyId, state, job));
+    } catch (err) {
+      console.error("Reading what the tracker missed stopped unexpectedly:", err);
+      end("The reading stopped on a fault of the app's own. Reading again carries on from there.");
+    }
   }
 
   // ---- the two heads ---------------------------------------------------------------
@@ -539,6 +655,13 @@ export class Notes {
     const story = world.getStory(storyId);
     const listed = world.listPlaces();
     world.db.transaction(() => {
+      // What one person told others about someone else, on their word alone, is
+      // the makings of talk: those who heard it may pass it on. One reading
+      // starts only so much of it, so the grave claims go first.
+      const graveFirst = (n: { grave: boolean; text: string }): number => (n.grave || graveByWords(n.text) ? 0 : 1);
+      for (const n of [...checked.notes].filter((n) => n.saidById !== null && n.quest === "").sort((x, y) => graveFirst(x) - graveFirst(y))) {
+        startTalk(world, { storyId, runId, turnId: reply.turn.id, note: n.text, saidById: n.saidById!, aboutIds: n.aboutIds, knowerIds: n.knowerIds, grave: n.grave });
+      }
       for (const n of checked.notes) {
         const factId = world.memory.addFact({
           storyId,
@@ -557,18 +680,17 @@ export class Notes {
           questOf: n.questOf,
           origin: "notes",
         });
-        // What one person told others about someone else, on their word alone, is
-        // the makings of talk: those who heard it may pass it on.
-        if (n.saidById !== null) startTalk(world, { storyId, runId, turnId: reply.turn.id, note: n.text, saidById: n.saidById, aboutIds: n.aboutIds, knowerIds: n.knowerIds, grave: n.grave });
         // Something that changes the world outside the scene goes on the
         // world's dated list too, so other stories can come to know of it.
         // It belongs to this reading of the reply: undo the reply and it is gone.
         if (n.happened !== "") {
           const where = n.about.map((name) => findPlace(listed, name)).find((p) => p !== undefined)?.name ?? scene?.place ?? "";
+          // Other stories are given the sentence written for them and the people it names. Only those who were there get the note.
+          const passed = forTheList(n, input.people);
           addHappening(world, {
-            what: n.text,
-            who: n.aboutIds.map((id) => input.people.find((p) => p.id === id)?.name ?? "").filter(Boolean).join(", "),
-            whoIds: n.aboutIds,
+            what: passed.what,
+            who: passed.whoIds.map((id) => input.people.find((p) => p.id === id)?.name ?? "").filter(Boolean).join(", "),
+            whoIds: passed.whoIds,
             where,
             when: isStoryDate(n.since) ? n.since : (scene?.storyTime ?? ""),
             size: n.big ? "big" : "small",
@@ -613,7 +735,7 @@ export class Notes {
       // A debt, a promise or a goal that the passage showed finished is not
       // closed here. It is kept as a question for whoever is playing.
       for (const q of checked.settled) {
-        offerEnd(world, { storyId, questId: q.questId, how: q.how, quote: q.quote, reason: q.reason, messageId: q.messageId, at: clock, runId, turnId: reply.turn.id, ignoreRuns });
+        offerEnd(world, { storyId, questId: q.questId, how: q.how, quote: q.quote, reason: q.reason, messageId: q.messageId, at: clock, runId, turnId: reply.turn.id, ignoreRuns, saidBy: q.saidBy });
       }
       for (const o of checked.over) {
         endCondition(world.rules.open, o.conditionId, {
@@ -949,6 +1071,91 @@ export class Notes {
     } finally {
       this.notify(world, storyId);
     }
+  }
+
+  // ---- lines that were brought in ----------------------------------------------------
+
+  /** The stories whose old lines are being read into memory right now. */
+  private readonly catching = new Map<string, { done: number; of: number; failedInARow: number; stop: boolean }>();
+
+  /** How far the reading of a story's old lines has come, or null when none is going on. */
+  catchingUp(world: WorldDb, storyId: number): { done: number; of: number } | null {
+    const state = this.catching.get(`${world.id}:${storyId}`);
+    return state ? { done: state.done, of: state.of } : null;
+  }
+
+  /** Whether notes can be taken at all: they are switched on and an AI is connected for them. */
+  canTake(): boolean {
+    return this.job() !== null;
+  }
+
+  /**
+   * Read a story's old lines into memory, in the background: notes for every
+   * reply that has none, then the account of every finished scene that still
+   * stands under its stand-in. One request each, one after another, in the
+   * story's own order. A reply written meanwhile has its notes taken in
+   * between, so playing on is never held up. Three failures in a row stop it.
+   */
+  catchUp(world: WorldDb, storyId: number): void {
+    const key = `${world.id}:${storyId}`;
+    if (this.catching.has(key)) return;
+    if (!this.job()) throw new UserError("Notes are switched off, or no AI is connected to take them. Switch them on in Settings, and the old lines can be read.");
+    const steps = unreadSteps(world, storyId);
+    if (steps.length === 0) return;
+    const state = { done: 0, of: steps.length, failedInARow: 0, stop: false };
+    this.catching.set(key, state);
+    const next = (at: number): void => {
+      this.enqueue(world, storyId, async () => {
+        const step = steps[at];
+        try {
+          if (step && !state.stop) {
+            const read = await this.readOld(world, storyId, step).catch(() => false);
+            state.done += 1;
+            state.failedInARow = read ? 0 : state.failedInARow + 1;
+          }
+        } finally {
+          if (!step || state.stop || at + 1 >= steps.length || state.failedInARow >= 3) this.catching.delete(key);
+          else next(at + 1);
+          this.notify(world, storyId);
+        }
+      });
+    };
+    next(0);
+  }
+
+  /** Stop reading old lines once the request that is out has come back. What was read stays. */
+  stopCatchUp(world: WorldDb, storyId: number): void {
+    const state = this.catching.get(`${world.id}:${storyId}`);
+    if (state) state.stop = true;
+  }
+
+  /** One step of the reading. False when the AI could not be asked or its answer could not be used. */
+  private async readOld(world: WorldDb, storyId: number, step: OldStep): Promise<boolean> {
+    const job = this.job();
+    // A story that was deleted meanwhile is not read any further.
+    if (!job || !world.getStory(storyId) || world.deletedIds("stories").has(storyId)) return false;
+    if ("turnId" in step) {
+      const reply = this.replyOf(world, step.turnId);
+      if (!reply) return true;
+      const earlier = world.memory.runForReply(step.turnId, reply.variantId);
+      if (earlier && earlier.status !== "failed") return true;
+      const runId = world.memory.startRun({
+        storyId,
+        kind: "reply",
+        turnId: step.turnId,
+        messageId: reply.message.id,
+        variantId: reply.variantId,
+        connectionName: job.row.name,
+        model: job.model,
+      });
+      await this.runReply(world, storyId, runId, job, true);
+      return world.memory.getRun(runId)?.status !== "failed";
+    }
+    // The account was written by hand, or the scene reopened, since this was queued.
+    if (world.getScene(step.sceneId)?.status !== "ended" || !isUnreadScene(world, step.sceneId)) return true;
+    const runId = world.memory.startRun({ storyId, kind: "scene", sceneId: step.sceneId, connectionName: job.row.name, model: job.model });
+    await this.runScene(world, storyId, runId, job);
+    return world.memory.getRun(runId)?.status !== "failed";
   }
 
   // ---- for the screen --------------------------------------------------------------

@@ -21,7 +21,7 @@
 
 import { edited } from "../edited.ts";
 import type { SceneEventData, CastEventData } from "../../shared/events.ts";
-import { formatStoryTime } from "../../shared/time.ts";
+import { countsFromItsDay, formatStoryTime, isStoryDate, sameStoryDay } from "../../shared/time.ts";
 import type { DiceRoll, Person, Place, ReplyLength, Scene } from "../../shared/types.ts";
 import type { Prompt, PromptMessage, PromptPart } from "../ai/types.ts";
 import { parseJson, type MessageRow } from "../db/worlddb.ts";
@@ -72,6 +72,8 @@ export interface PromptInput {
   hurt?: string;
   /** While a fight is on in such a world: the round, the order and whose turn it is. */
   fight?: string;
+  /** In such a world: who is concentrating on a spell, and what a spell just cast does, in the rule book's words. */
+  spells?: string;
   /** One thing a head has chosen to happen in this reply, with the true thing it rests on. */
   happens?: string;
   /** What has changed in the world outside this story and has reached this scene. */
@@ -108,11 +110,19 @@ export interface MemoryLine {
   hidden?: boolean;
   /** The name of the person whose word it rests on, if the story only showed them saying it. */
   saidBy?: string;
+  /** Story time of the scene the note was written in. Empty when it was written by hand or the scene has no date. */
+  writtenOn?: string;
   /**
    * For a debt, a promise or a goal that the story has since shown over, while
    * nobody has ruled on it yet: the line of the story that showed it.
    */
   shownSince?: string;
+  /**
+   * For a debt, a promise or a goal that was asked about and answered no: the
+   * line of the story that raised the question. It reads as an ending and was
+   * ruled not to be one.
+   */
+  ruledOpen?: string;
 }
 
 /** Parts that are written for one reply and never saved into the story. */
@@ -131,6 +141,7 @@ export const FOR_THIS_REPLY = [
   "How they stand",
   "Fresh material",
   "The fight",
+  "Spells",
   "Lore to keep in mind",
   "What happens",
   "For this reply only",
@@ -298,8 +309,15 @@ function accountPart(scene: Scene, data: SceneEventData | null, account: string,
 function memoryPart(input: PromptInput): PromptPart | null {
   const lines = input.memory ?? [];
   if (lines.length === 0) return null;
+  const today = input.scenes.at(-1)?.storyTime ?? "";
   const render = (m: MemoryLine): string => {
     const bits: string[] = [];
+    // "Next week" in a note written eight days ago is not next week any more. Such a
+    // note is handed over with the day its words count from.
+    const writtenOn = m.writtenOn?.trim() ?? "";
+    if (isStoryDate(writtenOn) && !sameStoryDay(writtenOn, today) && countsFromItsDay(`${m.text} ${m.since}`)) {
+      bits.push(`Written on ${formatStoryTime(writtenOn.slice(0, 10))}: its words that count from a day, such as "tomorrow" or "last week", count from that day.`);
+    }
     if (m.since.trim()) bits.push(`Since ${formatStoryTime(m.since)}.`);
     if (m.hidden) bits.push("From another story in this world.");
     else if (m.fromStory.trim()) bits.push(`From another story in this world, "${m.fromStory.trim()}".`);
@@ -308,6 +326,7 @@ function memoryPart(input: PromptInput): PromptPart | null {
     else if (m.knownBy.length >= m.presentCount) bits.push("Everyone here knows this.");
     else bits.push(`Here, only ${m.knownBy.join(" and ")} ${m.knownBy.length === 1 ? "knows" : "know"} this.`);
     if (m.shownSince?.trim()) bits.push(`Since then the story has shown: "${m.shownSince.trim().replace(/"/g, "'")}" Go by that.`);
+    if (m.ruledOpen?.trim()) bits.push(`The story later had: "${m.ruledOpen.trim().replace(/"/g, "'")}" The player has ruled that this did not finish it. It still stands as written here.`);
     return `- ${m.text.trim()} (${bits.join(" ")})`;
   };
   const block = (ls: MemoryLine[]): string => (ls.length === 0 ? "" : `<memory>\n${ls.map(render).join("\n")}\n</memory>`);
@@ -445,6 +464,7 @@ export function buildPrompt(input: PromptInput): Prompt {
   if (input.hurt?.trim()) push("user", { label: "How they stand", text: input.hurt.trim() });
   if (input.fresh?.trim()) push("user", { label: "Fresh material", text: input.fresh.trim() });
   if (input.fight?.trim()) push("user", { label: "The fight", text: input.fight.trim() });
+  if (input.spells?.trim()) push("user", { label: "Spells", text: input.spells.trim() });
   if (input.lore?.last.trim()) push("user", { label: "Lore to keep in mind", text: input.lore.last.trim() });
   // Last before the director, so it is the freshest thing the narrator has read.
   if (input.happens?.trim()) push("user", { label: "What happens", text: input.happens.trim() });

@@ -4,6 +4,7 @@
 // read by itself.
 
 import type { Context, Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import type { LoreBookView, LoreLink, LoreView } from "../../shared/lore.ts";
 import { LORE_LIMITS } from "../../shared/lore.ts";
 import type { WorldDb } from "../db/worlddb.ts";
@@ -92,11 +93,18 @@ export function loreRoutes(hono: Hono, deps: LoreRouteDeps): void {
   });
 
   /** A SillyTavern lorebook, or a character card that carries one, as the file itself. */
-  hono.post(`${at}/import`, async (c) => {
+  // The file is stopped while it is still arriving if it is too large, whatever it said of its own size.
+  const fileTooBig = bodyLimit({
+    maxSize: LORE_LIMITS.fileBytes,
+    onError: (c) => c.json({ error: "That file is too large to be a lorebook or a character card." }, 413),
+  });
+  hono.post(`${at}/import`, fileTooBig, async (c) => {
     const w = world(c);
     const declared = Number(c.req.header("content-length") ?? "0");
     if (declared > LORE_LIMITS.fileBytes) throw new UserError("That file is too large to be a lorebook or a character card.", 413);
     const bytes = new Uint8Array(await c.req.arrayBuffer());
+    // What the request said of its own size is not taken on trust: what arrived is counted too.
+    if (bytes.byteLength > LORE_LIMITS.fileBytes) throw new UserError("That file is too large to be a lorebook or a character card.", 413);
     const fileName = (c.req.query("name") ?? "").slice(0, 200) || "lorebook.json";
     const read = readLoreFile(bytes, fileName);
     // A card that was just brought in as a person names that person, whatever they were called on saving.
@@ -209,5 +217,24 @@ export function loreRoutes(hono: Hono, deps: LoreRouteDeps): void {
     return c.json(both(w, from.bookId));
   });
 
-  hono.get(`${at}/entries/:entry/touches`, (c) => c.json({ touches: lore.touches(world(c), id(c, "entry")) }));
+  // What memory says of an entry, and the lines under it that say what a story has changed since.
+  hono.get(`${at}/entries/:entry/touches`, (c) => {
+    const w = world(c);
+    const entryId = id(c, "entry");
+    return c.json({ touches: lore.touches(w, entryId), since: loreOf(w).sinceOf(entryId) });
+  });
+
+  hono.post(`${at}/entries/:entry/since`, async (c) => {
+    const w = world(c);
+    const db = loreOf(w);
+    const entryId = id(c, "entry");
+    db.addSince(entryId, await body(c));
+    return c.json({ since: db.sinceOf(entryId) });
+  });
+
+  hono.delete(`${at}/since/:since`, (c) => {
+    const db = loreOf(world(c));
+    const entryId = db.deleteSince(id(c, "since"));
+    return c.json({ since: db.sinceOf(entryId) });
+  });
 }

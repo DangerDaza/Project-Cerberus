@@ -49,7 +49,12 @@ export interface TrackerStep {
   /** Who speaks in it without being there. */
   voices?: string[];
   /** Whose look it changed, and words the new look must use. */
-  look?: { who: string; has: Words }[];
+  /**
+   * Whose look it changed. With `orField`, the change is one that a field of the
+   * world's own is as good a home for (a wound, where there is a field for
+   * injuries): it counts as written down in either.
+   */
+  look?: { who: string; has: Words; orField?: string }[];
   /** What someone is in the middle of at its end. */
   doing?: { who: string; has: Words }[];
   /** Which fields of the world's own it changed. */
@@ -151,6 +156,8 @@ export interface TrackerOptions {
   standIn: boolean;
   /** For a real run: the AI to ask. Left out, the tracker's own setting stands. */
   ai?: TrackerAi;
+  /** For a dry run: what the stand-in is told a reply changed, in place of everything on its answer sheet. */
+  told?: (step: TrackerStep) => string;
   onStep?: (done: number, total: number) => void;
 }
 
@@ -179,7 +186,7 @@ export function standInSentences(step: TrackerStep): string {
 }
 
 /** How things stand in the tracker, in the shape the marking compares. */
-interface Snap {
+export interface Snap {
   place: string;
   storyTime: string;
   weather: string;
@@ -195,7 +202,7 @@ interface Snap {
   rejected: { text: string; reason: string; quote?: string }[];
 }
 
-function snap(world: WorldDb, storyId: number): Snap {
+export function snap(world: WorldDb, storyId: number): Snap {
   const now = sceneNow(world, storyId);
   if (!now) throw new Error("The story has no scene to read.");
   const names = new Map(now.fields.map((f) => [ownKey(f.id), f.name]));
@@ -264,7 +271,7 @@ export async function playTracker(bench: { app: AppDb; play: Play; worlds: World
 
       for (const step of scene.steps) {
         app.setTracker(resting);
-        play.send(world, storyId, { text: opts.standIn ? `${step.say} ${standInSentences(step)}`.trim() : step.say, note: "" });
+        play.send(world, storyId, { text: opts.standIn ? `${step.say} ${(opts.told ?? standInSentences)(step)}`.trim() : step.say, note: "" });
         await play.settled(world, storyId);
         const reply = play.getState(world, storyId).messages.filter((m) => m.role === "narrator").at(-1);
         if (!reply || reply.variant?.status === "failed") throw new ScriptStopped(reply?.variant?.failure?.title ?? "The stand-in narrator did not answer", reply?.variant?.failure?.detail ?? "");
@@ -327,7 +334,14 @@ export async function playTracker(bench: { app: AppDb; play: Play; worlds: World
         const may = new Set(step.may ?? []);
         const changed = (a: Map<string, string>, b: Map<string, string>, key: string): boolean => flat(a.get(key) ?? "") !== flat(b.get(key) ?? "");
         const looks: StepMark["looks"] = { caught: [], missed: [], beyond: [] };
-        for (const l of step.look ?? []) (changed(before.looks, after.looks, l.who) && says(after.looks.get(l.who) ?? "", l.has) ? looks.caught : looks.missed).push(l.who);
+        for (const l of step.look ?? []) {
+          const asLook = changed(before.looks, after.looks, l.who) && says(after.looks.get(l.who) ?? "", l.has);
+          const key = l.orField ? `${l.orField}:${l.who}` : "";
+          // In the field it is said in the field's own words: where the wound is, not how it is dressed.
+          const inField = step.fields?.find((f) => f.field === l.orField && f.who === l.who)?.has ?? l.has;
+          const asField = key !== "" && changed(before.fields, after.fields, key) && (says(after.fields.get(key) ?? "", inField) || says(after.fields.get(key) ?? "", l.has));
+          (asLook || asField ? looks.caught : looks.missed).push(l.who);
+        }
         for (const name of everyone) {
           if (step.look?.some((l) => l.who === name) || may.has(`look:${name}`)) continue;
           if (changed(before.looks, after.looks, name)) looks.beyond.push(name);

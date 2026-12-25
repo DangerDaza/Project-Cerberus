@@ -1,0 +1,82 @@
+// Playing by the rule book, the Full way: spell slots, uses and Concentration
+// as they stand part way through a story.
+//
+// None of it is stored. It is read back from the story's own lines in order,
+// like Hit Points and a fight, so Undo and a swapped reply need nothing more.
+// This file is kept small and apart from casting itself, because damage from
+// any quarter (an attack, the Hit Points panel, another spell) can break
+// someone's Concentration.
+
+import type { Standing } from "../../shared/rulebook-full.ts";
+import { planCheck, throwCheck } from "../../shared/rulebook-play.ts";
+import { castingOf, concentrationDc, type CastingState, type Held, type SpellEvent } from "../../shared/rulebook-spells.ts";
+import type { DiceRoll } from "../../shared/types.ts";
+import { parseJson, type WorldDb } from "../db/worlddb.ts";
+import { bookDice, countedConditions, sheetOf } from "./light.ts";
+
+/** Everything that changed anyone's spellcasting in a story, in the order it happened. A new scene ends all Concentration. */
+export function spellEvents(world: WorldDb, storyId: number): SpellEvent[] {
+  const events: SpellEvent[] = [];
+  for (const m of world.listMessages(storyId)) {
+    if (m.kind === "scene") {
+      events.push({ type: "scene" });
+      continue;
+    }
+    if (m.kind !== "dice") continue;
+    const d = parseJson<DiceRoll>(m.data);
+    if (!d) continue;
+    if (d.cast) {
+      const c = d.cast;
+      events.push({ type: "cast", personId: c.personId, spell: c.spell, how: c.how, slot: c.slot, concentration: c.concentration });
+      for (const r of c.results) if (r.held && !r.held.kept) events.push({ type: "lost", personId: r.held.personId });
+    }
+    if (d.held && !d.held.kept) events.push({ type: "lost", personId: d.held.personId });
+    if (d.rest) for (const personId of d.rest.people) events.push({ type: "rest", personId, kind: d.rest.kind });
+  }
+  return events;
+}
+
+/** One person's spell slots spent, castings made today and Concentration, now. */
+export function castingNow(world: WorldDb, storyId: number, personId: number, events = spellEvents(world, storyId)): CastingState {
+  return castingOf(events, personId);
+}
+
+/**
+ * What becomes of someone's Concentration when something happens to their Hit
+ * Points (rules-glossary/rules-definitions/concentration). Down or dead, it
+ * ends with no roll. Hurt and still up, they make a Constitution saving throw
+ * against 10 or half the damage taken, whichever is higher. Nothing is
+ * returned for someone who is concentrating on nothing, or was not hurt.
+ */
+export function holdCheck(
+  world: WorldDb,
+  storyId: number,
+  person: { id: number; name: string },
+  taken: number,
+  after: Pick<Standing, "state">,
+  events = spellEvents(world, storyId),
+): Held | undefined {
+  const spell = castingOf(events, person.id).holding;
+  if (!spell) return undefined;
+  const base = { personId: person.id, who: person.name, spell };
+  if (after.state !== "up") return { ...base, why: "fell", mode: "normal", dice: [], bonus: 0, penalty: 0, dc: 0, kept: false, because: [] };
+  if (taken <= 0) return undefined;
+  const plan = planCheck(
+    sheetOf(world, person.id),
+    countedConditions(world, storyId, person.id).map((c) => c.name),
+    { kind: "save", ability: "con", skill: "", advantage: false, disadvantage: false, needsSight: false, needsHearing: false, fearOutOfSight: false },
+  );
+  const dc = concentrationDc(taken);
+  const thrown = throwCheck(plan, dc, () => bookDice.d20());
+  return {
+    ...base,
+    why: "damage",
+    mode: plan.mode,
+    dice: thrown.dice,
+    bonus: plan.modifier + plan.proficiency + plan.extra,
+    penalty: plan.penalty,
+    dc,
+    kept: thrown.success,
+    because: [...plan.because, ...thrown.notes],
+  };
+}

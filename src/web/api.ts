@@ -12,6 +12,7 @@ import type {
   ConnectionTestResult,
   DeletedWorld,
   FactInput,
+  KeptDraft,
   LiveNow,
   MeaningJob,
   MeaningStatus,
@@ -34,6 +35,7 @@ import type {
   WorldDetail,
   WorldInput,
   WorldSummary,
+  StarterInfo,
 } from "../shared/types.ts";
 import type { LineInput, LockInput, OwnField, WorldNow } from "../shared/tracker.ts";
 import type {
@@ -56,12 +58,15 @@ import type {
   Rumour,
   RumourInput,
 } from "../shared/rules.ts";
+import type { StoryUsage } from "../shared/usage.ts";
 import type { ChangeChoice, ChangesPage, HappeningInput, PlotInput, PretendJob, PretendKind, WorldMoves } from "../shared/world.ts";
 import type { Theme } from "../shared/themes.ts";
 import type { RuleEntry, RuleEntryView, RuleHit, RuleKind, RuleSectionView, RulebookInfo } from "../shared/rulebook.ts";
 import type { CheckInput, RulebookSetting, RulebookWorldView, Sheet } from "../shared/rulebook-play.ts";
 import type { AttackRequest } from "../shared/rulebook-attack.ts";
 import type { FightRequest } from "../shared/rulebook-fight.ts";
+import type { RestRequest } from "../shared/rulebook-rest.ts";
+import type { CastRequest } from "../shared/rulebook-spells.ts";
 import type { HpRequest } from "../shared/rulebook-full.ts";
 
 /** What is chosen to start a story the app plays by itself. */
@@ -95,7 +100,7 @@ export function setAway(value: boolean): void {
   away = value;
 }
 
-export async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+export async function call<T>(method: string, path: string, body?: unknown, opts?: { outlive?: boolean }): Promise<T> {
   let res: Response;
   try {
     // A file goes as it is. Everything else goes as JSON.
@@ -104,6 +109,8 @@ export async function call<T>(method: string, path: string, body?: unknown): Pro
       method,
       headers: body === undefined ? undefined : { "content-type": file ? "application/octet-stream" : "application/json" },
       body: body === undefined ? undefined : file ? body : JSON.stringify(body),
+      // A request made as the page is put away is still sent.
+      ...(opts?.outlive ? { keepalive: true } : {}),
     });
   } catch {
     throw new ApiError(
@@ -203,10 +210,16 @@ export const api = {
 
   worlds: () => call<{ worlds: WorldSummary[] }>("GET", "/api/worlds"),
   world: (id: string) => call<WorldDetail>("GET", worldPath(id)),
-  createWorld: (input: WorldInput | { starter: true }) => call<WorldDetail>("POST", "/api/worlds", input),
+  /** An empty world with a name, or one Cerberus comes with: `starter` is its id. `kept` puts its secrets in sealed. */
+  createWorld: (input: WorldInput | { starter: true | string; kept?: boolean }) => call<WorldDetail>("POST", "/api/worlds", input),
+  /** The worlds Cerberus comes with, to choose from. */
+  starters: () => call<{ starters: StarterInfo[] }>("GET", "/api/starters"),
+  /** "Skip all of this" on the first launch. */
+  skipWelcome: () => call<AppState>("POST", "/api/welcome/skip", {}),
   updateWorld: (id: string, input: WorldInput) => call<WorldDetail>("PUT", worldPath(id), input),
   createPerson: (worldId: string, input: PersonInput) =>
     call<{ person: Person; world: WorldDetail }>("POST", `${worldPath(worldId)}/people`, input),
+  setNewcomers: (on: boolean) => call<AppState>("PUT", "/api/newcomers", { on }),
   // Fresh material: the two switches, and one person's own ways of showing a moment.
   setFresh: (input: { trim?: boolean; stock?: boolean }) => call<AppState>("PUT", "/api/fresh", input),
   ways: (worldId: string, id: number) => call<WaysView>("GET", `${worldPath(worldId)}/people/${id}/ways`),
@@ -275,6 +288,9 @@ export const api = {
   live: (worldId: string, storyId: number) => call<LiveNow>("GET", `${storyPath(worldId, storyId)}/live`),
   send: (worldId: string, storyId: number, text: string, note: string) =>
     call<PlayState>("POST", `${storyPath(worldId, storyId)}/send`, { text, note }),
+  /** Keeps the line being written, so that another device opening the story finds it. */
+  keepDraft: (worldId: string, storyId: number, text: string, note: string, outlive = false) =>
+    call<KeptDraft>("PUT", `${storyPath(worldId, storyId)}/draft`, { text, note }, { outlive }),
   continueStory: (worldId: string, storyId: number, note: string) =>
     call<PlayState>("POST", `${storyPath(worldId, storyId)}/continue`, { note }),
   regenerate: (worldId: string, storyId: number) =>
@@ -282,6 +298,8 @@ export const api = {
   stop: (worldId: string, storyId: number) => call<{ ok: boolean }>("POST", `${storyPath(worldId, storyId)}/stop`, {}),
   undo: (worldId: string, storyId: number) =>
     call<{ restored: { text: string; note: string }; state: PlayState }>("POST", `${storyPath(worldId, storyId)}/undo`, {}),
+  redo: (worldId: string, storyId: number) =>
+    call<{ line: { text: string; note: string }; state: PlayState }>("POST", `${storyPath(worldId, storyId)}/redo`, {}),
   editMessage: (worldId: string, storyId: number, messageId: number, text: string) =>
     call<PlayState>("PUT", `${storyPath(worldId, storyId)}/messages/${messageId}`, { text }),
   chooseVersion: (worldId: string, storyId: number, messageId: number, index: number) =>
@@ -298,6 +316,8 @@ export const api = {
   // The tracker: a line written by hand, a fact or a line fixed, the world view, and the fields of a world's own.
   setTrackLine: (worldId: string, storyId: number, input: LineInput) => call<PlayState>("PUT", `${storyPath(worldId, storyId)}/track/line`, input),
   setTrackLock: (worldId: string, storyId: number, input: LockInput) => call<PlayState>("PUT", `${storyPath(worldId, storyId)}/track/lock`, input),
+  readBehind: (worldId: string, storyId: number) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/track/behind`, {}),
+  stopReadingBehind: (worldId: string, storyId: number) => call<PlayState>("DELETE", `${storyPath(worldId, storyId)}/track/behind`),
   worldNow: (worldId: string, storyId: number) => call<WorldNow>("GET", `${storyPath(worldId, storyId)}/now`),
   trackerFields: (worldId: string) => call<OwnField[]>("GET", `${worldPath(worldId)}/tracker-fields`),
   setTrackerFields: (worldId: string, fields: Partial<OwnField>[]) => call<OwnField[]>("PUT", `${worldPath(worldId)}/tracker-fields`, { fields }),
@@ -324,6 +344,10 @@ export const api = {
   bookHp: (worldId: string, storyId: number, input: HpRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/hp`, input),
   /** One attack by someone in the scene on someone else in it, rolled by the app. */
   bookAttack: (worldId: string, storyId: number, input: AttackRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/attack`, input),
+  /** A spell is cast from someone's sheet, rolled again, or let go. */
+  bookCast: (worldId: string, storyId: number, input: CastRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/cast`, input),
+  /** A Short Rest or a Long Rest is taken by some of the people in the scene. */
+  bookRest: (worldId: string, storyId: number, input: RestRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/rest`, input),
   /** One thing in a fight: it begins, the turn passes, the app plays a turn, someone joins or leaves, it ends. */
   bookFight: (worldId: string, storyId: number, input: FightRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/fight`, input),
 
@@ -400,6 +424,8 @@ export const api = {
     call<ChangesPage>("POST", `${storyPath(worldId, storyId)}/changes/${askId}`, { choice, text }),
 
   heard: (worldId: string, storyId: number) => call<{ heard: HeardLine[] }>("GET", `${storyPath(worldId, storyId)}/heard`),
+  /** How long this story's replies took and what was sent for them. */
+  usage: (worldId: string, storyId: number) => call<{ usage: StoryUsage }>("GET", `${storyPath(worldId, storyId)}/usage`),
   insight: (worldId: string, storyId: number, factId: number) =>
     call<{ read: InsightRead; heard: HeardLine[] }>("POST", `${storyPath(worldId, storyId)}/heard/${factId}/insight`, {}),
 };

@@ -105,6 +105,16 @@ export interface TrackRead {
   rejected: { text: string; reason: string; quote?: string }[];
 }
 
+/** Replies of the scene that have their notes and that the tracker has not read. */
+export interface TrackBehind {
+  /** How many there are. */
+  unread: number;
+  /** While they are being read: how many there were when the reading began, and how many it has been through. */
+  reading: { of: number; done: number } | null;
+  /** Why the last go at reading them stopped short, in words. Empty when it did not. */
+  said: string;
+}
+
 /** The scene view: how things stand where the story is. */
 export interface SceneNow {
   sceneId: number;
@@ -126,6 +136,7 @@ export interface SceneNow {
   /** Everyone in the scene, those present first. */
   people: PersonNow[];
   read: TrackRead;
+  behind: TrackBehind;
 }
 
 /** Where someone was last seen. */

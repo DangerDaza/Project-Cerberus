@@ -194,13 +194,13 @@ describe("working out a check", () => {
 
   it("succeeds when the total equals the number to reach", () => {
     const plan = planCheck(sheet, [], ask({ skill: "stealth" }));
-    expect(throwCheck(plan, 20, dieOf(14))).toEqual({ dice: [14], used: 14, total: 20, success: true });
+    expect(throwCheck(plan, 20, dieOf(14))).toEqual({ dice: [14], used: 14, total: 20, success: true, notes: [] });
     expect(throwCheck(plan, 20, dieOf(13))).toMatchObject({ total: 19, success: false });
   });
 
   it("throws two dice and keeps the higher or the lower", () => {
-    expect(throwCheck(planCheck(sheet, [], ask({ advantage: true })), 15, dieOf(4, 17))).toEqual({ dice: [4, 17], used: 17, total: 20, success: true });
-    expect(throwCheck(planCheck(sheet, ["Poisoned"], ask()), 15, dieOf(4, 17))).toEqual({ dice: [4, 17], used: 4, total: 7, success: false });
+    expect(throwCheck(planCheck(sheet, [], ask({ advantage: true })), 15, dieOf(4, 17))).toEqual({ dice: [4, 17], used: 17, total: 20, success: true, notes: [] });
+    expect(throwCheck(planCheck(sheet, ["Poisoned"], ask()), 15, dieOf(4, 17))).toEqual({ dice: [4, 17], used: 4, total: 7, success: false, notes: [] });
   });
 
   it("gives a 20 or a 1 on the die no meaning of its own", () => {
@@ -215,7 +215,7 @@ describe("working out a check", () => {
       thrown++;
       return 20;
     });
-    expect(result).toEqual({ dice: [], used: 0, total: 0, success: false });
+    expect(result).toEqual({ dice: [], used: 0, total: 0, success: false, notes: [] });
     expect(thrown).toBe(0);
   });
 });

@@ -22,10 +22,13 @@ import {
   type Standing,
   type StandingView,
 } from "../../shared/rulebook-full.ts";
+import { hasFeature } from "../../shared/rulebook-features.ts";
 import type { RulebookPlay } from "../../shared/rulebook-play.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
+import { heldLine } from "../../shared/rulebook-spells.ts";
+import { holdCheck } from "./hold.ts";
 import { bookDice, bookPart, getSetting, playView, sheetOf } from "./light.ts";
 
 export function requireFull(world: WorldDb): void {
@@ -39,8 +42,12 @@ export function bookEvents(world: WorldDb, storyId: number): BookEvent[] {
   const events: BookEvent[] = [];
   for (const m of world.listMessages(storyId)) {
     if (m.kind !== "dice") continue;
-    const book = parseJson<DiceRoll>(m.data)?.book;
-    if (book) events.push(book);
+    const d = parseJson<DiceRoll>(m.data);
+    if (d?.book) events.push(d.book);
+    // A spell does its work on each of its targets inside the one line that cast it.
+    for (const r of d?.cast?.results ?? []) if (r.book) events.push(r.book);
+    // A rest mends each of the people who took it inside its one line.
+    for (const r of d?.rest?.results ?? []) if (r.book) events.push(r.book);
   }
   return events;
 }
@@ -148,7 +155,14 @@ export function changeHitPoints(world: WorldDb, storyId: number, raw: unknown, o
       if (before.state !== "dying") throw new UserError(`${who} is not dying, so there is no Death Saving Throw to make.`, 409);
       // The app rolls, never the AI and never the browser.
       rolled = bookDice.d20();
-      event = { type: "death-save", personId: person.id, who, rolled, fate };
+      // Luck: "When you roll a 1 on the d20 of a D20 Test, you can reroll the die, and you must use the new roll."
+      // A Death Saving Throw is a saving throw, so a D20 Test. The app always takes the reroll: a 1 here is two failures.
+      if (rolled === 1 && hasFeature(sheetOf(world, person.id).features, "luck")) {
+        rolled = bookDice.d20();
+        event = { type: "death-save", personId: person.id, who, rolled, fate, lucky: true };
+      } else {
+        event = { type: "death-save", personId: person.id, who, rolled, fate };
+      }
       break;
     case "aid":
       if (before.state !== "dying" && before.state !== "out") throw new UserError(`${who} is neither dying nor knocked out, so first aid changes nothing.`, 409);
@@ -168,8 +182,10 @@ export function changeHitPoints(world: WorldDb, storyId: number, raw: unknown, o
 
   const after = applyEvent(before, event);
   const stood = { before, after, max };
-  const roll: DiceRoll = { label: "", sides: rolled > 0 ? 20 : 0, rolled, bonus: 0, total: rolled, book: event, stood };
-  world.addMessage({ storyId, sceneId: scene.id, turnId: null, role: "event", kind: "dice", text: eventLine(event, stood), data: roll });
+  // Hurt, down or dead while concentrating on a spell: what becomes of it, in the same line.
+  const held = holdCheck(world, storyId, person, event.type === "damage" ? event.taken : 0, after);
+  const roll: DiceRoll = { label: "", sides: rolled > 0 ? 20 : 0, rolled, bonus: 0, total: rolled, book: event, stood, ...(held ? { held } : {}) };
+  world.addMessage({ storyId, sceneId: scene.id, turnId: null, role: "event", kind: "dice", text: `${eventLine(event, stood)}${held ? ` ${heldLine(held)}` : ""}`, data: roll });
   return roll;
 }
 
