@@ -17,10 +17,14 @@
 //   --stands-out <n>    how far a note must stand out (default: the app's rule)
 //   --without-found-by  leave out the words a note is "also found by"
 //   --json <file>       also write every question's numbers to a file
+//   --sweep             after the report, try every setting of the rule and
+//                       print one line for each
+//   --download          fetch the model's files first if they are not on this
+//                       PC (about 90 MB, from huggingface.co)
 //
 // A world file is copied before it is opened, so the saved run is left
-// exactly as it was. Nothing is downloaded: if the model is not on this PC,
-// the tool says so and stops.
+// exactly as it was. Nothing is downloaded unless --download is given: if the
+// model is not on this PC, the tool says so and stops.
 
 import "../quiet.ts";
 
@@ -79,7 +83,25 @@ if (standIn) {
   const model = builtinModel(wanted ?? "");
   const modelsDir = resolve(flags.get("--models") ?? join(process.env.CERBERUS_DATA ?? join(projectRoot, "data"), "models"));
   const builtin = new BuiltinEmbedder({ model, modelsDir });
-  if (!builtin.downloaded()) stop(`The model "${model.id}" is not in ${modelsDir}.\n  Download it in Cerberus, in Settings under Search by meaning, or point --models at the folder that holds it.`);
+  if (!builtin.downloaded()) {
+    if (!flags.has("--download")) {
+      stop(`The model "${model.id}" is not in ${modelsDir}.\n  Download it in Cerberus, in Settings under Search by meaning, run this again with --download, or point --models at the folder that holds it.`);
+    }
+    console.log(`\n  Fetching "${model.id}" (about ${model.megabytes} MB) into ${modelsDir} ...`);
+    let shown = -1;
+    try {
+      await builtin.download((p) => {
+        const tenth = p.total > 0 ? Math.floor((10 * p.loaded) / p.total) : 0;
+        if (tenth === shown) return;
+        shown = tenth;
+        console.log(`    ${(p.loaded / 1_000_000).toFixed(0)} of ${(p.total / 1_000_000).toFixed(0)} MB`);
+      });
+    } catch (err) {
+      stop(err instanceof Error ? err.message : String(err));
+    }
+    if (!builtin.downloaded()) stop(`The download finished, but the model's files are not where Cerberus looks for them under ${modelsDir}.`);
+    console.log("  Done.");
+  }
   embedder = builtin;
   modelLine = `${model.id} (${model.dtype}), running on this PC`;
 }
@@ -124,6 +146,16 @@ const lines: string[] = [
   `The rule:         the word search hands over ${MEMORY_LINES} notes as always; meaning may add up to ${rule.lines} more that stand out by ${rule.standsOut} spreads`,
   flags.has("--without-found-by") ? 'The words a note is "also found by" are left out of the word search.' : "",
 ].filter((l, i) => l !== "" || i === 1);
+// How long the model takes to wake, which the first reply after a start would otherwise pay for.
+if (!standIn) {
+  const before = performance.now();
+  try {
+    await embedder.question("wake");
+  } catch (err) {
+    stop(err instanceof Error ? err.message : String(err));
+  }
+  lines.push(`Waking the model took ${((performance.now() - before) / 1000).toFixed(1)} s.`);
+}
 const everything: { run: string; report: MeaningReport }[] = [];
 const sum = { story: [0, 0, 0, 0], harder: [0, 0, 0, 0] };
 
@@ -166,6 +198,44 @@ if (runs.length > 1) {
   for (const kind of ["story", "harder"] as const) {
     const [asked, words, both, lost] = sum[kind] as [number, number, number, number];
     lines.push(`  ${kind === "story" ? "The story's own questions" : "Harder questions"}: by words alone ${words} of ${asked}${pct(words, asked)}; with meaning ${both} of ${asked}${pct(both, asked)}; lost ${lost}`);
+  }
+}
+
+// Every setting of the rule, from fingerprints made once.
+if (flags.has("--sweep")) {
+  const notes = new Map<string, Float32Array>();
+  const questions = new Map<string, Float32Array>();
+  const remembering: Embedder = {
+    id: embedder.id,
+    async notes(texts) {
+      const missing = [...new Set(texts.filter((t) => !notes.has(t)))];
+      if (missing.length > 0) (await embedder.notes(missing)).forEach((v, i) => notes.set(missing[i]!, v));
+      return texts.map((t) => notes.get(t)!);
+    },
+    async question(text) {
+      if (!questions.has(text)) questions.set(text, await embedder.question(text));
+      return questions.get(text)!;
+    },
+  };
+  lines.push("", "Every setting of the rule, all runs together", "  may add   stands out by   harder found   story's own   lost   added to a harder question");
+  for (const most of [4, 6, 8, 12]) {
+    for (const standsOut of [1, 1.25, 1.5, 1.75, 2, 2.5]) {
+      const got = { harder: 0, harderAsked: 0, story: 0, storyAsked: 0, lost: 0, added: 0 };
+      for (const run of runs) {
+        const report = await scoreMeaning(run.world, script, remembering, { harder, rule: { lines: most, standsOut }, withoutFoundBy: flags.has("--without-found-by") });
+        const h = tally(report.asks, "harder");
+        const st = tally(report.asks, "story");
+        got.harder += h.both;
+        got.harderAsked += h.asked;
+        got.story += st.both;
+        got.storyAsked += st.asked;
+        got.lost += h.lost + st.lost;
+        got.added += h.added;
+      }
+      lines.push(
+        `  ${String(most).padEnd(9)} ${String(standsOut).padEnd(15)} ${`${got.harder} of ${got.harderAsked}`.padEnd(14)} ${`${got.story} of ${got.storyAsked}`.padEnd(13)} ${String(got.lost).padEnd(6)} ${(got.harderAsked === 0 ? 0 : got.added / got.harderAsked).toFixed(1)}`,
+      );
+    }
   }
 }
 
