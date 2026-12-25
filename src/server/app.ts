@@ -69,6 +69,8 @@ import { getSeeds, keepSeeds, setSeeds, suggestSeeds } from "./seeds/seeding.ts"
 import { getNewcomers, setNewcomers } from "./newcomers/keeping.ts";
 import { getWord, setWord } from "./rules/wordof.ts";
 import { getSuggest, setSuggest, suggestMoves } from "./suggesting.ts";
+import { daysView, getDays, setDay, setDays } from "./rules/days.ts";
+import { suggestDays } from "./rules/dayplan.ts";
 import { Look } from "./look.ts";
 import { themeFileName } from "../shared/themes.ts";
 import { getFresh, setFresh, setStock, setWays, waysView, writeStock } from "./fresh/freshening.ts";
@@ -491,6 +493,7 @@ export function createApp(deps: AppDeps): Hono {
     seeds: getSeeds(appDb),
     newcomers: getNewcomers(appDb),
     word: getWord(appDb),
+    days: getDays(appDb),
     fresh: getFresh(appDb),
     evil: appDb.getHead("evil"),
     chaos: appDb.getHead("chaos"),
@@ -921,6 +924,13 @@ export function createApp(deps: AppDeps): Hono {
     return c.json(state());
   });
 
+  /** Whether the people of a world can have a day of their own. Off until switched on. Nothing asks an AI but the button that writes days. */
+  hono.put("/api/days", async (c) => {
+    const b = await body(c);
+    setDays(appDb, b.on === true);
+    return c.json(state());
+  });
+
   /** Fresh material: worn phrases cut from what the narrator rereads, and each person's own ways dealt out. Both off until switched on. */
   hono.put("/api/fresh", async (c) => {
     const b = await body(c);
@@ -1151,6 +1161,22 @@ export function createApp(deps: AppDeps): Hono {
     const w = world(c);
     if (!w.updatePerson(id(c, "id"), personInput(await body(c)))) throw new UserError("That person doesn't exist.", 404);
     return c.json(fullWorld(w));
+  });
+
+  // The days of a world's people: read, written by hand one person at a time, or written by the AI to be looked over.
+  hono.get("/api/worlds/:world/days", (c) => c.json(daysView(world(c), getDays(appDb))));
+
+  hono.put("/api/worlds/:world/days/:id", async (c) => {
+    const w = world(c);
+    const b = await body(c);
+    setDay(w, id(c, "id"), { lines: b.lines, paused: b.paused });
+    return c.json(daysView(w, getDays(appDb)));
+  });
+
+  /** One request to the note-taker's AI for everyone ticked. It saves nothing. */
+  hono.post("/api/worlds/:world/days/write", async (c) => {
+    const b = await body(c);
+    return c.json(await suggestDays(appDb, world(c), b.people, c.req.raw.signal));
   });
 
   // A person's own ways of showing a moment: read, typed by hand, or written again by the AI.
@@ -1815,6 +1841,9 @@ export function createApp(deps: AppDeps): Hono {
     play.stopReadingBehind(w, id(c, "story"));
     return c.json(play.getState(w, id(c, "story")));
   });
+
+  /** Who would be where at the hour the story has come to. */
+  hono.get(`${base}/hour`, (c) => c.json(play.hour(world(c), id(c, "story"))));
 
   hono.get(`${base}/now`, (c) => c.json(play.worldNow(world(c), id(c, "story"))));
 

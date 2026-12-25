@@ -31,6 +31,7 @@ test("Settings lists its parts at the top in five groups, and draws them in that
     "The pretend player",
     "Ideas",
     "Word of you",
+    "Days of their own",
     "Voices",
     "Other devices",
     "Running in the background",

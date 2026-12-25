@@ -141,6 +141,8 @@ export interface AppState {
   newcomers: boolean;
   /** Whether the narrator is told what the people in a scene could have heard of the player's character. Off until switched on in Settings. */
   word: boolean;
+  /** Whether the people of a world can have a day of their own. Off until switched on in Settings. */
+  days: boolean;
   /** Fresh material: whether worn phrases are cut from what the narrator rereads, and whether each person's own ways are dealt out. Both off until switched on. */
   fresh: { trim: boolean; stock: boolean };
   evil: HeadJob;
