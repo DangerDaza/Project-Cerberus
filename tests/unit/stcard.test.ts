@@ -106,6 +106,18 @@ describe("the small readers", () => {
     expect(plainCardText("{{char}} nods at {{user}}. <BOT> waits for <USER>.{{// a note}}", "Hanne")).toBe("Hanne nods at the player's character. Hanne waits for the player's character.");
   });
 
+  it("puts a name in as it is written, whatever signs it is made of", () => {
+    // In a replacement, "$'" means "the rest of the text" and "$&" "what was found".
+    expect(plainCardText("{{char}} nods. {{char}} waits.", "$'")).toBe("$' nods. $' waits.");
+    expect(plainCardText("<BOT> pays in $$.", "Mr $& Cash")).toBe("Mr $& Cash pays in $$.");
+    // A card made to grow: every mark would have copied in all that follows it.
+    const marks = 4000;
+    const card = personFromCard({ name: "$'", description: "{{char}} ".repeat(marks), first_mes: "Hello." })!;
+    expect(card.person.name).toBe("$'");
+    expect(card.person.notes.length).toBeLessThanOrEqual(marks * 3);
+    expect(card.person.notes.startsWith("$' $' $'")).toBe(true);
+  });
+
   it("takes only what the character says from example talk", () => {
     expect(linesInVoice("{{user}}: Hi\n{{char}}: Hello.\n{{user}}: Bye\nand more from them", "Hanne")).toBe("Hello.");
     expect(linesInVoice("", "Hanne")).toBe("");
