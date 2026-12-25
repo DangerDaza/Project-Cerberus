@@ -1,6 +1,7 @@
 // Every request the screen makes to the Cerberus server, in one place.
 
 import type { DoorInfo, LoginResult, RemoteStatus } from "../shared/remote.ts";
+import type { ServicesView, WindowChoices } from "../shared/services.ts";
 import type {
   AppState,
   CastMember,
@@ -138,6 +139,10 @@ export const api = {
   remoteTunnel: () => call<RemoteStatus>("POST", "/api/remote/tunnel", {}),
   /** Sign one device out, or every device when no id is given. */
   remoteSignOut: (id?: string) => call<RemoteStatus>("POST", "/api/remote/sign-out", id === undefined ? {} : { id }),
+
+  // What runs in the background, and what closing the app window does. The PC only.
+  services: () => call<ServicesView>("GET", "/api/services"),
+  setWindow: (choices: WindowChoices) => call<ServicesView>("PUT", "/api/window", choices),
 
   createConnection: (input: ConnectionInput) => call<AppState>("POST", "/api/connections", input),
   updateConnection: (id: number, input: ConnectionInput) => call<AppState>("PUT", `/api/connections/${id}`, input),
