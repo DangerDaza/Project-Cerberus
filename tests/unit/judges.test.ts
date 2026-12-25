@@ -170,6 +170,30 @@ describe("who takes part", () => {
     expect(panelLines(panel)).toHaveLength(4);
   });
 
+  it("tries a judge that could not be reached once more before leaving it out", async () => {
+    let asked = 0;
+    const shaky: Judge = {
+      model: "shaky",
+      ask: async () => {
+        asked += 1;
+        if (asked === 1) throw new Error("Busy.");
+        return { text: yes, model: "shaky", refused: false };
+      },
+    };
+    let tries = 0;
+    const gone: Judge = {
+      model: "gone",
+      ask: async () => {
+        tries += 1;
+        throw new Error("There is no such model.");
+      },
+    };
+    const panel = await rollCall([shaky, gone]);
+    expect(panel.judges).toEqual(["shaky"]);
+    expect(panel.absent).toEqual([{ model: "gone", why: "There is no such model." }]);
+    expect(tries).toBe(2);
+  });
+
   describe("with the app's own connection", () => {
     let t: TestApp;
     beforeAll(() => {

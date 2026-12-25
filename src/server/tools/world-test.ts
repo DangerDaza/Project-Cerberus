@@ -110,9 +110,20 @@ const stopped = (error: unknown): never => {
 const sheet = writeSheet(script, realDice);
 const run = await playBoth(play, worlds, script, sheet, { standIn, saves: withPairs, onTurn: progress("reply") }).catch(stopped);
 const findings = check(script, run);
+/** Writes the sealed file of a real run, over the one this run wrote before, and says where it is. */
+function keep(): string {
+  const kept = join(dataDir, `world-test-${bench.stamp}.sealed`);
+  writeFileSync(
+    kept,
+    `# Sealed. The answer sheet, every reply of both stories and what each narrator was handed, encoded so that it is not read by opening it.\n# It gives away everything hidden in this run.\n${seal({ sheet, findings, asks: run.asks, steps: run.steps, judges: panel?.judges ?? [] })}\n`,
+  );
+  return kept;
+}
 let marked: number | null = null;
 let struck = 0;
 if (panel) {
+  // Kept before anyone reads it, so that a fault in the reading never costs the play.
+  console.log(`\n  Played. Both stories are kept sealed in ${keep()}`);
   console.log("\n  The judges are reading the replies...");
   await markMissed(panel, run, findings);
   marked = await markContradictions(panel, run, findings, progress("event"));
@@ -196,14 +207,7 @@ if (!standIn || detail) {
   const out = join(dataDir, `world-test-${bench.stamp}.txt`);
   writeFileSync(out, `${[...lines, ...full].join("\n")}\n`);
   console.log(`  This report${detail ? ", with the answer sheet," : ""} is saved in ${out}`);
-  if (!standIn) {
-    const kept = join(dataDir, `world-test-${bench.stamp}.sealed`);
-    writeFileSync(
-      kept,
-      `# Sealed. The answer sheet, every reply of both stories and what each narrator was handed, encoded so that it is not read by opening it.\n# It gives away everything hidden in this run.\n${seal({ sheet, findings, asks: run.asks, steps: run.steps, judges: panel?.judges ?? [] })}\n`,
-    );
-    console.log(`  Everything the checks went by is kept sealed in ${kept}`);
-  }
+  if (!standIn) console.log(`  Everything the checks went by is kept sealed in ${keep()}`);
   console.log("");
 }
 

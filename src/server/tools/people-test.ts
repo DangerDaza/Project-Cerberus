@@ -62,7 +62,8 @@ interface SealedRun {
   which: "liar" | "knife";
   script: LiarScript | KnifeScript;
   report: LiarReport | KnifeReport;
-  marks: LiarMarks | KnifeMarks;
+  /** Null while the run is played and not yet marked: it is kept at once, so that a fault in the marking never costs the play. */
+  marks: LiarMarks | KnifeMarks | null;
   judges: string[];
 }
 
@@ -225,12 +226,21 @@ function save(lines: string[], full: string[], run: SealedRun | null): void {
   const body = detail ? ["THIS FILE GIVES AWAY EVERYTHING HIDDEN IN THE STORY IT PLAYED.", "", ...lines, ...full] : lines;
   writeFileSync(out, `${body.join("\n")}\n`);
   console.log(`  This report${detail ? ", with every reply in full," : ""} is saved in ${out}`);
-  if (run) {
-    const kept = join(dataDir, `${which}-test-${stamp}.sealed`);
-    writeFileSync(kept, `# Sealed. Every reply of this run and every judge's vote, encoded so that it is not read by opening it.\n# It gives away everything hidden in the story. To mark the run again: npm run ${which}-test -- --remark and this file's path.\n${seal(run)}\n`);
-    console.log(`  Every reply and vote is kept sealed in ${kept}`);
-  }
+  if (run) console.log(`  Every reply and vote is kept sealed in ${keep(run)}`);
   console.log("");
+}
+
+/** Writes the sealed file of a real run, over the one this run wrote before, and says where it is. */
+function keep(run: SealedRun): string {
+  const kept = join(dataDir, `${which}-test-${stamp}.sealed`);
+  writeFileSync(kept, `# Sealed. Every reply of this run and every judge's vote, encoded so that it is not read by opening it.\n# It gives away everything hidden in the story. To mark the run again: npm run ${which}-test -- --remark and this file's path.\n${seal(run)}\n`);
+  return kept;
+}
+
+/** A real run that has just been played is kept before anyone marks it. */
+function keepPlayed(report: LiarReport | KnifeReport): void {
+  if (!panel || earlier) return;
+  console.log(`\n  Played. The replies are kept sealed in ${keep({ which: which!, script, report, marks: null, judges: panel.judges })}`);
 }
 
 // ---- the liar -----------------------------------------------------------------------
@@ -238,6 +248,7 @@ function save(lines: string[], full: string[], run: SealedRun | null): void {
 if (which === "liar") {
   const story = script as LiarScript;
   const report = earlier ? (earlier.report as LiarReport) : await playLiar(play, worlds, story, { standIn, onTurn }).catch(stopped);
+  keepPlayed(report);
   const plumbing = liarPlumbing(report);
   const lines: string[] = [title, ""];
   let full: string[] = [];
@@ -308,6 +319,7 @@ if (which === "liar") {
 
 const story = script as KnifeScript;
 const report = earlier ? (earlier.report as KnifeReport) : await playKnife(play, worlds, story, { standIn, onTurn }).catch(stopped);
+keepPlayed(report);
 const plumbing = knifePlumbing(report);
 const lines: string[] = [title, ""];
 let full: string[] = [];
