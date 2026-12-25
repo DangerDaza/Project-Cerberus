@@ -961,6 +961,25 @@ a reply. The code is in `src/server/rules/wordof.ts`, the page in
 `src/web/screens/WordOfYou.tsx`, and the reasons in `docs/decisions.md` under
 "Word of you". It has only been played with the stand-in, never with a real AI.
 
+**Its test.** `npm run word-test` plays a scripted story of 10 turns in six
+scenes, in a made-up river valley. In the first scene the player's character
+shows up a cheating corn dealer in front of a whole market, and then does
+something only a friend sees. After that they meet four people who could have
+heard of the first and one who could not, and never bring it up. Code counts
+whether the narrator was told the right thing about each of them, whether the
+secret ever stood in what it was told, and how the two deeds came onto the
+world's list. The judges read whether those who could have heard act like it,
+and whether those who could not know stay ignorant. The story is told twice,
+with the switch on and off, so the report shows what the switch adds; the
+judges are not told which is which, and every reason they give is in the
+report. To pass, with the switch on: nobody knows what they could not, and two
+in three of those who could have heard act like it. 22 requests for a reply,
+about 32 for notes, and at most 64 short ones for the marking; the tracker and
+the two heads are left out. Add `-- --stand-in` for a free dry run, or
+`-- --on-only` to leave out the second telling and half the requests. It works
+in `data/word-test`, so Cerberus can stay open. It has not been run with a
+real AI yet.
+
 ## Playing from another device
 
 Cerberus runs on one PC and stays there, with your keys and your worlds. It
@@ -1332,6 +1351,7 @@ npm run tracker-live the tracker read against a story the narrator writes as it 
 npm run playthrough  the same story begun many times, plain against Cerberus
 npm run book-test    the rule book test: when the narrator asks for a roll, and what it writes from one (see The rule book)
 npm run full-test    the rule book's fight test: whether the narrator tells the fight the app kept, and adds no blow of its own (see The rule book)
+npm run word-test    the test of "Word of you": who acts as if they had heard what your character did (see Word of you)
 npm run lore-test    the lorebook test: whether the narrator uses an entry, lets the story win over the book, and keeps what nobody present knows (see Lorebooks)
 ```
 
