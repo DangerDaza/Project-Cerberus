@@ -2,7 +2,7 @@
 // AI connections (with their keys) and which AI does which job.
 
 import { DEFAULT_TUNING, TUNING_LIMITS, type HeadName, type HeadsTuning } from "../../shared/rules.ts";
-import type { ConnectionInfo, ConnectionInput, ConnectionKind, HeadJob, NarratorJob, NoteTakerJob } from "../../shared/types.ts";
+import type { ConnectionInfo, ConnectionInput, ConnectionKind, HeadJob, MeaningJob, NarratorJob, NoteTakerJob } from "../../shared/types.ts";
 import type { PretendJob } from "../../shared/world.ts";
 import { openDb, now, type Db, type Migration } from "./sqlite.ts";
 
@@ -43,6 +43,15 @@ export const DEFAULT_NARRATOR: NarratorJob = {
   effort: "medium",
   replyLength: "medium",
   fullScenes: "previous",
+};
+
+/** Search by meaning is off until someone switches it on. */
+export const DEFAULT_MEANING: MeaningJob = {
+  enabled: false,
+  engine: "builtin",
+  builtinModel: "",
+  connectionId: null,
+  connectionModel: "",
 };
 
 export const DEFAULT_NOTE_TAKER: NoteTakerJob = {
@@ -146,6 +155,8 @@ export class AppDb {
     }
     const pretend = this.getPretend();
     if (pretend.connectionId === id) this.setPretend({ ...pretend, connectionId: null });
+    const meaning = this.getMeaning();
+    if (meaning.connectionId === id) this.setMeaning({ ...meaning, connectionId: null });
   }
 
   getSetting<T>(key: string, fallback: T): T {
@@ -180,6 +191,14 @@ export class AppDb {
 
   setNoteTaker(job: NoteTakerJob): void {
     this.setSetting("job.noteTaker", job);
+  }
+
+  getMeaning(): MeaningJob {
+    return { ...DEFAULT_MEANING, ...this.getSetting<Partial<MeaningJob>>("job.meaning", {}) };
+  }
+
+  setMeaning(job: MeaningJob): void {
+    this.setSetting("job.meaning", job);
   }
 
   getHead(head: HeadName): HeadJob {
