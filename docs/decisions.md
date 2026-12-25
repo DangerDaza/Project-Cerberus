@@ -3071,6 +3071,22 @@ saved; the page says what went wrong and where the file can be brought in
 again. There is no tick box to leave the book behind: it can be switched
 off or deleted on the Lorebooks page.
 
+**L14. A very large book, and several files at once.** 2026-12-25.
+A made-up book of 1,500 entries was brought in and used: the file came in
+in about a seventh of a second, a line was tried against it in about a
+thirtieth, and the page opened it in about a fifth. Typing in one of its
+entries was slow on a processor slowed to a phone's speed, because the
+whole list of 1,500 lines was drawn again with every letter. Now the page
+is told that something waits to be saved once and not with every letter,
+a line is drawn again only when its entry changes, and a line far off the
+screen is not laid out until it nears it. On a processor slowed six times,
+the time from a key to the letter on the screen went from about 115
+thousandths of a second to about 43; with a small book it is about 26.
+"Bring in a file" takes several files at once. They come in one after
+another, one that is no lorebook is named with what was wrong and does not
+stop the rest, and the last one opens. These are timings on the build
+machine with a made-up book, not on a real phone.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from

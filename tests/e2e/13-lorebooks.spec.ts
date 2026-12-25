@@ -381,3 +381,22 @@ test("a character card brought in as a person brings its lorebook with it, in us
   await expect(books(page).locator(`[data-folder="person-${odile}"]`)).toContainText("The junction");
   expect(view.books.find((b) => b.name === "The junction")?.links).toEqual([{ kind: "person", id: odile }]);
 });
+
+test("several files are brought in at once, and one that is no lorebook is named without stopping the rest", async ({ page, request }) => {
+  await ensureConnected(request);
+  const story = await newStory(request);
+  await page.goto(`/#/world/${story.worldId}/lore`);
+
+  const file = (name: string, about: unknown) => ({ name, mimeType: "application/json", buffer: Buffer.from(JSON.stringify(about)) });
+  const small = (key: string, content: string) => ({ entries: { "0": { uid: 0, key: [key], keysecondary: [], comment: key, content, constant: false, selective: false, order: 100, position: 0, disable: false, probability: 100, useProbability: true } } });
+  await books(page)
+    .getByLabel("A lorebook or character card file")
+    .setInputFiles([file("The mill.json", small("mill", "The mill grinds on Thursdays.")), file("shopping.json", { eggs: 6 }), file("The weir.json", small("weir", "The weir is fished at dawn."))]);
+
+  // Both books are there, the last one open, and the one that was no book is named.
+  await expect(book(page).getByRole("heading", { name: "The weir" })).toBeVisible();
+  await expect(books(page).locator("[data-book-line]")).toHaveCount(2);
+  await expect(page.getByRole("main")).toContainText("2 books came in: “The mill”, “The weir”.");
+  await expect(page.getByRole("alert")).toContainText("1 of 3 files was not brought in. shopping.json:");
+  expect((await json<LoreView>(await request.get(at(story.worldId)))).books.map((b) => b.name).sort()).toEqual(["The mill", "The weir"]);
+});

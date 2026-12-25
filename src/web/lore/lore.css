@@ -225,6 +225,9 @@
   gap: 12px;
   padding: 10px 0;
   border-top: 1px solid var(--hair);
+  /* A book can hold thousands of entries. A line far off the screen is not laid out or painted until it nears it. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 3.6rem;
 }
 
 .lore .lore-line > a {

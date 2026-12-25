@@ -281,7 +281,7 @@ The page also lists what the newest reply was told.
 
 **SillyTavern lorebooks and character cards.** "Bring in a file" takes a
 lorebook file (`.json`), or a character card that carries a book (`.json` or
-`.png`). Every entry comes in, with every setting that decides whether it is
+`.png`), and several can be picked at once. Every entry comes in, with every setting that decides whether it is
 told. What Cerberus does differently is listed when the file comes in, with
 how many entries each difference touches, and stays on the book's panel. The
 main one: SillyTavern can place an entry at a depth inside the chat, and

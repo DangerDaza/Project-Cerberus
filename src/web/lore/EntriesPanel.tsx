@@ -1,6 +1,6 @@
 // The second panel: the book that is picked, and its entries.
 
-import { useMemo, useState } from "react";
+import { memo, useCallback, useMemo, useRef, useState } from "react";
 import type { LoreBookView, LoreEntry, LoreView } from "../../shared/lore.ts";
 import { entryName, whenTold } from "../../shared/lore.ts";
 import { count } from "../lib.ts";
@@ -45,6 +45,65 @@ export function sorted(entries: readonly LoreEntry[], sort: EntrySort): LoreEntr
   if (sort === "tokens") return list.sort((a, b) => b.tokens - a.tokens || byBook(a, b));
   return list.sort((a, b) => stateRank(a) - stateRank(b) || byBook(a, b));
 }
+
+/**
+ * The entries, one line each. A book can hold thousands, and the page around
+ * the list is drawn again whenever anything is typed or saved, so the list
+ * and each line in it are only drawn again when what they show has changed.
+ */
+const EntryLine = memo(function EntryLine({
+  worldId,
+  bookId,
+  entry: e,
+  current,
+  onSwitch,
+}: {
+  worldId: string;
+  bookId: number;
+  entry: LoreEntry;
+  /** It is the entry open in the third panel. */
+  current: boolean;
+  onSwitch: (entry: LoreEntry, enabled: boolean) => void;
+}) {
+  return (
+    <li className="lore-line" data-entry={e.id} data-off={e.enabled ? undefined : ""}>
+      <input type="checkbox" checked={e.enabled} aria-label={`Switched on: ${entryName(e)}`} title="Switched on" onChange={(ev) => onSwitch(e, ev.target.checked)} />
+      <a href={href.lore(worldId, bookId, e.id)} aria-current={current ? "true" : undefined}>
+        <span className="lore-line-name">{entryName(e)}</span>
+        <small>
+          {noteOf(e)}
+          {" · "}
+          {count(e.tokens)} {e.tokens === 1 ? "token" : "tokens"}
+          {e.enabled ? "" : " · off"}
+        </small>
+      </a>
+    </li>
+  );
+});
+
+const EntryLines = memo(function EntryLines({
+  worldId,
+  bookId,
+  bookName,
+  shown,
+  entryId,
+  onSwitch,
+}: {
+  worldId: string;
+  bookId: number;
+  bookName: string;
+  shown: readonly LoreEntry[];
+  entryId: number | null;
+  onSwitch: (entry: LoreEntry, enabled: boolean) => void;
+}) {
+  return (
+    <ul className="lore-list" aria-label={`Entries of ${bookName}`}>
+      {shown.map((e) => (
+        <EntryLine key={e.id} worldId={worldId} bookId={bookId} entry={e} current={e.id === entryId} onSwitch={onSwitch} />
+      ))}
+    </ul>
+  );
+});
 
 export function EntriesPanel({
   worldId,
@@ -93,6 +152,10 @@ export function EntriesPanel({
 
   const on = entries.filter((e) => e.enabled).length;
   const tokens = entries.reduce((sum, e) => sum + (e.enabled ? e.tokens : 0), 0);
+  // The list is handed one function for good, so that a line is drawn again only when its entry changes.
+  const switchNow = useRef(onSwitch);
+  switchNow.current = onSwitch;
+  const switchLine = useCallback((entry: LoreEntry, enabled: boolean): void => switchNow.current(entry, enabled), []);
 
   return (
     <div className="lore-book" data-book={book.id}>
@@ -171,22 +234,7 @@ export function EntriesPanel({
           {shown.length === 0 ? (
             <p className="fine">No entry fits that.</p>
           ) : (
-            <ul className="lore-list" aria-label={`Entries of ${book.name}`}>
-              {shown.map((e) => (
-                <li key={e.id} className="lore-line" data-entry={e.id} data-off={e.enabled ? undefined : ""}>
-                  <input type="checkbox" checked={e.enabled} aria-label={`Switched on: ${entryName(e)}`} title="Switched on" onChange={(ev) => onSwitch(e, ev.target.checked)} />
-                  <a href={href.lore(worldId, book.id, e.id)} aria-current={e.id === entryId ? "true" : undefined}>
-                    <span className="lore-line-name">{entryName(e)}</span>
-                    <small>
-                      {noteOf(e)}
-                      {" · "}
-                      {count(e.tokens)} {e.tokens === 1 ? "token" : "tokens"}
-                      {e.enabled ? "" : " · off"}
-                    </small>
-                  </a>
-                </li>
-              ))}
-            </ul>
+            <EntryLines worldId={worldId} bookId={book.id} bookName={book.name} shown={shown} entryId={entryId} onSwitch={switchLine} />
           )}
           <p className="fine lore-sum">
             {count(entries.length)} {entries.length === 1 ? "entry" : "entries"}, {count(on)} switched on, about {count(tokens)} tokens if all of those were told at once.
