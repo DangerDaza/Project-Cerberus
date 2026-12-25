@@ -4,20 +4,22 @@
 // stay open, and shows itself in a tab of your browser. Cerberus.bat (or
 // node scripts/app.mjs) opens it as one window of its own instead.
 //
-// It checks that Node is new enough, fetches what the app needs the first time,
-// rebuilds when the code has changed since the last build, starts Cerberus, and
-// opens it in the browser. Pass --no-open to leave the browser alone.
+// It checks that this PC has what Cerberus needs, fetches what the app is built
+// from the first time, rebuilds when the code has changed since the last build,
+// starts Cerberus, and opens it in the browser. Pass --no-open to leave the
+// browser alone.
 
 import { spawn } from "node:child_process";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { build, checkNode, fetchPackages, root, say } from "./prepare.mjs";
+import { build, fetchPackages, root, say } from "./prepare.mjs";
+import { checkSetup } from "./setup-check.mjs";
 
 const port = Number(process.env.CERBERUS_PORT ?? 42070);
 const address = `http://localhost:${port}`;
 const openBrowser = !process.argv.includes("--no-open") && !process.env.CERBERUS_NO_OPEN;
 
-checkNode();
+await checkSetup();
 
 // ---- already running? ----------------------------------------------------------
 

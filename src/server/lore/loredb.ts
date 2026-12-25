@@ -22,9 +22,12 @@ import type { WorldDb } from "../db/worlddb.ts";
 import { parseJson } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import type { BookToWrite, PortableFields, ReadBook } from "./sillytavern.ts";
-import { fileNameFor, keptLines, writeLoreFile } from "./sillytavern.ts";
+import { fileNameFor, fromSt, keptLines, writeLoreFile } from "./sillytavern.ts";
 
 type Rec = Record<string, unknown>;
+
+/** The mark a world carries once who its entries are for has been read as SillyTavern writes it today. */
+const FILTERS_READ = "lore_filters_read";
 
 const TABLES = `
   CREATE TABLE IF NOT EXISTS lore_books (
@@ -165,6 +168,39 @@ export class LoreDb {
     this.world = world;
     this.db = world.db;
     this.db.exec(TABLES);
+    if (this.world.getMeta(FILTERS_READ) !== "1") this.readFiltersAgain();
+  }
+
+  /**
+   * SillyTavern writes who an entry is for as a list now, with a state to
+   * each item. Before that list was read here, such an entry came in as one
+   * for anyone, with nothing said. Its own record was kept beside it, so it
+   * is read once more: an entry still down as for anyone, whose record now
+   * says otherwise, is kept to whom the record says. Left that way it would
+   * be told to everyone, and would go back out with the characters taken off
+   * its filter, since what is stored would count as a change made here.
+   *
+   * Done once in a world and then marked, so that an entry someone opens to
+   * anyone afterwards stays open.
+   */
+  private readFiltersAgain(): void {
+    this.db.transaction(() => {
+      const rows = this.db.all<{ id: number; body: string; original: string }>("SELECT id, body, original FROM lore_entries WHERE original IS NOT NULL");
+      const people = this.byName();
+      for (const r of rows) {
+        const original = parseJson<Rec>(r.original);
+        // Only the list was misread. The older record of names was read from the start.
+        if (!original || !Array.isArray(original.characterFilter)) continue;
+        const body = parseJson<Rec>(r.body) ?? {};
+        const stored = cleanFields(body, blankFields());
+        if (stored.who !== "any" || stored.whoIds.length > 0 || stored.whoMissing.length > 0) continue;
+        const read = fromSt(original).fields;
+        if (read.who === "any") continue;
+        const now = this.fromPortable(read, people);
+        this.db.run("UPDATE lore_entries SET body = ? WHERE id = ?", JSON.stringify({ ...body, who: now.who, whoIds: now.whoIds, whoMissing: now.whoMissing }), r.id);
+      }
+      this.world.setMeta(FILTERS_READ, "1");
+    });
   }
 
   // ---- how books are read in this world ---------------------------------------------

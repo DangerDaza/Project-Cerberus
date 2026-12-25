@@ -245,8 +245,8 @@ test("save a world as one file and restore it as a new world, memory included", 
   const downloading = page.waitForEvent("download");
   await page.getByRole("link", { name: "Save a backup" }).click();
   const download = await downloading;
-  expect(download.suggestedFilename()).toMatch(/^tallow-row-[0-9a-f]+-\d{4}-\d{2}-\d{2}\.cerberus\.db$/);
-  const file = testInfo.outputPath("backup.cerberus.db");
+  expect(download.suggestedFilename()).toMatch(/^tallow-row-[0-9a-f]+-\d{4}-\d{2}-\d{2}\.cerberus$/);
+  const file = testInfo.outputPath("backup.cerberus");
   await download.saveAs(file);
 
   await page.goto("/#/");
