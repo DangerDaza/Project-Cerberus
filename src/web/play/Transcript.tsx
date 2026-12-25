@@ -1,15 +1,17 @@
 // The story itself: where each scene opens, what you wrote, what the narrator
-// wrote, and the small events in between. Every line is plain words. How
-// bright a line is says how long ago it was written.
+// wrote, and the small events in between. It is laid out in rows, each
+// speaker's face beside what they say. How bright a row is says how long ago
+// it was written.
 
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { speakersIn } from "../../shared/blocks.ts";
 import type { HeadMark } from "../../shared/rules.ts";
 import { formatStoryTime } from "../../shared/time.ts";
-import type { LiveInfo, PlayState, SceneInput, StoryMessage } from "../../shared/types.ts";
+import type { LiveInfo, Person, PlayState, SceneInput, StoryMessage } from "../../shared/types.ts";
 import { useSettingsHref } from "../App.tsx";
 import { FailureView } from "../forms.tsx";
 import { cx } from "../lib.ts";
+import { Face } from "../pictures.tsx";
 import { Button, Spinner, WordButton } from "../ui.tsx";
 import { StoryText } from "./StoryText.tsx";
 
@@ -31,6 +33,7 @@ const SETTINGS_KINDS = new Set(["no_connection", "auth", "not_found", "unreachab
 const NO_MARKS: readonly HeadMark[] = [];
 
 export function Transcript({
+  worldId,
   state,
   live,
   busy,
@@ -38,6 +41,7 @@ export function Transcript({
   setEditing,
   actions,
 }: {
+  worldId: string;
   state: PlayState;
   live: LiveInfo | null;
   busy: boolean;
@@ -49,7 +53,8 @@ export function Transcript({
   /** The line whose own few words (Edit, Facts) are showing, for a screen with nothing to hover with. */
   const [picked, setPicked] = useState<number | null>(null);
   const knownNames = useMemo(() => state.people.map((p) => p.name), [state.people]);
-  const playerName = state.people.find((p) => p.id === state.story.playerId)?.name ?? "You";
+  const player = state.people.find((p) => p.id === state.story.playerId);
+  const playerName = player?.name ?? "You";
   const sceneSeq = useMemo(() => new Map(state.scenes.map((s) => [s.id, s.seq])), [state.scenes]);
   const canAct = !busy && editing === null;
 
@@ -94,6 +99,8 @@ export function Transcript({
             <PlayerMessage
               key={m.id}
               message={m}
+              worldId={worldId}
+              player={player}
               name={playerName}
               age={age}
               picked={picked === m.id}
@@ -110,6 +117,8 @@ export function Transcript({
             key={m.id}
             message={m}
             liveText={live && live.messageId === m.id ? live.text : null}
+            worldId={worldId}
+            people={state.people}
             knownNames={knownNames}
             marks={marksOf.get(m.id)?.marks ?? NO_MARKS}
             age={age}
@@ -147,7 +156,7 @@ function sceneWords(scene: SceneInput | null, seq: number): string {
 const EventMessage = memo(function EventMessage({ message: m, seq, age }: { message: StoryMessage; seq: number; age: number }) {
   if (m.kind === "scene") {
     return (
-      <p className="scene-mark" role="separator" aria-label={`Scene ${seq}`}>
+      <p className="beat scene-mark" role="separator" aria-label={`Scene ${seq}`}>
         {sceneWords(m.sceneStart, seq)}
       </p>
     );
@@ -155,7 +164,7 @@ const EventMessage = memo(function EventMessage({ message: m, seq, age }: { mess
   if (m.kind === "dice" && m.dice) {
     const d = m.dice;
     return (
-      <p className="event-line" data-age={age}>
+      <p className="beat event-line" data-age={age}>
         {d.label && `${d.label}: `}d{d.sides} rolled <b>{d.rolled}</b>
         {d.bonus !== 0 && (
           <>
@@ -167,7 +176,7 @@ const EventMessage = memo(function EventMessage({ message: m, seq, age }: { mess
     );
   }
   return (
-    <p className="event-line" data-age={age}>
+    <p className="beat event-line" data-age={age}>
       {m.text}
     </p>
   );
@@ -186,6 +195,8 @@ function pickOnPress(id: number, picked: boolean, setPicked: (id: number | null)
 
 const PlayerMessage = memo(function PlayerMessage({
   message: m,
+  worldId,
+  player,
   name,
   age,
   picked,
@@ -196,6 +207,9 @@ const PlayerMessage = memo(function PlayerMessage({
   actions,
 }: {
   message: StoryMessage;
+  worldId: string;
+  /** Who the player is playing, for their face. */
+  player: Person | undefined;
   name: string;
   age: number;
   picked: boolean;
@@ -217,8 +231,16 @@ const PlayerMessage = memo(function PlayerMessage({
       aria-label={`${name} (you)`}
       onClick={pickOnPress(m.id, picked, setPicked)}
     >
-      {editing ? <EditBox initial={m.text} onCancel={onCancel} onSave={onSave} /> : <p className="msg-player-text">{m.text}</p>}
-      {m.note && <PrivateNote text={m.note} />}
+      <div className="beat beat-say beat-you">
+        <Face worldId={worldId} person={player} name={name} />
+        <div className="beat-words">
+          <div className="beat-name">
+            {name} <span className="beat-role">you</span>
+          </div>
+          {editing ? <EditBox initial={m.text} onCancel={onCancel} onSave={onSave} /> : <p className="msg-player-text">{m.text}</p>}
+          {m.note && <PrivateNote text={m.note} />}
+        </div>
+      </div>
       {canEdit && !editing && (
         <div className="msg-tools">
           <WordButton word="Edit" label="Edit what you wrote" onClick={onEdit} />
@@ -228,9 +250,9 @@ const PlayerMessage = memo(function PlayerMessage({
   );
 });
 
-function PrivateNote({ text }: { text: string }) {
+function PrivateNote({ text, row = false }: { text: string; /** It stands as a row of its own, not inside someone's. */ row?: boolean }) {
   return (
-    <p className="private-note">
+    <p className={cx(row && "beat", "private-note")}>
       <span className="sr-only">Private note to the narrator: </span>
       {text}
     </p>
@@ -290,6 +312,8 @@ function EditBox({
 const NarratorMessage = memo(function NarratorMessage({
   message: m,
   liveText,
+  worldId,
+  people,
   knownNames,
   marks,
   age,
@@ -305,6 +329,8 @@ const NarratorMessage = memo(function NarratorMessage({
   message: StoryMessage;
   /** The words so far while this reply is being written, otherwise null. */
   liveText: string | null;
+  worldId: string;
+  people: readonly Person[];
   knownNames: readonly string[];
   /** What the heads caused in this reply. */
   marks: readonly HeadMark[];
@@ -346,25 +372,27 @@ const NarratorMessage = memo(function NarratorMessage({
       aria-busy={writing}
       onClick={pickOnPress(m.id, picked, setPicked)}
     >
-      {m.note && <PrivateNote text={m.note} />}
+      {m.note && <PrivateNote text={m.note} row />}
 
       {editing ? (
-        <EditBox
-          initial={m.text}
-          hint={`Start a paragraph with a name in square brackets, like [${knownNames[0] ?? "Hanne Lund"}], to make that person speak. The narrator's own version is kept.`}
-          onCancel={onCancel}
-          onSave={onSave}
-        />
+        <div className="beat">
+          <EditBox
+            initial={m.text}
+            hint={`Start a paragraph with a name in square brackets, like [${knownNames[0] ?? "Hanne Lund"}], to make that person speak. The narrator's own version is kept.`}
+            onCancel={onCancel}
+            onSave={onSave}
+          />
+        </div>
       ) : writing && !text.trim() ? (
-        <div className="thinking">
+        <div className="beat thinking">
           <Spinner label="The narrator is writing" />
         </div>
       ) : (
-        text.trim() && <StoryText text={text} knownNames={knownNames} streaming={writing} marks={marks} />
+        text.trim() && <StoryText text={text} worldId={worldId} people={people} knownNames={knownNames} streaming={writing} marks={marks} />
       )}
 
       {failed && failure && !editing && (
-        <div className="msg-failed" style={text.trim() ? { marginTop: 14 } : undefined}>
+        <div className="msg-failed">
           <FailureView failure={failure} />
           <div className="row">
             {canRewrite && (

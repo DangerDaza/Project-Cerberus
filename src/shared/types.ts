@@ -111,9 +111,15 @@ export interface Person {
   notes: string;
   /** The player's own notes. Never sent to any AI. */
   privateNotes: string;
+  /**
+   * Empty while they have no picture. Otherwise a few letters that change
+   * whenever the picture does, so a screen knows to fetch it again.
+   */
+  picture: string;
 }
 
-export type PersonInput = Omit<Person, "id">;
+/** A picture is sent by itself, never with the rest of a person. */
+export type PersonInput = Omit<Person, "id" | "picture">;
 
 export interface Place {
   id: number;

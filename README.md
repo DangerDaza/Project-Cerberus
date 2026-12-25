@@ -20,7 +20,7 @@ Version 1 is built in steps. Each one is finished and tested before the next.
 | 4 | Evil and Chaos: two heads that change what happens, from material you wrote | Built, with a scripted stand-in only. Not yet played with a real AI |
 | 5 | A world that moves: news that travels in rings, plots, approval of big changes, and a second story the app plays | Built, with a scripted stand-in only. Not yet played with a real AI |
 | 6 | Playing from a phone or another computer: a tunnel, a login that locks out guessers, keys that stay on the PC | Built, with a script standing in for the tunnel program. Not yet tried with the real tunnel or a real phone |
-| 7 | A new look for every screen, on a PC and on a phone | Every screen is rebuilt in the look the owner picked, "Only the words", and every test passes on it. The owner has not yet looked at the rebuilt screens and signed them off |
+| 7 | A new look for every screen, on a PC and on a phone | Every screen is rebuilt in the look the owner picked, "Only the words", and every test passes on it. The owner looked at pictures of it and asked for two changes, which are built: the story in rows with each speaker's picture, and a red wipe between pages. The owner has not yet tried it running and signed it off |
 
 ## Start it
 
@@ -64,10 +64,18 @@ Two things to know about Claude with an API key:
 
 ## The screens
 
-A story is one column of words on black. Each person's speech starts with
-their name; your own lines are in italics. There is no message box: you
-write on the last line of the story. Older text is dimmer, and brightens
-when you scroll up to read it.
+A story is one column of words on black, laid out in rows. What someone says
+is a row with their picture beside it and their name over it; while the same
+person carries on, the row carries on. Narration is a row with neither. Your
+own lines are in italics, under the name of who you play. There is no message
+box: you write on the last line of the story. Older text is dimmer, and
+brightens when you scroll up to read it.
+
+A person's picture is chosen on their page, under People in their world. It
+is kept in the world's file, so it goes along when the world is saved as one
+file. PNG, JPEG and WebP pictures can be used, and a large one is made
+smaller before it is saved. Until someone has a picture, the first letter of
+their name stands in. Pictures are shown in greys.
 
 Everything else is one key away. **Tab** opens the other pages of a story,
 at the one you last used: who is here, the last reply, memory, owed and
@@ -78,6 +86,10 @@ in a narrow window, one word at the top right does what Tab does.
 The app is black, white and grey. Colour means one thing: a head changed the
 story. Words Evil caused are red and words Chaos caused are blue, at full
 strength while that reply is the newest and paler after.
+
+The one other red is the wipe: whenever you go to another page, red crosses
+the screen and the new page is there behind it. If your device is set to
+reduce motion, the page simply changes.
 
 A word that is underlined does something. A grey word is there if you want
 it. Nothing is an icon.

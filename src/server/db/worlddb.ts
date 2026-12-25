@@ -6,6 +6,7 @@
 // accident, and later steps (memory notes, conditions, the heads' points) hang
 // their own rows on the same turn id.
 
+import { createHash } from "node:crypto";
 import type {
   CastMember,
   EventKind,
@@ -270,10 +271,25 @@ const MIGRATIONS: Migration[] = [
       ALTER TABLE stories ADD COLUMN sealed INTEGER NOT NULL DEFAULT 0;
     `,
   },
+  {
+    // Step 7: a person can have a picture, shown beside what they say. It has
+    // a table of its own so that reading people never reads pictures.
+    up: `
+      CREATE TABLE person_pictures (
+        person_id INTEGER PRIMARY KEY REFERENCES people(id) ON DELETE CASCADE,
+        mime TEXT NOT NULL,
+        bytes BLOB NOT NULL,
+        stamp TEXT NOT NULL
+      );
+    `,
+  },
 ];
 
 /** The upgrades a world file goes through, in order. Tests use it to build the file an older Cerberus wrote. */
 export const WORLD_MIGRATIONS: readonly Migration[] = MIGRATIONS;
+
+/** People, each with the stamp of their picture and never the picture itself. */
+const PEOPLE = "SELECT p.*, COALESCE(pp.stamp, '') AS picture FROM people p LEFT JOIN person_pictures pp ON pp.person_id = p.id";
 
 // ---- row shapes ------------------------------------------------------------
 
@@ -289,6 +305,8 @@ interface PersonRow {
   refuses: string;
   notes: string;
   private_notes: string;
+  /** The stamp of their picture, or empty. */
+  picture: string;
 }
 
 interface SceneRow {
@@ -366,6 +384,7 @@ function toPerson(r: PersonRow): Person {
     refuses: r.refuses,
     notes: r.notes,
     privateNotes: r.private_notes,
+    picture: r.picture,
   };
 }
 
@@ -449,12 +468,36 @@ export class WorldDb {
   // people and places
 
   listPeople(): Person[] {
-    return this.db.all<PersonRow>("SELECT * FROM people ORDER BY id").map(toPerson);
+    return this.db.all<PersonRow>(`${PEOPLE} ORDER BY p.id`).map(toPerson);
   }
 
   getPerson(id: number): Person | undefined {
-    const r = this.db.get<PersonRow>("SELECT * FROM people WHERE id = ?", id);
+    const r = this.db.get<PersonRow>(`${PEOPLE} WHERE p.id = ?`, id);
     return r ? toPerson(r) : undefined;
+  }
+
+  /** A person's picture as it was saved, or nothing when they have none. */
+  getPicture(personId: number): { bytes: Uint8Array; stamp: string } | undefined {
+    return this.db.get<{ bytes: Uint8Array; stamp: string }>("SELECT bytes, stamp FROM person_pictures WHERE person_id = ?", personId);
+  }
+
+  /** Gives a person a picture, in place of any they had. Answers with its stamp, or nothing when there is no such person. */
+  setPicture(personId: number, mime: string, bytes: Uint8Array): string | undefined {
+    if (!this.db.get<{ id: number }>("SELECT id FROM people WHERE id = ?", personId)) return undefined;
+    const stamp = createHash("sha256").update(bytes).digest("hex").slice(0, 12);
+    this.db.run(
+      `INSERT INTO person_pictures (person_id, mime, bytes, stamp) VALUES (?, ?, ?, ?)
+       ON CONFLICT (person_id) DO UPDATE SET mime = excluded.mime, bytes = excluded.bytes, stamp = excluded.stamp`,
+      personId,
+      mime,
+      bytes,
+      stamp,
+    );
+    return stamp;
+  }
+
+  clearPicture(personId: number): void {
+    this.db.run("DELETE FROM person_pictures WHERE person_id = ?", personId);
   }
 
   createPerson(p: PersonInput): Person {

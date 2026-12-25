@@ -36,6 +36,10 @@
   --type: "Instrument Sans Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --small: 14px;
   --column: 620px;
+  /* A face beside what someone says, and the room it stands in to the left of the words. */
+  --face-w: 46px;
+  --face-h: 58px;
+  --gutter: 66px;
   --gap: 26px;
   --words: 22px;
 
@@ -1010,6 +1014,29 @@ details[open] > summary {
   color: var(--now);
 }
 
+/* A person's picture on their own page. */
+.picture-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+}
+
+.picture-row .face {
+  width: 76px;
+  height: 96px;
+}
+
+.picture-row .face-letter {
+  font-size: 30px;
+}
+
+.picture-words {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
 /* ---- the story ----------------------------------------------------------------- */
 
 .story {
@@ -1032,19 +1059,117 @@ details[open] > summary {
 
 .story-col {
   width: 100%;
-  max-width: var(--column);
+  /* The words keep their column. The faces stand in a gutter to its left. */
+  max-width: calc(var(--column) + var(--gutter));
+  padding-left: var(--gutter);
   /* What has been written sits at the foot of the page, and grows upwards. */
   margin-top: auto;
   padding-bottom: 124px;
   display: flex;
   flex-direction: column;
-  gap: 20px;
 }
 
 .transcript-inner {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+}
+
+/* The story is rows, as the Doom scroll is: narration, or one person speaking
+   with their face beside it. A hairline runs over each, gutter and all. */
+.beat {
+  position: relative;
+  padding: 17px 0;
+}
+
+.beat::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: calc(-1 * var(--gutter));
+  border-top: 1px solid var(--hair);
+}
+
+.beat p + p {
+  margin-top: 10px;
+}
+
+.beat-say {
+  /* A short line still holds its face. */
+  min-height: calc(var(--face-h) + 38px);
+}
+
+.beat-say > .face {
+  position: absolute;
+  top: 21px;
+  left: calc(-1 * var(--gutter));
+}
+
+.beat-name {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.6;
+  margin-bottom: 1px;
+}
+
+.beat-role {
+  margin-left: 0.45em;
+  font-size: var(--small);
+  font-weight: 400;
+  color: var(--floor);
+}
+
+/* A face. Black and white like the rest, so that colour stays what a head did. */
+.face {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--face-w);
+  height: var(--face-h);
+  overflow: hidden;
+  transition: opacity 0.6s ease-out;
+}
+
+.face img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 15%;
+  filter: grayscale(1);
+  user-select: none;
+}
+
+.face[data-face="letter"] {
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+
+.face-letter {
+  font-size: 21px;
+  font-weight: 600;
+  font-style: normal;
+  line-height: 1;
+}
+
+/* A face dims with its line. */
+.msg .face {
+  opacity: 0.5;
+}
+
+.msg[data-age="0"] .face {
+  opacity: 1;
+}
+
+.msg[data-age="1"] .face {
+  opacity: 0.8;
+}
+
+.msg[data-age="2"] .face {
+  opacity: 0.65;
+}
+
+.story[data-reading] .msg .face {
+  opacity: 0.9;
 }
 
 /* How long ago a thing was said is how dim it is. */
@@ -1102,12 +1227,6 @@ details[open] > summary {
 .story-text {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-}
-
-.speech-name {
-  font-weight: 600;
-  margin-right: 0.6em;
 }
 
 .story-text em {
@@ -1147,8 +1266,7 @@ details[open] > summary {
   white-space: pre-wrap;
 }
 
-/* Your own lines, and the line you are writing, hang a mark in the margin. */
-.msg-player::before,
+/* The line you are writing hangs a mark in the margin. */
 .line::before {
   content: "›";
   position: absolute;
@@ -1170,12 +1288,12 @@ details[open] > summary {
   content: "To the narrator only: ";
 }
 
-.msg-narrator > .private-note {
-  margin: 0 0 8px;
+.beat.private-note {
+  margin: 0;
 }
 
 .thinking {
-  min-height: 1.6em;
+  min-height: calc(1.6em + 34px);
   display: flex;
   align-items: center;
 }
@@ -1187,7 +1305,7 @@ details[open] > summary {
   flex-wrap: wrap;
   align-items: baseline;
   gap: 2px 18px;
-  margin-top: 10px;
+  margin: -7px 0 17px;
   font-size: var(--small);
   color: var(--k3);
 }
@@ -1207,6 +1325,7 @@ details[open] > summary {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  margin: 17px 0;
   color: var(--now);
   padding-left: 16px;
   border-left: 1px solid var(--now);
@@ -1216,7 +1335,7 @@ details[open] > summary {
 .msg-tools {
   position: absolute;
   left: 100%;
-  top: 0;
+  top: 17px;
   margin-left: 28px;
   display: flex;
   flex-direction: column;
@@ -1248,20 +1367,22 @@ details[open] > summary {
   line-height: 1.6;
 }
 
-.scene-mark {
-  margin-top: 6px;
-}
-
-.transcript-inner > .scene-mark:first-child {
-  margin-top: 0;
-}
-
-/* The line you write on. No box: it is the next line of the story. */
+/* The line you write on. No box: it is the next row of the story. */
 .composer {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin-top: -6px;
+  padding-top: 10px;
+}
+
+.composer::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: calc(-1 * var(--gutter));
+  border-top: 1px solid var(--hair);
 }
 
 .line {
@@ -1397,13 +1518,22 @@ details[open] > summary {
 
 /* The story asks you something: a debt paid, a promise kept. */
 .quest-ask {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 14px 0 6px;
-  border-top: 1px solid var(--hair);
+  padding: 16px 0 18px;
   font-size: 17px;
   line-height: 1.55;
+}
+
+.quest-ask::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: calc(-1 * var(--gutter));
+  border-top: 1px solid var(--hair);
 }
 
 .quest-ask-head {
@@ -1418,6 +1548,7 @@ details[open] > summary {
 }
 
 .waiting-line {
+  padding-bottom: 14px;
   font-size: var(--small);
   color: var(--k3);
 }
@@ -2306,19 +2437,40 @@ select.tension-mark-fixed {
   }
 
   .story-col {
-    gap: 17px;
     padding-bottom: 28px;
   }
 
-  .transcript-inner {
-    gap: 17px;
+  /* No room for a gutter: a face sits at the start of its row, and the words run beside it and then under it. */
+  .story {
+    --gutter: 0px;
+    --face-w: 38px;
+    --face-h: 48px;
   }
 
-  .story-text {
-    gap: 9px;
+  .beat {
+    padding: 14px 0;
   }
 
-  .msg-player::before,
+  .beat p + p {
+    margin-top: 9px;
+  }
+
+  .beat-say {
+    min-height: 0;
+  }
+
+  .beat-say::after {
+    content: "";
+    display: block;
+    clear: both;
+  }
+
+  .beat-say > .face {
+    position: static;
+    float: left;
+    margin: 4px 12px 2px 0;
+  }
+
   .line::before {
     left: -18px;
   }
@@ -2376,7 +2528,55 @@ select.tension-mark-fixed {
   }
 }
 
+/* ---- the red wipe between pages ------------------------------------------------ */
+
+/* One slab of red crosses the screen whenever you go to another page. It
+   covers the page being left, the page changes behind it, and it carries on
+   off the far side. Nothing can be pressed through it, so a press never lands
+   on a page that is leaving. How long each half takes is set where the page
+   is changed, in wipe.ts, so the two can never disagree. The two curves are
+   chosen so that the slab is moving at one speed as it finishes covering and
+   as it starts to leave: it gathers speed coming in, crosses without a stop,
+   and slows going out. */
+.wipe {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: var(--evil);
+  will-change: transform;
+}
+
+.wipe[data-wipe="cover"] {
+  animation: wipe-cover cubic-bezier(0.5, 0, 1, 1) both;
+}
+
+.wipe[data-wipe="reveal"] {
+  animation: wipe-reveal cubic-bezier(0, 0, 0.3, 0.825) both;
+}
+
+@keyframes wipe-cover {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes wipe-reveal {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .wipe {
+    display: none;
+  }
+
   .caret,
   .arrive {
     animation: none;
@@ -2384,7 +2584,8 @@ select.tension-mark-fixed {
 
   .msg,
   .scene-mark,
-  .event-line {
+  .event-line,
+  .face {
     transition: none;
   }
 }

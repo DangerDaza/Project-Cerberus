@@ -1,12 +1,15 @@
-// Draws the narrator's text: a paragraph for narration, and a paragraph with
-// the speaker's name run in at its start for each person who speaks. The
-// stretches a head caused are set apart, and nothing else is.
+// Draws the narrator's text as rows, the way the Doom scroll lays a chat out:
+// a row for each run of narration, and a row for each person who speaks, with
+// their face beside what they say and their name over it. The stretches a
+// head caused are set apart, and nothing else is.
 
 import { memo, useEffect, useRef, type ReactNode } from "react";
-import { EMPHASIS, parseBlocks } from "../../shared/blocks.ts";
+import { EMPHASIS, parseBlocks, rowsOf } from "../../shared/blocks.ts";
 import { cutBlock, markBlocks } from "../../shared/marks.ts";
 import type { HeadMark } from "../../shared/rules.ts";
+import type { Person } from "../../shared/types.ts";
 import { cx } from "../lib.ts";
+import { Face } from "../pictures.tsx";
 
 /** Turns *emphasis* and **strong emphasis** into the real thing. Everything else is left as written. */
 function inline(text: string, key: string): ReactNode[] {
@@ -25,11 +28,16 @@ const arrived = new Set<string>();
 
 export const StoryText = memo(function StoryText({
   text,
+  worldId,
+  people,
   knownNames,
   streaming = false,
   marks,
 }: {
   text: string;
+  worldId: string;
+  /** Everyone in the world, to find a speaker's face by their name. */
+  people: readonly Person[];
   knownNames: readonly string[];
   /** True while the reply is still being written. */
   streaming?: boolean;
@@ -63,16 +71,34 @@ export const StoryText = memo(function StoryText({
     );
   };
 
+  const paragraph = (i: number): ReactNode => (
+    <p key={i}>
+      {body(blocks[i]!.text, i)}
+      {i === blocks.length - 1 && caret}
+    </p>
+  );
+
   return (
     <div className="story-text">
-      {blocks.map((b, i) => {
-        const last = i === blocks.length - 1;
+      {rowsOf(blocks).map((row) => {
+        const key = row.blocks[0];
+        if (row.speaker === null) {
+          return (
+            <div key={key} className="beat beat-tell">
+              {row.blocks.map(paragraph)}
+            </div>
+          );
+        }
+        const speaker = row.speaker;
+        const person = people.find((p) => p.name.toLowerCase() === speaker.toLowerCase());
         return (
-          <p key={i}>
-            {b.type === "speech" && <span className="speech-name">{b.speaker}</span>}
-            {body(b.text, i)}
-            {last && caret}
-          </p>
+          <div key={key} className="beat beat-say" data-speaker={speaker}>
+            <Face worldId={worldId} person={person} name={speaker} />
+            <div className="beat-words">
+              <div className="beat-name speech-name">{speaker}</div>
+              {row.blocks.map(paragraph)}
+            </div>
+          </div>
         );
       })}
       {blocks.length === 0 && caret}

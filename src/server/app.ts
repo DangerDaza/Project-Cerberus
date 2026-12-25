@@ -45,6 +45,7 @@ import { listArcs, toArc } from "./rules/phases.ts";
 import { listCovers, toCover } from "./rules/covers.ts";
 import { listRumours, toRumour } from "./rules/rumours.ts";
 import type { DoorInfo, DoorKind, LoginResult } from "../shared/remote.ts";
+import { PICTURE_MAX_BYTES, pictureKind } from "./picture.ts";
 import { LONGEST_MS, type Remote } from "./remote/remote.ts";
 
 export interface AppDeps {
@@ -693,6 +694,36 @@ export function createApp(deps: AppDeps): Hono {
   hono.put("/api/worlds/:world/people/:id", async (c) => {
     const w = world(c);
     if (!w.updatePerson(id(c, "id"), personInput(await body(c)))) throw new UserError("That person doesn't exist.", 404);
+    return c.json(fullWorld(w));
+  });
+
+  // A person's picture, shown beside what they say. The screen makes it small
+  // before it is sent. It has its own address so that people can be listed
+  // without their pictures. Like everything else a world holds, a browser is
+  // told not to keep it; the screen fetches each one once and holds on to it.
+  hono.put("/api/worlds/:world/people/:id/picture", async (c) => {
+    const w = world(c);
+    const tooBig = "That picture is too large. Cerberus makes pictures smaller before saving them, so this one could not be read as a picture.";
+    if (Number(c.req.header("content-length") ?? 0) > PICTURE_MAX_BYTES) throw new UserError(tooBig, 413);
+    const bytes = new Uint8Array(await c.req.arrayBuffer());
+    if (bytes.length > PICTURE_MAX_BYTES) throw new UserError(tooBig, 413);
+    const kind = pictureKind(bytes);
+    if (!kind) throw new UserError("That file is not a picture Cerberus can show. Use a PNG, a JPEG or a WebP.");
+    if (w.setPicture(id(c, "id"), kind, bytes) === undefined) throw new UserError("That person doesn't exist.", 404);
+    return c.json(fullWorld(w));
+  });
+
+  hono.get("/api/worlds/:world/people/:id/picture", (c) => {
+    const picture = world(c).getPicture(id(c, "id"));
+    // The kind is read from the bytes again: this world's file may have been made elsewhere.
+    const kind = picture ? pictureKind(picture.bytes) : null;
+    if (!picture || !kind) throw new UserError("That person has no picture.", 404);
+    return c.body(picture.bytes as Uint8Array<ArrayBuffer>, 200, { "content-type": kind, "content-length": String(picture.bytes.length) });
+  });
+
+  hono.delete("/api/worlds/:world/people/:id/picture", (c) => {
+    const w = world(c);
+    w.clearPicture(id(c, "id"));
     return c.json(fullWorld(w));
   });
 

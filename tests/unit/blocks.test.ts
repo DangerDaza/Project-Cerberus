@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseBlocks, speakersIn } from "../../src/shared/blocks.ts";
+import { parseBlocks, rowsOf, speakersIn } from "../../src/shared/blocks.ts";
 import { formatStoryTime } from "../../src/shared/time.ts";
 
 describe("reading the narrator's text", () => {
@@ -53,5 +53,44 @@ describe("story time", () => {
   it("leaves anything that is not a date as it was written", () => {
     expect(formatStoryTime("The third night of the siege")).toBe("The third night of the siege");
     expect(formatStoryTime("")).toBe("");
+  });
+});
+
+describe("putting what was written into rows", () => {
+  const rows = (text: string) => rowsOf(parseBlocks(text));
+
+  it("gives narration a row with nobody's name on it", () => {
+    expect(rows("Rain ticks on the glass.")).toEqual([{ speaker: null, blocks: [0] }]);
+  });
+
+  it("starts a new row whenever the speaker changes", () => {
+    expect(rows('The door opens.\n\n[Hanne Lund] "You came."\n\n[Piet Oduya] "I said I would."\n\nNeither sits.')).toEqual([
+      { speaker: null, blocks: [0] },
+      { speaker: "Hanne Lund", blocks: [1] },
+      { speaker: "Piet Oduya", blocks: [2] },
+      { speaker: null, blocks: [3] },
+    ]);
+  });
+
+  it("keeps one person carrying on in the row they began", () => {
+    expect(rows('[Hanne Lund] "You came."\n\n[Hanne Lund] "Sit down."\n\n[hanne lund] "Please."')).toEqual([
+      { speaker: "Hanne Lund", blocks: [0, 1, 2] },
+    ]);
+  });
+
+  it("keeps paragraphs of narration that follow each other in one row", () => {
+    expect(rows("The kettle clicks off.\n\nNobody moves to pour it.")).toEqual([{ speaker: null, blocks: [0, 1] }]);
+  });
+
+  it("gives the same person a new row once something has come between", () => {
+    expect(rows('[Hanne Lund] "You came."\n\nShe looks at the clock.\n\n[Hanne Lund] "Late."')).toEqual([
+      { speaker: "Hanne Lund", blocks: [0] },
+      { speaker: null, blocks: [1] },
+      { speaker: "Hanne Lund", blocks: [2] },
+    ]);
+  });
+
+  it("makes no rows from nothing", () => {
+    expect(rowsOf([])).toEqual([]);
   });
 });

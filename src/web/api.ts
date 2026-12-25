@@ -80,10 +80,12 @@ export function setAway(value: boolean): void {
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
+    // A file goes as it is. Everything else goes as JSON.
+    const file = body instanceof Blob;
     res = await fetch(path, {
       method,
-      headers: body === undefined ? undefined : { "content-type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: body === undefined ? undefined : { "content-type": file ? "application/octet-stream" : "application/json" },
+      body: body === undefined ? undefined : file ? body : JSON.stringify(body),
     });
   } catch {
     throw new ApiError(
@@ -155,6 +157,10 @@ export const api = {
     call<{ person: Person; world: WorldDetail }>("POST", `${worldPath(worldId)}/people`, input),
   updatePerson: (worldId: string, id: number, input: PersonInput) =>
     call<WorldDetail>("PUT", `${worldPath(worldId)}/people/${id}`, input),
+  /** Where a person's picture is. Its stamp is in the address, so a changed picture is a new address. */
+  pictureUrl: (worldId: string, person: Pick<Person, "id" | "picture">) => `${worldPath(worldId)}/people/${person.id}/picture?v=${person.picture}`,
+  setPicture: (worldId: string, id: number, picture: Blob) => call<WorldDetail>("PUT", `${worldPath(worldId)}/people/${id}/picture`, picture),
+  clearPicture: (worldId: string, id: number) => call<WorldDetail>("DELETE", `${worldPath(worldId)}/people/${id}/picture`),
   createPlace: (worldId: string, input: PlaceInput) => call<WorldDetail>("POST", `${worldPath(worldId)}/places`, input),
   updatePlace: (worldId: string, id: number, input: PlaceInput) =>
     call<WorldDetail>("PUT", `${worldPath(worldId)}/places/${id}`, input),

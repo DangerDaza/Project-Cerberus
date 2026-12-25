@@ -68,6 +68,31 @@ export function parseBlocks(
   return blocks;
 }
 
+/** A run of blocks that stand together on the page: narration, or one person speaking. */
+export interface Row {
+  /** Who is speaking, or null for narration. */
+  speaker: string | null;
+  /** Where its blocks are in the list the rows were made from. */
+  blocks: number[];
+}
+
+/**
+ * Puts blocks into rows the way a screen shows them. Each run of narration is
+ * one row, and so is each run of one person's speech, so that a speaker's
+ * face and name stand once beside all they say before someone else does.
+ */
+export function rowsOf(blocks: readonly Block[]): Row[] {
+  const rows: Row[] = [];
+  blocks.forEach((b, i) => {
+    const speaker = b.type === "speech" ? b.speaker : null;
+    const last = rows[rows.length - 1];
+    const carriesOn = last !== undefined && (last.speaker === null ? speaker === null : speaker !== null && last.speaker.toLowerCase() === speaker.toLowerCase());
+    if (carriesOn) last.blocks.push(i);
+    else rows.push({ speaker, blocks: [i] });
+  });
+  return rows;
+}
+
 function canonicalName(name: string, known: readonly string[]): string {
   return known.find((k) => k.toLowerCase() === name.toLowerCase()) ?? name;
 }

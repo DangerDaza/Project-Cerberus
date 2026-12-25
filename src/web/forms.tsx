@@ -1,6 +1,6 @@
 // The forms used on more than one screen: an AI connection, and a person.
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Arc, Cover } from "../shared/rules.ts";
 import type {
   AppState,
@@ -14,6 +14,7 @@ import type {
 } from "../shared/types.ts";
 import { api, messageOf } from "./api.ts";
 import { seconds } from "./lib.ts";
+import { Face, shrinkPicture } from "./pictures.tsx";
 import { PhasesEditor } from "./play/Phases.tsx";
 import { CoversEditor } from "./play/Covers.tsx";
 import { Button, Field, Modal, Notice, Spinner } from "./ui.tsx";
@@ -324,6 +325,30 @@ export function PersonForm({
   const [p, setP] = useState<PersonInput>({ ...EMPTY_PERSON, ...preset, ...(existing ?? {}) });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Their picture is chosen here and saved with the rest: a file to put in its place, "none" to take it away, or null to leave it.
+  const [picture, setPicture] = useState<{ file: Blob; shown: string } | "none" | null>(null);
+  const [reading, setReading] = useState(false);
+  const chooser = useRef<HTMLInputElement>(null);
+  const shownPicture = picture && picture !== "none" ? picture.shown : null;
+  useEffect(() => {
+    if (!shownPicture) return;
+    return () => URL.revokeObjectURL(shownPicture);
+  }, [shownPicture]);
+  const hasPicture = picture === null ? !!existing?.picture : picture !== "none";
+  async function choosePicture(file: File | undefined): Promise<void> {
+    if (!file) return;
+    setReading(true);
+    setError(null);
+    try {
+      const small = await shrinkPicture(file);
+      setPicture({ file: small, shown: URL.createObjectURL(small) });
+    } catch (err) {
+      setError(messageOf(err));
+    } finally {
+      setReading(false);
+      if (chooser.current) chooser.current.value = "";
+    }
+  }
   const set = <K extends keyof PersonInput>(key: K, value: PersonInput[K]): void => setP((old) => ({ ...old, [key]: value }));
   // Their phases, if they have any you can see. Kept apart from the card: they save by themselves.
   const [arc, setArc] = useState<Arc | undefined>(undefined);
@@ -384,13 +409,15 @@ export function PersonForm({
     setSaving(true);
     setError(null);
     try {
-      if (existing) {
-        const world = await api.updatePerson(worldId, existing.id, p);
-        const saved = world.people.find((x) => x.id === existing.id);
-        if (saved) onSaved(saved);
-      } else {
-        onSaved((await api.createPerson(worldId, p)).person);
+      let saved: Person | undefined;
+      if (existing) saved = (await api.updatePerson(worldId, existing.id, p)).people.find((x) => x.id === existing.id);
+      else saved = (await api.createPerson(worldId, p)).person;
+      if (saved && picture !== null) {
+        const id = saved.id;
+        const world = picture === "none" ? await api.clearPicture(worldId, id) : await api.setPicture(worldId, id, picture.file);
+        saved = world.people.find((x) => x.id === id) ?? saved;
       }
+      if (saved) onSaved(saved);
     } catch (err) {
       setError(messageOf(err));
       setSaving(false);
@@ -412,6 +439,35 @@ export function PersonForm({
       }
     >
       <form id="person-form" className="form" onSubmit={(e) => void save(e)}>
+        <div className="field picture-field" role="group" aria-label="Picture">
+          <span className="field-label">Picture</span>
+          <div className="picture-row">
+            <Face
+              worldId={worldId}
+              person={existing}
+              name={p.name || "?"}
+              src={picture === null ? undefined : picture === "none" ? null : picture.shown}
+            />
+            <div className="picture-words">
+              <div className="row">
+                <Button onClick={() => chooser.current?.click()} disabled={reading}>
+                  {reading ? "Reading the file…" : hasPicture ? "Choose another picture" : "Choose a picture"}
+                </Button>
+                {hasPicture && <Button onClick={() => setPicture("none")}>Take the picture away</Button>}
+              </div>
+              <span className="field-hint">Shown beside what they say in a story. It is saved with the rest when you press Save.</span>
+            </div>
+          </div>
+          <input
+            ref={chooser}
+            type="file"
+            accept="image/*"
+            className="sr-only"
+            tabIndex={-1}
+            aria-label="Picture file"
+            onChange={(e) => void choosePicture(e.target.files?.[0])}
+          />
+        </div>
         <div className="form-two">
           <Field label="Name">
             <input type="text" value={p.name} onChange={(e) => set("name", e.target.value)} maxLength={80} required autoFocus={!existing} />

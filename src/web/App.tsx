@@ -2,7 +2,7 @@
 // are connected, who narrates), and the one page every screen but the story
 // is laid out on: an index of words, and one thing beside it.
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { DoorInfo } from "../shared/remote.ts";
 import type { AppState } from "../shared/types.ts";
 import { api, messageOf, setAway, SIGN_IN_EVENT } from "./api.ts";
@@ -12,6 +12,7 @@ import { Settings } from "./screens/Settings.tsx";
 import { World } from "./screens/World.tsx";
 import { Worlds } from "./screens/Worlds.tsx";
 import { Button, Loading, Notice } from "./ui.tsx";
+import { WIPE_COVER_MS, WIPE_REVEAL_MS } from "./wipe.ts";
 
 // ---- which screen -------------------------------------------------------------
 
@@ -69,14 +70,64 @@ export function go(to: string): void {
   window.location.hash = to;
 }
 
-function useRoute(): Route {
+// ---- the red wipe between pages -------------------------------------------------
+
+/** Where the red is: on its way across the old page, on its way off the new one, or nowhere. */
+type Wipe = "cover" | "reveal" | null;
+
+const sameRoute = (a: Route, b: Route): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+const still = (): boolean => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/**
+ * The page to show, and the red that crosses the screen between one page and
+ * the next. The address changes at once; the page shown follows it only when
+ * the red has covered the old one, so the new page is never seen arriving.
+ * Where the device asks for less motion there is no red and the page changes
+ * at once.
+ */
+function useRoute(): { route: Route; wipe: Wipe } {
   const [route, setRoute] = useState<Route>(() => parseRoute(window.location.hash));
+  const [wipe, setWipe] = useState<Wipe>(null);
+  const shown = useRef(route);
+  const phase = useRef<Wipe>(null);
+  const timer = useRef<number | undefined>(undefined);
+
   useEffect(() => {
-    const onChange = (): void => setRoute(parseRoute(window.location.hash));
+    const show = (): void => {
+      const next = parseRoute(window.location.hash);
+      if (sameRoute(next, shown.current)) return;
+      shown.current = next;
+      setRoute(next);
+    };
+    const to = (next: Wipe): void => {
+      phase.current = next;
+      setWipe(next);
+    };
+    const onChange = (): void => {
+      // Already crossing: the page shown when the red has covered is read from the address then.
+      if (phase.current === "cover") return;
+      if (phase.current === null && sameRoute(parseRoute(window.location.hash), shown.current)) return;
+      window.clearTimeout(timer.current);
+      if (still()) {
+        to(null);
+        show();
+        return;
+      }
+      to("cover");
+      timer.current = window.setTimeout(() => {
+        show();
+        to("reveal");
+        timer.current = window.setTimeout(() => to(null), WIPE_REVEAL_MS);
+      }, WIPE_COVER_MS);
+    };
     window.addEventListener("hashchange", onChange);
-    return () => window.removeEventListener("hashchange", onChange);
+    return () => {
+      window.removeEventListener("hashchange", onChange);
+      window.clearTimeout(timer.current);
+    };
   }, []);
-  return route;
+  return { route, wipe };
 }
 
 // ---- what every screen knows ----------------------------------------------------
@@ -204,7 +255,7 @@ function rootWords(at: "worlds" | "settings"): IndexWord[][] {
 }
 
 export function App() {
-  const route = useRoute();
+  const { route, wipe } = useRoute();
   const [app, setApp] = useState<AppState | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Set while this device still has to sign in. Never set at the PC itself.
@@ -284,6 +335,14 @@ export function App() {
             atIndex={route.index}
           />
         </SettingsContext.Provider>
+      )}
+      {wipe && (
+        <div
+          className="wipe"
+          data-wipe={wipe}
+          aria-hidden="true"
+          style={{ animationDuration: `${wipe === "cover" ? WIPE_COVER_MS : WIPE_REVEAL_MS}ms` }}
+        />
       )}
     </AppContext.Provider>
   );

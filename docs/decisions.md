@@ -1337,6 +1337,8 @@ head's colour arriving, and neither moves for someone whose device asks for
 less motion. Under a finger every word is a target at least 44 pixels high.
 Red, at 6.3 to 1, and blue, at 11.2 to 1, are kept for the heads; their paler
 forms are 5.7 and 8.4 to 1.
+Replaced in part by C104 and C108, which bring a person's picture back, and
+by C109, which lets one more thing move and gives red one more use.
 
 **C94. The story is one column, and you write on its last line.** 2026-12-25.
 The story is a single column, at most 620 pixels wide, that fills from the
@@ -1354,6 +1356,8 @@ not, and gone while the narrator is writing. Under it is one quiet row of
 words for what can be done next. The words for one message, such as Edit and
 Facts, sit in the right margin and show when the message is pointed at or
 has the keyboard; on a narrow screen they sit under the message that has it.
+Replaced in part by C104: what is said is laid out in rows, a name stands
+over the words and not in them, and your own lines have no hanging mark.
 
 **C95. Everything else is behind one key, and each page has an address.**
 2026-12-25. While playing, nothing is on the screen but the story. Tab, from
@@ -1390,6 +1394,8 @@ index, and a waiting change is also one sentence under the story, since Tab
 may never be pressed. The names of some pages changed to say what is on
 them: "Owed and promised" for quests, "The world" for the changes that
 wait, "Who is here" for the cast.
+Replaced in part by C104 and C108: a person's picture, or their letter until
+they have one, stands beside what they say in the story.
 
 **C98. A head's colour shows even while the heads are hidden.** 2026-12-25.
 "Hide what the heads are doing" still hides the scores, the pieces and the
@@ -1459,6 +1465,110 @@ is not yet known how often a head's words can be found again to colour
 open, the note's line can sit below the edge of the window until scrolled
 to; and an empty "Owed and promised" page says that nothing is owed in two
 ways.
+
+**C104. The story is rows, with each speaker's picture beside what they say.**
+2026-12-25. The owner looked at the rebuilt screens, liked them, and asked
+for one change to the story: lay it out like the chat view of their earlier
+project, with each speaker's picture next to their words. That view was read
+for how it is laid out and for nothing else; no code and no styles were taken
+from it. What was kept from it: a row for each stretch of one voice; the
+speaker's picture at the start of the row and their name over the words;
+someone who carries on speaking stays in the row they began, so there is no
+second picture and no second name; narration is a row with no picture; and
+what you write is a row under the name of who you play, with the word "you"
+after it. Narration carries no label saying it is narration, because in this
+look a row without a name can only be that. A hairline stands over every
+row. `rowsOf` in `src/shared/blocks.ts` does the grouping, away from any
+screen, so it is tested without one. On a PC the pictures stand in a gutter
+to the left of the column, so the column is still 620 pixels wide and the
+left edge of every line of text is where it was. On a narrow screen there is
+no room for a gutter: the picture stands at the start of its row and the
+words run beside it and then under it.
+
+**C105. A person's picture is kept in the world's own file.** 2026-12-25.
+Until now nobody had a picture. Each person can have one, in a table of its
+own in the world's file, so it goes wherever the world goes: saving a world
+as one file and restoring it (C26) carries the pictures with no extra work,
+and removing a person removes theirs. A person carries a short stamp made
+from the picture's bytes, empty when they have none, and the stamp is part of
+the picture's address, so a changed picture is a new address and an old one
+is never shown in its place. The picture is chosen on the person's page and
+saved with the rest of the page. Before it is sent, the browser makes it at
+most 512 pixels on its longer side and writes it again as WebP, or as JPEG
+where a browser cannot write WebP, so that a photograph straight from a
+camera does not swell the world's file. The server takes at most 512 KB.
+
+**C106. What a picture is, is read from its first bytes, every time.**
+2026-12-25. The server pays no attention to what a file is called or what the
+browser says it is. It reads the first bytes and accepts a PNG, a JPEG or a
+WebP and nothing else; in particular not SVG, which can carry script.
+Anything else is refused with a sentence saying which kinds can be used. The
+same check is made again each time a picture is sent out, because a world's
+file can be restored from anywhere: a row that someone wrote into such a file
+by hand and that is not really a picture is never sent, whatever it claims
+to be. A picture goes out marked as the kind its bytes say, with the same
+rules against guessing a kind and against running anything as every other
+answer.
+
+**C107. A browser still keeps nothing, pictures included.** 2026-12-25. Every
+answer about a world is sent with an order not to keep it, so that nothing a
+story holds is left behind in a browser. A picture of a person is part of
+what a story holds, so the order stands for pictures too, and no exception
+was made to save a fetch. The cost is paid on the screen's side: each picture
+is fetched once per visit and held in memory for as long as the page is
+open, and every row that shows that person uses the one held.
+
+**C108. Pictures are drawn without their colours, and a letter stands in
+until there is one.** 2026-12-25. Colour on these screens means that a head
+acted (C91). A portrait in full colour beside every line would end that, so
+a picture is drawn in greys, whatever was chosen; the file itself is kept as
+it was. The owner was told and can ask for colour. A picture dims with the
+age of its row, like the words beside it, and comes back when you scroll up
+to read. Someone with no picture has a tile with the first letter of their
+name, drawn as an outline and not a filled box. A name alone still tells
+people apart for anyone who cannot see the pictures: a picture says nothing
+to a screen reader, because the name beside it already does.
+
+**C109. Red crosses the screen whenever you go to another page.** 2026-12-25.
+The owner asked for it: every change of page is a red swipe, and then the new
+page. The address changes at once, as before. The page shown follows it only
+when the red has covered the old one, so the new page is never seen arriving:
+160 milliseconds to cover, the change behind it, 220 to leave. It is one slab
+moving left to right without a stop: the two curves are chosen so that it is
+moving at the same speed as it finishes covering and as it starts to leave.
+The two lengths are written once, in `src/web/wipe.ts`, and both the screen
+and the tests read them from there. Nothing can be pressed through the red,
+so a press never lands on a page that is leaving. A second change of page
+while the red is still covering needs nothing: the page shown when it has
+covered is whatever the address says then. A change while the red is leaving
+sends it across again. Opening the app is not a change of page and has no
+wipe. Where a device asks for less motion there is no red at all and the
+page changes at once. Two rules of C93 give way here, both on the owner's
+word. "Nothing moves except the caret and a head's colour arriving" now has a
+third thing. And the red is Evil's red, used for something that is not a
+head: it fills the whole screen for under four tenths of a second and is
+never the colour of any words, so it cannot be read as a head's doing. Known
+edge: a dialog that is open stays above the red until its page is replaced.
+
+**C110. What changed in the tests, and what has and has not been checked.**
+2026-12-25. No earlier test had to change: the names the tests look for were
+kept on the new rows, and all 56 earlier browser tests pass with the wipe
+running, since a test presses things the way a player does and so waits for
+the red to leave. They take about a fifth longer for it. New: 14 unit tests
+of pictures (kinds by their first bytes, saving and taking away, the stamp,
+what is refused and why, a restored world, a row that is not a picture, an
+older world file gaining the table) and 6 of how paragraphs become rows; and
+8 browser tests in `11-rows-and-wipe`: the rows and the letter, a picture
+chosen on a person's page and taken away again, a file that is not a picture,
+the narrow layout, the two halves of the wipe looked at with the page's clock
+held still, two quick changes of page, a change while the red is leaving,
+and less motion. There are 606 unit tests and 64 browser tests, and all pass.
+The story was looked at in pictures at both widths with stand-in portraits,
+and the wipe in a clip filmed a frame at a time. Not done: the owner has not
+seen it running; no real portrait has been tried, only drawn stand-ins; the
+shrinking of a chosen file has only run in the one browser the tests use; and
+the lists of people elsewhere (who is here, a world's people) still show
+names without pictures.
 
 ## Assumed, not yet confirmed by the owner
 

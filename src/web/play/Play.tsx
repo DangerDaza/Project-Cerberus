@@ -267,7 +267,7 @@ export function Play({
               Lost touch with Cerberus. Trying again…
             </div>
           )}
-          <Transcript state={state} live={live} busy={busy} editing={editing} setEditing={setEditing} actions={transcriptActions} />
+          <Transcript worldId={worldId} state={state} live={live} busy={busy} editing={editing} setEditing={setEditing} actions={transcriptActions} />
           {state.quests.asking.length > 0 && (
             <QuestAsk asking={state.quests.asking} onAnswer={(offerId, yes) => act(() => api.answerQuest(worldId, storyId, offerId, yes))} />
           )}
