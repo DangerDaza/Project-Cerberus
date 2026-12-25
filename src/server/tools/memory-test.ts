@@ -98,6 +98,7 @@ function questsReport(q: QuestReport): { lines: string[]; passed: boolean } {
     `Closed without a yes:                  ${q.closedWithoutYes.length}   (must be 0)`,
     `Plain changed facts that asked:        ${q.plainChangesThatAsked}   (must be 0)`,
     `Asked about one not finished yet:      ${q.askedUnfinished.length}   (each answered no)`,
+    `Asked again after a no:                ${q.askedAgain}   (of every question answered no)`,
     `Never finished, and open at the end:   ${of(q.stillOpen, never)}`,
     `The narrator's own quests:             ${q.extra}   (asked about ${q.extraAsked}, each answered no)`,
   ];

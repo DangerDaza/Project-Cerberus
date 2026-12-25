@@ -490,6 +490,14 @@ yes, and Undo takes the question and your answer back with the reply. Any
 other fact that changes, such as a van being moved, is closed quietly, as
 before.
 
+A no is remembered. The line you turned down cannot raise the question
+again, the narrator is told that the quest still stands whatever that line
+reads like, and you are asked again only when the story shows something new.
+
+When nothing is shown and someone in the story only says that a debt was
+paid or a promise kept, you are asked all the same, and the question says
+whose word it is. It is your call whether that word is good.
+
 On the page you can also write a quest by hand, change its words or its
 kind, close it, open it again, or take it off the list.
 
