@@ -9,6 +9,7 @@ import type {
   CastMember,
   ConnectionInput,
   ConnectionTestResult,
+  DeletedWorld,
   FactInput,
   LiveNow,
   MeaningJob,
@@ -199,6 +200,19 @@ export const api = {
   createPlace: (worldId: string, input: PlaceInput) => call<WorldDetail>("POST", `${worldPath(worldId)}/places`, input),
   updatePlace: (worldId: string, id: number, input: PlaceInput) =>
     call<WorldDetail>("PUT", `${worldPath(worldId)}/places/${id}`, input),
+
+  // Deleting, and putting back. Only deleteWorldForGood destroys anything.
+  renameStory: (worldId: string, storyId: number, title: string) => call<WorldDetail>("PUT", storyPath(worldId, storyId), { title }),
+  deleteStory: (worldId: string, storyId: number) => call<WorldDetail>("DELETE", storyPath(worldId, storyId)),
+  restoreStory: (worldId: string, storyId: number) => call<WorldDetail>("POST", `${storyPath(worldId, storyId)}/restore`, {}),
+  deletePerson: (worldId: string, id: number) => call<WorldDetail>("DELETE", `${worldPath(worldId)}/people/${id}`),
+  restorePerson: (worldId: string, id: number) => call<WorldDetail>("POST", `${worldPath(worldId)}/people/${id}/restore`, {}),
+  deletePlace: (worldId: string, id: number) => call<WorldDetail>("DELETE", `${worldPath(worldId)}/places/${id}`),
+  restorePlace: (worldId: string, id: number) => call<WorldDetail>("POST", `${worldPath(worldId)}/places/${id}/restore`, {}),
+  deleteWorld: (worldId: string) => call<{ worlds: DeletedWorld[] }>("DELETE", worldPath(worldId)),
+  deletedWorlds: () => call<{ worlds: DeletedWorld[] }>("GET", "/api/deleted-worlds"),
+  restoreDeletedWorld: (worldId: string) => call<WorldDetail>("POST", `/api/deleted-worlds/${encodeURIComponent(worldId)}/restore`, {}),
+  deleteWorldForGood: (worldId: string) => call<{ worlds: DeletedWorld[] }>("DELETE", `/api/deleted-worlds/${encodeURIComponent(worldId)}`),
 
   backupUrl: (worldId: string) => `${worldPath(worldId)}/backup`,
   /** Send a backup file as it is. It comes back as a new world. */

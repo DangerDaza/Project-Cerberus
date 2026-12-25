@@ -46,6 +46,7 @@ import { STARTER_WORLD } from "./db/starter.ts";
 import { parseJson, type WorldDb } from "./db/worlddb.ts";
 import { addRulebookRoutes } from "./rulebook/routes.ts";
 import { BackupError, type Worlds } from "./db/worlds.ts";
+import { deletingRoutes, lastPlayedStillThere } from "./deleting.ts";
 import { MeaningError } from "./memory/embedder.ts";
 import { MEANING_RULE, SEARCH_LINES, standingOut } from "./memory/meaning.ts";
 import { cleanFoundBy } from "./memory/words.ts";
@@ -368,7 +369,12 @@ export function createApp(deps: AppDeps): Hono {
 
   const world = (c: Context): WorldDb => {
     const w = worlds.get(c.req.param("world") ?? "");
-    if (!w) throw new UserError("That world doesn't exist.", 404);
+    if (!w) {
+      throw new UserError(
+        worlds.isDeleted(c.req.param("world") ?? "") ? "That world was deleted. It can be put back from the page that lists your worlds." : "That world doesn't exist.",
+        404,
+      );
+    }
     return w;
   };
   const id = (c: Context, name: string): number => {
@@ -406,7 +412,7 @@ export function createApp(deps: AppDeps): Hono {
     pretend: appDb.getPretend(),
     pretendIsNarrator: play.second.sameAsNarrator(),
     heads: appDb.getTuning(),
-    lastPlayed: appDb.getSetting<AppState["lastPlayed"]>("lastPlayed", null),
+    lastPlayed: lastPlayedStillThere(worlds, appDb.getSetting<AppState["lastPlayed"]>("lastPlayed", null)),
     totalCostUsd: appDb.getSetting<number>("cost.total", 0),
     presets: appDb.listPresets(),
   });
@@ -898,6 +904,7 @@ export function createApp(deps: AppDeps): Hono {
     people: w.listPeople(),
     places: w.listPlaces(),
     stories: w.listStories(),
+    deleted: w.listDeleted(),
     suggestedStory: parseJson<SuggestedStory>(w.getMeta("suggested_story") || null),
   });
 
@@ -998,6 +1005,9 @@ export function createApp(deps: AppDeps): Hono {
     if (!w.updatePlace(id(c, "id"), placeInput(await body(c)))) throw new UserError("That place doesn't exist.", 404);
     return c.json(fullWorld(w));
   });
+
+  // Deleting a world, a story, a person or a place, putting it back, and giving a story another title.
+  deletingRoutes(hono, { worlds, play, world, id, fullWorld, atPc, title: async (c) => str(await body(c), "title", 200) });
 
   // memory
 
