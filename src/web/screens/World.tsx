@@ -1,11 +1,13 @@
 // One world: its stories, its people and places, and what the narrator is told about it.
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { readCardFile, type CardRead } from "../../shared/stcard.ts";
 import type { Person, Place, StorySummary, WorldDetail } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
 import { ConfirmDelete, DeletedList } from "../deleting.tsx";
 import { Frame, go, href, PageError, useApp, useSettingsHref, type IndexWord, type WorldSection } from "../App.tsx";
 import { PersonForm } from "../forms.tsx";
+import { shrinkPicture } from "../pictures.tsx";
 import { Material } from "./Material.tsx";
 import { Memory } from "./Memory.tsx";
 import { Happened, Plots, SecondStory } from "./Moves.tsx";
@@ -472,12 +474,64 @@ export function PeoplePicker({
 function People({ world, onChange, onWorld }: { world: WorldDetail; onChange: () => void; onWorld: (w: WorldDetail) => void }) {
   const [editing, setEditing] = useState<Person | "new" | null>(null);
   const [deleting, setDeleting] = useState<Person | null>(null);
+  // A SillyTavern character card that has been read and waits in the form. Nothing is saved until Save is pressed.
+  const [card, setCard] = useState<{ read: CardRead; picture: Blob | undefined } | null>(null);
+  const [cardError, setCardError] = useState<string | null>(null);
+  const [reading, setReading] = useState(false);
+  const chooser = useRef<HTMLInputElement>(null);
+
+  async function chooseCard(file: File | undefined): Promise<void> {
+    if (!file) return;
+    setReading(true);
+    setCardError(null);
+    try {
+      const found = readCardFile(new Uint8Array(await file.arrayBuffer()));
+      if (!found.ok) {
+        setCardError(found.why);
+        return;
+      }
+      const said = [...found.card.said];
+      if (world.people.some((p) => p.name.toLowerCase() === found.card.person.name.toLowerCase())) {
+        said.unshift(`This world already has someone called ${found.card.person.name}. Saving makes a second person of that name; it does not change the first.`);
+      }
+      // The card's picture is the character's picture. One that cannot be made small is left out, and the person still comes in.
+      let picture: Blob | undefined;
+      if (found.picture) {
+        try {
+          picture = await shrinkPicture(file);
+        } catch {
+          said.push("The card's picture could not be read as a picture, so they come in without one.");
+        }
+      }
+      setCard({ read: { ...found.card, said }, picture });
+    } catch (err) {
+      setCardError(messageOf(err));
+    } finally {
+      setReading(false);
+      if (chooser.current) chooser.current.value = "";
+    }
+  }
+
   return (
     <section className="section">
       <div className="section-head">
         <h3>Everyone in this world</h3>
-        <Button onClick={() => setEditing("new")}>Add a person</Button>
+        <div className="row">
+          <Button onClick={() => chooser.current?.click()} disabled={reading}>
+            {reading ? "Reading the card…" : "Bring in a SillyTavern character"}
+          </Button>
+          <Button onClick={() => setEditing("new")}>Add a person</Button>
+        </div>
+        <input
+          ref={chooser}
+          type="file"
+          accept=".png,.json,image/png,application/json"
+          hidden
+          aria-label="A SillyTavern character card"
+          onChange={(e) => void chooseCard(e.target.files?.[0])}
+        />
       </div>
+      {cardError && <Notice onDismiss={() => setCardError(null)}>{cardError}</Notice>}
       {world.people.length === 0 ? (
         <div className="empty">
           <p>Nobody lives here yet. Add the character you'll play, and whoever they'll meet first.</p>
@@ -514,6 +568,22 @@ function People({ world, onChange, onWorld }: { world: WorldDetail; onChange: ()
                   setEditing(null);
                 }
           }
+        />
+      )}
+      {card && (
+        <PersonForm
+          worldId={world.id}
+          preset={card.read.person}
+          presetPicture={card.picture}
+          said={[
+            "This is what the card says, laid out as a person. Nothing is saved until you press Save. How they look, how they talk, what they want and what they will not do are left for you: a card keeps all of that in one description, which is under Anything else the narrator should know.",
+            ...card.read.said,
+          ]}
+          onClose={() => setCard(null)}
+          onSaved={() => {
+            setCard(null);
+            onChange();
+          }}
         />
       )}
       <DeletedList title="Deleted people" word="Put them back" things={world.deleted.people} onPutBack={async (id) => onWorld(await api.restorePerson(world.id, id))} />
