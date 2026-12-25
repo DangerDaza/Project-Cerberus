@@ -356,6 +356,11 @@ describe("when the app holds its tongue", () => {
     expect(hourView(t.world, a, true).gone).toEqual([{ name: "Old Ferris", note: "Old Ferris died in his chair." }]);
   });
 
+  it("but never about a death the player's character was there for", () => {
+    addHappening(t.world, { what: "Old Ferris died on the coast road.", who: "Old Ferris", when: `${TUESDAY}08:00`, where: "Port Varren, across the sea", size: "big", seen: "open", cause: "A storm.", from: "plot", witnessIds: [id("Sam Calloway")] });
+    expect(hourView(t.world, a, true).gone).toEqual([{ name: "Old Ferris", note: "Old Ferris died on the coast road." }]);
+  });
+
   it("about a death another story has shown, only once it is let through", async () => {
     const DEATH = "Old Ferris was killed at the end of the row.";
     const b = t.play.createStory(t.world, { title: "Across the river", playerId: id(NINE), scene: { place: "The end of the row", storyTime: `${TUESDAY}10:00`, weather: "" }, castIds: [], opening: "" });
@@ -404,6 +409,42 @@ describe("when the app holds its tongue", () => {
     await t.play.settled(t.world, a);
     await say("Sam waits by the door.");
     expect(block()).toContain("Old Ferris is not in the scene");
+  });
+
+  it("of the first few in a crowded place, and goes on to the ones it has not come to", async () => {
+    const hands = ["Ada Quill", "Bram Stoll", "Cass Wren", "Dov Marsh", "Esme Hart"];
+    for (const n of hands) {
+      add(n);
+      day(n, [EVERY_DAY, "08:00", "18:00", SHOP, "packing crates"]);
+    }
+    const named = (): string[] => ["Old Ferris", ...hands].filter((n) => block().includes(n));
+    const rounds: string[][] = [];
+    for (let i = 0; i < 6; i++) {
+      await say("Sam waits by the door.");
+      rounds.push(named());
+    }
+    expect(rounds.map((r) => r.length)).toEqual([3, 3, 3, 3, 3, 3]);
+    expect(new Set(rounds.slice(0, 3).flat()).size).toBe(3);
+    expect([...new Set(rounds.flat())].sort()).toEqual([...hands, "Old Ferris"].sort());
+    await say("Sam waits by the door.");
+    expect(handed()).not.toContain("<hour>");
+  });
+
+  it("of the first few in a full scene, and goes on to the others there", async () => {
+    const hands = ["Ada Quill", "Bram Stoll", "Cass Wren", "Dov Marsh", "Esme Hart", "Finn Oakes"];
+    for (const n of hands) {
+      add(n);
+      day(n, [EVERY_DAY, "08:00", "18:00", KITCHEN, "peeling potatoes"]);
+    }
+    t.play.endScene(t.world, a, { scene: { place: KITCHEN, storyTime: "2026-03-04T10:00", weather: "" }, castIds: hands.map(id) });
+    await t.play.settled(t.world, a);
+    const rounds: string[][] = [];
+    for (let i = 0; i < 6; i++) {
+      await say("Sam puts the kettle on.");
+      rounds.push(hands.filter((n) => block().includes(`- ${n} is where`)));
+    }
+    expect(rounds.map((r) => r.length)).toEqual([4, 4, 4, 2, 2, 2]);
+    expect([...new Set(rounds.flat())].sort()).toEqual(hands);
   });
 
   it("no sooner for a reply written again or taken back", async () => {

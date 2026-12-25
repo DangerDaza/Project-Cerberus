@@ -62,7 +62,7 @@ interface GivenBody {
 const TIMES: Record<Said, number> = { theirs: 3, elsewhere: 3, soon: 2, absent: 3, empty: 3 };
 /** How long before someone's day moves them on the narrator is told of it, in minutes. */
 export const SOON = 45;
-/** How many people the narrator is told of for one reply: present, about the place, and spoken of. */
+/** How many people the narrator is told of for one reply: present, about the place, and spoken of. Someone all has been said of makes room for the next. */
 const MOST = { present: 4, absent: 3, named: 3 };
 /** How close, in hours, another story's clock has to be for someone in it to count as taken up there. */
 const ELSEWHERE_HOURS = 3;
@@ -202,7 +202,8 @@ function theDead(world: WorldDb, facts: readonly Fact[], clock: string, storyId:
     const places = world.listPlaces();
     const moment = storyId === null ? null : momentOf(world, storyId, facts, places);
     const h = world.rules.open.get<HappeningBody>(id, HAPPENING);
-    return moment !== null && h !== undefined && reachOf(h, moment, places).reaches;
+    // Someone who was there needs no word of it.
+    return moment !== null && h !== undefined && ((player !== undefined && h.body.witnessIds.includes(player)) || reachOf(h, moment, places).reaches);
   };
   const lines = [
     ...listHappenings(world, world.rules.open)
@@ -342,7 +343,10 @@ export function hourFor(world: WorldDb, storyId: number, turnId: number | null, 
   const order = [...view.people].sort((a, b) => Number(spoken(b)) - Number(spoken(a)));
   const lines: string[] = [];
 
-  for (const p of order.filter((x) => x.present).slice(0, MOST.present)) {
+  let told = 0;
+  for (const p of order.filter((x) => x.present)) {
+    if (told === MOST.present) break;
+    const before = lines.length;
     if (p.line && p.here) {
       if (say("theirs", p.line, p.id)) lines.push(`- ${p.name} is where their day has them${doing(p.line)}${until(p, clock)}.`);
     } else if (p.line && say("elsewhere", p.line, p.id)) {
@@ -353,11 +357,16 @@ export function hourFor(world: WorldDb, storyId: number, turnId: number | null, 
     if (next && !isLater(p.next!.at, addHours(clock, SOON / 60)) && !isAt(world.listPlaces(), view.place, next.place) && say("soon", next, p.id)) {
       lines.push(`- From ${momentWords(p.next!.at, clock)}, which is soon, their day has ${p.name} somewhere else: ${whereWords(next)}.`);
     }
+    if (lines.length > before) told++;
   }
 
   const free = order.filter((p) => !p.present && !p.left && !p.busyIn && p.line);
-  for (const p of free.filter((x) => x.here).slice(0, MOST.absent)) {
-    if (say("absent", p.line!, p.id)) lines.push(`- ${p.name} is not in the scene, and their day has them here${doing(p.line!)}${until(p, clock)}.`);
+  let named = 0;
+  for (const p of free.filter((x) => x.here)) {
+    if (named === MOST.absent) break;
+    if (!say("absent", p.line!, p.id)) continue;
+    named++;
+    lines.push(`- ${p.name} is not in the scene, and their day has them here${doing(p.line!)}${until(p, clock)}.`);
   }
   if (view.empty && say("empty", view.empty.line, null)) {
     lines.push(`- Nobody's day has them here at this hour. The next is ${view.empty.name}, from ${momentWords(view.empty.at, clock)}${doing(view.empty.line)}.`);
