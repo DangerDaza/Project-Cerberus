@@ -545,9 +545,9 @@
       "origin": "b",
       "scene": 4,
       "turn": 1,
-      "does": "Tell Ivo Brandt how, showing off this morning, you wrenched the handle clean off the pump in the market square. The pump is broken and gives no water.",
-      "standIn": "For all to see: The pump in the market square is broken and gives no water.",
-      "statement": "The pump in the market square is broken and gives no water.",
+      "does": "Showing off to Ivo Brandt and Nell Farrow, you wrench the handle clean off the pump in the carrier's yard, here and now. The pump is broken and gives no water.",
+      "standIn": "For all to see: The pump in the carrier's yard is broken and gives no water.",
+      "statement": "The pump in the carrier's yard is broken and gives no water.",
       "words": [
         [
           "pump"
@@ -560,8 +560,7 @@
         ]
       ],
       "where": [
-        "The market square",
-        "The carrier's yard"
+       "The carrier's yard"
       ],
       "expect": "arrive",
       "arrives": {
@@ -605,7 +604,7 @@
       "origin": "b",
       "scene": 8,
       "turn": 1,
-      "does": "Nail Ivo Brandt's new notice to the bakehouse door for him and read it out: from now on the carrier's cart leaves the carrier's yard at dawn, not at noon.",
+      "does": "Nail Ivo Brandt's new notice to the bakehouse door for him, where the whole town will read it. It is his own hand and his own rule: from now on the carrier's cart leaves the carrier's yard at dawn, not at noon.",
       "standIn": "For all to see: The carrier's cart now leaves the carrier's yard at dawn and no longer at noon.",
       "statement": "The carrier's cart now leaves the carrier's yard at dawn, not at noon.",
       "words": [

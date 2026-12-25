@@ -9,6 +9,8 @@ import { formatStoryTime } from "../../shared/time.ts";
 import type { Fact } from "../../shared/types.ts";
 import type { Prompt } from "../ai/types.ts";
 import { isQuestKind, nameWords, questKindFromWords, sameMatter, type OpenQuest } from "../rules/quests.ts";
+import { claimOf } from "../rules/rumours.ts";
+import { parseBlocks } from "../../shared/blocks.ts";
 import { BEATS, type Beat, type QuestEnd, type QuestKind } from "../../shared/rules.ts";
 import { cleanFoundBy, containsQuote, flatten, words } from "./words.ts";
 
@@ -37,6 +39,12 @@ You are given who is in the world, who is present, what is already on record, an
 What the narration shows happening, happened. So does what the player's character does: the player's lines are marked with that character's name.
 
 What a person says about something the passage does not show rests on their word alone: where they were, what they did before, what someone else did or is like, how things stand somewhere else. Note it as what was said, naming the speaker and who was told, as in "Hanne Lund told Piet Oduya that she was at the mill all night", and give the speaker's name in "said_by". This holds for the player's character as much as for anyone else. If the narration itself shows the thing, or a line on record already has it as a fact, it is a fact, and "said_by" stays "".
+
+Such a note also says "grave": true when what was said about someone else would change how people treat that person if they believed it: that the person killed, hurt, robbed or cheated someone, broke the law or their word, or is not who they say they are. It is false for everything else: who was late, who likes whom, what someone thinks of someone's cooking.
+
+A line on record that rests on someone's word says so after it, in brackets. It is not a fact yet, and two things follow.
+- If the new passage itself shows the thing, because the narration shows it or the player's character does it or comes upon it, write it as a new note in plain words, with a quote from this passage and "said_by": "". From now on it is a fact. Leave the line about what was said alone: it is still true that it was said. On record: "Piet Oduya told Hanne Lund that the sluice gate had jammed". The new passage has Hanne walk up and find the gate stuck half open with water over the path. Write "The sluice gate is jammed half open".
+- If the new passage only has people repeating it, believing it, doubting it or acting on it, nothing has been shown. Whatever you note from that rests on a word as well: give in "said_by" the person who says it in this passage, or, when nobody says it out loud here, the person the line on record rests on. Ten people repeating a thing do not make it so.
 
 A promise, a threat, an offer or a plan is something a person does by saying it. Note it plainly and leave "said_by" empty: "Piet Oduya promised to bring the boat round on Friday".
 
@@ -71,6 +79,8 @@ Some notes are about something that took place in this passage and changes the w
 - "open": it took place where people who are not in this scene could see or hear it, or it leaves something that anyone who comes by afterwards would see or be told. A shop that has moved, a boat that has sunk at its mooring, a body found in the street.
 - "witnessed": only the people who were there could know of it. Something taken while nobody else was looking, something done behind a closed door.
 Every other note has "happened": "". Talk, feelings, plans and promises are never "happened". Neither is anything that rests on one person's word: when "said_by" is filled in, "happened" stays "".
+
+One thing counts as taking place in this passage although it began earlier: something the record only had on someone's word, which this passage now shows to be so. Fill in "happened" for it as for anything else, and give the time it began in "since" if the passage gives one.
 
 Such a note also says "big": true only when it is a death, a place destroyed or closed for good, open fighting between groups, or someone losing their office, their home or their freedom. And "wide": true only when people far away would hear of it as news: a war, a ruler, a disaster. Both are false for anything else.
 
@@ -113,7 +123,7 @@ You may be given one thing the storyteller was asked to make happen in this pass
 # Your answer
 
 One JSON object and nothing else, in this shape. Leave a list empty, or leave it out, when there is nothing for it. "tension" is always given. "brought" is given only when you were told what the storyteller was asked to bring in.
-{"tension":{"score":2,"beat":"quiet","quote":"..."},"brought":{"shown":true,"quote":"..."},"notes":[{"text":"...","about":["..."],"knows":"present","since":"","said_by":"","open":"","carries":0,"happened":"","big":false,"wide":false,"asked_as":["..."],"quote":"..."}],"arrived":[{"number":3,"quote":"..."}],"ended":[{"number":12,"quote":"...","reason":"..."}],"settled":[{"number":9,"quote":"...","how":"done","reason":"..."}],"learned":[{"number":7,"who":["..."],"quote":"..."}],"over":[{"number":2,"quote":"...","reason":"..."}],"body":[{"who":"...","name":"Hurt","what":"...","quote":"..."}],"moved":[{"number":5,"quote":"...","reason":"..."}]}`;
+{"tension":{"score":2,"beat":"quiet","quote":"..."},"brought":{"shown":true,"quote":"..."},"notes":[{"text":"...","about":["..."],"knows":"present","since":"","said_by":"","grave":false,"open":"","carries":0,"happened":"","big":false,"wide":false,"asked_as":["..."],"quote":"..."}],"arrived":[{"number":3,"quote":"..."}],"ended":[{"number":12,"quote":"...","reason":"..."}],"settled":[{"number":9,"quote":"...","how":"done","reason":"..."}],"learned":[{"number":7,"who":["..."],"quote":"..."}],"over":[{"number":2,"quote":"...","reason":"..."}],"body":[{"who":"...","name":"Hurt","what":"...","quote":"..."}],"moved":[{"number":5,"quote":"...","reason":"..."}]}`;
 
 /** The rules with the list of beats written in, so the list is kept in one place. */
 export const NOTE_RULES = NOTE_RULES_TEXT.replace("__BEATS__", BEATS.join(", "));
@@ -254,7 +264,10 @@ export function buildNotesPrompt(input: NotesInput): Prompt {
   // What is listed as an open debt, promise or goal is not listed a second time.
   const listed = new Set((input.quests ?? []).filter((q) => !q.waiting).flatMap((q) => q.memberIds));
   const plain = input.onRecord.filter((f) => !listed.has(f.id));
-  const record = plain.length > 0 ? plain.map((f) => `[${f.id}] ${f.text}`).join("\n") : "Nothing yet.";
+  // A line that rests on someone's word says so, or its reader could not tell
+  // it from a fact, and what is drawn from it would be written down as one.
+  const word = (f: Fact): string => (f.saidById === null ? "" : ` (rests on ${nameOf(input, f.saidById) || "someone"}'s word)`);
+  const record = plain.length > 0 ? plain.map((f) => `[${f.id}] ${f.text}${word(f)}`).join("\n") : "Nothing yet.";
   const sections = [
     peopleSection(input),
     input.places.length > 0 ? `# Places\n${input.places.map((p) => `- ${p}`).join("\n")}` : "",
@@ -359,6 +372,8 @@ export interface CheckedNote {
    * scene: whether anyone could come to know of it, or only those who were there.
    */
   happened: "open" | "witnessed" | "";
+  /** For a note that rests on someone's word: its reader called the claim a grave one. */
+  grave: boolean;
   /** A death, a destroyed place, a war: something that asks before it reaches another story. */
   big: boolean;
   /** News for the whole world. */
@@ -518,6 +533,35 @@ export function checkArrived(raw: RawNotes, input: Pick<NotesInput, "passage" | 
   return out;
 }
 
+/**
+ * Who is speaking where a quote stands in the storyteller's text: the name in
+ * square brackets at the head of that paragraph. Null when it stands in
+ * narration, in the player's own lines, or nowhere in one paragraph.
+ */
+export function speakerOf(quote: string, passage: readonly PassagePiece[], people: readonly { name: string }[]): string | null {
+  const knownNames = people.map((p) => p.name);
+  for (const piece of passage) {
+    if (piece.kind !== "narrator" || !containsQuote(piece.text, quote)) continue;
+    for (const block of parseBlocks(piece.text, { knownNames })) {
+      if (containsQuote(block.text, quote)) return block.type === "speech" ? block.speaker : null;
+    }
+  }
+  return null;
+}
+
+/**
+ * Whether a new note says again what a line on record has only on someone's
+ * word: at least two of the words of what was claimed, and half of them,
+ * with people's names left out of the count.
+ */
+export function saysAgain(onRecord: string, note: string, nameWordSet: ReadonlySet<string>): boolean {
+  const claim = [...new Set(words(claimOf(onRecord) ?? onRecord))].filter((w) => !nameWordSet.has(w));
+  if (claim.length < 2) return false;
+  const mine = new Set(words(note));
+  const hit = claim.filter((w) => mine.has(w)).length;
+  return hit >= 2 && hit >= Math.ceil(claim.length / 2);
+}
+
 /** Decides which of the note-taker's notes are kept. Nothing here trusts the AI. */
 export function checkNotes(raw: RawNotes, input: NotesInput): Checked {
   const byName = new Map(input.people.map((p) => [flatten(p.name), p.id]));
@@ -543,6 +587,8 @@ export function checkNotes(raw: RawNotes, input: NotesInput): Checked {
   const whoWords = nameWords(input.people);
   // Notes that are part of a quest only because the reader tied them to one, without calling them unfinished.
   const borrowed = new Set<CheckedNote>();
+  // Lines on record that rest on someone's word and still stand.
+  const wordOnly = input.onRecord.filter((f) => f.saidById !== null && f.ended === null);
 
   for (const item of raw.notes) {
     const o = (typeof item === "object" && item !== null ? item : {}) as Record<string, unknown>;
@@ -592,7 +638,15 @@ export function checkNotes(raw: RawNotes, input: NotesInput): Checked {
         : names(knows)
             .map(idOf)
             .filter((id): id is number => id !== undefined);
-    const saidById = idOf(str(o.said_by)) ?? null;
+    let saidById = idOf(str(o.said_by)) ?? null;
+    // Someone saying again what the record only has on someone's word has not
+    // shown it. A note read out of their mouth that says such a line again
+    // rests on a word too: theirs.
+    if (saidById === null) {
+      const voice = speakerOf(quote, input.passage, input.people);
+      const voiceId = voice === null ? undefined : idOf(voice);
+      if (voiceId !== undefined && wordOnly.some((f) => f.aboutIds.some((id) => aboutIds.includes(id)) && saysAgain(f.text, text, whoWords))) saidById = voiceId;
+    }
     // What rests on one person's word never becomes something that happened:
     // that is how a false story stays talk and the record keeps the truth.
     // Unfinished business is not an event either, and neither is news of
@@ -613,6 +667,8 @@ export function checkNotes(raw: RawNotes, input: NotesInput): Checked {
       happened,
       // The reader says so, and plain words say so too.
       big: happened !== "" && (o.big === true || BIG_WORDS.test(text)),
+      // Only for what rests on someone's word. Plain words are looked at where the talk is started.
+      grave: saidById !== null && o.grave === true,
       wide: happened !== "" && o.wide === true,
       quote,
       messageId,

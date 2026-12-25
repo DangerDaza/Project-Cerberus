@@ -1096,6 +1096,11 @@ export function createApp(deps: AppDeps): Hono {
           const k = (raw && typeof raw === "object" ? raw : {}) as Body;
           const clue: ClueInput = { what: str(k, "what", 600), where: str(k, "where", 300), innocent: str(k, "innocent", 600), proof: k.proof === true };
           if (typeof k.id === "number" && Number.isInteger(k.id)) clue.id = k.id;
+          // What a proof shows when it is found, and whether a thing comes by itself: kept as sent,
+          // so that saving from the screen never takes away what the screen was given.
+          if (k.comes === true) clue.comes = true;
+          const holds = clue.proof ? str(k, "holds", 900) : "";
+          if (holds) clue.holds = holds;
           return clue;
         });
       }
