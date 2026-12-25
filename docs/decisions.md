@@ -2333,8 +2333,11 @@ marking a note; nothing asked what of it an outsider could know. Now a note
 marked "open" must come with "outside": the one sentence that is passed on
 to people who were never there, holding what someone who comes by afterwards
 would see or be told, and who did it only when that too was done in front
-of outsiders. The note itself stays whole in its own story. With no such
-sentence the note is treated as "witnessed". Code also holds back a sentence
+of outsiders. The note itself stays whole in its own story, and the names
+that stand beside a line on the world's list are only those the sentence
+itself names. With no such sentence the note is treated as "witnessed",
+unless it names nobody at all: then there is nobody in it to give away, and
+it goes out as it stands. Code also holds back a sentence
 that names someone a hidden line of the same story is about and shares at
 least two of that line's words, and a third of them: it then travels only
 with those who were there. That errs toward silence, which costs a piece of
@@ -2391,7 +2394,7 @@ the checking as it now stands. That is how a change to the checking is
 tried on a run that was already paid for.
 
 **C135. What has and has not been checked.** 2026-12-25. Checked without AI:
-835 unit tests, among them every rule above; the world test's dry run ten
+837 unit tests, among them every rule above; the world test's dry run ten
 times over with different dice; its real path and the re-check end to end
 with the stand-in in the judges' seats, which shows that nothing breaks and
 nothing about how well the judges read. Not checked until a real run:

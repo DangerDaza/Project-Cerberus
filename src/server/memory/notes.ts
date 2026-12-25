@@ -23,6 +23,7 @@ import {
   checkBrought,
   checkNotes,
   checkTension,
+  forTheList,
   parseNotes,
   renderPassage,
   type NotesInput,
@@ -495,11 +496,12 @@ export class Notes {
         // It belongs to this reading of the reply: undo the reply and it is gone.
         if (n.happened !== "") {
           const where = n.about.map((name) => findPlace(listed, name)).find((p) => p !== undefined)?.name ?? scene?.place ?? "";
+          // Other stories are given the sentence written for them and the people it names. Only those who were there get the note.
+          const passed = forTheList(n, input.people);
           addHappening(world, {
-            // Other stories are given the sentence written for them. Only those who were there get the note.
-            what: n.happened === "open" ? n.outside : n.text,
-            who: n.aboutIds.map((id) => input.people.find((p) => p.id === id)?.name ?? "").filter(Boolean).join(", "),
-            whoIds: n.aboutIds,
+            what: passed.what,
+            who: passed.whoIds.map((id) => input.people.find((p) => p.id === id)?.name ?? "").filter(Boolean).join(", "),
+            whoIds: passed.whoIds,
             where,
             when: isStoryDate(n.since) ? n.since : (scene?.storyTime ?? ""),
             size: n.big ? "big" : "small",

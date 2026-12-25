@@ -594,6 +594,20 @@ export function leansOn(line: string, note: string, nameWordSet: ReadonlySet<str
   return hit >= 2 && hit >= Math.ceil(theirs.length / 3);
 }
 
+/**
+ * What of a note goes on the world's dated list, where other stories read
+ * it. For something anyone could come to know that is the sentence written
+ * for outsiders and only the people that sentence names: the note may be
+ * about someone the sentence rightly leaves out, and a name beside the line
+ * gives them away as surely as a name in it.
+ */
+export function forTheList(n: Pick<CheckedNote, "happened" | "outside" | "text" | "aboutIds">, people: readonly { id: number; name: string }[]): { what: string; whoIds: number[] } {
+  if (n.happened !== "open") return { what: n.text, whoIds: n.aboutIds };
+  const told = new Set(words(n.outside));
+  const named = (id: number): boolean => words(people.find((p) => p.id === id)?.name ?? "").some((w) => told.has(w));
+  return { what: n.outside, whoIds: n.aboutIds.filter(named) };
+}
+
 /** Decides which of the note-taker's notes are kept. Nothing here trusts the AI. */
 export function checkNotes(raw: RawNotes, input: NotesInput): Checked {
   const byName = new Map(input.people.map((p) => [flatten(p.name), p.id]));
@@ -711,8 +725,11 @@ export function checkNotes(raw: RawNotes, input: NotesInput): Checked {
     // What is passed on of something anyone could come to know is a sentence
     // written for that, never the note. With none given, or with one that
     // names someone a hidden line is about and speaks of that line, it
-    // travels only with those who were there.
-    const outside = happened === "open" ? str(o.outside).replace(/\s+/g, " ").slice(0, MAX_TEXT) : "";
+    // travels only with those who were there. One note needs no such
+    // sentence: a note that names nobody has nobody in it to give away, and
+    // a burned inn must not stay unknown because a field was left empty.
+    const namesNobody = !words(text).some((w) => whoWords.has(w));
+    const outside = happened === "open" ? str(o.outside).replace(/\s+/g, " ").trim().slice(0, MAX_TEXT) || (namesNobody ? text : "") : "";
     if (happened === "open" && (!outside || (input.hidden ?? []).some((h) => namesOneOf(outside, h.aboutIds) && leansOn(h.text, outside, whoWords)))) happened = "witnessed";
     const note: CheckedNote = {
       text,

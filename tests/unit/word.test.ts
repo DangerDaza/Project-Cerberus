@@ -7,7 +7,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { Fact } from "../../src/shared/types.ts";
-import { NOTE_RULES, buildNotesPrompt, checkNotes, leansOn, saysAgain, speakerOf, type NotesInput, type RawNotes } from "../../src/server/memory/notetaker.ts";
+import { NOTE_RULES, buildNotesPrompt, checkNotes, forTheList, leansOn, saysAgain, speakerOf, type NotesInput, type RawNotes } from "../../src/server/memory/notetaker.ts";
 import { nameWords } from "../../src/server/rules/quests.ts";
 import { claimOf } from "../../src/server/rules/rumours.ts";
 
@@ -197,12 +197,18 @@ describe("what is passed on of something anyone could come to know", () => {
     expect(out.notes).toMatchObject([{ happened: "open", outside: "The lamp of the east jetty has been smashed." }]);
   });
 
-  it("travels only with those who were there when no such sentence is given", () => {
-    const out = checkNotes(raw([note({}), note({ text: "Glass lies all over the planks of the east jetty.", outside: "   ", quote: "glass all over the planks" })]), input(FOUND));
+  it("travels only with those who were there when no such sentence is given and the note names someone", () => {
+    const named = { text: "Piet Oduya found the lamp of the east jetty smashed.", about: ["Piet Oduya"] };
+    const out = checkNotes(raw([note(named), note({ ...named, text: "Jory swept the glass off the planks of the east jetty.", about: ["Jory"], outside: "   ", quote: "glass all over the planks" })]), input(FOUND));
     expect(out.notes.map((n) => [n.happened, n.outside])).toEqual([
       ["witnessed", ""],
       ["witnessed", ""],
     ]);
+  });
+
+  it("goes out as it stands when no such sentence is given and the note names nobody", () => {
+    const out = checkNotes(raw([note({})]), input(FOUND));
+    expect(out.notes).toMatchObject([{ happened: "open", outside: "The harbour master found the lamp of the east jetty smashed." }]);
   });
 
   it("travels only with those who were there when the sentence names who a hidden line is about and speaks of that line", () => {
@@ -218,6 +224,15 @@ describe("what is passed on of something anyone could come to know", () => {
   it("gives no such sentence for anything else", () => {
     const out = checkNotes(raw([note({ happened: "witnessed", outside: "The lamp has been smashed." }), note({ text: "Glass lies on the planks.", happened: "", outside: "Glass.", quote: "glass all over the planks" })]), input(FOUND));
     expect(out.notes.map((n) => n.outside)).toEqual(["", ""]);
+  });
+
+  it("puts on the world's list only that sentence and the people it names", () => {
+    const text = "The harbour master found the lamp of the east jetty smashed, which Piet Oduya did in the night with a boathook.";
+    const open = { happened: "open" as const, text, outside: "Hanne Lund's lamp on the east jetty has been smashed.", aboutIds: [PIET, HANNE] };
+    // The note is about Piet Oduya too. The line other stories read is not, and neither is the name beside it.
+    expect(forTheList(open, PEOPLE)).toEqual({ what: "Hanne Lund's lamp on the east jetty has been smashed.", whoIds: [HANNE] });
+    // What only those who were there could know goes on whole: it travels with nobody else.
+    expect(forTheList({ ...open, happened: "witnessed", outside: "" }, PEOPLE)).toEqual({ what: text, whoIds: [PIET, HANNE] });
   });
 
   it("tells its reader so", () => {
