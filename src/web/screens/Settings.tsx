@@ -180,6 +180,29 @@ export function Settings() {
           </label>
         </section>
 
+        <section className="section" data-seeds>
+          <h3>Material to start a world from</h3>
+          <p className="muted">
+            A story in an empty world tends to go the same way every time, because the narrator and the two heads have nothing of the world's own to work from. With this on, a world gains the page
+            Material to start from. There you say a line or two about the world and press Suggest, and the note-taker's AI writes a few people who want things, places, Knives, chance cards and, if
+            you give the world's first day, a plot or two. You read them, change what you like, and tick the ones to keep. Each press is one request to that AI. Nothing is added to a world that you
+            did not tick.
+          </p>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={app.seeds}
+              onChange={(e) => {
+                api
+                  .setSeeds(e.target.checked)
+                  .then(() => refreshApp())
+                  .catch((err: unknown) => setError(messageOf(err)));
+              }}
+            />
+            <span>Offer material to start from on a world's pages</span>
+          </label>
+        </section>
+
         <section className="section" data-ideas>
           <h3>Ideas for what to do next</h3>
           <p className="muted">

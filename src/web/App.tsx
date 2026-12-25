@@ -23,7 +23,7 @@ import { WIPE_COVER_MS, WIPE_REVEAL_MS, wipeSlab } from "./wipe.ts";
 // ---- which screen -------------------------------------------------------------
 
 /** The pages of a world. */
-export const WORLD_SECTIONS = ["stories", "people", "places", "happened", "plots", "talk", "material", "rulebook", "lore", "about", "memory"] as const;
+export const WORLD_SECTIONS = ["stories", "people", "places", "happened", "plots", "talk", "material", "rulebook", "lore", "start", "about", "memory"] as const;
 export type WorldSection = (typeof WORLD_SECTIONS)[number];
 
 /** Everything a story has besides its words. */

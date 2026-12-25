@@ -15,6 +15,7 @@ import { SUGGEST_RULES } from "./suggest.ts";
 import { CHAOS_RULES, EVIL_RULES } from "./rules/heads.ts";
 import { KEEPER_RULES } from "./rules/keeper.ts";
 import { NEWCOMER_RULES } from "./newcomers/newcomers.ts";
+import { SEED_RULES } from "./seeds/seeds.ts";
 import { STOCK_RULES } from "./fresh/stock.ts";
 import { TRACKER_RULES } from "./rules/tracker-reader.ts";
 import { HAND_RULES } from "./rules/knife.ts";
@@ -74,6 +75,13 @@ export const PROMPT_LIST: readonly Listed[] = [
       "How a reply is read for what it changed in the scene: the time, the place, the weather, who came and went, and what can be seen of each person.",
     leansOn: `${JSON_SHAPE} Every change has to quote the story, and the quotes are checked word for word. Time is asked for as minutes gone by or a jump of days to a time of day, never as a date: the app does the sums, and it never turns the clock back.`,
     theDefault: TRACKER_RULES,
+  },
+  {
+    id: "seed",
+    name: "The rules for a world's starting material",
+    about: "How people, places, Knives, chance cards and plots are suggested for a new world from a line or two about it. Only used when starting material is switched on in Settings, and only when you press the button.",
+    leansOn: `${JSON_SHAPE} The first letter of each person's name is dealt by the app. Anything that names someone the world already has is thrown away, and nothing is added until you pick it.`,
+    theDefault: SEED_RULES,
   },
   {
     id: "newcomer",

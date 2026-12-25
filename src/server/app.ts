@@ -65,6 +65,7 @@ import { listRumours, toRumour } from "./rules/rumours.ts";
 import type { DoorInfo, DoorKind, LoginResult } from "../shared/remote.ts";
 import { PICTURE_MAX_BYTES, pictureKind } from "./picture.ts";
 import { getNewcomers, setNewcomers } from "./newcomers/keeping.ts";
+import { getSeeds, keepSeeds, setSeeds, suggestSeeds } from "./seeds/seeding.ts";
 import { getSuggest, setSuggest, suggestMoves } from "./suggesting.ts";
 import { Look } from "./look.ts";
 import { themeFileName } from "../shared/themes.ts";
@@ -483,6 +484,7 @@ export function createApp(deps: AppDeps): Hono {
     noteTaker: appDb.getNoteTaker(),
     tracker: appDb.getTracker(),
     newcomers: getNewcomers(appDb),
+    seeds: getSeeds(appDb),
     fresh: getFresh(appDb),
     evil: appDb.getHead("evil"),
     chaos: appDb.getHead("chaos"),
@@ -892,6 +894,13 @@ export function createApp(deps: AppDeps): Hono {
     return c.json(state());
   });
 
+  /** Whether a world's page offers material to start from. Off until switched on. */
+  hono.put("/api/seeds", async (c) => {
+    const b = await body(c);
+    setSeeds(appDb, b.on === true);
+    return c.json(state());
+  });
+
   /** Whether people the narrator makes up are kept as people of the world. Off until switched on. */
   hono.put("/api/newcomers", async (c) => {
     const b = await body(c);
@@ -1184,6 +1193,19 @@ export function createApp(deps: AppDeps): Hono {
     const w = world(c);
     w.clearPicture(id(c, "id"));
     return c.json(fullWorld(w));
+  });
+
+  /** Material to start this world from: one request to an AI, and nothing is saved. */
+  hono.post("/api/worlds/:world/seeds", async (c) => {
+    const b = await body(c);
+    return c.json(await suggestSeeds(appDb, world(c), { line: b.line, starts: b.starts }, { signal: c.req.raw.signal }));
+  });
+
+  /** Adds what the player picked of it, and nothing else. */
+  hono.post("/api/worlds/:world/seeds/keep", async (c) => {
+    const w = world(c);
+    const kept = keepSeeds(appDb, w, await body(c));
+    return c.json({ kept, world: fullWorld(w) });
   });
 
   hono.post("/api/worlds/:world/places", async (c) => {
