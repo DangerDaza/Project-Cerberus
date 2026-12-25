@@ -238,6 +238,12 @@ describe("what reaches a story", () => {
     ).toThrow(/character you play/);
   });
 
+  it("makes the same talk of a note that says only who said it, with who was told kept beside the note", async () => {
+    await say(a, "Sam Calloway says that Walter Brask stole a horse from the fair.");
+    expect(listRumours(t.world.rules.all)).toMatchObject([{ text: "Walter Brask stole a horse from the fair.", sourceId: id("Sam Calloway"), sealed: true }]);
+    expect(listRumours(t.world.rules.all)[0]!.versions[0]!.holders.map((h) => h.personId).sort()).toEqual([id("Sam Calloway"), id("Nine Coins")].sort());
+  });
+
   describe("how much talk the app keeps going", () => {
     const IDLE = [
       "snores through every sermon",

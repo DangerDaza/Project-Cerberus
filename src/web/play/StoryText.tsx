@@ -10,6 +10,7 @@ import type { HeadMark } from "../../shared/rules.ts";
 import type { Person } from "../../shared/types.ts";
 import { cx } from "../lib.ts";
 import { Face } from "../pictures.tsx";
+import { Beat } from "../voice/Listen.tsx";
 
 /** Turns *emphasis* and **strong emphasis** into the real thing. Everything else is left as written. */
 function inline(text: string, key: string): ReactNode[] {
@@ -33,6 +34,7 @@ export const StoryText = memo(function StoryText({
   knownNames,
   streaming = false,
   marks,
+  listen,
 }: {
   text: string;
   worldId: string;
@@ -43,6 +45,8 @@ export const StoryText = memo(function StoryText({
   streaming?: boolean;
   /** What the heads caused in this reply. They keep their identity between draws when nothing changed. */
   marks?: readonly HeadMark[];
+  /** The reply's own number, when it can be read aloud: each row then carries the word that reads from it. */
+  listen?: number;
 }) {
   const blocks = parseBlocks(text, { knownNames, streaming });
   const spans = marks && marks.length > 0 && !streaming ? markBlocks(blocks, marks).spans : null;
@@ -98,21 +102,21 @@ export const StoryText = memo(function StoryText({
         }
         if (row.speaker === null) {
           return (
-            <div key={key} className="beat beat-tell">
+            <Beat key={key} className="beat beat-tell" listen={listen} all={blocks} blocks={row.blocks}>
               {row.blocks.map(paragraph)}
-            </div>
+            </Beat>
           );
         }
         const speaker = row.speaker;
         const person = people.find((p) => p.name.toLowerCase() === speaker.toLowerCase());
         return (
-          <div key={key} className="beat beat-say" data-speaker={speaker}>
+          <Beat key={key} className="beat beat-say" speaker={speaker} listen={listen} all={blocks} blocks={row.blocks}>
             <Face worldId={worldId} person={person} name={speaker} />
             <div className="beat-words">
               <div className="beat-name speech-name">{speaker}</div>
               {row.blocks.map(paragraph)}
             </div>
-          </div>
+          </Beat>
         );
       })}
       {blocks.length === 0 && caret}
