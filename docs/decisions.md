@@ -2906,6 +2906,20 @@ cards (all 82 carry a card it can find and a name); none of them has been
 brought in through the screen yet. A second person of a name already
 in the world is allowed and said, not refused.
 
+## People the narrator makes up (newcomers)
+
+An extra built on the owner's overnight words ("research and build things we might not need"), not asked for by name. Off until switched on in Settings. Every pick here is Claude's and easy to change.
+
+- **N1. Why.** The narrator can bring in anyone it likes, and the world forgets them: only people already on a world's list are tracked, remembered or told to the narrator. So a made-up ferryman is scenery, and the next one is the same man under another name. A living world keeps the people it grows. Other apps that write cards for names found in a story report cards that clash with the story; the answer here is to write only what the story showed.
+- **N2. Who is kept.** A speaker's mark that reads as a name (capitals, at most four words, not a role such as "The guard"), that shares no word with anyone on the world's list, and that has spoken in two replies of one story. One line from a passer-by keeps nobody. Counted by code from the story, so a reply written again changes the count with it.
+- **N3. The card is not invented.** One request to the note-taker's AI gets every passage they are in and writes who they are, how they look and how they talk from those passages alone. A look the story never gave stays empty.
+- **N4. The want is dealt by code.** Dice pick one of ten kinds of want and someone of the world for it to hang on (never the player's character; two times in three someone in the scene). The AI only puts it into a sentence. A want that comes back without that person's name is thrown away with what they refuse, and the card is kept without one. This follows the owner's rule to take away the AI's room to be lazy: left to itself it would give every stranger a harmless want.
+- **N5. The want can be read.** It is on the person's page like anyone's, not sealed. Sealing it would make it a secret, and secrets have their own rules; a later step could let the heads use it.
+- **N6. Never in the reply's way.** The work runs after a reply, in the background. Two tries for each stranger, then they are left alone. A story the app plays by itself keeps nobody.
+- **N7. Said in the story.** The person joins the scene and a line in the story says the world gained them, so nothing happens behind the player's back. Their private notes say where they came from. They can be changed or deleted like anyone else.
+- **N8. Its rules are one more editable prompt** ("The rules for a newcomer's card").
+- **Not yet done.** Never played with a real AI. A name the narrator writes two ways with no word in common makes two people. Someone only described, who never speaks, is never kept.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from

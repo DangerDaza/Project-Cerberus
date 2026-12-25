@@ -59,6 +59,7 @@ import { listCovers, toCover } from "./rules/covers.ts";
 import { listRumours, toRumour } from "./rules/rumours.ts";
 import type { DoorInfo, DoorKind, LoginResult } from "../shared/remote.ts";
 import { PICTURE_MAX_BYTES, pictureKind } from "./picture.ts";
+import { getNewcomers, setNewcomers } from "./newcomers/keeping.ts";
 import { LONGEST_MS, type Remote } from "./remote/remote.ts";
 import { WINDOW_DEFAULTS, type ServicesView, type ShellKind, type WindowChoices } from "../shared/services.ts";
 import type { Services } from "./services.ts";
@@ -410,6 +411,7 @@ export function createApp(deps: AppDeps): Hono {
     narrator: appDb.getNarrator(),
     noteTaker: appDb.getNoteTaker(),
     tracker: appDb.getTracker(),
+    newcomers: getNewcomers(appDb),
     evil: appDb.getHead("evil"),
     chaos: appDb.getHead("chaos"),
     pretend: appDb.getPretend(),
@@ -811,6 +813,13 @@ export function createApp(deps: AppDeps): Hono {
       effort: oneOf(b, "effort", EFFORTS, "low"),
     };
     appDb.setNoteTaker(job);
+    return c.json(state());
+  });
+
+  /** Whether people the narrator makes up are kept as people of the world. Off until switched on. */
+  hono.put("/api/newcomers", async (c) => {
+    const b = await body(c);
+    setNewcomers(appDb, b.on === true);
     return c.json(state());
   });
 

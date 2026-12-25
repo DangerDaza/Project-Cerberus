@@ -191,6 +191,7 @@ export const api = {
   updateWorld: (id: string, input: WorldInput) => call<WorldDetail>("PUT", worldPath(id), input),
   createPerson: (worldId: string, input: PersonInput) =>
     call<{ person: Person; world: WorldDetail }>("POST", `${worldPath(worldId)}/people`, input),
+  setNewcomers: (on: boolean) => call<AppState>("PUT", "/api/newcomers", { on }),
   updatePerson: (worldId: string, id: number, input: PersonInput) =>
     call<WorldDetail>("PUT", `${worldPath(worldId)}/people/${id}`, input),
   /** Where a person's picture is. Its stamp is in the address, so a changed picture is a new address. */

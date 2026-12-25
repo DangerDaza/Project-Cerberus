@@ -52,6 +52,7 @@ import type { ChangesView, WorldMoves } from "../shared/world.ts";
 import { addByHand, answerChange, changeByHand, changesView, factsReaching, heldBack, linked, listHappenings, newsFor, raiseAsks, recordNewsGiven, removeHappening, storyArea, waitingChanges } from "./rules/happenings.ts";
 import { addPlot, advancePlots, changePlot, listPlots, removePlot } from "./rules/plots.ts";
 import { Second } from "./second.ts";
+import { getNewcomers, keepNewcomers } from "./newcomers/keeping.ts";
 import { carryOver, changeScene, ownFields, sceneNow, setLine, setLock, setOwnFields, standingLines, worldNow } from "./rules/tracker.ts";
 import type { LineInput, LockInput, OwnField, WorldNow } from "../shared/tracker.ts";
 import { aiOptions } from "./ai/inforce.ts";
@@ -123,6 +124,9 @@ export class Play {
 
   /** Finds notes by what they mean, behind the word search. Does nothing until switched on in Settings. */
   readonly meaning: Meaning;
+
+  /** Newcomers being kept in the background, so a test can wait for them. */
+  newcomerWork: Promise<unknown> = Promise.resolve();
 
   constructor(app: AppDb, opts: MeaningOptions = {}) {
     this.app = app;
@@ -661,6 +665,14 @@ export class Play {
       this.live.delete(key);
       // The reply is saved. Note-taking starts now and never holds the story up.
       if (world.getMessage(message.id)?.active_variant_id === variant.id) this.notes.afterReply(world, storyId, turn.id);
+      // Someone the narrator made up, who keeps turning up, is kept as a person. Only when switched on, and never in the reply's way.
+      if (f.status === "done" && getNewcomers(this.app)) {
+        this.newcomerWork = this.newcomerWork
+          .then(() => keepNewcomers(this.app, world, storyId))
+          .then((kept) => {
+            if (kept.length > 0) this.tell(world, storyId, { type: "notes" });
+          });
+      }
       emit({ type: "end", ok: f.status === "done" });
     };
 

@@ -134,6 +134,8 @@ export interface AppState {
   narrator: NarratorJob;
   noteTaker: NoteTakerJob;
   tracker: TrackerJob;
+  /** Whether people the narrator makes up are kept as people of the world. Off until switched on in Settings. */
+  newcomers: boolean;
   evil: HeadJob;
   chaos: HeadJob;
   /** Which AI plays the pretend player of a second story. */
