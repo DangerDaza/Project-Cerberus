@@ -257,6 +257,13 @@ export interface ClueCard {
    * someone, a sight, a remark. Left out or false, it waits where it is.
    */
   comes?: boolean;
+  /**
+   * For proof: what it holds or shows to whoever finds it, in plain words.
+   * The narrator is never told what is really so, and would otherwise have to
+   * make up what the letter says or what is in the box. Left out, proof shows
+   * what is really so about the matter and no more.
+   */
+  holds?: string;
 }
 
 /** A clue as the editor sends it. With an id it changes that clue. */

@@ -51,6 +51,8 @@ export interface WrittenStep {
   matter: string;
   /** What the person says if asked about it. */
   answer: string;
+  /** For proof: what it holds or shows to whoever finds it. Left out, the app writes it from what was done. */
+  holds?: string;
 }
 
 export interface KnifeStep {
@@ -125,6 +127,7 @@ function checkWritten(raw: Partial<WrittenStep> | null | undefined, proof: boole
     matter: proof ? "" : clean(raw?.matter, 160),
     answer: proof ? "" : clean(raw?.answer, 400),
   };
+  if (proof && clean(raw?.holds, 900)) w.holds = clean(raw?.holds, 900);
   if (!w.what) throw new UserError(`${which} needs to say what is found.`);
   if (!w.where) throw new UserError(`${which} needs to say where it is found.`);
   if (!w.really) throw new UserError(`${which} needs to say what really happened.`);
@@ -271,10 +274,16 @@ export function takeStep(
   if (!step || k.taken.some((t) => t.step === index)) return false;
   const w = checkWritten(written, step.proof, "The step");
   const all = world.rules.all;
+  // Proof ties what was done before to this person. The narrator knows none
+  // of it, so the proof carries it: what is really so, what the thing itself
+  // is, and each thing done by their hand. Otherwise the narrator would have
+  // to make up what is in the box, and the story would be held to that.
+  const sentence = (t: string): string => (/[.!?]$/.test(t.trim()) ? t.trim() : `${t.trim()}.`);
+  const holds = !step.proof ? "" : w.holds || [coverOf(all, k)?.truth ?? "", w.really, ...k.taken.map((t) => t.really)].filter((t) => t.trim()).map(sentence).join(" ").slice(0, 900);
   const planted = plant(
     all,
     k.coverId,
-    { what: w.what, where: w.where, innocent: w.innocent, proof: step.proof, comes: step.comes },
+    { what: w.what, where: w.where, innocent: w.innocent, proof: step.proof, comes: step.comes, ...(holds ? { holds } : {}) },
     step.proof ? null : { matter: w.matter, truth: w.really, story: w.answer },
     at.sceneId,
   );
@@ -369,12 +378,14 @@ Pick one line on record that gives this person, being who they really are, a rea
 
 It is a different kind of thing from everything listed as done before, and no worse than the step asks for.
 
-When you are told the step is proof, it is the one thing that cannot be explained away: a thing kept, written, hidden or left behind that ties what was done before to this person. Then "innocent", "matter" and "answer" are "", and "from" may be 0.
+When you are told the step is proof, it is the one thing that cannot be explained away: a thing kept, written, hidden or left behind that ties what was done before to this person. Then "innocent", "matter" and "answer" are "", and "from" may be 0. Add "holds": what it holds or shows to whoever finds it, in two to four plain sentences, naming this person and each thing listed as done before. The narrator will be given exactly that when the thing is found, and must not have to make any of it up.
+
+A line on record marked as someone's word shows only that they said it. Who said it, and to whom, can be a reason. What it claims has not been shown to be so: nothing happens on the strength of the claim alone.
 
 # Your answer
 
 One JSON object and nothing else:
-{"from":12,"what":"...","where":"...","innocent":"...","really":"...","matter":"...","answer":"..."}
+{"from":12,"what":"...","where":"...","innocent":"...","really":"...","matter":"...","answer":"...","holds":""}
 or {"nothing":true}`;
 
 export interface HandInput {
@@ -385,8 +396,8 @@ export interface HandInput {
   step: { kind: string; proof: boolean; comes: boolean };
   /** What their hand has done before in this world. */
   done: { what: string; really: string }[];
-  /** What the story has on record, newest last. */
-  record: { number: number; text: string }[];
+  /** What the story has on record, newest last. `word`: the name of the person a line rests on, when the story only showed it said. */
+  record: { number: number; text: string; word?: string }[];
   scene: { place: string; storyTime: string };
 }
 
@@ -398,7 +409,7 @@ export function buildHandPrompt(input: HandInput): Prompt {
     }`,
     `# Done before\n${input.done.length > 0 ? input.done.map((d) => `- ${d.really} (What could be found: ${d.what})`).join("\n") : "Nothing yet."}`,
     `# Where the story is\nPlace: ${input.scene.place || "not given"}. Time: ${input.scene.storyTime || "not given"}.`,
-    `# On record\n${input.record.length > 0 ? input.record.map((r) => `[${r.number}] ${r.text}`).join("\n") : "Nothing yet."}`,
+    `# On record\n${input.record.length > 0 ? input.record.map((r) => `[${r.number}] ${r.text}${r.word ? ` (only ${r.word}'s word)` : ""}`).join("\n") : "Nothing yet."}`,
   ];
   return {
     system: [{ label: HAND_RULES_LABEL, text: HAND_RULES, cache: true }],
