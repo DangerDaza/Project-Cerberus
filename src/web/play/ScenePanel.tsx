@@ -247,7 +247,7 @@ function CastRow({
       <div className="cast-main">
         <div className="cast-name">
           <span>{person.name}</span>
-          {isPlayer && <span className="badge badge-accent">You</span>}
+          {isPlayer && <span className="badge badge-accent">you</span>}
         </div>
         {tracked ? (
           tracked.person && <TrackLines person={tracked.person} fields={tracked.now.fields} busy={busy} actions={tracked.actions} />

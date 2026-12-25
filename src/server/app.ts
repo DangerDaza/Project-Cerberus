@@ -1681,6 +1681,13 @@ export function createApp(deps: AppDeps): Hono {
     return c.json(play.getState(w, id(c, "story")));
   });
 
+  // The line being written, kept so that it follows you from one device to the next.
+  // It takes what a sent line takes, and answers only the copy kept, not the story.
+  hono.put(`${base}/draft`, async (c) => {
+    const b = await body(c);
+    return c.json(play.keepDraft(world(c), id(c, "story"), { text: str(b, "text", 20_000), note: str(b, "note", 4000) }));
+  });
+
   hono.post(`${base}/continue`, async (c) => {
     const w = world(c);
     const b = await body(c);

@@ -25,6 +25,7 @@ Version 1 is built in steps. Each one is finished and tested before the next.
 | One window | Cerberus as one window of its own, opened from a shortcut with no console. The story server, the door for other devices, the tunnel and search by meaning run hidden behind it, and start and stop with it | Built. Its tests pass on Linux, and on a Windows machine of GitHub's, where the installer was also made, installed and opened. Opened once on the owner's PC, as a separate copy with empty worlds. Not yet played there |
 | Voices | Reading a reply aloud from any line: "Listen" at the corner of each row, each person in a voice of their own, the rest in the Narrator's. ElevenLabs, Google's Gemini voices, or a voice program on your PC | Built, off until switched on. Tested with a stand-in voice service and a pretend voice only. No real voice service has been asked anything yet, so how it sounds is untried |
 | First launch | What a new player meets: three steps in place of an empty list (an AI, a look, a world), a guide inside the app to what Cerberus does, and two more worlds to begin in, each with people, places and plots already moving | Built. Never shown to a copy that already has worlds. Its tests pass, with the scripted stand-in. The two new worlds have not been played with a real AI, and the owner has seen none of it |
+| The look-over | Every screen of the combined app read on a PC and on a phone, in Black and in two dark and two light themes, after eight pieces of work had each added screens without seeing the others' | Done once. Settings has a clear order and a list at its top, the words under the line and the lists of pages are grouped, and uneven wording and spacing were mended. No feature works differently. Looked at in pictures taken by a test browser, not yet by the owner and not on a real phone |
 
 ## Start it
 
@@ -232,6 +233,15 @@ time opens at its newest hundred lines, so it stays as quick as a new one:
 whole of it. From more than a screen up the story, "Jump to the newest words"
 at the foot of the window takes you back down.
 
+**Find in the story**, among a story's other pages, lists every line that has
+a word, a name or a few words in a row, the newest first. Press one and the
+story opens at that line, with the words marked in it.
+
+**A line you have begun and not sent is kept.** It is still on the line after
+the window is closed, and it follows you: a line begun on the PC is on the
+phone when you open the story there, and sending it from either takes it off
+both.
+
 **Undo** under the story takes back the last thing that happened: something
 you did since the last reply, or else the last exchange, and it hands your
 words back to the line. **Put it back** beside it is the way back from a slip
@@ -248,11 +258,32 @@ smaller before it is saved. Until someone has a picture, the first letter of
 their name stands in. Pictures are shown in greys, unless a theme of your own
 says otherwise.
 
+Under the line you write on are the words for what can be done next, in
+three groups. The first row is for the story as it stands: Send, and what can
+be done to the last reply (Another version, Edit, Continue, Undo). After it
+come what you can add to your own line (Private note to narrator, and Ideas
+when it is switched on), then what is rolled (Dice, and in a world played by
+the rule book Check, Attack, Cast, Hit Points, Fight and Rest).
+
 Everything else is one key away. **Tab** opens the other pages of a story,
-at the one you last used: who is here, the last reply, memory, owed and
-promised, what you have heard, the two heads, the world, time and cost,
-settings. **Esc** comes back. Typing while nothing is chosen goes to the line. On a phone, or
+at the one you last used. They are listed in groups: where the story stands
+(who is here, the world now, big changes), what has been kept from it
+(memory, owed and promised, what you have heard), what works behind it (the
+two heads, the last reply, time and cost), and settings, the guide and the
+way out. **Esc** comes back. Typing while nothing is chosen goes to the line. On a phone, or
 in a narrow window, one word at the top right does what Tab does.
+
+A world's pages are grouped the same way: what the world is made of
+(stories, people, places, lorebooks), what is moving in it (what has
+happened, plots, what people are saying, memory), and how it is run (Knives
+and chance, the rule book, about this world).
+
+Settings is one long page in five groups, with a list at its top that leads
+to each part: to begin with (the AI and the look); how the story is written; what the app
+keeps; more in a story; this PC. Each group's heading has a way back to the
+list. Every part has an address of its own (`#/settings/voices`,
+`#/settings/presets`), so a page that tells you to change something in
+Settings can take you to the part it means.
 
 Whatever theme is on, the app is one ground and a few greys of ink. Colour
 means one thing: a head changed the story. Words Evil caused are red and words
@@ -714,7 +745,7 @@ passes its day.
 
 **Big changes.** A death, a war, a destroyed place: anything marked big
 waits. When a scene ends, a line under the story says how many are waiting,
-and so does the word "The world" among the story's other pages.
+and so do the words "Big changes" among the story's other pages.
 Each one says where and when, who, what caused it, which stories it touches
 and how your character would hear, and has four answers: let it happen,
 change it, not now, never.
@@ -1276,11 +1307,32 @@ but in those starting values.
 | Room between letters; headings' letters, their width and their case | `--track`, `--track-head`, `--stretch-head`, `--case-head` |
 | Width of the column; room between parts of a page; above and below a row; between paragraphs | `--column`, `--gap`, `--row`, `--para` |
 | How thick a line is, and the line under a word | `--rule`, `--underline` |
+| Text shown exactly as typed: a prompt being edited, a file's name. The same in every theme | `--type-code`, `--size-code` |
 | A face beside what someone says | `--face-w`, `--face-h`, `--face-w-s`, `--face-h-s`, `--face-ratio`, `--face-round`, `--face-filter`, `--gutter` |
 | The block that waits where you write, and the mark beside it | `--caret-w`, `--caret-h`, `--caret-clip`, `--mark` |
 
 Colour still means one thing. `--evil` and `--chaos` are for what a head did
 and for nothing else; a warning, a link or a button is a grey.
+
+So that a new screen sits with the rest:
+
+- A page's name says what is on it, and no two pages of one list have nearly
+  the same name.
+- A list of pages comes in groups, with a gap between one group and the next
+  (`words` of `Frame` in `src/web/App.tsx` is a list of groups).
+- A new part of Settings is a line in `src/web/screens/settingsOrder.ts`,
+  inside the group it belongs to, and a `<section id="settings-<id>">` in the
+  same place on the page. A unit test fails if the list and the page differ.
+  A link that sends someone to Settings names the part:
+  `href.settings("voices")`, or the story's own Settings address with
+  `/voices` after it.
+- On a row of a list, the words that act on the row (Change, Open, Delete)
+  stand at its right, however long the row's own words are.
+- Something that cannot be got back "goes for good". The words on a screen
+  are plain letters: a unit test fails on the ornamental alphabets, which a
+  phone may show as empty boxes and a screen reader cannot say.
+- Look at it at 1180 and at 390 wide, in Black and in at least one light
+  theme, before calling it done.
 
 What a theme is, the limits of each number and the checks on its colours are
 in `src/shared/themes.ts`; the eleven that ship are in
