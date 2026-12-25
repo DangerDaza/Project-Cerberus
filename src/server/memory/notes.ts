@@ -45,8 +45,9 @@ import { nameWords, offerEnd, openQuests } from "../rules/quests.ts";
 import { isStoryDate } from "../../shared/time.ts";
 import { addHappening, factsReaching, findPlace, happeningEntries, newsAsked, recordTold, toldByWords } from "../rules/happenings.ts";
 import { buildHandPrompt, dueStep, knifeArcIds, listKnives, moveMasks, readHand, takeStep, type HandInput, type KnifeState, type KnifeStep } from "../rules/knife.ts";
-import { recordReading, trackerInput } from "../rules/tracker.ts";
+import { holdUnrecorded, recordReading, trackerInput, unreadReplies } from "../rules/tracker.ts";
 import { buildTrackerPrompt, readTracker, type TrackerFound } from "../rules/tracker-reader.ts";
+import type { TrackBehind } from "../../shared/tracker.ts";
 
 interface Job {
   row: ConnectionRow;
@@ -82,6 +83,22 @@ function pieceOf(m: MessageRow, opening: string): PassagePiece | null {
   return null;
 }
 
+/** A go at reading the replies of a scene that the tracker missed. */
+interface ReadingLate {
+  /** How many there were to read when it began. */
+  of: number;
+  /** How many it has been through, read or not. */
+  done: number;
+  /** How many of those the tracker's AI gave no usable answer for. */
+  missed: number;
+  inARow: number;
+  /** The replies it has been through, so that one it could not read is not asked for again in the same go. */
+  tried: Set<number>;
+  stop: boolean;
+  over: boolean;
+  said: string;
+}
+
 export class Notes {
   private readonly app: AppDb;
   /** Tells the screen that the notes of a story changed. */
@@ -90,6 +107,8 @@ export class Notes {
   private readonly aborts = new Set<AbortController>();
   /** The stories in which a head is thinking right now. */
   private readonly thinking = new Set<string>();
+  /** Where a go at reading the replies the tracker missed stands, by story. */
+  private readonly late = new Map<string, ReadingLate>();
   /** The dice that decide how talk moves between people: a whole number from 0 up to, not including, n. Tests put loaded ones in. */
   dice: (n: number) => number = (n) => randomInt(0, n);
   /**
@@ -152,6 +171,8 @@ export class Notes {
 
   stopAll(): void {
     for (const a of this.aborts) a.abort();
+    // Nothing is read late once everything has been told to stop.
+    for (const state of this.late.values()) if (!state.over) state.stop = true;
   }
 
   // ---- after a reply ---------------------------------------------------------------
@@ -421,6 +442,91 @@ export class Notes {
       console.error("The tracker stopped unexpectedly:", err);
     }
     return null;
+  }
+
+  // ---- the tracker, reading what it missed -----------------------------------------------
+
+  /** How far behind the tracker is in the scene a story is in, and whether it is catching up right now. */
+  behind(world: WorldDb, storyId: number): TrackBehind {
+    const state = this.late.get(`${world.id}:${storyId}`);
+    const going = state !== undefined && !state.over && !state.stop;
+    return {
+      unread: unreadReplies(world, storyId).length,
+      reading: going ? { of: state.of, done: state.done } : null,
+      said: state?.over ? state.said : "",
+    };
+  }
+
+  /**
+   * Have the tracker read the replies of the scene that it has not read:
+   * those written while it was switched off, before there was a tracker, or
+   * at a moment its AI gave no answer. Oldest first, one at a time, in the
+   * background, each exactly as it would have been read when it was written:
+   * shown how things stood just before it, and written down under the notes
+   * that reply already has, so Undo and another version treat it like any
+   * reading. Between two of them the note-taker gets its turn, so the story
+   * can go on meanwhile.
+   */
+  readLate(world: WorldDb, storyId: number): void {
+    const key = `${world.id}:${storyId}`;
+    const earlier = this.late.get(key);
+    if (earlier && !earlier.over) {
+      // Asked again after Stop, before the reply being read was done: carry on.
+      earlier.stop = false;
+      return;
+    }
+    if (!this.trackerOn()) throw new UserError("The tracker is switched off. Switch it on in Settings first.");
+    const job = this.job();
+    if (!job) throw new UserError("The tracker reads with the note-taker, and the note-taker has no AI to ask. Connect one in Settings first.");
+    const todo = unreadReplies(world, storyId);
+    if (todo.length === 0) {
+      this.late.delete(key);
+      return;
+    }
+    holdUnrecorded(world, storyId);
+    const state: ReadingLate = { of: todo.length, done: 0, missed: 0, inARow: 0, tried: new Set(), stop: false, over: false, said: "" };
+    this.late.set(key, state);
+    this.enqueue(world, storyId, () => this.readNextLate(world, storyId, state, job));
+  }
+
+  /** Stop reading what was missed. The reply being read right now is still finished. */
+  stopReadingLate(world: WorldDb, storyId: number): void {
+    const state = this.late.get(`${world.id}:${storyId}`);
+    if (state && !state.over) state.stop = true;
+  }
+
+  private async readNextLate(world: WorldDb, storyId: number, state: ReadingLate, job: Job): Promise<void> {
+    const end = (said: string): void => {
+      state.over = true;
+      state.said = said;
+      this.notify(world, storyId);
+    };
+    try {
+      if (state.stop || !this.trackerOn()) return end("");
+      const next = unreadReplies(world, storyId).find((u) => !state.tried.has(u.messageId));
+      if (!next) return end(state.missed > 0 ? `${state.missed === 1 ? "One reply" : `${state.missed} replies`} could not be read: the tracker's AI gave no answer that could be used. Reading again tries ${state.missed === 1 ? "it" : "them"} once more.` : "");
+      state.tried.add(next.messageId);
+      const read = await this.track(world, storyId, next.turnId, next.variantId, job);
+      // Stopped while it was being asked, and nothing came of it: the app may be closing, so nothing more is looked up.
+      if (!read && state.stop) return end("");
+      // The reply may have been undone, swapped for another version, or read by the usual way meanwhile.
+      const still = unreadReplies(world, storyId).some((u) => u.runId === next.runId);
+      const reply = still ? this.replyOf(world, next.turnId) : null;
+      if (read && reply) {
+        world.db.transaction(() => recordReading(world, storyId, { runId: next.runId, turn: reply.turn, messageId: read.messageId }, read.found));
+        state.inARow = 0;
+      } else if (!read && still) {
+        state.missed++;
+        state.inARow++;
+      }
+      state.done++;
+      if (state.inARow >= 3) return end("The tracker's AI gave no answer that could be used three times running, so the reading stopped. Reading again carries on from there.");
+      this.notify(world, storyId);
+      this.enqueue(world, storyId, () => this.readNextLate(world, storyId, state, job));
+    } catch (err) {
+      console.error("Reading what the tracker missed stopped unexpectedly:", err);
+      end("The reading stopped on a fault of the app's own. Reading again carries on from there.");
+    }
   }
 
   // ---- the two heads ---------------------------------------------------------------

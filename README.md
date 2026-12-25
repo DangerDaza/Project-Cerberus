@@ -835,6 +835,23 @@ The narrator is told how the place it is writing in has been left. "The world
 now" shows the line under each place. It can be written, fixed and let go by
 hand like every other line, and nothing a sealed story did to a place shows.
 
+**Replies it has not read.** The tracker misses a reply when it was switched
+off at the time, when its AI gave no answer, or when the story is older than
+the tracker itself. "Who is here" then says how many replies of the scene it
+has not read, with "Read them now" beside it. It reads them oldest first, one
+at a time, in the background, and the story can go on meanwhile. Each is read
+as it would have been when it was written, shown how things stood just before
+it, and what it finds is laid at that reply's place in the story: anything set
+by hand since then still stands, and Undo takes a late reading back with its
+reply like any other. "Stop" keeps what was read so far. Three replies running
+with no answer from the AI end the reading, which says so and can be asked
+again. Only replies that have their notes are counted: a reading belongs to
+its reply's notes, so a reply whose notes failed is read when the notes are
+taken again, as before. In a scene from before the tracker, a time, place or
+weather that was changed by hand part-way through has no record of when, so
+it is taken as changed now and nothing read from earlier in the scene is laid
+over it.
+
 **Its test.** `npm run tracker-test` plays a story whose 42 replies are
 written beforehand, so what each one changed is known. The tracker reads every
 reply, and code marks it: whether the clock moved as the story said, whether
@@ -849,7 +866,7 @@ another model read. It works in `data/tracker-test`, and since nothing in its
 story is hidden, it prints what was missed in full, with what the tracker did
 write down in those replies and the quotes it gave.
 
-Its test has been played with a real AI in three rounds (25 December 2026, at
+Its test has been played with a real AI in four rounds (25 December 2026, at
 low effort). Read by the connection's default model it passed every time with
 every count full: 42 of 42 replies read, a reading taking about a second and
 a half. Read by a small fast model (claude-haiku-5-5) it did not pass the
@@ -862,10 +879,16 @@ still got wrong was who is left behind and who comes along when the scene
 moves, and how a newcomer is dressed. The rules were sharpened again for those
 (T20), and in the third round it passed too, every count full, a reading
 taking under three seconds at about a fifteenth of the cost. One report of its
-42 was thrown out by the quote check, and nothing was lost by it. One passing
-run each is one story, not proof it always passes; and both rounds of
-sharpening were made after seeing this very story, so a story it has not seen
-is the fairer test (the second test, below).
+42 was thrown out by the quote check, and nothing was lost by it. In the fourth
+round, played after the rules gained one sentence about how long a line may
+be, the default model passed again with every count full, and the small model
+missed one reply of the 42: it took the daylight leaving a window for the
+weather, the slip of its first round, and the wrong weather lasted to the end
+of that scene. So the small model sits on the edge of this test, passing one
+round and missing a reply in the next, where the default model has passed all
+four with every count full. A passing run is one story, not proof it always
+passes; and both rounds of sharpening were made after seeing this very story,
+so a story it has not seen is the fairer test (the second test, below).
 
 **Its second test.** `npm run tracker-live` is the other half. The first test
 knows what every reply changed because its replies are written beforehand; a
@@ -879,8 +902,31 @@ not show, and which plain changes of time, place, weather and company it
 missed. Each change is decided by itself, by more than half of the judges;
 exactly half is a tie, printed for a person to read. Code checks that the
 clock never ran backwards. Add `-- --stand-in` for a free dry run with no
-judges, `-- --turns 12` for a shorter story. It has not been played with a
-real AI yet.
+judges, `-- --turns 12` for a shorter story.
+
+Its first real run (25 December 2026, on the owner's PC, the narrator and the
+tracker both on the connection's default model, 6 minutes, $0.83 before the
+judges) passed: all 24 replies read, 96 changes written down, none that more
+than half of the judges found the passage did not show, no plain change
+missed, the clock never backwards, nothing thrown out. Six lines split the
+judges two against two, and all six were of one kind: a long line about how
+someone looks, a hurt, or how a place has been left, which carried earlier
+details forward beside the new one. Two things followed. Such a line had
+grown, reply by reply, until it was cut off at its length in the middle of a
+phrase; a line that runs over now ends after its last whole clause, and the
+reader is told that a line takes the place of the one before and must stay
+short. And the judges could not see the line as it stood before, so half took
+what it carried over for something made up; they are now shown the lines as
+they stood and told not to judge what is carried over.
+
+Its second real run, the same day on those mends (6 minutes, $0.77 before the
+judges), passed as well: all 24 replies read, 82 changes written down, none
+found not shown, no plain change missed, the clock never backwards, and no
+line split the judges this time. One report was thrown out by the app, because
+it would have turned the clock back. No line ended in the middle of a phrase.
+The reader does not hold the 25 words to the letter: four lines of 59, all of
+them about how the boat had been left, ran to between 26 and 29. Two runs of
+one script are not proof it always passes.
 
 It has also been timed over a scene of 1,000 replies and over a world of six
 stories (with the stand-in, in the build's own workspace, not on a PC). What

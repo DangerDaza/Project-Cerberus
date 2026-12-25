@@ -267,6 +267,8 @@ export function Play({
       track: {
         setLine: (input) => act(() => api.setTrackLine(worldId, storyId, input)),
         setLock: (input) => act(() => api.setTrackLock(worldId, storyId, input)),
+        readBehind: () => act(() => api.readBehind(worldId, storyId)),
+        stopBehind: () => act(() => api.stopReadingBehind(worldId, storyId)),
       },
     }),
     [act, play.reload, worldId, storyId],
