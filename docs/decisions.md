@@ -2799,6 +2799,16 @@ the answer sheet now allows it. No bar was moved. Not done, on purpose: taking
 an hour that would turn the clock back to mean the same hour twelve hours on.
 Neither model needed it, and it would let a remembered morning move the clock.
 
+**T19. What is deleted is not there, to the tracker as to every list.**
+2026-12-25. Deleting with a way back arrived beside the tracker, so the two
+were put together and tried. Someone deleted is off the scene, off "The world
+now", out of what the narrator is told and out of the list of what the newest
+reply changed; a report about them is thrown out with "Nobody of that name is
+in this world." A deleted place is off the page, whatever is kept about how it
+was left. A deleted story takes with it everything it showed of people and
+places, for every other story. Nothing is removed from the record, so each is
+back exactly as it was when it is put back.
+
 ## Voices
 
 Numbered V1 onward, apart from the C numbers, because it was built beside
