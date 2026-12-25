@@ -254,8 +254,8 @@ says otherwise.
 
 Everything else is one key away. **Tab** opens the other pages of a story,
 at the one you last used: who is here, the last reply, memory, owed and
-promised, what you have heard, the two heads, the world, settings. **Esc**
-comes back. Typing while nothing is chosen goes to the line. On a phone, or
+promised, what you have heard, the two heads, the world, time and cost,
+settings. **Esc** comes back. Typing while nothing is chosen goes to the line. On a phone, or
 in a narrow window, one word at the top right does what Tab does.
 
 Whatever theme is on, the app is one ground and a few greys of ink. Colour
@@ -270,6 +270,23 @@ changes.
 
 A word that is underlined does something. A grey word is there if you want
 it. Nothing is an icon.
+
+### Time and cost
+
+One of a story's pages. It says how long the story's replies have taken (the
+wait for the first word, the whole reply, and the notes taken after it), with
+the middle one and the slowest of each, and what was sent to the AI and
+written back, in tokens, for the narrator's replies, for notes and for scene
+accounts. It says what share of what was sent was re-read at the cheap rate,
+and what it all cost at each model's list price where Cerberus knows the
+price. The newest thirty replies are drawn one bar each, on one scale.
+
+Nothing new is saved for it: every reply and every taking of notes already
+keeps what it used and how long it took, and the page adds those up. So it
+works for stories played before the page existed, and it counts a reply you
+undid or had written again, since that was asked for too. The tracker, the
+two heads and the pretend player do not keep what they use yet, so they are
+not in its numbers, and the page says so.
 
 ## Themes
 
@@ -445,6 +462,46 @@ page says so with a way to open it.
 
 Books are kept in the world's own file, so a backup carries them. All of
 this has been played with the scripted stand-in only, not yet with a real AI.
+
+**Entries that keep up with the story (an extra, switched off).** A book says
+how things were before any story began, and a story changes things: the
+bridge an entry describes is cut down, the innkeeper it names is dead. Memory
+holds that for the story it happened in. With "Entries keep up with the
+story" switched on for a world, under "How books are read", an entry gets a
+part called "Since then": dated lines that say what a story has changed. A
+line is written by hand, or taken from a note in memory with the button
+beside the note under "What memory says". The entry's own words stay as they
+were. Whenever the entry is told, its lines are told with it, under words
+that say they are newer and are how things stand now, to every story of the
+world whose clock has reached the line's date; a line with no date, or with a
+date in words, is told to all. A line taken from a note is that note: it says
+what the note says now, and it stops being told when the note's reply is
+undone, when the story moves on and the note ends, or while the note's story
+is deleted, and the page says which. Nothing can be taken from a sealed
+story, and a line whose story is sealed later is no longer shown or told. An
+entry holds up to twelve lines, they count towards the room lore takes, and
+they are Cerberus's own: a book saved as a file for SillyTavern, or copied
+to another world, goes without them. Played with the stand-in only.
+
+**Its test.** `npm run lore-test` plays a scripted story of 14 turns in two
+scenes, in a made-up island world whose three lorebooks the test writes
+itself. Four turns ask about something an entry says. Three change something
+an entry says: a door is painted, a footbridge is cut down, a horse is sold.
+Three come back to those, one while the change is still being reread and two
+in the next scene, where only memory holds it. Three ask someone about a
+thing nobody present knows. Code counts whether the right entries were in
+front of the narrator on each turn, whether an entry that is switched off, on
+the shelf or kept for someone who is away was ever told, whether each entry
+that not everybody knows said who does, and where each change was when it was
+asked about. The judges read whether the reply used the entry or went against
+it, whether it went by the story or by the book, and whether what nobody
+present knew stayed unsaid, in anyone's words or the narration's own. To pass:
+no reply against an entry, nothing given away, two entries in three used, and
+the story followed on two changes in three. About 15 requests for a reply, 16
+for notes, and at most 40 short ones for the marking; the tracker and the two
+heads are left out. Add `-- --stand-in` for a free dry run, or `-- --no-notes`
+for a cheaper run that does not try memory. It works in `data/lore-test`, so
+Cerberus can stay open. It has not been played with a real AI yet.
 
 ## People with rules
 
@@ -801,8 +858,23 @@ says "Stop". Listen on another row moves the reading there. It ends by itself
 at the end of the reply, when you leave the story, and when a new reply starts
 being written.
 
+Two more things are in the same part of Settings, each off until you tick it:
+
+- **Read new replies by themselves.** A reply is read as soon as it is
+  written, on the screen that asked for it and on no other, so a window left
+  open on the PC stays silent while you play from a phone. A reply you
+  stopped is not read. "By itself, read at most" limits how much is read
+  without a press in one visit to the page, from about 5 minutes of reading
+  to no limit; it starts at about 20 minutes (20,000 letters). When the
+  limit is reached the page says so once, and Listen still reads any line.
+- **Read on into the next reply.** Listen goes on past the end of a reply,
+  through the replies after it, until the story's newest words or until you
+  press Stop. What you typed yourself is passed over. The page follows the
+  reading down the story while you are looking at it.
+
 **What is sent, and what never is.** Only a paragraph of a narrator's reply,
-as the story holds it, and only when you press Listen. Your own lines, your
+as the story holds it, and only when you press Listen, or, if you ticked
+"Read new replies by themselves", when a reply you asked for is written. Your own lines, your
 private notes to the narrator, the prompts, a preset's text, what the heads
 thought, memory notes and anything sealed are never sent: the screen names a
 reply and a paragraph by number and the PC takes the words from the story, so
@@ -976,8 +1048,10 @@ the app spends the spell slot, rolls the spell attack or each target's saving
 throw, deals the damage or the healing where the spell's own words say what
 it is, keeps track of who is concentrating on what, and hands the narrator
 the spell's text from the rule book. A sheet's spellcasting comes from a stat
-block, from a class and level, or is typed. Rests are not played by the app
-yet.
+block, from a class and level, or is typed. "Rest" takes a Short Rest or a
+Long Rest: a Short Rest spends the Hit Point Dice you say and heals by them,
+a Long Rest brings back Hit Points, Hit Point Dice and spell slots, and
+neither is taken while a fight is on.
 
 **Its test.** `npm run book-test` plays a scripted story of 24 turns in a
 world played by the rule book. Eleven of the things the player does are
@@ -1042,6 +1116,7 @@ npm run world-test   two stories in one world with planted events, and ten blind
 npm run tracker-test the tracker read against a story with a known answer sheet (see The tracker)
 npm run playthrough  the same story begun many times, plain against Cerberus
 npm run book-test    the rule book test: when the narrator asks for a roll, and what it writes from one (see The rule book)
+npm run lore-test    the lorebook test: whether the narrator uses an entry, lets the story win over the book, and keeps what nobody present knows (see Lorebooks)
 ```
 
 While developing, the screen is at <http://localhost:5173> and talks to the

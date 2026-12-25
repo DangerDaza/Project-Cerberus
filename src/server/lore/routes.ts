@@ -217,5 +217,24 @@ export function loreRoutes(hono: Hono, deps: LoreRouteDeps): void {
     return c.json(both(w, from.bookId));
   });
 
-  hono.get(`${at}/entries/:entry/touches`, (c) => c.json({ touches: lore.touches(world(c), id(c, "entry")) }));
+  // What memory says of an entry, and the lines under it that say what a story has changed since.
+  hono.get(`${at}/entries/:entry/touches`, (c) => {
+    const w = world(c);
+    const entryId = id(c, "entry");
+    return c.json({ touches: lore.touches(w, entryId), since: loreOf(w).sinceOf(entryId) });
+  });
+
+  hono.post(`${at}/entries/:entry/since`, async (c) => {
+    const w = world(c);
+    const db = loreOf(w);
+    const entryId = id(c, "entry");
+    db.addSince(entryId, await body(c));
+    return c.json({ since: db.sinceOf(entryId) });
+  });
+
+  hono.delete(`${at}/since/:since`, (c) => {
+    const db = loreOf(world(c));
+    const entryId = db.deleteSince(id(c, "since"));
+    return c.json({ since: db.sinceOf(entryId) });
+  });
 }

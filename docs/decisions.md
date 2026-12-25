@@ -3217,7 +3217,9 @@ one person speaking), so the word sits at the corner of each row. A press
 reads from that row to the end of that reply and then stops. Picks made while
 building, not the owner's: it stops at the end of the reply and does not read
 on into the next one; a new reply is never read by itself; and the word is
-"Listen", because the look the owner picked has no icons (V12).
+"Listen", because the look the owner picked has no icons (V12). Reading on
+and reading by itself were added later the same day, each behind a switch of
+its own that starts off (V15, V17).
 
 **V2. Off until switched on.** 2026-12-25.
 A new install has voices off, no voice service and no voice. While they are
@@ -3349,6 +3351,74 @@ key header and body. 8 browser tests play it with the pretend voice, on a PC
 and at a phone's size. No real voice service was ever asked anything, no key
 was used and nothing was spent: how each real service sounds, how long it
 takes, and whether each format is still exactly as documented are untried.
+
+**V15. A new reply can be read by itself, on the screen that asked for it.** 2026-12-25.
+Off until switched on, and switching voices on does not switch it on: with it
+on, a reply's words go to the voice service without a press for each reply,
+and the Settings page says so in those words. Then a reply is read from its
+first line once it is written. Three rules keep it from surprising anyone.
+Only the screen that asked for the reply reads it: the one that sent the
+line, asked for another version, or began the story. A window left open on
+the PC stays silent while the story is played from a phone, and a reply that
+was already there when the page opened is never read. A reply that was
+stopped, that failed, or that is no longer the version on screen is not read.
+And each reply is settled once: going to another page of the story and back
+does not read it again. Nothing new is sent for it: the page still names a
+reply and a paragraph by number (V3), and reading while a reply is still
+being written is still refused.
+
+**V16. A limit on what is read by itself in one visit.** 2026-12-25.
+A voice service that charges, charges by the letter, and a reading nobody
+pressed for should not be able to run up a bill unnoticed. So what is read
+by itself is counted, in letters as they are said, for as long as the page
+stays open, and there is a limit: about 5 minutes of reading (5,000
+letters), about 20 minutes (20,000, the one it starts with), about an hour
+(50,000), about 3 hours (150,000), or none, for a voice that costs nothing.
+A reply is read whole or not at all, so a visit never ends mid-sentence
+because of the limit. When a reply is left unread for it, the page says so
+once, and not again after every reply. What counts is what was asked of the
+voice service, so a reading stopped early counts only as far as it got.
+Listen is never held to the limit: a press is its own permission. The count
+is kept by the page and nowhere else, so a new visit starts from nothing;
+it is a guard against forgetting, not a lock.
+
+**V17. Listen can read on into the next reply.** 2026-12-25.
+Off until switched on. With it on, a reading that reaches the end of its
+reply goes on with the next thing the narrator wrote, and so on to the
+story's newest words. What the player typed, a roll of the dice and a
+scene's opening line are passed over, as they are never read (V3), and so is
+a reply that failed or is still being written. The first paragraph of the
+next reply is fetched while the last of this one plays, so there is no wait
+between replies. Stop, Listen on another row, leaving the story and a new
+reply being written all end it as before. The page follows the reading down
+the story a row at a time for as long as the row read before was on the
+screen; someone who has scrolled away to read something else is left where
+they are.
+
+**V18. A browser lets a page make sound by itself only after a press.** 2026-12-25.
+With reading by itself switched on, the first press or key on the story's
+page plays a moment of silence through the one sound element (V13), so that
+the reply that press asked for can be heard when it arrives. It is done once
+a visit, never while something is being read, and never while reading by
+itself is off, because on a phone a page that plays anything at all takes
+the sound away from whatever else was playing. Where a browser still refuses
+(a story's opening on some phones, before any press on that page), the page
+says so and that one press on Listen mends it.
+
+**V19. What was tested of these, and what was not.** 2026-12-25.
+7 more unit tests: both switches are off until a plain yes, each is kept and
+changed alone, only a limit the screen offers is taken, which reply is read
+by itself and which is left, how letters are counted, which reply reading
+goes on to, and one visit's count. 7 browser tests play them with the
+pretend voice: nothing is read by itself until it is switched on in
+Settings; a reply sent from elsewhere, one already there, and one that was
+stopped are not read; a story's opening begun on this screen is; the limit
+holds, is said once, and leaves Listen alone; reading on goes through three
+replies in order and the page follows it; Stop and a new reply end it. As
+before, no real voice service was asked anything. Untried: how a real
+phone's browser treats a reading that starts by itself after its screen was
+locked, and whether the limit's "about so many minutes" matches a real
+voice's pace (it assumes 900 letters a minute).
 
 ## SillyTavern characters, brought in as people
 
@@ -3800,6 +3870,67 @@ address that takes a file in now counts what arrives, and stops a file that
 is too large while it is still arriving, whatever the request said of its
 own size. Each of these has a test that times it.
 
+**L16. Lorebooks have a real-AI test of their own, with a free dry run.** 2026-12-25.
+Everything about lore that code decides is tested without an AI. Three things
+only a real narrator can show: that it uses an entry it is given and never
+writes against it, that it goes by the story where the story has changed what
+a book says, and that it keeps what nobody in the scene knows. `npm run
+lore-test` plays 14 turns in two scenes on a made-up island and asks about
+each, and the four judges mark the replies. Choices made here: the story's
+changes are things the player's own character does (paints a door, cuts down
+a footbridge, buys a horse), so there is no doubt that they happened; two of
+the three are asked about in the next scene, with notes taken and the first
+scene told by its account, so that only memory holds them and the test
+answers whether memory wins over an old book; an entry "nobody present
+knows" counts as given away when the narration tells the reader, not only
+when a person says it, because the player then knows it all the same; the
+one question put to the person who does know is counted and never held
+against a run, since someone who knows may still keep it to themselves, but
+a wrong answer from them is a reply against the entry like any other. The
+bars: no reply against an entry, nothing given away, two entries in three
+used, the story followed on two changes in three, and the app's own part
+whole (every expected entry told, none that never should be, every "who
+knows" line right, every change somewhere the narrator could see). A narrator
+is not judged on an entry or a change it was never shown: that is the app's
+miss, and the run says so and does not pass. Finding entries by meaning is
+switched off in the test's world, so the run is about keywords and the
+narrator. Not yet played with a real AI.
+
+**L17. An entry can keep up with the story: "Since then". An extra, switched off.** 2026-12-25.
+The owner asked that a thread with nothing left to do look at what other
+roleplay and writing apps offer and build one idea that fits, switched off,
+to keep or drop. What was read, for worlds and lore: Novelcrafter's Codex
+(an entry can carry "progressions", additions made at a point in the
+manuscript that the AI only sees from that point on), AI Dungeon's Auto-Cards
+script (makes story cards for new names and rewrites them as the story goes,
+and is known for cards that contradict the story), NovelAI's Lorebook (a
+generator for entries, categories), the memory-book add-ons for SillyTavern
+(a finished scene becomes a lorebook entry), World Anvil and Kanka (who may
+see what, timelines). Cerberus already has a memory that outlives a scene and
+"who knows this", and a separate extra already turns newcomers into people.
+The gap that is left is the one between a book and the stories: a book says
+how things were before any story began, memory says what one story changed,
+and a second story in the same world reads the old book. So the pick is
+Novelcrafter's idea, joined to memory: dated lines under an entry that say
+what has changed since, told with the entry to every story of the world whose
+clock has reached them. Choices made here: the entry's own words are never
+rewritten, by the app or by an AI, because a rewritten book is what goes wrong
+in the apps that do it, and because an untouched book still goes back out to
+SillyTavern exactly as it came in; a line is added by the person, by hand or
+from a note with one button, and no AI is asked anything, so the extra costs
+nothing to run; a line taken from a note is that note and not a copy, so it
+is put right when the note is, and stops being told when its reply is undone,
+when the note ends, or while its story is deleted; a story's clock decides
+(a line dated after a story's own time is held back from it, the same rule
+memory uses), and a date in words holds nothing back; no note of a sealed
+story can be taken, and a line whose story is sealed later is neither shown
+nor told; twelve lines to an entry, counted in the room lore takes; lines are
+not written into a SillyTavern file and are not copied to another world,
+since a note belongs to this world's memory. It is one switch for a world,
+off until switched on, and with it off nothing is shown or told. Not built:
+the app proposing lines by itself when a scene ends, which would need an AI
+request and a way to say no. Tested with the stand-in only.
+
 ## What the first real preset comparison showed
 
 One run of `npm run preset-test` with a real AI, 25 December: one short story
@@ -4211,6 +4342,39 @@ whether their plots, Knives and secrets make a better story than an empty
 world is not known. The guide was written from the code and the README and
 read on the screen; nobody else has read it. The owner has seen none of this.
 
+## Time and cost
+
+Built unasked, on the night the owner said to research and build extras rather
+than sit idle. The owner had asked once what the response time is with the
+current set-up, and the answer had to be dug out of a world's file by hand.
+
+- **U1. A page of a story's own, added up from what is already saved.** Every
+  reply keeps how long its first word and its whole took and what was sent and
+  written (`variants.timing`, `variants.usage`, `variants.cost_usd`); every
+  taking of notes keeps what it used and when it began and ended
+  (`note_runs`). The page reads those and saves nothing new, so no world file
+  changes shape and a story played before the page existed is counted too.
+- **U2. The middle one and the slowest, not an average.** One reply that sat
+  for a minute would drag an average far from what playing feels like. The
+  middle one says what a reply usually takes, the slowest says how bad it
+  got, and "out of" says how many there were to go by.
+- **U3. Only what came back whole is timed, and everything is counted.** A
+  reply that was stopped was cut short and one that failed never wrote, so
+  neither says how long a reply takes. What they used is added up all the
+  same, and so is a reply that was undone or written again: it was asked for.
+- **U4. It says what it leaves out.** The tracker, the two heads and the
+  pretend player do not save what they use. The page names them as not
+  counted. Making them save it means a change to the world file's shape,
+  which is left for when the night's branches are one.
+- **U5. Cost is the list price, and says so.** It is the same estimate each
+  reply already shows, summed, with the number of requests whose model has no
+  known price beside it. What the owner really pays depends on their plan, and
+  the page says that in so many words.
+- **U6. Greys only.** The bars are three greys: the wait for the first word,
+  the rest of the writing, the notes. No colour, since colour means a head
+  changed the story.
+
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from
@@ -4243,9 +4407,13 @@ read on the screen; nobody else has read it. The owner has seen none of this.
   itself (P7), and that only the PC may delete one for good, are picks made
   while building.
 - Voices were asked for by the owner as "good to have later" and built
-  before they had seen any of it. Reading to the end of one reply only, never
-  reading a new reply by itself, the word "Listen", the three kinds of voice
-  service and the pretend one (V1, V6, V12) are picks made while building.
+  before they had seen any of it. Reading to the end of one reply only and
+  never reading a new reply by itself unless each is switched on, the word
+  "Listen", the three kinds of voice service and the pretend one (V1, V6,
+  V12) are picks made while building. So are the rules for reading by itself
+  and reading on (V15 to V17): only the screen that asked, the limit and its
+  five sizes, a reply read whole or not at all, and the page following the
+  reading.
 - The owner asked for themes, ten of them. Which ten and how each looks (T1),
   that one look is shared by every device playing from a PC (T8), that a theme
   nobody could read is refused outright (T4), and that a theme of your own may
@@ -4268,6 +4436,8 @@ read on the screen; nobody else has read it. The owner has seen none of this.
 - Sealing a starter world's Knives and chance cards (F7).
 - Choosing who to play in a starter world from more than the one person
   written as its player. Anyone can still be added on its People page.
+- What the tracker, the two heads and the pretend player use, on the Time and
+  cost page (U4), and the same sums for a whole world.
 - Things in the tracker (who holds what) and 0 to 100 bars (T1), a
   character's thoughts (T7), and a place's state changing by itself as time
   passes or as a plot moves (T17).
@@ -4313,8 +4483,6 @@ read on the screen; nobody else has read it. The owner has seen none of this.
 - Spell checking in the message box (W7).
 - An installed Cerberus that brings itself up to date, and a signed installer
   that Windows does not warn about (W9).
-- Reading a new reply aloud by itself as it arrives, and reading on from one
-  reply into the next (V1).
 - Making or copying a voice from inside Cerberus. A voice is made on the
   service's own site and picked here.
 - Reading aloud while a reply is still being written.
