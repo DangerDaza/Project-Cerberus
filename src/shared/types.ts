@@ -1,6 +1,8 @@
 // Types shared by the server and the screen. Nothing here may import from
 // either side, so both can depend on it.
 
+import type { AiJobId, AiOptions, Takes } from "./aioptions.ts";
+import type { Preset } from "./presets.ts";
 import type { DoorKind } from "./remote.ts";
 
 export type ConnectionKind = "anthropic" | "openai" | "standin";
@@ -52,6 +54,16 @@ export interface NoteTakerJob {
   /** null means "the same connection as the narrator". */
   connectionId: number | null;
   /** Empty means the narrator's model when the connection is shared, otherwise the connection's default. */
+  model: string;
+  effort: Effort;
+}
+
+/** Which AI keeps the tracker up to date after each reply. It reads beside the note-taker, so it rests when the note-taker is off. */
+export interface TrackerJob {
+  enabled: boolean;
+  /** null means "the same connection as the note-taker". */
+  connectionId: number | null;
+  /** Empty means the note-taker's model when the connection is shared, otherwise the connection's default. */
   model: string;
   effort: Effort;
 }
@@ -121,6 +133,7 @@ export interface AppState {
   connections: ConnectionInfo[];
   narrator: NarratorJob;
   noteTaker: NoteTakerJob;
+  tracker: TrackerJob;
   evil: HeadJob;
   chaos: HeadJob;
   /** Which AI plays the pretend player of a second story. */
@@ -131,6 +144,38 @@ export interface AppState {
   heads: HeadsTuning;
   lastPlayed: { worldId: string; storyId: number } | null;
   totalCostUsd: number;
+  /** Every way of writing a world can be set to: the ones that ship first, then this PC's own. */
+  presets: Preset[];
+}
+
+/** One of the prompts the app runs on, as Settings shows it. */
+/** One AI job's switches of the service's own, as Settings shows them. */
+export interface AiSwitches {
+  id: AiJobId;
+  name: string;
+  about: string;
+  /** The connection the job uses now, or null when none is set up. */
+  connection: string | null;
+  kind: "anthropic" | "openai" | "standin" | null;
+  model: string;
+  effort: Effort;
+  options: AiOptions;
+  /** Whether any is set. */
+  changed: boolean;
+  takes: Takes;
+}
+
+export interface PromptEdit {
+  id: string;
+  name: string;
+  about: string;
+  /** What in the text the code depends on, as a warning. */
+  leansOn: string;
+  theDefault: string;
+  /** The person's own version, or null when the default is in use. */
+  text: string | null;
+  /** True when an update has rewritten the default since the person made theirs. Theirs is still what is used. */
+  defaultChanged: boolean;
 }
 
 export interface ConnectionTestResult {
@@ -200,15 +245,41 @@ export interface StorySummary {
   replyCount: number;
 }
 
+/** Something that was deleted from a world and can still be put back. */
+export interface DeletedThing {
+  id: number;
+  /** A person's or place's name, or a story's title. */
+  name: string;
+  deletedAt: string;
+}
+
+/** What a world has had deleted: off every list, kept in its file. */
+export interface Deleted {
+  stories: DeletedThing[];
+  people: DeletedThing[];
+  places: DeletedThing[];
+}
+
+/** A whole world that was deleted. Its file waits beside the others until it is put back or deleted for good. */
+export interface DeletedWorld {
+  id: string;
+  name: string;
+  deletedAt: string;
+}
+
 export interface World {
   id: string;
   name: string;
   premise: string;
   /** How the narrator should write in this world. */
   style: string;
+  /** The preset this world is written with. Empty, or one that is gone, means none. */
+  presetId?: string;
   people: Person[];
   places: Place[];
   stories: StorySummary[];
+  /** What was deleted from this world and can be put back. */
+  deleted: Deleted;
 }
 
 /** A ready-made first story a starter world can offer. */
@@ -229,6 +300,8 @@ export interface WorldInput {
   name: string;
   premise: string;
   style: string;
+  /** Left out keeps the world's preset as it is. */
+  presetId?: string;
 }
 
 export interface Scene {
@@ -242,8 +315,11 @@ export interface Scene {
 }
 
 export type { SceneEventData, CastEventData } from "./events.ts";
+import type { CheckRoll, RulebookPlay } from "./rulebook-play.ts";
+import type { BookEvent, Stood } from "./rulebook-full.ts";
 import type { PretendJob } from "./world.ts";
 import type { Arc, Condition, Cover, HeadMark, HeadsNow, HeadsTuning, Quest, QuestKind, QuestsNow } from "./rules.ts";
+import type { SceneNow } from "./tracker.ts";
 export type { Arc, Condition, ConditionCard, ConditionInput, ConditionRank, Cover, CoverCard, CoverInput, LiarSkill, PhaseCard, PhaseMove, Quest, QuestEnd, QuestKind, QuestNote, QuestOffer, QuestsNow, Seen, Telling } from "./rules.ts";
 
 export interface SceneInput {
@@ -330,6 +406,12 @@ export interface DiceRoll {
   rolled: number;
   bonus: number;
   total: number;
+  /** Set when the roll was a check or a saving throw made by the rule book: how it was worked out and how it came out. */
+  check?: CheckRoll;
+  /** Set when this is something the rule book did to someone's Hit Points, in a world played the Full way. */
+  book?: BookEvent;
+  /** Beside `book`: how they stood before and after, for the screen. The story is never read from it. */
+  stood?: Stood;
 }
 
 export interface StoryMessage {
@@ -531,6 +613,10 @@ export interface PlayState {
    * anything sealed, and never words that are not in the reply as it now reads.
    */
   marks: HeadMark[];
+  /** The tracker's scene view: how things stand where the story is. Null when the tracker is switched off. */
+  now: SceneNow | null;
+  /** Sheets and a waiting roll, in a world played by the rule book. Null or left out in every other world. */
+  rulebook?: RulebookPlay | null;
 }
 
 /** The Quests page of one story. */

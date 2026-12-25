@@ -1,0 +1,493 @@
+// Playing by the rule book, the Light way: a world's switch, people's sheets,
+// rolling a check, and the narrator asking for one.
+//
+// Four rules hold this together:
+//
+//   1. Off means off. A world starts with the switch off, and while it is off
+//      nothing in this file adds a word to what the narrator is sent or
+//      changes a word of what it writes. Sheets written earlier are kept and
+//      simply not used.
+//   2. Code decides and rolls; the narrator describes. Whether a check
+//      succeeds is worked out here, from the sheet, the conditions and the
+//      app's own die. The narrator is told the outcome and never rolls.
+//   3. Nothing sealed moves a die. Rolls are shown with their numbers, so a
+//      condition the player may not know about would give itself away by
+//      changing one. Only conditions a screen may see are counted.
+//   4. Nothing new is kept in a world's file that an older Cerberus could not
+//      open: the switch is two lines of the world's meta, and sheets and the
+//      narrator's requests are entries in the rules store.
+
+import { randomInt } from "node:crypto";
+import type { Condition } from "../../shared/rules.ts";
+import {
+  ABILITIES,
+  ABILITY_NAME,
+  DC_MAX,
+  DC_MIN,
+  DIFFICULTIES,
+  PROFICIENCY_MAX,
+  PROFICIENCY_MIN,
+  RULEBOOK_MODES,
+  SCORE_MAX,
+  SCORE_MIN,
+  SKILLS,
+  TOOLS,
+  bookCondition,
+  checkName,
+  difficultyWords,
+  plainSheet,
+  planCheck,
+  readCheckTag,
+  skillOf,
+  throwCheck,
+  toolOf,
+  withoutCheckTag,
+  type CheckAsk,
+  type CheckInput,
+  type CheckRoll,
+  type RulebookPlay,
+  type RulebookSetting,
+  type RulebookWorldView,
+  type Sheet,
+  type SkillId,
+} from "../../shared/rulebook-play.ts";
+import type { Ability } from "../../shared/rulebook.ts";
+import { readVitals } from "../../shared/rulebook-full.ts";
+import type { DiceRoll } from "../../shared/types.ts";
+import { parseJson, type WorldDb } from "../db/worlddb.ts";
+import { UserError } from "../errors.ts";
+import { listConditions } from "../rules/conditions.ts";
+import { linked } from "../rules/happenings.ts";
+
+const MODE_KEY = "rulebook";
+const ASKS_KEY = "rulebook_asks";
+const DEATH_KEY = "rulebook_death";
+const SHEET = "book_sheet";
+const ASK = "book_ask";
+const ASK_SKIPPED = "book_ask_skipped";
+
+// ---- the switch -------------------------------------------------------------------
+
+/** How a world is played. A world that has never been asked is played without the book. */
+export function getSetting(world: WorldDb): RulebookSetting {
+  const stored = world.getMeta(MODE_KEY);
+  const mode = RULEBOOK_MODES.find((m) => m === stored) ?? "off";
+  return { mode, narratorAsks: world.getMeta(ASKS_KEY) !== "no", ownMayDie: world.getMeta(DEATH_KEY) === "dice" };
+}
+
+export function setSetting(world: WorldDb, input: { mode?: unknown; narratorAsks?: unknown; ownMayDie?: unknown }): RulebookSetting {
+  const now = getSetting(world);
+  let mode = now.mode;
+  if (input.mode !== undefined) {
+    const picked = RULEBOOK_MODES.find((m) => m === input.mode);
+    if (!picked) throw new UserError('The rule book can be "off", "light" or "full".');
+    mode = picked;
+  }
+  const asks = typeof input.narratorAsks === "boolean" ? input.narratorAsks : now.narratorAsks;
+  const ownMayDie = typeof input.ownMayDie === "boolean" ? input.ownMayDie : now.ownMayDie;
+  world.db.transaction(() => {
+    world.setMeta(MODE_KEY, mode);
+    world.setMeta(ASKS_KEY, asks ? "yes" : "no");
+    world.setMeta(DEATH_KEY, ownMayDie ? "dice" : "spared");
+  });
+  return { mode, narratorAsks: asks, ownMayDie };
+}
+
+function requireOn(world: WorldDb): RulebookSetting {
+  const setting = getSetting(world);
+  if (setting.mode === "off") throw new UserError("This world is not played by the rule book. It can be switched on on the world's Rule book page.", 409);
+  return setting;
+}
+
+// ---- sheets -----------------------------------------------------------------------
+
+/** Checks a sheet that came from outside and puts it in shape. Says in plain words what is wrong with it. */
+export function checkSheet(raw: unknown): Sheet {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const rawScores = (r.scores && typeof r.scores === "object" ? r.scores : {}) as Record<string, unknown>;
+  const sheet = plainSheet();
+  for (const a of ABILITIES) {
+    const v = rawScores[a];
+    if (v === undefined || v === null) continue;
+    if (typeof v !== "number" || !Number.isInteger(v) || v < SCORE_MIN || v > SCORE_MAX) {
+      throw new UserError(`${ABILITY_NAME[a]} should be a whole number from ${SCORE_MIN} to ${SCORE_MAX}.`);
+    }
+    sheet.scores[a] = v;
+  }
+  if (r.proficiency !== undefined && r.proficiency !== null) {
+    const p = r.proficiency;
+    if (typeof p !== "number" || !Number.isInteger(p) || p < PROFICIENCY_MIN || p > PROFICIENCY_MAX) {
+      throw new UserError(`The Proficiency Bonus should be a whole number from ${PROFICIENCY_MIN} to ${PROFICIENCY_MAX}.`);
+    }
+    sheet.proficiency = p;
+  }
+  const list = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+  const skills = new Set(list(r.skills));
+  const expertise = new Set(list(r.expertise));
+  const saves = new Set(list(r.saves));
+  const tools = new Set(list(r.tools));
+  // Kept in the book's order, each once, and anything the book does not know dropped.
+  sheet.skills = SKILLS.map((s) => s.id).filter((id) => skills.has(id));
+  sheet.expertise = SKILLS.map((s) => s.id).filter((id) => expertise.has(id));
+  sheet.saves = ABILITIES.filter((a) => saves.has(a));
+  sheet.tools = TOOLS.map((t) => t.id).filter((id) => tools.has(id));
+  // rules-glossary/rules-definitions/expertise: "you gain it in one skill in which you have proficiency".
+  const without = sheet.expertise.find((id) => !skills.has(id));
+  if (without) {
+    const name = SKILLS.find((s) => s.id === without)?.name ?? without;
+    throw new UserError(`Expertise in ${name} needs proficiency in ${name}: the book gives Expertise only in a skill they are already proficient in.`);
+  }
+  // What a fight needs to know about them. A sheet may leave it out.
+  if (r.vitals !== undefined && r.vitals !== null) {
+    const read = readVitals(r.vitals);
+    if ("problem" in read) throw new UserError(read.problem);
+    sheet.vitals = read.vitals;
+  }
+  return sheet;
+}
+
+/** The sheet of everyone who has one. */
+export function listSheets(world: WorldDb): Record<number, Sheet> {
+  const out: Record<number, Sheet> = {};
+  for (const e of world.rules.open.list<Sheet>(SHEET)) {
+    if (e.personId !== null) out[e.personId] = checkSheet(e.body);
+  }
+  return out;
+}
+
+/** One person's sheet. Someone with none is average at everything and trained in nothing. */
+export function sheetOf(world: WorldDb, personId: number): Sheet {
+  const entry = world.rules.open.list<Sheet>(SHEET, { personId }).at(-1);
+  return entry ? checkSheet(entry.body) : plainSheet();
+}
+
+export function setSheet(world: WorldDb, personId: number, raw: unknown): Sheet {
+  if (!world.getPerson(personId)) throw new UserError("That person isn't in this world.", 404);
+  const sheet = checkSheet(raw);
+  world.db.transaction(() => {
+    const entries = world.rules.open.list<Sheet>(SHEET, { personId });
+    const kept = entries.at(-1);
+    if (kept) world.rules.open.setBody(kept.id, sheet);
+    else world.rules.open.add({ kind: SHEET, personId, body: sheet });
+  });
+  return sheet;
+}
+
+/** Takes a person's sheet away. They roll as someone average from then on. */
+export function clearSheet(world: WorldDb, personId: number): void {
+  for (const e of world.rules.open.list<Sheet>(SHEET, { personId })) world.rules.open.remove(e.id);
+}
+
+export function worldView(world: WorldDb): RulebookWorldView {
+  return { setting: getSetting(world), sheets: listSheets(world) };
+}
+
+// ---- the die ----------------------------------------------------------------------
+
+/**
+ * The app's twenty-sided die. Tests put a loaded one in; with
+ * CERBERUS_BOOK_D20 set to numbers ("14,3"), the browser tests get those
+ * numbers in turn, over and over, so a run plays the same every time.
+ */
+export const bookDice: { d20: () => number } = { d20: makeDie() };
+
+function makeDie(): () => number {
+  const fixed = (process.env.CERBERUS_BOOK_D20 ?? "")
+    .split(",")
+    .map((x) => Number(x.trim()))
+    .filter((n) => Number.isInteger(n) && n >= 1 && n <= 20);
+  if (fixed.length === 0) return () => randomInt(1, 21);
+  let i = 0;
+  return () => fixed[i++ % fixed.length]!;
+}
+
+// ---- a check ----------------------------------------------------------------------
+
+const clean = (text: string, max: number): string => text.replace(/\s+/g, " ").trim().slice(0, max);
+
+/** Checks what was asked of the dice and puts it in shape. */
+export function checkInput(raw: unknown): CheckInput {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const ability = ABILITIES.find((a) => a === r.ability);
+  if (!ability) throw new UserError("Choose which ability the roll is made with.");
+  const kind = r.kind === "save" ? "save" : "check";
+  const skill = kind === "check" && typeof r.skill === "string" && r.skill !== "" ? skillOf(r.skill)?.id : "";
+  if (skill === undefined) throw new UserError("That is not a skill the rule book has.");
+  const tool = kind === "check" && typeof r.tool === "string" && r.tool !== "" ? toolOf(r.tool)?.id : "";
+  if (tool === undefined) throw new UserError("That is not a tool the rule book has.");
+  const dc = r.dc;
+  if (typeof dc !== "number" || !Number.isInteger(dc) || dc < DC_MIN || dc > DC_MAX) {
+    throw new UserError(`Say how hard it is: one of the book's difficulties, or a number from ${DC_MIN} to ${DC_MAX}.`);
+  }
+  if (typeof r.personId !== "number" || !Number.isInteger(r.personId)) throw new UserError("Say who makes the roll.");
+  return {
+    personId: r.personId,
+    kind,
+    ability,
+    skill,
+    tool,
+    dc,
+    advantage: r.advantage === true,
+    disadvantage: r.disadvantage === true,
+    needsSight: r.needsSight === true,
+    needsHearing: r.needsHearing === true,
+    fearOutOfSight: r.fearOutOfSight === true,
+    label: typeof r.label === "string" ? clean(r.label, 120) : "",
+    askId: typeof r.askId === "number" && Number.isInteger(r.askId) ? r.askId : null,
+  };
+}
+
+/** Whether someone is where the story now is: the player's own character always, anyone else while they are present. */
+function inScene(world: WorldDb, storyId: number, personId: number): boolean {
+  const scene = world.currentScene(storyId);
+  if (!scene) return false;
+  return personId === world.getStory(storyId)?.player_id || world.listCast(scene.id).some((c) => c.personId === personId && c.present);
+}
+
+/**
+ * The conditions that count for one person's rolls in one story: those a
+ * screen may see, still in force, and not left behind in another story when
+ * the stories of this world have been cut apart.
+ */
+function countedConditions(world: WorldDb, storyId: number, personId: number): Condition[] {
+  const apart = !linked(world);
+  return listConditions(world.rules.open, { personId }).filter((c) => !(apart && c.origin !== "player" && c.storyId !== null && c.storyId !== storyId));
+}
+
+/**
+ * The line a check leaves in the story, as the narrator reads it. It says who
+ * rolled, what for, how hard it was and how it came out. It never says which
+ * condition moved the dice: the narrator is told conditions as behaviour and
+ * never by name, and a roll must not be the place a name slips through.
+ */
+export function checkLine(roll: DiceRoll): string {
+  const c = roll.check;
+  if (!c) return "";
+  const what = c.kind === "save" ? "Saving throw" : "Check";
+  const purpose = roll.label.trim() ? `, ${c.kind === "save" ? "against" : "for"}: ${roll.label.trim()}` : "";
+  const head = `${what} for ${c.who}, ${checkName(c.ability, c.skill, c.tool ?? "")}${purpose}. Difficulty: ${difficultyWords(c.dc)}.`;
+  if (c.dice.length === 0) return `${head} No roll was needed. Failed.`;
+  const two = c.dice.length === 2 ? ` (the ${c.mode === "advantage" ? "higher" : "lower"} of ${c.dice[0]} and ${c.dice[1]})` : "";
+  const bonus = roll.bonus === 0 ? "" : roll.bonus > 0 ? `, plus ${roll.bonus}` : `, minus ${Math.abs(roll.bonus)}`;
+  return `${head} d20 rolled ${roll.rolled}${two}${bonus}, total ${roll.total}. ${c.success ? "Succeeded" : "Failed"}.`;
+}
+
+/**
+ * Roll a check for someone in the scene. The result goes into the story as a
+ * dice line, belongs to the next reply, and comes off with Undo like any
+ * other roll.
+ */
+export function rollCheck(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean }): DiceRoll {
+  const story = world.getStory(storyId);
+  if (!story) throw new UserError("That story doesn't exist in this world.", 404);
+  requireOn(world);
+  if (opts.writing) throw new UserError("The narrator is still writing. Wait for it to finish, or press Stop.", 409);
+  // A roll that answers the narrator's request is the roll the narrator asked
+  // for: who, what and how hard come from the request, not from the screen.
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  let askId: number | null = null;
+  let asked: Record<string, unknown> = {};
+  if (r.askId !== undefined && r.askId !== null) {
+    const ask = openAsk(world, storyId);
+    if (!ask || ask.id !== r.askId) throw new UserError("That request for a roll is no longer waiting.", 409);
+    askId = ask.id;
+    asked = { personId: ask.personId, kind: ask.kind, ability: ask.ability, skill: ask.skill, tool: ask.tool ?? "", dc: ask.dc, needsSight: ask.needsSight, needsHearing: ask.needsHearing, label: ask.why };
+  }
+  const input = checkInput({ ...r, ...asked });
+  const scene = world.currentScene(storyId);
+  const person = world.getPerson(input.personId);
+  if (!scene || !person) throw new UserError("That person isn't in this world.", 404);
+  if (!inScene(world, storyId, person.id)) throw new UserError(`${person.name} is not in the scene, so there is nothing for them to roll.`);
+
+  const sheet = sheetOf(world, person.id);
+  const plan = planCheck(sheet, countedConditions(world, storyId, person.id).map((c) => c.name), input);
+  // The app rolls, never the AI and never the browser.
+  const thrown = throwCheck(plan, input.dc, () => bookDice.d20());
+  const check: CheckRoll = {
+    personId: person.id,
+    who: person.name,
+    kind: input.kind,
+    ability: input.ability,
+    skill: input.skill,
+    tool: input.tool ?? "",
+    dc: input.dc,
+    dice: thrown.dice,
+    mode: plan.mode,
+    modifier: plan.modifier,
+    proficiency: plan.proficiency,
+    penalty: plan.penalty,
+    success: thrown.success,
+    because: plan.because,
+    askId,
+  };
+  const roll: DiceRoll = {
+    label: input.label,
+    sides: 20,
+    rolled: thrown.used,
+    bonus: plan.modifier + plan.proficiency - plan.penalty,
+    total: thrown.total,
+    check,
+  };
+  world.addMessage({ storyId, sceneId: scene.id, turnId: null, role: "event", kind: "dice", text: checkLine(roll), data: roll });
+  return roll;
+}
+
+// ---- what the narrator is told -----------------------------------------------------
+
+const SKILL_NAMES = SKILLS.map((s) => s.name).join(", ");
+const ABILITY_NAMES = ABILITIES.map((a) => ABILITY_NAME[a]).join(", ");
+const DIFFICULTY_NAMES = DIFFICULTIES.map((d) => d.name.toLowerCase()).join(", ");
+const TOOL_NAMES = TOOLS.map((t) => t.name).join(", ");
+
+const RESULTS = `# Playing by the rule book
+
+This world is played by a rule book. The app keeps every sheet and throws every die. You never roll, never decide a roll's result and never make one up.
+
+A <dice> line that begins "Check" or "Saving throw" reports one roll made by those rules: who rolled, what it was for, how hard it was, and whether it succeeded or failed. The result is final. Succeeded means the thing was done. Failed means it was not, and something follows from that. Write what that outcome looks like in the story and carry on from it. Do not turn a failure into a success or a success into a failure, and do not undo either in the same reply. The story itself never speaks of dice, of a roll or its total, of how hard something was rated, or of rules.`;
+
+const ASKING = `Asking for a roll
+
+When someone attempts something whose outcome is truly uncertain and where failing would change what happens next, and no <dice> line has settled it already, do not decide it yourself. Write the story up to the moment of the attempt, stop there, and end your reply with one line of this form, alone on the last line:
+
+<check ability="Dexterity" skill="Stealth" difficulty="hard">crossing the yard unseen</check>
+
+- ability is one of: ${ABILITY_NAMES}.
+- skill may be left out. If given, it is one of: ${SKILL_NAMES}.
+- difficulty is one of: ${DIFFICULTY_NAMES}.
+- When the attempt is made with a tool, add tool="Thieves' Tools". It is one of: ${TOOL_NAMES}.
+- For something to be withstood or escaped rather than attempted, add save="yes" and leave the skill out.
+- The roll is the player's character's unless you add who="Name" for someone else present, spelled exactly as in the cast.
+- The words inside say, in a few words, what the roll is for.
+
+The app takes the line out of the story, rolls, and gives you the result in a <dice> line; then you write what happens. Ask for one roll at most in a reply. Most replies need none: never ask for something certain, trivial, already settled, or where either outcome would leave the story the same.`;
+
+/**
+ * What the narrator is told about playing by the book: nothing at all while
+ * the world's switch is off. It changes only when the switch does, so it sits
+ * with the parts of the prompt that are read again at the cached price.
+ */
+export function bookPart(world: WorldDb): string {
+  const setting = getSetting(world);
+  if (setting.mode === "off") return "";
+  return setting.narratorAsks ? `${RESULTS}\n\n${ASKING}` : RESULTS;
+}
+
+// ---- the narrator asks -------------------------------------------------------------
+
+interface AskBody extends Omit<CheckAsk, "id"> {
+  messageId: number;
+  variantId: number;
+}
+
+/**
+ * Called with a reply's words as it is saved. With the switch off, or the
+ * narrator not allowed to ask, the words come back exactly as they went in.
+ * Otherwise a request for a roll is taken out of them and kept as something
+ * the player can answer. It belongs to the version of the reply it was written
+ * in: undo the reply or pick another version and it is no longer asked. A
+ * narrator may write the request and nothing else, when the player's own line
+ * was the attempt; that reply then has no words of its own.
+ */
+export function takeAsk(
+  world: WorldDb,
+  storyId: number,
+  reply: { turnId: number; messageId: number; variantId: number; status: string; text: string },
+): string {
+  const setting = getSetting(world);
+  if (setting.mode === "off" || !setting.narratorAsks) return reply.text;
+  if (reply.status !== "done" && reply.status !== "stopped") return reply.text;
+  const kept = withoutCheckTag(reply.text);
+  if (kept === reply.text.trimEnd()) return reply.text;
+  const story = world.getStory(storyId);
+  const scene = world.currentScene(storyId);
+  const asked = reply.status === "done" ? readCheckTag(reply.text) : undefined;
+  let taken = false;
+  if (asked && story && scene) {
+    const present = world
+      .listCast(scene.id)
+      .filter((c) => c.present)
+      .map((c) => world.getPerson(c.personId))
+      .filter((p) => p !== undefined);
+    const named = asked.who.trim().toLowerCase();
+    const who = named === "" ? undefined : present.find((p) => p.name.toLowerCase() === named || p.name.toLowerCase().split(/\s+/)[0] === named);
+    // A name nobody here answers to is not guessed at: the request is dropped.
+    if (named === "" || who) {
+      const body: AskBody = {
+        personId: who?.id ?? story.player_id,
+        kind: asked.kind,
+        ability: asked.ability,
+        skill: asked.skill,
+        tool: asked.tool,
+        dc: asked.dc,
+        needsSight: asked.needsSight,
+        needsHearing: asked.needsHearing,
+        why: asked.why,
+        messageId: reply.messageId,
+        variantId: reply.variantId,
+      };
+      world.rules.open.add({ kind: ASK, storyId, turnId: reply.turnId, body });
+      taken = true;
+    }
+  }
+  // A reply that was nothing but a request: when the request became a roll to
+  // make, the reply is left with no words and the screen says the narrator
+  // stopped to ask. When it did not, the words stay as written, because an
+  // empty reply with nothing to do about it would be worse than a line of markup.
+  if (kept.trim() === "") return taken ? "" : reply.text;
+  return kept;
+}
+
+/**
+ * The roll the narrator asked for in the latest reply, if it still waits:
+ * the reply stands as written, nothing has been sent since, and the roll has
+ * neither been thrown nor waved away.
+ */
+export function openAsk(world: WorldDb, storyId: number): CheckAsk | null {
+  const setting = getSetting(world);
+  if (setting.mode === "off" || !setting.narratorAsks) return null;
+  const turn = world.lastTurn(storyId);
+  if (!turn) return null;
+  const reply = world.turnMessages(turn.id).filter((m) => m.role === "narrator").at(-1);
+  if (!reply || reply.scene_id !== world.currentScene(storyId)?.id) return null;
+  const entry = world.rules.open
+    .list<AskBody>(ASK, { storyId, turnId: turn.id })
+    .filter((e) => e.body.messageId === reply.id && e.body.variantId === reply.active_variant_id)
+    .at(-1);
+  if (!entry) return null;
+  if (world.rules.open.list(ASK_SKIPPED, { refId: entry.id }).length > 0) return null;
+  const rolled = world.pendingEvents(storyId).some((m) => m.kind === "dice" && parseJson<DiceRoll>(m.data)?.check?.askId === entry.id);
+  if (rolled) return null;
+  // Whoever was to roll may have left the scene since.
+  if (!world.getPerson(entry.body.personId) || !inScene(world, storyId, entry.body.personId)) return null;
+  const b = entry.body;
+  return { id: entry.id, personId: b.personId, kind: b.kind, ability: b.ability, skill: b.skill, tool: b.tool ?? "", dc: b.dc, needsSight: b.needsSight, needsHearing: b.needsHearing, why: b.why };
+}
+
+/** Wave the narrator's request away. The story goes on without the roll. */
+export function skipAsk(world: WorldDb, storyId: number, askId: number): void {
+  const ask = openAsk(world, storyId);
+  if (!ask || ask.id !== askId) throw new UserError("That request for a roll is no longer waiting.", 409);
+  // It goes with the reply it answers: undo that reply and this is forgotten with it.
+  world.rules.open.add({ kind: ASK_SKIPPED, storyId, refId: askId, turnId: world.lastTurn(storyId)?.id ?? null, body: {} });
+}
+
+// ---- what the play screen is told ---------------------------------------------------
+
+/** The rule book's part of a story's state, or null while the world's switch is off. */
+export function playView(world: WorldDb, storyId: number): RulebookPlay | null {
+  const setting = getSetting(world);
+  if (setting.mode === "off") return null;
+  const story = world.getStory(storyId);
+  const scene = world.currentScene(storyId);
+  const counted: Record<number, string[]> = {};
+  if (story && scene) {
+    const here = [story.player_id, ...world.listCast(scene.id).filter((c) => c.present).map((c) => c.personId)];
+    for (const personId of new Set(here)) {
+      const names = countedConditions(world, storyId, personId).map((c) => c.name).filter((name) => bookCondition(name) !== undefined);
+      if (names.length > 0) counted[personId] = names;
+    }
+  }
+  return { mode: setting.mode, narratorAsks: setting.narratorAsks, sheets: listSheets(world), counted, ask: openAsk(world, storyId) };
+}
+
+export type { Ability, SkillId };

@@ -9,6 +9,8 @@
 import { createHash } from "node:crypto";
 import type {
   CastMember,
+  Deleted,
+  DeletedThing,
   EventKind,
   Failure,
   MessageRole,
@@ -27,6 +29,7 @@ import type {
 import { MemoryDb } from "./memorydb.ts";
 import { RULES_MIGRATION, RulesDb, Scrambler } from "./rulesdb.ts";
 import { openDb, now, type Db, type Migration } from "./sqlite.ts";
+import { TrackDb } from "./trackdb.ts";
 
 const MIGRATIONS: Migration[] = [
   {
@@ -408,6 +411,11 @@ export function parseJson<T>(text: string | null): T | null {
   }
 }
 
+/** The kinds of thing a world can have deleted and put back. */
+export type DeletedKind = keyof Deleted;
+const DELETED_KINDS: readonly DeletedKind[] = ["stories", "people", "places"];
+const NOTHING_DELETED: ReadonlySet<number> = new Set<number>();
+
 // ---- the world -------------------------------------------------------------
 
 export class WorldDb {
@@ -417,12 +425,15 @@ export class WorldDb {
   readonly memory: MemoryDb;
   /** Conditions, phases, what was said and what was true, and anything sealed. */
   readonly rules: RulesDb;
+  /** How each scene has moved since it was set: what the tracker read from the replies. */
+  readonly track: TrackDb;
 
   constructor(id: string, path: string) {
     this.id = id;
     this.db = openDb(path, MIGRATIONS);
     this.memory = new MemoryDb(this.db);
     this.rules = new RulesDb(this.db, () => this.sealKey());
+    this.track = new TrackDb(this.db, this.rules);
   }
 
   /** The key sealed entries are scrambled with. Made the first time it is needed. */
@@ -454,7 +465,7 @@ export class WorldDb {
   }
 
   getWorldInput(): WorldInput {
-    return { name: this.getMeta("name"), premise: this.getMeta("premise"), style: this.getMeta("style") };
+    return { name: this.getMeta("name"), premise: this.getMeta("premise"), style: this.getMeta("style"), presetId: this.getMeta("preset") };
   }
 
   setWorldInput(input: WorldInput): void {
@@ -462,16 +473,78 @@ export class WorldDb {
       this.setMeta("name", input.name.trim());
       this.setMeta("premise", input.premise.trim());
       this.setMeta("style", input.style.trim());
+      if (input.presetId !== undefined) this.setMeta("preset", input.presetId.trim());
     });
+  }
+
+  // deleted, and able to come back
+  //
+  // Deleting a story, a person or a place takes nothing out of the file. It is
+  // written down here as deleted, and from then on the lists and look-ups above
+  // and below leave it out, so to the screens and to the narrator it is gone.
+  // Putting it back crosses it off this list again. It is kept as one line of
+  // meta, not as a column, so that a world's file keeps the same layout.
+
+  private deletedList(): Record<DeletedKind, Record<string, string>> {
+    const kept = parseJson<Partial<Record<DeletedKind, Record<string, string>>>>(this.getMeta("deleted") || null) ?? {};
+    const of = (kind: DeletedKind): Record<string, string> => {
+      const list = kept[kind];
+      return list && typeof list === "object" ? list : {};
+    };
+    return { stories: of("stories"), people: of("people"), places: of("places") };
+  }
+
+  /** The ids of what was deleted, of one kind. */
+  deletedIds(kind: DeletedKind): ReadonlySet<number> {
+    // Asked on nearly every read, so the common answer, "nothing", costs one small look-up.
+    const raw = this.getMeta("deleted");
+    if (!raw) return NOTHING_DELETED;
+    return new Set(Object.keys(this.deletedList()[kind]).map(Number));
+  }
+
+  /** Mark something deleted, or put it back. Says whether there was such a thing. */
+  setDeleted(kind: DeletedKind, id: number, deleted: boolean): boolean {
+    const table = kind === "stories" ? "stories" : kind === "people" ? "people" : "places";
+    if (!this.db.get<{ id: number }>(`SELECT id FROM ${table} WHERE id = ?`, id)) return false;
+    const list = this.deletedList();
+    if (deleted) list[kind][String(id)] ??= now();
+    else delete list[kind][String(id)];
+    const empty = DELETED_KINDS.every((k) => Object.keys(list[k]).length === 0);
+    this.setMeta("deleted", empty ? "" : JSON.stringify(list));
+    return true;
+  }
+
+  /** What was deleted and can be put back, the latest first. */
+  listDeleted(): Deleted {
+    const list = this.deletedList();
+    const named = (kind: DeletedKind, sql: string): DeletedThing[] =>
+      Object.entries(list[kind])
+        .flatMap(([id, deletedAt]) => {
+          const row = this.db.get<{ name: string }>(sql, Number(id));
+          return row ? [{ id: Number(id), name: row.name, deletedAt }] : [];
+        })
+        .sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
+    return {
+      // A story nobody may read yet is never named, deleted or not.
+      stories: named("stories", "SELECT title AS name FROM stories WHERE id = ? AND sealed = 0"),
+      people: named("people", "SELECT name FROM people WHERE id = ?"),
+      places: named("places", "SELECT name FROM places WHERE id = ?"),
+    };
   }
 
   // people and places
 
+  /** Everyone in this world. Someone who was deleted is left out: to the story and to every list, they are not there. */
   listPeople(): Person[] {
-    return this.db.all<PersonRow>(`${PEOPLE} ORDER BY p.id`).map(toPerson);
+    const gone = this.deletedIds("people");
+    return this.db
+      .all<PersonRow>(`${PEOPLE} ORDER BY p.id`)
+      .filter((r) => !gone.has(r.id))
+      .map(toPerson);
   }
 
   getPerson(id: number): Person | undefined {
+    if (this.deletedIds("people").has(id)) return undefined;
     const r = this.db.get<PersonRow>(`${PEOPLE} WHERE p.id = ?`, id);
     return r ? toPerson(r) : undefined;
   }
@@ -483,7 +556,7 @@ export class WorldDb {
 
   /** Gives a person a picture, in place of any they had. Answers with its stamp, or nothing when there is no such person. */
   setPicture(personId: number, mime: string, bytes: Uint8Array): string | undefined {
-    if (!this.db.get<{ id: number }>("SELECT id FROM people WHERE id = ?", personId)) return undefined;
+    if (!this.getPerson(personId)) return undefined;
     const stamp = createHash("sha256").update(bytes).digest("hex").slice(0, 12);
     this.db.run(
       `INSERT INTO person_pictures (person_id, mime, bytes, stamp) VALUES (?, ?, ?, ?)
@@ -520,6 +593,7 @@ export class WorldDb {
   }
 
   updatePerson(id: number, p: PersonInput): Person | undefined {
+    if (this.deletedIds("people").has(id)) return undefined;
     this.db.run(
       `UPDATE people SET name = ?, role = ?, summary = ?, look = ?, voice = ?, sample_lines = ?, want = ?, refuses = ?, notes = ?, private_notes = ?
        WHERE id = ?`,
@@ -539,7 +613,8 @@ export class WorldDb {
   }
 
   listPlaces(): Place[] {
-    return this.db.all<Place>("SELECT id, name, description, area FROM places ORDER BY id");
+    const gone = this.deletedIds("places");
+    return this.db.all<Place>("SELECT id, name, description, area FROM places ORDER BY id").filter((p) => !gone.has(p.id));
   }
 
   createPlace(p: PlaceInput): Place {
@@ -554,6 +629,7 @@ export class WorldDb {
   }
 
   updatePlace(id: number, p: PlaceInput): Place | undefined {
+    if (this.deletedIds("places").has(id)) return undefined;
     this.db.run("UPDATE places SET name = ?, description = ?, area = ? WHERE id = ?", p.name.trim(), p.description.trim(), (p.area ?? "").trim(), id);
     return this.db.get<Place>("SELECT id, name, description, area FROM places WHERE id = ?", id);
   }
@@ -565,6 +641,7 @@ export class WorldDb {
    * for: nothing that reaches a screen may list it.
    */
   listStories(opts: { sealed?: "hide" | "all" } = {}): StorySummary[] {
+    const gone = this.deletedIds("stories");
     return this.db
       .all<StoryRow & { scene_count: number; reply_count: number }>(
         `SELECT s.*,
@@ -572,6 +649,7 @@ export class WorldDb {
            (SELECT COUNT(*) FROM messages WHERE story_id = s.id AND role = 'narrator' AND undone_at IS NULL) AS reply_count
          FROM stories s ${opts.sealed === "all" ? "" : "WHERE s.sealed = 0"} ORDER BY COALESCE(s.last_played_at, s.created_at) DESC`,
       )
+      .filter((r) => !gone.has(r.id))
       .map((r) => ({
         id: r.id,
         title: r.title,
@@ -583,7 +661,9 @@ export class WorldDb {
       }));
   }
 
+  /** A story of this world. A deleted one is not there, to anything that asks. */
   getStory(id: number): StoryRow | undefined {
+    if (this.deletedIds("stories").has(id)) return undefined;
     return this.db.get<StoryRow>("SELECT * FROM stories WHERE id = ?", id);
   }
 
@@ -596,6 +676,29 @@ export class WorldDb {
       now(),
     );
     return this.getStory(lastId)!;
+  }
+
+  /**
+   * The stories someone is played in, whether or not they are on any list:
+   * a person who is played in a story can't be deleted from under it.
+   */
+  storiesPlayedBy(personId: number): { id: number; title: string; sealed: boolean; deleted: boolean }[] {
+    const gone = this.deletedIds("stories");
+    return this.db
+      .all<{ id: number; title: string; sealed: number }>("SELECT id, title, sealed FROM stories WHERE player_id = ? ORDER BY id", personId)
+      .map((r) => ({ id: r.id, title: r.title, sealed: r.sealed === 1, deleted: gone.has(r.id) }));
+  }
+
+  /** Who is played in a story, deleted or not. Nothing when there is no such story. */
+  playerOf(storyId: number): number | undefined {
+    return this.db.get<{ player_id: number }>("SELECT player_id FROM stories WHERE id = ?", storyId)?.player_id;
+  }
+
+  /** Give a story another title. Says whether there was such a story. */
+  renameStory(id: number, title: string): boolean {
+    if (!this.getStory(id)) return false;
+    this.db.run("UPDATE stories SET title = ? WHERE id = ?", title.trim(), id);
+    return true;
   }
 
   /** Seal a story, or open it again. A sealed story is played by the app and listed nowhere. */
@@ -612,13 +715,30 @@ export class WorldDb {
     this.db.run("UPDATE stories SET last_played_at = ? WHERE id = ?", now(), id);
   }
 
+  /**
+   * A scene as it stands now: what was set by hand, and over it everything
+   * the tracker has read from the replies since. Nothing the tracker read is
+   * written into the scene's row, so undoing a reply takes its changes along.
+   */
+  private sceneNow(r: SceneRow): Scene {
+    const scene = toScene(r);
+    const now = this.track.facts(r.story_id, r.id, scene);
+    return { ...scene, place: now.place, storyTime: now.storyTime, weather: now.weather };
+  }
+
   listScenes(storyId: number): Scene[] {
     return this.db
       .all<SceneRow>("SELECT * FROM scenes WHERE story_id = ? AND status != 'undone' ORDER BY seq", storyId)
-      .map(toScene);
+      .map((r) => this.sceneNow(r));
   }
 
   getScene(id: number): Scene | undefined {
+    const r = this.db.get<SceneRow>("SELECT * FROM scenes WHERE id = ?", id);
+    return r ? this.sceneNow(r) : undefined;
+  }
+
+  /** A scene as its own row has it: what was set by hand, before anything the tracker read. */
+  rawScene(id: number): Scene | undefined {
     const r = this.db.get<SceneRow>("SELECT * FROM scenes WHERE id = ?", id);
     return r ? toScene(r) : undefined;
   }
@@ -633,7 +753,7 @@ export class WorldDb {
       "SELECT * FROM scenes WHERE story_id = ? AND status != 'undone' ORDER BY seq DESC LIMIT 1",
       storyId,
     );
-    return r ? toScene(r) : undefined;
+    return r ? this.sceneNow(r) : undefined;
   }
 
   createScene(storyId: number, input: SceneInput): Scene {
@@ -673,17 +793,37 @@ export class WorldDb {
     );
   }
 
+  /**
+   * Who is in a scene, as it stands now: the scene's own record, and over it
+   * the comings and goings the tracker read from the replies. Someone deleted
+   * is in no scene, until they are put back.
+   */
   listCast(sceneId: number): CastMember[] {
+    const rows = this.rawCast(sceneId);
+    const storyId = this.sceneStoryId(sceneId);
+    if (storyId === undefined) return rows;
+    const gone = this.deletedIds("people");
+    return this.track.cast(storyId, sceneId, rows).filter((c) => !gone.has(c.personId));
+  }
+
+  getCastMember(sceneId: number, personId: number): CastMember | undefined {
+    return this.listCast(sceneId).find((c) => c.personId === personId);
+  }
+
+  /** Who is in a scene as its own record has it, before anything the tracker read. Someone deleted is left out. */
+  rawCast(sceneId: number): CastMember[] {
+    const gone = this.deletedIds("people");
     return this.db
       .all<{ person_id: number; present: number; state: string }>(
         "SELECT person_id, present, state FROM scene_cast WHERE scene_id = ? ORDER BY rowid",
         sceneId,
       )
+      .filter((r) => !gone.has(r.person_id))
       .map((r) => ({ personId: r.person_id, present: r.present === 1, state: r.state }));
   }
 
-  getCastMember(sceneId: number, personId: number): CastMember | undefined {
-    return this.listCast(sceneId).find((c) => c.personId === personId);
+  rawCastMember(sceneId: number, personId: number): CastMember | undefined {
+    return this.rawCast(sceneId).find((c) => c.personId === personId);
   }
 
   setCastMember(sceneId: number, personId: number, present: boolean, state: string): void {
@@ -703,13 +843,16 @@ export class WorldDb {
 
   /** Everyone who has ever been in a scene of this story, in order of first appearance. */
   storyCastIds(storyId: number): number[] {
-    return this.db
+    const ids = this.db
       .all<{ person_id: number }>(
         `SELECT sc.person_id FROM scene_cast sc JOIN scenes s ON s.id = sc.scene_id
          WHERE s.story_id = ? GROUP BY sc.person_id ORDER BY MIN(sc.rowid)`,
         storyId,
       )
       .map((r) => r.person_id);
+    // Someone the tracker read arriving has been in the story too.
+    for (const id of this.track.arrivals(storyId)) if (!ids.includes(id)) ids.push(id);
+    return ids;
   }
 
   // turns, messages and versions

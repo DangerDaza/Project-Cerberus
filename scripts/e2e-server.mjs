@@ -12,9 +12,13 @@ process.env.CERBERUS_STANDIN_DELAY_MS ??= "8";
 // The heads start asleep and their dice always come up lowest, so every run plays the same story.
 process.env.CERBERUS_HEADS ??= "off";
 process.env.CERBERUS_HEAD_DICE ??= "low";
+// The rule book's d20 always comes up 12, so a check comes out the same on every run.
+process.env.CERBERUS_BOOK_D20 ??= "12";
 // The door for other devices gets its own port, and a script stands in for
 // Cloudflare's tunnel program, so no test ever opens a real tunnel.
 process.env.CERBERUS_OUTSIDE_PORT ??= "42172";
+// The pretend voice hums each paragraph for a third of a second, so reading a reply aloud is over quickly.
+process.env.CERBERUS_PRETEND_VOICE_MS ??= "300";
 process.env.CERBERUS_CLOUDFLARED = fileURLToPath(new URL("../tests/fixtures/standin-cloudflared.mjs", import.meta.url));
 
 await import("../dist/server/main.js");

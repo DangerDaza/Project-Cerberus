@@ -26,7 +26,13 @@
 // reports that NAME told the talk they were handed for that reply. Asked to
 // write a Knife's step, it builds one out of the newest line on record, and
 // writes nothing when the record is empty. Asked to word a bent telling, it
-// tacks a fixed ending onto the old one. Two more names try the note-taker's
+// tacks a fixed ending onto the old one. It reads for the tracker too, by a
+// script of its own: "20 minutes pass.", "An hour passes.", "The next morning
+// comes.", "Night falls at last.", "3 days go by.", "We go to PLACE.", "The
+// weather turns to WORDS.", "NAME walks out.", "NAME walks in.", "NAME is busy
+// with WHAT.", "NAME now wears WHAT.", "NAME seems WORDS.", and for a field of
+// the world's own "The FIELD is now WORDS." or "NAME's FIELD is now WORDS.".
+// Any other sentence changes nothing. Two more names try the note-taker's
 // failures:
 //   stand-in-bad-notes         quotes words that are not in the message
 //   stand-in-unreadable-notes  answers in a form the app cannot read
@@ -40,6 +46,7 @@ import { BEATS as BEAT_KINDS } from "../../shared/rules.ts";
 import { questKindFromWords } from "../rules/quests.ts";
 import { flatten, words } from "../memory/words.ts";
 import { PRETEND_RULES_LABEL } from "../pretend.ts";
+import { TRACKER_RULES_LABEL } from "../rules/tracker-reader.ts";
 import { failures } from "./failures.ts";
 import { AiError, type AiEvent, type AiRequest, type AiResult, type Connector } from "./types.ts";
 
@@ -118,6 +125,38 @@ export function standinReply(req: AiRequest, salt = 0): string {
   if (!last.includes("No news may come now.")) {
     for (const m of last.matchAll(/^- New, [^:]+: (.+?) \(Where: /gm)) parts.push(`Word reaches you: ${m[1] ?? ""}`);
   }
+  // In a world played by the rule book, a roll the app made is carried into
+  // the story as it came out. And where the narrator may ask for a roll, a
+  // player's line that says "This needs a roll: Dexterity (Stealth), hard."
+  // has the stand-in ask for exactly that one, on the last line of its reply
+  // ("This needs only a roll: ..." has it write nothing but the request;
+  // "Dexterity (Sleight of Hand) with Thieves' Tools, hard." names a tool).
+  const book = req.prompt.system.find((p) => p.label === "The rule book");
+  if (book) {
+    for (const m of last.matchAll(/<dice>(?:Check|Saving throw) for ([^,]+),[^<]*? (Succeeded|Failed)\.<\/dice>/g)) {
+      parts.push(`${m[1] ?? "Someone"} ${m[2] === "Succeeded" ? "manages it" : "does not manage it"}.`);
+    }
+    // Only the player's own new line counts: the same words come back later inside what the story remembers.
+    // And a line a roll has already answered counts for nothing: after a reply that was only a request, the
+    // player's line and the roll that settled it reach the narrator together.
+    const latest = req.prompt.messages.at(-1)?.parts ?? [];
+    const settled = latest.findLastIndex((p) => p.label === "Dice");
+    const said = latest
+      .filter((p, i) => p.label === "Player" && i > settled)
+      .map((p) => p.text)
+      .join("\n");
+    const ask = /This needs (only )?a (roll|saving throw): ([A-Za-z]+)(?: \(([^)]+)\))?(?: with ([A-Za-z' -]+?))?, ([a-z ]+?)(?:, for ([^.]+))?\./.exec(said);
+    if (ask && book.text.includes("Asking for a roll")) {
+      const save = ask[2] === "saving throw" ? ' save="yes"' : "";
+      const skill = ask[4] ? ` skill="${ask[4]}"` : "";
+      const tool = ask[5] ? ` tool="${ask[5]}"` : "";
+      const who = ask[7] ? ` who="${ask[7]}"` : "";
+      const tag = `<check ability="${ask[3]}"${skill}${tool} difficulty="${ask[6]}"${save}${who}>what was just tried</check>`;
+      // "This needs only a roll: ..." has it write the request and not a word more, as a real narrator sometimes does.
+      if (ask[1]) return tag;
+      parts.push(tag);
+    }
+  }
   return parts.join("\n\n");
 }
 
@@ -137,6 +176,94 @@ function mentions(sentence: string, name: string): boolean {
 
 function playerLines(text: string): string[] {
   return [...text.matchAll(/<player name="[^"]*">\n([\s\S]*?)\n<\/player>/g)].map((m) => m[1] ?? "");
+}
+
+const NUMBER_WORDS: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twenty: 20, thirty: 30, forty: 40 };
+const numberOf = (word: string): number => NUMBER_WORDS[word.toLowerCase()] ?? Number(word);
+
+/**
+ * Standing in for the tracker. It has no understanding, so it reports only
+ * what a sentence of the player's says outright, and quotes that sentence.
+ * Everything else leaves things as they stood.
+ */
+export function standinTracker(req: AiRequest): string {
+  const text = req.prompt.messages[0]?.parts.map((p) => p.text).join("\n") ?? "";
+  const section = (title: string): string => new RegExp(`# ${title}\\n([\\s\\S]*?)(?:\\n\\n# |$)`).exec(text)?.[1] ?? "";
+  const people = section("People in this world")
+    .split("\n")
+    .map((l) => l.replace(/^- /, "").replace(/ \(the player's character\)$/, "").trim())
+    .filter(Boolean);
+  const fields = [...section("Fields of this story's own").matchAll(/^- "(.+?)" \(kept for /gm)].map((m) => m[1] ?? "");
+  const person = (words: string): string | undefined => people.find((name) => mentions(words, name));
+  const bad = req.model === "stand-in-bad-notes";
+  const out: Record<string, unknown> = {};
+  const left: unknown[] = [];
+  const arrived: unknown[] = [];
+  const lines = new Map<string, Record<string, string>>();
+  const own: unknown[] = [];
+  const line = (who: string, key: string, value: string, quote: string): void => {
+    lines.set(who, { ...(lines.get(who) ?? { who }), [key]: value, quote });
+  };
+  for (const sentence of playerLines(text).flatMap(sentencesOf)) {
+    const quote = bad ? "words that were never said in this story" : sentence;
+    const bare = sentence.replace(/[.!?]+$/, "");
+    const passed = /^(\w+) (minutes?|hours?) pass(?:es)?$/i.exec(bare);
+    if (passed && Number.isFinite(numberOf(passed[1] ?? ""))) {
+      out.minutes = numberOf(passed[1] ?? "") * (/^hour/i.test(passed[2] ?? "") ? 60 : 1);
+      out.quote = quote;
+      continue;
+    }
+    if (/^the next morning comes$/i.test(bare)) {
+      out.jump = { days: 1, clock: "07:00", quote };
+      continue;
+    }
+    if (/^night falls at last$/i.test(bare)) {
+      out.jump = { days: 0, clock: "23:00", quote };
+      continue;
+    }
+    const days = /^(\w+) days? go(?:es)? by$/i.exec(bare);
+    if (days && Number.isFinite(numberOf(days[1] ?? ""))) {
+      out.jump = { days: numberOf(days[1] ?? ""), clock: "09:00", quote };
+      continue;
+    }
+    const went = /^we go to (.+)$/i.exec(bare);
+    if (went) {
+      out.place = { name: went[1], quote };
+      continue;
+    }
+    const weather = /^the weather turns to (.+)$/i.exec(bare);
+    if (weather) {
+      out.weather = { now: weather[1], quote };
+      continue;
+    }
+    const walked = /^(.+?) walks (out|in)$/i.exec(bare);
+    if (walked) {
+      (walked[2]?.toLowerCase() === "out" ? left : arrived).push({ who: person(walked[1] ?? "") ?? walked[1], quote });
+      continue;
+    }
+    const busy = /^(.+?) is busy with (.+)$/i.exec(bare);
+    const wears = /^(.+?) now wears (.+)$/i.exec(bare);
+    const seems = /^(.+?) seems (.+)$/i.exec(bare);
+    const about = busy ?? wears ?? seems;
+    const who = about && person(about[1] ?? "");
+    if (about && who) {
+      if (busy) line(who, "doing", `Busy with ${busy[2] ?? ""}.`, quote);
+      else if (wears) line(who, "look", `Wears ${wears[2] ?? ""}.`, quote);
+      else line(who, "seems", `${(about[2] ?? "").slice(0, 1).toUpperCase()}${(about[2] ?? "").slice(1)}.`, quote);
+      continue;
+    }
+    const sceneField = /^the (.+?) is now (.+)$/i.exec(bare);
+    const ofScene = sceneField && fields.find((f) => f.toLowerCase() === (sceneField[1] ?? "").toLowerCase());
+    if (sceneField && ofScene) {
+      own.push({ field: ofScene, who: "", now: sceneField[2], quote });
+      continue;
+    }
+    const personField = /^(.+?)'s (.+?) is now (.+)$/i.exec(bare);
+    const ofPerson = personField && fields.find((f) => f.toLowerCase() === (personField[2] ?? "").toLowerCase());
+    const whose = personField && person(personField[1] ?? "");
+    if (personField && ofPerson && whose) own.push({ field: ofPerson, who: whose, now: personField[3], quote });
+  }
+  return JSON.stringify({ ...out, left, arrived, people: [...lines.values()], fields: own });
 }
 
 /** How the scripted note-taker tells a goal: someone means, wants, aims or intends to do something. */
@@ -503,7 +630,7 @@ export class StandinConnector implements Connector {
       all: [...req.prompt.system, ...req.prompt.messages.flatMap((m) => m.parts)].map((p) => p.text).join("\n"),
       last: (req.prompt.messages.at(-1)?.parts ?? []).map((p) => p.text).join("\n"),
     });
-    if (standinHeard.length > 40) standinHeard.splice(0, standinHeard.length - 40);
+    if (standinHeard.length > 60) standinHeard.splice(0, standinHeard.length - 60);
 
     try {
       if (req.model === "stand-in-fails") {
@@ -515,10 +642,12 @@ export class StandinConnector implements Connector {
       // Standing in for the note-taker, not the narrator.
       const job = req.prompt.system[0]?.label;
       const isHead = job === EVIL_RULES_LABEL || job === CHAOS_RULES_LABEL || job === BLANK_RULES_LABEL;
-      if (isHead || job === NOTE_RULES_LABEL || job === ACCOUNT_RULES_LABEL || job === KEEPER_RULES_LABEL || job === HAND_RULES_LABEL || job === GRAPEVINE_RULES_LABEL || job === PRETEND_RULES_LABEL) {
+      if (isHead || job === NOTE_RULES_LABEL || job === ACCOUNT_RULES_LABEL || job === KEEPER_RULES_LABEL || job === HAND_RULES_LABEL || job === GRAPEVINE_RULES_LABEL || job === PRETEND_RULES_LABEL || job === TRACKER_RULES_LABEL) {
         const answer =
           isHead
             ? standinHead(req)
+            : job === TRACKER_RULES_LABEL
+            ? standinTracker(req)
             : job === PRETEND_RULES_LABEL
             ? standinPretend(req)
             : job === ACCOUNT_RULES_LABEL

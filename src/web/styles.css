@@ -1235,6 +1235,53 @@ details[open] > summary {
   flex-direction: column;
 }
 
+/*
+ * Something written inside the story: a message, a letter, a note, a sign.
+ * Still only the words: a hair of grey down its left side, a few grey words
+ * that say what it is, and its own words in another hand. No box, no fill.
+ */
+.beat-drawn {
+  padding-left: 18px;
+}
+
+.beat-drawn::after {
+  content: "";
+  position: absolute;
+  top: 19px;
+  bottom: 19px;
+  left: 0;
+  border-left: 1px solid var(--edge);
+}
+
+.drawn-label {
+  font-size: var(--small);
+  color: var(--floor);
+  margin-bottom: 4px;
+}
+
+.drawn-words {
+  white-space: pre-line;
+}
+
+.drawn-text .drawn-words {
+  font-family: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+  font-size: 0.92em;
+}
+
+.drawn-letter .drawn-words,
+.drawn-note .drawn-words {
+  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  font-style: italic;
+  font-size: 1.04em;
+}
+
+.drawn-sign .drawn-words {
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font-weight: 600;
+  font-size: 0.9em;
+}
+
 .story-text em {
   font-style: italic;
 }
@@ -1371,6 +1418,9 @@ details[open] > summary {
 .edit-box textarea {
   font-size: inherit;
   line-height: 1.6;
+  /* As tall as its words, by itself. There is nothing to drag and nothing to scroll. */
+  resize: none;
+  overflow: hidden;
 }
 
 /* The line you write on. No box: it is the next row of the story. */
@@ -1569,19 +1619,19 @@ details[open] > summary {
   padding: 6px 12px;
 }
 
-.banner {
-  font-size: var(--small);
-  color: var(--now);
-}
-
+/* What went wrong, or that Cerberus has stopped answering: a strip across the top of
+   the window, in the story's own column, over whatever part of the story is showing. */
 .toasts {
   position: fixed;
-  left: 50%;
-  top: 30px;
-  transform: translateX(-50%);
-  width: min(var(--column), calc(100vw - 48px));
+  left: 0;
+  right: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   background: var(--ground);
-  padding: 10px 0;
+  border-bottom: 1px solid var(--hair);
+  padding: 30px max(24px, calc((100vw - var(--column)) / 2)) 14px;
   font-size: 17px;
   line-height: 1.55;
   z-index: 5;
@@ -2214,6 +2264,56 @@ select.tension-mark-fixed {
   overflow-wrap: anywhere;
 }
 
+/* A story's line: the story itself to press, and beside it the word that renames or deletes it. */
+.story-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px var(--words);
+}
+
+.story-row > .list-row {
+  flex: 1 1 16em;
+  width: auto;
+  min-width: 0;
+}
+
+.story-row > .btn {
+  flex: none;
+}
+
+/* ---- deleting, and putting back -------------------------------------------------------- */
+
+/* What the question says before anything is deleted: a few short paragraphs. */
+.confirm-words {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* What was deleted is listed quietly, under the list it came from. */
+.section.deleted,
+.section.delete-world {
+  margin-top: 34px;
+  gap: 8px;
+}
+
+.deleted h3,
+.delete-world h3 {
+  font-weight: 400;
+  color: var(--k2);
+}
+
+.deleted-name {
+  color: var(--k2);
+  overflow-wrap: anywhere;
+}
+
+.deleted-row > .row {
+  flex: none;
+}
+
 /* ---- settings ------------------------------------------------------------------------- */
 
 .conn {
@@ -2609,6 +2709,337 @@ select.tension-mark-fixed {
   }
 }
 
+/* ---- presets ---------------------------------------------------------------------- */
+
+.preset-told {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+  margin: 0;
+  max-height: 22rem;
+  overflow: auto;
+}
+
+.preset-group {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.preset-group > legend {
+  padding: 0;
+  margin-bottom: 0.25rem;
+  font-weight: 600;
+}
+
+.preset-switch {
+  display: grid;
+  gap: 0.35rem;
+  justify-items: start;
+}
+
+.preset-switch > textarea {
+  width: 100%;
+}
+
+.preset-map {
+  margin: 0;
+  padding-left: 1.4rem;
+  display: grid;
+  gap: 0.25rem;
+}
+
+.preset-map-yours {
+  font-weight: 600;
+}
+
+/* ---- the rule book ------------------------------------------------------------- */
+
+/* What a roll is made of before it is thrown, and each thing that changes it on a line of its own. */
+.check-plan {
+  color: var(--k2);
+}
+
+.check-plan small,
+.check-why {
+  display: block;
+  color: var(--k3);
+}
+
+.check-lean select {
+  width: auto;
+}
+
+/* A sheet: six scores side by side, then what they are proficient in. */
+.sheet-scores {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 14px 20px;
+}
+
+.sheet-picks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px 24px;
+  padding-top: 6px;
+}
+
+/* Looking a stat block up to fill a sheet from: the names found, each one a word to press. */
+.sheet-from-book {
+  display: grid;
+  gap: 10px;
+}
+
+.sheet-hits {
+  gap: 8px 22px;
+}
+
+.sheet-hit .fine {
+  text-decoration: none;
+  display: inline-block;
+  margin-left: 0.4em;
+}
+
+/* A sheet's tools: folded until asked for, with the ticked ones named beside the heading. */
+.sheet-from-class > summary,
+.sheet-from-armor > summary,
+.sheet-damage > summary,
+.sheet-tools > summary {
+  cursor: pointer;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+}
+.sheet-from-class[open] > summary {
+  margin-bottom: 0.25rem;
+}
+.sheet-from-class .form-two {
+  margin-top: 0.75rem;
+}
+.sheet-from-class .btn {
+  margin-top: 0.75rem;
+}
+.sheet-tool-group {
+  margin-top: 0.75rem;
+}
+.sheet-tool-group > .fine {
+  display: block;
+  margin-bottom: 0.25rem;
+}
+
+/* What a fight needs, on a sheet in a world played the Full way. */
+.sheet-fight {
+  display: grid;
+  gap: 12px;
+}
+.sheet-fight .sheet-scores {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.sheet-damage > .field-hint {
+  display: block;
+  margin-top: 0.25rem;
+}
+.sheet-from-armor .form-two {
+  margin-top: 0.75rem;
+  align-items: end;
+}
+.sheet-from-armor .btn {
+  margin-top: 0.5rem;
+}
+
+/* Hit Points on the play screen: a line for each person here, then what to do to one of them. */
+.standing-list {
+  display: grid;
+  gap: 8px;
+}
+.standing-row {
+  display: grid;
+  grid-template-columns: minmax(0, 9rem) minmax(3rem, 1fr) auto;
+  align-items: center;
+  gap: 2px 14px;
+}
+.standing-name {
+  color: var(--now);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.standing-bar {
+  height: 3px;
+  background: var(--hair);
+}
+.standing-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--k2);
+}
+.standing-row[data-state="dying"] .standing-bar > span,
+.standing-row[data-state="stable"] .standing-bar > span,
+.standing-row[data-state="out"] .standing-bar > span {
+  background: var(--edge);
+}
+.standing-count {
+  font-variant-numeric: tabular-nums;
+  color: var(--k1);
+}
+.standing-words {
+  grid-column: 1 / -1;
+}
+.standing-row[data-state="dead"] .standing-name,
+.standing-row[data-state="dead"] .standing-count {
+  color: var(--k4);
+  text-decoration: line-through;
+}
+.hp-ticks {
+  flex-wrap: wrap;
+  gap: 6px 24px;
+}
+.book-numbers {
+  display: block;
+}
+
+/* The book's own words, to read. */
+.rule-text,
+.rule-part,
+.rule-stat,
+.rule-stat-part,
+.rule-aside {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.rule-text {
+  gap: 14px;
+  color: var(--k1);
+}
+
+.rule-part {
+  margin-top: 14px;
+}
+
+.rule-text :is(h2, h3, h4) a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.rule-text h3 {
+  color: var(--now);
+}
+
+.rule-list {
+  padding-left: 22px;
+}
+
+ul.rule-list {
+  list-style: disc;
+}
+
+ol.rule-list {
+  list-style: decimal;
+}
+
+.rule-list li + li {
+  margin-top: 4px;
+}
+
+.rule-aside {
+  padding-left: 16px;
+  border-left: 1px solid var(--edge);
+  color: var(--k2);
+}
+
+.rule-stat {
+  padding: 14px 0;
+  border-top: 1px solid var(--hair);
+  border-bottom: 1px solid var(--hair);
+}
+
+.rule-stat-name {
+  font-size: inherit;
+  font-weight: 600;
+  color: var(--now);
+}
+
+/* A table of the book's: lines between its rows, and it scrolls sideways by itself where the page is too narrow for it. */
+.rule-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.rule-table {
+  border-collapse: collapse;
+  font-size: var(--small);
+}
+
+.rule-table caption {
+  text-align: left;
+  font-weight: 600;
+  color: var(--now);
+  padding-bottom: 6px;
+}
+
+.rule-table :is(th, td) {
+  padding: 5px 22px 5px 0;
+  text-align: left;
+  vertical-align: top;
+  border-top: 1px solid var(--hair);
+}
+
+.rule-table thead th {
+  border-top: 0;
+  font-weight: 400;
+  color: var(--k3);
+}
+
+.rule-table tbody th {
+  font-weight: 400;
+  color: var(--k3);
+}
+
+/* Everything under a long chapter, as words to pick from. */
+.rule-below {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rule-below a[data-level="2"] {
+  padding-left: 18px;
+}
+
+.rule-below a[data-level="3"] {
+  padding-left: 36px;
+}
+
+.rule-chapter {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rule-where {
+  color: var(--floor);
+}
+
+.rule-credit {
+  max-width: 70ch;
+}
+
+@media (max-width: 760px) {
+  .sheet-scores {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .sheet-picks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 /* ---- settings: what runs in the background ------------------------------------ */
 
 .services {
@@ -2636,4 +3067,259 @@ select.tension-mark-fixed {
 .services-bad {
   color: var(--now);
   font-weight: 600;
+}
+
+/* ---- the tracker: how things stand ---------------------------------------------- */
+
+/* The one line with the story: when, where, the weather, who is here. It goes to the scene. */
+.now-line {
+  padding-bottom: 10px;
+  font-size: var(--small);
+  color: var(--k3);
+}
+
+.now-line a {
+  text-decoration: none;
+}
+
+.now-line a:hover {
+  color: var(--now);
+}
+
+/* What the tracker keeps: a name for the line, what it says, and a word to fix it. */
+.track-rows {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.track-row {
+  display: grid;
+  grid-template-columns: 5.5em minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0 14px;
+}
+
+.track-label {
+  font-size: var(--small);
+  color: var(--floor);
+}
+
+.track-value {
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  color: var(--k2);
+  overflow-wrap: anywhere;
+}
+
+.track-value.unset {
+  color: var(--floor);
+}
+
+button.track-value:hover {
+  color: var(--now);
+}
+
+.track-fix {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: var(--small);
+}
+
+.track-row .track-input {
+  padding: 0;
+}
+
+.track-changes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: var(--k2);
+}
+
+.track-about {
+  color: var(--now);
+  font-weight: 600;
+}
+
+.track-rejected {
+  font-size: var(--small);
+  color: var(--k3);
+}
+
+.track-rejected summary {
+  cursor: pointer;
+}
+
+.track-rejected .track-changes {
+  padding-top: 8px;
+  color: var(--k3);
+}
+
+.own-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--hair);
+}
+
+/* The world now: places as a list, whoever was last seen there under each. */
+.now-here {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.now-places,
+.now-people,
+.now-plots {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.now-places {
+  gap: 18px;
+}
+
+.now-people,
+.now-plots {
+  gap: 6px;
+}
+
+.now-place {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.now-place-name,
+.now-name {
+  font-weight: 600;
+}
+
+.now-gone {
+  font-weight: 400;
+  color: var(--k3);
+}
+
+.now-doing {
+  color: var(--k2);
+}
+
+.now-lately {
+  color: var(--k3);
+}
+
+@media (max-width: 560px) {
+  .track-row {
+    grid-template-columns: 4.5em minmax(0, 1fr);
+  }
+
+  .track-fix {
+    grid-column: 2;
+  }
+}
+
+@media (pointer: coarse) {
+  .track-value,
+  .now-line a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
+.prompt-edit {
+  width: 100%;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.ai-missing {
+  font-size: 0.9rem;
+}
+
+.ai-missing ul {
+  margin: 0.5rem 0 0;
+  padding-left: 1.2rem;
+}
+
+/* ---- voices: reading a story aloud ----------------------------------------------- */
+
+/* "Listen" sits on the hair of grey over a row, at its right end: the corner
+   of the line it reads from. Like a line's other words it is there when you
+   are on the row, and it says "Stop" for as long as that row is being read.
+   The band of ground behind it is only as tall as the word, so that under a
+   finger, where the word is given more room, it covers none of the story. */
+.listen {
+  position: absolute;
+  top: 0;
+  right: 0;
+  transform: translateY(-50%);
+  padding-left: 12px;
+  background: linear-gradient(var(--ground), var(--ground)) center / 100% 1.5em no-repeat;
+  line-height: 1.2;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.beat:hover > .listen,
+.beat > .listen:focus-visible,
+.msg-selected .listen,
+.listen[data-on] {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.listen[data-on] {
+  color: var(--now);
+}
+
+/* While a reply is read aloud, the row being read is as bright as anything
+   gets, and the rest of the story steps back. No colour: colour is the heads'. */
+.transcript-inner[data-speaking] .msg,
+.transcript-inner[data-speaking] .event-line {
+  color: var(--k4);
+}
+
+.transcript-inner[data-speaking] .beat[data-speaking] {
+  color: var(--now);
+}
+
+.listen-notice {
+  margin-top: 17px;
+}
+
+.voices,
+.voice-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.voice-pick {
+  gap: 8px;
+}
+
+/* A name and the words after it (what kind it is, "Narrator") stand apart,
+   here and on an AI connection's card. */
+.conn-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
 }

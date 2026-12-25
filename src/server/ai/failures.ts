@@ -111,7 +111,7 @@ export const failures = {
       "The AI declined to write this reply",
       `${w.model} stopped before writing, or part-way through, for its own safety reasons.`,
       [
-        "Press Another version to ask again.",
+        "Press Try again to ask once more.",
         "Or undo, reword your last message, and send it again.",
         "A different model can be chosen in Settings.",
       ],
@@ -132,7 +132,7 @@ export const failures = {
       "empty",
       "The AI answered with nothing",
       `${w.model} finished without writing any text.`,
-      ["Press Another version to ask again."],
+      ["Press Try again."],
       raw,
     ),
 
@@ -146,7 +146,7 @@ export const failures = {
       "interrupted",
       "Cerberus closed while this reply was being written",
       "The reply could not be finished.",
-      ["Press Another version to ask again."],
+      ["Press Try again."],
     ),
 
   notesInterrupted: (): Failure =>
