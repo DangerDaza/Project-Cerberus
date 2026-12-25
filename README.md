@@ -1173,8 +1173,15 @@ what the lines say happened, and whether it decided a blow, a wound, a death
 or a healing that no line reports. That is 13 requests for a reply and at
 most 48 short ones for the marking; the note-taker is left out. Add
 `-- --stand-in` for a free dry run. It works in `data/full-test`, so Cerberus
-can stay open. It has not been played with a real AI yet, so Full has met the
-scripted stand-in only.
+can stay open.
+
+That test was played once with a real AI too, on 25 December 2026, and
+passed. The narrator told all twelve turns as the app had kept them, made up
+no blow, wound, death or healing of its own, and let no word or number of
+the game into the story; all 21 lines the app reported were in front of it.
+The four judges were split on nothing. One fight with one narrator is not
+proof that it always goes so, and the rest of Full has met the scripted
+stand-in only.
 
 `docs/rulebook.md` says why each part is built the way it is.
 
