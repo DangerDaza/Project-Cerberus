@@ -4931,6 +4931,44 @@ Windows PC, no screen reader, and nobody but the builder has looked. The
 order of Settings, the groups and the name "Big changes" are picks, easy to
 change: the order is one file.
 
+## The same person, played in two stories
+
+**C147. What your character was there for is never news to them.** 2026-12-25.
+Found while measuring what the narrator is told. With one person played in
+two stories of a world, the second story handed the narrator what they had
+done themselves in the first as something "as the talk of this part of the
+world" or "as word sent to" them, to be told "as someone who was not there
+would tell it". The app already kept who was there, and did not look. The
+gate (C68) has one more step now, after "early" and before "witnessed": if
+the player's character was among those there, it is not news. It is not lost
+either. Memory brings it, as it brings anything someone present knows. The
+same holds when they only stood by in a story someone else is played in. A
+note corrected by hand to say they did not know is believed over the list of
+who was there: then it is news to them again.
+
+*Later stays later.* The step comes after "early", so a deed of a story set
+later is still ahead of them in one set earlier. One way round it was open
+and is closed: a note that gives its time in words ("just after breakfast"),
+or one that is pinned, was recalled whatever the clock said, and the person
+played in both stories is always there to carry it. The dated list knows the
+day of every such thing, so memory now goes by that as well. This holds for
+anyone's deeds, not only the player's.
+
+*Big changes still ask first* (C71). The question says "NAME was there when
+it happened". It is now asked however far away it was: before, a far-off one
+that touched nobody they know was never asked about, though they had been
+there, so it could never be let through and they could never remember it.
+
+*A sealed story gives nothing away.* Its things are not handed over as news
+either when the person was there, which tells less than before and not more.
+A question about a big change of its own is raised exactly when it would have
+been without them there, and in those words, because "was there when it
+happened" on a screen would say who is in that story.
+
+Seen and left alone: a thing heard as news in one story is told as news again
+in the next story of the same person. Checked with the scripted stand-in
+only. No real AI has tried it.
+
 ## Every page, from a signed-in phone
 
 **H1. The story's page has no heading, and a check must not wait for one.** 2026-12-25.

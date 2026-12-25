@@ -733,6 +733,8 @@ asks one question: would this reach your character?
 - It is dated later than your story's clock, or only those who were there
   know, or it is none of the above: it does not arrive. A secret can still
   reach you through someone who was there.
+- Your character was there, in another story you played as them: it is not
+  news. They know it already, and their memory brings it along.
 
 Give each place the part of the world it is in, on the Places page. Go to a
 far place and what happened there is in front of you. The app does not make
