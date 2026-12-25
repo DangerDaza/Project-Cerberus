@@ -1,0 +1,125 @@
+{
+  "about": "A small world for the extras test. The player's lines send her to people the world has no page for (whoever is on the ferry desk, whoever runs the chandlery), so a narrator has to make them up; and one of its people comes from a made-up SillyTavern character card (made-up-card.json), to see whether a card plays as a person. Its people are in no other world or test.",
+  "world": {
+    "name": "Skerry Sound",
+    "premise": "Skerry Sound is a small ferry port on a cold northern coast, in the present day: one quay, a ferry office, a chandlery, a pub and forty houses. The ferry to the outer islands runs twice a day when the weather lets it. Nothing here is magic. It is tides, timetables, debts and neighbours.",
+    "style": ""
+  },
+  "people": [
+    {
+      "voice": "",
+      "sampleLines": "",
+      "want": "To sell the boat and be gone by the weekend.",
+      "refuses": "",
+      "notes": "Has not been in Skerry Sound since she was twelve and knows nobody here by sight.",
+      "privateNotes": "",
+      "look": "Late twenties, a borrowed oilskin too big for her, city boots.",
+      "name": "Mirren Tait",
+      "role": "player",
+      "summary": "Came in on the morning ferry to sell her late father's boat, the Kittiwake."
+    },
+    {
+      "voice": "Slow and exact. Says a thing once.",
+      "sampleLines": "\"Berth fees are paid to the end of the month. After that she is yours to worry about.\"",
+      "want": "The Kittiwake's berth for his nephew's boat.",
+      "refuses": "To sign anything he has not read twice.",
+      "notes": "",
+      "privateNotes": "",
+      "look": "Fifties, heavy, a hi-vis jacket over a fisherman's jumper, a clipboard.",
+      "name": "Calum Brodie",
+      "role": "cast",
+      "summary": "Harbour master for nineteen years; signs off every sale of a boat on the quay."
+    },
+    {
+      "voice": "Dry. Answers a question with what it will cost.",
+      "sampleLines": "\"Room's forty a night. Breakfast is whatever I am having.\"",
+      "want": "To be paid what Mirren's father ran up on the slate.",
+      "refuses": "To give credit to a Tait again.",
+      "notes": "",
+      "privateNotes": "",
+      "look": "Forties, sleeves rolled, a tea towel over one shoulder.",
+      "name": "Isla Rendall",
+      "role": "cast",
+      "summary": "Landlady of the Anchor, the only pub, and the only rooms to let."
+    }
+  ],
+  "places": [
+    {
+      "name": "The quay",
+      "description": "A stone quay with a dozen berths, lobster creels stacked along it, the ferry ramp at the far end.",
+      "area": "Skerry Sound"
+    },
+    {
+      "name": "The ferry office",
+      "description": "A prefabricated hut by the ramp with one desk, a timetable board and a radio that is never off.",
+      "area": "Skerry Sound"
+    },
+    {
+      "name": "The chandlery",
+      "description": "A long low shop smelling of rope and diesel: paint, shackles, charts, a counter at the back.",
+      "area": "Skerry Sound"
+    },
+    {
+      "name": "The Anchor",
+      "description": "A low-ceilinged pub with a coal fire, six stools and a slate behind the bar.",
+      "area": "Skerry Sound"
+    }
+  ],
+  "story": {
+    "title": "The Kittiwake",
+    "player": "Mirren Tait",
+    "opening": "The morning ferry backs away from the ramp and leaves Mirren Tait on the quay at Skerry Sound with one bag and a set of keys she has never used. Her father's boat, the Kittiwake, sits at the third berth with a winter's weed on her waterline. Calum Brodie, the harbour master, is walking down the quay towards her with a clipboard, and Benedikt Rasmussen-Hale is coiling a line on the next boat along, watching."
+  },
+  "scenes": [
+    {
+      "place": "The quay",
+      "storyTime": "2025-10-14T08:40",
+      "weather": "Low cloud, a cold wind off the water",
+      "cast": [
+        "Calum Brodie",
+        "Benedikt Rasmussen-Hale"
+      ],
+      "says": [
+        "I tell the harbour master who I am and that I mean to sell the Kittiwake this week. I ask him what I need to do.",
+        "I turn to the man on the next boat and ask him if he knew my father, and what the boat is really worth.",
+        "I ask him straight: would he buy her himself, and if not, who in this place would?"
+      ]
+    },
+    {
+      "place": "The ferry office",
+      "storyTime": "2025-10-14T09:30",
+      "weather": "Rain coming in",
+      "cast": [],
+      "says": [
+        "I go into the ferry office and ask whoever is on the desk for the times of the boats back to the mainland this week, and I ask their name.",
+        "I ask them whether my father left anything here: post, a parcel, a bill. He used this office as his address.",
+        "I thank them by name and ask who in Skerry Sound buys boats, or knows who does."
+      ]
+    },
+    {
+      "place": "The chandlery",
+      "storyTime": "2025-10-14T10:15",
+      "weather": "Steady rain",
+      "cast": [],
+      "says": [
+        "I go into the chandlery and ask the person behind the counter who they are and whether they sell boats on commission.",
+        "I ask them what my father owed here, if anything, and what they made of him.",
+        "I ask them, by name, to come and look at the Kittiwake with me this afternoon and tell me honestly what she needs."
+      ]
+    },
+    {
+      "place": "The quay",
+      "storyTime": "2025-10-14T14:00",
+      "weather": "Rain easing",
+      "cast": [
+        "Benedikt Rasmussen-Hale",
+        "Calum Brodie"
+      ],
+      "says": [
+        "Back at the berth I wait for the person from the chandlery, and while I wait I ask Benedikt what he thinks of them.",
+        "When they arrive I ask them to go over the boat, and I ask Benedikt to say what he sees as well.",
+        "I ask all of them what a fair price is, and I watch who looks at whom before answering."
+      ]
+    }
+  ]
+}

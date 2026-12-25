@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { standinHeard } from "../../src/server/ai/standin.ts";
 import { TRACKER_RULES_LABEL } from "../../src/server/rules/tracker-reader.ts";
-import { playTracker, scoreTracker, standInSentences, type TrackerReport, type TrackerScript } from "../../src/server/tools/trackertest.ts";
+import { playTracker, scoreTracker, standInSentences, type TrackerReport, type TrackerScript, type TrackerStep } from "../../src/server/tools/trackertest.ts";
 import { makeTestApp, type TestApp } from "../helpers/app.ts";
 
 const script = JSON.parse(readFileSync(join(import.meta.dirname, "..", "fixtures", "tracker-story.json"), "utf8")) as TrackerScript;
@@ -111,6 +111,26 @@ describe("the tracker's test, played dry", () => {
   it("leaves the tracker's own setting as it found it", () => {
     expect(t.app.getTracker().enabled).toBe(true);
   });
+
+  it("counts a wound as written down when it is kept in the world's own field for injuries and not as a look", async () => {
+    const wounds = steps.filter((s) => s.look?.some((l) => l.orField));
+    expect(wounds.length).toBe(2);
+    const play = async (told: (step: TrackerStep) => string) => {
+      const app = makeTestApp();
+      app.connect({});
+      try {
+        const score = scoreTracker(await playTracker(app, script, { standIn: true, told }), script);
+        return score.counts.find((c) => c.label === "A changed look was written down");
+      } finally {
+        app.cleanup();
+      }
+    };
+    const noLook = (step: TrackerStep): TrackerStep => ({ ...step, look: step.look?.filter((l) => !l.orField) });
+    // The reader files each wound under the field and says nothing of it as a look.
+    expect(await play((step) => standInSentences(noLook(step)))).toMatchObject({ got: 5, of: 5 });
+    // It writes the wound down nowhere: both are missed.
+    expect(await play((step) => standInSentences({ ...noLook(step), fields: step.look?.some((l) => l.orField) ? [] : step.fields }))).toMatchObject({ got: 3, of: 5 });
+  }, 120_000);
 
   it("counts a reader that reports nothing as missing everything, and inventing nothing", async () => {
     const quiet = makeTestApp();
