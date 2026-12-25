@@ -81,7 +81,9 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
     knockOut: r.knockOut === true,
   };
   const names = (personId: number): string[] => countedConditions(world, storyId, personId).map((c) => c.name);
-  const plan = planAttack(attack, conditionsFor(names(attacker.id), own), conditionsFor(names(target.id), before), targetVitals.ac, input);
+  const plan = planAttack(attack, conditionsFor(names(attacker.id), own), conditionsFor(names(target.id), before), targetVitals.ac, input, {
+    features: sheet.features,
+  });
   if (plan.cannot) throw new UserError(plan.cannot, 409);
 
   const thrown = throwAttack(plan, () => bookDice.d20());
@@ -100,7 +102,7 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
     ac: plan.ac,
     hit: thrown.hit,
     crit: thrown.crit,
-    because: plan.because,
+    because: [...plan.because, ...thrown.notes],
     damage: rolled,
     rider: thrown.hit ? attack.rider : "",
   };

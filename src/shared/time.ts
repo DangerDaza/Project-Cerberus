@@ -50,6 +50,29 @@ export function formatStoryTime(storyTime: string, opts: { short?: boolean } = {
   return `${weekday} ${p.day} ${MONTHS[p.month - 1]} ${p.year}${time}`;
 }
 
+const NUMBER = String.raw`(?:an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d+|a few|a couple of|several)`;
+const SPAN = String.raw`(?:minutes?|hours?|days?|nights?|weeks?|fortnights?|months?|years?)`;
+const WEEKDAY = String.raw`(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)`;
+const COUNTED = new RegExp(
+  String.raw`\b(?:today|tonight|tomorrow|yesterday|this (?:morning|afternoon|evening|week|weekend|month|year)|(?:last|next) (?:night|week|weekend|fortnight|month|year|spring|summer|autumn|winter|${WEEKDAY})(?! of\b)|${NUMBER} ${SPAN} (?:ago|from now|back|hence)|in ${NUMBER} ${SPAN}|the day (?:before yesterday|after tomorrow)|the (?:coming|past) (?:${SPAN}|${WEEKDAY})|this coming (?:${SPAN}|${WEEKDAY})|a week (?:on|from) ${WEEKDAY})\b`,
+  "i",
+);
+
+/**
+ * Whether the text holds words that count from the day it was written:
+ * "tomorrow", "last week", "three days ago". Read on a later day, they point
+ * at the wrong one unless the reader knows which day they count from.
+ */
+export function countsFromItsDay(text: string): boolean {
+  return COUNTED.test(text);
+}
+
+/** Whether two story times fall on the same day. False when either is words, not a date. */
+export function sameStoryDay(a: string, b: string): boolean {
+  const [x, y] = [parse(a), parse(b)];
+  return x !== null && y !== null && x.year === y.year && x.month === y.month && x.day === y.day;
+}
+
 /** Whether story time `a` is later than `b`. False when either is words, not a date. */
 export function isLater(a: string, b: string): boolean {
   if (!parse(a) || !parse(b)) return false;

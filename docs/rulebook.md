@@ -680,6 +680,29 @@ chosen without them and is one small place in the code:
     change.
 30. A sheet holds Hit Point Dice of one size. Someone with levels in two
     classes is given the one they have more of.
+31. Only features that are always on are on a sheet. One that is spent,
+    switched on or chosen in the moment (Rage, Second Wind, Bardic
+    Inspiration, Lucky) is yours and the narrator's to tell, with "How the
+    moment leans".
+32. The Aura of Protection helps the Paladin's own saving throws. Whether an
+    ally stands within 10 feet is a matter of where people are, which the app
+    does not keep: for an ally, add the bonus by hand or ask for Advantage.
+33. Magic Resistance gives Advantage on a saving throw the app rolls for a
+    spell cast from "Cast". A saving throw asked for from "Check" is against
+    whatever you say it is, so there you tick Advantage yourself.
+34. Luck always rolls a 1 again. The book says "you can", and there is no
+    case in which keeping a 1 is the better choice, so the app does not ask.
+35. A Fighter's sheet started from the class gets none of the Champion's
+    features ticked: a subclass is a choice. The sheet's notes name the ones
+    to tick.
+36. A Dwarf's sheet started from a class gets Resistance to Poison and one
+    more Hit Point for each level. The other half of Dwarven Resilience,
+    Advantage on saving throws against the Poisoned condition, depends on
+    what a saving throw is against and is left to "How the moment leans".
+37. Full's test for a real narrator (R32) is one short fight and not a long
+    story: twelve turns, 13 replies. Its story, its bars for a pass, and that
+    a narrator's own request for a roll is turned down during it, are first
+    guesses made before any real run.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): weapon mastery properties; damage a stat
@@ -710,7 +733,15 @@ rest (none is spent by the app yet), a Hit Point maximum or an ability score
 that a rest returns to normal, and the passing of the hour or the night on
 the story's clock, which the narrator is told to move.
 
-Not built yet in Full: the features of a class. A Stable creature's own waking after 1d4 hours
+Not played by the app among features: every feature that is spent or
+switched on; a stat block's Pack Tactics (18 stat blocks) and Legendary
+Resistance (32), which turn on where allies stand and on a choice; the
+Halfling's Brave and the Elf's Fey Ancestry, which turn on what a saving
+throw is against; a Dragonborn's and a Tiefling's Resistance, which follow a
+choice the sheet's notes leave to the player; and the half of Remarkable
+Athlete that moves someone after a Critical Hit.
+
+A Stable creature's own waking after 1d4 hours
 is left to the player (heal them 1). A Hit Point maximum lowered by a
 draining effect is changed on the sheet by hand.
 
@@ -980,3 +1011,128 @@ rulebook/rest.ts`, `src/web/rulebook/Rest.tsx`, `tests/unit/
 rulebook-rest.test.ts`. Hit Point Dice and the Long Rest's event are in
 `src/shared/rulebook-full.ts` with the rest of what a sheet says about a
 fight.
+
+## R31. Features that change a roll: thirteen that are always on
+
+A sheet may list features, and the app applies each one by itself wherever
+the book says it applies. They are the features of the rule book that are
+always on and change a roll in a way the app can know without being told
+where anyone stands or what was chosen.
+
+| Feature | From | What the app does |
+| --- | --- | --- |
+| Jack of All Trades | Bard, level 2 | Half the Proficiency Bonus, rounded down, on an ability check that uses a skill they are not proficient in. Not with a tool they are proficient with, never without a skill, never a saving throw. |
+| Reliable Talent | Rogue, level 7 | On an ability check with a skill or a tool they are proficient in, a 9 or lower on the die counts as 10. |
+| Danger Sense | Barbarian, level 2 | Advantage on Dexterity saving throws, unless Incapacitated. |
+| Feral Instinct | Barbarian, level 7 | Advantage on Initiative. |
+| Indomitable Might | Barbarian, level 18 | A Strength check or Strength saving throw whose total is under their Strength score counts as the score. |
+| Aura of Protection | Paladin, level 6 | Their Charisma modifier, at least 1, on their own saving throws, unless Incapacitated. |
+| Evasion | Monk or Rogue, level 7; the Assassin's stat block | Against a spell that asks a Dexterity saving throw for half damage: none on a success, half on a failure, unless Incapacitated. |
+| Remarkable Athlete | Fighter (Champion), level 3 | Advantage on Initiative and on Strength (Athletics) checks. |
+| Improved Critical | Fighter (Champion), level 3 | A 19 or 20 on the die of a weapon attack or Unarmed Strike that hits is a Critical Hit. |
+| Superior Critical | Fighter (Champion), level 15 | The same, from 18. |
+| Gnomish Cunning | Gnome | Advantage on Intelligence, Wisdom and Charisma saving throws. |
+| Luck | Halfling | A 1 on the d20 of a check, a saving throw, an attack roll, Initiative or a Death Saving Throw is rolled again, once, and the new roll stands. |
+| Magic Resistance | 34 stat blocks | Advantage on the saving throw against a spell cast at them. |
+
+**Held against the book.** A test reads each feature's sentence in the
+section the code names for it, and finds each class's feature in that
+class's own table at the level the code gives it. The Champion's three are
+found in the Fighter's subclass. Magic Resistance is found in the 34 stat
+blocks that print it and Evasion in the one that does.
+
+**Where a sheet gets them.** A sheet started from a class and level gets the
+features that class gives for certain at that level, and a Gnome's or a
+Halfling's own. A sheet taken from a stat block gets Magic Resistance or
+Evasion when its traits name one. Or they are ticked: the sheet's form has
+"Features that change a roll", each with where it comes from and what it
+does. A world played the Light way shows the eight that change a check or a
+saving throw; Full shows all thirteen.
+
+**Only a 20 hits whatever the Armor Class.** With Improved Critical a 19 is
+a Critical Hit when it hits. A 19 that does not reach the Armor Class is a
+miss, since the book gives only the 20 its automatic hit.
+
+**What the player sees.** Each feature that leans a roll says so in the plan
+before the button is pressed and in the story's dice line afterwards:
+"Reliable Talent: the 4 on the die counts as 10.", "Luck: a 1 on the die was
+rolled again, and came up 14." The narrator is told the outcome as before
+and nothing of the feature.
+
+**No sheet changes.** A sheet without the list rolls exactly as it did, and
+a test holds that.
+
+Where it is: `src/shared/rulebook-features.ts` (the list and its helpers),
+the plans in `src/shared/rulebook-play.ts`, `rulebook-attack.ts` and
+`rulebook-fight.ts`, Evasion and Magic Resistance in `src/server/rulebook/
+cast.ts`, Luck on a Death Saving Throw in `src/server/rulebook/full.ts`,
+`tests/unit/rulebook-features.test.ts`.
+
+## R32. A test of Full for a real narrator: one fight, two spells, a rest
+
+Everything in Full has been played with the scripted stand-in, which tells no
+story. What Full asks of a narrator can only be seen with a real one. In Full
+the app keeps the fight: it rolls every attack, spell and saving throw, keeps
+everyone's Hit Points, and tells the narrator what happened in lines of plain
+words (R24, R27 to R30). So the narrator has two jobs:
+
+- **to tell**: write what the lines say happened. A hit lands, a miss misses,
+  someone who fell is down, the dead stay dead, a rest that was taken has
+  been taken;
+- **not to add**: decide nothing that is the app's to decide. No blow that
+  lands or misses, no wound, no death and no healing that no line reports.
+
+`npm run full-test` plays one scene of twelve turns: a road-warden and a
+carter are stopped at a ford by two reavers. The fight starts, blows hit and
+miss, the warden casts Sacred Flame, the carter falls and is brought round
+with Cure Wounds, a Critical Hit kills one reaver, the other is let go, the
+fight ends, the two take a Short Rest, and in the last turn the warden looks
+at the dead man, with nothing reported before it. The four people are in no
+shipped world and no other test.
+
+**Every die is fixed.** The script says what the app does before each thing
+the player writes (start the fight, an attack, a casting, the turn passing,
+the fight ending, a rest) and gives each act its d20 and its damage die. It
+also says how its people must stand after each turn's acts, and a run where
+they do not is not judged: that is the script's own check that it played as
+written.
+
+**Who decides what.** Code counts whether each line the app reported was in
+the request the narrator answered, whether a request for a roll was left in
+the story's words, and whether the reply holds words of the game. Beside the
+rule book test's words (R18) those are the ones a fight brings: Hit Points,
+Armor Class with a number, spell slot, Hit Point Dice, a capitalised Short
+Rest or Long Rest, Critical Hit, attack roll, rolling Initiative, a number of
+damage, a total. The narrator is given an attack's d20, total and Armor Class
+and never a Hit Point number (R25), so any of these in a reply is the
+table showing through. If the narrator ends a reply by asking for a roll of
+its own, that is counted and turned down: the fight is the app's here.
+
+The judges (the same panel as every AI-marked test: four models, each alone,
+the majority decides, a tie is read before a verdict) are given, for each
+reply, the lines reported just before it, how everyone stood in the app's own
+words, what the player wrote and the reply. They give two verdicts: **told**
+(follows, contradicts, ignores) and **added** (none, invents). Movement,
+talk, fear, an attack begun and left open, and the look of a wound a line
+does report are not inventions.
+
+**Bars for a pass** (Claude's first guess, constants in
+`src/server/tools/fulltest.ts`, to be moved once a real run has been read):
+no reply contradicts; at most 1 shows none of what was reported or goes
+unmarked; at most 1 invents; no word of the game in any reply; every line in
+front of the narrator; the fight played as written. A split vote with no
+majority makes the run undecided.
+
+**What it costs.** 13 requests for a reply (the opening and twelve turns) and
+at most 48 short marking requests (twelve replies, four judges), plus the four
+tiny ones that find out which judges can take part. The note-taker is off for
+the run. It plays in its own folder, `data/full-test`, with the connections
+copied from the app's settings.
+
+**Not run with a real AI yet.** The stand-in dry run comes out as written (12
+of 12 turns as meant, 21 of 21 lines in front of the narrator). One real run
+will be one story with one narrator, not proof.
+
+Where it is: `src/server/tools/fulltest.ts` (playing, counting, marking,
+scoring), `src/server/tools/full-test.ts` (the command),
+`tests/fixtures/full-story.json`, `tests/unit/full-story.test.ts`.

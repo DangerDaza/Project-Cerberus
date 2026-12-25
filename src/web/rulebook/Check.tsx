@@ -79,7 +79,9 @@ function PlanWords({
         <>
           {" "}
           {signed(plan.modifier)} ({ABILITY_NAME[input.ability]} {sheet.scores[input.ability]})
-          {plan.proficiency > 0 && ` ${signed(plan.proficiency)} (${plan.expert ? "Expertise" : plan.byTool ? "proficient with the tool" : "proficient"})`}
+          {plan.proficiency > 0 &&
+            ` ${signed(plan.proficiency)} (${plan.jack ? "Jack of All Trades" : plan.expert ? "Expertise" : plan.byTool ? "proficient with the tool" : "proficient"})`}
+          {plan.extra > 0 && ` ${signed(plan.extra)} (Aura of Protection)`}
           {plan.penalty > 0 && ` ${signed(-plan.penalty)}`}
         </>
       )}
