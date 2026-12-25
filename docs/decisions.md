@@ -4658,6 +4658,74 @@ stnotes.ts`). Nothing on the PC was ever at risk from either.
   before the lorebooks were brought in, with two more of the kind that the
   mending turned up.
 
+**F12. A second round: every address, by the app's own list.** 2026-12-25.
+After the first round a great deal more went in: spells and resting, two
+starter worlds that keep secrets from their player, the first launch, the
+guide, newcomers, a story as a file, time and cost, Put it back, lorebooks
+and their "Since then" lines, reading on by itself. The same session read all
+of it again for four things only: sealed text, sign-in, the door for other
+devices, and play on a phone. Older worlds, the pieces together and speed
+were another session's (G1), and the walk of every page from a signed-in
+phone was finished by a third (H1 to H3). No fault was found in the app. What
+was read and found sound: a story's file is made from what the screen
+already shows and never holds a private note; time and cost are counts only;
+Put it back, newcomers and the "Since then" lines all treat a sealed story as
+no story; the first launch is the PC's alone; a theme's file, a lorebook's
+patterns and the size of a lorebook's file are checked before use; a name or
+a phrase from outside that becomes a search pattern is made safe first; and
+nothing in the screen's own files carries a starter world's secrets.
+
+One thing was missing, and it was not the app's: the test that tries every
+address a story has against a sealed story (written at the end of the first
+round) had not yet reached the joined version. It came in with a later batch.
+
+Each part's own tests cannot promise that nobody else's address hands out
+what that part keeps back. So `tests/unit/every-address.test.ts` takes the
+list of addresses from the app itself and tries all of them, a new one too
+without anyone having to remember:
+
+- A device that is not signed in is told to sign in at every address but the
+  three that let it, and nothing is changed.
+- A page from another site is turned away at every address, at the PC and in
+  a browser that is signed in.
+- In Greywether and in Halfway, made with their secrets kept and played for a
+  turn, no address that answers a read hands out anything the world keeps
+  from its player, at either door. The test first makes sure that an AI was
+  really sent some of it, so that there is something to keep in. What the
+  narrator has already told in the story is not counted as kept.
+- No read hands out a word of a story nobody may read yet, a saved key, or,
+  to another device, where a connection points.
+- Every address that changes something is sent a sealed story's own numbers
+  (its lines, scenes, notes and entries) wherever it takes a number, and the
+  story's number in what is sent. Nothing the story holds changes and no
+  answer says a word of it. The addresses that open and carry on such a story
+  are left out: that is their work.
+
+Six faults were made on purpose to see each of these fail, and each did: the
+door for other devices no longer hiding where a connection points, the talk
+page reading through the door that sees sealed things, the memory page not
+leaving a sealed story's notes out, a sealed story's note open to change, one
+address opened to a device that is not signed in, and one opened to another
+site's page. A seventh, in a line that feeds no screen, changed nothing that
+comes out and was rightly not caught.
+
+Four addresses are named in the test and not asked: the stream of a reply
+(it never ends), the two that ask a service over the network, and a world's
+backup, which is the world's whole file (F10, C86).
+
+The check that no file with addresses in it reaches for the door that sees
+sealed things (`tests/unit/sealed.test.ts`) read one file by name. It now
+reads every file under the server that adds an address, so a part that keeps
+its addresses in a file of its own is covered too.
+
+**F13. Seen and left in the second round.** 2026-12-25.
+- A signed-in device may change every setting that is not marked for the PC
+  alone, as before: the newer switches, newcomers among them, follow the same
+  rule as the older ones. Nothing new was opened.
+- The test above plays one turn with the stand-in AI. It shows what the
+  addresses hand out, not what a real narrator might let slip in a reply;
+  that is what the world test with a real AI is for.
+
 ## A second look, before older worlds move over
 
 **G1. What was looked at, and how.** 2026-12-25.
