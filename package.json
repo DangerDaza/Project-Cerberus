@@ -32,6 +32,7 @@
     "tracker-test": "tsc -p tsconfig.server.json && node dist/server/tools/tracker-test.js",
     "playthrough": "tsc -p tsconfig.server.json && node dist/server/tools/playthrough-test.js",
     "preset-test": "tsc -p tsconfig.server.json && node dist/server/tools/preset-test.js",
+    "drawn-test": "tsc -p tsconfig.server.json && node dist/server/tools/drawn-test.js",
     "book-test": "tsc -p tsconfig.server.json && node dist/server/tools/book-test.js",
     "check": "npm run typecheck && npm run test && npm run build && npm run test:e2e"
   },
