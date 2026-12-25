@@ -147,6 +147,8 @@ export interface AppState {
   pretendIsNarrator: boolean;
   /** Whether the play screen offers ideas for what to do next. Off until switched on in Settings. */
   ideas: boolean;
+  /** Whether a story opened after hours away says where it was left. Off until switched on in Settings. */
+  leftOff: boolean;
   /** The numbers the heads run on. */
   heads: HeadsTuning;
   lastPlayed: { worldId: string; storyId: number } | null;
@@ -648,6 +650,21 @@ export interface KeptDraft {
   rev: number;
 }
 
+/**
+ * What a story's screen says when it is opened after hours away. Every part is
+ * something the app already keeps and shows on a page of its own.
+ */
+export interface LeftOff {
+  /** When the newest line of the story was written. */
+  at: string;
+  /** The scene before the one the story is in, and the account kept of it. Null when there is none yet. */
+  before: { place: string; text: string } | null;
+  /** How each open quest stands, a handful at most. */
+  quests: string[];
+  /** How many more are open than are named. */
+  moreQuests: number;
+}
+
 export interface PlayState {
   world: { id: string; name: string };
   story: { id: number; title: string; playerId: number; opening: string };
@@ -663,6 +680,8 @@ export interface PlayState {
   canRedo: boolean;
   /** The line being written, as the server keeps it, so that it follows you from one device to the next. */
   draft: KeptDraft;
+  /** Where the story was left, for a screen opened after hours away. Null while that is switched off in Settings. */
+  leftOff: LeftOff | null;
   /** Message id of the latest narrator reply, if any. */
   lastNarratorId: number | null;
   /**

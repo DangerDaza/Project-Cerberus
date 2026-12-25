@@ -65,6 +65,7 @@ import { bookPartRest, playViewRest } from "./rulebook/rest.ts";
 import { fightLines } from "./rulebook/fight.ts";
 import { takeAsk } from "./rulebook/light.ts";
 import { draftOf, dropDraft, keepDraft } from "./drafts.ts";
+import { getLeftOff, leftOffOf } from "./leftoff.ts";
 import { canPutBack, keepStack, standing, undoneStack, type CastBefore, type Undone } from "./putback.ts";
 
 export { UserError };
@@ -328,6 +329,7 @@ export class Play {
       canUndo: pending || (lastTurn !== undefined && lastTurn.kind !== "opening"),
       canRedo: !live && canPutBack(world, storyId),
       draft: draftOf(world, storyId),
+      leftOff: getLeftOff(this.app) ? leftOffOf(world, storyId) : null,
       lastNarratorId: lastNarrator?.id ?? null,
       canRewrite: lastNarrator !== undefined && lastNarrator.scene_id === scene.id,
       notes: this.notes.status(world, storyId, lastNarrator),

@@ -2786,6 +2786,39 @@ The third of the larger ideas built on its own branch. To drop it, hand
 nothing that arrives is then ever taken, and the line is the device's own, as
 before.
 
+**P24. Where you left off (off until switched on).** (P23 is "the telling
+you left", in a pull request of its own.)
+Coming back to a story after days away, the newest reply is on the screen and
+little else. With this switched on in Settings, a story opened six hours or
+more after its last line shows a few quiet lines over the line you write on:
+how long ago you were here, the account of the scene before this one, your own
+last line, and the quests that are open.
+ - Nothing is written for the occasion and no AI is asked for anything. Every
+   line is something already kept and already shown on a page of its own: the
+   account of a finished scene (Memory), the open quests (Owed and promised),
+   and the story's own lines. So it can say nothing the player has not been
+   shown, nothing sealed can reach it, and it costs nothing. A recap written
+   by an AI each time would read better and would cost a request on every
+   return; that is the owner's to decide and was not built.
+ - A story still in its first scene has no account yet, so it shows the time
+   away, the last line and the quests, and no more. Nothing half true is made
+   up to fill the gap.
+ - Six hours is the line between the same sitting and coming back
+   (`AWAY_HOURS` in `src/web/play/leftoff.ts`). The time away is counted from
+   the newest line still in the story to the moment the page was opened, or
+   looked at again after being put away: never moment by moment, so the lines
+   do not come up by themselves in front of someone who is thinking.
+ - They go as soon as the story moves (a line sent, an Undo), and Hide puts
+   them away for that visit until the story has moved on and been left again.
+ - A scene's account is cut at 700 characters with a link to Memory; five
+   quests are named and the rest counted, with a link to their page.
+ - The server hands the screen `leftOff` with the story (`src/server/leftoff.ts`),
+   null while the switch is off. No table changes and nothing new is kept.
+Found by research, not asked for: none of the roleplay apps whose help pages
+were read shows the player a recap on return. To drop it, close its pull
+request; switched off, the story's state carries `null` and no screen shows
+anything new.
+
 ## How a note is worded
 
 Numbering goes on from C123, which is on another branch (another AI behind
@@ -5001,6 +5034,10 @@ would mend it.
   only what the screen shows, and never a private note; and that a
   half-written line follows you between devices, with the last device to
   write winning and nothing merged.
+- Nobody asked for "Where you left off" (P24). That it is made only from what
+  is already kept, with no AI request, that six hours is "away", and what it
+  shows and in which order, are picks made while building. Off until switched
+  on.
 - The owner asked for deleting with a clear warning and a way back. That a
   deleted story leaves what the world learned from it in place (P6), that a
   deleted world waits until it is deleted for good and is never cleared by

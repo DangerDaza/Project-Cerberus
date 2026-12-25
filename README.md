@@ -242,6 +242,13 @@ the window is closed, and it follows you: a line begun on the PC is on the
 phone when you open the story there, and sending it from either takes it off
 both.
 
+**Where you left off**, switched on in Settings ("Say where I left off"): a
+story opened six hours or more after its last line shows a few quiet lines
+over the line you write on. They say how long ago you were here, what the
+scene before this one came to, your own last line, and what is still open.
+All of it is what Cerberus already keeps, so no AI is asked for anything.
+Hide puts them away, and they go by themselves when the story moves on.
+
 **Undo** under the story takes back the last thing that happened: something
 you did since the last reply, or else the last exchange, and it hands your
 words back to the line. **Put it back** beside it is the way back from a slip

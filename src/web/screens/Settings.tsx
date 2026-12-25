@@ -326,6 +326,28 @@ export function Settings() {
           </label>
         </section>
 
+        <section className="section" id="settings-leftoff" data-left-off-switch>
+          <h3>Where you left off</h3>
+          <p className="muted">
+            For coming back to a story after days away. With this on, a story you open six hours or more after its last line shows a few quiet lines over the line you write on: how long ago you
+            were here, what the scene before this one came to, your own last line, and what is still open. Every one of them is something Cerberus already keeps and shows on a page of its own,
+            so no AI is asked for anything and nothing is said that you have not been shown. Hide puts them away until the story has moved on and been left again.
+          </p>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={app.leftOff}
+              onChange={(e) => {
+                api
+                  .setLeftOff(e.target.checked)
+                  .then(() => refreshApp())
+                  .catch((err: unknown) => setError(messageOf(err)));
+              }}
+            />
+            <span>Say where I left off</span>
+          </label>
+        </section>
+
         <section className="section" id="settings-voices">
           <h3>Voices</h3>
           <VoicesSection />
