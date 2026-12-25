@@ -959,7 +959,7 @@ story in the world.
 It asks no AI anything. It adds a few lines to what the narrator is sent with
 a reply. The code is in `src/server/rules/wordof.ts`, the page in
 `src/web/screens/WordOfYou.tsx`, and the reasons in `docs/decisions.md` under
-"Word of you". It has only been played with the stand-in, never with a real AI.
+"Word of you". It has been played with a real AI once, in the test below.
 
 **Its test.** `npm run word-test` plays a scripted story of 10 turns in six
 scenes, in a made-up river valley. In the first scene the player's character
@@ -977,8 +977,11 @@ in three of those who could have heard act like it. 22 requests for a reply,
 about 32 for notes, and at most 64 short ones for the marking; the tracker and
 the two heads are left out. Add `-- --stand-in` for a free dry run, or
 `-- --on-only` to leave out the second telling and half the requests. It works
-in `data/word-test`, so Cerberus can stay open. It has not been run with a
-real AI yet.
+in `data/word-test`, so Cerberus can stay open. It ran once with a
+real AI, on 25 December 2026, and passed. With the switch on, 4 of 4 people who
+could have heard acted like it and nobody knew what could not have reached
+them. With it off it was 2 of 4, and one man cut off from all news spoke of it
+twice. That is one telling of one short story each way.
 
 ## Playing from another device
 
