@@ -480,3 +480,14 @@
     min-height: 48px;
   }
 }
+
+@media (pointer: coarse) {
+  .lore .lore-fold > summary {
+    padding: 9px 0;
+  }
+
+  /* As in styles.css: pressed a little above and below its words, and the line stands as it did. */
+  .lore .lore-kept a {
+    padding-block: 13px;
+  }
+}
