@@ -3197,6 +3197,135 @@ drawn there has not been looked at; no screen reader; and whether the red and
 the blue can be told apart by someone who does not see colour in the usual
 way was reasoned from the numbers, never tried with such a reader.
 
+## A second pair of eyes
+
+**F1. What was looked at, and how.** 2026-12-25.
+The code of the night of 25 December, once its pieces were in one branch, was
+read and run by a session that had written none of it but the voices. It
+looked for three things: real faults, slow spots in a long story, and holes,
+with playing from a phone first. Every address was asked from both doors, with
+marked text planted beforehand in everything sealed (a condition, phases,
+covers, a plot, a second story). Deleting was used together with every other
+new feature. Every page was walked at a phone's width. A story of 400 turns
+was played on a phone slowed four times. Sign-in from outside was tried with
+odd spellings of an address and with files outside the screen's folder. Each
+kind of file that can be brought in was read for what a file made on purpose
+could do. What could be proven was fixed, each fix with a test that fails
+without it (F2 to F8). What was sound is in F9, and what was seen and left is
+in F10.
+
+**F2. A wrong password never leaves the sign-in form waiting.** 2026-12-25.
+After a wrong password the form read the clock twice, a moment apart, and
+compared the two. On a quick device the second reading could come out later
+than a wait of no seconds, and the form then showed "Try again in 0 seconds"
+with its button dead until the page was loaded again. The clock is now read
+once.
+
+**F3. Old lines are left alone when a reply arrives.** 2026-12-25.
+A story is fetched whole after every change, and every fetch is new to the
+page, so every line of the story was worked out again several times a turn.
+At 400 turns a slowed phone froze for 0.6 to 0.9 seconds each turn. Two
+things hold now. What is fetched is laid over what the page already has, and
+every part that did not change stays the very same thing (`keepSame` in
+`src/shared/keep.ts`), so a line that did not change is not touched. And
+nothing a line is told changes when another line arrives: how far back it
+stands is counted only up to 3 (`OLDEST_AGE`), which is as far as the
+stylesheet tells lines apart, and "a reply is being written" is said once, on
+the whole story (`data-held`), not to each line. After both, the same phone
+freezes for about 0.1 seconds a turn.
+
+**F4. A story is packed on its way to another device.** 2026-12-25.
+By the outside door everything made of words is packed (gzip) for a browser
+that says it can unpack it. A story of 400 turns went from 437 KB to 18 KB a
+fetch; a real story packs less well than the test's, but words always pack to
+a fraction. The stream of a reply being written is not packed, since packing
+would hold its words back, and neither are pictures, sound and a world's
+backup. The PC's own door packs nothing: there is no wire to save.
+
+**F5. Showing a story does not read the prompts saved with it.** 2026-12-25.
+Every version of every reply keeps the whole prompt it was written from. To
+show a story, the versions of each line were read one line at a time, prompt
+and all, only to be counted. They are now read in one go without their text
+and prompt (`storyVariants`). With 400 turns that took 22 ms a fetch before
+and 8 ms after, three fetches a turn.
+
+**F6. A sealed story named in what is sent is no story at all.** 2026-12-25.
+Every address of a sealed story refuses (C73). Two addresses outside it took
+a story's number from what was sent: a note written by hand, and a condition
+given or ended by hand. Sent the number of a sealed story, the note was filed
+inside it, and the condition came back with that story's number and clock.
+Such a number is now looked up by one rule (`namedStory` in
+`src/server/app.ts`): a story the screen may see, or none. The screens never
+sent such a number; it took a request made by hand.
+
+**F7. A failure is told to another device without the address.** 2026-12-25.
+C86 keeps a connection's address with the PC. A reply that failed because
+nothing answered says where, and its technical words repeat the name and port
+that were called, and a failed reply is part of the story any signed-in
+device reads. By the outside door every failure now goes out with a sentence
+that names no address, and without its technical words
+(`failuresForOtherDevice`). It is done once, at the door, by the failure's
+shape, so it holds for whatever carries a failure later. The PC's own door
+says what it always said.
+
+**F8. A file that is brought in cannot make the page hang.** 2026-12-25.
+A character card and a SillyTavern preset are read in the page. Two things
+let a file made for the purpose keep the page busy for hours. A card's name
+was put into its text in a way that reads the signs "$'" as "the rest of the
+text", so a card named that way grew at every mark. And a file's notes to its
+writer, {{// like this}}, were taken out by a pattern that starts over at
+every note that never closes, which takes the square of the file's length:
+15 seconds for a card of 400,000 letters. The name is now put in as written,
+and notes are taken out in one walk through the text (`src/shared/
+stnotes.ts`). Nothing on the PC was ever at risk from either.
+
+**F9. Looked at and found sound.** 2026-12-25.
+- Sign-in from outside: the password is kept only as the result of slow work,
+  wrong guesses are counted for the whole door, at most three checks stand in
+  line, and the cookie can be read by no script and is sent to no other site.
+  No odd spelling of an address reached anything without signing in, and no
+  spelling reached a file outside the screen's own folder.
+- What a signed-in device can reach: of 163 addresses at the time, 29 refuse
+  it (connections, prompts, the AI's switches, the door itself, voice
+  services, bringing a world file in, destroying a deleted world). The rest
+  is open to it by decisions C81 to C90 and by deleting with a way back.
+- Nothing sealed and no key came back from any address that is read, from
+  either door, in a world with marked text in everything sealed.
+- What the hidden parts write to the log file holds no key, and the parts
+  that work with sealed things write one fixed sentence when they fail.
+- A theme of one's own: every colour, number and typeface name is checked or
+  pulled back inside its limits before it is used, and no piece of a theme's
+  file reaches the page as written.
+- Deleting a person, every place, a story another story follows, and the
+  whole world, with play going on in between and each put back: no address
+  failed.
+- Every page at a phone's width: none runs off the side.
+
+**F10. Seen and left as it is.** 2026-12-25.
+- A world's file holds a sealed story's lines in plain words, and the key
+  that unscrambles the world's sealed rules. Sealed means that no screen and
+  no address shows it; it does not mean hidden from someone who opens the
+  file with a database tool. A backup is that file, and a signed-in device
+  may download it (C86). Changing this means scrambling a sealed story's
+  lines and keeping the key outside the world's file, which is a decision for
+  the owner, not a mend.
+- Opening a story of 400 turns takes 1.5 to 1.9 seconds on the slowed phone,
+  with one freeze of about 0.6 seconds. Drawing only the lines in view would
+  mend it and can make the page jump while scrolling, which only a real phone
+  can show.
+- One turn still fetches the whole story three times. Packed, that is small.
+- A few things to press are narrower than a thumb on a phone ("Pin", "Fix",
+  some links in running text).
+- What is typed in the message box and not yet sent is kept in that browser,
+  and stays there after signing out.
+- Lorebooks were read on their own branch, before they were brought in. Two
+  ways a lorebook file could freeze the whole app were found there (a pattern
+  for the marks in an entry, and keys written as patterns, which ran against
+  the story with nothing to stop them) and were handed to that work with the
+  proof and a remedy that was tried. Both were mended there the same night,
+  before the lorebooks were brought in, with two more of the kind that the
+  mending turned up.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from
