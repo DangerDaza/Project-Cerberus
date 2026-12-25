@@ -2718,6 +2718,39 @@ long story is not drawn again for nothing) a story in which nothing changed
 draws nothing, and nothing moved the page. It is now moved as the story's
 page comes back, before it is painted.
 
+**P21. Find in the story.** 2026-12-25.
+After weeks of play the line you want ("what did she say about the ferry?")
+is a long way up, and since a long story opens at its newest hundred lines it
+may not even be on the page for the browser's own find. "Find in the story"
+is a page of a story's "Everything else". Type a word, a name or a few words
+in a row, and every line that has them is listed, the newest first, with the
+words round them, who is speaking, the scene and how many replies back.
+Pressing a line opens the story there: the line stands a third of the way
+down the window with the words marked in it, however far up it is, and "Jump
+to the newest words" is the way back down. Tab or the list's word goes back
+to the list as it was left.
+- What is read is what the screen shows: a reply's words without the tags
+  that name who speaks, without the rule book's requests and without the
+  marks of emphasis; your own lines; and the plain lines of things that
+  happened. Private notes to the narrator are never read, and neither are
+  the names over the words, which would find nearly every reply.
+- Capitals do not matter. A space finds a line break too, and a plain quote
+  mark, apostrophe or dash finds the curled and long ones a narrator writes
+  and nobody types. Fewer than two letters are not looked for. At most a
+  hundred lines are listed, with the count of all that have it.
+- It is worked out in the page, from the story the page already holds
+  (`src/shared/find.ts`, pure, so it can move to the server unchanged if a
+  story is ever sent in parts). Nothing was added to the server or to a
+  world's file.
+- In the story the words are marked by the browser (the CSS Custom Highlight
+  API), from outside the rows, so nothing that draws a row had to learn about
+  finding. A browser without it still opens the story at the line.
+- The line looked for is let go as soon as the story moves on (a line sent,
+  another version) or another of its pages is opened; the story then opens at
+  its newest words as it always does.
+The second of the larger ideas built on its own branch. Dropping it is one
+word out of the list of pages.
+
 ## How a note is worded
 
 Numbering goes on from C123, which is on another branch (another AI behind
@@ -4198,10 +4231,12 @@ read on the screen; nobody else has read it. The owner has seen none of this.
   running.
 - Nobody asked for a way back from Undo, for long stories to open at their
   newest part, or for the small mends P10 to P14. They were found by playing
-  it every day and are picks made while building (P10 to P20): how many lines
+  it every day and are picks made while building (P10 to P21): how many lines
   a long story opens with (a hundred), the words "Show earlier", "Show all"
   and "Put it back", that the start of a new scene cannot be put back, and
-  that "Jump to the newest words" is offered from more than a screen up.
+  that "Jump to the newest words" is offered from more than a screen up, and
+  the whole of "Find in the story": that it lists the newest first, reads
+  only what the screen shows, and never a private note.
 - The owner asked for deleting with a clear warning and a way back. That a
   deleted story leaves what the world learned from it in place (P6), that a
   deleted world waits until it is deleted for good and is never cleared by

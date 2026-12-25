@@ -232,6 +232,10 @@ time opens at its newest hundred lines, so it stays as quick as a new one:
 whole of it. From more than a screen up the story, "Jump to the newest words"
 at the foot of the window takes you back down.
 
+**Find in the story**, among a story's other pages, lists every line that has
+a word, a name or a few words in a row, the newest first. Press one and the
+story opens at that line, with the words marked in it.
+
 **Undo** under the story takes back the last thing that happened: something
 you did since the last reply, or else the last exchange, and it hands your
 words back to the line. **Put it back** beside it is the way back from a slip
