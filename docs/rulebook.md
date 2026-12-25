@@ -645,6 +645,27 @@ chosen without them and is one small place in the code:
     bonus action, a reaction or their speed.
 18. A Frightened person rolls Initiative with Disadvantage: what they fear is
     taken to be in sight when a fight starts.
+19. What the app rolls for a spell is read from the spell's own sentences,
+    and only where they follow one of the book's regular forms (R29). For
+    the other 186 of the 339 spells it spends the slot, rolls nothing, and
+    gives the narrator the spell's text.
+20. A new scene ends everyone's Concentration. The app cannot tell how much
+    time a scene break covers, and most Concentration lasts up to a minute
+    or an hour.
+21. One casting, one line. A spell that makes several attacks (Scorching
+    Ray's three rays, Eldritch Blast's beams at higher levels) rolls one for
+    each target ticked; "It is already cast: only roll it again" rolls the
+    others without spending anything.
+22. The narrator is given a spell's text from the rule book, with the lines
+    about spell slots left out, for the reply after the casting and for as
+    long as someone concentrates on it. It is told never to quote it.
+23. A spell attack takes no cover, range or closeness from the panel. "How
+    the moment leans" stands for all of them.
+24. Giving someone the Incapacitated condition does not end their
+    Concentration by itself (falling to 0 Hit Points does). "Stop
+    concentrating" ends it by hand.
+25. A stat block's cantrips are cast at caster level 1, since a stat block
+    states no level for them. The level box on the sheet changes it.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): weapon mastery properties; damage a stat
@@ -661,8 +682,16 @@ Opportunity Attacks, the Dodge, Dash, Disengage, Help, Hide and Ready
 actions, one roll for a group of identical creatures, and Initiative scores
 in place of rolls.
 
-Not built yet in Full: spells and their slots, rests, and the features of a
-class. A Stable creature's own waking after 1d4 hours
+Not played by the app for a spell: areas and who is inside one, components
+and their cost, casting times longer than the moment and one spell slot a
+turn, a spell's lasting conditions (give them from the cast panel as any
+condition is given), counterspelling, Temporary Hit Points a spell gives,
+and a second saving throw at the end of a turn. Magic Missile, and any other
+spell that harms without an attack roll or a saving throw, is cast and its
+damage dealt from "Hit Points". Which spells a class may prepare, and how
+many, is not checked: a sheet holds whichever spells it is given.
+
+Not built yet in Full: rests, and the features of a class. A Stable creature's own waking after 1d4 hours
 is left to the player (heal them 1). A Hit Point maximum lowered by a
 draining effect is changed on the sheet by hand.
 
@@ -797,3 +826,89 @@ the first of the other side still standing.
 Code: `src/shared/rulebook-fight.ts` (the rules), `src/server/rulebook/fight.ts`,
 `src/web/rulebook/Fight.tsx`, tests `tests/unit/rulebook-fight.test.ts` and
 the fourth test of `tests/e2e/13-rulebook-full.spec.ts`.
+
+## R29. Spells: a slot spent, the dice the spell's own words ask for, and Concentration
+
+"Cast" stands beside "Attack". It lists everyone in the scene who is on
+their feet and has spellcasting on their sheet, their spells by level, the
+spell slots they have left, and what the app will roll before anything is
+cast. One casting is one dice line, and one Undo takes all of it back: the
+slot, and whatever it did to each target.
+
+**Spellcasting on a sheet.** A sheet holds the spellcasting ability, a level
+as a caster, spell slots for levels 1 to 9, Pact Magic slots (all of one
+level), and a list of spells. Each spell is cast with a spell slot, at will,
+or so many times a day. It comes from three places. A stat block's
+"Spellcasting" is read as printed: the ability, the spell save DC and attack
+bonus it states, and its spells under "At Will" and "2/Day Each", with the
+level a spell is cast at where the stat block says ("level 4 version"). 48
+stat blocks print one, and a test finds every spell they name in the book.
+A sheet started from a class gets that class's ability and its slots at that
+level, and which spells is left to the player. Or it is typed: a spell is
+added by its name, and the server refuses a name that is not one of the
+book's 339.
+
+**Slots.** The slots of all eight spellcasting classes are written out in
+the code and a test holds every level of every class against that class's
+own Features table. A casting spends "a slot of that spell's level or
+higher": the lowest that is high enough unless another is asked for, an
+ordinary slot before a Pact Magic slot of the same level. A cantrip, a
+Ritual, a spell cast at will and one cast by the day spend none. The spell
+save DC is 8 plus the ability's modifier plus the Proficiency Bonus, and a
+spell attack adds the same two; a stat block's printed numbers stand in
+their place.
+
+**What the app rolls.** The book writes most spells that deal damage or
+heal in a few regular forms, and those are read from each spell's text:
+
+- "Make a ranged spell attack ... On a hit, the target takes 1d10 Fire
+  damage": the app rolls the attack against each target's Armor Class with
+  everything an attack counts (conditions on both, a 20, a 1), and the
+  damage on a hit, doubled on a Critical Hit. 19 spells.
+- "makes a Dexterity saving throw, taking 8d6 Fire damage on a failed save
+  or half as much damage on a successful one", and the other ways the book
+  says the same: each target makes the saving throw against the caster's
+  spell save DC with everything Light counts for a saving throw, and the
+  damage is rolled once for all of them, as the book says to. 53 spells.
+- A saving throw with nothing to roll after it (Hold Person): the app rolls
+  the saving throw and says who failed. 74 spells.
+- "regains a number of Hit Points equal to 2d8 plus your spellcasting
+  ability modifier": 7 spells.
+
+A higher spell slot adds what the spell's own line says it adds where that
+line is about the dice ("The damage increases by 1d6 for each spell slot
+level above 3"), and a cantrip's damage grows at caster levels 5, 11 and 17.
+A test checks, for every spell, that each die the reader found is in the
+spell's text, and holds some twenty spells to what a person reads there.
+Where a spell names a saving throw against a number of its own ("a DC 15
+Intelligence saving throw"), or both harms and heals, the app does not
+guess: it rolls nothing.
+
+The panel has two ticks for the cases the reader cannot know. "Only cast
+it: roll nothing" spends the slot and leaves the rest to the telling. "It is
+already cast: only roll it again" rolls a spell's work once more and spends
+nothing, for a lasting spell's next round; it is refused for a spell that
+person has not cast in the story.
+
+**Concentration.** Who is concentrating on what is read back from the
+story's lines, like everything else in Full. Casting a spell that needs it
+ends the one already held, and the line says so. Damage from any quarter (an
+attack, "Hit Points", another spell) makes them roll a Constitution saving
+throw in that same line, against 10 or half the damage taken, whichever is
+higher, up to 30. Falling to 0 Hit Points ends it with no roll. "Stop
+concentrating" ends it by hand, and a new scene ends it for everyone.
+
+**The narrator.** A casting's line begins "Spell" and says who cast what at
+whom and how it came out for each of them, with the same words for hurt and
+healed as any other line and no number of Hit Points. The standing rule book
+part gains a passage, "Spells". For the reply after a casting, and for as
+long as someone concentrates on a spell, a block named `<spells>` gives the
+spell's range, how long it lasts and its text from the rule book, without
+the lines about spell slots, and says who is concentrating on what. The
+narrator is told to show what the spell does in the story's own words and
+never to quote the book.
+
+Where it is: `src/shared/rulebook-spells.ts` (the rules), `src/server/
+rulebook/cast.ts` (casting) and `hold.ts` (slots and Concentration read back
+from the story), `src/web/rulebook/Cast.tsx`, `tests/unit/
+rulebook-spells.test.ts`.
