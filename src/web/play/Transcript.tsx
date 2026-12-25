@@ -3,7 +3,7 @@
 // speaker's face beside what they say. How bright a row is says how long ago
 // it was written.
 
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { speakersIn } from "../../shared/blocks.ts";
 import type { HeadMark } from "../../shared/rules.ts";
 import { formatStoryTime } from "../../shared/time.ts";
@@ -273,6 +273,15 @@ function EditBox({
   const [text, setText] = useState(initial);
   const [saving, setSaving] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
+  // The box is as tall as its words, however they wrap, so the end of a long
+  // reply is never hidden below its edge. It grows as more is written.
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight + 2}px`;
+  }, [text]);
   // The box is taller than the text it replaces, so bring Save and Cancel into view.
   useEffect(() => {
     wrap.current?.scrollIntoView({ block: "nearest" });
@@ -280,6 +289,7 @@ function EditBox({
   return (
     <div className="edit-box" ref={wrap}>
       <textarea
+        ref={box}
         value={text}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={(e) => {
@@ -287,7 +297,7 @@ function EditBox({
         }}
         aria-label="Edit the text"
         autoFocus
-        rows={Math.min(18, Math.max(3, text.split("\n").length + 1))}
+        rows={3}
       />
       {hint && <p className="fine">{hint}</p>}
       <div className="row">

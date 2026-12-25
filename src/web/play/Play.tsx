@@ -23,12 +23,16 @@ import { usePlay } from "./usePlay.ts";
 
 const EMPTY: Draft = { text: "", note: "" };
 
-/** What you were writing survives a refresh, per story, until the tab is closed. */
+/**
+ * What you were writing is kept per story, on this device, until it is sent or
+ * wiped out by hand. It outlives a refresh, and it outlives closing the window
+ * too: a line half written when Cerberus is shut is there the next day.
+ */
 function useDraft(worldId: string, storyId: number): [Draft, (next: Draft) => void] {
   const key = `cerberus.draft.${worldId}.${storyId}`;
   const [draft, setDraft] = useState<Draft>(() => {
     try {
-      const saved = JSON.parse(sessionStorage.getItem(key) ?? "null") as Partial<Draft> | null;
+      const saved = JSON.parse(localStorage.getItem(key) ?? "null") as Partial<Draft> | null;
       return { text: typeof saved?.text === "string" ? saved.text : "", note: typeof saved?.note === "string" ? saved.note : "" };
     } catch {
       return EMPTY;
@@ -38,8 +42,8 @@ function useDraft(worldId: string, storyId: number): [Draft, (next: Draft) => vo
     (next: Draft): void => {
       setDraft(next);
       try {
-        if (next.text || next.note) sessionStorage.setItem(key, JSON.stringify(next));
-        else sessionStorage.removeItem(key);
+        if (next.text || next.note) localStorage.setItem(key, JSON.stringify(next));
+        else localStorage.removeItem(key);
       } catch {
         // Storage can be full or switched off. The draft still works for this visit.
       }
@@ -223,9 +227,12 @@ export function Play({
   const playerName = state.people.find((p) => p.id === state.story.playerId)?.name ?? "your character";
   const lastNarrator = state.messages.find((m) => m.id === state.lastNarratorId) ?? null;
   const canAct = !busy && editing === null;
-  const toasts = play.notice && (
+  // Said at the top of the window, over whatever part of the story is showing: a long
+  // story's first line is far out of sight, and so was this when it stood there.
+  const toasts = (play.notice || !play.connected) && (
     <div className="toasts">
-      <Notice onDismiss={play.clearNotice}>{play.notice}</Notice>
+      {!play.connected && <Notice kind="info">Lost touch with Cerberus. Trying again…</Notice>}
+      {play.notice && <Notice onDismiss={play.clearNotice}>{play.notice}</Notice>}
     </div>
   );
   const newFaceForm = newFace !== null && (
@@ -262,11 +269,6 @@ export function Play({
           Everything else
         </a>
         <main className="story-col">
-          {!play.connected && (
-            <div className="banner" role="status">
-              Lost touch with Cerberus. Trying again…
-            </div>
-          )}
           <Transcript worldId={worldId} state={state} live={live} busy={busy} editing={editing} setEditing={setEditing} actions={transcriptActions} />
           {state.quests.asking.length > 0 && (
             <QuestAsk asking={state.quests.asking} onAnswer={(offerId, yes) => act(() => api.answerQuest(worldId, storyId, offerId, yes))} />
