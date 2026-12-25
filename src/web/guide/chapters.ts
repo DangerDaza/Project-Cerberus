@@ -108,6 +108,7 @@ export const GUIDE: GuideGroup[] = [
               "*Undo* takes back the last exchange, and with it everything the app learned from it.",
               "*Private note to narrator* adds a line that only the narrator reads, for this one message.",
               "*Dice* makes a roll. The result goes into the story and the narrator has to write from it.",
+              "*Ideas* offers three things the person you play could do now, when you are stuck. Press one to put it on your line; nothing is sent until you send it. It is written from what you have been shown and nothing else, so it cannot give anything away. It is off until you switch it on in *Settings*, under *Ideas for what to do next*.",
             ],
           },
           { h: "Everything else" },
@@ -377,9 +378,10 @@ export const GUIDE: GuideGroup[] = [
         body: [
           { p: "Cerberus carries the System Reference Document 5.2.1, the 2024 tabletop rules that anyone may use: every class, spell, creature, magic item and rule. *Rule book* in the index opens it to read and search." },
           { p: "No world plays by it unless you turn that on. A world's own *Rule book* page has the switch, and it starts off. Turned on, the app keeps a sheet for each person and rolls ability checks and saving throws by the book. *Check* under the line you write on makes a roll, the result goes into the story, and the narrator has to write from it. The narrator may also stop and ask for a roll, which you can make or turn down." },
+          { p: "The switch has a third position, *Full*, which adds Hit Points: a sheet also says how many someone has and their Armor Class, *Hit Points* under the line deals damage and healing by the book, and *Attack* rolls against Armor Class and, on a hit, the damage. The narrator is told who is hurt, down or dead in words, never as a number, and the person you play is not killed by a die unless you tick that the dice may. Turns in a fight, spells and rests are not played by the app yet." },
           { p: "Turned off again, a story goes on exactly as it did before. Playing by the rules is a choice for one world, never the way Cerberus works." },
           { where: "*Rule book* in the index, to read. A world's *Rule book* page, to play by it." },
-          { young: STAND_IN },
+          { young: "Checks and saving throws were played once with a real AI and went as the dice gave them. Hit Points and attacks have only been tried with a scripted stand-in." },
         ],
       },
       {
@@ -445,8 +447,12 @@ export const GUIDE: GuideGroup[] = [
         body: [
           { p: "Everything is saved on this PC, in Cerberus's data folder, and nowhere else. Each world is one file with every story in it. The settings and the AI connections, with any keys, are in a file of their own." },
           { p: "*Save a backup*, in a world's index, gives you that one world as a single file. Keys are not in it. *Restore a backup* on the Worlds page adds such a file back as a new world. Copying the whole data folder backs up everything at once." },
+          { h: "Deleting, and putting back" },
+          { p: "A story, a person, a place or a whole world can be deleted from the screen. Each asks first, and says what goes and what stays. None of it destroys anything: under each list is what was deleted from it, with *Put it back*, which brings it back as it was. The one step that cannot be taken back is *Delete for good*, beside a deleted world on the Worlds page, and it can only be done at the PC." },
+          { p: "A deleted story leaves what the world learned from it: its memory notes, what has happened and what people are saying all stay." },
+          { h: "What leaves this PC" },
           { p: "Cerberus sends your story to the AI you connected, because that is what writes it. It sends it nowhere else." },
-          { where: "*Save a backup* on a world's page. *Restore a backup* on the *Worlds* page." },
+          { where: "*Save a backup* on a world's page. *Restore a backup* on the *Worlds* page. *Rename or delete* beside a story; *Delete this world* under *About this world*." },
         ],
       },
       {

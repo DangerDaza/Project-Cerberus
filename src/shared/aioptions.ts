@@ -27,6 +27,11 @@ export const AI_JOBS = [
       "Takes the notes, keeps the scene's account, and watches people's rules.",
   },
   {
+    id: "tracker",
+    name: "The tracker",
+    about: "Keeps the scene up to date: the time, the place, the weather, who is here.",
+  },
+  {
     id: "evil",
     name: "Evil",
     about: "The head that looks for what could go wrong.",

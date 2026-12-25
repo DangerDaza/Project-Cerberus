@@ -14,7 +14,10 @@ import { FailureView } from "../forms.tsx";
 import { cx } from "../lib.ts";
 import { Face } from "../pictures.tsx";
 import { CheckLine, useRulebook } from "../rulebook/Check.tsx";
+import { AttackLine } from "../rulebook/Attack.tsx";
+import { BookLine } from "../rulebook/Full.tsx";
 import { Button, Spinner, WordButton } from "../ui.tsx";
+import { useReadingAloud } from "../voice/Listen.tsx";
 import { StoryText } from "./StoryText.tsx";
 
 /** These must keep the same identity between draws, or every message is redrawn for every word that arrives. */
@@ -59,6 +62,8 @@ export function Transcript({
   const playerName = player?.name ?? "You";
   const sceneSeq = useMemo(() => new Map(state.scenes.map((s) => [s.id, s.seq])), [state.scenes]);
   const canAct = !busy && editing === null;
+  // While a reply is read aloud, the line being read stays bright and the rest dims.
+  const readingAloud = useReadingAloud();
 
   // How many replies have been written since each line. The newest reply is 0,
   // and so is whatever you wrote to get it.
@@ -92,7 +97,7 @@ export function Transcript({
   }, [state.marks]);
 
   return (
-    <div className="transcript-inner">
+    <div className="transcript-inner" data-speaking={readingAloud ? "" : undefined}>
       {state.messages.map((m) => {
         const age = ages.get(m.id) ?? 9;
         if (m.role === "event") return <EventMessage key={m.id} message={m} seq={sceneSeq.get(m.sceneId) ?? 1} age={age} />;
@@ -168,6 +173,22 @@ const EventMessage = memo(function EventMessage({ message: m, seq, age }: { mess
     return (
       <p className="beat event-line check-line" data-age={age} data-check={m.dice.check.success ? "succeeded" : "failed"}>
         <CheckLine roll={m.dice} />
+      </p>
+    );
+  }
+  if (m.kind === "dice" && m.dice?.attack) {
+    // An attack rolled by the rule book, with what it did to the target when it hit.
+    return (
+      <p className="beat event-line book-line" data-age={age} data-attack={m.dice.attack.hit ? (m.dice.attack.crit ? "crit" : "hit") : "miss"}>
+        <AttackLine roll={m.dice} text={m.text} />
+      </p>
+    );
+  }
+  if (m.kind === "dice" && m.dice?.book) {
+    // Something the rule book did to someone's Hit Points.
+    return (
+      <p className="beat event-line book-line" data-age={age} data-book={m.dice.book.type}>
+        <BookLine roll={m.dice} text={m.text} />
       </p>
     );
   }
@@ -378,6 +399,8 @@ const NarratorMessage = memo(function NarratorMessage({
   const text = liveText === null ? m.text : asks ? withoutCheckTag(liveText) : liveText;
   const failure = v?.failure ?? null;
   const failed = v?.status === "failed";
+  const stopped = v?.status === "stopped" && !writing;
+  const stoppedEmpty = stopped && !text.trim();
   const newFaces = useMemo(
     () =>
       isLast && !writing && !failed
@@ -410,7 +433,11 @@ const NarratorMessage = memo(function NarratorMessage({
           <Spinner label="The narrator is writing" />
         </div>
       ) : text.trim() ? (
-        <StoryText text={text} worldId={worldId} people={people} knownNames={knownNames} streaming={writing} marks={marks} />
+        <StoryText text={text} worldId={worldId} people={people} knownNames={knownNames} streaming={writing} marks={marks} listen={writing || failed ? undefined : m.id} />
+      ) : stoppedEmpty ? (
+        // Stopped before a word arrived: a row of its own says so, or the note
+        // would hang under the line above as if that had been stopped.
+        <div className="beat stopped-empty">Stopped before any words arrived.</div>
       ) : (
         // In a world played by the rule book, a reply can be a request for a roll and not a word more.
         asks && !writing && !failed && (
@@ -439,7 +466,7 @@ const NarratorMessage = memo(function NarratorMessage({
           {failure?.kind === "cut_off" && (
             <p className="cut-note">This reply hit the length limit and stops early. Press Continue to carry on from here.</p>
           )}
-          {(m.variantCount > 1 || v?.status === "stopped" || v?.edited || newFaces.length > 0) && (
+          {(m.variantCount > 1 || (stopped && !stoppedEmpty) || v?.edited || newFaces.length > 0) && (
             <div className="msg-foot">
               {m.variantCount > 1 && (
                 <span className="versions">
@@ -461,7 +488,7 @@ const NarratorMessage = memo(function NarratorMessage({
                 </span>
               )}
               {v?.edited && <span>Edited by you</span>}
-              {v?.status === "stopped" && <span>Stopped early</span>}
+              {stopped && !stoppedEmpty && <span>Stopped early</span>}
               {newFaces.map((name) => (
                 <button key={name} type="button" className="chip" onClick={() => actions.addNewFace(name)}>
                   New face: {name}. Add them to this world

@@ -1036,6 +1036,12 @@ dialog.modal::backdrop {
   border-left: var(--rule) solid var(--hair);
 }
 
+/* What you have heard: under the words as they were said, what the story kept of them. */
+.heard-claim {
+  font-size: var(--small);
+  color: var(--k2);
+}
+
 .fact-actions {
   display: flex;
   flex-wrap: wrap;
@@ -1306,6 +1312,40 @@ details[open] > summary {
 .story-text {
   display: flex;
   flex-direction: column;
+}
+
+/* Ideas for what to do next: three lines under the one you write on, each a thing you can press. */
+.ideas {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 0 4px;
+}
+
+.ideas-head,
+.ideas-none {
+  font-size: var(--small);
+  color: var(--floor);
+}
+
+.idea {
+  font: inherit;
+  color: var(--k1);
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--edge);
+  text-underline-offset: 3px;
+}
+
+.idea:hover,
+.idea:focus-visible {
+  color: var(--now);
+  text-decoration-color: var(--now);
 }
 
 /*
@@ -2338,6 +2378,82 @@ select.tension-mark-fixed {
   overflow-wrap: anywhere;
 }
 
+/* A story's line: the story itself to press, and beside it the word that renames or deletes it. */
+.story-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px var(--words);
+}
+
+.story-row > .list-row {
+  flex: 1 1 16em;
+  width: auto;
+  min-width: 0;
+}
+
+.story-row > .btn {
+  flex: none;
+}
+
+/* ---- deleting, and putting back -------------------------------------------------------- */
+
+/* What the question says before anything is deleted: a few short paragraphs. */
+.confirm-words {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* What was deleted is listed quietly, under the list it came from. */
+.section.deleted,
+.section.delete-world {
+  margin-top: 34px;
+  gap: 8px;
+}
+
+.deleted h3,
+.delete-world h3 {
+  font-weight: var(--weight);
+  color: var(--k2);
+}
+
+.deleted-name {
+  color: var(--k2);
+  overflow-wrap: anywhere;
+}
+
+.deleted-row > .row {
+  flex: none;
+}
+
+/* ---- small mends from playing it every day -------------------------------------------- */
+
+/* A word with no spaces in it (a web address, a pasted name) breaks where its row
+   ends. Left whole, it pushed the page sideways off a phone's screen. */
+.list-row,
+.world-card,
+.choice,
+.menu-item,
+.resume {
+  overflow-wrap: anywhere;
+}
+
+/* A connection's name, its kind and "Narrator" are three things, with room between. */
+.conn-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--words);
+}
+
+/* A reply stopped before a word of it arrived: a row that says so, in small words. */
+.stopped-empty {
+  font-size: var(--small);
+  color: var(--k3);
+}
+
 /* ---- settings ------------------------------------------------------------------------- */
 
 .conn {
@@ -2828,6 +2944,8 @@ select.tension-mark-fixed {
 
 /* A sheet's tools: folded until asked for, with the ticked ones named beside the heading. */
 .sheet-from-class > summary,
+.sheet-from-armor > summary,
+.sheet-damage > summary,
 .sheet-tools > summary {
   cursor: pointer;
   display: flex;
@@ -2850,6 +2968,106 @@ select.tension-mark-fixed {
 .sheet-tool-group > .fine {
   display: block;
   margin-bottom: 0.25rem;
+}
+
+/* What a fight needs, on a sheet in a world played the Full way. */
+.sheet-fight {
+  display: grid;
+  gap: 12px;
+}
+.sheet-fight .sheet-scores {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.sheet-damage > .field-hint {
+  display: block;
+  margin-top: 0.25rem;
+}
+.sheet-from-armor .form-two {
+  margin-top: 0.75rem;
+  align-items: end;
+}
+.sheet-from-armor .btn {
+  margin-top: 0.5rem;
+}
+
+/* Hit Points on the play screen: a line for each person here, then what to do to one of them. */
+.standing-list {
+  display: grid;
+  gap: 8px;
+}
+.standing-row {
+  display: grid;
+  grid-template-columns: minmax(0, 9rem) minmax(3rem, 1fr) auto;
+  align-items: center;
+  gap: 2px 14px;
+}
+.standing-name {
+  color: var(--now);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.standing-bar {
+  height: 3px;
+  background: var(--hair);
+}
+.standing-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--k2);
+}
+.standing-row[data-state="dying"] .standing-bar > span,
+.standing-row[data-state="stable"] .standing-bar > span,
+.standing-row[data-state="out"] .standing-bar > span {
+  background: var(--edge);
+}
+.standing-count {
+  font-variant-numeric: tabular-nums;
+  color: var(--k1);
+}
+.standing-words {
+  grid-column: 1 / -1;
+}
+.standing-row[data-state="dead"] .standing-name,
+.standing-row[data-state="dead"] .standing-count {
+  color: var(--k4);
+  text-decoration: line-through;
+}
+.hp-ticks {
+  flex-wrap: wrap;
+  gap: 6px 24px;
+}
+.book-numbers,
+.book-because,
+.book-rider {
+  display: block;
+}
+
+/* Attacks: the list on a sheet, and the panel on the play screen. */
+.sheet-attacks {
+  display: grid;
+  gap: 8px;
+}
+.sheet-attack {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding-bottom: 6px;
+  border-bottom: var(--rule) solid var(--hair);
+}
+.sheet-attack > span {
+  color: var(--k1);
+  min-width: 0;
+}
+.sheet-attack .fine {
+  display: block;
+}
+.sheet-attacks .sheet-from-armor .field {
+  gap: 6px;
+}
+.attack-form .check-plan .fine {
+  display: block;
 }
 
 /* The book's own words, to read. */
@@ -3200,6 +3418,178 @@ ol.rule-list {
   margin-top: 20px;
 }
 
+/* ---- the tracker: how things stand ---------------------------------------------- */
+
+/* The one line with the story: when, where, the weather, who is here. It goes to the scene. */
+.now-line {
+  padding-bottom: 10px;
+  font-size: var(--small);
+  color: var(--k3);
+}
+
+.now-line a {
+  text-decoration: none;
+}
+
+.now-line a:hover {
+  color: var(--now);
+}
+
+/* What the tracker keeps: a name for the line, what it says, and a word to fix it. */
+.track-rows {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.track-row {
+  display: grid;
+  grid-template-columns: 5.5em minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0 14px;
+}
+
+.track-label {
+  font-size: var(--small);
+  color: var(--floor);
+}
+
+.track-value {
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  color: var(--k2);
+  overflow-wrap: anywhere;
+}
+
+.track-value.unset {
+  color: var(--floor);
+}
+
+button.track-value:hover {
+  color: var(--now);
+}
+
+.track-fix {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: var(--small);
+}
+
+.track-row .track-input {
+  padding: 0;
+}
+
+.track-changes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: var(--k2);
+}
+
+.track-about {
+  color: var(--now);
+  font-weight: var(--strong);
+}
+
+.track-rejected {
+  font-size: var(--small);
+  color: var(--k3);
+}
+
+.track-rejected summary {
+  cursor: pointer;
+}
+
+.track-rejected .track-changes {
+  padding-top: 8px;
+  color: var(--k3);
+}
+
+.own-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 14px;
+  border-bottom: var(--rule) solid var(--hair);
+}
+
+/* The world now: places as a list, whoever was last seen there under each. */
+.now-here {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.now-places,
+.now-people,
+.now-plots {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.now-places {
+  gap: 18px;
+}
+
+.now-people,
+.now-plots {
+  gap: 6px;
+}
+
+.now-place {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.now-place-name,
+.now-name {
+  font-weight: var(--strong);
+}
+
+.now-gone {
+  font-weight: var(--weight);
+  color: var(--k3);
+}
+
+.now-doing {
+  color: var(--k2);
+}
+
+.now-lately {
+  color: var(--k3);
+}
+
+@media (max-width: 560px) {
+  .track-row {
+    grid-template-columns: 4.5em minmax(0, 1fr);
+  }
+
+  .track-fix {
+    grid-column: 2;
+  }
+}
+
+@media (pointer: coarse) {
+  .track-value,
+  .now-line a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
 .prompt-edit {
   width: 100%;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -3214,6 +3604,73 @@ ol.rule-list {
 .ai-missing ul {
   margin: 0.5rem 0 0;
   padding-left: 1.2rem;
+}
+
+/* ---- voices: reading a story aloud ----------------------------------------------- */
+
+/* "Listen" sits on the hair of grey over a row, at its right end: the corner
+   of the line it reads from. Like a line's other words it is there when you
+   are on the row, and it says "Stop" for as long as that row is being read.
+   The band of ground behind it is only as tall as the word, so that under a
+   finger, where the word is given more room, it covers none of the story. */
+.listen {
+  position: absolute;
+  top: 0;
+  right: 0;
+  transform: translateY(-50%);
+  padding-left: 12px;
+  background: linear-gradient(var(--ground), var(--ground)) center / 100% 1.5em no-repeat;
+  line-height: 1.2;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.beat:hover > .listen,
+.beat > .listen:focus-visible,
+.msg-selected .listen,
+.listen[data-on] {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.listen[data-on] {
+  color: var(--now);
+}
+
+/* While a reply is read aloud, the row being read is as bright as anything
+   gets, and the rest of the story steps back. No colour: colour is the heads'. */
+.transcript-inner[data-speaking] .msg,
+.transcript-inner[data-speaking] .event-line {
+  color: var(--k4);
+}
+
+.transcript-inner[data-speaking] .beat[data-speaking] {
+  color: var(--now);
+}
+
+.listen-notice {
+  margin-top: 17px;
+}
+
+.voices,
+.voice-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.voice-pick {
+  gap: 8px;
+}
+
+/* A name and the words after it (what kind it is, "Narrator") stand apart,
+   here and on an AI connection's card. */
+.conn-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
 }
 
 /* ---- the first launch ------------------------------------------------------------

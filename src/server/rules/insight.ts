@@ -25,10 +25,11 @@ import type { HeardLine, InsightRead, LiarSkill } from "../../shared/rules.ts";
 import type { Fact } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
+import { speakerOf } from "../memory/notetaker.ts";
 import { flatten, words } from "../memory/words.ts";
 import { listConditions } from "./conditions.ts";
 import { listCovers, strainFrom, type CoverLines, type CoverState } from "./covers.ts";
-import { listRumours } from "./rumours.ts";
+import { claimOf, listRumours } from "./rumours.ts";
 
 const INSIGHT = "insight";
 
@@ -77,12 +78,23 @@ export function heardBy(world: WorldDb, storyId: number): HeardLine[] {
       .map((c) => c.personId),
   );
   const reads = readsOf(world, storyId);
+  const people = world.listPeople();
+  /** Whether the words a note rests on stand in that person's own line in the storyteller's text. */
+  const spokenBy = (f: Fact): boolean => {
+    const quote = f.source?.quote ?? "";
+    const message = f.source?.messageId == null ? undefined : world.getMessage(f.source.messageId);
+    if (!quote || !message || message.role !== "narrator") return false;
+    const voice = speakerOf(quote, [{ kind: "narrator", messageId: message.id, text: message.text }], people);
+    return voice !== null && flatten(voice) === flatten(people.find((p) => p.id === f.saidById)?.name ?? "");
+  };
   return toldTo(world, storyId, story.player_id).map((f) => {
     const read = reads.get(f.id) ?? null;
     const sceneSeq = f.source?.sceneSeq ?? 0;
     return {
       factId: f.id,
       text: f.text,
+      claim: claimOf(f.text) ?? f.text,
+      spoken: spokenBy(f),
       saidById: f.saidById!,
       since: f.since,
       sceneSeq,

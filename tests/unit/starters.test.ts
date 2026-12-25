@@ -339,6 +339,22 @@ describe("the first launch", () => {
     }
   });
 
+  it("is never shown to someone whose worlds were all deleted and can still be put back", async () => {
+    // Played before this existed, deleted every world from the screen, and only then got this version.
+    const world = home.worlds.create({ name: "An old world", premise: "", style: "" });
+    expect(home.worlds.delete(world.id)).toBe(true);
+    expect(home.worlds.ids()).toEqual([]);
+
+    const welcome = new Welcome(home.app, home.worlds);
+    welcome.atStart();
+    expect(welcome.waiting()).toBe(false);
+    const api = createApp({ app: home.app, worlds: home.worlds, play: home.play, version: "test", welcome });
+    expect((await stateOf(api)).firstLaunch).toBe(false);
+    // As it was before: with nothing on the list, the small starter world is made, and the deleted one still waits.
+    expect(home.worlds.summaries().map((w) => w.name)).toEqual(["Tallow Row"]);
+    expect(home.worlds.deleted().map((w) => w.name)).toEqual(["An old world"]);
+  });
+
   it("can be skipped, which leaves the PC as a fresh copy always was", async () => {
     const welcome = new Welcome(home.app, home.worlds);
     welcome.atStart();

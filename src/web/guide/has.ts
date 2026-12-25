@@ -5,8 +5,10 @@
 // so the guide never describes a page that does not exist.
 //
 // Two of them can be seen from the app's own list of pages. The other two add
-// no page of their own, so the change that brings one in also flips its line
-// here: that is the whole of what it has to do for its chapter to appear.
+// no page of their own, so each has a line here that says whether it is in.
+// Both are: reading aloud and SillyTavern characters came in on 25 December
+// 2026. Lorebooks are the one part still to come, and its chapter appears by
+// itself when its page does.
 
 import { STORY_SECTIONS, WORLD_SECTIONS } from "../App.tsx";
 
@@ -25,9 +27,9 @@ export function partsHere(): Record<Part, boolean> {
     tracker: pages(STORY_SECTIONS, "now"),
     /** Lorebooks bring a page to every world. */
     lorebooks: pages(WORLD_SECTIONS, "lore"),
-    /** Reading aloud. Set to true by the change that brings voices in. */
-    voices: false,
-    /** SillyTavern character cards. Set to true by the change that brings them in. */
-    cards: false,
+    /** Reading aloud: "Voices" in Settings, "Listen" on every row of a reply. */
+    voices: true,
+    /** SillyTavern character cards: "Bring in a SillyTavern character" on a world's People page. */
+    cards: true,
   };
 }

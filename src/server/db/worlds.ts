@@ -2,10 +2,10 @@
 // its file, and restored by dropping the file back into this folder.
 
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { WorldInput, WorldSummary } from "../../shared/types.ts";
+import type { DeletedWorld, WorldInput, WorldSummary } from "../../shared/types.ts";
 import { failures } from "../ai/failures.ts";
 import { now, openAsIs } from "./sqlite.ts";
 import { seedStarterWorld } from "./starter.ts";
@@ -31,6 +31,24 @@ function slug(name: string): string {
     .replace(/^-+|-+$/g, "")
     .slice(0, 40);
   return s || "world";
+}
+
+/**
+ * Move a file that was open a moment ago. Windows can hold on to a file for an
+ * instant after it is closed (a virus checker looking at it, most often), so a
+ * refusal is tried again a few times before it is believed.
+ */
+function moveFile(from: string, to: string): void {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      renameSync(from, to);
+      return;
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code;
+      if (attempt >= 4 || (code !== "EBUSY" && code !== "EPERM" && code !== "EACCES")) throw err;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 60);
+    }
+  }
 }
 
 export class Worlds {
@@ -112,6 +130,7 @@ export class Worlds {
         storyCount: stories.length,
         peopleCount: world.listPeople().length,
         lastPlayedAt: last ?? null,
+        restoredAt: world.getMeta("restored_at") || null,
       });
     }
     return out;
@@ -170,6 +189,8 @@ export class Worlds {
     try {
       const world = new WorldDb(id, this.path(id));
       world.setMeta("id", id);
+      // The copy and the world it was saved from share a name; this tells them apart.
+      world.setMeta("restored_at", new Date().toISOString());
       world.failInterruptedVariants(failures.interrupted());
       world.memory.failInterruptedRuns(failures.notesInterrupted());
       this.open.set(id, world);
@@ -183,6 +204,93 @@ export class Worlds {
           : `That backup couldn't be opened: ${message}`,
       );
     }
+  }
+
+  // ---- deleting a world, and putting it back ---------------------------------
+  //
+  // A deleted world is not destroyed. Its file is moved into a folder beside the
+  // others, where nothing lists it or opens it, and it stays there, whole, until
+  // it is put back or deleted for good. Only deleting it for good removes anything.
+
+  private get deletedDir(): string {
+    return join(this.dir, "deleted");
+  }
+
+  private deletedPath(id: string): string {
+    return join(this.deletedDir, `${id}.db`);
+  }
+
+  /** Whether a world of this name was deleted and is waiting to be put back. */
+  isDeleted(id: string): boolean {
+    return WORLD_ID.test(id) && existsSync(this.deletedPath(id));
+  }
+
+  /** Take a world off the list. Says whether there was such a world. */
+  delete(id: string): boolean {
+    const world = this.get(id);
+    if (!world) return false;
+    world.setMeta("deleted_at", now());
+    // The file has to be closed before it can be moved, on Windows above all.
+    world.close();
+    this.open.delete(id);
+    mkdirSync(this.deletedDir, { recursive: true });
+    try {
+      // One of the same name can only be left over from a copy made by hand. The newer one wins.
+      rmSync(this.deletedPath(id), { force: true });
+      moveFile(this.path(id), this.deletedPath(id));
+    } catch (err) {
+      // It could not be moved, so it was not deleted: it is still a world like any other.
+      this.get(id)?.setMeta("deleted_at", "");
+      const why = err instanceof Error ? err.message : String(err);
+      throw new BackupError(`The world's file could not be moved just now, so nothing was deleted. Try again in a moment. (${why})`);
+    }
+    return true;
+  }
+
+  /** The worlds that were deleted and can still be put back, the latest first. */
+  deleted(): DeletedWorld[] {
+    if (!existsSync(this.deletedDir)) return [];
+    const out: DeletedWorld[] = [];
+    for (const file of readdirSync(this.deletedDir)) {
+      if (!file.endsWith(".db")) continue;
+      const id = file.slice(0, -3);
+      if (!WORLD_ID.test(id)) continue;
+      let name = id;
+      let deletedAt = "";
+      try {
+        deletedAt = statSync(this.deletedPath(id)).mtime.toISOString();
+        const probe = openAsIs(this.deletedPath(id));
+        try {
+          const meta = (key: string): string => probe.get<{ value: string }>("SELECT value FROM meta WHERE key = ?", key)?.value ?? "";
+          name = meta("name") || id;
+          deletedAt = meta("deleted_at") || deletedAt;
+        } finally {
+          probe.close();
+        }
+      } catch {
+        // A file that can't be read is still listed, by its file name, so it can be dealt with.
+      }
+      out.push({ id, name, deletedAt });
+    }
+    return out.sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
+  }
+
+  /** Put a deleted world back on the list, as it was. Nothing when there is no such deleted world. */
+  putBack(id: string): WorldDb | undefined {
+    if (!WORLD_ID.test(id) || !existsSync(this.deletedPath(id))) return undefined;
+    if (existsSync(this.path(id))) throw new BackupError("A world with the same file name is already on the list, so this one can't be put back beside it.");
+    moveFile(this.deletedPath(id), this.path(id));
+    const world = this.get(id);
+    world?.setMeta("deleted_at", "");
+    return world;
+  }
+
+  /** Destroy a deleted world's file. This is the one step that can't be taken back. Says whether there was one. */
+  deleteForGood(id: string): boolean {
+    if (!WORLD_ID.test(id) || !existsSync(this.deletedPath(id))) return false;
+    rmSync(this.deletedPath(id), { force: true });
+    rmSync(`${this.deletedPath(id)}-journal`, { force: true });
+    return true;
   }
 
   closeAll(): void {

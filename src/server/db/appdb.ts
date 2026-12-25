@@ -2,7 +2,7 @@
 // AI connections (with their keys) and which AI does which job.
 
 import { DEFAULT_TUNING, TUNING_LIMITS, type HeadName, type HeadsTuning } from "../../shared/rules.ts";
-import type { ConnectionInfo, ConnectionInput, ConnectionKind, HeadJob, MeaningJob, NarratorJob, NoteTakerJob } from "../../shared/types.ts";
+import type { ConnectionInfo, ConnectionInput, ConnectionKind, HeadJob, MeaningJob, NarratorJob, NoteTakerJob, TrackerJob } from "../../shared/types.ts";
 import { BUILTIN_PRESETS, cleanPreset, PRESET_LIMITS, type Preset, type PresetInput } from "../../shared/presets.ts";
 import type { PretendJob } from "../../shared/world.ts";
 import { randomBytes } from "node:crypto";
@@ -64,6 +64,13 @@ export const DEFAULT_NOTE_TAKER: NoteTakerJob = {
 };
 
 /** A head thinks while you read, so it can afford more thought than the note-taker. */
+export const DEFAULT_TRACKER: TrackerJob = {
+  enabled: true,
+  connectionId: null,
+  model: "",
+  effort: "low",
+};
+
 export const DEFAULT_HEAD: HeadJob = {
   enabled: true,
   connectionId: null,
@@ -157,6 +164,8 @@ export class AppDb {
     }
     const pretend = this.getPretend();
     if (pretend.connectionId === id) this.setPretend({ ...pretend, connectionId: null });
+    const tracker = this.getTracker();
+    if (tracker.connectionId === id) this.setTracker({ ...tracker, connectionId: null });
     const meaning = this.getMeaning();
     if (meaning.connectionId === id) this.setMeaning({ ...meaning, connectionId: null });
   }
@@ -193,6 +202,14 @@ export class AppDb {
 
   setNoteTaker(job: NoteTakerJob): void {
     this.setSetting("job.noteTaker", job);
+  }
+
+  getTracker(): TrackerJob {
+    return { ...DEFAULT_TRACKER, ...this.getSetting<Partial<TrackerJob>>("job.tracker", {}) };
+  }
+
+  setTracker(job: TrackerJob): void {
+    this.setSetting("job.tracker", job);
   }
 
   getMeaning(): MeaningJob {

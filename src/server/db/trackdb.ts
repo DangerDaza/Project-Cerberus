@@ -1,0 +1,513 @@
+// What the tracker holds about a story: how the facts of each scene have moved
+// since they were last set by hand, who has come and gone, and a few lines
+// about how each person is.
+//
+// None of it is written into a scene's own row. A scene's row holds what was
+// set by hand, and every change the tracker read from a reply is an entry that
+// belongs to the reading of that reply. How things stand is worked out from
+// the two each time it is asked. Three rules follow from that:
+//
+//   1. Undo a reply, or swap it for another version, and what the tracker read
+//      from it stops counting at once, and counts again if the reply comes
+//      back. Nothing is deleted or put back to make that happen.
+//   2. Every entry says where in the story it belongs: the narrator's message
+//      it was read from, or, for a change by hand, the newest message there
+//      was when it was made. Entries are laid over a row in that order, so a
+//      reading that arrives late never overrules something set after it.
+//   3. What is set by hand stands until a later reply changes it. A fact or a
+//      line that is fixed by hand stands until it is let go.
+//
+// The clock is kept as moves, not as times: "forty minutes went by", "it is
+// the next morning". A move is counted from wherever the clock stands when it
+// is laid on, so readings can come and go in any order and the sum stays right.
+
+import { addDays, addHours, isLater, isStoryDate } from "../../shared/time.ts";
+import { SCENE_FACTS, type SceneFact, type TrackOrigin, type TrackedValue } from "../../shared/tracker.ts";
+import type { CastEventData } from "../../shared/events.ts";
+import type { CastMember } from "../../shared/types.ts";
+import type { Entry, Ledger, RulesDb } from "./rulesdb.ts";
+import type { Db } from "./sqlite.ts";
+
+/** A fact of a scene or a line about a person, changed. */
+export const TRACK = "track";
+/** Someone arriving or leaving, as the tracker read it. */
+export const TRACK_HERE = "track_here";
+/** That a reply was read by the tracker, and what it reported that was not believed. */
+export const TRACK_READ = "track_read";
+
+/** How a reply moved the clock: by an amount, or to a named time of day some days on. */
+export type TimeMove = { minutes: number } | { days: number; clock: string };
+
+export interface TrackBody {
+  sceneId: number;
+  /** Where in the story it belongs. See rule 2 at the top of this file. */
+  at: number;
+  origin: TrackOrigin;
+  /** "time", "place", "weather", or the name of a line about a person. */
+  field: string;
+  /** The new words. For the clock set by hand, the story time it was set to. */
+  value: string;
+  /** For the clock as a reply moved it. */
+  move?: TimeMove;
+  /** The line of the story that showed it. Empty for a change by hand. */
+  quote: string;
+  messageId: number | null;
+  /** Only on a change by hand: whether it is fixed from here on. */
+  lock?: "on" | "off";
+  /** Only on a fact of the scene changed by hand: what its row held before. */
+  rowWas?: string;
+}
+
+export interface HereBody {
+  sceneId: number;
+  at: number;
+  /** The turn of the reply it was read from. */
+  turn: number;
+  here: boolean;
+  quote: string;
+  messageId: number | null;
+  /**
+   * Set when the reader found that someone who speaks in the reply is only
+   * heard, over a telephone or the like, and is not where the scene is. The
+   * reply had put them in the scene for speaking; this takes that back.
+   */
+  apart?: boolean;
+}
+
+export interface ReadBody {
+  sceneId: number;
+  at: number;
+  rejected: { text: string; reason: string }[];
+}
+
+/** The three facts of a scene, as its row or the tracker has them. */
+export interface SceneFacts {
+  place: string;
+  storyTime: string;
+  weather: string;
+}
+
+/** The facts of a scene as they stand, with what the tracker did to get there. */
+export interface FactsNow extends SceneFacts {
+  /** For each fact the tracker has moved since it was last set by hand: the line that showed the newest move. */
+  moved: Partial<Record<SceneFact, string>>;
+  locked: SceneFact[];
+}
+
+const FACT_OF: Record<SceneFact, keyof SceneFacts> = { time: "storyTime", place: "place", weather: "weather" };
+const isFact = (field: string): field is SceneFact => (SCENE_FACTS as readonly string[]).includes(field);
+
+const hasClock = (storyTime: string): boolean => /T\d{2}:\d{2}/.test(storyTime);
+
+/**
+ * The clock after a move, or "" when the move changes nothing: the clock is
+ * words and not a date, the move goes nowhere, or it would go backwards.
+ * A clock that keeps only the day moves only by whole days.
+ */
+export function moveClock(storyTime: string, move: TimeMove): string {
+  const now = storyTime.trim();
+  if (!isStoryDate(now)) return "";
+  let next = "";
+  if ("minutes" in move) {
+    if (!Number.isFinite(move.minutes) || move.minutes <= 0) return "";
+    if (hasClock(now)) next = addHours(now, move.minutes / 60);
+    else {
+      const days = Math.floor(move.minutes / 1440);
+      next = days > 0 ? addDays(now, days).slice(0, 10) : "";
+    }
+  } else {
+    if (!Number.isInteger(move.days) || move.days < 0 || !/^\d{2}:\d{2}$/.test(move.clock)) return "";
+    if (!hasClock(now)) next = move.days > 0 ? addDays(now, move.days).slice(0, 10) : "";
+    else {
+      const day = (days: number): string => `${addDays(`${now.slice(0, 10)}T00:00`, days).slice(0, 10)}T${move.clock}`;
+      next = day(move.days);
+      // "By midnight", said in the evening, names a time early in the day after.
+      if (move.days === 0 && !isLater(next, now) && move.clock < "06:00") next = day(1);
+    }
+  }
+  return next && isLater(next, now) ? next : "";
+}
+
+interface CastEvent {
+  id: number;
+  turnId: number | null;
+  auto: boolean;
+  /** Whether they were in the scene before this event. Null when they were not on its list at all. */
+  was: boolean | null;
+  /** The coming or going of the same person in the same scene before this one. */
+  prev?: CastEvent;
+}
+
+/** Who stands where in one scene, once what the reader found is laid over the story's own record. */
+interface Standing {
+  /** The story's own newest coming or going of each person, without those the reader found were only a voice. */
+  events: Map<number, CastEvent>;
+  /** The newest coming or going the reader found for each person. */
+  newest: Map<number, Entry<HereBody>>;
+  /** People a reply put in the scene for speaking, who were only heard: whether they were in it before. Null: not on its list. */
+  onlyHeard: Map<number, boolean | null>;
+}
+
+interface StoryTrack {
+  version: number;
+  changes: Map<number, Entry<TrackBody>[]>;
+  here: Map<number, Entry<HereBody>[]>;
+  reads: Entry<ReadBody>[];
+  /** The newest coming or going of each person in each scene that the story itself records. */
+  castEvents: Map<number, Map<number, CastEvent>>;
+}
+
+/** By hand comes after a reading at the same place in the story: it was made with that reply on the screen. */
+const rank = (origin: TrackOrigin): number => (origin === "hand" ? 1 : 0);
+
+function inOrder<T extends { at: number }>(a: Entry<T>, b: Entry<T>, ra = 0, rb = 0): number {
+  return a.body.at - b.body.at || ra - rb || a.id - b.id;
+}
+
+/**
+ * Whether what the tracker read of someone coming or going still stands
+ * against the story's own record of them. The later of the two holds. An
+ * event of the same reply came first: someone spoke, and then walked out.
+ */
+function holds(events: Map<number, CastEvent> | undefined, k: Entry<HereBody>): boolean {
+  const event = k.personId === null ? undefined : events?.get(k.personId);
+  return !event || event.id < k.body.at || (event.auto && event.turnId === k.body.turn);
+}
+
+export class TrackDb {
+  private readonly db: Db;
+  private readonly rules: RulesDb;
+  private readonly cache = new Map<number, StoryTrack>();
+
+  constructor(db: Db, rules: RulesDb) {
+    this.db = db;
+    this.rules = rules;
+  }
+
+  private sealedStory(storyId: number): boolean {
+    return this.db.get<{ sealed: number }>("SELECT sealed FROM stories WHERE id = ?", storyId)?.sealed === 1;
+  }
+
+  /** A story nobody may read yet keeps its tracker sealed too. Every other story's is open. */
+  private ledger(storyId: number): { ledger: Ledger; sealed: boolean } {
+    const sealed = this.sealedStory(storyId);
+    return { ledger: sealed ? this.rules.all : this.rules.open, sealed };
+  }
+
+  /** Everything the tracker holds about one story, read once and kept until something is written. */
+  private load(storyId: number): StoryTrack {
+    const version = this.db.version();
+    const have = this.cache.get(storyId);
+    if (have && have.version === version) return have;
+    const { ledger } = this.ledger(storyId);
+    const entries = ledger.listOfStory<TrackBody | HereBody | ReadBody>([TRACK, TRACK_HERE, TRACK_READ], storyId);
+    const changes = new Map<number, Entry<TrackBody>[]>();
+    const here = new Map<number, Entry<HereBody>[]>();
+    const reads: Entry<ReadBody>[] = [];
+    const push = <T extends { sceneId: number }>(map: Map<number, Entry<T>[]>, e: Entry<T>): void => {
+      const list = map.get(e.body.sceneId);
+      if (list) list.push(e);
+      else map.set(e.body.sceneId, [e]);
+    };
+    for (const e of entries) {
+      if (e.kind === TRACK) push(changes, e as Entry<TrackBody>);
+      else if (e.kind === TRACK_HERE) push(here, e as Entry<HereBody>);
+      else reads.push(e as Entry<ReadBody>);
+    }
+    for (const list of changes.values()) list.sort((a, b) => inOrder(a, b, rank(a.body.origin), rank(b.body.origin)));
+    for (const list of here.values()) list.sort((a, b) => inOrder(a, b));
+    const castEvents = new Map<number, Map<number, CastEvent>>();
+    for (const m of this.db.all<{ id: number; scene_id: number; turn_id: number | null; data: string | null }>(
+      "SELECT id, scene_id, turn_id, data FROM messages WHERE story_id = ? AND kind = 'cast' AND undone_at IS NULL ORDER BY id",
+      storyId,
+    )) {
+      let data: CastEventData | null = null;
+      try {
+        data = m.data ? (JSON.parse(m.data) as CastEventData) : null;
+      } catch {
+        data = null;
+      }
+      if (!data || typeof data.personId !== "number") continue;
+      const scene = castEvents.get(m.scene_id) ?? new Map<number, CastEvent>();
+      const prev = scene.get(data.personId);
+      const event: CastEvent = { id: m.id, turnId: m.turn_id, auto: data.auto === true, was: data.before ? data.before.present === true : null };
+      if (prev) event.prev = prev;
+      scene.set(data.personId, event);
+      castEvents.set(m.scene_id, scene);
+    }
+    const loaded: StoryTrack = { version, changes, here, reads, castEvents };
+    this.cache.set(storyId, loaded);
+    return loaded;
+  }
+
+  /** Where a change made now belongs: after everything the story holds so far. */
+  private nowAt(storyId: number): number {
+    return this.db.get<{ m: number | null }>("SELECT MAX(id) AS m FROM messages WHERE story_id = ?", storyId)?.m ?? 0;
+  }
+
+  // ---- how things stand ---------------------------------------------------------------
+
+  /**
+   * The facts of a scene as they stand: its row, and over it what the tracker
+   * has read since each was last set by hand. With `before`, as they stood
+   * just before that place in the story.
+   */
+  facts(storyId: number, sceneId: number, row: SceneFacts, before?: number): FactsNow {
+    const all = this.load(storyId).changes.get(sceneId) ?? [];
+    const out: FactsNow = { ...row, moved: {}, locked: [] };
+    if (all.length === 0) return out;
+    for (const fact of SCENE_FACTS) {
+      const key = FACT_OF[fact];
+      const mine = all.filter((e) => e.body.field === fact);
+      if (mine.length === 0) continue;
+      const seen = before === undefined ? mine : mine.filter((e) => e.body.at < before);
+      // What the row held at that moment: a later change by hand wrote over it, and says what was there.
+      const later = before === undefined ? undefined : mine.find((e) => e.body.origin === "hand" && e.body.at >= before && e.body.rowWas !== undefined);
+      let value = later?.body.rowWas ?? row[key];
+      let from = 0;
+      let locked = false;
+      seen.forEach((e, i) => {
+        if (e.body.origin !== "hand") return;
+        from = i + 1;
+        locked = e.body.lock === "on";
+      });
+      let quote = "";
+      if (!locked) {
+        for (const e of seen.slice(from)) {
+          if (fact === "time") {
+            const next = e.body.move ? moveClock(value, e.body.move) : "";
+            if (!next) continue;
+            value = next;
+          } else {
+            if (!e.body.value.trim()) continue;
+            value = e.body.value;
+          }
+          quote = e.body.quote;
+        }
+      }
+      out[key] = value;
+      if (quote) out.moved[fact] = quote;
+      if (locked) out.locked.push(fact);
+    }
+    return out;
+  }
+
+  /** The clock of a scene as it stood right after one place in the story. */
+  clockAt(storyId: number, sceneId: number, row: SceneFacts, at: number): string {
+    return this.facts(storyId, sceneId, row, at + 1).storyTime;
+  }
+
+  /**
+   * The comings and goings of one scene, the story's own and the reader's,
+   * with one thing settled first: someone a reply put in the scene because
+   * they speak in it, whom the reader found to be only a voice, was never
+   * brought in by that reply. With `before`, as things stood just before that
+   * place in the story.
+   */
+  private standing(t: StoryTrack, sceneId: number, before?: number): Standing {
+    const events = new Map(t.castEvents.get(sceneId));
+    const newest = new Map<number, Entry<HereBody>>();
+    const voices = new Map<number, Set<number>>();
+    for (const e of t.here.get(sceneId) ?? []) {
+      if (e.personId === null || (before !== undefined && e.body.at >= before)) continue;
+      if (e.body.apart) {
+        const turns = voices.get(e.personId) ?? new Set<number>();
+        turns.add(e.body.turn);
+        voices.set(e.personId, turns);
+      } else newest.set(e.personId, e);
+    }
+    const onlyHeard = new Map<number, boolean | null>();
+    for (const [personId, turns] of voices) {
+      let event = events.get(personId);
+      let was: boolean | null | undefined;
+      // Each reply that had them speak from afar is set aside, back to the last thing that really happened.
+      while (event && event.auto && event.turnId !== null && turns.has(event.turnId)) {
+        was = event.was;
+        event = event.prev;
+      }
+      if (was === undefined) continue;
+      if (event) events.set(personId, event);
+      else events.delete(personId);
+      onlyHeard.set(personId, was);
+    }
+    return { events, newest, onlyHeard };
+  }
+
+  /**
+   * Who is in a scene: its own record, and over it what the tracker read of
+   * people coming and going. Whichever is later in the story holds. Someone
+   * the tracker read arriving, who is not on the scene's record, is added.
+   * Someone who was only heard is not there for having spoken.
+   */
+  cast(storyId: number, sceneId: number, rows: readonly CastMember[], before?: number): CastMember[] {
+    const t = this.load(storyId);
+    if ((t.here.get(sceneId) ?? []).length === 0) return [...rows];
+    const { events, newest, onlyHeard } = this.standing(t, sceneId, before);
+    const out: CastMember[] = [];
+    for (const r of rows) {
+      let row = r;
+      if (onlyHeard.has(r.personId)) {
+        const was = onlyHeard.get(r.personId);
+        // Not on the scene's list before they were heard: not on it now, unless the reader has since seen them come.
+        if (was === null || was === undefined) continue;
+        row = { ...r, present: was };
+      }
+      const k = newest.get(row.personId);
+      out.push(k && holds(events, k) ? { ...row, present: k.body.here } : row);
+    }
+    const listed = new Set(out.map((r) => r.personId));
+    for (const [personId, k] of newest) {
+      // Someone the story showed arriving is in the scene's list from then on, and away once it showed them going.
+      if (!listed.has(personId) && holds(events, k)) out.push({ personId, present: k.body.here, state: "" });
+    }
+    return out;
+  }
+
+  /** The newest coming or going the tracker read for each person in a scene, where it still holds. */
+  moves(storyId: number, sceneId: number): Map<number, { here: boolean; quote: string; at: number }> {
+    const { events, newest } = this.standing(this.load(storyId), sceneId);
+    const out = new Map<number, { here: boolean; quote: string; at: number }>();
+    for (const [personId, e] of newest) {
+      if (holds(events, e)) out.set(personId, { here: e.body.here, quote: e.body.quote, at: e.body.at });
+    }
+    return out;
+  }
+
+  /** The people a reply put in a scene because they speak in it, in the order it did. */
+  joinedIn(storyId: number, sceneId: number, turnId: number): number[] {
+    const out: number[] = [];
+    for (const [personId, event] of this.load(storyId).castEvents.get(sceneId) ?? []) {
+      if (event.auto && event.turnId === turnId) out.push(personId);
+    }
+    return out;
+  }
+
+  /**
+   * Where in the story someone who is no longer in a scene went: the reply
+   * the tracker read them leaving in, or the story's own record of it.
+   * `byTracker` says which. Null when neither says they left.
+   */
+  leftAt(storyId: number, sceneId: number, personId: number): { at: number; byTracker: boolean } | null {
+    const { events, newest } = this.standing(this.load(storyId), sceneId);
+    const move = newest.get(personId);
+    if (move && holds(events, move)) return move.body.here ? null : { at: move.body.at, byTracker: true };
+    const event = events.get(personId);
+    return event ? { at: event.id, byTracker: false } : null;
+  }
+
+  /** Everyone the tracker read arriving in a scene of this story, in the order it read them. */
+  arrivals(storyId: number): number[] {
+    const out: number[] = [];
+    for (const list of this.load(storyId).here.values()) {
+      for (const e of list) if (e.body.here && !e.body.apart && e.personId !== null && !out.includes(e.personId)) out.push(e.personId);
+    }
+    return out;
+  }
+
+  /**
+   * Everything the tracker keeps in lines: about each person in a scene
+   * (under their id) and about the scene itself (under null). The newest of
+   * each stands, whoever set it. A line fixed by hand is not changed by a
+   * reading until it is let go. With `before`, as they stood just before that
+   * place in the story.
+   */
+  lines(storyId: number, sceneId: number, before?: number): Map<number | null, Record<string, TrackedValue>> {
+    const out = new Map<number | null, Record<string, TrackedValue>>();
+    for (const e of this.load(storyId).changes.get(sceneId) ?? []) {
+      if (isFact(e.body.field)) continue;
+      if (before !== undefined && e.body.at >= before) continue;
+      const about = out.get(e.personId) ?? {};
+      const was = about[e.body.field];
+      const byHand = e.body.origin === "hand";
+      if (!byHand && was?.locked) continue;
+      about[e.body.field] = { text: e.body.value, origin: e.body.origin, locked: byHand ? e.body.lock === "on" : false, quote: e.body.quote };
+      out.set(e.personId, about);
+    }
+    // A line that was cleared says nothing, unless it is fixed that way.
+    for (const about of out.values()) {
+      for (const [key, value] of Object.entries(about)) if (!value.text.trim() && !value.locked) delete about[key];
+    }
+    return out;
+  }
+
+  /** The tracker's reading of one reply, if it still counts: the newest one of the message it was read from. */
+  readOf(storyId: number, messageId: number): { runId: number | null; rejected: { text: string; reason: string }[] } | null {
+    const read = this.load(storyId).reads.filter((r) => r.body.at === messageId).at(-1);
+    return read ? { runId: read.runId, rejected: read.body.rejected } : null;
+  }
+
+  /** Every change one reading made, as it was written down. */
+  changesOf(storyId: number, runId: number): { changes: Entry<TrackBody>[]; here: Entry<HereBody>[] } {
+    const t = this.load(storyId);
+    return {
+      changes: [...t.changes.values()].flat().filter((e) => e.runId === runId),
+      here: [...t.here.values()].flat().filter((e) => e.runId === runId),
+    };
+  }
+
+  // ---- writing ------------------------------------------------------------------------
+
+  /**
+   * Write down what one reading of a reply changed. It belongs to that
+   * reading: it counts for as long as the reading does.
+   */
+  record(
+    storyId: number,
+    reading: { sceneId: number; runId: number; turnId: number; messageId: number },
+    found: {
+      facts: { fact: SceneFact; value: string; move?: TimeMove; quote: string; messageId: number | null }[];
+      /** `personId` null is a line about the scene itself. */
+      lines: { personId: number | null; line: string; text: string; quote: string; messageId: number | null }[];
+      here: { personId: number; here: boolean; quote: string; messageId: number | null; apart?: boolean }[];
+      rejected: { text: string; reason: string }[];
+    },
+  ): void {
+    const { ledger, sealed } = this.ledger(storyId);
+    const base = { storyId, runId: reading.runId, sealed };
+    const at = reading.messageId;
+    for (const f of found.facts) {
+      const body: TrackBody = { sceneId: reading.sceneId, at, origin: "tracker", field: f.fact, value: f.value, quote: f.quote, messageId: f.messageId };
+      if (f.move) body.move = f.move;
+      ledger.add({ ...base, kind: TRACK, body });
+    }
+    for (const l of found.lines) {
+      const body: TrackBody = { sceneId: reading.sceneId, at, origin: "tracker", field: l.line, value: l.text, quote: l.quote, messageId: l.messageId };
+      ledger.add(l.personId === null ? { ...base, kind: TRACK, body } : { ...base, kind: TRACK, personId: l.personId, body });
+    }
+    for (const h of found.here) {
+      const body: HereBody = { sceneId: reading.sceneId, at, turn: reading.turnId, here: h.here, quote: h.quote, messageId: h.messageId };
+      if (h.apart) body.apart = true;
+      ledger.add({ ...base, kind: TRACK_HERE, personId: h.personId, body });
+    }
+    const read: ReadBody = { sceneId: reading.sceneId, at, rejected: found.rejected };
+    ledger.add({ ...base, kind: TRACK_READ, body: read });
+  }
+
+  /**
+   * A fact of a scene, set or fixed by hand. The caller writes the new value
+   * into the scene's row: from here on the row is where it starts from.
+   */
+  handFact(storyId: number, sceneId: number, fact: SceneFact, set: { value: string; rowWas: string; locked: boolean }): void {
+    const { ledger, sealed } = this.ledger(storyId);
+    const body: TrackBody = {
+      sceneId,
+      at: this.nowAt(storyId),
+      origin: "hand",
+      field: fact,
+      value: set.value,
+      quote: "",
+      messageId: null,
+      lock: set.locked ? "on" : "off",
+      rowWas: set.rowWas,
+    };
+    ledger.add({ kind: TRACK, storyId, sealed, body });
+  }
+
+  /** A line about a person or about the scene (person null), written or fixed by hand, or carried in from the scene before. */
+  setLine(storyId: number, sceneId: number, personId: number | null, line: string, set: { text: string; locked: boolean; origin: "hand" | "carried" }): void {
+    const { ledger, sealed } = this.ledger(storyId);
+    const body: TrackBody = { sceneId, at: this.nowAt(storyId), origin: set.origin, field: line, value: set.text, quote: "", messageId: null };
+    if (set.origin === "hand") body.lock = set.locked ? "on" : "off";
+    ledger.add(personId === null ? { kind: TRACK, storyId, sealed, body } : { kind: TRACK, storyId, personId, sealed, body });
+  }
+}

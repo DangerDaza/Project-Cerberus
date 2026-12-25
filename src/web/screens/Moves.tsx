@@ -200,7 +200,7 @@ function HappeningForm({ world, existing, onSaved, onClose }: { world: WorldDeta
           <Field label="Who" hint="Who it happened to, or who did it. A story whose character knows them hears sooner.">
             <input type="text" value={input.who} onChange={(e) => setInput({ ...input, who: e.target.value })} maxLength={200} required />
           </Field>
-          <Field label="Where" hint="A place on the Places tab puts it in that part of the world.">
+          <Field label="Where" hint="A place on the Places page puts it in that part of the world.">
             <input type="text" list="happening-places" value={input.where} onChange={(e) => setInput({ ...input, where: e.target.value })} maxLength={200} required />
           </Field>
         </div>

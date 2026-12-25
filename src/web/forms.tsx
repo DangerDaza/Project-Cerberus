@@ -15,6 +15,7 @@ import type {
 import { api, messageOf } from "./api.ts";
 import { seconds } from "./lib.ts";
 import { Face, shrinkPicture } from "./pictures.tsx";
+import { PersonVoiceField } from "./voice/VoicePicker.tsx";
 import { PhasesEditor } from "./play/Phases.tsx";
 import { CoversEditor } from "./play/Covers.tsx";
 import { Button, Field, Modal, Notice, Spinner } from "./ui.tsx";
@@ -312,21 +313,30 @@ export function PersonForm({
   worldId,
   existing,
   preset,
+  presetPicture,
+  said,
   onSaved,
   onClose,
+  onDelete,
 }: {
   worldId: string;
   existing?: Person;
   preset?: Partial<PersonInput>;
+  /** A picture that came with the preset, already made small. It is saved with the rest unless another is chosen. */
+  presetPicture?: Blob;
+  /** Things to say above the form about where its words came from. */
+  said?: string[];
   /** Called with the saved person once the world has them. */
   onSaved: (person: Person) => void;
   onClose: () => void;
+  /** Given where this person can be deleted from: asks first, so nothing is deleted by pressing it. */
+  onDelete?: () => void;
 }) {
   const [p, setP] = useState<PersonInput>({ ...EMPTY_PERSON, ...preset, ...(existing ?? {}) });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Their picture is chosen here and saved with the rest: a file to put in its place, "none" to take it away, or null to leave it.
-  const [picture, setPicture] = useState<{ file: Blob; shown: string } | "none" | null>(null);
+  const [picture, setPicture] = useState<{ file: Blob; shown: string } | "none" | null>(() => (presetPicture ? { file: presetPicture, shown: URL.createObjectURL(presetPicture) } : null));
   const [reading, setReading] = useState(false);
   const chooser = useRef<HTMLInputElement>(null);
   const shownPicture = picture && picture !== "none" ? picture.shown : null;
@@ -435,10 +445,20 @@ export function PersonForm({
           <Button look="primary" type="submit" form="person-form" disabled={saving || !p.name.trim()}>
             {saving ? "Saving…" : "Save"}
           </Button>
+          {existing && onDelete && <Button onClick={onDelete}>Delete this person</Button>}
         </>
       }
     >
       <form id="person-form" className="form" onSubmit={(e) => void save(e)}>
+        {said && said.length > 0 && (
+          <Notice kind="info">
+            <div data-card-said>
+              {said.map((line) => (
+                <p key={line}>{line}</p>
+              ))}
+            </div>
+          </Notice>
+        )}
         <div className="field picture-field" role="group" aria-label="Picture">
           <span className="field-label">Picture</span>
           <div className="picture-row">
@@ -493,6 +513,7 @@ export function PersonForm({
         <Field label="A few lines in their voice" hint="For the sound of them only. The narrator is told not to reuse these word for word.">
           <textarea value={p.sampleLines} onChange={(e) => set("sampleLines", e.target.value)} rows={3} />
         </Field>
+        {existing && <PersonVoiceField worldId={worldId} personId={existing.id} />}
         <div className="form-two">
           <Field label="What they want">
             <textarea value={p.want} onChange={(e) => set("want", e.target.value)} rows={2} />

@@ -21,7 +21,9 @@ Version 1 is built in steps. Each one is finished and tested before the next.
 | 5 | A world that moves: news that travels in rings, plots, approval of big changes, and a second story the app plays | Built. The shared world test was played once with a real AI and missed its bar. It found real faults, which are fixed: the aftermath of a big change got out before the change was allowed, talk the app started was crowded out by chatter, and something only spoken of was never made fact when the story showed it. It waits to be played again |
 | 6 | Playing from a phone or another computer: a tunnel, a login that locks out guessers, keys that stay on the PC | Built, with a script standing in for the tunnel program. Not yet tried with the real tunnel or a real phone |
 | 7 | A new look for every screen, on a PC and on a phone | Every screen is rebuilt in the look the owner picked, "Only the words", and every test passes on it. The owner looked at pictures of it and asked for two changes, which are built: the story in rows with each speaker's picture, and a red wipe between pages. The owner has not yet tried it running and signed it off |
+| The tracker | The scene kept up to date from what the story shows: the time, the place, the weather, who is here and what can be seen of each person. One more page for the whole world | Built. Played with the scripted stand-in only, not yet with a real AI |
 | One window | Cerberus as one window of its own, opened from a shortcut with no console. The story server, the door for other devices, the tunnel and search by meaning run hidden behind it, and start and stop with it | Built. Its tests pass on Linux, and on a Windows machine of GitHub's, where the installer was also made, installed and opened. Opened once on the owner's PC, as a separate copy with empty worlds. Not yet played there |
+| Voices | Reading a reply aloud from any line: "Listen" at the corner of each row, each person in a voice of their own, the rest in the Narrator's. ElevenLabs, Google's Gemini voices, or a voice program on your PC | Built, off until switched on. Tested with a stand-in voice service and a pretend voice only. No real voice service has been asked anything yet, so how it sounds is untried |
 | First launch | What a new player meets: three steps in place of an empty list (an AI, a look, a world), a guide inside the app to what Cerberus does, and two more worlds to begin in, each with people, places and plots already moving | Built. Never shown to a copy that already has worlds. Its tests pass, with the scripted stand-in. The two new worlds have not been played with a real AI, and the owner has seen none of it |
 
 ## Start it
@@ -180,17 +182,18 @@ world instead".
 what Cerberus does, a short chapter to a part: connecting an AI, the story
 screen, worlds and scenes, memory, quests, people with rules, what people
 hide, the two heads, Knives and chance cards, a world that moves, plots,
-presets, the rule book, themes, playing from another device, where your
-stories are, and the one window. Each chapter says what the part is for, what
+the tracker, presets, SillyTavern characters, the rule book, themes, reading
+aloud, playing from another device, where your stories are, and the one
+window. Each chapter says what the part is for, what
 it does while you play, and where it is found. Opened from inside a story, it
 keeps the way back to the story.
 
 The guide is data, in `src/web/guide/chapters.ts`: a new part of the app adds
 a chapter by adding one entry. A chapter can say that it needs a part
-(`needs`), and is then shown only in a copy that has it. Chapters for the
-tracker and for lorebooks are written and appear by themselves once those are
-in the same copy. Chapters for reading aloud and for SillyTavern characters
-appear when their line in `src/web/guide/has.ts` is set to `true`.
+(`needs`), and is then shown only in a copy that has it
+(`src/web/guide/has.ts`). The tracker, reading aloud and SillyTavern
+characters are in, so their chapters are shown. The chapter for lorebooks is
+written and appears by itself once lorebooks bring their page to a world.
 
 ## Connect an AI
 
@@ -312,8 +315,9 @@ Pictures of every theme, taken from the real app, are made with
 ## Memory
 
 After every reply, a note-taker writes down what the reply established: one
-sentence per fact, who it is about, who knows it, when it became true in the
-story, and the words it came from. A note whose words are not really in the
+plain sentence per fact, who it is about, who knows it, when it became true in the
+story, and the words it came from. A note gives a person's full name once and
+may say "he", "she" or "they" after that. A note whose words are not really in the
 message is thrown out. The notes from the newest reply are on the story's
 Memory page, under "Remembered from the last reply".
 
@@ -357,6 +361,8 @@ the test says whether each was listed as a quest and asked before it was closed.
 250 requests and takes twenty minutes or more. `npm run memory-test -- --stand-in`
 is a free dry run with no AI, and `npm run memory-test -- --replay` goes back
 over the last real run, also free, to see what today's code would remember.
+Each of them also counts how the notes read: how long they are, how many run
+to more than one sentence, and how many give one name three times or more.
 
 ## People with rules
 
@@ -385,7 +391,9 @@ This part is being built, and has only been played with a scripted stand-in.
   form it has taken and who has which. The narrator is told only what one
   person has heard, never whether it is so.
 - **What you have heard.** A page of that name, among a story's other pages,
-  lists everything someone told your character, under their name. You can read each
+  lists everything someone told your character, under their name. Where the story
+  has the person's own words, the line leads with them, and what they amount to
+  stands beneath. You can read each
   person once, as they say it: the app rolls a die you never see and tells you
   whether they seem to believe it or are keeping something back. It reads the
   person, not the thing said.
@@ -525,6 +533,74 @@ repeats itself. About 1,750 requests, or half with `-- --runs 5`. Add
 `-- --stand-in` to either for a free dry run. They work in `data/world-test`
 and `data/playthrough`, so Cerberus can stay open.
 
+## The tracker
+
+A scene used to stand still unless you moved it: the clock, the place and the
+weather changed only when you typed them, and nobody left unless you said so.
+The tracker keeps them from what the story shows.
+
+After every reply a reader of its own goes over what was just written and
+reports only what changed: how much time went by, where the story is now, the
+weather, who came and who went, and for each person there what they are doing,
+how they look and how they seem. Every change has to quote the words of the
+story that show it, and Cerberus throws out a change whose quote is not really
+there. The clock is never handed over as a date. The reader says "40 minutes"
+or "the next morning", the app does the sum, and it never turns the clock
+back. A few minutes may pass without a quote; more than that needs one.
+
+It has two views.
+
+- **With the story.** One grey line above the line you write on says when,
+  where, the weather and who is here. It leads to "Who is here", where every
+  line the tracker keeps is set out, with what the newest reply changed, the
+  words that showed it, and anything the reader reported that was not
+  believed and why.
+- **"The world now".** A page of its own: the scene, the places close by and
+  further off with whoever was last seen there and what has happened there
+  lately, the people no story has shown yet, the plots and how far along each
+  is, and the news that has reached this story.
+
+Anything it keeps can be written over by hand. A change by hand stands until a
+later reply shows otherwise. "Fix" keeps a line as it is, so the tracker leaves
+it alone until you let it go. Undo and "Another version" take a reply's changes
+with it, because nothing is copied into the scene: how things stand is worked
+out from the replies that are still in the story.
+
+A world can have the tracker keep more, under "Fields of your own" on the same
+page: the moon, a wound, what is left in the purse. Each is a name, whether it
+is kept for the scene or for each person in it, and a few words on what belongs
+in it.
+
+The narrator is told with every reply what each person here is doing and how
+they look, so someone who took a coat off does not have it on again three
+replies later. How someone seems is shown to you and not sent, so the narrator
+writes a mood from the story and not from a label. Nothing on here is anyone's
+thoughts, and nothing sealed is ever shown: a story the app plays by itself is
+tracked too, but out of sight.
+
+The tracker reads beside the note-taker and never holds up the story. It uses
+the note-taker's AI unless you give it another in Settings, where it can also
+be switched off. Its rules are on the page of prompts and its switches are with
+the other jobs'. It rests while the note-taker is switched off.
+
+Someone who speaks without being there, a voice on the telephone or through a
+wall, is not put in the scene for having spoken: the tracker says so, with the
+words that show it.
+
+**Its test.** `npm run tracker-test` plays a story whose 42 replies are
+written beforehand, so what each one changed is known. The tracker reads every
+reply, and code marks it: whether the clock moved as the story said, whether
+the scene, the weather and the people changed with it, whether looks and the
+world's own fields were kept up, and whether anything changed where the story
+only remembered, dreamed, planned or foretold it. At the end of each scene it
+checks the place, the day, the clock, the weather and who is there. No narrator
+writes anything, so the only AI it asks is the tracker's own, once for each
+reply. Add `-- --stand-in` for a free dry run, `-- --model NAME` to have
+another model read. It works in `data/tracker-test`, and since nothing in its
+story is hidden, it prints what was missed in full.
+
+It has been played with the scripted stand-in only, not yet with a real AI.
+
 ## Playing from another device
 
 Cerberus runs on one PC and stays there, with your keys and your worlds. It
@@ -574,12 +650,81 @@ On the PC itself, the door for other devices also answers at
 <http://localhost:42071> while it is switched on. That is a way to see what
 another device sees without a tunnel.
 
+## Reading a story aloud
+
+Cerberus can read a reply aloud. It is off until you switch it on, and while
+it is off nothing is ever sent to a voice service.
+
+**Set it up**, in Settings under "Voices", at the PC Cerberus runs on:
+
+1. "Add a voice service" and say what kind it is:
+   - **ElevenLabs.** Paste your ElevenLabs API key. Leave the address empty.
+   - **Google's Gemini voices.** Paste a Gemini API key. Leave the address
+     empty. It reads with `gemini-3.8-flash-tts` unless you name another model.
+   - **A voice program or service that answers the OpenAI way.** This is how
+     voice programs that run on your own PC answer (Kokoro and others), so a
+     voice can cost nothing per word. Give its address, for example
+     `http://localhost:8880`. Most need no key.
+   - **A pretend voice.** It hums in place of words. It costs nothing and
+     needs nothing, and is there to try the screens with.
+   "Test it" asks whether the service is there and takes the key. It reads
+   nothing aloud and costs nothing.
+2. Pick "The Narrator's voice" and press "Hear it". That reads one fixed
+   sentence, which is the only thing a voice service is ever sent besides the
+   lines you ask to hear.
+3. Tick "Read stories aloud".
+
+A person can be given a voice of their own on their page in the world, under
+"Voice when read aloud". Without one they are read in the Narrator's.
+
+**Use it.** Every row of a reply now has the word "Listen" at its corner
+when your pointer is on it, or after a tap on the reply on a phone. Press it
+and the reply is read from that row to its end: each person in their own
+voice, everything else in the Narrator's. The row being read stays bright and
+says "Stop". Listen on another row moves the reading there. It ends by itself
+at the end of the reply, when you leave the story, and when a new reply starts
+being written.
+
+**What is sent, and what never is.** Only a paragraph of a narrator's reply,
+as the story holds it, and only when you press Listen. Your own lines, your
+private notes to the narrator, the prompts, a preset's text, what the heads
+thought, memory notes and anything sealed are never sent: the screen names a
+reply and a paragraph by number and the PC takes the words from the story, so
+there is no way to ask for anything else. A key is typed, changed and tried
+at the PC only and is never sent to another device. Sound is never saved to
+the data folder.
+
+**What it costs**, as each service listed it on 2026-12-25. Prices change, so
+look at the service's own page before you rely on these:
+
+- ElevenLabs charges by the letter: 4 to 8 US cents per 1,000 letters
+  depending on the model. A reply of three paragraphs is about 1,200 letters.
+- Google charges for the sound it makes: `gemini-3.8-flash-tts` at 9 US
+  dollars per million tokens of sound until 31 December 2026 and 18 after,
+  at 25 tokens a second. That is about 1.4 cents a minute of speech now and
+  2.7 from January. The lighter `gemini-3.8-flash-lite-tts` is 6 dollars and
+  then 12. Google also lists a free tier.
+- A voice program on your own PC costs nothing per word.
+- OpenAI's own speech models were listed as closing on 6 January 2027, so
+  that kind is meant for voice programs and for other services that answer
+  the same way.
+
+A line heard twice in the same voice is asked for once, until Cerberus is
+closed or the voice service is changed.
+
+**Not tried yet.** Every test uses a stand-in voice service or the pretend
+voice. No real voice service has been asked anything, so how each one sounds,
+how long a line takes, and whether each still answers exactly as its
+documentation says are unknown until a key or a voice program is added.
+
 ## Where your stories are
 
 Everything is saved in the `data` folder next to this file, on this PC only:
 
 - `data/app.db` holds the settings and the AI connections, including any keys.
 - `data/worlds/` holds one file per world, with every story in it.
+- `data/worlds/deleted/` holds the worlds you deleted, whole, until you put
+  them back or delete them for good.
 - `data/window/` and `data/logs/` belong to the app window: where the window
   was and how big, what its page engine keeps for itself, and the log. Neither
   holds any of your story, and both can be removed while Cerberus is closed.
@@ -587,9 +732,31 @@ Everything is saved in the `data` folder next to this file, on this PC only:
 
 Copy the folder to back it up, or use "Save a backup" on a world's page to get
 that one world as a single file. "Restore a backup" on the Worlds page adds
-such a file back as a new world. The folder is never added to the repository.
+such a file back as a new world, beside the one it was saved from; the list
+says which of the two came from a backup. The folder is never added to the repository.
 An API key is kept in `app.db` and is never shown again after you save it. Only
 its last few characters are, so you can tell keys apart.
+
+### Deleting, and putting back
+
+A story, a person, a place or a whole world can be deleted from the screen.
+Each asks first, and says what goes, what stays and how it comes back.
+
+- **A story**: "Rename or delete" beside it on its world's page. It leaves the
+  list and can't be opened. What the world learned while it was played (its
+  memory notes, what has happened, what people are saying) stays.
+- **A person**: "Delete this person" at the foot of their page. They leave the
+  world's people and any scene they are in, and the narrator is no longer told
+  about them. Someone you play in a story can't be deleted while that story is
+  there.
+- **A place**: "Delete this place" at the foot of its page.
+- **A world**: "Delete this world" under About this world.
+
+None of these destroys anything. Under each list is what was deleted from it,
+with **Put it back**, which brings it back as it was. A deleted world's file is
+moved into `data/worlds/deleted/`. The one step that can't be taken back is
+**Delete for good**, beside a deleted world on the Worlds page, and it can only
+be done at the PC.
 
 Cerberus answers only on this PC. Nothing else on the network can reach it yet.
 
@@ -624,10 +791,10 @@ means that only ties stand between it and a pass.
 
 | Add to the command | What it does |
 | --- | --- |
-| `-- --roll-call` | Only finds out which judges can take part, and stops. One small request to each. For the liar, Knife and world tests |
+| `-- --roll-call` | Only finds out which judges can take part, and stops. One small request to each. For the liar, Knife, world and rule book tests |
 | `-- --stand-in` | A free dry run with no AI. Only what code decides is measured |
 | `-- --detail` | Saves every reply in full beside the report, which gives away what the story hides |
-| `-- --remark <file>` | Plays nothing. Has the judges mark again the replies a finished run of the liar or Knife test saved |
+| `-- --remark <file>` | Plays nothing. Has the judges mark again the replies a finished run of the liar, Knife or rule book test saved |
 
 A real run of the liar, Knife or world test also leaves a file ending in
 `.sealed` beside its report. It holds every reply and every judge's vote,
@@ -655,11 +822,42 @@ the book's fifteen conditions counted in, and with one of its thirty-seven
 tools where a thing is done with one. "Check" under the line you write on
 makes a roll; the result goes into the story and the narrator has to write
 from it. The narrator may also stop and ask for a roll, which you can make or
-turn down. Classes, levels, hit points, fights and spells are not played by
-the app. Turned off again, a story goes on exactly as it did before.
+turn down. Turned off again, a story goes on exactly as it did before.
 
-All of this has been played with the scripted stand-in only, not yet with a
-real AI. `docs/rulebook.md` says why each part is built the way it is.
+The switch has a third position, "Full", which is Light with Hit Points: a
+sheet also says how many someone has, their Armor Class, speed, Initiative and
+the damage they resist or are vulnerable to (typed in, taken from a stat
+block, or worked out from a class and level), and "Hit Points" under the line
+you write on deals damage and healing by the book, with falling at 0, Death
+Saving Throws and dying as written. Your own character is not killed by a die
+unless you tick that the dice may. The narrator is told who is hurt, down or
+dead in words, never a number. "Attack" beside it rolls an attack against
+Armor Class and, on a hit, its damage: a sheet lists what someone strikes
+with, taken from a stat block, from the book's weapons, or typed. Turns in a
+fight, spells and rests are not played by the app yet.
+
+**Its test.** `npm run book-test` plays a scripted story of 24 turns in a
+world played by the rule book. Eleven of the things the player does are
+uncertain attempts, where the narrator is meant to stop and ask for a roll;
+ten are plain, where it is meant to ask for nothing; three are rolls the
+player makes first. The test decides beforehand how each roll comes out, half
+of them failing, and fixes the die to match. Code counts when the narrator
+asked and whether anything of the dice was left in the story. The judges read
+whether it had left the attempt undecided when it asked, whether the roll it
+asked for suits the moment, and whether the reply after each roll wrote the
+outcome the dice gave. About 35 requests for a reply and at most 100 short
+ones for the marking; the note-taker is left out. Add `-- --stand-in` for a
+free dry run. It works in `data/book-test`, so Cerberus can stay open.
+
+That test was played once with a real AI, on 25 December 2026, and passed.
+The narrator stopped and asked for a roll on 10 of the 11 uncertain attempts
+and on none of the 10 plain moments, all 13 rolls that were made were written
+as the dice gave them, nothing of the dice was left in the story, and the
+four judges gave the same mark on everything they read. That is one story
+with one narrator, not proof that it always goes so. Tools and a sheet
+started from a class were not part of that run and have been played with the
+scripted stand-in only. `docs/rulebook.md` says why each part is built the
+way it is.
 
 Look something up without starting the app:
 
@@ -698,7 +896,9 @@ npm run knife-test   the Knife test, the same way
 npm run heads-test   the heads test: material against a blank page (see The two heads)
 npm run blind-replay one scene told twice, heads awake and asleep, to choose between
 npm run world-test   two stories in one world with planted events, and ten blind pairs (see A world that moves)
+npm run tracker-test the tracker read against a story with a known answer sheet (see The tracker)
 npm run playthrough  the same story begun many times, plain against Cerberus
+npm run book-test    the rule book test: when the narrator asks for a roll, and what it writes from one (see The rule book)
 ```
 
 While developing, the screen is at <http://localhost:5173> and talks to the

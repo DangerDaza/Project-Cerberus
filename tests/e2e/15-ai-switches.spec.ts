@@ -78,7 +78,7 @@ test("a local service is offered every number, and what is set is saved and rest
   await section(page)
     .getByRole("button", { name: "Show the switches" })
     .click();
-  await expect(section(page).locator("[data-ai-job]")).toHaveCount(5);
+  await expect(section(page).locator("[data-ai-job]")).toHaveCount(6);
   await expect(section(page)).toContainText("Nothing is set");
 
   await expect(card(page)).toContainText(
@@ -122,7 +122,7 @@ test("a local service is offered every number, and what is set is saved and rest
   await card(page).getByLabel("Further request fields").fill('{"mirostat": 2}');
   await card(page).getByRole("button", { name: "Save", exact: true }).click();
   await expect(card(page)).toHaveAttribute("data-ai-job-state", "set");
-  await expect(section(page)).toContainText("1 of 5 jobs has something set.");
+  await expect(section(page)).toContainText("1 of 6 jobs has something set.");
   const saved = (
     await json<{ jobs: AiSwitches[] }>(await request.get("/api/ai-switches"))
   ).jobs.find((j) => j.id === "pretend")!;

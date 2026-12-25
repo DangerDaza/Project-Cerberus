@@ -8,6 +8,8 @@
 //   - There are worlds: this is not a new player. That is written down, and
 //     the first launch is never offered on this PC, even if every world is
 //     later taken away.
+//   - There are none, but some were deleted and can still be put back: those
+//     are somebody's worlds too, so this is not a new player either.
 //   - There are none, and the first launch has been finished, skipped or
 //     switched off: the small starter world is made, as it always was, so
 //     there is something to play at once.
@@ -44,6 +46,7 @@ export class Welcome {
       this.finish();
       return;
     }
+    if (this.worlds.deleted().length > 0) this.finish();
     if (this.done() || !this.on) this.worlds.create(STARTER_WORLD, { starter: true });
   }
 

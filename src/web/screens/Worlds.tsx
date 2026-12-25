@@ -1,8 +1,9 @@
 // The first screen: your worlds, and on a fresh install, connecting an AI.
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import type { WorldDetail, WorldSummary } from "../../shared/types.ts";
+import type { DeletedWorld, WorldDetail, WorldSummary } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
+import { ConfirmDelete, DeletedList } from "../deleting.tsx";
 import { go, href, PageError, useApp } from "../App.tsx";
 import { ConnectionForm, PRESETS, type ConnectionPreset } from "../forms.tsx";
 import { ago } from "../lib.ts";
@@ -18,6 +19,9 @@ export function Worlds() {
   const [restoring, setRestoring] = useState(false);
   const [restoreError, setRestoreError] = useState<string | null>(null);
   const filePicker = useRef<HTMLInputElement>(null);
+  // Worlds that were deleted and still wait to be put back, or to be deleted for good.
+  const [deleted, setDeleted] = useState<DeletedWorld[]>([]);
+  const [forGood, setForGood] = useState<{ id: string; name: string } | null>(null);
 
   async function restore(file: File | undefined): Promise<void> {
     if (!file) return;
@@ -38,6 +42,8 @@ export function Worlds() {
     try {
       setWorlds((await api.worlds()).worlds);
       setError(null);
+      // The list above is the page. If this one can't be read, the page is still whole.
+      setDeleted(await api.deletedWorlds().then((d) => d.worlds, () => []));
     } catch (err) {
       setError(messageOf(err));
     }
@@ -103,6 +109,7 @@ export function Worlds() {
                       {w.storyCount === 0 ? "No stories yet" : w.storyCount === 1 ? "1 story" : `${w.storyCount} stories`},{" "}
                       {w.peopleCount === 1 ? "1 person" : `${w.peopleCount} people`}
                       {w.lastPlayedAt && `, played ${ago(w.lastPlayedAt)}`}.
+                      {w.restoredAt && ` Restored from a backup ${ago(w.restoredAt)}.`}
                     </span>
                   </a>
                 ))}
@@ -124,9 +131,42 @@ export function Worlds() {
                 {restoring ? "Restoring…" : "Restore a backup"}
               </Button>
             </div>
+            <DeletedList
+              title="Deleted worlds"
+              things={deleted}
+              onPutBack={async (id) => {
+                await api.restoreDeletedWorld(id);
+                await load();
+              }}
+              more={(w) =>
+                // Destroying a world's file is done where the file is: at the PC.
+                app.door === "outside" ? null : (
+                  <Button onClick={() => setForGood(w)} aria-label={`Delete ${w.name} for good`}>
+                    Delete for good
+                  </Button>
+                )
+              }
+            />
           </>
         )}
       </main>
+
+      {forGood && (
+        <ConfirmDelete
+          title={`Delete ${forGood.name} for good?`}
+          word="Delete it for good"
+          onKeep={() => setForGood(null)}
+          onDelete={async () => {
+            setDeleted((await api.deleteWorldForGood(forGood.id)).worlds);
+            setForGood(null);
+          }}
+        >
+          <p>
+            <b>This can't be taken back.</b> The world's file is removed from this PC, with every story, person and note in it.
+          </p>
+          <p>If you may want it again one day, keep it: put it back, save a backup of it, and delete it then.</p>
+        </ConfirmDelete>
+      )}
 
       {connecting && (
         <ConnectionForm
