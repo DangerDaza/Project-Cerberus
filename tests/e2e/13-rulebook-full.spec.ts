@@ -287,3 +287,88 @@ test("an attack is rolled against Armor Class, and a hit takes its damage off th
   expect(sent).toContain('A dice line that begins "Attack roll" says who struck at whom');
   expect(sent).not.toMatch(/\d+ of \d+|\d+ Hit Points|Hit Points \d+/);
 });
+
+test("a fight: Initiative sets the order, the turn passes round by round, and the app can play someone else's turn", async ({ page, request }) => {
+  const { worldId, storyId } = await openStory(page, request);
+  const id = await people(request, worldId);
+  await json(await request.put(`/api/worlds/${worldId}/rulebook`, { data: { mode: "full" } }));
+  const vitals = { speed: 30, resist: [], immune: [], vulnerable: [], deathSaves: false };
+  await json(
+    await request.put(`/api/worlds/${worldId}/people/${id("Sam Calloway")}/sheet`, {
+      data: { vitals: { ...vitals, hpMax: 24, ac: 15, initiative: 1 }, attacks: [{ name: "Longsword", reach: "melee", span: "reach 5 ft.", bonus: 5, damage: [{ count: 1, sides: 8, plus: 3, kind: "Slashing" }], rider: "" }] },
+    }),
+  );
+  await json(
+    await request.put(`/api/worlds/${worldId}/people/${id("Nine Coins")}/sheet`, {
+      data: { vitals: { ...vitals, hpMax: 13, ac: 14, initiative: 3 }, attacks: [{ name: "Shortsword", reach: "melee", span: "reach 5 ft.", bonus: 5, damage: [{ count: 1, sides: 6, plus: 3, kind: "Piercing" }], rider: "" }] },
+    }),
+  );
+  await page.reload();
+  await finished(page);
+  await expect(page.locator("[data-fight-now]")).toHaveCount(0);
+
+  // Before it begins: who is in it, on which side, and who is caught unawares.
+  const fightButton = page.getByRole("button", { name: "Fight", exact: true });
+  await fightButton.click();
+  const form = page.getByRole("form", { name: "Fight" });
+  await expect(form.getByLabel("Side of Sam Calloway")).toHaveValue("with");
+  await expect(form.getByLabel("Side of Nine Coins")).toHaveValue("against");
+  await form.locator('[data-fight-setup="Nine Coins"]').getByRole("checkbox").first().uncheck();
+  await expect(form.getByRole("button", { name: "Roll Initiative" })).toBeDisabled();
+  await form.locator('[data-fight-setup="Nine Coins"]').getByRole("checkbox").first().check();
+  await form.getByLabel("Nine Coins is surprised").check();
+  await form.getByRole("button", { name: "Roll Initiative" }).click();
+
+  // The d20 falls 12 for everyone: she has 15 even with the lower of two dice, he has 13.
+  const start = bookLines(page).last();
+  await expect(start).toHaveAttribute("data-fight", "start");
+  await expect(start).toContainText("A fight begins. They act in this order: Nine Coins, then Sam Calloway. Round 1. It is Nine Coins's turn.");
+  await expect(start.locator(".book-numbers")).toHaveText("Initiative. Nine Coins: d20 12 (the lower of 12 and 12) + 3 = 15; Sam Calloway: d20 12 + 1 = 13.");
+  await expect(start.locator(".book-because")).toHaveText("Nine Coins: Surprised: Disadvantage.");
+  await expect(page.locator("[data-fight-now]")).toHaveText("Fight, round 1. Nine Coins's turn.");
+  await expect(form.locator("[data-fight-round]")).toHaveText("Round 1");
+  await expect(form.locator('[data-fighter="Nine Coins"]')).toHaveAttribute("data-turn", "true");
+  await expect(form.locator('[data-fighter="Nine Coins"]')).toContainText("Against you. Initiative 15. Unhurt.");
+  await expect(form.locator('[data-fighter="Sam Calloway"]')).not.toHaveAttribute("data-turn", "true");
+
+  // The app plays her turn: her first attack at him, and the turn passes.
+  await form.getByRole("button", { name: "Play their turn" }).click();
+  await expect(bookLines(page).last()).toHaveText("It is Sam Calloway's turn.");
+  await expect(bookLines(page).nth(-2)).toContainText(
+    "Attack roll for Nine Coins against Sam Calloway, with Shortsword: d20 rolled 12, plus 5, total 17 against Armor Class 15. It hits. Sam Calloway takes Piercing damage: a hard hurt. Sam Calloway is now hurt.",
+  );
+  await expect(page.locator("[data-fight-now]")).toHaveText("Fight, round 1. Sam Calloway's turn.");
+  await expect(form.locator('[data-fighter="Sam Calloway"]')).toHaveAttribute("data-turn", "true");
+  await expect(form.locator('[data-fighter="Sam Calloway"]')).toContainText("With you. Initiative 13. Hurt.");
+  // Your own character is never played for you.
+  await expect(form.getByRole("button", { name: "Play their turn" })).toHaveCount(0);
+
+  // Your turn: the Attack panel opens on you, aimed at her.
+  await page.getByRole("button", { name: "Attack", exact: true }).click();
+  const attack = page.getByRole("form", { name: "Attack" });
+  await expect(field(attack, "Who attacks")).toHaveValue(String(id("Sam Calloway")));
+  await expect(field(attack, "Whom")).toHaveValue(String(id("Nine Coins")));
+  await attack.getByRole("button", { name: "Roll the attack" }).click();
+  await expect(bookLines(page).last()).toContainText("It hits. Nine Coins takes Slashing damage: a hard hurt. Nine Coins is now hurt.");
+  await fightButton.click();
+  await expect(form.locator('[data-fighter="Nine Coins"]')).toContainText("Against you. Initiative 15. Hurt.");
+  await form.getByRole("button", { name: "End your turn" }).click();
+  await expect(bookLines(page).last()).toHaveText("Round 2 begins. It is Nine Coins's turn.");
+  await expect(form.locator("[data-fight-round]")).toHaveText("Round 2");
+
+  // The narrator is told the round, the order and whose turn it is, and no roll or Hit Point.
+  await say(page, "I back toward the door.");
+  const sent = await lastPrompt(request, worldId, storyId);
+  expect(sent).toContain("<fight>\nA fight is on, round 2. They act in this order, one turn each in a round: Nine Coins, then Sam Calloway. It is Nine Coins's turn now.\n</fight>");
+  expect(sent).toContain("A fight\nWhen a fight is on, a block named <fight> before your reply gives the round");
+  expect(sent).toContain("<dice>Round 2 begins. It is Nine Coins's turn.</dice>");
+  expect(sent).not.toMatch(/\d+ of \d+|\d+ Hit Points|Hit Points \d+|Initiative/);
+
+  // She yields. With two in it, that ends the fight, and another can begin.
+  await form.getByRole("button", { name: "Nine Coins is out of the fight" }).click();
+  await expect(bookLines(page).last()).toHaveText("Nine Coins is out of the fight. The fight is over.");
+  await expect(page.locator("[data-fight-now]")).toHaveCount(0);
+  await expect(form.getByRole("button", { name: "Roll Initiative" })).toBeVisible();
+  const state = await json<PlayState>(await request.get(`/api/worlds/${worldId}/stories/${storyId}`));
+  expect(state.rulebook?.fight).toBeNull();
+});

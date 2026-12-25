@@ -324,6 +324,7 @@ export interface Scene {
 export type { SceneEventData, CastEventData } from "./events.ts";
 import type { CheckRoll, RulebookPlay } from "./rulebook-play.ts";
 import type { AttackRoll } from "./rulebook-attack.ts";
+import type { FightEvent } from "./rulebook-fight.ts";
 import type { BookEvent, Stood } from "./rulebook-full.ts";
 import type { PretendJob } from "./world.ts";
 import type { Arc, Condition, Cover, HeadMark, HeadsNow, HeadsTuning, Quest, QuestKind, QuestsNow } from "./rules.ts";
@@ -422,6 +423,8 @@ export interface DiceRoll {
   stood?: Stood;
   /** Set when the roll was an attack made by the rule book. A hit that did damage carries `book` and `stood` as well. */
   attack?: AttackRoll;
+  /** Set when this is something that happened in a fight: it began, the turn passed, someone joined or left, it ended. A turn handed to someone dying carries their Death Saving Throw in `book` as well. */
+  fight?: FightEvent;
 }
 
 export interface StoryMessage {

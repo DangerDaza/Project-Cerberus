@@ -40,10 +40,17 @@ import { Button, Field, Notice } from "../ui.tsx";
 export function AttackForm({ book, onAttack, onClose }: { book: RulebookPlay; onAttack: (input: AttackRequest) => Promise<boolean>; onClose: () => void }) {
   const standing = book.standing ?? [];
   const alive = standing.filter((s) => s.standing.state !== "dead");
-  const [attackerId, setAttackerId] = useState(alive[0]?.personId ?? 0);
+  // In a fight the panel opens on whoever's turn it is, aimed at the first of the other side still standing.
+  const fight = book.fight ?? null;
+  const sideOf = (personId: number | undefined): string | undefined => fight?.fighters.find((f) => f.personId === personId)?.side;
+  const turn = fight ? alive.find((s) => s.personId === fight.turn && s.standing.state === "up") : undefined;
+  const [attackerId, setAttackerId] = useState((turn ?? alive[0])?.personId ?? 0);
   const attacker = alive.find((s) => s.personId === attackerId) ?? alive[0];
   const others = alive.filter((s) => s.personId !== attacker?.personId);
-  const [targetId, setTargetId] = useState(others[0]?.personId ?? 0);
+  const foe = fight
+    ? fight.fighters.map((f) => others.find((s) => s.personId === f.personId)).find((s) => s && s.standing.state === "up" && sideOf(s.personId) !== sideOf(attacker?.personId))
+    : undefined;
+  const [targetId, setTargetId] = useState((foe ?? others[0])?.personId ?? 0);
   const target = others.find((s) => s.personId === targetId) ?? others[0];
   const sheetOf = (personId: number | undefined): Sheet => (personId !== undefined ? book.sheets[personId] : undefined) ?? plainSheet();
   const attacks = attacksOf(sheetOf(attacker?.personId));

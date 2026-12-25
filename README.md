@@ -21,7 +21,7 @@ Version 1 is built in steps. Each one is finished and tested before the next.
 | 5 | A world that moves: news that travels in rings, plots, approval of big changes, and a second story the app plays | Built. The shared world test was played once with a real AI and missed its bar. It found real faults, which are fixed: the aftermath of a big change got out before the change was allowed, talk the app started was crowded out by chatter, and something only spoken of was never made fact when the story showed it. It waits to be played again |
 | 6 | Playing from a phone or another computer: a tunnel, a login that locks out guessers, keys that stay on the PC | Built, with a script standing in for the tunnel program. Not yet tried with the real tunnel or a real phone |
 | 7 | A new look for every screen, on a PC and on a phone | Every screen is rebuilt in the look the owner picked, "Only the words", and every test passes on it. The owner looked at pictures of it and asked for two changes, which are built: the story in rows with each speaker's picture, and a red wipe between pages. The owner has not yet tried it running and signed it off |
-| The tracker | The scene kept up to date from what the story shows: the time, the place, the weather, who is here and what can be seen of each person. One more page for the whole world | Built. Played with the scripted stand-in only, not yet with a real AI |
+| The tracker | The scene kept up to date from what the story shows: the time, the place, the weather, who is here and what can be seen of each person. One more page for the whole world | Built. Its own test passed once with a real AI; not yet played in a story of the owner's |
 | One window | Cerberus as one window of its own, opened from a shortcut with no console. The story server, the door for other devices, the tunnel and search by meaning run hidden behind it, and start and stop with it | Built. Its tests pass on Linux, and on a Windows machine of GitHub's, where the installer was also made, installed and opened. Opened once on the owner's PC, as a separate copy with empty worlds. Not yet played there |
 | Voices | Reading a reply aloud from any line: "Listen" at the corner of each row, each person in a voice of their own, the rest in the Narrator's. ElevenLabs, Google's Gemini voices, or a voice program on your PC | Built, off until switched on. Tested with a stand-in voice service and a pretend voice only. No real voice service has been asked anything yet, so how it sounds is untried |
 
@@ -294,6 +294,72 @@ over the last real run, also free, to see what today's code would remember.
 Each of them also counts how the notes read: how long they are, how many run
 to more than one sentence, and how many give one name three times or more.
 
+## Lorebooks
+
+A lorebook holds what was written about a world before any story began: its
+places, its past, its customs. A book is a list of entries, and the narrator
+is told an entry only when it matters: with every reply, when one of its
+keywords comes up in what was just said, or, with search by meaning switched
+on, when what was said means nearly the same with no word in common.
+
+Each world has a **Lorebooks** page, in three panels. On the left are the
+books, in folders by where they are in use: the whole world, one story, or
+one person (told while they are in the scene). A book in use for nothing is
+on the shelf and nothing in it is told. In the middle are the entries of the
+book you picked, and on the right the entry you picked, with everything about
+it that can be set. There is no Save button: an entry is written a moment
+after you stop typing. On a narrower screen there are two panels, and on a
+phone one at a time, with a word that leads back.
+
+An entry has keywords (a keyword written `/like this/i` is a pattern), a
+second list that narrows it, an order, a chance, groups whose entries compete
+so that only one is told, and timing: it can stay for some messages once
+told, rest for some after, or wait until the story is long enough. The text
+of an entry that is told can bring in other entries. An entry can say **who
+knows it**: anyone, only the people you tick, or nobody in the story, in
+which case the narrator is told it is for shaping what happens and that
+nobody may say it. It can also be kept to the replies in which someone is,
+or is not, in the scene.
+
+Lore is told ahead of memory, and the narrator is told that where the two
+disagree the story is right: a book says how things were, memory says what
+has happened since. Under an entry, "What memory says" lists the notes from
+your stories that mention its keywords, so a clash can be seen. The words
+that say this to the narrator are among the prompts you can change in
+Settings ("What the narrator is told about lorebooks").
+
+A book kept for a story or a person that you delete stays theirs. Nothing in
+it is told while they are gone, and it is in use again when you put them
+back.
+
+"How books are read" holds the settings for the whole world: how many of the
+last messages are looked at, how much room lore may take in one reply
+(counted at four letters to a token, which is a rule of thumb), whole words,
+capitals, and whether entries are found by meaning. **Try a line** shows
+which entries a sentence would bring in, and why, without playing anything.
+The page also lists what the newest reply was told.
+
+**SillyTavern lorebooks and character cards.** "Bring in a file" takes a
+lorebook file (`.json`), or a character card that carries a book (`.json` or
+`.png`), and several can be picked at once. Every entry comes in, with every setting that decides whether it is
+told. What Cerberus does differently is listed when the file comes in, with
+how many entries each difference touches, and stays on the book's panel. The
+main one: SillyTavern can place an entry at a depth inside the chat, and
+Cerberus never rewrites the story so far, so such an entry is told with the
+notes for the reply instead. Nothing is dropped: what Cerberus does not act
+on is kept with each entry, shown under "Kept from its file", and goes back
+out. "Save as a file" writes the book as a lorebook SillyTavern can read, and
+a book that was not changed goes back out exactly as it came in. A book can
+also be copied into another world.
+
+A character card brought in as a person on the People page brings its
+lorebook with it: once the person is saved, the book comes in as a book of
+its own, in use for that person under whatever name you gave them, and the
+page says so with a way to open it.
+
+Books are kept in the world's own file, so a backup carries them. All of
+this has been played with the scripted stand-in only, not yet with a real AI.
+
 ## People with rules
 
 This part is being built, and has only been played with a scripted stand-in.
@@ -517,19 +583,43 @@ Someone who speaks without being there, a voice on the telephone or through a
 wall, is not put in the scene for having spoken: the tracker says so, with the
 words that show it.
 
+**How a place itself has been left.** A window that was broken, a door kicked
+in, a room under water: when a reply shows the place itself changed in a way
+that will still be so next time, the tracker keeps one line for that place,
+under "Its state" beside the place's name. It belongs to the place and not to
+the scene, so it is gone when the story moves somewhere else and back when the
+story returns, in this scene or a later one, and another story of the same
+world finds the place that way too, once its own clock has reached that day.
+The narrator is told how the place it is writing in has been left. "The world
+now" shows the line under each place. It can be written, fixed and let go by
+hand like every other line, and nothing a sealed story did to a place shows.
+
 **Its test.** `npm run tracker-test` plays a story whose 42 replies are
 written beforehand, so what each one changed is known. The tracker reads every
 reply, and code marks it: whether the clock moved as the story said, whether
-the scene, the weather and the people changed with it, whether looks and the
-world's own fields were kept up, and whether anything changed where the story
-only remembered, dreamed, planned or foretold it. At the end of each scene it
+the scene, the weather and the people changed with it, whether looks, the
+world's own fields and how a place itself was left were kept up, and whether
+anything changed where the story only remembered, dreamed, planned or foretold
+it. At the end of each scene it
 checks the place, the day, the clock, the weather and who is there. No narrator
 writes anything, so the only AI it asks is the tracker's own, once for each
 reply. Add `-- --stand-in` for a free dry run, `-- --model NAME` to have
 another model read. It works in `data/tracker-test`, and since nothing in its
-story is hidden, it prints what was missed in full.
+story is hidden, it prints what was missed in full, with what the tracker did
+write down in those replies and the quotes it gave.
 
-It has been played with the scripted stand-in only, not yet with a real AI.
+Its test has been played twice with a real AI (25 December 2026, both at low
+effort, before a place's own state was added). Read by the connection's
+default model it passed: 42 of 42 replies read and every count full, a reading
+taking about a second and a half. Read by a small fast model
+(claude-haiku-5-5) it did not: four slips in 42 replies, two of which were
+still wrong when their scene ended. It heard a clock strike the hour and wrote
+down a few minutes, took dusk for the rain stopping, and saw someone leave but
+gave a quote that was thrown out; the fourth was the answer sheet being too
+strict. The rules were sharpened for the first two, and a report that is thrown
+out now keeps the quote it came with (T18). That version, and how a place
+itself is left, have been played with the scripted stand-in only. One run is
+one story, not proof it always passes.
 
 ## Playing from another device
 
@@ -763,8 +853,11 @@ Saving Throws and dying as written. Your own character is not killed by a die
 unless you tick that the dice may. The narrator is told who is hurt, down or
 dead in words, never a number. "Attack" beside it rolls an attack against
 Armor Class and, on a hit, its damage: a sheet lists what someone strikes
-with, taken from a stat block, from the book's weapons, or typed. Turns in a
-fight, spells and rests are not played by the app yet.
+with, taken from a stat block, from the book's weapons, or typed. "Fight"
+rolls Initiative for everyone in it, keeps the order, the rounds and whose
+turn it is, rolls a dying person's Death Saving Throw as their turn starts,
+and can play someone else's turn for you. Spells and rests are not played by
+the app yet.
 
 **Its test.** `npm run book-test` plays a scripted story of 24 turns in a
 world played by the rule book. Eleven of the things the player does are
