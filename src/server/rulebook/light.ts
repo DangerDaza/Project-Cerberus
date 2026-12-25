@@ -59,7 +59,7 @@ import { readCasting } from "../../shared/rulebook-spells.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
-import { listConditions } from "../rules/conditions.ts";
+import { countsAt, listConditions } from "../rules/conditions.ts";
 import { spellNamed } from "./library.ts";
 import { linked } from "../rules/happenings.ts";
 
@@ -291,12 +291,14 @@ function inScene(world: WorldDb, storyId: number, personId: number): boolean {
 
 /**
  * The conditions that count for one person's rolls in one story: those a
- * screen may see, still in force, and not left behind in another story when
- * the stories of this world have been cut apart.
+ * screen may see, still in force, not from a story set later than this one's
+ * clock, and not left behind in another story when the stories of this world
+ * have been cut apart.
  */
 export function countedConditions(world: WorldDb, storyId: number, personId: number): Condition[] {
   const apart = !linked(world);
-  return listConditions(world.rules.open, { personId }).filter((c) => !(apart && c.origin !== "player" && c.storyId !== null && c.storyId !== storyId));
+  const clock = world.currentScene(storyId)?.storyTime ?? "";
+  return listConditions(world.rules.open, { personId }).filter((c) => countsAt(c, storyId, clock) && !(apart && c.origin !== "player" && c.storyId !== null && c.storyId !== storyId));
 }
 
 /**
@@ -322,7 +324,16 @@ export function checkLine(roll: DiceRoll): string {
  * dice line, belongs to the next reply, and comes off with Undo like any
  * other roll.
  */
-export function rollCheck(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean }): DiceRoll {
+export function rollCheck(
+  world: WorldDb,
+  storyId: number,
+  raw: unknown,
+  opts: {
+    writing: boolean;
+    /** What else counts as a condition for someone, in a world that keeps Hit Points (rollCheckNow in full.ts). */
+    counting?: (personId: number, names: string[]) => string[];
+  },
+): DiceRoll {
   const story = world.getStory(storyId);
   if (!story) throw new UserError("That story doesn't exist in this world.", 404);
   requireOn(world);
@@ -345,7 +356,8 @@ export function rollCheck(world: WorldDb, storyId: number, raw: unknown, opts: {
   if (!inScene(world, storyId, person.id)) throw new UserError(`${person.name} is not in the scene, so there is nothing for them to roll.`);
 
   const sheet = sheetOf(world, person.id);
-  const plan = planCheck(sheet, countedConditions(world, storyId, person.id).map((c) => c.name), input);
+  const names = countedConditions(world, storyId, person.id).map((c) => c.name);
+  const plan = planCheck(sheet, opts.counting?.(person.id, names) ?? names, input);
   // The app rolls, never the AI and never the browser.
   const thrown = throwCheck(plan, input.dc, () => bookDice.d20());
   const check: CheckRoll = {

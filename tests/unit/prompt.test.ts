@@ -20,10 +20,10 @@ function promptOfLastReply(storyId: number) {
 }
 
 describe("the narrator's prompt", () => {
-  it("is built in the fixed order: rules, world, cast, story, this reply", async () => {
+  it("is built in the fixed order: rules, world, cast, everyone else, story, this reply", async () => {
     const storyId = await startStory(t);
     const view = promptOfLastReply(storyId);
-    expect(view.system.map((p) => p.label)).toEqual(["The narrator's rules", "The world", "The cast"]);
+    expect(view.system.map((p) => p.label)).toEqual(["The narrator's rules", "The world", "The cast", "Other people"]);
     expect(view.messages).toHaveLength(1);
     expect(view.messages[0]!.role).toBe("user");
     expect(view.messages[0]!.parts.map((p) => p.label)).toEqual(["Scene 1", "Opening", "For this reply only"]);
@@ -37,7 +37,7 @@ describe("the narrator's prompt", () => {
     t.play.send(t.world, storyId, { text: "I hang up my coat.", note: "keep it calm" });
     await t.play.settled(t.world, storyId);
     const view = promptOfLastReply(storyId);
-    expect(view.system.map((p) => p.cached)).toEqual([false, true, true]);
+    expect(view.system.map((p) => p.cached)).toEqual([false, true, false, true]);
     const parts = view.messages.flatMap((m) => m.parts);
     const cached = parts.filter((p) => p.cached);
     // Exactly one mark in the story: on the last saved piece, the player's message.
@@ -55,9 +55,10 @@ describe("the narrator's prompt", () => {
     const cast = view.system[2]!.text;
     expect(cast).toContain("## Sam Calloway (the player's character; never write for them)");
     expect(cast).toContain("## Nine Coins");
-    // People outside the story are named in the world part, without their cards.
+    // People outside the story are named after the cast, without their cards.
     expect(cast).not.toContain("## Walter Brask");
-    expect(view.system[1]!.text).toContain("- Walter Brask");
+    expect(view.system[1]!.text).not.toContain("- Walter Brask");
+    expect(view.system[3]!.text).toContain("- Walter Brask");
   });
 
   it("never sends the player's own private notes about a person", async () => {

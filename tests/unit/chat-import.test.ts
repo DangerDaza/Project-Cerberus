@@ -1,8 +1,9 @@
 // A SillyTavern chat, read and brought in as a story. Every chat here is made up.
 
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Hono } from "hono";
-import { CHAT_LIMITS, isTeller, plainName, playerText, readChatFile, replyText } from "../../src/shared/stchat.ts";
+import { CHAT_LIMITS, isTeller, plainName, playerText, readChatFile, replyText, tellersIn } from "../../src/shared/stchat.ts";
 import type { ChatBrought, ChatChoices, ChatLook, ChatRead, OldLinesView } from "../../src/shared/stchat.ts";
 import { createApp } from "../../src/server/app.ts";
 import { bringChatIn, lookAtChat, oldLines } from "../../src/server/chatimport.ts";
@@ -88,7 +89,7 @@ describe("reading a chat file", () => {
       return r.ok ? "" : r.why;
     };
     expect(why("Just some words.")).toContain("not a SillyTavern chat");
-    expect(why("")).toContain("not a SillyTavern chat");
+    expect(why("")).toContain("empty");
     expect(why(JSON.stringify({ spec: "chara_card_v2", data: { name: "Marit Vos", first_mes: "Hello." } }))).toContain("character card");
     expect(why(JSON.stringify({ entries: { "0": { uid: 0, key: ["bell"], content: "The bell." } } }))).toContain("lorebook");
     expect(why(JSON.stringify({ spec: "x" }, null, 2))).toContain("not a SillyTavern chat");
@@ -166,14 +167,20 @@ describe("a line's words, as a story holds them", () => {
 
 let t: TestApp;
 let api: Hono;
+let cleanup: (() => void) | undefined;
 
 function begin(): void {
   t = makeTestApp();
+  cleanup = () => t.cleanup();
   t.connect({});
   api = createApp({ app: t.app, worlds: t.worlds, play: t.play, version: "test" });
 }
 
-afterEach(() => t?.cleanup());
+// Not every test here makes a world.
+afterEach(() => {
+  cleanup?.();
+  cleanup = undefined;
+});
 
 const choices = (more: Partial<ChatChoices> = {}): ChatChoices => ({
   title: "The keeper's lamp",
@@ -480,5 +487,192 @@ describe("the addresses the page talks to", () => {
     expect((await post<{ error: string }>("?choices=nonsense", SHORT)).status).toBe(400);
     expect((await post<{ error: string }>("/old-lines/999/read")).status).toBe(404);
     expect(t.world.listStories()).toHaveLength(0);
+  });
+});
+
+// ---- as SillyTavern 1.20 writes them ------------------------------------------------------
+
+/** Files SillyTavern 1.20.1 wrote of a chat and a group chat whose every word was made up for this. */
+const saved = (name: string): string => readFileSync(new URL(`../fixtures/sillytavern/${name}`, import.meta.url), "utf8");
+
+describe("a chat as SillyTavern writes it today", () => {
+  it("tells the narrator's lines, hidden lines and SillyTavern's own apart", () => {
+    const chat = read(saved("Mira Holt - chat.jsonl"));
+    expect(chat).toMatchObject({ playerName: "Wren Abbot", characterName: "Mira Holt", hidden: 2, withHidden: false, own: 1, empty: 0, broken: 0 });
+    expect(chat.lines.map((l) => [l.name, l.teller])).toEqual([
+      ["Mira Holt", false],
+      ["Wren Abbot", false],
+      ["Mira Holt", false],
+      ["System", true],
+      ["The Weather", true],
+      ["Tomas Reed", false],
+      ["Wren Abbot", false],
+      ["Mira Holt", false],
+    ]);
+  });
+
+  it("brings the hidden lines in when they are asked for, each in its place, and never SillyTavern's own", () => {
+    const got = readChatFile(saved("Mira Holt - chat.jsonl"), { hidden: true });
+    if (!got.ok) throw new Error(got.why);
+    expect(got.chat).toMatchObject({ hidden: 2, withHidden: true, own: 1 });
+    expect(got.chat.lines).toHaveLength(10);
+    expect(got.chat.lines[1]!.versions[0]).toBe("I shake the rain off.");
+    expect(JSON.stringify(got.chat.lines)).not.toContain("remember to pay her");
+  });
+
+  it("names what stays behind", () => {
+    const left = read(saved("Mira Holt - chat.jsonl")).left.join("\n");
+    expect(left).toContain("Checkpoints or branches were made at 1 line.");
+    expect(left).toContain("The AI's own thinking, kept with 2 replies, stays behind.");
+    expect(left).toContain('author\'s note stays behind. It says: "Keep it slow. Mira must not smile."');
+    expect(read(file(header, theirs("Hello."), mine("Hello back."))).left).toEqual([]);
+  });
+
+  it("makes no person of a narrator with a name of its own, and gives it no lines to say", () => {
+    begin();
+    const chat = read(saved("Mira Holt - chat.jsonl"));
+    const look = lookAtChat(t.world, chat, "x.jsonl");
+    expect(look.others.map((o) => [o.name, o.teller])).toEqual([
+      ["Mira Holt", false],
+      ["System", true],
+      ["The Weather", true],
+      ["Tomas Reed", false],
+    ]);
+    expect(look.quotesAreTheirs).toBe(true);
+    const brought = bringChatIn(t.world, chat, choices({ quotesAreTheirs: true }));
+    expect(brought.newPeople).toEqual(["Wren Abbot", "Mira Holt", "Tomas Reed"]);
+    expect(spoken(brought.storyId).map((m) => m.text)).toContain("Hail begins.");
+    expect(spoken(brought.storyId).map((m) => m.text)).toContain('[Tomas Reed] "Boat is in," he says from the door.');
+  });
+
+  it("counts a name as a person where it stands over a line of theirs as well", () => {
+    const chat = read(file(header, by("Marit Vos", false, "Rain.", { extra: { type: "narrator" } }), theirs('"Rain," she says.')));
+    expect(tellersIn(chat).size).toBe(0);
+    begin();
+    const { storyId } = bringChatIn(t.world, chat, choices({ quotesAreTheirs: true }));
+    expect(spoken(storyId).map((m) => m.text)).toEqual(["Rain.", '[Marit Vos] "Rain," she says.']);
+  });
+
+  it("shows a chat whose every line is hidden, with those lines, and says so", () => {
+    const chat = read(file(header, theirs("Hello.", { is_system: true }), mine("Hello back.", { is_system: true })));
+    expect(chat).toMatchObject({ hidden: 2, withHidden: true });
+    expect(chat.lines).toHaveLength(2);
+  });
+});
+
+describe("a group chat as SillyTavern writes it today", () => {
+  it("keeps whose reply is whose, also where the words don't say", () => {
+    begin();
+    const chat = read(saved("Salt Inn - group chat.jsonl"));
+    expect(chat.playerName).toBe("Wren Abbot");
+    const { storyId, newPeople } = bringChatIn(t.world, chat, choices({ quotesAreTheirs: true }));
+    expect(newPeople).toEqual(["Wren Abbot", "Tomas Reed", "Mira Holt"]);
+    expect(spoken(storyId).map((m) => m.text)).toEqual([
+      '[Mira Holt] "Wipe your feet."',
+      '[Tomas Reed] "No boats today."',
+      "Who is there?",
+      "[Mira Holt] Nobody moves for a moment.",
+      '[Tomas Reed] "Then count again."',
+      "Both of you, then.",
+      '[Tomas Reed] "Late again," she says, and pushes the ledger across.',
+    ]);
+  });
+
+  it("puts no name before a reply that says it itself, and none in a chat with one writer", () => {
+    const whose = (raw: string, name = "Tomas Reed") => replyText(raw, { name, playerName: "Wren Abbot", names: ["Wren Abbot", "Tomas Reed", "Mira Holt"], quotesAreTheirs: false, sayWhose: true });
+    expect(whose("Tomas shrugs.")).toBe("Tomas shrugs.");
+    expect(whose("He shrugs.")).toBe("[Tomas Reed] He shrugs.");
+    // Part of another word is not a name.
+    expect(whose("The reeds bend.")).toBe("[Tomas Reed] The reeds bend.");
+    expect(whose('Mira Holt: "Sit."\n\nHe sits.')).toBe('[Mira Holt] "Sit."\n\n[Tomas Reed] He sits.');
+    expect(whose("The bell rings.", "Narrator")).toBe("The bell rings.");
+    begin();
+    const { storyId } = bringChatIn(t.world, read(SHORT), choices());
+    expect(spoken(storyId)[0]!.text).toBe("The lamp is already lit when you come in.");
+  });
+
+  it("puts no name before any reply once the replies are said to tell a story with several people in it", () => {
+    begin();
+    const group = bringChatIn(t.world, read(saved("Salt Inn - group chat.jsonl")), choices({ quotesAreTheirs: false }));
+    expect(spoken(group.storyId).map((m) => m.text).filter((text) => text.startsWith("["))).toEqual([]);
+    // One card that tells the whole story, and one line sent as somebody else.
+    const told = file(
+      { user_name: "Wren Abbot", character_name: "The Salt Road", chat_metadata: {} },
+      by("The Salt Road", false, "Rain comes in over the flats."),
+      mine("I look for the ferry."),
+      by("Tomas Reed", false, "No boats today."),
+      mine("I wait."),
+      by("The Salt Road", false, 'Nobody comes.\n\n"You will want a room," says the landlord.'),
+    );
+    const { storyId } = bringChatIn(t.world, read(told), choices({ quotesAreTheirs: false, title: "Told" }));
+    expect(spoken(storyId).map((m) => m.text)).toEqual([
+      "Rain comes in over the flats.",
+      "I look for the ferry.",
+      "No boats today.",
+      "I wait.",
+      'Nobody comes.\n\n"You will want a room," says the landlord.',
+    ]);
+  });
+
+  it("reads an old group chat, which has no first record", () => {
+    const chat = read(file(by("Mira Holt", false, "Hm."), by("Tomas Reed", false, "Hm?"), mine("Good evening.")));
+    expect([chat.playerName, chat.characterName, chat.lines.length]).toEqual(["Wren Abbot", "Mira Holt", 3]);
+  });
+});
+
+describe("older chats, and chats from elsewhere that SillyTavern takes in", () => {
+  it("reads words that are wrapped in a record", () => {
+    const chat = read(file(header, theirs("", { mes: { message: "Two." }, swipes: [{ message: "One." }, { message: "Two." }], swipe_id: 1 }), mine("", { mes: { message: "Hello." } })));
+    expect(chat.lines[0]).toMatchObject({ versions: ["One.", "Two."], showing: 1 });
+    expect(chat.lines[1]!.versions).toEqual(["Hello."]);
+  });
+
+  it("keeps a version with no words in its place, so the one that was showing still is", () => {
+    const chat = read(file(header, theirs("", { mes: null, swipes: ["One.", null, "Three.", "Four."], swipe_id: 2 })));
+    expect(chat.lines[0]!.versions[chat.lines[0]!.showing]).toBe("Three.");
+  });
+
+  it("counts pictures and files, translations, long lines and long lists of versions", () => {
+    const many = Array.from({ length: 40 }, (_, i) => `Version ${i}.`);
+    const chat = read(
+      file(
+        { ...header, chat_metadata: { main_chat: "Marit Vos - long ago", world_info: "Harbour", scenario: "A storm.", system_prompt: "Be brief." } },
+        theirs("Look.", { extra: { media: [{ type: "image", url: "a.png" }, { type: "image", url: "b.png" }], files: [{ name: "c.txt" }] } }),
+        theirs("An older one.", { extra: { image: "a.png", inline_image: true } }),
+        theirs("Guten Abend.", { extra: { display_text: "Good evening.", memory: "They met." } }),
+        theirs("x".repeat(CHAT_LIMITS.text + 5)),
+        theirs("Version 39.", { swipes: many, swipe_id: 39 }),
+        by("Wren", true, "Yes."),
+        mine("No."),
+      ),
+    );
+    const left = chat.left.join("\n");
+    for (const words of ['branch of another chat, "Marit Vos - long ago"', "4 pictures or other files hang", "1 line shows a translation", "own summary of the chat stays behind", "1 line is longer than 60,000 characters", "1 reply has more than 30 versions", "more than one name: Wren, Wren Abbot", 'own scenario stays behind. It says: "A storm."', "instructions or example talk of its own", 'lorebook called "Harbour"']) {
+      expect(left).toContain(words);
+    }
+  });
+
+  it("says what a file is that can't be read, and the way round", () => {
+    const why = (v: unknown): string => {
+      const got = readChatFile(typeof v === "string" ? v : JSON.stringify(v, null, 2));
+      return got.ok ? "it was read" : got.why;
+    };
+    expect(why({ type: "risuChat", ver: 2, data: { message: [] } })).toMatch(/chat from RisuAI.*bring it into SillyTavern/);
+    expect(why(JSON.stringify({ type: "risuChat", ver: 2, data: { message: [] } }))).toMatch(/chat from RisuAI/);
+    expect(why({ savedsettings: {}, actions: [], prompt: "x" })).toMatch(/KoboldAI Lite/);
+    expect(why({ histories: { histories: [] } })).toMatch(/Character\.AI/);
+    expect(why({ data_visible: [], data: [] })).toMatch(/oobabooga/);
+    expect(why({ id: "1", name: "Salt Inn", members: ["a.png"], chat_id: "2" })).toMatch(/lists who is in the group/);
+    expect(why({ prompts: [], prompt_order: [] })).toMatch(/preset/);
+    expect(why("Wren Abbot: Good evening.\n\nMira Holt: You are late.\n")).toMatch(/plain text.*JSONL/);
+    expect(why('{"chat_metadata":{},"user_na')).toMatch(/damaged/);
+    expect(why("<!DOCTYPE html><html></html>")).toMatch(/web page/);
+  });
+
+  it("names people there is no room for", () => {
+    begin();
+    const crowd = Array.from({ length: CHAT_LIMITS.people + 4 }, (_, i) => by(`Guest ${String.fromCharCode(65 + (i % 26))}${i}`, false, "Hm."));
+    const look = lookAtChat(t.world, read(file(header, ...crowd)), "x.jsonl");
+    expect(look.left.join(" ")).toContain(`${CHAT_LIMITS.people + 4} people in it are new to this world. The ${CHAT_LIMITS.people} with the most lines`);
   });
 });

@@ -24,8 +24,11 @@ import {
 } from "../../shared/presets.ts";
 import {
   clashOf,
+  openPresetFile,
+  PRESET_FILE_BYTES,
   presetFromSt,
   readStPreset,
+  whyNoPreset,
   type StRead,
 } from "../../shared/stpreset.ts";
 import { api, messageOf } from "../api.ts";
@@ -92,14 +95,22 @@ export function PresetsSection() {
     if (picker.current) picker.current.value = "";
     if (!file) return;
     setError(null);
-    let parsed: unknown;
-    try {
-      if (file.size > 20_000_000) throw new Error("too large");
-      parsed = JSON.parse(await file.text());
-    } catch {
-      setError("That file could not be read. A preset is a .json file.");
+    if (file.size > PRESET_FILE_BYTES) {
+      setError("That file is too large to be a preset.");
       return;
     }
+    let opened: ReturnType<typeof openPresetFile>;
+    try {
+      opened = openPresetFile(new Uint8Array(await file.arrayBuffer()));
+    } catch (err) {
+      setError(messageOf(err));
+      return;
+    }
+    if (!opened.ok) {
+      setError(opened.why);
+      return;
+    }
+    const { parsed } = opened;
     const own = presetFromFile(parsed);
     if (own) {
       setOpen({
@@ -115,13 +126,11 @@ export function PresetsSection() {
       setOpen({
         kind: "st",
         read: st,
-        name: file.name.replace(/\.json$/i, "").slice(0, PRESET_LIMITS.name),
+        name: file.name.replace(/\.(json|settings)$/i, "").slice(0, PRESET_LIMITS.name),
       });
       return;
     }
-    setError(
-      "That file is neither a Cerberus preset nor a SillyTavern chat preset.",
-    );
+    setError(whyNoPreset(parsed));
   }
 
   async function remove(p: Preset): Promise<void> {
@@ -151,7 +160,7 @@ export function PresetsSection() {
               <input
                 ref={picker}
                 type="file"
-                accept=".json,application/json"
+                accept=".json,.settings,application/json"
                 className="sr-only"
                 aria-label="Choose a preset file"
                 tabIndex={-1}
@@ -738,7 +747,7 @@ function PromptMap() {
       "The same for every world. Not part of a preset.",
       false,
     ],
-    ["The world", "What this world is, its places and its people.", false],
+    ["The world", "What this world is, and its places.", false],
     [
       "Your entries set to go with the lasting notes",
       "Sent with the world, and re-read at the cheaper price.",
@@ -749,7 +758,7 @@ function PromptMap() {
       "Wins where it differs from your entries.",
       false,
     ],
-    ["The cast and the story so far", "", false],
+    ["The cast, everyone else in the world, and the story so far", "", false],
     [
       "What Cerberus adds for this reply",
       "Memory, where people stand, what a head has chosen. Some of it is sealed: it is sent, and its text is shown nowhere.",
@@ -923,6 +932,16 @@ function StImport({
             ? "The file's temperature and the numbers like it come over too, for AIs that take them."
             : "The file sets no numbers such as temperature that would come over."}
         </p>
+        {read.left.length > 0 && (
+          <div data-st-left>
+            <p className="muted">What else the file holds, and stays behind:</p>
+            <ul className="muted">
+              {read.left.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </div>
+        )}
       </div>
     </Modal>
   );
