@@ -1,0 +1,188 @@
+// Playing by the rule book, the Full way: a rest in a story.
+//
+// A rest is one dice line. It says who rested and for how long, and carries
+// what the rest did for each of them: the Hit Point Dice a Short Rest spent,
+// the Hit Points either gave back. Nothing else is stored: the Hit Point Dice
+// someone has left, like their spell slots, are read back from the rests in
+// the story's lines, so Undo takes a rest back whole.
+
+import { applyEvent, eventLine, standingOf, vitalsOf, type BookEvent } from "../../shared/rulebook-full.ts";
+import { abilityModifier, bookCondition, type RulebookPlay } from "../../shared/rulebook-play.ts";
+import { REST_NAME, hitDiceSpent, restHead, spendHitDice, type RestKind, type RestResult, type RestRoll, type RestView } from "../../shared/rulebook-rest.ts";
+import { castingOf } from "../../shared/rulebook-spells.ts";
+import type { DiceRoll } from "../../shared/types.ts";
+import { parseJson, type WorldDb } from "../db/worlddb.ts";
+import { UserError } from "../errors.ts";
+import { bookPartSpells, playViewSpells } from "./cast.ts";
+import { fightNow } from "./fight.ts";
+import { bookEvents, requireFull, sceneIds } from "./full.ts";
+import { spellEvents } from "./hold.ts";
+import { bookDice, countedConditions, getSetting, sheetOf } from "./light.ts";
+
+/** Every rest taken in a story as it stands, oldest first. */
+export function restEvents(world: WorldDb, storyId: number): RestRoll[] {
+  const rests: RestRoll[] = [];
+  for (const m of world.listMessages(storyId)) {
+    if (m.kind !== "dice") continue;
+    const d = parseJson<DiceRoll>(m.data);
+    if (d?.rest) rests.push(d.rest);
+  }
+  return rests;
+}
+
+/** Why someone cannot rest now, or nothing when they can: both rests start "with at least 1 Hit Point". */
+function cannotRest(name: string, standing: { hp: number; state: string }): string {
+  if (standing.state === "dead") return `${name} is dead, and does not rest.`;
+  if (standing.hp < 1) return `${name} has 0 Hit Points. A rest starts with at least 1: heal them first.`;
+  return "";
+}
+
+// ---- what the play screen is told ----------------------------------------------------
+
+/** Everyone in the scene and what a rest could do for them, the player's own character first. */
+export function restView(world: WorldDb, storyId: number): RestView[] {
+  const story = world.getStory(storyId);
+  if (!story) return [];
+  const events = bookEvents(world, storyId);
+  const rests = restEvents(world, storyId);
+  const out: RestView[] = [];
+  for (const personId of sceneIds(world, storyId)) {
+    const person = world.getPerson(personId);
+    if (!person) continue;
+    const sheet = sheetOf(world, personId);
+    const vitals = vitalsOf(sheet);
+    const standing = standingOf(events, personId, vitals.hpMax);
+    const hd = vitals.hitDice;
+    out.push({
+      personId,
+      name: person.name,
+      own: personId === story.player_id,
+      why: cannotRest(person.name, standing),
+      hp: standing.hp,
+      max: vitals.hpMax,
+      hitDice: hd ? { die: hd.die, of: hd.count, left: Math.max(0, hd.count - hitDiceSpent(rests, personId)), con: abilityModifier(sheet.scores.con) } : null,
+    });
+  }
+  return out;
+}
+
+/** What the play screen needs: everything before it, and what a rest could do for each person. */
+export function playViewRest(world: WorldDb, storyId: number): RulebookPlay | null {
+  const view = playViewSpells(world, storyId);
+  if (!view || view.mode !== "full") return view;
+  return { ...view, rest: restView(world, storyId) };
+}
+
+// ---- one rest ------------------------------------------------------------------------
+
+const count = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v : Number.NaN);
+
+/**
+ * Take one rest. It goes into the story as a dice line, belongs to the next
+ * reply, and comes off with Undo like any other roll.
+ */
+export function takeRest(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean }): DiceRoll {
+  const story = world.getStory(storyId);
+  if (!story) throw new UserError("That story doesn't exist in this world.", 404);
+  requireFull(world);
+  if (opts.writing) throw new UserError("The narrator is still writing. Wait for it to finish, or press Stop.", 409);
+  const scene = world.currentScene(storyId);
+  if (!scene) throw new UserError("That story has no scene to rest in.", 404);
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const kind: RestKind | undefined = r.kind === "short" || r.kind === "long" ? r.kind : undefined;
+  if (!kind) throw new UserError("Say which rest it is: a Short Rest or a Long Rest.");
+  // Both rests are "stopped by ... Rolling Initiative".
+  if (fightNow(world, storyId)) throw new UserError("A fight is on, and rolling Initiative breaks a rest. End the fight first.", 409);
+
+  const asked = new Map<number, number>();
+  for (const one of Array.isArray(r.people) ? r.people : []) {
+    const p = (one && typeof one === "object" ? one : {}) as Record<string, unknown>;
+    const id = count(p.personId);
+    if (Number.isNaN(id) || asked.has(id)) continue;
+    const dice = p.dice === undefined || p.dice === null ? 0 : count(p.dice);
+    if (!(dice >= 0)) throw new UserError("The Hit Point Dice someone may spend should be a whole number, 0 or more.");
+    asked.set(id, dice);
+  }
+  if (asked.size === 0) throw new UserError("Say who rests.");
+
+  const inScene = sceneIds(world, storyId);
+  const events = bookEvents(world, storyId);
+  const spells = spellEvents(world, storyId);
+  const rests = restEvents(world, storyId);
+  const results: RestResult[] = [];
+  for (const [personId, ask] of asked) {
+    const person = world.getPerson(personId);
+    if (!person) throw new UserError("That person isn't in this world.", 404);
+    if (!inScene.includes(personId)) throw new UserError(`${person.name} is not in the scene.`);
+    const sheet = sheetOf(world, personId);
+    const vitals = vitalsOf(sheet);
+    const max = vitals.hpMax;
+    const before = standingOf(events, personId, max);
+    const why = cannotRest(person.name, before);
+    if (why) throw new UserError(why, 409);
+    const hd = vitals.hitDice;
+    const left = hd ? Math.max(0, hd.count - hitDiceSpent(rests, personId)) : 0;
+    const con = abilityModifier(sheet.scores.con);
+    const casting = castingOf(spells, personId);
+    const base = { personId, name: person.name, die: hd?.die ?? 0, con, diceOf: hd?.count ?? 0 };
+    let event: BookEvent | undefined;
+
+    if (kind === "short") {
+      if (ask > 0 && !hd) throw new UserError(`${person.name} has no Hit Point Dice on their sheet. They are added on the world's Rule book page.`);
+      if (ask > left) throw new UserError(`${person.name} has ${left === 0 ? "no Hit Point Dice" : left === 1 ? "1 Hit Point Die" : `${left} Hit Point Dice`} left, not ${ask}. They come back with a Long Rest.`, 409);
+      // The app rolls, never the AI and never the browser.
+      const spent = hd ? spendHitDice({ hp: before.hp, max, die: hd.die, con, ask, roll: (sides) => bookDice.die(sides) }) : { dice: [], healed: 0 };
+      if (spent.dice.length > 0) event = { type: "heal", personId, who: person.name, amount: spent.healed, max };
+      const after = event ? applyEvent(before, event) : before;
+      results.push({
+        ...base,
+        dice: spent.dice,
+        diceLeft: left - spent.dice.length,
+        ...(event ? { book: event, stood: { before, after, max } } : {}),
+        // Pact Magic: "You regain all expended Pact Magic spell slots when you finish a Short or Long Rest."
+        ...(sheet.casting?.pact && casting.pactSpent > 0 ? { slots: true } : {}),
+      });
+      continue;
+    }
+
+    if (before.hp < max || before.temp > 0 || before.state !== "up") event = { type: "rest", personId, who: person.name, max };
+    const after = event ? applyEvent(before, event) : before;
+    const exhaustion = countedConditions(world, storyId, personId)
+      .map((c) => bookCondition(c.name))
+      .find((c) => c?.key === "exhaustion")?.level;
+    results.push({
+      ...base,
+      dice: [],
+      diceLeft: hd?.count ?? 0,
+      ...(event ? { book: event, stood: { before, after, max } } : {}),
+      ...(casting.holding ? { dropped: casting.holding } : {}),
+      ...(sheet.casting ? { slots: true } : {}),
+      ...(exhaustion ? { exhaustion } : {}),
+    });
+  }
+
+  const rest: RestRoll = { kind, people: results.map((x) => x.personId), results };
+  const said = [restHead(rest)];
+  for (const x of results) {
+    if (x.book && x.stood) said.push(eventLine(x.book, x.stood));
+    if (x.dropped) said.push(`${x.name} is no longer concentrating on ${x.dropped}.`);
+  }
+  const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, rest };
+  world.addMessage({ storyId, sceneId: scene.id, turnId: null, role: "event", kind: "dice", text: said.join(" "), data: roll });
+  return roll;
+}
+
+// ---- what the narrator is told ---------------------------------------------------------
+
+const RESTING = `Resting
+A dice line that begins "${REST_NAME.short}" or "${REST_NAME.long}" says who rested, and that the rest was finished: an hour of quiet, or at least eight hours with most of them asleep. It is settled, and that time has gone by.
+- Write the rest in a few lines and come out at its far end. The hour is later by as much as the rest took, and the light, the place and the people's needs have moved with it.
+- Nothing broke the rest. Never write an attack, an alarm or anything else that would have cut it short; what happens next happens after it.
+- Whoever the line says is healed is better for it, and before your reply the block named <hurt> says how everyone stands now. Someone the line does not name is as they were.
+- You do not decide that people have rested enough to be mended. If the story reaches a moment where they settle down to rest, write up to it and stop there; the line tells you when the rest is done.`;
+
+/** The rule book's standing part of the prompt: everything before it, and in a world played the Full way what a rest is. */
+export function bookPartRest(world: WorldDb): string {
+  const part = bookPartSpells(world);
+  return getSetting(world).mode === "full" ? `${part}\n\n${RESTING}` : part;
+}

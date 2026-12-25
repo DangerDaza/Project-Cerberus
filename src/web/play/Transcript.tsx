@@ -18,6 +18,7 @@ import { CheckLine, useRulebook } from "../rulebook/Check.tsx";
 import { AttackLine } from "../rulebook/Attack.tsx";
 import { CastLine, HeldNote } from "../rulebook/Cast.tsx";
 import { FightLine } from "../rulebook/Fight.tsx";
+import { RestLine } from "../rulebook/Rest.tsx";
 import { BookLine } from "../rulebook/Full.tsx";
 import { Button, Spinner, WordButton } from "../ui.tsx";
 import { useReadingAloud } from "../voice/Listen.tsx";
@@ -234,6 +235,14 @@ const EventMessage = memo(function EventMessage({ message: m, seq, age }: { mess
     return (
       <p className="beat event-line book-line" data-age={age} data-cast={m.dice.cast ? m.dice.cast.how : "stop"}>
         <CastLine roll={m.dice} text={m.text} />
+      </p>
+    );
+  }
+  if (m.kind === "dice" && m.dice?.rest) {
+    // A Short Rest or a Long Rest, with what it did for each of the people who took it.
+    return (
+      <p className="beat event-line book-line" data-age={age} data-rest={m.dice.rest.kind}>
+        <RestLine roll={m.dice} text={m.text} />
       </p>
     );
   }
