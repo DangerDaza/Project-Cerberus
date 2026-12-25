@@ -102,7 +102,7 @@ export function BooksPanel({
           type="file"
           className="sr-only"
           aria-label="A lorebook or character card file"
-          accept=".json,.png,application/json,image/png"
+          accept=".json,.png,.lorebook,application/json,image/png"
           multiple
           tabIndex={-1}
           onChange={(e) => {

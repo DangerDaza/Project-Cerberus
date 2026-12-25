@@ -1,12 +1,12 @@
 // Books written for SillyTavern: in, and back out, with nothing lost.
 // Every book and card here is made up for the test.
 
+import { readFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import {
   blankPortable,
   blankSt,
-  cardInPicture,
   fileNameFor,
   fromSt,
   readLoreFile,
@@ -159,6 +159,46 @@ describe("reading a SillyTavern entry", () => {
     expect(r.flags.has("macros")).toBe(true);
     expect(r.flags.has("decorators")).toBe(true);
     expect(r.kept.join(" ")).toContain("{{time}}");
+  });
+});
+
+describe("who an entry is for", () => {
+  const who = (characterFilter: unknown) => {
+    const { fields, flags, kept } = fromSt({ ...blankSt(0), content: "x", characterFilter });
+    return { who: fields.who, names: fields.whoNames, flags: [...flags], kept: kept.slice(0, -1).join(" ") };
+  };
+  const item = (type: string, name: string, state: string) => ({ type, name, state });
+
+  it("reads the list SillyTavern writes today", () => {
+    expect(who([item("character", "Mira Holt", "oneOf"), item("character", "Tomas Reed", "oneOf")])).toEqual({ who: "only", names: ["Mira Holt", "Tomas Reed"], flags: [], kept: "" });
+    expect(who([item("character", "Mira Holt", "required"), item("character", "Tomas Reed", "oneOf")])).toMatchObject({ who: "only", names: ["Mira Holt"] });
+    expect(who([item("character", "Mira Holt", "excluded")])).toMatchObject({ who: "never", names: ["Mira Holt"] });
+    expect(who([])).toMatchObject({ who: "any", names: [] });
+    expect(who([null, 4, { type: "character" }, { name: "Mira Holt" }])).toMatchObject({ who: "any", names: [] });
+  });
+
+  it("reads the list as it was for a while, with a yes or no in place of a state", () => {
+    expect(who([{ type: "character", name: "Mira Holt", exclude: true }])).toMatchObject({ who: "never", names: ["Mira Holt"] });
+    expect(who([{ type: "character", name: "Mira Holt", exclude: false }])).toMatchObject({ who: "only", names: ["Mira Holt"] });
+  });
+
+  it("says what of it is kept and not used: tags, personas, and a filter that goes both ways", () => {
+    const read = who([item("character", "Mira Holt", "oneOf"), item("character", "Tomas Reed", "excluded"), item("tag", "winter", "excluded"), item("persona", "wren.png", "oneOf")]);
+    expect(read).toMatchObject({ who: "only", names: ["Mira Holt"] });
+    expect(read.flags.sort()).toEqual(["bothWays", "personas", "tags"]);
+    expect(read.kept).toContain("barred from these characters in SillyTavern: Tomas Reed");
+    expect(read.kept).toContain("by tag in SillyTavern: winter (all but these)");
+    expect(read.kept).toContain("your own personas in SillyTavern: wren.png.");
+  });
+
+  it("goes back out as the list it was, with only the characters said again when they were changed", () => {
+    const base = { ...blankSt(3), content: "x", characterFilter: [item("character", "Mira Holt", "oneOf"), item("tag", "winter", "required")] };
+    const { fields } = fromSt(base);
+    expect(toSt(fields, base, 3)).toEqual(base);
+    expect(toSt({ ...fields, who: "never", whoNames: ["Tomas Reed"] }, base, 3).characterFilter).toEqual([item("tag", "winter", "required"), item("character", "Tomas Reed", "excluded")]);
+    const anyone = toSt({ ...fields, who: "any", whoNames: [] }, base, 3);
+    expect(anyone.characterFilter).toEqual([item("tag", "winter", "required")]);
+    expect(fromSt(anyone).fields.who).toBe("any");
   });
 });
 
@@ -321,6 +361,45 @@ describe("reading a lorebook file", () => {
     expect(() => readLoreFile(bytes([1, 2]), "x.json")).toThrow(/not a lorebook/);
   });
 
+  it("reads a book as SillyTavern 1.20 writes it", () => {
+    const real = JSON.parse(readFileSync(new URL("../fixtures/sillytavern/Salt Inn.json", import.meta.url), "utf8")) as { entries: Record<string, Record<string, unknown>> };
+    const book = readLoreFile(bytes(real), "Salt Inn.json");
+    expect(book.entries.map((e) => [e.fields.title, e.fields.who, e.fields.whoNames])).toEqual([
+      ["The ledger", "only", ["Mira Holt"]],
+      ["ferry", "never", ["Mira Holt"]],
+    ]);
+    const out = writeLoreFile({ name: book.name, about: "", origin: book.origin, original: book.original, entries: book.entries.map((e) => ({ uid: e.uid, fields: e.fields, original: e.original })) });
+    // Its place in the list is the one thing added: the file leaves it out while nobody has moved an entry.
+    expect(out.entries).toEqual({ 0: { ...real.entries["0"], displayIndex: 0 }, 1: { ...real.entries["1"], displayIndex: 1 } });
+  });
+
+  it("names a lorebook of another app, instead of bringing in entries without a word in them", () => {
+    const novel = { lorebookVersion: 5, entries: [{ text: "The well is dry.", keys: ["well"], displayName: "The well" }] };
+    expect(() => readLoreFile(bytes(novel), "a.lorebook")).toThrow(/from NovelAI.*bring it into SillyTavern/);
+    expect(() => readLoreFile(bytes({ kind: "memory", entries: [{ name: "The well", entry: "Dry.", keywords: ["well"] }] }), "a.json")).toThrow(/from Agnai/);
+    expect(() => readLoreFile(bytes({ type: "risu", ver: 1, data: [{ key: "well", content: "Dry." }] }), "a.json")).toThrow(/from RisuAI/);
+    expect(() => readLoreFile(cardPicture({ naidata: novel }), "a.png")).toThrow(/from NovelAI/);
+    // One nobody has heard of.
+    expect(() => readLoreFile(bytes({ entries: [{ words: "The well is dry." }] }), "a.json")).toThrow(/not one of them is written the way SillyTavern/);
+  });
+
+  it("says what a file is that belongs somewhere else, or is damaged", () => {
+    expect(() => readLoreFile(bytes({ prompts: [], prompt_order: [] }), "a.json")).toThrow(/is a preset.*in Settings/);
+    expect(() => readLoreFile(bytes('{"chat_metadata":{},"user_name":"unused"}\n{"name":"Mira","is_user":false,"mes":"Hm."}'), "a.jsonl")).toThrow(/is a chat.*Stories page/);
+    expect(() => readLoreFile(bytes('{"entries": {"0": {"key": ["we'), "a.json")).toThrow(/damaged/);
+    expect(() => readLoreFile(bytes({ entries: "gone" }), "a.json")).toThrow(/damaged/);
+    expect(() => readLoreFile(bytes(""), "a.json")).toThrow(/empty/);
+    expect(() => readLoreFile(new Uint8Array([0x50, 0x4b, 3, 4, 0, 0]), "a.charx")).toThrow(/zipped/);
+  });
+
+  it("counts entries that are damaged, and leaves only those out", () => {
+    const book = readLoreFile(bytes({ entries: { 0: { ...blankSt(0), key: ["well"], content: "Dry." }, 1: null, 2: "?" } }), "a.json");
+    expect(book.entries.length).toBe(1);
+    expect(book.notes).toContainEqual({ text: "2 entries in the file were damaged, with nothing in them to read, and were left out.", count: 2 });
+    // A book with nothing in it yet is still a book.
+    expect(readLoreFile(bytes({ entries: {} }), "a.json").entries).toEqual([]);
+  });
+
   it("makes a file name any computer will take", () => {
     expect(fileNameFor("Harbour: Town / 2")).toBe("Harbour Town 2.json");
     expect(fileNameFor("???")).toBe("lorebook.json");
@@ -454,7 +533,6 @@ describe("reading a character card", () => {
     const older = structuredClone(card);
     older.data.character_book.entries.pop();
     const picture = cardPicture({ chara: older, ccv3: { ...card, spec: "chara_card_v3" } });
-    expect(JSON.parse(cardInPicture(picture) ?? "null").spec).toBe("chara_card_v3");
     const book = readLoreFile(picture, "tamsin.png");
     expect(book.entries.length).toBe(2);
     expect(readLoreFile(cardPicture({ chara: older }), "tamsin.png").entries.length).toBe(1);
@@ -465,7 +543,27 @@ describe("reading a character card", () => {
       /Orrin Vale carries no lorebook/,
     );
     expect(() => readLoreFile(cardPicture({}), "plain.png")).toThrow(/carries no character card/);
-    expect(cardInPicture(bytes("not a picture"))).toBeNull();
+  });
+
+  it("reads the older card where the newer one in the same picture is damaged, and says so when neither can be read", () => {
+    const whole = cardPicture({ chara: card, ccv3: card });
+    const at = Buffer.from(whole).indexOf("ccv3") + 5;
+    const broken = Uint8Array.from(whole);
+    broken.fill(65, at, at + 40);
+    expect(readLoreFile(broken, "tamsin.png").entries.length).toBe(2);
+    const alone = cardPicture({ chara: card });
+    alone.fill(65, Buffer.from(alone).indexOf("chara") + 6, Buffer.from(alone).indexOf("chara") + 46);
+    expect(() => readLoreFile(alone, "tamsin.png")).toThrow(/card is damaged/);
+  });
+
+  it("names the lorebook a card is only tied to", () => {
+    const tied = { spec: "chara_card_v3", data: { name: "Mira Holt", first_mes: "", extensions: { world: "Salt Inn" } } };
+    expect(() => readLoreFile(bytes(tied), "m.json")).toThrow(/Mira Holt carries no lorebook.*"Salt Inn"/);
+  });
+
+  it("reads a book saved in the newest card format, by itself", () => {
+    const book = readLoreFile(bytes({ spec: "lorebook_v3", data: { ...card.data.character_book, name: "The quay" } }), "quay.json");
+    expect([book.name, book.origin, book.entries.length]).toEqual(["The quay", "card", 2]);
   });
 
   it("goes back out as a lorebook file that reads back the same", () => {

@@ -15,7 +15,8 @@
 //
 // It runs in a browser as well as on the server, and never throws.
 
-import { withoutNotes } from "./stnotes.ts";
+import { whatBytesAre, whatItIs, whatTextIs } from "./stkind.ts";
+import { marksLeft, withoutNotes } from "./stnotes.ts";
 import type { PersonInput } from "./types.ts";
 
 export const CARD_LIMITS = { fileBytes: 12_000_000, name: 80, summary: 300, notes: 16000, lines: 6000, own: 20000 } as const;
@@ -40,10 +41,10 @@ export function isPng(bytes: Uint8Array): boolean {
   return bytes.length >= 8 && PNG.every((b, i) => bytes[i] === b);
 }
 
-/** The card's JSON text out of a PNG, the newest version it carries, or null when the picture carries none. */
-export function cardInPng(bytes: Uint8Array): string | null {
-  if (!isPng(bytes)) return null;
+/** The words of a PNG's text parts, by the name each goes under. The first of a name counts. */
+export function textsInPng(bytes: Uint8Array): Map<string, string> {
   const found = new Map<string, string>();
+  if (!isPng(bytes)) return found;
   let at = 8;
   while (at + 12 <= bytes.length) {
     const length = ((bytes[at]! << 24) | (bytes[at + 1]! << 16) | (bytes[at + 2]! << 8) | bytes[at + 3]!) >>> 0;
@@ -57,7 +58,7 @@ export function cardInPng(bytes: Uint8Array): string | null {
         let word = "";
         for (let i = start; i < zero; i++) word += String.fromCharCode(bytes[i]!);
         word = word.toLowerCase();
-        if (word === "chara" || word === "ccv3") {
+        if (!found.has(word)) {
           let packed = "";
           for (let i = zero + 1; i < end; i++) packed += String.fromCharCode(bytes[i]!);
           found.set(word, packed);
@@ -67,10 +68,13 @@ export function cardInPng(bytes: Uint8Array): string | null {
     if (type === "IEND") break;
     at = end + 4;
   }
-  const packed = found.get("ccv3") ?? found.get("chara");
-  if (packed === undefined) return null;
+  return found;
+}
+
+/** Text packed as base64, or null when it is not that. Some tools write the web's two other letters, or break it into lines. */
+function unpack(packed: string): string | null {
   try {
-    const raw = atob(packed.trim());
+    const raw = atob(packed.replace(/-/g, "+").replace(/_/g, "/").replace(/[^A-Za-z0-9+/]/g, ""));
     const out = new Uint8Array(raw.length);
     for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
     return new TextDecoder("utf-8").decode(out);
@@ -79,13 +83,33 @@ export function cardInPng(bytes: Uint8Array): string | null {
   }
 }
 
+/**
+ * The card inside a PNG, parsed. A picture can carry it twice, in the newer
+ * form and in the older one: the newer counts, and where that one is damaged
+ * the older is read. `carries` says whether there was a card at all, so that
+ * a damaged one is not called missing.
+ */
+export function cardInPng(bytes: Uint8Array): { carries: boolean; parsed: unknown } {
+  const texts = textsInPng(bytes);
+  const packed = [texts.get("ccv3"), texts.get("chara")].filter((t) => t !== undefined);
+  for (const one of packed) {
+    try {
+      const parsed: unknown = JSON.parse(unpack(one) ?? "");
+      if (isRec(parsed)) return { carries: true, parsed };
+    } catch {
+      // The other one, if there is one.
+    }
+  }
+  return { carries: packed.length > 0, parsed: undefined };
+}
+
 /** The marks a card uses for its own character and for whoever talks to them, put into plain words. */
 export function plainCardText(text: string, name: string): string {
   const named = text
     // The name is put in as it is written. Handed over as plain text, a name
     // such as "$'" would be read as an order to copy the rest of the text in,
     // and a card full of marks could then grow until the page stopped.
-    .replace(/\{\{\s*char\s*\}\}|<BOT>/gi, () => name)
+    .replace(/\{\{\s*char(IfNotGroup)?\s*\}\}|<BOT>|<CHAR>|<CHARIFNOTGROUP>/gi, () => name)
     .replace(/\{\{\s*user\s*\}\}|<USER>/gi, "the player's character");
   return withoutNotes(named)
     .replace(/\n{3,}/g, "\n\n")
@@ -100,20 +124,22 @@ export function plainCardText(text: string, name: string): string {
 export function linesInVoice(examples: string, name: string): string {
   const out: string[] = [];
   let whose: "char" | "user" | null = null;
-  const speaker = new RegExp(`^\\s*(\\{\\{\\s*char\\s*\\}\\}|<BOT>|${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})\\s*:\\s*`, "i");
-  const other = /^\s*(\{\{\s*user\s*\}\}|<USER>|you)\s*:\s*/i;
-  for (const raw of examples.replace(/\r\n/g, "\n").split("\n")) {
+  const speaker = new RegExp(`^\\s*(\\{\\{\\s*char\\s*\\}\\}|<BOT>|<CHAR>|${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})\\s*:\\s*`, "i");
+  // Someone else: the player, or anyone a mark stands for.
+  const other = /^\s*(\{\{[^{}]{1,40}\}\}|<USER>|you)\s*:\s*/i;
+  // "<START>" begins a new example wherever it stands. SillyTavern itself writes the first line right behind it.
+  for (const raw of examples.replace(/\r\n/g, "\n").replace(/<START>/gi, "\n<START>\n").split("\n")) {
     const line = raw.trim();
     if (!line) continue;
     if (/^<START>$/i.test(line)) {
       whose = null;
       continue;
     }
-    if (other.test(line)) {
+    const mine = speaker.exec(line);
+    if (!mine && other.test(line)) {
       whose = "user";
       continue;
     }
-    const mine = speaker.exec(line);
     if (mine) {
       whose = "char";
       const said = line.slice(mine[0].length).trim();
@@ -142,41 +168,87 @@ const fit = (text: string, max: number, said: string[], what: string): string =>
   return text.slice(0, max).trimEnd();
 };
 
+/**
+ * A card's fields, in one record. The two newer kinds keep them under
+ * "data", and SillyTavern writes the oldest kind's beside them as well. What
+ * "data" does not say at all is taken from there, as SillyTavern does.
+ */
+function fieldsOf(parsed: Rec): Rec {
+  if (!isRec(parsed.data)) return parsed;
+  const said = Object.entries(parsed.data).filter(([, v]) => v !== undefined && v !== null);
+  return { ...parsed, ...Object.fromEntries(said) };
+}
+
 /** Whether parsed JSON looks like a character card at all. */
 export function looksLikeCard(parsed: unknown): boolean {
   if (!isRec(parsed)) return false;
-  const inner = isRec(parsed.data) ? parsed.data : parsed;
-  const name = str(inner.name) || str(inner.char_name);
-  return !!name && ["description", "personality", "first_mes", "char_persona", "char_greeting", "mes_example", "scenario"].some((k) => k in inner);
+  const d = fieldsOf(parsed);
+  if (!str(d.name) && !str(d.char_name)) return false;
+  if (typeof parsed.spec === "string") return parsed.spec.startsWith("chara_card");
+  return ["description", "personality", "first_mes", "char_persona", "char_greeting", "mes_example", "scenario"].some((k) => k in d);
+}
+
+const count = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
+const listed = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+
+/** What a card carries that Cerberus has no use for, each in a few words. */
+function noUseFor(d: Rec, extensions: Rec): string[] {
+  const out: string[] = [];
+  const scripts = listed(extensions.regex_scripts).length;
+  if (scripts > 0) out.push(count(scripts, "regex script"));
+  // The character's own picture is listed as well, and that one is used.
+  const extras = listed(d.assets).filter((a) => isRec(a) && !(a.type === "icon" && (a.name === "main" || a.uri === "ccdefault:"))).length;
+  const risu = isRec(extensions.risuai) ? listed(extensions.risuai.emotions).length + listed(extensions.risuai.additionalAssets).length : 0;
+  if (extras + risu > 0) out.push(count(extras + risu, "more picture or sound", "more pictures or sounds"));
+  const talks = Number(extensions.talkativeness ?? d.talkativeness ?? 0.5);
+  // Half is what SillyTavern writes for everyone.
+  if (Number.isFinite(talks) && talks !== 0.5) out.push("how readily they speak up in a group chat");
+  return out;
 }
 
 /** A card, from its parsed JSON, as a person. Null when it is not a card. */
 export function personFromCard(parsed: unknown): CardRead | null {
   if (!looksLikeCard(parsed)) return null;
-  const top = parsed as Rec;
-  const d = isRec(top.data) ? top.data : top;
+  const d = fieldsOf(parsed as Rec);
+  const extensions = isRec(d.extensions) ? d.extensions : {};
   const said: string[] = [];
 
-  const name = (str(d.name) || str(d.char_name)).slice(0, CARD_LIMITS.name);
+  const wholeName = str(d.name) || str(d.char_name);
+  const name = wholeName.slice(0, CARD_LIMITS.name).trim();
+  if (wholeName.length > CARD_LIMITS.name) said.push(`The card's name was longer than Cerberus keeps, and was cut to its first ${CARD_LIMITS.name} letters.`);
   const plain = (v: unknown): string => plainCardText(str(v), name);
   const description = plain(d.description) || plain(d.char_persona);
   const personality = plain(d.personality);
   const scenario = plain(d.scenario) || plain(d.world_scenario);
   const first = plain(d.first_mes) || plain(d.char_greeting);
-  const maker = plain(d.creator_notes) || plain(top.creatorcomment);
+  const maker = plain(d.creator_notes) || plain(d.creatorcomment);
   const examples = str(d.mes_example) || str(d.example_dialogue);
-  const others = Array.isArray(d.alternate_greetings) ? d.alternate_greetings.filter((g) => str(g)).length : 0;
-  const book = isRec(d.character_book) && Array.isArray(d.character_book.entries) ? d.character_book.entries.length : 0;
-  const tags = Array.isArray(d.tags) ? d.tags.map(str).filter(Boolean).slice(0, 30) : [];
+  const others = listed(d.alternate_greetings).filter((g) => str(g)).length;
+  const forGroups = listed(d.group_only_greetings).filter((g) => str(g)).length;
+  const entries = isRec(d.character_book) ? d.character_book.entries : null;
+  const book = Array.isArray(entries) ? entries.length : isRec(entries) ? Object.keys(entries).length : 0;
+  const tied = str(extensions.world);
+  const slipped = isRec(extensions.depth_prompt) ? plain(extensions.depth_prompt.prompt) : "";
+  const nickname = str(d.nickname);
+  const madeBy = [str(d.creator) && `Made by ${str(d.creator)}`, str(d.character_version) && `version ${str(d.character_version)}`].filter(Boolean).join(", ");
+  const tags = listed(d.tags).map(str).filter(Boolean).slice(0, 30);
+
+  const lines = linesInVoice(examples, name);
+  // Example talk that never says who is speaking can't be told apart into theirs and the player's.
+  const loose = lines ? "" : plainCardText(examples.replace(/<START>/gi, "\n"), name);
 
   // A short personality line is the best one-line answer to who they are. Failing that, how the description opens.
   const summary = personality && personality.length <= 160 ? personality : firstSentence(description || personality, 200);
   const notes = [description, personality && personality !== summary ? `Their nature: ${personality}` : ""].filter(Boolean).join("\n\n");
   const own = [
     "Brought in from a SillyTavern character card.",
+    madeBy && `${madeBy}.`,
+    nickname && `The card also calls them: ${nickname}`,
     maker && `What the card's maker wrote about it:\n${maker}`,
     scenario && `The card's scenario:\n${scenario}`,
     first && `The card's first message:\n${first}`,
+    slipped && `The card's character's note:\n${slipped}`,
+    loose && `The card's example talk:\n${loose}`,
     tags.length > 0 && `Tags: ${tags.join(", ")}`,
   ]
     .filter(Boolean)
@@ -184,9 +256,17 @@ export function personFromCard(parsed: unknown): CardRead | null {
 
   if (!description && !personality) said.push("The card says nothing about who they are, so only the name came over.");
   if (first || scenario) said.push("The card's first message and scenario are in your own notes at the bottom, which no AI reads. In Cerberus a story's opening is written when you begin the story.");
+  if (slipped) said.push("The card has a character's note, which SillyTavern slips into the chat again and again. It is in your own notes too: if it says something about who they are, copy it up into the notes the narrator reads.");
+  if (loose) said.push("The card's example talk doesn't mark which lines are theirs, so it is in your own notes and not among the lines in their voice.");
   if (others > 0) said.push(`The card has ${others} more first message${others === 1 ? "" : "s"}. ${others === 1 ? "It was" : "They were"} not brought in.`);
+  if (forGroups > 0) said.push(`The card has ${count(forGroups, "first message")} for group chats only. ${forGroups === 1 ? "It was" : "They were"} not brought in.`);
   if (book > 0) said.push(`The card carries a lorebook of ${book} ${book === 1 ? "entry" : "entries"}. It comes in with them as a lorebook of its own, in use for this person, and can be read, changed or deleted on the Lorebooks page.`);
+  else if (tied) said.push(`The card is tied to a lorebook called "${tied.slice(0, 120)}", which is not inside this file. To have it here, export it from SillyTavern's own list of lorebooks and bring that file in on the Lorebooks page.`);
   if (str(d.system_prompt) || str(d.post_history_instructions)) said.push("The card has instructions of its own for the AI. They were not brought in: how the narrator writes is a preset's work here.");
+  const unused = noUseFor(d, extensions);
+  if (unused.length > 0) said.push(`Also left out, because Cerberus has no use for it: ${unused.join(", ")}.`);
+  const marks = marksLeft([notes, summary, lines].join("\n"));
+  if (marks.length > 0) said.push(`Some of its words hold marks only SillyTavern fills in: ${marks.slice(0, 8).join(" ")}${marks.length > 8 ? " and more" : ""}. They are left as written, so put plain words in their place.`);
 
   return {
     person: {
@@ -195,11 +275,11 @@ export function personFromCard(parsed: unknown): CardRead | null {
       summary: summary.slice(0, CARD_LIMITS.summary),
       look: "",
       voice: "",
-      sampleLines: fit(linesInVoice(examples, name), CARD_LIMITS.lines, said, "The card's example talk"),
+      sampleLines: fit(lines, CARD_LIMITS.lines, said, "The card's example talk"),
       want: "",
       refuses: "",
       notes: fit(notes, CARD_LIMITS.notes, said, "The card's description"),
-      privateNotes: own.slice(0, CARD_LIMITS.own),
+      privateNotes: fit(own, CARD_LIMITS.own, said, "What goes in your own notes"),
     },
     bookEntries: book,
     greetings: others,
@@ -212,25 +292,30 @@ export type CardFile = { ok: true; card: CardRead; picture: boolean } | { ok: fa
 /** A file someone chose, read as a card. `picture` is true when the file itself is the character's picture. */
 export function readCardFile(bytes: Uint8Array): CardFile {
   if (bytes.length > CARD_LIMITS.fileBytes) return { ok: false, why: "That file is too large to be a character card." };
+  const notText = whatBytesAre(bytes);
+  if (notText) return { ok: false, why: notText };
   const picture = isPng(bytes);
-  let text: string | null;
+  let parsed: unknown;
   if (picture) {
-    text = cardInPng(bytes);
-    if (text === null) return { ok: false, why: "That picture carries no character card. A card's picture is the PNG file SillyTavern exports, not a screenshot or a copy saved from a web page." };
+    const inside = cardInPng(bytes);
+    if (inside.parsed === undefined) {
+      return {
+        ok: false,
+        why: inside.carries
+          ? "That picture carries a character card, but the card is damaged and can't be read. Export the character from SillyTavern again."
+          : "That picture carries no character card. A card's picture is the PNG file SillyTavern exports, not a screenshot or a copy saved from a web page.",
+      };
+    }
+    parsed = inside.parsed;
   } else {
+    const text = new TextDecoder("utf-8").decode(bytes).replace(/^\uFEFF/, "");
     try {
-      text = new TextDecoder("utf-8").decode(bytes).replace(/^\uFEFF/, "");
+      parsed = JSON.parse(text);
     } catch {
-      text = null;
+      return { ok: false, why: whatTextIs(text, "card") ?? "That file could not be read. A character card is a PNG picture or a JSON file from SillyTavern." };
     }
   }
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(text ?? "");
-  } catch {
-    return { ok: false, why: "That file could not be read. A character card is a PNG picture or a JSON file from SillyTavern." };
-  }
   const card = personFromCard(parsed);
-  if (!card) return { ok: false, why: "That file is not a character card: it names nobody. If it is a lorebook, bring it in as one." };
+  if (!card) return { ok: false, why: whatItIs(parsed, "card") ?? "That file is not a character card: it names nobody. If it is a lorebook, bring it in as one." };
   return { ok: true, card, picture };
 }
