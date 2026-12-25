@@ -188,6 +188,7 @@ export const GUIDE: GuideGroup[] = [
           },
           { p: "Anything it keeps can be written over by hand, and *Fix* holds a line as it is until you let it go. A world can have it keep more under *Fields of your own*: the moon, a wound, what is left in the purse." },
           { p: "Nothing in it is anyone's thoughts, and nothing sealed is ever shown." },
+          { p: "When it has missed replies, because it was switched off, its AI gave no answer, or the story is older than the tracker, *Who is here* says how many and offers *Read them now*. It reads them oldest first while you go on playing, and anything you set by hand since then still stands." },
           { where: "The line above where you write, and *The world now* among a story's other pages." },
           { young: STAND_IN },
         ],

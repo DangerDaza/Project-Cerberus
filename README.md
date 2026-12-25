@@ -724,6 +724,23 @@ The narrator is told how the place it is writing in has been left. "The world
 now" shows the line under each place. It can be written, fixed and let go by
 hand like every other line, and nothing a sealed story did to a place shows.
 
+**Replies it has not read.** The tracker misses a reply when it was switched
+off at the time, when its AI gave no answer, or when the story is older than
+the tracker itself. "Who is here" then says how many replies of the scene it
+has not read, with "Read them now" beside it. It reads them oldest first, one
+at a time, in the background, and the story can go on meanwhile. Each is read
+as it would have been when it was written, shown how things stood just before
+it, and what it finds is laid at that reply's place in the story: anything set
+by hand since then still stands, and Undo takes a late reading back with its
+reply like any other. "Stop" keeps what was read so far. Three replies running
+with no answer from the AI end the reading, which says so and can be asked
+again. Only replies that have their notes are counted: a reading belongs to
+its reply's notes, so a reply whose notes failed is read when the notes are
+taken again, as before. In a scene from before the tracker, a time, place or
+weather that was changed by hand part-way through has no record of when, so
+it is taken as changed now and nothing read from earlier in the scene is laid
+over it.
+
 **Its test.** `npm run tracker-test` plays a story whose 42 replies are
 written beforehand, so what each one changed is known. The tracker reads every
 reply, and code marks it: whether the clock moved as the story said, whether

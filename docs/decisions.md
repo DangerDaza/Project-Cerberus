@@ -3209,6 +3209,37 @@ held before the passage and told not to judge what a line carries over; a
 line is wrong only when something in it is neither in the lines as they stood
 nor in the passage. Both tests are to be run again on these rules.
 
+**T24. Replies the tracker has not read can be read late.** 2026-12-25. My
+choice, not asked for. A reply goes unread when the tracker was switched off,
+when its AI gave no answer twice, or when the story was begun before there
+was a tracker, which on the morning the tracker arrives is every story the
+owner has. Until now the only way back was to take the notes of the newest
+reply again. "Who is here" now counts the unread replies of the scene and
+offers to read them. Why it is safe to read late at all: nothing the tracker
+finds is copied into the scene (T5), and every entry says where in the story
+it belongs, so a reading that arrives late is laid at its own reply's place
+and never overrules what was set after it. Picks made while building:
+- Oldest first, one reply at a time, each a request of its own, exactly as in
+  play. Several replies in one request would be cheaper and would be a way of
+  reading the tests have never seen.
+- A late reading is written down under the notes its reply already has, so
+  it counts for exactly as long as they do. A reply with no notes is not
+  counted and not read: there is nothing for the reading to belong to, and
+  writing notes of its own for it would take the place of real ones.
+- Only the scene the story is in. Earlier scenes are over; what they left
+  behind was carried forward when they ended.
+- It takes its turn with the note-taker between two replies, so a story can
+  be played while it reads.
+- It stops after three replies running with no usable answer, so a
+  connection that is down is not asked a hundred times.
+- A scene from before the tracker whose time, place or weather differs from
+  how the scene began, with no record of the change, was changed by hand at a
+  moment nobody wrote down. That fact is written down as changed by hand now
+  (not fixed), before anything is read: the hour the story spent earlier is
+  not then added on top of a clock that was already put right.
+Not built: reading the scenes that are over, and reading late by itself
+without being asked.
+
 ## Voices
 
 Numbered V1 onward, apart from the C numbers, because it was built beside
