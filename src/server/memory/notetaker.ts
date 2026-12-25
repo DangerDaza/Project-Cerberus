@@ -552,12 +552,35 @@ function sameNews(news: string, note: string): boolean {
 /** Words that come with telling a thing again and change nothing about it. "Burned to the ground" is no more than burned. */
 const TELLING = new Set(
   words(
-    "told tells telling said says heard hears hearing learned knows known news word saw seen remembers mentioned happened morning evening night noon today tonight yesterday day days week weeks hour hours ago last since earlier before already still now ground completely",
+    "told tells telling said says heard hears hearing learned knows known news word saw seen remembers mentioned happened morning evening night noon today tonight yesterday day days week weeks hour hours ago since earlier before already still now ground completely",
   ),
 );
 
+/** "Sam told Callum that ...": who says it and to whom is no part of what happened. */
+const SAYING = /^[^.]*?\b(?:told|tells?|said|says?|heard|hears?|learned|knows?|remembers?|mentioned)\b[^.]*?\bthat\s+/i;
+
+/** How long ago it was, which is said when a thing is told and not when it happens. */
+const LONG_AGO = /\blast (?:night|week|month|year|evening)\b|\b(?:(?:about|almost|nearly|just|only|over|some|a) )*(?:couple of|\w+) (?:minutes?|hours?|days?|weeks?|months?|years?) ago\b/gi;
+
 /** Words that turn a thing round, or say that it came a second time. Comparing by words passes over them. */
 const TURNED = /\b(?:no|not|never|nobody|nothing|again|anymore)\b|n['’]t\b/i;
+
+/** Words that say a thing has not come about: meant, tried, threatened or only nearly so. The day it does is news. */
+const NOT_YET =
+  /\b(?:almost|nearly|going to|about to|will|would|could|might|should|plan(?:s|ned|ning)?|mean(?:s|t)? to|want(?:s|ed)?|hop(?:es|ed|ing)|tr(?:y|ies|ied|ying)|attempt(?:s|ed|ing)?|threaten(?:s|ed|ing)?|promis(?:es|ed|ing)|intend(?:s|ed|ing)?|offer(?:s|ed|ing)?|agreed?|refus(?:es|ed|ing))\b/i;
+
+/** Small words that are each other's opposite. Comparing by words passes over these too: a toll goes up, and a toll goes down. */
+const SIDES = [
+  [/\bup\b/i, /\bdown\b/i],
+  [/\bon\b/i, /\boff\b/i],
+  [/\bin\b/i, /\bout\b/i],
+] as const;
+
+/** Whether one text has only the one of such a pair, and the other text only the other. */
+function opposite(a: string, b: string): boolean {
+  const only = (text: string, x: RegExp, y: RegExp): boolean => x.test(text) && !y.test(text);
+  return SIDES.some(([x, y]) => (only(a, x, y) && only(b, y, x)) || (only(a, y, x) && only(b, x, y)));
+}
 
 /**
  * Whether a note only tells again what is on the world's list from elsewhere.
@@ -566,20 +589,31 @@ const TURNED = /\b(?:no|not|never|nobody|nothing|again|anymore)\b|n['’]t\b/i;
  * When in doubt it is new. A thing told twice is a nuisance, and a death that
  * is taken for the fire it happened in is lost to every other story.
  */
-function toldAgain(on: { what: string; who: string; where: string }, note: string, whoWords: ReadonlySet<string>): boolean {
+function toldAgain(on: { what: string; who: string; where: string }, text: string, whoWords: ReadonlySet<string>): boolean {
+  const note = text.replace(SAYING, "").replace(LONG_AGO, "");
   const said = [...new Set(words(note))];
+  const listed = [...new Set(words(on.what))];
   const where = new Set(words(on.where));
   if (!sameNews(on.what, note) && !(said.some((w) => where.has(w)) && toldByWords(on, note))) return false;
-  if (TURNED.test(note) !== TURNED.test(on.what)) return false;
-  // The same thing done by someone else is another thing.
-  const who = new Set(words(on.who));
+  if (TURNED.test(note) !== TURNED.test(on.what) || NOT_YET.test(note) !== NOT_YET.test(on.what) || opposite(note, on.what)) return false;
+  // The same thing done by, or to, someone else is another thing, and so is a name the list has not got. So is one done the other way round.
+  const who = new Set([...words(on.who), ...listed.filter((w) => whoWords.has(w))]);
   const named = said.filter((w) => whoWords.has(w) && !where.has(w));
-  if (who.size > 0 && named.length > 0 && !named.some((w) => who.has(w))) return false;
-  // What it says beyond who and where, and how much of that the list has too.
+  if (!named.every((w) => who.has(w))) return false;
+  const first = (ws: readonly string[], of: readonly string[]): string => ws.find((w) => of.includes(w)) ?? "";
+  const both = named.filter((w) => listed.includes(w));
+  if (first(said, both) !== first(listed, both) && /\bby\b/i.test(note) === /\bby\b/i.test(on.what)) return false;
+  // What each says beyond who and where.
   const names = new Set([...whoWords, ...who, ...where, ...TELLING]);
   const change = said.filter((w) => !names.has(w));
-  const old = new Set(words(on.what));
-  return change.filter((w) => old.has(w)).length >= change.length * 0.8;
+  const old = listed.filter((w) => !names.has(w));
+  const fresh = change.filter((w) => !listed.includes(w));
+  const gone = old.filter((w) => !said.includes(w));
+  // One word in the place of another is another horse, another number, or the opposite.
+  if (fresh.length > 0 && gone.length > 0) return false;
+  // With so little to go by, all of it has to be there: a mill that burned is not the town.
+  if (old.length < 2 && listed.some((w) => !who.has(w) && !said.includes(w))) return false;
+  return change.length - fresh.length >= change.length * 0.8;
 }
 
 /**

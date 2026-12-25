@@ -4971,8 +4971,13 @@ If the note says no more than the list does, it stays a note and nothing new
 goes on the list: no second line on the world's page and no second question.
 When in doubt it is something new ("the mill has been rebuilt since it
 burned"), because a thing told twice is a nuisance, and a death taken for the
-fire it happened in would be lost to every other story. The comparing is done
-by code alone. Neither the note-taker nor a screen is told of it.
+fire it happened in would be lost to every other story. So another name, one
+word in the place of another, something only meant or nearly done, or the same
+thing the other way round all count as new. The comparing is done by code
+alone. Neither the note-taker nor a screen is told of it. One limit: the same
+thing in the same words long after, a second broken arm the next winter, is
+taken for the first one told again. It stays a note in its own story, and the
+other stories do not hear of it.
 
 *Big changes still ask first* (C71). The question says "NAME was there when
 it happened". It is now asked however far away it was: before, a far-off one
