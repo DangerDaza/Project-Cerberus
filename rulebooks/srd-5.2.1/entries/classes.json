@@ -1,0 +1,1502 @@
+[
+ {
+  "id": "class:barbarian",
+  "kind": "class",
+  "name": "Barbarian",
+  "section": "classes/barbarian",
+  "page": 28,
+  "coreTraits": {
+   "Primary Ability": "Strength",
+   "Hit Point Die": "D12 per Barbarian level",
+   "Saving Throw Proficiencies": "Strength and Constitution",
+   "Skill Proficiencies": "Choose 2: Animal Handling, Athletics, Intimidation, Nature, Perception, or Survival",
+   "Weapon Proficiencies": "Simple and Martial weapons",
+   "Armor Training": "Light and Medium armor and Shields",
+   "Starting Equipment": "Choose A or B: (A) Greataxe, 4 Handaxes, Explorer’s Pack, and 15 GP; or (B) 75 GP"
+  },
+  "features": [
+   {
+    "level": 1,
+    "name": "Rage",
+    "section": "classes/barbarian/barbarian-class-features/level-1-rage"
+   },
+   {
+    "level": 1,
+    "name": "Unarmored Defense",
+    "section": "classes/barbarian/barbarian-class-features/level-1-unarmored-defense"
+   },
+   {
+    "level": 1,
+    "name": "Weapon Mastery",
+    "section": "classes/barbarian/barbarian-class-features/level-1-weapon-mastery"
+   },
+   {
+    "level": 2,
+    "name": "Danger Sense",
+    "section": "classes/barbarian/barbarian-class-features/level-2-danger-sense"
+   },
+   {
+    "level": 2,
+    "name": "Reckless Attack",
+    "section": "classes/barbarian/barbarian-class-features/level-2-reckless-attack"
+   },
+   {
+    "level": 3,
+    "name": "Barbarian Subclass",
+    "section": "classes/barbarian/barbarian-class-features/level-3-barbarian-subclass"
+   },
+   {
+    "level": 3,
+    "name": "Primal Knowledge",
+    "section": "classes/barbarian/barbarian-class-features/level-3-primal-knowledge"
+   },
+   {
+    "level": 4,
+    "name": "Ability Score Improvement",
+    "section": "classes/barbarian/barbarian-class-features/level-4-ability-score-improvement"
+   },
+   {
+    "level": 5,
+    "name": "Extra Attack",
+    "section": "classes/barbarian/barbarian-class-features/level-5-extra-attack"
+   },
+   {
+    "level": 5,
+    "name": "Fast Movement",
+    "section": "classes/barbarian/barbarian-class-features/level-5-fast-movement"
+   },
+   {
+    "level": 7,
+    "name": "Feral Instinct",
+    "section": "classes/barbarian/barbarian-class-features/level-7-feral-instinct"
+   },
+   {
+    "level": 7,
+    "name": "Instinctive Pounce",
+    "section": "classes/barbarian/barbarian-class-features/level-7-instinctive-pounce"
+   },
+   {
+    "level": 9,
+    "name": "Brutal Strike",
+    "section": "classes/barbarian/barbarian-class-features/level-9-brutal-strike"
+   },
+   {
+    "level": 11,
+    "name": "Relentless Rage",
+    "section": "classes/barbarian/barbarian-class-features/level-11-relentless-rage"
+   },
+   {
+    "level": 13,
+    "name": "Improved Brutal Strike",
+    "section": "classes/barbarian/barbarian-class-features/level-13-improved-brutal-strike"
+   },
+   {
+    "level": 15,
+    "name": "Persistent Rage",
+    "section": "classes/barbarian/barbarian-class-features/level-15-persistent-rage"
+   },
+   {
+    "level": 17,
+    "name": "Improved Brutal Strike",
+    "section": "classes/barbarian/barbarian-class-features/level-17-improved-brutal-strike"
+   },
+   {
+    "level": 18,
+    "name": "Indomitable Might",
+    "section": "classes/barbarian/barbarian-class-features/level-18-indomitable-might"
+   },
+   {
+    "level": 19,
+    "name": "Epic Boon",
+    "section": "classes/barbarian/barbarian-class-features/level-19-epic-boon"
+   },
+   {
+    "level": 20,
+    "name": "Primal Champion",
+    "section": "classes/barbarian/barbarian-class-features/level-20-primal-champion"
+   }
+  ],
+  "subclasses": [
+   {
+    "id": "subclass:path-of-the-berserker",
+    "name": "Path of the Berserker",
+    "section": "classes/barbarian/barbarian-subclass-path-of-the-berserker",
+    "page": 30,
+    "features": [
+     {
+      "level": 3,
+      "name": "Frenzy",
+      "section": "classes/barbarian/barbarian-subclass-path-of-the-berserker/level-3-frenzy"
+     },
+     {
+      "level": 6,
+      "name": "Mindless Rage",
+      "section": "classes/barbarian/barbarian-subclass-path-of-the-berserker/level-6-mindless-rage"
+     },
+     {
+      "level": 10,
+      "name": "Retaliation",
+      "section": "classes/barbarian/barbarian-subclass-path-of-the-berserker/level-10-retaliation"
+     },
+     {
+      "level": 14,
+      "name": "Intimidating Presence",
+      "section": "classes/barbarian/barbarian-subclass-path-of-the-berserker/level-14-intimidating-presence"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "class:bard",
+  "kind": "class",
+  "name": "Bard",
+  "section": "classes/bard",
+  "page": 31,
+  "coreTraits": {
+   "Primary Ability": "Charisma",
+   "Hit Point Die": "D8 per Bard level",
+   "Saving Throw Proficiencies": "Dexterity and Charisma",
+   "Skill Proficiencies": "Choose any 3 skills (see “Playing the Game”)",
+   "Weapon Proficiencies": "Simple weapons",
+   "Tool Proficiencies": "Choose 3 Musical Instruments (see “Equipment”)",
+   "Armor Training": "Light armor",
+   "Starting Equipment": "Choose A or B: (A) Leather Armor, 2 Daggers, Musical Instrument of your choice, Entertainer’s Pack, and 19 GP; or (B) 90 GP"
+  },
+  "features": [
+   {
+    "level": 1,
+    "name": "Bardic Inspiration",
+    "section": "classes/bard/bard-class-features/level-1-bardic-inspiration"
+   },
+   {
+    "level": 1,
+    "name": "Spellcasting",
+    "section": "classes/bard/bard-class-features/level-1-spellcasting"
+   },
+   {
+    "level": 2,
+    "name": "Expertise",
+    "section": "classes/bard/bard-class-features/level-2-expertise"
+   },
+   {
+    "level": 2,
+    "name": "Jack of All Trades",
+    "section": "classes/bard/bard-class-features/level-2-jack-of-all-trades"
+   },
+   {
+    "level": 3,
+    "name": "Bard Subclass",
+    "section": "classes/bard/bard-class-features/level-3-bard-subclass"
+   },
+   {
+    "level": 4,
+    "name": "Ability Score Improvement",
+    "section": "classes/bard/bard-class-features/level-4-ability-score-improvement"
+   },
+   {
+    "level": 5,
+    "name": "Font of Inspiration",
+    "section": "classes/bard/bard-class-features/level-5-font-of-inspiration"
+   },
+   {
+    "level": 7,
+    "name": "Countercharm",
+    "section": "classes/bard/bard-class-features/level-7-countercharm"
+   },
+   {
+    "level": 10,
+    "name": "Magical Secrets",
+    "section": "classes/bard/bard-class-features/level-10-magical-secrets"
+   },
+   {
+    "level": 18,
+    "name": "Superior Inspiration",
+    "section": "classes/bard/bard-class-features/level-18-superior-inspiration"
+   },
+   {
+    "level": 19,
+    "name": "Epic Boon",
+    "section": "classes/bard/bard-class-features/level-19-epic-boon"
+   },
+   {
+    "level": 20,
+    "name": "Words of Creation",
+    "section": "classes/bard/bard-class-features/level-20-words-of-creation"
+   }
+  ],
+  "subclasses": [
+   {
+    "id": "subclass:college-of-lore",
+    "name": "College of Lore",
+    "section": "classes/bard/bard-subclass-college-of-lore",
+    "page": 35,
+    "features": [
+     {
+      "level": 3,
+      "name": "Bonus Proficiencies",
+      "section": "classes/bard/bard-subclass-college-of-lore/level-3-bonus-proficiencies"
+     },
+     {
+      "level": 3,
+      "name": "Cutting Words",
+      "section": "classes/bard/bard-subclass-college-of-lore/level-3-cutting-words"
+     },
+     {
+      "level": 6,
+      "name": "Magical Discoveries",
+      "section": "classes/bard/bard-subclass-college-of-lore/level-6-magical-discoveries"
+     },
+     {
+      "level": 14,
+      "name": "Peerless Skill",
+      "section": "classes/bard/bard-subclass-college-of-lore/level-14-peerless-skill"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "class:cleric",
+  "kind": "class",
+  "name": "Cleric",
+  "section": "classes/cleric",
+  "page": 36,
+  "coreTraits": {
+   "Primary Ability": "Wisdom",
+   "Hit Point Die": "D8 per Cleric level",
+   "Saving Throw Proficiencies": "Wisdom and Charisma",
+   "Skill Proficiencies": "Choose 2: History, Insight, Medicine, Persuasion, or Religion",
+   "Weapon Proficiencies": "Simple weapons",
+   "Armor Training": "Light and Medium armor and Shields",
+   "Starting Equipment": "Choose A or B: (A) Chain Shirt, Shield, Mace, Holy Symbol, Priest’s Pack, and 7 GP; or (B) 110 GP"
+  },
+  "features": [
+   {
+    "level": 1,
+    "name": "Spellcasting",
+    "section": "classes/cleric/cleric-class-features/level-1-spellcasting"
+   },
+   {
+    "level": 1,
+    "name": "Divine Order",
+    "section": "classes/cleric/cleric-class-features/level-1-divine-order"
+   },
+   {
+    "level": 2,
+    "name": "Channel Divinity",
+    "section": "classes/cleric/cleric-class-features/level-2-channel-divinity"
+   },
+   {
+    "level": 3,
+    "name": "Cleric Subclass",
+    "section": "classes/cleric/cleric-class-features/level-3-cleric-subclass"
+   },
+   {
+    "level": 4,
+    "name": "Ability Score Improvement",
+    "section": "classes/cleric/cleric-class-features/level-4-ability-score-improvement"
+   },
+   {
+    "level": 5,
+    "name": "Sear Undead",
+    "section": "classes/cleric/cleric-class-features/level-5-sear-undead"
+   },
+   {
+    "level": 7,
+    "name": "Blessed Strikes",
+    "section": "classes/cleric/cleric-class-features/level-7-blessed-strikes"
+   },
+   {
+    "level": 10,
+    "name": "Divine Intervention",
+    "section": "classes/cleric/cleric-class-features/level-10-divine-intervention"
+   },
+   {
+    "level": 14,
+    "name": "Improved Blessed Strikes",
+    "section": "classes/cleric/cleric-class-features/level-14-improved-blessed-strikes"
+   },
+   {
+    "level": 19,
+    "name": "Epic Boon",
+    "section": "classes/cleric/cleric-class-features/level-19-epic-boon"
+   },
+   {
+    "level": 20,
+    "name": "Greater Divine Intervention",
+    "section": "classes/cleric/cleric-class-features/level-20-greater-divine-intervention"
+   }
+  ],
+  "subclasses": [
+   {
+    "id": "subclass:life-domain",
+    "name": "Life Domain",
+    "section": "classes/cleric/cleric-subclass-life-domain",
+    "page": 40,
+    "features": [
+     {
+      "level": 3,
+      "name": "Disciple of Life",
+      "section": "classes/cleric/cleric-subclass-life-domain/level-3-disciple-of-life"
+     },
+     {
+      "level": 3,
+      "name": "Life Domain Spells",
+      "section": "classes/cleric/cleric-subclass-life-domain/level-3-life-domain-spells"
+     },
+     {
+      "level": 3,
+      "name": "Preserve Life",
+      "section": "classes/cleric/cleric-subclass-life-domain/level-3-preserve-life"
+     },
+     {
+      "level": 6,
+      "name": "Blessed Healer",
+      "section": "classes/cleric/cleric-subclass-life-domain/level-6-blessed-healer"
+     },
+     {
+      "level": 17,
+      "name": "Supreme Healing",
+      "section": "classes/cleric/cleric-subclass-life-domain/level-17-supreme-healing"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "class:druid",
+  "kind": "class",
+  "name": "Druid",
+  "section": "classes/druid",
+  "page": 41,
+  "coreTraits": {
+   "Primary Ability": "Wisdom",
+   "Hit Point Die": "D8 per Druid level",
+   "Saving Throw Proficiencies": "Intelligence and Wisdom",
+   "Skill Proficiencies": "Choose 2: Animal Handling, Arcana, Insight, Medicine, Nature, Perception, Religion, or Survival",
+   "Weapon Proficiencies": "Simple weapons",
+   "Tool Proficiencies": "Herbalism Kit",
+   "Armor Training": "Light armor and Shields",
+   "Starting Equipment": "Choose A or B: (A) Leather Armor, Shield, Sickle, Druidic Focus (Quarterstaff), Explorer’s Pack, Herbalism Kit, and 9 GP; or (B) 50 GP"
+  },
+  "features": [
+   {
+    "level": 1,
+    "name": "Spellcasting",
+    "section": "classes/druid/druid-class-features/level-1-spellcasting"
+   },
+   {
+    "level": 1,
+    "name": "Druidic",
+    "section": "classes/druid/druid-class-features/level-1-druidic"
+   },
+   {
+    "level": 1,
+    "name": "Primal Order",
+    "section": "classes/druid/druid-class-features/level-1-primal-order"
+   },
+   {
+    "level": 2,
+    "name": "Wild Shape",
+    "section": "classes/druid/druid-class-features/level-2-wild-shape"
+   },
+   {
+    "level": 2,
+    "name": "Wild Companion",
+    "section": "classes/druid/druid-class-features/level-2-wild-companion"
+   },
+   {
+    "level": 3,
+    "name": "Druid Subclass",
+    "section": "classes/druid/druid-class-features/level-3-druid-subclass"
+   },
+   {
+    "level": 4,
+    "name": "Ability Score Improvement",
+    "section": "classes/druid/druid-class-features/level-4-ability-score-improvement"
+   },
+   {
+    "level": 5,
+    "name": "Wild Resurgence",
+    "section": "classes/druid/druid-class-features/level-5-wild-resurgence"
+   },
+   {
+    "level": 7,
+    "name": "Elemental Fury",
+    "section": "classes/druid/druid-class-features/level-7-elemental-fury"
+   },
+   {
+    "level": 15,
+    "name": "Improved Elemental Fury",
+    "section": "classes/druid/druid-class-features/level-15-improved-elemental-fury"
+   },
+   {
+    "level": 18,
+    "name": "Beast Spells",
+    "section": "classes/druid/druid-class-features/level-18-beast-spells"
+   },
+   {
+    "level": 19,
+    "name": "Epic Boon",
+    "section": "classes/druid/druid-class-features/level-19-epic-boon"
+   },
+   {
+    "level": 20,
+    "name": "Archdruid",
+    "section": "classes/druid/druid-class-features/level-20-archdruid"
+   }
+  ],
+  "subclasses": [
+   {
+    "id": "subclass:circle-of-the-land",
+    "name": "Circle of the Land",
+    "section": "classes/druid/druid-subclass-circle-of-the-land",
+    "page": 46,
+    "features": [
+     {
+      "level": 3,
+      "name": "Circle of the Land Spells",
+      "section": "classes/druid/druid-subclass-circle-of-the-land/level-3-circle-of-the-land-spells"
+     },
+     {
+      "level": 3,
+      "name": "Land’s Aid",
+      "section": "classes/druid/druid-subclass-circle-of-the-land/level-3-lands-aid"
+     },
+     {
+      "level": 6,
+      "name": "Natural Recovery",
+      "section": "classes/druid/druid-subclass-circle-of-the-land/level-6-natural-recovery"
+     },
+     {
+      "level": 10,
+      "name": "Nature’s Ward",
+      "section": "classes/druid/druid-subclass-circle-of-the-land/level-10-natures-ward"
+     },
+     {
+      "level": 14,
+      "name": "Nature’s Sanctuary",
+      "section": "classes/druid/druid-subclass-circle-of-the-land/level-14-natures-sanctuary"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "class:fighter",
+  "kind": "class",
+  "name": "Fighter",
+  "section": "classes/fighter",
+  "page": 47,
+  "coreTraits": {
+   "Primary Ability": "Strength or Dexterity",
+   "Hit Point Die": "D10 per Fighter level",
+   "Saving Throw Proficiencies": "Strength and Constitution",
+   "Skill Proficiencies": "Choose 2: Acrobatics, Animal Handling, Athletics, History, Insight, Intimidation, Persuasion, Perception, or Survival",
+   "Weapon Proficiencies": "Simple and Martial weapons",
+   "Armor Training": "Light, Medium, and Heavy armor and Shields",
+   "Starting Equipment": "Choose A, B, or C: (A) Chain Mail, Greatsword, Flail, 8 Javelins, Dungeoneer’s Pack, and 4 GP; (B) Studded Leather Armor, Scimitar, Shortsword, Longbow, 20 Arrows, Quiver, Dungeoneer’s Pack, and 11 GP; or (C) 155 GP"
+  },
+  "features": [
+   {
+    "level": 1,
+    "name": "Fighting Style",
+    "section": "classes/fighter/fighter-class-features/level-1-fighting-style"
+   },
+   {
+    "level": 1,
+    "name": "Second Wind",
+    "section": "classes/fighter/fighter-class-features/level-1-second-wind"
+   },
+   {
+    "level": 1,
+    "name": "Weapon Mastery",
+    "section": "classes/fighter/fighter-class-features/level-1-weapon-mastery"
+   },
+   {
+    "level": 2,
+    "name": "Action Surge",
+    "section": "classes/fighter/fighter-class-features/level-2-action-surge"
+   },
+   {
+    "level": 2,
+    "name": "Tactical Mind",
+    "section": "classes/fighter/fighter-class-features/level-2-tactical-mind"
+   },
+   {
+    "level": 3,
+    "name": "Fighter Subclass",
+    "section": "classes/fighter/fighter-class-features/level-3-fighter-subclass"
+   },
+   {
+    "level": 4,
+    "name": "Ability Score Improvement",
+    "section": "classes/fighter/fighter-class-features/level-4-ability-score-improvement"
+   },
+   {
+    "level": 5,
+    "name": "Extra Attack",
+    "section": "classes/fighter/fighter-class-features/level-5-extra-attack"
+   },
+   {
+    "level": 5,
+    "name": "Tactical Shift",
+    "section": "classes/fighter/fighter-class-features/level-5-tactical-shift"
+   },
+   {
+    "level": 9,
+    "name": "Indomitable",
+    "section": "classes/fighter/fighter-class-features/level-9-indomitable"
+   },
+   {
+    "level": 9,
+    "name": "Tactical Master",
+    "section": "classes/fighter/fighter-class-features/level-9-tactical-master"
+   },
+   {
+    "level": 11,
+    "name": "Two Extra Attacks",
+    "section": "classes/fighter/fighter-class-features/level-11-two-extra-attacks"
+   },
+   {
+    "level": 13,
+    "name": "Studied Attacks",
+    "section": "classes/fighter/fighter-class-features/level-13-studied-attacks"
+   },
+   {
+    "level": 19,
+    "name": "Epic Boon",
+    "section": "classes/fighter/fighter-class-features/level-19-epic-boon"
+   },
+   {
+    "level": 20,
+    "name": "Three Extra Attacks",
+    "section": "classes/fighter/fighter-class-features/level-20-three-extra-attacks"
+   }
+  ],
+  "subclasses": [
+   {
+    "id": "subclass:champion",
+    "name": "Champion",
+    "section": "classes/fighter/fighter-subclass-champion",
+    "page": 49,
+    "features": [
+     {
+      "level": 3,
+      "name": "Improved Critical",
+      "section": "classes/fighter/fighter-subclass-champion/level-3-improved-critical"
+     },
+     {
+      "level": 3,
+      "name": "Remarkable Athlete",
+      "section": "classes/fighter/fighter-subclass-champion/level-3-remarkable-athlete"
+     },
+     {
+      "level": 7,
+      "name": "Additional Fighting Style",
+      "section": "classes/fighter/fighter-subclass-champion/level-7-additional-fighting-style"
+     },
+     {
+      "level": 10,
+      "name": "Heroic Warrior",
+      "section": "classes/fighter/fighter-subclass-champion/level-10-heroic-warrior"
+     },
+     {
+      "level": 15,
+      "name": "Superior Critical",
+      "section": "classes/fighter/fighter-subclass-champion/level-15-superior-critical"
+     },
+     {
+      "level": 18,
+      "name": "Survivor",
+      "section": "classes/fighter/fighter-subclass-champion/level-18-survivor"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "class:monk",
+  "kind": "class",
+  "name": "Monk",
+  "section": "classes/monk",
+  "page": 49,
+  "coreTraits": {
+   "Primary Ability": "Dexterity and Wisdom",
+   "Hit Point Die": "D8 per Monk level",
+   "Saving Throw Proficiencies": "Strength and Dexterity",
+   "Skill Proficiencies": "Choose 2: Acrobatics, Athletics, History, Insight, Religion, or Stealth",
+   "Weapon Proficiencies": "Simple weapons and Martial weapons that have the Light property",
+   "Tool Proficiencies": "Choose one type of Artisan’s Tools or Musical Instrument (see “Equipment”)",
+   "Armor Training": "None",
+   "Starting Equipment": "Choose A or B: (A) Spear, 5 Daggers, Artisan’s Tools or Musical Instrument chosen for the tool proficiency above, Explorer’s Pack, and 11 GP; or (B) 50 GP"
+  },
+  "features": [
+   {
+    "level": 1,
+    "name": "Martial Arts",
+    "section": "classes/monk/monk-class-features/level-1-martial-arts"
+   },
+   {
+    "level": 1,
+    "name": "Unarmored Defense",
+    "section": "classes/monk/monk-class-features/level-1-unarmored-defense"
+   },
+   {
+    "level": 2,
+    "name": "Monk’s Focus",
+    "section": "classes/monk/monk-class-features/level-2-monks-focus"
+   },
+   {
+    "level": 2,
+    "name": "Unarmored Movement",
+    "section": "classes/monk/monk-class-features/level-2-unarmored-movement"
+   },
+   {
+    "level": 2,
+    "name": "Uncanny Metabolism",
+    "section": "classes/monk/monk-class-features/level-2-uncanny-metabolism"
+   },
+   {
+    "level": 3,
+    "name": "Deflect Attacks",
+    "section": "classes/monk/monk-class-features/level-3-deflect-attacks"
+   },
+   {
+    "level": 3,
+    "name": "Monk Subclass",
+    "section": "classes/monk/monk-class-features/level-3-monk-subclass"
+   },
+   {
+    "level": 4,
+    "name": "Ability Score Improvement",
+    "section": "classes/monk/monk-class-features/level-4-ability-score-improvement"
+   },
+   {
+    "level": 4,
+    "name": "Slow Fall",
+    "section": "classes/monk/monk-class-features/level-4-slow-fall"
+   },
+   {
+    "level": 5,
+    "name": "Extra Attack",
+    "section": "classes/monk/monk-class-features/level-5-extra-attack"
+   },
+   {
+    "level": 5,
+    "name": "Stunning Strike",
+    "section": "classes/monk/monk-class-features/level-5-stunning-strike"
+   },
+   {
+    "level": 6,
+    "name": "Empowered Strikes",
+    "section": "classes/monk/monk-class-features/level-6-empowered-strikes"
+   },
+   {
+    "level": 7,
+    "name": "Evasion",
+    "section": "classes/monk/monk-class-features/level-7-evasion"
+   },
+   {
+    "level": 9,
+    "name": "Acrobatic Movement",
+    "section": "classes/monk/monk-class-features/level-9-acrobatic-movement"
+   },
+   {
+    "level": 10,
+    "name": "Heightened Focus",
+    "section": "classes/monk/monk-class-features/level-10-heightened-focus"
+   },
+   {
+    "level": 10,
+    "name": "Self-Restoration",
+    "section": "classes/monk/monk-class-features/level-10-self-restoration"
+   },
+   {
+    "level": 13,
+    "name": "Deflect Energy",
+    "section": "classes/monk/monk-class-features/level-13-deflect-energy"
+   },
+   {
+    "level": 14,
+    "name": "Disciplined Survivor",
+    "section": "classes/monk/monk-class-features/level-14-disciplined-survivor"
+   },
+   {
+    "level": 15,
+    "name": "Perfect Focus",
+    "section": "classes/monk/monk-class-features/level-15-perfect-focus"
+   },
+   {
+    "level": 18,
+    "name": "Superior Defense",
+    "section": "classes/monk/monk-class-features/level-18-superior-defense"
+   },
+   {
+    "level": 19,
+    "name": "Epic Boon",
+    "section": "classes/monk/monk-class-features/level-19-epic-boon"
+   },
+   {
+    "level": 20,
+    "name": "Body and Mind",
+    "section": "classes/monk/monk-class-features/level-20-body-and-mind"
+   }
+  ],
+  "subclasses": [
+   {
+    "id": "subclass:warrior-of-the-open-hand",
+    "name": "Warrior of the Open Hand",
+    "section": "classes/monk/monk-subclass-warrior-of-the-open-hand",
+    "page": 52,
+    "features": [
+     {
+      "level": 3,
+      "name": "Open Hand Technique",
+      "section": "classes/monk/monk-subclass-warrior-of-the-open-hand/level-3-open-hand-technique"
+     },
+     {
+      "level": 6,
+      "name": "Wholeness of Body",
+      "section": "classes/monk/monk-subclass-warrior-of-the-open-hand/level-6-wholeness-of-body"
+     },
+     {
+      "level": 11,
+      "name": "Fleet Step",
+      "section": "classes/monk/monk-subclass-warrior-of-the-open-hand/level-11-fleet-step"
+     },
+     {
+      "level": 17,
+      "name": "Quivering Palm",
+      "section": "classes/monk/monk-subclass-warrior-of-the-open-hand/level-17-quivering-palm"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "class:paladin",
+  "kind": "class",
+  "name": "Paladin",
+  "section": "classes/paladin",
+  "page": 53,
+  "coreTraits": {
+   "Primary Ability": "Strength and Charisma",
+   "Hit Point Die": "D10 per Paladin level",
+   "Saving Throw Proficiencies": "Wisdom and Charisma",
+   "Skill Proficiencies": "Choose 2: Athletics, Insight, Intimidation, Medicine, Persuasion, or Religion",
+   "Weapon Proficiencies": "Simple and Martial weapons",
+   "Armor Training": "Light, Medium, and Heavy armor and Shields",
+   "Starting Equipment": "Choose A or B: (A) Chain Mail, Shield, Longsword, 6 Javelins, Holy Symbol, Priest’s Pack, and 9 GP; or (B) 150 GP"
+  },
+  "features": [
+   {
+    "level": 1,
+    "name": "Lay On Hands",
+    "section": "classes/paladin/paladin-class-features/level-1-lay-on-hands"
+   },
+   {
+    "level": 1,
+    "name": "Spellcasting",
+    "section": "classes/paladin/paladin-class-features/level-1-spellcasting"
+   },
+   {
+    "level": 1,
+    "name": "Weapon Mastery",
+    "section": "classes/paladin/paladin-class-features/level-1-weapon-mastery"
+   },
+   {
+    "level": 2,
+    "name": "Fighting Style",
+    "section": "classes/paladin/paladin-class-features/level-2-fighting-style"
+   },
+   {
+    "level": 2,
+    "name": "Paladin’s Smite",
+    "section": "classes/paladin/paladin-class-features/level-2-paladins-smite"
+   },
+   {
+    "level": 3,
+    "name": "Channel Divinity",
+    "section": "classes/paladin/paladin-class-features/level-3-channel-divinity"
+   },
+   {
+    "level": 3,
+    "name": "Paladin Subclass",
+    "section": "classes/paladin/paladin-class-features/level-3-paladin-subclass"
+   },
+   {
+    "level": 4,
+    "name": "Ability Score Improvement",
+    "section": "classes/paladin/paladin-class-features/level-4-ability-score-improvement"
+   },
+   {
+    "level": 5,
+    "name": "Extra Attack",
+    "section": "classes/paladin/paladin-class-features/level-5-extra-attack"
+   },
+   {
+    "level": 5,
+    "name": "Faithful Steed",
+    "section": "classes/paladin/paladin-class-features/level-5-faithful-steed"
+   },
+   {
+    "level": 6,
+    "name": "Aura of Protection",
+    "section": "classes/paladin/paladin-class-features/level-6-aura-of-protection"
+   },
+   {
+    "level": 9,
+    "name": "Abjure Foes",
+    "section": "classes/paladin/paladin-class-features/level-9-abjure-foes"
+   },
+   {
+    "level": 10,
+    "name": "Aura of Courage",
+    "section": "classes/paladin/paladin-class-features/level-10-aura-of-courage"
+   },
+   {
+    "level": 11,
+    "name": "Radiant Strikes",
+    "section": "classes/paladin/paladin-class-features/level-11-radiant-strikes"
+   },
+   {
+    "level": 14,
+    "name": "Restoring Touch",
+    "section": "classes/paladin/paladin-class-features/level-14-restoring-touch"
+   },
+   {
+    "level": 18,
+    "name": "Aura Expansion",
+    "section": "classes/paladin/paladin-class-features/level-18-aura-expansion"
+   },
+   {
+    "level": 19,
+    "name": "Epic Boon",
+    "section": "classes/paladin/paladin-class-features/level-19-epic-boon"
+   }
+  ],
+  "subclasses": [
+   {
+    "id": "subclass:oath-of-devotion",
+    "name": "Oath of Devotion",
+    "section": "classes/paladin/paladin-subclass-oath-of-devotion",
+    "page": 56,
+    "features": [
+     {
+      "level": 3,
+      "name": "Oath of Devotion Spells",
+      "section": "classes/paladin/paladin-subclass-oath-of-devotion/level-3-oath-of-devotion-spells"
+     },
+     {
+      "level": 3,
+      "name": "Sacred Weapon",
+      "section": "classes/paladin/paladin-subclass-oath-of-devotion/level-3-sacred-weapon"
+     },
+     {
+      "level": 7,
+      "name": "Aura of Devotion",
+      "section": "classes/paladin/paladin-subclass-oath-of-devotion/level-7-aura-of-devotion"
+     },
+     {
+      "level": 15,
+      "name": "Smite of Protection",
+      "section": "classes/paladin/paladin-subclass-oath-of-devotion/level-15-smite-of-protection"
+     },
+     {
+      "level": 20,
+      "name": "Holy Nimbus",
+      "section": "classes/paladin/paladin-subclass-oath-of-devotion/level-20-holy-nimbus"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "class:ranger",
+  "kind": "class",
+  "name": "Ranger",
+  "section": "classes/ranger",
+  "page": 57,
+  "coreTraits": {
+   "Primary Ability": "Dexterity and Wisdom",
+   "Hit Point Die": "D10 per Ranger level",
+   "Saving Throw Proficiencies": "Strength and Dexterity",
+   "Skill Proficiencies": "Choose 3: Animal Handling, Athletics, Insight, Investigation, Nature, Perception, Stealth, or Survival",
+   "Weapon Proficiencies": "Simple and Martial weapons",
+   "Armor Training": "Light and Medium armor and Shields",
+   "Starting Equipment": "Choose A or B: (A) Studded Leather Armor, Scimitar, Shortsword, Longbow, 20 Arrows, Quiver, Druidic Focus (sprig of mistletoe), Explorer’s Pack, and 7 GP; or (B) 150 GP"
+  },
+  "features": [
+   {
+    "level": 1,
+    "name": "Spellcasting",
+    "section": "classes/ranger/ranger-class-features/level-1-spellcasting"
+   },
+   {
+    "level": 1,
+    "name": "Favored Enemy",
+    "section": "classes/ranger/ranger-class-features/level-1-favored-enemy"
+   },
+   {
+    "level": 1,
+    "name": "Weapon Mastery",
+    "section": "classes/ranger/ranger-class-features/level-1-weapon-mastery"
+   },
+   {
+    "level": 2,
+    "name": "Deft Explorer",
+    "section": "classes/ranger/ranger-class-features/level-2-deft-explorer"
+   },
+   {
+    "level": 2,
+    "name": "Fighting Style",
+    "section": "classes/ranger/ranger-class-features/level-2-fighting-style"
+   },
+   {
+    "level": 3,
+    "name": "Ranger Subclass",
+    "section": "classes/ranger/ranger-class-features/level-3-ranger-subclass"
+   },
+   {
+    "level": 4,
+    "name": "Ability Score Improvement",
+    "section": "classes/ranger/ranger-class-features/level-4-ability-score-improvement"
+   },
+   {
+    "level": 5,
+    "name": "Extra Attack",
+    "section": "classes/ranger/ranger-class-features/level-5-extra-attack"
+   },
+   {
+    "level": 6,
+    "name": "Roving",
+    "section": "classes/ranger/ranger-class-features/level-6-roving"
+   },
+   {
+    "level": 9,
+    "name": "Expertise",
+    "section": "classes/ranger/ranger-class-features/level-9-expertise"
+   },
+   {
+    "level": 10,
+    "name": "Tireless",
+    "section": "classes/ranger/ranger-class-features/level-10-tireless"
+   },
+   {
+    "level": 13,
+    "name": "Relentless Hunter",
+    "section": "classes/ranger/ranger-class-features/level-13-relentless-hunter"
+   },
+   {
+    "level": 14,
+    "name": "Nature’s Veil",
+    "section": "classes/ranger/ranger-class-features/level-14-natures-veil"
+   },
+   {
+    "level": 17,
+    "name": "Precise Hunter",
+    "section": "classes/ranger/ranger-class-features/level-17-precise-hunter"
+   },
+   {
+    "level": 18,
+    "name": "Feral Senses",
+    "section": "classes/ranger/ranger-class-features/level-18-feral-senses"
+   },
+   {
+    "level": 19,
+    "name": "Epic Boon",
+    "section": "classes/ranger/ranger-class-features/level-19-epic-boon"
+   },
+   {
+    "level": 20,
+    "name": "Foe Slayer",
+    "section": "classes/ranger/ranger-class-features/level-20-foe-slayer"
+   }
+  ],
+  "subclasses": [
+   {
+    "id": "subclass:hunter",
+    "name": "Hunter",
+    "section": "classes/ranger/ranger-subclass-hunter",
+    "page": 61,
+    "features": [
+     {
+      "level": 3,
+      "name": "Hunter’s Lore",
+      "section": "classes/ranger/ranger-subclass-hunter/level-3-hunters-lore"
+     },
+     {
+      "level": 3,
+      "name": "Hunter’s Prey",
+      "section": "classes/ranger/ranger-subclass-hunter/level-3-hunters-prey"
+     },
+     {
+      "level": 7,
+      "name": "Defensive Tactics",
+      "section": "classes/ranger/ranger-subclass-hunter/level-7-defensive-tactics"
+     },
+     {
+      "level": 11,
+      "name": "Superior Hunter’s Prey",
+      "section": "classes/ranger/ranger-subclass-hunter/level-11-superior-hunters-prey"
+     },
+     {
+      "level": 15,
+      "name": "Superior Hunter’s Defense",
+      "section": "classes/ranger/ranger-subclass-hunter/level-15-superior-hunters-defense"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "class:rogue",
+  "kind": "class",
+  "name": "Rogue",
+  "section": "classes/rogue",
+  "page": 61,
+  "coreTraits": {
+   "Primary Ability": "Dexterity",
+   "Hit Point Die": "D8 per Rogue level",
+   "Saving Throw Proficiencies": "Dexterity and Intelligence",
+   "Skill Proficiencies": "Choose 4: Acrobatics, Athletics, Deception, Insight, Intimidation, Investigation, Perception, Persuasion, Sleight of Hand, or Stealth",
+   "Weapon Proficiencies": "Simple weapons and Martial weapons that have the Finesse or Light property",
+   "Tool Proficiencies": "Thieves’ Tools",
+   "Armor Training": "Light armor",
+   "Starting Equipment": "Choose A or B: (A) Leather Armor, 2 Daggers, Shortsword, Shortbow, 20 Arrows, Quiver, Thieves’ Tools, Burglar’s Pack, and 8 GP; or (B) 100 GP"
+  },
+  "features": [
+   {
+    "level": 1,
+    "name": "Expertise",
+    "section": "classes/rogue/rogue-class-features/level-1-expertise"
+   },
+   {
+    "level": 1,
+    "name": "Sneak Attack",
+    "section": "classes/rogue/rogue-class-features/level-1-sneak-attack"
+   },
+   {
+    "level": 1,
+    "name": "Thieves’ Cant",
+    "section": "classes/rogue/rogue-class-features/level-1-thieves-cant"
+   },
+   {
+    "level": 1,
+    "name": "Weapon Mastery",
+    "section": "classes/rogue/rogue-class-features/level-1-weapon-mastery"
+   },
+   {
+    "level": 2,
+    "name": "Cunning Action",
+    "section": "classes/rogue/rogue-class-features/level-2-cunning-action"
+   },
+   {
+    "level": 3,
+    "name": "Rogue Subclass",
+    "section": "classes/rogue/rogue-class-features/level-3-rogue-subclass"
+   },
+   {
+    "level": 3,
+    "name": "Steady Aim",
+    "section": "classes/rogue/rogue-class-features/level-3-steady-aim"
+   },
+   {
+    "level": 4,
+    "name": "Ability Score Improvement",
+    "section": "classes/rogue/rogue-class-features/level-4-ability-score-improvement"
+   },
+   {
+    "level": 5,
+    "name": "Cunning Strike",
+    "section": "classes/rogue/rogue-class-features/level-5-cunning-strike"
+   },
+   {
+    "level": 5,
+    "name": "Uncanny Dodge",
+    "section": "classes/rogue/rogue-class-features/level-5-uncanny-dodge"
+   },
+   {
+    "level": 7,
+    "name": "Evasion",
+    "section": "classes/rogue/rogue-class-features/level-7-evasion"
+   },
+   {
+    "level": 7,
+    "name": "Reliable Talent",
+    "section": "classes/rogue/rogue-class-features/level-7-reliable-talent"
+   },
+   {
+    "level": 11,
+    "name": "Improved Cunning Strike",
+    "section": "classes/rogue/rogue-class-features/level-11-improved-cunning-strike"
+   },
+   {
+    "level": 14,
+    "name": "Devious Strikes",
+    "section": "classes/rogue/rogue-class-features/level-14-devious-strikes"
+   },
+   {
+    "level": 15,
+    "name": "Slippery Mind",
+    "section": "classes/rogue/rogue-class-features/level-15-slippery-mind"
+   },
+   {
+    "level": 18,
+    "name": "Elusive",
+    "section": "classes/rogue/rogue-class-features/level-18-elusive"
+   },
+   {
+    "level": 19,
+    "name": "Epic Boon",
+    "section": "classes/rogue/rogue-class-features/level-19-epic-boon"
+   },
+   {
+    "level": 20,
+    "name": "Stroke of Luck",
+    "section": "classes/rogue/rogue-class-features/level-20-stroke-of-luck"
+   }
+  ],
+  "subclasses": [
+   {
+    "id": "subclass:thief",
+    "name": "Thief",
+    "section": "classes/rogue/rogue-subclass-thief",
+    "page": 64,
+    "features": [
+     {
+      "level": 3,
+      "name": "Fast Hands",
+      "section": "classes/rogue/rogue-subclass-thief/level-3-fast-hands"
+     },
+     {
+      "level": 3,
+      "name": "Second-Story Work",
+      "section": "classes/rogue/rogue-subclass-thief/level-3-second-story-work"
+     },
+     {
+      "level": 9,
+      "name": "Supreme Sneak",
+      "section": "classes/rogue/rogue-subclass-thief/level-9-supreme-sneak"
+     },
+     {
+      "level": 13,
+      "name": "Use Magic Device",
+      "section": "classes/rogue/rogue-subclass-thief/level-13-use-magic-device"
+     },
+     {
+      "level": 17,
+      "name": "Thief’s Reflexes",
+      "section": "classes/rogue/rogue-subclass-thief/level-17-thiefs-reflexes"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "class:sorcerer",
+  "kind": "class",
+  "name": "Sorcerer",
+  "section": "classes/sorcerer",
+  "page": 64,
+  "coreTraits": {
+   "Primary Ability": "Charisma",
+   "Hit Point Die": "D6 per Sorcerer level",
+   "Saving Throw Proficiencies": "Constitution and Charisma",
+   "Skill Proficiencies": "Choose 2: Arcana, Deception, Insight, Intimidation, Persuasion, or Religion",
+   "Weapon Proficiencies": "Simple weapons",
+   "Armor Training": "None",
+   "Starting Equipment": "Choose A or B: (A) Spear, 2 Daggers, Arcane Focus (crystal), Dungeoneer’s Pack, and 28 GP; or (B) 50 GP"
+  },
+  "features": [
+   {
+    "level": 1,
+    "name": "Spellcasting",
+    "section": "classes/sorcerer/sorcerer-class-features/level-1-spellcasting"
+   },
+   {
+    "level": 1,
+    "name": "Innate Sorcery",
+    "section": "classes/sorcerer/sorcerer-class-features/level-1-innate-sorcery"
+   },
+   {
+    "level": 2,
+    "name": "Font of Magic",
+    "section": "classes/sorcerer/sorcerer-class-features/level-2-font-of-magic"
+   },
+   {
+    "level": 2,
+    "name": "Metamagic",
+    "section": "classes/sorcerer/sorcerer-class-features/level-2-metamagic"
+   },
+   {
+    "level": 3,
+    "name": "Sorcerer Subclass",
+    "section": "classes/sorcerer/sorcerer-class-features/level-3-sorcerer-subclass"
+   },
+   {
+    "level": 4,
+    "name": "Ability Score Improvement",
+    "section": "classes/sorcerer/sorcerer-class-features/level-4-ability-score-improvement"
+   },
+   {
+    "level": 5,
+    "name": "Sorcerous Restoration",
+    "section": "classes/sorcerer/sorcerer-class-features/level-5-sorcerous-restoration"
+   },
+   {
+    "level": 7,
+    "name": "Sorcery Incarnate",
+    "section": "classes/sorcerer/sorcerer-class-features/level-7-sorcery-incarnate"
+   },
+   {
+    "level": 19,
+    "name": "Epic Boon",
+    "section": "classes/sorcerer/sorcerer-class-features/level-19-epic-boon"
+   },
+   {
+    "level": 20,
+    "name": "Arcane Apotheosis",
+    "section": "classes/sorcerer/sorcerer-class-features/level-20-arcane-apotheosis"
+   }
+  ],
+  "subclasses": [
+   {
+    "id": "subclass:draconic-sorcery",
+    "name": "Draconic Sorcery",
+    "section": "classes/sorcerer/sorcerer-subclass-draconic-sorcery",
+    "page": 69,
+    "features": [
+     {
+      "level": 3,
+      "name": "Draconic Resilience",
+      "section": "classes/sorcerer/sorcerer-subclass-draconic-sorcery/level-3-draconic-resilience"
+     },
+     {
+      "level": 3,
+      "name": "Draconic Spells",
+      "section": "classes/sorcerer/sorcerer-subclass-draconic-sorcery/level-3-draconic-spells"
+     },
+     {
+      "level": 6,
+      "name": "Elemental Affinity",
+      "section": "classes/sorcerer/sorcerer-subclass-draconic-sorcery/level-6-elemental-affinity"
+     },
+     {
+      "level": 14,
+      "name": "Dragon Wings",
+      "section": "classes/sorcerer/sorcerer-subclass-draconic-sorcery/level-14-dragon-wings"
+     },
+     {
+      "level": 18,
+      "name": "Dragon Companion",
+      "section": "classes/sorcerer/sorcerer-subclass-draconic-sorcery/level-18-dragon-companion"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "class:warlock",
+  "kind": "class",
+  "name": "Warlock",
+  "section": "classes/warlock",
+  "page": 70,
+  "coreTraits": {
+   "Primary Ability": "Charisma",
+   "Hit Point Die": "D8 per Warlock level",
+   "Saving Throw Proficiencies": "Wisdom and Charisma",
+   "Skill Proficiencies": "Choose 2: Arcana, Deception, History, Intimidation, Investigation, Nature, or Religion",
+   "Weapon Proficiencies": "Simple weapons",
+   "Armor Training": "Light armor",
+   "Starting Equipment": "Choose A or B: (A) Leather Armor, Sickle, 2 Daggers, Arcane Focus (orb), Book (occult lore), Scholar’s Pack, and 15 GP; or (B) 100 GP"
+  },
+  "features": [
+   {
+    "level": 1,
+    "name": "Eldritch Invocations",
+    "section": "classes/warlock/warlock-class-features/level-1-eldritch-invocations"
+   },
+   {
+    "level": 1,
+    "name": "Pact Magic",
+    "section": "classes/warlock/warlock-class-features/level-1-pact-magic"
+   },
+   {
+    "level": 2,
+    "name": "Magical Cunning",
+    "section": "classes/warlock/warlock-class-features/level-2-magical-cunning"
+   },
+   {
+    "level": 3,
+    "name": "Warlock Subclass",
+    "section": "classes/warlock/warlock-class-features/level-3-warlock-subclass"
+   },
+   {
+    "level": 4,
+    "name": "Ability Score Improvement",
+    "section": "classes/warlock/warlock-class-features/level-4-ability-score-improvement"
+   },
+   {
+    "level": 9,
+    "name": "Contact Patron",
+    "section": "classes/warlock/warlock-class-features/level-9-contact-patron"
+   },
+   {
+    "level": 11,
+    "name": "Mystic Arcanum",
+    "section": "classes/warlock/warlock-class-features/level-11-mystic-arcanum"
+   },
+   {
+    "level": 19,
+    "name": "Epic Boon",
+    "section": "classes/warlock/warlock-class-features/level-19-epic-boon"
+   },
+   {
+    "level": 20,
+    "name": "Eldritch Master",
+    "section": "classes/warlock/warlock-class-features/level-20-eldritch-master"
+   }
+  ],
+  "subclasses": [
+   {
+    "id": "subclass:fiend-patron",
+    "name": "Fiend Patron",
+    "section": "classes/warlock/warlock-subclass-fiend-patron",
+    "page": 76,
+    "features": [
+     {
+      "level": 3,
+      "name": "Dark One’s Blessing",
+      "section": "classes/warlock/warlock-subclass-fiend-patron/level-3-dark-ones-blessing"
+     },
+     {
+      "level": 3,
+      "name": "Fiend Spells",
+      "section": "classes/warlock/warlock-subclass-fiend-patron/level-3-fiend-spells"
+     },
+     {
+      "level": 6,
+      "name": "Dark One’s Own Luck",
+      "section": "classes/warlock/warlock-subclass-fiend-patron/level-6-dark-ones-own-luck"
+     },
+     {
+      "level": 10,
+      "name": "Fiendish Resilience",
+      "section": "classes/warlock/warlock-subclass-fiend-patron/level-10-fiendish-resilience"
+     },
+     {
+      "level": 14,
+      "name": "Hurl Through Hell",
+      "section": "classes/warlock/warlock-subclass-fiend-patron/level-14-hurl-through-hell"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "class:wizard",
+  "kind": "class",
+  "name": "Wizard",
+  "section": "classes/wizard",
+  "page": 77,
+  "coreTraits": {
+   "Primary Ability": "Intelligence",
+   "Hit Point Die": "D6 per Wizard level",
+   "Saving Throw Proficiencies": "Intelligence and Wisdom",
+   "Skill Proficiencies": "Choose 2: Arcana, History, Insight, Investigation, Medicine, Nature, or Religion",
+   "Weapon Proficiencies": "Simple weapons",
+   "Armor Training": "None",
+   "Starting Equipment": "Choose A or B: (A) 2 Daggers, Arcane Focus (Quarterstaff), Robe, Spellbook, Scholar’s Pack, and 5 GP; or (B) 55 GP"
+  },
+  "features": [
+   {
+    "level": 1,
+    "name": "Spellcasting",
+    "section": "classes/wizard/wizard-class-features/level-1-spellcasting"
+   },
+   {
+    "level": 1,
+    "name": "Ritual Adept",
+    "section": "classes/wizard/wizard-class-features/level-1-ritual-adept"
+   },
+   {
+    "level": 1,
+    "name": "Arcane Recovery",
+    "section": "classes/wizard/wizard-class-features/level-1-arcane-recovery"
+   },
+   {
+    "level": 2,
+    "name": "Scholar",
+    "section": "classes/wizard/wizard-class-features/level-2-scholar"
+   },
+   {
+    "level": 3,
+    "name": "Wizard Subclass",
+    "section": "classes/wizard/wizard-class-features/level-3-wizard-subclass"
+   },
+   {
+    "level": 4,
+    "name": "Ability Score Improvement",
+    "section": "classes/wizard/wizard-class-features/level-4-ability-score-improvement"
+   },
+   {
+    "level": 5,
+    "name": "Memorize Spell",
+    "section": "classes/wizard/wizard-class-features/level-5-memorize-spell"
+   },
+   {
+    "level": 18,
+    "name": "Spell Mastery",
+    "section": "classes/wizard/wizard-class-features/level-18-spell-mastery"
+   },
+   {
+    "level": 19,
+    "name": "Epic Boon",
+    "section": "classes/wizard/wizard-class-features/level-19-epic-boon"
+   },
+   {
+    "level": 20,
+    "name": "Signature Spells",
+    "section": "classes/wizard/wizard-class-features/level-20-signature-spells"
+   }
+  ],
+  "subclasses": [
+   {
+    "id": "subclass:evoker",
+    "name": "Evoker",
+    "section": "classes/wizard/wizard-subclass-evoker",
+    "page": 82,
+    "features": [
+     {
+      "level": 3,
+      "name": "Evocation Savant",
+      "section": "classes/wizard/wizard-subclass-evoker/level-3-evocation-savant"
+     },
+     {
+      "level": 3,
+      "name": "Potent Cantrip",
+      "section": "classes/wizard/wizard-subclass-evoker/level-3-potent-cantrip"
+     },
+     {
+      "level": 6,
+      "name": "Sculpt Spells",
+      "section": "classes/wizard/wizard-subclass-evoker/level-6-sculpt-spells"
+     },
+     {
+      "level": 10,
+      "name": "Empowered Evocation",
+      "section": "classes/wizard/wizard-subclass-evoker/level-10-empowered-evocation"
+     },
+     {
+      "level": 14,
+      "name": "Overchannel",
+      "section": "classes/wizard/wizard-subclass-evoker/level-14-overchannel"
+     }
+    ]
+   }
+  ]
+ }
+]

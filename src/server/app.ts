@@ -14,6 +14,7 @@ import type {
   ConnectionKind,
   ConnectionTestResult,
   Effort,
+  AiSwitches,
   FactInput,
   FullScenes,
   MeaningJob,
@@ -31,13 +32,21 @@ import type {
   WorldDetail,
   WorldInput,
 } from "../shared/types.ts";
+import { cleanPreset, type PresetInput } from "../shared/presets.ts";
+import type { PromptEdit } from "../shared/types.ts";
+import { usePromptEdits } from "./edited.ts";
+import { useAiOptions } from "./ai/inforce.ts";
+import { AI_JOBS, AI_OPTION_LIMITS, claudeTakes, cleanAiOptions, hasAiOptions, isAiJob, openAiTakes, readExtra, standInTakes, type AiJobId } from "../shared/aioptions.ts";
+import { markOf, PROMPT_LIST, PROMPT_MAX, promptEdits } from "./promptlist.ts";
 import { makeConnector, resolveModel } from "./ai/connect.ts";
 import { failures } from "./ai/failures.ts";
 import { AiError } from "./ai/types.ts";
 import { toConnectionInfo, type AppDb, type ConnectionRow } from "./db/appdb.ts";
 import { STARTER_WORLD } from "./db/starter.ts";
 import { parseJson, type WorldDb } from "./db/worlddb.ts";
+import { addRulebookRoutes } from "./rulebook/routes.ts";
 import { BackupError, type Worlds } from "./db/worlds.ts";
+import { deletingRoutes, lastPlayedStillThere } from "./deleting.ts";
 import { MeaningError } from "./memory/embedder.ts";
 import { MEANING_RULE, SEARCH_LINES, standingOut } from "./memory/meaning.ts";
 import { cleanFoundBy } from "./memory/words.ts";
@@ -53,6 +62,7 @@ import { PICTURE_MAX_BYTES, pictureKind } from "./picture.ts";
 import { LONGEST_MS, type Remote } from "./remote/remote.ts";
 import { WINDOW_DEFAULTS, type ServicesView, type ShellKind, type WindowChoices } from "../shared/services.ts";
 import type { Services } from "./services.ts";
+import { voiceRoutes } from "./voice/routes.ts";
 
 export interface AppDeps {
   app: AppDb;
@@ -85,6 +95,8 @@ const CONTENT_RULES = [
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
+  // A line read aloud is fetched by the page and played from its own memory.
+  "media-src 'self' blob:",
   "font-src 'self' data:",
   "connect-src 'self'",
   "object-src 'none'",
@@ -228,7 +240,12 @@ function sceneInput(b: Body): SceneInput {
 function worldInput(b: Body): WorldInput {
   const name = str(b, "name", 80).trim();
   if (!name) throw new UserError("A world needs a name.");
-  return { name, premise: str(b, "premise", 8000), style: str(b, "style", 4000) };
+  return {
+    name,
+    premise: str(b, "premise", 8000),
+    style: str(b, "style", 4000),
+    ...(typeof b.presetId === "string" ? { presetId: b.presetId.slice(0, 80) } : {}),
+  };
 }
 
 // ---- the app ----------------------------------------------------------------
@@ -355,7 +372,12 @@ export function createApp(deps: AppDeps): Hono {
 
   const world = (c: Context): WorldDb => {
     const w = worlds.get(c.req.param("world") ?? "");
-    if (!w) throw new UserError("That world doesn't exist.", 404);
+    if (!w) {
+      throw new UserError(
+        worlds.isDeleted(c.req.param("world") ?? "") ? "That world was deleted. It can be put back from the page that lists your worlds." : "That world doesn't exist.",
+        404,
+      );
+    }
     return w;
   };
   const id = (c: Context, name: string): number => {
@@ -387,14 +409,20 @@ export function createApp(deps: AppDeps): Hono {
       .map((info) => (outside ? { ...info, baseUrl: "", keyHint: "" } : info)),
     narrator: appDb.getNarrator(),
     noteTaker: appDb.getNoteTaker(),
+    tracker: appDb.getTracker(),
     evil: appDb.getHead("evil"),
     chaos: appDb.getHead("chaos"),
     pretend: appDb.getPretend(),
     pretendIsNarrator: play.second.sameAsNarrator(),
     heads: appDb.getTuning(),
-    lastPlayed: appDb.getSetting<AppState["lastPlayed"]>("lastPlayed", null),
+    lastPlayed: lastPlayedStillThere(worlds, appDb.getSetting<AppState["lastPlayed"]>("lastPlayed", null)),
     totalCostUsd: appDb.getSetting<number>("cost.total", 0),
+    presets: appDb.listPresets(),
   });
+
+  // the rule book: reading it, and playing by it in a world that has it switched on. Kept in its own file.
+
+  addRulebookRoutes(hono, { worlds, play });
 
   hono.get("/api/state", (c) => c.json(state()));
 
@@ -618,6 +646,158 @@ export function createApp(deps: AppDeps): Hono {
     return c.json(state());
   });
 
+  // every prompt the app runs on, and the person's own version of any of them
+
+  /** What Settings is shown, with only real changes put in force. */
+  const prompts = (): PromptEdit[] => {
+    const list = promptEdits(appDb.getPromptEdits());
+    usePromptEdits(Object.fromEntries(list.filter((p) => p.text !== null).map((p) => [p.id, p.text as string])));
+    return list;
+  };
+  // In force from the moment the app is up.
+  prompts();
+
+  hono.get("/api/prompts", (c) => {
+    if (outside) throw new UserError(PC_ONLY, 403);
+    return c.json({ prompts: prompts() });
+  });
+
+  hono.put("/api/prompts/:id", async (c) => {
+    if (outside) throw new UserError(PC_ONLY, 403);
+    const listed = PROMPT_LIST.find((p) => p.id === c.req.param("id"));
+    if (!listed) throw new UserError("That prompt doesn't exist.", 404);
+    const text = str(await body(c), "text", PROMPT_MAX).replace(/\r\n/g, "\n");
+    if (!text.trim()) throw new UserError("A prompt can't be empty. To go back to how it was, restore the default.");
+    // Saving the default's own words is going back to the default.
+    appDb.setPromptEdit(listed.id, text === listed.theDefault ? null : { text, base: markOf(listed.theDefault) });
+    return c.json({ prompts: prompts() });
+  });
+
+  hono.delete("/api/prompts/:id", (c) => {
+    if (outside) throw new UserError(PC_ONLY, 403);
+    const listed = PROMPT_LIST.find((p) => p.id === c.req.param("id"));
+    if (!listed) throw new UserError("That prompt doesn't exist.", 404);
+    appDb.setPromptEdit(listed.id, null);
+    return c.json({ prompts: prompts() });
+  });
+
+  hono.delete("/api/prompts", (c) => {
+    if (outside) throw new UserError(PC_ONLY, 403);
+    appDb.clearPromptEdits();
+    return c.json({ prompts: prompts() });
+  });
+
+  // the AI's own switches, for each job
+
+  /** The connection, model and effort a job would use right now. */
+  const jobNow = (id: AiJobId): { row: ConnectionRow | null; model: string; effort: Effort } => {
+    const narrator = appDb.getNarrator();
+    if (id === "narrator") {
+      const row = narrator.connectionId === null ? null : (appDb.getConnection(narrator.connectionId) ?? null);
+      return { row, model: row ? resolveModel(row, narrator.model) : "", effort: narrator.effort };
+    }
+    if (id === "tracker") {
+      // The tracker goes by the note-taker's AI unless it was given one of its own.
+      const notes = jobNow("noteTaker");
+      const tracker = appDb.getTracker();
+      const typed = tracker.model.trim();
+      if (tracker.connectionId === null) return { row: notes.row, model: notes.row && typed ? resolveModel(notes.row, typed) : notes.model, effort: tracker.effort };
+      const row = appDb.getConnection(tracker.connectionId) ?? null;
+      return { row, model: row ? resolveModel(row, typed || (row.id === notes.row?.id ? notes.model : "")) : "", effort: tracker.effort };
+    }
+    const own = id === "noteTaker" ? appDb.getNoteTaker() : id === "pretend" ? appDb.getPretend() : appDb.getHead(id);
+    const connectionId = own.connectionId ?? narrator.connectionId;
+    const row = connectionId === null ? null : (appDb.getConnection(connectionId) ?? null);
+    const same = connectionId === narrator.connectionId;
+    return { row, model: row ? resolveModel(row, own.model.trim() || (same ? narrator.model : "")) : "", effort: own.effort };
+  };
+
+  /** What Settings is shown, with what is set put in force. */
+  const aiSwitches = (): AiSwitches[] => {
+    const stored = appDb.getAiOptions();
+    useAiOptions(stored);
+    return AI_JOBS.map((job) => {
+      const now = jobNow(job.id);
+      const options = cleanAiOptions(stored[job.id]);
+      const kind = now.row?.kind ?? null;
+      return {
+        id: job.id,
+        name: job.name,
+        about: job.about,
+        connection: now.row?.name ?? null,
+        kind,
+        model: now.model,
+        effort: now.effort,
+        options,
+        changed: hasAiOptions(options),
+        takes: kind === "openai" ? openAiTakes() : kind === "standin" ? standInTakes() : claudeTakes(now.model, now.effort),
+      };
+    });
+  };
+  // In force from the moment the app is up.
+  aiSwitches();
+
+  hono.get("/api/ai-switches", (c) => {
+    if (outside) throw new UserError(PC_ONLY, 403);
+    return c.json({ jobs: aiSwitches() });
+  });
+
+  hono.put("/api/ai-switches/:job", async (c) => {
+    if (outside) throw new UserError(PC_ONLY, 403);
+    const job = c.req.param("job");
+    if (!isAiJob(job)) throw new UserError("That job doesn't exist.", 404);
+    const b = await body(c);
+    const extra = typeof b.extra === "string" ? b.extra : "";
+    if (extra.length > AI_OPTION_LIMITS.extra) throw new UserError(`The further fields are too long. Keep them under ${AI_OPTION_LIMITS.extra} letters.`);
+    const problem = readExtra(extra).problem;
+    if (problem) throw new UserError(`The further fields can't be used. ${problem}`);
+    const options = cleanAiOptions(b);
+    appDb.setAiOptions(job, hasAiOptions(options) ? options : null);
+    return c.json({ jobs: aiSwitches() });
+  });
+
+  hono.delete("/api/ai-switches/:job", (c) => {
+    if (outside) throw new UserError(PC_ONLY, 403);
+    const job = c.req.param("job");
+    if (!isAiJob(job)) throw new UserError("That job doesn't exist.", 404);
+    appDb.setAiOptions(job, null);
+    return c.json({ jobs: aiSwitches() });
+  });
+
+  hono.delete("/api/ai-switches", (c) => {
+    if (outside) throw new UserError(PC_ONLY, 403);
+    appDb.clearAiOptions();
+    return c.json({ jobs: aiSwitches() });
+  });
+
+  // presets: ways of writing that a world can be set to
+
+  const presetInput = (b: Body): PresetInput => {
+    const preset = cleanPreset(b);
+    if (!preset.name) throw new UserError("Give the preset a name.");
+    return preset;
+  };
+
+  hono.post("/api/presets", async (c) => {
+    const made = appDb.savePreset(null, presetInput(await body(c)));
+    if (!made) throw new UserError("There are as many presets as Cerberus keeps. Remove one first.");
+    return c.json({ ...state(), madeId: made.id });
+  });
+
+  hono.put("/api/presets/:id", async (c) => {
+    const id = c.req.param("id");
+    if (id.startsWith("builtin:")) throw new UserError("That preset came with Cerberus and can't be changed. Make a copy and change the copy.");
+    if (!appDb.savePreset(id, presetInput(await body(c)))) throw new UserError("That preset doesn't exist.", 404);
+    return c.json(state());
+  });
+
+  hono.delete("/api/presets/:id", (c) => {
+    const id = c.req.param("id");
+    if (id.startsWith("builtin:")) throw new UserError("That preset came with Cerberus and can't be removed.");
+    appDb.deletePreset(id);
+    return c.json(state());
+  });
+
   hono.put("/api/note-taker", async (c) => {
     const b = await body(c);
     const connectionId = b.connectionId === null || b.connectionId === undefined ? null : int(b, "connectionId");
@@ -631,6 +811,17 @@ export function createApp(deps: AppDeps): Hono {
       effort: oneOf(b, "effort", EFFORTS, "low"),
     };
     appDb.setNoteTaker(job);
+    return c.json(state());
+  });
+
+  /** Which AI keeps the tracker up to date, and whether it does. */
+  hono.put("/api/tracker", async (c) => {
+    const b = await body(c);
+    const connectionId = b.connectionId === null || b.connectionId === undefined ? null : int(b, "connectionId");
+    if (connectionId !== null && !appDb.getConnection(connectionId)) {
+      throw new UserError("That connection doesn't exist.", 404);
+    }
+    appDb.setTracker({ enabled: b.enabled !== false, connectionId, model: str(b, "model", 200).trim(), effort: oneOf(b, "effort", EFFORTS, "low") });
     return c.json(state());
   });
 
@@ -716,6 +907,7 @@ export function createApp(deps: AppDeps): Hono {
     people: w.listPeople(),
     places: w.listPlaces(),
     stories: w.listStories(),
+    deleted: w.listDeleted(),
     suggestedStory: parseJson<SuggestedStory>(w.getMeta("suggested_story") || null),
   });
 
@@ -816,6 +1008,9 @@ export function createApp(deps: AppDeps): Hono {
     if (!w.updatePlace(id(c, "id"), placeInput(await body(c)))) throw new UserError("That place doesn't exist.", 404);
     return c.json(fullWorld(w));
   });
+
+  // Deleting a world, a story, a person or a place, putting it back, and giving a story another title.
+  deletingRoutes(hono, { worlds, play, world, id, fullWorld, atPc, title: async (c) => str(await body(c), "title", 200) });
 
   // memory
 
@@ -1346,6 +1541,31 @@ export function createApp(deps: AppDeps): Hono {
     return c.json(play.getState(w, id(c, "story")));
   });
 
+  // The tracker: lines written or fixed by hand, and the world view.
+
+  hono.put(`${base}/track/line`, async (c) => {
+    const w = world(c);
+    const b = await body(c);
+    play.setTrackLine(w, id(c, "story"), { line: str(b, "line", 40), text: str(b, "text", 400), ...(b.personId === undefined || b.personId === null ? {} : { personId: int(b, "personId") }) });
+    return c.json(play.getState(w, id(c, "story")));
+  });
+
+  hono.put(`${base}/track/lock`, async (c) => {
+    const w = world(c);
+    const b = await body(c);
+    play.setTrackLock(w, id(c, "story"), { what: str(b, "what", 40), locked: b.locked === true, ...(b.personId === undefined || b.personId === null ? {} : { personId: int(b, "personId") }) });
+    return c.json(play.getState(w, id(c, "story")));
+  });
+
+  hono.get(`${base}/now`, (c) => c.json(play.worldNow(world(c), id(c, "story"))));
+
+  hono.get("/api/worlds/:world/tracker-fields", (c) => c.json(play.trackerFields(world(c))));
+
+  hono.put("/api/worlds/:world/tracker-fields", async (c) => {
+    const b = await body(c);
+    return c.json(play.setTrackerFields(world(c), b.fields));
+  });
+
   hono.post(`${base}/scene/end`, async (c) => {
     const w = world(c);
     const b = await body(c);
@@ -1523,6 +1743,9 @@ export function createApp(deps: AppDeps): Hono {
     const view: ChangesPage = { world: { id: w.id, name: w.getMeta("name") || w.id }, story: { id: storyId, title: w.getStory(storyId)?.title ?? "" }, ...play.changes(w, storyId) };
     return c.json(view);
   });
+
+  // Voices: reading a story aloud. Everything about them is in src/server/voice.
+  voiceRoutes(hono, { app: appDb, play, outside, atPc, world, id });
 
   hono.all("/api/*", (c) => c.json({ error: "That address doesn't exist." }, 404));
 

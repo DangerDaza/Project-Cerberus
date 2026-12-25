@@ -1,0 +1,590 @@
+// Playing by the rule book, the Full way: what a fight needs to know about a
+// person on top of a Light sheet. Shared by the server and the screen.
+// Nothing here touches a world, and nothing here rolls.
+//
+// Every number is one the rule book gives or one worked out by a rule of the
+// book's, named beside it by its section.
+
+import type { ArmorEntry, ClassEntry, CreatureEntry, SpeciesEntry } from "./rulebook.ts";
+import { abilityModifier, signed, type Sheet } from "./rulebook-play.ts";
+
+// ---- damage types -----------------------------------------------------------------
+
+/** rules-glossary/rules-definitions/damage-types: the thirteen, in the book's order. */
+export const DAMAGE_TYPES = [
+  "Acid",
+  "Bludgeoning",
+  "Cold",
+  "Fire",
+  "Force",
+  "Lightning",
+  "Necrotic",
+  "Piercing",
+  "Poison",
+  "Psychic",
+  "Radiant",
+  "Slashing",
+  "Thunder",
+] as const;
+
+export type DamageType = (typeof DAMAGE_TYPES)[number];
+
+/** A damage type by its name, however it is capitalised. "Poisoned" is a condition and not one of them. */
+export function damageTypeFrom(text: string): DamageType | undefined {
+  const wanted = text.trim().toLowerCase();
+  return DAMAGE_TYPES.find((t) => t.toLowerCase() === wanted);
+}
+
+/** The damage types named in a line such as "Fire, Poison; Charmed, Poisoned". Conditions in it are passed over. */
+export function readDamageTypes(line: string): DamageType[] {
+  const found = new Set<DamageType>();
+  for (const part of line.split(/[,;]/)) {
+    const type = damageTypeFrom(part);
+    if (type) found.add(type);
+  }
+  return DAMAGE_TYPES.filter((t) => found.has(t));
+}
+
+// ---- vitals -----------------------------------------------------------------------
+
+/** What a fight needs to know about one person. Kept on their sheet, and used only in a world played the Full way. */
+export interface Vitals {
+  /** playing-the-game/damage-and-healing/hit-points: the Hit Points they have when uninjured. */
+  hpMax: number;
+  /** playing-the-game/d20-tests/attack-rolls/armor-class. */
+  ac: number;
+  /** Walking speed, in feet. */
+  speed: number;
+  /** What they add to an Initiative roll: the Dexterity modifier unless a stat block prints another. */
+  initiative: number;
+  /** playing-the-game/damage-and-healing/resistance-and-vulnerability: damage of these types is halved. */
+  resist: DamageType[];
+  /** playing-the-game/damage-and-healing/immunity: damage of these types is not taken. */
+  immune: DamageType[];
+  /** Damage of these types is doubled. */
+  vulnerable: DamageType[];
+  /**
+   * At 0 Hit Points they fall Unconscious and make Death Saving Throws, as a
+   * character does, where a monster would die
+   * (playing-the-game/damage-and-healing/dropping-to-0-hit-points/instant-death:
+   * a Game Master can "treat it like a character").
+   */
+  deathSaves: boolean;
+}
+
+export const HP_LOW = 1;
+export const HP_HIGH = 999;
+export const AC_LOW = 1;
+export const AC_HIGH = 30;
+export const SPEED_HIGH = 300;
+export const INITIATIVE_LOW = -10;
+export const INITIATIVE_HIGH = 30;
+
+/** The Hit Points of someone with no sheet: the Commoner's, the book's ordinary person. */
+export const COMMONER_HP = 4;
+/** The Commoner's walking speed, and that of nearly every species. */
+export const COMMONER_SPEED = 30;
+
+/**
+ * Someone whose sheet says nothing about a fight is the book's ordinary
+ * person: the Commoner's Hit Points and speed, and the Armor Class and
+ * Initiative their own Dexterity gives
+ * (playing-the-game/d20-tests/attack-rolls/armor-class: "Base AC = 10 + the
+ * creature's Dexterity modifier"; Initiative is a Dexterity check).
+ */
+export function plainVitals(sheet: Pick<Sheet, "scores">): Vitals {
+  const dex = abilityModifier(sheet.scores.dex);
+  return { hpMax: COMMONER_HP, ac: 10 + dex, speed: COMMONER_SPEED, initiative: dex, resist: [], immune: [], vulnerable: [], deathSaves: false };
+}
+
+/** A sheet's vitals, or the ordinary person's when it has none. */
+export function vitalsOf(sheet: Sheet): Vitals {
+  return sheet.vitals ?? plainVitals(sheet);
+}
+
+const whole = (v: unknown, low: number, high: number): v is number => typeof v === "number" && Number.isInteger(v) && v >= low && v <= high;
+
+/**
+ * Checks vitals that came from outside and puts them in shape, or says in
+ * plain words what is wrong with them.
+ */
+export function readVitals(raw: unknown): { vitals: Vitals } | { problem: string } {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  if (!whole(r.hpMax, HP_LOW, HP_HIGH)) return { problem: `Hit Points should be a whole number from ${HP_LOW} to ${HP_HIGH}.` };
+  if (!whole(r.ac, AC_LOW, AC_HIGH)) return { problem: `Armor Class should be a whole number from ${AC_LOW} to ${AC_HIGH}.` };
+  if (!whole(r.speed, 0, SPEED_HIGH)) return { problem: `Speed should be a whole number of feet from 0 to ${SPEED_HIGH}.` };
+  if (!whole(r.initiative, INITIATIVE_LOW, INITIATIVE_HIGH)) {
+    return { problem: `The Initiative bonus should be a whole number from ${INITIATIVE_LOW} to ${INITIATIVE_HIGH}.` };
+  }
+  const types = (v: unknown): DamageType[] => {
+    const named = new Set((Array.isArray(v) ? v : []).filter((x): x is string => typeof x === "string"));
+    return DAMAGE_TYPES.filter((t) => named.has(t));
+  };
+  return {
+    vitals: {
+      hpMax: r.hpMax,
+      ac: r.ac,
+      speed: r.speed,
+      initiative: r.initiative,
+      resist: types(r.resist),
+      immune: types(r.immune),
+      vulnerable: types(r.vulnerable),
+      deathSaves: r.deathSaves === true,
+    },
+  };
+}
+
+/** Vitals in a sentence or two, for a list of sheets. */
+export function vitalsWords(v: Vitals): string {
+  return [
+    `Hit Points ${v.hpMax}, Armor Class ${v.ac}, speed ${v.speed} feet, Initiative ${signed(v.initiative)}.`,
+    v.resist.length > 0 ? `Resists ${v.resist.join(", ")}.` : "",
+    v.immune.length > 0 ? `Immune to ${v.immune.join(", ")}.` : "",
+    v.vulnerable.length > 0 ? `Vulnerable to ${v.vulnerable.join(", ")}.` : "",
+    v.deathSaves ? "Makes Death Saving Throws." : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+// ---- from a stat block -------------------------------------------------------------
+
+export type StatBlockVitals = Pick<CreatureEntry, "name" | "abilities" | "fields" | "armorClass" | "hitPoints" | "initiative">;
+
+const within = (n: number, low: number, high: number): number => Math.min(high, Math.max(low, Math.round(n)));
+
+/**
+ * The vitals a stat block prints. A handful of creatures that a spell calls
+ * up have numbers that depend on the spell or on whoever cast it; for those
+ * the sheet starts at the lowest the book's line allows and a note says so.
+ * Only the walking speed is kept: flying, swimming and the rest stay in the
+ * book.
+ */
+export function vitalsFromStatBlock(block: StatBlockVitals): { vitals: Vitals; notes: string[] } {
+  const notes: string[] = [];
+  const dex = abilityModifier(block.abilities.dex.score);
+
+  const printedAc = (block.fields.AC ?? "").trim();
+  const ac = within(block.armorClass ?? 10 + dex, AC_LOW, AC_HIGH);
+  if (!/^\d+$/.test(printedAc)) {
+    notes.push(`The rule book gives ${block.name} an Armor Class that depends on something else (“${printedAc}”). This sheet starts it at ${ac}.`);
+  }
+
+  const printedHp = (block.fields.HP ?? "").trim();
+  const plainHp = /^\d+ \(\d+d\d+(?: [+\u2212\u2013-] \d+)?\)$/.test(printedHp);
+  const firstHp = /\d+/.exec(printedHp)?.[0];
+  const hpMax = within(block.hitPoints?.average ?? (firstHp ? Number(firstHp) : HP_LOW), HP_LOW, HP_HIGH);
+  if (!plainHp) {
+    notes.push(`The rule book gives ${block.name} Hit Points that depend on something else (“${printedHp}”). This sheet starts them at ${hpMax}.`);
+  }
+
+  const initiative = within(block.initiative?.bonus ?? dex, INITIATIVE_LOW, INITIATIVE_HIGH);
+  if (!block.initiative) {
+    notes.push(`The rule book prints no Initiative for ${block.name}. This sheet gives it its Dexterity modifier, ${signed(dex)}.`);
+  }
+
+  const walking = /^\s*(\d+)\s*ft/.exec(block.fields.Speed ?? "")?.[1];
+  const speed = within(walking ? Number(walking) : COMMONER_SPEED, 0, SPEED_HIGH);
+
+  return {
+    vitals: {
+      hpMax,
+      ac,
+      speed,
+      initiative,
+      resist: readDamageTypes(block.fields.Resistances ?? ""),
+      immune: readDamageTypes(block.fields.Immunities ?? ""),
+      vulnerable: readDamageTypes(block.fields.Vulnerabilities ?? ""),
+      deathSaves: false,
+    },
+    notes,
+  };
+}
+
+// ---- from a class ------------------------------------------------------------------
+
+/** A class's Hit Point Die, read from its "D10 per Fighter level". */
+export function hitDieOf(cls: Pick<ClassEntry, "coreTraits">): number {
+  const m = /\bD(\d+)\b/i.exec(cls.coreTraits["Hit Point Die"] ?? "");
+  return m ? Number(m[1]) : 8;
+}
+
+/**
+ * The Hit Point maximum of a character of one class at a level, taking the
+ * fixed number at each level after the first
+ * (character-creation/create-your-character/step-5-character-creation-details/fill-in-numbers,
+ * "Level 1 Hit Points by Class": the die's highest face plus the Constitution
+ * modifier; character-creation/level-advancement/gaining-a-level, "Fixed Hit
+ * Points by Class": half the die plus one, plus the Constitution modifier,
+ * for each level gained).
+ */
+export function hitPointsAt(hitDie: number, level: number, constitution: number): number {
+  const con = abilityModifier(constitution);
+  const first = hitDie + con;
+  const later = (hitDie / 2 + 1 + con) * (Math.max(1, level) - 1);
+  return Math.max(HP_LOW, first + later);
+}
+
+/** The walking speed a species gives, read from its "30 feet". */
+export function speedOf(species: Pick<SpeciesEntry, "speed"> | null | undefined): number {
+  const m = /(\d+)/.exec(species?.speed ?? "");
+  return m ? Number(m[1]) : COMMONER_SPEED;
+}
+
+/**
+ * The two classes whose first level gives another way to work out Armor
+ * Class while they wear no armour (classes/barbarian/barbarian-class-features/level-1-unarmored-defense,
+ * classes/monk/monk-class-features/level-1-unarmored-defense).
+ */
+export const UNARMORED_DEFENSE: Readonly<Record<string, { with: "con" | "wis"; section: string; shield: boolean }>> = {
+  barbarian: { with: "con", section: "classes/barbarian/barbarian-class-features/level-1-unarmored-defense", shield: true },
+  monk: { with: "wis", section: "classes/monk/monk-class-features/level-1-unarmored-defense", shield: false },
+};
+
+// ---- armour ------------------------------------------------------------------------
+
+/** What a line of the armour table gives: a base, whether Dexterity is added, and the most of it that counts. */
+export function readArmorClass(text: string): { base: number; dex: boolean; dexMax: number | null; shield: boolean } | undefined {
+  const t = text.trim();
+  const bonus = /^\+(\d+)$/.exec(t);
+  if (bonus) return { base: Number(bonus[1]), dex: false, dexMax: null, shield: true };
+  const m = /^(\d+)(?:\s*\+\s*Dex modifier(?:\s*\(max (\d+)\))?)?$/i.exec(t);
+  if (!m) return undefined;
+  return { base: Number(m[1]), dex: /Dex/i.test(t), dexMax: m[2] === undefined ? null : Number(m[2]), shield: false };
+}
+
+/**
+ * Armor Class from what is worn (equipment/armor): the armour's own number,
+ * with the Dexterity modifier where its line says so and no more of it than
+ * the line allows; 10 plus the Dexterity modifier with no armour; and a
+ * Shield's bonus on top.
+ */
+export function armorClassWith(armor: Pick<ArmorEntry, "armorClass"> | null, shield: Pick<ArmorEntry, "armorClass"> | null, dexterity: number): number {
+  const dex = abilityModifier(dexterity);
+  const worn = armor ? readArmorClass(armor.armorClass) : undefined;
+  const body = worn && !worn.shield ? worn.base + (worn.dex ? (worn.dexMax === null ? dex : Math.min(dex, worn.dexMax)) : 0) : 10 + dex;
+  const held = shield ? readArmorClass(shield.armorClass) : undefined;
+  return within(body + (held?.shield ? held.base : 0), AC_LOW, AC_HIGH);
+}
+
+// ---- damage ------------------------------------------------------------------------
+
+/**
+ * What an amount of damage comes to against someone
+ * (playing-the-game/damage-and-healing): none of a type they are immune to;
+ * otherwise Resistance halves it, rounded down, and then Vulnerability
+ * doubles it, in that order (resistance-and-vulnerability/order-of-application).
+ */
+export function damageAgainst(
+  v: Pick<Vitals, "resist" | "immune" | "vulnerable">,
+  amount: number,
+  type: DamageType | "",
+): { taken: number; because: string[] } {
+  const dealt = Math.max(0, Math.floor(amount));
+  if (type === "") return { taken: dealt, because: [] };
+  if (v.immune.includes(type)) return { taken: 0, because: [`Immune to ${type} damage: none of it is taken.`] };
+  const because: string[] = [];
+  let taken = dealt;
+  if (v.resist.includes(type)) {
+    taken = Math.floor(taken / 2);
+    because.push(`Resists ${type} damage: halved.`);
+  }
+  if (v.vulnerable.includes(type)) {
+    taken *= 2;
+    because.push(`Vulnerable to ${type} damage: doubled.`);
+  }
+  return { taken, because };
+}
+
+// ---- what happens to Hit Points, as the story's events ------------------------------
+
+/**
+ * What reaching 0 Hit Points means for someone
+ * (playing-the-game/damage-and-healing/dropping-to-0-hit-points):
+ *
+ * - "dies": a monster "dies the instant it drops to 0 Hit Points".
+ * - "saves": a character falls Unconscious and makes Death Saving Throws.
+ * - "spared": the same as "saves", except that where the book says they die,
+ *   they are left Stable at 0 instead. This is not the book's: it is how the
+ *   player's own character is kept from being killed by a die unless the
+ *   world says otherwise.
+ */
+export type Fate = "dies" | "saves" | "spared";
+
+/** One thing that happened to someone's Hit Points. Kept in the story as the data of a dice event. */
+export type BookEvent =
+  | {
+      type: "damage";
+      personId: number;
+      who: string;
+      /** As dealt. */
+      amount: number;
+      kind: DamageType | "";
+      /** As taken, after Immunity, Resistance and Vulnerability. */
+      taken: number;
+      /** From a Critical Hit: at 0 Hit Points it costs two Death Saving Throw failures. */
+      crit: boolean;
+      /** The attacker chose to knock them out rather than bring them to 0 (rules-glossary/rules-definitions/knocking-out-a-creature). */
+      knockOut: boolean;
+      /** Their Hit Point maximum when it happened. */
+      max: number;
+      fate: Fate;
+      because: string[];
+    }
+  | { type: "heal"; personId: number; who: string; amount: number; max: number }
+  | { type: "temp"; personId: number; who: string; amount: number }
+  | { type: "set"; personId: number; who: string; hp: number; max: number }
+  | { type: "death-save"; personId: number; who: string; rolled: number; fate: Fate }
+  | { type: "aid"; personId: number; who: string }
+  | { type: "dead"; personId: number; who: string }
+  | { type: "revive"; personId: number; who: string; hp: number; max: number };
+
+/**
+ * How someone stands:
+ *
+ * - "up": on their feet, with Hit Points.
+ * - "out": knocked out, at 1 Hit Point and Unconscious.
+ * - "dying": at 0 Hit Points, Unconscious, making Death Saving Throws.
+ * - "stable": at 0 Hit Points, Unconscious, no longer making them.
+ * - "dead".
+ */
+export type StandingState = "up" | "out" | "dying" | "stable" | "dead";
+
+export interface Standing {
+  hp: number;
+  /** playing-the-game/damage-and-healing/temporary-hit-points. */
+  temp: number;
+  state: StandingState;
+  /** Death Saving Throws so far: three of either settles it. */
+  successes: number;
+  failures: number;
+  /** The dice would have killed them, and the world kept them alive. */
+  spared: boolean;
+}
+
+export function freshStanding(max: number): Standing {
+  return { hp: max, temp: 0, state: "up", successes: 0, failures: 0, spared: false };
+}
+
+const down = (s: Standing, over: Partial<Standing>): Standing => ({ ...s, hp: 0, successes: 0, failures: 0, ...over });
+
+/** Where the book says "you die": dead, or left Stable for someone the dice may not kill. */
+function wouldDie(s: Standing, fate: Fate): Standing {
+  return fate === "spared" ? down(s, { state: "stable", spared: true }) : down(s, { state: "dead", temp: 0 });
+}
+
+/**
+ * How someone stands after one more thing has happened to them. Every branch
+ * is a sentence of playing-the-game/damage-and-healing.
+ */
+export function applyEvent(s: Standing, e: BookEvent): Standing {
+  if (e.type === "revive") return { hp: Math.min(e.max, Math.max(1, e.hp)), temp: 0, state: "up", successes: 0, failures: 0, spared: false };
+  // "A dead creature has no Hit Points and can't regain them unless it is first revived."
+  if (s.state === "dead") return s;
+  switch (e.type) {
+    case "damage": {
+      // "If you have Temporary Hit Points and take damage, those points are lost first."
+      const fromTemp = Math.min(s.temp, e.taken);
+      const left = e.taken - fromTemp;
+      const temp = s.temp - fromTemp;
+      if (left <= 0) return { ...s, temp };
+      if (s.hp > 0) {
+        if (left < s.hp) return { ...s, temp, hp: s.hp - left };
+        // "You can instead reduce the creature to 1 Hit Point. The creature then has the Unconscious condition."
+        if (e.knockOut && s.state === "up") return { ...s, temp, hp: 1, state: "out" };
+        if (e.fate === "dies") return down({ ...s, temp }, { state: "dead", temp: 0 });
+        // Massive Damage: "the character dies if the remainder equals or exceeds their Hit Point maximum".
+        if (left - s.hp >= e.max) return wouldDie({ ...s, temp }, e.fate);
+        return down({ ...s, temp }, { state: "dying", spared: false });
+      }
+      // Damage at 0 Hit Points.
+      if (e.fate === "dies" || left >= e.max) return wouldDie({ ...s, temp }, e.fate === "dies" ? "saves" : e.fate);
+      // "If the creature takes damage, it stops being Stable and starts making Death Saving Throws again."
+      const failures = (s.state === "stable" ? 0 : s.failures) + (e.crit ? 2 : 1);
+      if (failures >= 3) return wouldDie({ ...s, temp }, e.fate);
+      return { ...s, temp, state: "dying", successes: s.state === "stable" ? 0 : s.successes, failures, spared: false };
+    }
+    case "heal": {
+      if (e.amount <= 0) return s;
+      // "Your Hit Points can't exceed your Hit Point maximum." Regaining any ends being Unconscious at 0.
+      return { ...s, hp: Math.min(e.max, s.hp + e.amount), state: "up", successes: 0, failures: 0, spared: false };
+    }
+    case "temp":
+      // "Temporary Hit Points can't be added together ... you decide whether to keep the ones you have
+      // or to gain the new ones": giving them is the choice to take the new ones.
+      return { ...s, temp: Math.max(0, e.amount) };
+    case "set": {
+      const hp = Math.min(e.max, Math.max(1, e.hp));
+      return { ...s, hp, state: "up", successes: 0, failures: 0, spared: false };
+    }
+    case "death-save": {
+      if (s.state !== "dying") return s;
+      // "If you roll a 20 on the d20, you regain 1 Hit Point."
+      if (e.rolled === 20) return { ...s, hp: 1, state: "up", successes: 0, failures: 0 };
+      // "If the roll is 10 or higher, you succeed." A 1 is two failures.
+      const successes = s.successes + (e.rolled >= 10 ? 1 : 0);
+      const failures = s.failures + (e.rolled === 1 ? 2 : e.rolled < 10 ? 1 : 0);
+      if (failures >= 3) return wouldDie(s, e.fate);
+      if (successes >= 3) return down(s, { state: "stable" });
+      return { ...s, successes, failures };
+    }
+    case "aid":
+      // First aid: a dying creature becomes Stable; one knocked out comes round.
+      if (s.state === "dying") return down(s, { state: "stable" });
+      if (s.state === "out") return { ...s, state: "up" };
+      return s;
+    case "dead":
+      return down(s, { state: "dead", temp: 0, spared: false });
+  }
+}
+
+/** How someone stands now: everything that happened to them in the story, in order, from uninjured. */
+export function standingOf(events: readonly BookEvent[], personId: number, max: number): Standing {
+  let s = freshStanding(max);
+  let touched = false;
+  for (const e of events) {
+    if (e.personId !== personId) continue;
+    s = applyEvent(s, e);
+    touched = true;
+  }
+  // A sheet changed since: nobody has more Hit Points than their maximum.
+  if (!touched) return s;
+  return s.hp > max ? { ...s, hp: max } : s;
+}
+
+/** "A creature is Bloodied while it has half its Hit Points or fewer remaining." */
+export function bloodied(s: Standing, max: number): boolean {
+  return s.state === "up" && s.hp * 2 <= max;
+}
+
+/** How someone stands in a few words, without a number: what the narrator is told and what a list shows. */
+export function standingWords(s: Standing, max: number): string {
+  if (s.state === "dead") return "dead";
+  if (s.state === "dying") return "down: unconscious and dying";
+  if (s.state === "stable") return "down: unconscious, no longer dying";
+  if (s.state === "out") return "knocked out";
+  if (s.hp >= max) return "unhurt";
+  return bloodied(s, max) ? "Bloodied: badly hurt" : "hurt";
+}
+
+/** Whether they can act: on their feet and conscious. */
+export function canAct(s: Standing): boolean {
+  return s.state === "up";
+}
+
+// ---- what the play screen is sent, and the line an event leaves in the story --------
+
+/** How one person in the scene stands, for the play screen. */
+export interface StandingView {
+  personId: number;
+  name: string;
+  max: number;
+  standing: Standing;
+  /** standingWords(): the same words the narrator is given. */
+  words: string;
+  /** The player's own character. */
+  own: boolean;
+  /** What reaching 0 Hit Points means for them now. */
+  fate: Fate;
+}
+
+/** What was so before and after an event, kept beside it for the screen. The story is never read from this. */
+export interface Stood {
+  before: Standing;
+  after: Standing;
+  max: number;
+}
+
+/** What can be done to someone's Hit Points by hand. */
+export const HP_ACTIONS = [
+  { id: "damage", name: "Damage", amount: true },
+  { id: "heal", name: "Healing", amount: true },
+  { id: "temp", name: "Temporary Hit Points", amount: true },
+  { id: "set", name: "Set their Hit Points", amount: true },
+  { id: "death-save", name: "Death Saving Throw", amount: false },
+  { id: "aid", name: "First aid worked", amount: false },
+  { id: "dead", name: "They are dead", amount: false },
+  { id: "revive", name: "Bring them back to life", amount: true },
+] as const;
+
+export type HpAction = (typeof HP_ACTIONS)[number]["id"];
+
+/** What the screen sends to change someone's Hit Points. */
+export interface HpRequest {
+  personId: number;
+  action: HpAction;
+  amount?: number;
+  kind?: DamageType | "";
+  crit?: boolean;
+  knockOut?: boolean;
+}
+
+export const DAMAGE_HIGH = 9999;
+
+/** How hard a blow was, against what they have when uninjured. Words, because the narrator is never given a number of Hit Points. */
+export function blowWords(taken: number, max: number): string {
+  if (taken <= 0) return "no harm";
+  if (taken * 4 < max) return "a light hurt";
+  if (taken * 2 < max) return "a hard hurt";
+  return "a grave hurt";
+}
+
+/**
+ * The line an event leaves in the story, as the narrator reads it. It holds
+ * no number of Hit Points: how hard a blow was and how they stand after it
+ * are said in words, and the screen adds the numbers for the player.
+ */
+export function eventLine(e: BookEvent, stood: Stood): string {
+  const { before, after, max } = stood;
+  const now = standingWords(after, max);
+  switch (e.type) {
+    case "damage": {
+      const what = e.kind ? `${e.kind} damage` : "damage";
+      if (e.taken <= 0) return `${e.who} takes ${what} and is not harmed by it at all. ${e.who} is ${now}.`;
+      if (after.hp === before.hp && after.state === before.state && after.failures === before.failures) {
+        return `${e.who} takes ${what}, and it does not get through to them. ${e.who} is ${now}, no worse than before.`;
+      }
+      const head = `${e.who} takes ${what}: ${blowWords(e.taken, max)}${e.crit ? ", from a Critical Hit" : ""}.${e.because.length > 0 ? ` ${e.because.join(" ")}` : ""}`;
+      if (after.state === "dead") return `${head} ${e.who} dies.`;
+      if (after.state === "out") return `${head} ${e.who} is knocked out: unconscious, alive, and not dying.`;
+      if (after.state === "stable" && after.spared) return `${head} ${e.who} is left unconscious at death's door and does not die: down, and no longer dying.`;
+      if (after.state === "dying") {
+        return before.hp > 0 ? `${head} ${e.who} falls: unconscious and dying.` : `${head} ${e.who} was already down, and is closer to death.`;
+      }
+      return `${head} ${e.who} is now ${now}.`;
+    }
+    case "heal":
+      return before.hp > 0 && before.state === "up" ? `${e.who} is healed. ${e.who} is now ${now}.` : `${e.who} is healed and comes round. ${e.who} is now ${now}.`;
+    case "temp":
+      return e.amount > 0 ? `${e.who} is shielded against the next harm that comes (it is not healing). ${e.who} is ${now}.` : `What shielded ${e.who} against harm is gone. ${e.who} is ${now}.`;
+    case "set":
+      return `Set by the player: ${e.who} is now ${now}.`;
+    case "death-save": {
+      const head = `Death Saving Throw for ${e.who}: d20 rolled ${e.rolled}.`;
+      if (after.state === "up") return `${head} ${e.who} comes round, on their feet again but only just.`;
+      if (after.state === "dead") return `${head} Failed. ${e.who} dies.`;
+      if (after.state === "stable") {
+        return after.spared ? `${head} Failed. ${e.who} does not die: unconscious, at death's door, and no longer dying.` : `${head} Succeeded. ${e.who} is no longer dying: unconscious, and stable.`;
+      }
+      return `${head} ${e.rolled >= 10 ? "Succeeded" : "Failed"}. ${e.who} is still unconscious and dying.`;
+    }
+    case "aid":
+      return before.state === "out" ? `First aid for ${e.who} worked: they come round.` : `First aid for ${e.who} worked: no longer dying, still unconscious.`;
+    case "dead":
+      return `${e.who} is dead.`;
+    case "revive":
+      return `${e.who} is brought back to life. ${e.who} is now ${now}.`;
+  }
+}
+
+/** The numbers of an event, for the player's screen only. */
+export function eventNumbers(e: BookEvent, stood: Stood): string {
+  const { after, max } = stood;
+  const left = after.state === "dead" ? "" : `${after.hp} of ${max} Hit Points${after.temp > 0 ? `, ${after.temp} temporary` : ""}`;
+  const saves = after.state === "dying" ? `Death Saving Throws: ${after.successes} succeeded, ${after.failures} failed` : "";
+  let did = "";
+  if (e.type === "damage") did = e.taken === e.amount ? `${e.taken} damage` : `${e.amount} dealt, ${e.taken} taken`;
+  else if (e.type === "heal") did = `${e.amount} healed`;
+  else if (e.type === "temp") did = `${e.amount} Temporary Hit Points`;
+  return [did, left, saves].filter(Boolean).join(". ");
+}

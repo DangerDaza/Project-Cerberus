@@ -14,6 +14,12 @@ export interface Db {
   all<T>(sql: string, ...params: Param[]): T[];
   /** Runs `fn` so that either all of its writes happen or none do. */
   transaction<T>(fn: () => T): T;
+  /**
+   * A number that is different after anything this connection wrote or took
+   * back. Something worked out from the database can be kept for as long as
+   * this stays the same.
+   */
+  version(): number;
   close(): void;
 }
 
@@ -26,6 +32,7 @@ class NodeSqliteDb implements Db {
   private readonly db: DatabaseSync;
   private readonly statements = new Map<string, StatementSync>();
   private depth = 0;
+  private writes = 0;
 
   constructor(path: string) {
     this.db = new DatabaseSync(path);
@@ -46,10 +53,12 @@ class NodeSqliteDb implements Db {
   }
 
   exec(sql: string): void {
+    this.writes++;
     this.db.exec(sql);
   }
 
   run(sql: string, ...params: Param[]): { changes: number; lastId: number } {
+    this.writes++;
     const r = this.prepare(sql).run(...(params as SQLInputValue[]));
     return { changes: Number(r.changes), lastId: Number(r.lastInsertRowid) };
   }
@@ -75,10 +84,16 @@ class NodeSqliteDb implements Db {
       return result;
     } catch (err) {
       this.db.exec("ROLLBACK");
+      // What was written is gone again, so anything worked out meanwhile is stale.
+      this.writes++;
       throw err;
     } finally {
       this.depth--;
     }
+  }
+
+  version(): number {
+    return this.writes;
   }
 
   close(): void {
