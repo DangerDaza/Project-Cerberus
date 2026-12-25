@@ -3425,6 +3425,235 @@ another, one that is no lorebook is named with what was wrong and does not
 stop the rest, and the last one opens. These are timings on the build
 machine with a made-up book, not on a real phone.
 
+## What the first real preset comparison showed
+
+One run of `npm run preset-test` with a real AI, 25 December: one short story
+told three times in each of four ways, the heads asleep, marked by code and by
+the four judges. It is one small run, so each number is a hint and no more: one
+line of the judges' eighteen is nearly six points.
+
+In order: no preset, the shipped "Close and literal", the owner's own preset
+put into Cerberus's switches, and a SillyTavern preset brought over as it is.
+
+| | none | shipped | own | SillyTavern |
+| --- | --- | --- | --- | --- |
+| Words in a reply | 233 | 238 | 249 | 239 |
+| How alike two tellings are (three-word phrases) | 4.3% | 4.2% | 6.2% | 4.4% |
+| The player's own words straight back | 1.9% | 2.2% | 0.8% | 0.8% |
+| What happened that came again in another telling | 50% | 50% | 39% | 44% |
+| Reasons that came again | 17% | 8% | 8% | 8% |
+| Blind votes: most worth reading on (of 24) | 6 | 10 | 6 | 2 |
+| Blind votes: most like stock AI prose | 8 | 0 | 0 | 11 |
+
+- **R1. The shipped switches stay as they are, but for one.** They took the
+  most votes for reading on and none for stock prose, where no preset took
+  eight.
+- **R2. A SillyTavern preset as it is does not become the standard.** It read
+  most like stock AI prose. Bringing one in stays possible (P5); the standard
+  panel is our own. This is the owner's "if being ST compatable means being
+  more samey then we should just make our own", answered by one run.
+- **R3. "Never retell what I just wrote" is reworded.** With it on, the
+  player's words came back no less than with nothing at all. The new wording
+  names the habit itself: someone repeating the player's phrase before
+  answering it. Not yet measured again.
+- **R4. No preset is asked to change what happens.** Half of what happened
+  came again whichever way it was written. That is the heads' work and the
+  world's, and this run had them asleep on purpose.
+- **R5. Not acted on:** the owner's own preset shared more phrases between
+  its tellings than any other. It has the most instructions, which may be
+  why; one run cannot say.
+- **R6. The second run (25 December, after R2's rewording).** No preset
+  against the shipped preset only, three tellings each, 24 replies each,
+  none failed. No preset, then the shipped preset: words per reply 238 and
+  244; three-word phrases shared 3.9% and 4.1%; four-word phrases across
+  tellings 5.3% and 5.0%; the player's own words back 2.6% and 1.3%; long
+  dashes none; what happened came again 44% and 44% of 18; reasons came
+  again 17% and 25% of 12. Six blind rounds, 24 votes: most worth reading
+  on 12 and 12; most like stock prose 4 and 3; 17 votes called neither
+  stock. Read plainly: the reworded switch halved the echo in this run,
+  which is the one thing it was changed to do. Head to head the judges
+  could not tell the shipped preset from no preset, so R1's "reads better"
+  is weaker than the first run made it look. Both runs agree that a preset
+  does not change what happens.
+
+## Fresh material: the repeated phrase counter, in its second form
+
+The owner's words, 23 December: limiting how the AI can answer "feels futile",
+because it makes a new phrase to replace the old one; yet with the old counter
+off the phrases came back. So this is not a list of banned phrases. Its work
+is to give the narrator something specific to write from, and to stop it
+learning its habits from itself. Two parts, two switches in Settings, both
+**off until switched on**. Whether it stays is for the four-way comparison to
+say (F9).
+
+- **F1. Nothing is ever told to the narrator about a phrase.** No "do not
+  write". A worn phrase is cut from the copy of the story that is sent; the
+  story as it is read and saved keeps every word.
+- **F2. Worn means the same run of three to six words in the narration of
+  three replies of one story.** Counted by code, no AI. Never what someone
+  says, never anything written inside the story, never a phrase with a name in
+  it, never a phrase from a person's own voice or sample lines.
+- **F3. A cut takes the clause, not the words,** so what is left is a
+  sentence, and who did the thing is kept when the next clause needs them. A
+  paragraph is never emptied.
+- **F4. Once worn, always worn** in that story (at most 60 phrases). So the
+  copy that is sent only changes when a new phrase wears out, and the saved
+  price of rereading the story is lost only then.
+- **F5. Each person has ways of their own:** a few things only they would do
+  for each of six kinds of moment (uneasy, angry, pleased, thinking, holding
+  something back, warm toward someone). Written once by the note-taker's AI
+  from the card the narrator already sees, after the first reply the person is
+  in. Never for the player's character. Nothing sealed goes in.
+- **F6. Code deals; no AI decides what is fresh.** Before a reply the narrator
+  is handed, for up to four people present, one way for each kind of moment:
+  the one that has waited longest. It is told to use at most one for each
+  person and never to bend the scene to fit one.
+- **F7. A way goes to the back when the story used it,** which code tells from
+  its telling words in the reply, or when it has been offered three times and
+  passed over.
+- **F8. A person's ways can be read, changed by hand and written again** on
+  their page, and the rules they are written by are one of the prompts that
+  can be changed in Settings.
+- **F9. The test that decides it.** `npm run preset-test -- --fresh` tells a
+  longer story (18 lines, three scenes) twice in each of four ways: off,
+  worn phrases cut, own ways dealt, both. It counts the phrases each telling
+  wore out in itself and puts the same moments side by side for the judges.
+  If "both" does not beat "off", the feature goes.
+
+Not built: counting "by the job a phrase does" with an AI, so that a cousin
+of a worn phrase is caught at once. Here a cousin is caught when it has worn
+out in its own right. Worn phrases are kept for each story, not across the
+stories of a world.
+
+## A second pair of eyes
+
+**F1. What was looked at, and how.** 2026-12-25.
+The code of the night of 25 December, once its pieces were in one branch, was
+read and run by a session that had written none of it but the voices. It
+looked for three things: real faults, slow spots in a long story, and holes,
+with playing from a phone first. Every address was asked from both doors, with
+marked text planted beforehand in everything sealed (a condition, phases,
+covers, a plot, a second story). Deleting was used together with every other
+new feature. Every page was walked at a phone's width. A story of 400 turns
+was played on a phone slowed four times. Sign-in from outside was tried with
+odd spellings of an address and with files outside the screen's folder. Each
+kind of file that can be brought in was read for what a file made on purpose
+could do. What could be proven was fixed, each fix with a test that fails
+without it (F2 to F8). What was sound is in F9, and what was seen and left is
+in F10.
+
+**F2. A wrong password never leaves the sign-in form waiting.** 2026-12-25.
+After a wrong password the form read the clock twice, a moment apart, and
+compared the two. On a quick device the second reading could come out later
+than a wait of no seconds, and the form then showed "Try again in 0 seconds"
+with its button dead until the page was loaded again. The clock is now read
+once.
+
+**F3. Old lines are left alone when a reply arrives.** 2026-12-25.
+A story is fetched whole after every change, and every fetch is new to the
+page, so every line of the story was worked out again several times a turn.
+At 400 turns a slowed phone froze for 0.6 to 0.9 seconds each turn. Two
+things hold now. What is fetched is laid over what the page already has, and
+every part that did not change stays the very same thing (`keepSame` in
+`src/shared/keep.ts`), so a line that did not change is not touched. And
+nothing a line is told changes when another line arrives: how far back it
+stands is counted only up to 3 (`OLDEST_AGE`), which is as far as the
+stylesheet tells lines apart, and "a reply is being written" is said once, on
+the whole story (`data-held`), not to each line. After both, the same phone
+freezes for about 0.1 seconds a turn.
+
+**F4. A story is packed on its way to another device.** 2026-12-25.
+By the outside door everything made of words is packed (gzip) for a browser
+that says it can unpack it. A story of 400 turns went from 437 KB to 18 KB a
+fetch; a real story packs less well than the test's, but words always pack to
+a fraction. The stream of a reply being written is not packed, since packing
+would hold its words back, and neither are pictures, sound and a world's
+backup. The PC's own door packs nothing: there is no wire to save.
+
+**F5. Showing a story does not read the prompts saved with it.** 2026-12-25.
+Every version of every reply keeps the whole prompt it was written from. To
+show a story, the versions of each line were read one line at a time, prompt
+and all, only to be counted. They are now read in one go without their text
+and prompt (`storyVariants`). With 400 turns that took 22 ms a fetch before
+and 8 ms after, three fetches a turn.
+
+**F6. A sealed story named in what is sent is no story at all.** 2026-12-25.
+Every address of a sealed story refuses (C73). Two addresses outside it took
+a story's number from what was sent: a note written by hand, and a condition
+given or ended by hand. Sent the number of a sealed story, the note was filed
+inside it, and the condition came back with that story's number and clock.
+Such a number is now looked up by one rule (`namedStory` in
+`src/server/app.ts`): a story the screen may see, or none. The screens never
+sent such a number; it took a request made by hand.
+
+**F7. A failure is told to another device without the address.** 2026-12-25.
+C86 keeps a connection's address with the PC. A reply that failed because
+nothing answered says where, and its technical words repeat the name and port
+that were called, and a failed reply is part of the story any signed-in
+device reads. By the outside door every failure now goes out with a sentence
+that names no address, and without its technical words
+(`failuresForOtherDevice`). It is done once, at the door, by the failure's
+shape, so it holds for whatever carries a failure later. The PC's own door
+says what it always said.
+
+**F8. A file that is brought in cannot make the page hang.** 2026-12-25.
+A character card and a SillyTavern preset are read in the page. Two things
+let a file made for the purpose keep the page busy for hours. A card's name
+was put into its text in a way that reads the signs "$'" as "the rest of the
+text", so a card named that way grew at every mark. And a file's notes to its
+writer, {{// like this}}, were taken out by a pattern that starts over at
+every note that never closes, which takes the square of the file's length:
+15 seconds for a card of 400,000 letters. The name is now put in as written,
+and notes are taken out in one walk through the text (`src/shared/
+stnotes.ts`). Nothing on the PC was ever at risk from either.
+
+**F9. Looked at and found sound.** 2026-12-25.
+- Sign-in from outside: the password is kept only as the result of slow work,
+  wrong guesses are counted for the whole door, at most three checks stand in
+  line, and the cookie can be read by no script and is sent to no other site.
+  No odd spelling of an address reached anything without signing in, and no
+  spelling reached a file outside the screen's own folder.
+- What a signed-in device can reach: of 163 addresses at the time, 29 refuse
+  it (connections, prompts, the AI's switches, the door itself, voice
+  services, bringing a world file in, destroying a deleted world). The rest
+  is open to it by decisions C81 to C90 and by deleting with a way back.
+- Nothing sealed and no key came back from any address that is read, from
+  either door, in a world with marked text in everything sealed.
+- What the hidden parts write to the log file holds no key, and the parts
+  that work with sealed things write one fixed sentence when they fail.
+- A theme of one's own: every colour, number and typeface name is checked or
+  pulled back inside its limits before it is used, and no piece of a theme's
+  file reaches the page as written.
+- Deleting a person, every place, a story another story follows, and the
+  whole world, with play going on in between and each put back: no address
+  failed.
+- Every page at a phone's width: none runs off the side.
+
+**F10. Seen and left as it is.** 2026-12-25.
+- A world's file holds a sealed story's lines in plain words, and the key
+  that unscrambles the world's sealed rules. Sealed means that no screen and
+  no address shows it; it does not mean hidden from someone who opens the
+  file with a database tool. A backup is that file, and a signed-in device
+  may download it (C86). Changing this means scrambling a sealed story's
+  lines and keeping the key outside the world's file, which is a decision for
+  the owner, not a mend.
+- Opening a story of 400 turns takes 1.5 to 1.9 seconds on the slowed phone,
+  with one freeze of about 0.6 seconds. Drawing only the lines in view would
+  mend it and can make the page jump while scrolling, which only a real phone
+  can show.
+- One turn still fetches the whole story three times. Packed, that is small.
+- A few things to press are narrower than a thumb on a phone ("Pin", "Fix",
+  some links in running text).
+- What is typed in the message box and not yet sent is kept in that browser,
+  and stays there after signing out.
+- Lorebooks were read on their own branch, before they were brought in. Two
+  ways a lorebook file could freeze the whole app were found there (a pattern
+  for the marks in an entry, and keys written as patterns, which ran against
+  the story with nothing to stop them) and were handed to that work with the
+  proof and a remedy that was tried. Both were mended there the same night,
+  before the lorebooks were brought in, with two more of the kind that the
+  mending turned up.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from

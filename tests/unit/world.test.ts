@@ -751,6 +751,38 @@ describe("the second story", () => {
     expect(JSON.stringify(t.world.db.all("SELECT body FROM entries WHERE kind IN ('happening', 'second_story')"))).not.toContain("low wall");
   });
 
+  it("is no story at all when it is named in what is sent, not in the address", async () => {
+    const b = begin();
+    await nextScene("2026-03-04T08:00");
+    await nextScene("2026-03-05T08:00");
+    // Its clock is not the clock of the story you play, so it would show if it came back.
+    expect(t.world.currentScene(b)!.storyTime).toBe("2026-03-04T08:00");
+    expect(t.world.currentScene(a)!.storyTime).toBe("2026-03-05T08:00");
+    const w = `/api/worlds/${t.world.id}`;
+    const notesInIt = (): number => t.world.memory.listFacts({ includeRemoved: true }).filter((f) => f.source?.storyId === b).length;
+    const before = notesInIt();
+
+    // A note written by hand is kept where you can see it, and nothing is filed in the sealed story.
+    const noted = await call<{ facts: { text: string; since: string; source: unknown }[] }>("POST", `${w}/memory`, { text: "Dawn keeps the till key on a string.", about: [], knowerIds: [], storyId: b });
+    expect(noted.status).toBe(200);
+    expect(noted.json.facts.find((f) => f.text === "Dawn keeps the till key on a string.")).toMatchObject({ since: "", source: null });
+    expect(notesInIt()).toBe(before);
+
+    // A condition given by hand carries neither the story nor its clock, and ending it does not either.
+    type Listed = { conditions: { id: number; name: string; storyId: number | null; since: string; ended: { until: string } | null }[] };
+    const given = await call<Listed>("POST", `${w}/people/${id("Dawn Reyes")}/conditions`, { name: "Tired", rank: "body", must: "yawns", cant: "run", endsWhen: "she sleeps", storyId: b });
+    expect(given.status).toBe(200);
+    const tired = given.json.conditions.find((c) => c.name === "Tired")!;
+    expect(tired).toMatchObject({ storyId: null, since: "" });
+    await call("POST", `${w}/conditions/${tired.id}/end`, { reason: "She slept.", storyId: b });
+    const ended = await call<Listed>("GET", `${w}/conditions?ended=1`);
+    expect(ended.json.conditions.find((c) => c.id === tired.id)!.ended).toMatchObject({ until: "" });
+
+    // Named the same way, the story you play still gives its place and its clock.
+    const mine = await call<Listed>("POST", `${w}/people/${id("Dawn Reyes")}/conditions`, { name: "Hurt", rank: "body", must: "limps", cant: "run", endsWhen: "it heals", storyId: a });
+    expect(mine.json.conditions.find((c) => c.name === "Hurt")).toMatchObject({ storyId: a, since: "2026-03-05T08:00" });
+  });
+
   it("can be opened, and then it is a story like any other", async () => {
     const b = begin();
     await nextScene("2026-03-04T08:00");

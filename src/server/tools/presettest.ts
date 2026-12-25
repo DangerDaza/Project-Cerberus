@@ -42,6 +42,8 @@ export interface Arm {
   id: string;
   label: string;
   presetId: string;
+  /** For the fresh material comparison: which of its two switches this way of telling has on. Left out, both are off. */
+  fresh?: { trim: boolean; stock: boolean };
 }
 
 export interface Telling {
@@ -63,6 +65,7 @@ export async function tell(play: Play, worlds: Worlds, script: PresetScript, arm
       .messages.filter((m) => m.role === "narrator")
       .map((m) => ({ text: m.text, failed: m.variant?.status === "failed", why: m.variant?.failure?.detail ?? "" }));
   const opening = replies()[0]?.text ?? "";
+  await play.freshWork;
   const turns: Telling["turns"] = [];
   let failedInARow = 0;
   for (const [k, scene] of script.scenes.entries()) {
@@ -73,6 +76,8 @@ export async function tell(play: Play, worlds: Worlds, script: PresetScript, arm
     for (const say of scene.says) {
       play.send(world, storyId, { text: say, note: "" });
       await play.settled(world, storyId);
+      // Anyone's own ways that are being written are finished before the next line, so every telling is dealt from the same point.
+      await play.freshWork;
       const reply = replies().at(-1);
       failedInARow = reply?.failed ? failedInARow + 1 : 0;
       if (failedInARow >= 3) throw new ScriptStopped("The narrator could not reply", reply?.why ?? "");

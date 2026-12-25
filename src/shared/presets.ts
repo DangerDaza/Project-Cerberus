@@ -110,7 +110,8 @@ export const SWITCHES: readonly Switch[] = [
     group: "Pace",
     label: "Never retell what I just wrote",
     hint: "A reply starts with what happens next, not with your own message said back to you.",
-    tells: "Begin with what happens next. The player has just read their own message, so their words and actions are never retold, quoted back or summed up: show what they cause.",
+    tells:
+      "Begin with what happens next. The player has just read their own message, so nothing in it is told a second time: their words are not quoted back, their actions are not described again, and neither is summed up. Someone answering them answers the point, without first repeating the player's phrase as a question or an echo. Show only what their words and actions cause.",
   },
   {
     id: "oneMove",

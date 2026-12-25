@@ -374,6 +374,9 @@ export interface VariantRow {
   created_at: string;
 }
 
+/** A version of a reply without its words and without the prompt saved with it. */
+export type VariantFacts = Omit<VariantRow, "text" | "prompt" | "created_at">;
+
 function toPerson(r: PersonRow): Person {
   return {
     id: r.id,
@@ -986,6 +989,30 @@ export class WorldDb {
 
   listVariants(messageId: number): VariantRow[] {
     return this.db.all<VariantRow>("SELECT * FROM variants WHERE message_id = ? ORDER BY id", messageId);
+  }
+
+  /**
+   * Every version of every reply in a story, by reply, oldest first, for
+   * showing the story. Without each version's words and without the prompt
+   * saved with it: the prompt alone is tens of thousands of letters, a story
+   * is asked for several times for every reply, and nothing that lists a
+   * story reads either.
+   */
+  storyVariants(storyId: number): Map<number, VariantFacts[]> {
+    const rows = this.db.all<VariantFacts>(
+      `SELECT v.id, v.message_id, v.status, v.edited, v.connection_name, v.model, v.stop_reason, v.usage, v.timing, v.cost_usd, v.failure
+         FROM variants v JOIN messages m ON m.id = v.message_id
+        WHERE m.story_id = ? AND m.undone_at IS NULL
+        ORDER BY v.id`,
+      storyId,
+    );
+    const out = new Map<number, VariantFacts[]>();
+    for (const r of rows) {
+      const list = out.get(r.message_id);
+      if (list) list.push(r);
+      else out.set(r.message_id, [r]);
+    }
+    return out;
   }
 
   finishVariant(
