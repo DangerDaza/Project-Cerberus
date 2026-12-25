@@ -66,19 +66,23 @@ function inside(path, folder) {
   return folder !== "" && `${plain(path)}\\`.startsWith(`${plain(folder)}\\`);
 }
 
+/** Where Windows says these folders are. */
+const SYNCED = ["OneDrive", "OneDriveConsumer", "OneDriveCommercial"];
+const SYSTEM = ["ProgramFiles", "ProgramFiles(x86)", "ProgramW6432", "SystemRoot"];
+
 /**
  * Whether a folder on Windows is a poor home for Cerberus: "synced" (with the
  * name of what keeps it in step with the internet), "system" or "temporary".
  */
 export function placeOf(folder, env) {
-  const under = (...names) => names.some((name) => inside(folder, env[name] ?? ""));
-  if (under("OneDrive", "OneDriveConsumer", "OneDriveCommercial")) return { kind: "synced", by: "OneDrive" };
+  const under = (names) => names.some((name) => inside(folder, env[name] ?? ""));
+  if (under(SYNCED)) return { kind: "synced", by: "OneDrive" };
   for (const part of folder.split(/[\\/]/)) {
     const by = /^(OneDrive|Dropbox|Google Drive|My Drive|iCloudDrive)( - .*)?$/i.exec(part)?.[1];
     if (by) return { kind: "synced", by: by === "My Drive" ? "Google Drive" : by };
   }
-  if (under("ProgramFiles", "ProgramFiles(x86)", "ProgramW6432", "SystemRoot")) return { kind: "system" };
-  if (under("TEMP", "TMP")) return { kind: "temporary" };
+  if (under(SYSTEM)) return { kind: "system" };
+  if (under(["TEMP"])) return { kind: "temporary" };
   return null;
 }
 
@@ -230,7 +234,9 @@ const LIBRARIES = ["msvcp140.dll", "msvcp140_1.dll", "msvcp140_atomic_wait.dll",
 export function look() {
   const windows = process.platform === "win32";
   const folder = whole(root);
-  const env = { ...process.env, TEMP: whole(tmpdir()) };
+  // Asked for one by one: Windows doesn't mind how a name is spelled, but a copy of the whole list would.
+  const env = { TEMP: whole(tmpdir()) };
+  for (const name of [...SYNCED, ...SYSTEM]) env[name] = process.env[name] ?? "";
   return {
     node: process.versions.node,
     arch: process.arch,

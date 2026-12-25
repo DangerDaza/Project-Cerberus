@@ -23,7 +23,7 @@ where node >nul 2>nul
 if errorlevel 1 (
   echo.
   echo   Cerberus needs Node.js, a free program, and it is not on this PC.
-  echo   Go to https://nodejs.org/en/download and press "Windows Installer (.msi^)".
+  echo   Go to https://nodejs.org/en/download and press "Windows Installer (.msi)".
   echo   Open what it fetched and leave every choice as it is. Then close this
   echo   window and open start.bat again.
   echo.
