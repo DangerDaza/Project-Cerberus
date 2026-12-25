@@ -115,6 +115,8 @@ function whyHeld(why: HeldWhy, e: LoreEntry): string {
       return `It came up, and the story is not yet ${e.delay} messages long.`;
     case "room":
       return "It came up, and there was no room left for it.";
+    case "slow":
+      return "One of its keywords is a pattern that took too long to run, so it was given up on and is not tried again until Cerberus is started again. A simpler pattern will not have this trouble.";
   }
 }
 

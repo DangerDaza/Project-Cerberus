@@ -21,5 +21,8 @@ process.env.CERBERUS_OUTSIDE_PORT ??= "42172";
 // The pretend voice hums each paragraph for a third of a second, so reading a reply aloud is over quickly.
 process.env.CERBERUS_PRETEND_VOICE_MS ??= "300";
 process.env.CERBERUS_CLOUDFLARED = fileURLToPath(new URL("../tests/fixtures/standin-cloudflared.mjs", import.meta.url));
+// A fresh copy starts as it did before there was a first launch: with the small
+// starter world already there. The first launch has a server of its own to be tested on.
+process.env.CERBERUS_WELCOME ??= "off";
 
 await import("../dist/server/main.js");

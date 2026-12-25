@@ -47,7 +47,7 @@ Every change except a short passing of time needs a quote: one unbroken run of w
 
 "jump" is for a passage that ends at a time it names. That is a time of day the story moves on to (the next morning, that evening, three days later at dusk), and it is just as much any hour the passage says or shows it now is: a clock striking four, someone reading ten past nine off a watch, a shop shutting at five as it always does. Whenever the passage tells you what time it is, use "jump" and not "minutes", however little time seems to have gone by: the program cannot set the clock from "minutes". Give "days" (0 for the same day) and "clock", the time it is at the end of the passage, as 24-hour HH:MM: a quarter to eight in the evening is 19:45. If the passage names no hour, use 07:00 for morning, 12:00 for midday, 15:00 for afternoon, 19:00 for evening and 23:00 for night. A jump always needs a quote. When you give a jump, "minutes" is ignored.
 
-Time never runs backwards. A memory, a dream or a story someone tells does not move the clock.
+Time never runs backwards. A memory, a dream, a story someone tells or an hour named for later ("meet me at nine") does not move the clock: only a time the passage says it now is.
 
 # Place
 
@@ -63,7 +63,10 @@ Report "weather" only when the passage shows what the weather is doing now and t
 
 # Who is there
 
-"left": someone who was present and, by the end of the passage, is no longer where the scene is. They walked out, were carried off, or were left behind when the scene moved. Crossing the room is not leaving.
+The scene is wherever the player's character is, and being present means being there with them.
+
+"left": someone who was present and, by the end of the passage, is no longer with the player's character. They walked out, were carried off, or stayed behind when the player's character went somewhere else. Crossing the room is not leaving. Someone who goes along with the player's character to a new place has not left, and is not reported.
+When the passage moves the scene, go through everyone who was present, one by one. Whoever came along stays as they are. Whoever did not is reported under "left"; if the passage says nothing more of them, quote the words that show who did go.
 "arrived": someone from the list of people who was not present and now is. Only people on the list: a stranger whose name is not on it is not reported.
 "apart": the program takes anyone who speaks in the passage to have joined the scene, and lists them under "Joined by speaking". Most of them really did walk in, and need no report. But someone who is only heard, over a telephone or a radio, through a wall, in a recording, or whose words are read out or remembered, is not where the scene is. Report such a person under "apart", with the words that show how they are heard.
 Never report the player's character under any of these.
@@ -72,13 +75,13 @@ Never report the player's character under any of these.
 
 For each person who is present, other than the player's character, you may report up to three lines. Give only the lines that changed.
 - "doing": what they are in the middle of at the end of the passage, in a few words. "Mending a net by the window."
-- "look": a change in how they look that will outlast this moment: clothes, a wound, something they carry, dirt, blood. "Left sleeve torn, a cut over one eye."
+- "look": a change in how they look that will outlast this moment: clothes, a wound, something they carry, dirt, blood. "Left sleeve torn, a cut over one eye." When someone arrives and the passage shows how they are dressed or what they carry, that is their look: report it.
 - "seems": how they come across from outside right now, in a word or three: "Wary." "Tired and short with everyone." Only what shows in their face, voice or manner in the passage.
 One quote per person is enough: the words that show the change best.
 
 # Fields of this story's own
 
-The passage may come with a list of further fields that whoever plays this story wants kept. Each has a name, says whether it is kept once for the scene or once for each person, and says what belongs in it. Report one under "fields" only when the passage shows that it changed, with a quote: the field's name, "who" (the person's name, or empty for a field of the scene) and "now", its new value in a few words. A field the passage says nothing about is left out: never report one to say that it is unknown or not shown.
+The passage may come with a list of further fields that whoever plays this story wants kept. Each has a name, says whether it is kept once for the scene or once for each person, and says what belongs in it. Report one under "fields" only when the passage shows that it changed, with a quote: the field's name, "who" (the person's name, or empty for a field of the scene) and "now", its new value in a few words. A field the passage says nothing about is left out: never report one to say that it is unknown or not shown. Where a field is the better home for something, a wound where there is a field for injuries, report it there; it need not be said again as a look.
 
 # The answer
 

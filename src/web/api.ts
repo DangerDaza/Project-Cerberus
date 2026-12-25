@@ -34,6 +34,7 @@ import type {
   WorldDetail,
   WorldInput,
   WorldSummary,
+  StarterInfo,
 } from "../shared/types.ts";
 import type { LineInput, LockInput, OwnField, WorldNow } from "../shared/tracker.ts";
 import type {
@@ -205,10 +206,16 @@ export const api = {
 
   worlds: () => call<{ worlds: WorldSummary[] }>("GET", "/api/worlds"),
   world: (id: string) => call<WorldDetail>("GET", worldPath(id)),
-  createWorld: (input: WorldInput | { starter: true }) => call<WorldDetail>("POST", "/api/worlds", input),
+  /** An empty world with a name, or one Cerberus comes with: `starter` is its id. `kept` puts its secrets in sealed. */
+  createWorld: (input: WorldInput | { starter: true | string; kept?: boolean }) => call<WorldDetail>("POST", "/api/worlds", input),
+  /** The worlds Cerberus comes with, to choose from. */
+  starters: () => call<{ starters: StarterInfo[] }>("GET", "/api/starters"),
+  /** "Skip all of this" on the first launch. */
+  skipWelcome: () => call<AppState>("POST", "/api/welcome/skip", {}),
   updateWorld: (id: string, input: WorldInput) => call<WorldDetail>("PUT", worldPath(id), input),
   createPerson: (worldId: string, input: PersonInput) =>
     call<{ person: Person; world: WorldDetail }>("POST", `${worldPath(worldId)}/people`, input),
+  setNewcomers: (on: boolean) => call<AppState>("PUT", "/api/newcomers", { on }),
   // Fresh material: the two switches, and one person's own ways of showing a moment.
   setFresh: (input: { trim?: boolean; stock?: boolean }) => call<AppState>("PUT", "/api/fresh", input),
   ways: (worldId: string, id: number) => call<WaysView>("GET", `${worldPath(worldId)}/people/${id}/ways`),
@@ -238,6 +245,8 @@ export const api = {
   deleteWorldForGood: (worldId: string) => call<{ worlds: DeletedWorld[] }>("DELETE", `/api/deleted-worlds/${encodeURIComponent(worldId)}`),
 
   backupUrl: (worldId: string) => `${worldPath(worldId)}/backup`,
+  /** The address of a story as a file to keep. */
+  storyFileUrl: (worldId: string, storyId: number) => `${worldPath(worldId)}/stories/${storyId}/file`,
   /** Send a backup file as it is. It comes back as a new world. */
   restoreWorld: async (file: Blob): Promise<WorldDetail> => {
     let res: Response;

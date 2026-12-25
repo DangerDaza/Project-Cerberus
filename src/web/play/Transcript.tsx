@@ -12,7 +12,7 @@ import { formatStoryTime } from "../../shared/time.ts";
 import type { LiveInfo, Person, PlayState, SceneInput, StoryMessage } from "../../shared/types.ts";
 import { useSettingsHref } from "../App.tsx";
 import { FailureView } from "../forms.tsx";
-import { cx } from "../lib.ts";
+import { count, cx } from "../lib.ts";
 import { Face } from "../pictures.tsx";
 import { CheckLine, useRulebook } from "../rulebook/Check.tsx";
 import { AttackLine } from "../rulebook/Attack.tsx";
@@ -22,6 +22,7 @@ import { RestLine } from "../rulebook/Rest.tsx";
 import { BookLine } from "../rulebook/Full.tsx";
 import { Button, Spinner, WordButton } from "../ui.tsx";
 import { useReadingAloud } from "../voice/Listen.tsx";
+import { firstDrawn, heldAfterMore, heldAtOpen } from "./earlier.ts";
 import { StoryText } from "./StoryText.tsx";
 
 /** These must keep the same identity between draws, or every message is redrawn for every word that arrives. */
@@ -101,12 +102,57 @@ export function Transcript({
     return next;
   }, [state.marks]);
 
+  // A long story is drawn from its newest part. The rest waits behind "Show earlier".
+  const total = state.messages.length;
+  const [held, setHeld] = useState(() => heldAtOpen(total));
+  const from = firstDrawn(total, held);
+  if (from !== held) setHeld(from);
+  const drawn = useMemo(() => (from > 0 ? state.messages.slice(from) : state.messages), [state.messages, from]);
+  const repliesBefore = useMemo(() => {
+    let replies = 0;
+    for (let i = 0; i < from; i++) if (state.messages[i]!.role === "narrator") replies++;
+    return replies;
+  }, [state.messages, from]);
+
+  // Rows added above must not move the row being read. The first row already drawn is the mark:
+  // wherever it stood on the screen, it stands there again once the earlier rows are above it.
+  // (Measuring from the foot of the page instead is thrown off by a reply that is growing down there.)
+  const inner = useRef<HTMLDivElement>(null);
+  const place = useRef<{ row: Element; top: number } | null>(null);
+  const showFrom = (next: number): void => {
+    const row = inner.current?.querySelector(":scope > :not(.earlier)") ?? null;
+    place.current = row ? { row, top: row.getBoundingClientRect().top } : null;
+    setHeld(next);
+  };
+  useLayoutEffect(() => {
+    const was = place.current;
+    place.current = null;
+    const page = inner.current?.closest(".story");
+    if (page && was && was.row.isConnected) page.scrollTop += was.row.getBoundingClientRect().top - was.top;
+  }, [from]);
+
   return (
     // Whether a line may be changed right now is said once, here, and the stylesheet hides each line's
     // "Edit" from it. Told to every line instead, each reply would have every line of the story drawn
     // again twice: once when the narrator starts writing and once when it stops.
-    <div className="transcript-inner" data-speaking={readingAloud ? "" : undefined} data-held={canAct ? undefined : ""}>
-      {state.messages.map((m) => {
+    <div className="transcript-inner" ref={inner} data-speaking={readingAloud ? "" : undefined} data-held={canAct ? undefined : ""}>
+      {from > 0 && (
+        <div className="beat earlier" data-earlier={from}>
+          <span>
+            {repliesBefore > 0
+              ? `${count(repliesBefore)} earlier ${repliesBefore === 1 ? "reply is" : "replies are"} not shown`
+              : "The start of this story is not shown"}
+            , which keeps a long story quick.
+          </span>
+          <Button small onClick={() => showFrom(heldAfterMore(from))}>
+            Show earlier
+          </Button>
+          <Button small onClick={() => showFrom(0)}>
+            Show all
+          </Button>
+        </div>
+      )}
+      {drawn.map((m) => {
         const age = ages.get(m.id) ?? OLDEST_AGE;
         if (m.role === "event") return <EventMessage key={m.id} message={m} seq={sceneSeq.get(m.sceneId) ?? 1} age={age} />;
         if (m.role === "player") {
