@@ -7,12 +7,17 @@
 // another version and a change by hand do to it.
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { aiOptions, useAiOptions } from "../../src/server/ai/inforce.ts";
 import { standinHeard } from "../../src/server/ai/standin.ts";
+import { createApp } from "../../src/server/app.ts";
+import { usePromptEdits } from "../../src/server/edited.ts";
+import { PROMPT_LIST } from "../../src/server/promptlist.ts";
+import type { AiSwitches, PromptEdit } from "../../src/shared/types.ts";
 import { moveClock } from "../../src/server/db/trackdb.ts";
 import { TRACK, TRACK_HERE, TRACK_READ } from "../../src/server/db/trackdb.ts";
 import type { PassagePiece } from "../../src/server/memory/notetaker.ts";
 import { lastSeen, ownFields, sceneNow, setOwnFields, standingLines, worldNow } from "../../src/server/rules/tracker.ts";
-import { TRACKER_RULES_LABEL, buildTrackerPrompt, readTracker, type TrackerInput } from "../../src/server/rules/tracker-reader.ts";
+import { TRACKER_RULES, TRACKER_RULES_LABEL, buildTrackerPrompt, readTracker, type TrackerInput } from "../../src/server/rules/tracker-reader.ts";
 import { ownKey } from "../../src/shared/tracker.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
 
@@ -574,4 +579,80 @@ describe("where everyone was last seen", () => {
     expect(page.unseen.sort()).toEqual(["Callum Reyes", "Dawn Reyes"]);
     expect([...page.near, ...page.far].map((p) => p.name).sort()).toEqual(["Hollin's corner shop", "Number 11, Tallow Row", "Number 9, Tallow Row", "The end of the row"]);
   });
+});
+
+describe("the tracker among the app's settings", () => {
+  let t: TestApp;
+  beforeEach(() => {
+    t = makeTestApp();
+    t.connect({});
+    standinHeard.length = 0;
+  });
+  afterEach(() => {
+    t.cleanup();
+    usePromptEdits({});
+    useAiOptions({});
+  });
+
+  const api = () => createApp({ app: t.app, worlds: t.worlds, play: t.play, version: "test" });
+  async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+    const res = await api().request(`http://localhost${path}`, {
+      method,
+      headers: { host: "localhost:42070", ...(body === undefined ? {} : { "content-type": "application/json" }) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    expect(res.status).toBe(200);
+    return (await res.json()) as T;
+  }
+  const lastAsked = (): string => standinHeard.filter((h) => h.job === TRACKER_RULES_LABEL).at(-1)!.all;
+
+  it("has its rules on the list of prompts a person can change", async () => {
+    expect(PROMPT_LIST.find((p) => p.id === "tracker")?.theDefault).toBe(TRACKER_RULES);
+    const got = await call<{ prompts: PromptEdit[] }>("GET", "/api/prompts");
+    expect(got.prompts.find((p) => p.id === "tracker")).toMatchObject({ name: "The tracker's rules", text: null });
+  });
+
+  it("reads by the person's own version of its rules once they have one, and by the default again when it is restored", async () => {
+    const a = await startStory(t, ["Nine Coins"]);
+    expect(lastAsked()).toContain(TRACKER_RULES);
+
+    const mine = `${TRACKER_RULES}\n\nA change of season counts as weather.`;
+    await call("PUT", "/api/prompts/tracker", { text: mine });
+    t.play.send(t.world, a, { text: "I sit down at the table.", note: "" });
+    await t.play.settled(t.world, a);
+    expect(lastAsked()).toContain("A change of season counts as weather.");
+
+    await call("DELETE", "/api/prompts/tracker");
+    t.play.send(t.world, a, { text: "I get up again.", note: "" });
+    await t.play.settled(t.world, a);
+    expect(lastAsked()).not.toContain("A change of season counts as weather.");
+  });
+
+  it("is listed with the other jobs for the AI's own switches, on the note-taker's AI unless it has its own", async () => {
+    const first = await call<{ jobs: AiSwitches[] }>("GET", "/api/ai-switches");
+    const notes = first.jobs.find((j) => j.id === "noteTaker")!;
+    expect(first.jobs.find((j) => j.id === "tracker")).toMatchObject({ name: "The tracker", connection: notes.connection, model: notes.model, effort: "low", changed: false });
+
+    t.app.setTracker({ ...t.app.getTracker(), model: "stand-in-small", effort: "medium" });
+    const next = await call<{ jobs: AiSwitches[] }>("GET", "/api/ai-switches");
+    expect(next.jobs.find((j) => j.id === "tracker")).toMatchObject({ connection: notes.connection, model: "stand-in-small", effort: "medium" });
+  });
+
+  it("keeps switches of its own, apart from the note-taker's", async () => {
+    const saved = await call<{ jobs: AiSwitches[] }>("PUT", "/api/ai-switches/tracker", { ...first(), maxTokens: 900 });
+    expect(saved.jobs.find((j) => j.id === "tracker")).toMatchObject({ changed: true, options: { maxTokens: 900 } });
+    expect(aiOptions("tracker")).toMatchObject({ maxTokens: 900 });
+    expect(aiOptions("noteTaker")).toBeUndefined();
+
+    // A story still plays, and the tracker still reads, with them set.
+    const a = await startStory(t, ["Nine Coins"]);
+    t.play.send(t.world, a, { text: "An hour passes.", note: "" });
+    await t.play.settled(t.world, a);
+    expect(sceneNow(t.world, a)!.read.changes.map((c) => c.quote)).toEqual(["An hour passes."]);
+  });
+
+  /** What Settings sends for a job with nothing set. */
+  function first(): Record<string, unknown> {
+    return { ...(t.app.getAiOptions().tracker as Record<string, unknown> | undefined) };
+  }
 });

@@ -125,6 +125,38 @@ export function standinReply(req: AiRequest, salt = 0): string {
   if (!last.includes("No news may come now.")) {
     for (const m of last.matchAll(/^- New, [^:]+: (.+?) \(Where: /gm)) parts.push(`Word reaches you: ${m[1] ?? ""}`);
   }
+  // In a world played by the rule book, a roll the app made is carried into
+  // the story as it came out. And where the narrator may ask for a roll, a
+  // player's line that says "This needs a roll: Dexterity (Stealth), hard."
+  // has the stand-in ask for exactly that one, on the last line of its reply
+  // ("This needs only a roll: ..." has it write nothing but the request;
+  // "Dexterity (Sleight of Hand) with Thieves' Tools, hard." names a tool).
+  const book = req.prompt.system.find((p) => p.label === "The rule book");
+  if (book) {
+    for (const m of last.matchAll(/<dice>(?:Check|Saving throw) for ([^,]+),[^<]*? (Succeeded|Failed)\.<\/dice>/g)) {
+      parts.push(`${m[1] ?? "Someone"} ${m[2] === "Succeeded" ? "manages it" : "does not manage it"}.`);
+    }
+    // Only the player's own new line counts: the same words come back later inside what the story remembers.
+    // And a line a roll has already answered counts for nothing: after a reply that was only a request, the
+    // player's line and the roll that settled it reach the narrator together.
+    const latest = req.prompt.messages.at(-1)?.parts ?? [];
+    const settled = latest.findLastIndex((p) => p.label === "Dice");
+    const said = latest
+      .filter((p, i) => p.label === "Player" && i > settled)
+      .map((p) => p.text)
+      .join("\n");
+    const ask = /This needs (only )?a (roll|saving throw): ([A-Za-z]+)(?: \(([^)]+)\))?(?: with ([A-Za-z' -]+?))?, ([a-z ]+?)(?:, for ([^.]+))?\./.exec(said);
+    if (ask && book.text.includes("Asking for a roll")) {
+      const save = ask[2] === "saving throw" ? ' save="yes"' : "";
+      const skill = ask[4] ? ` skill="${ask[4]}"` : "";
+      const tool = ask[5] ? ` tool="${ask[5]}"` : "";
+      const who = ask[7] ? ` who="${ask[7]}"` : "";
+      const tag = `<check ability="${ask[3]}"${skill}${tool} difficulty="${ask[6]}"${save}${who}>what was just tried</check>`;
+      // "This needs only a roll: ..." has it write the request and not a word more, as a real narrator sometimes does.
+      if (ask[1]) return tag;
+      parts.push(tag);
+    }
+  }
   return parts.join("\n\n");
 }
 

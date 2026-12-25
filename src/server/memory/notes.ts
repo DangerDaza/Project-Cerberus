@@ -11,6 +11,8 @@ import type { CastEventData, SceneEventData } from "../../shared/events.ts";
 import { formatStoryTime } from "../../shared/time.ts";
 import type { Effort, Failure, NotesStatus, Usage } from "../../shared/types.ts";
 import { makeConnector, resolveModel } from "../ai/connect.ts";
+import { aiOptions } from "../ai/inforce.ts";
+import type { AiJobId } from "../../shared/aioptions.ts";
 import { failures } from "../ai/failures.ts";
 import { estimateCostUsd } from "../ai/pricing.ts";
 import { AiError, type Prompt } from "../ai/types.ts";
@@ -47,6 +49,8 @@ interface Job {
   row: ConnectionRow;
   model: string;
   effort: Effort;
+  /** Whose switches of the AI's own go with the request. Left out, the note-taker's. */
+  kind?: AiJobId;
 }
 
 const MAX_ACCOUNT_CHARS = 4000;
@@ -291,7 +295,7 @@ export class Notes {
     const where = { name: job.row.name, address: job.row.base_url, model: job.model };
     try {
       const result = await makeConnector(job.row).stream(
-        { prompt, model: job.model, effort: job.effort, maxTokens, signal: abort.signal },
+        { prompt, model: job.model, effort: job.effort, maxTokens, signal: abort.signal, options: aiOptions(job.kind ?? "noteTaker") },
         () => {},
       );
       if (result.problem === "refusal") throw new AiError(failures.refusal(where, result.problemDetail));
@@ -361,10 +365,10 @@ export class Notes {
   private trackerJob(notes: Job): Job | null {
     const own = this.app.getTracker();
     if (!own.enabled) return null;
-    if (own.connectionId === null) return own.model.trim() ? { ...notes, model: resolveModel(notes.row, own.model.trim()), effort: own.effort } : { ...notes, effort: own.effort };
+    if (own.connectionId === null) return { ...notes, model: own.model.trim() ? resolveModel(notes.row, own.model.trim()) : notes.model, effort: own.effort, kind: "tracker" };
     const row = this.app.getConnection(own.connectionId);
     if (!row) return null;
-    return { row, model: resolveModel(row, own.model.trim() || (row.id === notes.row.id ? notes.model : "")), effort: own.effort };
+    return { row, model: resolveModel(row, own.model.trim() || (row.id === notes.row.id ? notes.model : "")), effort: own.effort, kind: "tracker" };
   }
 
   /**
@@ -421,7 +425,7 @@ export class Notes {
     const row = this.app.getConnection(connectionId);
     if (!row) return null;
     const sameAsNarrator = connectionId === narrator.connectionId;
-    return { row, model: resolveModel(row, own.model.trim() || (sameAsNarrator ? narrator.model : "")), effort: own.effort };
+    return { row, model: resolveModel(row, own.model.trim() || (sameAsNarrator ? narrator.model : "")), effort: own.effort, kind: head };
   }
 
   /**
@@ -555,7 +559,7 @@ export class Notes {
         });
         // What one person told others about someone else, on their word alone, is
         // the makings of talk: those who heard it may pass it on.
-        if (n.saidById !== null) startTalk(world, { storyId, runId, note: n.text, saidById: n.saidById, aboutIds: n.aboutIds, knowerIds: n.knowerIds });
+        if (n.saidById !== null) startTalk(world, { storyId, runId, turnId: reply.turn.id, note: n.text, saidById: n.saidById, aboutIds: n.aboutIds, knowerIds: n.knowerIds, grave: n.grave });
         // Something that changes the world outside the scene goes on the
         // world's dated list too, so other stories can come to know of it.
         // It belongs to this reading of the reply: undo the reply and it is gone.
@@ -798,7 +802,7 @@ export class Notes {
     const narrator = this.app.getNarrator();
     if (narrator.connectionId === null) return null;
     const row = this.app.getConnection(narrator.connectionId);
-    return row ? { row, model: resolveModel(row, narrator.model), effort: narrator.effort } : null;
+    return row ? { row, model: resolveModel(row, narrator.model), effort: narrator.effort, kind: "narrator" } : null;
   }
 
   private handInput(world: WorldDb, storyId: number, k: KnifeState, step: KnifeStep, begun: { place: string; storyTime: string }): HandInput {
@@ -808,7 +812,8 @@ export class Notes {
       .listFacts({ storyId })
       .filter((f) => f.live && !f.removed && !f.ended)
       .slice(-60)
-      .map((f) => ({ number: f.id, text: f.text }));
+      // What somebody only said is marked as that, so that nothing is done on the strength of a claim.
+      .map((f) => (f.saidById === null ? { number: f.id, text: f.text } : { number: f.id, text: f.text, word: world.getPerson(f.saidById)?.name ?? "someone" }));
     return {
       person: world.getPerson(k.personId)?.name ?? "Someone",
       nature: k.nature,

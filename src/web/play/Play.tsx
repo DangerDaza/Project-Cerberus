@@ -14,6 +14,7 @@ import { Memory } from "../screens/Memory.tsx";
 import { askWords, Quests } from "../screens/Quests.tsx";
 import { Settings } from "../screens/Settings.tsx";
 import { Button, Loading, Notice } from "../ui.tsx";
+import { CheckAskCard, CheckForm, RulebookContext } from "../rulebook/Check.tsx";
 import { Composer, type Draft } from "./Composer.tsx";
 import { HeadsPanel } from "./HeadsPanel.tsx";
 import { NotesSection, ReplyFacts } from "./ReplyPanel.tsx";
@@ -74,6 +75,8 @@ export function Play({
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [editing, setEditing] = useState<number | null>(null);
   const [newFace, setNewFace] = useState<string | null>(null);
+  /** The form that rolls a check is open. Only ever in a world played by the rule book. */
+  const [checking, setChecking] = useState(false);
   const atStory = section === null;
 
   // Stay at the newest words unless the player has scrolled up to read.
@@ -227,6 +230,8 @@ export function Play({
   }
 
   const playerName = state.people.find((p) => p.id === state.story.playerId)?.name ?? "your character";
+  // Sheets and a waiting roll, in a world played by the rule book. Null in every other world, and then none of it is drawn.
+  const book = state.rulebook ?? null;
   const lastNarrator = state.messages.find((m) => m.id === state.lastNarratorId) ?? null;
   const canAct = !busy && editing === null;
   const toasts = play.notice && (
@@ -253,6 +258,7 @@ export function Play({
 
   if (section === null) {
     return (
+      <RulebookContext.Provider value={book}>
       <div
         className="story"
         ref={scroller}
@@ -276,6 +282,21 @@ export function Play({
           <Transcript worldId={worldId} state={state} live={live} busy={busy} editing={editing} setEditing={setEditing} actions={transcriptActions} />
           {state.quests.asking.length > 0 && (
             <QuestAsk asking={state.quests.asking} onAnswer={(offerId, yes) => act(() => api.answerQuest(worldId, storyId, offerId, yes))} />
+          )}
+          {book?.ask && canAct && (
+            <CheckAskCard
+              key={book.ask.id}
+              state={state}
+              book={book}
+              ask={book.ask}
+              onRoll={async (input, goOn) => {
+                stick.current = true;
+                // The roll is kept even if the narrator cannot carry on from it.
+                const rolled = await act(() => api.check(worldId, storyId, input));
+                return rolled && goOn ? act(() => api.continueStory(worldId, storyId, "")) : rolled;
+              }}
+              onSkip={() => act(() => api.skipCheckAsk(worldId, storyId, book.ask!.id))}
+            />
           )}
           {state.changes > 0 && (
             <p className="waiting-line">
@@ -318,7 +339,23 @@ export function Play({
                 Undo
               </Button>
             )}
+            {book && (
+              <Button look="quiet" small aria-pressed={checking} onClick={() => setChecking(!checking)} disabled={busy}>
+                Check
+              </Button>
+            )}
           </Composer>
+          {book && checking && !busy && (
+            <CheckForm
+              state={state}
+              book={book}
+              onClose={() => setChecking(false)}
+              onRoll={(input) => {
+                stick.current = true;
+                return act(() => api.check(worldId, storyId, input));
+              }}
+            />
+          )}
         </main>
         {away && busy && (
           <Button
@@ -339,6 +376,7 @@ export function Play({
         {toasts}
         {newFaceForm}
       </div>
+      </RulebookContext.Provider>
     );
   }
 
@@ -370,6 +408,7 @@ export function Play({
   const shownIsLatest = shown?.id === state.lastNarratorId;
 
   return (
+    <RulebookContext.Provider value={book}>
     <Frame name="Everything else" words={words} indexAt={href.storyElse(worldId, storyId)} atIndex={atIndex} back={href.story(worldId, storyId)}>
       {section === "who" && (
         <main className="page" aria-labelledby="page-title">
@@ -419,6 +458,7 @@ export function Play({
       {section === "settings" && <Settings />}
       {toasts}
     </Frame>
+    </RulebookContext.Provider>
   );
 }
 

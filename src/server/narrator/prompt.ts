@@ -19,6 +19,7 @@
 // a person who has moved on to a new phase stops being outvoted by pages of
 // their own earlier lines.
 
+import { edited } from "../edited.ts";
 import type { SceneEventData, CastEventData } from "../../shared/events.ts";
 import { formatStoryTime } from "../../shared/time.ts";
 import type { DiceRoll, Person, Place, ReplyLength, Scene } from "../../shared/types.ts";
@@ -28,6 +29,8 @@ import { NARRATOR_RULES } from "./rules.ts";
 
 export interface PromptInput {
   world: { name: string; premise: string; style: string };
+  /** The way of writing this world is set to, if any. */
+  preset?: { name: string; text: string; /** What it has the narrator read last, before this one reply. */ last?: string };
   people: Person[];
   places: Place[];
   /** Ids of everyone who has appeared in this story, in order of first appearance. */
@@ -71,6 +74,8 @@ export interface PromptInput {
   news?: { text: string; shown: string };
   /** What the tracker holds about the people here: what each is doing and how they look. Nothing sealed. */
   standing?: string;
+  /** How a world played by the rule book has its rolls made. Empty or left out in every other world, which then adds nothing. */
+  rulebook?: string;
 }
 
 /** One line from memory, as the narrator is told it. */
@@ -134,7 +139,11 @@ function personCard(p: Person, isPlayer: boolean): string {
 function worldPart(input: PromptInput): string {
   const cast = new Set(input.storyCastIds);
   let out = `# The world: ${input.world.name}\n\n${input.world.premise.trim()}\n`;
-  if (input.world.style.trim()) out += `\nHow to write this world: ${input.world.style.trim()}\n`;
+  const preset = input.preset?.text.trim() ?? "";
+  const style = input.world.style.trim();
+  // Named so the narrator's rules, which speak of "the notes on this world's style", point here.
+  if (preset) out += `\n# Notes on this world's style\n${preset}\n`;
+  if (style) out += preset ? `\nFor this world in particular, which wins where the two differ: ${style}\n` : `\nHow to write this world: ${style}\n`;
   if (input.places.length > 0) {
     out += "\n# Places\n";
     for (const p of input.places) out += `- ${p.name}${p.description.trim() ? `: ${p.description.trim()}` : ""}\n`;
@@ -283,19 +292,27 @@ function directorPart(input: PromptInput): PromptPart {
   const now = sceneNow(input);
   if (now) lines.push(now);
   lines.push(LENGTHS[input.replyLength]);
+  const last = input.preset?.last?.trim();
+  if (last) lines.push(`On how to write, from this world's style notes:\n${last}`);
   if (input.note.trim()) lines.push(`From the player, privately: ${input.note.trim()}`);
   return { label: "For this reply only", text: `<director>\n${lines.join("\n")}\n</director>` };
 }
+
+/** The label of the part that tells the narrator a world is played by the rule book. */
+export const RULEBOOK_LABEL = "The rule book";
 
 /** The label of the narrator's rules, which says a request is for a reply in the story. */
 export const NARRATOR_RULES_LABEL = "The narrator's rules";
 
 export function buildPrompt(input: PromptInput): Prompt {
   const system: PromptPart[] = [
-    { label: NARRATOR_RULES_LABEL, text: NARRATOR_RULES },
+    { label: NARRATOR_RULES_LABEL, text: edited("narrator", NARRATOR_RULES) },
     { label: "The world", text: worldPart(input), cache: true },
     { label: "The cast", text: castPart(input), cache: true },
   ];
+  // A world played by the rule book says so before the world itself: it changes
+  // as rarely as the world does, and so is read again at the cached price.
+  if (input.rulebook?.trim()) system.splice(1, 0, { label: RULEBOOK_LABEL, text: input.rulebook.trim() });
 
   // The story so far. Neighbouring pieces from the same side are joined into one turn.
   const messages: PromptMessage[] = [];

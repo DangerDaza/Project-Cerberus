@@ -24,6 +24,7 @@ import type {
   Usage,
   VariantInfo,
 } from "../shared/types.ts";
+import { hasSampling, presetReminder, presetText } from "../shared/presets.ts";
 import { makeConnector, resolveModel } from "./ai/connect.ts";
 import { failures } from "./ai/failures.ts";
 import { estimateCostUsd } from "./ai/pricing.ts";
@@ -48,11 +49,13 @@ import { heardBy, insightLines, readPerson } from "./rules/insight.ts";
 import { addQuest, answerOffer, changeQuest, closeQuest, dropQuest, listQuests, questsNow, reopenQuest, waitingProof } from "./rules/quests.ts";
 import type { CoverInput, HeardLine, InsightRead, PhaseCard, Quest, RumourInput } from "../shared/rules.ts";
 import type { ChangesView, WorldMoves } from "../shared/world.ts";
-import { addByHand, answerChange, changeByHand, changesView, factsReaching, linked, listHappenings, newsFor, raiseAsks, recordNewsGiven, removeHappening, storyArea, waitingChanges } from "./rules/happenings.ts";
+import { addByHand, answerChange, changeByHand, changesView, factsReaching, heldBack, linked, listHappenings, newsFor, raiseAsks, recordNewsGiven, removeHappening, storyArea, waitingChanges } from "./rules/happenings.ts";
 import { addPlot, advancePlots, changePlot, listPlots, removePlot } from "./rules/plots.ts";
 import { Second } from "./second.ts";
 import { carryOver, changeScene, ownFields, sceneNow, setLine, setLock, setOwnFields, standingLines, worldNow } from "./rules/tracker.ts";
 import type { LineInput, LockInput, OwnField, WorldNow } from "../shared/tracker.ts";
+import { aiOptions } from "./ai/inforce.ts";
+import { bookPart, playView, takeAsk } from "./rulebook/light.ts";
 
 export { UserError };
 
@@ -294,6 +297,7 @@ export class Play {
       heads: headsNow(world, storyId, this.app.getTuning(), { evil: this.app.getHead("evil").enabled, chaos: this.app.getHead("chaos").enabled }, this.notes.headThinking(world, storyId)),
       marks,
       now: this.notes.trackerOn() ? sceneNow(world, storyId) : null,
+      rulebook: playView(world, storyId),
     };
   }
 
@@ -467,7 +471,16 @@ export class Play {
     const present = presentIds.map((id) => people.find((p) => p.id === id)).filter((p) => p !== undefined);
     // With the stories cut apart, what another story did to someone does not follow them here.
     const apart = !linked(world);
-    const inForce = listConditions(world.rules.all).filter((c) => presentIds.includes(c.personId) && !(apart && c.origin !== "player" && c.storyId !== null && c.storyId !== storyId));
+    // And what another story wrote down along with a big change that has not
+    // been let through here waits with it: a burn on someone's hands tells of the fire.
+    const held = apart ? null : heldBack(world, storyId);
+    const waits = (entryId: number): boolean => {
+      const runId = held === null || held.runs.size === 0 ? null : (world.rules.all.get(entryId)?.runId ?? null);
+      return runId !== null && held!.runs.has(runId);
+    };
+    const inForce = listConditions(world.rules.all).filter(
+      (c) => presentIds.includes(c.personId) && !(apart && c.origin !== "player" && c.storyId !== null && c.storyId !== storyId) && !waits(c.id),
+    );
     const conditions = conditionLines(present, inForce, story.player_id);
     const now = phaseLines(present, arcs);
     // What some of them answer about one matter. The narrator is given the
@@ -490,7 +503,7 @@ export class Play {
     const here = hereLines(people, hidden, moment);
     // Talk that someone here has heard and the player's character has not.
     // The narrator is told what one person heard, and never whether it is so.
-    const goingRound = listRumours(opts.forScreen ? world.rules.open : world.rules.all).filter((r) => !(apart && r.storyId !== null && r.storyId !== storyId));
+    const goingRound = listRumours(opts.forScreen ? world.rules.open : world.rules.all).filter((r) => !(apart && r.storyId !== null && r.storyId !== storyId) && !waits(r.id));
     const heard = heardLines(people, goingRound, {
       storyId,
       playerId: story.player_id,
@@ -505,8 +518,12 @@ export class Play {
     // What has changed in the world outside this story and has reached this scene.
     const news = newsFor(world, storyId, replyTurnId, { facts: allFacts, recentText: [newest, opts.note].join("\n"), forScreen: opts.forScreen });
 
+    const preset = this.app.getPreset(world.getMeta("preset"));
+    const presetWords = preset ? presetText(preset) : "";
+    const presetLast = preset ? presetReminder(preset) : "";
     const prompt = buildPrompt({
       world: world.getWorldInput(),
+      ...(preset && (presetWords || presetLast) ? { preset: { name: preset.name, text: presetWords, last: presetLast } } : {}),
       people,
       places: world.listPlaces(),
       storyCastIds: world.storyCastIds(storyId),
@@ -530,6 +547,7 @@ export class Play {
       happens: happens?.text ?? "",
       news,
       standing: this.notes.trackerOn() ? standingLines(world, storyId) : "",
+      rulebook: bookPart(world),
     });
     const lastTurnParts = prompt.messages.at(-1)?.parts ?? [];
     const saved: SavedPrompt = {
@@ -617,6 +635,8 @@ export class Play {
     }): void => {
       const costUsd = estimateCostUsd(f.servedModel ?? model, f.usage ?? null);
       world.db.transaction(() => {
+        // In a world played by the rule book, a roll the narrator asked for comes out of its words here.
+        live.text = takeAsk(world, storyId, { turnId: turn.id, messageId: message.id, variantId: variant.id, status: f.status, text: live.text });
         world.finishVariant(variant.id, {
           text: live.text,
           status: f.status,
@@ -649,10 +669,13 @@ export class Play {
         return;
       }
       const where = { name: row.name, address: row.base_url, model };
+      // The numbers a world's preset asks for. Each connector decides whether its service takes them.
+      const asked = this.app.getPreset(world.getMeta("preset"))?.sampling;
+      const sampling = hasSampling(asked) ? asked : undefined;
       try {
         const connector = makeConnector(row);
         const result = await connector.stream(
-          { prompt, model, effort: job.effort, maxTokens: null, signal: live.abort.signal },
+          { prompt, model, effort: job.effort, maxTokens: null, signal: live.abort.signal, ...(sampling ? { sampling } : {}), options: aiOptions("narrator") },
           (e) => {
             if (e.type !== "text") return;
             if (firstTextMs === null) firstTextMs = Date.now() - started;

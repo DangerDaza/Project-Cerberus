@@ -458,7 +458,7 @@ export class WorldDb {
   }
 
   getWorldInput(): WorldInput {
-    return { name: this.getMeta("name"), premise: this.getMeta("premise"), style: this.getMeta("style") };
+    return { name: this.getMeta("name"), premise: this.getMeta("premise"), style: this.getMeta("style"), presetId: this.getMeta("preset") };
   }
 
   setWorldInput(input: WorldInput): void {
@@ -466,6 +466,7 @@ export class WorldDb {
       this.setMeta("name", input.name.trim());
       this.setMeta("premise", input.premise.trim());
       this.setMeta("style", input.style.trim());
+      if (input.presetId !== undefined) this.setMeta("preset", input.presetId.trim());
     });
   }
 

@@ -20,6 +20,7 @@
 // sealed and asked for nothing a person thinks, so it has nothing to give away.
 
 import type { Prompt } from "../ai/types.ts";
+import { edited } from "../edited.ts";
 import { flatten } from "../../shared/quote.ts";
 import { formatStoryTime, isStoryDate } from "../../shared/time.ts";
 import { PERSON_LINES, TRACK_LIMITS, ownKey, type OwnField, type SceneFact } from "../../shared/tracker.ts";
@@ -154,7 +155,7 @@ export function buildTrackerPrompt(input: TrackerInput): Prompt {
     passageSection(input),
   ].filter(Boolean);
   return {
-    system: [{ label: TRACKER_RULES_LABEL, text: TRACKER_RULES, cache: true }],
+    system: [{ label: TRACKER_RULES_LABEL, text: edited("tracker", TRACKER_RULES), cache: true }],
     messages: [{ role: "user", parts: [{ label: "The passage", text: sections.join("\n\n") }] }],
   };
 }
