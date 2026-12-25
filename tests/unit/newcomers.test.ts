@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { getNewcomers, keepNewcomers, setNewcomers } from "../../src/server/newcomers/keeping.ts";
-import { buildNewcomerPrompt, dealWant, looksLikeName, NEWCOMER_RULES, passagesOf, readNewcomer, strangersIn, toKeep, WANTS, type Dealt } from "../../src/server/newcomers/newcomers.ts";
+import { buildNewcomerPrompt, dealWant, looksLikeName, NEWCOMER_RULES, passagesOf, readNewcomer, shownIn, strangersIn, toKeep, WANTS, type Dealt } from "../../src/server/newcomers/newcomers.ts";
 import { PROMPT_LIST } from "../../src/server/promptlist.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
 
@@ -99,6 +99,20 @@ describe("a newcomer's card", () => {
     expect(drifted.refuses).toBe("");
     expect(drifted.summary).toBe("Keeps the shop.");
     expect(readNewcomer("nothing", dealt)).toBeNull();
+    // With the passages handed over, who they are and how they look must rest on words that are in one.
+    const passages = ["Mrs Okafor stands in the doorway in a wet green coat.", '[Mrs Okafor] "Evening. I will not keep you."'];
+    const card = (o: object): string => JSON.stringify({ voice: "Brief.", want: "", refuses: "", ...o });
+    const shown = readNewcomer(card({ summary: "A caller at the door.", summaryFrom: "stands in the doorway", look: "A wet green coat.", lookFrom: "In a wet, green coat" }), dealt, passages)!;
+    expect(shown.summary).toBe("A caller at the door.");
+    expect(shown.look).toBe("A wet green coat.");
+    const invented = readNewcomer(card({ summary: "A retired midwife of sixty.", summaryFrom: "retired midwife of sixty", look: "Grey hair in a bun.", lookFrom: "" }), dealt, passages)!;
+    expect(invented.summary).toBe("");
+    expect(invented.look).toBe("");
+    expect(invented.voice).toBe("Brief.");
+    // Two words are too few to bear anything out, and words from no passage bear out nothing.
+    expect(shownIn(passages, "green coat")).toBe(false);
+    expect(shownIn(passages, "a dry red coat")).toBe(false);
+    expect(shownIn(passages, "I will not keep you")).toBe(true);
     expect(readNewcomer('{"summary": "", "voice": "", "want": ""}', dealt)).toBeNull();
   });
 });

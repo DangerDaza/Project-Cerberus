@@ -137,17 +137,39 @@ interface Runtime {
   };
 }
 
-let runtime: Promise<Runtime | null> | null = null;
+let runtime: Promise<Runtime> | null = null;
 
-/** The package that runs models, or null if this install came without it. */
-function loadRuntime(): Promise<Runtime | null> {
+/** The package that runs models. Fails with words for the player when it cannot be used here. */
+function loadRuntime(): Promise<Runtime> {
   // A name the bundler and the type checker cannot follow, on purpose: the package is optional.
   const name = RUNTIME;
   runtime ??= import(name).then(
     (lib: unknown) => lib as Runtime,
-    () => null,
+    (err: unknown) => {
+      throw noRuntime(err);
+    },
   );
   return runtime;
+}
+
+/**
+ * Why the package that runs models could not be loaded. It is either not
+ * there, or it is there and Windows would not load the program inside it. The
+ * second is what a PC without Microsoft's Visual C++ Redistributable does, and
+ * fetching the packages again does not help it.
+ */
+export function noRuntime(err: unknown, on: { platform: string; arch: string } = process): MeaningError {
+  const { code, message } = (err instanceof Error ? err : new Error(String(err))) as Error & { code?: string };
+  if (code !== "ERR_DLOPEN_FAILED") {
+    return new MeaningError(
+      "The part of Cerberus that runs the built-in model is not installed. Run \"npm install\" in the Cerberus folder, or choose a connection for search by meaning instead.",
+    );
+  }
+  const fix =
+    on.platform === "win32"
+      ? ` It most likely needs the Microsoft Visual C++ Redistributable: get it from https://aka.ms/vc14/vc_redist.${on.arch === "arm64" ? "arm64" : "x64"}.exe, open it, then close Cerberus and start it again.`
+      : "";
+  return new MeaningError(`This PC would not start the part of Cerberus that runs the built-in model.${fix} You can also choose a connection for search by meaning instead. (${message.trim().slice(0, 300)})`);
 }
 
 /**
@@ -212,11 +234,6 @@ export class BuiltinEmbedder implements Embedder {
   private load(download: ((p: DownloadProgress) => void) | null): NonNullable<BuiltinEmbedder["loaded"]> {
     return (async () => {
       const lib = await loadRuntime();
-      if (!lib) {
-        throw new MeaningError(
-          "The part of Cerberus that runs the built-in model is not installed. Run \"npm install\" in the Cerberus folder, or choose a connection for search by meaning instead.",
-        );
-      }
       // Models are looked for in Cerberus's own folder and nowhere else. The
       // internet is asked only while a download you started is running.
       lib.env.allowLocalModels = true;

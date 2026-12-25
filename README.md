@@ -25,15 +25,58 @@ Version 1 is built in steps. Each one is finished and tested before the next.
 | One window | Cerberus as one window of its own, opened from a shortcut with no console. The story server, the door for other devices, the tunnel and search by meaning run hidden behind it, and start and stop with it | Built. Its tests pass on Linux, and on a Windows machine of GitHub's, where the installer was also made, installed and opened. Opened once on the owner's PC, as a separate copy with empty worlds. Not yet played there |
 | Voices | Reading a reply aloud from any line: "Listen" at the corner of each row, each person in a voice of their own, the rest in the Narrator's. ElevenLabs, Google's Gemini voices, or a voice program on your PC | Built, off until switched on. Tested with a stand-in voice service and a pretend voice only. No real voice service has been asked anything yet, so how it sounds is untried |
 | First launch | What a new player meets: three steps in place of an empty list (an AI, a look, a world), a guide inside the app to what Cerberus does, and two more worlds to begin in, each with people, places and plots already moving | Built. Never shown to a copy that already has worlds. Its tests pass, with the scripted stand-in. The two new worlds have not been played with a real AI, and the owner has seen none of it |
+| Getting it running on a new PC | A check before the first start that says in plain words what a PC is missing and how to get it, and steps for someone who has never had Cerberus | Built. Tried on a Windows machine of GitHub's, from the ZIP to the open window. Not yet tried on a new PC |
 | The look-over | Every screen of the combined app read on a PC and on a phone, in Black and in two dark and two light themes, after eight pieces of work had each added screens without seeing the others' | Done once. Settings has a clear order and a list at its top, the words under the line and the lists of pages are grouped, and uneven wording and spacing were mended. No feature works differently. Looked at in pictures taken by a test browser, not yet by the owner and not on a real phone |
 | Comfort | Reading and playing with more ease, in every theme: bigger letters, more room in the text, one easy typeface, less motion, a thick line round what Tab has reached, finding your way without a mouse, and what a screen reader is told as a reply is written | Built, and every choice is off until switched on. Its tests pass in a test browser: at twice the size with the most room no page runs off the side of a PC or a phone. No real screen reader has read it yet, and the owner has not seen it |
 
 ## Start it
 
-You need [Node.js](https://nodejs.org) 22.13 or newer. The LTS version on that page is new enough.
+### On a PC that has never had it
 
-There are two ways to start Cerberus. Both use the same worlds and settings,
-so you can go between them.
+You need Windows 10 or 11, about 2 GB of room, and the internet for the first
+start.
+
+1. **Get Node.js**, the free program Cerberus runs on, unless the PC has it
+   already. Go to <https://nodejs.org/en/download>, press "Windows Installer
+   (.msi)", open what it fetched, and leave every choice as it is.
+2. **Get Cerberus.** On its GitHub page, press the green **Code** button and
+   then **Download ZIP**.
+3. **Extract it.** Right-click the ZIP and choose **Extract All**. Pick a folder
+   of your own, such as `C:\Cerberus`. Leave out the Desktop and Documents if
+   OneDrive copies them to the internet, which it does on many PCs, and leave
+   out Program Files.
+4. **Double-click `Cerberus.bat`** in that folder. If Windows asks whether you
+   trust the file, that is because it came from the internet and carries no
+   signature. The first start fetches and builds for a few minutes, and then
+   Cerberus opens and leads you through the rest.
+
+Before it fetches anything, that first start looks at the PC. If something is
+missing, or the folder is a poor one, it says so in plain words, with how to
+put it right. If fetching goes wrong, it prints the whole list. Ask for that
+list yourself at any time with `node scripts/setup-check.mjs`. It changes
+nothing.
+
+**If Windows blocks it.** Windows 11 has a protection called Smart App Control.
+Where it is on, it can stop programs it does not know, and Cerberus is one. It
+has no way to let a single program through, only a switch for the whole PC, in
+Windows Security under "App & browser control". It is there to protect the PC,
+so weigh that before you touch it.
+
+**A newer version.** Close Cerberus. Extract the new ZIP to a new folder, copy
+the `data` folder from the old one into it, and double-click `Cerberus.bat`
+there. Everything you have played is in `data`. Keep the old folder until the
+new one has opened with your worlds in it: a world that a newer version has
+opened cannot go back to an older one.
+
+**To be rid of it.** Close Cerberus and delete its folder, stories and all.
+Node.js is removed in Windows Settings, under Apps.
+
+### The two ways to start it
+
+Cerberus needs [Node.js](https://nodejs.org) 22.13 or newer, and of the 23s
+23.4 or newer. The LTS version on that page is new enough.
+
+Both ways use the same worlds and settings, so you can go between them.
 
 **As one window.** On Windows, double-click `Cerberus.bat` the first time. It
 shows a console while it fetches and builds, opens Cerberus in a window of its
@@ -48,7 +91,7 @@ browser opens at <http://localhost:42070>. To stop Cerberus, close the console
 or press Ctrl+C in it. This is how every step before "One window" was started,
 and it stays until the window has been tried on the owner's PC.
 
-The first start takes about a minute either way, because it fetches the
+The first start takes a few minutes either way, because it fetches the
 packages the app is built from and builds it. The first start as one window
 also fetches the window's own program, about 160 MB, once. After that a start
 takes a few seconds.
@@ -184,9 +227,9 @@ world instead".
 what Cerberus does, a short chapter to a part: connecting an AI, the story
 screen, worlds and scenes, memory, quests, people with rules, what people
 hide, the two heads, Knives and chance cards, a world that moves, plots,
-the tracker, presets, lorebooks, SillyTavern characters, the rule book,
-themes, reading aloud, playing from another device, where your stories are,
-and the one window. Each chapter says what the part is for, what
+the tracker, presets, lorebooks, SillyTavern characters, a SillyTavern chat
+carried on here, the rule book, themes, reading aloud, playing from another
+device, where your stories are, and the one window. Each chapter says what the part is for, what
 it does while you play, and where it is found. Opened from inside a story, it
 keeps the way back to the story.
 
@@ -597,11 +640,12 @@ and where and when the story stands now. Then it becomes a story:
 - Everyone the chat names over a reply becomes a person of the world, with a
   name and nothing else, unless someone of that name is already there. A reply
   by "Narrator", "Game Master" and the like is read as the story being told.
-- Lines SillyTavern hides from its AI are left out. So is what a reader never
-  saw: a model's thinking, tracker blocks, comments. Marks that say who is
-  speaking become Cerberus's own, and in a chat with one character a
-  paragraph that opens with a quotation mark is taken as that character
-  speaking (a tick box, there to be unticked).
+- Lines SillyTavern hides from its AI are left out, unless you tick to bring
+  them in: people often hide the older part of a long chat to save room. What
+  a reader never saw is always left out: a model's thinking, tracker blocks,
+  comments. Marks that say who is speaking become Cerberus's own, and a
+  paragraph that opens with a quotation mark is taken as the reply's own
+  writer speaking (a tick box, there to be unticked).
 - A chat that stops on a line of yours keeps that line out of the story and
   puts it in the message box, ready to send.
 - A long chat is cut into scenes of 30 exchanges, because the narrator
@@ -764,6 +808,8 @@ asks one question: would this reach your character?
 - It is dated later than your story's clock, or only those who were there
   know, or it is none of the above: it does not arrive. A secret can still
   reach you through someone who was there.
+- Your character was there, in another story you played as them: it is not
+  news. They know it already, and their memory brings it along.
 
 Give each place the part of the world it is in, on the Places page. Go to a
 far place and what happened there is in front of you. The app does not make
@@ -921,6 +967,16 @@ four with every count full. A passing run is one story, not proof it always
 passes; and both rounds of sharpening were made after seeing this very story,
 so a story it has not seen is the fairer test (the second test, below).
 
+A fifth round followed a mend for that slip (T25): the rules now say what
+weather is, and the app throws out a weather that is only the hour. The
+default model passed again with every count full. The small model was played
+three times and passed all three: the weather was right throughout and every
+scene's end was right, and the one count below full marks in any of them was
+a changed look written down four times of five, inside its bar. The app's new
+check never had to act in those three, because the slip did not happen: the
+sentence in the rules may be what did it, or three rounds may have been lucky,
+and the check is there for the round where the sentence is not enough.
+
 **Its second test.** `npm run tracker-live` is the other half. The first test
 knows what every reply changed because its replies are written beforehand; a
 narrator's own prose is longer and looser than that, and nobody has read it
@@ -958,6 +1014,14 @@ it would have turned the clock back. No line ended in the middle of a phrase.
 The reader does not hold the 25 words to the letter: four lines of 59, all of
 them about how the boat had been left, ran to between 26 and 29. Two runs of
 one script are not proof it always passes.
+
+Its third real run, the same day with the weather mend in place (6 minutes,
+$0.80 before the judges), passed as well: all 24 replies read, 89 changes
+written down, none found not shown, no plain change missed, the clock never
+backwards. The app threw out one report, of someone who was in the scene
+being only heard. Two lines split the judges two against two, a place and a
+leaving; nobody has read those two, and counted against the run they would
+still leave it inside its bar.
 
 It has also been timed over a scene of 1,000 replies and over a world of six
 stories (with the stand-in, in the build's own workspace, not on a PC). What
@@ -1111,7 +1175,11 @@ Everything is saved in the `data` folder next to this file, on this PC only:
 Copy the folder to back it up, or use "Save a backup" on a world's page to get
 that one world as a single file. "Restore a backup" on the Worlds page adds
 such a file back as a new world, beside the one it was saved from; the list
-says which of the two came from a backup. The folder is never added to the repository.
+says which of the two came from a backup. The file can only be read by
+restoring it, on this PC or any other. That keeps it from being read by
+accident; it is not a lock, and there is no password to lose. Backups made
+before this, which any database program could open, are restored as before. A
+Cerberus from before this can't restore the new ones. The folder is never added to the repository.
 An API key is kept in `app.db` and is never shown again after you save it. Only
 its last few characters are, so you can tell keys apart.
 
@@ -1291,7 +1359,8 @@ The four judges were split on nothing. One fight with one narrator is not
 proof that it always goes so, and the rest of Full has met the scripted
 stand-in only.
 
-`docs/rulebook.md` says why each part is built the way it is.
+`docs/rulebook.md` says why each part is built the way it is, and
+`docs/rulebook-check.md` what a second reading of Full against the book found.
 
 Look something up without starting the app:
 
@@ -1319,6 +1388,7 @@ npm run build        build what start.bat runs
 npm run test:e2e     the browser tests (needs a build first)
 npm run check        all of the above, in order
 npm run app          open Cerberus as one window (what Cerberus.bat runs)
+node scripts/setup-check.mjs   what this PC lacks for Cerberus, if anything
 npm run test:app     the tests of the app window (needs a build first, and a screen: on Linux, put xvfb-run -a in front)
 npm run dist         make the installed app into the release folder (see One window)
 npm run theme-pictures -- <folder>   a picture of every theme, from the real app (see Themes)

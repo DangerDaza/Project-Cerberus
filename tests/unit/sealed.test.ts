@@ -2,16 +2,22 @@
 // that make that true: which door the web routes read through, and what the
 // scrambling does.
 
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Scrambler } from "../../src/server/db/rulesdb.ts";
 import { makeTestApp, personId, type TestApp } from "../helpers/app.ts";
 
 describe("the two doors", () => {
-  it("no web route reads through the door that sees sealed entries", () => {
-    const routes = readFileSync(join(import.meta.dirname, "../../src/server/app.ts"), "utf8");
-    expect(routes).not.toMatch(/rules\s*\.\s*all\b/);
+  it("no file that answers a screen reads through the door that sees sealed entries", () => {
+    // Addresses are added in more files than one. Every file that adds any is looked at, so a new one is too.
+    const server = join(import.meta.dirname, "../../src/server");
+    const answering = (readdirSync(server, { recursive: true }) as string[])
+      .filter((name) => name.endsWith(".ts") && !name.startsWith("tools"))
+      .filter((name) => /\bhono\s*\.\s*(get|post|put|patch|delete)\(/.test(readFileSync(join(server, name), "utf8")));
+    expect(answering).toContain("app.ts");
+    expect(answering.length).toBeGreaterThanOrEqual(7);
+    for (const name of answering) expect(readFileSync(join(server, name), "utf8"), name).not.toMatch(/rules\s*(\.\s*all\b|\[\s*["'`]all["'`]\s*\])/);
   });
 
   let t: TestApp;
