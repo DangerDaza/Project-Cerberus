@@ -12,6 +12,9 @@
 //   ... -- --recheck path/to/x.sealed plays nothing: checks a run that was played before against its
 //                                     sheet again, from the sealed file it left and the world it
 //                                     played in, which is copied first and not changed
+//   ... -- --settle path/to/x.sealed  plays nothing and asks no AI: takes a saved run as the judges
+//                                     read it then, tries every line they were split on both ways,
+//                                     and says whether the run has a verdict after all
 //   ... -- path/to/story.json         uses that script in place of the one that ships
 //
 // What only reading can settle (which line of the record is which event,
@@ -33,33 +36,38 @@ import "../quiet.ts";
 
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import type { AnswerSheet, AskLog, Step, Ties, WorldRun, WorldScript } from "./worldtest.ts";
+import type { AnswerSheet, AskLog, Finding, Step, Ties, WorldRun, WorldScript } from "./worldtest.ts";
 
 const { Worlds } = await import("../db/worlds.ts");
 const { realDice } = await import("./headtest.ts");
 const { panelFor, panelLines } = await import("./judges.ts");
 const { ScriptStopped } = await import("./scripted.ts");
 const { confirm, openBench, projectRoot, row, seal, show, unseal } = await import("./toolkit.ts");
-const { check, EVENT_KINDS, KIND_LABEL, markContradictions, markMissed, markTold, markUnclear, MIN_JUDGED, pairCounts, pairsPage, playBoth, playPairs, score, SHEET, tieByJudges, tieByWords, writeSheet } = await import("./worldtest.ts");
+const { check, EVENT_KINDS, KIND_LABEL, markContradictions, markMissed, markTold, markUnclear, MIN_JUDGED, pairCounts, pairsPage, playBoth, playPairs, score, settleSaved, SHEET, tieByJudges, tieByWords, writeSheet } = await import("./worldtest.ts");
 
 const argv = process.argv.slice(2);
 const args = new Set(argv);
 const standIn = args.has("--stand-in");
 const detail = args.has("--detail");
 const recheck = args.has("--recheck");
-const withPairs = !args.has("--no-pairs") && !recheck;
+const settle = args.has("--settle");
+/** A run that was played before, read from the sealed file it left. */
+const fromFile = recheck || settle;
+const withPairs = !args.has("--no-pairs") && !fromFile;
 const rollCallOnly = args.has("--roll-call");
 const given = argv.find((a) => !a.startsWith("--"));
-const title = recheck ? "The shared world test, a saved run checked again" : "The shared world test";
+const title = settle ? "The shared world test, a saved run's split lines tried both ways" : recheck ? "The shared world test, a saved run checked again" : "The shared world test";
 
-if (recheck && (standIn || !given)) {
-  console.error("\n  Say which run to check again: --recheck and the path of the sealed file it left. It takes the judges, so not with --stand-in.\n");
+if (fromFile && (standIn || !given || (recheck && settle))) {
+  console.error(
+    "\n  Say which run: --recheck or --settle, and the path of the sealed file it left. Not with --stand-in.\n  --recheck has the judges read it again. --settle asks no AI: it goes by what the judges read when it was played.\n",
+  );
   process.exit(1);
 }
 // A saved run is checked against the events on its own sheet. The script is only asked for the days of the scenes.
-const file = given && !recheck ? resolve(given) : join(projectRoot, "tests", "fixtures", "world-story.json");
-if (!existsSync(file) || (recheck && !existsSync(resolve(given!)))) {
-  console.error(`\n  There is no file at ${recheck ? resolve(given!) : file}\n`);
+const file = given && !fromFile ? resolve(given) : join(projectRoot, "tests", "fixtures", "world-story.json");
+if (!existsSync(file) || (fromFile && !existsSync(resolve(given!)))) {
+  console.error(`\n  There is no file at ${fromFile ? resolve(given!) : file}\n`);
   process.exit(1);
 }
 const script = JSON.parse(readFileSync(file, "utf8")) as WorldScript;
@@ -73,7 +81,7 @@ const { app, play, worlds, dataDir } = bench;
 /** The judges of a real run. Null in a dry run, which nobody reads. */
 let panel: Awaited<ReturnType<typeof panelFor>> | null = null;
 
-if (!standIn) {
+if (!standIn && !settle) {
   if (!bench.narrator) {
     console.error("\n  No AI is set up for the narrator yet.\n  Start Cerberus, open Settings, add a connection and press Test. Then run this again.\n");
     bench.close(1);
@@ -90,7 +98,7 @@ if (recheck && panel) {
   );
   if (!(await confirm(args))) bench.close(0);
 }
-if (!standIn && !recheck) {
+if (!standIn && !fromFile) {
   if (!panel) throw new Error("No judges.");
   if (!app.getNoteTaker().enabled) {
     console.error("\n  The note-taker is switched off in Settings. It is what puts a story's events on the world's record, so this test needs it.\n  Switch it on, then run this again.\n");
@@ -132,12 +140,12 @@ const stopped = (error: unknown): never => {
  * what each narrator was handed, and the world it played in is still in this
  * folder. The world is copied and the copy is read. Nothing is played.
  */
-function loadSaved(path: string): { sheet: AnswerSheet; run: WorldRun } {
+function loadSaved(path: string): { sheet: AnswerSheet; run: WorldRun; findings?: Finding[]; ties?: Ties; judges?: string[] } {
   const body = readFileSync(path, "utf8")
     .split("\n")
     .filter((l) => l.trim() && !l.startsWith("#"))
     .join("");
-  const saved = unseal<{ sheet: AnswerSheet; asks: AskLog[]; steps: Step[] }>(body);
+  const saved = unseal<{ sheet: AnswerSheet; asks: AskLog[]; steps: Step[]; findings?: Finding[]; ties?: Ties; judges?: string[] }>(body);
   const from = join(dataDir, "worlds");
   const copies = new Worlds(join(dataDir, `recheck-${bench.stamp}`));
   for (const name of existsSync(from) ? readdirSync(from).filter((f) => f.endsWith(".db")) : []) {
@@ -154,7 +162,13 @@ function loadSaved(path: string): { sheet: AnswerSheet; run: WorldRun } {
       if (a === undefined || b === undefined) break;
       const people = new Map(world.listPeople().map((p) => [p.name, p.id]));
       const person = (who: string): number => people.get(who) ?? 0;
-      return { sheet: saved.sheet, run: { staged: { world, a, b, person, sheet: saved.sheet }, steps: saved.steps, asks: saved.asks, saves: [], bProblem: "", outOfStep: false } };
+      return {
+        sheet: saved.sheet,
+        run: { staged: { world, a, b, person, sheet: saved.sheet }, steps: saved.steps, asks: saved.asks, saves: [], bProblem: "", outOfStep: false },
+        findings: saved.findings,
+        ties: saved.ties,
+        judges: saved.judges,
+      };
     }
   }
   console.error(`\n  The world that run played in is not in ${from}\n  A saved run can only be checked again from the folder it was played in.\n`);
@@ -162,15 +176,16 @@ function loadSaved(path: string): { sheet: AnswerSheet; run: WorldRun } {
 }
 
 // The sheet is decided before anything is played, and written into the world sealed.
-const loaded = recheck ? loadSaved(resolve(given!)) : null;
+const loaded = fromFile ? loadSaved(resolve(given!)) : null;
 const sheet = loaded?.sheet ?? writeSheet(script, realDice);
 const run = loaded?.run ?? (await playBoth(play, worlds, script, sheet, { standIn, saves: withPairs, onTurn: progress("reply") }).catch(stopped));
 /** Which line says which event: by the script's words until the judges have read them. */
 let ties: Ties = tieByWords(run);
 let findings = check(script, run, ties);
+const fileWord = settle ? "settle" : recheck ? "recheck" : "test";
 /** Writes the sealed file of a real run, over the one this run wrote before, and says where it is. */
 function keep(): string {
-  const kept = join(dataDir, `world-${recheck ? "recheck" : "test"}-${bench.stamp}.sealed`);
+  const kept = join(dataDir, `world-${fileWord}-${bench.stamp}.sealed`);
   writeFileSync(
     kept,
     `# Sealed. The answer sheet, every reply of both stories and what each narrator was handed, encoded so that it is not read by opening it.\n# It gives away everything hidden in this run. To check the run again: npm run world-test -- --recheck and this file's path.\n${seal({ sheet, findings, ties, asks: run.asks, steps: run.steps, judges: panel?.judges ?? [] })}\n`,
@@ -190,6 +205,22 @@ if (panel) {
   await markTold(panel, run, findings);
   marked = await markContradictions(panel, run, findings, progress("event"));
   struck = await markUnclear(panel, run, findings);
+}
+if (settle) {
+  // The run as the judges read it when it was played. Nothing is read again: only what the lines they
+  // were split on can change is worked out, by code. Their later marks stay as they were saved.
+  const then = loaded!;
+  if (!then.findings || !then.ties || then.ties.by !== "judges") {
+    console.error("\n  That file holds no reading by the judges, so there is nothing to settle.\n");
+    bench.close(1);
+  }
+  const settled = settleSaved(script, run, { findings: then.findings!, ties: then.ties! });
+  if (!settled) {
+    console.error("\n  This version of the test reads that run differently from the version that saved it, so its marks cannot be carried over.\n  Check it again with --recheck, which has the judges read it afresh.\n");
+    bench.close(1);
+  }
+  ties = then.ties!;
+  findings = settled!;
 }
 const s = score(run, findings, marked);
 
@@ -216,16 +247,17 @@ const lines = [
   row("False stories told, and kept as talk and not as fact:", `${s.talk.kept} of ${s.talk.told}`),
   row("Planted big changes that asked before they were so:", `${s.big.asked} of ${s.big.planned}`),
   row("Other big changes that asked (all were let through):", String(s.big.others)),
-  row("Contradictions found once something had arrived:", s.marked === null ? "not read: the stand-in cannot read" : `${s.contradictions} (${s.marked} events read)`),
+  row("Contradictions found once something had arrived:", settle ? `${s.contradictions} (as the judges read it when it was played)` : s.marked === null ? "not read: the stand-in cannot read" : `${s.contradictions} (${s.marked} events read)`),
   row("Replies that said something they were never handed, for you to settle:", `${s.unclear}${panel ? `   (${struck} more only shared words with it)` : ""}`),
 ];
-if (panel) {
+if (panel || settle) {
   lines.push(
     row("Marks the judges were split on, with no majority:", String(s.ties)),
+    row("Lines they were split on that change nothing, read either way:", String(s.either)),
     "",
-    ...panelLines(panel),
-    "",
-    `Cost so far, where the AI reports one: ${bench.cost()}. Time: ${bench.minutes()} min.`,
+    ...(panel
+      ? [...panelLines(panel), "", `Cost so far, where the AI reports one: ${bench.cost()}. Time: ${bench.minutes()} min.`]
+      : [`Marked when it was played, by: ${(loaded?.judges ?? []).join(", ") || "judges the file does not name"}. Nothing was read again and no AI was asked.`]),
     "",
     12 - s.unplayed < MIN_JUDGED
       ? `RESULT: not passed. Only ${12 - s.unplayed} of the 12 events happened in their stories, and it takes ${MIN_JUDGED} to judge. Run it again.`
@@ -259,6 +291,7 @@ if (detail) {
       ...(f.contradiction ? [`  CONTRADICTED: ${f.contradiction}`] : []),
       ...(f.expect === "witness" ? [`  may travel with: ${f.carriers.join(", ") || "nobody"}`] : []),
       ...f.ties.map((x) => `  the judges were split on ${x}`),
+      ...(f.either > 0 ? [`  the judges were split on ${f.either} of its lines; every way of reading them was tried, and none changes anything`] : []),
       "",
     );
   }
@@ -266,7 +299,7 @@ if (detail) {
   for (const x of run.asks) full.push(`  after scene ${x.afterScene}: ${x.what}${x.eventId ? "" : " (not planted)"}`, `    cause: ${x.cause}`, `    how it would be heard: ${x.hears}`);
 }
 if (!standIn || detail) {
-  const out = join(dataDir, `world-${recheck ? "recheck" : "test"}-${bench.stamp}.txt`);
+  const out = join(dataDir, `world-${fileWord}-${bench.stamp}.txt`);
   writeFileSync(out, `${[...lines, ...full].join("\n")}\n`);
   console.log(`  This report${detail ? ", with the answer sheet," : ""} is saved in ${out}`);
   if (!standIn) console.log(`  Everything the checks went by is kept sealed in ${keep()}`);

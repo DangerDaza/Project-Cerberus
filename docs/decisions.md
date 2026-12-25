@@ -3008,6 +3008,35 @@ words count. And a quest was tied to a planted debt one turn before the
 script planted it, by a shared word: a planted one is now held by nobody
 until its turn has been played.
 
+**C148. A line the judges are split on is tried both ways before it holds a
+verdict up.** 2026-12-25. Two real runs of the world test in a row printed
+"undecided" with every count at its bar. Seven lines in all had split the
+judges two against two on whether they say a planted event, and reading each
+one by hand showed that it made no difference: counted as the event or not,
+no count moved. A person had to do that reading each time, with the sealed
+file open. The test now does it itself, by code. For each event it takes the
+lines the judges were split on and tries every way of reading them, each line
+as saying the event or not (`tiesWith`, up to 8 lines an event). A line on
+record, a note or a piece of talk that is counted ties whatever a narrator
+was handed that holds it word for word, as it does when the judges agree.
+Everything the checks find is compared with what they find as the judges left
+it: every finding of every event, and which question belongs to which event.
+What the judges are asked afterwards (whether it happened, whether it was
+told, whether a later reply contradicts it) is chosen from those findings
+alone, so where nothing differs here, nothing differs there either. Only
+where some reading changes something does the event keep its tie, and the
+run stays "undecided" for a person to read. The report counts the others on a
+line of their own: "Lines they were split on that change nothing, read either
+way". Trying one event at a time is enough: an event's finding rests on its
+own lines only, and a question goes to the last event whose line it carries,
+which adding lines to one event cannot change unless it changes for that
+event alone. No pass bar moves, and a tie over anything else (whether it
+happened, was told, or was contradicted) still waits for a person, because
+each of those is a count. `npm run world-test -- --settle <file>` does the
+same for a run saved before this: it asks no AI, takes the run as the judges
+read it then with every mark they gave, and refuses when this version of the
+checks would read the saved run differently.
+
 ## The tracker
 
 **T1. One tracker, two views.** 2026-12-25. The owner's words: "I forgot a
