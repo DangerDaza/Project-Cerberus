@@ -3008,6 +3008,16 @@ words count. And a quest was tied to a planted debt one turn before the
 script planted it, by a shared word: a planted one is now held by nobody
 until its turn has been played.
 
+**C151. What is read out of the player's own line, the player's character
+knows.** 2026-12-25. A real memory run lost an answer to a note that the
+narrator was handed as known to nobody present. The note came from the
+player's own line; the reader had answered that no character knows it, taking
+a plain statement for narration, and so the one who had just said it was told
+they did not know it. Whatever the reader answers, the player's character is
+now among those who know a note whose quote stands in the player's own line.
+Nobody else is added: whether the others present heard it is still the
+reader's call. (Numbered after C148 to C150, which are on the test branches.)
+
 ## The tracker
 
 **T1. One tracker, two views.** 2026-12-25. The owner's words: "I forgot a

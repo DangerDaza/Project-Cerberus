@@ -760,6 +760,11 @@ export function checkNotes(raw: RawNotes, input: NotesInput): Checked {
         : names(knows)
             .map(idOf)
             .filter((id): id is number => id !== undefined);
+    // What is read out of the player's own line, the player's character knows:
+    // they said it or did it. The reader sometimes answers that nobody does,
+    // taking the line for narration, and the note then went to the narrator
+    // marked as known to nobody present, the one who had just said it included.
+    if (input.passage.some((p) => p.kind === "player" && p.messageId === messageId) && !knowerIds.includes(input.playerId)) knowerIds.push(input.playerId);
     let saidById = idOf(str(o.said_by)) ?? null;
     // A debt, a promise or a goal that someone takes on because of what they
     // were told shows nothing. Where its note says such a claim again about
