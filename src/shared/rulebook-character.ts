@@ -17,11 +17,14 @@
 // comes from, and the unit tests hold every one of them against the book.
 
 import type { Ability, BackgroundEntry, ClassEntry, SpeciesEntry } from "./rulebook.ts";
+import { UNARMORED_DEFENSE, hitDieOf, hitPointsAt, speedOf } from "./rulebook-full.ts";
 import {
   ABILITIES,
+  ABILITY_NAME,
   SKILLS,
   TOOLS,
   abilityFrom,
+  abilityModifier,
   skillFrom,
   skillOf,
   toolFrom,
@@ -256,7 +259,13 @@ const times = (n: number, one: string, many: string): string => `${n} ${n === 1 
  * and what is still theirs to choose. The steps are those of
  * character-creation/create-your-character.
  */
-export function sheetFromClass(cls: ClassEntry, level: number, background?: BackgroundEntry | null, species?: SpeciesEntry | null): StartedSheet {
+export function sheetFromClass(
+  cls: ClassEntry,
+  level: number,
+  background?: BackgroundEntry | null,
+  species?: SpeciesEntry | null,
+  opts: { full?: boolean } = {},
+): StartedSheet {
   const key = classKey(cls);
   const lvl = Math.min(LEVEL_MAX, Math.max(LEVEL_MIN, Math.round(level)));
   const extras = CLASS_EXTRAS[key] ?? none();
@@ -328,19 +337,44 @@ export function sheetFromClass(cls: ClassEntry, level: number, background?: Back
     if (!gift?.choose) continue;
     left.push(`${giver} chooses ${gift.choose.count} of the ${listed(gift.choose.groups.map((g) => GROUP_WORDS[g]), "or")}, under Tools.`);
   }
-  left.push("Light keeps scores and proficiencies. Whatever else a class gives, such as Hit Points, spells and features that change a roll in other ways, is not here.");
-
-  return {
-    sheet: {
-      scores,
-      proficiency: proficiencyAtLevel(lvl),
-      skills: SKILLS.map((s) => s.id).filter((id) => skills.has(id)),
-      expertise: [],
-      saves: ABILITIES.filter((ability) => saves.has(ability)),
-      tools: TOOLS.map((tool) => tool.id).filter((id) => tools.has(id)),
-    },
-    left,
+  const sheet: Sheet = {
+    scores,
+    proficiency: proficiencyAtLevel(lvl),
+    skills: SKILLS.map((s) => s.id).filter((id) => skills.has(id)),
+    expertise: [],
+    saves: ABILITIES.filter((ability) => saves.has(ability)),
+    tools: TOOLS.map((tool) => tool.id).filter((id) => tools.has(id)),
   };
+  if (!opts.full) {
+    left.push("Light keeps scores and proficiencies. Whatever else a class gives, such as Hit Points, spells and features that change a roll in other ways, is not here.");
+    return { sheet, left };
+  }
+
+  // What a fight needs, for a world played the Full way.
+  const die = hitDieOf(cls);
+  const dex = abilityModifier(scores.dex);
+  const bare = UNARMORED_DEFENSE[key];
+  const ac = 10 + dex + (bare ? abilityModifier(scores[bare.with]) : 0);
+  sheet.vitals = {
+    hpMax: hitPointsAt(die, lvl, scores.con),
+    ac,
+    speed: speedOf(species),
+    initiative: dex,
+    resist: [],
+    immune: [],
+    vulnerable: [],
+    deathSaves: true,
+  };
+  left.push(
+    `Hit Points are ${sheet.vitals.hpMax}: a d${die} Hit Point Die at each level, counted the fixed way, with Constitution ${scores.con}. If Constitution is raised, they rise by ${lvl} for each step its modifier gains.`,
+  );
+  left.push(
+    bare
+      ? `Armor Class is ${ac} with no armour on: 10 plus the Dexterity and ${ABILITY_NAME[bare.with]} modifiers, which is ${a(cls.name)}'s Unarmored Defense${bare.shield ? ", and a Shield still adds to it" : ", and it does not count while a Shield is carried"}.`
+      : `Armor Class is ${ac} with no armour on: 10 plus the Dexterity modifier. Choose what they wear beside the Armor Class box.`,
+  );
+  left.push("Spells, and the features of a class that are spent or switched on, are not here yet.");
+  return { sheet, left };
 }
 
 /** "a level 5 Rogue, Criminal, Human": what a started sheet was started from, for the screen. */

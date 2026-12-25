@@ -22,7 +22,7 @@ export const WORLD_SECTIONS = ["stories", "people", "places", "happened", "plots
 export type WorldSection = (typeof WORLD_SECTIONS)[number];
 
 /** Everything a story has besides its words. */
-export const STORY_SECTIONS = ["who", "reply", "memory", "quests", "heard", "heads", "changes", "settings"] as const;
+export const STORY_SECTIONS = ["who", "now", "reply", "memory", "quests", "heard", "heads", "changes", "settings"] as const;
 export type StorySection = (typeof STORY_SECTIONS)[number];
 
 export type Route =
@@ -75,6 +75,7 @@ export const href = {
   heard: (worldId: string, storyId: number): string => `${world(worldId)}/story/${storyId}/heard`,
   quests: (worldId: string, storyId: number): string => `${world(worldId)}/story/${storyId}/quests`,
   changes: (worldId: string, storyId: number): string => `${world(worldId)}/story/${storyId}/changes`,
+  now: (worldId: string, storyId: number): string => `${world(worldId)}/story/${storyId}/now`,
   settings: (): string => "#/settings",
   /** The rule book, or one part of it: "section/<id>" or "entry/<id>". */
   rulebook: (at = ""): string => (at ? `#/rulebook/${at.split("/").map(encodeURIComponent).join("/")}` : "#/rulebook"),
@@ -387,13 +388,23 @@ export function App() {
 }
 
 /** A page that could not be loaded, with a way back. */
-export function PageError({ message, onRetry }: { message: string; onRetry?: () => void }) {
+export function PageError({
+  message,
+  onRetry,
+  nearer,
+}: {
+  message: string;
+  onRetry?: () => void;
+  /** A way out that is closer than the list of worlds: a story that can't be shown leads to its world. */
+  nearer?: { to: string; word: string };
+}) {
   return (
     <main className="page">
       <Notice>
         <p>{message}</p>
         <p className="row">
           {onRetry && <Button onClick={onRetry}>Try again</Button>}
+          {nearer && <a href={nearer.to}>{nearer.word}</a>}
           <a href={href.worlds()}>Back to all worlds</a>
         </p>
       </Notice>

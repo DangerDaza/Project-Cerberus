@@ -10,6 +10,7 @@
 // the bonus "is reflected in saving throws, skills, and other statistics").
 
 import type { Ability, CreatureEntry } from "./rulebook.ts";
+import { vitalsFromStatBlock } from "./rulebook-full.ts";
 import {
   ABILITIES,
   ABILITY_NAME,
@@ -30,7 +31,7 @@ import {
 } from "./rulebook-play.ts";
 
 /** The parts of a stat block a sheet is made from. */
-export type StatBlockNumbers = Pick<CreatureEntry, "name" | "abilities" | "challenge" | "fields">;
+export type StatBlockNumbers = Pick<CreatureEntry, "name" | "abilities" | "challenge" | "fields" | "armorClass" | "hitPoints" | "initiative">;
 
 export interface SheetFromBook {
   sheet: Sheet;
@@ -40,6 +41,8 @@ export interface SheetFromBook {
    * book leaves to somebody else. Empty for nearly every stat block.
    */
   notes: string[];
+  /** The same for Hit Points, Armor Class and Initiative. Shown only where a fight is counted. */
+  fightNotes?: string[];
 }
 
 const within = (n: number, low: number, high: number): number => Math.min(high, Math.max(low, Math.round(n)));
@@ -128,5 +131,12 @@ export function sheetFromStatBlock(block: StatBlockNumbers): SheetFromBook {
     }
   }
 
-  return { sheet: { scores, proficiency, skills, expertise, saves, tools: readGearLine(block.fields.Gear ?? "") }, notes };
+  // What a fight needs: read off the same stat block. A world played the Light
+  // way keeps it and does not use it.
+  const fight = vitalsFromStatBlock(block);
+  return {
+    sheet: { scores, proficiency, skills, expertise, saves, tools: readGearLine(block.fields.Gear ?? ""), vitals: fight.vitals },
+    notes,
+    fightNotes: fight.notes,
+  };
 }

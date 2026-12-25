@@ -326,7 +326,7 @@ describe("a world played by the rule book", () => {
   }
 
   it("starts with the switch off, and off means nothing of the book is there", async () => {
-    expect(getSetting(t.world)).toEqual({ mode: "off", narratorAsks: true });
+    expect(getSetting(t.world)).toEqual({ mode: "off", narratorAsks: true, ownMayDie: false });
     const storyId = await startStory(t);
     expect(bookPart(t.world)).toBe("");
     expect(playView(t.world, storyId)).toBeNull();
@@ -373,10 +373,10 @@ describe("a world played by the rule book", () => {
   });
 
   it("is switched on and off, and says no to a setting it does not know", () => {
-    expect(setSetting(t.world, { mode: "light" })).toEqual({ mode: "light", narratorAsks: true });
-    expect(setSetting(t.world, { narratorAsks: false })).toEqual({ mode: "light", narratorAsks: false });
-    expect(() => setSetting(t.world, { mode: "full" })).toThrow(/"off" or "light"/);
-    expect(getSetting(t.world)).toEqual({ mode: "light", narratorAsks: false });
+    expect(setSetting(t.world, { mode: "light" })).toEqual({ mode: "light", narratorAsks: true, ownMayDie: false });
+    expect(setSetting(t.world, { narratorAsks: false })).toEqual({ mode: "light", narratorAsks: false, ownMayDie: false });
+    expect(() => setSetting(t.world, { mode: "fuller" })).toThrow(/"off", "light" or "full"/);
+    expect(getSetting(t.world)).toEqual({ mode: "light", narratorAsks: false, ownMayDie: false });
     expect(setSetting(t.world, { mode: "off" }).mode).toBe("off");
   });
 
@@ -598,13 +598,13 @@ describe("a world played by the rule book", () => {
     const slug = t.worlds.ids()[0]!;
     const base = `/api/worlds/${slug}`;
     const off = await call<RulebookWorldView>("GET", `${base}/rulebook`);
-    expect(off.json).toEqual({ setting: { mode: "off", narratorAsks: true }, sheets: {} });
+    expect(off.json).toEqual({ setting: { mode: "off", narratorAsks: true, ownMayDie: false }, sheets: {} });
     const refused = await call<{ error: string }>("POST", `${base}/stories/${storyId}/check`, check());
     expect(refused.status).toBe(409);
     expect(refused.json.error).toMatch(/Rule book page/);
 
     expect((await call<RulebookWorldView>("PUT", `${base}/rulebook`, { mode: "light" })).json.setting.mode).toBe("light");
-    expect((await call("PUT", `${base}/rulebook`, { mode: "full" })).status).toBe(400);
+    expect((await call("PUT", `${base}/rulebook`, { mode: "fuller" })).status).toBe(400);
     const sheet = await call<RulebookWorldView>("PUT", `${base}/people/${sam()}/sheet`, { scores: { dex: 16 }, proficiency: 2, skills: ["stealth"], saves: [] });
     expect(sheet.json.sheets[sam()]?.scores.dex).toBe(16);
     expect((await call("PUT", `${base}/people/${sam()}/sheet`, { scores: { dex: 99 } })).status).toBe(400);

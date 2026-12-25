@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import type { Fact } from "../../src/shared/types.ts";
 import { NOTE_RULES, buildNotesPrompt, checkNotes, saysAgain, speakerOf, type NotesInput, type RawNotes } from "../../src/server/memory/notetaker.ts";
 import { nameWords } from "../../src/server/rules/quests.ts";
+import { claimOf } from "../../src/server/rules/rumours.ts";
 
 const HANNE = 1;
 const PIET = 2;
@@ -74,6 +75,51 @@ describe("what the reader of a reply is told about a line that rests on someone'
     expect(NOTE_RULES).toContain("If the new passage itself shows the thing");
     expect(NOTE_RULES).toContain("Ten people repeating a thing do not make it so.");
     expect(NOTE_RULES).toContain("One thing counts as taking place in this passage although it began earlier");
+  });
+});
+
+describe("how a note is to be worded", () => {
+  it("holds one thing in one plain sentence, and may say he, she or they once the name is in the note", () => {
+    expect(NOTE_RULES).toContain("One note holds one thing, in one plain sentence of the kind a person would say.");
+    // What is left out is what stood around the thing, never when or where it was: the story is asked about days.
+    expect(NOTE_RULES).toContain("Keep the day, the time and the place the passage gives for the thing: they are part of it.");
+    expect(NOTE_RULES).toContain("Give each person their full name the first time the note mentions them.");
+    expect(NOTE_RULES).toContain('never "he", "she" or "they" for someone the note has not named');
+    expect(NOTE_RULES).not.toContain('Never write "he", "she", "they"');
+  });
+
+  it("keeps who was told out of a note of what someone said, so that it reads as a person would say it", () => {
+    expect(NOTE_RULES).toContain('Who was told goes in "knows" and not into the note.');
+    expect(NOTE_RULES).not.toMatch(/ told (?:Hanne Lund|Piet Oduya|Jory) that /);
+  });
+
+  it("gives no example of what someone said that the claim could not be taken out of", () => {
+    const examples = [...NOTE_RULES.matchAll(/"([A-Z][^"]* said that [^"]*)"/g)].map((m) => m[1]!);
+    expect(examples.length).toBeGreaterThanOrEqual(4);
+    for (const example of examples) expect(claimOf(example), example).not.toBeNull();
+  });
+
+  it("does not count a question asked in passing as a note", () => {
+    expect(NOTE_RULES).toContain("A question asked in passing is not a note.");
+  });
+});
+
+describe("taking what was claimed out of a note", () => {
+  it("reads the plain shape, and leaves the speaker's own he or she as it is", () => {
+    expect(claimOf("Hanne Lund said that Piet Oduya cut Jory's nets.")).toBe("Piet Oduya cut Jory's nets.");
+    expect(claimOf("Hanne Lund said that she was at the mill all night.")).toBe("She was at the mill all night.");
+  });
+
+  it("still reads a note that names who was told, as worlds played before have them", () => {
+    expect(claimOf("Piet Oduya told Hanne Lund that Jory sank the harbour master's skiff on purpose.")).toBe("Jory sank the harbour master's skiff on purpose.");
+  });
+
+  it("takes the first speaker's claim whole when the claim is itself about something said", () => {
+    expect(claimOf("Hanne Lund said that Piet Oduya told Jory that the nets were cut.")).toBe("Piet Oduya told Jory that the nets were cut.");
+  });
+
+  it("finds no claim in a note that is not of that shape", () => {
+    expect(claimOf("Piet Oduya's boat is tied up at the east jetty.")).toBeNull();
   });
 });
 
