@@ -4931,6 +4931,22 @@ Windows PC, no screen reader, and nobody but the builder has looked. The
 order of Settings, the groups and the name "Big changes" are picks, easy to
 change: the order is one file.
 
+**O12. The pieces that joined after the look-over.** 2026-12-25.
+Four pieces joined the night's version after the look-over was taken in:
+bringing in a SillyTavern chat, "Find in the story", a half-written line that
+is kept and follows you from one device to another, and the features on a
+sheet that change a roll. Each was looked at once more on a PC and on a phone
+in the order the look-over had set, and each sits where it should: the chat
+under a world's list of stories, "Find in the story" in the second group of a
+story's pages (what has been kept from it), the features folded on a sheet
+like its tools. None adds a part to Settings or a word under the line.
+Nothing in their screens was changed. The guide said nothing of any of them,
+and that is what this mend adds: a chapter for a SillyTavern chat, and in the
+chapters that were already there the kept line, a long story's "Show
+earlier" and "Jump to the newest words", "Find in the story", and the
+features on a sheet. The night's version was already closed, so this waits
+as a pull request of its own.
+
 ## Every page, from a signed-in phone
 
 **H1. The story's page has no heading, and a check must not wait for one.** 2026-12-25.
