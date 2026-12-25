@@ -1,5 +1,6 @@
 // Every request the screen makes to the Cerberus server, in one place.
 
+import type { WaysView } from "../shared/fresh.ts";
 import type { AiOptions } from "../shared/aioptions.ts";
 import type { PresetInput } from "../shared/presets.ts";
 import type { DoorInfo, LoginResult, RemoteStatus } from "../shared/remote.ts";
@@ -60,6 +61,7 @@ import type { Theme } from "../shared/themes.ts";
 import type { RuleEntry, RuleEntryView, RuleHit, RuleKind, RuleSectionView, RulebookInfo } from "../shared/rulebook.ts";
 import type { CheckInput, RulebookSetting, RulebookWorldView, Sheet } from "../shared/rulebook-play.ts";
 import type { AttackRequest } from "../shared/rulebook-attack.ts";
+import type { FightRequest } from "../shared/rulebook-fight.ts";
 import type { HpRequest } from "../shared/rulebook-full.ts";
 
 /** What is chosen to start a story the app plays by itself. */
@@ -129,6 +131,9 @@ export async function call<T>(method: string, path: string, body?: unknown): Pro
   }
   return json as T;
 }
+
+/** The same request, for a page that keeps its own addresses beside it (lore/api.ts). */
+export const request = call;
 
 const worldPath = (worldId: string): string => `/api/worlds/${encodeURIComponent(worldId)}`;
 const storyPath = (worldId: string, storyId: number): string => `${worldPath(worldId)}/stories/${storyId}`;
@@ -202,6 +207,11 @@ export const api = {
   updateWorld: (id: string, input: WorldInput) => call<WorldDetail>("PUT", worldPath(id), input),
   createPerson: (worldId: string, input: PersonInput) =>
     call<{ person: Person; world: WorldDetail }>("POST", `${worldPath(worldId)}/people`, input),
+  // Fresh material: the two switches, and one person's own ways of showing a moment.
+  setFresh: (input: { trim?: boolean; stock?: boolean }) => call<AppState>("PUT", "/api/fresh", input),
+  ways: (worldId: string, id: number) => call<WaysView>("GET", `${worldPath(worldId)}/people/${id}/ways`),
+  setWays: (worldId: string, id: number, ways: Record<string, string[]>) => call<WaysView>("PUT", `${worldPath(worldId)}/people/${id}/ways`, { ways }),
+  writeWays: (worldId: string, id: number) => call<WaysView>("POST", `${worldPath(worldId)}/people/${id}/ways/write`, {}),
   updatePerson: (worldId: string, id: number, input: PersonInput) =>
     call<WorldDetail>("PUT", `${worldPath(worldId)}/people/${id}`, input),
   /** Where a person's picture is. Its stamp is in the address, so a changed picture is a new address. */
@@ -314,6 +324,8 @@ export const api = {
   bookHp: (worldId: string, storyId: number, input: HpRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/hp`, input),
   /** One attack by someone in the scene on someone else in it, rolled by the app. */
   bookAttack: (worldId: string, storyId: number, input: AttackRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/attack`, input),
+  /** One thing in a fight: it begins, the turn passes, the app plays a turn, someone joins or leaves, it ends. */
+  bookFight: (worldId: string, storyId: number, input: FightRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/fight`, input),
 
   giveCondition: (worldId: string, personId: number, input: ConditionInput) =>
     call<{ conditions: Condition[] }>("POST", `${worldPath(worldId)}/people/${personId}/conditions`, input),

@@ -32,7 +32,8 @@
 // weather turns to WORDS.", "NAME walks out.", "NAME walks in.", "NAME is only
 // a voice." (someone who speaks in the reply without being there), "NAME is
 // busy with WHAT.", "NAME now wears WHAT.", "NAME seems WORDS.", "It is 14:30,
-// 2 days on." (a jump to any time of day), and for a field of
+// 2 days on." (a jump to any time of day), "This place is now WORDS." (how
+// the place itself has been left), and for a field of
 // the world's own "The FIELD is now WORDS." or "NAME's FIELD is now WORDS.".
 // Any other sentence changes nothing. Two more names try the note-taker's
 // failures:
@@ -50,6 +51,7 @@ import { flatten, words } from "../memory/words.ts";
 import { PRETEND_RULES_LABEL } from "../pretend.ts";
 import { TRACKER_RULES_LABEL } from "../rules/tracker-reader.ts";
 import { SUGGEST_RULES_LABEL } from "../suggest.ts";
+import { MOMENTS, STOCK_RULES_LABEL, WAYS_EACH } from "../fresh/stock.ts";
 import { failures } from "./failures.ts";
 import { AiError, type AiEvent, type AiRequest, type AiResult, type Connector } from "./types.ts";
 
@@ -123,6 +125,10 @@ export function standinReply(req: AiRequest, salt = 0): string {
   const happens = /<happens>\nThis happens in this reply: (.+)\n/.exec(last)?.[1]?.trim();
   if (happens && !last.includes("Nothing may happen now.")) parts.push(happens);
   else parts.push("Nothing else happens, because nobody is here to imagine it.");
+  // A person's own way of showing a moment is used, word for word, when the
+  // player's line says "Show how they are.", and otherwise passed over.
+  const way = /<fresh>[\s\S]*?\n- [^:\n]+: (.+)\n/.exec(last)?.[1]?.trim();
+  if (way && last.includes("Show how they are.")) parts.push(way);
   // News from elsewhere is passed on word for word, a paragraph a line, unless
   // the player's line says "No news may come now."
   if (!last.includes("No news may come now.")) {
@@ -243,6 +249,11 @@ export function standinTracker(req: AiRequest): string {
     const weather = /^the weather turns to (.+)$/i.exec(bare);
     if (weather) {
       out.weather = { now: weather[1], quote };
+      continue;
+    }
+    const stands = /^this place is now (.+)$/i.exec(bare);
+    if (stands) {
+      out.stands = { now: stands[1], quote };
       continue;
     }
     const walked = /^(.+?) walks (out|in)$/i.exec(bare);
@@ -667,10 +678,12 @@ export class StandinConnector implements Connector {
         return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
       }
       const isHead = job === EVIL_RULES_LABEL || job === CHAOS_RULES_LABEL || job === BLANK_RULES_LABEL;
-      if (isHead || job === NOTE_RULES_LABEL || job === ACCOUNT_RULES_LABEL || job === KEEPER_RULES_LABEL || job === HAND_RULES_LABEL || job === GRAPEVINE_RULES_LABEL || job === PRETEND_RULES_LABEL || job === TRACKER_RULES_LABEL) {
+      if (isHead || job === NOTE_RULES_LABEL || job === ACCOUNT_RULES_LABEL || job === KEEPER_RULES_LABEL || job === HAND_RULES_LABEL || job === GRAPEVINE_RULES_LABEL || job === PRETEND_RULES_LABEL || job === TRACKER_RULES_LABEL || job === STOCK_RULES_LABEL) {
         const answer =
           isHead
             ? standinHead(req)
+            : job === STOCK_RULES_LABEL
+            ? standinStock(req)
             : job === TRACKER_RULES_LABEL
             ? standinTracker(req)
             : job === PRETEND_RULES_LABEL
@@ -723,4 +736,22 @@ export class StandinConnector implements Connector {
   async listModels(): Promise<string[]> {
     return [...STANDIN_MODELS];
   }
+}
+
+/**
+ * A person's own ways, for the stand-in: made from their name so two people
+ * never share one, and each with a word that can be found again in a reply.
+ */
+export function standinStock(req: AiRequest): string {
+  if (req.model === "stand-in-unreadable-notes") return "I read the card, but I have nothing in the form you asked for.";
+  const text = req.prompt.messages.at(-1)?.parts.map((p) => p.text).join("\n") ?? "";
+  const name = /^Name: (.+)$/m.exec(text)?.[1]?.trim() ?? "Someone";
+  const first = name.split(/\s+/)[0]!.toLowerCase();
+  // One thing for each way, none used twice, so a reply that uses one way is not taken to have used another.
+  const things = "ledger thermos lantern whistle compass thimble kettle hammer bucket ribbon candle saddle anchor barrel chisel shovel bottle basket blanket button funnel ladder pencil mirror".split(" ");
+  const out: Record<string, string[]> = {};
+  MOMENTS.forEach((m, at) => {
+    out[m.id] = Array.from({ length: WAYS_EACH }, (_, i) => `Sets the ${first} ${things[(at * WAYS_EACH + i) % things.length]!} down.`);
+  });
+  return JSON.stringify(out);
 }

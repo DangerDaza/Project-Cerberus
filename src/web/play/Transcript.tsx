@@ -5,6 +5,7 @@
 
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { speakersIn } from "../../shared/blocks.ts";
+import { OLDEST_AGE } from "../../shared/keep.ts";
 import { withoutCheckTag } from "../../shared/rulebook-play.ts";
 import type { HeadMark } from "../../shared/rules.ts";
 import { formatStoryTime } from "../../shared/time.ts";
@@ -15,6 +16,7 @@ import { cx } from "../lib.ts";
 import { Face } from "../pictures.tsx";
 import { CheckLine, useRulebook } from "../rulebook/Check.tsx";
 import { AttackLine } from "../rulebook/Attack.tsx";
+import { FightLine } from "../rulebook/Fight.tsx";
 import { BookLine } from "../rulebook/Full.tsx";
 import { Button, Spinner, WordButton } from "../ui.tsx";
 import { useReadingAloud } from "../voice/Listen.tsx";
@@ -66,14 +68,15 @@ export function Transcript({
   const readingAloud = useReadingAloud();
 
   // How many replies have been written since each line. The newest reply is 0,
-  // and so is whatever you wrote to get it.
+  // and so is whatever you wrote to get it. Past the few that are drawn in their
+  // own way the count stops, so an old line is not drawn again for every new reply.
   const ages = useMemo(() => {
     const out = new Map<number, number>();
     let later = 0;
     for (let i = state.messages.length - 1; i >= 0; i--) {
       const m = state.messages[i]!;
-      if (m.role === "narrator") out.set(m.id, later++);
-      else out.set(m.id, Math.max(0, later - 1));
+      if (m.role === "narrator") out.set(m.id, Math.min(OLDEST_AGE, later++));
+      else out.set(m.id, Math.min(OLDEST_AGE, Math.max(0, later - 1)));
     }
     return out;
   }, [state.messages]);
@@ -97,9 +100,12 @@ export function Transcript({
   }, [state.marks]);
 
   return (
-    <div className="transcript-inner" data-speaking={readingAloud ? "" : undefined}>
+    // Whether a line may be changed right now is said once, here, and the stylesheet hides each line's
+    // "Edit" from it. Told to every line instead, each reply would have every line of the story drawn
+    // again twice: once when the narrator starts writing and once when it stops.
+    <div className="transcript-inner" data-speaking={readingAloud ? "" : undefined} data-held={canAct ? undefined : ""}>
       {state.messages.map((m) => {
-        const age = ages.get(m.id) ?? 9;
+        const age = ages.get(m.id) ?? OLDEST_AGE;
         if (m.role === "event") return <EventMessage key={m.id} message={m} seq={sceneSeq.get(m.sceneId) ?? 1} age={age} />;
         if (m.role === "player") {
           return (
@@ -113,7 +119,6 @@ export function Transcript({
               picked={picked === m.id}
               setPicked={setPicked}
               editing={editing === m.id}
-              canEdit={canAct}
               setEditing={setEditing}
               actions={actions}
             />
@@ -134,7 +139,8 @@ export function Transcript({
             isLast={m.id === state.lastNarratorId}
             canRewrite={m.id === state.lastNarratorId && state.canRewrite}
             editing={editing === m.id}
-            canAct={canAct}
+            // Only the latest reply has anything that is switched off while the narrator writes.
+            canAct={m.id === state.lastNarratorId ? canAct : true}
             setEditing={setEditing}
             actions={actions}
           />
@@ -173,6 +179,14 @@ const EventMessage = memo(function EventMessage({ message: m, seq, age }: { mess
     return (
       <p className="beat event-line check-line" data-age={age} data-check={m.dice.check.success ? "succeeded" : "failed"}>
         <CheckLine roll={m.dice} />
+      </p>
+    );
+  }
+  if (m.kind === "dice" && m.dice?.fight) {
+    // Something that happened in a fight: it began, the turn passed, someone joined or left, it ended.
+    return (
+      <p className="beat event-line book-line" data-age={age} data-fight={m.dice.fight.type}>
+        <FightLine roll={m.dice} text={m.text} />
       </p>
     );
   }
@@ -233,7 +247,6 @@ const PlayerMessage = memo(function PlayerMessage({
   picked,
   setPicked,
   editing,
-  canEdit,
   setEditing,
   actions,
 }: {
@@ -246,7 +259,6 @@ const PlayerMessage = memo(function PlayerMessage({
   picked: boolean;
   setPicked: (id: number | null) => void;
   editing: boolean;
-  canEdit: boolean;
   setEditing: (id: number | null) => void;
   actions: TranscriptActions;
 }) {
@@ -272,9 +284,9 @@ const PlayerMessage = memo(function PlayerMessage({
           {m.note && <PrivateNote text={m.note} />}
         </div>
       </div>
-      {canEdit && !editing && (
+      {!editing && (
         <div className="msg-tools">
-          <WordButton word="Edit" label="Edit what you wrote" onClick={onEdit} />
+          <WordButton className="msg-edit" word="Edit" label="Edit what you wrote" onClick={onEdit} />
         </div>
       )}
     </article>
@@ -382,6 +394,7 @@ const NarratorMessage = memo(function NarratorMessage({
   /** The latest reply, and its scene is still the current one. */
   canRewrite: boolean;
   editing: boolean;
+  /** False while the narrator is writing or a line is being changed. Only the latest reply is told; the rest are always told true. */
   canAct: boolean;
   setEditing: (id: number | null) => void;
   actions: TranscriptActions;
@@ -501,7 +514,7 @@ const NarratorMessage = memo(function NarratorMessage({
 
       {!writing && !editing && (
         <div className="msg-tools">
-          {canAct && !failed && <WordButton word="Edit" label="Edit this reply" onClick={onEdit} />}
+          {!failed && <WordButton className="msg-edit" word="Edit" label="Edit this reply" onClick={onEdit} />}
           <WordButton word="Facts" label="Show the facts about this reply" onClick={() => actions.select(m.id)} />
         </div>
       )}

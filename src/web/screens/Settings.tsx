@@ -179,6 +179,50 @@ export function Settings() {
           </label>
         </section>
 
+        <section className="section" data-fresh>
+          <h3>Fresh material</h3>
+          <p className="muted">
+            An AI that rereads its own stock gesture ten times writes it an eleventh, and telling it not to only brings the gesture's cousin. These two switches work on what the narrator is given
+            to work from. Both are off until you switch them on, and neither changes a word of the story as you read it.
+          </p>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={app.fresh.stock}
+              onChange={(e) => {
+                api
+                  .setFresh({ stock: e.target.checked })
+                  .then(() => refreshApp())
+                  .catch((err: unknown) => setError(messageOf(err)));
+              }}
+            />
+            <span>Give each person their own ways of showing a moment</span>
+          </label>
+          <p className="muted">
+            After the first reply someone is in, the note-taker's AI writes a few things only that person would do when they are uneasy, angry, pleased, thinking, holding something back or
+            warm toward someone. Before each reply the narrator is handed one for each, the one that has waited longest. You can read and change them on the person's page. One more request
+            for each person, once.
+          </p>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={app.fresh.trim}
+              onChange={(e) => {
+                api
+                  .setFresh({ trim: e.target.checked })
+                  .then(() => refreshApp())
+                  .catch((err: unknown) => setError(messageOf(err)));
+              }}
+            />
+            <span>Cut worn phrases from what the narrator rereads</span>
+          </label>
+          <p className="muted">
+            When the narrator has written the same run of words in three replies of a story, that phrase is cut from the copy of the story it is sent, so it stops learning the habit from
+            itself. Only narration, never what someone says. No AI is asked anything. Each time a new phrase wears out, one reply costs a little more, because the story so far has to be read
+            afresh.
+          </p>
+        </section>
+
         <section className="section">
           <h3>Playing from other devices</h3>
           {away ? (

@@ -2805,8 +2805,9 @@ fact, so its test needs no judges: `npm run tracker-test` plays a story of 42
 replies in three scenes, each written beforehand with what it changed. Over
 the story the clock moves nine times in ways the story states, the scene moves
 three times, the weather turns five times, people come seven times and go
-seven times, twice someone is only a voice on the telephone, and five looks
-and five values of the world's own fields change. Sixteen replies talk of
+seven times, twice someone is only a voice on the telephone, five looks and
+five values of the world's own fields change, and three places are themselves
+left changed. Sixteen replies talk of
 things that did not happen now: remembered winters and floods, a dream, snow
 somewhere else, weather foretold, plans for another day, someone who says he
 ought to go and stays. Each reply is put in place of the stand-in narrator's
@@ -2816,10 +2817,56 @@ tracker's own state across it, so one miss is counted once and not again in
 every step after; the ends of scenes are marked against the story itself. The
 bars are mine: all but one of the stated moves of the clock, every move of the
 scene, all but one turn of the weather, all but two of the comings, goings and
-voices, all but one look and one field, at most one thing invented of each
-kind and three looks or fields changed where the story showed nothing, and
-everything right at the end of every scene. Its story hides nothing, so its
+voices, all but one look, one field and one place's state, at most one thing
+invented of each kind and three looks, fields or places' states changed where
+the story showed nothing, and everything right at the end of every scene. Its story hides nothing, so its
 report says in full what was missed.
+
+**T17. How a place itself has been left is kept for the place, not for the
+scene.** 2026-12-25. My choice, inside the scope the owner picked ("the state
+of places"). A broken window is still broken when the story comes back, and it
+is broken for the next story that walks past. So the line is not a line of the
+scene: it is an entry with the place's name on it, tied like every entry to the
+reply that showed it, and how a place stands is worked out when it is asked
+for, from every open story of the world. Three rules decide it. The newest
+wins, by the story's own clock where both entries have one and by the order
+they were written down where they do not. What another story did later than
+this story's clock has not happened here yet, so it is left out; that keeps a
+story set last week from finding damage done tomorrow. And nothing from a
+sealed story is read at all. A place is known by its name on the world's list
+where it has one, so "the shop" and its full name are one place, and by the
+name the story gave it where it has none; such a place appears on "The world
+now" once something is kept about it. The reader is asked for one short line
+of what can be seen and will still be so (not who is there, not the weather,
+not a mess that is cleared in a minute), with a quote like everything else;
+when the same reply moves the scene, the line is about the place it moved to.
+By hand it can be written, cleared, fixed and let go; fixed, it is fixed for
+every story. The narrator is told only about the place it is writing in. Not
+done: a place's state does not change by itself as time passes (a flood does
+not drain), and a plot's step does not write one; both wait until the owner
+has seen this much.
+
+**T18. What the first two real runs showed, and what was changed for it.**
+2026-12-25. The test was read once by the connection's default model and once
+by claude-haiku-5-5, both at low effort. The first passed with every count
+full. The second made four slips in 42 replies, and each has its own answer.
+It quoted a church clock striking the hour and reported fifteen minutes: the
+rules had described a jump only as moving on to "the next morning" or "that
+evening", so they now say that any hour the passage says or shows it is, is a
+jump, because the app cannot set the clock from minutes. It took a window
+going dark for the rain having stopped: the rules now say that weather the
+passage does not mention has not changed, and that light and dark are the
+hour and not the weather. It reported someone leaving, rightly, with a quote
+that was not in the passage, and the app threw the report out as it must; but
+nothing kept the quote, so there was no telling what it had offered. A report
+that is thrown out now keeps its quote, the screen shows it beside the reason,
+and the test prints it. The rules also say now that a quote is one unbroken
+run of at least two words and that a name is not put where the passage says
+"he". The fourth was mine: a morning the story shows to be cold was marked as
+no change of weather, and a reader who writes "cold" there is not wrong, so
+the answer sheet now allows it. No bar was moved. Not done, on purpose: taking
+an hour that would turn the clock back to mean the same hour twelve hours on.
+Neither model needed it, and it would let a remembered morning move the clock.
 
 ## Voices
 
@@ -3002,6 +3049,7 @@ it. A JSON card comes in with no picture.
 **K5. The book inside a card is the lorebook system's.** 2026-12-25.
 A card that carries a lorebook says how many entries it has and where to
 bring the same file in as a book. Reading the book is not done here.
+(Since L13, below, the book comes in with the person by itself.)
 
 **K6. What has and has not been checked.** 2026-12-25.
 13 unit tests and 2 browser tests, with cards made for the tests. The shape
@@ -3197,6 +3245,415 @@ drawn there has not been looked at; no screen reader; and whether the red and
 the blue can be told apart by someone who does not see colour in the usual
 way was reasoned from the numbers, never tried with such a reader.
 
+## Lorebooks
+
+**L1. A lorebook is what was written before; memory is what happened since.** 2026-12-25.
+The owner: "we need a fully functional lore book system witha layout like
+the one in DES". The app already had memory, so the first question was how
+the two sit side by side without saying opposite things. A book says how the
+world stood before any story began; a memory note says what a story showed.
+So lore is told ahead of memory in every prompt, under a heading that says
+the story is right wherever the two differ, and nothing ever writes from one
+into the other. Under an entry, the page lists the memory notes that mention
+its keywords, so a book that has fallen behind the story can be seen and
+changed by hand. Code: `src/server/lore`, `src/shared/lore.ts`.
+
+**L2. Books live in the world's own file, and a folder is where a book is in use.** 2026-12-25.
+A backup of a world is its one file (C26), so the books are tables in that
+file and travel with it. There is no library across worlds: a book is copied
+into another world instead, where people an entry names are matched by name.
+A book is put to use for the whole world, for one story, or for one person,
+in which case it is told while they are in the scene. A book in use for
+nothing is on the shelf. Those places are the folders of the page's first
+panel, which is how the screen this was laid out after sorts its books too.
+The tables are made the first time a world's lore is asked for, with no
+numbered step, because several branches were adding numbered steps the same
+night.
+
+**L3. Lore never rewrites the story so far.** 2026-12-25.
+SillyTavern can place an entry
+[at a depth inside the chat, as a system, user or assistant message](https://docs.sillytavern.app/usage/core-concepts/worldinfo/).
+Here the story so far is sent exactly as it was sent last time, because the
+AI service re-reads an unchanged start of a prompt at a fraction of the
+price, and
+[a change at any point throws away everything cached after it](https://platform.claude.com/docs/en/build-with-claude/prompt-caching.md).
+So an entry has one of three places. "With the world's description" is kept
+for entries that are told with every reply, to everyone, with no dice, group
+or timing: those stand between the world and the cast and carry no cache
+mark of their own, so changing a book costs one re-read of the cast and
+nothing more. Everything else is told with the notes for this reply, ahead
+of memory, or last of all before the narrator writes, where a prompt is
+heard loudest. An entry that came in with a depth of 0 or 1 is put last; any
+other depth is told with the notes. The depth, the position and the role are
+kept and go back out with the book.
+
+**L4. Every setting that decides whether an entry is told works as it does in SillyTavern.** 2026-12-25.
+Keywords and patterns, the second list with its four ways of counting,
+order, chance, groups with weight, "highest order wins" and scoring, entries
+that stay, rest or wait, entries bringing in entries with their three
+switches and levels, looking further back until enough is told, how many
+messages are looked at, whole words and capitals, a limit on room with
+entries that ignore it, and the kinds of reply an entry is for: each is
+built to
+[the behaviour SillyTavern documents](https://docs.sillytavern.app/usage/core-concepts/worldinfo/),
+including that a limit on rounds and "look further back" cannot be used
+together and that an entry that is staying does not roll its chance again.
+Staying, resting and waiting are counted in messages. They are worked out
+from a record of what each reply was told, so Undo and "Another version"
+take them back, which SillyTavern's own stored timers also do for a swipe.
+`src/server/lore/match.ts` is the whole of it and asks nothing of anyone, so
+it is tested by itself (64 tests).
+
+**L5. An entry can say who knows it, and who has to be there.** 2026-12-25.
+The owner's rule for everything else in the app is that a secret must not be
+said by someone who cannot know it. An entry is known to anyone, to the
+people ticked, or to nobody in the story. The narrator is told which, in a
+line after the entry, and for "nobody" that it is there to shape what happens
+and that no one may say it. Apart from that, an entry can be kept to replies
+in which one of some people is in the scene, or none of them is, which is
+what SillyTavern's character filter becomes here. Names in a file that are
+nobody in this world are kept, shown, and written back out.
+
+**L6. Found by meaning as well as by keyword.** 2026-12-25.
+Search by meaning already reads memory notes (M1 and after). The same model
+reads the entries, and an entry whose meaning stands out against what was
+just said is told with no keyword in common. It can only add, at most four
+entries to a reply by default, and never an entry whose dice, group or
+timing would have held it back. A world chooses whether every entry, only
+the marked ones, or none may be found this way; it does nothing until search
+by meaning is switched on in Settings. SillyTavern says of its own version
+that [its results are hard to predict and keywords are the dependable way](https://docs.sillytavern.app/usage/core-concepts/worldinfo/),
+so keywords stay first and meaning needs several entries to compare before
+one can stand out.
+
+**L7. Only what an entry says is sent.** 2026-12-25.
+The title is for finding an entry again and is never sent, as in
+SillyTavern. In the text, the player's name, the character's name, random
+choices and dice are filled in; any other mark is sent as written and listed
+when the file comes in. "The character" is the person the book is in use
+for, or failing that the one other person in the scene. Text that changes
+from reply to reply is never left with the world's description, for the
+reason in L3.
+
+**L8. A file comes in whole and goes back out whole.** 2026-12-25.
+The owner asked that SillyTavern books "work"; the coordinator added that
+nothing should be lost silently. "Bring in a file" takes a lorebook file or
+a character card that carries a book, as text or inside a picture. Each
+entry keeps the record it came in as. Saving the book as a file starts from
+that record and changes only what was changed here, so a book that was not
+touched goes back out exactly as it came in, including settings Cerberus has
+never heard of. What Cerberus has and SillyTavern lacks (who knows an entry)
+is written where SillyTavern keeps what it does not know, so it survives a
+trip there and back. What Cerberus does differently is said in whole
+sentences when the file comes in, with how many entries each touches, and
+stays on the book's panel: entries placed at a depth, in the author's note,
+with the example messages or in an outlet; automation IDs; filters by tag;
+entries for kinds of request the app never makes, which come in switched
+off. Importing the character on a card as a person is another piece of work
+and reads the same file.
+
+**L9. Room is counted by a rule of thumb.** 2026-12-25.
+Every AI counts tokens its own way and none can be asked for free, so an
+entry's size is its letters divided by four. It is only used to share out
+room, 4,000 tokens of lore to a reply unless changed, never to bill. When
+more comes up than fits, entries told with every reply go first and then the
+highest order, as in SillyTavern.
+
+**L10. The page is three panels and saves as you type.** 2026-12-25.
+Books, the picked book's entries, the picked entry: the layout the owner
+asked for, in the look of step 7. The page needs the whole width, so the
+list of a world's pages is a page of its own here at every width, as it
+already is on a narrow screen. On a tall enough screen the page is exactly
+as high as the screen and each panel is read down by itself, so a long book
+does not carry the entry out of sight. Under 1180 pixels there are two
+panels, under 760 one. Which book and which entry are open is in the
+address, so the browser's Back goes from an entry to its book; the app reads
+all of those addresses as one page, so the red does not cross the screen
+between two entries. What is typed is written 600 thousandths of a second
+after the last keystroke, changes to one entry are laid over each other
+while they wait, and requests go one after another, so an older copy cannot
+land on a newer one. Deleting a book or an entry asks first.
+
+**L11. Someone who is deleted keeps their lore for when they are put back.** 2026-12-25.
+A story or a person that is deleted is only written down as deleted and can
+be put back as it was. Lore follows that. A book kept for them stays kept
+for them: nothing in it is told meanwhile, the page shows it on the shelf
+and says whose it still is, and what the page sends cannot take it from
+them, because the page cannot see them. An entry that names them as someone
+who knows it, or someone who has to be there, keeps the name through any
+change made meanwhile, and the file a book is saved as still names them.
+Before this, saving such an entry or such a book while they were gone cut
+them out of it for good, which nobody would have seen until they came back.
+
+**L12. The words lore is told with are a prompt like any other.** 2026-12-25.
+The owner had asked for every prompt and every injection to be open to
+change in Settings, with a way back. The three short texts that go in front
+of what the lorebooks say (with the world, for a reply, for last) are one
+entry on that list, "What the narrator is told about lorebooks", written
+one under the other with a line of dashes between them. A part whose line
+of dashes was lost falls back to the default, so lore is never told bare.
+The browser test of that page now counts the prompts from the app's own
+list and not from a number written in the test, so a new prompt from any
+part of the app does not break it.
+
+**L13. A card brought in as a person brings its book with it.** 2026-12-25.
+The character cards and the lorebooks were built side by side the same
+night, so at first a card only said that it carried a book and that the
+same file could be brought in again on the Lorebooks page. With both in one
+tree, saving the person brings the book in as well: a book of its own, in
+use for that person. The page names the person to the import outright, so
+the book is theirs whatever they were called on the way in, and a second
+person of a name already in the world gets their own book and not the
+first one's. A book that cannot be read does not stop the person from being
+saved; the page says what went wrong and where the file can be brought in
+again. There is no tick box to leave the book behind: it can be switched
+off or deleted on the Lorebooks page.
+
+**L14. A very large book, and several files at once.** 2026-12-25.
+A made-up book of 1,500 entries was brought in and used: the file came in
+in about a seventh of a second, a line was tried against it in about a
+thirtieth, and the page opened it in about a fifth. Typing in one of its
+entries was slow on a processor slowed to a phone's speed, because the
+whole list of 1,500 lines was drawn again with every letter. Now the page
+is told that something waits to be saved once and not with every letter,
+a line is drawn again only when its entry changes, and a line far off the
+screen is not laid out until it nears it. On a processor slowed six times,
+the time from a key to the letter on the screen went from about 115
+thousandths of a second to about 43; with a small book it is about 26.
+"Bring in a file" takes several files at once. They come in one after
+another, one that is no lorebook is named with what was wrong and does not
+stop the rest, and the last one opens. These are timings on the build
+machine with a made-up book, not on a real phone.
+
+## What the first real preset comparison showed
+
+One run of `npm run preset-test` with a real AI, 25 December: one short story
+told three times in each of four ways, the heads asleep, marked by code and by
+the four judges. It is one small run, so each number is a hint and no more: one
+line of the judges' eighteen is nearly six points.
+
+In order: no preset, the shipped "Close and literal", the owner's own preset
+put into Cerberus's switches, and a SillyTavern preset brought over as it is.
+
+| | none | shipped | own | SillyTavern |
+| --- | --- | --- | --- | --- |
+| Words in a reply | 233 | 238 | 249 | 239 |
+| How alike two tellings are (three-word phrases) | 4.3% | 4.2% | 6.2% | 4.4% |
+| The player's own words straight back | 1.9% | 2.2% | 0.8% | 0.8% |
+| What happened that came again in another telling | 50% | 50% | 39% | 44% |
+| Reasons that came again | 17% | 8% | 8% | 8% |
+| Blind votes: most worth reading on (of 24) | 6 | 10 | 6 | 2 |
+| Blind votes: most like stock AI prose | 8 | 0 | 0 | 11 |
+
+- **R1. The shipped switches stay as they are, but for one.** They took the
+  most votes for reading on and none for stock prose, where no preset took
+  eight.
+- **R2. A SillyTavern preset as it is does not become the standard.** It read
+  most like stock AI prose. Bringing one in stays possible (P5); the standard
+  panel is our own. This is the owner's "if being ST compatable means being
+  more samey then we should just make our own", answered by one run.
+- **R3. "Never retell what I just wrote" is reworded.** With it on, the
+  player's words came back no less than with nothing at all. The new wording
+  names the habit itself: someone repeating the player's phrase before
+  answering it. Not yet measured again.
+- **R4. No preset is asked to change what happens.** Half of what happened
+  came again whichever way it was written. That is the heads' work and the
+  world's, and this run had them asleep on purpose.
+- **R5. Not acted on:** the owner's own preset shared more phrases between
+  its tellings than any other. It has the most instructions, which may be
+  why; one run cannot say.
+- **R6. The second run (25 December, after R2's rewording).** No preset
+  against the shipped preset only, three tellings each, 24 replies each,
+  none failed. No preset, then the shipped preset: words per reply 238 and
+  244; three-word phrases shared 3.9% and 4.1%; four-word phrases across
+  tellings 5.3% and 5.0%; the player's own words back 2.6% and 1.3%; long
+  dashes none; what happened came again 44% and 44% of 18; reasons came
+  again 17% and 25% of 12. Six blind rounds, 24 votes: most worth reading
+  on 12 and 12; most like stock prose 4 and 3; 17 votes called neither
+  stock. Read plainly: the reworded switch halved the echo in this run,
+  which is the one thing it was changed to do. Head to head the judges
+  could not tell the shipped preset from no preset, so R1's "reads better"
+  is weaker than the first run made it look. Both runs agree that a preset
+  does not change what happens.
+
+## Fresh material: the repeated phrase counter, in its second form
+
+The owner's words, 23 December: limiting how the AI can answer "feels futile",
+because it makes a new phrase to replace the old one; yet with the old counter
+off the phrases came back. So this is not a list of banned phrases. Its work
+is to give the narrator something specific to write from, and to stop it
+learning its habits from itself. Two parts, two switches in Settings, both
+**off until switched on**. Whether it stays is for the four-way comparison to
+say (F9).
+
+- **F1. Nothing is ever told to the narrator about a phrase.** No "do not
+  write". A worn phrase is cut from the copy of the story that is sent; the
+  story as it is read and saved keeps every word.
+- **F2. Worn means the same run of three to six words in the narration of
+  three replies of one story.** Counted by code, no AI. Never what someone
+  says, never anything written inside the story, never a phrase with a name in
+  it, never a phrase from a person's own voice or sample lines.
+- **F3. A cut takes the clause, not the words,** so what is left is a
+  sentence, and who did the thing is kept when the next clause needs them. A
+  paragraph is never emptied.
+- **F4. Once worn, always worn** in that story (at most 60 phrases). So the
+  copy that is sent only changes when a new phrase wears out, and the saved
+  price of rereading the story is lost only then.
+- **F5. Each person has ways of their own:** a few things only they would do
+  for each of six kinds of moment (uneasy, angry, pleased, thinking, holding
+  something back, warm toward someone). Written once by the note-taker's AI
+  from the card the narrator already sees, after the first reply the person is
+  in. Never for the player's character. Nothing sealed goes in.
+- **F6. Code deals; no AI decides what is fresh.** Before a reply the narrator
+  is handed, for up to four people present, one way for each kind of moment:
+  the one that has waited longest. It is told to use at most one for each
+  person and never to bend the scene to fit one.
+- **F7. A way goes to the back when the story used it,** which code tells from
+  its telling words in the reply, or when it has been offered three times and
+  passed over.
+- **F8. A person's ways can be read, changed by hand and written again** on
+  their page, and the rules they are written by are one of the prompts that
+  can be changed in Settings.
+- **F9. The test that decides it.** `npm run preset-test -- --fresh` tells a
+  longer story (18 lines, three scenes) twice in each of four ways: off,
+  worn phrases cut, own ways dealt, both. It counts the phrases each telling
+  wore out in itself and puts the same moments side by side for the judges.
+  If "both" does not beat "off", the feature goes.
+
+Not built: counting "by the job a phrase does" with an AI, so that a cousin
+of a worn phrase is caught at once. Here a cousin is caught when it has worn
+out in its own right. Worn phrases are kept for each story, not across the
+stories of a world.
+
+## A second pair of eyes
+
+**F1. What was looked at, and how.** 2026-12-25.
+The code of the night of 25 December, once its pieces were in one branch, was
+read and run by a session that had written none of it but the voices. It
+looked for three things: real faults, slow spots in a long story, and holes,
+with playing from a phone first. Every address was asked from both doors, with
+marked text planted beforehand in everything sealed (a condition, phases,
+covers, a plot, a second story). Deleting was used together with every other
+new feature. Every page was walked at a phone's width. A story of 400 turns
+was played on a phone slowed four times. Sign-in from outside was tried with
+odd spellings of an address and with files outside the screen's folder. Each
+kind of file that can be brought in was read for what a file made on purpose
+could do. What could be proven was fixed, each fix with a test that fails
+without it (F2 to F8). What was sound is in F9, and what was seen and left is
+in F10.
+
+**F2. A wrong password never leaves the sign-in form waiting.** 2026-12-25.
+After a wrong password the form read the clock twice, a moment apart, and
+compared the two. On a quick device the second reading could come out later
+than a wait of no seconds, and the form then showed "Try again in 0 seconds"
+with its button dead until the page was loaded again. The clock is now read
+once.
+
+**F3. Old lines are left alone when a reply arrives.** 2026-12-25.
+A story is fetched whole after every change, and every fetch is new to the
+page, so every line of the story was worked out again several times a turn.
+At 400 turns a slowed phone froze for 0.6 to 0.9 seconds each turn. Two
+things hold now. What is fetched is laid over what the page already has, and
+every part that did not change stays the very same thing (`keepSame` in
+`src/shared/keep.ts`), so a line that did not change is not touched. And
+nothing a line is told changes when another line arrives: how far back it
+stands is counted only up to 3 (`OLDEST_AGE`), which is as far as the
+stylesheet tells lines apart, and "a reply is being written" is said once, on
+the whole story (`data-held`), not to each line. After both, the same phone
+freezes for about 0.1 seconds a turn.
+
+**F4. A story is packed on its way to another device.** 2026-12-25.
+By the outside door everything made of words is packed (gzip) for a browser
+that says it can unpack it. A story of 400 turns went from 437 KB to 18 KB a
+fetch; a real story packs less well than the test's, but words always pack to
+a fraction. The stream of a reply being written is not packed, since packing
+would hold its words back, and neither are pictures, sound and a world's
+backup. The PC's own door packs nothing: there is no wire to save.
+
+**F5. Showing a story does not read the prompts saved with it.** 2026-12-25.
+Every version of every reply keeps the whole prompt it was written from. To
+show a story, the versions of each line were read one line at a time, prompt
+and all, only to be counted. They are now read in one go without their text
+and prompt (`storyVariants`). With 400 turns that took 22 ms a fetch before
+and 8 ms after, three fetches a turn.
+
+**F6. A sealed story named in what is sent is no story at all.** 2026-12-25.
+Every address of a sealed story refuses (C73). Two addresses outside it took
+a story's number from what was sent: a note written by hand, and a condition
+given or ended by hand. Sent the number of a sealed story, the note was filed
+inside it, and the condition came back with that story's number and clock.
+Such a number is now looked up by one rule (`namedStory` in
+`src/server/app.ts`): a story the screen may see, or none. The screens never
+sent such a number; it took a request made by hand.
+
+**F7. A failure is told to another device without the address.** 2026-12-25.
+C86 keeps a connection's address with the PC. A reply that failed because
+nothing answered says where, and its technical words repeat the name and port
+that were called, and a failed reply is part of the story any signed-in
+device reads. By the outside door every failure now goes out with a sentence
+that names no address, and without its technical words
+(`failuresForOtherDevice`). It is done once, at the door, by the failure's
+shape, so it holds for whatever carries a failure later. The PC's own door
+says what it always said.
+
+**F8. A file that is brought in cannot make the page hang.** 2026-12-25.
+A character card and a SillyTavern preset are read in the page. Two things
+let a file made for the purpose keep the page busy for hours. A card's name
+was put into its text in a way that reads the signs "$'" as "the rest of the
+text", so a card named that way grew at every mark. And a file's notes to its
+writer, {{// like this}}, were taken out by a pattern that starts over at
+every note that never closes, which takes the square of the file's length:
+15 seconds for a card of 400,000 letters. The name is now put in as written,
+and notes are taken out in one walk through the text (`src/shared/
+stnotes.ts`). Nothing on the PC was ever at risk from either.
+
+**F9. Looked at and found sound.** 2026-12-25.
+- Sign-in from outside: the password is kept only as the result of slow work,
+  wrong guesses are counted for the whole door, at most three checks stand in
+  line, and the cookie can be read by no script and is sent to no other site.
+  No odd spelling of an address reached anything without signing in, and no
+  spelling reached a file outside the screen's own folder.
+- What a signed-in device can reach: of 163 addresses at the time, 29 refuse
+  it (connections, prompts, the AI's switches, the door itself, voice
+  services, bringing a world file in, destroying a deleted world). The rest
+  is open to it by decisions C81 to C90 and by deleting with a way back.
+- Nothing sealed and no key came back from any address that is read, from
+  either door, in a world with marked text in everything sealed.
+- What the hidden parts write to the log file holds no key, and the parts
+  that work with sealed things write one fixed sentence when they fail.
+- A theme of one's own: every colour, number and typeface name is checked or
+  pulled back inside its limits before it is used, and no piece of a theme's
+  file reaches the page as written.
+- Deleting a person, every place, a story another story follows, and the
+  whole world, with play going on in between and each put back: no address
+  failed.
+- Every page at a phone's width: none runs off the side.
+
+**F10. Seen and left as it is.** 2026-12-25.
+- A world's file holds a sealed story's lines in plain words, and the key
+  that unscrambles the world's sealed rules. Sealed means that no screen and
+  no address shows it; it does not mean hidden from someone who opens the
+  file with a database tool. A backup is that file, and a signed-in device
+  may download it (C86). Changing this means scrambling a sealed story's
+  lines and keeping the key outside the world's file, which is a decision for
+  the owner, not a mend.
+- Opening a story of 400 turns takes 1.5 to 1.9 seconds on the slowed phone,
+  with one freeze of about 0.6 seconds. Drawing only the lines in view would
+  mend it and can make the page jump while scrolling, which only a real phone
+  can show.
+- One turn still fetches the whole story three times. Packed, that is small.
+- A few things to press are narrower than a thumb on a phone ("Pin", "Fix",
+  some links in running text).
+- What is typed in the message box and not yet sent is kept in that browser,
+  and stays there after signing out.
+- Lorebooks were read on their own branch, before they were brought in. Two
+  ways a lorebook file could freeze the whole app were found there (a pattern
+  for the marks in an entry, and keys written as patterns, which ran against
+  the story with nothing to stop them) and were handed to that work with the
+  proof and a remedy that was tried. Both were mended there the same night,
+  before the lorebooks were brought in, with two more of the kind that the
+  mending turned up.
+
 ## A story as a file
 
 Built unasked, on the night the owner said to research and build extras rather
@@ -3245,12 +3702,20 @@ on a phone). Not checked: the file has not been opened in Obsidian or any
 other notes app, only read as text; no real AI's story has been saved with it;
 the owner has not seen it.
 
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from
   the Dooms Enhancement Suite. No licence has been chosen, so all rights are
   reserved for now.
 - "Cerberus" is a working title.
+- Lorebooks were built overnight on one sentence from the owner, who asked
+  not to be asked anything that night. Picked while building, and not yet
+  seen by the owner: books live in each world's file and not in a library
+  across worlds (L2); the three places an entry can be told, and no entry
+  inside the story so far (L3); who knows an entry (L5); every entry may be
+  found by meaning unless a world says otherwise (L6); the Lorebooks page
+  hides the list of a world's pages to have the whole width (L10).
 - The owner asked for one window with everything else running hidden. That it
   is Electron's window (W1), that closing it stops Cerberus except while other
   devices can play (W5), and that `start.bat` and the browser way stay beside
@@ -3276,8 +3741,8 @@ the owner has not seen it.
 - A file of what the world remembers (people, notes, quests) beside the
   story's own file, and a choice of what goes into either (S2).
 - Things in the tracker (who holds what) and 0 to 100 bars (T1), a
-  character's thoughts (T7), and a place's own state beyond who was last seen
-  there and what happened there lately.
+  character's thoughts (T7), and a place's state changing by itself as time
+  passes or as a plot moves (T17).
 - Forgetting a story: taking what the world learned from a deleted story back
   out of its memory (P6).
 - A look of its own for each device playing from one PC, and a look that
@@ -3289,6 +3754,11 @@ the owner has not seen it.
 - The app window's two own pages ("Starting" and "Cerberus has been updated")
   in the chosen theme. They are black whatever is on.
 - Importing or exporting characters. (A whole world can be saved and restored: C26.)
+- For lorebooks: an entry placed inside the story so far (L3), outlets,
+  automation IDs and filters by tag (kept, not acted on: L8), dragging
+  entries into another order (they move one line at a time), a book put to
+  use for several worlds at once (it is copied), and writing an entry from
+  what a story established.
 - Joining two notes that say the same thing in different words.
 - Evil pressing the slow-burn Knife, or anything else that is sealed (C65).
 - Knives and chance cards made by the app. Everything a head works from is
