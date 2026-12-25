@@ -7,7 +7,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { Fact } from "../../src/shared/types.ts";
-import { NOTE_RULES, buildNotesPrompt, checkNotes, saysAgain, speakerOf, type NotesInput, type RawNotes } from "../../src/server/memory/notetaker.ts";
+import { NOTE_RULES, buildNotesPrompt, checkNotes, leansOn, saysAgain, speakerOf, type NotesInput, type RawNotes } from "../../src/server/memory/notetaker.ts";
 import { nameWords } from "../../src/server/rules/quests.ts";
 import { claimOf } from "../../src/server/rules/rumours.ts";
 
@@ -157,10 +157,10 @@ describe("a note read out of someone's mouth that says such a line again", () =>
 
   it("is a fact when the storyteller's own narration shows it", () => {
     const out = checkNotes(
-      raw([{ text: "The harbour master's skiff was sunk on purpose: a plank is stove in from the inside.", about: ["Jory"], knows: "present", said_by: "", happened: "open", quote: "a plank stove in from the inside" }]),
+      raw([{ text: "The harbour master's skiff was sunk on purpose: a plank is stove in from the inside.", about: ["Jory"], knows: "present", said_by: "", happened: "open", outside: "The harbour master's skiff lies sunk below the wall.", quote: "a plank stove in from the inside" }]),
       input(SAID),
     );
-    expect(out.notes).toMatchObject([{ saidById: null, happened: "open" }]);
+    expect(out.notes).toMatchObject([{ saidById: null, happened: "open", outside: "The harbour master's skiff lies sunk below the wall." }]);
   });
 
   it("is left alone when it says something else, or the line on record has been ended", () => {
@@ -183,5 +183,86 @@ describe("a note read out of someone's mouth that says such a line again", () =>
       input(SAID),
     );
     expect(out.notes.map((n) => n.grave)).toEqual([true, false]);
+  });
+});
+
+describe("what is passed on of something anyone could come to know", () => {
+  const FOUND = "The harbour master holds up his lantern. The lamp of the east jetty hangs smashed on its post, glass all over the planks.";
+  const note = (more: Record<string, unknown>): unknown => ({ text: "The harbour master found the lamp of the east jetty smashed.", about: [], knows: "present", said_by: "", happened: "open", quote: "The lamp of the east jetty hangs smashed on its post", ...more });
+  /** What only those who were there could know, already on this story's record. */
+  const HIDDEN = [{ text: "Piet Oduya smashed the lamp of the east jetty with a boathook in the night.", aboutIds: [PIET] }];
+
+  it("is the sentence written for those who were not there, never the note", () => {
+    const out = checkNotes(raw([note({ outside: "The lamp of the east jetty has been smashed." })]), { ...input(FOUND), hidden: HIDDEN });
+    expect(out.notes).toMatchObject([{ happened: "open", outside: "The lamp of the east jetty has been smashed." }]);
+  });
+
+  it("travels only with those who were there when no such sentence is given", () => {
+    const out = checkNotes(raw([note({}), note({ text: "Glass lies all over the planks of the east jetty.", outside: "   ", quote: "glass all over the planks" })]), input(FOUND));
+    expect(out.notes.map((n) => [n.happened, n.outside])).toEqual([
+      ["witnessed", ""],
+      ["witnessed", ""],
+    ]);
+  });
+
+  it("travels only with those who were there when the sentence names who a hidden line is about and speaks of that line", () => {
+    const out = checkNotes(raw([note({ outside: "Piet Oduya smashed the lamp of the east jetty." })]), { ...input(FOUND), hidden: HIDDEN });
+    expect(out.notes).toMatchObject([{ happened: "witnessed", outside: "" }]);
+  });
+
+  it("is left alone when it names that person for something else", () => {
+    const out = checkNotes(raw([note({ text: "Piet Oduya has taken the east berth.", outside: "Piet Oduya's boat lies at the east berth.", quote: "The harbour master holds up his lantern" })]), { ...input(FOUND), hidden: HIDDEN });
+    expect(out.notes).toMatchObject([{ happened: "open" }]);
+  });
+
+  it("gives no such sentence for anything else", () => {
+    const out = checkNotes(raw([note({ happened: "witnessed", outside: "The lamp has been smashed." }), note({ text: "Glass lies on the planks.", happened: "", outside: "Glass.", quote: "glass all over the planks" })]), input(FOUND));
+    expect(out.notes.map((n) => n.outside)).toEqual(["", ""]);
+  });
+
+  it("tells its reader so", () => {
+    expect(NOTE_RULES).toContain('"outside"');
+    expect(NOTE_RULES).toContain('An "open" note with nothing in "outside" is treated as "witnessed".');
+  });
+});
+
+describe("a debt, a promise or a goal taken on because of what someone said", () => {
+  const SWORN = '[Piet Oduya] "The harbour master has been selling berths for years, I tell you."\n\n[Hanne Lund] "Then I will have him out of that office before the regatta."';
+  const people = [...PEOPLE, { id: 4, name: "Arne Vik" }];
+  const claim = { text: "Piet Oduya said that Arne Vik has been selling berths for years.", about: ["Arne Vik", "Piet Oduya"], knows: "present", said_by: "Piet Oduya", grave: true, quote: "has been selling berths for years" };
+  const goal = { text: "Hanne Lund means to have Arne Vik put out of his office for selling berths.", about: ["Hanne Lund", "Arne Vik"], knows: "present", said_by: "", open: "goal", quote: "Then I will have him out of that office before the regatta" };
+
+  it("rests on the word the claim rests on, though both were read from the same passage, in either order", () => {
+    for (const notes of [
+      [claim, goal],
+      [goal, claim],
+    ]) {
+      const out = checkNotes(raw(notes), { ...input(SWORN, [BOAT]), people });
+      const kept = out.notes.find((n) => n.quest === "goal");
+      expect(kept).toMatchObject({ saidById: PIET, quest: "goal", happened: "" });
+      expect(out.notes.find((n) => n.quest === "")).toMatchObject({ saidById: PIET, grave: true });
+    }
+  });
+
+  it("rests on the word of a line already on record too", () => {
+    const onRecord = line(21, "Piet Oduya said that Arne Vik has been selling berths for years.", { saidById: PIET, about: ["Arne Vik", "Piet Oduya"], aboutIds: [4, PIET] });
+    const out = checkNotes(raw([goal]), { ...input(SWORN, [onRecord, BOAT]), people });
+    expect(out.notes).toMatchObject([{ saidById: PIET, quest: "goal" }]);
+  });
+
+  it("is left alone when it is about someone else, or about something else", () => {
+    const other = { ...goal, text: "Hanne Lund means to mend Jory's nets before the regatta.", about: ["Hanne Lund", "Jory"] };
+    const out = checkNotes(raw([claim, other]), { ...input(SWORN, [BOAT]), people });
+    expect(out.notes.find((n) => n.quest === "goal")).toMatchObject({ saidById: null });
+  });
+
+  it("knows a note that only speaks of a line in passing", () => {
+    expect(leansOn(claim.text, "Hanne Lund means to see Arne Vik answer for selling the berths.", nameWords(people))).toBe(true);
+    expect(leansOn(claim.text, "Hanne Lund means to win the regatta.", nameWords(people))).toBe(false);
+    expect(leansOn(claim.text, "Arne Vik.", nameWords(people))).toBe(false);
+  });
+
+  it("tells its reader so", () => {
+    expect(NOTE_RULES).toContain("The same holds inside one passage.");
   });
 });

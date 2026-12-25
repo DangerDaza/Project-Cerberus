@@ -48,6 +48,8 @@ A line on record that rests on someone's word says so after it, in brackets. It 
 - If the new passage itself shows the thing, because the narration shows it or the player's character does it or comes upon it, write it as a new note in plain words, with a quote from this passage and "said_by": "". From now on it is a fact. Leave the line about what was said alone: it is still true that it was said. On record: "Piet Oduya said that the sluice gate had jammed". The new passage has Hanne walk up and find the gate stuck half open with water over the path. Write "The sluice gate is jammed half open".
 - If the new passage only has people repeating it, believing it, doubting it or acting on it, nothing has been shown. Whatever you note from that rests on a word as well: give in "said_by" the person who says it in this passage, or, when nobody says it out loud here, the person the line on record rests on. Ten people repeating a thing do not make it so.
 
+The same holds inside one passage. When someone says a thing and someone else at once believes it, swears to act on it or sets out because of it, the thing is still only said. No note may state it as so: not as its subject, not as a reason, not in passing. Piet Oduya tells Hanne Lund that the harbour master has been selling berths, and she swears to have him out of his office. Write "Piet Oduya said that the harbour master has been selling berths", with "said_by": "Piet Oduya". Then write "Hanne Lund means to have the harbour master put out of his office over what Piet Oduya said about the berths", and not "... for selling berths".
+
 A promise, a threat, an offer or a plan is something a person does by saying it. Note it plainly and leave "said_by" empty: "Piet Oduya promised to bring the boat round on Friday".
 
 If a person later says that it has changed, end the earlier line and note the new one.
@@ -81,6 +83,10 @@ Some notes are about something that took place in this passage and changes the w
 - "open": it took place where people who are not in this scene could see or hear it, or it leaves something that anyone who comes by afterwards would see or be told. A shop that has moved, a boat that has sunk at its mooring, a body found in the street.
 - "witnessed": only the people who were there could know of it. Something taken while nobody else was looking, something done behind a closed door.
 Every other note has "happened": "". Talk, feelings, plans and promises are never "happened". Neither is anything that rests on one person's word: when "said_by" is filled in, "happened" stays "".
+
+An "open" note is passed on to people who were never there. What they are given is not the note. It is one sentence that you write for them in "outside": what someone who comes by afterwards would see with their own eyes, or be told by anyone they asked. That is what has changed, and where. Who did it, how and why go into "outside" only when that too took place in front of people who are not in this scene. When you are not sure of that, leave them out: the note itself keeps them, for those who were there. For the note "The harbour master found the lamp of the east jetty smashed, which Piet Oduya did in the night with a boathook", "outside" is "The lamp of the east jetty has been smashed." Every other note has "outside": "". An "open" note with nothing in "outside" is treated as "witnessed".
+
+A note that only says who did something, or how, where nobody outside the scene could know it, is "witnessed", even when the thing they did has since come to light.
 
 One thing counts as taking place in this passage although it began earlier: something the record only had on someone's word, which this passage now shows to be so. Fill in "happened" for it as for anything else, and give the time it began in "since" if the passage gives one.
 
@@ -125,7 +131,7 @@ You may be given one thing the storyteller was asked to make happen in this pass
 # Your answer
 
 One JSON object and nothing else, in this shape. Leave a list empty, or leave it out, when there is nothing for it. "tension" is always given. "brought" is given only when you were told what the storyteller was asked to bring in.
-{"tension":{"score":2,"beat":"quiet","quote":"..."},"brought":{"shown":true,"quote":"..."},"notes":[{"text":"...","about":["..."],"knows":"present","since":"","said_by":"","grave":false,"open":"","carries":0,"happened":"","big":false,"wide":false,"asked_as":["..."],"quote":"..."}],"arrived":[{"number":3,"quote":"..."}],"ended":[{"number":12,"quote":"...","reason":"..."}],"settled":[{"number":9,"quote":"...","how":"done","reason":"..."}],"learned":[{"number":7,"who":["..."],"quote":"..."}],"over":[{"number":2,"quote":"...","reason":"..."}],"body":[{"who":"...","name":"Hurt","what":"...","quote":"..."}],"moved":[{"number":5,"quote":"...","reason":"..."}]}`;
+{"tension":{"score":2,"beat":"quiet","quote":"..."},"brought":{"shown":true,"quote":"..."},"notes":[{"text":"...","about":["..."],"knows":"present","since":"","said_by":"","grave":false,"open":"","carries":0,"happened":"","outside":"","big":false,"wide":false,"asked_as":["..."],"quote":"..."}],"arrived":[{"number":3,"quote":"..."}],"ended":[{"number":12,"quote":"...","reason":"..."}],"settled":[{"number":9,"quote":"...","how":"done","reason":"..."}],"learned":[{"number":7,"who":["..."],"quote":"..."}],"over":[{"number":2,"quote":"...","reason":"..."}],"body":[{"who":"...","name":"Hurt","what":"...","quote":"..."}],"moved":[{"number":5,"quote":"...","reason":"..."}]}`;
 
 /** The rules with the list of beats written in, so the list is kept in one place. */
 export const NOTE_RULES = NOTE_RULES_TEXT.replace("__BEATS__", BEATS.join(", "));
@@ -165,6 +171,12 @@ export interface NotesInput {
   asked?: string;
   /** What has happened elsewhere that the storyteller was asked to let the player's character find out. */
   news?: { id: number; text: string }[];
+  /**
+   * Lines of this story that only those who were there could know. They are
+   * on record with the rest. Listed here so that nothing of them goes out
+   * with something anyone could come to know.
+   */
+  hidden?: { text: string; aboutIds: number[] }[];
 }
 
 /** A condition as the note-taker is shown it. */
@@ -374,6 +386,11 @@ export interface CheckedNote {
    * scene: whether anyone could come to know of it, or only those who were there.
    */
   happened: "open" | "witnessed" | "";
+  /**
+   * For something anyone could come to know: the sentence that is passed on
+   * to those who were not there. Never the note itself, which may say more.
+   */
+  outside: string;
   /** For a note that rests on someone's word: its reader called the claim a grave one. */
   grave: boolean;
   /** A death, a destroyed place, a war: something that asks before it reaches another story. */
@@ -564,6 +581,19 @@ export function saysAgain(onRecord: string, note: string, nameWordSet: ReadonlyS
   return hit >= 2 && hit >= Math.ceil(claim.length / 2);
 }
 
+/**
+ * Whether a note leans on a line: it has at least two of the line's words,
+ * and a third of them, with people's names left out of the count. Looser than
+ * saying it again, for a note that only speaks of the line in passing.
+ */
+export function leansOn(line: string, note: string, nameWordSet: ReadonlySet<string>): boolean {
+  const theirs = [...new Set(words(claimOf(line) ?? line))].filter((w) => !nameWordSet.has(w));
+  if (theirs.length < 2) return false;
+  const mine = new Set(words(note));
+  const hit = theirs.filter((w) => mine.has(w)).length;
+  return hit >= 2 && hit >= Math.ceil(theirs.length / 3);
+}
+
 /** Decides which of the note-taker's notes are kept. Nothing here trusts the AI. */
 export function checkNotes(raw: RawNotes, input: NotesInput): Checked {
   const byName = new Map(input.people.map((p) => [flatten(p.name), p.id]));
@@ -590,7 +620,21 @@ export function checkNotes(raw: RawNotes, input: NotesInput): Checked {
   // Notes that are part of a quest only because the reader tied them to one, without calling them unfinished.
   const borrowed = new Set<CheckedNote>();
   // Lines on record that rest on someone's word and still stand.
-  const wordOnly = input.onRecord.filter((f) => f.saidById !== null && f.ended === null);
+  const wordOnly: { text: string; aboutIds: number[]; saidById: number | null }[] = input.onRecord.filter((f) => f.saidById !== null && f.ended === null);
+  // And what this very answer has on someone's word. A claim and what someone
+  // makes of it are often read out of the same passage, in either order.
+  for (const item of raw.notes) {
+    const o = (typeof item === "object" && item !== null ? item : {}) as Record<string, unknown>;
+    const saidById = idOf(str(o.said_by));
+    const text = str(o.text);
+    if (saidById === undefined || !text) continue;
+    wordOnly.push({ text, saidById, aboutIds: names(o.about).map(idOf).filter((id): id is number => id !== undefined) });
+  }
+  /** Whether a text names one of these people, by a word of their name. */
+  const namesOneOf = (text: string, ids: readonly number[]): boolean => {
+    const mine = new Set(words(text));
+    return ids.some((id) => words(nameOf(input, id)).some((w) => mine.has(w)));
+  };
 
   for (const item of raw.notes) {
     const o = (typeof item === "object" && item !== null ? item : {}) as Record<string, unknown>;
@@ -641,13 +685,21 @@ export function checkNotes(raw: RawNotes, input: NotesInput): Checked {
             .map(idOf)
             .filter((id): id is number => id !== undefined);
     let saidById = idOf(str(o.said_by)) ?? null;
+    // A debt, a promise or a goal that someone takes on because of what they
+    // were told shows nothing. Where its note speaks of such a claim
+    // about the same person, it rests on the word the claim rests on: not on the word of whoever
+    // takes it on, though it is read out of their mouth.
+    if (saidById === null && quest !== "") {
+      const claim = wordOnly.find((f) => f.text !== text && f.saidById !== null && namesOneOf(text, f.aboutIds) && leansOn(f.text, text, whoWords));
+      if (claim) saidById = claim.saidById;
+    }
     // Someone saying again what the record only has on someone's word has not
     // shown it. A note read out of their mouth that says such a line again
     // rests on a word too: theirs.
     if (saidById === null) {
       const voice = speakerOf(quote, input.passage, input.people);
       const voiceId = voice === null ? undefined : idOf(voice);
-      if (voiceId !== undefined && wordOnly.some((f) => f.aboutIds.some((id) => aboutIds.includes(id)) && saysAgain(f.text, text, whoWords))) saidById = voiceId;
+      if (voiceId !== undefined && wordOnly.some((f) => f.text !== text && f.aboutIds.some((id) => aboutIds.includes(id)) && saysAgain(f.text, text, whoWords))) saidById = voiceId;
     }
     // What rests on one person's word never becomes something that happened:
     // that is how a false story stays talk and the record keeps the truth.
@@ -655,7 +707,13 @@ export function checkNotes(raw: RawNotes, input: NotesInput): Checked {
     // something that happened elsewhere, which this passage only passed on.
     const marked = flatten(str(o.happened));
     const passedOn = (input.news ?? []).some((n) => sameNews(n.text, text));
-    const happened: CheckedNote["happened"] = saidById !== null || quest !== "" || passedOn ? "" : marked === "open" ? "open" : marked === "witnessed" ? "witnessed" : "";
+    let happened: CheckedNote["happened"] = saidById !== null || quest !== "" || passedOn ? "" : marked === "open" ? "open" : marked === "witnessed" ? "witnessed" : "";
+    // What is passed on of something anyone could come to know is a sentence
+    // written for that, never the note. With none given, or with one that
+    // names someone a hidden line is about and speaks of that line, it
+    // travels only with those who were there.
+    const outside = happened === "open" ? str(o.outside).replace(/\s+/g, " ").slice(0, MAX_TEXT) : "";
+    if (happened === "open" && (!outside || (input.hidden ?? []).some((h) => namesOneOf(outside, h.aboutIds) && leansOn(h.text, outside, whoWords)))) happened = "witnessed";
     const note: CheckedNote = {
       text,
       about,
@@ -667,6 +725,7 @@ export function checkNotes(raw: RawNotes, input: NotesInput): Checked {
       quest,
       questOf: carries && quest !== "" ? carries.id : null,
       happened,
+      outside: happened === "open" ? outside : "",
       // The reader says so, and plain words say so too.
       big: happened !== "" && (o.big === true || BIG_WORDS.test(text)),
       // Only for what rests on someone's word. Plain words are looked at where the talk is started.

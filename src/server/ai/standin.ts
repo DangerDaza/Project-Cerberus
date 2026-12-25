@@ -323,6 +323,7 @@ export function standinNotes(req: AiRequest): string {
         open: "",
         carries: 0,
         happened: /^seen only/i.test(spread[1] ?? "") ? "witnessed" : "open",
+        outside: /^seen only/i.test(spread[1] ?? "") ? "" : what,
         big: spread[2] !== undefined,
         wide: /^news for/i.test(spread[1] ?? ""),
         quote,

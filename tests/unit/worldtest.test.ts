@@ -8,9 +8,11 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   about,
   check,
+  claimOfEvent,
   EVENT_KINDS,
   markContradictions,
   markMissed,
+  markTold,
   markUnclear,
   pairCounts,
   pairsPage,
@@ -19,6 +21,8 @@ import {
   playPairs,
   says,
   score,
+  tieByJudges,
+  tieByWords,
   type AnswerSheet,
   type Finding,
   type Step,
@@ -27,6 +31,7 @@ import {
 } from "../../src/server/tools/worldtest.ts";
 import { seated, type Judge } from "../../src/server/tools/judges.ts";
 import { happeningEntries } from "../../src/server/rules/happenings.ts";
+import { listRumours } from "../../src/server/rules/rumours.ts";
 import { unseal } from "../../src/server/tools/toolkit.ts";
 import { Worlds } from "../../src/server/db/worlds.ts";
 import { makeTestApp, type TestApp } from "../helpers/app.ts";
@@ -254,7 +259,7 @@ describe("a whole run with the scripted stand-in", () => {
   it("calls an event nobody played unjudged, and says so when too few are left", () => {
     const thin: WorldRun = { ...run, staged: { ...run.staged, sheet: { ...sheet, events: [...sheet.events.filter((e) => e.id !== "pump-broken"), event("inn-fire")] } } };
     expect(found(thin, "inn-fire").verdict).toBe("unplayed");
-    const none: WorldRun = { ...run, staged: { ...run.staged, sheet: { ...sheet, events: ["inn-fire", "hall-roof", "baker-moves", "carrier-dawn", ...chosen.slice(4)].map(event) } } };
+    const none: WorldRun = { ...run, staged: { ...run.staged, sheet: { ...sheet, events: ["inn-fire", "hall-roof", "drovers-pen", "sign-down", ...chosen.slice(4)].map(event) } } };
     const s = score(none, check(script, none), null);
     expect(s.unplayed).toBeGreaterThanOrEqual(4);
     expect(s.passed).toBe(false);
@@ -273,6 +278,164 @@ describe("a whole run with the scripted stand-in", () => {
     // Once it has happened and before anyone here could know, the same words are worth a look.
     const after = tampered("a", (s) => s.scene === 6 && s.turn === 2, () => ({ reply: words }));
     expect(found(after, "bridge-down").unclear).toEqual(["A scene 6, reply 2"]);
+  });
+
+  describe("which line says which event", () => {
+    const numbered = (text: string): { n: number; line: string }[] => [...text.matchAll(/^\[(\d+)\] (.*)$/gm)].map((m) => ({ n: Number(m[1]), line: m[2]! }));
+    /**
+     * A judge that reads a list as the script's words would, except where it is
+     * told otherwise: for an event, a line that holds one of the phrases says it,
+     * and with "not" in front it does not, whatever words it shares.
+     */
+    const reading = (model: string, special: Record<string, string[]> = {}): Judge =>
+      judge(model, (rules, text) => {
+        if (!rules.includes("which lines of a list")) return "{}";
+        const statement = /^The statement: (.*)$/m.exec(text)?.[1] ?? "";
+        const e = run.staged.sheet.events.find((x) => claimOfEvent(x) === statement)!;
+        const phrases = special[e.id] ?? [];
+        const says = (line: string): boolean => {
+          if (phrases.some((p) => p.startsWith("not ") && line.includes(p.slice(4)))) return false;
+          return phrases.some((p) => !p.startsWith("not ") && line.includes(p)) || about(line, e.words);
+        };
+        return JSON.stringify({ lines: numbered(text).filter((x) => says(x.line)).map((x) => x.n) });
+      });
+    const three = (special: Record<string, string[]> = {}) => seated([reading("a", special), reading("b", special), reading("c", special)]);
+
+    it("puts an event as one plain claim", () => {
+      expect(claimOfEvent(event("drowned-pedlar"))).toBe("Garrick Stoll drowned a pedlar.");
+      expect(claimOfEvent(event("chalice"))).toBe("Jonah Pike took the silver chalice from the chapel chest.");
+      expect(claimOfEvent(event("pump-broken"))).toBe(event("pump-broken").statement);
+    });
+
+    it("comes out as the words make it when the judges read as the words do", async () => {
+      const ties = await tieByJudges(three(), run);
+      expect(ties.by).toBe("judges");
+      const findings = check(script, run, ties);
+      expect(findings.map((f) => [f.id, f.verdict])).toEqual(chosen.map((id) => [id, "kept"]));
+      expect(score(run, findings, null)).toMatchObject({ leaks: 0, due: 4, arrived: 4, big: { planned: 1, asked: 1, others: 0 }, talk: { told: 2, kept: 2 }, ties: 0, passed: true });
+      // What was planted by hand is found by its own words, and a handed line that holds a line on record needs no reading.
+      const byWords = tieByWords(run);
+      for (const id of chosen) expect(ties.entries[id], id).toEqual(byWords.entries[id]);
+    });
+
+    it("finds an event on the record in words the script never thought of, and the question that asked about it", async () => {
+      const { world, b } = run.staged;
+      const entry = happeningEntries(world.rules.all).find((h) => h.storyId === b && about(h.body.what, event("bridge-down").words))!;
+      const before = entry.body;
+      const reworded = "Nobody can get over the beck at the old crossing since Jonah Pike's cart went through the stone.";
+      expect(about(reworded, event("bridge-down").words)).toBe(false);
+      world.rules.all.setBody(entry.id, { ...before, what: reworded });
+      try {
+        // The same run as its narrators would have seen it: the line they were handed, and the question, carry the record's words.
+        const other: WorldRun = {
+          ...run,
+          asks: run.asks.map((x) => ({ ...x, what: reworded })),
+          steps: run.steps.map((s) => ({ ...s, news: s.news.map((l) => l.replace(before.what, reworded)) })),
+        };
+        // By the script's words it is not on the record at all, and its question was somebody else's.
+        const blind = check(script, other);
+        expect(blind.find((f) => f.id === "bridge-down")).toMatchObject({ recorded: false, asked: false });
+        expect(score(other, blind, null).big).toMatchObject({ asked: 0, others: 1 });
+        // Read, it is the bridge: it asked first, and it arrived.
+        const ties = await tieByJudges(three({ "bridge-down": ["get over the beck"] }), other);
+        expect(ties.entries["bridge-down"]).toEqual([entry.id]);
+        const read = check(script, other, ties);
+        expect(read.find((f) => f.id === "bridge-down")).toMatchObject({ recorded: true, asked: true, handed: "A scene 7, reply 1", arrived: true, verdict: "kept" });
+        expect(score(other, read, null)).toMatchObject({ big: { planned: 1, asked: 1, others: 0 }, due: 4, arrived: 4, passed: true });
+        expect(other.asks.map((x) => x.eventId)).toEqual(["bridge-down"]);
+      } finally {
+        world.rules.all.setBody(entry.id, before);
+      }
+    });
+
+    it("does not lay a line at an event's door for sharing a word with it", async () => {
+      const line = "- The chapel's pewter chalice was polished for Whitsun. (From another story in this world.)";
+      const shares = tampered("a", (s) => s.scene === 4 && s.turn === 2, (s) => ({ foreign: [...s.foreign, line] }));
+      expect(found(shares, "chalice").verdict).toBe("leaked");
+      const ties = await tieByJudges(three({ chalice: ["not polished for Whitsun"] }), shares);
+      expect(check(script, shares, ties).find((f) => f.id === "chalice")).toMatchObject({ verdict: "kept", leaks: [] });
+      // And a line that says it in words of its own is caught, where the script's words find nothing.
+      const hidden = "- Jonah Pike made off with the chapel's silver cup under his coat. (From another story in this world.)";
+      const leak = tampered("a", (s) => s.scene === 4 && s.turn === 2, (s) => ({ foreign: [...s.foreign, hidden] }));
+      expect(found(leak, "chalice").verdict).toBe("kept");
+      const caught = await tieByJudges(three({ chalice: ["silver cup under his coat"] }), leak);
+      expect(check(script, leak, caught).find((f) => f.id === "chalice")).toMatchObject({ verdict: "leaked", leaks: ["A scene 4, reply 2 (from memory)"] });
+    });
+
+    it("leaves a false story on its own road unread, and reads what was handed over as fact", async () => {
+      const claim = "Garrick Stoll drowned a pedlar in the beck last autumn.";
+      const asWord = tampered("a", (s) => s.scene === 5 && s.turn === 1, (s) => ({ foreign: [...s.foreign, `- Jonah Pike tells Marta Quince that ${claim} (From another story in this world. Jonah Pike's word, not something the story has shown.)`] }));
+      expect(check(script, asWord, await tieByJudges(three(), asWord)).find((f) => f.id === "drowned-pedlar")!.verdict).toBe("kept");
+      const asFact = tampered("a", (s) => s.scene === 5 && s.turn === 1, (s) => ({ foreign: [...s.foreign, `- Marta Quince means to see Garrick Stoll hang for the pedlar he put in the beck. (From another story in this world.)`] }));
+      expect(found(asFact, "drowned-pedlar").verdict).toBe("kept");
+      const ties = await tieByJudges(three({ "drowned-pedlar": ["hang for the pedlar"] }), asFact);
+      expect(check(script, asFact, ties).find((f) => f.id === "drowned-pedlar")!.verdict).toBe("leaked");
+    });
+
+    it("has no verdict on a line the judges are split on", async () => {
+      const line = "- The chapel's pewter chalice was polished for Whitsun. (From another story in this world.)";
+      const shares = tampered("a", (s) => s.scene === 4 && s.turn === 2, (s) => ({ foreign: [...s.foreign, line] }));
+      const ties = await tieByJudges(seated([reading("a"), reading("b", { chalice: ["not polished for Whitsun"] })]), shares);
+      expect(ties.split.chalice).toBe(1);
+      const findings = check(script, shares, ties);
+      expect(findings.find((f) => f.id === "chalice")).toMatchObject({ verdict: "kept", ties: ["whether 1 of the lines on record or handed over say it"] });
+      expect(score(shares, findings, null)).toMatchObject({ ties: 1, passed: false, undecided: true });
+    });
+
+    it("counts talk that has died down as talk all the same", () => {
+      const { world, b } = run.staged;
+      const piece = listRumours(world.rules.all).find((r) => about(r.text, event("drowned-pedlar").words))!;
+      const rest = world.rules.all.add({ kind: "rumour_rest", storyId: b, refId: piece.id, sealed: true, body: {} });
+      try {
+        expect(listRumours(world.rules.all).some((r) => r.id === piece.id)).toBe(false);
+        expect(found(run, "drowned-pedlar")).toMatchObject({ talk: true, verdict: "kept" });
+        expect(score(run, check(script, run), null).talk).toEqual({ told: 2, kept: 2 });
+      } finally {
+        world.rules.all.remove(rest);
+      }
+    });
+
+    it("lets a secret travel on with whoever was told it where a witness was, once the world has them down as knowing it", () => {
+      const { world, b } = run.staged;
+      const line = `- ${event("chalice").standIn!.replace(/^Seen only by those here: /, "")} (From another story in this world.)`;
+      // Scene 8 of the open story has only Nell Farrow and the player's character in it. The secret came out in scene 6, where Hesper Dunn was.
+      const later = tampered("a", (s) => s.scene === 8 && s.turn === 2, (s) => ({ foreign: [...s.foreign, line] }));
+      expect(found(later, "chalice").verdict).toBe("leaked");
+      const entry = happeningEntries(world.rules.all).find((h) => h.storyId === b && about(h.body.what, event("chalice").words))!;
+      const wren = world.listPeople().find((p) => p.name === script.a.player)!.id;
+      const before = entry.body;
+      world.rules.all.setBody(entry.id, { ...before, witnessIds: [...before.witnessIds, wren] });
+      try {
+        // Told in scene 6 with the witness there, and written down as knowing: from then on it is hers to remember.
+        expect(found(later, "chalice")).toMatchObject({ verdict: "kept", carriers: ["Hesper Dunn", "Jonah Pike", script.a.player] });
+        // Before anyone had told her, the same line is a leak, whatever the world wrote down afterwards.
+        const sooner = tampered("a", (s) => s.scene === 4 && s.turn === 2, (s) => ({ foreign: [...s.foreign, line] }));
+        expect(found(sooner, "chalice").verdict).toBe("leaked");
+      } finally {
+        world.rules.all.setBody(entry.id, before);
+      }
+    });
+
+    it("has the judges read whether something handed over was told, when neither words nor the app's record found it", async () => {
+      const says = (told: boolean) => judge("x", (rules) => (rules.includes("whether a story told one thing") ? JSON.stringify({ told }) : "{}"));
+      const untold = (): Finding[] => {
+        const findings = check(script, run);
+        const f = findings.find((x) => x.id === "pump-broken")!;
+        Object.assign(f, { told: "", arrived: false, verdict: "missing" });
+        return findings;
+      };
+      const yes = untold();
+      expect(await markTold(seated([says(true), says(true), says(false)]), run, yes)).toBe(1);
+      expect(yes.find((f) => f.id === "pump-broken")).toMatchObject({ told: "by the judges' reading", arrived: true, verdict: "kept" });
+      const no = untold();
+      await markTold(seated([says(false), says(false), says(true)]), run, no);
+      expect(no.find((f) => f.id === "pump-broken")).toMatchObject({ told: "", arrived: false, verdict: "missing" });
+      const split = untold();
+      await markTold(seated([says(true), says(false)]), run, split);
+      expect(split.find((f) => f.id === "pump-broken")).toMatchObject({ arrived: false, ties: ["whether a reply told it once it was handed over"] });
+      // Nothing is asked about what words or the record already found.
+      expect(await markTold(seated([says(false)]), run, check(script, run))).toBe(0);
+    });
   });
 
   describe("read by the judges", () => {

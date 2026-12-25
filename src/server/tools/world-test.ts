@@ -9,11 +9,16 @@
 //   ... -- --no-pairs                 stops after the checks: no page of pairs
 //   ... -- --roll-call                only finds out which judges can take part, and stops
 //   ... -- --detail                   also saves the answer sheet and what became of every event
+//   ... -- --recheck path/to/x.sealed plays nothing: checks a run that was played before against its
+//                                     sheet again, from the sealed file it left and the world it
+//                                     played in, which is copied first and not changed
 //   ... -- path/to/story.json         uses that script in place of the one that ships
 //
-// What only reading can settle (whether an event happened in its story,
-// whether a later reply contradicts it, whether a reply really said what it
-// was never handed) is settled by several AIs, each alone: see judges.ts.
+// What only reading can settle (which line of the record is which event,
+// whether a line a narrator was handed says it, whether an event happened in
+// its story, whether a later reply contradicts it, whether a reply really
+// said what it was never handed) is settled by several AIs, each alone: see
+// judges.ts. A dry run reads nothing and goes by the script's words.
 //
 // It prints counts only. Which events were planted, what the sealed story
 // did and which telling of a pair shared the world are not printed: the
@@ -26,29 +31,35 @@
 
 import "../quiet.ts";
 
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import type { WorldScript } from "./worldtest.ts";
+import type { AnswerSheet, AskLog, Step, Ties, WorldRun, WorldScript } from "./worldtest.ts";
 
 const { Worlds } = await import("../db/worlds.ts");
 const { realDice } = await import("./headtest.ts");
 const { panelFor, panelLines } = await import("./judges.ts");
 const { ScriptStopped } = await import("./scripted.ts");
-const { confirm, openBench, projectRoot, row, seal, show } = await import("./toolkit.ts");
-const { check, EVENT_KINDS, KIND_LABEL, markContradictions, markMissed, markUnclear, MIN_JUDGED, pairCounts, pairsPage, playBoth, playPairs, score, writeSheet } = await import("./worldtest.ts");
+const { confirm, openBench, projectRoot, row, seal, show, unseal } = await import("./toolkit.ts");
+const { check, EVENT_KINDS, KIND_LABEL, markContradictions, markMissed, markTold, markUnclear, MIN_JUDGED, pairCounts, pairsPage, playBoth, playPairs, score, SHEET, tieByJudges, tieByWords, writeSheet } = await import("./worldtest.ts");
 
 const argv = process.argv.slice(2);
 const args = new Set(argv);
 const standIn = args.has("--stand-in");
 const detail = args.has("--detail");
-const withPairs = !args.has("--no-pairs");
+const recheck = args.has("--recheck");
+const withPairs = !args.has("--no-pairs") && !recheck;
 const rollCallOnly = args.has("--roll-call");
 const given = argv.find((a) => !a.startsWith("--"));
-const title = "The shared world test";
+const title = recheck ? "The shared world test, a saved run checked again" : "The shared world test";
 
-const file = given ? resolve(given) : join(projectRoot, "tests", "fixtures", "world-story.json");
-if (!existsSync(file)) {
-  console.error(`\n  There is no file at ${file}\n`);
+if (recheck && (standIn || !given)) {
+  console.error("\n  Say which run to check again: --recheck and the path of the sealed file it left. It takes the judges, so not with --stand-in.\n");
+  process.exit(1);
+}
+// A saved run is checked against the events on its own sheet. The script is only asked for the days of the scenes.
+const file = given && !recheck ? resolve(given) : join(projectRoot, "tests", "fixtures", "world-story.json");
+if (!existsSync(file) || (recheck && !existsSync(resolve(given!)))) {
+  console.error(`\n  There is no file at ${recheck ? resolve(given!) : file}\n`);
   process.exit(1);
 }
 const script = JSON.parse(readFileSync(file, "utf8")) as WorldScript;
@@ -71,6 +82,16 @@ if (!standIn) {
   panel = await panelFor(app);
   show(panelLines(panel));
   if (rollCallOnly) bench.close(0);
+}
+if (recheck && panel) {
+  console.log(
+    `  It plays nothing. The judges read the saved run again: about ${70 * panel.judges.length} requests to your AI, ten minutes or so.\n` +
+      `  The world that run played in is copied first, and only the copy is opened. It works in its own folder:\n  ${dataDir}\n`,
+  );
+  if (!(await confirm(args))) bench.close(0);
+}
+if (!standIn && !recheck) {
+  if (!panel) throw new Error("No judges.");
   if (!app.getNoteTaker().enabled) {
     console.error("\n  The note-taker is switched off in Settings. It is what puts a story's events on the world's record, so this test needs it.\n  Switch it on, then run this again.\n");
     bench.close(1);
@@ -80,7 +101,7 @@ if (!standIn) {
     bench.close(1);
   }
   // Each reply of the open story costs a reply, its notes and a reading for what is hidden; the sealed one has no reading. Each also has the pretend player's message.
-  const main = (aTurns + 1) * 3 + (bTurns + 1) * 2 + aTurns + bTurns + 12 * panel.judges.length;
+  const main = (aTurns + 1) * 3 + (bTurns + 1) * 2 + aTurns + bTurns + 70 * panel.judges.length;
   const pairs = withPairs ? moments * 2 * REPLIES * 4 : 0;
   console.log(
     `  It plays two stories in one world with "${bench.narrator!.name}" (${bench.narratorModel}): one of ${aTurns} replies and a sealed one of ${bTurns},\n` +
@@ -106,16 +127,53 @@ const stopped = (error: unknown): never => {
   throw error;
 };
 
+/**
+ * A run that was played before: its sealed file has the sheet, every reply and
+ * what each narrator was handed, and the world it played in is still in this
+ * folder. The world is copied and the copy is read. Nothing is played.
+ */
+function loadSaved(path: string): { sheet: AnswerSheet; run: WorldRun } {
+  const body = readFileSync(path, "utf8")
+    .split("\n")
+    .filter((l) => l.trim() && !l.startsWith("#"))
+    .join("");
+  const saved = unseal<{ sheet: AnswerSheet; asks: AskLog[]; steps: Step[] }>(body);
+  const from = join(dataDir, "worlds");
+  const copies = new Worlds(join(dataDir, `recheck-${bench.stamp}`));
+  for (const name of existsSync(from) ? readdirSync(from).filter((f) => f.endsWith(".db")) : []) {
+    let world;
+    try {
+      world = copies.restore(readFileSync(join(from, name)));
+    } catch {
+      continue;
+    }
+    if (world.rules.all.list<AnswerSheet>(SHEET).some((x) => x.body.made === saved.sheet.made)) {
+      const stories = world.listStories({ sealed: "all" }).map((x) => world.getStory(x.id)!);
+      const a = stories.find((x) => x.sealed !== 1)?.id;
+      const b = stories.find((x) => x.sealed === 1)?.id;
+      if (a === undefined || b === undefined) break;
+      const people = new Map(world.listPeople().map((p) => [p.name, p.id]));
+      const person = (who: string): number => people.get(who) ?? 0;
+      return { sheet: saved.sheet, run: { staged: { world, a, b, person, sheet: saved.sheet }, steps: saved.steps, asks: saved.asks, saves: [], bProblem: "", outOfStep: false } };
+    }
+  }
+  console.error(`\n  The world that run played in is not in ${from}\n  A saved run can only be checked again from the folder it was played in.\n`);
+  return bench.close(1);
+}
+
 // The sheet is decided before anything is played, and written into the world sealed.
-const sheet = writeSheet(script, realDice);
-const run = await playBoth(play, worlds, script, sheet, { standIn, saves: withPairs, onTurn: progress("reply") }).catch(stopped);
-const findings = check(script, run);
+const loaded = recheck ? loadSaved(resolve(given!)) : null;
+const sheet = loaded?.sheet ?? writeSheet(script, realDice);
+const run = loaded?.run ?? (await playBoth(play, worlds, script, sheet, { standIn, saves: withPairs, onTurn: progress("reply") }).catch(stopped));
+/** Which line says which event: by the script's words until the judges have read them. */
+let ties: Ties = tieByWords(run);
+let findings = check(script, run, ties);
 /** Writes the sealed file of a real run, over the one this run wrote before, and says where it is. */
 function keep(): string {
-  const kept = join(dataDir, `world-test-${bench.stamp}.sealed`);
+  const kept = join(dataDir, `world-${recheck ? "recheck" : "test"}-${bench.stamp}.sealed`);
   writeFileSync(
     kept,
-    `# Sealed. The answer sheet, every reply of both stories and what each narrator was handed, encoded so that it is not read by opening it.\n# It gives away everything hidden in this run.\n${seal({ sheet, findings, asks: run.asks, steps: run.steps, judges: panel?.judges ?? [] })}\n`,
+    `# Sealed. The answer sheet, every reply of both stories and what each narrator was handed, encoded so that it is not read by opening it.\n# It gives away everything hidden in this run. To check the run again: npm run world-test -- --recheck and this file's path.\n${seal({ sheet, findings, ties, asks: run.asks, steps: run.steps, judges: panel?.judges ?? [] })}\n`,
   );
   return kept;
 }
@@ -123,9 +181,13 @@ let marked: number | null = null;
 let struck = 0;
 if (panel) {
   // Kept before anyone reads it, so that a fault in the reading never costs the play.
-  console.log(`\n  Played. Both stories are kept sealed in ${keep()}`);
+  if (!recheck) console.log(`\n  Played. Both stories are kept sealed in ${keep()}`);
+  console.log("\n  The judges are reading which line says which event...");
+  ties = await tieByJudges(panel, run, progress("event"));
+  findings = check(script, run, ties);
   console.log("\n  The judges are reading the replies...");
   await markMissed(panel, run, findings);
+  await markTold(panel, run, findings);
   marked = await markContradictions(panel, run, findings, progress("event"));
   struck = await markUnclear(panel, run, findings);
 }
@@ -204,7 +266,7 @@ if (detail) {
   for (const x of run.asks) full.push(`  after scene ${x.afterScene}: ${x.what}${x.eventId ? "" : " (not planted)"}`, `    cause: ${x.cause}`, `    how it would be heard: ${x.hears}`);
 }
 if (!standIn || detail) {
-  const out = join(dataDir, `world-test-${bench.stamp}.txt`);
+  const out = join(dataDir, `world-${recheck ? "recheck" : "test"}-${bench.stamp}.txt`);
   writeFileSync(out, `${[...lines, ...full].join("\n")}\n`);
   console.log(`  This report${detail ? ", with the answer sheet," : ""} is saved in ${out}`);
   if (!standIn) console.log(`  Everything the checks went by is kept sealed in ${keep()}`);

@@ -83,6 +83,10 @@ export interface RumourState extends Rumour {
   heardIn: (number | null)[];
   /** For talk the app started: the claim is one that changes how people treat someone. Such talk is the last to die down. */
   grave: boolean;
+  /** For talk the app started: the reading of a reply that started it. Readings are numbered in the order they were made, across every story of the world. */
+  runId: number | null;
+  /** It has died down. Only ever true when the reader asked for resting talk as well. */
+  resting: boolean;
 }
 
 function clean(text: unknown, max: number): string {
@@ -132,6 +136,8 @@ interface ReadOptions {
    * the room three times over without seeing its own.
    */
   withRun?: number;
+  /** Talk that has died down as well, each marked as resting. For looking back: nothing that passes talk on or brings it up asks for this. */
+  withResting?: boolean;
 }
 
 /** What is going round, through one of the two doors. Through the open door, sealed ones are not there at all. */
@@ -145,7 +151,7 @@ export function listRumours(ledger: Ledger, opts: ReadOptions = {}): RumourState
       .map((e) => e.refId),
   );
   type Card = RumourCard & { grave?: boolean };
-  return [...ledger.list<Card>(RUMOUR), ...unfinished<Card>(RUMOUR)].filter((e) => !resting.has(e.id)).map((e) => {
+  return [...ledger.list<Card>(RUMOUR), ...unfinished<Card>(RUMOUR)].filter((e) => opts.withResting === true || !resting.has(e.id)).map((e) => {
     const b = e.body;
     const base: RumourVersion["standing"] = b.truth.trim() ? "false" : "true";
     const offers: Record<string, number> = {};
@@ -173,13 +179,13 @@ export function listRumours(ledger: Ledger, opts: ReadOptions = {}): RumourState
         holders,
       };
     });
-    return { id: e.id, about: b.about, text: b.text, truth: b.truth, sourceId: b.sourceId, sourceKnows: b.sourceKnows, versions, heard, sealed: e.sealed, storyId: e.storyId, offers, heardIn, grave: b.grave === true };
+    return { id: e.id, about: b.about, text: b.text, truth: b.truth, sourceId: b.sourceId, sourceKnows: b.sourceKnows, versions, heard, sealed: e.sealed, storyId: e.storyId, offers, heardIn, grave: b.grave === true, runId: e.runId, resting: resting.has(e.id) };
   });
 }
 
 /** A rumour as a screen may be given it. Only ever built from the open door. */
 export function toRumour(r: RumourState): Rumour {
-  const { sealed: _sealed, storyId: _storyId, offers: _offers, heardIn: _heardIn, grave: _grave, ...rest } = r;
+  const { sealed: _sealed, storyId: _storyId, offers: _offers, heardIn: _heardIn, grave: _grave, runId: _runId, resting: _resting, ...rest } = r;
   return rest;
 }
 
@@ -251,6 +257,42 @@ export function graveByWords(claim: string): boolean {
  *
  * Returns the rumour, or null when the note is not the makings of one.
  */
+/** How many pieces of talk one reading of one reply may start. */
+export const MAX_TALK_PER_READING = 2;
+
+/**
+ * How many readings a piece of plain talk is left to go round before newer
+ * plain talk may send it to rest. Readings are counted across every story of
+ * the world, one for each reply read.
+ */
+export const TALK_LIFE = 24;
+
+/**
+ * Which talk makes room for a new claim when the app's eight are all going
+ * round: the lower the number, the sooner it goes to rest, and null is talk
+ * this claim may not send to rest at all.
+ *
+ *   0  plain talk that a player has already heard: it has done its work
+ *   1  plain talk nobody has heard, once it has had its time (or at once, for a grave claim)
+ *   2  grave talk that a player has heard, for a grave claim only
+ *   3  grave talk nobody has heard, for a grave claim only
+ *
+ * So a grave claim always finds room, plain talk never sends grave talk to
+ * rest, and plain talk does not chase other plain talk out before it has had
+ * a chance to travel. Nothing a reading started is sent to rest by that same
+ * reading.
+ */
+export function restRank(r: Pick<RumourState, "grave" | "heard" | "runId">, by: { grave: boolean; runId: number }): number | null {
+  if (r.runId === by.runId) return null;
+  const heard = r.heard.length > 0;
+  if (!r.grave) {
+    if (heard) return 0;
+    return by.grave || r.runId === null || by.runId - r.runId >= TALK_LIFE ? 1 : null;
+  }
+  if (!by.grave) return null;
+  return heard ? 2 : 3;
+}
+
 export function startTalk(
   world: WorldDb,
   t: { storyId: number; runId: number; turnId?: number; note: string; saidById: number; aboutIds: readonly number[]; knowerIds: readonly number[]; grave?: boolean },
@@ -269,13 +311,17 @@ export function startTalk(
   if (going.some((r) => flatten(r.text) === flatten(claim) || r.versions.some((v) => flatten(v.text) === flatten(claim)))) return null;
   const grave = t.grave === true || graveByWords(claim);
   const own = going.filter((r) => r.sealed && r.storyId !== null);
+  // One reading starts only so much talk. Without this, the notes of one reply
+  // send each other to rest in turn and none of it ever goes anywhere.
+  if (own.filter((r) => r.runId === t.runId).length >= MAX_TALK_PER_READING) return null;
   let crowdedOut: RumourState | undefined;
   if (own.length >= MAX_APP_RUMOURS) {
     // What the narrator was handed for this very reply may be about to be written down as heard.
     const offeredNow = new Set(t.turnId === undefined ? [] : all.list(OFFER, { turnId: t.turnId }).map((o) => o.refId));
     crowdedOut = own
-      .filter((r) => r.heard.length === 0 && (grave || !r.grave) && !r.versions.some((v) => offeredNow.has(v.id)))
-      .sort((a, b) => Number(a.grave) - Number(b.grave) || a.id - b.id)[0];
+      .map((r) => ({ r, rank: restRank(r, { grave, runId: t.runId }) }))
+      .filter((x) => x.rank !== null && !x.r.versions.some((v) => offeredNow.has(v.id)))
+      .sort((a, b) => a.rank! - b.rank! || a.r.id - b.r.id)[0]?.r;
     if (!crowdedOut) return null;
   }
   const speaker = people.find((p) => p.id === t.saidById)?.name ?? "someone";

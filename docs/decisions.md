@@ -2297,6 +2297,108 @@ nothing and set beside the next real run. Checked without AI: every rule
 example, the claim taken out of both shapes, talk started from the new
 shape, the page's two layouts, and the memory test's dry run.
 
+## After the second world run
+
+The shared world test was run a second time with a real AI on 2026-12-25,
+after the fixes of C114 to C121. It did not pass: three leaks, and two of
+three due events counted as arrived. Reading the run found seven lines
+wrong, four of them the test's own checking and three with a cause in the
+app. These are the fixes. Numbering goes on from C128.
+
+**C129. Talk no longer crowds itself out.** 2026-12-25. C116 capped the talk
+the app keeps going at eight and let a new claim put the oldest idle one to
+rest. In the real run 59 pieces of talk were started where the first run had
+9. Talk a player had heard was never put to rest, so near the end one place
+was left and every new claim took it from the last; one reply started five
+pieces and each put the one before it to rest; both planted false stories
+were at rest by the end. Now one reading of a reply starts at most two
+pieces, and grave claims are started first. Nothing is put to rest by the
+reading that started it. What may make room for a newcomer, in this order:
+plain talk a player has already heard, since it has done its work; plain
+talk nobody has heard that has had its time, 24 readings, or any such talk
+when the newcomer is grave; and grave talk only for a grave claim, heard
+before unheard. A plain claim that finds no room is still a note: it is
+just not passed from mouth to mouth. Why 24: a scene is about five replies
+in each of two stories, so that is a little over two scenes for a piece of
+talk to reach someone. Why not raise the cap instead: every piece going
+round may cost a request each time a scene ends.
+
+**C130. Other stories are handed a sentence written for them, never the
+note.** 2026-12-25. Both secrets leaked the same way. The sealed story made
+what came of a hidden act public, rightly: a thing was found missing. The
+note-taker wrote that down as one line for all to see, and the line also
+said who had done it and how. Code handed the line on as the talk of the
+town, as it should with a line for all to see. The rule was only about
+marking a note; nothing asked what of it an outsider could know. Now a note
+marked "open" must come with "outside": the one sentence that is passed on
+to people who were never there, holding what someone who comes by afterwards
+would see or be told, and who did it only when that too was done in front
+of outsiders. The note itself stays whole in its own story. With no such
+sentence the note is treated as "witnessed". Code also holds back a sentence
+that names someone a hidden line of the same story is about and shares at
+least two of that line's words, and a third of them: it then travels only
+with those who were there. That errs toward silence, which costs a piece of
+news; the other way costs a secret. Why a second field and not a rule to
+write two notes: a rule can be skipped, an empty field cannot pass.
+
+**C131. A goal built on something only said rests on that word.**
+2026-12-25. The rumour leaked through a goal. Someone was told a false story
+and at once swore to act on it; the note-taker wrote the claim as what was
+said and, in the same answer, the goal as plain fact, with the false story
+inside it as its reason. C114 only compared a new note with lines that were
+on record before, so the claim beside it was not seen. Now the claims of the
+same answer count too, in either order. A debt, a promise or a goal that
+names someone such a claim is about and speaks of it rests on the word the
+claim rests on, not on the word of whoever takes it on. The rules say so
+with an example. Such a note starts no talk: it is not a claim.
+
+**C132. The world test ties a line to an event by reference and by reading,
+not by a list of words.** 2026-12-25. Four of the seven wrong lines were the
+test's. It found an event's line on the record, the question a big change
+asked, and the lines a narrator was handed, by the script's lists of words.
+A note-taker words things its own way: a big change that had arrived on
+time was counted as missing, both planted big changes were counted as
+somebody else's questions, and a one-word list laid two lines at a secret's
+door that only shared the word. Now a real run is tied in two steps. By
+reference, with no reading: every line on record that came out of the scene
+an event was planted in or the next, a question by the very words of the
+line it asks about, and a handed line that holds a tied line word for word.
+Then the judges are given the event as one plain claim and a numbered list,
+and pick the lines that say it; for a secret a line must say who did it, and
+for a false story it must take the story as so. Everything the other story's
+narrator was handed is put to them, not only what shares a word. A line they
+are split on is not counted either way and leaves the run undecided. A dry
+run reads nothing and goes by the words as before. Three smaller things the
+same run showed: talk that has died down is still talk and counts as kept;
+a secret told where a witness was travels on with whoever the world then
+wrote down as knowing it, so the player's own character is no leak in the
+next scene; and where neither words nor the app's record find the reply that
+told something due, the judges read the replies after it was handed over.
+None of this moves a pass bar: nothing may leak, everything due must arrive.
+
+**C133. The test's small events are things its own player does.**
+2026-12-25. One small event asked the pretend player to help with something
+that only happens if someone the narrator plays agrees to it, and the
+narrator had that person decline. Three of the four were of that kind. They
+are now acts the player does alone and that leave something to see: a rope
+fitted and a bell rung, a pen built in a square, a sign pulled down.
+
+**C134. A saved world run can be checked again without playing it.**
+2026-12-25. A real run costs about forty minutes and is the dearest test
+there is. `npm run world-test -- --recheck <file>` takes the sealed file a
+run left, finds the world it played in, copies it, and checks the copy with
+the checking as it now stands. That is how a change to the checking is
+tried on a run that was already paid for.
+
+**C135. What has and has not been checked.** 2026-12-25. Checked without AI:
+835 unit tests, among them every rule above; the world test's dry run ten
+times over with different dice; its real path and the re-check end to end
+with the stand-in in the judges' seats, which shows that nothing breaks and
+nothing about how well the judges read. Not checked until a real run:
+whether a real note-taker fills in "outside" as told, and whether the long
+memory test still stands where it stood, since the rules it reads are
+longer by two paragraphs.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from
