@@ -96,6 +96,8 @@ function forkService(): ServiceChild {
 }
 
 const appUrl = (): string => `http://127.0.0.1:${port}/`;
+/** The page the window was on when the story server stopped by itself, without the address in front. */
+let pageBefore = "";
 const isOwn = (url: string): boolean => port > 0 && url.startsWith(appUrl());
 
 async function servicesNow(): Promise<ServicesView | null> {
@@ -124,11 +126,15 @@ async function connect(): Promise<void> {
         fork: forkService,
         onDown: () => {
           log.say("The story server stopped by itself. Starting it again.");
+          // Which page was up, so the window can come back to it.
+          const shown = win?.webContents.getURL() ?? "";
+          if (isOwn(shown)) pageBefore = shown.slice(appUrl().length);
           void win?.loadURL(asUrl(startingPage("Starting again")));
         },
         onBack: (ready) => {
           port = ready.port;
-          void win?.loadURL(appUrl());
+          void win?.loadURL(appUrl() + pageBefore);
+          pageBefore = "";
         },
         onGone: (failure) => showFailed(failure.message),
       });

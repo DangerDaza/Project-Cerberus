@@ -39,10 +39,10 @@ export function envFor(data: string, port: number, more: Record<string, string> 
 }
 
 /** Starts the app and hands back its window, without waiting for anything to be shown in it. */
-export async function launch(port: number, data = emptyData(), more: Record<string, string> = {}): Promise<Opened> {
+export async function launch(port: number, data = emptyData(), more: Record<string, string> = {}, args: string[] = []): Promise<Opened> {
   const app = await electron.launch({
     // Linux test machines run as root, where the page engine's sandbox cannot start.
-    args: [...(process.platform === "linux" ? ["--no-sandbox"] : []), "."],
+    args: [...(process.platform === "linux" ? ["--no-sandbox"] : []), ...args, "."],
     cwd: root,
     env: envFor(data, port, more),
   });

@@ -1,7 +1,7 @@
 // Cerberus as an app: one window, and everything else hidden behind it.
 
 import { spawn, type ChildProcess } from "node:child_process";
-import { mkdirSync, rmSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type ElectronApplication } from "@playwright/test";
 import { answers, closeWindow, emptyData, envFor, launch, note, open, root, services, until } from "./helpers.ts";
@@ -96,16 +96,20 @@ test("opening Cerberus a second time shows the window that is already there", as
   expect((await services(port)).instance).toBe(note(data)?.instance);
 });
 
-test("a story server that dies is started again, and the window comes back", async () => {
+test("a story server that dies is started again, and the window comes back to the page it was on", async () => {
   const { app, win, data, port } = await open(42306);
   apps.push(app);
   const first = note(data)!;
+  await win.getByRole("link", { name: "Settings" }).first().click();
+  await win.getByRole("heading", { name: "Running in the background" }).waitFor();
+  const page = win.url().slice(`http://127.0.0.1:${port}`.length);
+  expect(page).toBe("/#/settings");
 
   process.kill(first.pid);
 
   expect(await until(() => (note(data)?.instance ?? first.instance) !== first.instance), "a new story server took over").toBe(true);
-  await win.waitForURL(`http://127.0.0.1:${note(data)!.port}/**`);
-  await win.getByRole("heading", { name: "Worlds" }).first().waitFor();
+  await win.waitForURL(`http://127.0.0.1:${note(data)!.port}${page}`);
+  await win.getByRole("heading", { name: "Running in the background" }).waitFor();
   expect(note(data)!.port).toBe(port);
   expect(app.windows()).toHaveLength(1);
 });
@@ -224,7 +228,10 @@ test("when Cerberus cannot start, the window says why and can try again", async 
 });
 
 test("the window fetches nothing from the internet by itself", async () => {
-  const { app, win } = await launch(42318);
+  // The page engine writes down every request it makes, its own included,
+  // when it is asked to. The file is finished when the app closes.
+  const written = join(emptyData(), "requests.json");
+  const { app, win } = await launch(42318, emptyData(), {}, [`--log-net-log=${written}`]);
   apps.push(app);
   // Every request the window's own session makes, for pages and for itself.
   await app.evaluate(({ session }) => {
@@ -243,4 +250,16 @@ test("the window fetches nothing from the internet by itself", async () => {
   const seen = await app.evaluate(() => (globalThis as unknown as { seen: string[] }).seen);
   expect(seen.length).toBeGreaterThan(0);
   expect(seen.filter((url) => !url.startsWith("http://127.0.0.1:42318/") && !url.startsWith("data:") && !url.startsWith("devtools:"))).toEqual([]);
+
+  // That was what the pages asked for. The engine also fetches things for
+  // itself, which no page sees: with spell checking left on it got a word list
+  // from Google a few seconds after the first start. Long enough for that.
+  await win.waitForTimeout(6000);
+  const closed = app.waitForEvent("close");
+  await closeWindow(app);
+  await closed;
+  const asked = [...new Set([...readFileSync(written, "utf8").matchAll(/"url":"([^"]+)"/g)].map((found) => found[1]!))];
+  expect(asked.some((url) => url.startsWith("http://127.0.0.1:42318/"))).toBe(true);
+  const away = asked.filter((url) => /^(https?|wss?):/i.test(url) && !/^(https?|wss?):\/\/(127\.0\.0\.1|localhost)[:/]/i.test(url));
+  expect(away).toEqual([]);
 });
