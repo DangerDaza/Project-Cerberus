@@ -1963,8 +1963,8 @@ never to write "he", "she" or "they", so every mention became the name. No
 rule held a note to one thing. And a note of what someone said had to name
 both the speaker and who was told inside the sentence, which stacks up as
 soon as the thing said is itself about the one who was told. Now: one note
-holds one thing in one plain sentence, and what is only colour is left out
-unless it is the point; a person gets their full name at first mention and
+holds one thing in one plain sentence, keeps the day, time and place the
+story gives for it, and leaves out what only stood around it; a person gets their full name at first mention and
 may be "he", "she" or "they" after that, as the story has it, where it can
 mean nobody else in the note; a note of what someone said has the shape
 "NAME said that ...", and who was told is kept beside the note, in who

@@ -81,6 +81,8 @@ describe("what the reader of a reply is told about a line that rests on someone'
 describe("how a note is to be worded", () => {
   it("holds one thing in one plain sentence, and may say he, she or they once the name is in the note", () => {
     expect(NOTE_RULES).toContain("One note holds one thing, in one plain sentence of the kind a person would say.");
+    // What is left out is what stood around the thing, never when or where it was: the story is asked about days.
+    expect(NOTE_RULES).toContain("Keep the day, the time and the place the passage gives for the thing: they are part of it.");
     expect(NOTE_RULES).toContain("Give each person their full name the first time the note mentions them.");
     expect(NOTE_RULES).toContain('never "he", "she" or "they" for someone the note has not named');
     expect(NOTE_RULES).not.toContain('Never write "he", "she", "they"');
