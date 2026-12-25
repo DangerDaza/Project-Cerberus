@@ -61,6 +61,8 @@ describe("ideas for what to do next", () => {
     expect(ownPart("I ask about the pass. He sighs and tells me.", present)).toBe("I ask about the pass.");
     expect(ownPart("I try the cellar door. The lock gives.", present)).toBe("I try the cellar door.");
     expect(ownPart("I say, “Come with me.” Colette's face falls.", present)).toBe("I say, “Come with me.”");
+    expect(ownPart("I say, 'Come with me.' Colette's face falls.", present)).toBe("I say, 'Come with me.'");
+    expect(ownPart("I don't wait for the dogs' bowl. Tobias's hand stops me. It isn't over.", present)).toBe("I don't wait for the dogs' bowl.");
     expect(readIdeas('{"moves": [{"leaves": "whether he takes it", "move": "I hold out the key. Tobias takes it."}]}', present)).toEqual(["I hold out the key."]);
   });
 
@@ -74,6 +76,10 @@ describe("ideas for what to do next", () => {
       "I look her in the eye. Is he dead?",
       '"Where is Dov?" I ask Colette. "And why did you leave?"',
       "I walk out onto the porch. No lamp, no coat.",
+      // Speech in the other marks a story may use, with an apostrophe inside it.
+      "I lean in and say, 'Stay here. They are coming.' Then I bar the door.",
+      "I whisper, ‘Don’t move. He’s listening.’",
+      "I say to Colette, «Wait. The pass is shut.»",
       "Tobias, wait.",
       "Pytam Tobiasa o klucz. Tobias milczy.",
     ])

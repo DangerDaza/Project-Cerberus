@@ -1496,6 +1496,16 @@ details[open] > summary {
   text-decoration-color: var(--now);
 }
 
+@media (pointer: coarse) {
+  .ideas {
+    gap: 0;
+  }
+
+  .idea {
+    min-height: 44px;
+  }
+}
+
 /*
  * Something written inside the story: a message, a letter, a note, a sign.
  * Still only the words: a hair of grey down its left side, a few grey words
