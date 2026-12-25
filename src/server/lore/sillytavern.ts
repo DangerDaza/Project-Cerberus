@@ -23,6 +23,8 @@
 
 import type { LoreAlsoRule, LoreFields, LoreKind, LorePlace } from "../../shared/lore.ts";
 import { DEFAULT_GROUP_WEIGHT, DEFAULT_ORDER, LORE_LIMITS, blankFields, cleanFields, cleanKeys } from "../../shared/lore.ts";
+import { cardInPng, isPng, textsInPng } from "../../shared/stcard.ts";
+import { whatBytesAre, whatItIs, whatTextIs } from "../../shared/stkind.ts";
 import { UserError } from "../errors.ts";
 import { unknownDecorators, unknownMacros } from "./macros.ts";
 
@@ -61,6 +63,10 @@ const NOTES = {
     `${some(n)} ${n === 1 ? "was" : "were"} sent to a named outlet, to be placed by a prompt of your own in SillyTavern. Cerberus has no outlets yet, so ${n === 1 ? "it is" : "they are"} told with the things for this reply. The outlet's name is kept.`,
   automation: (n: number) => `${some(n)} ${n === 1 ? "carries" : "carry"} an automation ID for SillyTavern's Quick Replies. Cerberus runs no scripts. The ID is kept.`,
   tags: (n: number) => `${some(n)} ${n === 1 ? "is" : "are"} kept to characters by tag. Cerberus has no tags on people, so that part of the filter is kept and not applied.`,
+  personas: (n: number) =>
+    `${some(n)} ${n === 1 ? "is" : "are"} kept to some of your personas in SillyTavern. In Cerberus you are one character of the world, so that part of the filter is kept and not applied.`,
+  bothWays: (n: number) =>
+    `${some(n)} ${n === 1 ? "is" : "are"} for some characters and also barred from others. Cerberus keeps an entry to people or away from them, not both, so ${n === 1 ? "it is" : "they are"} kept to the ones named. The rest of the filter is kept and goes back out.`,
   creator: (n: number) => `${some(n)} also ${n === 1 ? "looks for its" : "look for their"} keywords in a card's creator notes or depth prompt. Cerberus has neither. Kept, not used.`,
   secondOff: (n: number) => `${some(n)} ${n === 1 ? "has" : "have"} a second list of keywords that is switched off in the file. It is kept as it is, and not used, as in SillyTavern.`,
   kinds: (n: number) =>
@@ -187,6 +193,37 @@ const strings = (v: unknown): string[] => {
   return [];
 };
 
+/** One line of an entry's filter: a character, a tag or a persona, and what it does. */
+interface FilterItem {
+  type: string;
+  name: string;
+  state: "oneOf" | "required" | "excluded";
+}
+
+/**
+ * Who an entry is for, in the one form SillyTavern's files have now: a list
+ * with a state to each item. Older files have a single record of names and
+ * tags with one switch over all of them, and for a while the list said
+ * "exclude" where it now has a state.
+ */
+function filterItems(filter: unknown): FilterItem[] {
+  if (Array.isArray(filter)) {
+    return filter.filter(isRec).flatMap((item): FilterItem[] => {
+      const name = typeof item.name === "string" ? item.name.trim() : "";
+      if (!name || typeof item.type !== "string") return [];
+      const state = item.state === "required" || item.state === "excluded" || item.state === "oneOf" ? item.state : item.exclude === true ? "excluded" : "oneOf";
+      return [{ type: item.type, name, state }];
+    });
+  }
+  if (!isRec(filter)) return [];
+  const names = strings(filter.names);
+  const tags = strings(filter.tags);
+  const all = (type: string, list: string[], state: FilterItem["state"]): FilterItem[] => list.flatMap((n) => (n.trim() ? [{ type, name: n.trim(), state }] : []));
+  if (filter.isExclude === true) return [...all("character", names, "excluded"), ...all("tag", tags, "excluded")];
+  // Names and tags together: one of the names, and the tags as well.
+  return [...all("character", names, "oneOf"), ...all("tag", tags, names.length > 0 ? "required" : "oneOf")];
+}
+
 function placeOf(st: Rec): LorePlace {
   const position = num(st.position, 0);
   if (position === 4) return num(st.depth, 4) <= 1 ? "last" : "reply";
@@ -240,20 +277,29 @@ export function fromSt(st: Rec): { fields: PortableFields; kept: string[]; flags
   f.order = Math.round(num(st.order, DEFAULT_ORDER));
   f.chance = st.useProbability === false ? 100 : Math.min(100, Math.max(0, Math.round(num(st.probability, 100))));
 
-  const filter = isRec(st.characterFilter) ? st.characterFilter : {};
-  const names = strings(filter.names)
-    .map((n) => n.trim())
-    .filter(Boolean);
-  const tags = strings(filter.tags)
-    .map((t) => t.trim())
-    .filter(Boolean);
-  if (names.length > 0) {
-    f.who = filter.isExclude === true ? "never" : "only";
-    f.whoNames = [...new Set(names)].slice(0, LORE_LIMITS.people);
+  const filter = filterItems(st.characterFilter);
+  const named = (type: string, ...states: FilterItem["state"][]): string[] => [...new Set(filter.filter((i) => i.type === type && states.includes(i.state)).map((i) => i.name))];
+  const barred = named("character", "excluded");
+  const required = named("character", "required");
+  const only = (required.length > 0 ? required : named("character", "oneOf")).filter((n) => !barred.includes(n));
+  if (only.length > 0 || barred.length > 0) {
+    f.who = only.length > 0 ? "only" : "never";
+    f.whoNames = (only.length > 0 ? only : barred).slice(0, LORE_LIMITS.people);
   }
-  if (tags.length > 0) {
-    flags.add("tags");
-    kept.push(`Kept to characters by tag in SillyTavern: ${tags.join(", ")}${filter.isExclude === true ? " (all but these)" : ""}.`);
+  if (only.length > 0 && barred.length > 0) {
+    flags.add("bothWays");
+    kept.push(`Also barred from these characters in SillyTavern: ${barred.join(", ")}.`);
+  }
+  for (const [type, flag, what] of [
+    ["tag", "tags", "Kept to characters by tag"],
+    ["persona", "personas", "Kept to your own personas"],
+  ] as const) {
+    const lets = named(type, "oneOf", "required");
+    const bars = named(type, "excluded");
+    if (lets.length + bars.length === 0) continue;
+    flags.add(flag);
+    if (lets.length > 0) kept.push(`${what} in SillyTavern: ${lets.join(", ")}.`);
+    if (bars.length > 0) kept.push(`${what} in SillyTavern: ${bars.join(", ")} (all but these).`);
   }
 
   f.groups = [
@@ -372,13 +418,15 @@ export function toSt(fields: PortableFields, base: Rec | null, uid: number): Rec
     st.useProbability = true;
   }
   if (changed("who") || changed("whoNames")) {
-    const filter = isRec(st.characterFilter) ? st.characterFilter : {};
-    st.characterFilter = {
-      ...filter,
-      isExclude: fields.who === "never",
-      names: fields.who === "any" ? [] : [...fields.whoNames],
-      tags: Array.isArray(filter.tags) ? filter.tags : [],
-    };
+    const names = fields.who === "any" ? [] : [...fields.whoNames];
+    if (Array.isArray(st.characterFilter)) {
+      // Tags and personas stay as they are. Only the characters are said again.
+      const others = st.characterFilter.filter((i) => !(isRec(i) && i.type === "character"));
+      st.characterFilter = [...others, ...names.map((name) => ({ type: "character", name, state: fields.who === "never" ? "excluded" : "oneOf" }))];
+    } else {
+      const filter = isRec(st.characterFilter) ? st.characterFilter : {};
+      st.characterFilter = { ...filter, isExclude: fields.who === "never", names, tags: Array.isArray(filter.tags) ? filter.tags : [] };
+    }
   }
   if (changed("groups")) st.group = fields.groups.join(", ");
   if (changed("groupWeight")) st.groupWeight = fields.groupWeight;
@@ -501,40 +549,9 @@ function cardEntryToSt(e: Rec, index: number): Rec {
 
 // ---- reading a file -------------------------------------------------------------------
 
-const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-
-/** The card tucked into a picture, as text, or null if the picture carries none. */
-export function cardInPicture(bytes: Uint8Array): string | null {
-  if (bytes.length < 8 || PNG.some((b, i) => bytes[i] !== b)) return null;
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const found = new Map<string, string>();
-  let at = 8;
-  while (at + 12 <= bytes.length) {
-    const length = view.getUint32(at);
-    const type = String.fromCharCode(bytes[at + 4]!, bytes[at + 5]!, bytes[at + 6]!, bytes[at + 7]!);
-    const start = at + 8;
-    const end = start + length;
-    if (end + 4 > bytes.length) break;
-    if (type === "tEXt") {
-      const data = bytes.subarray(start, end);
-      const zero = data.indexOf(0);
-      if (zero > 0) {
-        const word = Buffer.from(data.subarray(0, zero)).toString("latin1").toLowerCase();
-        if (word === "chara" || word === "ccv3") found.set(word, Buffer.from(data.subarray(zero + 1)).toString("latin1"));
-      }
-    }
-    if (type === "IEND") break;
-    at = end + 4;
-  }
-  // The newer card first, where a picture carries both.
-  const packed = found.get("ccv3") ?? found.get("chara");
-  if (packed === undefined) return null;
-  return Buffer.from(packed, "base64").toString("utf8");
-}
-
 const baseName = (fileName: string): string =>
   (fileName.split(/[\\/]/).pop() ?? "")
-    .replace(/\.(json|png|jsonl|txt)$/i, "")
+    .replace(/\.(json|png|jsonl|txt|lorebook)$/i, "")
     .replace(/\s+/g, " ")
     .trim();
 
@@ -542,8 +559,18 @@ function parse(text: string): unknown {
   try {
     return JSON.parse(text.replace(/^\uFEFF/, ""));
   } catch {
-    throw new UserError("That file could not be read. A lorebook is a JSON file, and a character card is a JSON file or a PNG picture.");
+    throw new UserError(whatTextIs(text, "lorebook", "card") ?? "That file could not be read. A lorebook is a JSON file, and a character card is a JSON file or a PNG picture.");
   }
+}
+
+function inPicture(bytes: Uint8Array): unknown {
+  const { carries, parsed } = cardInPng(bytes);
+  if (parsed !== undefined) return parsed;
+  if (carries) throw new UserError("That picture carries a character card, but the card is damaged and can't be read. Export the character from SillyTavern again.");
+  if (textsInPng(bytes).has("naidata")) {
+    throw new UserError("That picture carries a lorebook from NovelAI. Cerberus reads only SillyTavern's own files: bring it into SillyTavern, export it from there, and bring that file in here.");
+  }
+  throw new UserError("That picture carries no character card. A card's picture is the PNG file SillyTavern exports.");
 }
 
 /**
@@ -552,16 +579,18 @@ function parse(text: string): unknown {
  */
 export function readLoreFile(bytes: Uint8Array, fileName: string): ReadBook {
   if (bytes.length > LORE_LIMITS.fileBytes) throw new UserError("That file is too large to be a lorebook or a character card.");
-  const isPicture = bytes.length >= 8 && PNG.every((b, i) => bytes[i] === b);
-  let data: unknown;
-  if (isPicture) {
-    const card = cardInPicture(bytes);
-    if (card === null) throw new UserError("That picture carries no character card. A card's picture is the PNG file SillyTavern exports.");
-    data = parse(card);
-  } else {
-    data = parse(Buffer.from(bytes).toString("utf8"));
-  }
+  const notText = whatBytesAre(bytes);
+  if (notText) throw new UserError(notText);
+  const data = isPng(bytes) ? inPicture(bytes) : parse(Buffer.from(bytes).toString("utf8"));
+  // Asked before anything is read: books of other apps have a list of entries too, with their words under other names.
+  const other = whatItIs(data, "lorebook", "card");
+  if (other) throw new UserError(other);
   if (!isRec(data)) throw new UserError("That file is not a lorebook or a character card.");
+
+  // The newest form of a book saved by itself: the book is under "data", with its entries as a card has them.
+  if (data.spec === "lorebook_v3" && isRec(data.data)) {
+    return readBook(data.data, "card", (typeof data.data.name === "string" && data.data.name.trim()) || baseName(fileName), null);
+  }
 
   // A character card: the book is inside it.
   const inner = isRec(data.data) ? data.data : null;
@@ -570,7 +599,13 @@ export function readLoreFile(bytes: Uint8Array, fileName: string): ReadBook {
     const cardName = String((inner?.name ?? data.name ?? "") as string).trim();
     const book = inner && isRec(inner.character_book) ? inner.character_book : isRec(data.character_book) ? data.character_book : null;
     if (!book) {
-      throw new UserError(`${cardName || "That character card"} carries no lorebook. Only the book inside a card is brought in here, not the character.`);
+      const extensions = isRec(inner?.extensions) ? inner.extensions : {};
+      const tied = typeof extensions.world === "string" ? extensions.world.trim() : "";
+      throw new UserError(
+        `${cardName || "That character card"} carries no lorebook. ${
+          tied ? `The card only names one, "${tied}", which SillyTavern keeps apart from it: export that one from SillyTavern's own list of lorebooks, and bring that file in.` : "Only the book inside a card is brought in here, not the character."
+        }`,
+      );
     }
     return readBook(book, "card", (typeof book.name === "string" && book.name.trim()) || cardName || baseName(fileName), cardName || null);
   }
@@ -585,8 +620,15 @@ export function readLoreFile(bytes: Uint8Array, fileName: string): ReadBook {
 }
 
 function readBook(top: Rec, origin: "sillytavern" | "card", name: string, cardName: string | null): ReadBook {
-  const raw: unknown[] = Array.isArray(top.entries) ? top.entries : isRec(top.entries) ? Object.values(top.entries) : [];
+  if (!Array.isArray(top.entries) && !isRec(top.entries)) {
+    throw new UserError("That lorebook is damaged: where its entries should be there is something else. Export it from SillyTavern again.");
+  }
+  const raw: unknown[] = Array.isArray(top.entries) ? top.entries : Object.values(top.entries);
   const records = raw.filter(isRec);
+  // An app with a file of its own may call these by other names, and then every entry would come in without a word.
+  if (raw.length > 0 && !records.some((r) => ["content", "key", "keys"].some((k) => k in r))) {
+    throw new UserError("That file has a list of entries, but not one of them is written the way SillyTavern writes them, so there would be nothing to read. If it came from another app, bring it into SillyTavern, export it from there, and bring that file in here.");
+  }
   if (records.length > LORE_LIMITS.entries) {
     throw new UserError(`That book has ${records.length} entries. Cerberus takes up to ${LORE_LIMITS.entries} in one book.`);
   }
@@ -618,6 +660,8 @@ function readBook(top: Rec, origin: "sillytavern" | "card", name: string, cardNa
     const count = counts.get(key);
     if (count) notes.push({ text: NOTES[key](count), count });
   }
+  const damaged = raw.length - records.length;
+  if (damaged > 0) notes.push({ text: `${some(damaged)} in the file ${damaged === 1 ? "was" : "were"} damaged, with nothing in ${damaged === 1 ? "it" : "them"} to read, and ${damaged === 1 ? "was" : "were"} left out.`, count: damaged });
   if (origin === "card") {
     const asks: string[] = [];
     if (typeof top.scan_depth === "number") asks.push(`looking ${top.scan_depth} messages back`);
