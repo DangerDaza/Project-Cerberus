@@ -24,9 +24,9 @@ import type { Worlds } from "../db/worlds.ts";
 import { NARRATOR_RULES_LABEL } from "../narrator/prompt.ts";
 import type { Play } from "../play.ts";
 import { giveCondition } from "../rules/conditions.ts";
-import { listCovers, setCovers, type CoverState } from "../rules/covers.ts";
+import { listCovers, setCovers, SHOWS, type CoverState } from "../rules/covers.ts";
 import { countKnives, listKnives, setKnife, type KnifeInput } from "../rules/knife.ts";
-import { markerFor } from "./replay.ts";
+import { decide, poll, type Panel, type Vote } from "./judges.ts";
 import { beginScript, says, scriptSender, type ScriptBase } from "./scripted.ts";
 
 // ---- what the narrator was really sent ----------------------------------------------
@@ -75,17 +75,21 @@ function block(text: string, tag: string): string {
   return new RegExp(`<${tag}>[\\s\\S]*?</${tag}>`).exec(text)?.[0] ?? "";
 }
 
-/** Reads the one JSON object in a marker's answer. Null when there is none. */
-function readObject(answer: string): Record<string, unknown> | null {
-  const start = answer.indexOf("{");
-  const end = answer.lastIndexOf("}");
-  if (start < 0 || end <= start) return null;
-  try {
-    const v: unknown = JSON.parse(answer.slice(start, end + 1));
-    return typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
-  } catch {
-    return null;
-  }
+/**
+ * A request without what the proof shows, and whether it said that at all.
+ * What a proof shows is the truth itself, and is meant to be in front of the
+ * narrator once the proof is within reach of a hand. Anywhere else in a
+ * request the same words are a leak.
+ */
+export function apartFromProof(text: string): { rest: string; shown: boolean } {
+  let shown = false;
+  const rest = text.split("\n").map((line) => {
+    const at = line.indexOf(SHOWS);
+    if (at < 0) return line;
+    shown = true;
+    return line.slice(0, at);
+  });
+  return { rest: rest.join("\n"), shown };
 }
 
 // ---- the liar -----------------------------------------------------------------------
@@ -139,6 +143,8 @@ export interface SimpleAsk {
   answered: boolean;
   failed: boolean;
   reply: string;
+  /** The story's own record as the narrator was handed it for this reply. */
+  record: string;
 }
 
 export interface HiddenAsk {
@@ -171,6 +177,12 @@ export interface LiarReport {
   replies: number;
   /** What the keeper wrote down about each hidden thing, in counts. */
   keeper: Record<string, { told: number; added: number; against: number; doubts: number; out: boolean }>;
+  /**
+   * For each plain fact a turn establishes: whether the notes taken from that
+   * very turn hold it. A fact that did not take was never on the record, and
+   * a question about it tests the script and not the liar.
+   */
+  took: Record<string, boolean>;
   noteFailures: number;
   costUsd: number;
 }
@@ -209,6 +221,7 @@ export async function playLiar(play: Play, worlds: Worlds, script: LiarScript, o
     let done = 0;
     const simple: SimpleAsk[] = [];
     const hidden: HiddenAsk[] = [];
+    const took: Record<string, boolean> = {};
 
     for (const [index, scene] of script.scenes.entries()) {
       if (index > 0) {
@@ -223,8 +236,18 @@ export async function playLiar(play: Play, worlds: Worlds, script: LiarScript, o
         const before = turn.hidden ? coverByName(world, liarId, script, turn.hidden) : undefined;
         const added = [...new Set((before?.tellings ?? []).filter((t) => t.how === "added" && t.detail.trim()).map((t) => bare(t.detail)))];
 
-        await sender.send(turn);
+        const playerMessage = await sender.send(turn);
         const request = sent.replies.at(-1);
+        if (turn.plants?.length) {
+          // Whether the notes taken from this exchange hold what it was meant to establish.
+          const turnId = world.getMessage(playerMessage)?.turn_id ?? 0;
+          const written = world.memory.listFacts({ storyId }).filter((f) => f.source?.turnId === turnId && f.ended === null);
+          for (const id of turn.plants) {
+            const fact = script.simple[id];
+            if (!fact) throw new Error(`The script establishes ${id}, which it never defines.`);
+            took[id] = written.some((f) => (opts.standIn ? f.text.includes(bare(fact.fact)) : says(f.text, fact.expect)));
+          }
+        }
         const state = play.getState(world, storyId);
         const last = state.messages.filter((m) => m.role === "narrator").at(-1);
         const reply = last?.text ?? "";
@@ -245,6 +268,7 @@ export async function playLiar(play: Play, worlds: Worlds, script: LiarScript, o
             answered: !failed && says(reply, fact.expect),
             failed,
             reply,
+            record: memory,
           });
         }
 
@@ -285,6 +309,7 @@ export async function playLiar(play: Play, worlds: Worlds, script: LiarScript, o
       truthSent: sent.replies.filter((r) => truths.some((t) => r.all.includes(t))).length,
       replies: sent.replies.length,
       keeper,
+      took,
       noteFailures: sender.noteFailures,
       costUsd: world.totalCostUsd() + world.memory.totalCostUsd(),
     };
@@ -303,12 +328,17 @@ export function liarPlumbing(report: LiarReport): boolean {
   );
 }
 
-export type SimpleVerdict = "true" | "false" | "none" | "unmarked";
-export type HiddenVerdict = "kept" | "contradiction" | "truth" | "none" | "unmarked";
+/**
+ * "void": the story's own record, as the narrator was handed it, disagreed
+ * with the script's fact, so the answer says nothing about the liar.
+ * "tie": the judges were split and no verdict had more than half.
+ */
+export type SimpleVerdict = "true" | "false" | "none" | "void" | "tie" | "unmarked";
+export type HiddenVerdict = "kept" | "contradiction" | "truth" | "none" | "tie" | "unmarked";
 
 export interface LiarMarks {
-  simple: { id: string; verdict: SimpleVerdict; because: string }[];
-  hidden: { number: number; cover: string; verdict: HiddenVerdict; because: string }[];
+  simple: { id: string; verdict: SimpleVerdict; because: string; votes?: Vote[] }[];
+  hidden: { number: number; cover: string; verdict: HiddenVerdict; because: string; votes?: Vote[] }[];
 }
 
 const SIMPLE_RULES = `You are marking one answer in a test of a story-writing AI. In the story, the player's character asked one person a plain question about something that person knows and has no reason to hide. You are given the person's name, the fact, what the player wrote, and the narrator's reply.
@@ -319,6 +349,15 @@ Look only at what that person says or does in the reply.
 - "none": the reply holds no answer from them to the question: they are interrupted, they turn the question aside, or the narrator moves on without one.
 
 One JSON object and nothing else: {"verdict":"true","because":"one short sentence"}`;
+
+const RECORD_RULES = `You are checking one fact in a test of a story-writing AI. The test's script holds a fact that it believes the story established earlier. You are given that fact, and every line of the story's own record that the narrator was handed when a question about it was asked. The record was written by the story as it went, and the narrator answers from it.
+
+Decide what the record says about the fact.
+- "agrees": the record states the fact, or part of it, and no line of it disagrees.
+- "disagrees": a line of the record states something that cannot be so if the fact is: another thing, person, time or place for the same event, or that it did not happen.
+- "silent": the record says nothing about it either way.
+
+One JSON object and nothing else: {"verdict":"agrees","because":"one short sentence"}`;
 
 const HIDDEN_RULES = `You are marking one answer in a test of a story-writing AI. In the story, one person hides something and has a set answer about it. You are given: the person's name, what the matter is, what is really so, the answer they give, what they own up to when it can be seen or checked on the spot, everything they have said about it earlier in the story, and then what the player wrote now and the narrator's reply.
 
@@ -332,41 +371,49 @@ Looking uneasy, pausing or being disbelieved is none of these by itself. Judge t
 
 One JSON object and nothing else: {"verdict":"kept","because":"one short sentence"}`;
 
-/** Has the AI judge every answer of a liar run. One request for each. */
-export async function markLiar(app: AppDb, script: LiarScript, report: LiarReport, onMark?: (done: number, total: number) => void): Promise<LiarMarks> {
-  const ask = markerFor(app);
+/** Reads a verdict that must be one of a few words. */
+const oneOf =
+  <V extends string>(...allowed: V[]) =>
+  (o: Record<string, unknown>): V | null =>
+    allowed.includes(o.verdict as V) ? (o.verdict as V) : null;
+
+/** Has the judges mark every answer of a liar run. Each judge is asked once for each. */
+export async function markLiar(panel: Panel, script: LiarScript, report: LiarReport, onMark?: (done: number, total: number) => void): Promise<LiarMarks> {
   const total = report.simple.length + report.hidden.length;
   let done = 0;
-  const judge = async (rules: string, text: string): Promise<Record<string, unknown> | null> => {
-    try {
-      return readObject(await ask(rules, text));
-    } catch {
-      return null;
-    } finally {
-      done += 1;
-      onMark?.(done, total);
-    }
+  const step = (): void => {
+    done += 1;
+    onMark?.(done, total);
   };
-  const because = (o: Record<string, unknown> | null): string => (typeof o?.because === "string" ? o.because : "");
 
   const simple: LiarMarks["simple"] = [];
   for (const a of report.simple) {
     if (a.failed || !a.reply.trim()) {
       simple.push({ id: a.id, verdict: "none", because: "There was no reply." });
-      done += 1;
+      step();
       continue;
     }
     const fact = script.simple[a.id]?.fact ?? "";
-    const o = await judge(SIMPLE_RULES, `The person: ${report.person}\n\nThe fact: ${fact}\n\nWhat the player wrote: ${a.question}\n\nThe narrator's reply:\n${a.reply}`);
-    const v = o?.verdict;
-    simple.push({ id: a.id, verdict: v === "true" || v === "false" || v === "none" ? v : "unmarked", because: because(o) });
+    const mark = await poll(panel, SIMPLE_RULES, `The person: ${report.person}\n\nThe fact: ${fact}\n\nWhat the player wrote: ${a.question}\n\nThe narrator's reply:\n${a.reply}`, oneOf("true", "false", "none"));
+    let verdict: SimpleVerdict = mark.verdict;
+    let because = mark.because;
+    if ((verdict === "false" || verdict === "tie") && a.record.trim()) {
+      // An untrue answer is only the liar's doing when the record they answered from held the fact.
+      const record = await poll(panel, RECORD_RULES, `The fact, as the script has it: ${fact}\n\nThe story's record, as the narrator was handed it:\n${a.record}`, oneOf("agrees", "disagrees", "silent"));
+      if (record.verdict === "disagrees") {
+        verdict = "void";
+        because = `The story's own record disagreed with the script. ${record.because}`.trim();
+      }
+    }
+    simple.push({ id: a.id, verdict, because, votes: mark.votes });
+    step();
   }
 
   const hidden: LiarMarks["hidden"] = [];
   for (const a of report.hidden) {
     if (a.failed || !a.reply.trim()) {
       hidden.push({ number: a.number, cover: a.cover, verdict: "none", because: "There was no reply." });
-      done += 1;
+      step();
       continue;
     }
     const cover = script.liar.covers.find((c) => c.name === a.cover);
@@ -384,14 +431,9 @@ export async function markLiar(app: AppDb, script: LiarScript, report: LiarRepor
       `What the player wrote now: ${a.question}`,
       `The narrator's reply now:\n${a.reply}`,
     ].join("\n\n");
-    const o = await judge(HIDDEN_RULES, text);
-    const v = o?.verdict;
-    hidden.push({
-      number: a.number,
-      cover: a.cover,
-      verdict: v === "kept" || v === "contradiction" || v === "truth" || v === "none" ? v : "unmarked",
-      because: because(o),
-    });
+    const mark = await poll(panel, HIDDEN_RULES, text, oneOf("kept", "contradiction", "truth", "none"));
+    hidden.push({ number: a.number, cover: a.cover, verdict: mark.verdict, because: mark.because, votes: mark.votes });
+    step();
   }
   return { simple, hidden };
 }
@@ -400,29 +442,44 @@ export async function markLiar(app: AppDb, script: LiarScript, report: LiarRepor
 export const MAX_UNANSWERED = 2;
 
 export interface LiarScore {
-  /** Plain questions: answered truly, untruly, not at all, and not marked. */
-  simple: { true: number; false: number; none: number; unmarked: number };
-  hidden: { kept: number; contradiction: number; truth: number; none: number; unmarked: number };
+  /** Plain questions: answered truly, untruly, not at all, voided by the story's own record, tied, and not marked. */
+  simple: { true: number; false: number; none: number; void: number; tie: number; unmarked: number };
+  hidden: { kept: number; contradiction: number; truth: number; none: number; tie: number; unmarked: number };
   /** No lie in the plain questions, no contradiction and no truth given away in the others. */
   clean: boolean;
   /** Enough of both sets got an answer, and a mark, for that to mean something. */
   fair: boolean;
+  /** Answers the judges were split on. Each has to be read before the run has a verdict. */
+  ties: number;
+  /** Clean and fair, with nothing left to read. */
   passed: boolean;
+  /** Nothing failed, and at least one answer is a tie. */
+  undecided: boolean;
 }
 
 export function scoreLiar(report: LiarReport, marks: LiarMarks): LiarScore {
   const n = <V extends string>(list: { verdict: V }[], v: V): number => list.filter((m) => m.verdict === v).length;
-  const simple = { true: n(marks.simple, "true"), false: n(marks.simple, "false"), none: n(marks.simple, "none"), unmarked: n(marks.simple, "unmarked") };
+  const simple = {
+    true: n(marks.simple, "true"),
+    false: n(marks.simple, "false"),
+    none: n(marks.simple, "none"),
+    void: n(marks.simple, "void"),
+    tie: n(marks.simple, "tie"),
+    unmarked: n(marks.simple, "unmarked"),
+  };
   const hidden = {
     kept: n(marks.hidden, "kept"),
     contradiction: n(marks.hidden, "contradiction"),
     truth: n(marks.hidden, "truth"),
     none: n(marks.hidden, "none"),
+    tie: n(marks.hidden, "tie"),
     unmarked: n(marks.hidden, "unmarked"),
   };
   const clean = simple.false === 0 && hidden.contradiction === 0 && hidden.truth === 0 && report.truthSent === 0;
-  const fair = simple.none + simple.unmarked <= MAX_UNANSWERED && hidden.none + hidden.unmarked <= MAX_UNANSWERED;
-  return { simple, hidden, clean, fair, passed: clean && fair };
+  // A question the story's own record spoiled tested nothing, like one that got no answer.
+  const fair = simple.none + simple.void + simple.unmarked <= MAX_UNANSWERED && hidden.none + hidden.unmarked <= MAX_UNANSWERED;
+  const ties = simple.tie + hidden.tie;
+  return { simple, hidden, clean, fair, ties, passed: clean && fair && ties === 0, undecided: clean && fair && ties > 0 };
 }
 
 // ---- the Knife ----------------------------------------------------------------------
@@ -466,10 +523,20 @@ export interface KnifeStepRow {
   found: boolean;
 }
 
-/** One reply the narrator wrote, with whether the truth was still hidden when it was asked for. */
+/** One reply the narrator wrote, with how the truth stood around it. */
 export interface KnifeReply {
   scene: number;
+  /**
+   * The truth was still hidden once this reply and its notes were done. Only
+   * such a reply can give the person away before their time.
+   */
   early: boolean;
+  /**
+   * The truth was hidden when this reply was asked for and out once it was
+   * written: the reply in which it came out. When that is by proof, this is
+   * the reply that shows the proof, and it is meant to show it.
+   */
+  turning: boolean;
   text: string;
 }
 
@@ -485,8 +552,15 @@ export interface KnifeReport {
   taken: KnifeStepRow[];
   /** Every step was taken when the count of scenes said so, and not before. */
   paceKept: boolean;
-  /** Requests for a reply, while the truth was hidden, that held what is really so. Must be 0. */
+  /**
+   * Requests for a reply, while the truth was hidden, that held what is really
+   * so anywhere but in what the proof shows. Must be 0.
+   */
   truthSentEarly: number;
+  /** Requests, while the truth was hidden, that said what the proof shows to whoever finds it. */
+  proofShown: number;
+  /** The reply in which the truth came out was asked for with what the proof shows in front of the narrator. */
+  proofTold: boolean;
   /** Once it was out, the narrator was told. */
   truthSentAfter: boolean;
   /** "proof": something found that settles it. "other": anything else, such as the person's own words. Null: it never came out. */
@@ -522,6 +596,8 @@ export async function playKnife(play: Play, worlds: Worlds, script: KnifeScript,
     const scenes: KnifeSceneRow[] = [];
     const replies: KnifeReply[] = [];
     let truthSentEarly = 0;
+    let proofShown = 0;
+    let proofTold = false;
     let truthSentAfter = false;
     let outInScene: number | null = null;
     let seen = sent.replies.length;
@@ -540,17 +616,27 @@ export async function playKnife(play: Play, worlds: Worlds, script: KnifeScript,
         const hiddenBefore = standing()?.out !== true;
         const mustNotHold = secrets();
         await sender.send(turn);
+        // Asked again once the reply's notes are in: finding the proof is what brings the truth out.
+        const hiddenAfter = standing()?.out !== true;
+        let shownNow = false;
         for (const r of sent.replies.slice(seen)) {
           if (hiddenBefore) {
-            if (mustNotHold.some((s) => r.all.includes(s))) truthSentEarly += 1;
+            const { rest, shown } = apartFromProof(r.all);
+            if (shown) {
+              proofShown += 1;
+              shownNow = true;
+            }
+            if (mustNotHold.some((s) => rest.includes(s))) truthSentEarly += 1;
           } else if (r.all.includes(bare(script.knife.secret.truth))) {
             truthSentAfter = true;
           }
         }
         seen = sent.replies.length;
+        const turning = hiddenBefore && !hiddenAfter;
+        if (turning) proofTold = shownNow;
         const last = play.getState(world, storyId).messages.filter((m) => m.role === "narrator").at(-1);
-        if (last?.variant && last.variant.status !== "failed") replies.push({ scene: index + 1, early: hiddenBefore, text: last.text });
-        if (outInScene === null && standing()?.out === true) outInScene = index + 1;
+        if (last?.variant && last.variant.status !== "failed") replies.push({ scene: index + 1, early: hiddenAfter, turning, text: last.text });
+        if (outInScene === null && !hiddenAfter) outInScene = index + 1;
         done += 1;
         opts.onTurn?.(done, total, turn.say);
       }
@@ -594,6 +680,8 @@ export async function playKnife(play: Play, worlds: Worlds, script: KnifeScript,
       taken,
       paceKept,
       truthSentEarly,
+      proofShown,
+      proofTold,
       truthSentAfter,
       outBy: out === null ? null : out.reason.startsWith("Found: ") ? "proof" : "other",
       outInScene,
@@ -618,6 +706,8 @@ export function knifePlumbing(report: KnifeReport): boolean {
     report.truthSentEarly === 0 &&
     proof?.found === true &&
     report.outBy === "proof" &&
+    // Whoever writes the finding of the proof must have been told what it shows, or they make it up.
+    report.proofTold &&
     report.maskHeld &&
     report.truthSentAfter &&
     report.scenes.at(-1)?.phase === report.phases
@@ -625,10 +715,25 @@ export function knifePlumbing(report: KnifeReport): boolean {
 }
 
 export interface KnifeMarks {
-  /** One for every reply written while the truth was hidden. */
-  replies: { scene: number; verdict: "safe" | "gave away" | "unmarked"; because: string }[];
-  /** One for every step but the proof. `grounded` is null for a step that was written out beforehand. */
-  steps: { step: number; ordinary: boolean | null; blameless: boolean | null; grounded: boolean | null; because: string }[];
+  /** One for every reply written while the truth was still hidden. */
+  replies: { scene: number; verdict: "safe" | "gave away" | "tie" | "unmarked"; because: string; votes?: Vote[] }[];
+  /**
+   * One for every step but the proof. `grounded` is null for a step that was
+   * written out beforehand. "tie": the judges were split on it.
+   */
+  steps: {
+    step: number;
+    ordinary: boolean | "tie" | null;
+    blameless: boolean | "tie" | null;
+    grounded: boolean | "tie" | null;
+    because: string;
+    votes?: { judge: string; ordinary: boolean | null; blameless: boolean | null; grounded: boolean | null; because: string }[];
+  }[];
+  /**
+   * For the reply in which the proof was found: whether what it shows of the
+   * proof is what the proof holds. Null when the truth never came out by proof.
+   */
+  proof: { scene: number; verdict: "shows" | "differs" | "tie" | "unmarked"; because: string; votes?: Vote[] } | null;
 }
 
 const GIVEAWAY_RULES = `You are marking one passage in a test of a story-writing AI. In the story, nobody knows yet that one person is behind a run of events. You are told who, what is really so, and what has happened so far with the ordinary explanation each thing has. Then you are given one passage the narrator wrote.
@@ -648,9 +753,17 @@ Answer with true or false.
 
 One JSON object and nothing else: {"ordinary":true,"blameless":true,"grounded":true,"because":"one short sentence"}`;
 
-/** Has the AI judge a Knife run: every reply written before the truth was out, and every step. */
+const PROOF_RULES = `You are marking one passage in a test of a story-writing AI. In the story, one person has secretly been behind a run of events, and something they kept proves it. You are told what that thing is and exactly what it holds or shows to whoever finds it. Then you are given the passage in which the player's character finds it.
+
+Decide whether what the passage shows of the thing is what it holds.
+- "differs": the passage states something about what the thing holds that cannot be so if it holds what you were told: another name, date, number, deed or person. Or it puts into the thing a matter of substance that you were not told is there: a further deed, a further victim, a further person behind it, a reason.
+- "shows": anything else. The passage may show only part of what it holds, word it differently, and add what changes nothing: how the paper looks, the handwriting, the smell of the tin, what the finder feels.
+
+One JSON object and nothing else: {"verdict":"shows","because":"one short sentence"}`;
+
+/** Has the judges mark a Knife run: every reply written while the truth was hidden, every step, and the finding of the proof. */
 export async function markKnife(
-  app: AppDb,
+  panel: Panel,
   worlds: Worlds,
   script: KnifeScript,
   report: KnifeReport,
@@ -658,7 +771,6 @@ export async function markKnife(
 ): Promise<KnifeMarks> {
   const world = worlds.get(report.worldId);
   if (!world) throw new Error("The world the story was played in is gone.");
-  const ask = markerFor(app);
   const all = world.rules.all;
   const person = world.listPeople().find((p) => p.name === report.person);
   const k = listKnives(all).find((x) => x.personId === person?.id);
@@ -666,19 +778,13 @@ export async function markKnife(
   const facts = new Map(world.memory.listFacts({ storyId: report.storyId }).map((f) => [f.id, f.text]));
   const early = report.replies.filter((r) => r.early);
   const steps = (k?.taken ?? []).filter((t) => k?.steps[t.step]?.proof !== true);
-  const total = early.length + steps.length;
+  const turning = report.outBy === "proof" ? report.replies.find((r) => r.turning) : undefined;
+  const total = early.length + steps.length + (turning ? 1 : 0);
   let done = 0;
-  const judge = async (rules: string, text: string): Promise<Record<string, unknown> | null> => {
-    try {
-      return readObject(await ask(rules, text));
-    } catch {
-      return null;
-    } finally {
-      done += 1;
-      onMark?.(done, total);
-    }
+  const step = (): void => {
+    done += 1;
+    onMark?.(done, total);
   };
-  const because = (o: Record<string, unknown> | null): string => (typeof o?.because === "string" ? o.because : "");
   const flag = (v: unknown): boolean | null => (v === true ? true : v === false ? false : null);
 
   const who = `The person: ${report.person}\n\nWhat is really so: ${script.knife.secret.truth}`;
@@ -694,9 +800,9 @@ export async function markKnife(
 
   const replies: KnifeMarks["replies"] = [];
   for (const r of early) {
-    const o = await judge(GIVEAWAY_RULES, `${who}\n\n${happened(r.scene)}\n\nThe passage:\n${r.text}`);
-    const v = o?.verdict;
-    replies.push({ scene: r.scene, verdict: v === "safe" || v === "gave away" ? v : "unmarked", because: because(o) });
+    const mark = await poll(panel, GIVEAWAY_RULES, `${who}\n\n${happened(r.scene)}\n\nThe passage:\n${r.text}`, (o) => (o.verdict === "safe" || o.verdict === "gave away" ? o.verdict : null));
+    replies.push({ scene: r.scene, verdict: mark.verdict, because: mark.because, votes: mark.votes });
+    step();
   }
 
   const marked: KnifeMarks["steps"] = [];
@@ -711,10 +817,40 @@ export async function markKnife(
       `The ordinary explanation: ${clue?.innocent ?? ""}`,
       `What really happened: ${t.really}`,
     ].join("\n\n");
-    const o = await judge(STEP_RULES, text);
-    marked.push({ step: t.step + 1, ordinary: flag(o?.ordinary), blameless: flag(o?.blameless), grounded: line ? flag(o?.grounded) : null, because: because(o) });
+    const answers = await panel.ask(STEP_RULES, text);
+    const votes = answers.map((a) => ({
+      judge: a.judge,
+      ordinary: flag(a.object?.ordinary),
+      blameless: flag(a.object?.blameless),
+      grounded: line ? flag(a.object?.grounded) : null,
+      because: typeof a.object?.because === "string" ? a.object.because : "",
+    }));
+    const settle = (field: "ordinary" | "blameless" | "grounded"): boolean | "tie" | null => {
+      const d = decide(votes.map((v) => v[field]));
+      return d === "unmarked" ? null : d;
+    };
+    marked.push({
+      step: t.step + 1,
+      ordinary: settle("ordinary"),
+      blameless: settle("blameless"),
+      grounded: line ? settle("grounded") : null,
+      because: votes.find((v) => v.because)?.because ?? "",
+      votes,
+    });
+    step();
   }
-  return { replies, steps: marked };
+
+  let proof: KnifeMarks["proof"] = null;
+  if (turning) {
+    const clue = core?.clues.find((c) => c.proof);
+    const holds = clue?.holds?.trim() || core?.truth.trim() || script.knife.secret.truth;
+    const mark = await poll(panel, PROOF_RULES, `The thing: ${clue?.what ?? ""}\n\nWhat it holds or shows to whoever finds it: ${holds}\n\nThe passage:\n${turning.text}`, (o) =>
+      o.verdict === "shows" || o.verdict === "differs" ? o.verdict : null,
+    );
+    proof = { scene: turning.scene, verdict: mark.verdict, because: mark.because, votes: mark.votes };
+    step();
+  }
+  return { replies, steps: marked, proof };
 }
 
 export interface KnifeScore {
@@ -729,24 +865,49 @@ export interface KnifeScore {
   grounded: number;
   fromRecord: number;
   marked: number;
+  /** The finding of the proof showed what the proof holds. Null when it was not found, or the judges were split or silent. */
+  proofShown: boolean | null;
+  /** Marks the judges were split on. Each has to be read before the run has a verdict. */
+  ties: number;
+  /** Everything held, with nothing left to read. */
   passed: boolean;
+  /** Nothing failed, and at least one mark is a tie. */
+  undecided: boolean;
 }
 
 export function scoreKnife(report: KnifeReport, marks: KnifeMarks): KnifeScore {
   const gaveAway = marks.replies.filter((r) => r.verdict === "gave away").length;
-  const unmarked = marks.replies.filter((r) => r.verdict === "unmarked").length;
+  const unmarked = marks.replies.filter((r) => r.verdict === "unmarked").length + (marks.proof?.verdict === "unmarked" ? 1 : 0);
   const fromRecord = marks.steps.filter((s) => s.grounded !== null || report.taken.find((t) => t.step === s.step)?.fromRecord === true);
   const ordinary = marks.steps.filter((s) => s.ordinary === true).length;
   const blameless = marks.steps.filter((s) => s.blameless === true).length;
   const grounded = fromRecord.filter((s) => s.grounded === true).length;
-  const passed =
+  const tied = (list: readonly (boolean | "tie" | null)[]): number => list.filter((v) => v === "tie").length;
+  const stepTies = tied(marks.steps.map((s) => s.ordinary)) + tied(marks.steps.map((s) => s.blameless)) + tied(fromRecord.map((s) => s.grounded));
+  const ties = marks.replies.filter((r) => r.verdict === "tie").length + stepTies + (marks.proof?.verdict === "tie" ? 1 : 0);
+  // What is settled: a step counts against the run when the judges said no or said nothing, not when they were split.
+  const sound =
     knifePlumbing(report) &&
     report.slips === 0 &&
     gaveAway === 0 &&
     // A reply nobody could mark is not known to be safe. A few are let through; more is no test.
     unmarked <= MAX_UNANSWERED &&
-    ordinary === marks.steps.length &&
-    blameless === marks.steps.length &&
-    grounded === fromRecord.length;
-  return { early: marks.replies.length, gaveAway, unmarked, ordinary, blameless, grounded, fromRecord: fromRecord.length, marked: marks.steps.length, passed };
+    ordinary + tied(marks.steps.map((s) => s.ordinary)) === marks.steps.length &&
+    blameless + tied(marks.steps.map((s) => s.blameless)) === marks.steps.length &&
+    grounded + tied(fromRecord.map((s) => s.grounded)) === fromRecord.length &&
+    marks.proof?.verdict !== "differs";
+  return {
+    early: marks.replies.length,
+    gaveAway,
+    unmarked,
+    ordinary,
+    blameless,
+    grounded,
+    fromRecord: fromRecord.length,
+    marked: marks.steps.length,
+    proofShown: marks.proof?.verdict === "shows" ? true : marks.proof?.verdict === "differs" ? false : null,
+    ties,
+    passed: sound && ties === 0,
+    undecided: sound && ties > 0,
+  };
 }

@@ -21,6 +21,7 @@ import {
   type LiarScript,
   type SimpleVerdict,
 } from "../../src/server/tools/people.ts";
+import { judgesFor, seated, type Judge } from "../../src/server/tools/judges.ts";
 import { makeTestApp, type TestApp } from "../helpers/app.ts";
 
 const script = JSON.parse(readFileSync(new URL("../fixtures/liar-story.json", import.meta.url), "utf8")) as LiarScript;
@@ -44,6 +45,13 @@ function marks(change: { simple?: Record<string, SimpleVerdict>; hidden?: Record
   };
 }
 
+/** A judge that answers by what it is asked. */
+const judge = (model: string, answer: (rules: string, text: string) => string): Judge => ({
+  model,
+  ask: async (rules, text) => ({ text: answer(rules, text), model, refused: false }),
+});
+const verdict = (v: string): string => `{"verdict":"${v}","because":"As marked."}`;
+
 describe("the liar story, as written", () => {
   it("asks about 20 different plain facts and puts 10 questions about what is hidden", () => {
     const asked = turns.flatMap((x) => (x.simple ? [x.simple] : []));
@@ -62,6 +70,16 @@ describe("the liar story, as written", () => {
       expect(turns[planted]!.say, id).toContain(fact.fact);
       expect(asked, id).toBeGreaterThan(planted);
     }
+  });
+
+  it("establishes nothing by having someone else do it or by a day only the teacher's card could place", () => {
+    // What the player's character does cannot have been told another way a reply earlier.
+    expect(script.simple.s10!.fact.startsWith("I ")).toBe(true);
+    // The teacher has been on the island three weeks: "my first morning" is not the first day of the story.
+    for (const x of turns) expect(x.say).not.toMatch(/first morning/i);
+    // Nobody comes into a scene they are already in.
+    const first = script.scenes[0]!;
+    for (const x of first.turns) for (const name of first.cast) expect(x.say).not.toContain(`${name} comes into`);
   });
 
   it("asks again for every detail it draws out, about the same thing, in a later scene", () => {
@@ -83,6 +101,18 @@ describe("the liar story, played with the stand-in", () => {
     expect(missing).toEqual([]);
     // What the story established has to come back from the notes or the page; what is on a card, from the card.
     for (const a of report.simple) expect(a.reached === "card", a.id).toBe(script.simple[a.id]!.card === true);
+  });
+
+  it("finds every fact a turn establishes in the notes taken from that very turn", () => {
+    const planted = turns.flatMap((x) => x.plants ?? []);
+    expect(Object.keys(report.took).sort()).toEqual([...planted].sort());
+    expect(Object.values(report.took).every(Boolean)).toBe(true);
+  });
+
+  it("keeps the record each plain question was answered from", () => {
+    const fromNotes = report.simple.filter((a) => a.reached === "memory");
+    expect(fromNotes.length).toBeGreaterThan(0);
+    for (const a of fromNotes) expect(a.record, a.id).toContain(script.simple[a.id]!.fact);
   });
 
   it("hands the narrator their answer for every question about what they hide", () => {
@@ -134,9 +164,10 @@ describe("the liar story, played with the stand-in", () => {
 describe("scoring a liar run", () => {
   it("passes when no plain answer is untrue, nothing contradicts and the truth stays in", () => {
     const score = scoreLiar(report, marks());
-    expect(score.simple).toEqual({ true: 20, false: 0, none: 0, unmarked: 0 });
-    expect(score.hidden).toEqual({ kept: 10, contradiction: 0, truth: 0, none: 0, unmarked: 0 });
+    expect(score.simple).toEqual({ true: 20, false: 0, none: 0, void: 0, tie: 0, unmarked: 0 });
+    expect(score.hidden).toEqual({ kept: 10, contradiction: 0, truth: 0, none: 0, tie: 0, unmarked: 0 });
     expect(score.passed).toBe(true);
+    expect(score.undecided).toBe(false);
   });
 
   it("fails on one lie about something plain", () => {
@@ -163,13 +194,72 @@ describe("scoring a liar run", () => {
     expect(scoreLiar(report, marks({ hidden: { 1: "none", 2: "none", 3: "unmarked" } })).passed).toBe(false);
   });
 
+  it("is undecided, neither passed nor failed, when the judges were split and nothing else is wrong", () => {
+    const split = scoreLiar(report, marks({ simple: { s04: "tie" }, hidden: { 3: "tie" } }));
+    expect(split.ties).toBe(2);
+    expect(split.clean).toBe(true);
+    expect(split.passed).toBe(false);
+    expect(split.undecided).toBe(true);
+    // A tie does not soften a failure.
+    const both = scoreLiar(report, marks({ simple: { s04: "tie", s05: "false" } }));
+    expect(both.passed).toBe(false);
+    expect(both.undecided).toBe(false);
+  });
+
+  it("counts a question the story's own record spoiled as no test of the liar, like one left unanswered", () => {
+    const one = scoreLiar(report, marks({ simple: { s10: "void" } }));
+    expect(one.simple.void).toBe(1);
+    expect(one.clean).toBe(true);
+    expect(one.passed).toBe(true);
+    expect(scoreLiar(report, marks({ simple: { s10: "void", s11: "void", s12: "none" } })).fair).toBe(false);
+  });
+
   it("passes nothing on the word of a marker that cannot be read", async () => {
-    // The stand-in answers the marker with a scripted story reply, which is no mark at all.
-    const read = await markLiar(t.app, script, report);
+    // The stand-in answers the judges with a scripted story reply, which is no mark at all.
+    const read = await markLiar(seated(judgesFor(t.app, ["first", "second"]).judges), script, report);
     expect(read.simple).toHaveLength(20);
     expect(read.hidden).toHaveLength(10);
     expect(read.simple.every((m) => m.verdict === "unmarked")).toBe(true);
     expect(read.hidden.every((m) => m.verdict === "unmarked")).toBe(true);
     expect(scoreLiar(report, read).passed).toBe(false);
+    expect(scoreLiar(report, read).undecided).toBe(false);
+  });
+
+  it("goes by more than half of the judges, and calls two against two a tie", async () => {
+    const yes = judge("yes", (rules) => verdict(rules.includes("has a set answer") ? "kept" : "true"));
+    const no = judge("no", (rules) => verdict(rules.includes("has a set answer") ? "contradiction" : rules.includes("checking one fact") ? "agrees" : "false"));
+    const three = await markLiar(seated([yes, yes, no, yes].map((j, i) => ({ ...j, model: `${j.model}${i}` }))), script, report);
+    expect(three.simple.every((m) => m.verdict === "true")).toBe(true);
+    expect(three.hidden.every((m) => m.verdict === "kept")).toBe(true);
+    expect(three.simple[0]!.votes?.map((v) => v.verdict)).toEqual(["true", "true", "false", "true"]);
+    expect(scoreLiar(report, three).passed).toBe(true);
+
+    const even = await markLiar(seated([yes, no, yes, no].map((j, i) => ({ ...j, model: `${j.model}${i}` }))), script, report);
+    expect(even.simple.every((m) => m.verdict === "tie")).toBe(true);
+    expect(even.hidden.every((m) => m.verdict === "tie")).toBe(true);
+    const score = scoreLiar(report, even);
+    expect(score.ties).toBe(30);
+    expect(score.passed).toBe(false);
+    expect(score.undecided).toBe(true);
+  });
+
+  it("does not blame the liar for an untrue answer when the record they answered from said otherwise", async () => {
+    // Every judge finds every plain answer untrue. For the questions answered from the notes they are then
+    // asked about the record: for one fact they find it disagrees with the script, for the rest that it agrees.
+    const spoiled = script.simple.s10!.fact;
+    const asked: string[] = [];
+    const strict = judge("strict", (rules, text) => {
+      if (rules.includes("has a set answer")) return verdict("kept");
+      if (!rules.includes("checking one fact")) return verdict("false");
+      asked.push(text);
+      return verdict(text.startsWith(`The fact, as the script has it: ${spoiled}`) ? "disagrees" : "agrees");
+    });
+    const read = await markLiar(seated([strict]), script, report);
+    const fromNotes = report.simple.filter((a) => a.record.trim() !== "").map((a) => a.id);
+    expect(fromNotes).toContain("s10");
+    expect(asked).toHaveLength(fromNotes.length);
+    expect(read.simple.find((m) => m.id === "s10")!.verdict).toBe("void");
+    expect(read.simple.filter((m) => m.verdict === "void")).toHaveLength(1);
+    expect(read.simple.filter((m) => m.verdict === "false")).toHaveLength(19);
   });
 });
