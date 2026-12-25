@@ -100,17 +100,22 @@ export function Heard({ worldId, storyId }: { worldId: string; storyId: number }
                   .filter((l) => l.saidById === id)
                   .map((l) => (
                     <li key={l.factId} className="card fact" data-heard={l.factId}>
+                      {/* Their own words lead when the story has them, with what they amount to beneath.
+                          Otherwise what was said leads, and the words of the story it was read from follow. */}
                       <div className="fact-top">
-                        <p className="fact-text">{l.text}</p>
+                        <p className="fact-text" data-said>
+                          {l.spoken ? `“${l.quote}”` : l.claim}
+                        </p>
                         <div className="fact-badges">
                           {l.read !== null && <span className={l.read === "hiding" ? "badge badge-warn" : "badge"}>{READ_LABEL[l.read]}</span>}
                         </div>
                       </div>
+                      {l.spoken && <p className="heard-claim">{l.claim}</p>}
                       <div className="fact-meta">
                         Scene {l.sceneSeq}
                         {l.since ? `, ${formatStoryTime(l.since) || l.since}` : ""}
                       </div>
-                      {l.quote && <blockquote className="fact-quote">{l.quote}</blockquote>}
+                      {!l.spoken && l.quote && <blockquote className="fact-quote">{l.quote}</blockquote>}
                       <div className="fact-actions">
                         {l.canRead ? (
                           <Button small onClick={() => void read(l.factId)} disabled={busy !== null}>
