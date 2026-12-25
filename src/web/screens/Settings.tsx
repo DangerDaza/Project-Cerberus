@@ -151,6 +151,28 @@ export function Settings() {
           <PretendJobForm key={`pretend:${app.pretend.connectionId}:${app.connections.length}`} />
         </section>
 
+        <section className="section" data-ideas>
+          <h3>Ideas for what to do next</h3>
+          <p className="muted">
+            For when you are stuck. With this on, the line you write on gains the word Ideas. Press it and the AI writes three things your character could do now, each a different kind of move, from
+            what has happened in the story so far. Press one to put it on your line, change it if you like, and send it yourself: nothing is ever sent for you. It is written by the pretend
+            player's AI above, which is shown only what you have been shown, so an idea cannot give away what is hidden. Each press is one more request to that AI.
+          </p>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={app.ideas}
+              onChange={(e) => {
+                api
+                  .setIdeas(e.target.checked)
+                  .then(() => refreshApp())
+                  .catch((err: unknown) => setError(messageOf(err)));
+              }}
+            />
+            <span>Offer ideas on the play screen</span>
+          </label>
+        </section>
+
         <section className="section">
           <h3>Playing from other devices</h3>
           {away ? (

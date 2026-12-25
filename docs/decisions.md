@@ -2434,6 +2434,36 @@ that record what they were sent. No switch has been sent to a real service,
 Claude's included, so that a real model accepts each offered one is taken
 from the documentation and not shown.
 
+## Ideas for what to do next
+
+Built unasked, on a night the owner said to research and build extras rather
+than sit idle. Other story apps offer the player ready-made moves; here it is
+an extra that is off until switched on, so it can be kept or dropped.
+
+- **I1. Off until switched on.** One switch in Settings ("Offer ideas on the
+  play screen"). While it is off the play screen shows nothing of it and the
+  server refuses the request.
+- **I2. An idea is never sent for the player.** Pressing one puts it on the
+  line being written, to change or send. Nothing is added to the story and
+  nothing is remembered.
+- **I3. It can only know what the player knows.** The request holds the
+  player's own character, who is present, and the newest eight things the
+  player has been shown. No hidden notes, no secrets, no heads, no memory. So
+  an idea cannot give away what is sealed.
+- **I4. Three different kinds of move,** so they are not three wordings of
+  one: straight at what the character wants, finding something out, and one
+  the story would not expect. Each must name a person or thing that is there:
+  the owner's rule that the AI is given material and not asked to invent
+  freely.
+- **I5. The pretend player's AI writes them,** or the narrator's when none is
+  picked. It is the job that already writes player lines. Its own switches
+  apply.
+- **I6. Its rules are one of the prompts that can be changed** in Settings,
+  with Restore default, like the other nine.
+- **I7. Each press is one request and nothing is asked unpressed.** An answer
+  that can't be read is said so; nothing is retried by itself.
+
+Not checked with a real AI: only the scripted stand-in has answered it.
 ## Messages, letters and signs, drawn by the page
 
 **W1. The narrator marks it; the page draws it.** 2026-12-25.

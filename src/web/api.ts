@@ -181,6 +181,7 @@ export const api = {
   /** Which notes are close in meaning to what was typed in the Memory page's search box. */
   memoryAlike: (worldId: string, text: string) => call<MemoryAlike>("POST", `/api/worlds/${worldId}/memory/alike`, { text }),
   setHead: (head: HeadName, job: HeadJob) => call<AppState>("PUT", `/api/heads/${head}`, job),
+  setIdeas: (on: boolean) => call<AppState>("PUT", "/api/ideas", { on }),
   setPretend: (job: PretendJob) => call<AppState>("PUT", "/api/pretend", job),
   /** Only what is sent changes. */
   setTuning: (change: Partial<HeadsTuning>) => call<AppState>("PUT", "/api/heads", change),
@@ -278,6 +279,7 @@ export const api = {
   worldNow: (worldId: string, storyId: number) => call<WorldNow>("GET", `${storyPath(worldId, storyId)}/now`),
   trackerFields: (worldId: string) => call<OwnField[]>("GET", `${worldPath(worldId)}/tracker-fields`),
   setTrackerFields: (worldId: string, fields: Partial<OwnField>[]) => call<OwnField[]>("PUT", `${worldPath(worldId)}/tracker-fields`, { fields }),
+  ideas: (worldId: string, storyId: number) => call<{ ideas: string[] }>("POST", `${storyPath(worldId, storyId)}/ideas`, {}),
   dice: (worldId: string, storyId: number, label: string, sides: number, bonus: number) =>
     call<PlayState>("POST", `${storyPath(worldId, storyId)}/dice`, { label, sides, bonus }),
 
