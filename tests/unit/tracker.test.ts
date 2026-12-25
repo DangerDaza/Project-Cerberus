@@ -305,6 +305,13 @@ describe("the tracker in a story", () => {
     expect(t.world.storyCastIds(a)).toContain(id("Dawn Reyes"));
   });
 
+  it("keeps someone the story brought in on the scene's list once the story shows them going", async () => {
+    await say("Dawn walks in.");
+    await say("Dawn walks out.");
+    expect(present()).not.toContain("Dawn Reyes");
+    expect(now().people.find((p) => p.name === "Dawn Reyes")).toMatchObject({ present: false, moved: { here: false, quote: "Dawn walks out." } });
+  });
+
   it("lets a change by hand stand over what the tracker read before it", async () => {
     await say("Walter walks out.");
     t.play.setCast(t.world, a, { personId: id("Walter Brask"), present: true, state: "" });

@@ -146,9 +146,9 @@ test("dice, bringing someone in, and ending a scene all land in the story", asyn
   await scene.getByRole("button", { name: /Walter Brask/ }).click();
   await expect(scene.getByRole("listitem").filter({ hasText: "Walter Brask" })).toBeVisible();
 
-  // A line on how someone is right now.
-  await scene.getByRole("button", { name: "How are they right now?" }).first().click();
-  await page.getByRole("textbox", { name: /How Nine Coins is right now/ }).fill("Cheerful, cooking");
+  // A line on what someone is doing right now, written by hand where the tracker keeps it.
+  await scene.getByRole("button", { name: /^Nine Coins, doing/ }).click();
+  await page.getByRole("textbox", { name: "Nine Coins, doing" }).fill("Cheerful, cooking");
   await page.keyboard.press("Enter");
   await expect(scene.getByRole("listitem").filter({ hasText: "Nine Coins" })).toContainText("Cheerful, cooking");
 

@@ -18,6 +18,8 @@ import { Composer, type Draft } from "./Composer.tsx";
 import { HeadsPanel } from "./HeadsPanel.tsx";
 import { NotesSection, ReplyFacts } from "./ReplyPanel.tsx";
 import { ScenePanel, type SceneActions } from "./ScenePanel.tsx";
+import { NowLine } from "./Tracker.tsx";
+import { Now } from "../screens/Now.tsx";
 import { Transcript, type TranscriptActions } from "./Transcript.tsx";
 import { usePlay } from "./usePlay.ts";
 
@@ -207,6 +209,10 @@ export function Play({
         out: (coverId, reason) => act(() => api.truthOut(worldId, storyId, coverId, reason).then(() => api.story(worldId, storyId))),
         backIn: (coverId) => act(() => api.truthBackIn(worldId, coverId).then(() => api.story(worldId, storyId))),
       },
+      track: {
+        setLine: (input) => act(() => api.setTrackLine(worldId, storyId, input)),
+        setLock: (input) => act(() => api.setTrackLock(worldId, storyId, input)),
+      },
     }),
     [act, play.reload, worldId, storyId],
   );
@@ -278,6 +284,7 @@ export function Play({
               </a>
             </p>
           )}
+          {state.now && <NowLine now={state.now} to={href.story(worldId, storyId, "who")} />}
           <Composer
             ref={line}
             draft={draft}
@@ -348,6 +355,7 @@ export function Play({
   const words: IndexWord[][] = [
     [
       word("who", "Who is here"),
+      word("now", "The world now"),
       word("reply", "The last reply"),
       word("memory", "Memory"),
       word("quests", "Owed and promised", questNote),
@@ -406,6 +414,7 @@ export function Play({
           <HeadsPanel worldId={worldId} storyId={storyId} heads={state.heads} act={act} />
         </main>
       )}
+      {section === "now" && <Now worldId={worldId} storyId={storyId} stamp={`${state.messages.length} ${state.notes.state} ${state.scene.id} ${state.scene.storyTime} ${state.scene.place}`} />}
       {section === "changes" && <Changes worldId={worldId} storyId={storyId} onChanged={() => void play.reload()} />}
       {section === "settings" && <Settings />}
       {toasts}

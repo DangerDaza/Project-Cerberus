@@ -295,7 +295,8 @@ export class TrackDb {
     });
     const listed = new Set(rows.map((r) => r.personId));
     for (const [personId, k] of newest) {
-      if (!listed.has(personId) && k.body.here && holds(events, k)) out.push({ personId, present: true, state: "" });
+      // Someone the story showed arriving is in the scene's list from then on, and away once it showed them going.
+      if (!listed.has(personId) && holds(events, k)) out.push({ personId, present: k.body.here, state: "" });
     }
     return out;
   }

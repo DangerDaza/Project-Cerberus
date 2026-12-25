@@ -24,10 +24,12 @@ import type {
   PromptView,
   QuestsView,
   SceneInput,
+  TrackerJob,
   WorldDetail,
   WorldInput,
   WorldSummary,
 } from "../shared/types.ts";
+import type { LineInput, LockInput, OwnField, WorldNow } from "../shared/tracker.ts";
 import type {
   Arc,
   Condition,
@@ -152,6 +154,7 @@ export const api = {
   models: (id: number) => call<{ models: string[] }>("GET", `/api/connections/${id}/models`),
   setNarrator: (job: NarratorJob) => call<AppState>("PUT", "/api/narrator", job),
   setNoteTaker: (job: NoteTakerJob) => call<AppState>("PUT", "/api/note-taker", job),
+  setTracker: (job: TrackerJob) => call<AppState>("PUT", "/api/tracker", job),
   // Search by meaning. How it stands is asked for by itself, because it changes while a model is fetched.
   meaning: () => call<MeaningStatus>("GET", "/api/meaning"),
   setMeaning: (job: MeaningJob) => call<MeaningStatus>("PUT", "/api/meaning", job),
@@ -237,6 +240,12 @@ export const api = {
   endScene: (worldId: string, storyId: number, scene: SceneInput, castIds: number[]) =>
     call<PlayState>("POST", `${storyPath(worldId, storyId)}/scene/end`, { ...scene, castIds }),
   retryNotes: (worldId: string, storyId: number) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/notes/retry`, {}),
+  // The tracker: a line written by hand, a fact or a line fixed, the world view, and the fields of a world's own.
+  setTrackLine: (worldId: string, storyId: number, input: LineInput) => call<PlayState>("PUT", `${storyPath(worldId, storyId)}/track/line`, input),
+  setTrackLock: (worldId: string, storyId: number, input: LockInput) => call<PlayState>("PUT", `${storyPath(worldId, storyId)}/track/lock`, input),
+  worldNow: (worldId: string, storyId: number) => call<WorldNow>("GET", `${storyPath(worldId, storyId)}/now`),
+  trackerFields: (worldId: string) => call<OwnField[]>("GET", `${worldPath(worldId)}/tracker-fields`),
+  setTrackerFields: (worldId: string, fields: Partial<OwnField>[]) => call<OwnField[]>("PUT", `${worldPath(worldId)}/tracker-fields`, { fields }),
   dice: (worldId: string, storyId: number, label: string, sides: number, bonus: number) =>
     call<PlayState>("POST", `${storyPath(worldId, storyId)}/dice`, { label, sides, bonus }),
 

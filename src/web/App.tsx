@@ -21,7 +21,7 @@ export const WORLD_SECTIONS = ["stories", "people", "places", "happened", "plots
 export type WorldSection = (typeof WORLD_SECTIONS)[number];
 
 /** Everything a story has besides its words. */
-export const STORY_SECTIONS = ["who", "reply", "memory", "quests", "heard", "heads", "changes", "settings"] as const;
+export const STORY_SECTIONS = ["who", "now", "reply", "memory", "quests", "heard", "heads", "changes", "settings"] as const;
 export type StorySection = (typeof STORY_SECTIONS)[number];
 
 export type Route =
@@ -63,6 +63,7 @@ export const href = {
   heard: (worldId: string, storyId: number): string => `${world(worldId)}/story/${storyId}/heard`,
   quests: (worldId: string, storyId: number): string => `${world(worldId)}/story/${storyId}/quests`,
   changes: (worldId: string, storyId: number): string => `${world(worldId)}/story/${storyId}/changes`,
+  now: (worldId: string, storyId: number): string => `${world(worldId)}/story/${storyId}/now`,
   settings: (): string => "#/settings",
 };
 
