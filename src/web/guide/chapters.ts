@@ -486,7 +486,7 @@ export const GUIDE: GuideGroup[] = [
         line: "One folder on this PC. How to back it up and bring it back.",
         body: [
           { p: "Everything is saved on this PC, in Cerberus's data folder, and nowhere else. Each world is one file with every story in it. The settings and the AI connections, with any keys, are in a file of their own." },
-          { p: "*Save a backup*, in a world's index, gives you that one world as a single file. Keys are not in it. *Restore a backup* on the Worlds page adds such a file back as a new world. Copying the whole data folder backs up everything at once." },
+          { p: "*Save a backup*, in a world's index, gives you that one world as a single file, which only Cerberus reads. Keys are not in it. *Restore a backup* on the Worlds page adds such a file back as a new world. Copying the whole data folder backs up everything at once." },
           { h: "Deleting, and putting back" },
           { p: "A story, a person, a place or a whole world can be deleted from the screen. Each asks first, and says what goes and what stays. None of it destroys anything: under each list is what was deleted from it, with *Put it back*, which brings it back as it was. The one step that cannot be taken back is *Delete for good*, beside a deleted world on the Worlds page, and it can only be done at the PC." },
           { p: "A deleted story leaves what the world learned from it: its memory notes, what has happened and what people are saying all stay." },

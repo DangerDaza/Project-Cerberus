@@ -4736,7 +4736,8 @@ stnotes.ts`). Nothing on the PC was ever at risk from either.
   file with a database tool. A backup is that file, and a signed-in device
   may download it (C86). Changing this means scrambling a sealed story's
   lines and keeping the key outside the world's file, which is a decision for
-  the owner, not a mend.
+  the owner, not a mend. (The backup is wrapped since: F14. The world's own
+  file is as it was.)
 - Opening a story of 400 turns takes 1.5 to 1.9 seconds on the slowed phone,
   with one freeze of about 0.6 seconds. Drawing only the lines in view would
   mend it and can make the page jump while scrolling, which only a real phone
@@ -4908,6 +4909,32 @@ and 0.43 seconds. Nothing stalled.
 - Undo of a new scene's start drops the account of the scene it reopens, one
   written by hand included. The older version did the same.
 - "Put it back" stops at the start of a scene. That is how it was built.
+
+## A backup as a file
+
+**F14. A backup is read by restoring it, not by opening it.** 2026-12-25.
+The owner's choice, on the question left open in F10.
+"Save a backup" used to give the world's own file, which any database program
+opens. Now its bytes are scrambled on the way out, behind a line that says
+what the file is, and put back on the way in (`src/server/db/backupfile.ts`).
+Worlds on the PC are stored exactly as before, and every world is wrapped the
+same way, whatever is in it.
+- *It is not a lock.* The key is made from a line in the code, so anyone who
+  sets out to can undo it, as can a database program once the backup has been
+  restored. A password would be a lock, and a forgotten one would be a lost
+  story, so there is none. It keeps what C30 keeps: nothing is read by
+  accident.
+- *The way back comes first.* Backups from before, and plain copies of a
+  world's file, are restored as they were. The cipher changes each byte by
+  itself, so damage on the way does no more harm than it did in the plain
+  file. The code notes how to get the plain file back with no Cerberus at all.
+  A test fails if the way it is made ever changes, because every backup
+  already made depends on it.
+- *What it costs.* A Cerberus from before this can't restore the new backups:
+  it says they are not backups. And the file can no longer be put straight
+  into `data/worlds`; it has to come back through "Restore a backup". Its name
+  ends in `.cerberus` in place of `.cerberus.db`, since it is no database.
+- *Not covered:* a copy of the `data` folder, and the world's file in it.
 
 ## A story as a file
 
