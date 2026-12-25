@@ -375,7 +375,7 @@ export type BookEvent =
   | { type: "heal"; personId: number; who: string; amount: number; max: number }
   | { type: "temp"; personId: number; who: string; amount: number }
   | { type: "set"; personId: number; who: string; hp: number; max: number }
-  | { type: "death-save"; personId: number; who: string; rolled: number; fate: Fate }
+  | { type: "death-save"; personId: number; who: string; rolled: number; fate: Fate; /** Luck: the die first came up 1 and was rolled again. */ lucky?: boolean }
   | { type: "aid"; personId: number; who: string }
   | { type: "dead"; personId: number; who: string }
   | { type: "revive"; personId: number; who: string; hp: number; max: number }
@@ -609,7 +609,7 @@ export function eventLine(e: BookEvent, stood: Stood): string {
     case "set":
       return `Set by the player: ${e.who} is now ${now}.`;
     case "death-save": {
-      const head = `Death Saving Throw for ${e.who}: d20 rolled ${e.rolled}.`;
+      const head = `Death Saving Throw for ${e.who}: d20 rolled ${e.rolled}${e.lucky ? " (Luck: a 1 was rolled again)" : ""}.`;
       if (after.state === "up") return `${head} ${e.who} comes round, on their feet again but only just.`;
       if (after.state === "dead") return `${head} Failed. ${e.who} dies.`;
       if (after.state === "stable") {

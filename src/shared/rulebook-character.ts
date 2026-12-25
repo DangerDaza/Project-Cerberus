@@ -2,7 +2,7 @@
 // level, a background and a species. Shared by the server and the screen.
 // Nothing here touches a world.
 //
-// Light keeps scores and proficiencies, so that is all that is taken: the
+// Light keeps scores, proficiencies and the always-on features of a check or a saving throw, so that is all that is taken: the
 // class's saving throws, the background's skills, the tools either gives, the
 // Proficiency Bonus of the level and the book's suggested scores for the
 // class. The book leaves a good deal to the player's choice (which skills of
@@ -17,6 +17,7 @@
 // comes from, and the unit tests hold every one of them against the book.
 
 import type { Ability, BackgroundEntry, ClassEntry, SpeciesEntry } from "./rulebook.ts";
+import { featureOf, featuresFor } from "./rulebook-features.ts";
 import { UNARMORED_DEFENSE, hitDieOf, hitPointsAt, speedOf } from "./rulebook-full.ts";
 import { slotWords, slotsFor } from "./rulebook-spells.ts";
 import {
@@ -346,8 +347,21 @@ export function sheetFromClass(
     saves: ABILITIES.filter((ability) => saves.has(ability)),
     tools: TOOLS.map((tool) => tool.id).filter((id) => tools.has(id)),
   };
+  // The always-on features that change a roll, which this class at this level and this species give for certain.
+  // Light plays checks and saving throws only, so a feature of a fight is left for a world played the Full way.
+  const speciesId = species ? species.id.replace(/^species:/, "") : null;
+  const features = featuresFor(key, lvl, speciesId).filter((id) => opts.full || !featureOf(id)?.full);
+  if (features.length > 0) {
+    sheet.features = features;
+    left.push(`Ticked under Features, because they are always on and change a roll: ${listed(features.map((id) => featureOf(id)?.name ?? id), "and")}.`);
+  }
+  // A subclass is the player's choice. The Champion is the one the rule book prints for a Fighter.
+  if (key === "fighter" && lvl >= 3) {
+    const theirs = ["Remarkable Athlete", ...(opts.full ? ["Improved Critical", ...(lvl >= 15 ? ["Superior Critical"] : [])] : [])];
+    left.push(`A Fighter chooses a subclass at level 3. If theirs is the Champion, tick ${listed(theirs, "and")} under Features.`);
+  }
   if (!opts.full) {
-    left.push("Light keeps scores and proficiencies. Whatever else a class gives, such as Hit Points, spells and features that change a roll in other ways, is not here.");
+    left.push("Light keeps scores, proficiencies and the features that change a check or a saving throw. Whatever else a class gives, such as Hit Points and spells, is not here.");
     return { sheet, left };
   }
 
@@ -356,12 +370,15 @@ export function sheetFromClass(
   const dex = abilityModifier(scores.dex);
   const bare = UNARMORED_DEFENSE[key];
   const ac = 10 + dex + (bare ? abilityModifier(scores[bare.with]) : 0);
+  // character-origins/character-species/species-descriptions/dwarf: "Your Hit Point maximum increases by 1, and it
+  // increases by 1 again whenever you gain a level", and "You have Resistance to Poison damage".
+  const dwarf = speciesId === "dwarf";
   sheet.vitals = {
-    hpMax: hitPointsAt(die, lvl, scores.con),
+    hpMax: hitPointsAt(die, lvl, scores.con) + (dwarf ? lvl : 0),
     ac,
     speed: speedOf(species),
     initiative: dex,
-    resist: [],
+    resist: dwarf ? ["Poison"] : [],
     immune: [],
     vulnerable: [],
     deathSaves: true,
@@ -369,7 +386,7 @@ export function sheetFromClass(
     hitDice: { count: lvl, die },
   };
   left.push(
-    `Hit Points are ${sheet.vitals.hpMax}: a d${die} Hit Point Die at each level, counted the fixed way, with Constitution ${scores.con}. If Constitution is raised, they rise by ${lvl} for each step its modifier gains.`,
+    `Hit Points are ${sheet.vitals.hpMax}: a d${die} Hit Point Die at each level, counted the fixed way, with Constitution ${scores.con}${dwarf ? `, and ${lvl} more for a Dwarf's Dwarven Toughness` : ""}. If Constitution is raised, they rise by ${lvl} for each step its modifier gains.`,
   );
   left.push(
     bare

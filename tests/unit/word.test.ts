@@ -339,3 +339,28 @@ describe("a debt, a promise or a goal that only shares words with what someone s
     expect(sayerOf(passage, [claim, BOAT], note)).toBe(PIET);
   });
 });
+
+describe("who knows a note read out of the player's own line", () => {
+  const OWN = "Piet Oduya owes me for the nets I mended in March.";
+  const told = (): NotesInput => ({
+    ...input("The gulls wheel over the jetty. Piet Oduya coils a rope and says nothing."),
+    onRecord: [],
+    passage: [
+      { kind: "player", messageId: 76, text: OWN },
+      { kind: "narrator", messageId: 77, text: "The gulls wheel over the jetty. Piet Oduya coils a rope and says nothing." },
+    ],
+  });
+  const note = (knows: unknown, quote = "Piet Oduya owes me for the nets") => raw([{ text: "Piet Oduya owes Hanne Lund for nets she mended in March.", about: ["Piet Oduya", "Hanne Lund"], knows, said_by: "", quote }]);
+
+  it("is the player's character at the least, though the reader said nobody knows it", () => {
+    expect(checkNotes(note([]), told()).notes).toMatchObject([{ knowerIds: [HANNE] }]);
+    // Named or not, they are there once.
+    expect(checkNotes(note(["Piet Oduya"]), told()).notes[0]!.knowerIds.sort()).toEqual([HANNE, PIET].sort());
+    expect(checkNotes(note("present"), told()).notes[0]!.knowerIds.sort()).toEqual([HANNE, PIET].sort());
+  });
+
+  it("leaves a note read out of the storyteller's words as the reader gave it", () => {
+    const out = checkNotes(raw([{ text: "Piet Oduya coiled a rope on the jetty.", about: ["Piet Oduya"], knows: [], said_by: "", quote: "Piet Oduya coils a rope" }]), told());
+    expect(out.notes).toMatchObject([{ knowerIds: [] }]);
+  });
+});

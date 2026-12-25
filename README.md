@@ -229,7 +229,8 @@ box: you write on the last line of the story. Older text is dimmer, and
 brightens when you scroll up to read it. A story that has gone on for a long
 time opens at its newest hundred lines, so it stays as quick as a new one:
 "Show earlier" above them brings back a hundred more, and "Show all" the
-whole of it.
+whole of it. From more than a screen up the story, "Jump to the newest words"
+at the foot of the window takes you back down.
 
 **Undo** under the story takes back the last thing that happened: something
 you did since the last reply, or else the last exchange, and it hands your
@@ -455,8 +456,9 @@ lorebook with it: once the person is saved, the book comes in as a book of
 its own, in use for that person under whatever name you gave them, and the
 page says so with a way to open it.
 
-Books are kept in the world's own file, so a backup carries them. All of
-this has been played with the scripted stand-in only, not yet with a real AI.
+Books are kept in the world's own file, so a backup carries them. The
+screens have been played with the scripted stand-in only; what a real narrator
+does with entries was tried once, by the test below.
 
 **Entries that keep up with the story (an extra, switched off).** A book says
 how things were before any story began, and a story changes things: the
@@ -496,7 +498,68 @@ the story followed on two changes in three. About 15 requests for a reply, 16
 for notes, and at most 40 short ones for the marking; the tracker and the two
 heads are left out. Add `-- --stand-in` for a free dry run, or `-- --no-notes`
 for a cheaper run that does not try memory. It works in `data/lore-test`, so
-Cerberus can stay open. It has not been played with a real AI yet.
+Cerberus can stay open.
+
+Its one real run (25 December 2026) passed. Every entry that belonged in
+front of the narrator was there, 14 of 14, none that never should be was told,
+and all 4 entries that not everybody knows said who does. The four judges
+agreed on all ten marks: the reply used the entry 3 times of 3, the one person
+who knew told it, no reply went against an entry, the narrator went by the
+story on all 3 changes (both of the 2 that only memory still held), and what
+nobody present knew was kept 3 times of 3. It took about five minutes and
+$0.82 for the story, the marking not counted. One run of one short story is a
+first sign, not a proof: it says nothing yet of a book of hundreds of entries.
+
+## A SillyTavern chat, carried on here
+
+A chat begun in SillyTavern can be carried on in Cerberus. On a world's page,
+under its stories, "Bring in a SillyTavern chat" takes the chat's own file:
+the `.jsonl` file that SillyTavern's "Manage chat files" list exports for a
+chat ([its guide](https://docs.sillytavern.app/usage/core-concepts/chatfilemanagement)
+says where the button is). Its plain text export cannot be brought in, because
+it no longer says who wrote what.
+
+Before anything is brought in, Cerberus says what the file holds: how many
+replies and how many lines of yours, who is named in it and whether they are
+already in this world, how many replies were kept in more than one version,
+and what will be left out. You say what a chat file cannot: a title, who you
+play (someone of this world, or someone new named after the chat's player),
+and where and when the story stands now. Then it becomes a story:
+
+- Every reply and every line of yours comes in, in order. Each exchange is one
+  step, so Undo takes them back one at a time, down to the first.
+- Every version SillyTavern kept of a reply (its swipes) is a version here,
+  with the one that was showing still showing. Only the newest reply's
+  versions can be switched between on the page for now; the older ones are
+  kept in the world's file.
+- Everyone the chat names over a reply becomes a person of the world, with a
+  name and nothing else, unless someone of that name is already there. A reply
+  by "Narrator", "Game Master" and the like is read as the story being told.
+- Lines SillyTavern hides from its AI are left out. So is what a reader never
+  saw: a model's thinking, tracker blocks, comments. Marks that say who is
+  speaking become Cerberus's own, and in a chat with one character a
+  paragraph that opens with a quotation mark is taken as that character
+  speaking (a tick box, there to be unticked).
+- A chat that stops on a line of yours keeps that line out of the story and
+  puts it in the message box, ready to send.
+- A long chat is cut into scenes of 30 exchanges, because the narrator
+  rereads the newest scenes whole and is told the older ones in short. Until
+  an older scene has been read into memory, its short account is a stand-in
+  that says so, with the first and last lines of the scene for the newest ten.
+
+**No AI is asked anything to bring a chat in, and nothing in the old lines is
+in memory.** The world's page says so for each such story: how many replies
+and finished scenes are not in memory yet. "Read them into memory" first says
+how many AI requests that is (one for each reply, one for each finished
+scene's account), and only then starts. They go one at a time, oldest first,
+in the background; you can play on meanwhile and stop it at any point, and
+what was read by then stays read. Old lines are read for their notes alone:
+the tracker, the keeper of secrets and the two heads do not act on a moment
+the story has left behind.
+
+A chat of up to 20,000 lines and 64 MB comes in at the PC. From another
+device a file over 2 MB is refused, like every large upload by that door, so
+a long chat is brought in at the PC. The SillyTavern file is only read.
 
 ## People with rules
 
@@ -755,19 +818,43 @@ another model read. It works in `data/tracker-test`, and since nothing in its
 story is hidden, it prints what was missed in full, with what the tracker did
 write down in those replies and the quotes it gave.
 
-Its test has been played with a real AI in two rounds (25 December 2026, at
-low effort). Read by the connection's default model it passed both times with
-every count full: 42 of 42 replies read, the three places left changed
-included, a reading taking under two seconds. Read by a small fast model
-(claude-haiku-5-5) it did not pass either time. In the first round it slipped
-four times in 42 replies: it heard a clock strike the hour and wrote down a few
-minutes, took dusk for the rain stopping, and saw someone leave but gave a
-quote that was thrown out; the fourth was the answer sheet being too strict.
-The rules were sharpened (T18), and in the second round its clock and weather
-were right throughout. What it still got wrong was who is left behind and who
-comes along when the scene moves, and how a newcomer is dressed. The rules
-were sharpened again for those (T20); that last version has been played with
-the scripted stand-in only. One run is one story, not proof it always passes.
+Its test has been played with a real AI in three rounds (25 December 2026, at
+low effort). Read by the connection's default model it passed every time with
+every count full: 42 of 42 replies read, a reading taking about a second and
+a half. Read by a small fast model (claude-haiku-5-5) it did not pass the
+first two. In the first round it slipped four times in 42 replies: it heard a
+clock strike the hour and wrote down a few minutes, took dusk for the rain
+stopping, and saw someone leave but gave a quote that was thrown out; the
+fourth was the answer sheet being too strict. The rules were sharpened (T18),
+and in the second round its clock and weather were right throughout. What it
+still got wrong was who is left behind and who comes along when the scene
+moves, and how a newcomer is dressed. The rules were sharpened again for those
+(T20), and in the third round it passed too, every count full, a reading
+taking under three seconds at about a fifteenth of the cost. One report of its
+42 was thrown out by the quote check, and nothing was lost by it. One passing
+run each is one story, not proof it always passes; and both rounds of
+sharpening were made after seeing this very story, so a story it has not seen
+is the fairer test (the second test, below).
+
+**Its second test.** `npm run tracker-live` is the other half. The first test
+knows what every reply changed because its replies are written beforehand; a
+narrator's own prose is longer and looser than that, and nobody has read it
+before the tracker does. So here a script only says what the player does, for
+24 turns in the same world: the narrator writes the story, and the tracker
+reads each reply as it does in play. Each reading then goes to the judges
+(four models, each alone). They are shown how things stood, the passage and
+what the tracker wrote down, and say which of those changes the passage does
+not show, and which plain changes of time, place, weather and company it
+missed. Each change is decided by itself, by more than half of the judges;
+exactly half is a tie, printed for a person to read. Code checks that the
+clock never ran backwards. Add `-- --stand-in` for a free dry run with no
+judges, `-- --turns 12` for a shorter story. It has not been played with a
+real AI yet.
+
+It has also been timed over a scene of 1,000 replies and over a world of six
+stories (with the stand-in, in the build's own workspace, not on a PC). What
+grew faster than it should was mended: on a long story the scene view is read
+in a few thousandths of a second (T21).
 
 ## Playing from another device
 
@@ -1053,7 +1140,12 @@ the spell's text from the rule book. A sheet's spellcasting comes from a stat
 block, from a class and level, or is typed. "Rest" takes a Short Rest or a
 Long Rest: a Short Rest spends the Hit Point Dice you say and heals by them,
 a Long Rest brings back Hit Points, Hit Point Dice and spell slots, and
-neither is taken while a fight is on.
+neither is taken while a fight is on. A sheet can also list the features of a
+class, a species or a stat block that are always on and change a roll, such
+as Reliable Talent, Danger Sense, Evasion, Improved Critical or a Halfling's
+Luck. There are thirteen, each applied by the app wherever the book says it
+applies and named in the roll's own line; a sheet started from a class or a
+stat block ticks its own.
 
 **Its test.** `npm run book-test` plays a scripted story of 24 turns in a
 world played by the rule book. Eleven of the things the player does are
@@ -1075,8 +1167,23 @@ as the dice gave them, nothing of the dice was left in the story, and the
 four judges gave the same mark on everything they read. That is one story
 with one narrator, not proof that it always goes so. Tools and a sheet
 started from a class were not part of that run and have been played with the
-scripted stand-in only. `docs/rulebook.md` says why each part is built the
-way it is.
+scripted stand-in only.
+
+**The fight test.** `npm run full-test` plays one fight in a world played the
+Full way: twelve turns at a river ford, with two spells cast in the fight and
+a Short Rest after it. The app does every roll and the script fixes every
+die, so one of the player's side always falls and is brought round, and one
+of the others always dies. Code counts whether every line the app reported
+was in front of the narrator, and whether a word or a number of the game got
+into the story. The judges read each reply for two things: whether it told
+what the lines say happened, and whether it decided a blow, a wound, a death
+or a healing that no line reports. That is 13 requests for a reply and at
+most 48 short ones for the marking; the note-taker is left out. Add
+`-- --stand-in` for a free dry run. It works in `data/full-test`, so Cerberus
+can stay open. It has not been played with a real AI yet, so Full has met the
+scripted stand-in only.
+
+`docs/rulebook.md` says why each part is built the way it is.
 
 Look something up without starting the app:
 
@@ -1116,8 +1223,10 @@ npm run heads-test   the heads test: material against a blank page (see The two 
 npm run blind-replay one scene told twice, heads awake and asleep, to choose between
 npm run world-test   two stories in one world with planted events, and ten blind pairs (see A world that moves)
 npm run tracker-test the tracker read against a story with a known answer sheet (see The tracker)
+npm run tracker-live the tracker read against a story the narrator writes as it goes, marked by the judges
 npm run playthrough  the same story begun many times, plain against Cerberus
 npm run book-test    the rule book test: when the narrator asks for a roll, and what it writes from one (see The rule book)
+npm run full-test    the rule book's fight test: whether the narrator tells the fight the app kept, and adds no blow of its own (see The rule book)
 npm run lore-test    the lorebook test: whether the narrator uses an entry, lets the story win over the book, and keeps what nobody present knows (see Lorebooks)
 ```
 
