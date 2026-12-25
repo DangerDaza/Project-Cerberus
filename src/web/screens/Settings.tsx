@@ -19,6 +19,7 @@ import { ConnectionForm, FailureView, kindLabel, PRESETS, type ConnectionPreset 
 import { dollars, seconds } from "../lib.ts";
 import { Button, Field, Modal, Notice, Spinner } from "../ui.tsx";
 import { MeaningSection } from "./Meaning.tsx";
+import { PresetsSection } from "./Presets.tsx";
 import { RemoteSection } from "./Remote.tsx";
 
 const EFFORTS: [Effort, string][] = [
@@ -101,6 +102,8 @@ export function Settings() {
           <h3>The narrator</h3>
           <NarratorJobForm key={`${app.narrator.connectionId}:${app.connections.length}`} />
         </section>
+
+        <PresetsSection />
 
         <section className="section">
           <h3>The note-taker</h3>

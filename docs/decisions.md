@@ -1785,6 +1785,83 @@ known by whom, which story, true now or not) apply to both lists, and a
 note from a story that has been cut apart to compare is never named. One
 unit test and one browser test.
 
+## Presets
+
+**P1. A preset holds taste, never the narrator's job.** 2026-12-25.
+The owner asked for presets, and for SillyTavern's to work here if that does
+not make stories more alike: "my main goal is story quality and if being ST
+compatable means being more samey then we should just make our own". A
+SillyTavern preset is
+[a list of blocks of text, their order, which are switched on and where in the prompt each goes](https://docs.sillytavern.app/usage/prompts/prompt-manager/).
+It also gives the AI its job. Here the order of the prompt is fixed (C7), and
+memory, what is sealed and the two heads rest on it, so a preset from there
+cannot be loaded as it is. A preset here is a way of writing that a world is
+set to: `src/shared/presets.ts`. Its words go with the world, in the part of
+the prompt that is re-read at the cached price, under the heading the
+narrator's rules already speak of ("the notes on this world's style"), so
+the rules themselves were not changed. The world's own "How it should be
+written" box follows it and is said to win.
+
+**P2. The standard panel is switches, and each says what to do.** 2026-12-25.
+The owner: "Should we just make a long list of toggles you can flip to change
+things like a preset would?" A switch is one thing a reader would notice in a
+reply (`SWITCHES`). When it is on, the narrator reads one plain sentence that
+says what to do. Anthropic's guide says to
+[tell the model what to do instead of what not to do, that a prompt's style rubs off on the reply, and that heavy emphasis makes newer models overdo a rule](https://platform.claude.com/en/docs/build-with-claude/prompt-engineering/claude-prompting-best-practices),
+and the owner had seen the same with banned phrases: a new one takes the old
+one's place. Two choices that would pull against each other (a lot of talk,
+little talk) are one pick list, so no two switches can contradict. A new
+switch is one line in that list.
+
+**P3. Any standard patch can be swapped for your own, and you can add more.** 2026-12-25.
+The owner: "our toggles are the cerberus brand patches that are pretty
+standard. but you dont have to use the standard." Every switch can carry the
+person's own wording, which is read in the standard sentence's place. A
+preset also holds patches of the person's own, each with a name, an on and
+off, and a place: with the lasting notes, or last, in the line for one
+reply. Last weighs the most and is paid for on every reply, since that line
+is never cached. Text that looks as if it would pull against the app (asks
+for made-up events, markup, a block of data) gets a word of caution and is
+still allowed. The caution is a guess from the words.
+
+**P4. The whole panel can be taken out.** 2026-12-25.
+The owner: "I want the whole toggle system to be able to be removed and a
+user interact with the injections directly if they want". "Take the panel
+out" turns everything the panel was sending into entries, in the order it
+was sent, so the narrator is told exactly what it was told before
+(`withoutPanel`; a test holds it to that). From then on the entries, in
+their order, are everything the preset sends. A map beside them shows where
+they land among the app's own parts, which are named and never shown, since
+some hold what is sealed.
+
+**P5. A SillyTavern preset is brought over, not loaded.** 2026-12-25.
+`src/shared/stpreset.ts` reads the file where it was opened; nothing is
+sent anywhere. Every block that is switched on is shown with a guess at
+whether it fits, is already done here, or would clash, and why. The person
+ticks what they want, and each block kept becomes a patch of its own, with
+the panel (switches the file's words ask for are flipped) or without it.
+The file's layout is read as a format. No preset's text is in this
+repository: the one in the tests is made up.
+
+**P6. Temperature and the numbers like it go only where they are taken.** 2026-12-25.
+A preset can carry temperature, top P, top K, min P and a repeat penalty.
+They are sent by the connector for other AIs under the names
+[llama.cpp's server documents](https://www.mintlify.com/ggml-org/llama.cpp/api/rest/chat-completions),
+and never by the Claude connector: Anthropic's
+[guide for Opus 5.6](https://platform.claude.com/docs/en/models/opus-5-6/migration-guide)
+says a request that carries them can be refused. If a service answers that
+one of them is the trouble, the reply is asked for again without them. Only
+the narrator's request carries them.
+
+**P7. What has and has not been checked.** 2026-12-25.
+40 unit tests and 5 browser tests, with the stand-in and pretend services.
+Nothing here has been played with a real AI. Whether a preset makes stories
+better, or more alike, can only be shown by real replies side by side, and
+that has not been run. The two presets that ship are a place to start from,
+written for the app, and unproven in the same way. Still locked: the
+narrator's rules. The owner has since asked for every prompt to be editable
+in Settings with a way back to the default; that is its own piece of work.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from

@@ -530,17 +530,21 @@ function About({ world, onChange }: { world: WorldDetail; onChange: (w: WorldDet
   const [name, setName] = useState(world.name);
   const [premise, setPremise] = useState(world.premise);
   const [style, setStyle] = useState(world.style);
+  const { app } = useApp();
+  const [presetId, setPresetId] = useState(world.presetId ?? "");
+  // A preset that has been removed since reads as none.
+  const known = app.presets.some((p) => p.id === presetId) ? presetId : "";
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const changed = name !== world.name || premise !== world.premise || style !== world.style;
+  const changed = name !== world.name || premise !== world.premise || style !== world.style || known !== (world.presetId ?? "");
 
   async function save(e: FormEvent): Promise<void> {
     e.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      onChange(await api.updateWorld(world.id, { name, premise, style }));
+      onChange(await api.updateWorld(world.id, { name, premise, style, presetId: known }));
       setSaved(true);
     } catch (err) {
       setError(messageOf(err));
@@ -557,6 +561,23 @@ function About({ world, onChange }: { world: WorldDetail; onChange: (w: WorldDet
         </Field>
         <Field label="What is this world" hint="The narrator reads this before every reply, in every story set here.">
           <textarea value={premise} onChange={(e) => setPremise(e.target.value)} rows={6} />
+        </Field>
+        <Field
+          label="Preset"
+          hint={
+            <>
+              A way of writing, made and changed under <a href={href.settings()}>Settings</a>. What you write in the box below is added to it, and wins where the two differ.
+            </>
+          }
+        >
+          <select value={known} onChange={(e) => setPresetId(e.target.value)}>
+            <option value="">None</option>
+            {app.presets.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
         </Field>
         <Field label="How it should be written">
           <textarea value={style} onChange={(e) => setStyle(e.target.value)} rows={4} />

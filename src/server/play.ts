@@ -24,6 +24,7 @@ import type {
   Usage,
   VariantInfo,
 } from "../shared/types.ts";
+import { hasSampling, presetReminder, presetText } from "../shared/presets.ts";
 import { makeConnector, resolveModel } from "./ai/connect.ts";
 import { failures } from "./ai/failures.ts";
 import { estimateCostUsd } from "./ai/pricing.ts";
@@ -502,8 +503,12 @@ export class Play {
     // What has changed in the world outside this story and has reached this scene.
     const news = newsFor(world, storyId, replyTurnId, { facts: allFacts, recentText: [newest, opts.note].join("\n"), forScreen: opts.forScreen });
 
+    const preset = this.app.getPreset(world.getMeta("preset"));
+    const presetWords = preset ? presetText(preset) : "";
+    const presetLast = preset ? presetReminder(preset) : "";
     const prompt = buildPrompt({
       world: world.getWorldInput(),
+      ...(preset && (presetWords || presetLast) ? { preset: { name: preset.name, text: presetWords, last: presetLast } } : {}),
       people,
       places: world.listPlaces(),
       storyCastIds: world.storyCastIds(storyId),
@@ -645,10 +650,13 @@ export class Play {
         return;
       }
       const where = { name: row.name, address: row.base_url, model };
+      // The numbers a world's preset asks for. Each connector decides whether its service takes them.
+      const asked = this.app.getPreset(world.getMeta("preset"))?.sampling;
+      const sampling = hasSampling(asked) ? asked : undefined;
       try {
         const connector = makeConnector(row);
         const result = await connector.stream(
-          { prompt, model, effort: job.effort, maxTokens: null, signal: live.abort.signal },
+          { prompt, model, effort: job.effort, maxTokens: null, signal: live.abort.signal, ...(sampling ? { sampling } : {}) },
           (e) => {
             if (e.type !== "text") return;
             if (firstTextMs === null) firstTextMs = Date.now() - started;

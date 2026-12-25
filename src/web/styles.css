@@ -2589,3 +2589,49 @@ select.tension-mark-fixed {
     transition: none;
   }
 }
+
+/* ---- presets ---------------------------------------------------------------------- */
+
+.preset-told {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+  margin: 0;
+  max-height: 22rem;
+  overflow: auto;
+}
+
+.preset-group {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.preset-group > legend {
+  padding: 0;
+  margin-bottom: 0.25rem;
+  font-weight: 600;
+}
+
+.preset-switch {
+  display: grid;
+  gap: 0.35rem;
+  justify-items: start;
+}
+
+.preset-switch > textarea {
+  width: 100%;
+}
+
+.preset-map {
+  margin: 0;
+  padding-left: 1.4rem;
+  display: grid;
+  gap: 0.25rem;
+}
+
+.preset-map-yours {
+  font-weight: 600;
+}

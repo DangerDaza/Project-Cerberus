@@ -1,5 +1,6 @@
 // Every request the screen makes to the Cerberus server, in one place.
 
+import type { PresetInput } from "../shared/presets.ts";
 import type { DoorInfo, LoginResult, RemoteStatus } from "../shared/remote.ts";
 import type {
   AppState,
@@ -147,6 +148,9 @@ export const api = {
   models: (id: number) => call<{ models: string[] }>("GET", `/api/connections/${id}/models`),
   setNarrator: (job: NarratorJob) => call<AppState>("PUT", "/api/narrator", job),
   setNoteTaker: (job: NoteTakerJob) => call<AppState>("PUT", "/api/note-taker", job),
+  createPreset: (input: PresetInput) => call<AppState>("POST", "/api/presets", input),
+  updatePreset: (id: string, input: PresetInput) => call<AppState>("PUT", `/api/presets/${encodeURIComponent(id)}`, input),
+  deletePreset: (id: string) => call<AppState>("DELETE", `/api/presets/${encodeURIComponent(id)}`),
   // Search by meaning. How it stands is asked for by itself, because it changes while a model is fetched.
   meaning: () => call<MeaningStatus>("GET", "/api/meaning"),
   setMeaning: (job: MeaningJob) => call<MeaningStatus>("PUT", "/api/meaning", job),

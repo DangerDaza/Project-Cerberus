@@ -1,6 +1,7 @@
 // Types shared by the server and the screen. Nothing here may import from
 // either side, so both can depend on it.
 
+import type { Preset } from "./presets.ts";
 import type { DoorKind } from "./remote.ts";
 
 export type ConnectionKind = "anthropic" | "openai" | "standin";
@@ -131,6 +132,8 @@ export interface AppState {
   heads: HeadsTuning;
   lastPlayed: { worldId: string; storyId: number } | null;
   totalCostUsd: number;
+  /** Every way of writing a world can be set to: the ones that ship first, then this PC's own. */
+  presets: Preset[];
 }
 
 export interface ConnectionTestResult {
@@ -206,6 +209,8 @@ export interface World {
   premise: string;
   /** How the narrator should write in this world. */
   style: string;
+  /** The preset this world is written with. Empty, or one that is gone, means none. */
+  presetId?: string;
   people: Person[];
   places: Place[];
   stories: StorySummary[];
@@ -229,6 +234,8 @@ export interface WorldInput {
   name: string;
   premise: string;
   style: string;
+  /** Left out keeps the world's preset as it is. */
+  presetId?: string;
 }
 
 export interface Scene {

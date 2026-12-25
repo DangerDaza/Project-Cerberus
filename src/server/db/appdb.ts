@@ -3,7 +3,9 @@
 
 import { DEFAULT_TUNING, TUNING_LIMITS, type HeadName, type HeadsTuning } from "../../shared/rules.ts";
 import type { ConnectionInfo, ConnectionInput, ConnectionKind, HeadJob, MeaningJob, NarratorJob, NoteTakerJob } from "../../shared/types.ts";
+import { BUILTIN_PRESETS, cleanPreset, PRESET_LIMITS, type Preset, type PresetInput } from "../../shared/presets.ts";
 import type { PretendJob } from "../../shared/world.ts";
+import { randomBytes } from "node:crypto";
 import { openDb, now, type Db, type Migration } from "./sqlite.ts";
 
 const MIGRATIONS: Migration[] = [
@@ -233,6 +235,51 @@ export class AppDb {
   setTuning(tuning: Partial<HeadsTuning>): HeadsTuning {
     this.setSetting("heads.tuning", { ...this.getTuning(), ...tuning });
     return this.getTuning();
+  }
+
+  // presets: ways of writing that a world can be set to
+
+  /** This PC's own presets, in the order they were made. What is stored is cleaned on the way out. */
+  ownPresets(): Preset[] {
+    const stored = this.getSetting<unknown>("presets", []);
+    if (!Array.isArray(stored)) return [];
+    const out: Preset[] = [];
+    for (const raw of stored) {
+      const id = raw && typeof raw === "object" && typeof (raw as { id?: unknown }).id === "string" ? (raw as { id: string }).id : "";
+      const preset = cleanPreset(raw);
+      if (id && !id.startsWith("builtin:") && preset.name) out.push({ id, ...preset });
+    }
+    return out;
+  }
+
+  /** The ones that ship with the app, then this PC's own. */
+  listPresets(): Preset[] {
+    return [...BUILTIN_PRESETS, ...this.ownPresets()];
+  }
+
+  getPreset(id: string): Preset | undefined {
+    return id ? this.listPresets().find((p) => p.id === id) : undefined;
+  }
+
+  /** Keep a new preset, or change one of this PC's own. Returns undefined when `id` is not one of them. */
+  savePreset(id: string | null, input: PresetInput): Preset | undefined {
+    const own = this.ownPresets();
+    const clean = cleanPreset(input);
+    if (id === null) {
+      if (own.length >= PRESET_LIMITS.count) return undefined;
+      const made: Preset = { id: `p_${randomBytes(5).toString("hex")}`, ...clean };
+      this.setSetting("presets", [...own, made]);
+      return made;
+    }
+    const at = own.findIndex((p) => p.id === id);
+    if (at < 0) return undefined;
+    own[at] = { id, ...clean };
+    this.setSetting("presets", own);
+    return own[at];
+  }
+
+  deletePreset(id: string): void {
+    this.setSetting("presets", this.ownPresets().filter((p) => p.id !== id));
   }
 
   addCost(usd: number): void {

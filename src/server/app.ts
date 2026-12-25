@@ -31,6 +31,7 @@ import type {
   WorldDetail,
   WorldInput,
 } from "../shared/types.ts";
+import { cleanPreset, type PresetInput } from "../shared/presets.ts";
 import { makeConnector, resolveModel } from "./ai/connect.ts";
 import { failures } from "./ai/failures.ts";
 import { AiError } from "./ai/types.ts";
@@ -220,7 +221,12 @@ function sceneInput(b: Body): SceneInput {
 function worldInput(b: Body): WorldInput {
   const name = str(b, "name", 80).trim();
   if (!name) throw new UserError("A world needs a name.");
-  return { name, premise: str(b, "premise", 8000), style: str(b, "style", 4000) };
+  return {
+    name,
+    premise: str(b, "premise", 8000),
+    style: str(b, "style", 4000),
+    ...(typeof b.presetId === "string" ? { presetId: b.presetId.slice(0, 80) } : {}),
+  };
 }
 
 // ---- the app ----------------------------------------------------------------
@@ -386,6 +392,7 @@ export function createApp(deps: AppDeps): Hono {
     heads: appDb.getTuning(),
     lastPlayed: appDb.getSetting<AppState["lastPlayed"]>("lastPlayed", null),
     totalCostUsd: appDb.getSetting<number>("cost.total", 0),
+    presets: appDb.listPresets(),
   });
 
   hono.get("/api/state", (c) => c.json(state()));
@@ -579,6 +586,34 @@ export function createApp(deps: AppDeps): Hono {
       fullScenes: oneOf(b, "fullScenes", FULL_SCENES, appDb.getNarrator().fullScenes),
     };
     appDb.setNarrator(job);
+    return c.json(state());
+  });
+
+  // presets: ways of writing that a world can be set to
+
+  const presetInput = (b: Body): PresetInput => {
+    const preset = cleanPreset(b);
+    if (!preset.name) throw new UserError("Give the preset a name.");
+    return preset;
+  };
+
+  hono.post("/api/presets", async (c) => {
+    const made = appDb.savePreset(null, presetInput(await body(c)));
+    if (!made) throw new UserError("There are as many presets as Cerberus keeps. Remove one first.");
+    return c.json({ ...state(), madeId: made.id });
+  });
+
+  hono.put("/api/presets/:id", async (c) => {
+    const id = c.req.param("id");
+    if (id.startsWith("builtin:")) throw new UserError("That preset came with Cerberus and can't be changed. Make a copy and change the copy.");
+    if (!appDb.savePreset(id, presetInput(await body(c)))) throw new UserError("That preset doesn't exist.", 404);
+    return c.json(state());
+  });
+
+  hono.delete("/api/presets/:id", (c) => {
+    const id = c.req.param("id");
+    if (id.startsWith("builtin:")) throw new UserError("That preset came with Cerberus and can't be removed.");
+    appDb.deletePreset(id);
     return c.json(state());
   });
 
