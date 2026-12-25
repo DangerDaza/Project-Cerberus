@@ -761,6 +761,24 @@ says which of the two came from a backup. The folder is never added to the repos
 An API key is kept in `app.db` and is never shown again after you save it. Only
 its last few characters are, so you can tell keys apart.
 
+### A story as a file
+
+"Save as a file" beside a story on its world's page gives you the whole story
+as one Markdown file, named after the story. It reads as it stands in any text
+editor, and a notes app such as Obsidian shows it as a page: each scene under
+its own heading with the day, the hour and the weather beneath it, a speaker's
+name in bold before what they say, your own lines set off as quotes under the
+name of who you play, and a message, a letter, a note or a sign set off under
+the words that say what it is. The top of the file is a short block of
+properties (title, world, who you play, when it was saved, how many scenes and
+replies, who speaks in it) that notes apps can list and search by.
+
+Only what you have already been shown is in it: the story's words as they now
+read, with the version of each reply that is showing. Private notes to the
+narrator, memory, and anything sealed are never in the file. It is a copy to
+keep or to read elsewhere. It cannot be brought back in as a story; a backup
+is for that.
+
 ### Deleting, and putting back
 
 A story, a person, a place or a whole world can be deleted from the screen.

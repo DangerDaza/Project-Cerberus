@@ -48,6 +48,7 @@ import { parseJson, type WorldDb } from "./db/worlddb.ts";
 import { addRulebookRoutes } from "./rulebook/routes.ts";
 import { BackupError, type Worlds } from "./db/worlds.ts";
 import { deletingRoutes, lastPlayedStillThere } from "./deleting.ts";
+import { storyFileRoutes } from "./storyfile.ts";
 import { MeaningError } from "./memory/embedder.ts";
 import { MEANING_RULE, SEARCH_LINES, standingOut } from "./memory/meaning.ts";
 import { cleanFoundBy } from "./memory/words.ts";
@@ -1156,6 +1157,7 @@ export function createApp(deps: AppDeps): Hono {
 
   // Deleting a world, a story, a person or a place, putting it back, and giving a story another title.
   deletingRoutes(hono, { worlds, play, world, id, fullWorld, atPc, title: async (c) => str(await body(c), "title", 200) });
+  storyFileRoutes(hono, { play, world, id });
 
   // memory
 

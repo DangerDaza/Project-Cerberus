@@ -3809,6 +3809,54 @@ stnotes.ts`). Nothing on the PC was ever at risk from either.
   before the lorebooks were brought in, with two more of the kind that the
   mending turned up.
 
+## A story as a file
+
+Built unasked, on the night the owner said to research and build extras rather
+than sit idle. Other story apps let a chat be saved as a text file, and the
+ones that do warn that it cannot be read back in. Here it is a copy for
+keeping and for reading elsewhere, and says so.
+
+- **S1. One Markdown file, made for notes apps as well as for eyes.** It opens
+  with a block of properties in the plain "name: value" form that Obsidian and
+  others read (text in double quotes, the saved time as
+  `2026-03-03T19:40:00`, people and tags as lists, nothing nested), then the
+  story. Markdown was picked over plain text because it stays readable as it
+  is and gains headings, bold names and quotes where something shows it.
+- **S2. It is made from what the play screen is given, and from nothing
+  else.** The same state, read through the same door. So it cannot hold what
+  the screen cannot: no sealed story, no hidden notes, nothing a head did
+  behind the page. A private note to the narrator is on the screen but is not
+  part of the story, and is left out. So is which words a head caused: colour
+  means that on the screen, and a file has no colour.
+- **S3. The story's words are kept as written and made safe to show.** The
+  narrator's own *emphasis* is Markdown already and stays. Whatever else a
+  notes app would act on is written so that it shows as itself: a tag in angle
+  brackets, a backtick, "#word", "[[", an underscore that would start
+  emphasis, and a line that opens like a heading, a list, a quote or a rule. A
+  line break inside a letter stays a line break.
+- **S4. Who says what is never left to guessing.** Every paragraph of speech
+  carries its speaker's name, where the screen shows the name once beside a
+  run of them: a file is read top to bottom with no face beside the words. The
+  player's lines are quotes under the name of who they play, with "(you)".
+- **S5. A reply shows the version that is showing.** Other versions and
+  replies with no words are left out. Rolls and comings and goings are one
+  line each, in the words they were saved with.
+- **S6. A button, not a link.** On a world's page a story's title is a link
+  to the story, and it stays the only link that carries the title.
+- **S7. Both doors may ask for it.** It is the player's own story, the same
+  words a phone already shows. The file's name is the title with what Windows,
+  macOS and Linux refuse in a name taken out.
+- **S8. One way only.** The file cannot be brought back in as a story. A
+  backup holds what that needs.
+
+Tests: 26 of the file itself (what is in it, what is left out, every kind of
+line, words a notes app would act on, the file's name), 6 of the address (the
+download and its name, the time stamp, a sealed story, a deleted one, one that
+was never there), 2 in a browser (the download from the world's page, the row
+on a phone). Not checked: the file has not been opened in Obsidian or any
+other notes app, only read as text; no real AI's story has been saved with it;
+the owner has not seen it.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from
@@ -3844,6 +3892,8 @@ stnotes.ts`). Nothing on the PC was ever at risk from either.
 
 ## Not built yet, on purpose
 
+- A file of what the world remembers (people, notes, quests) beside the
+  story's own file, and a choice of what goes into either (S2).
 - Things in the tracker (who holds what) and 0 to 100 bars (T1), a
   character's thoughts (T7), and a place's state changing by itself as time
   passes or as a plot moves (T17).
