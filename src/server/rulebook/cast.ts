@@ -22,7 +22,7 @@ import {
   castRollLine,
   castingOf,
   concentrationFreeFrom,
-  lastsUnheld,
+  lastsWith,
   effectDice,
   heldLine,
   pickSlot,
@@ -390,7 +390,7 @@ const TOLD_MOST = 1400;
 /**
  * A spell's description for the narrator: its range and how long it lasts,
  * then the book's words, without the lines about spell slots. `slot` is the
- * level of the slot it was cast with, which for two spells changes how long.
+ * level of the slot it was cast with, which for some spells changes how long.
  */
 export function toldOf(entry: SpellEntry, slot = 0): string {
   const lines = spellText(entry).split("\n");
@@ -406,7 +406,7 @@ export function toldOf(entry: SpellEntry, slot = 0): string {
     const end = cut.lastIndexOf(". ");
     text = end > 0 ? cut.slice(0, end + 1) : cut;
   }
-  const lasts = lastsUnheld(entry, slot) || entry.duration.replace(/^Concentration, up to/, "for as long as its caster concentrates, up to");
+  const lasts = lastsWith(entry, slot).replace(/^Concentration, up to/, "for as long as its caster concentrates, up to");
   return `Range: ${entry.range}. It lasts: ${lasts}. ${text}`;
 }
 
@@ -433,8 +433,12 @@ export function spellLines(world: WorldDb, storyId: number): string {
       if (made) cast.set(made.spell, made.slot);
     }
   }
-  for (const holding of new Set(sceneIds(world, storyId).map((p) => castingOf(events, p).holding))) {
-    if (holding && !cast.has(holding)) cast.set(holding, 0);
+  // And each spell that is still held, however long ago it was cast.
+  for (const personId of sceneIds(world, storyId)) {
+    const holding = castingOf(events, personId).holding;
+    if (!holding || cast.has(holding)) continue;
+    const made = events.findLast((e) => e.type === "cast" && e.personId === personId && e.spell === holding && e.how !== "again");
+    cast.set(holding, made?.type === "cast" ? made.slot : 0);
   }
   for (const [name, slot] of cast) {
     const entry = spellNamed(name);

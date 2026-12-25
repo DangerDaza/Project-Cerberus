@@ -500,18 +500,43 @@ export function concentrationFreeFrom(entry: Pick<SpellEntry, "concentration" | 
 }
 
 /**
- * How long a spell lasts when the slot it was cast with frees it from
- * Concentration, and empty when it does not: "8 hours (level 5-6 slot) or 24
- * hours (level 7-8 slot)" for Bestow Curse, and "until dispelled" from a level
- * 9 slot, or for Major Image.
+ * How long a spell lasts when it is cast with a slot of this level, written
+ * the way the book writes a duration: "Concentration, up to 10 minutes" for
+ * Bestow Curse from a level 4 slot, "8 hours" from a level 5 one, "Until
+ * dispelled" from a level 9 one. Twelve of the book's spells last longer from
+ * a higher slot. For every other, and for a slot that is not known (0), it is
+ * the duration in the spell's heading.
  */
-export function lastsUnheld(entry: Pick<SpellEntry, "concentration" | "scaling">, slot: number): string {
+export function lastsWith(entry: Pick<SpellEntry, "level" | "duration" | "concentration" | "scaling">, slot: number): string {
+  const said = entry.scaling ?? "";
+  if (slot <= entry.level || said === "") return entry.duration;
+  // "The duration increases by 1 hour for each spell slot level above 3."
+  const more = /duration increases by (\d+) hours? for each spell slot level above (\d)/.exec(said);
+  const hours = /^(\d+) hours?$/.exec(entry.duration);
+  if (more && hours) return `${Number(hours[1]) + Number(more[1]) * (slot - Number(more[2]))} hours`;
+
   const free = concentrationFreeFrom(entry);
-  if (free === 0 || slot < free) return "";
-  for (const m of (entry.scaling ?? "").matchAll(/(\d+ hours?) \(level (\d)(?:[–-](\d))? slot\)/g)) {
-    if (slot >= Number(m[2]) && slot <= Number(m[3] ?? m[2])) return m[1]!;
+  const held = entry.concentration && (free === 0 || slot < free);
+  const written = (time: string): string => (held ? `Concentration, up to ${time}` : time);
+  const from = (low: string, high: string | undefined, plus: string | undefined): boolean => slot >= Number(low) && (plus === "+" || slot <= Number(high ?? low));
+  // "level 5 (up to 10 minutes), 6 (up to 1 hour), or 7+ (up to 8 hours)", "a level 9 spell slot (up to 8 hours)"
+  if (/last longer|duration is longer|duration increases with/.test(said)) {
+    for (const m of said.matchAll(/(\d)(?:[–-](\d)|(\+))?(?: spell slot)? \((?:up to )?(\d+ (?:minutes?|hours?|days?))\)/g)) {
+      if (from(m[1]!, m[2], m[3])) return written(m[4]!);
+    }
   }
-  return "until dispelled";
+  // "using a level 4 spell slot, you can maintain Concentration on it for up to 10 minutes"
+  const kept = /level (\d) spell slot, you can maintain Concentration on it for up to (\d+ (?:minutes?|hours?))/.exec(said);
+  if (kept && held && from(kept[1]!, undefined, undefined)) return written(kept[2]!);
+  // "8 hours (level 5-6 slot) or 24 hours (level 7-8 slot)"
+  for (const m of said.matchAll(/(\d+ hours?) \(level (\d)(?:[–-](\d))? slot\)/g)) {
+    if (from(m[2]!, m[3], undefined)) return written(m[1]!);
+  }
+  // "If you use a level 7 or 8 spell slot, the duration is 365 days."
+  const days = /level (\d) or (\d) spell slot, the duration is (\d+ days)/.exec(said);
+  if (days && from(days[1]!, days[2], undefined)) return written(days[3]!);
+  if (/level 9 spell slot, the spell lasts until it is ended by one of the spells mentioned/.test(said) && slot === 9) return "Until one of the spells named here ends it";
+  return free > 0 && !held ? "Until dispelled" : entry.duration;
 }
 
 /** The tier a cantrip has reached: 0 below level 5, then 1, 2 and 3 at levels 5, 11 and 17 (the "Cantrip Upgrade" lines). */
