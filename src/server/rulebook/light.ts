@@ -322,7 +322,16 @@ export function checkLine(roll: DiceRoll): string {
  * dice line, belongs to the next reply, and comes off with Undo like any
  * other roll.
  */
-export function rollCheck(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean }): DiceRoll {
+export function rollCheck(
+  world: WorldDb,
+  storyId: number,
+  raw: unknown,
+  opts: {
+    writing: boolean;
+    /** What else counts as a condition for someone, in a world that keeps Hit Points (rollCheckNow in full.ts). */
+    counting?: (personId: number, names: string[]) => string[];
+  },
+): DiceRoll {
   const story = world.getStory(storyId);
   if (!story) throw new UserError("That story doesn't exist in this world.", 404);
   requireOn(world);
@@ -345,7 +354,8 @@ export function rollCheck(world: WorldDb, storyId: number, raw: unknown, opts: {
   if (!inScene(world, storyId, person.id)) throw new UserError(`${person.name} is not in the scene, so there is nothing for them to roll.`);
 
   const sheet = sheetOf(world, person.id);
-  const plan = planCheck(sheet, countedConditions(world, storyId, person.id).map((c) => c.name), input);
+  const names = countedConditions(world, storyId, person.id).map((c) => c.name);
+  const plan = planCheck(sheet, opts.counting?.(person.id, names) ?? names, input);
   // The app rolls, never the AI and never the browser.
   const thrown = throwCheck(plan, input.dc, () => bookDice.d20());
   const check: CheckRoll = {

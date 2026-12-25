@@ -362,8 +362,10 @@ describe("resting in a story", () => {
     const storyId = await ready();
     changeHitPoints(t.world, storyId, { action: "damage", personId: nine(), amount: 60, knockOut: true }, { writing: false });
     expect(standingIn(t.world, storyId, nine()).standing).toMatchObject({ hp: 1, state: "out" });
-    // A Short Rest with no die spent leaves them out: they stay Unconscious "until it regains any Hit Points".
+    // The condition ends "at the end of" a Short Rest, die or no die, and they are left with the 1 Hit Point they have.
     rest(storyId, "short", [{ personId: nine() }]);
+    expect(standingIn(t.world, storyId, nine()).standing).toMatchObject({ hp: 1, state: "up" });
+    t.play.undo(t.world, storyId);
     expect(standingIn(t.world, storyId, nine()).standing.state).toBe("out");
     const card = BOOK_CONDITIONS.find((c) => c.name === "Exhaustion")!;
     const input: ConditionInput = { ...card, name: "Exhaustion 2", cause: "", target: "", how: "", strength: 2, seen: "open" };

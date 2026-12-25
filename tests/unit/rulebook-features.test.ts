@@ -333,9 +333,10 @@ describe("what a feature does to a check or a saving throw", () => {
     expect(thrown.notes).toEqual(["Luck: a 1 on the die was rolled again, and came up 14."]);
     // "you must use the new roll", even another 1.
     expect(throwCheck(plan, 10, falls(1, 1, 20))).toMatchObject({ dice: [1], total: 1 });
-    // Each of two dice that came up 1 is rolled again.
+    // Of two dice, either may be the one that is rolled again, but not both (rulebook-checked.test.ts).
     const better = planCheck(halfling, [], ask({ advantage: true }));
-    expect(throwCheck(better, 10, falls(1, 6, 1, 9))).toMatchObject({ dice: [6, 9], used: 9 });
+    expect(throwCheck(better, 10, falls(1, 6, 9))).toMatchObject({ dice: [6, 9], used: 9 });
+    expect(throwCheck(better, 10, falls(6, 1, 9))).toMatchObject({ dice: [6, 9], used: 9 });
     // Nothing is rolled again for anyone else, or for any other number.
     expect(throwCheck(planCheck(plainSheet(), [], ask()), 10, falls(1, 14))).toMatchObject({ dice: [1], notes: [] });
     expect(throwCheck(plan, 10, falls(2, 14))).toMatchObject({ dice: [2], notes: [] });
