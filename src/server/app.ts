@@ -35,6 +35,7 @@ import { AiError } from "./ai/types.ts";
 import { toConnectionInfo, type AppDb, type ConnectionRow } from "./db/appdb.ts";
 import { STARTER_WORLD } from "./db/starter.ts";
 import { parseJson, type WorldDb } from "./db/worlddb.ts";
+import { addRulebookRoutes } from "./rulebook/routes.ts";
 import { BackupError, type Worlds } from "./db/worlds.ts";
 import { cleanFoundBy } from "./memory/words.ts";
 import type { ChangesPage } from "../shared/world.ts";
@@ -383,6 +384,10 @@ export function createApp(deps: AppDeps): Hono {
     lastPlayed: appDb.getSetting<AppState["lastPlayed"]>("lastPlayed", null),
     totalCostUsd: appDb.getSetting<number>("cost.total", 0),
   });
+
+  // the rule book: reading only, kept in its own file
+
+  addRulebookRoutes(hono);
 
   hono.get("/api/state", (c) => c.json(state()));
 

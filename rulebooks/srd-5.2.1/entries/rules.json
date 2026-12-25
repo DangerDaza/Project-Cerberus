@@ -1,0 +1,1129 @@
+[
+ {
+  "id": "rule:ability-check",
+  "kind": "rule",
+  "name": "Ability Check",
+  "section": "rules-glossary/rules-definitions/ability-check",
+  "page": 176
+ },
+ {
+  "id": "rule:ability-score-and-modifier",
+  "kind": "rule",
+  "name": "Ability Score and Modifier",
+  "section": "rules-glossary/rules-definitions/ability-score-and-modifier",
+  "page": 176
+ },
+ {
+  "id": "rule:action",
+  "kind": "rule",
+  "name": "Action",
+  "section": "rules-glossary/rules-definitions/action",
+  "page": 176
+ },
+ {
+  "id": "rule:advantage",
+  "kind": "rule",
+  "name": "Advantage",
+  "section": "rules-glossary/rules-definitions/advantage",
+  "page": 176
+ },
+ {
+  "id": "rule:adventure",
+  "kind": "rule",
+  "name": "Adventure",
+  "section": "rules-glossary/rules-definitions/adventure",
+  "page": 176
+ },
+ {
+  "id": "rule:alignment",
+  "kind": "rule",
+  "name": "Alignment",
+  "section": "rules-glossary/rules-definitions/alignment",
+  "page": 176
+ },
+ {
+  "id": "rule:ally",
+  "kind": "rule",
+  "name": "Ally",
+  "section": "rules-glossary/rules-definitions/ally",
+  "page": 176
+ },
+ {
+  "id": "rule:area-of-effect",
+  "kind": "rule",
+  "name": "Area of Effect",
+  "section": "rules-glossary/rules-definitions/area-of-effect",
+  "page": 177
+ },
+ {
+  "id": "rule:armor-class",
+  "kind": "rule",
+  "name": "Armor Class",
+  "section": "rules-glossary/rules-definitions/armor-class",
+  "page": 177
+ },
+ {
+  "id": "rule:armor-training",
+  "kind": "rule",
+  "name": "Armor Training",
+  "section": "rules-glossary/rules-definitions/armor-training",
+  "page": 177
+ },
+ {
+  "id": "rule:attack",
+  "kind": "rule",
+  "name": "Attack",
+  "section": "rules-glossary/rules-definitions/attack-action",
+  "page": 177,
+  "tag": "Action"
+ },
+ {
+  "id": "rule:attack-roll",
+  "kind": "rule",
+  "name": "Attack Roll",
+  "section": "rules-glossary/rules-definitions/attack-roll",
+  "page": 177
+ },
+ {
+  "id": "rule:attitude",
+  "kind": "rule",
+  "name": "Attitude",
+  "section": "rules-glossary/rules-definitions/attitude",
+  "page": 177
+ },
+ {
+  "id": "rule:attunement",
+  "kind": "rule",
+  "name": "Attunement",
+  "section": "rules-glossary/rules-definitions/attunement",
+  "page": 177
+ },
+ {
+  "id": "rule:blinded",
+  "kind": "rule",
+  "name": "Blinded",
+  "section": "rules-glossary/rules-definitions/blinded-condition",
+  "page": 177,
+  "tag": "Condition"
+ },
+ {
+  "id": "rule:blindsight",
+  "kind": "rule",
+  "name": "Blindsight",
+  "section": "rules-glossary/rules-definitions/blindsight",
+  "page": 177
+ },
+ {
+  "id": "rule:bloodied",
+  "kind": "rule",
+  "name": "Bloodied",
+  "section": "rules-glossary/rules-definitions/bloodied",
+  "page": 177
+ },
+ {
+  "id": "rule:bonus-action",
+  "kind": "rule",
+  "name": "Bonus Action",
+  "section": "rules-glossary/rules-definitions/bonus-action",
+  "page": 177
+ },
+ {
+  "id": "rule:breaking-objects",
+  "kind": "rule",
+  "name": "Breaking Objects",
+  "section": "rules-glossary/rules-definitions/breaking-objects",
+  "page": 177
+ },
+ {
+  "id": "rule:bright-light",
+  "kind": "rule",
+  "name": "Bright Light",
+  "section": "rules-glossary/rules-definitions/bright-light",
+  "page": 178
+ },
+ {
+  "id": "rule:burning",
+  "kind": "rule",
+  "name": "Burning",
+  "section": "rules-glossary/rules-definitions/burning-hazard",
+  "page": 178,
+  "tag": "Hazard"
+ },
+ {
+  "id": "rule:burrow-speed",
+  "kind": "rule",
+  "name": "Burrow Speed",
+  "section": "rules-glossary/rules-definitions/burrow-speed",
+  "page": 178
+ },
+ {
+  "id": "rule:campaign",
+  "kind": "rule",
+  "name": "Campaign",
+  "section": "rules-glossary/rules-definitions/campaign",
+  "page": 178
+ },
+ {
+  "id": "rule:cantrip",
+  "kind": "rule",
+  "name": "Cantrip",
+  "section": "rules-glossary/rules-definitions/cantrip",
+  "page": 178
+ },
+ {
+  "id": "rule:carrying-capacity",
+  "kind": "rule",
+  "name": "Carrying Capacity",
+  "section": "rules-glossary/rules-definitions/carrying-capacity",
+  "page": 178
+ },
+ {
+  "id": "rule:challenge-rating",
+  "kind": "rule",
+  "name": "Challenge Rating",
+  "section": "rules-glossary/rules-definitions/challenge-rating",
+  "page": 178
+ },
+ {
+  "id": "rule:character-sheet",
+  "kind": "rule",
+  "name": "Character Sheet",
+  "section": "rules-glossary/rules-definitions/character-sheet",
+  "page": 178
+ },
+ {
+  "id": "rule:charmed",
+  "kind": "rule",
+  "name": "Charmed",
+  "section": "rules-glossary/rules-definitions/charmed-condition",
+  "page": 178,
+  "tag": "Condition"
+ },
+ {
+  "id": "rule:climbing",
+  "kind": "rule",
+  "name": "Climbing",
+  "section": "rules-glossary/rules-definitions/climbing",
+  "page": 178
+ },
+ {
+  "id": "rule:climb-speed",
+  "kind": "rule",
+  "name": "Climb Speed",
+  "section": "rules-glossary/rules-definitions/climb-speed",
+  "page": 179
+ },
+ {
+  "id": "rule:concentration",
+  "kind": "rule",
+  "name": "Concentration",
+  "section": "rules-glossary/rules-definitions/concentration",
+  "page": 179
+ },
+ {
+  "id": "rule:condition",
+  "kind": "rule",
+  "name": "Condition",
+  "section": "rules-glossary/rules-definitions/condition",
+  "page": 179
+ },
+ {
+  "id": "rule:cone",
+  "kind": "rule",
+  "name": "Cone",
+  "section": "rules-glossary/rules-definitions/cone-area-of-effect",
+  "page": 179,
+  "tag": "Area of Effect"
+ },
+ {
+  "id": "rule:cover",
+  "kind": "rule",
+  "name": "Cover",
+  "section": "rules-glossary/rules-definitions/cover",
+  "page": 179
+ },
+ {
+  "id": "rule:crawling",
+  "kind": "rule",
+  "name": "Crawling",
+  "section": "rules-glossary/rules-definitions/crawling",
+  "page": 179
+ },
+ {
+  "id": "rule:creature",
+  "kind": "rule",
+  "name": "Creature",
+  "section": "rules-glossary/rules-definitions/creature",
+  "page": 179
+ },
+ {
+  "id": "rule:creature-type",
+  "kind": "rule",
+  "name": "Creature Type",
+  "section": "rules-glossary/rules-definitions/creature-type",
+  "page": 179
+ },
+ {
+  "id": "rule:critical-hit",
+  "kind": "rule",
+  "name": "Critical Hit",
+  "section": "rules-glossary/rules-definitions/critical-hit",
+  "page": 179
+ },
+ {
+  "id": "rule:cube",
+  "kind": "rule",
+  "name": "Cube",
+  "section": "rules-glossary/rules-definitions/cube-area-of-effect",
+  "page": 179,
+  "tag": "Area of Effect"
+ },
+ {
+  "id": "rule:curses",
+  "kind": "rule",
+  "name": "Curses",
+  "section": "rules-glossary/rules-definitions/curses",
+  "page": 179
+ },
+ {
+  "id": "rule:cylinder",
+  "kind": "rule",
+  "name": "Cylinder",
+  "section": "rules-glossary/rules-definitions/cylinder-area-of-effect",
+  "page": 180,
+  "tag": "Area of Effect"
+ },
+ {
+  "id": "rule:d20-test",
+  "kind": "rule",
+  "name": "D20 Test",
+  "section": "rules-glossary/rules-definitions/d20-test",
+  "page": 180
+ },
+ {
+  "id": "rule:damage",
+  "kind": "rule",
+  "name": "Damage",
+  "section": "rules-glossary/rules-definitions/damage",
+  "page": 180
+ },
+ {
+  "id": "rule:damage-roll",
+  "kind": "rule",
+  "name": "Damage Roll",
+  "section": "rules-glossary/rules-definitions/damage-roll",
+  "page": 180
+ },
+ {
+  "id": "rule:damage-threshold",
+  "kind": "rule",
+  "name": "Damage Threshold",
+  "section": "rules-glossary/rules-definitions/damage-threshold",
+  "page": 180
+ },
+ {
+  "id": "rule:damage-types",
+  "kind": "rule",
+  "name": "Damage Types",
+  "section": "rules-glossary/rules-definitions/damage-types",
+  "page": 180
+ },
+ {
+  "id": "rule:darkness",
+  "kind": "rule",
+  "name": "Darkness",
+  "section": "rules-glossary/rules-definitions/darkness",
+  "page": 180
+ },
+ {
+  "id": "rule:darkvision",
+  "kind": "rule",
+  "name": "Darkvision",
+  "section": "rules-glossary/rules-definitions/darkvision",
+  "page": 180
+ },
+ {
+  "id": "rule:dash",
+  "kind": "rule",
+  "name": "Dash",
+  "section": "rules-glossary/rules-definitions/dash-action",
+  "page": 180,
+  "tag": "Action"
+ },
+ {
+  "id": "rule:dead",
+  "kind": "rule",
+  "name": "Dead",
+  "section": "rules-glossary/rules-definitions/dead",
+  "page": 180
+ },
+ {
+  "id": "rule:deafened",
+  "kind": "rule",
+  "name": "Deafened",
+  "section": "rules-glossary/rules-definitions/deafened-condition",
+  "page": 181,
+  "tag": "Condition"
+ },
+ {
+  "id": "rule:death-saving-throw",
+  "kind": "rule",
+  "name": "Death Saving Throw",
+  "section": "rules-glossary/rules-definitions/death-saving-throw",
+  "page": 181
+ },
+ {
+  "id": "rule:dehydration",
+  "kind": "rule",
+  "name": "Dehydration",
+  "section": "rules-glossary/rules-definitions/dehydration-hazard",
+  "page": 181,
+  "tag": "Hazard"
+ },
+ {
+  "id": "rule:difficult-terrain",
+  "kind": "rule",
+  "name": "Difficult Terrain",
+  "section": "rules-glossary/rules-definitions/difficult-terrain",
+  "page": 181
+ },
+ {
+  "id": "rule:difficulty-class",
+  "kind": "rule",
+  "name": "Difficulty Class",
+  "section": "rules-glossary/rules-definitions/difficulty-class",
+  "page": 181
+ },
+ {
+  "id": "rule:dim-light",
+  "kind": "rule",
+  "name": "Dim Light",
+  "section": "rules-glossary/rules-definitions/dim-light",
+  "page": 181
+ },
+ {
+  "id": "rule:disadvantage",
+  "kind": "rule",
+  "name": "Disadvantage",
+  "section": "rules-glossary/rules-definitions/disadvantage",
+  "page": 181
+ },
+ {
+  "id": "rule:disengage",
+  "kind": "rule",
+  "name": "Disengage",
+  "section": "rules-glossary/rules-definitions/disengage-action",
+  "page": 181,
+  "tag": "Action"
+ },
+ {
+  "id": "rule:dodge",
+  "kind": "rule",
+  "name": "Dodge",
+  "section": "rules-glossary/rules-definitions/dodge-action",
+  "page": 181,
+  "tag": "Action"
+ },
+ {
+  "id": "rule:emanation",
+  "kind": "rule",
+  "name": "Emanation",
+  "section": "rules-glossary/rules-definitions/emanation-area-of-effect",
+  "page": 181,
+  "tag": "Area of Effect"
+ },
+ {
+  "id": "rule:encounter",
+  "kind": "rule",
+  "name": "Encounter",
+  "section": "rules-glossary/rules-definitions/encounter",
+  "page": 181
+ },
+ {
+  "id": "rule:enemy",
+  "kind": "rule",
+  "name": "Enemy",
+  "section": "rules-glossary/rules-definitions/enemy",
+  "page": 181
+ },
+ {
+  "id": "rule:exhaustion",
+  "kind": "rule",
+  "name": "Exhaustion",
+  "section": "rules-glossary/rules-definitions/exhaustion-condition",
+  "page": 181,
+  "tag": "Condition"
+ },
+ {
+  "id": "rule:experience-points",
+  "kind": "rule",
+  "name": "Experience Points",
+  "section": "rules-glossary/rules-definitions/experience-points",
+  "page": 182
+ },
+ {
+  "id": "rule:expertise",
+  "kind": "rule",
+  "name": "Expertise",
+  "section": "rules-glossary/rules-definitions/expertise",
+  "page": 182,
+  "seeAlso": "“Playing the Game” (“Proficiency”)"
+ },
+ {
+  "id": "rule:falling",
+  "kind": "rule",
+  "name": "Falling",
+  "section": "rules-glossary/rules-definitions/falling-hazard",
+  "page": 182,
+  "tag": "Hazard"
+ },
+ {
+  "id": "rule:flying",
+  "kind": "rule",
+  "name": "Flying",
+  "section": "rules-glossary/rules-definitions/flying",
+  "page": 182
+ },
+ {
+  "id": "rule:fly-speed",
+  "kind": "rule",
+  "name": "Fly Speed",
+  "section": "rules-glossary/rules-definitions/fly-speed",
+  "page": 182
+ },
+ {
+  "id": "rule:friendly",
+  "kind": "rule",
+  "name": "Friendly",
+  "section": "rules-glossary/rules-definitions/friendly-attitude",
+  "page": 182,
+  "tag": "Attitude"
+ },
+ {
+  "id": "rule:frightened",
+  "kind": "rule",
+  "name": "Frightened",
+  "section": "rules-glossary/rules-definitions/frightened-condition",
+  "page": 182,
+  "tag": "Condition"
+ },
+ {
+  "id": "rule:grappled",
+  "kind": "rule",
+  "name": "Grappled",
+  "section": "rules-glossary/rules-definitions/grappled-condition",
+  "page": 182,
+  "tag": "Condition"
+ },
+ {
+  "id": "rule:grappling",
+  "kind": "rule",
+  "name": "Grappling",
+  "section": "rules-glossary/rules-definitions/grappling",
+  "page": 182
+ },
+ {
+  "id": "rule:hazard",
+  "kind": "rule",
+  "name": "Hazard",
+  "section": "rules-glossary/rules-definitions/hazard",
+  "page": 182
+ },
+ {
+  "id": "rule:healing",
+  "kind": "rule",
+  "name": "Healing",
+  "section": "rules-glossary/rules-definitions/healing",
+  "page": 182
+ },
+ {
+  "id": "rule:heavily-obscured",
+  "kind": "rule",
+  "name": "Heavily Obscured",
+  "section": "rules-glossary/rules-definitions/heavily-obscured",
+  "page": 182
+ },
+ {
+  "id": "rule:help",
+  "kind": "rule",
+  "name": "Help",
+  "section": "rules-glossary/rules-definitions/help-action",
+  "page": 182,
+  "tag": "Action"
+ },
+ {
+  "id": "rule:heroic-inspiration",
+  "kind": "rule",
+  "name": "Heroic Inspiration",
+  "section": "rules-glossary/rules-definitions/heroic-inspiration",
+  "page": 183
+ },
+ {
+  "id": "rule:hide",
+  "kind": "rule",
+  "name": "Hide",
+  "section": "rules-glossary/rules-definitions/hide-action",
+  "page": 183,
+  "tag": "Action"
+ },
+ {
+  "id": "rule:high-jump",
+  "kind": "rule",
+  "name": "High Jump",
+  "section": "rules-glossary/rules-definitions/high-jump",
+  "page": 183
+ },
+ {
+  "id": "rule:hit-point-dice",
+  "kind": "rule",
+  "name": "Hit Point Dice",
+  "section": "rules-glossary/rules-definitions/hit-point-dice",
+  "page": 183
+ },
+ {
+  "id": "rule:hit-points",
+  "kind": "rule",
+  "name": "Hit Points",
+  "section": "rules-glossary/rules-definitions/hit-points",
+  "page": 183
+ },
+ {
+  "id": "rule:hostile",
+  "kind": "rule",
+  "name": "Hostile",
+  "section": "rules-glossary/rules-definitions/hostile-attitude",
+  "page": 183,
+  "tag": "Attitude"
+ },
+ {
+  "id": "rule:hover",
+  "kind": "rule",
+  "name": "Hover",
+  "section": "rules-glossary/rules-definitions/hover",
+  "page": 183
+ },
+ {
+  "id": "rule:illusions",
+  "kind": "rule",
+  "name": "Illusions",
+  "section": "rules-glossary/rules-definitions/illusions",
+  "page": 183
+ },
+ {
+  "id": "rule:immunity",
+  "kind": "rule",
+  "name": "Immunity",
+  "section": "rules-glossary/rules-definitions/immunity",
+  "page": 183
+ },
+ {
+  "id": "rule:improvised-weapons",
+  "kind": "rule",
+  "name": "Improvised Weapons",
+  "section": "rules-glossary/rules-definitions/improvised-weapons",
+  "page": 183
+ },
+ {
+  "id": "rule:incapacitated",
+  "kind": "rule",
+  "name": "Incapacitated",
+  "section": "rules-glossary/rules-definitions/incapacitated-condition",
+  "page": 184,
+  "tag": "Condition"
+ },
+ {
+  "id": "rule:indifferent",
+  "kind": "rule",
+  "name": "Indifferent",
+  "section": "rules-glossary/rules-definitions/indifferent-attitude",
+  "page": 184,
+  "tag": "Attitude"
+ },
+ {
+  "id": "rule:influence",
+  "kind": "rule",
+  "name": "Influence",
+  "section": "rules-glossary/rules-definitions/influence-action",
+  "page": 184,
+  "tag": "Action"
+ },
+ {
+  "id": "rule:initiative",
+  "kind": "rule",
+  "name": "Initiative",
+  "section": "rules-glossary/rules-definitions/initiative",
+  "page": 184
+ },
+ {
+  "id": "rule:invisible",
+  "kind": "rule",
+  "name": "Invisible",
+  "section": "rules-glossary/rules-definitions/invisible-condition",
+  "page": 184,
+  "tag": "Condition"
+ },
+ {
+  "id": "rule:jumping",
+  "kind": "rule",
+  "name": "Jumping",
+  "section": "rules-glossary/rules-definitions/jumping",
+  "page": 184
+ },
+ {
+  "id": "rule:knocking-out-a-creature",
+  "kind": "rule",
+  "name": "Knocking Out a Creature",
+  "section": "rules-glossary/rules-definitions/knocking-out-a-creature",
+  "page": 184
+ },
+ {
+  "id": "rule:lightly-obscured",
+  "kind": "rule",
+  "name": "Lightly Obscured",
+  "section": "rules-glossary/rules-definitions/lightly-obscured",
+  "page": 184
+ },
+ {
+  "id": "rule:line",
+  "kind": "rule",
+  "name": "Line",
+  "section": "rules-glossary/rules-definitions/line-area-of-effect",
+  "page": 184,
+  "tag": "Area of Effect"
+ },
+ {
+  "id": "rule:long-jump",
+  "kind": "rule",
+  "name": "Long Jump",
+  "section": "rules-glossary/rules-definitions/long-jump",
+  "page": 184
+ },
+ {
+  "id": "rule:long-rest",
+  "kind": "rule",
+  "name": "Long Rest",
+  "section": "rules-glossary/rules-definitions/long-rest",
+  "page": 185
+ },
+ {
+  "id": "rule:magic",
+  "kind": "rule",
+  "name": "Magic",
+  "section": "rules-glossary/rules-definitions/magic-action",
+  "page": 185,
+  "tag": "Action"
+ },
+ {
+  "id": "rule:magical-effect",
+  "kind": "rule",
+  "name": "Magical Effect",
+  "section": "rules-glossary/rules-definitions/magical-effect",
+  "page": 185
+ },
+ {
+  "id": "rule:malnutrition",
+  "kind": "rule",
+  "name": "Malnutrition",
+  "section": "rules-glossary/rules-definitions/malnutrition-hazard",
+  "page": 185,
+  "tag": "Hazard"
+ },
+ {
+  "id": "rule:monster",
+  "kind": "rule",
+  "name": "Monster",
+  "section": "rules-glossary/rules-definitions/monster",
+  "page": 185
+ },
+ {
+  "id": "rule:nonplayer-character",
+  "kind": "rule",
+  "name": "Nonplayer Character",
+  "section": "rules-glossary/rules-definitions/nonplayer-character",
+  "page": 185
+ },
+ {
+  "id": "rule:object",
+  "kind": "rule",
+  "name": "Object",
+  "section": "rules-glossary/rules-definitions/object",
+  "page": 185
+ },
+ {
+  "id": "rule:occupied-space",
+  "kind": "rule",
+  "name": "Occupied Space",
+  "section": "rules-glossary/rules-definitions/occupied-space",
+  "page": 185
+ },
+ {
+  "id": "rule:opportunity-attacks",
+  "kind": "rule",
+  "name": "Opportunity Attacks",
+  "section": "rules-glossary/rules-definitions/opportunity-attacks",
+  "page": 185
+ },
+ {
+  "id": "rule:paralyzed",
+  "kind": "rule",
+  "name": "Paralyzed",
+  "section": "rules-glossary/rules-definitions/paralyzed-condition",
+  "page": 186,
+  "tag": "Condition"
+ },
+ {
+  "id": "rule:passive-perception",
+  "kind": "rule",
+  "name": "Passive Perception",
+  "section": "rules-glossary/rules-definitions/passive-perception",
+  "page": 186
+ },
+ {
+  "id": "rule:per-day",
+  "kind": "rule",
+  "name": "Per Day",
+  "section": "rules-glossary/rules-definitions/per-day",
+  "page": 186
+ },
+ {
+  "id": "rule:petrified",
+  "kind": "rule",
+  "name": "Petrified",
+  "section": "rules-glossary/rules-definitions/petrified-condition",
+  "page": 186,
+  "tag": "Condition"
+ },
+ {
+  "id": "rule:player-character",
+  "kind": "rule",
+  "name": "Player Character",
+  "section": "rules-glossary/rules-definitions/player-character",
+  "page": 186
+ },
+ {
+  "id": "rule:poisoned",
+  "kind": "rule",
+  "name": "Poisoned",
+  "section": "rules-glossary/rules-definitions/poisoned-condition",
+  "page": 186,
+  "tag": "Condition"
+ },
+ {
+  "id": "rule:possession",
+  "kind": "rule",
+  "name": "Possession",
+  "section": "rules-glossary/rules-definitions/possession",
+  "page": 186
+ },
+ {
+  "id": "rule:proficiency",
+  "kind": "rule",
+  "name": "Proficiency",
+  "section": "rules-glossary/rules-definitions/proficiency",
+  "page": 186
+ },
+ {
+  "id": "rule:prone",
+  "kind": "rule",
+  "name": "Prone",
+  "section": "rules-glossary/rules-definitions/prone-condition",
+  "page": 186,
+  "tag": "Condition"
+ },
+ {
+  "id": "rule:reach",
+  "kind": "rule",
+  "name": "Reach",
+  "section": "rules-glossary/rules-definitions/reach",
+  "page": 186
+ },
+ {
+  "id": "rule:reaction",
+  "kind": "rule",
+  "name": "Reaction",
+  "section": "rules-glossary/rules-definitions/reaction",
+  "page": 186
+ },
+ {
+  "id": "rule:ready",
+  "kind": "rule",
+  "name": "Ready",
+  "section": "rules-glossary/rules-definitions/ready-action",
+  "page": 186,
+  "tag": "Action"
+ },
+ {
+  "id": "rule:resistance",
+  "kind": "rule",
+  "name": "Resistance",
+  "section": "rules-glossary/rules-definitions/resistance",
+  "page": 187
+ },
+ {
+  "id": "rule:restrained",
+  "kind": "rule",
+  "name": "Restrained",
+  "section": "rules-glossary/rules-definitions/restrained-condition",
+  "page": 187,
+  "tag": "Condition"
+ },
+ {
+  "id": "rule:ritual",
+  "kind": "rule",
+  "name": "Ritual",
+  "section": "rules-glossary/rules-definitions/ritual",
+  "page": 187
+ },
+ {
+  "id": "rule:round-down",
+  "kind": "rule",
+  "name": "Round Down",
+  "section": "rules-glossary/rules-definitions/round-down",
+  "page": 187
+ },
+ {
+  "id": "rule:save",
+  "kind": "rule",
+  "name": "Save",
+  "section": "rules-glossary/rules-definitions/save",
+  "page": 187
+ },
+ {
+  "id": "rule:saving-throw",
+  "kind": "rule",
+  "name": "Saving Throw",
+  "section": "rules-glossary/rules-definitions/saving-throw",
+  "page": 187
+ },
+ {
+  "id": "rule:search",
+  "kind": "rule",
+  "name": "Search",
+  "section": "rules-glossary/rules-definitions/search-action",
+  "page": 187,
+  "tag": "Action"
+ },
+ {
+  "id": "rule:shape-shifting",
+  "kind": "rule",
+  "name": "Shape-Shifting",
+  "section": "rules-glossary/rules-definitions/shape-shifting",
+  "page": 187
+ },
+ {
+  "id": "rule:short-rest",
+  "kind": "rule",
+  "name": "Short Rest",
+  "section": "rules-glossary/rules-definitions/short-rest",
+  "page": 187
+ },
+ {
+  "id": "rule:simultaneous-effects",
+  "kind": "rule",
+  "name": "Simultaneous Effects",
+  "section": "rules-glossary/rules-definitions/simultaneous-effects",
+  "page": 187
+ },
+ {
+  "id": "rule:size",
+  "kind": "rule",
+  "name": "Size",
+  "section": "rules-glossary/rules-definitions/size",
+  "page": 188
+ },
+ {
+  "id": "rule:skill",
+  "kind": "rule",
+  "name": "Skill",
+  "section": "rules-glossary/rules-definitions/skill",
+  "page": 188
+ },
+ {
+  "id": "rule:speed",
+  "kind": "rule",
+  "name": "Speed",
+  "section": "rules-glossary/rules-definitions/speed",
+  "page": 188
+ },
+ {
+  "id": "rule:spell",
+  "kind": "rule",
+  "name": "Spell",
+  "section": "rules-glossary/rules-definitions/spell",
+  "page": 188
+ },
+ {
+  "id": "rule:spell-attack",
+  "kind": "rule",
+  "name": "Spell Attack",
+  "section": "rules-glossary/rules-definitions/spell-attack",
+  "page": 188
+ },
+ {
+  "id": "rule:spellcasting-focus",
+  "kind": "rule",
+  "name": "Spellcasting Focus",
+  "section": "rules-glossary/rules-definitions/spellcasting-focus",
+  "page": 188
+ },
+ {
+  "id": "rule:sphere",
+  "kind": "rule",
+  "name": "Sphere",
+  "section": "rules-glossary/rules-definitions/sphere-area-of-effect",
+  "page": 188,
+  "tag": "Area of Effect"
+ },
+ {
+  "id": "rule:stable",
+  "kind": "rule",
+  "name": "Stable",
+  "section": "rules-glossary/rules-definitions/stable",
+  "page": 188
+ },
+ {
+  "id": "rule:stat-block",
+  "kind": "rule",
+  "name": "Stat Block",
+  "section": "rules-glossary/rules-definitions/stat-block",
+  "page": 188
+ },
+ {
+  "id": "rule:study",
+  "kind": "rule",
+  "name": "Study",
+  "section": "rules-glossary/rules-definitions/study-action",
+  "page": 189,
+  "tag": "Action"
+ },
+ {
+  "id": "rule:stunned",
+  "kind": "rule",
+  "name": "Stunned",
+  "section": "rules-glossary/rules-definitions/stunned-condition",
+  "page": 189,
+  "tag": "Condition"
+ },
+ {
+  "id": "rule:suffocation",
+  "kind": "rule",
+  "name": "Suffocation",
+  "section": "rules-glossary/rules-definitions/suffocation-hazard",
+  "page": 189,
+  "tag": "Hazard"
+ },
+ {
+  "id": "rule:surprise",
+  "kind": "rule",
+  "name": "Surprise",
+  "section": "rules-glossary/rules-definitions/surprise",
+  "page": 189
+ },
+ {
+  "id": "rule:swimming",
+  "kind": "rule",
+  "name": "Swimming",
+  "section": "rules-glossary/rules-definitions/swimming",
+  "page": 189
+ },
+ {
+  "id": "rule:swim-speed",
+  "kind": "rule",
+  "name": "Swim Speed",
+  "section": "rules-glossary/rules-definitions/swim-speed",
+  "page": 189
+ },
+ {
+  "id": "rule:target",
+  "kind": "rule",
+  "name": "Target",
+  "section": "rules-glossary/rules-definitions/target",
+  "page": 190
+ },
+ {
+  "id": "rule:telepathy",
+  "kind": "rule",
+  "name": "Telepathy",
+  "section": "rules-glossary/rules-definitions/telepathy",
+  "page": 190
+ },
+ {
+  "id": "rule:teleportation",
+  "kind": "rule",
+  "name": "Teleportation",
+  "section": "rules-glossary/rules-definitions/teleportation",
+  "page": 190
+ },
+ {
+  "id": "rule:temporary-hit-points",
+  "kind": "rule",
+  "name": "Temporary Hit Points",
+  "section": "rules-glossary/rules-definitions/temporary-hit-points",
+  "page": 190
+ },
+ {
+  "id": "rule:tremorsense",
+  "kind": "rule",
+  "name": "Tremorsense",
+  "section": "rules-glossary/rules-definitions/tremorsense",
+  "page": 190
+ },
+ {
+  "id": "rule:truesight",
+  "kind": "rule",
+  "name": "Truesight",
+  "section": "rules-glossary/rules-definitions/truesight",
+  "page": 190
+ },
+ {
+  "id": "rule:unarmed-strike",
+  "kind": "rule",
+  "name": "Unarmed Strike",
+  "section": "rules-glossary/rules-definitions/unarmed-strike",
+  "page": 190
+ },
+ {
+  "id": "rule:unconscious",
+  "kind": "rule",
+  "name": "Unconscious",
+  "section": "rules-glossary/rules-definitions/unconscious-condition",
+  "page": 191,
+  "tag": "Condition"
+ },
+ {
+  "id": "rule:unoccupied-space",
+  "kind": "rule",
+  "name": "Unoccupied Space",
+  "section": "rules-glossary/rules-definitions/unoccupied-space",
+  "page": 191
+ },
+ {
+  "id": "rule:utilize",
+  "kind": "rule",
+  "name": "Utilize",
+  "section": "rules-glossary/rules-definitions/utilize-action",
+  "page": 191,
+  "tag": "Action"
+ },
+ {
+  "id": "rule:vulnerability",
+  "kind": "rule",
+  "name": "Vulnerability",
+  "section": "rules-glossary/rules-definitions/vulnerability",
+  "page": 191
+ },
+ {
+  "id": "rule:weapon",
+  "kind": "rule",
+  "name": "Weapon",
+  "section": "rules-glossary/rules-definitions/weapon",
+  "page": 191
+ },
+ {
+  "id": "rule:weapon-attack",
+  "kind": "rule",
+  "name": "Weapon Attack",
+  "section": "rules-glossary/rules-definitions/weapon-attack",
+  "page": 191
+ }
+]

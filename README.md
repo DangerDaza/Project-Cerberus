@@ -354,6 +354,29 @@ its last few characters are, so you can tell keys apart.
 
 Cerberus answers only on this PC. Nothing else on the network can reach it yet.
 
+## The rule book
+
+Cerberus carries the System Reference Document 5.2.1, the 2024 tabletop rules
+that anyone may use: every class, spell, creature, magic item and rule, all 364
+pages, in `rulebooks/srd-5.2.1`. For now it is a book to look things up in. No
+world plays by it unless that is turned on for the world, and that part is not
+built yet (`docs/rulebook.md` says why and what comes next).
+
+Look something up without starting the app:
+
+```
+npm run rulebook -- fireball
+npm run rulebook -- --kind creature dragon
+```
+
+The running app answers the same questions at `/api/rulebook/search?q=fireball`.
+
+This work includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.
+
+That licence covers the files in `rulebooks/srd-5.2.1` only. How they were made
+from the publisher's PDF, and how it was checked that nothing was lost, is in
+that folder's own README.
+
 ## Working on the code
 
 ```
