@@ -226,11 +226,14 @@ function BringIn({ world, file, look: firstLook, onClose, onBrought }: { world: 
             </ul>
           )}
           {look.left.length > 0 && (
-            <ul className="fine" data-chat-left>
-              {look.left.map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ul>
+            <div data-chat-left>
+              <p>What else the file holds, and what becomes of it:</p>
+              <ul className="fine">
+                {look.left.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            </div>
           )}
           {look.hidden > 0 && (
             <label className="check">

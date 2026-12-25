@@ -91,7 +91,7 @@ export function whatTextIs(text: string, ...own: StKind[]): string | null {
   if (head.startsWith("<")) {
     return /^<(!doctype|html|head|body|\?xml)/i.test(head) ? "That file is a web page, not the file itself. That happens when a site asks for a sign-in instead of sending the file: open its page, and use its own download button." : null;
   }
-  if (head.startsWith("{") || head.startsWith("[")) {
+  if (/^(\{\s*("|\}|$)|\[\s*([{["\]]|$))/.test(head)) {
     // One record to a line is a chat. Anything else that opens like this is JSON that breaks off or was damaged.
     const newline = text.indexOf("\n");
     const first = newline < 0 ? "" : text.slice(0, newline).replace(/^\uFEFF/, "").trim();
@@ -105,7 +105,7 @@ export function whatTextIs(text: string, ...own: StKind[]): string | null {
     return "That file is a character written as YAML, an old way of keeping one. Bring it into SillyTavern, export the character from there as PNG or JSON, and bring that in here.";
   }
   if (own.includes("chat") && /^[^\n:]{1,80}: \S/.test(head)) {
-    return "That file is a chat saved as plain text. It doesn't say for certain who wrote what, where one message ends, or which versions a reply had. In SillyTavern, export the chat as JSONL instead, and bring that file in.";
+    return "That file looks like a chat saved as plain text. Such a file doesn't say for certain who wrote what, where one message ends, or which versions a reply had. In SillyTavern, export the chat as JSONL instead, and bring that file in.";
   }
   return null;
 }

@@ -184,7 +184,9 @@ export function looksLikeCard(parsed: unknown): boolean {
   if (!isRec(parsed)) return false;
   const d = fieldsOf(parsed);
   if (!str(d.name) && !str(d.char_name)) return false;
-  if (typeof parsed.spec === "string") return parsed.spec.startsWith("chara_card");
+  if (typeof parsed.spec === "string" && parsed.spec.startsWith("chara_card")) return true;
+  // A lorebook can have a name and a description too.
+  if ("entries" in d) return false;
   return ["description", "personality", "first_mes", "char_persona", "char_greeting", "mes_example", "scenario"].some((k) => k in d);
 }
 

@@ -91,6 +91,9 @@ describe("a SillyTavern character card as a person", () => {
   it("is not fooled by a lorebook or by nothing", () => {
     expect(personFromCard({ entries: { 0: { key: ["a"], content: "b" } } })).toBeNull();
     expect(personFromCard({ name: "A book", entries: {} })).toBeNull();
+    // As Cerberus itself writes a book out, and as the newest card format has one by itself.
+    expect(personFromCard({ name: "A book", description: "What the quay knows.", entries: {} })).toBeNull();
+    expect(personFromCard({ spec: "lorebook_v3", data: { name: "A book", description: "What the quay knows.", entries: [] } })).toBeNull();
     expect(personFromCard(null)).toBeNull();
     expect(personFromCard("Hanne")).toBeNull();
   });
