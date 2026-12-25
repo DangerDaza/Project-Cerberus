@@ -198,6 +198,12 @@ describe("asked of the server", () => {
     ).kept;
     expect(kept).toMatchObject({ people: 1, knives: 1, plots: 0 });
     expect(kept.leftOut).toHaveLength(3);
+    // By their places in what was sent, so that the page can keep them on its list.
+    expect(kept.missed).toEqual([
+      { kind: "people", at: 0 },
+      { kind: "knives", at: 0 },
+      { kind: "plots", at: 0 },
+    ]);
     expect(kept.leftOut[0]).toContain(`${here} was left out`);
     expect(kept.leftOut[1]).toContain("The Knife on Kit Quill was left out");
     expect(kept.leftOut[2]).toContain('The plot "No day" was left out');

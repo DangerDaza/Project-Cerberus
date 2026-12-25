@@ -45,6 +45,14 @@ test("say a line, see suggestions, and only what is ticked is added to the world
   expect(before.places.length).toBe(world.places.length);
   await expect(got.getByRole("button", { name: "Tick what to keep" })).toBeDisabled();
 
+  // A Knife with nobody to be on cannot go in. The page says so, and the Knife is still there to keep with its person.
+  const knife = got.locator('[data-seed="knives"]');
+  await knife.getByRole("checkbox").check();
+  await got.getByRole("button", { name: "Keep the 1 ticked" }).click();
+  await expect(start.getByText(/^The Knife on .* was left out: they are not one of this world's people/)).toBeVisible();
+  await expect(knife).toHaveCount(1);
+  await expect(knife.getByRole("checkbox")).not.toBeChecked();
+
   // Tick one person, change a line of theirs, and one place.
   const person = got.locator('[data-seed="people"]').first();
   const name = (await person.locator("strong").innerText()).trim();
