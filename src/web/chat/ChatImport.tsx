@@ -75,7 +75,7 @@ export function ChatImport({ world, onChange }: { world: WorldDetail; onChange: 
           {reading ? "Reading the chat…" : "Bring in a SillyTavern chat"}
         </Button>
         <span className="fine">A chat's own file (.jsonl) becomes a story here, to carry on where it stopped.</span>
-        <input ref={chooser} type="file" accept=".jsonl,.json,.txt" hidden aria-label="A SillyTavern chat file" onChange={(e) => void choose(e.target.files?.[0])} />
+        <input ref={chooser} type="file" accept=".jsonl,.json,.txt,.png" hidden aria-label="A SillyTavern chat file" onChange={(e) => void choose(e.target.files?.[0])} />
       </div>
       {error && <Notice onDismiss={() => setError(null)}>{error}</Notice>}
       {old && old.stories.length > 0 && <OldLinesList world={world} old={old} onOld={setOld} />}
@@ -96,9 +96,14 @@ export function ChatImport({ world, onChange }: { world: WorldDetail; onChange: 
 }
 
 /** What the chat holds, the few things it cannot say for itself, and the button. */
-function BringIn({ world, file, look, onClose, onBrought }: { world: WorldDetail; file: File; look: ChatLook; onClose: () => void; onBrought: (w: WorldDetail) => void }) {
+function BringIn({ world, file, look: firstLook, onClose, onBrought }: { world: WorldDetail; file: File; look: ChatLook; onClose: () => void; onBrought: (w: WorldDetail) => void }) {
   const players = world.people.filter((p) => p.role === "player");
   const playable = players.length > 0 ? players : world.people;
+  // Looked at again when the hidden lines are asked for, since they change every count.
+  const [look, setLook] = useState(firstLook);
+  // What was just ticked or unticked, until the file has been looked at that way.
+  const [asked, setAsked] = useState<boolean | null>(null);
+  const looking = asked !== null;
   const [title, setTitle] = useState(look.title);
   // 0 stands for someone new, named after the chat's own player.
   const [playerId, setPlayerId] = useState<number>(look.playerMatch ?? (look.playerName ? 0 : (playable[0]?.id ?? 0)));
@@ -110,7 +115,18 @@ function BringIn({ world, file, look, onClose, onBrought }: { world: WorldDetail
   const [done, setDone] = useState<ChatBrought | null>(null);
 
   const people = look.others.filter((o) => !o.teller);
-  const only = people.length === 1 && look.others.length === 1 ? people[0]! : null;
+
+  async function lookAgain(hidden: boolean): Promise<void> {
+    setAsked(hidden);
+    setError(null);
+    try {
+      setLook(await chatApi.look(world.id, file, hidden));
+    } catch (err) {
+      setError(messageOf(err));
+    } finally {
+      setAsked(null);
+    }
+  }
 
   async function bring(e: FormEvent): Promise<void> {
     e.preventDefault();
@@ -124,7 +140,8 @@ function BringIn({ world, file, look, onClose, onBrought }: { world: WorldDetail
         place: scene.place,
         storyTime: scene.storyTime,
         weather: scene.weather,
-        quotesAreTheirs: only !== null && quotes,
+        quotesAreTheirs: people.length > 0 && quotes,
+        withHidden: look.withHidden,
         perScene: CHAT_LIMITS.perScene.usual,
       });
       if (brought.unanswered) keepUnanswered(world.id, brought.storyId, brought.unanswered);
@@ -180,7 +197,7 @@ function BringIn({ world, file, look, onClose, onBrought }: { world: WorldDetail
       footer={
         <>
           <Button onClick={onClose}>Cancel</Button>
-          <Button look="primary" type="submit" form="chat-form" disabled={busy || (playerId === 0 && !playerName.trim())}>
+          <Button look="primary" type="submit" form="chat-form" disabled={busy || looking || (playerId === 0 && !playerName.trim())}>
             {busy ? "Bringing it in…" : "Bring it in"}
           </Button>
         </>
@@ -191,7 +208,11 @@ function BringIn({ world, file, look, onClose, onBrought }: { world: WorldDetail
           <p>
             This chat holds {count(look.replies, "reply", "replies")} and {count(look.mine, "line of yours", "lines of yours")}.
             {look.withVersions > 0 && ` ${count(look.withVersions, "reply has", "replies have")} other versions, and every version comes along.`}
-            {look.hidden > 0 && ` ${count(look.hidden, "hidden line is", "hidden lines are")} left out, as SillyTavern leaves them out of what its AI is sent.`}
+            {look.hidden > 0 &&
+              (look.withHidden
+                ? ` ${count(look.hidden, "of them is", "of them are")} hidden from SillyTavern's AI, and ${look.hidden === 1 ? "comes" : "come"} in with the rest.`
+                : ` ${count(look.hidden, "hidden line is", "hidden lines are")} left out, as SillyTavern leaves them out of what its AI is sent.`)}
+            {look.own > 0 && ` ${count(look.own, "line of SillyTavern's own (a comment, a help text or a tool's) is", "lines of SillyTavern's own (comments, help texts or a tool's) are")} left out.`}
             {look.empty + look.broken > 0 && ` ${count(look.empty + look.broken, "line", "lines")} with no words, or that could not be read, ${look.empty + look.broken === 1 ? "is" : "are"} left out too.`}
           </p>
           {look.others.length > 0 && (
@@ -203,6 +224,24 @@ function BringIn({ world, file, look, onClose, onBrought }: { world: WorldDetail
                 </li>
               ))}
             </ul>
+          )}
+          {look.left.length > 0 && (
+            <ul className="fine" data-chat-left>
+              {look.left.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          )}
+          {look.hidden > 0 && (
+            <label className="check">
+              <input type="checkbox" checked={asked ?? look.withHidden} disabled={looking} onChange={(e) => void lookAgain(e.target.checked)} />
+              <span>
+                Bring in {look.hidden === 1 ? "the hidden line" : `the ${look.hidden.toLocaleString("en-GB")} hidden lines`} too
+                <span className="field-hint" style={{ display: "block" }}>
+                  People often hide the older part of a long chat to save room. If that is what these are, the story is missing its beginning without them.
+                </span>
+              </span>
+            </label>
           )}
           {look.endsOnPlayer && <p className="fine">The chat stops on a line of yours that was never answered. It is left out of the story and put in the message box, ready to send.</p>}
         </div>
@@ -231,13 +270,13 @@ function BringIn({ world, file, look, onClose, onBrought }: { world: WorldDetail
         <p className="fine">A chat's file doesn't say where its story stands. Say it here, as far as you know it, and the narrator starts from there.</p>
         <SceneFields places={world.places} value={scene} onChange={setScene} />
 
-        {only && (
+        {people.length > 0 && (
           <label className="check">
             <input type="checkbox" checked={quotes} onChange={(e) => setQuotes(e.target.checked)} />
             <span>
-              A paragraph that opens with a quotation mark is {only.name} speaking
+              A paragraph that opens with a quotation mark is {people.length === 1 ? `${people[0]!.name} speaking` : "said by whoever the chat names over that reply"}
               <span className="field-hint" style={{ display: "block" }}>
-                Chats with one character are mostly written this way. Untick it if the replies tell a story with several people in it.
+                {people.length === 1 ? "Chats with one character are mostly written this way." : "In a group chat each reply is mostly written this way."} Untick it if the replies tell a story with several people in it.
               </span>
             </span>
           </label>

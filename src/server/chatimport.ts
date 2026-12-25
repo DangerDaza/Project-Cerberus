@@ -14,8 +14,10 @@
 import type { Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { SceneEventData } from "../shared/events.ts";
-import { CHAT_LIMITS, isTeller, plainName, playerText, readChatFile, replyText } from "../shared/stchat.ts";
+import { CHAT_LIMITS, plainName, playerText, readChatFile, replyText, tellersIn } from "../shared/stchat.ts";
 import type { ChatBrought, ChatChoices, ChatLook, ChatRead, OldLinesView } from "../shared/stchat.ts";
+import { isPng } from "../shared/stcard.ts";
+import { whatBytesAre } from "../shared/stkind.ts";
 import type { PersonInput, SceneInput } from "../shared/types.ts";
 import type { WorldDb } from "./db/worlddb.ts";
 import { UserError } from "./errors.ts";
@@ -53,7 +55,11 @@ function othersOf(chat: ChatRead): { name: string; lines: number }[] {
 export function lookAtChat(world: WorldDb, chat: ChatRead, fileName: string): ChatLook {
   const people = world.listPeople();
   const match = (name: string): number | null => people.find((p) => same(p.name, name))?.id ?? null;
-  const others = othersOf(chat).map((o) => ({ ...o, personId: match(o.name), teller: isTeller(o.name) }));
+  const tellers = tellersIn(chat);
+  const others = othersOf(chat).map((o) => ({ ...o, personId: match(o.name), teller: tellers.has(o.name.toLowerCase()) }));
+  const unknown = others.filter((o) => !o.teller && o.personId === null && !same(o.name, chat.playerName)).length;
+  const left = [...chat.left];
+  if (unknown > CHAT_LIMITS.people) left.push(`${unknown} people in it are new to this world. The ${CHAT_LIMITS.people} with the most lines are added to it, and the rest stay names in the story.`);
   const replies = chat.lines.filter((l) => !l.mine);
   return {
     title: titleFrom(fileName, chat),
@@ -64,10 +70,13 @@ export function lookAtChat(world: WorldDb, chat: ChatRead, fileName: string): Ch
     replies: replies.length,
     withVersions: replies.filter((l) => l.versions.length > 1).length,
     hidden: chat.hidden,
+    withHidden: chat.withHidden,
+    own: chat.own,
     empty: chat.empty,
     broken: chat.broken,
+    left,
     endsOnPlayer: chat.lines.at(-1)?.mine === true,
-    quotesAreTheirs: others.length === 1 && !others[0]!.teller,
+    quotesAreTheirs: others.some((o) => !o.teller),
   };
 }
 
@@ -81,6 +90,8 @@ interface Unit {
 /** The chat as exchanges: what the player wrote, if anything, and the reply to it. */
 function unitsOf(chat: ChatRead, by: { playerName: string; names: string[]; quotesAreTheirs: boolean }): { units: Unit[]; unanswered: string; empty: number } {
   const units: Unit[] = [];
+  const tellers = tellersIn(chat);
+  const writers = othersOf(chat).filter((o) => !tellers.has(o.name.toLowerCase())).length;
   let waiting: string[] = [];
   let empty = 0;
   for (const line of chat.lines) {
@@ -93,7 +104,7 @@ function unitsOf(chat: ChatRead, by: { playerName: string; names: string[]; quot
     const versions: string[] = [];
     let showing = -1;
     line.versions.forEach((raw, i) => {
-      const text = replyText(raw, { name: line.name, playerName: by.playerName, names: by.names, quotesAreTheirs: by.quotesAreTheirs });
+      const text = replyText(raw, { name: line.name, playerName: by.playerName, names: by.names, quotesAreTheirs: by.quotesAreTheirs && !line.teller, sayWhose: writers > 1 && !line.teller });
       if (!text) return;
       if (i === line.showing) showing = versions.length;
       versions.push(text);
@@ -141,9 +152,10 @@ export function bringChatIn(world: WorldDb, chat: ChatRead, choices: ChatChoices
     // Everyone the chat names on a line is someone of the world, unless the name is that of a teller.
     const castIds: number[] = [];
     const names = [player.name, chat.playerName];
+    const tellers = tellersIn(chat);
     for (const other of othersOf(chat)) {
       names.push(other.name);
-      if (isTeller(other.name) || same(other.name, player.name)) continue;
+      if (tellers.has(other.name.toLowerCase()) || same(other.name, player.name)) continue;
       let person = world.listPeople().find((p) => same(p.name, other.name));
       if (!person) {
         if (newPeople.length >= CHAT_LIMITS.people) continue;
@@ -197,7 +209,7 @@ export function bringChatIn(world: WorldDb, chat: ChatRead, choices: ChatChoices
       scenes: scenes.length,
       newPeople,
       withVersions: units.filter((u) => u.versions.length > 1).length,
-      hidden: chat.hidden,
+      hidden: chat.withHidden ? 0 : chat.hidden,
       empty: chat.empty + empty,
       unanswered,
     };
@@ -229,10 +241,12 @@ export interface ChatRouteDeps {
 
 const TOO_LARGE = "That file is too large to be a chat Cerberus can bring in.";
 
-async function chatIn(c: Context): Promise<{ chat: ChatRead; fileName: string }> {
+async function chatIn(c: Context, hidden: boolean): Promise<{ chat: ChatRead; fileName: string }> {
   const bytes = new Uint8Array(await c.req.arrayBuffer());
   if (bytes.length > CHAT_LIMITS.fileBytes) throw new UserError(TOO_LARGE, 413);
-  const read = readChatFile(Buffer.from(bytes).toString("utf8"));
+  const notText = whatBytesAre(bytes) ?? (isPng(bytes) ? "That file is a picture, not a chat. If it is a character's picture, it is brought in on the People page." : null);
+  if (notText) throw new UserError(notText);
+  const read = readChatFile(Buffer.from(bytes).toString("utf8"), { hidden });
   if (!read.ok) throw new UserError(read.why);
   return { chat: read.chat, fileName: (c.req.query("name") ?? "").slice(0, 200) };
 }
@@ -254,6 +268,7 @@ function choicesFrom(raw: string | undefined): ChatChoices {
     storyTime: text("storyTime"),
     weather: text("weather"),
     quotesAreTheirs: b.quotesAreTheirs === true,
+    withHidden: b.withHidden === true,
     perScene: typeof b.perScene === "number" ? b.perScene : CHAT_LIMITS.perScene.usual,
   };
 }
@@ -268,15 +283,16 @@ export function chatRoutes(hono: Hono, deps: ChatRouteDeps): void {
   /** What a chat file holds. Nothing is brought in. */
   hono.post(`${at}/look`, async (c) => {
     const w = deps.world(c);
-    const { chat, fileName } = await chatIn(c);
+    const { chat, fileName } = await chatIn(c, c.req.query("hidden") === "1");
     return c.json(lookAtChat(w, chat, fileName));
   });
 
   /** The chat file again, with what was chosen: it becomes a story. */
   hono.post(at, async (c) => {
     const w = deps.world(c);
-    const { chat } = await chatIn(c);
-    const brought = bringChatIn(w, chat, choicesFrom(c.req.query("choices")));
+    const choices = choicesFrom(c.req.query("choices"));
+    const { chat } = await chatIn(c, choices.withHidden === true);
+    const brought = bringChatIn(w, chat, choices);
     return c.json({ brought, world: deps.fullWorld(w) });
   });
 
