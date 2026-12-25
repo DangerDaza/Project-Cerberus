@@ -364,11 +364,13 @@ search.
 No world plays by it unless you turn that on. A world's own "Rule book" page
 has the switch, and it starts off. Turned on ("Light"), the app keeps a sheet
 for each person (six ability scores, a Proficiency Bonus, the skills and saving
-throws they are proficient in, and any skill they have Expertise in), which
+throws they are proficient in, any skill they have Expertise in, and the tools
+they are proficient with), which
 can be typed in or filled from one of the book's 336 stat blocks by name,
 and rolls ability checks and saving throws by
-the book: against its difficulties, with Advantage and Disadvantage, and with
-the book's fifteen conditions counted in. "Check" under the line you write on
+the book: against its difficulties, with Advantage and Disadvantage, with
+the book's fifteen conditions counted in, and with one of its thirty-seven
+tools where a thing is done with one. "Check" under the line you write on
 makes a roll; the result goes into the story and the narrator has to write
 from it. The narrator may also stop and ask for a roll, which you can make or
 turn down. Classes, levels, hit points, fights and spells are not played by

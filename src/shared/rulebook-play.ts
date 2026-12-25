@@ -82,6 +82,81 @@ export function skillFrom(text: string): SkillId | undefined {
   return SKILLS.find((s) => s.id === t)?.id;
 }
 
+// ---- tools --------------------------------------------------------------------------
+
+/**
+ * The tools of equipment/tools, each with the ability the book lists for a
+ * check made with it. A Gaming Set and a Musical Instrument come in variants,
+ * and "each requires a separate proficiency", so each variant is a tool here.
+ */
+export const TOOLS = [
+  // equipment/tools/artisans-tools
+  { id: "alchemists-supplies", name: "Alchemist's Supplies", ability: "int", group: "artisan" },
+  { id: "brewers-supplies", name: "Brewer's Supplies", ability: "int", group: "artisan" },
+  { id: "calligraphers-supplies", name: "Calligrapher's Supplies", ability: "dex", group: "artisan" },
+  { id: "carpenters-tools", name: "Carpenter's Tools", ability: "str", group: "artisan" },
+  { id: "cartographers-tools", name: "Cartographer's Tools", ability: "wis", group: "artisan" },
+  { id: "cobblers-tools", name: "Cobbler's Tools", ability: "dex", group: "artisan" },
+  { id: "cooks-utensils", name: "Cook's Utensils", ability: "wis", group: "artisan" },
+  { id: "glassblowers-tools", name: "Glassblower's Tools", ability: "int", group: "artisan" },
+  { id: "jewelers-tools", name: "Jeweler's Tools", ability: "int", group: "artisan" },
+  { id: "leatherworkers-tools", name: "Leatherworker's Tools", ability: "dex", group: "artisan" },
+  { id: "masons-tools", name: "Mason's Tools", ability: "str", group: "artisan" },
+  { id: "painters-supplies", name: "Painter's Supplies", ability: "wis", group: "artisan" },
+  { id: "potters-tools", name: "Potter's Tools", ability: "int", group: "artisan" },
+  { id: "smiths-tools", name: "Smith's Tools", ability: "str", group: "artisan" },
+  { id: "tinkers-tools", name: "Tinker's Tools", ability: "dex", group: "artisan" },
+  { id: "weavers-tools", name: "Weaver's Tools", ability: "dex", group: "artisan" },
+  { id: "woodcarvers-tools", name: "Woodcarver's Tools", ability: "dex", group: "artisan" },
+  // equipment/tools/other-tools
+  { id: "disguise-kit", name: "Disguise Kit", ability: "cha", group: "other" },
+  { id: "forgery-kit", name: "Forgery Kit", ability: "dex", group: "other" },
+  { id: "herbalism-kit", name: "Herbalism Kit", ability: "int", group: "other" },
+  { id: "navigators-tools", name: "Navigator's Tools", ability: "wis", group: "other" },
+  { id: "poisoners-kit", name: "Poisoner's Kit", ability: "int", group: "other" },
+  { id: "thieves-tools", name: "Thieves' Tools", ability: "dex", group: "other" },
+  // equipment/tools/other-tools/gaming-set-varies, its variants
+  { id: "dice", name: "Dice", ability: "wis", group: "game" },
+  { id: "dragonchess", name: "Dragonchess", ability: "wis", group: "game" },
+  { id: "playing-cards", name: "Playing Cards", ability: "wis", group: "game" },
+  { id: "three-dragon-ante", name: "Three-Dragon Ante", ability: "wis", group: "game" },
+  // equipment/tools/other-tools/musical-instrument-varies, its variants
+  { id: "bagpipes", name: "Bagpipes", ability: "cha", group: "instrument" },
+  { id: "drum", name: "Drum", ability: "cha", group: "instrument" },
+  { id: "dulcimer", name: "Dulcimer", ability: "cha", group: "instrument" },
+  { id: "flute", name: "Flute", ability: "cha", group: "instrument" },
+  { id: "horn", name: "Horn", ability: "cha", group: "instrument" },
+  { id: "lute", name: "Lute", ability: "cha", group: "instrument" },
+  { id: "lyre", name: "Lyre", ability: "cha", group: "instrument" },
+  { id: "pan-flute", name: "Pan Flute", ability: "cha", group: "instrument" },
+  { id: "shawm", name: "Shawm", ability: "cha", group: "instrument" },
+  { id: "viol", name: "Viol", ability: "cha", group: "instrument" },
+] as const satisfies readonly { id: string; name: string; ability: Ability; group: "artisan" | "other" | "game" | "instrument" }[];
+
+export type ToolId = (typeof TOOLS)[number]["id"];
+
+/** The four kinds of tool, in the book's order, with the words a screen heads each with. */
+export const TOOL_GROUPS = [
+  { id: "other", name: "Kits and tools" },
+  { id: "artisan", name: "Artisan's tools" },
+  { id: "game", name: "Gaming sets" },
+  { id: "instrument", name: "Musical instruments" },
+] as const;
+
+export function toolOf(id: string): (typeof TOOLS)[number] | undefined {
+  return TOOLS.find((t) => t.id === id);
+}
+
+/** Reads a tool from its name or its id, whichever apostrophe it was written with: "Thieves’ Tools", "thieves' tools", "thieves-tools". */
+export function toolFrom(text: string): ToolId | undefined {
+  const t = text
+    .trim()
+    .toLowerCase()
+    .replace(/['’`]/g, "")
+    .replace(/[\s_]+/g, "-");
+  return TOOLS.find((tool) => tool.id === t)?.id;
+}
+
 // ---- a sheet -----------------------------------------------------------------------
 
 /** What the rules need to know about one person. Light keeps no class, level or hit points. */
@@ -99,6 +174,8 @@ export interface Sheet {
   expertise: SkillId[];
   /** Abilities whose saving throws they are proficient in. */
   saves: Ability[];
+  /** Tools they are proficient with (equipment/tools/tool-proficiency). */
+  tools: ToolId[];
 }
 
 export const SCORE_MIN = 1;
@@ -108,7 +185,7 @@ export const PROFICIENCY_MAX = 9;
 
 /** Someone the book calls average at everything and trained in nothing. A person with no sheet rolls as this. */
 export function plainSheet(): Sheet {
-  return { scores: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, proficiency: 2, skills: [], expertise: [], saves: [] };
+  return { scores: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, proficiency: 2, skills: [], expertise: [], saves: [], tools: [] };
 }
 
 /** playing-the-game/the-six-abilities/ability-modifiers: 1 gives -5, 10 and 11 give 0, 30 gives +10. */
@@ -288,6 +365,8 @@ export interface CheckInput {
   ability: Ability;
   /** The skill it calls on, for an ability check. Empty for none. */
   skill: SkillId | "";
+  /** The tool it is made with, for an ability check. Empty or left out for none. */
+  tool?: ToolId | "";
   /** The number to reach. */
   dc: number;
   /** Whoever asked says the moment favours them, or goes against them. */
@@ -314,13 +393,15 @@ export interface CheckRoll {
   kind: CheckKind;
   ability: Ability;
   skill: SkillId | "";
+  /** The tool it was made with. Left out of a roll made before tools were kept. */
+  tool?: ToolId | "";
   dc: number;
   /** The d20s thrown, in order. Two when the roll had Advantage or Disadvantage, none when it failed without a roll. */
   dice: number[];
   mode: RollMode;
   /** From the ability's score. */
   modifier: number;
-  /** Their Proficiency Bonus if it counted, twice over with Expertise, otherwise 0. */
+  /** Their Proficiency Bonus if it counted (for the skill, the tool or the saving throw), twice over with Expertise, otherwise 0. */
   proficiency: number;
   /** What Exhaustion took off. 0 or more. */
   penalty: number;
@@ -337,6 +418,8 @@ export interface CheckPlan {
   proficiency: number;
   /** Whether Expertise doubled it. */
   expert: boolean;
+  /** Whether it counts because of the tool alone: proficient with the tool, and not in a skill named with it. */
+  byTool: boolean;
   penalty: number;
   mode: RollMode;
   /** Set when the roll fails whatever the die would say: the reason, in words. */
@@ -351,14 +434,26 @@ export interface CheckPlan {
  * skill they have Expertise in), then Advantage and Disadvantage, which cancel
  * when a roll has both, however many of each
  * (playing-the-game/d20-tests/advantage-disadvantage/they-dont-stack).
+ *
+ * A check made with a tool (equipment/tools/tool-proficiency): proficiency
+ * with the tool adds the bonus, and proficiency in the skill used with it as
+ * well gives Advantage too. The bonus is still added once only
+ * (playing-the-game/proficiency/the-bonus-doesnt-stack).
  */
-export function planCheck(sheet: Sheet, conditionNames: readonly string[], input: Pick<CheckInput, "kind" | "ability" | "skill" | "advantage" | "disadvantage" | "needsSight" | "needsHearing" | "fearOutOfSight">): CheckPlan {
+export function planCheck(
+  sheet: Sheet,
+  conditionNames: readonly string[],
+  input: Pick<CheckInput, "kind" | "ability" | "skill" | "tool" | "advantage" | "disadvantage" | "needsSight" | "needsHearing" | "fearOutOfSight">,
+): CheckPlan {
   const because: string[] = [];
   const modifier = abilityModifier(sheet.scores[input.ability]);
-  const proficient = input.kind === "save" ? sheet.saves.includes(input.ability) : input.skill !== "" && sheet.skills.includes(input.skill);
-  const expert = proficient && input.kind === "check" && input.skill !== "" && sheet.expertise.includes(input.skill);
+  const inSkill = input.kind === "check" && input.skill !== "" && sheet.skills.includes(input.skill);
+  const withTool = input.kind === "check" && !!input.tool && sheet.tools.includes(input.tool);
+  const proficient = input.kind === "save" ? sheet.saves.includes(input.ability) : inSkill || withTool;
+  const expert = inSkill && input.skill !== "" && sheet.expertise.includes(input.skill);
   const proficiency = proficient ? sheet.proficiency * (expert ? 2 : 1) : 0;
-  let better = input.advantage;
+  const both = inSkill && withTool;
+  let better = input.advantage || both;
   let worse = input.disadvantage;
   let penalty = 0;
   let fails = "";
@@ -387,12 +482,13 @@ export function planCheck(sheet: Sheet, conditionNames: readonly string[], input
       because.push(`${shown}: ${e.offPerLevel * found.level} off the roll.`);
     }
   }
+  if (both) because.unshift("Proficient with the tool and in the skill: Advantage.");
   if (input.advantage) because.unshift("Advantage, as asked.");
   if (input.disadvantage) because.unshift("Disadvantage, as asked.");
   const mode: RollMode = better && worse ? "normal" : better ? "advantage" : worse ? "disadvantage" : "normal";
   if (better && worse) because.push("Advantage and Disadvantage cancel: one die.");
   if (fails) because.push(fails);
-  return { modifier, proficiency, expert, penalty, mode, fails, because };
+  return { modifier, proficiency, expert, byTool: withTool && !inSkill, penalty, mode, fails, because };
 }
 
 /**
@@ -410,10 +506,11 @@ export function throwCheck(plan: CheckPlan, dc: number, d20: () => number): { di
   return { dice, used, total, success: total >= dc };
 }
 
-/** "Dexterity (Stealth)", "Constitution". */
-export function checkName(ability: Ability, skill: SkillId | ""): string {
+/** "Dexterity (Stealth)", "Constitution", "Dexterity (Sleight of Hand) with Thieves' Tools". */
+export function checkName(ability: Ability, skill: SkillId | "", tool: ToolId | "" = ""): string {
   const s = skill ? skillOf(skill) : undefined;
-  return s ? `${ABILITY_NAME[ability]} (${s.name})` : ABILITY_NAME[ability];
+  const t = tool ? toolOf(tool) : undefined;
+  return `${s ? `${ABILITY_NAME[ability]} (${s.name})` : ABILITY_NAME[ability]}${t ? ` with ${t.name}` : ""}`;
 }
 
 // ---- the narrator asks ---------------------------------------------------------------------
@@ -425,6 +522,8 @@ export interface CheckAsk {
   kind: CheckKind;
   ability: Ability;
   skill: SkillId | "";
+  /** The tool it is to be made with, if the narrator named one. */
+  tool?: ToolId | "";
   dc: number;
   needsSight: boolean;
   needsHearing: boolean;
@@ -447,6 +546,7 @@ export interface RawAsk {
   kind: CheckKind;
   ability: Ability;
   skill: SkillId | "";
+  tool: ToolId | "";
   dc: number;
   needsSight: boolean;
   needsHearing: boolean;
@@ -472,6 +572,7 @@ export function readCheckTag(text: string): RawAsk | undefined {
   if (!ability || dc === undefined) return undefined;
   const save = /^(yes|true|1)$/i.test(attrs.get("save") ?? "");
   const skill = save ? undefined : skillFrom(attrs.get("skill") ?? "");
+  const tool = save ? undefined : toolFrom(attrs.get("tool") ?? "");
   const needs = (attrs.get("needs") ?? "").toLowerCase();
   const inside = /^<check\b[^>]*>([\s\S]*?)<\/check\s*>$/i.exec(tag)?.[1] ?? attrs.get("for") ?? "";
   return {
@@ -479,6 +580,7 @@ export function readCheckTag(text: string): RawAsk | undefined {
     kind: save ? "save" : "check",
     ability,
     skill: skill ?? "",
+    tool: tool ?? "",
     dc,
     needsSight: needs.includes("sight"),
     needsHearing: needs.includes("hearing"),

@@ -11,12 +11,15 @@ import {
   SCORE_MAX,
   SCORE_MIN,
   SKILLS,
+  TOOLS,
+  TOOL_GROUPS,
   abilityModifier,
   plainSheet,
   signed,
   type RulebookWorldView,
   type Sheet,
   type SkillId,
+  type ToolId,
 } from "../../shared/rulebook-play.ts";
 import type { Ability, RuleHit } from "../../shared/rulebook.ts";
 import { sheetFromStatBlock, type SheetFromBook } from "../../shared/rulebook-sheet.ts";
@@ -263,6 +266,9 @@ function SheetForm({
   const [skills, setSkills] = useState<SkillId[]>(start.skills);
   const [expertise, setExpertise] = useState<SkillId[]>(start.expertise);
   const [saves, setSaves] = useState<Ability[]>(start.saves);
+  const [tools, setTools] = useState<ToolId[]>(start.tools);
+  // Thirty-seven tools are a long list for the few a person has: it stays folded until asked for, or until one is ticked.
+  const [toolsOpen, setToolsOpen] = useState(start.tools.length > 0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /** The stat block the boxes were last filled from, and what it could not hand over exactly. */
@@ -275,6 +281,8 @@ function SheetForm({
     setSkills(sheet.skills);
     setExpertise(sheet.expertise);
     setSaves(sheet.saves);
+    setTools(sheet.tools);
+    if (sheet.tools.length > 0) setToolsOpen(true);
     setTaken({ ...from, notes });
     setError(null);
   }
@@ -295,6 +303,7 @@ function SheetForm({
       // Expertise goes with a proficiency, so it leaves with one.
       expertise: expertise.filter((id) => skills.includes(id)),
       saves,
+      tools,
     };
     api
       .setSheet(worldId, person.id, sheet)
@@ -429,6 +438,39 @@ function SheetForm({
             ))}
           </div>
         </div>
+        <details className="field sheet-tools" open={toolsOpen} onToggle={(e) => setToolsOpen(e.currentTarget.open)} data-sheet-tools>
+          <summary>
+            <span className="field-label">Tools they are proficient with</span>
+            <span className="fine" data-sheet-tools-ticked>
+              {tools.length === 0
+                ? "None"
+                : TOOLS.filter((t) => tools.includes(t.id))
+                    .map((t) => t.name)
+                    .join(", ")}
+            </span>
+          </summary>
+          <span className="field-hint">
+            Someone proficient with a tool adds their Proficiency Bonus to a check made with it. If they are also proficient in the skill used with
+            it, they roll with Advantage as well.
+          </span>
+          {TOOL_GROUPS.map((g) => (
+            <div key={g.id} className="sheet-tool-group" role="group" aria-label={g.name}>
+              <span className="fine">{g.name}</span>
+              <div className="sheet-picks">
+                {TOOLS.filter((t) => t.group === g.id).map((t) => (
+                  <label key={t.id} className="pick">
+                    <input
+                      type="checkbox"
+                      checked={tools.includes(t.id)}
+                      onChange={(e) => setTools(e.target.checked ? [...tools, t.id] : tools.filter((x) => x !== t.id))}
+                    />
+                    <span className="pick-name">{t.name}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          ))}
+        </details>
         {error && <Notice>{error}</Notice>}
       </form>
     </Modal>

@@ -105,6 +105,11 @@ test("a sheet is filled from one of the book's stat blocks, Expertise and all, a
   const sheet = page.getByRole("dialog", { name: "Sam Calloway's sheet" });
   const proficient = sheet.getByRole("group", { name: "Skills they are proficient in" });
   const expert = sheet.getByRole("group", { name: "Skills they have Expertise in" });
+  const tools = sheet.locator("[data-sheet-tools]");
+
+  // The tools are folded away until asked for, and say that none is ticked.
+  await expect(tools.locator("[data-sheet-tools-ticked]")).toHaveText("None");
+  await expect(tools.getByLabel("Forgery Kit")).toBeHidden();
 
   // Expertise is only ever in a skill they are proficient in, and leaves with it.
   await expect(expert).toContainText("Tick a skill above first.");
@@ -136,6 +141,10 @@ test("a sheet is filled from one of the book's stat blocks, Expertise and all, a
   for (const name of ["Investigation", "Perception", "Stealth"]) await expect(expert.getByLabel(name)).toBeChecked();
   for (const name of ["Deception", "Insight", "Sleight of Hand"]) await expect(expert.getByLabel(name)).not.toBeChecked();
   for (const name of ["Strength", "Dexterity", "Wisdom"]) await expect(sheet.getByRole("group", { name: "Saving throws they are proficient in" }).getByLabel(name)).not.toBeChecked();
+  // The Spy carries Thieves' Tools, and the book says a stat block is proficient with any tool it lists. The list opens to show it.
+  await expect(tools.locator("[data-sheet-tools-ticked]")).toHaveText("Thieves' Tools");
+  await expect(tools.getByRole("group", { name: "Kits and tools" }).getByLabel("Thieves' Tools")).toBeChecked();
+  await expect(tools.getByRole("group", { name: "Musical instruments" }).getByLabel("Lute", { exact: true })).not.toBeChecked();
 
   // Nothing was saved by looking. The boxes can still be changed, and Save keeps what they hold.
   await expect(row).toContainText("No sheet");
@@ -145,6 +154,7 @@ test("a sheet is filled from one of the book's stat blocks, Expertise and all, a
   await expect(row).toContainText("Strength 12 (+1), Dexterity 15 (+2)");
   await expect(row).toContainText("Proficient in Deception, Insight, Investigation, Perception, Sleight of Hand, Stealth.");
   await expect(row).toContainText("Expertise in Investigation, Perception, Stealth.");
+  await expect(row).toContainText("Tools: Thieves' Tools.");
 
   // In the story the roll is the one the book prints for a Spy: Stealth +6.
   await page.goto(`/#/world/${worldId}/story/${storyId}`);
@@ -158,6 +168,25 @@ test("a sheet is filled from one of the book's stat blocks, Expertise and all, a
   await field(form, "Skill").selectOption("stealth");
   await form.getByRole("button", { name: "Roll", exact: true }).click();
   await expect(checks(page)).toHaveText(["Sam Calloway, Dexterity (Stealth) against medium (15): d20 rolled 12 plus 6, total 18. Succeeded."]);
+
+  // With a tool they are proficient with, the bonus counts though no skill is named. A tool they lack adds nothing.
+  await page.getByRole("button", { name: "Check", exact: true }).click();
+  await field(form, "Ability").selectOption("str");
+  await field(form, "Tool").selectOption("thieves-tools");
+  // Picking a tool picks the ability the book lists for it.
+  await expect(field(form, "Ability")).toHaveValue("dex");
+  await expect(form.locator("[data-check-plan]")).toContainText("d20 +2 (Dexterity 15) +2 (proficient with the tool).");
+  await field(form, "Tool").selectOption("forgery-kit");
+  await expect(form.locator("[data-check-plan]")).toContainText("d20 +2 (Dexterity 15).");
+  // Proficient with the tool and in the skill used with it: the bonus once, and two dice.
+  await field(form, "Tool").selectOption("thieves-tools");
+  await field(form, "Skill").selectOption("sleight-of-hand");
+  await expect(form.locator("[data-check-plan]")).toContainText("The higher of two d20 +2 (Dexterity 15) +2 (proficient).");
+  await expect(form.locator("[data-check-plan]")).toContainText("Proficient with the tool and in the skill: Advantage.");
+  await form.getByRole("button", { name: "Roll", exact: true }).click();
+  await expect(checks(page).last()).toContainText(
+    "Sam Calloway, Dexterity (Sleight of Hand) with Thieves' Tools against medium (15): d20 rolled 12 (the higher of 12 and 12) plus 4, total 16. Succeeded.",
+  );
 });
 
 test("the narrator asks for a roll, and the story goes on from how it came out", async ({ page, request }) => {

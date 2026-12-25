@@ -93,8 +93,9 @@ from before opens unchanged and needs nothing converted.
 Light is the part of the book that fits a story told in words:
 
 - **A sheet for a person**: six ability scores, a Proficiency Bonus, the
-  skills and saving throws they are proficient in, and any skill they have
-  Expertise in (R19). Someone with no sheet rolls
+  skills and saving throws they are proficient in, any skill they have
+  Expertise in (R19), and the tools they are proficient with (R20). Someone
+  with no sheet rolls
   as the book's average, 10 in everything and trained in nothing, so a world
   can be switched on before anyone has been written up.
 - **Ability checks and saving throws** against a Difficulty Class: the book's
@@ -273,4 +274,50 @@ that each saving throw and skill then rolls the number the book prints, apart
 from those three.
 
 Not taken over, because Light has no use for them: Armor Class, Hit Points,
-Speed, senses, attacks and everything else a stat block holds.
+Speed, senses, attacks and everything else a stat block holds. The one piece
+of gear that counts is a tool (R20).
+
+## R20. Tools
+
+Picking a lock, forging a seal, playing for a room: the book gives these a
+rule of their own, and a story told in words is full of them. So a check can
+now be made with a tool.
+
+**The rule is the book's, word for word in what it does**
+(equipment/tools/tool-proficiency): someone proficient with a tool adds their
+Proficiency Bonus to any ability check made with it, and if they are also
+proficient in the skill used with that check they have Advantage on it too.
+The bonus is still added once only (the book: it "can't be added to a die
+roll or another number more than once"), and Expertise in the skill still
+counts it twice. That Advantage cancels against a Disadvantage like any
+other. A saving throw has no tool.
+
+**The tools are the book's thirty-seven.** Seventeen artisan's tools, six
+kits and tools (Disguise Kit, Forgery Kit, Herbalism Kit, Navigator's Tools,
+Poisoner's Kit, Thieves' Tools), four gaming sets and ten musical
+instruments. The book says of a Gaming Set and a Musical Instrument that each
+variant "requires a separate proficiency", so each variant is a tool of its
+own here: someone who plays the lute is not thereby good with bagpipes. Each
+tool carries the ability the book lists for it, and picking a tool in the
+Check panel picks that ability, which can then be changed. A unit test reads
+the tools and their abilities out of the book's data and compares them with
+the list in the code.
+
+**Where a tool shows.** On a sheet, in a list that stays folded until asked
+for, because thirty-seven boxes are many for the two or three a person has. In
+the Check panel, beside the skill. In the roll's line in the story and in
+what the narrator reads: "Dexterity (Sleight of Hand) with Thieves' Tools". In
+the narrator's request for a roll, as `tool="Thieves' Tools"`; a request with
+a tool is answered with that tool whatever the screen sends, and a request
+without one is never answered with one. A tool the book does not have, named
+by the narrator, is no tool: the roll is then the plain check, as with a
+skill the book does not have.
+
+**From a stat block.** The book says "a monster has proficiency with any tool
+in its stat block". A stat block lists its tools among its gear, so a sheet
+filled from one (R19) ticks them. In this book that is the Spy and its
+Thieves' Tools, and no other.
+
+Not built: what the book lets a tool craft, and its list of things a tool can
+do with their own difficulties ("Pick a lock (DC 15)"). The player or the
+narrator still says how hard a thing is.
