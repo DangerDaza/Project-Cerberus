@@ -282,6 +282,50 @@ export class AppDb {
     this.setSetting("presets", this.ownPresets().filter((p) => p.id !== id));
   }
 
+  // the person's own versions of the prompts the app runs on
+
+  getPromptEdits(): Record<string, { text: string; base: string }> {
+    const stored = this.getSetting<unknown>("prompts.edits", {});
+    const out: Record<string, { text: string; base: string }> = {};
+    if (!stored || typeof stored !== "object" || Array.isArray(stored)) return out;
+    for (const [id, v] of Object.entries(stored as Record<string, unknown>)) {
+      const e = v as { text?: unknown; base?: unknown } | null;
+      if (e && typeof e.text === "string" && e.text.trim()) out[id] = { text: e.text, base: typeof e.base === "string" ? e.base : "" };
+    }
+    return out;
+  }
+
+  /** `edit` null goes back to the default. */
+  setPromptEdit(id: string, edit: { text: string; base: string } | null): void {
+    const all = this.getPromptEdits();
+    if (edit) all[id] = edit;
+    else delete all[id];
+    this.setSetting("prompts.edits", all);
+  }
+
+  clearPromptEdits(): void {
+    this.setSetting("prompts.edits", {});
+  }
+
+  // the AI's own switches, for each job
+
+  getAiOptions(): Record<string, unknown> {
+    const stored = this.getSetting<unknown>("ai.options", {});
+    return stored && typeof stored === "object" && !Array.isArray(stored) ? { ...(stored as Record<string, unknown>) } : {};
+  }
+
+  /** `options` null goes back to the service's own defaults. */
+  setAiOptions(job: string, options: unknown | null): void {
+    const all = this.getAiOptions();
+    if (options) all[job] = options;
+    else delete all[job];
+    this.setSetting("ai.options", all);
+  }
+
+  clearAiOptions(): void {
+    this.setSetting("ai.options", {});
+  }
+
   addCost(usd: number): void {
     if (!(usd > 0)) return;
     this.setSetting("cost.total", this.getSetting<number>("cost.total", 0) + usd);

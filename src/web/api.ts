@@ -1,5 +1,6 @@
 // Every request the screen makes to the Cerberus server, in one place.
 
+import type { AiOptions } from "../shared/aioptions.ts";
 import type { PresetInput } from "../shared/presets.ts";
 import type { DoorInfo, LoginResult, RemoteStatus } from "../shared/remote.ts";
 import type { ServicesView, WindowChoices } from "../shared/services.ts";
@@ -22,6 +23,8 @@ import type {
   PersonInput,
   PlaceInput,
   PlayState,
+  PromptEdit,
+  AiSwitches,
   PromptView,
   QuestsView,
   SceneInput,
@@ -50,6 +53,8 @@ import type {
   RumourInput,
 } from "../shared/rules.ts";
 import type { ChangeChoice, ChangesPage, HappeningInput, PlotInput, PretendJob, PretendKind, WorldMoves } from "../shared/world.ts";
+import type { RuleEntry, RuleEntryView, RuleHit, RuleKind, RuleSectionView, RulebookInfo } from "../shared/rulebook.ts";
+import type { CheckInput, RulebookSetting, RulebookWorldView, Sheet } from "../shared/rulebook-play.ts";
 
 /** What is chosen to start a story the app plays by itself. */
 export interface SecondInput {
@@ -153,6 +158,14 @@ export const api = {
   models: (id: number) => call<{ models: string[] }>("GET", `/api/connections/${id}/models`),
   setNarrator: (job: NarratorJob) => call<AppState>("PUT", "/api/narrator", job),
   setNoteTaker: (job: NoteTakerJob) => call<AppState>("PUT", "/api/note-taker", job),
+  prompts: () => call<{ prompts: PromptEdit[] }>("GET", "/api/prompts"),
+  setPrompt: (id: string, text: string) => call<{ prompts: PromptEdit[] }>("PUT", `/api/prompts/${encodeURIComponent(id)}`, { text }),
+  restorePrompt: (id: string) => call<{ prompts: PromptEdit[] }>("DELETE", `/api/prompts/${encodeURIComponent(id)}`),
+  restoreAllPrompts: () => call<{ prompts: PromptEdit[] }>("DELETE", "/api/prompts"),
+  aiSwitches: () => call<{ jobs: AiSwitches[] }>("GET", "/api/ai-switches"),
+  setAiSwitches: (job: string, options: AiOptions) => call<{ jobs: AiSwitches[] }>("PUT", `/api/ai-switches/${encodeURIComponent(job)}`, options),
+  restoreAiSwitches: (job: string) => call<{ jobs: AiSwitches[] }>("DELETE", `/api/ai-switches/${encodeURIComponent(job)}`),
+  restoreAllAiSwitches: () => call<{ jobs: AiSwitches[] }>("DELETE", "/api/ai-switches"),
   createPreset: (input: PresetInput) => call<AppState>("POST", "/api/presets", input),
   updatePreset: (id: string, input: PresetInput) => call<AppState>("PUT", `/api/presets/${encodeURIComponent(id)}`, input),
   deletePreset: (id: string) => call<AppState>("DELETE", `/api/presets/${encodeURIComponent(id)}`),
@@ -243,6 +256,22 @@ export const api = {
   retryNotes: (worldId: string, storyId: number) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/notes/retry`, {}),
   dice: (worldId: string, storyId: number, label: string, sides: number, bonus: number) =>
     call<PlayState>("POST", `${storyPath(worldId, storyId)}/dice`, { label, sides, bonus }),
+
+  // The rule book: reading it, and playing by it in a world that has it switched on.
+  rulebook: () => call<RulebookInfo>("GET", "/api/rulebook"),
+  rulebookSearch: (q: string, kind?: RuleKind | "section") =>
+    call<RuleHit[]>("GET", `/api/rulebook/search?q=${encodeURIComponent(q)}${kind ? `&kind=${kind}` : ""}&limit=30`),
+  rulebookEntries: (kind: RuleKind) => call<RuleEntry[]>("GET", `/api/rulebook/entries?kind=${kind}`),
+  rulebookEntry: (id: string) => call<RuleEntryView>("GET", `/api/rulebook/entry?id=${encodeURIComponent(id)}`),
+  rulebookSection: (id: string) => call<RuleSectionView>("GET", `/api/rulebook/section?id=${encodeURIComponent(id)}`),
+  worldRulebook: (worldId: string) => call<RulebookWorldView>("GET", `${worldPath(worldId)}/rulebook`),
+  setWorldRulebook: (worldId: string, change: Partial<RulebookSetting>) => call<RulebookWorldView>("PUT", `${worldPath(worldId)}/rulebook`, change),
+  setSheet: (worldId: string, personId: number, sheet: Sheet) => call<RulebookWorldView>("PUT", `${worldPath(worldId)}/people/${personId}/sheet`, sheet),
+  clearSheet: (worldId: string, personId: number) => call<RulebookWorldView>("DELETE", `${worldPath(worldId)}/people/${personId}/sheet`),
+  /** Roll a check. With `askId` it answers the narrator's request, whose own terms are used. */
+  check: (worldId: string, storyId: number, input: Partial<CheckInput>) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/check`, input),
+  skipCheckAsk: (worldId: string, storyId: number, askId: number) =>
+    call<PlayState>("POST", `${storyPath(worldId, storyId)}/check/asks/${askId}/skip`, {}),
 
   giveCondition: (worldId: string, personId: number, input: ConditionInput) =>
     call<{ conditions: Condition[] }>("POST", `${worldPath(worldId)}/people/${personId}/conditions`, input),

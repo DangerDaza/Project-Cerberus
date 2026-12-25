@@ -2530,17 +2530,30 @@ select.tension-mark-fixed {
 
 /* ---- the red wipe between pages ------------------------------------------------ */
 
-/* One slab of red crosses the screen whenever you go to another page. It
-   covers the page being left, the page changes behind it, and it carries on
-   off the far side. Nothing can be pressed through it, so a press never lands
-   on a page that is leaving. How long each half takes is set where the page
-   is changed, in wipe.ts, so the two can never disagree. The two curves are
-   chosen so that the slab is moving at one speed as it finishes covering and
-   as it starts to leave: it gathers speed coming in, crosses without a stop,
-   and slows going out. */
+/* One slab of red crosses the screen whenever you go to another page, from
+   the bottom left corner to the top right one. It covers the page being left,
+   the page changes behind it, and it carries on off the far corner. Nothing
+   can be pressed through it, so a press never lands on a page that is
+   leaving. How long each half takes is set where the page is changed, in
+   wipe.ts, so the two can never disagree. The two curves are chosen so that
+   the slab is moving at one speed as it finishes covering and as it starts to
+   leave: it gathers speed coming in, crosses without a stop, and slows going
+   out.
+
+   The slab lies along the screen's other diagonal, so that its front edge
+   comes in at exactly the bottom left corner and its back edge goes out at
+   exactly the top right one. How far it is turned, how long and how thick it
+   is, and how far it travels depend on the shape of the screen, so they are
+   worked out in wipe.ts when a wipe starts and handed over here as the four
+   --wipe values. It is turned first and moved second, so it moves across its
+   own length: only the move changes while it crosses. */
 .wipe {
   position: fixed;
-  inset: 0;
+  top: 50%;
+  left: 50%;
+  width: var(--wipe-long);
+  height: var(--wipe-thick);
+  margin: calc(var(--wipe-thick) / -2) 0 0 calc(var(--wipe-long) / -2);
   z-index: 50;
   background: var(--evil);
   will-change: transform;
@@ -2556,19 +2569,19 @@ select.tension-mark-fixed {
 
 @keyframes wipe-cover {
   from {
-    transform: translateX(-100%);
+    transform: rotate(var(--wipe-turn)) translateY(var(--wipe-reach));
   }
   to {
-    transform: translateX(0);
+    transform: rotate(var(--wipe-turn)) translateY(0);
   }
 }
 
 @keyframes wipe-reveal {
   from {
-    transform: translateX(0);
+    transform: rotate(var(--wipe-turn)) translateY(0);
   }
   to {
-    transform: translateX(100%);
+    transform: rotate(var(--wipe-turn)) translateY(calc(var(--wipe-reach) * -1));
   }
 }
 
@@ -2636,6 +2649,218 @@ select.tension-mark-fixed {
   font-weight: 600;
 }
 
+/* ---- the rule book ------------------------------------------------------------- */
+
+/* What a roll is made of before it is thrown, and each thing that changes it on a line of its own. */
+.check-plan {
+  color: var(--k2);
+}
+
+.check-plan small,
+.check-why {
+  display: block;
+  color: var(--k3);
+}
+
+.check-lean select {
+  width: auto;
+}
+
+/* A sheet: six scores side by side, then what they are proficient in. */
+.sheet-scores {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 14px 20px;
+}
+
+.sheet-picks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px 24px;
+  padding-top: 6px;
+}
+
+/* Looking a stat block up to fill a sheet from: the names found, each one a word to press. */
+.sheet-from-book {
+  display: grid;
+  gap: 10px;
+}
+
+.sheet-hits {
+  gap: 8px 22px;
+}
+
+.sheet-hit .fine {
+  text-decoration: none;
+  display: inline-block;
+  margin-left: 0.4em;
+}
+
+/* A sheet's tools: folded until asked for, with the ticked ones named beside the heading. */
+.sheet-from-class > summary,
+.sheet-tools > summary {
+  cursor: pointer;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+}
+.sheet-from-class[open] > summary {
+  margin-bottom: 0.25rem;
+}
+.sheet-from-class .form-two {
+  margin-top: 0.75rem;
+}
+.sheet-from-class .btn {
+  margin-top: 0.75rem;
+}
+.sheet-tool-group {
+  margin-top: 0.75rem;
+}
+.sheet-tool-group > .fine {
+  display: block;
+  margin-bottom: 0.25rem;
+}
+
+/* The book's own words, to read. */
+.rule-text,
+.rule-part,
+.rule-stat,
+.rule-stat-part,
+.rule-aside {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.rule-text {
+  gap: 14px;
+  color: var(--k1);
+}
+
+.rule-part {
+  margin-top: 14px;
+}
+
+.rule-text :is(h2, h3, h4) a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.rule-text h3 {
+  color: var(--now);
+}
+
+.rule-list {
+  padding-left: 22px;
+}
+
+ul.rule-list {
+  list-style: disc;
+}
+
+ol.rule-list {
+  list-style: decimal;
+}
+
+.rule-list li + li {
+  margin-top: 4px;
+}
+
+.rule-aside {
+  padding-left: 16px;
+  border-left: 1px solid var(--edge);
+  color: var(--k2);
+}
+
+.rule-stat {
+  padding: 14px 0;
+  border-top: 1px solid var(--hair);
+  border-bottom: 1px solid var(--hair);
+}
+
+.rule-stat-name {
+  font-size: inherit;
+  font-weight: 600;
+  color: var(--now);
+}
+
+/* A table of the book's: lines between its rows, and it scrolls sideways by itself where the page is too narrow for it. */
+.rule-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.rule-table {
+  border-collapse: collapse;
+  font-size: var(--small);
+}
+
+.rule-table caption {
+  text-align: left;
+  font-weight: 600;
+  color: var(--now);
+  padding-bottom: 6px;
+}
+
+.rule-table :is(th, td) {
+  padding: 5px 22px 5px 0;
+  text-align: left;
+  vertical-align: top;
+  border-top: 1px solid var(--hair);
+}
+
+.rule-table thead th {
+  border-top: 0;
+  font-weight: 400;
+  color: var(--k3);
+}
+
+.rule-table tbody th {
+  font-weight: 400;
+  color: var(--k3);
+}
+
+/* Everything under a long chapter, as words to pick from. */
+.rule-below {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rule-below a[data-level="2"] {
+  padding-left: 18px;
+}
+
+.rule-below a[data-level="3"] {
+  padding-left: 36px;
+}
+
+.rule-chapter {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rule-where {
+  color: var(--floor);
+}
+
+.rule-credit {
+  max-width: 70ch;
+}
+
+@media (max-width: 760px) {
+  .sheet-scores {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .sheet-picks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 /* ---- settings: what runs in the background ------------------------------------ */
 
 .services {
@@ -2663,4 +2888,20 @@ select.tension-mark-fixed {
 .services-bad {
   color: var(--now);
   font-weight: 600;
+}
+
+.prompt-edit {
+  width: 100%;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.ai-missing {
+  font-size: 0.9rem;
+}
+
+.ai-missing ul {
+  margin: 0.5rem 0 0;
+  padding-left: 1.2rem;
 }

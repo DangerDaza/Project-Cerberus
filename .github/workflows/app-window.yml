@@ -3,26 +3,49 @@
 #
 # The app window is written and tested on Linux. This is where it meets
 # Windows: the story server as a hidden process, the window, closing and
-# quitting, and the installer. It runs when the app window's own code is
-# pushed, or when started by hand from the Actions page.
+# quitting, the screen watched for any console, and the installer. It runs
+# for every pull request that changes the app window's own code or what
+# Cerberus is built from, again when such a change lands on the branches the
+# work is gathered on, and when started by hand from the Actions page.
 
 name: App window on Windows
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - claude/one-window
+  # The same list twice: GitHub has no way to say it once for both.
+  pull_request:
     paths:
       - "src/desktop/**"
       - "src/server/start.ts"
       - "src/server/service.ts"
       - "src/server/running.ts"
       - "src/server/services.ts"
+      - "src/server/remote/tunnel.ts"
       - "scripts/**"
       - "tests/app/**"
       - "tests/unit/one-window.test.ts"
       - "tests/unit/no-console.test.ts"
+      - "Cerberus.bat"
+      - "electron-builder.yml"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/app-window.yml"
+  push:
+    branches:
+      - main
+      - claude/step-7-new-front-end
+    paths:
+      - "src/desktop/**"
+      - "src/server/start.ts"
+      - "src/server/service.ts"
+      - "src/server/running.ts"
+      - "src/server/services.ts"
+      - "src/server/remote/tunnel.ts"
+      - "scripts/**"
+      - "tests/app/**"
+      - "tests/unit/one-window.test.ts"
+      - "tests/unit/no-console.test.ts"
+      - "Cerberus.bat"
       - "electron-builder.yml"
       - "package.json"
       - "package-lock.json"
