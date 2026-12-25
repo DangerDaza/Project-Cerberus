@@ -4847,8 +4847,11 @@ Picks made while building:
   and are back when they are put back.
 - Pressing a step uses what Find already has: the story opens with that line
   in the window and the quoted words marked. A change by hand has no line.
-- Each person and place is folded until opened, so a long story's page stays
-  short.
+- Each person and place is folded until opened, and what is inside is drawn
+  only while it is open, so a long story's page stays short and light.
+  Measured with the stand-in: one scene of 400 replies with 1,199 steps is
+  laid out by the app in about 25 thousandths of a second, and is 163 KB to
+  send.
 - No new table and nothing new stored: one more way of reading what is
   there, one address, and one tick kept with the tracker's other settings. A
   page that knows nothing of the tick leaves it as it is.

@@ -9,7 +9,7 @@
 // in it: lines whoever plays has already read. Nothing of another story is
 // here, and nothing is asked of any AI.
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { formatStoryTime } from "../../shared/time.ts";
 import { PLACE_STATE_LABEL, type PastLine, type PastStep, type TrackHistory } from "../../shared/tracker.ts";
 import { api } from "../api.ts";
@@ -61,6 +61,23 @@ function Lines({ lines, onShow }: { lines: PastLine[]; onShow: (messageId: numbe
 
 const changes = (n: number): string => (n === 1 ? "one change" : `${count(n)} changes`);
 
+/**
+ * One person, place or the scene, folded until it is opened. What is inside
+ * is only drawn while it is open: a long story has thousands of steps, and
+ * the page should not carry them all for a list nobody has unfolded.
+ */
+function Fold({ name, steps, mark, children }: { name: string; steps: number; mark: Record<string, string>; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details {...mark} onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary>
+        {name} <span className="fine">{changes(steps)}</span>
+      </summary>
+      {open && children}
+    </details>
+  );
+}
+
 export function Past({
   worldId,
   storyId,
@@ -103,28 +120,19 @@ export function Past({
       </p>
       {nothing && <p className="fine">Nothing has been written down yet.</p>}
       {view.people.map((p) => (
-        <details key={p.personId} data-past-person={p.name}>
-          <summary>
-            {p.name} <span className="fine">{changes(p.lines.reduce((n, l) => n + l.steps.length, 0))}</span>
-          </summary>
+        <Fold key={p.personId} name={p.name} steps={p.lines.reduce((n, l) => n + l.steps.length, 0)} mark={{ "data-past-person": p.name }}>
           <Lines lines={p.lines} onShow={onShow} />
-        </details>
+        </Fold>
       ))}
       {view.places.map((p) => (
-        <details key={p.name} data-past-place={p.name}>
-          <summary>
-            {p.name} <span className="fine">{changes(p.steps.length)}</span>
-          </summary>
+        <Fold key={p.name} name={p.name} steps={p.steps.length} mark={{ "data-past-place": p.name }}>
           <Lines lines={[{ key: "stands", label: PLACE_STATE_LABEL, steps: p.steps }]} onShow={onShow} />
-        </details>
+        </Fold>
       ))}
       {view.scene.length > 0 && (
-        <details data-past-scene>
-          <summary>
-            The scene <span className="fine">{changes(view.scene.reduce((n, l) => n + l.steps.length, 0))}</span>
-          </summary>
+        <Fold name="The scene" steps={view.scene.reduce((n, l) => n + l.steps.length, 0)} mark={{ "data-past-scene": "" }}>
           <Lines lines={view.scene} onShow={onShow} />
-        </details>
+        </Fold>
       )}
     </section>
   );
