@@ -78,6 +78,12 @@ export interface PromptInput {
   happens?: string;
   /** What has changed in the world outside this story and has reached this scene. */
   news?: { text: string; shown: string };
+  /**
+   * What the world's lorebooks say for this reply, already chosen and worded
+   * (lore/lore.ts): what stays with the world's description, what is for
+   * this reply only, and what is to be heard last.
+   */
+  lore?: { world: string; reply: string; last: string };
   /** What the tracker holds about the people here: what each is doing and how they look. Nothing sealed. */
   standing?: string;
   /** How a world played by the rule book has its rolls made. Empty or left out in every other world, which then adds nothing. */
@@ -110,7 +116,25 @@ export interface MemoryLine {
 }
 
 /** Parts that are written for one reply and never saved into the story. */
-export const FOR_THIS_REPLY = ["Continue", "From memory", "Right now", "As things stand", "What they say", "What is here", "What is going round", "What has changed", "Insight", "Conditions", "How they stand", "The fight", "Spells", "What happens", "For this reply only"];
+export const FOR_THIS_REPLY = [
+  "Continue",
+  "From the lorebooks",
+  "From memory",
+  "Right now",
+  "As things stand",
+  "What they say",
+  "What is here",
+  "What is going round",
+  "What has changed",
+  "Insight",
+  "Conditions",
+  "How they stand",
+  "The fight",
+  "Spells",
+  "Lore to keep in mind",
+  "What happens",
+  "For this reply only",
+];
 
 const LENGTHS: Record<ReplyLength, string> = {
   short: "Keep this reply short: one or two brief paragraphs, under about 90 words.",
@@ -316,6 +340,11 @@ export function buildPrompt(input: PromptInput): Prompt {
     { label: "The world", text: worldPart(input), cache: true },
     { label: "The cast", text: castPart(input), cache: true },
   ];
+  // Lore that is told with every reply stands between the world and the
+  // cast. It carries no mark of its own: while it reads the same, the mark
+  // on the cast covers it, and when a book is changed the world above it is
+  // still re-read at the cached price.
+  if (input.lore?.world.trim()) system.splice(2, 0, { label: "The lorebooks", text: input.lore.world.trim() });
   // A world played by the rule book says so before the world itself: it changes
   // as rarely as the world does, and so is read again at the cached price.
   if (input.rulebook?.trim()) system.splice(1, 0, { label: RULEBOOK_LABEL, text: input.rulebook.trim() });
@@ -361,6 +390,8 @@ export function buildPrompt(input: PromptInput): Prompt {
       text: "<event>The player waits. Carry the scene on from where it stopped; the player's character does nothing new.</event>",
     });
   }
+  // Lore before memory: what was written beforehand, then what the story showed since.
+  if (input.lore?.reply.trim()) push("user", { label: "From the lorebooks", text: input.lore.reply.trim() });
   const memory = memoryPart(input);
   if (memory) push("user", memory);
   const phases = input.now;
@@ -372,7 +403,7 @@ export function buildPrompt(input: PromptInput): Prompt {
   if (input.standing?.trim()) {
     push("user", {
       label: "As things stand",
-      text: `<standing>\nHow the people here are at this moment, kept from what the story has shown so far. Carry on from it. The story may change any of it, and then it changes here too.\n${input.standing.trim()}\n</standing>`,
+      text: `<standing>\nHow this place and the people here are at this moment, kept from what the story has shown so far. Carry on from it. The story may change any of it, and then it changes here too.\n${input.standing.trim()}\n</standing>`,
     });
   }
   const says = input.says;
@@ -414,6 +445,7 @@ export function buildPrompt(input: PromptInput): Prompt {
   if (input.hurt?.trim()) push("user", { label: "How they stand", text: input.hurt.trim() });
   if (input.fight?.trim()) push("user", { label: "The fight", text: input.fight.trim() });
   if (input.spells?.trim()) push("user", { label: "Spells", text: input.spells.trim() });
+  if (input.lore?.last.trim()) push("user", { label: "Lore to keep in mind", text: input.lore.last.trim() });
   // Last before the director, so it is the freshest thing the narrator has read.
   if (input.happens?.trim()) push("user", { label: "What happens", text: input.happens.trim() });
   push("user", directorPart(input));

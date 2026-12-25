@@ -4,6 +4,7 @@
 import type { AiJobId, AiOptions, Takes } from "./aioptions.ts";
 import type { Preset } from "./presets.ts";
 import type { DoorKind } from "./remote.ts";
+import type { LookState } from "./themes.ts";
 
 export type ConnectionKind = "anthropic" | "openai" | "standin";
 
@@ -140,10 +141,14 @@ export interface AppState {
   pretend: PretendJob;
   /** True when that would be the very AI that narrates. */
   pretendIsNarrator: boolean;
+  /** Whether the play screen offers ideas for what to do next. Off until switched on in Settings. */
+  ideas: boolean;
   /** The numbers the heads run on. */
   heads: HeadsTuning;
   lastPlayed: { worldId: string; storyId: number } | null;
   totalCostUsd: number;
+  /** Which theme is on, and the themes made on this PC. */
+  look: LookState;
   /** Every way of writing a world can be set to: the ones that ship first, then this PC's own. */
   presets: Preset[];
 }
@@ -193,6 +198,8 @@ export interface WorldSummary {
   storyCount: number;
   peopleCount: number;
   lastPlayedAt: string | null;
+  /** When this world came in from a backup file, so it can be told from the one it copies. */
+  restoredAt: string | null;
 }
 
 export interface Person {

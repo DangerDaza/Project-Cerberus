@@ -12,6 +12,8 @@ import {
   LINE_LABEL,
   OWN_FIELD_LIMITS,
   PERSON_LINES,
+  PLACE_STATE,
+  PLACE_STATE_LABEL,
   SCENE_FACTS,
   TRACK_LIMITS,
   ownKey,
@@ -154,9 +156,9 @@ export function TrackFacts({ now, busy, actions }: { now: SceneNow; busy: boolea
   };
   return (
     <div className="track-rows" data-track-facts>
-      {SCENE_FACTS.map((fact) => {
+      {SCENE_FACTS.flatMap((fact) => {
         const v = value(fact);
-        return (
+        const row = (
           <TrackRow
             key={fact}
             label={FACT_LABEL[fact]}
@@ -168,6 +170,21 @@ export function TrackFacts({ now, busy, actions }: { now: SceneNow; busy: boolea
             onLock={(locked) => void actions.setLock({ what: fact, locked })}
           />
         );
+        // How the place itself has been left sits right under its name. A place with no name has nothing to keep it under.
+        if (fact !== "place" || !now.place.trim()) return [row];
+        return [
+          row,
+          <TrackRow
+            key={PLACE_STATE}
+            label={PLACE_STATE_LABEL}
+            value={now.stands ?? undefined}
+            ask="As it always was"
+            what="the place's state"
+            busy={busy}
+            onSave={(text) => void actions.setLine({ line: PLACE_STATE, text })}
+            onLock={(locked) => void actions.setLock({ what: PLACE_STATE, locked })}
+          />,
+        ];
       })}
       {now.fields
         .filter((f) => f.about === "scene")
@@ -254,7 +271,11 @@ export function TrackReadList({ read, notes, writing }: { read: TrackRead; notes
           <ul className="track-changes">
             {read.rejected.map((r, i) => (
               <li key={i}>
-                {r.text} <span className="fine">{r.reason}</span>
+                {r.text}{" "}
+                <span className="fine">
+                  {r.reason}
+                  {r.quote ? ` It offered: "${r.quote}"` : ""}
+                </span>
               </li>
             ))}
           </ul>

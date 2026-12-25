@@ -108,6 +108,7 @@ export function Worlds() {
                       {w.storyCount === 0 ? "No stories yet" : w.storyCount === 1 ? "1 story" : `${w.storyCount} stories`},{" "}
                       {w.peopleCount === 1 ? "1 person" : `${w.peopleCount} people`}
                       {w.lastPlayedAt && `, played ${ago(w.lastPlayedAt)}`}.
+                      {w.restoredAt && ` Restored from a backup ${ago(w.restoredAt)}.`}
                     </span>
                   </a>
                 ))}

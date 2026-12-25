@@ -15,10 +15,34 @@
  *   - An underlined word does something. A grey word goes somewhere.
  *   - Nothing moves but the block that waits where you write, and colour
  *     arriving in the story.
+ *
+ * Themes. Every colour, every size of letter, every thickness of line and
+ * most of the room between things is one of the names below, and nothing
+ * further down this file writes a colour of its own. A theme is another value
+ * for each name (src/shared/themes.ts makes them), put on the page as one
+ * rule that outranks this one. So a new screen is themed by itself as long as
+ * it draws from these names:
+ *
+ *   --ground                    the page
+ *   --now --k1 --k2 --k3 --k4   words, from the strongest down
+ *   --floor                     the faintest words may be
+ *   --hair --edge               a hair of a line, and a stronger one
+ *   --evil --chaos              what a head caused (and --evil-then,
+ *                               --chaos-then once it is no longer the newest)
+ *   --type --type-head          the face of words, and of headings
+ *   --size --small --size-head  sizes of letters (--size-story in the story)
+ *   --lead --lead-story         height of a line
+ *   --weight --strong           ordinary and strong letters
+ *   --rule --underline          how thick a line is drawn
+ *   --column --gap --words      the column, and the room between things
+ *
+ * In a light theme --now is the darkest of the words and --ground is pale:
+ * the names say how strong a thing is, never whether it is light or dark.
  */
 
 :root {
-  --ground: #000;
+  /* The page, and the words on it from the strongest down. */
+  --ground: #000000;
   --now: #e2e2e2;
   --k1: #c2c2c2;
   --k2: #a6a6a6;
@@ -28,20 +52,58 @@
   --hair: #262626;
   --edge: #5c5c5c;
 
+  /* What a head caused: full while it is the newest thing said, half drained after. */
   --evil: #ff4a36;
   --chaos: #5fc8ff;
-  --evil-then: color-mix(in srgb, var(--evil) 50%, #8e8e8e);
-  --chaos-then: color-mix(in srgb, var(--chaos) 50%, #8e8e8e);
+  --evil-then: color-mix(in srgb, var(--evil) 50%, var(--k3));
+  --chaos-then: color-mix(in srgb, var(--chaos) 50%, var(--k3));
+  /* The slab that crosses the screen between two pages. */
+  --wipe: var(--evil);
 
+  /* Letters. */
   --type: "Instrument Sans Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --type-head: var(--type);
+  --size: 17px;
+  --size-story: 18px;
   --small: 14px;
+  --size-head: 21px;
+  --size-index: 21px;
+  --size-name: 15px;
+  --lead: 1.55;
+  --lead-story: 1.6;
+  --weight: 400;
+  --strong: 600;
+  --weight-head: 600;
+  --weight-you: 500;
+  --track: 0;
+  --track-head: 0;
+  --stretch-head: 100%;
+  --case-head: none;
+
+  /* Room, and how thick a line is. */
   --column: 620px;
+  --gap: 26px;
+  --words: 22px;
+  --row: 17px;
+  --para: 10px;
+  --rule: 1px;
+  --underline: 1px;
+
   /* A face beside what someone says, and the room it stands in to the left of the words. */
   --face-w: 46px;
   --face-h: 58px;
+  --face-w-s: 38px;
+  --face-h-s: 48px;
+  --face-ratio: 1.26;
+  --face-round: 0;
+  --face-filter: grayscale(1);
   --gutter: 66px;
-  --gap: 26px;
-  --words: 22px;
+
+  /* The block that waits where you write, and the mark in the margin beside it. */
+  --caret-w: 9px;
+  --caret-h: 22px;
+  --caret-clip: none;
+  --mark: "\203a ";
 
   color-scheme: dark;
 }
@@ -67,8 +129,10 @@ body {
   background: var(--ground);
   color: var(--now);
   font-family: var(--type);
-  font-size: 17px;
-  line-height: 1.55;
+  font-size: var(--size);
+  line-height: var(--lead);
+  font-weight: var(--weight);
+  letter-spacing: var(--track);
   font-synthesis: none;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -95,20 +159,24 @@ pre {
 
 h1,
 h2 {
-  font-size: 21px;
+  font-family: var(--type-head);
+  font-size: var(--size-head);
   line-height: 1.3;
-  font-weight: 600;
+  font-weight: var(--weight-head);
+  font-stretch: var(--stretch-head);
+  letter-spacing: var(--track-head);
+  text-transform: var(--case-head);
 }
 
 h3 {
   font-size: inherit;
   line-height: inherit;
-  font-weight: 600;
+  font-weight: var(--strong);
 }
 
 h4 {
   font-size: var(--small);
-  font-weight: 400;
+  font-weight: var(--weight);
   color: var(--k3);
 }
 
@@ -128,7 +196,7 @@ fieldset {
 
 b,
 strong {
-  font-weight: 600;
+  font-weight: var(--strong);
 }
 
 small {
@@ -156,7 +224,7 @@ code {
 }
 
 :focus-visible {
-  outline: 1px solid var(--now);
+  outline: var(--rule) solid var(--now);
   outline-offset: 3px;
   border-radius: 2px;
 }
@@ -194,7 +262,7 @@ code {
 a {
   color: inherit;
   text-decoration: underline;
-  text-decoration-thickness: 1px;
+  text-decoration-thickness: var(--underline);
   text-underline-offset: 4px;
 }
 
@@ -219,13 +287,13 @@ button:disabled {
   text-align: left;
   color: var(--now);
   text-decoration: underline;
-  text-decoration-thickness: 1px;
+  text-decoration-thickness: var(--underline);
   text-underline-offset: 4px;
   cursor: pointer;
 }
 
 .btn-primary {
-  font-weight: 600;
+  font-weight: var(--strong);
 }
 
 .btn-quiet {
@@ -262,9 +330,9 @@ button[aria-pressed]:hover {
 
 button[aria-pressed="true"] {
   color: var(--now);
-  font-weight: 600;
+  font-weight: var(--strong);
   text-decoration: underline;
-  text-decoration-thickness: 1px;
+  text-decoration-thickness: var(--underline);
   text-underline-offset: 4px;
 }
 
@@ -300,7 +368,7 @@ textarea {
   min-width: 0;
   background: transparent;
   border: 0;
-  border-bottom: 1px solid var(--edge);
+  border-bottom: var(--rule) solid var(--edge);
   border-radius: 0;
   outline: 0;
   padding: 6px 0;
@@ -331,7 +399,7 @@ textarea:disabled {
 textarea {
   resize: vertical;
   min-height: 2.9em;
-  line-height: 1.55;
+  line-height: var(--lead);
 }
 
 /* The one mark a list of choices keeps: a small wedge, to say there is a list. */
@@ -350,7 +418,7 @@ select {
 }
 
 option {
-  background: #000;
+  background: var(--ground);
   color: var(--now);
 }
 
@@ -361,7 +429,7 @@ input[type="radio"] {
   width: 13px;
   height: 13px;
   margin: 0;
-  border: 1px solid var(--k3);
+  border: var(--rule) solid var(--k3);
   border-radius: 0;
   background: transparent;
   cursor: pointer;
@@ -499,7 +567,7 @@ progress::-moz-progress-bar {
   align-items: baseline;
   gap: var(--words);
   padding-left: 16px;
-  border-left: 1px solid var(--now);
+  border-left: var(--rule) solid var(--now);
 }
 
 .notice-text {
@@ -534,9 +602,11 @@ progress::-moz-progress-bar {
 /* The block that waits: where you write, and wherever the app is busy. */
 .caret {
   display: inline-block;
-  width: 9px;
-  height: 22px;
+  width: var(--caret-w);
+  height: var(--caret-h);
   background: var(--now);
+  /* A theme may make it a thin bar or a line under the letter instead of a block. */
+  clip-path: var(--caret-clip);
   vertical-align: text-bottom;
   animation: blink 1.1s steps(1) infinite;
 }
@@ -558,7 +628,7 @@ progress::-moz-progress-bar {
 /* A remark beside a line: once a coloured pill, now a few plain words. */
 .badge {
   font-size: var(--small);
-  font-weight: 400;
+  font-weight: var(--weight);
   color: var(--k3);
   white-space: nowrap;
 }
@@ -655,7 +725,11 @@ dialog.modal::backdrop {
   display: flex;
   flex-direction: column;
   gap: 34px;
-  font-size: 21px;
+  font-family: var(--type-head);
+  font-size: var(--size-index);
+  font-stretch: var(--stretch-head);
+  letter-spacing: var(--track-head);
+  text-transform: var(--case-head);
   line-height: 1.3;
 }
 
@@ -677,12 +751,16 @@ dialog.modal::backdrop {
 
 .frame-index a[aria-current="page"] {
   color: var(--now);
-  font-weight: 600;
+  font-weight: var(--strong);
 }
 
 .frame-index small {
   display: block;
-  font-weight: 400;
+  font-family: var(--type);
+  font-weight: var(--weight);
+  font-stretch: normal;
+  letter-spacing: var(--track);
+  text-transform: none;
   line-height: 1.45;
   color: var(--k3);
 }
@@ -712,7 +790,7 @@ dialog.modal::backdrop {
 }
 
 .key {
-  border: 1px solid var(--edge);
+  border: var(--rule) solid var(--edge);
   border-radius: 4px;
   padding: 0 7px;
   font-size: 12px;
@@ -788,7 +866,7 @@ dialog.modal::backdrop {
 .choice-grid {
   display: flex;
   flex-direction: column;
-  border-bottom: 1px solid var(--hair);
+  border-bottom: var(--rule) solid var(--hair);
 }
 
 .memory-list > *,
@@ -802,7 +880,7 @@ dialog.modal::backdrop {
 .choice-grid > *,
 .card {
   padding: 14px 0;
-  border-top: 1px solid var(--hair);
+  border-top: var(--rule) solid var(--hair);
 }
 
 .card {
@@ -875,7 +953,7 @@ dialog.modal::backdrop {
 .choice strong {
   font-size: inherit;
   line-height: inherit;
-  font-weight: 400;
+  font-weight: var(--weight);
   color: var(--k1);
 }
 
@@ -955,7 +1033,7 @@ dialog.modal::backdrop {
   font-size: var(--small);
   color: var(--k3);
   padding-left: 16px;
-  border-left: 1px solid var(--hair);
+  border-left: var(--rule) solid var(--hair);
 }
 
 /* What you have heard: under the words as they were said, what the story kept of them. */
@@ -1029,7 +1107,7 @@ details[open] > summary {
 
 .picture-row .face {
   width: 76px;
-  height: 96px;
+  height: calc(76px * var(--face-ratio));
 }
 
 .picture-row .face-letter {
@@ -1052,8 +1130,8 @@ details[open] > summary {
   flex-direction: column;
   align-items: center;
   padding: 48px 40px 0;
-  font-size: 18px;
-  line-height: 1.6;
+  font-size: var(--size-story);
+  line-height: var(--lead-story);
   scrollbar-color: var(--hair) transparent;
   scrollbar-width: thin;
 }
@@ -1084,7 +1162,7 @@ details[open] > summary {
    with their face beside it. A hairline runs over each, gutter and all. */
 .beat {
   position: relative;
-  padding: 17px 0;
+  padding: var(--row) 0;
 }
 
 .beat::before {
@@ -1093,35 +1171,35 @@ details[open] > summary {
   top: 0;
   right: 0;
   left: calc(-1 * var(--gutter));
-  border-top: 1px solid var(--hair);
+  border-top: var(--rule) solid var(--hair);
 }
 
 .beat p + p {
-  margin-top: 10px;
+  margin-top: var(--para);
 }
 
 .beat-say {
   /* A short line still holds its face. */
-  min-height: calc(var(--face-h) + 38px);
+  min-height: calc(var(--face-h) + 2 * var(--row) + 4px);
 }
 
 .beat-say > .face {
   position: absolute;
-  top: 21px;
+  top: calc(var(--row) + 4px);
   left: calc(-1 * var(--gutter));
 }
 
 .beat-name {
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.6;
+  font-size: var(--size-name);
+  font-weight: var(--strong);
+  line-height: var(--lead-story);
   margin-bottom: 1px;
 }
 
 .beat-role {
   margin-left: 0.45em;
   font-size: var(--small);
-  font-weight: 400;
+  font-weight: var(--weight);
   color: var(--floor);
 }
 
@@ -1133,6 +1211,7 @@ details[open] > summary {
   flex: none;
   width: var(--face-w);
   height: var(--face-h);
+  border-radius: var(--face-round);
   overflow: hidden;
   transition: opacity 0.6s ease-out;
 }
@@ -1142,7 +1221,7 @@ details[open] > summary {
   height: 100%;
   object-fit: cover;
   object-position: center 15%;
-  filter: grayscale(1);
+  filter: var(--face-filter);
   user-select: none;
 }
 
@@ -1151,8 +1230,8 @@ details[open] > summary {
 }
 
 .face-letter {
-  font-size: 21px;
-  font-weight: 600;
+  font-size: calc(var(--face-w) * 0.457);
+  font-weight: var(--strong);
   font-style: normal;
   line-height: 1;
 }
@@ -1235,6 +1314,40 @@ details[open] > summary {
   flex-direction: column;
 }
 
+/* Ideas for what to do next: three lines under the one you write on, each a thing you can press. */
+.ideas {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 0 4px;
+}
+
+.ideas-head,
+.ideas-none {
+  font-size: var(--small);
+  color: var(--floor);
+}
+
+.idea {
+  font: inherit;
+  color: var(--k1);
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--edge);
+  text-underline-offset: 3px;
+}
+
+.idea:hover,
+.idea:focus-visible {
+  color: var(--now);
+  text-decoration-color: var(--now);
+}
+
 /*
  * Something written inside the story: a message, a letter, a note, a sign.
  * Still only the words: a hair of grey down its left side, a few grey words
@@ -1247,10 +1360,10 @@ details[open] > summary {
 .beat-drawn::after {
   content: "";
   position: absolute;
-  top: 19px;
-  bottom: 19px;
+  top: calc(var(--row) + 2px);
+  bottom: calc(var(--row) + 2px);
   left: 0;
-  border-left: 1px solid var(--edge);
+  border-left: var(--rule) solid var(--edge);
 }
 
 .drawn-label {
@@ -1278,7 +1391,7 @@ details[open] > summary {
 .drawn-sign .drawn-words {
   text-transform: uppercase;
   letter-spacing: 0.14em;
-  font-weight: 600;
+  font-weight: var(--strong);
   font-size: 0.9em;
 }
 
@@ -1315,24 +1428,24 @@ details[open] > summary {
 
 .msg-player-text {
   font-style: italic;
-  font-weight: 500;
+  font-weight: var(--weight-you);
   white-space: pre-wrap;
 }
 
 /* The line you are writing hangs a mark in the margin. */
 .line::before {
-  content: "›";
+  content: var(--mark);
   position: absolute;
   left: -24px;
   top: 0;
   font-style: normal;
-  font-weight: 400;
+  font-weight: var(--weight);
 }
 
 .private-note {
   font-size: var(--small);
   font-style: normal;
-  font-weight: 400;
+  font-weight: var(--weight);
   color: var(--floor);
   margin-top: 2px;
 }
@@ -1346,7 +1459,7 @@ details[open] > summary {
 }
 
 .thinking {
-  min-height: calc(1.6em + 34px);
+  min-height: calc(var(--lead-story) * 1em + 2 * var(--row));
   display: flex;
   align-items: center;
 }
@@ -1358,7 +1471,7 @@ details[open] > summary {
   flex-wrap: wrap;
   align-items: baseline;
   gap: 2px 18px;
-  margin: -7px 0 17px;
+  margin: calc(10px - var(--row)) 0 var(--row);
   font-size: var(--small);
   color: var(--k3);
 }
@@ -1378,24 +1491,24 @@ details[open] > summary {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  margin: 17px 0;
+  margin: var(--row) 0;
   color: var(--now);
   padding-left: 16px;
-  border-left: 1px solid var(--now);
+  border-left: var(--rule) solid var(--now);
 }
 
 /* What you can do to one line, out in the margin, there when you are on the line. */
 .msg-tools {
   position: absolute;
   left: 100%;
-  top: 17px;
+  top: var(--row);
   margin-left: 28px;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
   font-size: var(--small);
-  line-height: 1.6;
+  line-height: var(--lead-story);
   white-space: nowrap;
   opacity: 0;
 }
@@ -1412,12 +1525,12 @@ details[open] > summary {
   gap: 12px;
   color: var(--now);
   font-style: normal;
-  font-weight: 400;
+  font-weight: var(--weight);
 }
 
 .edit-box textarea {
   font-size: inherit;
-  line-height: 1.6;
+  line-height: var(--lead-story);
   /* As tall as its words, by itself. There is nothing to drag and nothing to scroll. */
   resize: none;
   overflow: hidden;
@@ -1438,7 +1551,7 @@ details[open] > summary {
   top: 0;
   right: 0;
   left: calc(-1 * var(--gutter));
-  border-top: 1px solid var(--hair);
+  border-top: var(--rule) solid var(--hair);
 }
 
 .line {
@@ -1463,8 +1576,8 @@ details[open] > summary {
   overflow: hidden;
   font-size: inherit;
   font-style: italic;
-  font-weight: 500;
-  line-height: 1.6;
+  font-weight: var(--weight-you);
+  line-height: var(--lead-story);
   caret-color: var(--now);
 }
 
@@ -1480,7 +1593,8 @@ details[open] > summary {
 .line .caret {
   position: absolute;
   left: 0;
-  top: 10px;
+  /* In the middle of the line's height, whatever size the theme's letters are. */
+  top: calc(7px + (var(--lead-story) * var(--size-story) - var(--caret-h)) / 2);
   pointer-events: none;
 }
 
@@ -1554,9 +1668,9 @@ details[open] > summary {
 .popover {
   margin-top: 14px;
   padding-top: 18px;
-  border-top: 1px solid var(--hair);
-  font-size: 17px;
-  line-height: 1.55;
+  border-top: var(--rule) solid var(--hair);
+  font-size: var(--size);
+  line-height: var(--lead);
 }
 
 .die-row {
@@ -1579,8 +1693,8 @@ details[open] > summary {
   flex-direction: column;
   gap: 8px;
   padding: 16px 0 18px;
-  font-size: 17px;
-  line-height: 1.55;
+  font-size: var(--size);
+  line-height: var(--lead);
 }
 
 .quest-ask::before {
@@ -1589,7 +1703,7 @@ details[open] > summary {
   top: 0;
   right: 0;
   left: calc(-1 * var(--gutter));
-  border-top: 1px solid var(--hair);
+  border-top: var(--rule) solid var(--hair);
 }
 
 .quest-ask-head {
@@ -1630,10 +1744,10 @@ details[open] > summary {
   flex-direction: column;
   gap: 8px;
   background: var(--ground);
-  border-bottom: 1px solid var(--hair);
+  border-bottom: var(--rule) solid var(--hair);
   padding: 30px max(24px, calc((100vw - var(--column)) / 2)) 14px;
-  font-size: 17px;
-  line-height: 1.55;
+  font-size: var(--size);
+  line-height: var(--lead);
   z-index: 5;
 }
 
@@ -1681,11 +1795,11 @@ details[open] > summary {
   display: flex;
   align-items: baseline;
   gap: 12px;
-  font-weight: 600;
+  font-weight: var(--strong);
 }
 
 .cast-away .cast-name {
-  font-weight: 400;
+  font-weight: var(--weight);
   color: var(--k3);
 }
 
@@ -1732,7 +1846,7 @@ span.cast-state {
   text-align: left;
   color: var(--k1);
   text-decoration: underline;
-  text-decoration-thickness: 1px;
+  text-decoration-thickness: var(--underline);
   text-decoration-color: var(--edge);
   text-underline-offset: 4px;
 }
@@ -1785,7 +1899,7 @@ span.cast-state {
 }
 
 .menu-item {
-  font-weight: 400;
+  font-weight: var(--weight);
 }
 
 .phase-card,
@@ -1794,19 +1908,19 @@ span.cast-state {
   flex-direction: column;
   gap: 16px;
   padding-top: 18px;
-  border-top: 1px solid var(--hair);
+  border-top: var(--rule) solid var(--hair);
 }
 
 .phase-card > legend {
   float: left;
   width: 100%;
-  font-weight: 600;
+  font-weight: var(--strong);
 }
 
 .clue-card {
   padding-left: 16px;
   border-top: 0;
-  border-left: 1px solid var(--hair);
+  border-left: var(--rule) solid var(--hair);
   padding-top: 0;
 }
 
@@ -1815,7 +1929,7 @@ span.cast-state {
   flex-direction: column;
   gap: 12px;
   padding-top: 18px;
-  border-top: 1px solid var(--hair);
+  border-top: var(--rule) solid var(--hair);
 }
 
 .cover-heading {
@@ -1828,7 +1942,7 @@ span.cast-state {
   flex-direction: column;
   gap: 6px;
   padding-left: 16px;
-  border-left: 1px solid var(--hair);
+  border-left: var(--rule) solid var(--hair);
   color: var(--k2);
 }
 
@@ -1863,7 +1977,7 @@ span.cast-state {
   gap: 8px;
   margin-top: 8px;
   padding-left: 16px;
-  border-left: 1px solid var(--hair);
+  border-left: var(--rule) solid var(--hair);
   color: var(--k2);
 }
 
@@ -1882,11 +1996,11 @@ span.cast-state {
 .prompt-parts {
   display: flex;
   flex-direction: column;
-  border-bottom: 1px solid var(--hair);
+  border-bottom: var(--rule) solid var(--hair);
 }
 
 .prompt-part {
-  border-top: 1px solid var(--hair);
+  border-top: var(--rule) solid var(--hair);
   padding: 13px 0;
 }
 
@@ -1904,7 +2018,7 @@ span.cast-state {
 .prompt-part pre {
   margin-top: 10px;
   padding-left: 16px;
-  border-left: 1px solid var(--hair);
+  border-left: var(--rule) solid var(--hair);
   color: var(--k2);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -1959,7 +2073,7 @@ select.tension-mark {
 
 select.tension-mark-fixed {
   color: var(--now);
-  font-weight: 600;
+  font-weight: var(--strong);
 }
 
 .head-row {
@@ -1967,7 +2081,7 @@ select.tension-mark-fixed {
   flex-direction: column;
   gap: 6px;
   padding-top: 14px;
-  border-top: 1px solid var(--hair);
+  border-top: var(--rule) solid var(--hair);
 }
 
 .head-name {
@@ -1988,7 +2102,7 @@ select.tension-mark-fixed {
   flex-direction: column;
   gap: 10px;
   padding-top: 14px;
-  border-top: 1px solid var(--hair);
+  border-top: var(--rule) solid var(--hair);
 }
 
 .head-earned ul {
@@ -2013,7 +2127,7 @@ select.tension-mark-fixed {
 
 .head-event {
   padding: 12px 0;
-  border-top: 1px solid var(--hair);
+  border-top: var(--rule) solid var(--hair);
 }
 
 .head-event > summary {
@@ -2029,7 +2143,7 @@ select.tension-mark-fixed {
 }
 
 .head-event[open] > summary .head-event-title {
-  font-weight: 600;
+  font-weight: var(--strong);
 }
 
 .head-event > :not(summary) + :not(summary) {
@@ -2047,7 +2161,7 @@ select.tension-mark-fixed {
   flex-direction: column;
   gap: 10px;
   padding-left: 16px;
-  border-left: 1px solid var(--hair);
+  border-left: var(--rule) solid var(--hair);
 }
 
 .head-ideas li {
@@ -2059,13 +2173,13 @@ select.tension-mark-fixed {
 }
 
 .head-ideas .fine strong {
-  font-weight: 400;
+  font-weight: var(--weight);
   color: var(--k1);
 }
 
 .head-note {
   padding-left: 16px;
-  border-left: 1px solid var(--now);
+  border-left: var(--rule) solid var(--now);
 }
 
 /* The same words the story coloured, in the same colour, drained. */
@@ -2079,7 +2193,7 @@ select.tension-mark-fixed {
 
 .head-tune {
   padding-top: 14px;
-  border-top: 1px solid var(--hair);
+  border-top: var(--rule) solid var(--hair);
 }
 
 .head-tune[open] {
@@ -2129,11 +2243,11 @@ select.tension-mark-fixed {
   flex-direction: column;
   gap: 6px;
   padding-left: 16px;
-  border-left: 1px solid var(--now);
+  border-left: var(--rule) solid var(--now);
 }
 
 .quest-ask-question {
-  font-weight: 600;
+  font-weight: var(--strong);
 }
 
 /* ---- the world: what has changed, what has happened, plots ------------------------- */
@@ -2158,7 +2272,7 @@ select.tension-mark-fixed {
   flex-direction: column;
   gap: 6px;
   padding-left: 16px;
-  border-left: 1px solid var(--hair);
+  border-left: var(--rule) solid var(--hair);
   color: var(--k2);
 }
 
@@ -2176,7 +2290,7 @@ select.tension-mark-fixed {
   flex-direction: column;
   gap: 14px;
   padding-left: 16px;
-  border-left: 1px solid var(--hair);
+  border-left: var(--rule) solid var(--hair);
 }
 
 .plot-step-what {
@@ -2188,7 +2302,7 @@ select.tension-mark-fixed {
   flex-direction: column;
   gap: 8px;
   padding-left: 16px;
-  border-left: 1px solid var(--hair);
+  border-left: var(--rule) solid var(--hair);
 }
 
 .rumour-version {
@@ -2209,7 +2323,7 @@ select.tension-mark-fixed {
 
 .memory-search {
   grid-column: 1 / -1;
-  font-size: 17px;
+  font-size: var(--size);
 }
 
 .memory-count {
@@ -2225,7 +2339,7 @@ select.tension-mark-fixed {
 }
 
 .account-head strong {
-  font-weight: 400;
+  font-weight: var(--weight);
 }
 
 .account-text {
@@ -2301,7 +2415,7 @@ select.tension-mark-fixed {
 
 .deleted h3,
 .delete-world h3 {
-  font-weight: 400;
+  font-weight: var(--weight);
   color: var(--k2);
 }
 
@@ -2312,6 +2426,32 @@ select.tension-mark-fixed {
 
 .deleted-row > .row {
   flex: none;
+}
+
+/* ---- small mends from playing it every day -------------------------------------------- */
+
+/* A word with no spaces in it (a web address, a pasted name) breaks where its row
+   ends. Left whole, it pushed the page sideways off a phone's screen. */
+.list-row,
+.world-card,
+.choice,
+.menu-item,
+.resume {
+  overflow-wrap: anywhere;
+}
+
+/* A connection's name, its kind and "Narrator" are three things, with room between. */
+.conn-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--words);
+}
+
+/* A reply stopped before a word of it arrived: a row that says so, in small words. */
+.stopped-empty {
+  font-size: var(--small);
+  color: var(--k3);
 }
 
 /* ---- settings ------------------------------------------------------------------------- */
@@ -2446,7 +2586,7 @@ select.tension-mark-fixed {
 
 @media (max-width: 760px) {
   body {
-    font-size: 17px;
+    font-size: var(--size);
   }
 
   .frame {
@@ -2538,8 +2678,8 @@ select.tension-mark-fixed {
 
   .story {
     padding: 0 24px 0 34px;
-    font-size: 17px;
-    line-height: 1.55;
+    font-size: var(--size);
+    line-height: var(--lead);
   }
 
   .story-col {
@@ -2549,16 +2689,16 @@ select.tension-mark-fixed {
   /* No room for a gutter: a face sits at the start of its row, and the words run beside it and then under it. */
   .story {
     --gutter: 0px;
-    --face-w: 38px;
-    --face-h: 48px;
+    --face-w: var(--face-w-s);
+    --face-h: var(--face-h-s);
   }
 
   .beat {
-    padding: 14px 0;
+    padding: calc(var(--row) - 3px) 0;
   }
 
   .beat p + p {
-    margin-top: 9px;
+    margin-top: calc(var(--para) * 0.9);
   }
 
   .beat-say {
@@ -2661,7 +2801,7 @@ select.tension-mark-fixed {
   height: var(--wipe-thick);
   margin: calc(var(--wipe-thick) / -2) 0 0 calc(var(--wipe-long) / -2);
   z-index: 50;
-  background: var(--evil);
+  background: var(--wipe);
   will-change: transform;
 }
 
@@ -2731,7 +2871,7 @@ select.tension-mark-fixed {
 .preset-group > legend {
   padding: 0;
   margin-bottom: 0.25rem;
-  font-weight: 600;
+  font-weight: var(--strong);
 }
 
 .preset-switch {
@@ -2752,7 +2892,7 @@ select.tension-mark-fixed {
 }
 
 .preset-map-yours {
-  font-weight: 600;
+  font-weight: var(--strong);
 }
 
 /* ---- the rule book ------------------------------------------------------------- */
@@ -2914,7 +3054,7 @@ select.tension-mark-fixed {
   justify-content: space-between;
   gap: 4px 16px;
   padding-bottom: 6px;
-  border-bottom: 1px solid var(--hair);
+  border-bottom: var(--rule) solid var(--hair);
 }
 .sheet-attack > span {
   color: var(--k1);
@@ -3097,19 +3237,19 @@ ol.rule-list {
 
 .rule-aside {
   padding-left: 16px;
-  border-left: 1px solid var(--edge);
+  border-left: var(--rule) solid var(--edge);
   color: var(--k2);
 }
 
 .rule-stat {
   padding: 14px 0;
-  border-top: 1px solid var(--hair);
-  border-bottom: 1px solid var(--hair);
+  border-top: var(--rule) solid var(--hair);
+  border-bottom: var(--rule) solid var(--hair);
 }
 
 .rule-stat-name {
   font-size: inherit;
-  font-weight: 600;
+  font-weight: var(--strong);
   color: var(--now);
 }
 
@@ -3126,7 +3266,7 @@ ol.rule-list {
 
 .rule-table caption {
   text-align: left;
-  font-weight: 600;
+  font-weight: var(--strong);
   color: var(--now);
   padding-bottom: 6px;
 }
@@ -3135,17 +3275,17 @@ ol.rule-list {
   padding: 5px 22px 5px 0;
   text-align: left;
   vertical-align: top;
-  border-top: 1px solid var(--hair);
+  border-top: var(--rule) solid var(--hair);
 }
 
 .rule-table thead th {
   border-top: 0;
-  font-weight: 400;
+  font-weight: var(--weight);
   color: var(--k3);
 }
 
 .rule-table tbody th {
-  font-weight: 400;
+  font-weight: var(--weight);
   color: var(--k3);
 }
 
@@ -3214,7 +3354,187 @@ ol.rule-list {
 
 .services-bad {
   color: var(--now);
-  font-weight: 600;
+  font-weight: var(--strong);
+}
+
+/* ---- settings: the look ------------------------------------------------------- */
+
+.look {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.look-list {
+  display: flex;
+  flex-direction: column;
+  border-bottom: var(--rule) solid var(--hair);
+}
+
+.look-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 0;
+  border-top: var(--rule) solid var(--hair);
+}
+
+/* A theme is a line you press: its name, a line about it, and a few words drawn in it. */
+.look-pick,
+.look-pick[aria-pressed="true"] {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  width: 100%;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  margin: 0;
+  padding: 0;
+  font: inherit;
+  font-weight: var(--weight);
+  letter-spacing: inherit;
+  text-align: left;
+  text-decoration: none;
+  color: var(--k2);
+}
+
+.look-pick:hover,
+.look-pick[aria-pressed="true"] {
+  color: var(--now);
+}
+
+.look-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--words);
+  color: var(--k1);
+}
+
+.look-pick:hover .look-name,
+.look-pick[aria-pressed="true"] .look-name {
+  color: var(--now);
+}
+
+.look-pick[aria-pressed="true"] .look-name {
+  font-weight: var(--strong);
+}
+
+.look-about {
+  font-size: var(--small);
+  color: var(--k3);
+}
+
+/* The one filled thing in the app: a theme has to show its own ground to be chosen by. */
+.look-sample {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0 4px;
+  padding: 16px 18px 18px;
+  background: var(--ground);
+  color: var(--now);
+  font-family: var(--type);
+  font-size: var(--size-story);
+  font-weight: var(--weight);
+  letter-spacing: var(--track);
+  line-height: var(--lead-story);
+  /* Against a page of the same ground, the hair of a line says where the sample ends. */
+  box-shadow: inset 0 0 0 var(--rule) var(--hair);
+}
+
+.look-sample-head {
+  font-family: var(--type-head);
+  font-size: var(--size-head);
+  font-weight: var(--weight-head);
+  font-stretch: var(--stretch-head);
+  letter-spacing: var(--track-head);
+  text-transform: var(--case-head);
+  line-height: 1.3;
+}
+
+.look-evil {
+  color: var(--evil);
+}
+
+.look-chaos {
+  color: var(--chaos);
+}
+
+.look-evil-then {
+  color: var(--evil-then);
+}
+
+.look-chaos-then {
+  color: var(--chaos-then);
+}
+
+.look-old {
+  color: var(--k3);
+}
+
+.look-faint {
+  color: var(--floor);
+}
+
+.look-words {
+  gap: 0 var(--words);
+}
+
+/* A colour: the device's own picker, and the colour written out beside it. */
+.look-colour {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.look-colour input[type="color"] {
+  appearance: none;
+  flex: none;
+  width: 44px;
+  height: 30px;
+  padding: 0;
+  border: var(--rule) solid var(--edge);
+  border-radius: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.look-colour input[type="color"]::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.look-colour input[type="color"]::-webkit-color-swatch {
+  border: 0;
+  border-radius: 0;
+}
+
+.look-colour input[type="color"]::-moz-color-swatch {
+  border: 0;
+  border-radius: 0;
+}
+
+.look-slider {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.look-slider b {
+  color: var(--now);
+  font-weight: var(--weight);
+  margin-left: 6px;
+}
+
+.look-readings dd {
+  margin: 0;
+}
+
+.look-more > .form {
+  margin-top: 20px;
 }
 
 /* ---- the tracker: how things stand ---------------------------------------------- */
@@ -3295,7 +3615,7 @@ button.track-value:hover {
 
 .track-about {
   color: var(--now);
-  font-weight: 600;
+  font-weight: var(--strong);
 }
 
 .track-rejected {
@@ -3317,7 +3637,7 @@ button.track-value:hover {
   flex-direction: column;
   gap: 8px;
   padding-bottom: 14px;
-  border-bottom: 1px solid var(--hair);
+  border-bottom: var(--rule) solid var(--hair);
 }
 
 /* The world now: places as a list, whoever was last seen there under each. */
@@ -3354,15 +3674,19 @@ button.track-value:hover {
 
 .now-place-name,
 .now-name {
-  font-weight: 600;
+  font-weight: var(--strong);
 }
 
 .now-gone {
-  font-weight: 400;
+  font-weight: var(--weight);
   color: var(--k3);
 }
 
 .now-doing {
+  color: var(--k2);
+}
+
+.now-state {
   color: var(--k2);
 }
 

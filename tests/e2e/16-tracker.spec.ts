@@ -109,6 +109,33 @@ test("the world now shows where everyone was last seen", async ({ page, request 
   await expect(world.locator('[data-now="unseen"]')).not.toContainText("Walter Brask");
 });
 
+test("a place keeps how it has been left, on the scene and on the world's page", async ({ page, request }) => {
+  await openStory(page, request);
+  await openElse(page, "Who is here");
+  await expect(row(page, "the place's state")).toContainText("As it always was");
+
+  await sayFrom(page, "Who is here", "This place is now front window broken.");
+  await expect(row(page, "the place's state")).toContainText("front window broken");
+  await expect(read(page)).toContainText("Its state: front window broken");
+
+  // By hand as well, and it can be fixed like any other line.
+  await page.getByRole("button", { name: /^the place's state/ }).click();
+  await page.getByRole("textbox", { name: "the place's state" }).fill("Front window boarded up.");
+  await page.keyboard.press("Enter");
+  await expect(row(page, "the place's state")).toContainText("Front window boarded up.");
+
+  // The scene moves on: the new place has nothing kept, and the old one keeps what was left.
+  await sayFrom(page, "Who is here", "We go to Hollin's corner shop.");
+  await expect(row(page, "the place")).toContainText("Hollin's corner shop");
+  await expect(row(page, "the place's state")).toContainText("As it always was");
+
+  await openElse(page, "The world now");
+  const world = page.locator("[data-world-now]");
+  const kitchen = world.locator("[data-place-state]").filter({ hasText: "Front window boarded up." });
+  await expect(kitchen).toHaveCount(1);
+  await expect(world.locator('[data-now="here"] [data-place-state]')).toHaveCount(0);
+});
+
 test("switched off, the scene moves only by hand again", async ({ page, request }) => {
   const app = await json<AppState>(await request.get("/api/state"));
   try {

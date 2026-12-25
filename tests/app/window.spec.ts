@@ -305,3 +305,24 @@ test("opened with no starter and newer code, the window rebuilds itself out of s
   expect(statSync(join(root, "dist", ".built")).mtimeMs).toBeGreaterThanOrEqual(touched.getTime() - 2000);
   expect(await until(async () => !(await answers(42324)) && note(data) === null)).toBe(true);
 });
+
+test("the window's own ground is the ground of the theme that is on", async () => {
+  const { app, win, port } = await open(42340);
+  apps.push(app);
+  const ground = (): Promise<string> => app.evaluate(({ BrowserWindow }) => (BrowserWindow.getAllWindows()[0]?.getBackgroundColor() ?? "").toLowerCase());
+  const choose = (chosen: string): Promise<Response> =>
+    fetch(`http://127.0.0.1:${port}/api/look`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ chosen }) });
+
+  expect(await ground()).toBe("#000000");
+  expect(await win.locator("html").getAttribute("data-theme")).toBe("black");
+
+  // A light theme: the page arrives in it, and the window behind the page follows.
+  expect((await choose("bone")).ok).toBe(true);
+  await win.reload();
+  await expect(win.locator("html")).toHaveAttribute("data-theme", "bone");
+  expect(await until(async () => (await ground()) === "#f0eadd"), await ground()).toBe(true);
+
+  expect((await choose("black")).ok).toBe(true);
+  await win.reload();
+  expect(await until(async () => (await ground()) === "#000000"), await ground()).toBe(true);
+});

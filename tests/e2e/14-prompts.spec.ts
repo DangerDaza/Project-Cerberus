@@ -43,7 +43,10 @@ test("a prompt is changed, reaches the narrator, and is restored", async ({
   await page.goto("/#/settings");
   await section(page).getByRole("button", { name: "Open the prompts" }).click();
   await dialog(page).getByRole("button", { name: "Let me in" }).click();
-  await expect(section(page).locator("[data-prompt]")).toHaveCount(10);
+  // However many prompts the app lists, each one has its card.
+  const { prompts } = (await json(await request.get("/api/prompts"))) as { prompts: PromptEdit[] };
+  expect(prompts.length).toBeGreaterThanOrEqual(10);
+  await expect(section(page).locator("[data-prompt]")).toHaveCount(prompts.length);
   await expect(section(page)).toContainText("Every prompt is the default.");
 
   const card = section(page).locator('[data-prompt="narrator"]');
@@ -56,7 +59,7 @@ test("a prompt is changed, reaches the narrator, and is restored", async ({
   await box.fill(`${theDefault}\n\nEvery reply mentions the ticking radiator.`);
   await card.getByRole("button", { name: "Save my version" }).click();
   await expect(card).toHaveAttribute("data-prompt-state", "yours");
-  await expect(section(page)).toContainText("1 of 10 is your own version.");
+  await expect(section(page)).toContainText(`1 of ${prompts.length} is your own version.`);
 
   // The next reply is written with it.
   const story = await newStory(request);
