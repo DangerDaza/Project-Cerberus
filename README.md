@@ -1248,8 +1248,11 @@ and once without it, and makes the dice go against it: success on a 4, failure
 on a 16. The judges read whether each reply wrote the outcome the dice gave,
 and the report puts the two side by side. About 70 requests for a reply and
 about 110 short ones for the marking. `-- --stand-in` is a free dry run. It
-works in `data/dice-test`, and your own rules are not changed. No real AI has
-played it yet.
+works in `data/dice-test`, and your own rules are not changed. Played once
+with a real narrator (25 December 2026, nine minutes), it made no difference:
+all 13 rolls were written as the dice gave them with the sentence, and all 13
+without it. That is one story each way, so a small sample, and the rules are
+as they were.
 
 **The fight test.** `npm run full-test` plays one fight in a world played the
 Full way: twelve turns at a river ford, with two spells cast in the fight and

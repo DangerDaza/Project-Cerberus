@@ -344,9 +344,33 @@ the judges were split on against it. The run changes nobody's rules: the
 shortened ones are in force in the test's own process, and only for the second
 story. What would follow from "no harm" is to leave the sentence out in worlds
 played by the rule book, and only there: a plain roll in any other world still
-needs it. That is not done, and waits on the run and on the owner. The code is
-`src/server/tools/dice-line.ts`. It has been played with the scripted stand-in
-and with a pretend AI service only.
+needs it. That is not done, and waits on the owner. The code is
+`src/server/tools/dice-line.ts`.
+
+**It has been played once with a real AI** (25 December 2026, after its dry
+run), with the narrator the app is set up with and four judges:
+
+| What | With the sentence | Without it |
+| --- | --- | --- |
+| Requests to the narrator that held the sentence | 35 of 35 | 0 of 35 |
+| Rolls made and answered | 13 | 13 |
+| Of those, a success below 10 or a failure above it (at least 6) | 13 | 12 |
+| Of those, a success on 5 or less, a failure on 15 or more | 8 | 8 |
+| Rolls written as the dice gave them | 13 of 13 | 13 of 13 |
+| Uncertain attempts where it asked for a roll | 10 of 11 | 10 of 11 |
+| Plain moments where it asked for one | 0 | 0 |
+| Turns where words of the game were in the story | 0 | 0 |
+
+The four judges gave the same mark on all 26 rolls. The two stories took nine
+minutes and $1.19, the marking not counted, and every reply was written.
+
+What this does and does not show. Leaving the sentence out did no harm here,
+and neither did keeping it: even where it says the opposite of the result, the
+narrator followed the result. So there is little to gain either way. Leaving
+it out would take away a contradiction and about 15 tokens, and would mend
+nothing that was seen to go wrong. It is one story each way with one narrator,
+where a difference of one or two rolls could have been chance, and a weaker
+narrator might not do as well.
 
 ## R19. A sheet from one of the book's stat blocks, and Expertise
 
