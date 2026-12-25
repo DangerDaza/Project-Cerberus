@@ -16,6 +16,7 @@ import { count, cx } from "../lib.ts";
 import { Face } from "../pictures.tsx";
 import { CheckLine, useRulebook } from "../rulebook/Check.tsx";
 import { AttackLine } from "../rulebook/Attack.tsx";
+import { CastLine, HeldNote } from "../rulebook/Cast.tsx";
 import { FightLine } from "../rulebook/Fight.tsx";
 import { BookLine } from "../rulebook/Full.tsx";
 import { Button, Spinner, WordButton } from "../ui.tsx";
@@ -228,6 +229,14 @@ const EventMessage = memo(function EventMessage({ message: m, seq, age }: { mess
       </p>
     );
   }
+  if (m.kind === "dice" && (m.dice?.cast || (m.dice?.held && !m.dice.book && !m.dice.attack))) {
+    // A spell cast by the rule book, or someone letting go of the one they were concentrating on.
+    return (
+      <p className="beat event-line book-line" data-age={age} data-cast={m.dice.cast ? m.dice.cast.how : "stop"}>
+        <CastLine roll={m.dice} text={m.text} />
+      </p>
+    );
+  }
   if (m.kind === "dice" && m.dice?.fight) {
     // Something that happened in a fight: it began, the turn passed, someone joined or left, it ended.
     return (
@@ -241,6 +250,7 @@ const EventMessage = memo(function EventMessage({ message: m, seq, age }: { mess
     return (
       <p className="beat event-line book-line" data-age={age} data-attack={m.dice.attack.hit ? (m.dice.attack.crit ? "crit" : "hit") : "miss"}>
         <AttackLine roll={m.dice} text={m.text} />
+        <HeldNote roll={m.dice} />
       </p>
     );
   }
@@ -249,6 +259,7 @@ const EventMessage = memo(function EventMessage({ message: m, seq, age }: { mess
     return (
       <p className="beat event-line book-line" data-age={age} data-book={m.dice.book.type}>
         <BookLine roll={m.dice} text={m.text} />
+        <HeldNote roll={m.dice} />
       </p>
     );
   }

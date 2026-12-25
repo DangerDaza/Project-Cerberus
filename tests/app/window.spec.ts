@@ -326,3 +326,22 @@ test("the window's own ground is the ground of the theme that is on", async () =
   await win.reload();
   expect(await until(async () => (await ground()) === "#000000"), await ground()).toBe(true);
 });
+
+test("on a PC that has never had a world, the window opens on the first launch", async () => {
+  // Every other test here starts the old way. This one asks for what a new player gets.
+  const { app, win, port } = await launch(42344, emptyData(), { CERBERUS_WELCOME: "on" });
+  apps.push(app);
+  await win.waitForURL(`http://127.0.0.1:${port}/**`);
+  await expect(win.getByRole("heading", { name: "An AI to tell the story" })).toBeVisible();
+  await expect(win.getByRole("heading", { name: "Worlds" })).toHaveCount(0);
+  expect(app.windows()).toHaveLength(1);
+
+  // Nothing was made behind the player's back: the world they pick will be the first.
+  const worlds = async (): Promise<string[]> => ((await (await fetch(`http://127.0.0.1:${port}/api/worlds`)).json()) as { worlds: { name: string }[] }).worlds.map((w) => w.name);
+  expect(await worlds()).toEqual([]);
+
+  // Skipped, the window is where a fresh copy always opened: the list of worlds, with the small starter world in it.
+  await win.getByRole("button", { name: "Skip all of this" }).click();
+  await expect(win.getByRole("heading", { name: "Worlds" })).toBeVisible();
+  expect(await worlds()).toEqual(["Tallow Row"]);
+});

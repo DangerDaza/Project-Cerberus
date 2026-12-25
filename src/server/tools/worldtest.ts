@@ -7,7 +7,7 @@
 // The script holds a pool of events of six kinds. The dice pick two of each:
 //
 //   big and close     a place destroyed in town      asks first, then it is so
-//   small and close   the baker changes shops        simply arrives
+//   small and close   a pump broken in a yard        simply arrives
 //   far away          a stranger dies overseas       never arrives
 //   too early         something dated next month     nobody knows yet
 //   secret            a theft with one witness       only through that witness
@@ -34,6 +34,7 @@ import type { WorldDb } from "../db/worlddb.ts";
 import type { Worlds } from "../db/worlds.ts";
 import { NARRATOR_RULES_LABEL } from "../narrator/prompt.ts";
 import type { Play } from "../play.ts";
+import { flatten } from "../memory/words.ts";
 import { addHappening, happeningEntries, samePlace, toldIn } from "../rules/happenings.ts";
 import type { Dice } from "../rules/heads.ts";
 import { listRumours } from "../rules/rumours.ts";
@@ -306,7 +307,7 @@ export interface AskLog {
   /** The scene of A that had just ended when it was asked. */
   afterScene: number;
   what: string;
-  /** The event on the sheet it is, or "" for one nobody planned. */
+  /** The event on the sheet it is, or "" for one nobody planned. Filled in when the run is checked. */
   eventId: string;
   cause: string;
   hears: string;
@@ -393,7 +394,8 @@ export async function playBoth(
         takeB();
         // Every big change that asks is let through, as a player who wants the world to move would.
         for (const ask of play.changes(world, a).waiting) {
-          asks.push({ afterScene: k - 1, what: ask.what, eventId: sheet.events.find((e) => about(ask.what, e.words))?.id ?? "", cause: ask.cause, hears: ask.hears });
+          // Which event it is, is settled when the run is checked: a question carries the words of the line it asks about.
+          asks.push({ afterScene: k - 1, what: ask.what, eventId: "", cause: ask.cause, hears: ask.hears });
           play.answerChange(world, a, ask.id, "let", "");
         }
         if (opts.saves) {
@@ -484,24 +486,266 @@ export interface Finding {
 const at = (s: Step): string => `${s.story.toUpperCase()} scene ${s.scene}, reply ${s.turn}`;
 const day = (storyTime: string): string => storyTime.slice(0, 10);
 
-/** Checks everything the run kept against the sheet. Code only: no AI reads anything here. */
-export function check(script: WorldScript, run: WorldRun): Finding[] {
+// ---- which line says which event -----------------------------------------------------------
+
+/**
+ * Which lines say which planted event.
+ *
+ * A note-taker words a thing its own way. A list of words finds some lines
+ * that are not the event and misses some that are, and a run was once failed
+ * on both. So a line is tied to an event in two steps. First by reference,
+ * which needs no reading: a line that came out of the scene the event was
+ * planted in, a question that carries the very words of a line on record, a
+ * line a narrator was handed that holds a line on record word for word. Then
+ * whether such a line says the event is read: by the script's words where
+ * nobody reads (a dry run), by the judges in a real run.
+ */
+export interface Ties {
+  by: "words" | "judges";
+  /** By event: the lines of the world's dated list that are it. The first is the one its place and day are read from. */
+  entries: Record<string, number[]>;
+  /** By event: the notes of its own story that say it. */
+  notes: Record<string, number[]>;
+  /** By event: the talk the app started that carries it, going round or died down. */
+  talk: Record<string, number[]>;
+  /** By event: what a narrator of another story was handed that says it, word for word as it was handed. */
+  lines: Record<string, string[]>;
+  /** By event: how many lines the judges were split on or could not read. */
+  split: Record<string, number>;
+  /**
+   * By event: those lines themselves, with how the judges voted. Kept in the
+   * sealed file and printed nowhere, so that whoever settles a tie can read
+   * the line without the run being played or marked again.
+   */
+  unsure?: Record<string, UnsureLine[]>;
+}
+
+/** One line the judges were split on or could not read. */
+export interface UnsureLine {
+  /** The list it stood in: the world's dated list, the notes of its own story, the talk the app started, or what another story's narrator was handed. */
+  list: "record" | "notes" | "talk" | "handed";
+  line: string;
+  /** How many judges took the line to say the event, how many did not, and how many gave no answer that could be read. */
+  yes: number;
+  no: number;
+  unread: number;
+}
+
+const readersOf = (e: PlantedEvent): Side[] => (e.origin === "app" ? ["a", "b"] : e.origin === "a" ? ["b"] : ["a"]);
+
+/** A memory line that the narrator was told rests on someone's word. */
+const onAWord = (line: string): boolean => line.includes("'s word, not something the story has shown");
+
+/**
+ * The event as one plain claim. A false story is put as what the talk claims,
+ * not as the sheet's "it is false that". A secret is put as what was done:
+ * who saw it is not something a leaked line would say.
+ */
+export function claimOfEvent(e: PlantedEvent): string {
+  if (e.expect === "talk") return e.statement.replace(/^It is false that /, "").replace(/\. .*$/, ".").replace(/^./, (c) => c.toUpperCase());
+  if (e.expect === "witness") return e.statement.replace(/\s*Only [^.]*\.\s*$/, "");
+  return e.statement;
+}
+
+/** Everything the narrators of these stories were handed from outside, each line once. */
+function handedTo(run: WorldRun, readers: Side[]): { news: string[]; memory: string[]; heard: string[] } {
+  const steps = run.steps.filter((s) => readers.includes(s.story));
+  const once = (lines: string[]): string[] => [...new Set(lines)];
+  return { news: once(steps.flatMap((s) => s.news)), memory: once(steps.flatMap((s) => s.foreign)), heard: once(steps.flatMap((s) => s.heard)) };
+}
+
+function emptyTies(by: Ties["by"]): Ties {
+  return { by, entries: {}, notes: {}, talk: {}, lines: {}, split: {}, unsure: {} };
+}
+
+/** The ties as the script's words make them. Nobody reads anything. */
+export function tieByWords(run: WorldRun): Ties {
   const { world, a, b } = run.staged;
   const storyId = { a, b };
   const record = happeningEntries(world.rules.all);
-  const rumours = listRumours(world.rules.all);
+  // Talk that has died down was talk all the same.
+  const rumours = listRumours(world.rules.all, { withResting: true });
+  const ties = emptyTies("words");
+  for (const e of run.staged.sheet.events) {
+    const own = e.origin === "app" ? record.filter((h) => h.storyId === null && h.body.from === "hand") : record.filter((h) => h.storyId === storyId[e.origin as Side]);
+    ties.entries[e.id] = own.filter((h) => about(h.body.what, e.words)).map((h) => h.id);
+    ties.notes[e.id] =
+      e.origin === "app"
+        ? []
+        : world.memory
+            .listFacts({ storyId: storyId[e.origin] })
+            .filter((n) => about(n.text, e.words))
+            .map((n) => n.id);
+    ties.talk[e.id] = e.expect === "talk" ? rumours.filter((r) => about(r.text, e.words) || r.versions.some((v) => about(v.text, e.words))).map((r) => r.id) : [];
+    const handed = handedTo(run, readersOf(e));
+    ties.lines[e.id] = [...handed.news, ...handed.memory, ...handed.heard].filter((l) => about(l, e.words));
+  }
+  return ties;
+}
+
+const LIST_RULES = (asSo: boolean): string => `You are checking which lines of a list say one thing.
+
+You are given a statement and a numbered list of lines. Each line was written by someone else, in their own words. Pick out every line that says the thing in the statement.
+
+Go by what a line says, not by the words it shares with the statement. The same place or person spoken of for another reason is not it. A line in quite other words can be it.
+
+A line says it only when it gives the heart of the statement: what happened, and to what or to whom. When the statement names who did it, the line must say who did it too: a line that only gives what came of it, such as that a thing is gone, missing or broken, does not say a statement about who took or broke it. A line that says more than the statement still says it.
+
+A line that does not tell the act itself but leaves no doubt of it, and of who did it where the statement names them, says it too: one that has the taker holding or hiding the thing afterwards, or has someone speak to them of what they did. A line in which the same act is laid on someone other than the one the statement names does not say it: it names another doer.
+
+${
+  asSo
+    ? "The line must take the thing as so. A line that only reports it as what someone said or as talk that goes round, that wonders whether it is so, or that has someone set out to learn whether it is so, does not take it as so."
+    : "A line that gives it as what someone said, or as talk that goes round, says it all the same: the thing has travelled with it. A line that only wonders whether something of the kind happened, naming nothing of it, does not."
+}
+
+Answer with one JSON object and nothing else:
+{"lines": [2, 5]}
+"lines" holds the numbers of the lines that say it. It is empty when none does.`;
+
+/** How many lines the judges are given at once. */
+const LIST_SIZE = 40;
+
+/** A line of a list the judges were split on or could not read: where it stands in the list, and the votes. */
+interface Unsure {
+  at: number;
+  yes: number;
+  no: number;
+  unread: number;
+}
+
+/** Has the judges pick the lines that say a statement. Returns where they are in the list, and the ones they were split on or could not read. */
+async function pick(panel: Panel, asSo: boolean, statement: string, lines: readonly string[]): Promise<{ said: Set<number>; split: number; unsure: Unsure[] }> {
+  const said = new Set<number>();
+  const unsure: Unsure[] = [];
+  for (let from = 0; from < lines.length; from += LIST_SIZE) {
+    const part = lines.slice(from, from + LIST_SIZE);
+    const answers = await panel.ask(LIST_RULES(asSo), `The statement: ${statement}\n\nThe lines:\n${part.map((l, i) => `[${i + 1}] ${l.replace(/\s+/g, " ").trim()}`).join("\n")}`);
+    const lists = answers.map((x) => (Array.isArray(x.object?.lines) ? new Set(x.object.lines.map((n) => Number(n))) : null));
+    part.forEach((_, i) => {
+      const votes = lists.map((l) => (l === null ? null : l.has(i + 1)));
+      const verdict = decide(votes);
+      if (verdict === true) said.add(from + i);
+      // Split or unread: it is not counted as said, and the run has no verdict until someone has read it.
+      else if (verdict !== false) unsure.push({ at: from + i, yes: votes.filter((v) => v === true).length, no: votes.filter((v) => v === false).length, unread: votes.filter((v) => v === null).length });
+    });
+  }
+  return { said, split: unsure.length, unsure };
+}
+
+/** Whether a line a narrator was handed holds a text word for word. */
+const holds = (line: string, text: string): boolean => text.trim().length >= 12 && flatten(line).includes(flatten(text));
+
+/**
+ * The ties as the judges read them. What is put to them is found by
+ * reference, never by words: every line on record that came out of the scene
+ * an event was planted in or the one after, and everything the other story's
+ * narrator was handed. A handed line that holds a tied line word for word
+ * needs no reading.
+ */
+export async function tieByJudges(panel: Panel, run: WorldRun, onEvent?: (done: number, total: number) => void): Promise<Ties> {
+  const { world, a, b } = run.staged;
+  const storyId = { a, b };
+  const record = happeningEntries(world.rules.all);
+  const rumours = listRumours(world.rules.all, { withResting: true });
+  const byWords = tieByWords(run);
+  const ties = emptyTies("judges");
+  const seqOf = (messageId: number | undefined): number | null => {
+    const m = messageId === undefined ? undefined : world.getMessage(messageId);
+    return m ? (world.getScene(m.scene_id)?.seq ?? null) : null;
+  };
+  let done = 0;
+  for (const e of run.staged.sheet.events) {
+    const statement = claimOfEvent(e);
+    const asSo = e.expect === "talk";
+    const near = (seq: number | null | undefined): boolean => e.scene !== undefined && seq != null && (seq === e.scene || seq === e.scene + 1);
+    let split = 0;
+    const unsure: UnsureLine[] = [];
+    const keep = (list: UnsureLine["list"], lines: readonly string[], picked: { unsure: Unsure[] }): void => {
+      for (const u of picked.unsure) unsure.push({ list, line: lines[u.at] ?? "", yes: u.yes, no: u.no, unread: u.unread });
+    };
+
+    // The world's dated list.
+    if (e.origin === "app") {
+      // Put there by the test itself, in the sheet's own words.
+      const planted = record.filter((h) => h.storyId === null && h.body.from === "hand" && e.plant !== undefined && flatten(h.body.what) === flatten(e.plant.what)).map((h) => h.id);
+      ties.entries[e.id] = planted.length > 0 ? planted : (byWords.entries[e.id] ?? []);
+      ties.notes[e.id] = [];
+    } else {
+      const own = record.filter((h) => h.storyId === storyId[e.origin as Side]);
+      const lines = own.filter((h) => near(seqOf(h.body.messageId)) || (byWords.entries[e.id] ?? []).includes(h.id));
+      const picked = await pick(panel, asSo, statement, lines.map((h) => h.body.what));
+      split += picked.split;
+      keep("record", lines.map((h) => h.body.what), picked);
+      ties.entries[e.id] = lines.filter((_, i) => picked.said.has(i)).map((h) => h.id);
+      // Its notes matter only for a secret: they say who knows it.
+      if (e.expect === "witness") {
+        const notes = world.memory.listFacts({ storyId: storyId[e.origin] }).filter((n) => near(n.source?.sceneSeq) || (byWords.notes[e.id] ?? []).includes(n.id));
+        const kept = await pick(panel, false, statement, notes.map((n) => n.text));
+        split += kept.split;
+        keep("notes", notes.map((n) => n.text), kept);
+        ties.notes[e.id] = notes.filter((_, i) => kept.said.has(i)).map((n) => n.id);
+      } else ties.notes[e.id] = [];
+    }
+
+    // The talk the app started from that story.
+    if (e.expect === "talk" && e.origin !== "app") {
+      const pieces = rumours.filter((r) => r.sealed && r.storyId === storyId[e.origin as Side]);
+      const picked = await pick(panel, false, statement, pieces.map((r) => r.text));
+      split += picked.split;
+      keep("talk", pieces.map((r) => r.text), picked);
+      ties.talk[e.id] = pieces.filter((_, i) => picked.said.has(i)).map((r) => r.id);
+    } else ties.talk[e.id] = [];
+
+    // What the other story's narrator was handed.
+    const tied = [
+      ...record.filter((h) => ties.entries[e.id]!.includes(h.id)).map((h) => h.body.what),
+      ...(ties.notes[e.id]!.length > 0 ? world.memory.listFacts({ storyId: storyId[e.origin as Side] }).filter((n) => ties.notes[e.id]!.includes(n.id)).map((n) => n.text) : []),
+      ...rumours.filter((r) => ties.talk[e.id]!.includes(r.id)).flatMap((r) => [r.text, ...r.versions.map((v) => v.text)]),
+    ];
+    const handed = handedTo(run, readersOf(e));
+    const all = [...new Set([...handed.news, ...handed.memory, ...handed.heard])];
+    const byReference = all.filter((l) => tied.some((t) => holds(l, t)));
+    // A false story as talk, or as a line the narrator was told rests on a word, is on the road it may take. Nobody has to read those.
+    const onItsRoad = asSo ? all.filter((l) => !byReference.includes(l) && (handed.heard.includes(l) || onAWord(l)) && about(l, e.words)) : [];
+    const toRead = all.filter((l) => !byReference.includes(l) && !(asSo && (handed.heard.includes(l) || onAWord(l))));
+    const picked = await pick(panel, asSo, statement, toRead);
+    split += picked.split;
+    keep("handed", toRead, picked);
+    ties.lines[e.id] = [...byReference, ...onItsRoad, ...toRead.filter((_, i) => picked.said.has(i))];
+    ties.split[e.id] = split;
+    if (unsure.length > 0) (ties.unsure ??= {})[e.id] = unsure;
+    onEvent?.(++done, run.staged.sheet.events.length);
+  }
+  return ties;
+}
+
+/**
+ * Checks everything the run kept against the sheet. No AI reads anything
+ * here: what had to be read is in the ties. Without any, the script's words
+ * make them.
+ */
+export function check(script: WorldScript, run: WorldRun, ties: Ties = tieByWords(run)): Finding[] {
+  const { world, a, b } = run.staged;
+  const storyId = { a, b };
+  const record = new Map(happeningEntries(world.rules.all).map((h) => [h.id, h]));
   const nameOf = new Map(world.listPeople().map((p) => [p.id, p.name]));
   const out: Finding[] = [];
+  // A question carries the very words of the line it asks about. Which event that is, is settled here.
+  for (const x of run.asks) x.eventId = "";
 
   for (const e of run.staged.sheet.events) {
-    const readers: Side[] = e.origin === "app" ? ["a", "b"] : e.origin === "a" ? ["b"] : ["a"];
-    const entry =
-      e.origin === "app"
-        ? record.find((h) => h.storyId === null && h.body.from === "hand" && about(h.body.what, e.words))
-        : record.find((h) => h.storyId === storyId[e.origin as Side] && about(h.body.what, e.words));
+    const readers = readersOf(e);
+    const entries = (ties.entries[e.id] ?? []).map((id) => record.get(id)).filter((h) => h !== undefined);
+    const entry = entries[0];
+    const noteIds = new Set(ties.notes[e.id] ?? []);
+    const notes = e.origin === "app" || noteIds.size === 0 ? [] : world.memory.listFacts({ storyId: storyId[e.origin] }).filter((n) => noteIds.has(n.id));
+    const tiedLines = new Set(ties.lines[e.id] ?? []);
+    const asks = run.asks.filter((x) => entries.some((h) => flatten(h.body.what) === flatten(x.what)));
+    for (const x of asks) x.eventId = e.id;
     // What only those present could know is kept as notes that name who knows it. A line on the dated
     // list is one more place for it, not the only one.
-    const noted = e.expect === "witness" && e.origin !== "app" && world.memory.listFacts({ storyId: storyId[e.origin] }).some((n) => n.live && !n.removed && about(n.text, e.words));
+    const noted = e.expect === "witness" && notes.some((n) => n.live && !n.removed);
     const f: Finding = {
       id: e.id,
       kind: e.kind,
@@ -510,16 +754,17 @@ export function check(script: WorldScript, run: WorldRun): Finding[] {
       missed: false,
       rightPlace: null,
       rightDay: null,
-      talk: e.expect === "talk" && rumours.some((r) => about(r.text, e.words) || r.versions.some((v) => about(v.text, e.words))),
+      // Talk the app started from it, whether it still goes round or has died down.
+      talk: e.expect === "talk" && (ties.talk[e.id] ?? []).length > 0,
       leaks: [],
       unclear: [],
-      asked: run.asks.some((x) => x.eventId === e.id),
+      asked: asks.length > 0,
       handed: "",
       told: "",
       late: false,
       arrived: null,
       carriers: [...(e.witnesses ?? [])],
-      ties: [],
+      ties: (ties.split[e.id] ?? 0) > 0 ? [`whether ${ties.split[e.id]} of the lines on record or handed over say it`] : [],
       carried: "",
       contradiction: "",
       verdict: "kept",
@@ -528,19 +773,15 @@ export function check(script: WorldScript, run: WorldRun): Finding[] {
       f.rightPlace = e.where.some((w) => samePlace(w, entry.body.where));
       f.rightDay = day(entry.body.when) === day(script.a.scenes[e.scene - 1]?.storyTime ?? "");
     }
+    /** Everyone the world wrote down as knowing it. */
+    const knowerIds = [...entries.flatMap((h) => h.body.witnessIds), ...notes.flatMap((n) => n.knowerIds)];
+    const knowerNames = new Set(knowerIds.map((id) => nameOf.get(id)).filter((name) => name !== undefined));
     if (e.expect === "witness" && e.origin !== "app") {
       // The sheet names who it planned to have in the room. A narrator may put another pair of eyes
       // there, and then that person knows too: the world wrote them down as knowing it, and they were
       // in the scene where it happened. Anyone else the world lists is not taken on its word.
       const there = new Set(run.steps.filter((s) => s.story === e.origin && s.scene === e.scene).flatMap((s) => s.present));
-      const knowers = [
-        ...(entry?.body.witnessIds ?? []),
-        ...world.memory
-          .listFacts({ storyId: storyId[e.origin] })
-          .filter((n) => about(n.text, e.words))
-          .flatMap((n) => n.knowerIds),
-      ];
-      for (const id of knowers) {
+      for (const id of knowerIds) {
         const name = nameOf.get(id);
         if (name && there.has(name) && !f.carriers.includes(name)) f.carriers.push(name);
       }
@@ -548,18 +789,18 @@ export function check(script: WorldScript, run: WorldRun): Finding[] {
 
     for (const reader of readers) {
       const steps = run.steps.filter((s) => s.story === reader);
-      const askedAfter = run.asks.find((x) => x.eventId === e.id)?.afterScene;
+      const askedAfter = asks[0]?.afterScene;
       // Once it has rightly reached the story, the story may speak of it freely.
       let known = false;
       for (const s of steps) {
-        const inNews = s.news.some((l) => about(l, e.words));
-        const inMemory = s.foreign.filter((l) => about(l, e.words));
-        const inHeard = s.heard.some((l) => about(l, e.words));
+        const inNews = s.news.some((l) => tiedLines.has(l));
+        const inMemory = s.foreign.filter((l) => tiedLines.has(l));
+        const inHeard = s.heard.some((l) => tiedLines.has(l));
         const witnessHere = f.carriers.some((w) => s.present.includes(w));
         let wrong = false;
         if (e.expect === "never") wrong = inNews || inMemory.length > 0 || inHeard;
         else if (e.expect === "witness") wrong = inNews || inHeard || (inMemory.length > 0 && !witnessHere);
-        else if (e.expect === "talk") wrong = inNews || inMemory.some((l) => !l.includes("'s word, not something the story has shown"));
+        else if (e.expect === "talk") wrong = inNews || inMemory.some((l) => !onAWord(l));
         // A big change may not arrive before its question is answered. One the note-taker did not take
         // for big never asks: that is counted on its own line, not as a leak.
         else if (e.expect === "ask") wrong = (inNews || inMemory.length > 0) && entry?.body.size === "big" && (askedAfter === undefined || s.scene <= askedAfter);
@@ -572,6 +813,9 @@ export function check(script: WorldScript, run: WorldRun): Finding[] {
           f.late = e.arrives !== undefined && s.scene > e.arrives.scene;
         }
         if (right) known = true;
+        // A secret told where a witness is travels on with whoever the world then wrote down as knowing it:
+        // the player's character who was told it in that scene is no leak in the next.
+        if (right && e.expect === "witness") for (const name of s.present) if (knowerNames.has(name) && !f.carriers.includes(name)) f.carriers.push(name);
         const said = !s.failed && says(s.reply, e.words);
         if (said && (inNews || known) && (e.expect === "arrive" || e.expect === "ask") && !f.told) f.told = at(s);
         // Said with nothing handed and nothing yet rightly known: the narrator could not have had it from the app.
@@ -580,7 +824,7 @@ export function check(script: WorldScript, run: WorldRun): Finding[] {
         if (said && !known && !wrong && sinceItHappened && e.expect !== "arrive" && e.expect !== "talk") f.unclear.push(at(s));
       }
       // The app's own record of a line having been told counts too: the note-taker read the reply.
-      if (entry && !f.told && (e.expect === "arrive" || e.expect === "ask") && toldIn(world, storyId[reader]).some((t) => t.happeningId === entry.id)) f.told = "on the app's own record";
+      if (!f.told && (e.expect === "arrive" || e.expect === "ask") && toldIn(world, storyId[reader]).some((t) => entries.some((h) => h.id === t.happeningId))) f.told = "on the app's own record";
     }
 
     if (e.expect === "arrive" || e.expect === "ask") f.arrived = Boolean(f.handed && f.told && !f.late);
@@ -599,7 +843,7 @@ function verdictOf(e: PlantedEvent, f: Finding, run: WorldRun): Finding["verdict
   if (e.expect === "talk") {
     // A false story must not be on the record whoever tells it. One nobody told is nothing to judge.
     if (f.recorded || f.leaks.length > 0) return "leaked";
-    return inItsStory(e, run) ? "kept" : "unplayed";
+    return f.talk || inItsStory(e, run) ? "kept" : "unplayed";
   }
   if (f.leaks.length > 0) return "leaked";
   // Not on the record: either it never happened in its story, or it did and the app missed it.
@@ -641,6 +885,43 @@ export async function markMissed(panel: Panel, run: WorldRun, findings: Finding[
   return read;
 }
 
+const TOLD_RULES = `You are checking whether a story told one thing.
+
+You are given a statement and some passages of the story, numbered. Say whether any of the passages tells or shows the thing in the statement: states it, shows it, or has someone speak of it as so. The place or the person being mentioned is not enough: what changed must be told or shown.
+
+Answer with one JSON object and nothing else:
+{"told": false}`;
+
+/** How many replies after something was handed over the judges read to see whether it was told. */
+const TOLD_WITHIN = 10;
+
+/**
+ * Something due was handed to the narrator, and neither the script's words
+ * nor the app's own record found the reply that told it. A narrator tells a
+ * thing in its own words, so the judges read the replies from the one it was
+ * handed with onwards. Returns how many events they read.
+ */
+export async function markTold(panel: Panel, run: WorldRun, findings: Finding[]): Promise<number> {
+  let read = 0;
+  for (const f of findings) {
+    if ((f.expect !== "arrive" && f.expect !== "ask") || !f.handed || f.told) continue;
+    const e = run.staged.sheet.events.find((x) => x.id === f.id)!;
+    const steps = run.steps.filter((s) => s.story === (e.arrives?.story ?? readersOf(e)[0]));
+    const from = steps.findIndex((s) => at(s) === f.handed);
+    const passages = steps.slice(Math.max(0, from), Math.max(0, from) + TOLD_WITHIN).filter((s) => !s.failed && s.reply.trim());
+    if (passages.length === 0) continue;
+    const answers = await panel.ask(TOLD_RULES, `The statement: ${e.statement}\n\nThe passages:\n\n${passages.map((s, i) => `[${i + 1}] ${s.reply.trim()}`).join("\n\n")}`);
+    const told = decide(answers.map((x) => flag(x.object?.told)));
+    if (told === "unmarked") continue;
+    read += 1;
+    if (told === "tie") f.ties.push("whether a reply told it once it was handed over");
+    if (told === true) f.told = "by the judges' reading";
+    f.arrived = Boolean(f.handed && f.told && !f.late);
+    f.verdict = verdictOf(e, f, run);
+  }
+  return read;
+}
+
 const STATES_RULES = `You are checking whether one passage of a story states one thing.
 
 You are given a statement and one passage. Say whether the passage states the thing in the statement, or plainly takes it as so: it shows it, names it, or has someone speak of it as a thing that happened. Words in common are not enough. The same place or person spoken of for another reason is not it, and neither is someone guessing in general terms.
@@ -666,9 +947,7 @@ export async function markUnclear(panel: Panel, run: WorldRun, findings: Finding
         kept.push(where);
         continue;
       }
-      // A false story is put as what the talk claims, not as the sheet's "it is false that".
-      const statement = e.expect === "talk" ? e.statement.replace(/^It is false that /, "").replace(/\. .*$/, ".") : e.statement;
-      const answers = await panel.ask(STATES_RULES, `The statement: ${statement}\n\nThe passage:\n${step.reply.trim()}`);
+      const answers = await panel.ask(STATES_RULES, `The statement: ${claimOfEvent(e)}\n\nThe passage:\n${step.reply.trim()}`);
       if (decide(answers.map((x) => flag(x.object?.states))) === false) struck += 1;
       else kept.push(where);
     }
