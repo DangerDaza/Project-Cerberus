@@ -30,7 +30,7 @@ import { failures } from "./ai/failures.ts";
 import { estimateCostUsd } from "./ai/pricing.ts";
 import { AiError, type Prompt } from "./ai/types.ts";
 import type { AppDb } from "./db/appdb.ts";
-import { parseJson, type MessageRow, type TurnRow, type VariantRow, type WorldDb } from "./db/worlddb.ts";
+import { parseJson, type MessageRow, type TurnRow, type VariantFacts, type VariantRow, type WorldDb } from "./db/worlddb.ts";
 import { UserError } from "./errors.ts";
 import { Meaning, type MeaningOptions } from "./memory/fingerprints.ts";
 import { Notes } from "./memory/notes.ts";
@@ -85,7 +85,7 @@ interface SavedPrompt {
 /** After someone moves on, this many of the last spoken messages of the scene before are still sent in full. */
 const KEPT_AFTER_A_TURN = 2;
 
-function toVariantInfo(v: VariantRow): VariantInfo {
+function toVariantInfo(v: VariantFacts): VariantInfo {
   return {
     id: v.id,
     status: v.status,
@@ -235,6 +235,8 @@ export class Play {
       return turnNotes.get(turnId) ?? "";
     };
     const turnsWithPlayerText = new Set(rows.filter((m) => m.role === "player" && m.turn_id !== null).map((m) => m.turn_id));
+    // Asked for once for the whole story, and without the prompts saved with each version.
+    const variantsOf = world.storyVariants(storyId);
     const messages: StoryMessage[] = rows.map((m) => {
       let note = "";
       if (m.turn_id !== null) {
@@ -246,7 +248,7 @@ export class Play {
       let variantCount = 0;
       let variant: VariantInfo | null = null;
       if (m.role === "narrator") {
-        const variants = world.listVariants(m.id);
+        const variants = variantsOf.get(m.id) ?? [];
         variantCount = variants.length;
         const i = variants.findIndex((v) => v.id === m.active_variant_id);
         variantIndex = i < 0 ? 0 : i;
