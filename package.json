@@ -5,18 +5,23 @@
   "description": "A living world you can play in. Working title.",
   "license": "UNLICENSED",
   "type": "module",
+  "main": "dist/desktop/main.js",
   "engines": {
     "node": ">=22.13"
   },
   "scripts": {
     "start": "node dist/server/main.js",
+    "app": "node scripts/app.mjs",
+    "dist": "npm run build && npx --yes electron-builder@26.18.0 --publish never",
     "build": "vite build && tsc -p tsconfig.server.json",
     "dev": "node scripts/dev.mjs",
     "rulebook": "tsc -p tsconfig.server.json && node dist/server/tools/rulebook.js",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "test:app": "playwright test -c playwright.app.config.ts",
     "memory-test": "tsc -p tsconfig.server.json && node dist/server/tools/memory-test.js",
+    "meaning-test": "tsc -p tsconfig.server.json && node dist/server/tools/meaning-test.js",
     "knife": "tsc -p tsconfig.server.json && node dist/server/tools/knife.js",
     "liar-test": "tsc -p tsconfig.server.json && node dist/server/tools/people-test.js liar",
     "knife-test": "tsc -p tsconfig.server.json && node dist/server/tools/people-test.js knife",
@@ -33,6 +38,9 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
+  "optionalDependencies": {
+    "@huggingface/transformers": "4.3.2"
+  },
   "devDependencies": {
     "@fontsource-variable/instrument-sans": "^5.3.1",
     "@playwright/test": "^1.63.0",
@@ -40,6 +48,7 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
+    "electron": "^45.8.2",
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
     "vitest": "^5.1.2"

@@ -1,9 +1,18 @@
-// Opens the saved worlds and starts answering the browser.
+// Opens the saved worlds and starts answering.
+//
+// Nothing here runs by itself. `startCerberus` is called by whatever shows
+// Cerberus to its player: the console (main.ts) or the app window, which runs
+// it in a hidden process of its own (service.ts). It never ends the process;
+// it hands back a `stop` instead, so the caller decides when.
 
+import { randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync } from "node:fs";
+import type { AddressInfo } from "node:net";
+import type { Server } from "node:http";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { serve } from "@hono/node-server";
+import type { ServiceState, ShellKind } from "../shared/services.ts";
 import { createApp } from "./app.ts";
 import { AppDb } from "./db/appdb.ts";
 import { STARTER_WORLD } from "./db/starter.ts";
@@ -12,20 +21,59 @@ import { Play } from "./play.ts";
 import { OutsideDoor } from "./remote/door.ts";
 import { Remote } from "./remote/remote.ts";
 import { Tunnel } from "./remote/tunnel.ts";
+import { alreadyRunning, clearRunning, writeRunning } from "./running.ts";
+import { Services } from "./services.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 // From src/server (run directly) or dist/server (built), the project is two folders up.
-const root = resolve(here, "..", "..");
+const projectRoot = resolve(here, "..", "..");
 
-const port = Number(process.env.CERBERUS_PORT ?? 42070);
-// This door asks for no password, so it answers only on this PC.
-const host = process.env.CERBERUS_HOST ?? "127.0.0.1";
-// Other devices come in by a second door, which asks for one.
-const outsidePort = Number(process.env.CERBERUS_OUTSIDE_PORT ?? 42071);
-const dataDir = resolve(process.env.CERBERUS_DATA ?? join(root, "data"));
-const webDir = join(root, "dist", "web");
+export interface StartOptions {
+  /** The port the PC's own screen uses. Left out: CERBERUS_PORT, else 42070. */
+  port?: number;
+  /** Left out: CERBERUS_HOST, else this PC only. */
+  host?: string;
+  /** The port of the door for other devices. Left out: CERBERUS_OUTSIDE_PORT, else 42071. */
+  outsidePort?: number;
+  /** Where worlds and settings are saved. Left out: CERBERUS_DATA, else `data` beside the code. */
+  dataDir?: string;
+  /** How Cerberus is shown to its player. Left out: CERBERUS_SHELL, else the console. */
+  shell?: ShellKind;
+  /**
+   * When the port is taken by another program, take any free one instead of
+   * giving up. For the app window, where nobody has to type the address.
+   */
+  anyPort?: boolean;
+}
 
-function version(): string {
+/** Why Cerberus could not start. `message` is a sentence for the player. */
+export class StartError extends Error {
+  /** "port": the port is taken. "running": another Cerberus already works on these worlds. */
+  readonly code: "port" | "running" | "other";
+  /** The port that was taken, or the port the other Cerberus answers on. */
+  readonly port: number;
+
+  constructor(code: StartError["code"], port: number, message: string) {
+    super(message);
+    this.name = "StartError";
+    this.code = code;
+    this.port = port;
+  }
+}
+
+export interface Running {
+  port: number;
+  dataDir: string;
+  /** Made up afresh at every start. Tells this Cerberus from any other. */
+  instance: string;
+  services: Services;
+  /** True when playing from other devices was left on, so its door is open again. */
+  outsideOn: boolean;
+  /** Stops answering, lets a reply that is being written save what it has, and closes the worlds. */
+  stop(): Promise<void>;
+}
+
+function version(root: string): string {
   try {
     return (JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as { version?: string }).version ?? "0";
   } catch {
@@ -33,69 +81,162 @@ function version(): string {
   }
 }
 
-mkdirSync(dataDir, { recursive: true });
-const app = new AppDb(join(dataDir, "app.db"));
-const worlds = new Worlds(join(dataDir, "worlds"));
-const play = new Play(app);
+type Fetch = (request: Request) => Response | Promise<Response>;
 
-// A fresh install gets the starter world, so there is something to play at once.
-if (worlds.ids().length === 0) worlds.create(STARTER_WORLD, { starter: true });
-
-const remote = new Remote(app);
-
-const hono = createApp({
-  app,
-  worlds,
-  play,
-  version: version(),
-  webDir,
-  allowedHosts: (process.env.CERBERUS_ALLOWED_HOSTS ?? "").split(",").map((h) => h.trim()).filter(Boolean),
-  remote,
-});
-
-// The same app again, as other devices get it: nothing without signing in,
-// and nothing that belongs to the PC alone.
-const outside = createApp({ app, worlds, play, version: version(), webDir, remote, door: "outside" });
-const tunnel = new Tunnel({
-  port: outsidePort,
-  // Where to look for Cloudflare's tunnel program: where it was said to be,
-  // then beside Cerberus, then wherever the PC keeps its programs.
-  candidates: [process.env.CERBERUS_CLOUDFLARED ?? "", join(root, "cloudflared.exe"), join(root, "cloudflared")],
-});
-remote.attach(new OutsideDoor({ fetch: outside.fetch, port: outsidePort }), tunnel);
-
-const server = serve({ fetch: hono.fetch, port, hostname: host }, (info) => {
-  console.log(`\n  Cerberus is running.\n  Open http://localhost:${info.port} in your browser.\n  Your worlds are saved in ${dataDir}\n  Press Ctrl+C to stop.\n`);
-  // If playing from other devices was left on, open that door again.
-  void remote.apply().then(() => {
-    if (remote.isOn()) console.log("  Playing from other devices is on. Its address is in Settings.\n");
+function listen(fetch: Fetch, port: number, hostname: string): Promise<Server> {
+  return new Promise((done, failed) => {
+    const server = serve({ fetch, port, hostname }) as Server;
+    server.once("listening", () => done(server));
+    server.once("error", failed);
   });
-});
+}
 
-server.on("error", (error: NodeJS.ErrnoException) => {
-  if (error.code === "EADDRINUSE") {
-    console.error(
-      `\n  Port ${port} is already in use, so Cerberus can't start.\n` +
-        `  If Cerberus is already running, open http://localhost:${port} in your browser.\n` +
-        `  Otherwise close the program that uses the port, or pick another by setting CERBERUS_PORT.\n`,
+export async function startCerberus(options: StartOptions = {}): Promise<Running> {
+  const env = process.env;
+  const wanted = options.port ?? Number(env.CERBERUS_PORT ?? 42070);
+  // This door asks for no password, so it answers only on this PC.
+  const host = options.host ?? env.CERBERUS_HOST ?? "127.0.0.1";
+  // Other devices come in by a second door, which asks for one.
+  const outsidePort = options.outsidePort ?? Number(env.CERBERUS_OUTSIDE_PORT ?? 42071);
+  const dataDir = resolve(options.dataDir ?? env.CERBERUS_DATA ?? join(projectRoot, "data"));
+  const shell: ShellKind = options.shell ?? (env.CERBERUS_SHELL === "window" ? "window" : "console");
+  const anyPort = options.anyPort ?? env.CERBERUS_ANY_PORT === "1";
+  const webDir = join(projectRoot, "dist", "web");
+  const instance = randomBytes(12).toString("hex");
+
+  mkdirSync(dataDir, { recursive: true });
+
+  // Two copies on the same worlds would write over each other.
+  const other = await alreadyRunning(dataDir);
+  if (other) {
+    throw new StartError(
+      "running",
+      other,
+      `Cerberus is already running with these worlds, at http://localhost:${other}. Use that one, or stop it first.`,
     );
-  } else {
-    console.error(`\n  Cerberus couldn't start: ${error.message}\n`);
   }
-  process.exit(1);
-});
 
-function shutdown(): void {
-  play.stopAll();
-  tunnel.stop();
-  void remote.shutDown();
-  server.close();
-  // Give a reply that was being written a moment to save what it has.
-  setTimeout(() => {
+  const app = new AppDb(join(dataDir, "app.db"));
+  const worlds = new Worlds(join(dataDir, "worlds"));
+  const play = new Play(app, { modelsDir: join(dataDir, "models") });
+
+  // A fresh install gets the starter world, so there is something to play at once.
+  if (worlds.ids().length === 0) worlds.create(STARTER_WORLD, { starter: true });
+
+  const remote = new Remote(app);
+  const services = new Services();
+  const closeFiles = (): void => {
     worlds.closeAll();
     app.db.close();
-    process.exit(0);
-  }, 300);
+  };
+
+  const hono = createApp({
+    app,
+    worlds,
+    play,
+    version: version(projectRoot),
+    webDir,
+    allowedHosts: (env.CERBERUS_ALLOWED_HOSTS ?? "").split(",").map((h) => h.trim()).filter(Boolean),
+    remote,
+    services,
+    shell,
+    instance,
+  });
+
+  // The same app again, as other devices get it: nothing without signing in,
+  // and nothing that belongs to the PC alone.
+  const outside = createApp({ app, worlds, play, version: version(projectRoot), webDir, remote, door: "outside" });
+  const tunnel = new Tunnel({
+    port: outsidePort,
+    // Where to look for Cloudflare's tunnel program: where it was said to be,
+    // then beside Cerberus, then wherever the PC keeps its programs.
+    candidates: [env.CERBERUS_CLOUDFLARED ?? "", join(projectRoot, "cloudflared.exe"), join(projectRoot, "cloudflared")],
+  });
+  remote.attach(new OutsideDoor({ fetch: outside.fetch, port: outsidePort }), tunnel);
+
+  let server: Server;
+  try {
+    server = await listen(hono.fetch, wanted, host);
+  } catch (first) {
+    const taken = (first as NodeJS.ErrnoException).code === "EADDRINUSE";
+    try {
+      if (!taken || !anyPort) throw first;
+      // Port 0 asks the PC for any port that is free.
+      server = await listen(hono.fetch, 0, host);
+    } catch (err) {
+      closeFiles();
+      if (taken) {
+        throw new StartError(
+          "port",
+          wanted,
+          `Port ${wanted} is already in use, so Cerberus can't start. ` +
+            `If Cerberus is already running, open http://localhost:${wanted} in your browser. ` +
+            "Otherwise close the program that uses the port, or pick another by setting CERBERUS_PORT.",
+        );
+      }
+      throw new StartError("other", wanted, `Cerberus couldn't start: ${(err as Error).message}`);
+    }
+  }
+  const port = (server.address() as AddressInfo).port;
+
+  services.add({
+    id: "server",
+    name: "The story server",
+    what: "Keeps your worlds, writes to the AI, and hands the screen its pages.",
+    status: () => ({ state: "on", detail: `Answers this PC at http://localhost:${port}.` }),
+  });
+  services.add({
+    id: "outside-door",
+    name: "The door for other devices",
+    what: "Lets a phone or another computer play, after it has signed in.",
+    status: () => {
+      const s = remote.status();
+      if (!s.on) return { state: "off", detail: "Switched off." };
+      if (s.doorProblem) return { state: "failed", detail: s.doorProblem };
+      const signedIn = s.devices.length === 1 ? "1 device is signed in" : `${s.devices.length} devices are signed in`;
+      return { state: "on", detail: `Open on port ${s.port}, to this PC and the tunnel only. ${signedIn}.` };
+    },
+  });
+  services.add({
+    id: "tunnel",
+    name: "The tunnel",
+    what: "Gives the door for other devices an address on the internet.",
+    status: () => {
+      const t = tunnel.status();
+      const state: ServiceState = t.state === "missing" ? "failed" : t.state;
+      const detail =
+        t.state === "on" ? `Its address is ${t.address}` : t.state === "starting" ? "Asking Cloudflare for an address." : t.problem;
+      return { state, detail: detail || (t.state === "off" ? "Not started. It starts with the door for other devices." : "") };
+    },
+  });
+  services.add({
+    id: "meaning",
+    name: "Search by meaning",
+    what: "Finds the memory notes that mean what was just said, when they share no words with it.",
+    status: () => play.meaning.service(),
+  });
+
+  writeRunning(dataDir, { instance, port, pid: process.pid, since: services.since.toISOString() });
+
+  // If playing from other devices was left on, open that door again.
+  await remote.apply();
+
+  let stopping: Promise<void> | null = null;
+  const stop = (): Promise<void> => {
+    stopping ??= (async () => {
+      play.stopAll();
+      tunnel.stop();
+      server.close();
+      await remote.shutDown();
+      // Give a reply that was being written a moment to save what it has.
+      await new Promise((done) => setTimeout(done, 300));
+      // Screens that are still listening would keep the port open for ever.
+      server.closeAllConnections();
+      closeFiles();
+      clearRunning(dataDir, instance);
+    })();
+    return stopping;
+  };
+
+  return { port, dataDir, instance, services, outsideOn: remote.isOn(), stop };
 }
-process.on("SIGINT", shutdown);
-process.on("SIGTERM", shutdown);

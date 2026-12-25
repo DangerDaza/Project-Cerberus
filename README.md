@@ -21,22 +21,107 @@ Version 1 is built in steps. Each one is finished and tested before the next.
 | 5 | A world that moves: news that travels in rings, plots, approval of big changes, and a second story the app plays | Built, with a scripted stand-in only. Not yet played with a real AI |
 | 6 | Playing from a phone or another computer: a tunnel, a login that locks out guessers, keys that stay on the PC | Built, with a script standing in for the tunnel program. Not yet tried with the real tunnel or a real phone |
 | 7 | A new look for every screen, on a PC and on a phone | Every screen is rebuilt in the look the owner picked, "Only the words", and every test passes on it. The owner looked at pictures of it and asked for two changes, which are built: the story in rows with each speaker's picture, and a red wipe between pages. The owner has not yet tried it running and signed it off |
+| One window | Cerberus as one window of its own, opened from a shortcut with no console. The story server, the door for other devices, the tunnel and search by meaning run hidden behind it, and start and stop with it | Built. Its tests pass on Linux, and on a Windows machine of GitHub's, where the installer was also made, installed and opened. Opened once on the owner's PC, as a separate copy with empty worlds. Not yet played there |
 
 ## Start it
 
 You need [Node.js](https://nodejs.org) 22.13 or newer. The LTS version on that page is new enough.
 
-**Windows:** double-click `start.bat`.
+There are two ways to start Cerberus. Both use the same worlds and settings,
+so you can go between them.
 
-**Anything else:** `node scripts/start.mjs`
+**As one window.** On Windows, double-click `Cerberus.bat` the first time. It
+shows a console while it fetches and builds, opens Cerberus in a window of its
+own, and leaves a shortcut called **Cerberus** in this folder. From then on,
+open Cerberus with that shortcut: it shows the window and nothing else, with
+no console even for a moment. Anywhere else: `node scripts/app.mjs`. Closing
+the window stops Cerberus. See [One window](#one-window).
 
-The first start takes about a minute, because it fetches the packages the app
-is built from and builds it. After that it takes a few seconds. Your browser
-opens at <http://localhost:42070>. To stop Cerberus, close its window or press
-Ctrl+C in it.
+**In your browser.** On Windows, double-click `start.bat`. Anywhere else:
+`node scripts/start.mjs`. A console stays open while Cerberus runs, and your
+browser opens at <http://localhost:42070>. To stop Cerberus, close the console
+or press Ctrl+C in it. This is how every step before "One window" was started,
+and it stays until the window has been tried on the owner's PC.
+
+The first start takes about a minute either way, because it fetches the
+packages the app is built from and builds it. The first start as one window
+also fetches the window's own program, about 160 MB, once. After that a start
+takes a few seconds.
 
 After you update the code, start it the same way. It notices the change and
-rebuilds by itself.
+rebuilds by itself. Opened from the shortcut, the window says "Getting the new
+version ready", builds out of sight, and starts over. If the update needs new
+packages, the window says so and offers to fetch them. That one job is done in
+a console, because it replaces the window's own program, which cannot be done
+while the window is open.
+
+## One window
+
+Started with its shortcut or `Cerberus.bat`, Cerberus is one window. Everything else it needs
+runs in the background with no window of its own, starts when the window
+opens and stops when Cerberus does:
+
+- **The story server.** Keeps your worlds, writes to the AI, and hands the
+  screen its pages.
+- **The door for other devices**, when you have switched it on.
+- **The tunnel**, when you have asked for one.
+- **Search by meaning**, when you have switched it on.
+
+**Settings**, under **Running in the background**, lists them, with what each
+is doing right now. That list is all of it.
+
+**Closing the window stops Cerberus,** every part of it. There is one
+exception, and you can switch it off in the same place: while playing from
+other devices is on, closing the window leaves Cerberus running as a small
+icon by the clock, so a phone in the middle of a story is not cut off. Click
+the icon to open the window again. Right-click it and choose "Quit Cerberus"
+to stop everything.
+
+**There is only ever one Cerberus on your worlds.** Open it a second time and
+you get the window that is already there. If Cerberus is already running from
+`start.bat`, the window shows that one and starts nothing of its own, and
+closing the window then leaves it running, because the window did not start it.
+
+**If Cerberus cannot start,** the window says why in plain words, shows the
+last lines of its log, and offers to try again. The log is
+`data/logs/cerberus.log`. If the story server stops by itself while you play,
+it is started again and the window comes back to the page it was on. A reply
+that was being written at that moment may be lost.
+
+**The window fetches nothing from the internet by itself.** It shows
+Cerberus's own pages and nothing else. A link to another site opens in your
+usual browser. Spell checking in the message box is off for this reason: the
+window's engine would otherwise fetch its word lists from Google.
+
+**The shortcut carries its settings.** A shortcut cannot set the settings in
+the table under [Working on the code](#working-on-the-code) the way a console
+can. So the three that decide which Cerberus this is can also be written after
+the program's name, and the shortcut is made with the ones `Cerberus.bat` was
+started with: `--cerberus-port=`, `--cerberus-outside-port=` and
+`--cerberus-data=`. Move or copy the shortcut wherever you like. If you move
+the folder itself, run `Cerberus.bat` once and it is made again.
+
+To make sure it works on a PC without playing, run
+`node scripts/app.mjs --wait --check`. It opens the window, checks that
+Cerberus's screen is really in it, closes everything again, and says what it
+found.
+
+**An installer.** `npm run dist`, run on Windows, makes
+`release/Cerberus Setup 0.1.0.exe`. A PC it is installed on needs no Node.js:
+the app carries its own. An installed Cerberus keeps its worlds in
+`%APPDATA%\Cerberus`, not beside the program. The installer is not signed, so
+Windows will warn about it before it runs.
+
+Where this stands: the window, the background parts, closing, the icon by the
+clock, the shortcut and the installer are tested on Linux and on a Windows
+machine of GitHub's. There the screen itself is watched while Cerberus opens
+from its shortcut: no console appears, also while it rebuilds itself after an
+update, and the console that fetches new packages closes by itself. On the
+owner's PC it runs as a separate copy with empty worlds: its check passed,
+opened from its shortcut no console appeared and its screen was there in
+about a second, and with a world open it used about 450 MB of memory. It has
+not been played there with real worlds, and the icon by the clock has only
+been checked by the tests, not looked at.
 
 ## Connect an AI
 
@@ -116,6 +201,21 @@ version" take a reply's notes with them.
 
 In Settings you can give the note-taker a cheaper or a local AI, switch it off,
 and choose how many scenes are sent word for word.
+
+**Search by meaning.** Notes are found by the words they share with what was
+just said. In Settings, under "Search by meaning", you can add a second look
+behind that: a small model reads every note once and keeps a fingerprint of
+what it means, so "what did he do for a living" finds "was a signalman on the
+railway". It only ever adds a few notes to what the words found. It is off
+until you switch it on, it runs inside Cerberus with no window of its own,
+and it is not one of your AIs: nothing is sent to the narrator's service.
+Its model (about 90 MB) is fetched once, when you press Download, into
+`data/models`. If you already run Ollama or LM Studio, it can use an
+embedding model there instead. With it on, the search box on a world's
+Memory page also lists notes that are "Close in meaning" to what you type,
+which is the quickest way to see what it finds. `npm run meaning-test --
+<world file>` scores it against a finished run of the long memory test, with
+no AI.
 
 **The long memory test.** `memory-test.bat` (or `npm run memory-test`) plays a
 scripted story of 95 turns with the AI you have set up. It plants 50 facts,
@@ -345,6 +445,10 @@ Everything is saved in the `data` folder next to this file, on this PC only:
 
 - `data/app.db` holds the settings and the AI connections, including any keys.
 - `data/worlds/` holds one file per world, with every story in it.
+- `data/window/` and `data/logs/` belong to the app window: where the window
+  was and how big, what its page engine keeps for itself, and the log. Neither
+  holds any of your story, and both can be removed while Cerberus is closed.
+- `data/models/` holds the small model for search by meaning, once you have downloaded it.
 
 Copy the folder to back it up, or use "Save a backup" on a world's page to get
 that one world as a single file. "Restore a backup" on the Worlds page adds
@@ -406,7 +510,11 @@ npm test             the unit tests
 npm run build        build what start.bat runs
 npm run test:e2e     the browser tests (needs a build first)
 npm run check        all of the above, in order
+npm run app          open Cerberus as one window (what Cerberus.bat runs)
+npm run test:app     the tests of the app window (needs a build first, and a screen: on Linux, put xvfb-run -a in front)
+npm run dist         make the installed app into the release folder (see One window)
 npm run memory-test  the long memory test, with the AI from Settings (see Memory)
+npm run meaning-test search by meaning scored against finished memory-test runs, with no AI (see Memory)
 npm run knife        give someone a Knife from a file, sealed; prints numbers only (see src/server/tools/knife.ts)
 npm run liar-test    the liar test, with the AI from Settings (see People with rules)
 npm run knife-test   the Knife test, the same way
@@ -424,8 +532,10 @@ server on 42070.
 | `src/server` | Saving, the AI connections, the narrator's prompt, memory, and everything that can be done to a reply |
 | `src/web` | The screens |
 | `src/shared` | The shapes both sides agree on |
+| `src/desktop` | The app window: what opens, what it starts and stops, and what it does when you close it |
 | `tests/unit` | Tests of the server, run against fake AI services |
 | `tests/e2e` | Tests that drive the real screens in a browser, with the stand-in narrating |
+| `tests/app` | Tests that open the real app window, close it, and look at what is left running |
 | `tests/fixtures` | The scripted stories the tests play |
 | `docs/decisions.md` | Why it is built the way it is |
 
@@ -436,8 +546,10 @@ Settings you can pass when starting, as environment variables:
 | `CERBERUS_PORT` | The port it answers on | `42070` |
 | `CERBERUS_OUTSIDE_PORT` | The port of the door for other devices, which the tunnel points at | `42071` |
 | `CERBERUS_CLOUDFLARED` | Where Cloudflare's tunnel program is, if it is not installed the usual way | not set |
-| `CERBERUS_DATA` | Where it saves | `data`, next to this file |
+| `CERBERUS_DATA` | Where it saves | `data`, next to this file. For an installed Cerberus, `%APPDATA%\Cerberus` |
 | `CERBERUS_NO_OPEN` | Set to anything to leave the browser alone | not set |
+| `CERBERUS_WHEN_PACKAGES` | What the app window does when an update needs new packages, instead of asking: `fetch` them, or open the `old` version | not set, so it asks |
+| `CERBERUS_NO_UPDATE` | Set to `1` to stop the app window rebuilding itself when the code is newer than the build. The tests use it | not set |
 | `CERBERUS_HEADS` | Set to `off` to start a fresh install with the two heads asleep. The tests use it | not set |
 
 The typeface is [Instrument Sans](https://github.com/Instrument/instrument-sans),

@@ -45,25 +45,29 @@ export class Tunnel implements TunnelControl {
     return { ...this.state };
   }
 
-  private program(): { command: string; args: string[] } {
+  private program(): { command: string; args: string[]; env?: NodeJS.ProcessEnv } {
     const args = ["tunnel", "--url", `http://127.0.0.1:${this.port}`];
     const found = this.candidates.find((c) => existsSync(c));
     if (!found) return { command: this.fallback, args };
-    // A script stands in for the real program in tests.
-    if (/\.m?js$/.test(found)) return { command: process.execPath, args: [found, ...args] };
+    // A script stands in for the real program in tests. Inside the app window
+    // "the program running this" is the app itself, which only runs a script
+    // when it is told to behave as plain Node.
+    if (/\.m?js$/.test(found)) {
+      return { command: process.execPath, args: [found, ...args], env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" } };
+    }
     return { command: found, args };
   }
 
   start(): void {
     if (this.child) return;
-    const { command, args } = this.program();
+    const { command, args, env } = this.program();
     this.state = { state: "starting", address: "", problem: "" };
     this.lastLine = "";
     this.sawConfig = false;
 
     let child: ChildProcess;
     try {
-      child = spawn(command, args, { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+      child = spawn(command, args, { stdio: ["ignore", "pipe", "pipe"], windowsHide: true, env });
     } catch {
       this.state = { state: "missing", address: "", problem: HOW_TO_GET_IT };
       return;
