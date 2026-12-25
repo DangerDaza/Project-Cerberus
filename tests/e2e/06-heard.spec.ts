@@ -54,6 +54,10 @@ test("write a rumour, hear it in the story, and read the one who told it", async
   const line = page.locator("[data-heard]", { hasText: TOLD });
   await expect(page.locator('[data-speaker="Nine Coins"]')).toContainText(TOLD);
   await expect(line).toContainText("Scene 1");
+  // Under her name it leads with what she said, without saying again that she said it.
+  // The words it was read from were the player's line and not her own, so they follow as the source.
+  await expect(line.locator("[data-said]")).toHaveText("The hives on the green were poisoned in the night.");
+  await expect(line.locator(".fact-quote")).toHaveText(TOLD);
 
   // One read of her, by a die nobody sees. She believes it, so it can never read as holding back.
   await line.getByRole("button", { name: "Read Nine Coins" }).click();

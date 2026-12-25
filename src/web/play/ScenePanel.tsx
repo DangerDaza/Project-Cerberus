@@ -11,6 +11,9 @@ import type { Arc, Condition, Cover } from "../../shared/rules.ts";
 import { ConditionChips, type ConditionActions } from "./Conditions.tsx";
 import { PhaseChip, type PhaseActions } from "./Phases.tsx";
 import { CoverChip, type CoverActions } from "./Covers.tsx";
+import type { PersonNow, SceneNow } from "../../shared/tracker.ts";
+import { href } from "../App.tsx";
+import { OwnFieldsForm, TrackFacts, TrackLines, TrackReadList, type TrackActions } from "./Tracker.tsx";
 
 export interface SceneActions {
   updateScene: (scene: SceneInput) => Promise<boolean>;
@@ -21,6 +24,8 @@ export interface SceneActions {
   conditions: ConditionActions;
   phases: PhaseActions;
   covers: CoverActions;
+  /** What the tracker keeps, changed or fixed by hand. */
+  track: TrackActions;
 }
 
 export function ScenePanel({ state, busy, actions }: { state: PlayState; busy: boolean; actions: SceneActions }) {
@@ -28,8 +33,9 @@ export function ScenePanel({ state, busy, actions }: { state: PlayState; busy: b
   const [bringing, setBringing] = useState(false);
   const [adding, setAdding] = useState(false);
   const [ending, setEnding] = useState(false);
+  const [fieldsOpen, setFieldsOpen] = useState(false);
 
-  const { scene, cast, people } = state;
+  const { scene, cast, people, now } = state;
   const byId = new Map(people.map((p) => [p.id, p]));
   const here = cast.filter((c) => c.present);
   const gone = cast.filter((c) => !c.present);
@@ -62,6 +68,14 @@ export function ScenePanel({ state, busy, actions }: { state: PlayState; busy: b
               if (await actions.updateScene(next)) setEditingScene(false);
             }}
           />
+        ) : now ? (
+          <>
+            <TrackFacts now={now} busy={busy} actions={actions.track} />
+            <p className="fine">
+              The tracker keeps these from what the story shows, after every reply. Fix one and it leaves it alone.{" "}
+              <a href={href.now(state.world.id, state.story.id)}>The world now</a> has everyone else.
+            </p>
+          </>
         ) : (
           <>
             <div className="scene-place">{scene.place || "Somewhere unnamed"}</div>
@@ -98,6 +112,7 @@ export function ScenePanel({ state, busy, actions }: { state: PlayState; busy: b
                 phaseActions={actions.phases}
                 covers={state.covers.filter((x) => x.personId === person.id)}
                 coverActions={actions.covers}
+                tracked={now ? { person: now.people.find((p) => p.personId === c.personId), now, actions: actions.track } : null}
                 onState={(text) => void actions.setCast({ ...c, state: text })}
                 onLeave={() => void actions.setCast({ ...c, present: false })}
               />
@@ -159,8 +174,16 @@ export function ScenePanel({ state, busy, actions }: { state: PlayState; busy: b
           <Button onClick={() => setEnding(true)} disabled={busy}>
             End the scene
           </Button>
+          {now && (
+            <Button look="quiet" onClick={() => setFieldsOpen(true)} disabled={busy} title="Have the tracker keep more: the moon, a wound, what is left in the purse.">
+              Fields of your own
+            </Button>
+          )}
         </div>
       </section>
+
+      {now && <TrackReadList read={now.read} notes={state.notes} writing={busy} />}
+      {fieldsOpen && <OwnFieldsForm worldId={state.world.id} onClose={() => setFieldsOpen(false)} onSaved={() => void actions.reload()} />}
 
       {adding && (
         <PersonForm
@@ -191,6 +214,7 @@ function CastRow({
   phaseActions,
   covers,
   coverActions,
+  tracked,
   onState,
   onLeave,
 }: {
@@ -204,6 +228,8 @@ function CastRow({
   phaseActions: PhaseActions;
   covers: Cover[];
   coverActions: CoverActions;
+  /** What the tracker keeps about them. Null when the tracker is switched off: then one line is typed by hand. */
+  tracked: { person: PersonNow | undefined; now: SceneNow; actions: TrackActions } | null;
   onState: (text: string) => void;
   onLeave: () => void;
 }) {
@@ -223,7 +249,9 @@ function CastRow({
           <span>{person.name}</span>
           {isPlayer && <span className="badge badge-accent">You</span>}
         </div>
-        {editing ? (
+        {tracked ? (
+          tracked.person && <TrackLines person={tracked.person} fields={tracked.now.fields} busy={busy} actions={tracked.actions} />
+        ) : editing ? (
           <input
             type="text"
             className="cast-state-input"
@@ -291,7 +319,7 @@ function SceneEditor({
   return (
     <form className="form" onSubmit={submit}>
       <SceneFields places={places} value={scene} onChange={setScene} />
-      <p className="fine">Use this as time passes inside a scene. The narrator is told where things stand now.</p>
+      <p className="fine">Use this to set things right, or to move the story on yourself. What you change stands until a later reply changes it, and the narrator is told where things stand now.</p>
       <div className="row">
         <Button look="primary" type="submit" disabled={saving}>
           Save

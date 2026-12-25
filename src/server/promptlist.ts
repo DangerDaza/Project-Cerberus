@@ -12,6 +12,7 @@ import { NARRATOR_RULES } from "./narrator/rules.ts";
 import { PRETEND_RULES } from "./pretend.ts";
 import { CHAOS_RULES, EVIL_RULES } from "./rules/heads.ts";
 import { KEEPER_RULES } from "./rules/keeper.ts";
+import { TRACKER_RULES } from "./rules/tracker-reader.ts";
 import { HAND_RULES } from "./rules/knife.ts";
 import { GRAPEVINE_RULES } from "./rules/rumours.ts";
 
@@ -52,6 +53,14 @@ export const PROMPT_LIST: readonly Listed[] = [
     leansOn:
       "The account is sent to the narrator as what happened. One that leaves things out is how a story forgets.",
     theDefault: ACCOUNT_RULES,
+  },
+  {
+    id: "tracker",
+    name: "The tracker's rules",
+    about:
+      "How a reply is read for what it changed in the scene: the time, the place, the weather, who came and went, and what can be seen of each person.",
+    leansOn: `${JSON_SHAPE} Every change has to quote the story, and the quotes are checked word for word. Time is asked for as minutes gone by or a jump of days to a time of day, never as a date: the app does the sums, and it never turns the clock back.`,
+    theDefault: TRACKER_RULES,
   },
   {
     id: "keeper",
