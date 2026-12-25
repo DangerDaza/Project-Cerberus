@@ -649,6 +649,8 @@ export interface PlayState {
   messages: StoryMessage[];
   live: LiveInfo | null;
   canUndo: boolean;
+  /** Whether what Undo last took off can be put back: true only while nothing else has happened since. */
+  canRedo: boolean;
   /** Message id of the latest narrator reply, if any. */
   lastNarratorId: number | null;
   /**

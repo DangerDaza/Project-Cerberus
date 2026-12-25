@@ -63,6 +63,7 @@ import { spellLines } from "./rulebook/cast.ts";
 import { bookPartRest, playViewRest } from "./rulebook/rest.ts";
 import { fightLines } from "./rulebook/fight.ts";
 import { takeAsk } from "./rulebook/light.ts";
+import { canPutBack, keepStack, standing, undoneStack, type CastBefore, type Undone } from "./putback.ts";
 
 export { UserError };
 
@@ -323,6 +324,7 @@ export class Play {
       messages,
       live: live ? { messageId: live.messageId, variantId: live.variantId, text: live.text } : null,
       canUndo: pending || (lastTurn !== undefined && lastTurn.kind !== "opening"),
+      canRedo: !live && canPutBack(world, storyId),
       lastNarratorId: lastNarrator?.id ?? null,
       canRewrite: lastNarrator !== undefined && lastNarrator.scene_id === scene.id,
       notes: this.notes.status(world, storyId, lastNarrator),
@@ -579,6 +581,7 @@ export class Play {
             note: opts.note,
             kind: opts.again ? "again" : opts.action === "send" ? "send" : "continue",
             turnId: replyTurnId,
+            storyTime: scene.storyTime,
             world: world.getWorldInput(),
           },
           recentText,
@@ -1022,28 +1025,95 @@ export class Play {
    * Take back the last thing that happened: events since the last reply if
    * there are any, otherwise the last exchange. Returns what the player had
    * written, so the screen can put it back in the box.
+   *
+   * What is taken off is remembered, so `redo` can put it back while nothing
+   * else has happened to the story.
    */
   undo(world: WorldDb, storyId: number): { text: string; note: string } {
     this.requireStory(world, storyId);
     this.requireIdle(world, storyId);
     return world.db.transaction(() => {
+      // Only Undos made one straight after another can be put back, newest first.
+      const earlier = undoneStack(world, storyId);
+      const stack = earlier.at(-1)?.mark === standing(world, storyId) ? earlier : [];
+      const remember = (kind: Undone["kind"], id: number, cast: CastBefore[] | null, line: { text: string; note: string }): void => {
+        keepStack(world, storyId, cast === null ? [] : [...stack, { kind, id, cast, line, mark: standing(world, storyId) }]);
+      };
       // Things done since the last reply (a roll, someone joining, a new scene) come
       // off one at a time, newest first.
       const latest = world.pendingEvents(storyId).at(-1);
       if (latest) {
+        const cast = this.castBefore(world, [latest]);
         this.revertEvent(world, latest);
         world.markMessageUndone(latest.id);
-        return { text: "", note: "" };
+        const line = { text: "", note: "" };
+        remember("event", latest.id, cast, line);
+        return line;
       }
       const turn = world.lastTurn(storyId);
       if (!turn || turn.kind === "opening") throw new UserError("There is nothing to undo. The opening of a story stays.");
       const messages = world.turnMessages(turn.id);
+      const cast = this.castBefore(world, messages);
       for (const m of [...messages].reverse()) {
         if (m.role === "event") this.revertEvent(world, m);
       }
       world.markTurnUndone(turn.id);
-      return { text: messages.find((m) => m.role === "player")?.text ?? "", note: turn.note };
+      const line = { text: messages.find((m) => m.role === "player")?.text ?? "", note: turn.note };
+      remember("turn", turn.id, cast, line);
+      return line;
     });
+  }
+
+  /**
+   * How everyone these events moved stands in their scene now, before Undo
+   * sets them back. Null when one of the events began a new scene: what Undo
+   * removes for that is kept nowhere, so it cannot be put back.
+   */
+  private castBefore(world: WorldDb, messages: MessageRow[]): CastBefore[] | null {
+    const out = new Map<string, CastBefore>();
+    for (const m of messages) {
+      if (m.role !== "event") continue;
+      if (m.kind === "scene") {
+        const data = parseJson<SceneEventData>(m.data);
+        if (!data || data.prevSceneId !== null) return null;
+      }
+      if (m.kind !== "cast") continue;
+      const data = parseJson<CastEventData>(m.data);
+      if (!data) continue;
+      const key = `${m.scene_id}:${data.personId}`;
+      if (out.has(key)) continue;
+      const now = world.rawCastMember(m.scene_id, data.personId);
+      out.set(key, { sceneId: m.scene_id, personId: data.personId, here: now ? { present: now.present, state: now.state } : null });
+    }
+    return [...out.values()];
+  }
+
+  /**
+   * Put back what Undo last took off. It is the exact opposite of that Undo,
+   * so it is only done while the story stands as that Undo left it. Returns
+   * what Undo had handed to the line, so the screen can take it off again.
+   */
+  redo(world: WorldDb, storyId: number): { text: string; note: string } {
+    this.requireStory(world, storyId);
+    this.requireIdle(world, storyId);
+    const top = world.db.transaction(() => {
+      const stack = undoneStack(world, storyId);
+      const top = stack.at(-1);
+      if (!top || top.mark !== standing(world, storyId)) {
+        throw new UserError("There is nothing to put back. Something else has happened in the story since Undo.", 409);
+      }
+      const back = top.kind === "turn" ? world.restoreTurn(top.id) : world.restoreMessage(top.id);
+      if (!back) throw new UserError("There is nothing to put back. What Undo took off is no longer there.", 409);
+      for (const c of top.cast) {
+        if (c.here) world.setCastMember(c.sceneId, c.personId, c.here.present, c.here.state);
+        else world.removeCastMember(c.sceneId, c.personId);
+      }
+      keepStack(world, storyId, stack.slice(0, -1));
+      return top;
+    });
+    // Notes that were still waiting when the reply was undone were dropped. They are taken now.
+    if (top.kind === "turn") this.notes.afterReply(world, storyId, top.id, { onlyIfMissing: true });
+    return top.line;
   }
 
   updateScene(world: WorldDb, storyId: number, input: SceneInput): void {
