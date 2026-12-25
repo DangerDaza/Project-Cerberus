@@ -3,6 +3,7 @@
 
 import { useState, type FormEvent } from "react";
 import {
+  AUTO_LIMITS,
   DEFAULT_VOICE_MODEL,
   VOICE_KINDS,
   VOICE_KIND_LABEL,
@@ -18,6 +19,7 @@ import { useApp } from "../App.tsx";
 import { seconds } from "../lib.ts";
 import { Button, Field, Modal, Notice, Spinner } from "../ui.tsx";
 import { voiceApi } from "../voice/api.ts";
+import { limitInWords } from "../voice/byItself.ts";
 import { ReadingNotice } from "../voice/Listen.tsx";
 import { setVoices, useVoices } from "../voice/store.ts";
 import { VoicePicker } from "../voice/VoicePicker.tsx";
@@ -62,8 +64,8 @@ export function VoicesSection() {
         their own voice, and everything else in the Narrator's. Press Stop, or Listen on another line, whenever you like.
       </p>
       <p className="muted">
-        Only the words a reply shows are ever sent to a voice service, and only when you press Listen. Your private notes, the prompts and anything sealed are never read. A voice service that
-        charges, charges for what it reads.
+        Only the words a reply shows are ever sent to a voice service, and only when you press Listen, unless you switch on reading new replies by themselves, below. Your private notes, the
+        prompts and anything sealed are never read. A voice service that charges, charges for what it reads.
       </p>
 
       <div className="section-head">
@@ -112,9 +114,51 @@ export function VoicesSection() {
           </select>
         </Field>
 
+        <label className="check">
+          <input type="checkbox" checked={job.auto} onChange={(e) => save({ auto: e.target.checked })} />
+          <span>
+            Read new replies by themselves
+            <span className="field-hint" style={{ display: "block" }}>
+              A reply is read as soon as it is written, on the screen that asked for it and on no other. One you stopped is not read. Switched on, a reply's words go to the voice service
+              without a press.
+            </span>
+          </span>
+        </label>
+
+        {job.auto && (
+          <Field
+            label="By itself, read at most"
+            hint="In one visit, which lasts until this page is closed or loaded again. A reply is read whole or not at all. Listen is never held to this. A voice service that charges, charges by the letter."
+          >
+            <select value={job.autoLimit} onChange={(e) => save({ autoLimit: Number(e.target.value) })}>
+              {AUTO_LIMITS.map((limit) => (
+                <option key={limit} value={limit}>
+                  {limitInWords(limit)}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
+
+        <label className="check">
+          <input type="checkbox" checked={job.readOn} onChange={(e) => save({ readOn: e.target.checked })} />
+          <span>
+            Read on into the next reply
+            <span className="field-hint" style={{ display: "block" }}>
+              Listen goes on past the end of a reply, through the replies after it, until the story's newest words or until you press Stop. What you typed yourself is passed over.
+            </span>
+          </span>
+        </label>
+
         <p role="status" data-voices-state={job.enabled ? (voices.ready ? "ready" : "waiting") : "off"}>
           <b>{job.enabled ? (voices.ready ? "On." : "On, but not ready.") : "Off."}</b>{" "}
-          <span className="muted">{job.enabled ? (voices.ready ? "Listen is at the corner of every line of a reply." : voices.missing) : "Nothing is read and nothing is sent."}</span>
+          <span className="muted">
+            {job.enabled
+              ? voices.ready
+                ? `Listen is at the corner of every line of a reply.${job.auto ? " New replies are read by themselves." : ""}`
+                : voices.missing
+              : "Nothing is read and nothing is sent."}
+          </span>
         </p>
         <ReadingNotice />
         {error && <Notice>{error}</Notice>}

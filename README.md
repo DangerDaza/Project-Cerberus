@@ -796,8 +796,23 @@ says "Stop". Listen on another row moves the reading there. It ends by itself
 at the end of the reply, when you leave the story, and when a new reply starts
 being written.
 
+Two more things are in the same part of Settings, each off until you tick it:
+
+- **Read new replies by themselves.** A reply is read as soon as it is
+  written, on the screen that asked for it and on no other, so a window left
+  open on the PC stays silent while you play from a phone. A reply you
+  stopped is not read. "By itself, read at most" limits how much is read
+  without a press in one visit to the page, from about 5 minutes of reading
+  to no limit; it starts at about 20 minutes (20,000 letters). When the
+  limit is reached the page says so once, and Listen still reads any line.
+- **Read on into the next reply.** Listen goes on past the end of a reply,
+  through the replies after it, until the story's newest words or until you
+  press Stop. What you typed yourself is passed over. The page follows the
+  reading down the story while you are looking at it.
+
 **What is sent, and what never is.** Only a paragraph of a narrator's reply,
-as the story holds it, and only when you press Listen. Your own lines, your
+as the story holds it, and only when you press Listen, or, if you ticked
+"Read new replies by themselves", when a reply you asked for is written. Your own lines, your
 private notes to the narrator, the prompts, a preset's text, what the heads
 thought, memory notes and anything sealed are never sent: the screen names a
 reply and a paragraph by number and the PC takes the words from the story, so

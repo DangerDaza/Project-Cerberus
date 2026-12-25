@@ -62,7 +62,7 @@ async function watchRows(page: Page): Promise<() => Promise<number[]>> {
 
 test.afterEach(async ({ request }) => {
   // Back to how a new install has it: off, no voice, no voice service.
-  const view = await json<VoicesView>(await request.put("/api/voices", { data: { enabled: false, narrator: null, speed: 1 } }));
+  const view = await json<VoicesView>(await request.put("/api/voices", { data: { enabled: false, narrator: null, speed: 1, auto: false, autoLimit: 20_000, readOn: false } }));
   for (const s of view.services) await json(await request.delete(`/api/voices/services/${s.id}`));
 });
 

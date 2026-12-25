@@ -79,6 +79,9 @@ export function Play({
   const { refreshApp, app } = useApp();
   const play = usePlay(worldId, storyId);
   const { state, live, busy, act } = play;
+  // The names the story's rows are split by. Reading aloud splits a reply the same way.
+  const people = state?.people;
+  const names = useMemo(() => (people ?? []).map((p) => p.name), [people]);
   const [draft, setDraft] = useDraft(worldId, storyId);
   /** The reply whose facts "The last reply" shows. Null is the newest. */
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -303,7 +306,7 @@ export function Play({
           Everything else
         </a>
         <main className="story-col">
-          <ReadingScope worldId={worldId} storyId={storyId} busy={busy}>
+          <ReadingScope worldId={worldId} storyId={storyId} busy={busy} messages={state.messages} names={names} asked={play.asked}>
             <Transcript worldId={worldId} state={state} live={live} busy={busy} editing={editing} setEditing={setEditing} actions={transcriptActions} />
           </ReadingScope>
           <ReadingNotice />
