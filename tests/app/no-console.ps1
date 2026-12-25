@@ -160,3 +160,35 @@ if ($said -notlike "*Built. Starting again with the new version.*") { throw "The
 $stamp = Get-Item (Join-Path $root "dist\.built")
 if ($stamp.LastWriteTime -lt $touched) { throw "The build is not newer than the code that was changed." }
 Write-Host "2. With newer code: the window rebuilt itself out of sight and started over. No console."
+
+# ---- 3. the update needs new packages: a console does that one job, and goes --------
+#
+# Fetching packages replaces the window's own program, so the window cannot do
+# it. It closes, Cerberus.bat fetches in a console where it can be watched,
+# and Cerberus opens again. Here the console is meant to appear, and meant to
+# be gone at the end.
+
+$touched = Get-Date
+(Get-Item (Join-Path $root "package-lock.json")).LastWriteTime = $touched
+$logBefore = (Get-LogText).Length
+# In place of pressing "Fetch them now" on the page the window shows.
+$env:CERBERUS_WHEN_PACKAGES = "fetch"
+$app = Start-Process -FilePath $program -ArgumentList ($shortcut.Arguments + " --check") -WorkingDirectory $shortcut.WorkingDirectory -PassThru
+$look = Watch-Screen {
+  $now = (Get-LogText)
+  ($now.Length -gt $logBefore) -and ($now.Substring($logBefore) -like "*Check passed*") -and (@(Get-OurApps $program).Count -eq 0)
+} 600
+Remove-Item Env:CERBERUS_WHEN_PACKAGES
+$said = (Get-LogText).Substring($logBefore)
+Write-Host "Windows that appeared: $($look.Windows -join '; ')"
+if (-not $look.Finished) { throw "After handing over to fetch packages, Cerberus did not open again and pass its check in ten minutes. The log said: $said" }
+if ($said -notlike "*Handing over to Cerberus.bat*") { throw "The window did not hand over. The log said: $said" }
+$installed = Get-Item (Join-Path $root "node_modules\.package-lock.json")
+if ($installed.LastWriteTime -lt $touched) { throw "The packages were not fetched again." }
+$consoles = @(Get-Consoles $look.Windows)
+if ($consoles.Count -eq 0) { throw "The fetching was not shown anywhere: no console appeared." }
+Start-Sleep -Seconds 3
+$handles = @($consoles | ForEach-Object { ([string]$_).Split('|')[0] })
+$left = @([OnScreen]::Windows() | Where-Object { $handles -contains ([string]$_).Split('|')[0] })
+if ($left.Count -gt 0) { throw "The console that did the fetching is still open: $($left -join '; ')" }
+Write-Host "3. With new packages wanted: the window handed over, a console fetched them and closed, and Cerberus opened again."

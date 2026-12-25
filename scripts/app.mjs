@@ -42,6 +42,8 @@ if (after > 0) {
     }
   };
   for (let waited = 0; waited < 30_000 && !gone(); waited += 200) await new Promise((done) => setTimeout(done, 200));
+  // Its helpers are the same program and end a moment after it.
+  await new Promise((done) => setTimeout(done, 1500));
 }
 
 fetchPackages();

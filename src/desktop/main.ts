@@ -164,7 +164,8 @@ function handOver(): void {
   if (!isWindows) return;
   log.say("Handing over to Cerberus.bat to fetch what the new version needs.");
   // One line for the shell, quoted as a whole, since the path may hold spaces.
-  const line = `""${join(root, "Cerberus.bat")}" --after=${process.pid}"`;
+  // A check that was asked for is carried over, so the Cerberus that opens afterwards still does it.
+  const line = `""${join(root, "Cerberus.bat")}" --after=${process.pid}${checking ? " --check" : ""}"`;
   spawn(process.env.ComSpec ?? "cmd.exe", ["/d", "/s", "/c", line], {
     cwd: root,
     detached: true,
@@ -195,6 +196,16 @@ async function start(): Promise<void> {
     showFailed(result.message);
   } else if (result.kind === "packages") {
     log.say("The code wants packages that are not fetched yet.");
+    // Whoever starts Cerberus can say beforehand what to do, and is then not asked.
+    const told = process.env.CERBERUS_WHEN_PACKAGES;
+    if (told === "fetch" && isWindows) {
+      handOver();
+      return;
+    }
+    if (told === "old") {
+      await connect();
+      return;
+    }
     if (checking) {
       console.log("Check failed: the code wants packages that are not fetched yet. Run the starter once.");
       void quit(1);

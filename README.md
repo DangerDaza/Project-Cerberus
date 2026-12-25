@@ -502,6 +502,7 @@ Settings you can pass when starting, as environment variables:
 | `CERBERUS_CLOUDFLARED` | Where Cloudflare's tunnel program is, if it is not installed the usual way | not set |
 | `CERBERUS_DATA` | Where it saves | `data`, next to this file. For an installed Cerberus, `%APPDATA%\Cerberus` |
 | `CERBERUS_NO_OPEN` | Set to anything to leave the browser alone | not set |
+| `CERBERUS_WHEN_PACKAGES` | What the app window does when an update needs new packages, instead of asking: `fetch` them, or open the `old` version | not set, so it asks |
 | `CERBERUS_NO_UPDATE` | Set to `1` to stop the app window rebuilding itself when the code is newer than the build. The tests use it | not set |
 | `CERBERUS_HEADS` | Set to `off` to start a fresh install with the two heads asleep. The tests use it | not set |
 
