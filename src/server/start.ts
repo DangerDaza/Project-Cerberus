@@ -23,6 +23,7 @@ import { Remote } from "./remote/remote.ts";
 import { Tunnel } from "./remote/tunnel.ts";
 import { alreadyRunning, clearRunning, writeRunning } from "./running.ts";
 import { Services } from "./services.ts";
+import { BuiltinVoice, engineFrom } from "./voice/builtin.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 // From src/server (run directly) or dist/server (built), the project is two folders up.
@@ -125,6 +126,8 @@ export async function startCerberus(options: StartOptions = {}): Promise<Running
   const app = new AppDb(join(dataDir, "app.db"));
   const worlds = new Worlds(join(dataDir, "worlds"));
   const play = new Play(app, { modelsDir: join(dataDir, "models") });
+  // Cerberus's own voice keeps its files beside the model for search by meaning. Nothing is fetched until someone asks.
+  const builtinVoice = new BuiltinVoice({ modelsDir: join(dataDir, "models"), ...(await engineFrom(env.CERBERUS_VOICE_ENGINE)) });
 
   // Someone new is met by the first launch, which makes their first world.
   // Someone who already has worlds never sees it. See welcome.ts.
@@ -150,11 +153,12 @@ export async function startCerberus(options: StartOptions = {}): Promise<Running
     shell,
     instance,
     welcome,
+    builtinVoice,
   });
 
   // The same app again, as other devices get it: nothing without signing in,
   // and nothing that belongs to the PC alone.
-  const outside = createApp({ app, worlds, play, version: version(projectRoot), webDir, remote, door: "outside", welcome });
+  const outside = createApp({ app, worlds, play, version: version(projectRoot), webDir, remote, door: "outside", welcome, builtinVoice });
   const tunnel = new Tunnel({
     port: outsidePort,
     // Where to look for Cloudflare's tunnel program: where it was said to be,

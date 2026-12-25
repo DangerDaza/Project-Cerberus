@@ -3685,6 +3685,112 @@ phone's browser treats a reading that starts by itself after its screen was
 locked, and whether the limit's "about so many minutes" matches a real
 voice's pace (it assumes 900 letters a minute).
 
+**V20. Cerberus's own voice: a voice that needs no key and costs nothing.** 2026-12-25.
+Every other kind of voice needs a key that is paid for, or a second program
+kept running in a window of its own. This one is a small model that Cerberus
+runs itself, in the background, with the same program that already runs the
+model for search by meaning (M6), so nothing new is installed. Nothing it
+reads leaves the PC. It was not asked for by the owner; it was built on the
+night of 25 December as the piece of voices most likely to matter, and it is
+theirs to keep or drop.
+The model is Supertonic, by Supertone: 66 million parameters, English only,
+ten voices (five women, five men, which its makers do not describe, so they
+are told apart by number), sound at 44,100 samples a second, about 263 MB.
+Why this one, checked by search that day: the program Cerberus carries runs
+it as it is and names it as its own first choice for speech, and it needs no
+helper to turn words into sounds. Kokoro, the better known small model, was
+looked at first and left: in JavaScript it needs eSpeak NG for that step,
+which is under the GPL, and Cerberus is not. Piper's engine is under the GPL
+as well, and the other small models found would each need a new part.
+The exact version of its files is written into the code, so a later change
+to them cannot quietly change how it sounds. Its makers stopped work on the
+open project in September 2026. The files were still published on 25
+December; if they are ever withdrawn, a voice already on a PC goes on
+working and a new download would fail with a sentence that says so.
+
+**V21. Nothing is downloaded until someone asks, and the licence comes first.** 2026-12-25.
+The model's files are not part of Cerberus: not in the repository and not in
+anything that is installed. A new install has the card in Settings and
+nothing else, and asks the internet nothing. The one thing that fetches them
+is the button on that card, at the PC only, and the button first shows what
+the model is, where it comes from, how large it is, and what its makers
+forbid: all thirteen uses its licence (the BigScience Open RAIL-M License)
+rules out, in its order, in plain words, with the licence itself one press
+away and named as what counts. The server starts a download only when the
+request carries the mark that the button under that list sends.
+How the licence was read is the builder's reading, not a lawyer's: Cerberus
+does not pass the model on (each player's PC fetches it from where its
+makers publish it), so the list is shown out of care and not because a
+distributor must. The licence lets its makers update the model and asks
+users to try to use the newest version; Cerberus holds to one version on
+purpose (V20), which the owner may want to weigh.
+Downloading it switches nothing on. Voices stay off until their own switch
+is ticked. When the download ends the voice is one more voice service to
+pick from, and the Narrator is given its first voice only if the Narrator
+had none: a voice someone picked is never replaced.
+
+**V22. How it reads.** 2026-12-25.
+One line at a time, in the order asked: the PC has other things to do, and
+two readings at once would only both be slow. It is handed a few sentences
+at a time, 300 letters at most, where a voice service is handed a paragraph
+(V10): 300 is where its makers' own code cuts, and a short piece is ready
+sooner, which matters for the wait before the first sound. The text is
+tidied first the way its makers' own page for trying the model tidies it:
+curly quotes and long dashes become the plain ones the model was taught,
+marks that are not said become room between words, and a line that just
+stops gets a full stop. It takes five steps over each piece at the pace its
+makers set as usual; fewer steps is faster and is reported to sound
+robotic. How fast it is played stays the browser's business (V13). A line
+with nothing in it that the model can say, such as a line in another
+alphabet, is passed over in silence and not read as noise. A breath of
+silence follows each piece so one does not run into the next.
+The internet is closed to the program that runs it at every moment except
+while a download someone started is running. A line whose listener pressed
+Stop while it waited its turn is not made. What was read is held in memory
+for a while like any other voice's (V11) and never written to disk. Once it
+has read its first line the model stays in memory until it is removed or
+Cerberus is closed.
+
+**V23. It has a card and buttons of its own.** 2026-12-25.
+It is not added, changed, tested or deleted through the voice services'
+addresses or form: it has nothing to type. Its card says how it stands (not
+on this PC, being downloaded with how far, on this PC). "Try it" has it read
+the one fixed sentence (V3) and says how long that took against how long the
+sentence lasts, which is the honest measure of whether this PC is fast
+enough; the first try also pays for starting the model, and says so.
+"Remove" asks first, takes the voice's own folder off the PC and nothing
+beside it, and leaves anyone who was read in it to the Narrator's voice.
+Downloading, trying and removing are done at the PC only. Another device is
+told how it stands, can pick its voices and can listen. There is also
+`npm run voice-test`, which reads a few made-up lines and prints the same
+measure, for trying it without the screens.
+
+**V24. What was tested of it, and what was not.** 2026-12-25.
+46 unit tests and 3 browser tests, all with a stand-in engine that hums and
+writes a few small files where the model's would go. They cover: nothing is
+asked of anyone before the button; the request without the button's mark is
+refused; the pinned version is what is asked for; the internet is open to
+the engine only during a download; a download that stops says why and can
+be pressed again; nothing counts as downloaded until every file and every
+voice is there; the model is started once, from its folder, with the
+internet shut; one line at a time; the text tidying; the short pieces; a
+person's own voice among the ten; a sealed story and switched-off voices
+read nothing; removal takes its folder only; another device can listen and
+cannot download, try or remove.
+**It has never been run with the real model.** The workspace it was built
+in is not allowed to reach the site the files come from, and that was not
+worked around. So these are untried, each of them: that the download puts
+the files where Cerberus then looks (read out of the engine's own code, and
+the same way search by meaning's model is kept, which was proven on the
+owner's PC); that the model starts and reads at all; how it sounds; how
+fast it is on the owner's PC (figures published for this family of models
+say several times faster than speech on a four-core processor at five
+steps, and none of them was measured here); how much memory it takes; and
+whether a download of this model at the same moment as search by meaning
+starting its own can fail once and need a second press, since the two share
+one engine. The first real try is one press on "Download the voice" at the
+PC and then "Try it", or `npm run voice-test -- --download`.
+
 ## SillyTavern characters, brought in as people
 
 **K1. A card becomes a person, in the browser, and nothing is saved until Save.** 2026-12-25.
@@ -5096,7 +5202,11 @@ would mend it.
   V12) are picks made while building. So are the rules for reading by itself
   and reading on (V15 to V17): only the screen that asked, the limit and its
   five sizes, a reply read whole or not at all, and the page following the
-  reading.
+  reading. Cerberus's own voice (V20 to V24) was not asked for by the owner
+  at all: which model, that it is downloaded only by a button under its
+  licence's list, that the Narrator is given it when the Narrator had no
+  voice, the short pieces, and its own card are all picks made while
+  building, and it has never been run with the real model.
 - The owner asked for themes, ten of them. Which ten and how each looks (Th1),
   that one look is shared by every device playing from a PC (Th8), that a theme
   nobody could read is refused outright (Th4), and that a theme of your own may
@@ -5179,3 +5289,9 @@ would mend it.
   service's own site and picked here.
 - Reading aloud while a reply is still being written.
 - A different voice for one person's moods.
+- Cerberus's own voice in any language but English: its model reads no
+  other. A second model for it (Kokoro has more voices) would first need a
+  way to turn words into sounds that is not under the GPL.
+- A choice between faster and better for Cerberus's own voice (the number of
+  steps it takes). It is fixed at its makers' usual setting until it has
+  been heard on a real PC.
