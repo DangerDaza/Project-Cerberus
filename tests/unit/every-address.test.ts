@@ -33,7 +33,7 @@ const LIGHT = { n: 1024, r: 8, p: 1 };
 const PASSWORD = "gravel-otter-seventeen-lamps";
 const PHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1";
 const TUNNEL_HOST = "calm-river-example.trycloudflare.com";
-const KEY = "sk-ant-secret-value-KEYTAILQ7XW";
+const KEY = "not-a-real-key-KEYTAILQ7XW";
 const POINTS_AT = "http://canary-address.invalid:42068";
 
 /** Addresses that are not asked, each for a reason. */
