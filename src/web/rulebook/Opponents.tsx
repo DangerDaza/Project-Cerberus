@@ -40,6 +40,22 @@ export function EncounterLine({ withYou, againstYou }: { withYou: readonly Sided
   );
 }
 
+/**
+ * The same reading for whoever is in the fight already, folded away until it
+ * is asked for. The list above it says how others stand in words and never in
+ * numbers, and this names what they are worth: it would tell the player what
+ * the stranger across the table is before the story has.
+ */
+export function HowHard({ withYou, againstYou }: { withYou: readonly Sided[]; againstYou: readonly Sided[] }) {
+  if (againstYou.length === 0) return null;
+  return (
+    <details className="fight-join" data-how-hard>
+      <summary>How hard this fight is by the rule book</summary>
+      <EncounterLine withYou={withYou} againstYou={againstYou} />
+    </details>
+  );
+}
+
 interface Picked {
   id: string;
   name: string;

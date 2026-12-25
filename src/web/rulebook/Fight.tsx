@@ -10,7 +10,7 @@ import { eventNumbers, type StandingView } from "../../shared/rulebook-full.ts";
 import type { RulebookPlay, Sheet } from "../../shared/rulebook-play.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { Button, Field } from "../ui.tsx";
-import { EncounterLine, Opponents } from "./Opponents.tsx";
+import { HowHard, Opponents } from "./Opponents.tsx";
 
 const SIDE_NAME: Record<Side, string> = { with: "With you", against: "Against you" };
 
@@ -162,13 +162,13 @@ function FightStart({
           );
         })}
       </div>
-      <EncounterLine withYou={withYou} againstYou={againstYou} />
       <div className="row">
         <Button look="primary" type="submit" disabled={working || fighters.length < 2}>
           Roll Initiative
         </Button>
         <Button onClick={onClose}>Close</Button>
       </div>
+      <HowHard withYou={withYou} againstYou={againstYou} />
       {bring && <Opponents withYou={withYou} againstYou={againstYou} fightOn={false} working={working} onBring={bring} />}
     </form>
   );
@@ -227,7 +227,6 @@ function FightOn({
           );
         })}
       </ol>
-      <EncounterLine withYou={withYou} againstYou={againstYou} />
       {now && (
         <p className="muted" data-fight-hint>
           {now.own
@@ -284,6 +283,7 @@ function FightOn({
           </div>
         </details>
       )}
+      <HowHard withYou={withYou} againstYou={againstYou} />
       {bring && <Opponents withYou={withYou} againstYou={againstYou} fightOn working={working} onBring={bring} />}
     </form>
   );

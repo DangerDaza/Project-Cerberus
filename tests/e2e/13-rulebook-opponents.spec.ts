@@ -37,7 +37,7 @@ test("opponents come into a fight from the rule book, and the panel says how har
   const form = page.getByRole("form", { name: "Fight" });
   // Nine Coins is in the scene with no Challenge Rating. She stays out of this fight.
   await form.locator('[data-fight-setup="Nine Coins"]').getByRole("checkbox").first().uncheck();
-  await expect(form.locator("[data-encounter]")).toHaveCount(0);
+  await expect(form.locator("[data-how-hard]")).toHaveCount(0);
 
   // Look a stat block up by name, and say how many.
   const opponents = form.locator("[data-opponents]");
@@ -62,14 +62,19 @@ test("opponents come into a fight from the rule book, and the panel says how har
   const after = await world(request, worldId);
   expect(after.people.map((p) => p.name)).toEqual(expect.arrayContaining(["Bandit", "Bandit 2"]));
   expect(after.people.find((p) => p.name === "Bandit")).toMatchObject({ role: "cast", summary: "A bandit: medium or small humanoid." });
-  await expect(form.locator(":scope > [data-encounter]")).toHaveAttribute("data-encounter", "low");
+  // What they are worth is not said until it is asked for.
+  const hard = form.locator("[data-how-hard]");
+  await expect(hard.locator("[data-encounter]")).toBeHidden();
+  await hard.locator("summary").click();
+  await expect(hard.locator("[data-encounter]")).toBeVisible();
+  await expect(hard.locator("[data-encounter]")).toHaveAttribute("data-encounter", "low");
 
   await form.getByRole("button", { name: "Roll Initiative" }).click();
   await expect(page.locator(".book-line").last()).toContainText("A fight begins.");
   await expect(form.locator('[data-fighter="Bandit"]')).toHaveAttribute("data-side", "against");
   await expect(form.locator('[data-fighter="Bandit 2"]')).toHaveAttribute("data-side", "against");
   await expect(form.locator("[data-fighter]")).toHaveCount(3);
-  await expect(form.locator(":scope > [data-encounter]")).toHaveAttribute("data-encounter", "low");
+  await expect(hard.locator("[data-encounter]")).toHaveAttribute("data-encounter", "low");
 
   // With a fight on, whoever is brought in joins it against you, with a roll of their own.
   const more = form.locator("[data-opponents]");
@@ -83,7 +88,7 @@ test("opponents come into a fight from the rule book, and the panel says how har
   await more.locator("[data-opponents-bring]").click();
   await expect(form.locator('[data-fighter="Ogre"]')).toHaveAttribute("data-side", "against");
   await expect(page.locator(".book-line").last()).toContainText("Ogre joins the fight");
-  await expect(form.locator(":scope > [data-encounter]")).toHaveAttribute("data-encounter", "beyond");
+  await expect(hard.locator("[data-encounter]")).toHaveAttribute("data-encounter", "beyond");
 
   // The sheet each one got is the stat block's own, and says what it is worth as an opponent.
   const view = await json<RulebookWorldView>(await request.get(`/api/worlds/${worldId}/rulebook`));

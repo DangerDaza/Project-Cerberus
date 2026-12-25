@@ -1242,7 +1242,11 @@ steps, and the app follows them as written:
    difficulty.
 
 The line is in the Fight panel before the fight begins and while it is on,
-and in the folded part it shows how the fight would read with the picked
+folded away under "How hard this fight is by the rule book". It is folded
+because the rest of the panel says how others stand in words and not in
+numbers, and the line names what each of them is worth: left open, it told the
+player what a stranger was before the story had. Under "Opponents from the
+rule book" it shows how the fight would read with the picked
 opponents in it, before anyone is made. It says the total, the three budgets,
 and what the book says such a fight is like, in the book's own terms. Under
 it come the book's own warnings, each only when it applies
