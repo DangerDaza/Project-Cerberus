@@ -10,10 +10,10 @@ import { applyEvent, deathSaveTotal, eventLine, freshStanding, type BookEvent, t
 import type { FeatureId } from "../../src/shared/rulebook-features.ts";
 import { planInitiative, throwInitiative } from "../../src/shared/rulebook-fight.ts";
 import { BOOK_CONDITIONS, planCheck, plainSheet, throwCheck } from "../../src/shared/rulebook-play.ts";
-import { SAVED_LATER, concentrationFreeFrom, effectDice, effectWords, type SpellEffect } from "../../src/shared/rulebook-spells.ts";
+import { SAVED_LATER, concentrationFreeFrom, effectDice, effectWords, lastsWith, type SpellEffect } from "../../src/shared/rulebook-spells.ts";
 import type { DiceRoll } from "../../src/shared/types.ts";
 import { giveCondition } from "../../src/server/rules/conditions.ts";
-import { castSpell, castingView, effectOf } from "../../src/server/rulebook/cast.ts";
+import { castSpell, castingView, effectOf, spellLines } from "../../src/server/rulebook/cast.ts";
 import { fightDo } from "../../src/server/rulebook/fight.ts";
 import { changeHitPoints, rollCheckNow, standingIn } from "../../src/server/rulebook/full.ts";
 import { spellNamed, spellText, srd } from "../../src/server/rulebook/library.ts";
@@ -125,6 +125,36 @@ describe("what a spell's own words ask for", () => {
     expect(said("Bestow Curse")).toContain("If you use a level 5+ spell slot, the spell doesn't require Concentration");
     expect(said("Major Image")).toContain("without requiring Concentration, if cast with a level 4+ spell slot");
   });
+
+  it("twelve spells last longer from a higher slot, and no other does", () => {
+    expect(said("Bestow Curse")).toMatch(/level 4 spell slot, you can maintain Concentration on it for up to 10 minutes\. If you use a level 5\+ spell slot, the spell doesn't require Concentration, and the duration becomes 8 hours \(level 5.6 slot\) or 24 hours \(level 7.8 slot\)\. If you use a level 9 spell slot, the spell lasts until dispelled/);
+    expect(said("Dominate Beast")).toContain("Your Concentration can last longer with a spell slot of level 5 (up to 10 minutes), 6 (up to 1 hour), or 7+ (up to 8 hours).");
+    expect(said("Magic Circle")).toContain("The duration increases by 1 hour for each spell slot level above 3.");
+    const c = (time: string): string => `Concentration, up to ${time}`;
+    /** From the spell's own level up to 9. */
+    const longer: Record<string, string[]> = {
+      "Animal Messenger": ["24 hours", "72 hours", "120 hours", "168 hours", "216 hours", "264 hours", "312 hours", "360 hours"],
+      "Bestow Curse": [c("1 minute"), c("10 minutes"), "8 hours", "8 hours", "24 hours", "24 hours", "Until dispelled"],
+      "Dominate Beast": [c("1 minute"), c("10 minutes"), c("1 hour"), c("8 hours"), c("8 hours"), c("8 hours")],
+      "Dominate Monster": [c("1 hour"), c("8 hours")],
+      "Dominate Person": [c("1 minute"), c("10 minutes"), c("1 hour"), c("8 hours"), c("8 hours")],
+      Geas: ["30 days", "30 days", "365 days", "365 days", "Until one of the spells named here ends it"],
+      Hex: [c("1 hour"), c("4 hours"), c("8 hours"), c("8 hours"), c("24 hours"), c("24 hours"), c("24 hours"), c("24 hours"), c("24 hours")],
+      "Hunter's Mark": [c("1 hour"), c("1 hour"), c("8 hours"), c("8 hours"), c("24 hours"), c("24 hours"), c("24 hours"), c("24 hours"), c("24 hours")],
+      "Magic Circle": ["1 hour", "2 hours", "3 hours", "4 hours", "5 hours", "6 hours", "7 hours"],
+      "Major Image": [c("10 minutes"), ...Array<string>(6).fill("Until dispelled")],
+      "Mass Suggestion": ["24 hours", "10 days", "30 days", "366 days"],
+      "Planar Binding": ["24 hours", "10 days", "30 days", "180 days", "366 days"],
+    };
+    const found: Record<string, string[]> = {};
+    for (const s of book.ofKind("spell") as SpellEntry[]) {
+      // A slot nobody knows is told as the heading has it.
+      expect(lastsWith(s, 0)).toBe(s.duration);
+      const by = s.level === 0 ? [] : Array.from({ length: 10 - s.level }, (_, i) => lastsWith(s, s.level + i));
+      if (by.some((d) => d !== s.duration)) found[s.name.replace("’", "'")] = by;
+    }
+    expect(found).toEqual(longer);
+  });
 });
 
 describe("Luck with two dice", () => {
@@ -188,12 +218,14 @@ describe("falling and dying", () => {
 
   it("brings someone knocked out round at the end of a Short Rest, with the 1 Hit Point they have", () => {
     expect(words("playing-the-game/damage-and-healing/healing")).toContain("It then starts a Short Rest, at the end of which that condition ends on it.");
-    const wake: BookEvent = { type: "wake", personId: 1, who: "Ada" };
+    // Kept as first aid that worked, which a version from before this can read too.
+    const wake: BookEvent = { type: "aid", personId: 1, who: "Ada", rested: true };
     const up = applyEvent(out, wake);
     expect(up).toMatchObject({ hp: 1, state: "up" });
     expect(eventLine(wake, { before: out, after: up, max: 20 })).toBe("Ada comes round. Ada is now Bloodied: badly hurt.");
     const stable: Standing = { ...freshStanding(20), hp: 0, state: "stable" };
     expect(applyEvent(stable, wake)).toEqual(stable);
+    expect(eventLine({ type: "aid", personId: 1, who: "Ada" }, { before: out, after: up, max: 20 })).toBe("First aid for Ada worked: they come round.");
   });
 });
 
@@ -348,10 +380,18 @@ describe("in a story", () => {
     cast(storyId, { spell: "Bless" });
     expect(cast(storyId, { spell: "Bestow Curse", targets: [nine()], slot: 5 }).cast).toMatchObject({ slot: 5, concentration: false, dropped: "" });
     expect(holding(storyId)).toBe("Bless");
+    // The narrator is told how long it lasts now, and not that it hangs on anyone's Concentration.
+    expect(spellLines(t.world, storyId)).toContain("What Bestow Curse does, in the rule book's words. Range: Touch. It lasts: 8 hours. You touch a creature");
     // It lasts without being held, so it can be rolled again.
     expect(cast(storyId, { spell: "Bestow Curse", targets: [nine()], again: true }).cast!.how).toBe("again");
     expect(cast(storyId, { spell: "Bestow Curse", targets: [nine()], slot: 4 }).cast).toMatchObject({ concentration: true, dropped: "Bless" });
     expect(holding(storyId)).toBe("Bestow Curse");
+    const tenMinutes = "Range: Touch. It lasts: for as long as its caster concentrates, up to 10 minutes. You touch a creature";
+    expect(spellLines(t.world, storyId)).toContain(tenMinutes);
+    // And in the replies after it, for as long as it is held.
+    t.play.send(t.world, storyId, { text: "We wait.", note: "" });
+    await t.play.settled(t.world, storyId);
+    expect(spellLines(t.world, storyId)).toContain(tenMinutes);
   });
 
   it("Acid Arrow that misses still does half its damage", async () => {
@@ -406,7 +446,7 @@ describe("in a story", () => {
     hurt(storyId, nine(), 40, { knockOut: true });
     expect(how(storyId, nine())).toMatchObject({ hp: 1, state: "out" });
     const rest = takeRest(t.world, storyId, { kind: "short", people: [{ personId: nine() }, { personId: sam() }] }, { writing: false }).rest!;
-    expect(rest.results.map((r) => r.book?.type ?? "")).toEqual(["wake", ""]);
+    expect(rest.results.map((r) => r.book?.type ?? "")).toEqual(["aid", ""]);
     expect(how(storyId, nine())).toMatchObject({ hp: 1, state: "up" });
     expect(last(storyId)).toBe("Short Rest. Nine Coins and Sam Calloway rest for an hour, doing nothing strenuous, and nothing breaks it. Nine Coins comes round. Nine Coins is now Bloodied: badly hurt.");
     t.play.undo(t.world, storyId);

@@ -22,6 +22,7 @@ import {
   castRollLine,
   castingOf,
   concentrationFreeFrom,
+  lastsWith,
   effectDice,
   heldLine,
   pickSlot,
@@ -386,8 +387,12 @@ export function bookPartSpells(world: WorldDb): string {
 
 const TOLD_MOST = 1400;
 
-/** A spell's description for the narrator: its range and how long it lasts, then the book's words, without the lines about spell slots. */
-export function toldOf(entry: SpellEntry): string {
+/**
+ * A spell's description for the narrator: its range and how long it lasts,
+ * then the book's words, without the lines about spell slots. `slot` is the
+ * level of the slot it was cast with, which for some spells changes how long.
+ */
+export function toldOf(entry: SpellEntry, slot = 0): string {
   const lines = spellText(entry).split("\n");
   const from = lines.findIndex((l) => l.startsWith("Duration:"));
   const body = lines
@@ -401,7 +406,8 @@ export function toldOf(entry: SpellEntry): string {
     const end = cut.lastIndexOf(". ");
     text = end > 0 ? cut.slice(0, end + 1) : cut;
   }
-  return `Range: ${entry.range}. It lasts: ${entry.duration.replace(/^Concentration, up to/, "for as long as its caster concentrates, up to")}. ${text}`;
+  const lasts = lastsWith(entry, slot).replace(/^Concentration, up to/, "for as long as its caster concentrates, up to");
+  return `Range: ${entry.range}. It lasts: ${lasts}. ${text}`;
 }
 
 /**
@@ -418,20 +424,25 @@ export function spellLines(world: WorldDb, storyId: number): string {
     const person = world.getPerson(personId);
     if (holding && person) lines.push(`- ${person.name} is concentrating on ${holding}.`);
   }
-  const cast: string[] = [];
+  // Each spell's name, and the slot it was last cast with.
+  const cast = new Map<string, number>();
   for (const m of world.listMessages(storyId)) {
-    if (m.role === "narrator") cast.length = 0;
+    if (m.role === "narrator") cast.clear();
     else if (m.kind === "dice") {
-      const spell = parseJson<DiceRoll>(m.data)?.cast?.spell;
-      if (spell && !cast.includes(spell)) cast.push(spell);
+      const made = parseJson<DiceRoll>(m.data)?.cast;
+      if (made) cast.set(made.spell, made.slot);
     }
   }
-  for (const holding of new Set(sceneIds(world, storyId).map((p) => castingOf(events, p).holding))) {
-    if (holding && !cast.includes(holding)) cast.push(holding);
+  // And each spell that is still held, however long ago it was cast.
+  for (const personId of sceneIds(world, storyId)) {
+    const holding = castingOf(events, personId).holding;
+    if (!holding || cast.has(holding)) continue;
+    const made = events.findLast((e) => e.type === "cast" && e.personId === personId && e.spell === holding && e.how !== "again");
+    cast.set(holding, made?.type === "cast" ? made.slot : 0);
   }
-  for (const name of cast) {
+  for (const [name, slot] of cast) {
     const entry = spellNamed(name);
-    if (entry) lines.push(`What ${entry.name} does, in the rule book's words. ${toldOf(entry)}`);
+    if (entry) lines.push(`What ${entry.name} does, in the rule book's words. ${toldOf(entry, slot)}`);
   }
   if (lines.length === 0) return "";
   return `<spells>\n${lines.join("\n")}\n</spells>`;
