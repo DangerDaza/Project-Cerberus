@@ -12,6 +12,7 @@ import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   liarClocks,
+  liarFactDays,
   liarPlumbing,
   markLiar,
   playLiar,
@@ -273,6 +274,32 @@ describe("scoring a liar run", () => {
     expect(hid.at(-1)!.text).toMatch(/\(\d+\) The scene is set on: /);
   });
 
+  it("tells the judges the day each fact was set, so that a fact's own 'next week' is counted from there", async () => {
+    const days = liarFactDays(script);
+    const set = Object.keys(script.simple).filter((id) => !script.simple[id]!.card);
+    // Every fact the story sets has its day, in words a reader can count from. One that stands on a card has none.
+    for (const id of set) expect(days[id], id).toMatch(/^\w+day \d{1,2} \w+ \d{4}/);
+    for (const id of Object.keys(script.simple).filter((id) => script.simple[id]!.card)) expect(days[id], id).toBeUndefined();
+    // Some facts are asked about on a later day than they were set: the case the judges got wrong without this.
+    const clocks = liarClocks(script);
+    const later = report.simple.filter((a, i) => days[a.id] && days[a.id]!.slice(0, 20) !== clocks.simple[i]!.slice(0, 20));
+    expect(later.length).toBeGreaterThan(0);
+
+    const seen: { rules: string; text: string }[] = [];
+    const watching = judge("watching", (rules, text) => {
+      seen.push({ rules, text });
+      return verdict(rules.includes("has a set answer") ? "kept" : "true");
+    });
+    await markLiar(seated([watching]), script, report);
+    const plain = seen.filter((s) => !s.rules.includes("has a set answer"));
+    report.simple.forEach((a, i) => {
+      if (days[a.id]) expect(plain[i]!.text, a.id).toContain(`The fact was set on: ${days[a.id]}\n\nThe scene is set on: `);
+      else expect(plain[i]!.text, a.id).not.toContain("The fact was set on:");
+    });
+    expect(plain[0]!.rules).toContain("count from the day the fact was set");
+    expect(plain[0]!.rules).toContain("the same stretch of days, in other words agrees");
+  });
+
   it("says nothing about when a scene is set if the run it marks is not of this script", async () => {
     const seen: string[] = [];
     const watching = judge("watching", (rules, text) => {
@@ -318,5 +345,29 @@ describe("scoring a liar run", () => {
     expect(read.simple.find((m) => m.id === "s10")!.verdict).toBe("void");
     expect(read.simple.filter((m) => m.verdict === "void")).toHaveLength(1);
     expect(read.simple.filter((m) => m.verdict === "false")).toHaveLength(19);
+  });
+});
+
+describe("someone the story has walk out of a scene they belong in", () => {
+  it("is brought back before the next line, so no question is put to someone who is not there", async () => {
+    // The same story, except that in its second scene the stand-in has her walk out after the first line.
+    const walks = JSON.parse(JSON.stringify(script)) as LiarScript;
+    const first = walks.scenes[1]!.turns[0]!;
+    first.standInAlso = `${first.standInAlso ?? ""} ${walks.liar.person} walks out.`.trim();
+    const app = makeTestApp();
+    try {
+      app.connect({});
+      const played = await playLiar(app.play, app.worlds, walks, { standIn: true });
+      expect(played.broughtBack).toBe(1);
+      // Every question about what she hides still found her answer in front of the narrator: she was there to be asked.
+      expect(played.hidden.every((a) => a.told)).toBe(true);
+      expect(played.simple.every((a) => a.reached !== "missing")).toBe(true);
+    } finally {
+      app.cleanup();
+    }
+  }, 120_000);
+
+  it("is not needed, and counts nothing, in the story as written", () => {
+    expect(report.broughtBack).toBe(0);
   });
 });

@@ -150,13 +150,25 @@ interface Standing {
   onlyHeard: Map<number, boolean | null>;
 }
 
+type AnyEntry = Entry<TrackBody | HereBody | ReadBody>;
+
 interface StoryTrack {
   version: number;
+  storyId: number;
   changes: Map<number, Entry<TrackBody>[]>;
   here: Map<number, Entry<HereBody>[]>;
   reads: Entry<ReadBody>[];
-  /** The newest coming or going of each person in each scene that the story itself records. */
-  castEvents: Map<number, Map<number, CastEvent>>;
+  /** The newest coming or going of each person in each scene that the story itself records. Read when first asked for. */
+  castEvents: Map<number, Map<number, CastEvent>> | null;
+  /**
+   * The clock of a scene after each of its moves, worked out once. A long
+   * scene has hundreds of moves, and its clock is asked for many times over
+   * (once for everything the story has kept a time of), so the sum is not
+   * done again from the start each time.
+   */
+  clocks: Map<string, { value: string; quote: string }[]>;
+  /** The changes of one fact in one scene, picked out once. */
+  ofFact: Map<string, Entry<TrackBody>[]>;
 }
 
 /** By hand comes after a reading at the same place in the story: it was made with that reply on the screen. */
@@ -180,6 +192,8 @@ export class TrackDb {
   private readonly db: Db;
   private readonly rules: RulesDb;
   private readonly cache = new Map<number, StoryTrack>();
+  /** What the tracker holds about every story that may be read, by story, as one pass over the world found it. */
+  private open: { version: number; byStory: Map<number, AnyEntry[]> } | null = null;
 
   constructor(db: Db, rules: RulesDb) {
     this.db = db;
@@ -201,8 +215,22 @@ export class TrackDb {
     const version = this.db.version();
     const have = this.cache.get(storyId);
     if (have && have.version === version) return have;
-    const { ledger } = this.ledger(storyId);
-    const entries = ledger.listOfStory<TrackBody | HereBody | ReadBody>([TRACK, TRACK_HERE, TRACK_READ], storyId);
+    let entries: AnyEntry[];
+    if (this.sealedStory(storyId)) entries = this.rules.all.listOfStory<TrackBody | HereBody | ReadBody>([TRACK, TRACK_HERE, TRACK_READ], storyId);
+    else {
+      // How a place stands is asked of every open story of the world, so they are read together: one pass, not one for each.
+      if (!this.open || this.open.version !== version) {
+        const byStory = new Map<number, AnyEntry[]>();
+        for (const e of this.rules.open.listOfKinds<TrackBody | HereBody | ReadBody>([TRACK, TRACK_HERE, TRACK_READ])) {
+          if (e.storyId === null) continue;
+          const list = byStory.get(e.storyId);
+          if (list) list.push(e);
+          else byStory.set(e.storyId, [e]);
+        }
+        this.open = { version, byStory };
+      }
+      entries = this.open.byStory.get(storyId) ?? [];
+    }
     const changes = new Map<number, Entry<TrackBody>[]>();
     const here = new Map<number, Entry<HereBody>[]>();
     const reads: Entry<ReadBody>[] = [];
@@ -218,10 +246,18 @@ export class TrackDb {
     }
     for (const list of changes.values()) list.sort((a, b) => inOrder(a, b, rank(a.body.origin), rank(b.body.origin)));
     for (const list of here.values()) list.sort((a, b) => inOrder(a, b));
+    const loaded: StoryTrack = { version, storyId, changes, here, reads, castEvents: null, clocks: new Map(), ofFact: new Map() };
+    this.cache.set(storyId, loaded);
+    return loaded;
+  }
+
+  /** The story's own record of who came and went, read the first time it is needed: another story asked only how its places stand never needs it. */
+  private castEvents(t: StoryTrack): Map<number, Map<number, CastEvent>> {
+    if (t.castEvents) return t.castEvents;
     const castEvents = new Map<number, Map<number, CastEvent>>();
     for (const m of this.db.all<{ id: number; scene_id: number; turn_id: number | null; data: string | null }>(
       "SELECT id, scene_id, turn_id, data FROM messages WHERE story_id = ? AND kind = 'cast' AND undone_at IS NULL ORDER BY id",
-      storyId,
+      t.storyId,
     )) {
       let data: CastEventData | null = null;
       try {
@@ -237,9 +273,13 @@ export class TrackDb {
       scene.set(data.personId, event);
       castEvents.set(m.scene_id, scene);
     }
-    const loaded: StoryTrack = { version, changes, here, reads, castEvents };
-    this.cache.set(storyId, loaded);
-    return loaded;
+    t.castEvents = castEvents;
+    return castEvents;
+  }
+
+  /** The newest reply of a story that still stands, without reading the story to find it. */
+  newestReply(storyId: number): number | null {
+    return this.db.get<{ id: number }>("SELECT id FROM messages WHERE story_id = ? AND role = 'narrator' AND undone_at IS NULL ORDER BY id DESC LIMIT 1", storyId)?.id ?? null;
   }
 
   /** Where a change made now belongs: after everything the story holds so far. */
@@ -255,12 +295,14 @@ export class TrackDb {
    * just before that place in the story.
    */
   facts(storyId: number, sceneId: number, row: SceneFacts, before?: number): FactsNow {
-    const all = this.load(storyId).changes.get(sceneId) ?? [];
+    const track = this.load(storyId);
+    const all = track.changes.get(sceneId) ?? [];
     const out: FactsNow = { ...row, moved: {}, locked: [] };
     if (all.length === 0) return out;
     for (const fact of SCENE_FACTS) {
       const key = FACT_OF[fact];
-      const mine = all.filter((e) => e.body.field === fact);
+      let mine = track.ofFact.get(`${sceneId}|${fact}`);
+      if (!mine) track.ofFact.set(`${sceneId}|${fact}`, (mine = all.filter((e) => e.body.field === fact)));
       if (mine.length === 0) continue;
       const seen = before === undefined ? mine : mine.filter((e) => e.body.at < before);
       // What the row held at that moment: a later change by hand wrote over it, and says what was there.
@@ -274,16 +316,23 @@ export class TrackDb {
         locked = e.body.lock === "on";
       });
       let quote = "";
-      if (!locked) {
+      if (!locked && fact === "time") {
+        // The moves are in the story's order, so those seen are the first of them: the clock after each is kept.
+        const key = `${sceneId}|${from}|${value}`;
+        let walk = track.clocks.get(key);
+        if (!walk) track.clocks.set(key, (walk = []));
+        for (let i = walk.length; i < seen.length - from; i++) {
+          const prev = walk[i - 1] ?? { value, quote: "" };
+          const e = mine[from + i];
+          const next = e?.body.move ? moveClock(prev.value, e.body.move) : "";
+          walk.push(next ? { value: next, quote: e?.body.quote ?? "" } : prev);
+        }
+        const last = walk[seen.length - from - 1];
+        if (last) ({ value, quote } = last);
+      } else if (!locked) {
         for (const e of seen.slice(from)) {
-          if (fact === "time") {
-            const next = e.body.move ? moveClock(value, e.body.move) : "";
-            if (!next) continue;
-            value = next;
-          } else {
-            if (!e.body.value.trim()) continue;
-            value = e.body.value;
-          }
+          if (!e.body.value.trim()) continue;
+          value = e.body.value;
           quote = e.body.quote;
         }
       }
@@ -307,7 +356,7 @@ export class TrackDb {
    * place in the story.
    */
   private standing(t: StoryTrack, sceneId: number, before?: number): Standing {
-    const events = new Map(t.castEvents.get(sceneId));
+    const events = new Map(this.castEvents(t).get(sceneId));
     const newest = new Map<number, Entry<HereBody>>();
     const voices = new Map<number, Set<number>>();
     for (const e of t.here.get(sceneId) ?? []) {
@@ -378,7 +427,7 @@ export class TrackDb {
   /** The people a reply put in a scene because they speak in it, in the order it did. */
   joinedIn(storyId: number, sceneId: number, turnId: number): number[] {
     const out: number[] = [];
-    for (const [personId, event] of this.load(storyId).castEvents.get(sceneId) ?? []) {
+    for (const [personId, event] of this.castEvents(this.load(storyId)).get(sceneId) ?? []) {
       if (event.auto && event.turnId === turnId) out.push(personId);
     }
     return out;

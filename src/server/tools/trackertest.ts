@@ -186,7 +186,7 @@ export function standInSentences(step: TrackerStep): string {
 }
 
 /** How things stand in the tracker, in the shape the marking compares. */
-interface Snap {
+export interface Snap {
   place: string;
   storyTime: string;
   weather: string;
@@ -202,7 +202,7 @@ interface Snap {
   rejected: { text: string; reason: string; quote?: string }[];
 }
 
-function snap(world: WorldDb, storyId: number): Snap {
+export function snap(world: WorldDb, storyId: number): Snap {
   const now = sceneNow(world, storyId);
   if (!now) throw new Error("The story has no scene to read.");
   const names = new Map(now.fields.map((f) => [ownKey(f.id), f.name]));

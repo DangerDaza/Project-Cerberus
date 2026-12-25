@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { readCardFile, type CardRead } from "../../shared/stcard.ts";
 import type { Person, Place, StorySummary, WorldDetail } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
+import { ChatImport } from "../chat/ChatImport.tsx";
 import { ConfirmDelete, DeletedList } from "../deleting.tsx";
 import { Frame, go, href, PageError, useApp, useSettingsHref, type IndexWord, type WorldSection } from "../App.tsx";
 import { PersonForm } from "../forms.tsx";
@@ -197,6 +198,8 @@ function Stories({ world, onChange }: { world: WorldDetail; onChange: (w: WorldD
           ))}
         </div>
       )}
+
+      <ChatImport world={world} onChange={onChange} />
 
       <DeletedList title="Deleted stories" things={world.deleted.stories} onPutBack={async (id) => onChange(await api.restoreStory(world.id, id))} />
 
