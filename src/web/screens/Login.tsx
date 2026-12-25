@@ -24,7 +24,11 @@ export function Login({ door, onSignedIn }: { door: DoorInfo; onSignedIn: () => 
   const waiting = Math.max(0, (waitUntil - now) / 1000);
 
   useEffect(() => {
-    if (waitUntil <= Date.now()) return;
+    if (waitUntil <= Date.now()) {
+      // Already over. Say so, in case the last look at the clock was a moment before it ended.
+      setNow(Date.now());
+      return;
+    }
     const timer = window.setInterval(() => {
       setNow(Date.now());
       if (Date.now() >= waitUntil) window.clearInterval(timer);
@@ -47,8 +51,11 @@ export function Login({ door, onSignedIn }: { door: DoorInfo; onSignedIn: () => 
         setPassword("");
         setMessage(result.message);
         setShut(result.reason === "shut");
-        setNow(Date.now());
-        setWaitUntil(Date.now() + result.waitSeconds * 1000);
+        // The clock is read once. Read twice, the two can differ by a moment, and that
+        // moment would be shown as a wait that nothing ever counts down.
+        const at = Date.now();
+        setNow(at);
+        setWaitUntil(at + result.waitSeconds * 1000);
       })
       .catch((err: unknown) => setMessage(messageOf(err)))
       .finally(() => setBusy(false));

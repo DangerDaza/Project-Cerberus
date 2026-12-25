@@ -88,7 +88,9 @@ describe("what is believed of the tracker's answer", () => {
   it("throws out a change whose quote is not there, and says why", () => {
     const found = read({ weather: { now: "Clear and cold", quote: "the sky had cleared completely" } });
     expect(found.facts).toEqual([]);
-    expect(found.rejected).toEqual([{ text: "Weather: Clear and cold", reason: "Its quote is not in the passage." }]);
+    // The quote it offered is kept beside the reason, so that it can be seen what went wrong with it.
+    expect(found.rejected).toEqual([{ text: "Weather: Clear and cold", reason: "Its quote is not in the passage.", quote: "the sky had cleared completely" }]);
+    expect(read({ left: [{ who: "Hanne Lund", quote: "" }] }).rejected).toEqual([{ text: "Hanne Lund left", reason: "Its quote is not in the passage." }]);
   });
 
   it("lets a few minutes pass without a quote, and no more than that", () => {
@@ -132,6 +134,73 @@ describe("what is believed of the tracker's answer", () => {
     });
     expect(found.here).toEqual([{ personId: 3, here: true, quote: "comes in through the yard door", messageId: 12 }]);
     expect(found.rejected.map((r) => r.reason)).toEqual(["Nobody of that name is in this world.", "Your own character is always in the scene."]);
+  });
+
+  it("keeps how the place itself has been left, with the words that show it", () => {
+    const found = read({ stands: { now: "Mud tracked across the floor.", quote: "mud to his knees" } });
+    expect(found.stands).toEqual({ text: "Mud tracked across the floor.", quote: "mud to his knees", messageId: 12 });
+    expect(read({}).stands).toBeUndefined();
+  });
+
+  it("throws that away without a quote or when it is fixed by hand, and says nothing when it already stands so", () => {
+    expect(read({ stands: { now: "Roof gone.", quote: "the roof is gone" } }).rejected).toEqual([{ text: "The place itself: Roof gone.", reason: "Its quote is not in the passage.", quote: "the roof is gone" }]);
+    const same = read({ stands: { now: "Roof gone.", quote: "mud to his knees" } }, { stands: [{ place: "The mill house", text: "Roof gone", locked: false }] });
+    expect(same.stands).toBeUndefined();
+    expect(same.rejected).toEqual([]);
+    const fixed = read({ stands: { now: "Door off its hinges.", quote: "mud to his knees" } }, { stands: [{ place: "The mill house", text: "Roof gone", locked: true }] });
+    expect(fixed.stands).toBeUndefined();
+    expect(fixed.rejected).toEqual([{ text: "The place itself: Door off its hinges.", reason: "How the place stands is fixed by hand." }]);
+  });
+
+  it("takes it to be about the place the scene has moved to", () => {
+    // The weir already stands so: nothing new. The mill house's own state does not come into it.
+    const held = { stands: [{ place: "The weir", text: "Sluice jammed open", locked: false }] };
+    const moved = read({ place: { name: "The weir", quote: "comes in through the yard door" }, stands: { now: "Sluice jammed open.", quote: "mud to his knees" } }, held);
+    expect(moved.facts.map((f) => f.fact)).toContain("place");
+    expect(moved.stands).toBeUndefined();
+    const stayed = read({ stands: { now: "Sluice jammed open.", quote: "mud to his knees" } }, held);
+    expect(stayed.stands?.text).toBe("Sluice jammed open.");
+  });
+
+  it("shows the reader how places have been left", () => {
+    const text = buildTrackerPrompt(
+      input({
+        stands: [
+          { place: "The mill house", text: "Roof gone.", locked: false },
+          { place: "The weir", text: "Sluice jammed open", locked: true },
+        ],
+      }),
+    ).messages[0]!.parts[0]!.text;
+    expect(text).toContain("Place: The mill house.\nThe place itself: Roof gone.\n");
+    expect(text).toContain("- The weir (as it has been left: Sluice jammed open)");
+    expect(buildTrackerPrompt(input()).messages[0]!.parts[0]!.text).not.toContain("The place itself");
+  });
+
+  it("takes someone who speaks in the passage and is only heard to be apart, with the words that show it", () => {
+    const joined = { before: { ...input().before, joinedIds: [3] } };
+    const found = read({ apart: [{ who: "Piet Oduya", quote: "comes in through the yard door" }], people: [{ who: "Piet Oduya", doing: "Talking.", quote: "mud to his knees" }] }, joined);
+    expect(found.here).toEqual([{ personId: 3, here: false, quote: "comes in through the yard door", messageId: 12, apart: true }]);
+    // Nothing is kept about how someone looks who is not there to be seen.
+    expect(found.lines).toEqual([]);
+    expect(found.rejected).toEqual([{ text: "Piet Oduya: Talking.", reason: "They are not in the scene." }]);
+  });
+
+  it("only believes that of someone the passage itself brought in", () => {
+    // Hanne was there before the reply: being heard does not take her out of the room.
+    expect(read({ apart: [{ who: "Hanne Lund", quote: "hangs it by the stove" }] }).rejected).toEqual([
+      { text: "Hanne Lund is only heard", reason: "They were in the scene before this reply. If they have gone, that is leaving." },
+    ]);
+    // Piet did not speak in it, so nothing put him in the scene.
+    expect(read({ apart: [{ who: "Piet Oduya", quote: "mud to his knees" }] }).rejected).toEqual([{ text: "Piet Oduya is only heard", reason: "This reply did not bring them into the scene." }]);
+    const joined = { before: { ...input().before, joinedIds: [3] } };
+    expect(read({ apart: [{ who: "Piet Oduya", quote: "words that are not there at all" }] }, joined).here).toEqual([]);
+  });
+
+  it("is told who joined by speaking, apart from who was there before", () => {
+    const text = buildTrackerPrompt(input({ before: { ...input().before, joinedIds: [3] } })).messages[0]!.parts[0]!.text;
+    expect(text).toContain("Present: Edda Marsh, Hanne Lund.");
+    expect(text).toContain("Joined by speaking in this passage: Piet Oduya.");
+    expect(buildTrackerPrompt(input()).messages[0]!.parts[0]!.text).not.toContain("Joined by speaking");
   });
 
   it("says nothing new about someone who was already here, or already gone", () => {
@@ -308,6 +377,99 @@ describe("the tracker in a story", () => {
     expect(present()).toContain("Dawn Reyes");
     expect(now().read.rejected).toEqual([{ text: "A stranger arrived", reason: "Nobody of that name is in this world." }]);
     expect(t.world.storyCastIds(a)).toContain(id("Dawn Reyes"));
+  });
+
+  it("keeps how a place itself has been left, for the place and not for the scene", async () => {
+    await say("This place is now front window broken.");
+    expect(now().stands).toMatchObject({ text: "front window broken", origin: "tracker", locked: false, quote: "This place is now front window broken." });
+    expect(now().read.changes).toEqual([{ about: "The kitchen at home", text: "Its state: front window broken", quote: "This place is now front window broken." }]);
+    // The narrator is told from the next reply on.
+    await say("I look at it.");
+    expect(handed()).toContain("The kitchen at home, as it has been left: front window broken");
+    // Somewhere else it is not so, and back here it still is.
+    await say("We go to Hollin's corner shop.");
+    expect(now().stands).toBeNull();
+    expect(handed()).toContain("as it has been left");
+    await say("I look round the shop.");
+    expect(handed()).not.toContain("as it has been left");
+    await say("We go to The kitchen at home.");
+    expect(now().stands?.text).toBe("front window broken");
+  });
+
+  it("still holds it in a later scene at the same place, and lets go of it when the reply is undone", async () => {
+    await say("This place is now front window broken.");
+    t.play.endScene(t.world, a, { scene: { place: "The kitchen at home", storyTime: "2026-03-04T08:00", weather: "" }, castIds: [id("Nine Coins")] });
+    await t.play.settled(t.world, a);
+    expect(now().stands?.text).toBe("front window broken");
+    await say("This place is now front window boarded up.");
+    expect(now().stands?.text).toBe("front window boarded up");
+    t.play.undo(t.world, a);
+    expect(now().stands?.text).toBe("front window broken");
+  });
+
+  it("lets how a place stands be written and fixed by hand", async () => {
+    t.play.setTrackLine(t.world, a, { line: "stands", text: "Back door nailed shut." });
+    expect(now().stands).toMatchObject({ text: "Back door nailed shut.", origin: "hand", locked: false });
+    t.play.setTrackLock(t.world, a, { what: "stands", locked: true });
+    await say("This place is now burned to the ground.");
+    expect(now().stands).toMatchObject({ text: "Back door nailed shut.", locked: true });
+    expect(now().read.rejected).toEqual([{ text: "The place itself: burned to the ground", reason: "How the place stands is fixed by hand." }]);
+    // The reader is told not to report it.
+    expect(standinHeard.filter((h) => h.job === TRACKER_RULES_LABEL).at(-1)!.last).toContain("The place itself: Back door nailed shut. (fixed by hand: do not report it)");
+    t.play.setTrackLock(t.world, a, { what: "stands", locked: false });
+    await say("This place is now burned to the ground.");
+    expect(now().stands).toMatchObject({ text: "burned to the ground", origin: "tracker" });
+    // Cleared by hand, it says nothing.
+    t.play.setTrackLine(t.world, a, { line: "stands", text: "" });
+    expect(now().stands).toBeNull();
+  });
+
+  /** Rewrites the newest reply, the way "Edit" does. Whoever speaks in the new words is put in the scene. */
+  const rewrite = async (text: string): Promise<void> => {
+    const reply = t.play.getState(t.world, a).messages.filter((m) => m.role === "narrator").at(-1)!;
+    t.play.editMessage(t.world, a, reply.id, text);
+    await t.play.settled(t.world, a);
+  };
+  const listed = (): string[] => t.play.getState(t.world, a).cast.map((c) => t.world.getPerson(c.personId)!.name);
+
+  it("leaves someone who is only a voice on the telephone out of the scene", async () => {
+    await say("Dawn is only a voice.");
+    // The reply has Dawn speak, which by itself would put her in the room.
+    await rewrite('The telephone rings in the hall.\n\n[Dawn Reyes] "Are you still up? I am at the depot till six."');
+    expect(present()).not.toContain("Dawn Reyes");
+    expect(listed()).not.toContain("Dawn Reyes");
+    expect(now().read.changes).toEqual([{ about: "Dawn Reyes", text: "Only heard, not in the scene.", quote: "Dawn is only a voice." }]);
+    // Nobody saw her anywhere: she is not placed by that call.
+    expect(lastSeen(t.world, a).get(id("Dawn Reyes"))).toBeUndefined();
+  });
+
+  it("still takes someone who speaks to be there when the reader says nothing against it", async () => {
+    await say("I look up from the table.");
+    await rewrite('The back door opens.\n\n[Dawn Reyes] "Only me."');
+    expect(present()).toContain("Dawn Reyes");
+  });
+
+  it("keeps someone who had left as gone when they are heard from again", async () => {
+    await say("Walter walks out.");
+    await say("Walter is only a voice.");
+    await rewrite('From the yard, through the shut door:\n\n[Walter Brask] "Have you seen my torch?"');
+    expect(present()).not.toContain("Walter Brask");
+    expect(now().people.find((p) => p.name === "Walter Brask")).toMatchObject({ present: false });
+    // When he walks back in, he is back.
+    await say("Walter walks in.");
+    expect(present()).toContain("Walter Brask");
+  });
+
+  it("takes a voice back when the reply that carried it is undone", async () => {
+    await say("Dawn is only a voice.");
+    await rewrite('[Dawn Reyes] "Hello?"');
+    await say("Dawn walks in.");
+    expect(present()).toContain("Dawn Reyes");
+    t.play.undo(t.world, a);
+    expect(present()).not.toContain("Dawn Reyes");
+    expect(listed()).not.toContain("Dawn Reyes");
+    t.play.undo(t.world, a);
+    expect(listed()).not.toContain("Dawn Reyes");
   });
 
   it("keeps someone the story brought in on the scene's list once the story shows them going", async () => {
@@ -551,6 +713,94 @@ describe("where everyone was last seen", () => {
     t.world.setStorySealed(b, true);
     expect(seen("Dawn Reyes")).toBeUndefined();
     expect(worldNow(t.world, a)!.unseen).toEqual(["Callum Reyes", "Dawn Reyes"]);
+  });
+
+  it("shows how each place has been left, to every story of the world that has reached that day", async () => {
+    await say("We go to Hollin's corner shop. This place is now shutters torn off.");
+    expect(worldNow(t.world, a)!.here.stands?.text).toBe("shutters torn off");
+    await say("We go to The end of the row.");
+    const shop = (storyId: number) => [...worldNow(t.world, storyId)!.near, ...worldNow(t.world, storyId)!.far].find((p) => p.name === "Hollin's corner shop");
+    expect(shop(a)?.state).toBe("shutters torn off");
+    // A place the story named itself is on the page too, once something is kept about it.
+    expect(worldNow(t.world, a)!.far.map((p) => p.name)).not.toContain("The kitchen at home");
+    t.play.setTrackLine(t.world, a, { line: "stands", text: "Gate off its post." });
+    await say("We go to The kitchen at home. This place is now front window broken.");
+    await say("We go to Hollin's corner shop.");
+    expect(worldNow(t.world, a)!.far.find((p) => p.name === "The kitchen at home")).toMatchObject({ state: "front window broken", people: [] });
+    expect(worldNow(t.world, a)!.far.find((p) => p.name === "The end of the row")).toMatchObject({ state: "Gate off its post." });
+    // Another story, two days on, finds the shop as this one left it.
+    const later = t.play.createStory(t.world, {
+      title: "Two days on",
+      playerId: id("Callum Reyes"),
+      scene: { place: "Hollin's corner shop", storyTime: "2026-03-05T10:00", weather: "" },
+      castIds: [],
+      opening: "Callum goes for milk.",
+    });
+    await t.play.settled(t.world, later);
+    expect(sceneNow(t.world, later)!.stands).toMatchObject({ text: "shutters torn off", origin: "tracker" });
+    // A story set the day before does not: there it has not happened yet.
+    const earlier = t.play.createStory(t.world, {
+      title: "The day before",
+      playerId: id("Dawn Reyes"),
+      scene: { place: "Hollin's corner shop", storyTime: "2026-03-02T10:00", weather: "" },
+      castIds: [],
+      opening: "Dawn goes for bread.",
+    });
+    await t.play.settled(t.world, earlier);
+    expect(sceneNow(t.world, earlier)!.stands).toBeNull();
+    // What the later story does to the shop has not happened yet in the first one.
+    await say("This place is now shutters mended.", later);
+    expect(sceneNow(t.world, later)!.stands?.text).toBe("shutters mended");
+    expect(shop(a)?.state).toBe("shutters torn off");
+    // And a story nobody may read yet shows nothing of what it did to a place.
+    t.world.setStorySealed(a, true);
+    await say("This place is now shutters gone.", later);
+    t.play.undo(t.world, later);
+    t.play.undo(t.world, later);
+    expect(sceneNow(t.world, later)!.stands).toBeNull();
+  });
+
+  it("leaves out whoever and whatever has been deleted, and has them back when they are put back", async () => {
+    await say("We go to Hollin's corner shop. Walter is busy with the till. This place is now shutters torn off.");
+    await say("We go to The end of the row.");
+    const walter = id("Walter Brask");
+    // A person: off the scene, off the page, and out of what the newest reply changed.
+    await say("Walter now wears a wet oilskin.");
+    t.world.setDeleted("people", walter, true);
+    expect(sceneNow(t.world, a)!.people.map((p) => p.name)).not.toContain("Walter Brask");
+    expect(sceneNow(t.world, a)!.read.changes).toEqual([]);
+    expect(lastSeen(t.world, a).has(walter)).toBe(false);
+    expect(standingLines(t.world, a)).not.toContain("Walter");
+    // The story goes on being read without them.
+    await say("20 minutes pass. Walter walks out.");
+    expect(sceneNow(t.world, a)!.read).toMatchObject({ state: "read", rejected: [{ text: "Walter left", reason: "Nobody of that name is in this world." }] });
+    t.world.setDeleted("people", walter, false);
+    expect(sceneNow(t.world, a)!.people.find((p) => p.name === "Walter Brask")).toMatchObject({ present: true, lines: { doing: { text: "Busy with the till." }, look: { text: "Wears a wet oilskin." } } });
+
+    // A place: what is kept about it is not shown while it is off the list.
+    const shop = t.world.listPlaces().find((p) => p.name === "Hollin's corner shop")!;
+    const named = (): string[] => [...worldNow(t.world, a)!.near, ...worldNow(t.world, a)!.far].map((p) => p.name);
+    t.world.setDeleted("places", shop.id, true);
+    expect(named()).not.toContain("Hollin's corner shop");
+    t.world.setDeleted("places", shop.id, false);
+    expect([...worldNow(t.world, a)!.near, ...worldNow(t.world, a)!.far].find((p) => p.name === "Hollin's corner shop")?.state).toBe("shutters torn off");
+
+    // A story: what it showed of people and places is gone with it, for every other story.
+    const b = t.play.createStory(t.world, {
+      title: "Two days on",
+      playerId: id("Callum Reyes"),
+      scene: { place: "Hollin's corner shop", storyTime: "2026-03-05T10:00", weather: "" },
+      castIds: [],
+      opening: "Callum goes for milk.",
+    });
+    await t.play.settled(t.world, b);
+    expect(sceneNow(t.world, b)!.stands?.text).toBe("shutters torn off");
+    expect(lastSeen(t.world, b).get(id("Nine Coins"))?.place).toBe("The end of the row");
+    t.world.setDeleted("stories", a, true);
+    expect(sceneNow(t.world, b)!.stands).toBeNull();
+    expect(lastSeen(t.world, b).has(id("Nine Coins"))).toBe(false);
+    t.world.setDeleted("stories", a, false);
+    expect(sceneNow(t.world, b)!.stands?.text).toBe("shutters torn off");
   });
 
   it("keeps a sealed story's tracker sealed", async () => {

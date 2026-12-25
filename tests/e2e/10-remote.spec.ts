@@ -104,6 +104,26 @@ test("on the phone: nothing without the password, and wrong ones get locked out"
   await context.close();
 });
 
+test("on the phone: one wrong password never leaves the form stuck on a wait that is not there", async ({ browser }) => {
+  const { context, page } = await phone(browser);
+  // A clock that has moved on each time it is read, as any clock may between two readings.
+  await context.addInitScript(() => {
+    const real = Date.now.bind(Date);
+    let last = 0;
+    Date.now = () => (last = Math.max(real(), last + 1));
+  });
+  await page.goto("/");
+  await page.getByLabel("Password").fill("not-the-password");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("alert")).toContainText("more wrong tries and there will be a wait");
+  // No wait has begun, so the form takes the next try straight away.
+  await page.getByLabel("Password").fill(password);
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeEnabled();
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeHidden();
+  await context.close();
+});
+
 test("on the phone: a reply finishes on the PC while the phone is cut off, and is there when it comes back", async ({ browser, request }) => {
   const story = await newStory(request);
   const { context, page } = await phone(browser);

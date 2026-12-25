@@ -16,6 +16,39 @@ function f(kind: FailureKind, title: string, detail: string, tryThis: string[], 
   return { kind, title, detail, tryThis, raw };
 }
 
+const NOTHING_AT = "Nothing answered at ";
+
+/**
+ * A failure as a device other than the PC is told it. Where a connection
+ * points stays with the PC, like its key: the device hears what went wrong
+ * and what to try, without the address, and without the technical words,
+ * which can repeat it (the name and port a refused call was made to).
+ */
+export function forOtherDevice(failure: Failure): Failure {
+  return {
+    ...failure,
+    detail: failure.detail.startsWith(NOTHING_AT) ? `${NOTHING_AT}the address saved for it on the PC.` : failure.detail,
+    raw: "",
+  };
+}
+
+/** Whether a value sent to a screen is a failure, by its shape. */
+export function isFailure(value: unknown): value is Failure {
+  if (typeof value !== "object" || value === null) return false;
+  const f = value as Partial<Record<keyof Failure, unknown>>;
+  return typeof f.kind === "string" && typeof f.title === "string" && typeof f.detail === "string" && typeof f.raw === "string" && Array.isArray(f.tryThis);
+}
+
+/** Anything about to be sent to another device, with every failure in it told as `forOtherDevice` tells it. */
+export function failuresForOtherDevice<T>(value: T): T {
+  if (Array.isArray(value)) return value.map((item) => failuresForOtherDevice(item as unknown)) as T;
+  if (typeof value !== "object" || value === null) return value;
+  if (isFailure(value)) return forOtherDevice(value) as T;
+  const out: Record<string, unknown> = {};
+  for (const [key, item] of Object.entries(value)) out[key] = failuresForOtherDevice(item as unknown);
+  return out as T;
+}
+
 export const failures = {
   noConnection: (): Failure =>
     f(
@@ -30,7 +63,7 @@ export const failures = {
       "unreachable",
       `Couldn't reach ${w.name}`,
       w.address
-        ? `Nothing answered at ${w.address}.`
+        ? `${NOTHING_AT}${w.address}.`
         : "The AI service didn't answer. This PC may be offline, or the service may be down.",
       w.address
         ? [

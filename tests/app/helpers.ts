@@ -37,6 +37,9 @@ export function envFor(data: string, port: number, more: Record<string, string> 
     // These tests run what is built. A window that rebuilt by itself whenever a
     // file had been touched would pull the build out from under them.
     CERBERUS_NO_UPDATE: "1",
+    // An empty folder opens on the Worlds page with the small starter world, as
+    // it did before there was a first launch. The test of the first launch asks for it.
+    CERBERUS_WELCOME: "off",
     ...more,
   };
 }

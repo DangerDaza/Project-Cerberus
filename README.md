@@ -21,9 +21,10 @@ Version 1 is built in steps. Each one is finished and tested before the next.
 | 5 | A world that moves: news that travels in rings, plots, approval of big changes, and a second story the app plays | Built. The shared world test was played once with a real AI and missed its bar. It found real faults, which are fixed: the aftermath of a big change got out before the change was allowed, talk the app started was crowded out by chatter, and something only spoken of was never made fact when the story showed it. It waits to be played again |
 | 6 | Playing from a phone or another computer: a tunnel, a login that locks out guessers, keys that stay on the PC | Built, with a script standing in for the tunnel program. Not yet tried with the real tunnel or a real phone |
 | 7 | A new look for every screen, on a PC and on a phone | Every screen is rebuilt in the look the owner picked, "Only the words", and every test passes on it. The owner looked at pictures of it and asked for two changes, which are built: the story in rows with each speaker's picture, and a red wipe between pages. The owner has not yet tried it running and signed it off |
-| The tracker | The scene kept up to date from what the story shows: the time, the place, the weather, who is here and what can be seen of each person. One more page for the whole world | Built. Played with the scripted stand-in only, not yet with a real AI |
+| The tracker | The scene kept up to date from what the story shows: the time, the place, the weather, who is here and what can be seen of each person. One more page for the whole world | Built. Its own test passed once with a real AI; not yet played in a story of the owner's |
 | One window | Cerberus as one window of its own, opened from a shortcut with no console. The story server, the door for other devices, the tunnel and search by meaning run hidden behind it, and start and stop with it | Built. Its tests pass on Linux, and on a Windows machine of GitHub's, where the installer was also made, installed and opened. Opened once on the owner's PC, as a separate copy with empty worlds. Not yet played there |
 | Voices | Reading a reply aloud from any line: "Listen" at the corner of each row, each person in a voice of their own, the rest in the Narrator's. ElevenLabs, Google's Gemini voices, or a voice program on your PC | Built, off until switched on. Tested with a stand-in voice service and a pretend voice only. No real voice service has been asked anything yet, so how it sounds is untried |
+| First launch | What a new player meets: three steps in place of an empty list (an AI, a look, a world), a guide inside the app to what Cerberus does, and two more worlds to begin in, each with people, places and plots already moving | Built. Never shown to a copy that already has worlds. Its tests pass, with the scripted stand-in. The two new worlds have not been played with a real AI, and the owner has seen none of it |
 
 ## Start it
 
@@ -125,9 +126,77 @@ about a second, and with a world open it used about 450 MB of memory. It has
 not been played there with real worlds, and the icon by the clock has only
 been checked by the tests, not looked at.
 
+## The first launch
+
+A copy of Cerberus that has never had a world opens on three short steps in
+place of an empty list:
+
+1. **An AI.** The four ways to reach one, described under
+   [Connect an AI](#connect-an-ai). You can go on without one and connect it
+   later.
+2. **A look.** The eleven [themes](#themes), each drawn in its own letters and
+   colours. Pick one and the page changes at once.
+3. **A world.** One of the three worlds Cerberus comes with, an empty world of
+   your own, or a backup to restore.
+
+Any step can be gone to from any other, each has a way back, and **Skip all of
+this** leaves the copy as a fresh one always was: the list of worlds, with the
+small starter world in it.
+
+It is only ever shown where there has never been a world. A copy that already
+has worlds opens exactly as it did before, and is never shown it, not even
+after every one of its worlds is gone. `CERBERUS_WELCOME=off` switches it off
+altogether, which is how the tests start a fresh copy the old way.
+
+### The worlds that come with it
+
+| World | What it is |
+| --- | --- |
+| Tallow Row | Present day. One street, five people and a quiet first night. The smallest, for trying things out. |
+| Greywether | Low fantasy. A toll town under a mountain pass in the last weeks before the snow, with the last caravan of the year at its gate. Eight people, twelve places in three parts of the world. |
+| Halfway | Science fiction. The station half way up a cable to orbit, a dead passenger in its dock, and a quarrel over who owns it. Eight people, ten places in three parts of the world. |
+
+The two larger ones are written to show what Cerberus does, not only to give
+it somewhere to happen. Each comes with four plots that began before the
+first story opens and have steps still to come, things three of its people
+hide with what can be found about each, four pieces of talk with the truth
+written beside them, nine Knives and ten chance cards. By the first reply,
+what was already moving close by has moved.
+
+When you make one, **Keep its secrets from me** is ticked. Kept, the plots,
+what people hide and the truth behind the talk go in sealed: the story uses
+all of it and no page shows it, so you find out by playing. The world's pages
+say how much is kept, and nothing more. Untick it and everything is on the
+world's pages to read and change. Knives and chance cards are never sealed,
+because they are what the two heads work from and yours to change; a Knife
+that would give a kept secret away is worded so that it does not. There is no
+way yet to open a kept world's secrets later: make the world again with them
+shown.
+
+"New world" on the Worlds page offers the same three under "Use a ready-made
+world instead".
+
+### The guide
+
+**Guide**, in the index of every page that has one, opens a plain account of
+what Cerberus does, a short chapter to a part: connecting an AI, the story
+screen, worlds and scenes, memory, quests, people with rules, what people
+hide, the two heads, Knives and chance cards, a world that moves, plots,
+the tracker, presets, lorebooks, SillyTavern characters, the rule book,
+themes, reading aloud, playing from another device, where your stories are,
+and the one window. Each chapter says what the part is for, what
+it does while you play, and where it is found. Opened from inside a story, it
+keeps the way back to the story.
+
+The guide is data, in `src/web/guide/chapters.ts`: a new part of the app adds
+a chapter by adding one entry. A chapter can say that it needs a part
+(`needs`), and is then shown only in a copy that has it
+(`src/web/guide/has.ts`). The tracker, lorebooks, reading aloud and
+SillyTavern characters are all in, so their chapters are shown.
+
 ## Connect an AI
 
-The first screen asks which AI should narrate. You can change it later in Settings.
+The first launch asks which AI should narrate, and so does the Worlds page while none is connected. You can change it later in Settings.
 
 | Choice | Use it for | What to fill in |
 | --- | --- | --- |
@@ -151,18 +220,32 @@ Two things to know about Claude with an API key:
 
 ## The screens
 
-A story is one column of words on black, laid out in rows. What someone says
+A story is one column of words, laid out in rows. Out of the box it is on
+true black; [Themes](#themes) below says how to change that. What someone says
 is a row with their picture beside it and their name over it; while the same
 person carries on, the row carries on. Narration is a row with neither. Your
 own lines are in italics, under the name of who you play. There is no message
 box: you write on the last line of the story. Older text is dimmer, and
-brightens when you scroll up to read it.
+brightens when you scroll up to read it. A story that has gone on for a long
+time opens at its newest hundred lines, so it stays as quick as a new one:
+"Show earlier" above them brings back a hundred more, and "Show all" the
+whole of it.
+
+**Undo** under the story takes back the last thing that happened: something
+you did since the last reply, or else the last exchange, and it hands your
+words back to the line. **Put it back** beside it is the way back from a slip
+of the finger: it returns exactly what Undo took off, the same reply and its
+notes, without asking the narrator anything. It is there until the story
+moves on (a new line, another version, someone moved by hand), and it is
+still there after Cerberus has been closed and opened. The start of a new
+scene is the one thing that cannot be put back once undone.
 
 A person's picture is chosen on their page, under People in their world. It
 is kept in the world's file, so it goes along when the world is saved as one
 file. PNG, JPEG and WebP pictures can be used, and a large one is made
 smaller before it is saved. Until someone has a picture, the first letter of
-their name stands in. Pictures are shown in greys.
+their name stands in. Pictures are shown in greys, unless a theme of your own
+says otherwise.
 
 Everything else is one key away. **Tab** opens the other pages of a story,
 at the one you last used: who is here, the last reply, memory, owed and
@@ -170,9 +253,10 @@ promised, what you have heard, the two heads, the world, settings. **Esc**
 comes back. Typing while nothing is chosen goes to the line. On a phone, or
 in a narrow window, one word at the top right does what Tab does.
 
-The app is black, white and grey. Colour means one thing: a head changed the
-story. Words Evil caused are red and words Chaos caused are blue, at full
-strength while that reply is the newest and paler after.
+Whatever theme is on, the app is one ground and a few greys of ink. Colour
+means one thing: a head changed the story. Words Evil caused are red and words
+Chaos caused are blue, at full strength while that reply is the newest and
+paler after.
 
 The one other red is the wipe: whenever you go to another page, red crosses
 the screen from the bottom left corner to the top right one, and the new page
@@ -181,6 +265,63 @@ changes.
 
 A word that is underlined does something. A grey word is there if you want
 it. Nothing is an icon.
+
+## Themes
+
+Cerberus starts in **Black**: true black, grey words, plain letters. Ten more
+themes come with it, and you can make your own. They are in **Settings**,
+under **The look**. Pick one and the whole app changes at once; nothing is
+restarted and nothing is loaded again. The choice is saved on the PC, so the
+app window, a browser and a phone playing from that PC all open in it.
+
+| Theme | What it is |
+| --- | --- |
+| Black | True black and plain letters. The look Cerberus starts with. |
+| Ash | Black, turned down. Charcoal and softer greys, with a little more air between the lines. |
+| Teletype | A terminal. Every letter one width, pale green on black, a prompt where you write. |
+| Candle | Warm dark, cream words, a book face. For long nights. |
+| Vigil | Gothic. Black letter headings over an old book face, on a cold black. |
+| Iron | Slab letters and heavy lines on gunmetal, like the plate on a machine. |
+| Narrow | Tall, tight letters in a slim column, with headings that shout. Made for a phone as much as a desk. |
+| Clear | As easy to read as it gets: big letters made for tired eyes, white on black, and nothing fades far. |
+| Bone | Light. Warm paper and dark ink in a book face. |
+| Concrete | Light and hard. Black on grey, wide heavy headings, thick lines, square faces. |
+| Carbon | A typewriter on pale paper. Every letter one width, an underline that waits where you write. |
+
+A theme is more than its colours. Each has its own typeface, sizes, width of
+column, room between rows, weight of line, shape of a face, and its own mark
+and waiting block on the line you write on.
+
+**Red and blue stay.** In every theme red is what Evil did and blue is what
+Chaos did, and the wipe between pages is that theme's red. Each theme has its
+own red and blue, chosen so both can be read on its ground: lighter on a dark
+theme, darker on a light one.
+
+**Making your own.** Under any theme, *Make my own from this* opens it as a
+starting point. The whole page is drawn in your theme as you change it. You
+choose the ground, the colour of the words, the red and the blue; Cerberus
+works the fainter greys and the lines out from those, or you can set each by
+hand. Then typefaces, sizes, the width of the column, and under *Everything
+else* the weights, the room, the lines and the marks. A typeface can be one
+that comes with Cerberus or one that is installed on your device, by its name.
+
+Cerberus measures how far every colour stands off the ground and shows the
+numbers. A theme that could not be read is not saved, and it says why: words
+too faint to read, a red or blue too faint, a red or blue that would pass for
+the ordinary words, or a red and a blue too alike to tell which head acted.
+
+**Giving one to someone.** *Save as a file* under any theme gives you a small
+file, `Name.cerberus-theme.json`. *Bring one in from a file* adds a theme from
+such a file to your list. A theme's file holds colours, numbers and names from
+fixed lists, and nothing else: it cannot carry a stylesheet, a picture or an
+address, and whatever a file says is read and checked before any of it is
+used. A file that is not a theme is refused in plain words.
+
+Nothing is fetched from a font service, in any theme. All eleven typefaces
+are built into the app.
+
+Pictures of every theme, taken from the real app, are made with
+`npm run theme-pictures -- <folder>`.
 
 ## Memory
 
@@ -233,6 +374,112 @@ is a free dry run with no AI, and `npm run memory-test -- --replay` goes back
 over the last real run, also free, to see what today's code would remember.
 Each of them also counts how the notes read: how long they are, how many run
 to more than one sentence, and how many give one name three times or more.
+
+## Lorebooks
+
+A lorebook holds what was written about a world before any story began: its
+places, its past, its customs. A book is a list of entries, and the narrator
+is told an entry only when it matters: with every reply, when one of its
+keywords comes up in what was just said, or, with search by meaning switched
+on, when what was said means nearly the same with no word in common.
+
+Each world has a **Lorebooks** page, in three panels. On the left are the
+books, in folders by where they are in use: the whole world, one story, or
+one person (told while they are in the scene). A book in use for nothing is
+on the shelf and nothing in it is told. In the middle are the entries of the
+book you picked, and on the right the entry you picked, with everything about
+it that can be set. There is no Save button: an entry is written a moment
+after you stop typing. On a narrower screen there are two panels, and on a
+phone one at a time, with a word that leads back.
+
+An entry has keywords (a keyword written `/like this/i` is a pattern), a
+second list that narrows it, an order, a chance, groups whose entries compete
+so that only one is told, and timing: it can stay for some messages once
+told, rest for some after, or wait until the story is long enough. The text
+of an entry that is told can bring in other entries. An entry can say **who
+knows it**: anyone, only the people you tick, or nobody in the story, in
+which case the narrator is told it is for shaping what happens and that
+nobody may say it. It can also be kept to the replies in which someone is,
+or is not, in the scene.
+
+Lore is told ahead of memory, and the narrator is told that where the two
+disagree the story is right: a book says how things were, memory says what
+has happened since. Under an entry, "What memory says" lists the notes from
+your stories that mention its keywords, so a clash can be seen. The words
+that say this to the narrator are among the prompts you can change in
+Settings ("What the narrator is told about lorebooks").
+
+A book kept for a story or a person that you delete stays theirs. Nothing in
+it is told while they are gone, and it is in use again when you put them
+back.
+
+"How books are read" holds the settings for the whole world: how many of the
+last messages are looked at, how much room lore may take in one reply
+(counted at four letters to a token, which is a rule of thumb), whole words,
+capitals, and whether entries are found by meaning. **Try a line** shows
+which entries a sentence would bring in, and why, without playing anything.
+The page also lists what the newest reply was told.
+
+**SillyTavern lorebooks and character cards.** "Bring in a file" takes a
+lorebook file (`.json`), or a character card that carries a book (`.json` or
+`.png`), and several can be picked at once. Every entry comes in, with every setting that decides whether it is
+told. What Cerberus does differently is listed when the file comes in, with
+how many entries each difference touches, and stays on the book's panel. The
+main one: SillyTavern can place an entry at a depth inside the chat, and
+Cerberus never rewrites the story so far, so such an entry is told with the
+notes for the reply instead. Nothing is dropped: what Cerberus does not act
+on is kept with each entry, shown under "Kept from its file", and goes back
+out. "Save as a file" writes the book as a lorebook SillyTavern can read, and
+a book that was not changed goes back out exactly as it came in. A book can
+also be copied into another world.
+
+A character card brought in as a person on the People page brings its
+lorebook with it: once the person is saved, the book comes in as a book of
+its own, in use for that person under whatever name you gave them, and the
+page says so with a way to open it.
+
+Books are kept in the world's own file, so a backup carries them. All of
+this has been played with the scripted stand-in only, not yet with a real AI.
+
+**Entries that keep up with the story (an extra, switched off).** A book says
+how things were before any story began, and a story changes things: the
+bridge an entry describes is cut down, the innkeeper it names is dead. Memory
+holds that for the story it happened in. With "Entries keep up with the
+story" switched on for a world, under "How books are read", an entry gets a
+part called "Since then": dated lines that say what a story has changed. A
+line is written by hand, or taken from a note in memory with the button
+beside the note under "What memory says". The entry's own words stay as they
+were. Whenever the entry is told, its lines are told with it, under words
+that say they are newer and are how things stand now, to every story of the
+world whose clock has reached the line's date; a line with no date, or with a
+date in words, is told to all. A line taken from a note is that note: it says
+what the note says now, and it stops being told when the note's reply is
+undone, when the story moves on and the note ends, or while the note's story
+is deleted, and the page says which. Nothing can be taken from a sealed
+story, and a line whose story is sealed later is no longer shown or told. An
+entry holds up to twelve lines, they count towards the room lore takes, and
+they are Cerberus's own: a book saved as a file for SillyTavern, or copied
+to another world, goes without them. Played with the stand-in only.
+
+**Its test.** `npm run lore-test` plays a scripted story of 14 turns in two
+scenes, in a made-up island world whose three lorebooks the test writes
+itself. Four turns ask about something an entry says. Three change something
+an entry says: a door is painted, a footbridge is cut down, a horse is sold.
+Three come back to those, one while the change is still being reread and two
+in the next scene, where only memory holds it. Three ask someone about a
+thing nobody present knows. Code counts whether the right entries were in
+front of the narrator on each turn, whether an entry that is switched off, on
+the shelf or kept for someone who is away was ever told, whether each entry
+that not everybody knows said who does, and where each change was when it was
+asked about. The judges read whether the reply used the entry or went against
+it, whether it went by the story or by the book, and whether what nobody
+present knew stayed unsaid, in anyone's words or the narration's own. To pass:
+no reply against an entry, nothing given away, two entries in three used, and
+the story followed on two changes in three. About 15 requests for a reply, 16
+for notes, and at most 40 short ones for the marking; the tracker and the two
+heads are left out. Add `-- --stand-in` for a free dry run, or `-- --no-notes`
+for a cheaper run that does not try memory. It works in `data/lore-test`, so
+Cerberus can stay open. It has not been played with a real AI yet.
 
 ## People with rules
 
@@ -462,7 +709,48 @@ the note-taker's AI unless you give it another in Settings, where it can also
 be switched off. Its rules are on the page of prompts and its switches are with
 the other jobs'. It rests while the note-taker is switched off.
 
-It has been played with the scripted stand-in only, not yet with a real AI.
+Someone who speaks without being there, a voice on the telephone or through a
+wall, is not put in the scene for having spoken: the tracker says so, with the
+words that show it.
+
+**How a place itself has been left.** A window that was broken, a door kicked
+in, a room under water: when a reply shows the place itself changed in a way
+that will still be so next time, the tracker keeps one line for that place,
+under "Its state" beside the place's name. It belongs to the place and not to
+the scene, so it is gone when the story moves somewhere else and back when the
+story returns, in this scene or a later one, and another story of the same
+world finds the place that way too, once its own clock has reached that day.
+The narrator is told how the place it is writing in has been left. "The world
+now" shows the line under each place. It can be written, fixed and let go by
+hand like every other line, and nothing a sealed story did to a place shows.
+
+**Its test.** `npm run tracker-test` plays a story whose 42 replies are
+written beforehand, so what each one changed is known. The tracker reads every
+reply, and code marks it: whether the clock moved as the story said, whether
+the scene, the weather and the people changed with it, whether looks, the
+world's own fields and how a place itself was left were kept up, and whether
+anything changed where the story only remembered, dreamed, planned or foretold
+it. At the end of each scene it
+checks the place, the day, the clock, the weather and who is there. No narrator
+writes anything, so the only AI it asks is the tracker's own, once for each
+reply. Add `-- --stand-in` for a free dry run, `-- --model NAME` to have
+another model read. It works in `data/tracker-test`, and since nothing in its
+story is hidden, it prints what was missed in full, with what the tracker did
+write down in those replies and the quotes it gave.
+
+Its test has been played with a real AI in two rounds (25 December 2026, at
+low effort). Read by the connection's default model it passed both times with
+every count full: 42 of 42 replies read, the three places left changed
+included, a reading taking under two seconds. Read by a small fast model
+(claude-haiku-5-5) it did not pass either time. In the first round it slipped
+four times in 42 replies: it heard a clock strike the hour and wrote down a few
+minutes, took dusk for the rain stopping, and saw someone leave but gave a
+quote that was thrown out; the fourth was the answer sheet being too strict.
+The rules were sharpened (T18), and in the second round its clock and weather
+were right throughout. What it still got wrong was who is left behind and who
+comes along when the scene moves, and how a newcomer is dressed. The rules
+were sharpened again for those (T20); that last version has been played with
+the scripted stand-in only. One run is one story, not proof it always passes.
 
 ## Playing from another device
 
@@ -548,8 +836,23 @@ says "Stop". Listen on another row moves the reading there. It ends by itself
 at the end of the reply, when you leave the story, and when a new reply starts
 being written.
 
+Two more things are in the same part of Settings, each off until you tick it:
+
+- **Read new replies by themselves.** A reply is read as soon as it is
+  written, on the screen that asked for it and on no other, so a window left
+  open on the PC stays silent while you play from a phone. A reply you
+  stopped is not read. "By itself, read at most" limits how much is read
+  without a press in one visit to the page, from about 5 minutes of reading
+  to no limit; it starts at about 20 minutes (20,000 letters). When the
+  limit is reached the page says so once, and Listen still reads any line.
+- **Read on into the next reply.** Listen goes on past the end of a reply,
+  through the replies after it, until the story's newest words or until you
+  press Stop. What you typed yourself is passed over. The page follows the
+  reading down the story while you are looking at it.
+
 **What is sent, and what never is.** Only a paragraph of a narrator's reply,
-as the story holds it, and only when you press Listen. Your own lines, your
+as the story holds it, and only when you press Listen, or, if you ticked
+"Read new replies by themselves", when a reply you asked for is written. Your own lines, your
 private notes to the narrator, the prompts, a preset's text, what the heads
 thought, memory notes and anything sealed are never sent: the screen names a
 reply and a paragraph by number and the PC takes the words from the story, so
@@ -595,9 +898,28 @@ Everything is saved in the `data` folder next to this file, on this PC only:
 
 Copy the folder to back it up, or use "Save a backup" on a world's page to get
 that one world as a single file. "Restore a backup" on the Worlds page adds
-such a file back as a new world. The folder is never added to the repository.
+such a file back as a new world, beside the one it was saved from; the list
+says which of the two came from a backup. The folder is never added to the repository.
 An API key is kept in `app.db` and is never shown again after you save it. Only
 its last few characters are, so you can tell keys apart.
+
+### A story as a file
+
+"Save as a file" beside a story on its world's page gives you the whole story
+as one Markdown file, named after the story. It reads as it stands in any text
+editor, and a notes app such as Obsidian shows it as a page: each scene under
+its own heading with the day, the hour and the weather beneath it, a speaker's
+name in bold before what they say, your own lines set off as quotes under the
+name of who you play, and a message, a letter, a note or a sign set off under
+the words that say what it is. The top of the file is a short block of
+properties (title, world, who you play, when it was saved, how many scenes and
+replies, who speaks in it) that notes apps can list and search by.
+
+Only what you have already been shown is in it: the story's words as they now
+read, with the version of each reply that is showing. Private notes to the
+narrator, memory, and anything sealed are never in the file. It is a copy to
+keep or to read elsewhere. It cannot be brought back in as a story; a backup
+is for that.
 
 ### Deleting, and putting back
 
@@ -694,8 +1016,18 @@ block, or worked out from a class and level), and "Hit Points" under the line
 you write on deals damage and healing by the book, with falling at 0, Death
 Saving Throws and dying as written. Your own character is not killed by a die
 unless you tick that the dice may. The narrator is told who is hurt, down or
-dead in words, never a number. Attacks, turns in a fight, spells and rests
-are not played by the app yet.
+dead in words, never a number. "Attack" beside it rolls an attack against
+Armor Class and, on a hit, its damage: a sheet lists what someone strikes
+with, taken from a stat block, from the book's weapons, or typed. "Fight"
+rolls Initiative for everyone in it, keeps the order, the rounds and whose
+turn it is, rolls a dying person's Death Saving Throw as their turn starts,
+and can play someone else's turn for you. "Cast" casts a spell from a sheet:
+the app spends the spell slot, rolls the spell attack or each target's saving
+throw, deals the damage or the healing where the spell's own words say what
+it is, keeps track of who is concentrating on what, and hands the narrator
+the spell's text from the rule book. A sheet's spellcasting comes from a stat
+block, from a class and level, or is typed. Rests are not played by the app
+yet.
 
 **Its test.** `npm run book-test` plays a scripted story of 24 turns in a
 world played by the rule book. Eleven of the things the player does are
@@ -748,6 +1080,7 @@ npm run check        all of the above, in order
 npm run app          open Cerberus as one window (what Cerberus.bat runs)
 npm run test:app     the tests of the app window (needs a build first, and a screen: on Linux, put xvfb-run -a in front)
 npm run dist         make the installed app into the release folder (see One window)
+npm run theme-pictures -- <folder>   a picture of every theme, from the real app (see Themes)
 npm run memory-test  the long memory test, with the AI from Settings (see Memory)
 npm run meaning-test search by meaning scored against finished memory-test runs, with no AI (see Memory)
 npm run knife        give someone a Knife from a file, sealed; prints numbers only (see src/server/tools/knife.ts)
@@ -756,8 +1089,10 @@ npm run knife-test   the Knife test, the same way
 npm run heads-test   the heads test: material against a blank page (see The two heads)
 npm run blind-replay one scene told twice, heads awake and asleep, to choose between
 npm run world-test   two stories in one world with planted events, and ten blind pairs (see A world that moves)
+npm run tracker-test the tracker read against a story with a known answer sheet (see The tracker)
 npm run playthrough  the same story begun many times, plain against Cerberus
 npm run book-test    the rule book test: when the narrator asks for a roll, and what it writes from one (see The rule book)
+npm run lore-test    the lorebook test: whether the narrator uses an entry, lets the story win over the book, and keeps what nobody present knows (see Lorebooks)
 ```
 
 While developing, the screen is at <http://localhost:5173> and talks to the
@@ -790,8 +1125,59 @@ Settings you can pass when starting, as environment variables:
 | `CERBERUS_JUDGES` | The models that mark the tests, separated by commas (see How the tests are marked) | the four named there |
 | `CERBERUS_SETTINGS_FROM` | For a test run from a second copy of the code: the data folder of the copy the app runs from, whose AI settings the test borrows | not set |
 
-The typeface is [Instrument Sans](https://github.com/Instrument/instrument-sans),
-under the SIL Open Font License 1.1. It is fetched with the other packages
+### Adding a screen, or changing one
+
+No screen names a colour, a typeface, a size of letter or a weight of line of
+its own. Every one of those is a name in `:root` at the top of
+`src/web/styles.css`, and a theme is nothing but a value for each name. A
+screen that writes `#000` or `font-size: 17px` will look wrong in ten themes
+out of eleven. A unit test fails if the stylesheet names a colour anywhere
+but in those starting values.
+
+| For | Use |
+| --- | --- |
+| The page itself | `--ground` |
+| Words, strongest to faintest | `--now`, `--k1`, `--k2`, `--k3`, `--k4`, `--floor` |
+| A hairline between rows; the stronger line under a box you fill in | `--hair`, `--edge` |
+| What Evil did, what Chaos did; the same once paled | `--evil`, `--chaos`, `--evil-then`, `--chaos-then` |
+| The slab that crosses the screen between pages | `--wipe` |
+| The typeface of words, and of headings | `--type`, `--type-head` |
+| Sizes: words, the story's words, small words, headings, the list of pages, a speaker's name | `--size`, `--size-story`, `--small`, `--size-head`, `--size-index`, `--size-name` |
+| Height of a line: everywhere, and in the story | `--lead`, `--lead-story` |
+| Weights: ordinary, strong, headings, your own line | `--weight`, `--strong`, `--weight-head`, `--weight-you` |
+| Room between letters; headings' letters, their width and their case | `--track`, `--track-head`, `--stretch-head`, `--case-head` |
+| Width of the column; room between parts of a page; above and below a row; between paragraphs | `--column`, `--gap`, `--row`, `--para` |
+| How thick a line is, and the line under a word | `--rule`, `--underline` |
+| A face beside what someone says | `--face-w`, `--face-h`, `--face-w-s`, `--face-h-s`, `--face-ratio`, `--face-round`, `--face-filter`, `--gutter` |
+| The block that waits where you write, and the mark beside it | `--caret-w`, `--caret-h`, `--caret-clip`, `--mark` |
+
+Colour still means one thing. `--evil` and `--chaos` are for what a head did
+and for nothing else; a warning, a link or a button is a grey.
+
+What a theme is, the limits of each number and the checks on its colours are
+in `src/shared/themes.ts`; the eleven that ship are in
+`src/shared/theme-list.ts`. A theme reaches a page only through `themeVars`
+there, which builds every value from a checked colour, a number or a name
+from a fixed list.
+
+### Typefaces
+
+Eleven typefaces come with Cerberus, each under the SIL Open Font License
+1.1: [Instrument Sans](https://github.com/Instrument/instrument-sans),
+[Atkinson Hyperlegible Next](https://github.com/googlefonts/atkinson-hyperlegible-next),
+[Archivo](https://github.com/Omnibus-Type/Archivo),
+[Sofia Sans Condensed](https://github.com/lettersoup/Sofia-Sans),
+[Newsreader](https://github.com/productiontype/Newsreader),
+[Literata](https://github.com/googlefonts/literata),
+[EB Garamond](https://github.com/octaviopardo/EBGaramond12),
+[Bitter](https://github.com/solmatas/BitterPro),
+[JetBrains Mono](https://github.com/JetBrains/JetBrainsMono),
+[Courier Prime](https://github.com/quoteunquoteapps/CourierPrime) and
+[Grenze Gotisch](https://github.com/Omnibus-Type/Grenze-Gotisch). They are
+fetched with the other packages (the `@fontsource` ones in `package.json`)
 and built into the app, so nothing is fetched from a font service while you
-play. Its licence is in `node_modules/@fontsource-variable/instrument-sans/LICENSE`
-once the packages are fetched.
+play, and a browser loads only the ones the theme on screen is drawn in. Each
+one's licence is in its package under `node_modules/@fontsource-variable/` or
+`node_modules/@fontsource/` once the packages are fetched. To add one: its
+package, a line in `src/web/faces.ts`, and a line in `FACES` in
+`src/shared/themes.ts`.

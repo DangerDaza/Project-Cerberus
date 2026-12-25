@@ -1,12 +1,13 @@
 // The first screen: your worlds, and on a fresh install, connecting an AI.
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import type { DeletedWorld, WorldSummary } from "../../shared/types.ts";
+import type { DeletedWorld, WorldDetail, WorldSummary } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
 import { ConfirmDelete, DeletedList } from "../deleting.tsx";
 import { go, href, PageError, useApp } from "../App.tsx";
 import { ConnectionForm, PRESETS, type ConnectionPreset } from "../forms.tsx";
 import { ago } from "../lib.ts";
+import { StarterChoices } from "../starters.tsx";
 import { Button, Field, Loading, Modal, Notice } from "../ui.tsx";
 
 export function Worlds() {
@@ -108,6 +109,7 @@ export function Worlds() {
                       {w.storyCount === 0 ? "No stories yet" : w.storyCount === 1 ? "1 story" : `${w.storyCount} stories`},{" "}
                       {w.peopleCount === 1 ? "1 person" : `${w.peopleCount} people`}
                       {w.lastPlayedAt && `, played ${ago(w.lastPlayedAt)}`}.
+                      {w.restoredAt && ` Restored from a backup ${ago(w.restoredAt)}.`}
                     </span>
                   </a>
                 ))}
@@ -181,19 +183,25 @@ export function Worlds() {
   );
 }
 
-function NewWorld({ onClose }: { onClose: () => void }) {
+/**
+ * A new world: an empty one to fill in, or one of the worlds Cerberus comes
+ * with. `plain` leaves the ready-made ones out, for a page that already
+ * offers them. `onMade` is told of the world; left out, its page is opened.
+ */
+export function NewWorld({ onClose, onMade, plain }: { onClose: () => void; onMade?: (world: WorldDetail) => void; plain?: boolean }) {
   const [name, setName] = useState("");
   const [premise, setPremise] = useState("");
   const [style, setStyle] = useState("");
+  const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const made = onMade ?? ((world: WorldDetail): void => go(href.world(world.id)));
 
-  async function create(input: Parameters<typeof api.createWorld>[0]): Promise<void> {
+  async function create(): Promise<void> {
     setBusy(true);
     setError(null);
     try {
-      const world = await api.createWorld(input);
-      go(href.world(world.id));
+      made(await api.createWorld({ name, premise, style }));
     } catch (err) {
       setError(messageOf(err));
       setBusy(false);
@@ -202,7 +210,25 @@ function NewWorld({ onClose }: { onClose: () => void }) {
 
   function submit(e: FormEvent): void {
     e.preventDefault();
-    void create({ name, premise, style });
+    void create();
+  }
+
+  if (ready) {
+    return (
+      <Modal
+        title="A ready-made world"
+        onClose={onClose}
+        footer={
+          <>
+            <Button onClick={onClose}>Cancel</Button>
+            <Button onClick={() => setReady(false)}>Write my own instead</Button>
+          </>
+        }
+      >
+        <p className="muted">Each comes with its people, its places and a first story ready to play. Pick one to see what it asks.</p>
+        <StarterChoices onMade={made} />
+      </Modal>
+    );
   }
 
   return (
@@ -215,9 +241,11 @@ function NewWorld({ onClose }: { onClose: () => void }) {
             Create
           </Button>
           <Button onClick={onClose}>Cancel</Button>
-          <Button onClick={() => void create({ starter: true })} disabled={busy}>
-            Use the starter world instead
-          </Button>
+          {!plain && (
+            <Button onClick={() => setReady(true)} disabled={busy}>
+              Use a ready-made world instead
+            </Button>
+          )}
         </>
       }
     >
@@ -231,10 +259,12 @@ function NewWorld({ onClose }: { onClose: () => void }) {
         <Field label="How it should be written" hint="Optional. For example: close and plain, or lush and slow.">
           <textarea value={style} onChange={(e) => setStyle(e.target.value)} rows={3} />
         </Field>
-        <p className="fine">
-          The starter world is Tallow Row: one street, five people and a first story, ready to play. Good for trying
-          things out.
-        </p>
+        {!plain && (
+          <p className="fine">
+            Three worlds come with Cerberus: a quiet street, a toll town under a mountain pass, and a station half way up a
+            cable to orbit. Each has its people, its places and a first story, ready to play.
+          </p>
+        )}
         {error && <Notice>{error}</Notice>}
       </form>
     </Modal>

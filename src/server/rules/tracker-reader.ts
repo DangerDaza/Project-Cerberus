@@ -39,15 +39,15 @@ Only what the passage itself shows, as someone standing in the room would see or
 
 # Quotes
 
-Every change except a short passing of time needs a quote: a few words copied from the passage letter for letter, in which the change can be seen. Copy them. Do not tidy them, do not leave words out of the middle, do not join two places together. A change whose quote is not in the passage is thrown away.
+Every change except a short passing of time needs a quote: one unbroken run of words, at least two, copied from the passage letter for letter, in which the change can be seen. Copy them. Do not tidy them, do not put a name where the passage says "he" or "she", do not leave words out of the middle, do not join two places together. A change whose quote is not in the passage is thrown away, however true it is.
 
 # Time
 
 "minutes" is how much story time the passage took, as a whole number. A short exchange of words takes 1 to 5. Without a quote you may report at most 15. If the passage says or plainly shows that more time went by ("They walked for an hour"), report that length and quote the words.
 
-"jump" is for a passage that moves on to a named time of day: the next morning, that evening, three days later at dusk. Give "days" (0 for the same day) and "clock", the time it is at the end of the passage, as 24-hour HH:MM. If the passage names no hour, use 07:00 for morning, 12:00 for midday, 15:00 for afternoon, 19:00 for evening and 23:00 for night. A jump always needs a quote. When you give a jump, "minutes" is ignored.
+"jump" is for a passage that ends at a time it names. That is a time of day the story moves on to (the next morning, that evening, three days later at dusk), and it is just as much any hour the passage says or shows it now is: a clock striking four, someone reading ten past nine off a watch, a shop shutting at five as it always does. Whenever the passage tells you what time it is, use "jump" and not "minutes", however little time seems to have gone by: the program cannot set the clock from "minutes". Give "days" (0 for the same day) and "clock", the time it is at the end of the passage, as 24-hour HH:MM: a quarter to eight in the evening is 19:45. If the passage names no hour, use 07:00 for morning, 12:00 for midday, 15:00 for afternoon, 19:00 for evening and 23:00 for night. A jump always needs a quote. When you give a jump, "minutes" is ignored.
 
-Time never runs backwards. A memory, a dream or a story someone tells does not move the clock.
+Time never runs backwards. A memory, a dream, a story someone tells or an hour named for later ("meet me at nine") does not move the clock: only a time the passage says it now is.
 
 # Place
 
@@ -55,35 +55,45 @@ Report "place" only when the scene itself has moved: at the end of the passage t
 
 # Weather
 
-Report "weather" only when the passage shows what the weather is doing now and that differs from what stood. A few words: "Heavy rain, wind rising."
+Report "weather" only when the passage shows what the weather is doing now and that differs from what stood. A few words: "Heavy rain, wind rising." Weather the passage does not mention has not changed: rain that was falling is still falling until the passage shows it stop. Light and dark are the hour, not the weather: night coming on or day breaking is no report.
+
+# The place itself
+
+"stands" is how the place the scene is in has itself been left, when the passage shows it changed in a way that will still be so when someone comes back tomorrow: a window broken, a door off its hinges, a cellar under water, a wall burned black, the power out. A few words that say all of how it has been left, not only the newest part: "Front window broken, door boarded up." Never who is in it, never the weather, never things being used or moved about, never something that was already so before the passage. If the passage moved the scene, it is about the place the scene is in at the end. Most passages change nothing about the place.
 
 # Who is there
 
-"left": someone who was present and, by the end of the passage, is no longer where the scene is. They walked out, were carried off, or were left behind when the scene moved. Crossing the room is not leaving.
+The scene is wherever the player's character is, and being present means being there with them.
+
+"left": someone who was present and, by the end of the passage, is no longer with the player's character. They walked out, were carried off, or stayed behind when the player's character went somewhere else. Crossing the room is not leaving. Someone who goes along with the player's character to a new place has not left, and is not reported.
+When the passage moves the scene, go through everyone who was present, one by one. Whoever came along stays as they are. Whoever did not is reported under "left"; if the passage says nothing more of them, quote the words that show who did go.
 "arrived": someone from the list of people who was not present and now is. Only people on the list: a stranger whose name is not on it is not reported.
-Never report the player's character under either.
+"apart": the program takes anyone who speaks in the passage to have joined the scene, and lists them under "Joined by speaking". Most of them really did walk in, and need no report. But someone who is only heard, over a telephone or a radio, through a wall, in a recording, or whose words are read out or remembered, is not where the scene is. Report such a person under "apart", with the words that show how they are heard.
+Never report the player's character under any of these.
 
 # People
 
 For each person who is present, other than the player's character, you may report up to three lines. Give only the lines that changed.
 - "doing": what they are in the middle of at the end of the passage, in a few words. "Mending a net by the window."
-- "look": a change in how they look that will outlast this moment: clothes, a wound, something they carry, dirt, blood. "Left sleeve torn, a cut over one eye."
+- "look": a change in how they look that will outlast this moment: clothes, a wound, something they carry, dirt, blood. "Left sleeve torn, a cut over one eye." When someone arrives and the passage shows how they are dressed or what they carry, that is their look: report it.
 - "seems": how they come across from outside right now, in a word or three: "Wary." "Tired and short with everyone." Only what shows in their face, voice or manner in the passage.
 One quote per person is enough: the words that show the change best.
 
 # Fields of this story's own
 
-The passage may come with a list of further fields that whoever plays this story wants kept. Each has a name, says whether it is kept once for the scene or once for each person, and says what belongs in it. Report one under "fields" only when the passage shows that it changed, with a quote: the field's name, "who" (the person's name, or empty for a field of the scene) and "now", its new value in a few words.
+The passage may come with a list of further fields that whoever plays this story wants kept. Each has a name, says whether it is kept once for the scene or once for each person, and says what belongs in it. Report one under "fields" only when the passage shows that it changed, with a quote: the field's name, "who" (the person's name, or empty for a field of the scene) and "now", its new value in a few words. A field the passage says nothing about is left out: never report one to say that it is unknown or not shown. Where a field is the better home for something, a wound where there is a field for injuries, report it there; it need not be said again as a look.
 
 # The answer
 
 Answer with one JSON object and nothing else. Leave out whatever did not change.
 
-{"minutes": 3, "quote": "", "jump": {"days": 1, "clock": "07:00", "quote": "..."}, "place": {"name": "...", "quote": "..."}, "weather": {"now": "...", "quote": "..."}, "left": [{"who": "...", "quote": "..."}], "arrived": [{"who": "...", "quote": "..."}], "people": [{"who": "...", "doing": "...", "look": "...", "seems": "...", "quote": "..."}], "fields": [{"field": "...", "who": "", "now": "...", "quote": "..."}]}`;
+{"minutes": 3, "quote": "", "jump": {"days": 1, "clock": "07:00", "quote": "..."}, "place": {"name": "...", "quote": "..."}, "weather": {"now": "...", "quote": "..."}, "stands": {"now": "...", "quote": "..."}, "left": [{"who": "...", "quote": "..."}], "arrived": [{"who": "...", "quote": "..."}], "apart": [{"who": "...", "quote": "..."}], "people": [{"who": "...", "doing": "...", "look": "...", "seems": "...", "quote": "..."}], "fields": [{"field": "...", "who": "", "now": "...", "quote": "..."}]}`;
 
 export interface TrackerInput {
   people: { id: number; name: string }[];
   places: string[];
+  /** How places themselves stood before the passage, for those the tracker holds something about. */
+  stands?: { place: string; text: string; locked: boolean }[];
   playerId: number;
   /** How things stood just before the passage. */
   before: {
@@ -92,6 +102,8 @@ export interface TrackerInput {
     storyTime: string;
     weather: string;
     presentIds: number[];
+    /** Whoever the passage itself put in the scene, because they speak in it. They are not among the present. */
+    joinedIds?: number[];
     /** What is kept about each person, by person and then by line. */
     lines: Map<number | null, Record<string, { text: string; locked: boolean }>>;
   };
@@ -109,6 +121,18 @@ function nameOf(input: Pick<TrackerInput, "people">, id: number): string {
   return input.people.find((p) => p.id === id)?.name ?? "";
 }
 
+/** What is held about how a place itself stands, by its name. */
+function standsOf(input: TrackerInput, place: string): { place: string; text: string; locked: boolean } | undefined {
+  const name = plain(place);
+  return name ? (input.stands ?? []).find((s) => plain(s.place) === name) : undefined;
+}
+
+/** Beside a listed place: how it has itself been left, when that is known. */
+function leftAs(input: TrackerInput, place: string): string {
+  const text = standsOf(input, place)?.text.trim();
+  return text ? ` (as it has been left: ${text.replace(/[.]+$/, "")})` : "";
+}
+
 function stoodSection(input: TrackerInput): string {
   const b = input.before;
   const out: string[] = [`Scene ${b.seq}.`];
@@ -116,9 +140,13 @@ function stoodSection(input: TrackerInput): string {
   if (isStoryDate(b.storyTime)) out.push(`Time: ${formatStoryTime(b.storyTime)}.${fixed("time")}`);
   else out.push(`Time: ${b.storyTime.trim() || "not said"}. This story keeps its time in words: do not report time.`);
   out.push(`Place: ${b.place.trim() || "not said"}.${fixed("place")}`);
+  const stood = standsOf(input, b.place);
+  if (stood?.text.trim() || stood?.locked) out.push(`The place itself: ${stood.text.trim().replace(/[.]+$/, "") || "nothing kept"}.${stood.locked ? " (fixed by hand: do not report it)" : ""}`);
   out.push(`Weather: ${b.weather.trim() || "not said"}.${fixed("weather")}`);
   const present = b.presentIds.map((id) => nameOf(input, id)).filter(Boolean);
   out.push(`Present: ${present.join(", ") || "nobody"}.`);
+  const joined = (b.joinedIds ?? []).map((id) => nameOf(input, id)).filter(Boolean);
+  if (joined.length > 0) out.push(`Joined by speaking in this passage: ${joined.join(", ")}.`);
   for (const id of b.presentIds) {
     if (id === input.playerId) continue;
     const kept = b.lines.get(id) ?? {};
@@ -149,7 +177,7 @@ function fieldsSection(input: TrackerInput): string {
 export function buildTrackerPrompt(input: TrackerInput): Prompt {
   const sections = [
     peopleSection(input),
-    input.places.length > 0 ? `# Places\n${input.places.map((p) => `- ${p}`).join("\n")}` : "",
+    input.places.length > 0 ? `# Places\n${input.places.map((p) => `- ${p}${leftAs(input, p)}`).join("\n")}` : "",
     stoodSection(input),
     fieldsSection(input),
     passageSection(input),
@@ -166,8 +194,11 @@ export interface TrackerFound {
   facts: { fact: SceneFact; value: string; move?: TimeMove; quote: string; messageId: number | null }[];
   /** `personId` null is a field of the scene's own. */
   lines: { personId: number | null; line: string; text: string; quote: string; messageId: number | null }[];
-  here: { personId: number; here: boolean; quote: string; messageId: number | null }[];
-  rejected: { text: string; reason: string }[];
+  here: { personId: number; here: boolean; quote: string; messageId: number | null; apart?: boolean }[];
+  /** How the place the scene is in at the end of the passage has itself been left. */
+  stands?: { text: string; quote: string; messageId: number | null };
+  /** What was thrown out and why, with the quote that came with it where there was one. */
+  rejected: { text: string; reason: string; quote?: string }[];
 }
 
 const NO_QUOTE = "Its quote is not in the passage.";
@@ -232,8 +263,9 @@ export function readTracker(answer: string, input: TrackerInput): TrackerFound |
   if (!raw) return null;
   const found: TrackerFound = { facts: [], lines: [], here: [], rejected: [] };
   const b = input.before;
-  const reject = (text: string, reason: string): void => {
-    found.rejected.push({ text: cut(text, 200), reason });
+  // What was thrown out, why, and the quote that came with it, so that it can be seen what the reader offered.
+  const reject = (text: string, reason: string, quote = ""): void => {
+    found.rejected.push({ text: cut(text, 200), reason, ...(quote.trim() ? { quote: cut(quote.trim(), 240) } : {}) });
   };
 
   // Who a name means: the whole name, or a first name only one person has.
@@ -261,7 +293,7 @@ export function readTracker(answer: string, input: TrackerInput): TrackerFound |
       const source = said ? sourceOf(said, input.passage) : null;
       const words = days >= 0 && clock ? moveWords({ days, clock }) : `A jump in time: ${JSON.stringify(jump).slice(0, 120)}`;
       if (days < 0 || days > TRACK_LIMITS.days || !clock) reject(words, "It does not say a number of days and a time of day.");
-      else if (source === null) reject(words, NO_QUOTE);
+      else if (source === null) reject(words, NO_QUOTE, said);
       else {
         move = { days, clock };
         quote = said;
@@ -300,7 +332,7 @@ export function readTracker(answer: string, input: TrackerInput): TrackerFound |
     const source = said ? sourceOf(said, input.passage) : null;
     const listed = input.places.find((p) => plain(p) === plain(placeName));
     if (input.locked.includes("place")) reject(`Place: ${placeName}`, "The place is fixed by hand.");
-    else if (source === null) reject(`Place: ${placeName}`, NO_QUOTE);
+    else if (source === null) reject(`Place: ${placeName}`, NO_QUOTE, said);
     else found.facts.push({ fact: "place", value: listed ?? placeName, quote: said, messageId: source });
   }
 
@@ -311,8 +343,25 @@ export function readTracker(answer: string, input: TrackerInput): TrackerFound |
     const said = str(weather.quote);
     const source = said ? sourceOf(said, input.passage) : null;
     if (input.locked.includes("weather")) reject(`Weather: ${weatherNow}`, "The weather is fixed by hand.");
-    else if (source === null) reject(`Weather: ${weatherNow}`, NO_QUOTE);
+    else if (source === null) reject(`Weather: ${weatherNow}`, NO_QUOTE, said);
     else found.facts.push({ fact: "weather", value: weatherNow, quote: said, messageId: source });
+  }
+
+  // ---- the place itself ----
+  const stands = obj(raw.stands);
+  const standsNow = cut(str(stands?.now), TRACK_LIMITS.stands);
+  if (stands && standsNow) {
+    // It is about the place the scene is in once the passage is over.
+    const where = found.facts.find((f) => f.fact === "place")?.value ?? b.place;
+    const held = standsOf(input, where);
+    const said = str(stands.quote);
+    const source = said ? sourceOf(said, input.passage) : null;
+    if (plain(standsNow) === plain(held?.text ?? "")) {
+      // Nothing new: it already stands so.
+    } else if (!where.trim()) reject(`The place itself: ${standsNow}`, "The scene has no place to say it of.");
+    else if (held?.locked) reject(`The place itself: ${standsNow}`, "How the place stands is fixed by hand.");
+    else if (source === null) reject(`The place itself: ${standsNow}`, NO_QUOTE, said);
+    else found.stands = { text: standsNow, quote: said, messageId: source };
   }
 
   // ---- who is there ----
@@ -327,15 +376,36 @@ export function readTracker(answer: string, input: TrackerInput): TrackerFound |
       const source = said ? sourceOf(said, input.passage) : null;
       if (id === undefined) reject(words, "Nobody of that name is in this world.");
       else if (id === input.playerId) reject(words, "Your own character is always in the scene.");
-      else if (source === null) reject(words, NO_QUOTE);
+      else if (source === null) reject(words, NO_QUOTE, said);
       else moves.set(id, { here, quote: said, messageId: source, both: moves.has(id) });
+    }
+  }
+  // Someone who speaks in the passage and is only heard: the passage did not bring them in.
+  const joined = new Set(b.joinedIds ?? []);
+  const voices = new Set<number>();
+  for (const item of list(raw.apart).slice(0, 12)) {
+    const name = str(item.who);
+    const words = `${name || "Someone"} is only heard`;
+    const id = who(item.who);
+    const said = str(item.quote);
+    const source = said ? sourceOf(said, input.passage) : null;
+    if (id === undefined) reject(words, "Nobody of that name is in this world.");
+    else if (id === input.playerId) reject(words, "Your own character is always in the scene.");
+    else if (source === null) reject(words, NO_QUOTE, said);
+    // Someone who was there before the passage, or who never spoke in it, is not changed by this.
+    else if (!joined.has(id)) reject(words, wasHere.has(id) ? "They were in the scene before this reply. If they have gone, that is leaving." : "This reply did not bring them into the scene.");
+    else if (moves.get(id)?.here === true) reject(words, "The same report says they arrived.");
+    else if (!voices.has(id)) {
+      voices.add(id);
+      moves.delete(id);
+      found.here.push({ personId: id, here: false, quote: said, messageId: source, apart: true });
     }
   }
   for (const [personId, m] of moves) {
     // Someone who came and went within the passage is written down as gone: by speaking they may have been put in the scene.
-    if (m.here !== wasHere.has(personId) || m.both) found.here.push({ personId, here: m.here, quote: m.quote, messageId: m.messageId });
+    if (m.here !== wasHere.has(personId) || m.both || (!m.here && joined.has(personId))) found.here.push({ personId, here: m.here, quote: m.quote, messageId: m.messageId });
   }
-  const hereNow = (id: number): boolean => wasHere.has(id) || moves.get(id)?.here === true;
+  const hereNow = (id: number): boolean => !voices.has(id) && (moves.has(id) ? moves.get(id)!.here : wasHere.has(id) || joined.has(id));
 
   // ---- people ----
   for (const item of list(raw.people).slice(0, 16)) {
@@ -359,7 +429,7 @@ export function readTracker(answer: string, input: TrackerInput): TrackerFound |
     const said = str(item.quote);
     const source = said ? sourceOf(said, input.passage) : null;
     if (source === null) {
-      reject(words, NO_QUOTE);
+      reject(words, NO_QUOTE, said);
       continue;
     }
     for (const l of changed) found.lines.push({ personId: id, line: l.line, text: l.text, quote: said, messageId: source });
@@ -392,7 +462,7 @@ export function readTracker(answer: string, input: TrackerInput): TrackerFound |
     const said = str(item.quote);
     const source = said ? sourceOf(said, input.passage) : null;
     if (source === null) {
-      reject(words, NO_QUOTE);
+      reject(words, NO_QUOTE, said);
       continue;
     }
     found.lines.push({ personId, line: key, text: now, quote: said, messageId: source });

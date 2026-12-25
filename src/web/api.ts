@@ -1,5 +1,6 @@
 // Every request the screen makes to the Cerberus server, in one place.
 
+import type { WaysView } from "../shared/fresh.ts";
 import type { AiOptions } from "../shared/aioptions.ts";
 import type { PresetInput } from "../shared/presets.ts";
 import type { DoorInfo, LoginResult, RemoteStatus } from "../shared/remote.ts";
@@ -33,6 +34,7 @@ import type {
   WorldDetail,
   WorldInput,
   WorldSummary,
+  StarterInfo,
 } from "../shared/types.ts";
 import type { LineInput, LockInput, OwnField, WorldNow } from "../shared/tracker.ts";
 import type {
@@ -56,8 +58,12 @@ import type {
   RumourInput,
 } from "../shared/rules.ts";
 import type { ChangeChoice, ChangesPage, HappeningInput, PlotInput, PretendJob, PretendKind, WorldMoves } from "../shared/world.ts";
+import type { Theme } from "../shared/themes.ts";
 import type { RuleEntry, RuleEntryView, RuleHit, RuleKind, RuleSectionView, RulebookInfo } from "../shared/rulebook.ts";
 import type { CheckInput, RulebookSetting, RulebookWorldView, Sheet } from "../shared/rulebook-play.ts";
+import type { AttackRequest } from "../shared/rulebook-attack.ts";
+import type { FightRequest } from "../shared/rulebook-fight.ts";
+import type { CastRequest } from "../shared/rulebook-spells.ts";
 import type { HpRequest } from "../shared/rulebook-full.ts";
 
 /** What is chosen to start a story the app plays by itself. */
@@ -128,6 +134,9 @@ export async function call<T>(method: string, path: string, body?: unknown): Pro
   return json as T;
 }
 
+/** The same request, for a page that keeps its own addresses beside it (lore/api.ts). */
+export const request = call;
+
 const worldPath = (worldId: string): string => `/api/worlds/${encodeURIComponent(worldId)}`;
 const storyPath = (worldId: string, storyId: number): string => `${worldPath(worldId)}/stories/${storyId}`;
 
@@ -160,6 +169,14 @@ export const api = {
   testConnection: (input: ConnectionInput & { id?: number; model?: string }) =>
     call<ConnectionTestResult>("POST", "/api/connections/test", input),
   models: (id: number) => call<{ models: string[] }>("GET", `/api/connections/${id}/models`),
+  // The look: which theme is on, and the themes made on this PC.
+  chooseTheme: (id: string) => call<AppState>("PUT", "/api/look", { chosen: id }),
+  /** Keep a theme made on the screen. With the id of one that is already here, it takes that one's place. */
+  saveTheme: (theme: Theme, choose: boolean) => call<{ id: string; app: AppState }>("POST", "/api/look/themes", { theme, choose }),
+  /** Bring one in from the text of a theme's file. */
+  bringInTheme: (file: string) => call<{ id: string; app: AppState }>("POST", "/api/look/themes", { file }),
+  deleteTheme: (id: string) => call<AppState>("DELETE", `/api/look/themes/${encodeURIComponent(id)}`),
+  themeFileUrl: (id: string) => `/api/look/themes/${encodeURIComponent(id)}/file`,
   setNarrator: (job: NarratorJob) => call<AppState>("PUT", "/api/narrator", job),
   setNoteTaker: (job: NoteTakerJob) => call<AppState>("PUT", "/api/note-taker", job),
   setTracker: (job: TrackerJob) => call<AppState>("PUT", "/api/tracker", job),
@@ -181,16 +198,28 @@ export const api = {
   /** Which notes are close in meaning to what was typed in the Memory page's search box. */
   memoryAlike: (worldId: string, text: string) => call<MemoryAlike>("POST", `/api/worlds/${worldId}/memory/alike`, { text }),
   setHead: (head: HeadName, job: HeadJob) => call<AppState>("PUT", `/api/heads/${head}`, job),
+  setIdeas: (on: boolean) => call<AppState>("PUT", "/api/ideas", { on }),
   setPretend: (job: PretendJob) => call<AppState>("PUT", "/api/pretend", job),
   /** Only what is sent changes. */
   setTuning: (change: Partial<HeadsTuning>) => call<AppState>("PUT", "/api/heads", change),
 
   worlds: () => call<{ worlds: WorldSummary[] }>("GET", "/api/worlds"),
   world: (id: string) => call<WorldDetail>("GET", worldPath(id)),
-  createWorld: (input: WorldInput | { starter: true }) => call<WorldDetail>("POST", "/api/worlds", input),
+  /** An empty world with a name, or one Cerberus comes with: `starter` is its id. `kept` puts its secrets in sealed. */
+  createWorld: (input: WorldInput | { starter: true | string; kept?: boolean }) => call<WorldDetail>("POST", "/api/worlds", input),
+  /** The worlds Cerberus comes with, to choose from. */
+  starters: () => call<{ starters: StarterInfo[] }>("GET", "/api/starters"),
+  /** "Skip all of this" on the first launch. */
+  skipWelcome: () => call<AppState>("POST", "/api/welcome/skip", {}),
   updateWorld: (id: string, input: WorldInput) => call<WorldDetail>("PUT", worldPath(id), input),
   createPerson: (worldId: string, input: PersonInput) =>
     call<{ person: Person; world: WorldDetail }>("POST", `${worldPath(worldId)}/people`, input),
+  setNewcomers: (on: boolean) => call<AppState>("PUT", "/api/newcomers", { on }),
+  // Fresh material: the two switches, and one person's own ways of showing a moment.
+  setFresh: (input: { trim?: boolean; stock?: boolean }) => call<AppState>("PUT", "/api/fresh", input),
+  ways: (worldId: string, id: number) => call<WaysView>("GET", `${worldPath(worldId)}/people/${id}/ways`),
+  setWays: (worldId: string, id: number, ways: Record<string, string[]>) => call<WaysView>("PUT", `${worldPath(worldId)}/people/${id}/ways`, { ways }),
+  writeWays: (worldId: string, id: number) => call<WaysView>("POST", `${worldPath(worldId)}/people/${id}/ways/write`, {}),
   updatePerson: (worldId: string, id: number, input: PersonInput) =>
     call<WorldDetail>("PUT", `${worldPath(worldId)}/people/${id}`, input),
   /** Where a person's picture is. Its stamp is in the address, so a changed picture is a new address. */
@@ -215,6 +244,8 @@ export const api = {
   deleteWorldForGood: (worldId: string) => call<{ worlds: DeletedWorld[] }>("DELETE", `/api/deleted-worlds/${encodeURIComponent(worldId)}`),
 
   backupUrl: (worldId: string) => `${worldPath(worldId)}/backup`,
+  /** The address of a story as a file to keep. */
+  storyFileUrl: (worldId: string, storyId: number) => `${worldPath(worldId)}/stories/${storyId}/file`,
   /** Send a backup file as it is. It comes back as a new world. */
   restoreWorld: async (file: Blob): Promise<WorldDetail> => {
     let res: Response;
@@ -259,6 +290,8 @@ export const api = {
   stop: (worldId: string, storyId: number) => call<{ ok: boolean }>("POST", `${storyPath(worldId, storyId)}/stop`, {}),
   undo: (worldId: string, storyId: number) =>
     call<{ restored: { text: string; note: string }; state: PlayState }>("POST", `${storyPath(worldId, storyId)}/undo`, {}),
+  redo: (worldId: string, storyId: number) =>
+    call<{ line: { text: string; note: string }; state: PlayState }>("POST", `${storyPath(worldId, storyId)}/redo`, {}),
   editMessage: (worldId: string, storyId: number, messageId: number, text: string) =>
     call<PlayState>("PUT", `${storyPath(worldId, storyId)}/messages/${messageId}`, { text }),
   chooseVersion: (worldId: string, storyId: number, messageId: number, index: number) =>
@@ -278,6 +311,7 @@ export const api = {
   worldNow: (worldId: string, storyId: number) => call<WorldNow>("GET", `${storyPath(worldId, storyId)}/now`),
   trackerFields: (worldId: string) => call<OwnField[]>("GET", `${worldPath(worldId)}/tracker-fields`),
   setTrackerFields: (worldId: string, fields: Partial<OwnField>[]) => call<OwnField[]>("PUT", `${worldPath(worldId)}/tracker-fields`, { fields }),
+  ideas: (worldId: string, storyId: number) => call<{ ideas: string[] }>("POST", `${storyPath(worldId, storyId)}/ideas`, {}),
   dice: (worldId: string, storyId: number, label: string, sides: number, bonus: number) =>
     call<PlayState>("POST", `${storyPath(worldId, storyId)}/dice`, { label, sides, bonus }),
 
@@ -298,6 +332,12 @@ export const api = {
     call<PlayState>("POST", `${storyPath(worldId, storyId)}/check/asks/${askId}/skip`, {}),
   /** Damage, healing, a Death Saving Throw and the rest, in a world played the Full way. */
   bookHp: (worldId: string, storyId: number, input: HpRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/hp`, input),
+  /** One attack by someone in the scene on someone else in it, rolled by the app. */
+  bookAttack: (worldId: string, storyId: number, input: AttackRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/attack`, input),
+  /** A spell is cast from someone's sheet, rolled again, or let go. */
+  bookCast: (worldId: string, storyId: number, input: CastRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/cast`, input),
+  /** One thing in a fight: it begins, the turn passes, the app plays a turn, someone joins or leaves, it ends. */
+  bookFight: (worldId: string, storyId: number, input: FightRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/fight`, input),
 
   giveCondition: (worldId: string, personId: number, input: ConditionInput) =>
     call<{ conditions: Condition[] }>("POST", `${worldPath(worldId)}/people/${personId}/conditions`, input),

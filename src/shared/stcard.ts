@@ -15,6 +15,7 @@
 //
 // It runs in a browser as well as on the server, and never throws.
 
+import { withoutNotes } from "./stnotes.ts";
 import type { PersonInput } from "./types.ts";
 
 export const CARD_LIMITS = { fileBytes: 12_000_000, name: 80, summary: 300, notes: 16000, lines: 6000, own: 20000 } as const;
@@ -80,10 +81,13 @@ export function cardInPng(bytes: Uint8Array): string | null {
 
 /** The marks a card uses for its own character and for whoever talks to them, put into plain words. */
 export function plainCardText(text: string, name: string): string {
-  return text
-    .replace(/\{\{\s*char\s*\}\}|<BOT>/gi, name)
-    .replace(/\{\{\s*user\s*\}\}|<USER>/gi, "the player's character")
-    .replace(/\{\{\/\/[^}]*\}\}/g, "")
+  const named = text
+    // The name is put in as it is written. Handed over as plain text, a name
+    // such as "$'" would be read as an order to copy the rest of the text in,
+    // and a card full of marks could then grow until the page stopped.
+    .replace(/\{\{\s*char\s*\}\}|<BOT>/gi, () => name)
+    .replace(/\{\{\s*user\s*\}\}|<USER>/gi, "the player's character");
+  return withoutNotes(named)
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
@@ -181,7 +185,7 @@ export function personFromCard(parsed: unknown): CardRead | null {
   if (!description && !personality) said.push("The card says nothing about who they are, so only the name came over.");
   if (first || scenario) said.push("The card's first message and scenario are in your own notes at the bottom, which no AI reads. In Cerberus a story's opening is written when you begin the story.");
   if (others > 0) said.push(`The card has ${others} more first message${others === 1 ? "" : "s"}. ${others === 1 ? "It was" : "They were"} not brought in.`);
-  if (book > 0) said.push(`The card carries a lorebook of ${book} ${book === 1 ? "entry" : "entries"}. It is not part of the person: bring the same file in as a lorebook to have it.`);
+  if (book > 0) said.push(`The card carries a lorebook of ${book} ${book === 1 ? "entry" : "entries"}. It comes in with them as a lorebook of its own, in use for this person, and can be read, changed or deleted on the Lorebooks page.`);
   if (str(d.system_prompt) || str(d.post_history_instructions)) said.push("The card has instructions of its own for the AI. They were not brought in: how the narrator writes is a preset's work here.");
 
   return {

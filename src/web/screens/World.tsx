@@ -7,6 +7,8 @@ import { api, messageOf } from "../api.ts";
 import { ConfirmDelete, DeletedList } from "../deleting.tsx";
 import { Frame, go, href, PageError, useApp, useSettingsHref, type IndexWord, type WorldSection } from "../App.tsx";
 import { PersonForm } from "../forms.tsx";
+import { LorePage } from "../lore/LorePage.tsx";
+import { loreApi } from "../lore/api.ts";
 import { shrinkPicture } from "../pictures.tsx";
 import { Material } from "./Material.tsx";
 import { Memory } from "./Memory.tsx";
@@ -15,6 +17,8 @@ import { Rumours } from "./Rumours.tsx";
 import { WorldRulebook } from "../rulebook/WorldRulebook.tsx";
 import { ago, isPickerTime } from "../lib.ts";
 import { Button, Field, Loading, Modal, Notice } from "../ui.tsx";
+import { KeptLine } from "../starters.tsx";
+import { storyBegunHere } from "../voice/byItself.ts";
 
 const SECTION_WORDS: [WorldSection, string][] = [
   ["stories", "Stories"],
@@ -25,9 +29,24 @@ const SECTION_WORDS: [WorldSection, string][] = [
   ["talk", "What people are saying"],
   ["material", "Knives and chance"],
   ["rulebook", "Rule book"],
+  ["lore", "Lorebooks"],
   ["about", "About this world"],
   ["memory", "Memory"],
 ];
+
+/**
+ * Starts a download and leaves the page where it is. The server names the
+ * file. It is a button and not a link, so that a story's title leads to one
+ * place only: the story.
+ */
+function saveFile(url: string): void {
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "";
+  document.body.append(link);
+  link.click();
+  link.remove();
+}
 
 export function World({
   worldId,
@@ -68,12 +87,13 @@ export function World({
     [
       { to: api.backupUrl(worldId), word: "Save a backup", download: true, title: "Everything in this world as one file. AI keys are not in it." },
       { to: href.worlds(), word: "All worlds" },
+      { to: href.guide(), word: "Guide" },
       { to: href.settings(), word: "Settings" },
     ],
   ];
 
   return (
-    <Frame name={world?.name ?? "This world"} indexWord="All pages" words={words} indexAt={href.worldPages(worldId)} atIndex={atIndex}>
+    <Frame name={world?.name ?? "This world"} indexWord="All pages" words={words} indexAt={href.worldPages(worldId)} atIndex={atIndex} wide={section === "lore"}>
       {error ? (
         <PageError message={error} onRetry={() => void load()} />
       ) : !world ? (
@@ -82,6 +102,8 @@ export function World({
         </main>
       ) : section === "memory" ? (
         <Memory worldId={worldId} />
+      ) : section === "lore" ? (
+        <LorePage worldId={worldId} />
       ) : (
         <main className="page">
           <div className="page-head">
@@ -133,6 +155,8 @@ function Stories({ world, onChange }: { world: WorldDetail; onChange: (w: WorldD
         </Notice>
       )}
 
+      <KeptLine kept={world.kept} />
+
       {world.stories.length === 0 ? (
         <div className="empty">
           <p>No stories here yet.</p>
@@ -158,6 +182,14 @@ function Stories({ world, onChange }: { world: WorldDetail; onChange: (w: WorldD
                   </div>
                 </div>
               </a>
+              <Button
+                small
+                onClick={() => saveFile(api.storyFileUrl(world.id, s.id))}
+                aria-label={`Save ${s.title} as a file`}
+                title="The whole story as one file you can keep, read anywhere, or drop into a notes app. Only what you have been shown is in it."
+              >
+                Save as a file
+              </Button>
               <Button small onClick={() => setChanging(s)} aria-label={`Rename or delete ${s.title}`}>
                 Rename or delete
               </Button>
@@ -295,6 +327,7 @@ function NewStory({ world, onClose }: { world: WorldDetail; onClose: () => void 
         castIds: castIds.filter((id) => id !== playerId),
         opening,
       });
+      storyBegunHere(world.id, storyId);
       go(href.story(world.id, storyId));
     } catch (err) {
       setError(messageOf(err));
@@ -303,9 +336,22 @@ function NewStory({ world, onClose }: { world: WorldDetail; onClose: () => void 
   }
 
   if (world.people.length === 0) {
+    // The page of people is one word away, so the dialog leads there itself.
+    const toPeople = (): void => {
+      onClose();
+      go(href.world(world.id, "people"));
+    };
     return (
-      <Modal title="A new story" onClose={onClose} footer={<Button onClick={onClose}>Close</Button>}>
-        <p>A story needs someone for you to play. Add a person on the People tab first.</p>
+      <Modal
+        title="A new story"
+        onClose={onClose}
+        footer={
+          <Button look="primary" onClick={toPeople}>
+            Go to People
+          </Button>
+        }
+      >
+        <p>A story needs someone for you to play, and nobody is in this world yet. Add a person on its People page first.</p>
       </Modal>
     );
   }
@@ -475,8 +521,10 @@ function People({ world, onChange, onWorld }: { world: WorldDetail; onChange: ()
   const [editing, setEditing] = useState<Person | "new" | null>(null);
   const [deleting, setDeleting] = useState<Person | null>(null);
   // A SillyTavern character card that has been read and waits in the form. Nothing is saved until Save is pressed.
-  const [card, setCard] = useState<{ read: CardRead; picture: Blob | undefined } | null>(null);
+  const [card, setCard] = useState<{ read: CardRead; picture: Blob | undefined; file: File } | null>(null);
   const [cardError, setCardError] = useState<string | null>(null);
+  // What became of the lorebook a card carried, once its person was saved.
+  const [cardBook, setCardBook] = useState<{ text: string; bookId: number | null } | null>(null);
   const [reading, setReading] = useState(false);
   const chooser = useRef<HTMLInputElement>(null);
 
@@ -503,7 +551,7 @@ function People({ world, onChange, onWorld }: { world: WorldDetail; onChange: ()
           said.push("The card's picture could not be read as a picture, so they come in without one.");
         }
       }
-      setCard({ read: { ...found.card, said }, picture });
+      setCard({ read: { ...found.card, said }, picture, file });
     } catch (err) {
       setCardError(messageOf(err));
     } finally {
@@ -532,6 +580,16 @@ function People({ world, onChange, onWorld }: { world: WorldDetail; onChange: ()
         />
       </div>
       {cardError && <Notice onDismiss={() => setCardError(null)}>{cardError}</Notice>}
+      {cardBook && (
+        <p className="fine" data-card-book role="status">
+          {cardBook.text}{" "}
+          {cardBook.bookId !== null && (
+            <a href={href.lore(world.id, cardBook.bookId)}>
+              Open it
+            </a>
+          )}
+        </p>
+      )}
       {world.people.length === 0 ? (
         <div className="empty">
           <p>Nobody lives here yet. Add the character you'll play, and whoever they'll meet first.</p>
@@ -601,9 +659,22 @@ function People({ world, onChange, onWorld }: { world: WorldDetail; onChange: ()
             ...card.read.said,
           ]}
           onClose={() => setCard(null)}
-          onSaved={() => {
+          onSaved={(person) => {
+            const { file, read } = card;
             setCard(null);
             onChange();
+            if (read.bookEntries === 0) return;
+            // The card's lorebook comes in with them, as a book of its own in use for them.
+            setCardBook(null);
+            void loreApi
+              .importFile(world.id, file, person.id)
+              .then((got) => {
+                const n = got.book.entries.length;
+                setCardBook({ text: `The card's lorebook came in too: “${got.book.book.name}”, ${n} ${n === 1 ? "entry" : "entries"}, in use for ${person.name}.`, bookId: got.book.book.id });
+              })
+              .catch((err: unknown) => {
+                setCardBook({ text: `${person.name} is saved. The card's lorebook could not be brought in: ${messageOf(err)} You can bring the same file in on the Lorebooks page.`, bookId: null });
+              });
           }}
         />
       )}
