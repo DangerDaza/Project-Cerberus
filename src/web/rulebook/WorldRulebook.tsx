@@ -184,7 +184,11 @@ function FromBook({ onTaken }: { onTaken: (taken: SheetFromBook, from: { name: s
         .rulebookSearch(wanted, "creature")
         .then((found) => {
           if (gone) return;
-          setHits(found.slice(0, 8));
+          // The book's search reads the whole text of a stat block. A name is what was typed here,
+          // so those whose name holds every word come alone, and the rest only when none does.
+          const words = wanted.toLowerCase().split(/\s+/);
+          const byName = found.filter((h) => words.every((w) => h.name.toLowerCase().includes(w)));
+          setHits((byName.length > 0 ? byName : found).slice(0, 12));
           setError(null);
         })
         .catch((err: unknown) => {

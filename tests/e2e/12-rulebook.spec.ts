@@ -117,8 +117,11 @@ test("a sheet is filled from one of the book's stat blocks, Expertise and all, a
   const lookup = field(sheet, "Take the numbers from the rule book");
   await lookup.fill("zzzz");
   await expect(sheet).toContainText("The rule book has no stat block by that name.");
-  await lookup.fill("spy");
   const hits = sheet.getByRole("group", { name: "Stat blocks in the rule book" });
+  // Stat blocks with the letters in their name come alone, ahead of any that only mention them.
+  await lookup.fill("gua");
+  await expect(hits.getByRole("button")).toHaveText(["Guardian Naga page 296", "Guard page 296", "Guard Captain page 296", "Shield Guardian page 323"]);
+  await lookup.fill("spy");
   await expect(hits.getByRole("button")).toHaveText(["Spy page 329"]);
   await hits.getByRole("button", { name: "Spy" }).click();
 
