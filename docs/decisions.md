@@ -3825,9 +3825,9 @@ SillyTavern now writes who an entry is for as a list, with a state to each
 item ("one of", "required", "excluded"). Cerberus knew only the older record
 of names and tags, and read the list as "anyone", without a word. All three
 forms it has had are read now, and a book goes back out in the form it came
-in. Books brought in before this keep the reading they were given: bring the
-file in again to have it right. Tags, personas, and a filter that both keeps
-to some and bars others are kept, not used, and said.
+in. Books brought in before this are read once more when their world is next
+opened (L18). Tags, personas, and a filter that both keeps to some and bars
+others are kept, not used, and said.
 
 **X3. A file of another kind is named, with where it goes.** 2026-12-25.
 SillyTavern writes some fifteen kinds of file that end in `.json`, and takes
@@ -4353,6 +4353,22 @@ since a note belongs to this world's memory. It is one switch for a world,
 off until switched on, and with it off nothing is shown or told. Not built:
 the app proposing lines by itself when a scene ends, which would need an AI
 request and a way to say no. Tested with the stand-in only.
+
+**L18. A book brought in before SillyTavern's list was read is read once more.** 2026-12-25.
+SillyTavern 1.20 writes who an entry is for as a list (X2). For some hours
+Cerberus read only the older record, so a book from a newer SillyTavern came
+in with such entries down as for anyone. Reading the list from then on was
+not enough for a book already here: its entries stayed open to everyone, and
+on the way back out the characters were taken off the filter, because what
+was stored now looked like a change made here. Each entry's own record is
+kept beside it, so the first time a world's lorebooks are opened by a version
+that reads the list, every entry still down as for anyone whose record says
+otherwise is kept to whom the record says, and the world is marked so that it
+is done once. Left alone: an entry somebody had already kept to people of
+their own choosing, an entry in the older form, a book made here, and
+anything opened to anyone after the mark. Found by reading pull request 80
+with the importer's own history in mind; a made-up book in the newer form,
+kept the way the earlier version kept it, is the test.
 
 ## What the first real preset comparison showed
 
