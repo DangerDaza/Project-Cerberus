@@ -161,6 +161,15 @@ time opens at its newest hundred lines, so it stays as quick as a new one:
 "Show earlier" above them brings back a hundred more, and "Show all" the
 whole of it.
 
+**Undo** under the story takes back the last thing that happened: something
+you did since the last reply, or else the last exchange, and it hands your
+words back to the line. **Put it back** beside it is the way back from a slip
+of the finger: it returns exactly what Undo took off, the same reply and its
+notes, without asking the narrator anything. It is there until the story
+moves on (a new line, another version, someone moved by hand), and it is
+still there after Cerberus has been closed and opened. The start of a new
+scene is the one thing that cannot be put back once undone.
+
 A person's picture is chosen on their page, under People in their world. It
 is kept in the world's file, so it goes along when the world is saved as one
 file. PNG, JPEG and WebP pictures can be used, and a large one is made

@@ -956,6 +956,20 @@ export class WorldDb {
     this.db.run("UPDATE messages SET undone_at = ? WHERE turn_id = ? AND undone_at IS NULL", t, id);
   }
 
+  /** The opposite of `markMessageUndone`, for an event that belongs to no turn yet. False when there was nothing to bring back. */
+  restoreMessage(id: number): boolean {
+    return this.db.run("UPDATE messages SET undone_at = NULL WHERE id = ? AND turn_id IS NULL AND undone_at IS NOT NULL", id).changes > 0;
+  }
+
+  /** The opposite of `markTurnUndone`: the turn is part of the story again, with the lines that were taken off with it. */
+  restoreTurn(id: number): boolean {
+    const turn = this.db.get<{ undone_at: string | null }>("SELECT undone_at FROM turns WHERE id = ?", id);
+    if (!turn || turn.undone_at === null) return false;
+    this.db.run("UPDATE messages SET undone_at = NULL WHERE turn_id = ? AND undone_at = ?", id, turn.undone_at);
+    this.db.run("UPDATE turns SET undone_at = NULL WHERE id = ?", id);
+    return true;
+  }
+
   addVariant(v: {
     messageId: number;
     text?: string;

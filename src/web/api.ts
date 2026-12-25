@@ -259,6 +259,8 @@ export const api = {
   stop: (worldId: string, storyId: number) => call<{ ok: boolean }>("POST", `${storyPath(worldId, storyId)}/stop`, {}),
   undo: (worldId: string, storyId: number) =>
     call<{ restored: { text: string; note: string }; state: PlayState }>("POST", `${storyPath(worldId, storyId)}/undo`, {}),
+  redo: (worldId: string, storyId: number) =>
+    call<{ line: { text: string; note: string }; state: PlayState }>("POST", `${storyPath(worldId, storyId)}/redo`, {}),
   editMessage: (worldId: string, storyId: number, messageId: number, text: string) =>
     call<PlayState>("PUT", `${storyPath(worldId, storyId)}/messages/${messageId}`, { text }),
   chooseVersion: (worldId: string, storyId: number, messageId: number, index: number) =>
