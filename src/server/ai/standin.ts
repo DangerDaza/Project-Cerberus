@@ -29,8 +29,11 @@
 // tacks a fixed ending onto the old one. It reads for the tracker too, by a
 // script of its own: "20 minutes pass.", "An hour passes.", "The next morning
 // comes.", "Night falls at last.", "3 days go by.", "We go to PLACE.", "The
-// weather turns to WORDS.", "NAME walks out.", "NAME walks in.", "NAME is busy
-// with WHAT.", "NAME now wears WHAT.", "NAME seems WORDS.", and for a field of
+// weather turns to WORDS.", "NAME walks out.", "NAME walks in.", "NAME is only
+// a voice." (someone who speaks in the reply without being there), "NAME is
+// busy with WHAT.", "NAME now wears WHAT.", "NAME seems WORDS.", "It is 14:30,
+// 2 days on." (a jump to any time of day), "This place is now WORDS." (how
+// the place itself has been left), and for a field of
 // the world's own "The FIELD is now WORDS." or "NAME's FIELD is now WORDS.".
 // Any other sentence changes nothing. Two more names try the note-taker's
 // failures:
@@ -47,6 +50,7 @@ import { questKindFromWords } from "../rules/quests.ts";
 import { flatten, words } from "../memory/words.ts";
 import { PRETEND_RULES_LABEL } from "../pretend.ts";
 import { TRACKER_RULES_LABEL } from "../rules/tracker-reader.ts";
+import { SUGGEST_RULES_LABEL } from "../suggest.ts";
 import { failures } from "./failures.ts";
 import { AiError, type AiEvent, type AiRequest, type AiResult, type Connector } from "./types.ts";
 
@@ -199,6 +203,7 @@ export function standinTracker(req: AiRequest): string {
   const out: Record<string, unknown> = {};
   const left: unknown[] = [];
   const arrived: unknown[] = [];
+  const apart: unknown[] = [];
   const lines = new Map<string, Record<string, string>>();
   const own: unknown[] = [];
   const line = (who: string, key: string, value: string, quote: string): void => {
@@ -226,6 +231,11 @@ export function standinTracker(req: AiRequest): string {
       out.jump = { days: numberOf(days[1] ?? ""), clock: "09:00", quote };
       continue;
     }
+    const jumped = /^it is (\d\d:\d\d), (\w+) days? on$/i.exec(bare);
+    if (jumped && Number.isFinite(numberOf(jumped[2] ?? ""))) {
+      out.jump = { days: numberOf(jumped[2] ?? ""), clock: jumped[1], quote };
+      continue;
+    }
     const went = /^we go to (.+)$/i.exec(bare);
     if (went) {
       out.place = { name: went[1], quote };
@@ -236,9 +246,19 @@ export function standinTracker(req: AiRequest): string {
       out.weather = { now: weather[1], quote };
       continue;
     }
+    const stands = /^this place is now (.+)$/i.exec(bare);
+    if (stands) {
+      out.stands = { now: stands[1], quote };
+      continue;
+    }
     const walked = /^(.+?) walks (out|in)$/i.exec(bare);
     if (walked) {
       (walked[2]?.toLowerCase() === "out" ? left : arrived).push({ who: person(walked[1] ?? "") ?? walked[1], quote });
+      continue;
+    }
+    const voice = /^(.+?) is only a voice$/i.exec(bare);
+    if (voice) {
+      apart.push({ who: person(voice[1] ?? "") ?? voice[1], quote });
       continue;
     }
     const busy = /^(.+?) is busy with (.+)$/i.exec(bare);
@@ -263,7 +283,7 @@ export function standinTracker(req: AiRequest): string {
     const whose = personField && person(personField[1] ?? "");
     if (personField && ofPerson && whose) own.push({ field: ofPerson, who: whose, now: personField[3], quote });
   }
-  return JSON.stringify({ ...out, left, arrived, people: [...lines.values()], fields: own });
+  return JSON.stringify({ ...out, left, arrived, apart, people: [...lines.values()], fields: own });
 }
 
 /** How the scripted note-taker tells a goal: someone means, wants, aims or intends to do something. */
@@ -573,6 +593,14 @@ export function standinPretend(req: AiRequest): string {
   return does || "I look about and keep to myself.";
 }
 
+/** Scripted ideas of what to do next: three, built from who is present, and no AI. */
+export function standinIdeas(req: AiRequest): string {
+  const text = req.prompt.messages[0]?.parts.map((p) => p.text).join("\n") ?? "";
+  const first = /Present: ([^,.]+)/.exec(text)?.[1]?.trim();
+  const moves = first ? [`I ask ${first} what they want from me.`, `I take a closer look at ${first}.`, "I get up and walk out without a word."] : ["I look for what I came for.", "I take a closer look at the room.", "I get up and walk out without a word."];
+  return JSON.stringify({ moves });
+}
+
 /** The scripted account of a scene: what the player wrote in it, and nothing else. */
 export function standinAccount(req: AiRequest): string {
   const text = req.prompt.messages[0]?.parts.map((p) => p.text).join("\n") ?? "";
@@ -640,6 +668,10 @@ export class StandinConnector implements Connector {
 
       // Standing in for the note-taker, not the narrator.
       const job = req.prompt.system[0]?.label;
+      if (job === SUGGEST_RULES_LABEL) {
+        const answer = req.model === "stand-in-unreadable-notes" ? "I have no ideas in the form you asked for." : standinIdeas(req);
+        return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
+      }
       const isHead = job === EVIL_RULES_LABEL || job === CHAOS_RULES_LABEL || job === BLANK_RULES_LABEL;
       if (isHead || job === NOTE_RULES_LABEL || job === ACCOUNT_RULES_LABEL || job === KEEPER_RULES_LABEL || job === HAND_RULES_LABEL || job === GRAPEVINE_RULES_LABEL || job === PRETEND_RULES_LABEL || job === TRACKER_RULES_LABEL) {
         const answer =

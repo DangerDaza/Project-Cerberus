@@ -14,6 +14,8 @@ import { FailureView } from "../forms.tsx";
 import { count, cx } from "../lib.ts";
 import { Face } from "../pictures.tsx";
 import { CheckLine, useRulebook } from "../rulebook/Check.tsx";
+import { AttackLine } from "../rulebook/Attack.tsx";
+import { FightLine } from "../rulebook/Fight.tsx";
 import { BookLine } from "../rulebook/Full.tsx";
 import { Button, Spinner, WordButton } from "../ui.tsx";
 import { useReadingAloud } from "../voice/Listen.tsx";
@@ -218,6 +220,22 @@ const EventMessage = memo(function EventMessage({ message: m, seq, age }: { mess
     return (
       <p className="beat event-line check-line" data-age={age} data-check={m.dice.check.success ? "succeeded" : "failed"}>
         <CheckLine roll={m.dice} />
+      </p>
+    );
+  }
+  if (m.kind === "dice" && m.dice?.fight) {
+    // Something that happened in a fight: it began, the turn passed, someone joined or left, it ended.
+    return (
+      <p className="beat event-line book-line" data-age={age} data-fight={m.dice.fight.type}>
+        <FightLine roll={m.dice} text={m.text} />
+      </p>
+    );
+  }
+  if (m.kind === "dice" && m.dice?.attack) {
+    // An attack rolled by the rule book, with what it did to the target when it hit.
+    return (
+      <p className="beat event-line book-line" data-age={age} data-attack={m.dice.attack.hit ? (m.dice.attack.crit ? "crit" : "hit") : "miss"}>
+        <AttackLine roll={m.dice} text={m.text} />
       </p>
     );
   }

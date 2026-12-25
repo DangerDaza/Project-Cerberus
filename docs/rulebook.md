@@ -617,11 +617,183 @@ chosen without them and is one small place in the code:
 5. Being down is read from the story's lines and is not a condition card.
 6. Someone with no sheet has the Commoner's 4 Hit Points.
 7. A class's Hit Points use the book's fixed number per level, not a roll.
+8. An attack on a sheet keeps the numbers it was given (R27). Change a score
+   and an attack worked out from it has to be added again.
+9. A Finesse weapon uses the better of Strength and Dexterity. The book lets
+   the wielder choose; nobody chooses the worse.
+10. What an attack does besides its damage (the Wolf's bite knocking someone
+    Prone, a poison's saving throw) is shown to the player beside the line and
+    is not played by the app, nor told to the narrator.
+11. The narrator is given an attack's d20, bonus and the Armor Class it was
+    rolled against, as it is given a check's numbers, and still never a number
+    of Hit Points.
+12. Someone who is down counts as Unconscious for an attack made on them,
+    though being down is not a condition card (item 5).
+13. A tie in Initiative is settled by the app, the same way every time: the
+    higher Initiative bonus, then your own character, then the order they
+    were named in (R28). The book leaves a tie to the people at the table.
+14. A fight has two sides, with you and against you. It is used for one
+    thing only: whom someone the app plays goes for.
+15. Someone the app plays makes one attack on their turn, the first on their
+    sheet, at whoever on the other side struck them last, or else the first of
+    that side still standing. It does not move them, does not choose among
+    attacks, and makes one attack where a stat block's Multiattack gives
+    several. Your own character is never played.
+16. A fight ends when you end it, when one of the last two leaves it, or when
+    a new scene begins. The app does not decide that one side has lost.
+17. A turn is not counted out: the app does not hold anyone to one action, a
+    bonus action, a reaction or their speed.
+18. A Frightened person rolls Initiative with Disadvantage: what they fear is
+    taken to be in sight when a fight starts.
 
-Not built yet in Full: attacks that roll against Armor Class and deal their
-own damage, a fight with Initiative and turns, spells and their slots, rests,
-and the features of a class. A Stable creature's own waking after 1d4 hours
+Not played by the app in an attack (each is left to the player, most by the
+"How the moment leans" choice): weapon mastery properties; damage a stat
+block gives only under a condition ("plus 2 (1d4) Slashing damage if the
+attack roll had Advantage"); a Charmed creature not attacking its charmer;
+whether the attacker can see an Invisible target; a Petrified creature's
+Resistance to all damage; a Heavy weapon's Disadvantage for the weak, which
+the sheet names as a note; ammunition; and the six attacks in the book that
+have no bonus of their own because they use a spell attack modifier or hit
+without a roll.
+
+Not played by the app in a fight: positions and distance, movement and
+Opportunity Attacks, the Dodge, Dash, Disengage, Help, Hide and Ready
+actions, one roll for a group of identical creatures, and Initiative scores
+in place of rolls.
+
+Not built yet in Full: spells and their slots, rests, and the features of a
+class. A Stable creature's own waking after 1d4 hours
 is left to the player (heal them 1). A Hit Point maximum lowered by a
 draining effect is changed on the sheet by hand.
 
 Full has been played with the scripted stand-in only.
+
+## R27. An attack: a roll against Armor Class, and damage of its own
+
+"Attack" stands beside "Hit Points" under the line you write on. You say who
+attacks, whom, and with what; the app rolls a d20, adds the attack's bonus and
+holds the total against the target's Armor Class, as the book's Attack Rolls
+say. A 20 on the die hits whatever the total and is a Critical Hit, and a 1
+misses whatever the total. On a hit the app rolls the attack's damage and
+takes it off the target the way R23 and R24 already do: one line in the
+story for the roll and the hurt together, so Undo takes both back at once.
+
+**What an attack is.** `{ name, reach, span, bonus, damage, rider }` on a
+sheet, at most twelve. `reach` is melee, ranged, or either (a Dagger, a
+Spear: the panel then asks which way it is made). `damage` is up to four
+parts, each its dice, the number added and one of the book's thirteen types.
+A part with no dice is a fixed amount, which the book has too. `rider` is
+everything else the book prints for the attack, word for word.
+
+**Where attacks come from.** Three ways, and nothing is saved until Save.
+
+- A stat block. All 336 are read. The book prints 429 attacks; 423 are read
+  with their own bonus, reach or range, and every part of their damage, and a
+  test holds each one's dice against the average the book prints beside them.
+  The six that have no bonus of their own are named in the sheet's notes.
+  A Multiattack is a note too: the app rolls one attack at a time.
+- One of the book's 38 weapons. The bonus is the ability modifier (Strength
+  for a melee weapon, Dexterity for a ranged one, the better of the two for a
+  Finesse weapon, and a Thrown melee weapon keeps its own) plus the
+  Proficiency Bonus when the tick says they are proficient. Versatile in two
+  hands takes the larger die.
+- By hand: a name, a bonus, dice written as "1d8 + 3", a type.
+
+Everyone also has the book's Unarmed Strike, which is never stored: Strength
+modifier plus Proficiency Bonus to hit, 1 plus the Strength modifier in
+Bludgeoning damage, and no less than 0.
+
+**What moves the roll.** Each of the book's fifteen conditions, read from its
+own sentences in the glossary and held against them in a test: the
+attacker's (Blinded, Poisoned, Prone and Restrained give Disadvantage, so
+does Frightened while what they fear is in sight, and Grappled against anyone
+but the one holding them; Invisible gives Advantage; each level of Exhaustion
+takes 2 off the roll; an Incapacitated creature, and so a Paralyzed,
+Petrified, Stunned or Unconscious one, cannot attack at all) and the
+target's (Blinded, Paralyzed, Petrified, Restrained,
+Stunned and Unconscious give Advantage, Invisible gives Disadvantage, Prone
+gives Advantage from within 5 feet and Disadvantage from farther). A hit on
+a Paralyzed or Unconscious target from within 5 feet is a Critical Hit.
+Cover adds 2 or 5 to Armor Class and total cover allows no attack. A ranged
+attack beyond normal range, or with an enemy within 5 feet, has
+Disadvantage. Any Advantage and any Disadvantage together cancel, as the
+book says, however many of each. As in R12, only a condition the player can
+see moves the roll. The panel says the roll it will make and every reason
+before the button is pressed.
+
+**Damage.** A Critical Hit rolls the attack's dice twice and adds the number
+once. Each type goes through the target's Immunity, Resistance and
+Vulnerability by itself, then the total comes off. A melee attack that
+brings someone to 0 may knock them out instead, by a tick, as the book
+allows.
+
+**What the narrator is told.** The line: who attacked whom with what, the
+d20, the total, the Armor Class, hit or miss, and then the hurt in the words
+of R25. A passage in its standing instructions says a line that begins
+"Attack roll" settles a blow, and that it writes no blow landing or missing
+that no line has settled. No number of Hit Points and nothing of the rider.
+
+In tests the d20 is fixed as before and the damage dice by
+`CERBERUS_BOOK_DIE`. No world file changes: an attack is one more optional
+field on the `dice` line, and attacks are part of a sheet, which was already
+an entry in the rules store.
+
+Code: `src/shared/rulebook-attack.ts` (the rules), `src/server/rulebook/attack.ts`,
+`src/web/rulebook/Attack.tsx`, tests `tests/unit/rulebook-attack.test.ts` and
+the third test of `tests/e2e/13-rulebook-full.spec.ts`.
+
+## R28. A fight: Initiative, rounds and turns, read back from the story
+
+"Fight" stands beside "Hit Points". Before a fight it lists everyone in the
+scene: tick who is in it, say which side each is on, and tick anyone caught
+unawares. The app then rolls Initiative for everyone, which the book makes a
+Dexterity check, with the Initiative bonus on each sheet, and ranks them from
+the highest to the lowest. That order holds for the whole fight.
+
+**What moves the roll.** Surprise is Disadvantage. So is being Incapacitated,
+and so being Paralyzed, Petrified, Stunned or Unconscious, each of which says
+it leaves you Incapacitated. Invisible is Advantage. And since it is an
+ability check, what a condition does to every ability check counts:
+Poisoned, Frightened, and 2 off for each level of Exhaustion. A test reads
+each of the fifteen conditions' own sentences and holds the code to them.
+
+**Turns and rounds.** Everyone has one turn in a round, in the order. "End
+your turn" passes it on, and passing the last one begins the next round. The
+dead are passed over, and so are those lying unconscious with no Death
+Saving Throw to make, and anyone who has left the scene; the line names each.
+Someone dying is not passed over: the book has them make a Death Saving Throw
+as their turn starts, so the app rolls it then, and the one line says both.
+
+**The app can play someone else's turn.** One attack, by a rule that fits in
+a sentence (R26, item 15), and then the turn passes. It is a help, not a
+referee: the player can make that person's move with "Attack" instead, and
+the narrator still writes how it looked. Letting the narrator choose what
+others do in a fight is the more interesting way, and waits for a real-AI
+test of whether it then keeps to the dice.
+
+**Joining, leaving, ending.** Someone can join with a roll of their own and
+takes the place it gives them. Someone can be taken out of it (they fled,
+they yielded). The fight ends when you say so, when one of the last two
+leaves, or when a new scene begins.
+
+**Nothing is stored.** A fight is five kinds of line in the story (it begins,
+the turn passes, someone joins, someone leaves, it ends), each an optional
+field on a `dice` line as an attack is. The round, the order and whose turn it
+is are read back from those lines, so Undo takes back a turn, a joining or
+the whole start, and a reply written again changes nothing.
+
+**What the narrator is told.** Each line, in words: the order by name, the
+round, whose turn it is, who was passed over and why. No Initiative number;
+those are beside the line for the player. A passage in its standing
+instructions says to write the turns the dice lines settle and nothing past
+them, that whoever's turn it is now has not acted yet, and that it does not
+end the fight or bring anyone into it. Before each reply while a fight is on,
+a block gives the round, the order and whose turn it is now.
+
+While a fight is on, a small line under the line you write on says the round
+and whose turn it is, and "Attack" opens on whoever has the turn, aimed at
+the first of the other side still standing.
+
+Code: `src/shared/rulebook-fight.ts` (the rules), `src/server/rulebook/fight.ts`,
+`src/web/rulebook/Fight.tsx`, tests `tests/unit/rulebook-fight.test.ts` and
+the fourth test of `tests/e2e/13-rulebook-full.spec.ts`.

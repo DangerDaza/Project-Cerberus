@@ -15,6 +15,8 @@ import { askWords, Quests } from "../screens/Quests.tsx";
 import { Settings } from "../screens/Settings.tsx";
 import { Button, Loading, Notice } from "../ui.tsx";
 import { CheckAskCard, CheckForm, RulebookContext } from "../rulebook/Check.tsx";
+import { AttackForm } from "../rulebook/Attack.tsx";
+import { FightForm, FightNow } from "../rulebook/Fight.tsx";
 import { HitPointsForm } from "../rulebook/Full.tsx";
 import { ReadingNotice, ReadingScope } from "../voice/Listen.tsx";
 import { Composer, type Draft } from "./Composer.tsx";
@@ -73,7 +75,7 @@ export function Play({
   /** On a narrow screen: the list of those pages alone. */
   atIndex: boolean;
 }) {
-  const { refreshApp } = useApp();
+  const { refreshApp, app } = useApp();
   const play = usePlay(worldId, storyId);
   const { state, live, busy, act } = play;
   const [draft, setDraft] = useDraft(worldId, storyId);
@@ -84,6 +86,8 @@ export function Play({
   /** The form that rolls a check is open. Only ever in a world played by the rule book. */
   const [checking, setChecking] = useState(false);
   const [hurting, setHurting] = useState(false);
+  const [attacking, setAttacking] = useState(false);
+  const [fighting, setFighting] = useState(false);
   const atStory = section === null;
 
   // Stay at the newest words unless the player has scrolled up to read.
@@ -338,6 +342,7 @@ export function Play({
               stick.current = true;
               return act(() => api.dice(worldId, storyId, label, sides, bonus));
             }}
+            onIdeas={app.ideas ? async () => (await api.ideas(worldId, storyId)).ideas : undefined}
             playerName={playerName}
           >
             {canAct && lastNarrator && lastNarrator.variant?.status !== "failed" && (
@@ -373,6 +378,8 @@ export function Play({
                 onClick={() => {
                   setChecking(!checking);
                   setHurting(false);
+                  setAttacking(false);
+                  setFighting(false);
                 }}
                 disabled={busy}
               >
@@ -383,17 +390,72 @@ export function Play({
               <Button
                 look="quiet"
                 small
+                aria-pressed={attacking}
+                onClick={() => {
+                  setAttacking(!attacking);
+                  setChecking(false);
+                  setHurting(false);
+                  setFighting(false);
+                }}
+                disabled={busy}
+              >
+                Attack
+              </Button>
+            )}
+            {book?.standing && (
+              <Button
+                look="quiet"
+                small
                 aria-pressed={hurting}
                 onClick={() => {
                   setHurting(!hurting);
                   setChecking(false);
+                  setAttacking(false);
+                  setFighting(false);
                 }}
                 disabled={busy}
               >
                 Hit Points
               </Button>
             )}
+            {book?.standing && (
+              <Button
+                look="quiet"
+                small
+                aria-pressed={fighting}
+                onClick={() => {
+                  setFighting(!fighting);
+                  setChecking(false);
+                  setAttacking(false);
+                  setHurting(false);
+                }}
+                disabled={busy}
+              >
+                Fight
+              </Button>
+            )}
           </Composer>
+          {book?.fight && <FightNow fight={book.fight} />}
+          {book?.standing && fighting && !busy && (
+            <FightForm
+              book={book}
+              onClose={() => setFighting(false)}
+              onDo={(input) => {
+                stick.current = true;
+                return act(() => api.bookFight(worldId, storyId, input));
+              }}
+            />
+          )}
+          {book?.standing && attacking && !busy && (
+            <AttackForm
+              book={book}
+              onClose={() => setAttacking(false)}
+              onAttack={(input) => {
+                stick.current = true;
+                return act(() => api.bookAttack(worldId, storyId, input));
+              }}
+            />
+          )}
           {book?.standing && hurting && !busy && (
             <HitPointsForm
               book={book}
