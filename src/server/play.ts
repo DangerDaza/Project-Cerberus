@@ -53,6 +53,8 @@ import type { ChangesView, WorldMoves } from "../shared/world.ts";
 import { addByHand, answerChange, changeByHand, changesView, factsReaching, heldBack, linked, listHappenings, newsFor, raiseAsks, recordNewsGiven, removeHappening, storyArea, waitingChanges } from "./rules/happenings.ts";
 import { addPlot, advancePlots, changePlot, listPlots, removePlot } from "./rules/plots.ts";
 import { Second } from "./second.ts";
+import { getWord, recordWordGiven, setSeen, wordFor, wordView, type WordFor } from "./rules/wordof.ts";
+import type { WordView } from "../shared/wordof.ts";
 import { getNewcomers, keepNewcomers } from "./newcomers/keeping.ts";
 import { dealFor, fillStocks, getFresh, settle, trimmedHistory } from "./fresh/freshening.ts";
 import { carryOver, changeScene, ownFields, sceneNow, setLine, setLock, setOwnFields, standingLines, worldNow } from "./rules/tracker.ts";
@@ -419,7 +421,7 @@ export class Play {
       /** Another version of a reply that was already written once. */
       again?: boolean;
     },
-  ): { prompt: Prompt; saved: SavedPrompt; offered: number[]; heardOffered: HeardOffer[]; happensId: number | null; newsOffered: number[]; lore: LoreForReply | null } {
+  ): { prompt: Prompt; saved: SavedPrompt; offered: number[]; heardOffered: HeardOffer[]; happensId: number | null; newsOffered: number[]; wordOffered: WordFor["offered"]; lore: LoreForReply | null } {
     const story = this.requireStory(world, storyId);
     const scenes = world.listScenes(storyId);
     const scene = scenes.at(-1)!;
@@ -571,6 +573,8 @@ export class Play {
     const happens = replyTurnId === null ? null : happensFor(world, storyId, replyTurnId, this.app.getTuning());
     // What has changed in the world outside this story and has reached this scene.
     const news = newsFor(world, storyId, replyTurnId, { facts: allFacts, recentText: [newest, opts.note].join("\n"), forScreen: opts.forScreen });
+    // What the people here could have heard of the player's character, when that is switched on.
+    const word = getWord(this.app) ? wordFor(world, storyId, replyTurnId, { facts: allFacts, recentText }) : null;
     // What the world's lorebooks say that bears on this moment. A screen that
     // looks at a prompt is shown what was sent at the time, so nothing is
     // worked out again for it: the dice would fall differently.
@@ -627,6 +631,7 @@ export class Play {
       conditions,
       happens: happens?.text ?? "",
       news,
+      word: word?.text ?? "",
       lore: lore?.prompt,
       standing: this.notes.trackerOn() ? standingLines(world, storyId) : "",
       rulebook: bookPartRest(world),
@@ -650,6 +655,7 @@ export class Play {
       heardOffered: opts.forScreen ? [] : heard.offered,
       happensId: opts.forScreen ? null : (happens?.eventId ?? null),
       newsOffered: opts.forScreen ? [] : news.offered,
+      wordOffered: opts.forScreen ? [] : (word?.offered ?? []),
       lore,
     };
   }
@@ -665,7 +671,7 @@ export class Play {
     // The part of the world this story is in moves as story time passes, not
     // only when a scene ends: a plot's step that has come due close by happens now.
     if (linked(world)) advancePlots(world, world.currentScene(storyId)?.storyTime ?? "", { area: storyArea(world, storyId, world.listPlaces()) });
-    const { prompt, saved, offered, heardOffered, happensId, newsOffered, lore } = this.buildFor(world, storyId, {
+    const { prompt, saved, offered, heardOffered, happensId, newsOffered, wordOffered, lore } = this.buildFor(world, storyId, {
       beforeMessageId: message.id,
       action,
       note: turn.note,
@@ -681,6 +687,8 @@ export class Play {
     if (happensId !== null) recordGiven(world.rules.open, storyId, turn.id, happensId);
     // And so is the news it was handed, so its reader can say whether the reply told it.
     recordNewsGiven(world, storyId, turn.id, newsOffered);
+    // What it was told people had heard of the player's character is counted, so the same thing is not pushed for ever.
+    recordWordGiven(world, storyId, turn.id, wordOffered);
     const model = row ? resolveModel(row, job.model) : "";
     const variant = world.addVariant({
       messageId: message.id,
@@ -1314,6 +1322,18 @@ export class Play {
   changes(world: WorldDb, storyId: number): ChangesView {
     this.requireStory(world, storyId);
     return changesView(world, storyId);
+  }
+
+  /** Who here could know what of the player's character, and what has got about. */
+  word(world: WorldDb, storyId: number): WordView {
+    this.requireStory(world, storyId);
+    return wordView(world, storyId, getWord(this.app));
+  }
+
+  /** Let something the player's character did get about, or keep it to those who were there. */
+  setWordSeen(world: WorldDb, storyId: number, happeningId: number, seen: unknown): void {
+    this.requireStory(world, storyId);
+    setSeen(world, storyId, happeningId, seen);
   }
 
   answerChange(world: WorldDb, storyId: number, askId: number, choice: unknown, text: unknown): void {

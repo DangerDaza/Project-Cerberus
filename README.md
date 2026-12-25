@@ -856,6 +856,34 @@ stories (with the stand-in, in the build's own workspace, not on a PC). What
 grew faster than it should was mended: on a long story the scene view is read
 in a few thousandths of a second (T21).
 
+## Word of you
+
+Off until you switch it on in Settings ("Word of you").
+
+What your character does gets about. With this on, the narrator is told, for
+each person in the scene, what they could have heard of it by now, and who has
+heard nothing at all. It is the question the world already asks about news,
+turned round: would this have reached them?
+
+- Where it happened, within the hour. In the same part of the world, within a
+  few hours.
+- Someone who knows your character, or anyone else it is about: a few days,
+  wherever they are.
+- News for the whole world: about a week. Anyone else: never. A stranger who
+  has heard nothing does not know your character's name.
+- Someone met before gets only what has reached them since you last met.
+- What only those who were there know stays with them.
+
+A story then has a page, "Word of you", with who has heard what, what has got
+about and how far, and what is still being kept. "Hush it up" keeps a thing to
+those who were there, and "Let it get about" does the opposite, for every
+story in the world.
+
+It asks no AI anything. It adds a few lines to what the narrator is sent with
+a reply. The code is in `src/server/rules/wordof.ts`, the page in
+`src/web/screens/WordOfYou.tsx`, and the reasons in `docs/decisions.md` under
+"Word of you". It has only been played with the stand-in, never with a real AI.
+
 ## Playing from another device
 
 Cerberus runs on one PC and stays there, with your keys and your worlds. It

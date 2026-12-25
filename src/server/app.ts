@@ -66,6 +66,7 @@ import { listRumours, toRumour } from "./rules/rumours.ts";
 import type { DoorInfo, DoorKind, LoginResult } from "../shared/remote.ts";
 import { PICTURE_MAX_BYTES, pictureKind } from "./picture.ts";
 import { getNewcomers, setNewcomers } from "./newcomers/keeping.ts";
+import { getWord, setWord } from "./rules/wordof.ts";
 import { getSuggest, setSuggest, suggestMoves } from "./suggesting.ts";
 import { Look } from "./look.ts";
 import { themeFileName } from "../shared/themes.ts";
@@ -484,6 +485,7 @@ export function createApp(deps: AppDeps): Hono {
     noteTaker: appDb.getNoteTaker(),
     tracker: appDb.getTracker(),
     newcomers: getNewcomers(appDb),
+    word: getWord(appDb),
     fresh: getFresh(appDb),
     evil: appDb.getHead("evil"),
     chaos: appDb.getHead("chaos"),
@@ -897,6 +899,13 @@ export function createApp(deps: AppDeps): Hono {
   hono.put("/api/newcomers", async (c) => {
     const b = await body(c);
     setNewcomers(appDb, b.on === true);
+    return c.json(state());
+  });
+
+  /** Whether the narrator is told what people could have heard of the player's character. Off until switched on. No AI is asked for it. */
+  hono.put("/api/word", async (c) => {
+    const b = await body(c);
+    setWord(appDb, b.on === true);
     return c.json(state());
   });
 
@@ -1953,6 +1962,16 @@ export function createApp(deps: AppDeps): Hono {
     play.answerChange(w, storyId, id(c, "id"), b.choice, b.text);
     const view: ChangesPage = { world: { id: w.id, name: w.getMeta("name") || w.id }, story: { id: storyId, title: w.getStory(storyId)?.title ?? "" }, ...play.changes(w, storyId) };
     return c.json(view);
+  });
+
+  /** What the people of a story could have heard of its player's character. */
+  hono.get(`${base}/word`, (c) => c.json(play.word(world(c), id(c, "story"))));
+
+  hono.put(`${base}/word/:id`, async (c) => {
+    const w = world(c);
+    const b = await body(c);
+    play.setWordSeen(w, id(c, "story"), id(c, "id"), b.seen);
+    return c.json(play.word(w, id(c, "story")));
   });
 
   // The world's lorebooks have their addresses in a file of their own.

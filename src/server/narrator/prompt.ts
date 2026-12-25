@@ -64,6 +64,8 @@ export interface PromptInput {
   here?: { text: string; shown: string };
   /** Talk that someone present has heard and the player's character has not. Never whether it is so. */
   heard?: { text: string; shown: string };
+  /** What the people here could know of the player's character from before this scene. Empty or left out when that is off, which then adds nothing. Nothing sealed. */
+  word?: string;
   /** What the player's character has judged about someone present, from a roll the app made. */
   insight?: { text: string; shown: string };
   /** What the people present must and cannot do for now, already decided by the app. */
@@ -136,6 +138,7 @@ export const FOR_THIS_REPLY = [
   "What is here",
   "What is going round",
   "What has changed",
+  "Word of you",
   "Insight",
   "Conditions",
   "How they stand",
@@ -449,6 +452,7 @@ export function buildPrompt(input: PromptInput): Prompt {
     if (news.shown !== news.text) part.shown = news.shown;
     push("user", part);
   }
+  if (input.word?.trim()) push("user", { label: "Word of you", text: input.word.trim() });
   const insight = input.insight;
   if (insight?.text) {
     const part: PromptPart = { label: "Insight", text: insight.text };
