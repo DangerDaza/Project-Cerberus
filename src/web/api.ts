@@ -204,6 +204,7 @@ export const api = {
   memoryAlike: (worldId: string, text: string) => call<MemoryAlike>("POST", `/api/worlds/${worldId}/memory/alike`, { text }),
   setHead: (head: HeadName, job: HeadJob) => call<AppState>("PUT", `/api/heads/${head}`, job),
   setIdeas: (on: boolean) => call<AppState>("PUT", "/api/ideas", { on }),
+  setLeftOff: (on: boolean) => call<AppState>("PUT", "/api/leftoff", { on }),
   setKeepTellings: (on: boolean) => call<AppState>("PUT", "/api/tellings", { on }),
   setPretend: (job: PretendJob) => call<AppState>("PUT", "/api/pretend", job),
   /** Only what is sent changes. */

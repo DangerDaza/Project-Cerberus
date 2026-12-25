@@ -67,6 +67,7 @@ import type { DoorInfo, DoorKind, LoginResult } from "../shared/remote.ts";
 import { PICTURE_MAX_BYTES, pictureKind } from "./picture.ts";
 import { getNewcomers, setNewcomers } from "./newcomers/keeping.ts";
 import { getSuggest, setSuggest, suggestMoves } from "./suggesting.ts";
+import { getLeftOff, setLeftOff } from "./leftoff.ts";
 import { getTellings, setTellings } from "./tellings.ts";
 import { Look } from "./look.ts";
 import { themeFileName } from "../shared/themes.ts";
@@ -491,6 +492,7 @@ export function createApp(deps: AppDeps): Hono {
     pretend: appDb.getPretend(),
     pretendIsNarrator: play.second.sameAsNarrator(),
     ideas: getSuggest(appDb),
+    leftOff: getLeftOff(appDb),
     keepTellings: getTellings(appDb),
     heads: appDb.getTuning(),
     lastPlayed: lastPlayedStillThere(worlds, appDb.getSetting<AppState["lastPlayed"]>("lastPlayed", null)),
@@ -982,6 +984,13 @@ export function createApp(deps: AppDeps): Hono {
   hono.put("/api/tellings", async (c) => {
     const b = await body(c);
     setTellings(appDb, b.on === true);
+    return c.json(state());
+  });
+
+  /** Whether a story opened after hours away says where it was left. Off until switched on. */
+  hono.put("/api/leftoff", async (c) => {
+    const b = await body(c);
+    setLeftOff(appDb, b.on === true);
     return c.json(state());
   });
 
