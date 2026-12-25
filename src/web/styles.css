@@ -2348,6 +2348,32 @@ select.tension-mark-fixed {
   flex: none;
 }
 
+/* ---- small mends from playing it every day -------------------------------------------- */
+
+/* A word with no spaces in it (a web address, a pasted name) breaks where its row
+   ends. Left whole, it pushed the page sideways off a phone's screen. */
+.list-row,
+.world-card,
+.choice,
+.menu-item,
+.resume {
+  overflow-wrap: anywhere;
+}
+
+/* A connection's name, its kind and "Narrator" are three things, with room between. */
+.conn-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--words);
+}
+
+/* A reply stopped before a word of it arrived: a row that says so, in small words. */
+.stopped-empty {
+  font-size: var(--small);
+  color: var(--k3);
+}
+
 /* ---- settings ------------------------------------------------------------------------- */
 
 .conn {

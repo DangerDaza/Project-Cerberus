@@ -130,11 +130,34 @@ async function body(c: Context): Promise<Body> {
   throw new UserError("The request was not understood.");
 }
 
+/** What the screen calls the boxes that are most often given more than they hold. */
+const BOX_NAMES: Readonly<Record<string, string>> = {
+  summary: "In one line",
+  look: "How they look",
+  voice: "How they talk",
+  sampleLines: "A few lines in their voice",
+  want: "What they want",
+  refuses: "What they will not do",
+  notes: "Anything else the narrator should know",
+  privateNotes: "Your own notes",
+  premise: "What is this world",
+  style: "How it should be written",
+  description: "What it is like",
+  opening: "How it opens",
+};
+
+/** Says which box holds too much, how much, and by how much to cut it. */
+function tooLong(key: string, length: number, max: number): string {
+  const n = (count: number): string => count.toLocaleString("en-GB");
+  const box = BOX_NAMES[key] ? `\u201c${BOX_NAMES[key]}\u201d` : `One of the boxes ("${key}")`;
+  return `${box} holds ${n(length)} characters, and ${n(max)} is the most it can take. Shorten it by ${n(length - max)} and save again.`;
+}
+
 function str(b: Body, key: string, max = 20_000): string {
   const v = b[key];
   if (v === undefined || v === null) return "";
   if (typeof v !== "string") throw new UserError(`"${key}" should be text.`);
-  if (v.length > max) throw new UserError(`"${key}" is too long.`);
+  if (v.length > max) throw new UserError(tooLong(key, v.length, max));
   return v;
 }
 
