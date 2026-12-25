@@ -38,12 +38,14 @@ import {
   type DamageType,
   type Vitals,
 } from "../../shared/rulebook-full.ts";
+import { attacksOf, type Attack } from "../../shared/rulebook-attack.ts";
 import { LEVEL_MAX, LEVEL_MIN, sheetFromClass, startedFrom } from "../../shared/rulebook-character.ts";
 import { sheetFromStatBlock, type SheetFromBook } from "../../shared/rulebook-sheet.ts";
 import type { Person, WorldDetail } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
 import { href } from "../App.tsx";
 import { Button, Field, Loading, Modal, Notice } from "../ui.tsx";
+import { SheetAttacks } from "./Attack.tsx";
 import { sheetWords } from "./Check.tsx";
 import { Credit } from "./RulebookPage.tsx";
 
@@ -185,6 +187,15 @@ export function WorldRulebook({ world }: { world: WorldDetail }) {
                         {vitalsWords(vitalsOf(sheet ?? plainSheet()))}
                       </div>
                     )}
+                    {full && (
+                      <div className="list-row-sub" data-attacks-of={p.name}>
+                        Attacks:{" "}
+                        {attacksOf(sheet ?? plainSheet())
+                          .map((a) => a.name)
+                          .join(", ")}
+                        .
+                      </div>
+                    )}
                   </div>
                 </button>
               );
@@ -263,7 +274,7 @@ function FromBook({ onTaken }: { onTaken: (taken: SheetFromBook, from: { name: s
       .rulebookEntry(hit.id)
       .then((view) => {
         if (view.entry.kind !== "creature") throw new Error("That is not one of the book's stat blocks.");
-        onTaken(sheetFromStatBlock(view.entry), { name: view.entry.name, page: view.entry.page });
+        onTaken(sheetFromStatBlock(view.entry, view.statBlock), { name: view.entry.name, page: view.entry.page });
         setQ("");
         setHits(null);
         setError(null);
@@ -452,6 +463,8 @@ function SheetForm({
   const [immune, setImmune] = useState<DamageType[]>(startVitals.immune);
   const [vulnerable, setVulnerable] = useState<DamageType[]>(startVitals.vulnerable);
   const [deathSaves, setDeathSaves] = useState(startVitals.deathSaves);
+  // What they attack with. Like the rest of what a fight needs, Light neither shows nor changes it.
+  const [attacks, setAttacks] = useState<Attack[]>(start.attacks ?? []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /** The stat block the boxes were last filled from, and what it could not hand over exactly. */
@@ -470,6 +483,8 @@ function SheetForm({
     setImmune(v.immune);
     setVulnerable(v.vulnerable);
     setDeathSaves(v.deathSaves);
+    // A stat block brings its attacks. A class brings none, and leaves the ones already here.
+    if (sheet.attacks) setAttacks(sheet.attacks);
     setScores(Object.fromEntries(ABILITIES.map((a) => [a, String(sheet.scores[a])])) as Record<Ability, string>);
     setProficiency(String(sheet.proficiency));
     setSkills(sheet.skills);
@@ -487,6 +502,13 @@ function SheetForm({
 
   const numberOf = (text: string): number => (/^\d+$/.test(text.trim()) ? Number(text.trim()) : Number.NaN);
   const signedOf = (text: string): number => (/^[+-]?\d+$/.test(text.trim()) ? Number(text.trim()) : Number.NaN);
+  /** The scores and Proficiency Bonus as the boxes hold them now, or null while one of them is no number in bounds. */
+  const typedSheet = (): Pick<Sheet, "scores" | "proficiency"> | null => {
+    const typed = Object.fromEntries(ABILITIES.map((a) => [a, numberOf(scores[a])])) as Record<Ability, number>;
+    const bonus = numberOf(proficiency);
+    const ok = ABILITIES.every((a) => typed[a] >= SCORE_MIN && typed[a] <= SCORE_MAX) && bonus >= PROFICIENCY_MIN && bonus <= PROFICIENCY_MAX;
+    return ok ? { scores: typed, proficiency: bonus } : null;
+  };
 
   function save(e: FormEvent): void {
     e.preventDefault();
@@ -505,6 +527,7 @@ function SheetForm({
     } else if (kept) {
       sheet.vitals = kept;
     }
+    if (attacks.length > 0) sheet.attacks = attacks;
     api
       .setSheet(worldId, person.id, sheet)
       .then(onSaved)
@@ -694,6 +717,7 @@ function SheetForm({
               </Field>
             </div>
             <FromArmor dexterity={numberOf(scores.dex)} onUse={(n) => setAc(String(n))} />
+            <SheetAttacks attacks={attacks} onChange={setAttacks} sheet={typedSheet()} />
             <details className="sheet-damage" data-sheet-damage>
               <summary>
                 <span className="field-label">Damage they shrug off, or that hurts them more</span>

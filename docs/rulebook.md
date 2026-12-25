@@ -529,11 +529,106 @@ chosen without them and is one small place in the code:
 5. Being down is read from the story's lines and is not a condition card.
 6. Someone with no sheet has the Commoner's 4 Hit Points.
 7. A class's Hit Points use the book's fixed number per level, not a roll.
+8. An attack on a sheet keeps the numbers it was given (R27). Change a score
+   and an attack worked out from it has to be added again.
+9. A Finesse weapon uses the better of Strength and Dexterity. The book lets
+   the wielder choose; nobody chooses the worse.
+10. What an attack does besides its damage (the Wolf's bite knocking someone
+    Prone, a poison's saving throw) is shown to the player beside the line and
+    is not played by the app, nor told to the narrator.
+11. The narrator is given an attack's d20, bonus and the Armor Class it was
+    rolled against, as it is given a check's numbers, and still never a number
+    of Hit Points.
+12. Someone who is down counts as Unconscious for an attack made on them,
+    though being down is not a condition card (item 5).
 
-Not built yet in Full: attacks that roll against Armor Class and deal their
-own damage, a fight with Initiative and turns, spells and their slots, rests,
-and the features of a class. A Stable creature's own waking after 1d4 hours
+Not played by the app in an attack (each is left to the player, most by the
+"How the moment leans" choice): weapon mastery properties; damage a stat
+block gives only under a condition ("plus 2 (1d4) Slashing damage if the
+attack roll had Advantage"); a Charmed creature not attacking its charmer;
+whether the attacker can see an Invisible target; a Petrified creature's
+Resistance to all damage; a Heavy weapon's Disadvantage for the weak, which
+the sheet names as a note; ammunition; and the six attacks in the book that
+have no bonus of their own because they use a spell attack modifier or hit
+without a roll.
+
+Not built yet in Full: a fight with Initiative and turns, spells and their
+slots, rests, and the features of a class. A Stable creature's own waking after 1d4 hours
 is left to the player (heal them 1). A Hit Point maximum lowered by a
 draining effect is changed on the sheet by hand.
 
 Full has been played with the scripted stand-in only.
+
+## R27. An attack: a roll against Armor Class, and damage of its own
+
+"Attack" stands beside "Hit Points" under the line you write on. You say who
+attacks, whom, and with what; the app rolls a d20, adds the attack's bonus and
+holds the total against the target's Armor Class, as the book's Attack Rolls
+say. A 20 on the die hits whatever the total and is a Critical Hit, and a 1
+misses whatever the total. On a hit the app rolls the attack's damage and
+takes it off the target the way R23 and R24 already do: one line in the
+story for the roll and the hurt together, so Undo takes both back at once.
+
+**What an attack is.** `{ name, reach, span, bonus, damage, rider }` on a
+sheet, at most twelve. `reach` is melee, ranged, or either (a Dagger, a
+Spear: the panel then asks which way it is made). `damage` is up to four
+parts, each its dice, the number added and one of the book's thirteen types.
+A part with no dice is a fixed amount, which the book has too. `rider` is
+everything else the book prints for the attack, word for word.
+
+**Where attacks come from.** Three ways, and nothing is saved until Save.
+
+- A stat block. All 336 are read. The book prints 429 attacks; 423 are read
+  with their own bonus, reach or range, and every part of their damage, and a
+  test holds each one's dice against the average the book prints beside them.
+  The six that have no bonus of their own are named in the sheet's notes.
+  A Multiattack is a note too: the app rolls one attack at a time.
+- One of the book's 38 weapons. The bonus is the ability modifier (Strength
+  for a melee weapon, Dexterity for a ranged one, the better of the two for a
+  Finesse weapon, and a Thrown melee weapon keeps its own) plus the
+  Proficiency Bonus when the tick says they are proficient. Versatile in two
+  hands takes the larger die.
+- By hand: a name, a bonus, dice written as "1d8 + 3", a type.
+
+Everyone also has the book's Unarmed Strike, which is never stored: Strength
+modifier plus Proficiency Bonus to hit, 1 plus the Strength modifier in
+Bludgeoning damage, and no less than 0.
+
+**What moves the roll.** Each of the book's fifteen conditions, read from its
+own sentences in the glossary and held against them in a test: the
+attacker's (Blinded, Poisoned, Prone and Restrained give Disadvantage, so
+does Frightened while what they fear is in sight, and Grappled against anyone
+but the one holding them; Invisible gives Advantage; each level of Exhaustion
+takes 2 off the roll; an Incapacitated creature, and so a Paralyzed,
+Petrified, Stunned or Unconscious one, cannot attack at all) and the
+target's (Blinded, Paralyzed, Petrified, Restrained,
+Stunned and Unconscious give Advantage, Invisible gives Disadvantage, Prone
+gives Advantage from within 5 feet and Disadvantage from farther). A hit on
+a Paralyzed or Unconscious target from within 5 feet is a Critical Hit.
+Cover adds 2 or 5 to Armor Class and total cover allows no attack. A ranged
+attack beyond normal range, or with an enemy within 5 feet, has
+Disadvantage. Any Advantage and any Disadvantage together cancel, as the
+book says, however many of each. As in R12, only a condition the player can
+see moves the roll. The panel says the roll it will make and every reason
+before the button is pressed.
+
+**Damage.** A Critical Hit rolls the attack's dice twice and adds the number
+once. Each type goes through the target's Immunity, Resistance and
+Vulnerability by itself, then the total comes off. A melee attack that
+brings someone to 0 may knock them out instead, by a tick, as the book
+allows.
+
+**What the narrator is told.** The line: who attacked whom with what, the
+d20, the total, the Armor Class, hit or miss, and then the hurt in the words
+of R25. A passage in its standing instructions says a line that begins
+"Attack roll" settles a blow, and that it writes no blow landing or missing
+that no line has settled. No number of Hit Points and nothing of the rider.
+
+In tests the d20 is fixed as before and the damage dice by
+`CERBERUS_BOOK_DIE`. No world file changes: an attack is one more optional
+field on the `dice` line, and attacks are part of a sheet, which was already
+an entry in the rules store.
+
+Code: `src/shared/rulebook-attack.ts` (the rules), `src/server/rulebook/attack.ts`,
+`src/web/rulebook/Attack.tsx`, tests `tests/unit/rulebook-attack.test.ts` and
+the third test of `tests/e2e/13-rulebook-full.spec.ts`.

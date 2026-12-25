@@ -2791,7 +2791,36 @@ select.tension-mark-fixed {
   flex-wrap: wrap;
   gap: 6px 24px;
 }
-.book-numbers {
+.book-numbers,
+.book-because,
+.book-rider {
+  display: block;
+}
+
+/* Attacks: the list on a sheet, and the panel on the play screen. */
+.sheet-attacks {
+  display: grid;
+  gap: 8px;
+}
+.sheet-attack {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--hair);
+}
+.sheet-attack > span {
+  color: var(--k1);
+  min-width: 0;
+}
+.sheet-attack .fine {
+  display: block;
+}
+.sheet-attacks .sheet-from-armor .field {
+  gap: 6px;
+}
+.attack-form .check-plan .fine {
   display: block;
 }
 
