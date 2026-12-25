@@ -1128,7 +1128,55 @@ anyone's phase, bring out what someone hides, or end another story's notes;
 a big change out of the second story is asked about one scene after it
 happened, so it arrives two scenes later; and the word matcher can miss an
 event a real narrator tells in words the script did not think of, which
-would read as "did not arrive".
+would read as "did not arrive". (Of the edges, the one about conditions
+changed on 2026-12-25: see Z2.)
+
+## Between stories: what a screen says, and what comes later
+
+Asked for by the coordinator while the owner slept, not in the owner's words.
+
+**Z1. A question, and the page of what has moved, speak from the stories that
+may be read.** 2026-12-25. What the narrator is handed goes by everything in
+the world, as before. What a screen says about it (how the character would
+hear of a big change, which of your stories it touches, how a line on the
+page came) is now worked out a second time, from the stories you may read,
+and those are the words that are used. Questions are asked exactly as often as
+before, about the same things, and with the same four answers. Where the
+stories you may read do not account for how something would be heard, the
+question says "It could find its way to NAME", and the page lists the line
+once the story has told it. Questions already asked keep the words they have.
+
+**Z2. What a later story did to someone has not happened yet in an earlier
+one.** 2026-12-25. A wrist broken in a story set in June was broken in one
+set in March, for the narrator, on the cast panel and on every roll. News,
+memory and places already went by the date (C68, T17), and conditions now do
+the same. Everything else is as it was: what an earlier story did to someone
+follows them into a later one, and a date written in words holds nothing
+back. The later story's condition does not stand in the way of one the
+earlier story gives, and the earlier one's note-taker cannot end it. A story
+set in June can so hold two hurts of the same name, one from each. Both are
+real and each has its own ending, so both are told. Hit Points belong to one
+story and were never shared.
+
+**Z3. The note-taker is stopped by what can be seen, and by nothing else.**
+2026-12-25. When a reply shows someone hurt, whether they can be given that
+condition is decided by the ones on the panel, the same as when it is done by
+hand (C35). Someone can carry more than two in all because of it.
+
+**Z4. Left as they are, for the owner to choose.** 2026-12-25. Each of these
+goes against "later stays later" in the same way, and changing it would
+change how stories already begun play on.
+
+- A condition given by hand counts in every story at once, whatever its date.
+  It may well be meant that way.
+- A hurt of March that heals in a story set in June is healed in March too.
+  Changed, some hurts would come back in stories where they are gone.
+- Someone's phase, a secret that has come out, and talk that began in a later
+  story reach an earlier one at once.
+
+Checked with the scripted stand-in: 13 tests, eight of which fail without the
+change; the other five hold that what should be known, asked and carried on
+still is. No real AI has tried it.
 
 ## Step 6: playing from other devices
 

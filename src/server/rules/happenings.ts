@@ -334,6 +334,17 @@ export function momentOf(world: WorldDb, storyId: number, facts: readonly Fact[]
   };
 }
 
+/**
+ * The notes a screen may go by: the world's own, and those of the stories
+ * that may be read. A moment made from these says how something is reached as
+ * far as anyone looking at the screen can know it. What the narrator is
+ * handed goes by all of them.
+ */
+function openNotes(world: WorldDb, facts: readonly Fact[]): readonly Fact[] {
+  const sealed = world.sealedStoryIds();
+  return sealed.size === 0 ? facts : facts.filter((f) => f.source === null || !sealed.has(f.source.storyId));
+}
+
 export type Ring = "own" | "early" | "witness" | "unseen" | "here" | "near" | "tie" | "wide" | "far";
 
 const DELAY_HOURS: Record<"here" | "near" | "tie" | "wide", number> = {
@@ -551,8 +562,10 @@ export function newsFor(world: WorldDb, storyId: number, turnId: number | null, 
     .slice(-NEWS_KNOWN);
   if (pushed.length === 0 && known.length === 0) return none;
 
+  // A new line is on the screen's copy once the screen can account for it. Before that, the reply is where it is read.
+  const seen = momentOf(world, storyId, openNotes(world, opts.facts), places) ?? m;
   const lines = [
-    ...pushed.map((x) => ({ sealed: x.h.sealed, text: `- New, ${HOW[x.reach.ring as "here"](m)}: ${x.h.body.what} (${facts(x.h.body)})` })),
+    ...pushed.map((x) => ({ sealed: x.h.sealed || !reachOf(x.h, seen, places).reaches, text: `- New, ${HOW[x.reach.ring as "here"](m)}: ${x.h.body.what} (${facts(x.h.body)})` })),
     ...known.map((x) => ({ sealed: x.h.sealed, text: `- Known to ${m.playerName} already: ${x.h.body.what} (${facts(x.h.body)})` })),
   ];
   const block = (ls: typeof lines): string => (ls.length === 0 ? "" : `<news>\n${ls.map((l) => l.text).join("\n")}\n</news>`);
@@ -623,6 +636,21 @@ function hearsText(ring: Ring, m: Moment): string {
   return `${m.playerName} could hear it from someone who was there.`;
 }
 
+/** Where something goes no further: it does not come to this story. */
+const NO_WAY: ReadonlySet<Ring> = new Set<Ring>(["own", "early", "unseen", "far"]);
+
+/**
+ * How a big change would come to the player's character, as the question says
+ * it. The question is on a screen, so its words go by what a screen may know:
+ * `seen` is the moment made from the open notes, and who saw something in a
+ * story nobody may read yet is left out. Where that accounts for none of it,
+ * the question says no more than that it could come.
+ */
+function hearsAsShown(lines: readonly Entry<HappeningBody>[], seen: Moment, places: readonly Place[]): string {
+  const ring = lines.map((h) => ringOf(h.sealed ? { ...h, body: { ...h.body, witnessIds: [] } } : h, seen, places)).find((r) => !NO_WAY.has(r));
+  return ring === undefined ? `It could find its way to ${seen.playerName}.` : hearsText(ring, seen);
+}
+
 function causeText(world: WorldDb, h: Entry<HappeningBody>): string {
   const b = h.body;
   if (b.from === "story") {
@@ -650,10 +678,12 @@ export function raiseAsks(world: WorldDb, storyId: number): number {
   const m = momentOf(world, storyId, allFacts, places);
   if (!m) return 0;
   const seq = world.currentScene(storyId)?.seq ?? 0;
-  const played = world
+  const open = openNotes(world, allFacts);
+  const seen = momentOf(world, storyId, open, places) ?? m;
+  const stories = world
     .listStories()
-    .map((s) => ({ title: s.title, m: momentOf(world, s.id, allFacts, places) }))
-    .filter((x): x is { title: string; m: Moment } => x.m !== null);
+    .map((s) => ({ title: s.title, m: momentOf(world, s.id, allFacts, places), seen: momentOf(world, s.id, open, places) }))
+    .filter((x): x is { title: string; m: Moment; seen: Moment } => x.m !== null && x.seen !== null);
   const asked = world.rules.open.list<AskBody>(ASK, { storyId });
   const list = all.list<HappeningBody>(HAPPENING);
   const held = heldBack(world, storyId);
@@ -662,6 +692,8 @@ export function raiseAsks(world: WorldDb, storyId: number): number {
   for (const h of list) {
     const b = h.body;
     if (b.size !== "big" || h.storyId === storyId) continue;
+    // The question names the stories it touches, again as far as a screen may know.
+    const played = stories.map((x) => ({ title: x.title, m: x.m.storyId === storyId ? x.m : h.sealed ? { ...x.seen, castIds: new Set<number>() } : x.seen }));
     if (b.state === "not_now") {
       if (!b.again || b.again.storyId !== storyId || seq <= b.again.afterSeq) continue;
     } else if (b.state !== "waiting") continue;
@@ -680,14 +712,14 @@ export function raiseAsks(world: WorldDb, storyId: number): number {
         when: b.when,
         cause: causeText(world, h),
         touches,
-        hears: hearsText(ring, m),
+        hears: hearsAsShown([h, ...list.filter((x) => held.lines.get(x.id) === h.id)], seen, places),
         canChange: b.from !== "story",
         answer: "",
         changedTo: "",
       };
       world.rules.open.add({ kind: ASK, storyId, refId: h.id, body });
       raised++;
-    } else if (b.from !== "story" && played.every((x) => ["far", "unseen", "own"].includes(ringOf(h, x.m, places)))) {
+    } else if (b.from !== "story" && stories.every((x) => ["far", "unseen", "own"].includes(ringOf(h, x.m, places)))) {
       all.setBody(h.id, { ...b, state: "true" } satisfies HappeningBody);
     }
   }
@@ -713,16 +745,21 @@ export function waitingChanges(world: WorldDb, storyId: number): number {
 export function changesView(world: WorldDb, storyId: number): ChangesView {
   const asks = world.rules.open.list<AskBody>(ASK, { storyId }).filter((a) => standing(world, a));
   const places = world.listPlaces();
-  const m = momentOf(world, storyId, world.memory.listFacts(), places);
+  const notes = world.memory.listFacts();
+  const m = momentOf(world, storyId, notes, places);
+  const seen = momentOf(world, storyId, openNotes(world, notes), places);
   const moved: MovedLine[] = [];
-  if (m && linked(world)) {
+  if (m && seen && linked(world)) {
     // Only what a screen may see. Something sealed is found out in the story or not at all.
     const told = toldIds(world.rules.open, storyId);
     const held = heldBack(world, storyId);
     for (const h of world.rules.open.list<HappeningBody>(HAPPENING)) {
       const reach = reachOf(h, m, places);
       if (!reach.reaches || held.lines.has(h.id)) continue;
-      moved.push({ what: h.body.what, where: h.body.where, when: h.body.when, how: HOW[reach.ring as "here"](m), told: told.has(h.id) });
+      // How it came is said as far as this screen can know. What it cannot account for is listed once the story has told it.
+      const plain = reachOf(h, seen, places);
+      if (!plain.reaches && !told.has(h.id)) continue;
+      moved.push({ what: h.body.what, where: h.body.where, when: h.body.when, how: HOW[(plain.reaches ? plain.ring : reach.ring) as "here"](m), told: told.has(h.id) });
     }
   }
   moved.sort((a, b) => (a.when < b.when ? 1 : a.when > b.when ? -1 : 0));

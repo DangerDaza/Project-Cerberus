@@ -36,7 +36,7 @@ import { isUnreadScene, unreadSteps, type OldStep } from "./unread.ts";
 import { UserError } from "../errors.ts";
 import { STARTER_CONDITIONS, type HeadName, type Luck } from "../../shared/rules.ts";
 import { askedOf, buildHeadPrompt, drawIdea, drawMaterial, momentOf, readIdeas, recordEvent, recordResult, recordTension, refreshEarned, whoActs, type HeadAsk } from "../rules/heads.ts";
-import { endCondition, giveCondition, listConditions } from "../rules/conditions.ts";
+import { countsAt, endCondition, giveCondition, listConditions } from "../rules/conditions.ts";
 import { buildKeeperPrompt, keeperHasWork, readKeeper, type KeeperInput } from "../rules/keeper.ts";
 import { listArcs, movePhase, triggersOf } from "../rules/phases.ts";
 import { coverOut, coversToCheck, listCovers, offeredCovers, recordDoubt, recordFound, recordTelling, strainFrom } from "../rules/covers.ts";
@@ -268,7 +268,7 @@ export class Notes {
       // Only what the screen may know about, and only for those who are here.
       // A condition this same reply started is about to be read again.
       conditions: listConditions(world.rules.open, { ignoreRuns: earlierRuns })
-        .filter((c) => c.rank !== "always" && presentIds.includes(c.personId))
+        .filter((c) => c.rank !== "always" && presentIds.includes(c.personId) && countsAt(c, storyId, scene.storyTime))
         .map((c) => ({ id: c.id, personId: c.personId, name: c.name, target: c.target, endsWhen: c.endsWhen })),
       // In a story nobody may read yet, nobody's phase turns: the turn would show on that person's page.
       triggers: story.sealed === 1 ? [] : triggersOf(listArcs(world, world.rules.open, { ignoreRuns: earlierRuns }), presentIds),
@@ -297,7 +297,7 @@ export class Notes {
       scene: input.scene,
       passage: input.passage,
       conditions: listConditions(world.rules.all, { ignoreRuns: earlierRuns })
-        .filter((c) => c.seen === "sealed" && c.rank !== "always" && input.presentIds.includes(c.personId))
+        .filter((c) => c.seen === "sealed" && c.rank !== "always" && input.presentIds.includes(c.personId) && countsAt(c, turn.story_id, input.scene.storyTime))
         .map((c) => ({ id: c.id, personId: c.personId, name: c.name, target: c.target, endsWhen: c.endsWhen })),
       // Phases that a Knife moves go by count, so nobody is asked to judge them.
       triggers: triggersOf(
@@ -843,7 +843,7 @@ export class Notes {
         if (judged.said.length + judged.found.length + judged.doubt.length > 0) {
           const all = world.rules.all;
           const visible = new Set(listCovers(world.rules.open, { includeOut: true, ignoreRuns }).map((c) => c.id));
-          const conditions = listConditions(all, { ignoreRuns });
+          const conditions = listConditions(all, { ignoreRuns }).filter((c) => countsAt(c, turn.story_id, clock));
           for (const f of judged.found) {
             const clue = recordFound(all, f.clueId, { quote: f.quote, at: clock, messageId: f.messageId, runId, ignoreRuns });
             if (!clue) continue;
