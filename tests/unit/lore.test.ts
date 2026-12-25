@@ -118,6 +118,34 @@ describe("what the narrator is told from the books", () => {
     expect(sent(storyId).system.find((x) => x.label === "The lorebooks")?.text).toBe(first.system.find((x) => x.label === "The lorebooks")?.text);
   });
 
+  it("says the same words once, however many books hold them", async () => {
+    begin();
+    const FLOODS = "Harrowgate floods every spring.";
+    const LAW = "Magic is outlawed in the city.";
+    book("Hers", [
+      { always: true, place: "world", content: LAW },
+      { keys: ["kettle"], content: FLOODS },
+      { keys: ["kettle"], content: "The kettle was her mother's." },
+    ]);
+    book("The same again, from somewhere else", [
+      { always: true, place: "world", content: LAW },
+      { always: true, content: LAW },
+      { keys: ["kettle"], content: FLOODS },
+      { always: true, place: "last", content: LAW },
+    ]);
+    const storyId = await startStory(t);
+    await say(storyId, "I put the kettle on.");
+    const times = (label: string, text: string): number => part(storyId, label).split(text).length - 1;
+    expect(times("The lorebooks", LAW)).toBe(1);
+    expect(times("From the lorebooks", LAW)).toBe(0);
+    expect(times("From the lorebooks", FLOODS)).toBe(1);
+    expect(times("From the lorebooks", "The kettle was her mother's.")).toBe(1);
+    // What is kept for last is there to be heard again.
+    expect(times("Lore to keep in mind", LAW)).toBe(1);
+    // Both books are still down as told, so an entry that rests or stays is counted as before.
+    expect(loreOf(t.world).toldLast(storyId)).toHaveLength(7);
+  });
+
   it("says who knows an entry", async () => {
     begin();
     const nine = personId(t.world, "Nine Coins");

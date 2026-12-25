@@ -738,7 +738,7 @@ function PromptMap() {
       "The same for every world. Not part of a preset.",
       false,
     ],
-    ["The world", "What this world is, its places and its people.", false],
+    ["The world", "What this world is, and its places.", false],
     [
       "Your entries set to go with the lasting notes",
       "Sent with the world, and re-read at the cheaper price.",
@@ -749,7 +749,7 @@ function PromptMap() {
       "Wins where it differs from your entries.",
       false,
     ],
-    ["The cast and the story so far", "", false],
+    ["The cast, everyone else in the world, and the story so far", "", false],
     [
       "What Cerberus adds for this reply",
       "Memory, where people stand, what a head has chosen. Some of it is sealed: it is sent, and its text is shown nowhere.",
