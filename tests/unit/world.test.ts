@@ -9,7 +9,7 @@ import { addDays, addHours, hasCome } from "../../src/shared/time.ts";
 import { standinHeard } from "../../src/server/ai/standin.ts";
 import { changesView, listHappenings, samePlace, toldByWords, toldIn, waitingChanges } from "../../src/server/rules/happenings.ts";
 import { addPlot, advancePlots, listPlots } from "../../src/server/rules/plots.ts";
-import { addRumour, listRumours } from "../../src/server/rules/rumours.ts";
+import { addRumour, graveByWords, listRumours, MAX_APP_RUMOURS } from "../../src/server/rules/rumours.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
 
 describe("story dates", () => {
@@ -238,6 +238,66 @@ describe("what reaches a story", () => {
     ).toThrow(/character you play/);
   });
 
+  it("makes the same talk of a note that says only who said it, with who was told kept beside the note", async () => {
+    await say(a, "Sam Calloway says that Walter Brask stole a horse from the fair.");
+    expect(listRumours(t.world.rules.all)).toMatchObject([{ text: "Walter Brask stole a horse from the fair.", sourceId: id("Sam Calloway"), sealed: true }]);
+    expect(listRumours(t.world.rules.all)[0]!.versions[0]!.holders.map((h) => h.personId).sort()).toEqual([id("Sam Calloway"), id("Nine Coins")].sort());
+  });
+
+  describe("how much talk the app keeps going", () => {
+    const IDLE = [
+      "snores through every sermon",
+      "never gives back a borrowed ladder",
+      "sings out of tune at the back",
+      "paints his gate a new colour each spring",
+      "talks to his hens by name",
+      "wears odd socks to the chapel",
+      "counts his steps to the shop",
+      "keeps a jar of buttons on the sill",
+      "sleeps with his boots on",
+    ].map((x) => `Walter Brask ${x}.`);
+    const HORSE = "Walter Brask stole a horse from the fair.";
+    const tell = (claim: string): Promise<string> => say(a, `Sam Calloway tells Nine Coins that ${claim}`);
+    const going = (): string[] => listRumours(t.world.rules.all).map((r) => r.text);
+
+    it("knows a grave claim by its words", () => {
+      expect(graveByWords("Piet Oduya drowned a man off the east jetty")).toBe(true);
+      expect(graveByWords("Hanne Lund has been stealing from the mill for years")).toBe(true);
+      expect(graveByWords("Hanne Lund was at the mill all night")).toBe(false);
+      expect(graveByWords("Piet Oduya is always late with the boat")).toBe(false);
+    });
+
+    it("lets the oldest idle talk die down when there is no room for the new", async () => {
+      for (const claim of IDLE.slice(0, MAX_APP_RUMOURS)) await tell(claim);
+      expect(going()).toEqual(IDLE.slice(0, MAX_APP_RUMOURS));
+      await tell(IDLE[MAX_APP_RUMOURS]!);
+      expect(going()).toEqual(IDLE.slice(1, MAX_APP_RUMOURS + 1));
+      // It died down with the reply that crowded it out: undo that reply and it is going round again.
+      t.play.undo(t.world, a);
+      expect(going()).toEqual(IDLE.slice(0, MAX_APP_RUMOURS));
+    });
+
+    it("counts the talk one reply has already started when the same reply starts more", async () => {
+      for (const claim of IDLE.slice(0, MAX_APP_RUMOURS - 2)) await tell(claim);
+      // Three in one reply, with room for two: the third lets the oldest die down, and no more than eight go round.
+      await say(a, IDLE.slice(MAX_APP_RUMOURS - 2, MAX_APP_RUMOURS + 1).map((claim) => `Sam Calloway tells Nine Coins that ${claim}`).join(" "));
+      expect(going()).toEqual(IDLE.slice(1, MAX_APP_RUMOURS + 1));
+      t.play.undo(t.world, a);
+      expect(going()).toEqual(IDLE.slice(0, MAX_APP_RUMOURS - 2));
+    });
+
+    it("always finds room for a grave claim, and it is the last to go", async () => {
+      for (const claim of IDLE.slice(0, MAX_APP_RUMOURS)) await tell(claim);
+      await tell(HORSE);
+      expect(going()).toEqual([...IDLE.slice(1, MAX_APP_RUMOURS), HORSE]);
+      expect(listRumours(t.world.rules.all).find((r) => r.text === HORSE)).toMatchObject({ grave: true, sealed: true });
+      // Idle talk comes and goes around it.
+      for (const claim of IDLE.slice(0, MAX_APP_RUMOURS)) await tell(claim.replace("Walter Brask", "Walter Brask of the row"));
+      expect(going()).toContain(HORSE);
+      expect(going()).toHaveLength(MAX_APP_RUMOURS);
+    });
+  });
+
   it("does not make talk out of what someone says about themselves", async () => {
     const b = await other({ place: "The end of the row", storyTime: "2026-03-03T10:00" }, ["Dawn Reyes"]);
     await say(b, "Callum Reyes says that he was at home all night.");
@@ -348,6 +408,88 @@ describe("what reaches a story", () => {
       t.play.answerChange(t.world, a, t.play.changes(t.world, a).waiting[0]!.id, "let", "");
       await say(a, "Sam asks Callum about Hollin's corner shop again.");
       expect(handed()).toContain(BURNED);
+    });
+
+    describe("and what its story wrote down after it", () => {
+      const SMOKE = "A pall of smoke hangs over the turning circle.";
+      const CHILD = "Callum Reyes carried a child out through the back yard.";
+
+      it("waits with it, and comes through with it: one question, not a trickle of small news", async () => {
+        await say(b, `For all to see: ${SMOKE}`);
+        // By itself the smoke is a small thing close by, and would be the talk of the place.
+        expect(listHappenings(t.world, t.world.rules.open).map((h) => [h.what, h.state])).toEqual(expect.arrayContaining([[SMOKE, "true"], [BURNED, "waiting"]]));
+        await nextScene(a, "The kitchen at home", "2026-03-04T08:00");
+        await say(a, "Sam looks out towards the turning circle.");
+        expect(everHanded()).not.toContain(SMOKE);
+        expect(changesView(t.world, a).moved).toEqual([]);
+        expect(waitingChanges(t.world, a)).toBe(1);
+        t.play.answerChange(t.world, a, t.play.changes(t.world, a).waiting[0]!.id, "let", "");
+        await say(a, "Sam looks out towards the turning circle again.");
+        expect(handed()).toContain(`- New, as the talk of this part of the world: ${BURNED}`);
+        expect(handed()).toContain(`- New, as the talk of this part of the world: ${SMOKE}`);
+      });
+
+      it("stays out with it after Never", async () => {
+        await say(b, `For all to see: ${SMOKE}`);
+        await nextScene(a, "The kitchen at home", "2026-03-04T08:00");
+        t.play.answerChange(t.world, a, t.play.changes(t.world, a).waiting[0]!.id, "never", "");
+        await nextScene(a, "The end of the row", "2026-03-06T08:00");
+        await say(a, "Sam walks up to the turning circle.");
+        expect(everHanded()).not.toContain(SMOKE);
+      });
+
+      it("waits in memory too, with whoever was there in the room", async () => {
+        await say(b, `Seen only by those here: ${CHILD}`);
+        await nextScene(a, "The end of the row", "2026-03-04T08:00", ["Callum Reyes"]);
+        await say(a, "Sam asks Callum about the child and the back yard.");
+        expect(everHanded()).not.toContain(CHILD);
+        t.play.answerChange(t.world, a, t.play.changes(t.world, a).waiting[0]!.id, "let", "");
+        await say(a, "Sam asks Callum about the child and the back yard again.");
+        expect(handed()).toContain(CHILD);
+      });
+
+      it("keeps back what was done to someone in the same scene", async () => {
+        t.play.setCast(t.world, b, { personId: id("Dawn Reyes"), present: true, state: "" });
+        await say(b, "Dawn Reyes is now hurt: both hands burned.");
+        await nextScene(a, "The end of the row", "2026-03-04T08:00", ["Dawn Reyes"]);
+        await say(a, "Sam says good morning to Dawn.");
+        expect(everHanded()).not.toContain("both hands burned");
+        t.play.answerChange(t.world, a, t.play.changes(t.world, a).waiting[0]!.id, "let", "");
+        await say(a, "Sam asks Dawn how she is.");
+        expect(handed()).toContain("both hands burned");
+      });
+
+      it("waits from a later scene only when it is about the same place or people, or tells it", async () => {
+        const FENCED = "The ruin of Hollin's corner shop has been fenced off.";
+        const WALL = "The low wall at the turning circle has been knocked flat.";
+        t.play.endScene(t.world, b, { scene: { place: "The end of the row", storyTime: "2026-03-03T15:00", weather: "" }, castIds: [] });
+        await t.play.settled(t.world, b);
+        await say(b, `For all to see: ${FENCED}`);
+        await say(b, `For all to see: ${WALL}`);
+        await nextScene(a, "The kitchen at home", "2026-03-04T08:00");
+        await say(a, "Sam puts the kettle on.");
+        expect(handed()).toContain(`- New, as the talk of this part of the world: ${WALL}`);
+        expect(everHanded()).not.toContain(FENCED);
+      });
+
+      it("asks when only the small thing would arrive: the smoke is seen from further off than the fire", async () => {
+        setArea("Hollin's corner shop", "Marle");
+        setArea("The end of the row", "Marle");
+        setArea("Number 9, Tallow Row", "Tallow Row");
+        await say(b, "For all to see: Nine Coins lost a month of stock that was kept at the back.");
+        await nextScene(a, "Number 9, Tallow Row", "2026-03-08T08:00");
+        await say(a, "Sam reads the post.");
+        expect(everHanded()).not.toContain("a month of stock");
+        // The fire itself is far away and about nobody Sam knows. What happened to Nine Coins would be sent word of.
+        await nextScene(a, "Number 9, Tallow Row", "2026-03-09T08:00");
+        const [ask] = t.play.changes(t.world, a).waiting;
+        expect(ask).toMatchObject({ what: BURNED });
+        expect(ask!.hears).toContain("Word would be sent");
+        t.play.answerChange(t.world, a, ask!.id, "let", "");
+        await say(a, "Sam reads the post again.");
+        expect(handed()).toContain("- New, as word sent to Sam Calloway, the way it would come in life: Nine Coins lost a month of stock that was kept at the back.");
+        expect(handed()).not.toContain(BURNED);
+      });
     });
   });
 

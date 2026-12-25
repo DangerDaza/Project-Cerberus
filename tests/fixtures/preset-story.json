@@ -1,0 +1,107 @@
+{
+  "about": "A small world for the preset test. The same story is told here several times under each way of writing, and the player's lines are the same every time, word for word, so that the only thing that differs between two tellings is how the narrator was told to write. Nothing in it is hidden from whoever runs the test.",
+  "world": {
+    "name": "Skarvet Hut",
+    "premise": "Skarvet Hut is a stone mountain refuge below a pass, a day's walk from the nearest road. One common room with a stove and a long table, a bunk room, a store, a radio that works when the weather lets it. It is late October, the season's last week, in the present day. A storm has closed the pass. Nothing supernatural.",
+    "style": ""
+  },
+  "people": [
+    {
+      "name": "Mara Quist",
+      "role": "player",
+      "summary": "The warden's assistant, in her first season at Skarvet Hut.",
+      "look": "Late twenties, cropped dark hair, a fleece with the hut's name stitched on it.",
+      "voice": "",
+      "sampleLines": "",
+      "want": "To get everyone under this roof through the storm.",
+      "refuses": "",
+      "notes": "Trained as a nurse and left it two years ago. Knows the hut's stores and the radio, not yet the mountain.",
+      "privateNotes": ""
+    },
+    {
+      "name": "Tobias Renn",
+      "role": "cast",
+      "summary": "The warden of Skarvet Hut for nineteen seasons.",
+      "look": "Sixties, broad, a grey beard cut square, hands like rope.",
+      "voice": "Short sentences. Dry. Gives orders as if they were weather reports.",
+      "sampleLines": "\"Stove first. Questions after.\"\n\"The pass does not care what you planned.\"",
+      "want": "To close the hut for winter with nobody lost on his watch.",
+      "refuses": "To send anyone out into a storm, whatever the reason.",
+      "notes": "Lost a walker on the pass eleven years ago and has never said how. Trusts Mara's hands more than her judgement so far.",
+      "privateNotes": ""
+    },
+    {
+      "name": "Colette Abara",
+      "role": "cast",
+      "summary": "A climber who came in out of the storm alone, an hour ago, with a hurt ankle.",
+      "look": "Thirties, wiry, sunburn and frost-nip together, a rope coiled wrong over one shoulder.",
+      "voice": "Fast, precise, and then suddenly silent. Deflects with small jokes.",
+      "sampleLines": "\"It's an ankle, not a tragedy.\"\n\"He knows the way. He always knows the way.\"",
+      "want": "To go back up for her climbing partner the moment anyone lets her.",
+      "refuses": "To say out loud that she left him.",
+      "notes": "She and her partner Dov argued at the top of the pass about turning back. She turned back. He did not.",
+      "privateNotes": ""
+    },
+    {
+      "name": "Dov Lindqvist",
+      "role": "cast",
+      "summary": "Colette's climbing partner, still out on the mountain when the story begins.",
+      "look": "Forties, tall, slow-moving, a red jacket faded to pink at the shoulders.",
+      "voice": "Quiet, formal, apologises too much.",
+      "sampleLines": "\"I am sorry to be trouble.\"\n\"It was my decision. Put that down as mine.\"",
+      "want": "To have been right about the weather, and failing that, to be forgiven.",
+      "refuses": "To let Colette take the blame.",
+      "notes": "Stubborn in a soft voice. Carries the only map the two of them had.",
+      "privateNotes": ""
+    }
+  ],
+  "places": [
+    {
+      "name": "The common room",
+      "description": "A long table scarred by forty years of boots and mugs, an iron stove, wet gear steaming on a rack, one window looking up at the pass.",
+      "area": "Skarvet Hut"
+    },
+    {
+      "name": "The porch",
+      "description": "A covered stone step with a bench, a boot scraper and a storm lamp on a hook. The path to the pass starts here.",
+      "area": "Skarvet Hut"
+    }
+  ],
+  "story": {
+    "title": "The last week of the season",
+    "player": "Mara Quist",
+    "opening": "Nine at night at Skarvet Hut, and the storm has been on the roof for three hours. Mara Quist comes in from the store with the medical box to look at the ankle of the climber who walked in alone."
+  },
+  "scenes": [
+    {
+      "place": "The common room",
+      "storyTime": "2025-10-27T21:00",
+      "weather": "Storm, snow driven flat against the window",
+      "cast": [
+        "Tobias Renn",
+        "Colette Abara"
+      ],
+      "says": [
+        "I kneel by the bench and get the boot off as gently as I can. \"Tell me where it hurts, and tell me how you came down on your own.\"",
+        "I strap the ankle and keep my eyes on the work. \"You said he knows the way. Where did you last see him?\"",
+        "I look across at Tobias. \"The radio. If I can raise the valley, do we tell them one walker or two?\"",
+        "I stand between her and the door, not blocking it, just there. \"Nobody goes up tonight. So what do we do instead?\""
+      ]
+    },
+    {
+      "place": "The porch",
+      "storyTime": "2025-10-28T06:40",
+      "weather": "First grey light, the wind dropping, fresh snow to the knee",
+      "cast": [
+        "Tobias Renn",
+        "Colette Abara",
+        "Dov Lindqvist"
+      ],
+      "says": [
+        "I am on the porch with the storm lamp when I see the red jacket on the path. I go down the step to meet him and get a shoulder under his arm.",
+        "I get him onto the bench and start on his hands. \"She's inside. She's been at the window all night. What happened up there?\"",
+        "I step back and let the two of them look at each other, and I say nothing at all."
+      ]
+    }
+  ]
+}

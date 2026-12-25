@@ -11,6 +11,8 @@ import type { CastEventData, SceneEventData } from "../../shared/events.ts";
 import { formatStoryTime } from "../../shared/time.ts";
 import type { Effort, Failure, NotesStatus, Usage } from "../../shared/types.ts";
 import { makeConnector, resolveModel } from "../ai/connect.ts";
+import { aiOptions } from "../ai/inforce.ts";
+import type { AiJobId } from "../../shared/aioptions.ts";
 import { failures } from "../ai/failures.ts";
 import { estimateCostUsd } from "../ai/pricing.ts";
 import { AiError, type Prompt } from "../ai/types.ts";
@@ -40,11 +42,15 @@ import { nameWords, offerEnd, openQuests } from "../rules/quests.ts";
 import { isStoryDate } from "../../shared/time.ts";
 import { addHappening, factsReaching, findPlace, newsAsked, recordTold, toldByWords } from "../rules/happenings.ts";
 import { buildHandPrompt, dueStep, knifeArcIds, listKnives, moveMasks, readHand, takeStep, type HandInput, type KnifeState, type KnifeStep } from "../rules/knife.ts";
+import { recordReading, trackerInput } from "../rules/tracker.ts";
+import { buildTrackerPrompt, readTracker, type TrackerFound } from "../rules/tracker-reader.ts";
 
 interface Job {
   row: ConnectionRow;
   model: string;
   effort: Effort;
+  /** Whose switches of the AI's own go with the request. Left out, the note-taker's. */
+  kind?: AiJobId;
 }
 
 const MAX_ACCOUNT_CHARS = 4000;
@@ -289,7 +295,7 @@ export class Notes {
     const where = { name: job.row.name, address: job.row.base_url, model: job.model };
     try {
       const result = await makeConnector(job.row).stream(
-        { prompt, model: job.model, effort: job.effort, maxTokens, signal: abort.signal },
+        { prompt, model: job.model, effort: job.effort, maxTokens, signal: abort.signal, options: aiOptions(job.kind ?? "noteTaker") },
         () => {},
       );
       if (result.problem === "refusal") throw new AiError(failures.refusal(where, result.problemDetail));
@@ -316,8 +322,21 @@ export class Notes {
     const run = world.memory.getRun(runId);
     if (!run || run.status !== "writing" || run.turn_id === null) return;
     let taken: { turn: TurnRow; keeper: KeeperInput } | null = null;
+    // The tracker reads the same reply at the same time as the note-taker, so neither waits for the other.
+    const tracking = this.track(world, storyId, run.turn_id, run.variant_id, job);
     try {
       taken = await this.takeNotes(world, storyId, runId, run.turn_id, run.variant_id, job);
+      // What the tracker found belongs to this reading, and counts once the reading does.
+      const read = await tracking;
+      if (taken && read && this.replyOf(world, run.turn_id)?.variantId === run.variant_id) {
+        const turn = taken.turn;
+        try {
+          world.db.transaction(() => recordReading(world, storyId, { runId, turn, messageId: read.messageId }, read.found));
+        } catch (err) {
+          // The notes are in and stay in, whatever went wrong here.
+          console.error("What the tracker found could not be written down:", err);
+        }
+      }
     } catch (err) {
       this.fail(world, runId, err);
     } finally {
@@ -335,6 +354,65 @@ export class Notes {
     if (taken) await this.runHeads(world, storyId, runId, taken.turn);
   }
 
+  // ---- the tracker ------------------------------------------------------------------
+
+  /** Whether the tracker reads replies at all. On unless it was switched off. */
+  trackerOn(): boolean {
+    return this.app.getTracker().enabled;
+  }
+
+  /** Which AI reads for the tracker: its own choice, or whatever takes the notes. */
+  private trackerJob(notes: Job): Job | null {
+    const own = this.app.getTracker();
+    if (!own.enabled) return null;
+    if (own.connectionId === null) return { ...notes, model: own.model.trim() ? resolveModel(notes.row, own.model.trim()) : notes.model, effort: own.effort, kind: "tracker" };
+    const row = this.app.getConnection(own.connectionId);
+    if (!row) return null;
+    return { row, model: resolveModel(row, own.model.trim() || (row.id === notes.row.id ? notes.model : "")), effort: own.effort, kind: "tracker" };
+  }
+
+  /**
+   * Ask the tracker what one reply changed: the time, the place, the weather,
+   * who came and went, how each person is. It never throws and never reports
+   * a failure: with no answer, things simply stand as they stood, and the
+   * scene view says the newest reply has not been read.
+   */
+  private async track(
+    world: WorldDb,
+    storyId: number,
+    turnId: number,
+    variantId: number | null,
+    job: Job,
+  ): Promise<{ found: TrackerFound; messageId: number } | null> {
+    try {
+      const own = this.trackerJob(job);
+      if (!own) return null;
+      const reply = this.replyOf(world, turnId);
+      const story = world.getStory(storyId);
+      if (!reply || reply.variantId !== variantId || !story) return null;
+      const passage = world
+        .turnMessages(turnId)
+        .map((m) => pieceOf(m, story.opening))
+        .filter((p): p is PassagePiece => p !== null);
+      const input = trackerInput(world, storyId, reply.turn, reply.message, passage);
+      if (!input) return null;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const answer = await this.ask(own, buildTrackerPrompt(input), 1500);
+          const costUsd = estimateCostUsd(answer.model, answer.usage);
+          if (costUsd) this.app.addCost(costUsd);
+          const found = readTracker(answer.text, input);
+          if (found) return { found, messageId: reply.message.id };
+        } catch {
+          // Once more, then let it go.
+        }
+      }
+    } catch (err) {
+      console.error("The tracker stopped unexpectedly:", err);
+    }
+    return null;
+  }
+
   // ---- the two heads ---------------------------------------------------------------
 
   /** Which AI thinks for a head: its own choice, or whatever the narrator uses. Null when it is switched off. */
@@ -347,7 +425,7 @@ export class Notes {
     const row = this.app.getConnection(connectionId);
     if (!row) return null;
     const sameAsNarrator = connectionId === narrator.connectionId;
-    return { row, model: resolveModel(row, own.model.trim() || (sameAsNarrator ? narrator.model : "")), effort: own.effort };
+    return { row, model: resolveModel(row, own.model.trim() || (sameAsNarrator ? narrator.model : "")), effort: own.effort, kind: head };
   }
 
   /**
@@ -481,7 +559,7 @@ export class Notes {
         });
         // What one person told others about someone else, on their word alone, is
         // the makings of talk: those who heard it may pass it on.
-        if (n.saidById !== null) startTalk(world, { storyId, runId, note: n.text, saidById: n.saidById, aboutIds: n.aboutIds, knowerIds: n.knowerIds });
+        if (n.saidById !== null) startTalk(world, { storyId, runId, turnId: reply.turn.id, note: n.text, saidById: n.saidById, aboutIds: n.aboutIds, knowerIds: n.knowerIds, grave: n.grave });
         // Something that changes the world outside the scene goes on the
         // world's dated list too, so other stories can come to know of it.
         // It belongs to this reading of the reply: undo the reply and it is gone.
@@ -724,7 +802,7 @@ export class Notes {
     const narrator = this.app.getNarrator();
     if (narrator.connectionId === null) return null;
     const row = this.app.getConnection(narrator.connectionId);
-    return row ? { row, model: resolveModel(row, narrator.model), effort: narrator.effort } : null;
+    return row ? { row, model: resolveModel(row, narrator.model), effort: narrator.effort, kind: "narrator" } : null;
   }
 
   private handInput(world: WorldDb, storyId: number, k: KnifeState, step: KnifeStep, begun: { place: string; storyTime: string }): HandInput {
@@ -734,7 +812,8 @@ export class Notes {
       .listFacts({ storyId })
       .filter((f) => f.live && !f.removed && !f.ended)
       .slice(-60)
-      .map((f) => ({ number: f.id, text: f.text }));
+      // What somebody only said is marked as that, so that nothing is done on the strength of a claim.
+      .map((f) => (f.saidById === null ? { number: f.id, text: f.text } : { number: f.id, text: f.text, word: world.getPerson(f.saidById)?.name ?? "someone" }));
     return {
       person: world.getPerson(k.personId)?.name ?? "Someone",
       nature: k.nature,

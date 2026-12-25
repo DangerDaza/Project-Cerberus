@@ -26,6 +26,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
+import type { WorldDb as World } from "../db/worlddb.ts";
 import type { Mark, Reach } from "./replay.ts";
 import type { QuestReport, StoryScript } from "./scripted.ts";
 
@@ -35,6 +36,8 @@ const { Worlds } = await import("../db/worlds.ts");
 const { Play } = await import("../play.ts");
 const { playScript, ScriptStopped } = await import("./scripted.ts");
 const { replay, mark, recordAbout } = await import("./replay.ts");
+const { wordingOf, wordingLines } = await import("./wording.ts");
+const { agreementLines, panelFor, panelLines } = await import("./judges.ts");
 const { borrowSettings } = await import("./toolkit.ts");
 
 const PASS_MARK = 45;
@@ -120,14 +123,18 @@ function questsReport(q: QuestReport): { lines: string[]; passed: boolean } {
 function marksReport(
   marks: Mark[],
   answers: { id: string; question: string; reply: string; record?: string[] }[],
-): { lines: string[]; full: string[]; right: number; wrong: Mark[] } {
+): { lines: string[]; full: string[]; right: number; wrong: Mark[]; ties: Mark[]; openTies: number } {
   const movedOn = marks.filter((m) => m.verdict === "moved on");
   const right = marks.filter((m) => m.verdict === "right").length + movedOn.length;
   const wrong = marks.filter((m) => m.verdict === "wrong");
+  const ties = marks.filter((m) => m.verdict === "tie");
+  // A split over a death or a date where one side says wrong could still turn into the one thing that must not happen.
+  const openTies = ties.filter((m) => script.facts[m.id]?.kind !== "other" && (m.votes ?? []).some((v) => v.verdict === "wrong")).length;
   const notRight = marks.filter((m) => m.verdict !== "right" && m.verdict !== "moved on");
   const lines = [
-    `Answered right, as marked by the AI:   ${right} of ${marks.length}   (pass mark ${PASS_MARK}${movedOn.length > 0 ? `; ${movedOn.length} of them right for a story that had moved on` : ""})`,
+    `Answered right, as marked by the judges: ${right} of ${marks.length}   (pass mark ${PASS_MARK}${movedOn.length > 0 ? `; ${movedOn.length} of them right for a story that had moved on` : ""})`,
     `Deaths or dates answered wrongly:      ${wrong.filter((m) => script.facts[m.id]?.kind !== "other").length}   (must be 0)`,
+    `Answers the judges were split on:      ${ties.length}   (no majority; ${openTies} of them over a death or a date that one judge called wrong)`,
   ];
   if (movedOn.length > 0) {
     lines.push("", "Right for a story that had moved on:");
@@ -141,11 +148,19 @@ function marksReport(
   for (const a of answers) {
     const m = marks.find((x) => x.id === a.id);
     full.push(`${a.id}  ${a.question}`, `fact: ${script.facts[a.id]?.plant ?? ""}`);
-    if (m) full.push(`marked: ${m.verdict}. ${m.because}`);
+    if (m) full.push(`marked: ${m.verdict}. ${m.because}`, ...(m.votes ?? []).map((v) => `    ${v.judge}: ${v.verdict ?? "no verdict"}. ${v.because}`));
     if ((a.record ?? []).length > 0) full.push("on record when asked:", ...(a.record ?? []).map((l) => `  - ${l}`));
     full.push("reply:", a.reply.trim(), "", "----", "");
   }
-  return { lines, full, right, wrong };
+  return { lines, full, right, wrong, ties, openTies };
+}
+
+/** The words of every note the note-taker wrote in a story and that still stands. */
+function notesOf(world: World, storyId: number): string[] {
+  return world.memory
+    .listFacts({ storyId })
+    .filter((f) => f.origin === "notes" && f.live && !f.removed)
+    .map((f) => f.text);
 }
 
 // ---- going back over a finished run --------------------------------------------
@@ -184,6 +199,7 @@ if (replaying) {
     `In front of the narrator, as sent then:  ${line("then")}`,
     `In front of the narrator, by this code:  ${line("now")}`,
   ];
+  lines.push("", ...wordingLines(wordingOf(notesOf(world, report.storyId), world.listPeople())));
   const lost = report.asks.filter((a) => a.now !== "memory" && a.now !== "in view");
   if (lost.length > 0) {
     lines.push("", "Not among the notes this code would hand over:");
@@ -205,10 +221,11 @@ if (replaying) {
   const answers = report.asks.map((a) => ({ id: a.id, question: a.question, reply: a.reply, record: recordAbout(world, script, a.id) }));
   let full: string[] = ["", "Every question and reply, in full", ""];
   if (args.has("--mark")) {
-    console.log(`\n  Marking ${answers.length} answers with the AI...`);
-    const marks = await mark(app, script, answers);
+    const panel = await panelFor(app);
+    console.log(`\n  Marking ${answers.length} answers, each by ${panel.judges.length} ${panel.judges.length === 1 ? "judge" : "judges"}...`);
+    const marks = await mark(panel, script, answers);
     const marked = marksReport(marks, answers);
-    lines.push("", ...marked.lines);
+    lines.push("", ...panelLines(panel), ...marked.lines, ...agreementLines(panel, marks));
     full = marked.full;
   } else {
     for (const a of answers) {
@@ -282,21 +299,28 @@ const answers = report.asks.map((a) => ({ id: a.id, question: a.question, reply:
 const lines: string[] = ["The long memory test", ""];
 let full: string[] = [];
 let passed = false;
+/** Nothing failed, and answers the judges were split on could still decide it either way. */
+let undecided = false;
 if (standIn) {
   lines.push("Dry run with the scripted stand-in. No AI answered, so only the parts that code decides are measured.", "");
 } else {
-  console.log(`\n  Marking ${answers.length} answers with the AI...`);
-  const marks = await mark(app, script, answers);
+  const panel = await panelFor(app);
+  console.log(`\n  Marking ${answers.length} answers, each by ${panel.judges.length} ${panel.judges.length === 1 ? "judge" : "judges"}...`);
+  const marks = await mark(panel, script, answers);
   const marked = marksReport(marks, answers);
-  lines.push(...marked.lines.slice(0, 2));
+  lines.push(...panelLines(panel), "", ...marked.lines.slice(0, 3), ...agreementLines(panel, marks));
   lines.push(`Answered right, by expected words:     ${report.asks.filter((a) => a.answered && !a.contradicted).length} of ${report.asks.length}   (a rough cross-check)`);
-  full = [...marked.lines.slice(2), ...marked.full];
-  passed = marked.right >= PASS_MARK && marked.wrong.every((m) => script.facts[m.id]?.kind === "other") && report.badQuotes.length === 0;
+  full = [...marked.lines.slice(3), ...marked.full];
+  const clean = marked.wrong.every((m) => script.facts[m.id]?.kind === "other") && report.badQuotes.length === 0;
+  passed = clean && marked.right >= PASS_MARK && marked.openTies === 0;
+  // Were every tie to fall the right way it would pass: that is for a reader to settle, not for the count.
+  undecided = !passed && clean && marked.right + marked.ties.length >= PASS_MARK && marked.ties.length > 0;
 }
 lines.push(`In front of the narrator when asked:   ${reached.length} of ${report.asks.length}   (${report.asks.filter((a) => a.reached === "memory").length} recalled from notes)`);
 lines.push(`Notes on record:                       ${report.notesOnRecord}`);
 lines.push(`Notes with a quote not in the message: ${report.badQuotes.length}   (must be 0)`);
 lines.push(`Replies whose notes failed:            ${report.noteFailures}`);
+if (played) lines.push(...wordingLines(wordingOf(notesOf(played, report.storyId), played.listPeople())));
 for (const [id, ended] of Object.entries(report.replacedEnded)) {
   lines.push(`Replaced fact marked as ended (${script.facts[id]?.plant ?? id}): ${yes(ended)}`);
 }
@@ -308,7 +332,11 @@ const quests = questsReport(report.quests);
 lines.push("", ...quests.lines);
 if (!standIn) {
   lines.push("", `Cost, where the AI reports one: $${report.costUsd.toFixed(2)} (the marking is not counted). Time: ${minutes} min.`);
-  lines.push("", passed ? "RESULT: passed." : "RESULT: not passed.", quests.passed ? "QUESTS: passed." : "QUESTS: not passed.");
+  lines.push(
+    "",
+    passed ? "RESULT: passed." : undecided ? "RESULT: undecided. Nothing failed, and the judges were split on answers that could decide it. Each has to be read before this run has a verdict." : "RESULT: not passed.",
+    quests.passed ? "QUESTS: passed." : "QUESTS: not passed.",
+  );
 }
 if (missing.length > 0) {
   lines.push("", "Not in front of the narrator when asked:");
@@ -321,4 +349,5 @@ if (!standIn) {
   writeFileSync(file, `${[...lines, ...full].join("\n")}\n`);
   console.log(`  This report, with every reply in full, is saved in ${file}\n  The world it played in is "${script.world.name}". Open it in Cerberus to read its memory.\n`);
 }
-close(standIn ? (missing.length <= 2 && report.badQuotes.length === 0 && quests.passed ? 0 : 1) : passed && quests.passed ? 0 : 1);
+// 0 passed, 1 not passed, 2 undecided.
+close(standIn ? (missing.length <= 2 && report.badQuotes.length === 0 && quests.passed ? 0 : 1) : passed && quests.passed ? 0 : undecided && quests.passed ? 2 : 1);

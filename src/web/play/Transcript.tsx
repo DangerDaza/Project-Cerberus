@@ -5,6 +5,7 @@
 
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { speakersIn } from "../../shared/blocks.ts";
+import { withoutCheckTag } from "../../shared/rulebook-play.ts";
 import type { HeadMark } from "../../shared/rules.ts";
 import { formatStoryTime } from "../../shared/time.ts";
 import type { LiveInfo, Person, PlayState, SceneInput, StoryMessage } from "../../shared/types.ts";
@@ -12,7 +13,10 @@ import { useSettingsHref } from "../App.tsx";
 import { FailureView } from "../forms.tsx";
 import { cx } from "../lib.ts";
 import { Face } from "../pictures.tsx";
+import { CheckLine, useRulebook } from "../rulebook/Check.tsx";
+import { BookLine } from "../rulebook/Full.tsx";
 import { Button, Spinner, WordButton } from "../ui.tsx";
+import { useReadingAloud } from "../voice/Listen.tsx";
 import { StoryText } from "./StoryText.tsx";
 
 /** These must keep the same identity between draws, or every message is redrawn for every word that arrives. */
@@ -57,6 +61,8 @@ export function Transcript({
   const playerName = player?.name ?? "You";
   const sceneSeq = useMemo(() => new Map(state.scenes.map((s) => [s.id, s.seq])), [state.scenes]);
   const canAct = !busy && editing === null;
+  // While a reply is read aloud, the line being read stays bright and the rest dims.
+  const readingAloud = useReadingAloud();
 
   // How many replies have been written since each line. The newest reply is 0,
   // and so is whatever you wrote to get it.
@@ -90,7 +96,7 @@ export function Transcript({
   }, [state.marks]);
 
   return (
-    <div className="transcript-inner">
+    <div className="transcript-inner" data-speaking={readingAloud ? "" : undefined}>
       {state.messages.map((m) => {
         const age = ages.get(m.id) ?? 9;
         if (m.role === "event") return <EventMessage key={m.id} message={m} seq={sceneSeq.get(m.sceneId) ?? 1} age={age} />;
@@ -158,6 +164,22 @@ const EventMessage = memo(function EventMessage({ message: m, seq, age }: { mess
     return (
       <p className="beat scene-mark" role="separator" aria-label={`Scene ${seq}`}>
         {sceneWords(m.sceneStart, seq)}
+      </p>
+    );
+  }
+  if (m.kind === "dice" && m.dice?.check) {
+    // A check made by the rule book: who rolled, against what, and how it came out.
+    return (
+      <p className="beat event-line check-line" data-age={age} data-check={m.dice.check.success ? "succeeded" : "failed"}>
+        <CheckLine roll={m.dice} />
+      </p>
+    );
+  }
+  if (m.kind === "dice" && m.dice?.book) {
+    // Something the rule book did to someone's Hit Points.
+    return (
+      <p className="beat event-line book-line" data-age={age} data-book={m.dice.book.type}>
+        <BookLine roll={m.dice} text={m.text} />
       </p>
     );
   }
@@ -363,7 +385,9 @@ const NarratorMessage = memo(function NarratorMessage({
   };
   const v = m.variant;
   const writing = liveText !== null || v?.status === "writing";
-  const text = liveText ?? m.text;
+  // Where the narrator may ask for a roll, its request is taken out of the reply when it is saved. It is not shown on the way either.
+  const asks = useRulebook()?.narratorAsks === true;
+  const text = liveText === null ? m.text : asks ? withoutCheckTag(liveText) : liveText;
   const failure = v?.failure ?? null;
   const failed = v?.status === "failed";
   const stopped = v?.status === "stopped" && !writing;
@@ -400,11 +424,18 @@ const NarratorMessage = memo(function NarratorMessage({
           <Spinner label="The narrator is writing" />
         </div>
       ) : text.trim() ? (
-        <StoryText text={text} worldId={worldId} people={people} knownNames={knownNames} streaming={writing} marks={marks} />
-      ) : (
+        <StoryText text={text} worldId={worldId} people={people} knownNames={knownNames} streaming={writing} marks={marks} listen={writing || failed ? undefined : m.id} />
+      ) : stoppedEmpty ? (
         // Stopped before a word arrived: a row of its own says so, or the note
         // would hang under the line above as if that had been stopped.
-        stoppedEmpty && <div className="beat stopped-empty">Stopped before any words arrived.</div>
+        <div className="beat stopped-empty">Stopped before any words arrived.</div>
+      ) : (
+        // In a world played by the rule book, a reply can be a request for a roll and not a word more.
+        asks && !writing && !failed && (
+          <div className="beat thinking muted" data-only-asked>
+            The narrator stopped here and asked for a roll.
+          </div>
+        )
       )}
 
       {failed && failure && !editing && (

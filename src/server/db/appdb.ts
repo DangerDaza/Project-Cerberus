@@ -2,8 +2,10 @@
 // AI connections (with their keys) and which AI does which job.
 
 import { DEFAULT_TUNING, TUNING_LIMITS, type HeadName, type HeadsTuning } from "../../shared/rules.ts";
-import type { ConnectionInfo, ConnectionInput, ConnectionKind, HeadJob, MeaningJob, NarratorJob, NoteTakerJob } from "../../shared/types.ts";
+import type { ConnectionInfo, ConnectionInput, ConnectionKind, HeadJob, MeaningJob, NarratorJob, NoteTakerJob, TrackerJob } from "../../shared/types.ts";
+import { BUILTIN_PRESETS, cleanPreset, PRESET_LIMITS, type Preset, type PresetInput } from "../../shared/presets.ts";
 import type { PretendJob } from "../../shared/world.ts";
+import { randomBytes } from "node:crypto";
 import { openDb, now, type Db, type Migration } from "./sqlite.ts";
 
 const MIGRATIONS: Migration[] = [
@@ -62,6 +64,13 @@ export const DEFAULT_NOTE_TAKER: NoteTakerJob = {
 };
 
 /** A head thinks while you read, so it can afford more thought than the note-taker. */
+export const DEFAULT_TRACKER: TrackerJob = {
+  enabled: true,
+  connectionId: null,
+  model: "",
+  effort: "low",
+};
+
 export const DEFAULT_HEAD: HeadJob = {
   enabled: true,
   connectionId: null,
@@ -155,6 +164,8 @@ export class AppDb {
     }
     const pretend = this.getPretend();
     if (pretend.connectionId === id) this.setPretend({ ...pretend, connectionId: null });
+    const tracker = this.getTracker();
+    if (tracker.connectionId === id) this.setTracker({ ...tracker, connectionId: null });
     const meaning = this.getMeaning();
     if (meaning.connectionId === id) this.setMeaning({ ...meaning, connectionId: null });
   }
@@ -191,6 +202,14 @@ export class AppDb {
 
   setNoteTaker(job: NoteTakerJob): void {
     this.setSetting("job.noteTaker", job);
+  }
+
+  getTracker(): TrackerJob {
+    return { ...DEFAULT_TRACKER, ...this.getSetting<Partial<TrackerJob>>("job.tracker", {}) };
+  }
+
+  setTracker(job: TrackerJob): void {
+    this.setSetting("job.tracker", job);
   }
 
   getMeaning(): MeaningJob {
@@ -233,6 +252,95 @@ export class AppDb {
   setTuning(tuning: Partial<HeadsTuning>): HeadsTuning {
     this.setSetting("heads.tuning", { ...this.getTuning(), ...tuning });
     return this.getTuning();
+  }
+
+  // presets: ways of writing that a world can be set to
+
+  /** This PC's own presets, in the order they were made. What is stored is cleaned on the way out. */
+  ownPresets(): Preset[] {
+    const stored = this.getSetting<unknown>("presets", []);
+    if (!Array.isArray(stored)) return [];
+    const out: Preset[] = [];
+    for (const raw of stored) {
+      const id = raw && typeof raw === "object" && typeof (raw as { id?: unknown }).id === "string" ? (raw as { id: string }).id : "";
+      const preset = cleanPreset(raw);
+      if (id && !id.startsWith("builtin:") && preset.name) out.push({ id, ...preset });
+    }
+    return out;
+  }
+
+  /** The ones that ship with the app, then this PC's own. */
+  listPresets(): Preset[] {
+    return [...BUILTIN_PRESETS, ...this.ownPresets()];
+  }
+
+  getPreset(id: string): Preset | undefined {
+    return id ? this.listPresets().find((p) => p.id === id) : undefined;
+  }
+
+  /** Keep a new preset, or change one of this PC's own. Returns undefined when `id` is not one of them. */
+  savePreset(id: string | null, input: PresetInput): Preset | undefined {
+    const own = this.ownPresets();
+    const clean = cleanPreset(input);
+    if (id === null) {
+      if (own.length >= PRESET_LIMITS.count) return undefined;
+      const made: Preset = { id: `p_${randomBytes(5).toString("hex")}`, ...clean };
+      this.setSetting("presets", [...own, made]);
+      return made;
+    }
+    const at = own.findIndex((p) => p.id === id);
+    if (at < 0) return undefined;
+    own[at] = { id, ...clean };
+    this.setSetting("presets", own);
+    return own[at];
+  }
+
+  deletePreset(id: string): void {
+    this.setSetting("presets", this.ownPresets().filter((p) => p.id !== id));
+  }
+
+  // the person's own versions of the prompts the app runs on
+
+  getPromptEdits(): Record<string, { text: string; base: string }> {
+    const stored = this.getSetting<unknown>("prompts.edits", {});
+    const out: Record<string, { text: string; base: string }> = {};
+    if (!stored || typeof stored !== "object" || Array.isArray(stored)) return out;
+    for (const [id, v] of Object.entries(stored as Record<string, unknown>)) {
+      const e = v as { text?: unknown; base?: unknown } | null;
+      if (e && typeof e.text === "string" && e.text.trim()) out[id] = { text: e.text, base: typeof e.base === "string" ? e.base : "" };
+    }
+    return out;
+  }
+
+  /** `edit` null goes back to the default. */
+  setPromptEdit(id: string, edit: { text: string; base: string } | null): void {
+    const all = this.getPromptEdits();
+    if (edit) all[id] = edit;
+    else delete all[id];
+    this.setSetting("prompts.edits", all);
+  }
+
+  clearPromptEdits(): void {
+    this.setSetting("prompts.edits", {});
+  }
+
+  // the AI's own switches, for each job
+
+  getAiOptions(): Record<string, unknown> {
+    const stored = this.getSetting<unknown>("ai.options", {});
+    return stored && typeof stored === "object" && !Array.isArray(stored) ? { ...(stored as Record<string, unknown>) } : {};
+  }
+
+  /** `options` null goes back to the service's own defaults. */
+  setAiOptions(job: string, options: unknown | null): void {
+    const all = this.getAiOptions();
+    if (options) all[job] = options;
+    else delete all[job];
+    this.setSetting("ai.options", all);
+  }
+
+  clearAiOptions(): void {
+    this.setSetting("ai.options", {});
   }
 
   addCost(usd: number): void {

@@ -626,6 +626,37 @@ describe("the two doors", () => {
       expect(res.status).toBe(403);
     });
 
+    it("keeps the prompts the app runs on for the PC: another device can neither read nor change them", async () => {
+      expect((await pc("PUT", "/api/prompts/keeper", { text: "A keeper of my own." })).status).toBe(200);
+      for (const [method, path, body] of [
+        ["GET", "/api/prompts", undefined],
+        ["PUT", "/api/prompts/keeper", { text: "Theirs." }],
+        ["DELETE", "/api/prompts/keeper", undefined],
+        ["DELETE", "/api/prompts", undefined],
+      ] as const) {
+        const res = await phone<{ error: string }>(method, path, body);
+        expect(res.status, `${method} ${path}`).toBe(403);
+        expect(res.text).not.toContain("A keeper of my own.");
+      }
+      expect(t.app.getPromptEdits().keeper?.text).toBe("A keeper of my own.");
+      await pc("DELETE", "/api/prompts");
+    });
+
+    it("keeps the AI's own switches for the PC as well", async () => {
+      expect((await pc("PUT", "/api/ai-switches/narrator", { seed: 5, extra: '{"mirostat": 2}' })).status).toBe(200);
+      for (const [method, path, body] of [
+        ["GET", "/api/ai-switches", undefined],
+        ["PUT", "/api/ai-switches/narrator", { seed: 6 }],
+        ["DELETE", "/api/ai-switches/narrator", undefined],
+        ["DELETE", "/api/ai-switches", undefined],
+      ] as const) {
+        const res = await phone<{ error: string }>(method, path, body);
+        expect(res.status, `${method} ${path}`).toBe(403);
+      }
+      expect(t.app.getAiOptions().narrator).toMatchObject({ seed: 5 });
+      await pc("DELETE", "/api/ai-switches");
+    });
+
     it("can delete a world and put it back from another device, but never destroy one", async () => {
       const world = t.world.id;
       expect((await phone("DELETE", `/api/worlds/${world}`)).status).toBe(200);

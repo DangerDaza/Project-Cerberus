@@ -25,6 +25,7 @@
 // Nothing the keeper is told or says is ever shown. If it fails, it fails
 // silently: a failure message would say that there was something to fail at.
 
+import { edited } from "../edited.ts";
 import type { Prompt } from "../ai/types.ts";
 import {
   checkNotes,
@@ -141,7 +142,7 @@ export function buildKeeperPrompt(input: KeeperInput): Prompt {
     passageSection(input),
   ].filter(Boolean);
   return {
-    system: [{ label: KEEPER_RULES_LABEL, text: KEEPER_RULES, cache: true }],
+    system: [{ label: KEEPER_RULES_LABEL, text: edited("keeper", KEEPER_RULES), cache: true }],
     messages: [{ role: "user", parts: [{ label: "The passage", text: sections.join("\n\n") }] }],
   };
 }

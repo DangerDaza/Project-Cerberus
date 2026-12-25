@@ -1,0 +1,66 @@
+[
+ {
+  "id": "background:acolyte",
+  "kind": "background",
+  "name": "Acolyte",
+  "section": "character-origins/character-backgrounds/background-descriptions/acolyte",
+  "page": 83,
+  "abilityScores": [
+   "Intelligence",
+   "Wisdom",
+   "Charisma"
+  ],
+  "feat": "Magic Initiate (Cleric) (see “Feats”)",
+  "skillProficiencies": "Insight and Religion",
+  "toolProficiency": "Calligrapher’s Supplies",
+  "equipment": "Choose A or B: (A) Calligrapher’s Supplies, Book (prayers), Holy Symbol, Parchment (10 sheets), Robe, 8 GP; or (B) 50 GP"
+ },
+ {
+  "id": "background:criminal",
+  "kind": "background",
+  "name": "Criminal",
+  "section": "character-origins/character-backgrounds/background-descriptions/criminal",
+  "page": 83,
+  "abilityScores": [
+   "Dexterity",
+   "Constitution",
+   "Intelligence"
+  ],
+  "feat": "Alert (see “Feats”)",
+  "skillProficiencies": "Sleight of Hand and Stealth",
+  "toolProficiency": "Thieves’ Tools",
+  "equipment": "Choose A or B: (A) 2 Daggers, Thieves’ Tools, Crowbar, 2 Pouches, Traveler’s Clothes, 16 GP; or (B) 50 GP"
+ },
+ {
+  "id": "background:sage",
+  "kind": "background",
+  "name": "Sage",
+  "section": "character-origins/character-backgrounds/background-descriptions/sage",
+  "page": 83,
+  "abilityScores": [
+   "Constitution",
+   "Intelligence",
+   "Wisdom"
+  ],
+  "feat": "Magic Initiate (Wizard) (see “Feats”)",
+  "skillProficiencies": "Arcana and History",
+  "toolProficiency": "Calligrapher’s Supplies",
+  "equipment": "Choose A or B: (A) Quarterstaff, Calligrapher’s Supplies, Book (history), Parchment (8 sheets), Robe, 8 GP; or (B) 50 GP"
+ },
+ {
+  "id": "background:soldier",
+  "kind": "background",
+  "name": "Soldier",
+  "section": "character-origins/character-backgrounds/background-descriptions/soldier",
+  "page": 83,
+  "abilityScores": [
+   "Strength",
+   "Dexterity",
+   "Constitution"
+  ],
+  "feat": "Savage Attacker (see “Feats”)",
+  "skillProficiencies": "Athletics and Intimidation",
+  "toolProficiency": "Choose one kind of Gaming Set (see “Equipment”)",
+  "equipment": "Choose A or B: (A) Spear, Shortbow, 20 Arrows, Gaming Set (same as above), Healer’s Kit, Quiver, Traveler’s Clothes, 14 GP; or (B) 50 GP"
+ }
+]

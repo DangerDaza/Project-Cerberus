@@ -257,6 +257,13 @@ export interface ClueCard {
    * someone, a sight, a remark. Left out or false, it waits where it is.
    */
   comes?: boolean;
+  /**
+   * For proof: what it holds or shows to whoever finds it, in plain words.
+   * The narrator is never told what is really so, and would otherwise have to
+   * make up what the letter says or what is in the box. Left out, proof shows
+   * what is really so about the matter and no more.
+   */
+  holds?: string;
 }
 
 /** A clue as the editor sends it. With an id it changes that clue. */
@@ -388,7 +395,12 @@ export type InsightRead = "sincere" | "hiding" | "unclear";
 export interface HeardLine {
   /** The note in memory that holds it. */
   factId: number;
+  /** The note as it is kept: who said it, and what. */
   text: string;
+  /** What was said, without the words that say who said it. The whole note when it is not of that shape. */
+  claim: string;
+  /** Whether the quote is this person's own spoken line in the story, and not narration or someone else's words. */
+  spoken: boolean;
   /** Who said it. */
   saidById: number;
   /** Story time it was said, or words. May be empty. */

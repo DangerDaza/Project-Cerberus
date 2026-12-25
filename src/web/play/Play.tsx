@@ -14,10 +14,15 @@ import { Memory } from "../screens/Memory.tsx";
 import { askWords, Quests } from "../screens/Quests.tsx";
 import { Settings } from "../screens/Settings.tsx";
 import { Button, Loading, Notice } from "../ui.tsx";
+import { CheckAskCard, CheckForm, RulebookContext } from "../rulebook/Check.tsx";
+import { HitPointsForm } from "../rulebook/Full.tsx";
+import { ReadingNotice, ReadingScope } from "../voice/Listen.tsx";
 import { Composer, type Draft } from "./Composer.tsx";
 import { HeadsPanel } from "./HeadsPanel.tsx";
 import { NotesSection, ReplyFacts } from "./ReplyPanel.tsx";
 import { ScenePanel, type SceneActions } from "./ScenePanel.tsx";
+import { NowLine } from "./Tracker.tsx";
+import { Now } from "../screens/Now.tsx";
 import { Transcript, type TranscriptActions } from "./Transcript.tsx";
 import { usePlay } from "./usePlay.ts";
 
@@ -76,6 +81,9 @@ export function Play({
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [editing, setEditing] = useState<number | null>(null);
   const [newFace, setNewFace] = useState<string | null>(null);
+  /** The form that rolls a check is open. Only ever in a world played by the rule book. */
+  const [checking, setChecking] = useState(false);
+  const [hurting, setHurting] = useState(false);
   const atStory = section === null;
 
   // Stay at the newest words unless the player has scrolled up to read.
@@ -211,6 +219,10 @@ export function Play({
         out: (coverId, reason) => act(() => api.truthOut(worldId, storyId, coverId, reason).then(() => api.story(worldId, storyId))),
         backIn: (coverId) => act(() => api.truthBackIn(worldId, coverId).then(() => api.story(worldId, storyId))),
       },
+      track: {
+        setLine: (input) => act(() => api.setTrackLine(worldId, storyId, input)),
+        setLock: (input) => act(() => api.setTrackLock(worldId, storyId, input)),
+      },
     }),
     [act, play.reload, worldId, storyId],
   );
@@ -227,6 +239,8 @@ export function Play({
   }
 
   const playerName = state.people.find((p) => p.id === state.story.playerId)?.name ?? "your character";
+  // Sheets and a waiting roll, in a world played by the rule book. Null in every other world, and then none of it is drawn.
+  const book = state.rulebook ?? null;
   const lastNarrator = state.messages.find((m) => m.id === state.lastNarratorId) ?? null;
   const canAct = !busy && editing === null;
   // Said at the top of the window, over whatever part of the story is showing: a long
@@ -256,6 +270,7 @@ export function Play({
 
   if (section === null) {
     return (
+      <RulebookContext.Provider value={book}>
       <div
         className="story"
         ref={scroller}
@@ -271,9 +286,27 @@ export function Play({
           Everything else
         </a>
         <main className="story-col">
-          <Transcript worldId={worldId} state={state} live={live} busy={busy} editing={editing} setEditing={setEditing} actions={transcriptActions} />
+          <ReadingScope worldId={worldId} storyId={storyId} busy={busy}>
+            <Transcript worldId={worldId} state={state} live={live} busy={busy} editing={editing} setEditing={setEditing} actions={transcriptActions} />
+          </ReadingScope>
+          <ReadingNotice />
           {state.quests.asking.length > 0 && (
             <QuestAsk asking={state.quests.asking} onAnswer={(offerId, yes) => act(() => api.answerQuest(worldId, storyId, offerId, yes))} />
+          )}
+          {book?.ask && canAct && (
+            <CheckAskCard
+              key={book.ask.id}
+              state={state}
+              book={book}
+              ask={book.ask}
+              onRoll={async (input, goOn) => {
+                stick.current = true;
+                // The roll is kept even if the narrator cannot carry on from it.
+                const rolled = await act(() => api.check(worldId, storyId, input));
+                return rolled && goOn ? act(() => api.continueStory(worldId, storyId, "")) : rolled;
+              }}
+              onSkip={() => act(() => api.skipCheckAsk(worldId, storyId, book.ask!.id))}
+            />
           )}
           {state.changes > 0 && (
             <p className="waiting-line">
@@ -282,6 +315,7 @@ export function Play({
               </a>
             </p>
           )}
+          {state.now && <NowLine now={state.now} to={href.story(worldId, storyId, "who")} />}
           <Composer
             ref={line}
             draft={draft}
@@ -315,7 +349,56 @@ export function Play({
                 Undo
               </Button>
             )}
+            {book && (
+              <Button
+                look="quiet"
+                small
+                aria-pressed={checking}
+                onClick={() => {
+                  setChecking(!checking);
+                  setHurting(false);
+                }}
+                disabled={busy}
+              >
+                Check
+              </Button>
+            )}
+            {book?.standing && (
+              <Button
+                look="quiet"
+                small
+                aria-pressed={hurting}
+                onClick={() => {
+                  setHurting(!hurting);
+                  setChecking(false);
+                }}
+                disabled={busy}
+              >
+                Hit Points
+              </Button>
+            )}
           </Composer>
+          {book?.standing && hurting && !busy && (
+            <HitPointsForm
+              book={book}
+              onClose={() => setHurting(false)}
+              onChange={(input) => {
+                stick.current = true;
+                return act(() => api.bookHp(worldId, storyId, input));
+              }}
+            />
+          )}
+          {book && checking && !busy && (
+            <CheckForm
+              state={state}
+              book={book}
+              onClose={() => setChecking(false)}
+              onRoll={(input) => {
+                stick.current = true;
+                return act(() => api.check(worldId, storyId, input));
+              }}
+            />
+          )}
         </main>
         {away && busy && (
           <Button
@@ -336,6 +419,7 @@ export function Play({
         {toasts}
         {newFaceForm}
       </div>
+      </RulebookContext.Provider>
     );
   }
 
@@ -352,6 +436,7 @@ export function Play({
   const words: IndexWord[][] = [
     [
       word("who", "Who is here"),
+      word("now", "The world now"),
       word("reply", "The last reply"),
       word("memory", "Memory"),
       word("quests", "Owed and promised", questNote),
@@ -366,6 +451,7 @@ export function Play({
   const shownIsLatest = shown?.id === state.lastNarratorId;
 
   return (
+    <RulebookContext.Provider value={book}>
     <Frame name="Everything else" words={words} indexAt={href.storyElse(worldId, storyId)} atIndex={atIndex} back={href.story(worldId, storyId)}>
       {section === "who" && (
         <main className="page" aria-labelledby="page-title">
@@ -410,10 +496,12 @@ export function Play({
           <HeadsPanel worldId={worldId} storyId={storyId} heads={state.heads} act={act} />
         </main>
       )}
+      {section === "now" && <Now worldId={worldId} storyId={storyId} stamp={`${state.messages.length} ${state.notes.state} ${state.scene.id} ${state.scene.storyTime} ${state.scene.place}`} />}
       {section === "changes" && <Changes worldId={worldId} storyId={storyId} onChanged={() => void play.reload()} />}
       {section === "settings" && <Settings />}
       {toasts}
     </Frame>
+    </RulebookContext.Provider>
   );
 }
 

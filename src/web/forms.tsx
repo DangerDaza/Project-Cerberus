@@ -15,6 +15,7 @@ import type {
 import { api, messageOf } from "./api.ts";
 import { seconds } from "./lib.ts";
 import { Face, shrinkPicture } from "./pictures.tsx";
+import { PersonVoiceField } from "./voice/VoicePicker.tsx";
 import { PhasesEditor } from "./play/Phases.tsx";
 import { CoversEditor } from "./play/Covers.tsx";
 import { Button, Field, Modal, Notice, Spinner } from "./ui.tsx";
@@ -497,6 +498,7 @@ export function PersonForm({
         <Field label="A few lines in their voice" hint="For the sound of them only. The narrator is told not to reuse these word for word.">
           <textarea value={p.sampleLines} onChange={(e) => set("sampleLines", e.target.value)} rows={3} />
         </Field>
+        {existing && <PersonVoiceField worldId={worldId} personId={existing.id} />}
         <div className="form-two">
           <Field label="What they want">
             <textarea value={p.want} onChange={(e) => set("want", e.target.value)} rows={2} />

@@ -10,6 +10,7 @@ import { Material } from "./Material.tsx";
 import { Memory } from "./Memory.tsx";
 import { Happened, Plots, SecondStory } from "./Moves.tsx";
 import { Rumours } from "./Rumours.tsx";
+import { WorldRulebook } from "../rulebook/WorldRulebook.tsx";
 import { ago, isPickerTime } from "../lib.ts";
 import { Button, Field, Loading, Modal, Notice } from "../ui.tsx";
 
@@ -21,6 +22,7 @@ const SECTION_WORDS: [WorldSection, string][] = [
   ["plots", "Plots"],
   ["talk", "What people are saying"],
   ["material", "Knives and chance"],
+  ["rulebook", "Rule book"],
   ["about", "About this world"],
   ["memory", "Memory"],
 ];
@@ -96,6 +98,7 @@ export function World({
           {section === "places" && <Places world={world} onChange={setWorld} />}
           {section === "talk" && <Rumours world={world} />}
           {section === "material" && <Material world={world} />}
+          {section === "rulebook" && <WorldRulebook world={world} />}
           {section === "about" && <About world={world} onChange={setWorld} />}
         </main>
       )}
@@ -702,11 +705,15 @@ function About({ world, onChange }: { world: WorldDetail; onChange: (w: WorldDet
   const [name, setName] = useState(world.name);
   const [premise, setPremise] = useState(world.premise);
   const [style, setStyle] = useState(world.style);
+  const { app } = useApp();
+  const [presetId, setPresetId] = useState(world.presetId ?? "");
+  // A preset that has been removed since reads as none.
+  const known = app.presets.some((p) => p.id === presetId) ? presetId : "";
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const changed = name !== world.name || premise !== world.premise || style !== world.style;
+  const changed = name !== world.name || premise !== world.premise || style !== world.style || known !== (world.presetId ?? "");
   const count = (n: number, one: string, many: string): string => (n === 0 ? `no ${many}` : n === 1 ? `its 1 ${one}` : `its ${n} ${many}`);
   const stories = count(world.stories.length, "story", "stories");
   const people = count(world.people.length, "person", "people");
@@ -716,7 +723,7 @@ function About({ world, onChange }: { world: WorldDetail; onChange: (w: WorldDet
     setBusy(true);
     setError(null);
     try {
-      onChange(await api.updateWorld(world.id, { name, premise, style }));
+      onChange(await api.updateWorld(world.id, { name, premise, style, presetId: known }));
       setSaved(true);
     } catch (err) {
       setError(messageOf(err));
@@ -733,6 +740,23 @@ function About({ world, onChange }: { world: WorldDetail; onChange: (w: WorldDet
         </Field>
         <Field label="What is this world" hint="The narrator reads this before every reply, in every story set here.">
           <textarea value={premise} onChange={(e) => setPremise(e.target.value)} rows={6} />
+        </Field>
+        <Field
+          label="Preset"
+          hint={
+            <>
+              A way of writing, made and changed under <a href={href.settings()}>Settings</a>. What you write in the box below is added to it, and wins where the two differ.
+            </>
+          }
+        >
+          <select value={known} onChange={(e) => setPresetId(e.target.value)}>
+            <option value="">None</option>
+            {app.presets.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
         </Field>
         <Field label="How it should be written">
           <textarea value={style} onChange={(e) => setStyle(e.target.value)} rows={4} />
