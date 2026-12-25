@@ -3803,6 +3803,93 @@ reaching an older reply's other versions.
 (Since checked against files SillyTavern itself wrote: X1 to X8, below. B5's
 guess about quotation marks now covers a group chat too.)
 
+## The SillyTavern importers, checked against what it writes today
+
+Asked for by the coordinator, not in the owner's words: the four importers
+(K, B, P and L above) had only seen made-up files, so check them against how
+SillyTavern writes those files, older forms and group chats included.
+
+**X1. How it was checked.** 2026-12-25.
+SillyTavern 1.20.1 was run in a container of its own, against a stand-in AI,
+and made to write a character, a lorebook, a chat with versions, narrator's
+lines, comments, hidden lines, a checkpoint and a branch, a group chat, a
+preset and a list of prompts. Every word in them is made up. Older forms, and
+forms from other apps that SillyTavern takes in, were learned from its public
+source and written by hand. No code or text of SillyTavern's is in Cerberus:
+where its own default prompts stood in the saved preset, made-up ones stand
+now. The samples are in `tests/fixtures/sillytavern/`. None of the owner's
+files was opened.
+
+**X2. The worst fault: an entry kept to one character was told for everyone.** 2026-12-25.
+SillyTavern now writes who an entry is for as a list, with a state to each
+item ("one of", "required", "excluded"). Cerberus knew only the older record
+of names and tags, and read the list as "anyone", without a word. All three
+forms it has had are read now, and a book goes back out in the form it came
+in. Books brought in before this keep the reading they were given: bring the
+file in again to have it right. Tags, personas, and a filter that both keeps
+to some and bars others are kept, not used, and said.
+
+**X3. A file of another kind is named, with where it goes.** 2026-12-25.
+SillyTavern writes some fifteen kinds of file that end in `.json`, and takes
+in more from other apps. `src/shared/stkind.ts` tells them apart by their
+fields, and all four readers ask it before they give up on a file: which kind
+it is, which page takes it, or what to do with it. Lorebooks from NovelAI and
+Agnai were the reason: they came in as entries without a single word, and
+nothing was said. Kinds that are not read (`.charx`, `.byaf`, YAML, WebP) can
+be chosen, so that the reason is seen and not guessed at. An empty, damaged or
+cut-off file, and a web page saved by mistake, are each said to be that.
+
+**X4. Characters.** 2026-12-25.
+Lost before, read now: an example of their voice that starts on the same line
+as `<START>`, which is how SillyTavern writes the first one; `<CHAR>`; a card
+in a picture whose newer copy is damaged while the older one is whole; fields
+that only stand at the top of the card. A lorebook with a description is no
+longer taken for a person. Put in the player's own notes and said: the
+character's note, example talk that marks no speaker, the maker's name and
+version, a nickname. Named as left out: a lorebook the card is only tied to,
+first messages for groups, more pictures, regex scripts, how talkative they
+are, marks only SillyTavern fills in, and anything cut for length.
+
+**X5. Presets.** 2026-12-25.
+The order used is the one every character shares, wherever it stands in the
+file, and the usual one where the file has none. Presets from before there
+were blocks are read, and so is the list of prompts exported by itself. A
+block that only goes with some requests (carrying a reply on, writing as you)
+is no longer ticked for you: here it would go with every reply. Many presets
+set words in one block and use them in another (`{{setvar}}`, `{{getvar}}`).
+Those used to be sent to the narrator as they stand; the words are now put
+where they are used, inside fixed limits. What else a file holds is listed.
+Nothing about a connection is read or shown, since such a file can hold a
+password.
+
+**X6. Chats.** 2026-12-25.
+A narrator's line under a name of its own (`/sysname`) made a person of "The
+Weather"; a name that only ever stands over a narrator's lines is now a
+teller. Lines hidden with `/hide` are often the older part of a long chat,
+hidden to save room, and leaving them out can cost a story its beginning.
+They are now told apart from SillyTavern's own lines (comments, help, tool
+calls), and one tick brings them in. Off to begin with, as before. A chat
+that is hidden from end to end comes in with its lines. Named as left behind:
+thinking, pictures and files, translations, the author's note, the chat's own
+scenario or instructions, its summary, a tied lorebook, text and versions cut
+for length, and people there was no room for.
+
+**X7. Group chats.** 2026-12-25.
+A group's file names the writer of each reply, and that was lost wherever the
+reply's own words did not. In a chat with several writers, a reply that never
+mentions its writer now opens with their name, and the guess that a paragraph
+in quotation marks is the writer speaking is offered there too. That puts a
+name before some plain narration, as SillyTavern's own page does.
+
+**X8. What has and has not been checked.** 2026-12-25.
+52 new unit tests and 4 new browser tests, with the stand-in AI. Not checked:
+any real file of the owner's or of anyone else's, which is theirs to choose;
+a file from a much older SillyTavern run for real; a very large preset from
+the community. Left as it is: other first messages are counted and not
+brought in, marks such as `{{random}}` in a character are named and not
+filled in, a chat's own variables and timers are not mentioned, and a
+character's picture is the only picture that is used.
+
 ## Themes
 
 Numbered Th1 onward, apart from the C numbers, because it was built beside
@@ -4969,93 +5056,6 @@ same browser waits until another is closed. It has been so since the stream
 was built. It cannot happen in the app's own window, and moving about in one
 tab leaves nothing open behind it. Letting a hidden tab give its stream up
 would mend it.
-
-## The SillyTavern importers, checked against what it writes today
-
-Asked for by the coordinator, not in the owner's words: the four importers
-(K, B, P and L above) had only seen made-up files, so check them against how
-SillyTavern writes those files, older forms and group chats included.
-
-**X1. How it was checked.** 2026-12-25.
-SillyTavern 1.20.1 was run in a container of its own, against a stand-in AI,
-and made to write a character, a lorebook, a chat with versions, narrator's
-lines, comments, hidden lines, a checkpoint and a branch, a group chat, a
-preset and a list of prompts. Every word in them is made up. Older forms, and
-forms from other apps that SillyTavern takes in, were learned from its public
-source and written by hand. No code or text of SillyTavern's is in Cerberus:
-where its own default prompts stood in the saved preset, made-up ones stand
-now. The samples are in `tests/fixtures/sillytavern/`. None of the owner's
-files was opened.
-
-**X2. The worst fault: an entry kept to one character was told for everyone.** 2026-12-25.
-SillyTavern now writes who an entry is for as a list, with a state to each
-item ("one of", "required", "excluded"). Cerberus knew only the older record
-of names and tags, and read the list as "anyone", without a word. All three
-forms it has had are read now, and a book goes back out in the form it came
-in. Books brought in before this keep the reading they were given: bring the
-file in again to have it right. Tags, personas, and a filter that both keeps
-to some and bars others are kept, not used, and said.
-
-**X3. A file of another kind is named, with where it goes.** 2026-12-25.
-SillyTavern writes some fifteen kinds of file that end in `.json`, and takes
-in more from other apps. `src/shared/stkind.ts` tells them apart by their
-fields, and all four readers ask it before they give up on a file: which kind
-it is, which page takes it, or what to do with it. Lorebooks from NovelAI and
-Agnai were the reason: they came in as entries without a single word, and
-nothing was said. Kinds that are not read (`.charx`, `.byaf`, YAML, WebP) can
-be chosen, so that the reason is seen and not guessed at. An empty, damaged or
-cut-off file, and a web page saved by mistake, are each said to be that.
-
-**X4. Characters.** 2026-12-25.
-Lost before, read now: an example of their voice that starts on the same line
-as `<START>`, which is how SillyTavern writes the first one; `<CHAR>`; a card
-in a picture whose newer copy is damaged while the older one is whole; fields
-that only stand at the top of the card. A lorebook with a description is no
-longer taken for a person. Put in the player's own notes and said: the
-character's note, example talk that marks no speaker, the maker's name and
-version, a nickname. Named as left out: a lorebook the card is only tied to,
-first messages for groups, more pictures, regex scripts, how talkative they
-are, marks only SillyTavern fills in, and anything cut for length.
-
-**X5. Presets.** 2026-12-25.
-The order used is the one every character shares, wherever it stands in the
-file, and the usual one where the file has none. Presets from before there
-were blocks are read, and so is the list of prompts exported by itself. A
-block that only goes with some requests (carrying a reply on, writing as you)
-is no longer ticked for you: here it would go with every reply. Many presets
-set words in one block and use them in another (`{{setvar}}`, `{{getvar}}`).
-Those used to be sent to the narrator as they stand; the words are now put
-where they are used, inside fixed limits. What else a file holds is listed.
-Nothing about a connection is read or shown, since such a file can hold a
-password.
-
-**X6. Chats.** 2026-12-25.
-A narrator's line under a name of its own (`/sysname`) made a person of "The
-Weather"; a name that only ever stands over a narrator's lines is now a
-teller. Lines hidden with `/hide` are often the older part of a long chat,
-hidden to save room, and leaving them out can cost a story its beginning.
-They are now told apart from SillyTavern's own lines (comments, help, tool
-calls), and one tick brings them in. Off to begin with, as before. A chat
-that is hidden from end to end comes in with its lines. Named as left behind:
-thinking, pictures and files, translations, the author's note, the chat's own
-scenario or instructions, its summary, a tied lorebook, text and versions cut
-for length, and people there was no room for.
-
-**X7. Group chats.** 2026-12-25.
-A group's file names the writer of each reply, and that was lost wherever the
-reply's own words did not. In a chat with several writers, a reply that never
-mentions its writer now opens with their name, and the guess that a paragraph
-in quotation marks is the writer speaking is offered there too. That puts a
-name before some plain narration, as SillyTavern's own page does.
-
-**X8. What has and has not been checked.** 2026-12-25.
-52 new unit tests and 4 new browser tests, with the stand-in AI. Not checked:
-any real file of the owner's or of anyone else's, which is theirs to choose;
-a file from a much older SillyTavern run for real; a very large preset from
-the community. Left as it is: other first messages are counted and not
-brought in, marks such as `{{random}}` in a character are named and not
-filled in, a chat's own variables and timers are not mentioned, and a
-character's picture is the only picture that is used.
 
 ## Assumed, not yet confirmed by the owner
 
