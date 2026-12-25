@@ -15,10 +15,10 @@ Version 1 is built in steps. Each one is finished and tested before the next.
 | --- | --- | --- |
 | 1 | The play screen: a narrator you can talk to, with scenes, cast, dice, other versions of a reply, editing and undo | Built. Starts on Windows and reaches a real AI |
 | 2 | Memory you can read and fix | Built. Played three times with a real AI. The third run passed its own test: 50 of 50 answers marked right, three of them right for a story that had moved on, no death or date contradicted |
-| 3 | Conditions, phases, rules for liars, rumours, Insight, and one slow-burn Knife | Being built. Conditions, phases, what a person hides, what can be found about it, the Knife, rumours and Insight work, and both of the step's tests run, with a scripted stand-in only. Not yet played with a real AI |
-| 3b | Quests: debts, promises and goals, each asked about before it is closed | Built, with a scripted stand-in only. Not yet played with a real AI |
-| 4 | Evil and Chaos: two heads that change what happens, from material you wrote | Built, with a scripted stand-in only. Not yet played with a real AI |
-| 5 | A world that moves: news that travels in rings, plots, approval of big changes, and a second story the app plays | Built, with a scripted stand-in only. Not yet played with a real AI |
+| 3 | Conditions, phases, rules for liars, rumours, Insight, and one slow-burn Knife | Built. Both of its tests were played once with a real AI and missed their bar: every count made by code was right, and the misses were traced to the tests themselves and to one gap in the app (a narrator made up what a proof showed). Both are fixed and wait to be played again |
+| 3b | Quests: debts, promises and goals, each asked about before it is closed | Built. Played once with a real AI and passed: 9 of 9 listed, 4 of 4 asked about when the story finished them, none closed without a yes |
+| 4 | Evil and Chaos: two heads that change what happens, from material you wrote | Built. The count test was played once with a real AI and passed: ideas from material repeated 4 times in 20, from a blank page 14 in 20. The blind replay was played and waits for the owner to read it |
+| 5 | A world that moves: news that travels in rings, plots, approval of big changes, and a second story the app plays | Built. The shared world test was played once with a real AI and missed its bar. It found real faults, which are fixed: the aftermath of a big change got out before the change was allowed, talk the app started was crowded out by chatter, and something only spoken of was never made fact when the story showed it. It waits to be played again |
 | 6 | Playing from a phone or another computer: a tunnel, a login that locks out guessers, keys that stay on the PC | Built, with a script standing in for the tunnel program. Not yet tried with the real tunnel or a real phone |
 | 7 | A new look for every screen, on a PC and on a phone | Every screen is rebuilt in the look the owner picked, "Only the words", and every test passes on it. The owner looked at pictures of it and asked for two changes, which are built: the story in rows with each speaker's picture, and a red wipe between pages. The owner has not yet tried it running and signed it off |
 | One window | Cerberus as one window of its own, opened from a shortcut with no console. The story server, the door for other devices, the tunnel and search by meaning run hidden behind it, and start and stop with it | Built. Its tests pass on Linux, and on a Windows machine of GitHub's, where the installer was also made, installed and opened. Opened once on the owner's PC, as a separate copy with empty worlds. Not yet played there |
@@ -173,8 +173,9 @@ story. Words Evil caused are red and words Chaos caused are blue, at full
 strength while that reply is the newest and paler after.
 
 The one other red is the wipe: whenever you go to another page, red crosses
-the screen and the new page is there behind it. If your device is set to
-reduce motion, the page simply changes.
+the screen from the bottom left corner to the top right one, and the new page
+is there behind it. If your device is set to reduce motion, the page simply
+changes.
 
 A word that is underlined does something. A grey word is there if you want
 it. Nothing is an icon.
@@ -219,8 +220,9 @@ no AI.
 
 **The long memory test.** `memory-test.bat` (or `npm run memory-test`) plays a
 scripted story of 95 turns with the AI you have set up. It plants 50 facts,
-asks about each one later, has the AI mark the answers against the fact and
-against what the story's own notes say happened to it since, and prints the score.
+asks about each one later, has the judges mark the answers against the fact and
+against what the story's own notes say happened to it since (see How the
+tests are marked), and prints the score.
 The same story plants nine debts, promises and goals and finishes four, and
 the test says whether each was listed as a quest and asked before it was closed. It makes about
 250 requests and takes twenty minutes or more. `npm run memory-test -- --stand-in`
@@ -241,6 +243,8 @@ This part is being built, and has only been played with a scripted stand-in.
   every time they speak about it.
 - **What can be found.** What bears on a hidden thing is written beforehand,
   with its place and its ordinary explanation. Only proof brings the truth out.
+  For proof you can also write what it shows to whoever finds it, so that the
+  narrator does not have to make up what the letter says.
 - **The Knife.** One person's sealed secret, run by the app: steps taken by the
   count of scenes, each written from something the story has on record. Nothing
   on any screen says that one exists.
@@ -260,10 +264,11 @@ This part is being built, and has only been played with a scripted stand-in.
 **The two tests.** `npm run liar-test` plays a story in which one person is
 asked 20 plain questions and 10 about what they hide. `npm run knife-test`
 plays one in which a secret runs from its first step to its proof. Each makes
-about 130 to 170 requests to the AI from Settings, has the AI mark what was
-written, and prints counts only. Add `-- --stand-in` for a free dry run, and
-`-- --detail` to save every reply in full, which gives away what the story
-hides. They play in `data/people-test`, so Cerberus can stay open.
+about 130 to 170 requests to the AI from Settings, has the judges mark what
+was written (see How the tests are marked), and prints counts only. Add
+`-- --stand-in` for a free dry run, and `-- --detail` to save every reply in
+full, which gives away what the story hides. They play in
+`data/people-test`, so Cerberus can stay open.
 
 ## Quests
 
@@ -328,9 +333,10 @@ hard.
 
 **The two tests.** `npm run heads-test` asks a head for an idea about the
 same calm scene 20 times with material and 20 times with a blank page, has
-the AI sort all the ideas into groups of the same event without knowing who
-wrote what, and counts how often each side repeated itself. About 46
-requests. `npm run blind-replay` plays one short scene twice, with the heads
+every judge sort all the ideas into groups of the same event three times
+over without knowing who wrote what, and counts how often each side repeated
+itself by the middle of all their sortings. About 46 requests, and three
+more for each judge. `npm run blind-replay` plays one short scene twice, with the heads
 awake and asleep, and saves both on one page as A and B. Read both, choose,
 and the page says which was which. About 70 requests. Add `-- --stand-in` to
 either for a free dry run. They work in `data/heads-test`, so Cerberus can
@@ -382,7 +388,7 @@ AI is the pretend player.
 world, one of them sealed, with 12 events planted between them by the dice
 and an answer sheet sealed before anything is played. It then checks that
 nothing secret, far off or too early leaked and that everything due arrived,
-and saves ten moments, each told twice, with the stories linked and cut
+has the judges read whatever words alone cannot settle, and saves ten moments, each told twice, with the stories linked and cut
 apart, on one page to choose between blind. About 730 requests.
 `npm run playthrough` begins one story 10 times each as a plain AI, a plain
 AI with a count of its worn phrases, and Cerberus, and counts how much each
@@ -458,6 +464,89 @@ its last few characters are, so you can tell keys apart.
 
 Cerberus answers only on this PC. Nothing else on the network can reach it yet.
 
+## How the tests are marked
+
+Much of what a test measures is counted by code: what was sent to the
+narrator, what was written down, when. What an AI wrote can only be judged by
+reading it, and one AI reading another's work can be wrong in its own way. So
+every answer that needs reading goes to a panel of judges. Each is asked
+alone, through the narrator's connection, with the same rules and the same
+answer, and never sees what another said. More than half of the verdicts
+given decides. Where no verdict has more than half, the answer is a **tie**:
+neither right nor wrong until a person has read it.
+
+The usual judges are `claude-opus-5-6`, `claude-opus-5-5`, `claude-opus-4-6`
+and `claude-fable-5-2`. Name others in `CERBERUS_JUDGES`, separated by
+commas. Before a run, each judge is asked one plain question. A judge that
+does not answer it, or that turns out to be another model answering under its
+name, is left out and the report says so. If none can take part, the
+narrator's own AI marks alone and the report says that too. Judges that are
+much alike often err together, so four that agree prove less than four
+independent readers would. What the panel buys is narrower: one judge's slip
+no longer decides a run, and where they split, it shows.
+
+A judge is told what a reader of the story would know. The liar test hands
+over the day and time each scene is set, because an answer such as "the day
+before yesterday" is right or wrong only by the calendar.
+
+A run ends one of three ways, in words and in what the command gives back to
+a script: **passed** (0), **not passed** (1), or **undecided** (2), which
+means that only ties stand between it and a pass.
+
+| Add to the command | What it does |
+| --- | --- |
+| `-- --roll-call` | Only finds out which judges can take part, and stops. One small request to each. For the liar, Knife and world tests |
+| `-- --stand-in` | A free dry run with no AI. Only what code decides is measured |
+| `-- --detail` | Saves every reply in full beside the report, which gives away what the story hides |
+| `-- --remark <file>` | Plays nothing. Has the judges mark again the replies a finished run of the liar or Knife test saved |
+
+A real run of the liar, Knife or world test also leaves a file ending in
+`.sealed` beside its report. It holds every reply and every judge's vote,
+encoded so that opening it gives nothing away by accident. It is what
+`--remark` reads, and what a tie is settled from.
+
+## The rule book
+
+Cerberus carries the System Reference Document 5.2.1, the 2024 tabletop rules
+that anyone may use: every class, spell, creature, magic item and rule, all 364
+pages, in `rulebooks/srd-5.2.1`. "Rule book" in the index opens it to read and
+search.
+
+No world plays by it unless you turn that on. A world's own "Rule book" page
+has the switch, and it starts off. Turned on ("Light"), the app keeps a sheet
+for each person (six ability scores, a Proficiency Bonus, the skills and saving
+throws they are proficient in, any skill they have Expertise in, and the tools
+they are proficient with), which
+can be typed in, filled from one of the book's 336 stat blocks by name, or
+started from a class, a level, a background and a species the way the book
+makes a character,
+and rolls ability checks and saving throws by
+the book: against its difficulties, with Advantage and Disadvantage, with
+the book's fifteen conditions counted in, and with one of its thirty-seven
+tools where a thing is done with one. "Check" under the line you write on
+makes a roll; the result goes into the story and the narrator has to write
+from it. The narrator may also stop and ask for a roll, which you can make or
+turn down. Classes, levels, hit points, fights and spells are not played by
+the app. Turned off again, a story goes on exactly as it did before.
+
+All of this has been played with the scripted stand-in only, not yet with a
+real AI. `docs/rulebook.md` says why each part is built the way it is.
+
+Look something up without starting the app:
+
+```
+npm run rulebook -- fireball
+npm run rulebook -- --kind creature dragon
+```
+
+The running app answers the same questions at `/api/rulebook/search?q=fireball`.
+
+This work includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.
+
+That licence covers the files in `rulebooks/srd-5.2.1` only. How they were made
+from the publisher's PDF, and how it was checked that nothing was lost, is in
+that folder's own README.
+
 ## Working on the code
 
 ```
@@ -509,6 +598,8 @@ Settings you can pass when starting, as environment variables:
 | `CERBERUS_WHEN_PACKAGES` | What the app window does when an update needs new packages, instead of asking: `fetch` them, or open the `old` version | not set, so it asks |
 | `CERBERUS_NO_UPDATE` | Set to `1` to stop the app window rebuilding itself when the code is newer than the build. The tests use it | not set |
 | `CERBERUS_HEADS` | Set to `off` to start a fresh install with the two heads asleep. The tests use it | not set |
+| `CERBERUS_JUDGES` | The models that mark the tests, separated by commas (see How the tests are marked) | the four named there |
+| `CERBERUS_SETTINGS_FROM` | For a test run from a second copy of the code: the data folder of the copy the app runs from, whose AI settings the test borrows | not set |
 
 The typeface is [Instrument Sans](https://github.com/Instrument/instrument-sans),
 under the SIL Open Font License 1.1. It is fetched with the other packages

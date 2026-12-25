@@ -180,7 +180,18 @@ test("list what can be found about it: a clue turns up only where it is, and pro
   await editor.getByLabel("Where it is (2)").fill("her coat in the hall");
   await editor.getByLabel(/This is proof \(2\)/).check();
   await expect(editor.getByLabel("The ordinary explanation (2)")).toHaveCount(0);
+  // Only proof can say what it shows.
+  await expect(editor.getByLabel("What it shows (1)")).toHaveCount(0);
+  await editor.getByLabel("What it shows (2)").fill("SWIFT grey dust from the quarry face and a stub of fuse");
   await fillOne(editor);
+
+  // What was written for the proof is still there when the editor is opened again, and saving leaves it alone.
+  await hidesChip(page, "Nine Coins").click();
+  await page.getByRole("dialog", { name: "What Nine Coins hides" }).getByRole("button", { name: "Edit" }).click();
+  const again = page.getByRole("dialog", { name: "What Nine Coins hides" });
+  await expect(again.getByLabel("What it shows (2)")).toHaveValue("SWIFT grey dust from the quarry face and a stub of fuse");
+  await again.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(again).toBeHidden();
 
   // In the kitchen, the narrator is told of the ticket, with its ordinary explanation. The coat is not here.
   await sayFrom(page, "Who is here", "I look around.");
@@ -203,6 +214,12 @@ test("list what can be found about it: a clue turns up only where it is, and pro
 
   // Proof is found. The truth is out without her saying a word.
   await sayFrom(page, "Who is here", "I go to her coat in the hall. Sam finds the quarry dust in her coat pocket.");
+  // With the coat within reach, the narrator was told what the proof shows, in the words written for it, and not what is really so.
+  const atCoat = await lastPrompt(request, worldId, storyId);
+  expect(atCoat).toContain(
+    "- Can be found (her coat in the hall): LARK quarry dust in her coat pocket. There is no ordinary explanation for it. Found, it shows this and nothing else: SWIFT grey dust from the quarry face and a stub of fuse.",
+  );
+  expect(atCoat).not.toContain("HERON");
   await expect(hidesChip(page, "Nine Coins")).toContainText("1 out");
   await hidesChip(page, "Nine Coins").click();
   details = page.getByRole("dialog", { name: "What Nine Coins hides" });

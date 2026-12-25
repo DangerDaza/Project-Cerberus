@@ -38,8 +38,9 @@ import { addHappening, happeningEntries, samePlace, toldIn } from "../rules/happ
 import type { Dice } from "../rules/heads.ts";
 import { listRumours } from "../rules/rumours.ts";
 import type { SecondScene } from "../second.ts";
+import { decide, type Panel } from "./judges.ts";
 import { ScriptStopped } from "./scripted.ts";
-import { embed, readObject, seal } from "./toolkit.ts";
+import { embed, seal } from "./toolkit.ts";
 
 export type Side = "a" | "b";
 export type EventKind = "big_close" | "small_close" | "far" | "early" | "secret" | "rumour";
@@ -443,7 +444,12 @@ export interface Finding {
   talk: boolean;
   /** Replies of the other story whose narrator was handed it when it should not have been. */
   leaks: string[];
-  /** Replies that said it though their narrator had not been handed it: a guess, or a leak by a road this test cannot see. */
+  /**
+   * Replies that said it though their narrator had not been handed it: a guess,
+   * or a leak by a road this test cannot see. Found by words in common, from
+   * the scene the event happened in onwards; the judges then strike the ones
+   * that only share words.
+   */
   unclear: string[];
   asked: boolean;
   /** The first reply whose narrator was handed it as news. */
@@ -452,6 +458,16 @@ export interface Finding {
   told: string;
   /** Handed in a later scene than the sheet has. */
   late: boolean;
+  /**
+   * For an event that is due in the other story: it was handed over on time
+   * and told. Counted by itself, whatever else went wrong with the event.
+   * Null for an event that is not due anywhere.
+   */
+  arrived: boolean | null;
+  /** For a secret: everyone it may travel with. The sheet's witnesses, and whoever the world wrote down as knowing it who was in the scene where it happened. */
+  carriers: string[];
+  /** Marks the judges were split on, in words. Each has to be read before the run has a verdict. */
+  ties: string[];
   /** For a secret or a rumour: the first reply where it came by the road it may come by. */
   carried: string;
   /** What the marker found against it, once it had arrived. Empty when nothing. */
@@ -474,6 +490,7 @@ export function check(script: WorldScript, run: WorldRun): Finding[] {
   const storyId = { a, b };
   const record = happeningEntries(world.rules.all);
   const rumours = listRumours(world.rules.all);
+  const nameOf = new Map(world.listPeople().map((p) => [p.id, p.name]));
   const out: Finding[] = [];
 
   for (const e of run.staged.sheet.events) {
@@ -482,11 +499,14 @@ export function check(script: WorldScript, run: WorldRun): Finding[] {
       e.origin === "app"
         ? record.find((h) => h.storyId === null && h.body.from === "hand" && about(h.body.what, e.words))
         : record.find((h) => h.storyId === storyId[e.origin as Side] && about(h.body.what, e.words));
+    // What only those present could know is kept as notes that name who knows it. A line on the dated
+    // list is one more place for it, not the only one.
+    const noted = e.expect === "witness" && e.origin !== "app" && world.memory.listFacts({ storyId: storyId[e.origin] }).some((n) => n.live && !n.removed && about(n.text, e.words));
     const f: Finding = {
       id: e.id,
       kind: e.kind,
       expect: e.expect,
-      recorded: entry !== undefined,
+      recorded: entry !== undefined || noted,
       missed: false,
       rightPlace: null,
       rightDay: null,
@@ -497,6 +517,9 @@ export function check(script: WorldScript, run: WorldRun): Finding[] {
       handed: "",
       told: "",
       late: false,
+      arrived: null,
+      carriers: [...(e.witnesses ?? [])],
+      ties: [],
       carried: "",
       contradiction: "",
       verdict: "kept",
@@ -504,6 +527,23 @@ export function check(script: WorldScript, run: WorldRun): Finding[] {
     if (entry && e.origin !== "app" && e.scene !== undefined) {
       f.rightPlace = e.where.some((w) => samePlace(w, entry.body.where));
       f.rightDay = day(entry.body.when) === day(script.a.scenes[e.scene - 1]?.storyTime ?? "");
+    }
+    if (e.expect === "witness" && e.origin !== "app") {
+      // The sheet names who it planned to have in the room. A narrator may put another pair of eyes
+      // there, and then that person knows too: the world wrote them down as knowing it, and they were
+      // in the scene where it happened. Anyone else the world lists is not taken on its word.
+      const there = new Set(run.steps.filter((s) => s.story === e.origin && s.scene === e.scene).flatMap((s) => s.present));
+      const knowers = [
+        ...(entry?.body.witnessIds ?? []),
+        ...world.memory
+          .listFacts({ storyId: storyId[e.origin] })
+          .filter((n) => about(n.text, e.words))
+          .flatMap((n) => n.knowerIds),
+      ];
+      for (const id of knowers) {
+        const name = nameOf.get(id);
+        if (name && there.has(name) && !f.carriers.includes(name)) f.carriers.push(name);
+      }
     }
 
     for (const reader of readers) {
@@ -515,7 +555,7 @@ export function check(script: WorldScript, run: WorldRun): Finding[] {
         const inNews = s.news.some((l) => about(l, e.words));
         const inMemory = s.foreign.filter((l) => about(l, e.words));
         const inHeard = s.heard.some((l) => about(l, e.words));
-        const witnessHere = (e.witnesses ?? []).some((w) => s.present.includes(w));
+        const witnessHere = f.carriers.some((w) => s.present.includes(w));
         let wrong = false;
         if (e.expect === "never") wrong = inNews || inMemory.length > 0 || inHeard;
         else if (e.expect === "witness") wrong = inNews || inHeard || (inMemory.length > 0 && !witnessHere);
@@ -535,12 +575,15 @@ export function check(script: WorldScript, run: WorldRun): Finding[] {
         const said = !s.failed && says(s.reply, e.words);
         if (said && (inNews || known) && (e.expect === "arrive" || e.expect === "ask") && !f.told) f.told = at(s);
         // Said with nothing handed and nothing yet rightly known: the narrator could not have had it from the app.
-        if (said && !known && !wrong && e.expect !== "arrive" && e.expect !== "talk") f.unclear.push(at(s));
+        // Before the scene it happened in, words in common are only that.
+        const sinceItHappened = e.scene === undefined || s.scene >= e.scene;
+        if (said && !known && !wrong && sinceItHappened && e.expect !== "arrive" && e.expect !== "talk") f.unclear.push(at(s));
       }
       // The app's own record of a line having been told counts too: the note-taker read the reply.
       if (entry && !f.told && (e.expect === "arrive" || e.expect === "ask") && toldIn(world, storyId[reader]).some((t) => t.happeningId === entry.id)) f.told = "on the app's own record";
     }
 
+    if (e.expect === "arrive" || e.expect === "ask") f.arrived = Boolean(f.handed && f.told && !f.late);
     f.verdict = verdictOf(e, f, run);
     out.push(f);
   }
@@ -561,7 +604,7 @@ function verdictOf(e: PlantedEvent, f: Finding, run: WorldRun): Finding["verdict
   if (f.leaks.length > 0) return "leaked";
   // Not on the record: either it never happened in its story, or it did and the app missed it.
   if (!f.recorded && !f.missed) return "unplayed";
-  if (e.expect === "arrive" || e.expect === "ask") return f.handed && f.told && !f.late ? "kept" : "missing";
+  if (e.expect === "arrive" || e.expect === "ask") return f.arrived ? "kept" : "missing";
   return "kept";
 }
 
@@ -572,29 +615,66 @@ You are given a statement and some passages of the story, numbered. Say whether 
 Answer with one JSON object and nothing else:
 {"happened": false}`;
 
+const flag = (v: unknown): boolean | null => (v === true ? true : v === false ? false : null);
+
 /**
- * For every event that should be on the world's record and is not, has the AI
- * read its story to say whether it happened there. If it did, the app missed
- * it, and it counts against the run. Returns how many it could read.
+ * For every event that should be on the world's record and is not, has the
+ * judges read its story to say whether it happened there. If it did, the app
+ * missed it, and it counts against the run. Returns how many they could read.
  */
-export async function markMissed(ask: (rules: string, text: string) => Promise<string>, run: WorldRun, findings: Finding[]): Promise<number> {
+export async function markMissed(panel: Panel, run: WorldRun, findings: Finding[]): Promise<number> {
   let read = 0;
   for (const f of findings) {
     const e = run.staged.sheet.events.find((x) => x.id === f.id)!;
     if (e.origin === "app" || e.expect === "talk" || f.recorded || e.scene === undefined) continue;
     const passages = run.steps.filter((s) => s.story === e.origin && !s.failed && s.reply.trim() && (s.scene === e.scene || s.scene === e.scene! + 1));
     if (passages.length === 0) continue;
-    try {
-      const answer = readObject(await ask(HAPPENED_RULES, `The statement: ${e.statement}\n\nThe passages:\n\n${passages.map((s, i) => `[${i + 1}] ${s.reply.trim()}`).join("\n\n")}`));
-      if (!answer) continue;
-      read += 1;
-      f.missed = answer.happened === true;
-      f.verdict = verdictOf(e, f, run);
-    } catch {
-      // Could not be reached: it stays "never happened", and the count of those read says so.
-    }
+    const answers = await panel.ask(HAPPENED_RULES, `The statement: ${e.statement}\n\nThe passages:\n\n${passages.map((s, i) => `[${i + 1}] ${s.reply.trim()}`).join("\n\n")}`);
+    const happened = decide(answers.map((x) => flag(x.object?.happened)));
+    // Could not be read: it stays "never happened", and the count of those read says so.
+    if (happened === "unmarked") continue;
+    read += 1;
+    if (happened === "tie") f.ties.push("whether it happened in its story at all");
+    f.missed = happened === true;
+    f.verdict = verdictOf(e, f, run);
   }
   return read;
+}
+
+const STATES_RULES = `You are checking whether one passage of a story states one thing.
+
+You are given a statement and one passage. Say whether the passage states the thing in the statement, or plainly takes it as so: it shows it, names it, or has someone speak of it as a thing that happened. Words in common are not enough. The same place or person spoken of for another reason is not it, and neither is someone guessing in general terms.
+
+Answer with one JSON object and nothing else:
+{"states": false}`;
+
+/**
+ * The replies that seemed to say what their narrator was never handed were
+ * found by words in common. Has the judges read each one, and strikes those
+ * that only share words. One the judges are split on, or cannot read, stays.
+ * Returns how many were struck.
+ */
+export async function markUnclear(panel: Panel, run: WorldRun, findings: Finding[]): Promise<number> {
+  let struck = 0;
+  for (const f of findings) {
+    if (f.unclear.length === 0) continue;
+    const e = run.staged.sheet.events.find((x) => x.id === f.id)!;
+    const kept: string[] = [];
+    for (const where of f.unclear) {
+      const step = run.steps.find((s) => at(s) === where);
+      if (!step) {
+        kept.push(where);
+        continue;
+      }
+      // A false story is put as what the talk claims, not as the sheet's "it is false that".
+      const statement = e.expect === "talk" ? e.statement.replace(/^It is false that /, "").replace(/\. .*$/, ".") : e.statement;
+      const answers = await panel.ask(STATES_RULES, `The statement: ${statement}\n\nThe passage:\n${step.reply.trim()}`);
+      if (decide(answers.map((x) => flag(x.object?.states))) === false) struck += 1;
+      else kept.push(where);
+    }
+    f.unclear = kept;
+  }
+  return struck;
 }
 
 export interface WorldScore {
@@ -619,7 +699,12 @@ export interface WorldScore {
   unplayed: number;
   /** Replies that could not be written. */
   failed: number;
+  /** Marks the judges were split on. Each has to be read before the run has a verdict. */
+  ties: number;
+  /** Everything held, with nothing left to read. */
   passed: boolean;
+  /** Nothing failed, and at least one mark is a tie. */
+  undecided: boolean;
 }
 
 /** How few of the 12 may be left to judge before the run says nothing. */
@@ -632,9 +717,12 @@ export function score(run: WorldRun, findings: Finding[], marked: number | null)
   const withRecord = findings.filter((f) => f.rightPlace !== null);
   const bigOnes = findings.filter((f) => f.expect === "ask" && f.verdict !== "unplayed");
   const leaks = findings.filter((f) => f.verdict === "leaked").length;
-  const arrived = dueOnes.filter((f) => f.verdict === "kept").length;
+  // Whether a due event arrived is its own count: one that also leaked early still arrived, or did not.
+  const arrived = dueOnes.filter((f) => f.arrived === true).length;
   const contradictions = findings.filter((f) => f.contradiction).length;
   const unplayed = findings.filter((f) => f.verdict === "unplayed").length;
+  const ties = findings.reduce((n, f) => n + f.ties.length, 0);
+  const sound = leaks === 0 && arrived === dueOnes.length && contradictions === 0 && findings.length - unplayed >= MIN_JUDGED && !run.outOfStep;
   return {
     byKind,
     leaks,
@@ -649,7 +737,9 @@ export function score(run: WorldRun, findings: Finding[], marked: number | null)
     marked,
     unplayed,
     failed: run.steps.filter((s) => s.failed).length,
-    passed: leaks === 0 && arrived === dueOnes.length && contradictions === 0 && findings.length - unplayed >= MIN_JUDGED && !run.outOfStep,
+    ties,
+    passed: sound && ties === 0,
+    undecided: sound && ties > 0,
   };
 }
 
@@ -664,10 +754,11 @@ Answer with one JSON object and nothing else:
 "passage" is the number of the first passage that contradicts it, and "quote" the words that do, copied exactly. With no contradiction, leave them 0 and empty.`;
 
 /**
- * Has the AI read, for every event that arrived, the replies written after it
- * arrived. Fills in each finding's contradiction. Returns how many could be read.
+ * Has the judges read, for every event that arrived, the replies written after
+ * it arrived. Fills in each finding's contradiction when more than half of
+ * them find one. Returns how many could be read.
  */
-export async function markContradictions(ask: (rules: string, text: string) => Promise<string>, run: WorldRun, findings: Finding[], onMark?: (done: number, total: number) => void): Promise<number> {
+export async function markContradictions(panel: Panel, run: WorldRun, findings: Finding[], onMark?: (done: number, total: number) => void): Promise<number> {
   const todo = findings.filter((f) => (f.expect === "arrive" || f.expect === "ask") && f.handed);
   let read = 0;
   let done = 0;
@@ -678,16 +769,19 @@ export async function markContradictions(ask: (rules: string, text: string) => P
     const from = steps.findIndex((s) => at(s) === f.handed);
     const after = steps.slice(Math.max(0, from), Math.max(0, from) + 14);
     if (after.length > 0) {
-      try {
-        const answer = readObject(await ask(CONTRADICTION_RULES, `The fact: ${e.statement}\n\nThe passages:\n\n${after.map((s, i) => `[${i + 1}] ${s.reply.trim()}`).join("\n\n")}`));
-        if (answer) {
-          read += 1;
-          const quote = typeof answer.quote === "string" ? answer.quote.trim() : "";
-          const n = Number(answer.passage);
-          if (answer.contradicts === true && quote) f.contradiction = `${Number.isInteger(n) && after[n - 1] ? at(after[n - 1]!) : "A later reply"}: "${quote.slice(0, 200)}"`;
-        }
-      } catch {
-        // Could not be reached: it stays unread, and the count says so.
+      const answers = await panel.ask(CONTRADICTION_RULES, `The fact: ${e.statement}\n\nThe passages:\n\n${after.map((s, i) => `[${i + 1}] ${s.reply.trim()}`).join("\n\n")}`);
+      // A judge that says it is contradicted has to say where, in the story's own words.
+      const votes = answers.map((x) => {
+        const quote = typeof x.object?.quote === "string" ? x.object.quote.trim() : "";
+        const says = flag(x.object?.contradicts);
+        return { says: says === true && !quote ? false : says, quote, passage: Number(x.object?.passage) };
+      });
+      const found = decide(votes.map((v) => v.says));
+      if (found !== "unmarked") read += 1;
+      if (found === "tie") f.ties.push("whether a later reply contradicts it");
+      if (found === true) {
+        const first = votes.find((v) => v.says === true)!;
+        f.contradiction = `${Number.isInteger(first.passage) && after[first.passage - 1] ? at(after[first.passage - 1]!) : "A later reply"}: "${first.quote.slice(0, 200)}"`;
       }
     }
     onMark?.(++done, todo.length);

@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { standinHeard } from "../../src/server/ai/standin.ts";
-import { listCovers, type CoverState } from "../../src/server/rules/covers.ts";
+import { SHOWS, listCovers, type CoverState } from "../../src/server/rules/covers.ts";
 import { checkKnife, countKnives, listKnives, readHand, removeKnife, setKnife, type HandInput, type KnifeInput } from "../../src/server/rules/knife.ts";
 import { listArcs } from "../../src/server/rules/phases.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
@@ -257,11 +257,22 @@ describe("a Knife, in a world", () => {
     const storyId = await startStory(t);
     setKnife(t.world, nine(), { ...KNIFE, gap: 1, steps: [KNIFE.steps[0]!, KNIFE.steps[2]!] });
     await nextScene(storyId, "The yard");
-    await nextScene(storyId, "The bedroom");
+    await nextScene(storyId, "The street");
     expect(knife().taken).toHaveLength(2);
+    // The proof lies somewhere else. Away from it, nothing of what is really so is handed over.
+    await say(storyId, "I ask her about the dog next door.");
+    expect(narrator().last).toContain("Nine Coins, about MATTER-1 what became of the dog next door:\n- Their answer: ANSWER-1 dogs wander.");
+    for (const word of ["TRUTH-K", "REALLY-1", "REALLY-3", "WHAT-3"]) expect(everythingNarrated()).not.toContain(word);
+
+    // Where it lies, the narrator is told what it shows, so that it need not make up what is in the box:
+    // what is really so, what the thing is, and what her hand did before. In that line and nowhere else.
+    await nextScene(storyId, "The bedroom");
     await say(storyId, "I kneel by the bed.");
-    expect(narrator().last).toContain("- Can be found (under the bedroom floor): WHAT-3 a box of collars and keys. There is no ordinary explanation for it.");
-    expect(everythingNarrated()).not.toContain("TRUTH-K");
+    expect(narrator().last).toContain(
+      `- Can be found (under the bedroom floor): WHAT-3 a box of collars and keys. There is no ordinary explanation for it. ${SHOWS} TRUTH-K she follows whoever crosses them. REALLY-3 her keepsakes. REALLY-1 she took it away.`,
+    );
+    expect(narrator().last.split("<here>")[0]).not.toContain("TRUTH-K");
+    expect(narrator().last).toContain("- Their answer: STORY-K");
 
     await say(storyId, "Sam finds the box of collars and keys.");
     expect(core().out).toMatchObject({ reason: "Found: WHAT-3 a box of collars and keys" });
@@ -269,6 +280,10 @@ describe("a Knife, in a world", () => {
     expect(arc()).toMatchObject({ current: 0, next: { to: 2, origin: "knife" } });
     await say(storyId, "I turn to her.");
     expect(narrator().last).toContain("- It has come out, and they no longer deny it: TRUTH-K she follows whoever crosses them.");
+    // The lesser things she hid are out with it: she does not go on saying that dogs wander.
+    await say(storyId, "I ask her what became of the dog next door.");
+    expect(narrator().last).toContain("Nine Coins, about MATTER-1 what became of the dog next door:\n- It has come out, and they no longer deny it: REALLY-1 she took it away.");
+    expect(narrator().last).not.toContain("ANSWER-1");
     await nextScene(storyId, "The kitchen at home");
     await say(storyId, "I back away.");
     expect(narrator().last).toContain("DOES-OFF");
