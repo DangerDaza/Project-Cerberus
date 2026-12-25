@@ -32,7 +32,8 @@
 // weather turns to WORDS.", "NAME walks out.", "NAME walks in.", "NAME is only
 // a voice." (someone who speaks in the reply without being there), "NAME is
 // busy with WHAT.", "NAME now wears WHAT.", "NAME seems WORDS.", "It is 14:30,
-// 2 days on." (a jump to any time of day), and for a field of
+// 2 days on." (a jump to any time of day), "This place is now WORDS." (how
+// the place itself has been left), and for a field of
 // the world's own "The FIELD is now WORDS." or "NAME's FIELD is now WORDS.".
 // Any other sentence changes nothing. Two more names try the note-taker's
 // failures:
@@ -242,6 +243,11 @@ export function standinTracker(req: AiRequest): string {
     const weather = /^the weather turns to (.+)$/i.exec(bare);
     if (weather) {
       out.weather = { now: weather[1], quote };
+      continue;
+    }
+    const stands = /^this place is now (.+)$/i.exec(bare);
+    if (stands) {
+      out.stands = { now: stands[1], quote };
       continue;
     }
     const walked = /^(.+?) walks (out|in)$/i.exec(bare);

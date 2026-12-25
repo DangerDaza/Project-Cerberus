@@ -3039,6 +3039,10 @@ button.track-value:hover {
   color: var(--k2);
 }
 
+.now-state {
+  color: var(--k2);
+}
+
 .now-lately {
   color: var(--k3);
 }

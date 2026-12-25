@@ -21,7 +21,7 @@ Version 1 is built in steps. Each one is finished and tested before the next.
 | 5 | A world that moves: news that travels in rings, plots, approval of big changes, and a second story the app plays | Built. The shared world test was played once with a real AI and missed its bar. It found real faults, which are fixed: the aftermath of a big change got out before the change was allowed, talk the app started was crowded out by chatter, and something only spoken of was never made fact when the story showed it. It waits to be played again |
 | 6 | Playing from a phone or another computer: a tunnel, a login that locks out guessers, keys that stay on the PC | Built, with a script standing in for the tunnel program. Not yet tried with the real tunnel or a real phone |
 | 7 | A new look for every screen, on a PC and on a phone | Every screen is rebuilt in the look the owner picked, "Only the words", and every test passes on it. The owner looked at pictures of it and asked for two changes, which are built: the story in rows with each speaker's picture, and a red wipe between pages. The owner has not yet tried it running and signed it off |
-| The tracker | The scene kept up to date from what the story shows: the time, the place, the weather, who is here and what can be seen of each person. One more page for the whole world | Built. Played with the scripted stand-in only, not yet with a real AI |
+| The tracker | The scene kept up to date from what the story shows: the time, the place, the weather, who is here and what can be seen of each person. One more page for the whole world | Built. Its own test passed once with a real AI; not yet played in a story of the owner's |
 | One window | Cerberus as one window of its own, opened from a shortcut with no console. The story server, the door for other devices, the tunnel and search by meaning run hidden behind it, and start and stop with it | Built. Its tests pass on Linux, and on a Windows machine of GitHub's, where the installer was also made, installed and opened. Opened once on the owner's PC, as a separate copy with empty worlds. Not yet played there |
 
 ## Start it
@@ -451,19 +451,43 @@ Someone who speaks without being there, a voice on the telephone or through a
 wall, is not put in the scene for having spoken: the tracker says so, with the
 words that show it.
 
+**How a place itself has been left.** A window that was broken, a door kicked
+in, a room under water: when a reply shows the place itself changed in a way
+that will still be so next time, the tracker keeps one line for that place,
+under "Its state" beside the place's name. It belongs to the place and not to
+the scene, so it is gone when the story moves somewhere else and back when the
+story returns, in this scene or a later one, and another story of the same
+world finds the place that way too, once its own clock has reached that day.
+The narrator is told how the place it is writing in has been left. "The world
+now" shows the line under each place. It can be written, fixed and let go by
+hand like every other line, and nothing a sealed story did to a place shows.
+
 **Its test.** `npm run tracker-test` plays a story whose 42 replies are
 written beforehand, so what each one changed is known. The tracker reads every
 reply, and code marks it: whether the clock moved as the story said, whether
-the scene, the weather and the people changed with it, whether looks and the
-world's own fields were kept up, and whether anything changed where the story
-only remembered, dreamed, planned or foretold it. At the end of each scene it
+the scene, the weather and the people changed with it, whether looks, the
+world's own fields and how a place itself was left were kept up, and whether
+anything changed where the story only remembered, dreamed, planned or foretold
+it. At the end of each scene it
 checks the place, the day, the clock, the weather and who is there. No narrator
 writes anything, so the only AI it asks is the tracker's own, once for each
 reply. Add `-- --stand-in` for a free dry run, `-- --model NAME` to have
 another model read. It works in `data/tracker-test`, and since nothing in its
-story is hidden, it prints what was missed in full.
+story is hidden, it prints what was missed in full, with what the tracker did
+write down in those replies and the quotes it gave.
 
-It has been played with the scripted stand-in only, not yet with a real AI.
+Its test has been played twice with a real AI (25 December 2026, both at low
+effort, before a place's own state was added). Read by the connection's
+default model it passed: 42 of 42 replies read and every count full, a reading
+taking about a second and a half. Read by a small fast model
+(claude-haiku-5-5) it did not: four slips in 42 replies, two of which were
+still wrong when their scene ended. It heard a clock strike the hour and wrote
+down a few minutes, took dusk for the rain stopping, and saw someone leave but
+gave a quote that was thrown out; the fourth was the answer sheet being too
+strict. The rules were sharpened for the first two, and a report that is thrown
+out now keeps the quote it came with (T18). That version, and how a place
+itself is left, have been played with the scripted stand-in only. One run is
+one story, not proof it always passes.
 
 ## Playing from another device
 

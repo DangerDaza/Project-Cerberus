@@ -2561,8 +2561,9 @@ fact, so its test needs no judges: `npm run tracker-test` plays a story of 42
 replies in three scenes, each written beforehand with what it changed. Over
 the story the clock moves nine times in ways the story states, the scene moves
 three times, the weather turns five times, people come seven times and go
-seven times, twice someone is only a voice on the telephone, and five looks
-and five values of the world's own fields change. Sixteen replies talk of
+seven times, twice someone is only a voice on the telephone, five looks and
+five values of the world's own fields change, and three places are themselves
+left changed. Sixteen replies talk of
 things that did not happen now: remembered winters and floods, a dream, snow
 somewhere else, weather foretold, plans for another day, someone who says he
 ought to go and stays. Each reply is put in place of the stand-in narrator's
@@ -2572,10 +2573,56 @@ tracker's own state across it, so one miss is counted once and not again in
 every step after; the ends of scenes are marked against the story itself. The
 bars are mine: all but one of the stated moves of the clock, every move of the
 scene, all but one turn of the weather, all but two of the comings, goings and
-voices, all but one look and one field, at most one thing invented of each
-kind and three looks or fields changed where the story showed nothing, and
-everything right at the end of every scene. Its story hides nothing, so its
+voices, all but one look, one field and one place's state, at most one thing
+invented of each kind and three looks, fields or places' states changed where
+the story showed nothing, and everything right at the end of every scene. Its story hides nothing, so its
 report says in full what was missed.
+
+**T17. How a place itself has been left is kept for the place, not for the
+scene.** 2026-12-25. My choice, inside the scope the owner picked ("the state
+of places"). A broken window is still broken when the story comes back, and it
+is broken for the next story that walks past. So the line is not a line of the
+scene: it is an entry with the place's name on it, tied like every entry to the
+reply that showed it, and how a place stands is worked out when it is asked
+for, from every open story of the world. Three rules decide it. The newest
+wins, by the story's own clock where both entries have one and by the order
+they were written down where they do not. What another story did later than
+this story's clock has not happened here yet, so it is left out; that keeps a
+story set last week from finding damage done tomorrow. And nothing from a
+sealed story is read at all. A place is known by its name on the world's list
+where it has one, so "the shop" and its full name are one place, and by the
+name the story gave it where it has none; such a place appears on "The world
+now" once something is kept about it. The reader is asked for one short line
+of what can be seen and will still be so (not who is there, not the weather,
+not a mess that is cleared in a minute), with a quote like everything else;
+when the same reply moves the scene, the line is about the place it moved to.
+By hand it can be written, cleared, fixed and let go; fixed, it is fixed for
+every story. The narrator is told only about the place it is writing in. Not
+done: a place's state does not change by itself as time passes (a flood does
+not drain), and a plot's step does not write one; both wait until the owner
+has seen this much.
+
+**T18. What the first two real runs showed, and what was changed for it.**
+2026-12-25. The test was read once by the connection's default model and once
+by claude-haiku-5-5, both at low effort. The first passed with every count
+full. The second made four slips in 42 replies, and each has its own answer.
+It quoted a church clock striking the hour and reported fifteen minutes: the
+rules had described a jump only as moving on to "the next morning" or "that
+evening", so they now say that any hour the passage says or shows it is, is a
+jump, because the app cannot set the clock from minutes. It took a window
+going dark for the rain having stopped: the rules now say that weather the
+passage does not mention has not changed, and that light and dark are the
+hour and not the weather. It reported someone leaving, rightly, with a quote
+that was not in the passage, and the app threw the report out as it must; but
+nothing kept the quote, so there was no telling what it had offered. A report
+that is thrown out now keeps its quote, the screen shows it beside the reason,
+and the test prints it. The rules also say now that a quote is one unbroken
+run of at least two words and that a name is not put where the passage says
+"he". The fourth was mine: a morning the story shows to be cold was marked as
+no change of weather, and a reader who writes "cold" there is not wrong, so
+the answer sheet now allows it. No bar was moved. Not done, on purpose: taking
+an hour that would turn the clock back to mean the same hour twelve hours on.
+Neither model needed it, and it would let a remembered morning move the clock.
 
 ## Assumed, not yet confirmed by the owner
 
@@ -2592,8 +2639,8 @@ report says in full what was missed.
 ## Not built yet, on purpose
 
 - Things in the tracker (who holds what) and 0 to 100 bars (T1), a
-  character's thoughts (T7), and a place's own state beyond who was last seen
-  there and what happened there lately.
+  character's thoughts (T7), and a place's state changing by itself as time
+  passes or as a plot moves (T17).
 - Deleting a world, a story or a person from the screen.
 - A light theme.
 - Importing or exporting characters. (A whole world can be saved and restored: C26.)

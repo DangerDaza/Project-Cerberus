@@ -366,7 +366,7 @@ export function buildPrompt(input: PromptInput): Prompt {
   if (input.standing?.trim()) {
     push("user", {
       label: "As things stand",
-      text: `<standing>\nHow the people here are at this moment, kept from what the story has shown so far. Carry on from it. The story may change any of it, and then it changes here too.\n${input.standing.trim()}\n</standing>`,
+      text: `<standing>\nHow this place and the people here are at this moment, kept from what the story has shown so far. Carry on from it. The story may change any of it, and then it changes here too.\n${input.standing.trim()}\n</standing>`,
     });
   }
   const says = input.says;
