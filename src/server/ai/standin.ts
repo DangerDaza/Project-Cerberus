@@ -127,7 +127,9 @@ export function standinReply(req: AiRequest, salt = 0): string {
     for (const m of last.matchAll(/<dice>(?:Check|Saving throw) for ([^,]+),[^<]*? (Succeeded|Failed)\.<\/dice>/g)) {
       parts.push(`${m[1] ?? "Someone"} ${m[2] === "Succeeded" ? "manages it" : "does not manage it"}.`);
     }
-    const ask = /This needs a (roll|saving throw): ([A-Za-z]+)(?: \(([^)]+)\))?, ([a-z ]+?)(?:, for ([^.]+))?\./.exec(last);
+    // Only the player's own new line counts: the same words come back later inside what the story remembers.
+    const said = (req.prompt.messages.at(-1)?.parts ?? []).filter((p) => p.label === "Player").map((p) => p.text).join("\n");
+    const ask = /This needs a (roll|saving throw): ([A-Za-z]+)(?: \(([^)]+)\))?, ([a-z ]+?)(?:, for ([^.]+))?\./.exec(said);
     if (ask && book.text.includes("Asking for a roll")) {
       const save = ask[1] === "saving throw" ? ' save="yes"' : "";
       const skill = ask[3] ? ` skill="${ask[3]}"` : "";
