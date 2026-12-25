@@ -470,3 +470,19 @@ test("several files are brought in at once, and one that is no lorebook is named
   await expect(page.getByRole("alert")).toContainText("1 of 3 files was not brought in. shopping.json:");
   expect((await json<LoreView>(await request.get(at(story.worldId)))).books.map((b) => b.name).sort()).toEqual(["The mill", "The weir"]);
 });
+
+test("an entry SillyTavern kept to one character is kept to them here", async ({ page, request }) => {
+  await ensureConnected(request);
+  const story = await newStory(request);
+  await page.goto(`/#/world/${story.worldId}/lore`);
+  await books(page).getByLabel("A lorebook or character card file").setInputFiles("tests/fixtures/sillytavern/Salt Inn.json");
+  await expect(book(page).getByRole("heading", { name: "Salt Inn" })).toBeVisible();
+  await expect(book(page).locator(".lore-report")).toContainText("kept to some of your personas");
+  const view = await json<LoreView>(await request.get(at(story.worldId)));
+  const got = await json<{ entries: { title: string; who: string; whoMissing: string[] }[] }>(await request.get(`${at(story.worldId)}/books/${view.books[0]!.id}`));
+  // Nobody of that name lives here yet, so it waits for them and is told to no one else.
+  expect(got.entries.map((e) => [e.title, e.who, e.whoMissing])).toEqual([
+    ["The ledger", "only", ["Mira Holt"]],
+    ["ferry", "never", ["Mira Holt"]],
+  ]);
+});

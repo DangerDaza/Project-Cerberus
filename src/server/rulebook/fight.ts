@@ -24,13 +24,13 @@ import {
   type FighterInput,
   type NoTurn,
 } from "../../shared/rulebook-fight.ts";
-import { applyEvent, canAct, eventLine, vitalsOf, type BookEvent, type Stood } from "../../shared/rulebook-full.ts";
+import { applyEvent, canAct, deathSaveTotal, eventLine, vitalsOf, type Stood } from "../../shared/rulebook-full.ts";
 import type { RulebookPlay } from "../../shared/rulebook-play.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { attackWith } from "./attack.ts";
-import { bookEvents, bookPartFull, fateOf, playViewFull, requireFull, sceneIds, standingIn } from "./full.ts";
+import { bookEvents, bookPartFull, playViewFull, requireFull, rollDeathSave, sceneIds, standingIn } from "./full.ts";
 import { bookDice, countedConditions, getSetting, sheetOf } from "./light.ts";
 
 /** Everything a fight has done in a story as it stands, oldest first. A new scene ends a fight. */
@@ -109,19 +109,25 @@ function rollInitiative(world: WorldDb, storyId: number, input: FighterInput & {
  * it at the start of their turn, and the one line carries both.
  */
 function write(world: WorldDb, storyId: number, sceneId: number, fight: FightEvent, turnTo: number | null): DiceRoll {
-  let book: BookEvent | undefined;
+  let book: ReturnType<typeof rollDeathSave> | undefined;
   let stood: Stood | undefined;
-  let rolled = 0;
   if (turnTo !== null) {
     const { standing, max } = standingIn(world, storyId, turnTo);
     if (standing.state === "dying") {
-      rolled = bookDice.d20();
-      book = { type: "death-save", personId: turnTo, who: world.getPerson(turnTo)?.name ?? "", rolled, fate: fateOf(world, storyId, turnTo) };
+      book = rollDeathSave(world, storyId, { id: turnTo, name: world.getPerson(turnTo)?.name ?? "" });
       stood = { before: standing, after: applyEvent(standing, book), max };
     }
   }
   const text = `${fightLine(fight)}${book && stood ? ` ${eventLine(book, stood)}` : ""}`;
-  const roll: DiceRoll = { label: "", sides: rolled > 0 ? 20 : 0, rolled, bonus: 0, total: rolled, fight, ...(book && stood ? { book, stood } : {}) };
+  const roll: DiceRoll = {
+    label: "",
+    sides: book ? 20 : 0,
+    rolled: book?.rolled ?? 0,
+    bonus: book?.off ? -book.off : 0,
+    total: book ? deathSaveTotal(book) : 0,
+    fight,
+    ...(book && stood ? { book, stood } : {}),
+  };
   world.addMessage({ storyId, sceneId, turnId: null, role: "event", kind: "dice", text, data: roll });
   return roll;
 }

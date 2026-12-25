@@ -102,3 +102,33 @@ test("a file that is no chat is refused in plain words, and nothing is brought i
   const after = await json<WorldDetail>(await request.get(`/api/worlds/${world.id}`));
   expect(after.stories).toHaveLength(0);
 });
+
+test("a chat with several writers says what stays behind, and its hidden lines come along when they are asked for", async ({ page, request }) => {
+  await ensureConnected(request);
+  const world = await json<WorldDetail>(await request.post("/api/worlds", { data: { starter: true } }));
+  await page.goto(`/#/world/${world.id}`);
+  await page.getByLabel("A SillyTavern chat file").setInputFiles("tests/fixtures/sillytavern/Mira Holt - chat.jsonl");
+  const form = page.getByRole("dialog", { name: "Bring in a chat" });
+  const look = form.locator("[data-chat-look]");
+  await expect(look).toContainText("6 replies and 2 lines of yours");
+  await expect(look).toContainText("2 hidden lines are left out");
+  await expect(look).toContainText("1 line of SillyTavern's own");
+  await expect(look).toContainText("The Weather, 1 reply. Read as the narrator telling the story");
+  await expect(look.locator("[data-chat-left]")).toContainText("author's note stays behind");
+  await expect(form.getByRole("checkbox", { name: /said by whoever the chat names over that reply/ })).toBeChecked();
+
+  await form.getByLabel("Title").fill("The Salt Inn");
+  await look.getByRole("checkbox", { name: /Bring in the 2 hidden lines too/ }).check();
+  await expect(look).toContainText("7 replies and 3 lines of yours");
+  await expect(look).toContainText("2 of them are hidden from SillyTavern's AI, and come in with the rest");
+  // What was typed stays typed.
+  await expect(form.getByLabel("Title")).toHaveValue("The Salt Inn");
+  await form.getByRole("button", { name: "Bring it in" }).click();
+  const done = page.getByRole("dialog", { name: "The chat is a story now" });
+  await expect(done).toContainText("The Salt Inn holds 7 exchanges in 1 scene");
+  await done.getByRole("button", { name: "Open the story" }).click();
+  await finished(page);
+  await expect(page.getByText("I shake the rain off.")).toBeVisible();
+  await expect(page.getByText("remember to pay her")).toHaveCount(0);
+  await expect(replies(page).last()).toContainText("Mira Holt");
+});

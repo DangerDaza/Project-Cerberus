@@ -1,6 +1,6 @@
-// What both ways of starting Cerberus do first: check that Node is new enough,
-// fetch what the app is built from the first time, and build it again when the
-// code has changed since the last build.
+// What both ways of starting Cerberus do once the PC has been found ready
+// (setup-check.mjs): fetch what the app is built from the first time, and
+// build it again when the code has changed since the last build.
 
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
@@ -20,15 +20,9 @@ export function stop(lines) {
   process.exit(1);
 }
 
-export function checkNode() {
-  const [major, minor] = process.versions.node.split(".").map(Number);
-  if (major < 22 || (major === 22 && minor < 13)) {
-    stop([
-      `Cerberus needs Node.js 22.13 or newer. This PC has ${process.versions.node}.`,
-      "Get the current LTS version from https://nodejs.org, install it over the old one,",
-      "then run this again. SillyTavern keeps working with the newer version.",
-    ]);
-  }
+/** Prints everything there is to know about whether this PC is ready, for when fetching went wrong. */
+export function showSetupCheck() {
+  spawnSync(process.execPath, [join(root, "scripts", "setup-check.mjs")], { cwd: root, stdio: "inherit", windowsHide: process.env.CERBERUS_HIDDEN === "1" });
 }
 
 function modified(path) {
@@ -48,7 +42,7 @@ function newestIn(folder) {
   return newest;
 }
 
-function run(what, args) {
+function run(what, args, { outside = false } = {}) {
   // npm is a .cmd file on Windows, which only starts through the shell. There
   // the whole command goes as one line, which is what the shell is given
   // anyway; every word of it is written in this file, none comes from outside.
@@ -57,10 +51,12 @@ function run(what, args) {
   const options = { cwd: root, stdio: "inherit", windowsHide: process.env.CERBERUS_HIDDEN === "1" };
   const result = process.platform === "win32" ? spawnSync(["npm", ...args].join(" "), { ...options, shell: true }) : spawnSync("npm", args, options);
   if (result.error || result.status !== 0) {
+    if (outside) showSetupCheck();
     stop([
       `${what} didn't finish. The lines above say why.`,
       "If it was the internet connection, run this again.",
       "If Cerberus is open, close it first: its files cannot be replaced while it runs.",
+      "If none of that helps, send everything in this window to whoever is helping you.",
     ]);
   }
 }
@@ -98,8 +94,8 @@ export function stale() {
 /** Fetches the packages when there are none yet, or when the code now wants different ones. */
 export function fetchPackages() {
   if (!packagesStale()) return;
-  say("Fetching what Cerberus needs. This takes a minute the first time.");
-  run("Fetching the packages", ["ci", "--no-audit", "--no-fund"]);
+  say("Fetching what Cerberus needs. This can take a few minutes the first time.");
+  run("Fetching the packages", ["ci", "--no-audit", "--no-fund"], { outside: true });
 }
 
 /** Builds the app when it has never been built, or when the code is newer than the last build. */

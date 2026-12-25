@@ -5,10 +5,14 @@
 // other record is one line of the chat: `name` (who wrote it), `is_user`,
 // `is_system` (hidden from the AI and left out of SillyTavern's own text
 // export), `mes` (the words), and for a reply that was asked for more than
-// once `swipes` (every version) with `swipe_id` (the one showing).
+// once `swipes` (every version) with `swipe_id` (the one showing). `extra`
+// holds what hangs on a line: a narrator's line and SillyTavern's own have a
+// `type`, and pictures, the AI's thinking and translations sit there too.
 //
 // Everything here is pure and reads a text once from front to back: a chat
 // is a file from outside, and nothing in it may hold the app up.
+
+import { whatItIs, whatTextIs } from "./stkind.ts";
 
 export const CHAT_LIMITS = {
   /** A chat of a few thousand replies with all their versions is some tens of megabytes. */
@@ -34,6 +38,8 @@ export interface ChatLine {
   versions: string[];
   /** Which of `versions` was showing. */
   showing: number;
+  /** Written as the story's narrator and not as anyone in it, whatever name it stands under. */
+  teller: boolean;
 }
 
 export interface ChatRead {
@@ -42,12 +48,18 @@ export interface ChatRead {
   /** Who the chat says it was with. A group chat names its members on their lines instead. */
   characterName: string;
   lines: ChatLine[];
-  /** Lines SillyTavern itself hides from the AI. Left out. */
+  /** Lines of the story that are hidden from SillyTavern's AI. Left out, unless they were asked for. */
   hidden: number;
+  /** Whether the hidden lines are among `lines` all the same. */
+  withHidden: boolean;
+  /** SillyTavern's own lines: comments, help texts, tool calls. Always left out. */
+  own: number;
   /** Records with no words. Left out. */
   empty: number;
   /** Lines of the file that are not a record at all. Left out. */
   broken: number;
+  /** What else the file holds and does not come along, each a plain sentence. */
+  left: string[];
 }
 
 export type ChatFile = { ok: true; chat: ChatRead } | { ok: false; why: string };
@@ -67,16 +79,71 @@ export function plainName(name: string): string {
     .trim();
 }
 
-/** The chat inside a file's text, or why it is none. */
-export function readChatFile(text: string): ChatFile {
-  const body = text.replace(/^\uFEFF/, "");
+const text = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
+/** The words of a line or of one of its versions. One site's chats, which SillyTavern takes in as they are, wrap them in a record. */
+const wordsOf = (v: unknown): string => (typeof v === "string" ? v : isRec(v) && typeof v.message === "string" ? v.message : "");
+
+/** The kinds of line SillyTavern writes by itself. A narrator's line has a kind as well, and is a line of the story. */
+const OWN_KINDS = new Set(["help", "welcome", "empty", "generic", "comment", "slash_commands", "formatting", "hotkeys", "macros", "welcome_prompt", "assistant_note"]);
+
+/** Whether a hidden line is one of SillyTavern's own, and not a line of the story that was hidden. */
+function isOwnLine(rec: Rec, extra: Rec): boolean {
+  return OWN_KINDS.has(text(extra.type)) || Array.isArray(extra.tool_invocations) || rec.name === "SillyTavern System";
+}
+
+/** How many pictures and files hang on a line. Older chats have one picture under "image", and its other versions beside it. */
+function attached(extra: Rec): number {
+  const media = Array.isArray(extra.media) ? extra.media.length : Array.isArray(extra.image_swipes) && extra.image_swipes.length > 0 ? extra.image_swipes.length : text(extra.image) ? 1 : 0;
+  const files = Array.isArray(extra.files) ? extra.files.length : isRec(extra.file) ? 1 : 0;
+  return media + files + (text(extra.video) ? 1 : 0);
+}
+
+/** What a chat holds besides the words of its story, counted line by line. */
+interface Seen {
+  cut: number;
+  versions: number;
+  thinking: number;
+  attached: number;
+  translated: number;
+  summed: number;
+  splits: number;
+  playerNames: Map<string, string>;
+}
+
+const things = (n: number, one: string, many: string): string => (n === 1 ? `1 ${one}` : `${n.toLocaleString("en-GB")} ${many}`);
+const short = (words: string, most: number): string => (words.length <= most ? words : `${words.slice(0, most).trimEnd()}…`);
+
+function leftOf(header: Rec | null, seen: Seen): string[] {
+  const out: string[] = [];
+  const meta = header && isRec(header.chat_metadata) ? header.chat_metadata : {};
+  const quoted = (key: string): string => short(text(meta[key]).replace(/\s+/g, " "), 300);
+  if (text(meta.main_chat)) out.push(`This file is a checkpoint or a branch of another chat, "${short(text(meta.main_chat), 120)}". It holds what the two share, and what came after they parted.`);
+  if (seen.splits > 0) out.push(`Checkpoints or branches were made at ${things(seen.splits, "line", "lines")}. Each is a chat file of its own, and can be brought in as a story of its own.`);
+  if (seen.playerNames.size > 1) out.push(`Your lines stand under more than one name: ${[...seen.playerNames.values()].slice(0, 6).join(", ")}. All of them become lines of the one you play.`);
+  if (seen.cut > 0) out.push(`${things(seen.cut, "line is", "lines are")} longer than ${CHAT_LIMITS.text.toLocaleString("en-GB")} characters, and cut off there.`);
+  if (seen.versions > 0) out.push(`${things(seen.versions, "reply has", "replies have")} more than ${CHAT_LIMITS.versions} versions. ${CHAT_LIMITS.versions} of them come along, the one that was showing among them.`);
+  if (seen.attached > 0) out.push(`${things(seen.attached, "picture or other file hangs", "pictures or other files hang")} on its lines. Only the words come along.`);
+  if (seen.thinking > 0) out.push(`The AI's own thinking, kept with ${things(seen.thinking, "reply", "replies")}, stays behind.`);
+  if (seen.translated > 0) out.push(`${things(seen.translated, "line shows", "lines show")} a translation on SillyTavern's page. What comes along is what its AI wrote or was sent.`);
+  if (seen.summed > 0) out.push("SillyTavern's own summary of the chat stays behind. Cerberus makes its notes from the lines themselves, when you have them read.");
+  if (text(meta.note_prompt)) out.push(`The chat's author's note stays behind. It says: "${quoted("note_prompt")}"`);
+  if (text(meta.scenario)) out.push(`The chat's own scenario stays behind. It says: "${quoted("scenario")}"`);
+  if (text(meta.system_prompt) || text(meta.mes_example)) out.push("The chat has instructions or example talk of its own for the AI. They stay behind.");
+  if (text(meta.world_info)) out.push(`The chat is tied to a lorebook called "${short(text(meta.world_info), 120)}". That is a file of its own, brought in on the Lorebooks page.`);
+  return out;
+}
+
+/** The chat inside a file's text, or why it is none. With `hidden`, the lines hidden from SillyTavern's AI come along as well. */
+export function readChatFile(file: string, options: { hidden?: boolean } = {}): ChatFile {
+  const body = file.replace(/^\uFEFF/, "");
   const rows = body.split("\n");
   if (rows.length > CHAT_LIMITS.lines + 1) {
     return { ok: false, why: `That chat has more than ${CHAT_LIMITS.lines.toLocaleString("en-GB")} lines, which is more than Cerberus brings in as one story.` };
   }
   let header: Rec | null = null;
   let first = true;
-  const chat: ChatRead = { playerName: "", characterName: "", lines: [], hidden: 0, empty: 0, broken: 0 };
+  const chat: ChatRead = { playerName: "", characterName: "", lines: [], hidden: 0, withHidden: options.hidden === true, own: 0, empty: 0, broken: 0, left: [] };
+  const seen: Seen = { cut: 0, versions: 0, thinking: 0, attached: 0, translated: 0, summed: 0, splits: 0, playerNames: new Map() };
   for (const row of rows) {
     const line = row.trim();
     if (!line) continue;
@@ -84,8 +151,7 @@ export function readChatFile(text: string): ChatFile {
     try {
       rec = JSON.parse(line);
     } catch {
-      // A whole file that is one JSON document, spread over many lines, is something else than a chat.
-      if (first) return { ok: false, why: NOT_A_CHAT };
+      if (first) return { ok: false, why: whyNoChat(body) };
       chat.broken += 1;
       continue;
     }
@@ -96,45 +162,59 @@ export function readChatFile(text: string): ChatFile {
     }
     if (first) {
       first = false;
-      if (typeof rec.spec === "string" || isRec(rec.data) || "first_mes" in rec) {
-        return { ok: false, why: "That file is a character card, not a chat. A card is brought in on the People page, and its lorebook on the Lorebooks page." };
-      }
-      if ("entries" in rec && !("mes" in rec)) return { ok: false, why: "That file is a lorebook, not a chat. A lorebook is brought in on the Lorebooks page." };
+      const other = whatItIs(rec, "chat");
+      if (other && !("mes" in rec)) return { ok: false, why: other };
       // The record that says whose chat it is has no words of its own.
-      if (typeof rec.mes !== "string" && ("chat_metadata" in rec || "user_name" in rec || "character_name" in rec)) {
+      if (!("mes" in rec) && ("chat_metadata" in rec || "user_name" in rec || "character_name" in rec)) {
         header = rec;
         continue;
       }
-      if (typeof rec.mes !== "string") return { ok: false, why: NOT_A_CHAT };
+      if (!("mes" in rec)) return { ok: false, why: NOT_A_CHAT };
     }
+    const extra = isRec(rec.extra) ? rec.extra : {};
     if (rec.is_system === true) {
+      if (isOwnLine(rec, extra)) {
+        chat.own += 1;
+        continue;
+      }
       chat.hidden += 1;
-      continue;
+      if (!chat.withHidden) continue;
     }
-    const mes = typeof rec.mes === "string" ? rec.mes.slice(0, CHAT_LIMITS.text) : "";
+    const whole = wordsOf(rec.mes);
+    const mes = whole.slice(0, CHAT_LIMITS.text);
     const mine = rec.is_user === true;
     let versions = [mes];
     let showing = 0;
-    if (!mine && Array.isArray(rec.swipes)) {
-      const all = rec.swipes.filter((s): s is string => typeof s === "string").map((s) => s.slice(0, CHAT_LIMITS.text));
-      if (all.length > 1) {
-        const at = typeof rec.swipe_id === "number" && Number.isInteger(rec.swipe_id) && rec.swipe_id >= 0 && rec.swipe_id < all.length ? rec.swipe_id : all.length - 1;
-        // What was on the page is the line's own words, whatever its list of versions says.
-        if (mes.trim()) all[at] = mes;
-        // Too many versions: the newest are kept, and the one that was showing always.
-        const from = Math.max(0, Math.min(at, all.length - CHAT_LIMITS.versions));
-        versions = all.slice(from, from + CHAT_LIMITS.versions);
-        showing = at - from;
-      }
+    if (!mine && Array.isArray(rec.swipes) && rec.swipes.length > 1) {
+      // One that holds no words keeps its place, so that the number of the one showing still points at the right one.
+      const all = rec.swipes.map((s) => wordsOf(s).slice(0, CHAT_LIMITS.text));
+      const at = typeof rec.swipe_id === "number" && Number.isInteger(rec.swipe_id) && rec.swipe_id >= 0 && rec.swipe_id < all.length ? rec.swipe_id : all.length - 1;
+      // What was on the page is the line's own words, whatever its list of versions says.
+      if (mes.trim()) all[at] = mes;
+      // Too many versions: the newest are kept, and the one that was showing always.
+      const from = Math.max(0, Math.min(at, all.length - CHAT_LIMITS.versions));
+      versions = all.slice(from, from + CHAT_LIMITS.versions);
+      showing = at - from;
+      if (all.length > CHAT_LIMITS.versions) seen.versions += 1;
     }
+    seen.attached += attached(extra);
     if (!versions.some((v) => v.trim())) {
       chat.empty += 1;
       continue;
     }
-    chat.lines.push({ mine, name: plainName(typeof rec.name === "string" ? rec.name : ""), versions, showing });
+    if (whole.length > CHAT_LIMITS.text) seen.cut += 1;
+    if (text(extra.reasoning)) seen.thinking += 1;
+    if (text(extra.display_text) && text(extra.display_text) !== whole.trim()) seen.translated += 1;
+    if (text(extra.memory)) seen.summed += 1;
+    if (text(extra.bookmark_link) || (Array.isArray(extra.branches) && extra.branches.length > 0)) seen.splits += 1;
+    const name = plainName(typeof rec.name === "string" ? rec.name : "");
+    if (mine && name) seen.playerNames.set(name.toLowerCase(), name);
+    chat.lines.push({ mine, name, versions, showing, teller: !mine && (extra.type === "narrator" || isTeller(name)) });
   }
   if (chat.lines.length === 0) {
-    return { ok: false, why: first ? NOT_A_CHAT : "That chat has no lines in it yet, so there is nothing to bring in." };
+    // Everything in it is hidden. That is the chat all the same, so it is shown as if it had been asked for, and says so.
+    if (chat.hidden > 0 && !chat.withHidden) return readChatFile(file, { hidden: true });
+    return { ok: false, why: first ? (whatTextIs(body, "chat") ?? NOT_A_CHAT) : "That chat has no lines in it yet, so there is nothing to bring in." };
   }
   const said = (key: string): string => {
     const v = header?.[key];
@@ -143,8 +223,18 @@ export function readChatFile(text: string): ChatFile {
     return name.toLowerCase() === "unused" ? "" : name;
   };
   chat.playerName = said("user_name") || chat.lines.find((l) => l.mine && l.name)?.name || "";
-  chat.characterName = said("character_name") || chat.lines.find((l) => !l.mine && l.name)?.name || "";
+  chat.characterName = said("character_name") || (chat.lines.find((l) => !l.mine && !l.teller && l.name) ?? chat.lines.find((l) => !l.mine && l.name))?.name || "";
+  chat.left = leftOf(header, seen);
   return { ok: true, chat };
+}
+
+/** Why a text whose first line is no record is not a chat. It can be one JSON document over many lines, and then it can be named. */
+function whyNoChat(body: string): string {
+  try {
+    return whatItIs(JSON.parse(body), "chat") ?? NOT_A_CHAT;
+  } catch {
+    return whatTextIs(body, "chat") ?? NOT_A_CHAT;
+  }
 }
 
 // ---- a line's words, as a story holds them ---------------------------------------------
@@ -155,6 +245,13 @@ const TELLERS = new Set(["narrator", "the narrator", "system", "game master", "g
 /** Whether a name is that of a teller of the story and not of someone in it. */
 export function isTeller(name: string): boolean {
   return TELLERS.has(name.trim().toLowerCase());
+}
+
+/** The names a chat's story is told under, in small letters: each one all of whose lines are the narrator's. */
+export function tellersIn(chat: ChatRead): Set<string> {
+  const theirs = chat.lines.filter((l) => !l.mine && l.name);
+  const people = new Set(theirs.filter((l) => !l.teller).map((l) => l.name.toLowerCase()));
+  return new Set(theirs.map((l) => l.name.toLowerCase()).filter((n) => !people.has(n)));
 }
 
 /** Blocks a reader of the chat never saw: the model's own thinking, and notes that tools hide inside a reply. */
@@ -264,7 +361,7 @@ const tidy = (text: string): string =>
 /** Who a line names for the player and for its own writer, put in as their names. */
 function named(text: string, playerName: string, name: string): string {
   // The names go in as they are written. Handed over as plain text, a name such as "$'" would copy the rest of the line in.
-  return text.replace(/\{\{\s*user\s*\}\}|<USER>/gi, () => playerName).replace(/\{\{\s*char\s*\}\}|<BOT>/gi, () => name);
+  return text.replace(/\{\{\s*user\s*\}\}|<USER>/gi, () => playerName).replace(/\{\{\s*char\s*\}\}|<BOT>|<CHAR>/gi, () => name);
 }
 
 /** A line of the player's, as plain words. */
@@ -280,6 +377,20 @@ export interface ReplyBy {
   names: readonly string[];
   /** Whether a paragraph that opens with a quotation mark is said by the reply's own writer. */
   quotesAreTheirs: boolean;
+  /**
+   * Set in a chat with several writers who each speak for themselves: a reply
+   * that never says whose it is gets its writer's name put before it. Never
+   * for replies that tell a story, where the name would make the telling
+   * something that one of the people in it says.
+   */
+  sayWhose?: boolean;
+}
+
+/** Whether a text names someone: their whole name, or any longer word of it by itself. */
+function mentions(text: string, name: string): boolean {
+  const words = name.split(/\s+/).filter((w) => w.length > 2 && !/^(the|and|of|von|van|der|dr\.?|mr\.?|mrs\.?|ms\.?|sir|lady|lord)$/i.test(w));
+  const any = [name, ...words].map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+  return new RegExp(`(?<![\\p{L}\\p{N}])(?:${any})(?![\\p{L}\\p{N}])`, "iu").test(text);
 }
 
 const LEADING_TAG = /^\[([^\]\n]{1,60})\]/;
@@ -320,6 +431,11 @@ export function replyText(raw: string, by: ReplyBy): string {
     }
     out.push(p);
   }
+  if (by.sayWhose && by.name && by.name.length <= 60 && !isTeller(by.name)) {
+    const all = out.join("\n\n");
+    const at = out.findIndex((p) => !p.startsWith("["));
+    if (at >= 0 && !mentions(all, by.name)) out[at] = `[${by.name}] ${out[at]!}`;
+  }
   return out.join("\n\n");
 }
 
@@ -338,12 +454,18 @@ export interface ChatLook {
   replies: number;
   /** Replies the chat kept more than one version of. */
   withVersions: number;
+  /** Lines of the story that are hidden from SillyTavern's AI, and whether they were counted in with the rest. */
   hidden: number;
+  withHidden: boolean;
+  /** SillyTavern's own lines. Never brought in. */
+  own: number;
   empty: number;
   broken: number;
+  /** What else stays behind, each a plain sentence. */
+  left: string[];
   /** Whether the chat stops on a line of the player's that was never answered. */
   endsOnPlayer: boolean;
-  /** Whether lines in quotation marks look like the reply's own writer speaking: one writer, and no teller. */
+  /** Whether lines in quotation marks look like the reply's own writer speaking: somebody writes who is no teller. */
   quotesAreTheirs: boolean;
 }
 
@@ -356,6 +478,8 @@ export interface ChatChoices {
   storyTime: string;
   weather: string;
   quotesAreTheirs: boolean;
+  /** Bring in the lines hidden from SillyTavern's AI as well. */
+  withHidden?: boolean;
   /** Exchanges to a scene. */
   perScene: number;
 }

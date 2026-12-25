@@ -774,7 +774,10 @@ export function standinNewcomer(req: AiRequest): string {
   const drift = req.model === "stand-in-drifting-want";
   return JSON.stringify({
     summary: `${name}, who came in out of the rain.`,
+    // The stand-in narrator never says why anyone came in, so these words are in no passage and the summary is thrown away.
+    summaryFrom: "came in out of the rain",
     look: text.includes("wet green coat") ? "A wet green coat." : "",
+    lookFrom: text.includes("wet green coat") ? "in a wet green coat" : "",
     voice: "Brief and polite.",
     want: decided ? (drift ? "Wants a quiet life." : dealt) : "",
     refuses: decided ? "Will not say so outright." : "",

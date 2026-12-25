@@ -595,7 +595,8 @@ function People({ world, onChange, onWorld }: { world: WorldDetail; onChange: ()
         <input
           ref={chooser}
           type="file"
-          accept=".png,.json,image/png,application/json"
+          // The last few can't be read. They can be chosen so that the reason is said, and not left for the person to guess.
+          accept=".png,.json,image/png,application/json,.charx,.byaf,.yaml,.yml,.webp,.jpg,.jpeg"
           hidden
           aria-label="A SillyTavern character card"
           onChange={(e) => void chooseCard(e.target.files?.[0])}
