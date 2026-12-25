@@ -30,6 +30,7 @@
 // In every round: entries that share a group compete and one is kept, then
 // each entry left rolls its chance, then it is told if there is room.
 
+import { createContext, Script } from "node:vm";
 import type { LoreFields, LoreHow, LoreKind, LorePlace, LoreSettings } from "../../shared/lore.ts";
 import { isPattern } from "../../shared/lore.ts";
 
@@ -75,7 +76,7 @@ export interface MatchInput {
   random: () => number;
 }
 
-export type HeldWhy = "chance" | "group" | "cooldown" | "delay" | "room";
+export type HeldWhy = "chance" | "group" | "cooldown" | "delay" | "room" | "slow";
 
 export interface ToldEntry {
   id: number;
@@ -106,6 +107,14 @@ type Round = "first" | "others" | "further";
 
 /** However the settings are, a reply is never held up by more rounds than this. */
 const MOST_ROUNDS = 250;
+
+/**
+ * Nor for longer than this, in thousandths of a second. A book can be made,
+ * by accident or on purpose, so that its entries bring each other in for
+ * hundreds of rounds over thousands of entries. Past this, what has come up
+ * so far is what is told.
+ */
+export const MOST_MATCH_MS = 1500;
 
 interface Found {
   c: Candidate;
@@ -156,6 +165,63 @@ function wholeWordIn(hay: string, needle: string): boolean {
   }
 }
 
+// A pattern comes from a file anyone can write, and a pattern can be written
+// (by accident as easily as on purpose) so that it takes hours to say no:
+// /(a+)+$/ doubles its time with every letter. Nothing else runs while a
+// pattern does, so one such key would freeze the whole app before every
+// reply. So a pattern is run with a clock on it. One that runs out of time
+// counts as not found, is remembered as slow and is not tried again while
+// the app is up; the entry it belongs to is shown as held back for that
+// reason. Only patterns pay for the clock, which costs about a tenth of a
+// thousandth of a second a time; plain keywords never come here.
+
+/** How long one pattern may take on one text, in thousandths of a second. */
+export const PATTERN_MS = 50;
+/** Once this many patterns have run out of time within SLOW_WINDOW_MS, no pattern not yet known to be quick is tried until the window has passed. */
+const MOST_SLOW = 6;
+const SLOW_WINDOW_MS = 5000;
+const MOST_SLOW_KEPT = 5000;
+
+const box: { re: RegExp | null; text: string } = { re: null, text: "" };
+const boxContext = createContext(box);
+const boxTest = new Script("re.test(text)");
+const slowKeys = new Set<string>();
+let slowAt: number[] = [];
+
+/** Whether a key is a pattern that ran out of time and is no longer tried. */
+export function isSlowKey(key: string): boolean {
+  return slowKeys.has(key);
+}
+
+/** Forget which patterns were slow. For tests, and for when the books change under them. */
+export function forgetSlowKeys(): void {
+  slowKeys.clear();
+  slowAt = [];
+}
+
+function patternFound(key: string, pattern: RegExp, text: string): boolean {
+  if (slowKeys.has(key)) return false;
+  const now = performance.now();
+  if (slowAt.length >= MOST_SLOW) {
+    slowAt = slowAt.filter((at) => now - at < SLOW_WINDOW_MS);
+    // Too many have just run out of time: a file full of such patterns must not add up to a long wait either.
+    if (slowAt.length >= MOST_SLOW) return false;
+  }
+  box.re = pattern;
+  box.text = text;
+  try {
+    return boxTest.runInContext(boxContext, { timeout: PATTERN_MS }) === true;
+  } catch {
+    if (slowKeys.size >= MOST_SLOW_KEPT) slowKeys.clear();
+    slowKeys.add(key);
+    slowAt.push(performance.now());
+    return false;
+  } finally {
+    box.re = null;
+    box.text = "";
+  }
+}
+
 /** Whether one keyword is in what was said. */
 export function keyIn(
   key: string,
@@ -165,7 +231,7 @@ export function keyIn(
   cache: Map<string, RegExp | null> = new Map(),
 ): boolean {
   const pattern = patternOf(key, cache);
-  if (pattern) return pattern.test(hay.raw);
+  if (pattern) return patternFound(key, pattern, hay.raw);
   const needle = caseSensitive ? key.trim() : key.trim().toLowerCase();
   if (!needle) return false;
   const text = caseSensitive ? hay.raw : hay.low;
@@ -364,8 +430,11 @@ export function matchLore(input: MatchInput): MatchResult {
     return !here;
   };
 
+  const giveUpAt = performance.now() + MOST_MATCH_MS;
   while (round !== null && rounds < MOST_ROUNDS) {
     if (settings.maxSteps > 0 && settings.minTold === 0 && rounds >= settings.maxSteps) break;
+    // The first round is always run. After it, the clock decides whether there is time for another.
+    if (rounds > 0 && performance.now() > giveUpAt) break;
     rounds++;
     const now: Round = round;
     hays = new Map();
@@ -506,6 +575,12 @@ export function matchLore(input: MatchInput): MatchResult {
       }
     }
     round = next;
+  }
+
+  // An entry that did not come up, and has a pattern that was given up on, says so.
+  for (const c of input.entries) {
+    if (told.has(c.id) || held.has(c.id)) continue;
+    if (c.keys.some(isSlowKey) || c.alsoKeys.some(isSlowKey)) hold(c, "slow");
   }
 
   const places: LorePlace[] = ["world", "reply", "last"];
