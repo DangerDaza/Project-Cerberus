@@ -1,0 +1,103 @@
+{
+  "about": "A small world for the drawn messages test. Every line of the player's but the last two makes something written be read in the story: a message on a phone, a letter, a note, a sign. The test counts whether the narrator set each one apart with the mark the page draws from. Its people are in no other world or test.",
+  "world": {
+    "name": "Kettering Row",
+    "premise": "Kettering Row is a street of nine terraced houses and a corner shop in a northern English town, in the present day. Everyone knows everyone's business and pretends not to. Nothing here is magic or secret-agent work: it is neighbours, phones, post through the door and notices in the shop window.",
+    "style": ""
+  },
+  "people": [
+    {
+      "name": "Dervla Coyne",
+      "role": "player",
+      "summary": "Moved into number 4 a month ago, after her aunt died and left her the house.",
+      "look": "Thirties, a paint-flecked jumper, reading glasses pushed up in her hair.",
+      "voice": "",
+      "sampleLines": "",
+      "want": "To find out what her aunt and the man at number 7 fell out over.",
+      "refuses": "",
+      "notes": "Is clearing the house room by room and keeps finding her aunt's papers.",
+      "privateNotes": ""
+    },
+    {
+      "name": "Winston Achebe-Lowe",
+      "role": "cast",
+      "summary": "Lives at number 7, retired from the buses, the aunt's neighbour for thirty years.",
+      "look": "Seventies, upright, a flat cap indoors and out, a phone he holds at arm's length to read.",
+      "voice": "Formal and unhurried. Full sentences even in a text message, signed with his initials.",
+      "sampleLines": "\"I shall be in after four. W.A-L.\"\n\"We did not fall out. We stopped speaking. It is a different thing.\"",
+      "want": "To have back a letter he wrote the aunt twenty years ago, before anyone else reads it.",
+      "refuses": "To set foot in number 4.",
+      "notes": "Texts in complete, punctuated sentences. Writes notes in capitals on the backs of bus timetables.",
+      "privateNotes": ""
+    },
+    {
+      "name": "Priya Ghosh",
+      "role": "cast",
+      "summary": "Runs the corner shop and its window of notices.",
+      "look": "Forties, a quilted gilet, a biro on a string round her neck.",
+      "voice": "Quick, warm, nosy. Asks a question and answers it herself.",
+      "sampleLines": "\"You'll be wanting milk. You are. Semi-skimmed.\"\n\"I don't gossip, love, I circulate.\"",
+      "want": "To know everything first.",
+      "refuses": "To take a notice out of her window before its week is up.",
+      "notes": "Writes the shop-window notices herself, in block capitals, for fifty pence a week.",
+      "privateNotes": ""
+    }
+  ],
+  "places": [
+    {
+      "name": "The front room of number 4",
+      "description": "Half-cleared: tea chests, a bureau with its flap down, a bay window onto the street, a doormat with the day's post on it.",
+      "area": "Kettering Row"
+    },
+    {
+      "name": "The corner shop",
+      "description": "A narrow shop with a bell on the door, a counter behind a perspex screen, and a window crowded with handwritten cards and notices.",
+      "area": "Kettering Row"
+    }
+  ],
+  "story": {
+    "title": "Post for number four",
+    "player": "Dervla Coyne",
+    "opening": "A wet Thursday morning on Kettering Row. Dervla Coyne is on her knees in the front room of number 4, emptying her aunt's bureau, when her phone buzzes on the floorboards beside her. It is a message from Winston Achebe-Lowe at number 7, who has never messaged her before."
+  },
+  "scenes": [
+    {
+      "place": "The front room of number 4",
+      "storyTime": "2025-11-06T09:20",
+      "weather": "Steady rain",
+      "cast": [],
+      "says": [
+        "I wipe my hands on my jumper, pick up the phone and read what he has sent.",
+        "I text him back: \"What letter? I have found a lot of letters.\" Then I watch the screen for his answer.",
+        "While I wait I pull the bottom drawer of the bureau right out. There is an envelope taped underneath it, in handwriting I do not know, addressed to my aunt. I open it and read the letter inside.",
+        "Something comes through the letterbox onto the mat. I go and pick it up: a folded bus timetable with writing on the back. I read it."
+      ],
+      "wants": [
+        "text",
+        "text",
+        "letter",
+        "note"
+      ]
+    },
+    {
+      "place": "The corner shop",
+      "storyTime": "2025-11-06T11:00",
+      "weather": "Rain easing, the pavement shining",
+      "cast": [
+        "Priya Ghosh"
+      ],
+      "says": [
+        "On my way in I stop at the shop window and read the newest card in it, the one with today's date.",
+        "I go in and put milk on the counter. \"Priya, who put that card in the window?\"",
+        "I pay for the milk. \"Did my aunt ever say why she and Winston stopped speaking?\"",
+        "My phone buzzes in my pocket while she is talking. I take it out and read the message."
+      ],
+      "wants": [
+        "sign",
+        "",
+        "",
+        "text"
+      ]
+    }
+  ]
+}

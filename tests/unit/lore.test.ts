@@ -5,6 +5,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Hono } from "hono";
 import type { LoreBookView, LoreEntry, LoreTry, LoreView } from "../../src/shared/lore.ts";
+import { LORE_LIMITS } from "../../src/shared/lore.ts";
 import { createApp } from "../../src/server/app.ts";
 import { loreOf } from "../../src/server/lore/loredb.ts";
 import { knowLine } from "../../src/server/lore/lore.ts";
@@ -501,6 +502,19 @@ describe("the addresses the page talks to", () => {
     // Somebody who is nobody here is not a person a book can be for: the card's own name decides, and failing that the whole world.
     const stray = await upload("else.json", JSON.stringify(card), "&person=987654");
     expect(stray.json.book.book.links).toEqual([{ kind: "world" }]);
+  });
+
+  it("refuse a file that is larger than a book may be, whatever it says of its own size", async () => {
+    begin();
+    const big = new Uint8Array(LORE_LIMITS.fileBytes + 1).fill(32);
+    const res = await api.request(`http://localhost/api/worlds/${t.world.id}/lore/import?name=big.json`, {
+      method: "POST",
+      headers: { host: "localhost:42070", "content-type": "application/octet-stream", "content-length": "10" },
+      body: big,
+    });
+    expect(res.status).toBe(413);
+    expect(((await res.json()) as { error: string }).error).toContain("too large");
+    expect(loreOf(t.world).listBooks()).toEqual([]);
   });
 
   it("refuse a file that is not a book, in plain words, and keep nothing of it", async () => {

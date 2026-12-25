@@ -261,7 +261,9 @@ describe("twenty-four characters, worked by hand", () => {
     expect(made.sheet.vitals!.speed).toBe(35);
     expect(made.left.join("\n")).toContain("Hit Points");
     expect(made.left.join("\n")).toContain("Unarmored Defense");
-    expect(made.left.join("\n")).toContain("Spells");
+    expect(made.left.join("\n")).toContain("features of a class");
+    // A Monk casts no spells, so nothing is said of them.
+    expect(made.sheet).not.toHaveProperty("casting");
     expect(checkSheet(made.sheet).vitals).toEqual(made.sheet.vitals);
   });
 

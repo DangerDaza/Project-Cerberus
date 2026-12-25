@@ -157,6 +157,29 @@ export function Settings() {
           <PretendJobForm key={`pretend:${app.pretend.connectionId}:${app.connections.length}`} />
         </section>
 
+        <section className="section" data-newcomers>
+          <h3>People the narrator makes up</h3>
+          <p className="muted">
+            A narrator brings in a ferryman or a neighbour, and by the next scene the world has forgotten them. With this on, someone who is not on a world's list of people and has spoken in
+            two replies of a story is kept: they get a page of their own and are a person of that world from then on, in this story and any other. Who they are, how they look and how they
+            talk are written from what the story showed. What they want is dealt by the app, and always hangs on someone already in the world, so a newcomer is tied in from the start. You
+            can change or delete them like anyone else. One request to the note-taker's AI for each person kept.
+          </p>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={app.newcomers}
+              onChange={(e) => {
+                api
+                  .setNewcomers(e.target.checked)
+                  .then(() => refreshApp())
+                  .catch((err: unknown) => setError(messageOf(err)));
+              }}
+            />
+            <span>Keep the people the narrator makes up</span>
+          </label>
+        </section>
+
         <section className="section" data-ideas>
           <h3>Ideas for what to do next</h3>
           <p className="muted">
@@ -177,6 +200,50 @@ export function Settings() {
             />
             <span>Offer ideas on the play screen</span>
           </label>
+        </section>
+
+        <section className="section" data-fresh>
+          <h3>Fresh material</h3>
+          <p className="muted">
+            An AI that rereads its own stock gesture ten times writes it an eleventh, and telling it not to only brings the gesture's cousin. These two switches work on what the narrator is given
+            to work from. Both are off until you switch them on, and neither changes a word of the story as you read it.
+          </p>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={app.fresh.stock}
+              onChange={(e) => {
+                api
+                  .setFresh({ stock: e.target.checked })
+                  .then(() => refreshApp())
+                  .catch((err: unknown) => setError(messageOf(err)));
+              }}
+            />
+            <span>Give each person their own ways of showing a moment</span>
+          </label>
+          <p className="muted">
+            After the first reply someone is in, the note-taker's AI writes a few things only that person would do when they are uneasy, angry, pleased, thinking, holding something back or
+            warm toward someone. Before each reply the narrator is handed one for each, the one that has waited longest. You can read and change them on the person's page. One more request
+            for each person, once.
+          </p>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={app.fresh.trim}
+              onChange={(e) => {
+                api
+                  .setFresh({ trim: e.target.checked })
+                  .then(() => refreshApp())
+                  .catch((err: unknown) => setError(messageOf(err)));
+              }}
+            />
+            <span>Cut worn phrases from what the narrator rereads</span>
+          </label>
+          <p className="muted">
+            When the narrator has written the same run of words in three replies of a story, that phrase is cut from the copy of the story it is sent, so it stops learning the habit from
+            itself. Only narration, never what someone says. No AI is asked anything. Each time a new phrase wears out, one reply costs a little more, because the story so far has to be read
+            afresh.
+          </p>
         </section>
 
         <section className="section">

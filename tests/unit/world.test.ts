@@ -9,7 +9,7 @@ import { addDays, addHours, hasCome } from "../../src/shared/time.ts";
 import { standinHeard } from "../../src/server/ai/standin.ts";
 import { changesView, listHappenings, samePlace, toldByWords, toldIn, waitingChanges } from "../../src/server/rules/happenings.ts";
 import { addPlot, advancePlots, listPlots } from "../../src/server/rules/plots.ts";
-import { addRumour, graveByWords, listRumours, MAX_APP_RUMOURS } from "../../src/server/rules/rumours.ts";
+import { addRumour, graveByWords, listRumours, MAX_APP_RUMOURS, MAX_TALK_PER_READING, restRank, TALK_LIFE } from "../../src/server/rules/rumours.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
 
 describe("story dates", () => {
@@ -267,9 +267,17 @@ describe("what reaches a story", () => {
       expect(graveByWords("Piet Oduya is always late with the boat")).toBe(false);
     });
 
-    it("lets the oldest idle talk die down when there is no room for the new", async () => {
+    it("does not let new plain talk chase out plain talk that has not had its time", async () => {
       for (const claim of IDLE.slice(0, MAX_APP_RUMOURS)) await tell(claim);
       expect(going()).toEqual(IDLE.slice(0, MAX_APP_RUMOURS));
+      await tell(IDLE[MAX_APP_RUMOURS]!);
+      expect(going()).toEqual(IDLE.slice(0, MAX_APP_RUMOURS));
+    });
+
+    it("lets the oldest plain talk die down for the new once it has had its time", async () => {
+      for (const claim of IDLE.slice(0, MAX_APP_RUMOURS)) await tell(claim);
+      // Replies in which nobody claims anything: each is one reading, and the talk has that long to travel.
+      for (let i = 0; i < TALK_LIFE; i++) await say(a, "Sam says good morning.");
       await tell(IDLE[MAX_APP_RUMOURS]!);
       expect(going()).toEqual(IDLE.slice(1, MAX_APP_RUMOURS + 1));
       // It died down with the reply that crowded it out: undo that reply and it is going round again.
@@ -277,13 +285,42 @@ describe("what reaches a story", () => {
       expect(going()).toEqual(IDLE.slice(0, MAX_APP_RUMOURS));
     });
 
-    it("counts the talk one reply has already started when the same reply starts more", async () => {
+    it("starts no more than two pieces of talk from one reply, and counts them at once", async () => {
       for (const claim of IDLE.slice(0, MAX_APP_RUMOURS - 2)) await tell(claim);
-      // Three in one reply, with room for two: the third lets the oldest die down, and no more than eight go round.
+      // Three in one reply, with room for two: two start, the third is left as a note, and no more than eight go round.
       await say(a, IDLE.slice(MAX_APP_RUMOURS - 2, MAX_APP_RUMOURS + 1).map((claim) => `Sam Calloway tells Nine Coins that ${claim}`).join(" "));
-      expect(going()).toEqual(IDLE.slice(1, MAX_APP_RUMOURS + 1));
+      expect(MAX_TALK_PER_READING).toBe(2);
+      expect(going()).toEqual(IDLE.slice(0, MAX_APP_RUMOURS));
       t.play.undo(t.world, a);
       expect(going()).toEqual(IDLE.slice(0, MAX_APP_RUMOURS - 2));
+    });
+
+    it("starts the grave claim first when one reply holds more claims than it may start", async () => {
+      await say(a, [IDLE[0]!, IDLE[1]!, HORSE].map((claim) => `Sam Calloway tells Nine Coins that ${claim}`).join(" "));
+      expect(going()).toHaveLength(MAX_TALK_PER_READING);
+      expect(going()).toContain(HORSE);
+      expect(going()).toContain(IDLE[0]!);
+    });
+
+    it("ranks what may go to rest: heard plain talk first, then plain talk that has had its time, and grave talk only for a grave claim", () => {
+      const heard = [{ storyId: 1, versionId: 1, fromId: null, quote: "", at: "" }];
+      const now = 100;
+      const plain = { grave: false, runId: now };
+      const grave = { grave: true, runId: now };
+      // Plain talk a player has heard has done its work.
+      expect(restRank({ grave: false, heard, runId: now - 1 }, plain)).toBe(0);
+      // Plain talk nobody has heard: only once it has had its time, unless the newcomer is grave.
+      expect(restRank({ grave: false, heard: [], runId: now - TALK_LIFE + 1 }, plain)).toBeNull();
+      expect(restRank({ grave: false, heard: [], runId: now - TALK_LIFE }, plain)).toBe(1);
+      expect(restRank({ grave: false, heard: [], runId: now - 1 }, grave)).toBe(1);
+      // Grave talk never makes room for plain talk, heard or not.
+      expect(restRank({ grave: true, heard, runId: 1 }, plain)).toBeNull();
+      expect(restRank({ grave: true, heard: [], runId: 1 }, plain)).toBeNull();
+      // For a grave claim it does, heard talk before unheard.
+      expect(restRank({ grave: true, heard, runId: 1 }, grave)).toBe(2);
+      expect(restRank({ grave: true, heard: [], runId: 1 }, grave)).toBe(3);
+      // Nothing is sent to rest by the reading that started it.
+      expect(restRank({ grave: false, heard, runId: now }, grave)).toBeNull();
     });
 
     it("always finds room for a grave claim, and it is the last to go", async () => {
@@ -749,6 +786,38 @@ describe("the second story", () => {
     expect(moves.json.second.replies).toBe(2);
     // The file itself holds none of it in plain words either.
     expect(JSON.stringify(t.world.db.all("SELECT body FROM entries WHERE kind IN ('happening', 'second_story')"))).not.toContain("low wall");
+  });
+
+  it("is no story at all when it is named in what is sent, not in the address", async () => {
+    const b = begin();
+    await nextScene("2026-03-04T08:00");
+    await nextScene("2026-03-05T08:00");
+    // Its clock is not the clock of the story you play, so it would show if it came back.
+    expect(t.world.currentScene(b)!.storyTime).toBe("2026-03-04T08:00");
+    expect(t.world.currentScene(a)!.storyTime).toBe("2026-03-05T08:00");
+    const w = `/api/worlds/${t.world.id}`;
+    const notesInIt = (): number => t.world.memory.listFacts({ includeRemoved: true }).filter((f) => f.source?.storyId === b).length;
+    const before = notesInIt();
+
+    // A note written by hand is kept where you can see it, and nothing is filed in the sealed story.
+    const noted = await call<{ facts: { text: string; since: string; source: unknown }[] }>("POST", `${w}/memory`, { text: "Dawn keeps the till key on a string.", about: [], knowerIds: [], storyId: b });
+    expect(noted.status).toBe(200);
+    expect(noted.json.facts.find((f) => f.text === "Dawn keeps the till key on a string.")).toMatchObject({ since: "", source: null });
+    expect(notesInIt()).toBe(before);
+
+    // A condition given by hand carries neither the story nor its clock, and ending it does not either.
+    type Listed = { conditions: { id: number; name: string; storyId: number | null; since: string; ended: { until: string } | null }[] };
+    const given = await call<Listed>("POST", `${w}/people/${id("Dawn Reyes")}/conditions`, { name: "Tired", rank: "body", must: "yawns", cant: "run", endsWhen: "she sleeps", storyId: b });
+    expect(given.status).toBe(200);
+    const tired = given.json.conditions.find((c) => c.name === "Tired")!;
+    expect(tired).toMatchObject({ storyId: null, since: "" });
+    await call("POST", `${w}/conditions/${tired.id}/end`, { reason: "She slept.", storyId: b });
+    const ended = await call<Listed>("GET", `${w}/conditions?ended=1`);
+    expect(ended.json.conditions.find((c) => c.id === tired.id)!.ended).toMatchObject({ until: "" });
+
+    // Named the same way, the story you play still gives its place and its clock.
+    const mine = await call<Listed>("POST", `${w}/people/${id("Dawn Reyes")}/conditions`, { name: "Hurt", rank: "body", must: "limps", cant: "run", endsWhen: "it heals", storyId: a });
+    expect(mine.json.conditions.find((c) => c.name === "Hurt")).toMatchObject({ storyId: a, since: "2026-03-05T08:00" });
   });
 
   it("can be opened, and then it is a story like any other", async () => {

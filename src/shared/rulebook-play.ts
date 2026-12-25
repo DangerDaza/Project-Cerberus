@@ -11,6 +11,7 @@ import type { Ability } from "./rulebook.ts";
 import type { Attack } from "./rulebook-attack.ts";
 import type { FightState } from "./rulebook-fight.ts";
 import type { StandingView, Vitals } from "./rulebook-full.ts";
+import type { Casting, CastingView } from "./rulebook-spells.ts";
 
 // ---- the switch -------------------------------------------------------------------
 
@@ -198,6 +199,12 @@ export interface Sheet {
    * in a world played the Full way, and left out of a sheet that has none.
    */
   attacks?: Attack[];
+  /**
+   * Their spellcasting: the ability they cast with, their spell slots and
+   * their spells. Used only in a world played the Full way, and left out of a
+   * sheet of someone who casts nothing.
+   */
+  casting?: Casting;
 }
 
 export const SCORE_MIN = 1;
@@ -631,6 +638,8 @@ export interface RulebookPlay {
   ownMayDie?: boolean;
   /** In a world played the Full way: the fight that is on, or null. */
   fight?: FightState | null;
+  /** In a world played the Full way: the spellcasting of everyone in the scene who has any, the player's own character first. */
+  casting?: CastingView[];
 }
 
 /** A world's Rule book page. */

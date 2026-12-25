@@ -50,7 +50,9 @@ import { questKindFromWords } from "../rules/quests.ts";
 import { flatten, words } from "../memory/words.ts";
 import { PRETEND_RULES_LABEL } from "../pretend.ts";
 import { TRACKER_RULES_LABEL } from "../rules/tracker-reader.ts";
+import { NEWCOMER_RULES_LABEL } from "../newcomers/newcomers.ts";
 import { SUGGEST_RULES_LABEL } from "../suggest.ts";
+import { MOMENTS, STOCK_RULES_LABEL, WAYS_EACH } from "../fresh/stock.ts";
 import { failures } from "./failures.ts";
 import { AiError, type AiEvent, type AiRequest, type AiResult, type Connector } from "./types.ts";
 
@@ -117,6 +119,10 @@ export function standinReply(req: AiRequest, salt = 0): string {
   const where = place ? place.charAt(0).toUpperCase() + place.slice(1) : "The room";
   const parts = ["(Stand-in narrator: scripted text, no AI.)", `${where} ${beat}`];
   if (speaker) parts.push(`[${speaker}] "${line}"`);
+  // A script brings in someone the world has no card for with a line that says
+  // "Mrs Okafor comes in." The stand-in then has them speak, as a narrator would.
+  const comesIn = /(?:^|[\s"])((?:\p{Lu}[\p{L}'.-]*\s){1,3}?\p{Lu}[\p{L}'-]*) comes in\./u.exec((req.prompt.messages.at(-1)?.parts ?? []).map((p) => p.text).join("\n"));
+  if (comesIn?.[1]) parts.push(`${comesIn[1]} stands in the doorway in a wet green coat.`, `[${comesIn[1]}] "Evening. I will not keep you."`);
   // What a head chose to happen is brought in word for word, unless the
   // player's line says "Nothing may happen now.", which is how a script gets
   // a narrator that leaves it out.
@@ -124,6 +130,10 @@ export function standinReply(req: AiRequest, salt = 0): string {
   const happens = /<happens>\nThis happens in this reply: (.+)\n/.exec(last)?.[1]?.trim();
   if (happens && !last.includes("Nothing may happen now.")) parts.push(happens);
   else parts.push("Nothing else happens, because nobody is here to imagine it.");
+  // A person's own way of showing a moment is used, word for word, when the
+  // player's line says "Show how they are.", and otherwise passed over.
+  const way = /<fresh>[\s\S]*?\n- [^:\n]+: (.+)\n/.exec(last)?.[1]?.trim();
+  if (way && last.includes("Show how they are.")) parts.push(way);
   // News from elsewhere is passed on word for word, a paragraph a line, unless
   // the player's line says "No news may come now."
   if (!last.includes("No news may come now.")) {
@@ -427,6 +437,14 @@ export function standinNotes(req: AiRequest): string {
       bodies.push({ who, name: struck[2], what: struck[3] ?? "", quote });
       continue;
     }
+    // "NAME says it is done: X." reports the open quest that says X as finished on NAME's word alone.
+    const vouched = /^(.+?) says it is done: (.+)$/i.exec(sentence);
+    const voucher = vouched && people.find((name) => mentions(vouched[1] ?? "", name));
+    if (vouched && voucher) {
+      const number = openOne(vouched[2] ?? "");
+      if (number !== undefined) settled.push({ number, quote, how: "done", reason: "Someone said so.", said_by: voucher });
+      continue;
+    }
     const finished = /^it is done: (.+)$/i.exec(sentence) ?? /^it has fallen through: (.+)$/i.exec(sentence);
     if (finished) {
       const number = openOne(finished[1] ?? "");
@@ -470,6 +488,7 @@ export function standinNotes(req: AiRequest): string {
         open: "",
         carries: 0,
         happened: /^seen only/i.test(spread[1] ?? "") ? "witnessed" : "open",
+        outside: /^seen only/i.test(spread[1] ?? "") ? "" : what,
         big: spread[2] !== undefined,
         wide: /^news for/i.test(spread[1] ?? ""),
         quote,
@@ -673,10 +692,14 @@ export class StandinConnector implements Connector {
         return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
       }
       const isHead = job === EVIL_RULES_LABEL || job === CHAOS_RULES_LABEL || job === BLANK_RULES_LABEL;
-      if (isHead || job === NOTE_RULES_LABEL || job === ACCOUNT_RULES_LABEL || job === KEEPER_RULES_LABEL || job === HAND_RULES_LABEL || job === GRAPEVINE_RULES_LABEL || job === PRETEND_RULES_LABEL || job === TRACKER_RULES_LABEL) {
+      if (isHead || job === NOTE_RULES_LABEL || job === ACCOUNT_RULES_LABEL || job === KEEPER_RULES_LABEL || job === HAND_RULES_LABEL || job === GRAPEVINE_RULES_LABEL || job === PRETEND_RULES_LABEL || job === TRACKER_RULES_LABEL || job === NEWCOMER_RULES_LABEL || job === STOCK_RULES_LABEL) {
         const answer =
           isHead
             ? standinHead(req)
+            : job === NEWCOMER_RULES_LABEL
+            ? standinNewcomer(req)
+            : job === STOCK_RULES_LABEL
+            ? standinStock(req)
             : job === TRACKER_RULES_LABEL
             ? standinTracker(req)
             : job === PRETEND_RULES_LABEL
@@ -729,4 +752,44 @@ export class StandinConnector implements Connector {
   async listModels(): Promise<string[]> {
     return [...STANDIN_MODELS];
   }
+}
+
+/**
+ * A newcomer's card, for the stand-in: who and how they talk from the passages,
+ * and the want it was given, word for word, so the name it hangs on is in it.
+ * A want line that says nothing was decided gets none.
+ */
+export function standinNewcomer(req: AiRequest): string {
+  if (req.model === "stand-in-unreadable-notes") return "I read the passages, but I have nothing in the form you asked for.";
+  const text = req.prompt.messages.at(-1)?.parts.map((p) => p.text).join("\n") ?? "";
+  const name = /# The newcomer\n(.+)/.exec(text)?.[1]?.trim() ?? "Someone";
+  const dealt = /# What they want, decided by the app\n(.+)/.exec(text)?.[1]?.trim() ?? "";
+  const decided = dealt && !dealt.startsWith("Nothing was decided");
+  // This model writes a want that names nobody, as an AI that ignored the deal would.
+  const drift = req.model === "stand-in-drifting-want";
+  return JSON.stringify({
+    summary: `${name}, who came in out of the rain.`,
+    look: text.includes("wet green coat") ? "A wet green coat." : "",
+    voice: "Brief and polite.",
+    want: decided ? (drift ? "Wants a quiet life." : dealt) : "",
+    refuses: decided ? "Will not say so outright." : "",
+  });
+}
+
+/**
+ * A person's own ways, for the stand-in: made from their name so two people
+ * never share one, and each with a word that can be found again in a reply.
+ */
+export function standinStock(req: AiRequest): string {
+  if (req.model === "stand-in-unreadable-notes") return "I read the card, but I have nothing in the form you asked for.";
+  const text = req.prompt.messages.at(-1)?.parts.map((p) => p.text).join("\n") ?? "";
+  const name = /^Name: (.+)$/m.exec(text)?.[1]?.trim() ?? "Someone";
+  const first = name.split(/\s+/)[0]!.toLowerCase();
+  // One thing for each way, none used twice, so a reply that uses one way is not taken to have used another.
+  const things = "ledger thermos lantern whistle compass thimble kettle hammer bucket ribbon candle saddle anchor barrel chisel shovel bottle basket blanket button funnel ladder pencil mirror".split(" ");
+  const out: Record<string, string[]> = {};
+  MOMENTS.forEach((m, at) => {
+    out[m.id] = Array.from({ length: WAYS_EACH }, (_, i) => `Sets the ${first} ${things[(at * WAYS_EACH + i) % things.length]!} down.`);
+  });
+  return JSON.stringify(out);
 }
