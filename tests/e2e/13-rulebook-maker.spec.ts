@@ -172,3 +172,42 @@ test("on a phone, a spellcaster's steps fit the screen and their spells reach th
   expect(saved.casting).toMatchObject({ ability: "int", level: 3 });
   expect(saved.casting!.spells.map((s) => s.name)).toEqual(["Fire Bolt", "Light", "Mage Hand", "Magic Missile", "Shield", "Misty Step"]);
 });
+
+test("in a world played Light the steps ask for no equipment and no spells, and the rest reaches the sheet", async ({ page, request }) => {
+  const { worldId } = await openStory(page, request);
+  const sam = await samOf(request, worldId);
+  await json(await request.put(`/api/worlds/${worldId}/rulebook`, { data: { mode: "light" } }));
+  const { sheet, maker } = await openSteps(page, worldId, { cls: "Bard", level: "2", background: "Acolyte", species: "Human" });
+
+  // Light keeps scores and proficiencies. What a fight needs is neither asked for nor counted as still to choose.
+  await expect(maker.locator("[data-maker-step]")).toHaveCount(4);
+  await expect(maker.locator('[data-maker-step="equipment"]')).toHaveCount(0);
+  await expect(maker.locator('[data-maker-step="spells"]')).toHaveCount(0);
+  await expect(maker.locator("[data-maker-vitals]")).toHaveCount(0);
+  await expect(maker.locator("[data-maker-open]")).not.toContainText("Equipment");
+  await expect(maker.locator("[data-maker-open]")).not.toContainText("Spells");
+
+  // A Bard: any three skills, three instruments, and Expertise in two skills at level 2.
+  for (const id of ["deception", "performance", "persuasion"]) await maker.locator(`[data-maker-skill="${id}"]`).check();
+  await maker.locator('[data-maker-tool="class-0"]').selectOption("lute");
+  await maker.locator('[data-maker-tool="class-1"]').selectOption("drum");
+  // An instrument already taken is not offered twice.
+  await expect(maker.locator('[data-maker-tool="class-2"] option[value="lute"]')).toHaveCount(0);
+  await maker.locator('[data-maker-tool="class-2"]').selectOption("flute");
+  await maker.locator('[data-maker-expertise="performance"]').check();
+  await maker.locator('[data-maker-expertise="persuasion"]').check();
+  await expect(maker.locator('[data-maker-expertise="deception"]')).toBeDisabled();
+  await maker.locator("[data-maker-raise]").selectOption("1-1-1");
+  await maker.locator("[data-maker-species-skill]").selectOption("stealth");
+  await expect(maker.locator("[data-maker-done]")).toBeVisible();
+
+  await maker.locator("[data-maker-take]").click();
+  await sheet.getByRole("button", { name: "Save" }).click();
+  await expect(sheet).toBeHidden();
+  const saved = (await json<RulebookWorldView>(await request.get(`/api/worlds/${worldId}/rulebook`))).sheets[sam]!;
+  expect(saved.skills).toEqual(["deception", "insight", "performance", "persuasion", "religion", "stealth"]);
+  expect(saved.expertise).toEqual(["performance", "persuasion"]);
+  expect([...saved.tools].sort()).toEqual(["calligraphers-supplies", "drum", "flute", "lute"]);
+  expect(saved.features).toEqual(["jack-of-all-trades"]);
+  expect(saved.attacks ?? []).toEqual([]);
+});
