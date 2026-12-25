@@ -1282,6 +1282,14 @@ details[open] > summary {
   font-size: 0.9em;
 }
 
+/* A person's own ways, opened on their page: a column of boxes, one for each kind of moment. */
+.ways {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 10px;
+}
+
 .story-text em {
   font-style: italic;
 }

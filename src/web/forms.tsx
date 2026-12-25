@@ -16,6 +16,7 @@ import { api, messageOf } from "./api.ts";
 import { seconds } from "./lib.ts";
 import { Face, shrinkPicture } from "./pictures.tsx";
 import { PersonVoiceField } from "./voice/VoicePicker.tsx";
+import { PersonWays } from "./fresh/PersonWays.tsx";
 import { PhasesEditor } from "./play/Phases.tsx";
 import { CoversEditor } from "./play/Covers.tsx";
 import { Button, Field, Modal, Notice, Spinner } from "./ui.tsx";
@@ -513,6 +514,7 @@ export function PersonForm({
         <Field label="Your own notes" hint="Never sent to any AI.">
           <textarea value={p.privateNotes} onChange={(e) => set("privateNotes", e.target.value)} rows={2} />
         </Field>
+        {existing && existing.role === "cast" && <PersonWays worldId={worldId} personId={existing.id} />}
         {existing && existing.role === "cast" && (
           <div className="field">
             <span className="field-label">Phases</span>

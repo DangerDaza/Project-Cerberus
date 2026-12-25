@@ -76,6 +76,8 @@ export interface PromptInput {
   news?: { text: string; shown: string };
   /** What the tracker holds about the people here: what each is doing and how they look. Nothing sealed. */
   standing?: string;
+  /** Each person's own way of showing a moment, dealt for this reply. Empty or left out when fresh material is off, which then adds nothing. */
+  fresh?: string;
   /** How a world played by the rule book has its rolls made. Empty or left out in every other world, which then adds nothing. */
   rulebook?: string;
 }
@@ -106,7 +108,7 @@ export interface MemoryLine {
 }
 
 /** Parts that are written for one reply and never saved into the story. */
-export const FOR_THIS_REPLY = ["Continue", "From memory", "Right now", "As things stand", "What they say", "What is here", "What is going round", "What has changed", "Insight", "Conditions", "How they stand", "What happens", "For this reply only"];
+export const FOR_THIS_REPLY = ["Continue", "From memory", "Right now", "As things stand", "What they say", "What is here", "What is going round", "What has changed", "Insight", "Conditions", "How they stand", "Fresh material", "What happens", "For this reply only"];
 
 const LENGTHS: Record<ReplyLength, string> = {
   short: "Keep this reply short: one or two brief paragraphs, under about 90 words.",
@@ -408,6 +410,7 @@ export function buildPrompt(input: PromptInput): Prompt {
     push("user", part);
   }
   if (input.hurt?.trim()) push("user", { label: "How they stand", text: input.hurt.trim() });
+  if (input.fresh?.trim()) push("user", { label: "Fresh material", text: input.fresh.trim() });
   // Last before the director, so it is the freshest thing the narrator has read.
   if (input.happens?.trim()) push("user", { label: "What happens", text: input.happens.trim() });
   push("user", directorPart(input));

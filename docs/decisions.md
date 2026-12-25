@@ -2859,6 +2859,55 @@ and at a phone's size. No real voice service was ever asked anything, no key
 was used and nothing was spent: how each real service sounds, how long it
 takes, and whether each format is still exactly as documented are untried.
 
+## Fresh material: the repeated phrase counter, in its second form
+
+The owner's words, 23 December: limiting how the AI can answer "feels futile",
+because it makes a new phrase to replace the old one; yet with the old counter
+off the phrases came back. So this is not a list of banned phrases. Its work
+is to give the narrator something specific to write from, and to stop it
+learning its habits from itself. Two parts, two switches in Settings, both
+**off until switched on**. Whether it stays is for the four-way comparison to
+say (F9).
+
+- **F1. Nothing is ever told to the narrator about a phrase.** No "do not
+  write". A worn phrase is cut from the copy of the story that is sent; the
+  story as it is read and saved keeps every word.
+- **F2. Worn means the same run of three to six words in the narration of
+  three replies of one story.** Counted by code, no AI. Never what someone
+  says, never anything written inside the story, never a phrase with a name in
+  it, never a phrase from a person's own voice or sample lines.
+- **F3. A cut takes the clause, not the words,** so what is left is a
+  sentence, and who did the thing is kept when the next clause needs them. A
+  paragraph is never emptied.
+- **F4. Once worn, always worn** in that story (at most 60 phrases). So the
+  copy that is sent only changes when a new phrase wears out, and the saved
+  price of rereading the story is lost only then.
+- **F5. Each person has ways of their own:** a few things only they would do
+  for each of six kinds of moment (uneasy, angry, pleased, thinking, holding
+  something back, warm toward someone). Written once by the note-taker's AI
+  from the card the narrator already sees, after the first reply the person is
+  in. Never for the player's character. Nothing sealed goes in.
+- **F6. Code deals; no AI decides what is fresh.** Before a reply the narrator
+  is handed, for up to four people present, one way for each kind of moment:
+  the one that has waited longest. It is told to use at most one for each
+  person and never to bend the scene to fit one.
+- **F7. A way goes to the back when the story used it,** which code tells from
+  its telling words in the reply, or when it has been offered three times and
+  passed over.
+- **F8. A person's ways can be read, changed by hand and written again** on
+  their page, and the rules they are written by are one of the prompts that
+  can be changed in Settings.
+- **F9. The test that decides it.** `npm run preset-test -- --fresh` tells a
+  longer story (18 lines, three scenes) twice in each of four ways: off,
+  worn phrases cut, own ways dealt, both. It counts the phrases each telling
+  wore out in itself and puts the same moments side by side for the judges.
+  If "both" does not beat "off", the feature goes.
+
+Not built: counting "by the job a phrase does" with an AI, so that a cousin
+of a worn phrase is caught at once. Here a cousin is caught when it has worn
+out in its own right. Worn phrases are kept for each story, not across the
+stories of a world.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from

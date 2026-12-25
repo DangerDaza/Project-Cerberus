@@ -59,6 +59,7 @@ import { listCovers, toCover } from "./rules/covers.ts";
 import { listRumours, toRumour } from "./rules/rumours.ts";
 import type { DoorInfo, DoorKind, LoginResult } from "../shared/remote.ts";
 import { PICTURE_MAX_BYTES, pictureKind } from "./picture.ts";
+import { getFresh, setFresh, setStock, setWays, waysView, writeStock } from "./fresh/freshening.ts";
 import { LONGEST_MS, type Remote } from "./remote/remote.ts";
 import { WINDOW_DEFAULTS, type ServicesView, type ShellKind, type WindowChoices } from "../shared/services.ts";
 import type { Services } from "./services.ts";
@@ -410,6 +411,7 @@ export function createApp(deps: AppDeps): Hono {
     narrator: appDb.getNarrator(),
     noteTaker: appDb.getNoteTaker(),
     tracker: appDb.getTracker(),
+    fresh: getFresh(appDb),
     evil: appDb.getHead("evil"),
     chaos: appDb.getHead("chaos"),
     pretend: appDb.getPretend(),
@@ -814,6 +816,13 @@ export function createApp(deps: AppDeps): Hono {
     return c.json(state());
   });
 
+  /** Fresh material: worn phrases cut from what the narrator rereads, and each person's own ways dealt out. Both off until switched on. */
+  hono.put("/api/fresh", async (c) => {
+    const b = await body(c);
+    setFresh(appDb, { ...(typeof b.trim === "boolean" ? { trim: b.trim } : {}), ...(typeof b.stock === "boolean" ? { stock: b.stock } : {}) });
+    return c.json(state());
+  });
+
   /** Which AI keeps the tracker up to date, and whether it does. */
   hono.put("/api/tracker", async (c) => {
     const b = await body(c);
@@ -965,6 +974,31 @@ export function createApp(deps: AppDeps): Hono {
     const w = world(c);
     if (!w.updatePerson(id(c, "id"), personInput(await body(c)))) throw new UserError("That person doesn't exist.", 404);
     return c.json(fullWorld(w));
+  });
+
+  // A person's own ways of showing a moment: read, typed by hand, or written again by the AI.
+  hono.get("/api/worlds/:world/people/:id/ways", (c) => {
+    const w = world(c);
+    if (!w.getPerson(id(c, "id"))) throw new UserError("That person doesn't exist.", 404);
+    return c.json(waysView(appDb, w, id(c, "id")));
+  });
+
+  hono.put("/api/worlds/:world/people/:id/ways", async (c) => {
+    const w = world(c);
+    if (!w.getPerson(id(c, "id"))) throw new UserError("That person doesn't exist.", 404);
+    setWays(w, id(c, "id"), (await body(c)).ways);
+    return c.json(waysView(appDb, w, id(c, "id")));
+  });
+
+  hono.post("/api/worlds/:world/people/:id/ways/write", async (c) => {
+    const w = world(c);
+    const person = w.getPerson(id(c, "id"));
+    if (!person) throw new UserError("That person doesn't exist.", 404);
+    if (!getFresh(appDb).stock) throw new UserError("Each person's own ways are switched off. Switch them on in Settings.", 409);
+    const stock = await writeStock(appDb, person, c.req.raw.signal);
+    if (!stock) throw new UserError("The AI wrote no ways that could be read. Try again.", 502);
+    setStock(w, person.id, stock);
+    return c.json(waysView(appDb, w, person.id));
   });
 
   // A person's picture, shown beside what they say. The screen makes it small

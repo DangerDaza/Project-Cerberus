@@ -52,6 +52,7 @@ import type { ChangesView, WorldMoves } from "../shared/world.ts";
 import { addByHand, answerChange, changeByHand, changesView, factsReaching, heldBack, linked, listHappenings, newsFor, raiseAsks, recordNewsGiven, removeHappening, storyArea, waitingChanges } from "./rules/happenings.ts";
 import { addPlot, advancePlots, changePlot, listPlots, removePlot } from "./rules/plots.ts";
 import { Second } from "./second.ts";
+import { dealFor, fillStocks, getFresh, settle, trimmedHistory } from "./fresh/freshening.ts";
 import { carryOver, changeScene, ownFields, sceneNow, setLine, setLock, setOwnFields, standingLines, worldNow } from "./rules/tracker.ts";
 import type { LineInput, LockInput, OwnField, WorldNow } from "../shared/tracker.ts";
 import { aiOptions } from "./ai/inforce.ts";
@@ -123,6 +124,25 @@ export class Play {
 
   /** Finds notes by what they mean, behind the word search. Does nothing until switched on in Settings. */
   readonly meaning: Meaning;
+
+  /** Fresh material that is being written in the background, so a test can wait for it. */
+  freshWork: Promise<void> = Promise.resolve();
+
+  /** After a reply, when each person's own ways are switched on: what was used goes to the back, and anyone here without ways has them written. */
+  private freshAfter(world: WorldDb, storyId: number, reply: string): void {
+    if (!getFresh(this.app).stock) return;
+    try {
+      settle(world, storyId, reply);
+      const story = world.getStory(storyId);
+      const scene = world.listScenes(storyId).at(-1);
+      if (!story || !scene) return;
+      const here = new Set(world.listCast(scene.id).filter((c) => c.present).map((c) => c.personId));
+      const people = world.listPeople().filter((p) => here.has(p.id) && p.id !== story.player_id);
+      this.freshWork = this.freshWork.then(() => fillStocks(this.app, world, people));
+    } catch (err) {
+      console.error("Fresh material could not be looked after:", err);
+    }
+  }
 
   constructor(app: AppDb, opts: MeaningOptions = {}) {
     this.app = app;
@@ -525,6 +545,10 @@ export class Play {
     const preset = this.app.getPreset(world.getMeta("preset"));
     const presetWords = preset ? presetText(preset) : "";
     const presetLast = preset ? presetReminder(preset) : "";
+    // Fresh material, when switched on: worn phrases cut from the copy that is read back, and each person's own ways dealt out.
+    const fresh = getFresh(this.app);
+    const readBack = fresh.trim ? trimmedHistory(world, storyId, history, people) : history;
+    const freshWays = fresh.stock ? dealFor(world, storyId, people.filter((p) => presentIds.includes(p.id) && p.id !== story.player_id), { remember: !opts.forScreen }) : "";
     const prompt = buildPrompt({
       world: world.getWorldInput(),
       ...(preset && (presetWords || presetLast) ? { preset: { name: preset.name, text: presetWords, last: presetLast } } : {}),
@@ -534,7 +558,7 @@ export class Play {
       playerId: story.player_id,
       opening: story.opening,
       scenes,
-      history,
+      history: readBack,
       presentIds,
       action: opts.action,
       note: opts.note,
@@ -553,6 +577,7 @@ export class Play {
       standing: this.notes.trackerOn() ? standingLines(world, storyId) : "",
       rulebook: bookPartFull(world),
       hurt: hurtLines(world, storyId),
+      fresh: freshWays,
     });
     const lastTurnParts = prompt.messages.at(-1)?.parts ?? [];
     const saved: SavedPrompt = {
@@ -661,6 +686,7 @@ export class Play {
       this.live.delete(key);
       // The reply is saved. Note-taking starts now and never holds the story up.
       if (world.getMessage(message.id)?.active_variant_id === variant.id) this.notes.afterReply(world, storyId, turn.id);
+      if (f.status === "done") this.freshAfter(world, storyId, live.text);
       emit({ type: "end", ok: f.status === "done" });
     };
 
