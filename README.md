@@ -768,8 +768,23 @@ not show, and which plain changes of time, place, weather and company it
 missed. Each change is decided by itself, by more than half of the judges;
 exactly half is a tie, printed for a person to read. Code checks that the
 clock never ran backwards. Add `-- --stand-in` for a free dry run with no
-judges, `-- --turns 12` for a shorter story. It has not been played with a
-real AI yet.
+judges, `-- --turns 12` for a shorter story.
+
+Its first real run (25 December 2026, on the owner's PC, the narrator and the
+tracker both on the connection's default model, 6 minutes, $0.83 before the
+judges) passed: all 24 replies read, 96 changes written down, none that more
+than half of the judges found the passage did not show, no plain change
+missed, the clock never backwards, nothing thrown out. Six lines split the
+judges two against two, and all six were of one kind: a long line about how
+someone looks, a hurt, or how a place has been left, which carried earlier
+details forward beside the new one. Two things followed. Such a line had
+grown, reply by reply, until it was cut off at its length in the middle of a
+phrase; a line that runs over now ends after its last whole clause, and the
+reader is told that a line takes the place of the one before and must stay
+short. And the judges could not see the line as it stood before, so half took
+what it carried over for something made up; they are now shown the lines as
+they stood and told not to judge what is carried over. One run of one story
+is not proof it always passes.
 
 It has also been timed over a scene of 1,000 replies and over a world of six
 stories (with the stand-in, in the build's own workspace, not on a PC). What

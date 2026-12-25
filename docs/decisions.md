@@ -3180,8 +3180,34 @@ one read, the clock never backwards, and no reply left unmarked. Looks, what
 people are doing and the world's own fields are judged only as "written and
 not shown", never as missed: what counts as a look worth keeping is too much
 a matter of taste for a panel to agree on. The note-taker beside the tracker
-is the stand-in, since its notes are not what is tested. Not yet played with
-a real AI.
+is the stand-in, since its notes are not what is tested.
+
+Its first real run, the same day at 84c1c2e (the narrator and the tracker on
+the connection's default model, all four judges, 6.2 minutes, $0.83 before
+the judges): passed. 24 of 24 replies read, 96 changes written down, 0 found
+not shown by more than half, 0 replies with a plain change missed, the clock
+never backwards, 0 thrown out. Six ties, two against two, in replies 19 to
+23, all of one kind: a long line (a look, a hurt, how a place has been left)
+that carried earlier details forward with the new one.
+
+**T23. What the second test's first run showed: lines that grow.**
+2026-12-25. My choice. A line about a person, a field or a place takes the
+place of the line before, so the reader rightly repeats what still holds.
+Over a night in which a great deal happened to one person the line grew with
+every reply until it met its length (160 letters) and was cut at the end of a
+word: "scratches bleeding down both". Four of the six tied lines were cut
+like that. Two mends in the app. A line that runs over is ended after its
+last whole clause (`cutLine`), and only a line with no such place in its
+second half is cut at a word. And the rules now say what was only implied:
+a line takes the place of the one that stood, is written whole, stays under
+25 words, and lets the smallest details go when more has piled up than fits.
+The length itself stays: a longer line would only grow to the new length.
+One mend in the test: the judges were shown how the time, place, weather and
+company stood before a passage, and not the lines, so they could not tell a
+carried detail from an invented one. They are now shown the lines the tracker
+held before the passage and told not to judge what a line carries over; a
+line is wrong only when something in it is neither in the lines as they stood
+nor in the passage. Both tests are to be run again on these rules.
 
 ## Voices
 
