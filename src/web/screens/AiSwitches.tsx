@@ -136,7 +136,7 @@ export function AiSwitchesSection() {
   }
 
   return (
-    <section className="section" data-ai-switches>
+    <section className="section" id="settings-switches" data-ai-switches>
       <div className="section-head">
         <h3>The AI's own switches</h3>
         {jobs && changed > 0 && (
@@ -200,8 +200,8 @@ export function AiSwitchesSection() {
         >
           <p>
             Everything set here for{" "}
-            {changed === 1 ? "one job" : `${changed} jobs`} will be 𝖆𝖓𝖓𝖎𝖍𝖎𝖑𝖆𝖙𝖊𝖉,
-            and every service goes back to its own defaults.
+            {changed === 1 ? "one job" : `${changed} jobs`} goes for good,
+            and every service is back on its own defaults.
           </p>
         </Modal>
       )}

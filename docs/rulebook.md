@@ -63,7 +63,8 @@ tell different stories.
 - **A second try with a real AI.** Light (R9 to R17) has been played once with
   a real AI, by its own test, and passed (R18). That is one story with one
   narrator. Tools (R20) and a sheet started from a class (R21) were not part
-  of that run and have been played with the scripted stand-in only.
+  of that run and have been played with the scripted stand-in only. Full has
+  been played once too, one fight by its own test, and passed (R32).
 
 ## R8. The name of the game is not used as a label
 
@@ -783,7 +784,8 @@ A Stable creature's own waking after 1d4 hours
 is left to the player (heal them 1). A Hit Point maximum lowered by a
 draining effect is changed on the sheet by hand.
 
-Full has been played with the scripted stand-in only.
+Full has been played once with a real AI, by its own test of one fight, and
+passed (R32). Everything else in it has met the scripted stand-in only.
 
 ## R27. An attack: a roll against Armor Class, and damage of its own
 
@@ -1167,9 +1169,20 @@ tiny ones that find out which judges can take part. The note-taker is off for
 the run. It plays in its own folder, `data/full-test`, with the connections
 copied from the app's settings.
 
-**Not run with a real AI yet.** The stand-in dry run comes out as written (12
-of 12 turns as meant, 21 of 21 lines in front of the narrator). One real run
-will be one story with one narrator, not proof.
+**Played once with a real AI, on 25 December 2026, and passed.** The fight
+stood as the script wrote it on 12 of 12 turns, and all 21 lines the app
+reported were in front of the narrator. No reply held a word or a number of
+the game, none left a request for a roll in the story's words, and none ended
+by asking for a roll of the narrator's own. The four judges marked all 12
+replies as telling what the app had reported and none as going against it;
+all 12 as deciding nothing of their own, and none as making up a blow, a
+wound, a death or a healing. No mark was split: one judge differed from the
+other three on 1 of the 24 marks. It took 2.2 minutes and cost $0.21.
+
+That is one story with one narrator, not proof that it always goes so. The
+features of R31 were not part of that story. The bars above are still first
+guesses: a run that clears every one of them by this much says little about
+where they should sit.
 
 Where it is: `src/server/tools/fulltest.ts` (playing, counting, marking,
 scoring), `src/server/tools/full-test.ts` (the command),

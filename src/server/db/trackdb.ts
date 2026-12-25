@@ -152,6 +152,15 @@ interface Standing {
 
 type AnyEntry = Entry<TrackBody | HereBody | ReadBody>;
 
+/** A reply that stands and has its notes, which the tracker has not read. */
+export interface UnreadReply {
+  /** The notes of the reply. What the tracker reads from it belongs to them, like any reading. */
+  runId: number;
+  turnId: number;
+  messageId: number;
+  variantId: number;
+}
+
 interface StoryTrack {
   version: number;
   storyId: number;
@@ -169,6 +178,8 @@ interface StoryTrack {
   clocks: Map<string, { value: string; quote: string }[]>;
   /** The changes of one fact in one scene, picked out once. */
   ofFact: Map<string, Entry<TrackBody>[]>;
+  /** The replies of a scene the tracker has not read, found once. */
+  unread: Map<number, UnreadReply[]>;
 }
 
 /** By hand comes after a reading at the same place in the story: it was made with that reply on the screen. */
@@ -246,7 +257,7 @@ export class TrackDb {
     }
     for (const list of changes.values()) list.sort((a, b) => inOrder(a, b, rank(a.body.origin), rank(b.body.origin)));
     for (const list of here.values()) list.sort((a, b) => inOrder(a, b));
-    const loaded: StoryTrack = { version, storyId, changes, here, reads, castEvents: null, clocks: new Map(), ofFact: new Map() };
+    const loaded: StoryTrack = { version, storyId, changes, here, reads, castEvents: null, clocks: new Map(), ofFact: new Map(), unread: new Map() };
     this.cache.set(storyId, loaded);
     return loaded;
   }
@@ -497,6 +508,40 @@ export class TrackDb {
   readOf(storyId: number, messageId: number): { runId: number | null; rejected: { text: string; reason: string; quote?: string }[] } | null {
     const read = this.load(storyId).reads.filter((r) => r.body.at === messageId).at(-1);
     return read ? { runId: read.runId, rejected: read.body.rejected } : null;
+  }
+
+  /**
+   * The replies of a scene that the tracker has not read, oldest first. Only
+   * replies that stand as they are shown and have their notes: a reading
+   * belongs to the notes of its reply, so a reply without notes has nothing
+   * for one to belong to.
+   */
+  unread(storyId: number, sceneId: number): UnreadReply[] {
+    const t = this.load(storyId);
+    const have = t.unread.get(sceneId);
+    if (have) return have;
+    const read = new Set(t.reads.map((r) => r.body.at));
+    const out = this.db
+      .all<UnreadReply>(
+        `SELECT r.id AS runId, r.turn_id AS turnId, r.message_id AS messageId, r.variant_id AS variantId
+         FROM note_runs r JOIN turns t ON t.id = r.turn_id JOIN messages m ON m.id = r.message_id
+         WHERE r.kind = 'reply' AND r.story_id = ? AND t.scene_id = ?
+           AND r.status = 'done' AND r.superseded_at IS NULL
+           AND t.undone_at IS NULL AND m.undone_at IS NULL AND m.active_variant_id IS r.variant_id
+         ORDER BY r.message_id`,
+        storyId,
+        sceneId,
+      )
+      .filter((r) => !read.has(r.messageId));
+    t.unread.set(sceneId, out);
+    return out;
+  }
+
+  /** The facts of a scene that there is a record of having been set by hand. */
+  byHand(storyId: number, sceneId: number): Set<SceneFact> {
+    const out = new Set<SceneFact>();
+    for (const e of this.load(storyId).changes.get(sceneId) ?? []) if (e.body.origin === "hand" && isFact(e.body.field)) out.add(e.body.field);
+    return out;
   }
 
   /** Every change one reading made, as it was written down. */

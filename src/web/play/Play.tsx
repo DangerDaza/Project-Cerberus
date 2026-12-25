@@ -8,7 +8,9 @@ import { api } from "../api.ts";
 import { Frame, go, href, PageError, useApp, type IndexWord, type StorySection } from "../App.tsx";
 import { PersonForm } from "../forms.tsx";
 import { QUEST_KIND_LABEL, type QuestsNow } from "../../shared/rules.ts";
+import { patternFor } from "../../shared/find.ts";
 import { Changes } from "../screens/Changes.tsx";
+import { Find } from "../screens/Find.tsx";
 import { Heard } from "../screens/Heard.tsx";
 import { Memory } from "../screens/Memory.tsx";
 import { askWords, Quests } from "../screens/Quests.tsx";
@@ -30,39 +32,10 @@ import { NowLine } from "./Tracker.tsx";
 import { Now } from "../screens/Now.tsx";
 import { Time } from "../screens/Time.tsx";
 import { Transcript, type TranscriptActions } from "./Transcript.tsx";
+import { useDraft } from "./useDraft.ts";
 import { usePlay } from "./usePlay.ts";
 
 const EMPTY: Draft = { text: "", note: "" };
-
-/**
- * What you were writing is kept per story, on this device, until it is sent or
- * wiped out by hand. It outlives a refresh, and it outlives closing the window
- * too: a line half written when Cerberus is shut is there the next day.
- */
-function useDraft(worldId: string, storyId: number): [Draft, (next: Draft) => void] {
-  const key = `cerberus.draft.${worldId}.${storyId}`;
-  const [draft, setDraft] = useState<Draft>(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(key) ?? "null") as Partial<Draft> | null;
-      return { text: typeof saved?.text === "string" ? saved.text : "", note: typeof saved?.note === "string" ? saved.note : "" };
-    } catch {
-      return EMPTY;
-    }
-  });
-  const set = useCallback(
-    (next: Draft): void => {
-      setDraft(next);
-      try {
-        if (next.text || next.note) localStorage.setItem(key, JSON.stringify(next));
-        else localStorage.removeItem(key);
-      } catch {
-        // Storage can be full or switched off. The draft still works for this visit.
-      }
-    },
-    [key],
-  );
-  return [draft, set];
-}
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
@@ -85,7 +58,7 @@ export function Play({
   // The names the story's rows are split by. Reading aloud splits a reply the same way.
   const people = state?.people;
   const names = useMemo(() => (people ?? []).map((p) => p.name), [people]);
-  const [draft, setDraft] = useDraft(worldId, storyId);
+  const [draft, setDraft] = useDraft(worldId, storyId, state?.draft ?? null);
   /** The reply whose facts "The last reply" shows. Null is the newest. */
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [editing, setEditing] = useState<number | null>(null);
@@ -106,6 +79,23 @@ export function Play({
   const [away, setAway] = useState(false);
   /** More than a screen above the newest words. */
   const [far, setFar] = useState(false);
+  /** A line that was looked for on "Find in the story", and the words it was found by. The story opens at it. */
+  const [sought, setSought] = useState<{ id: number; query: string } | null>(null);
+  const soughtRef = useRef(sought);
+  soughtRef.current = sought;
+  const show = useMemo(() => {
+    const pattern = sought ? patternFor(sought.query) : null;
+    return sought && pattern ? { id: sought.id, pattern } : null;
+  }, [sought]);
+  const showFound = useCallback(
+    (messageId: number, query: string): void => {
+      // Let go of the newest words before the story is drawn, or it would be pulled straight back down to them.
+      stick.current = false;
+      setSought({ id: messageId, query });
+      go(href.story(worldId, storyId));
+    },
+    [worldId, storyId],
+  );
   const toBottom = useCallback((smooth: boolean): void => {
     const el = scroller.current;
     if (el) el.scrollTo({ top: el.scrollHeight, behavior: smooth ? "smooth" : "instant" });
@@ -115,7 +105,8 @@ export function Play({
   // when nothing in it has changed there is nothing new to draw, and nothing else would move the page.
   const wasAtStory = useRef(atStory);
   useLayoutEffect(() => {
-    if (atStory && !wasAtStory.current) stick.current = true;
+    // Unless it is opening at a line that was looked for: then it stays where that line is.
+    if (atStory && !wasAtStory.current && !soughtRef.current) stick.current = true;
     wasAtStory.current = atStory;
     if (stick.current) toBottom(false);
   }, [state, live?.text, atStory, draft.text, toBottom]);
@@ -141,16 +132,33 @@ export function Play({
   const firstPage = useRef(true);
   useEffect(() => {
     if (section !== null && !atIndex) lastSection.current = section;
-    if (section === null) {
+    if (section === null && soughtRef.current) {
+      // The story has opened at a line that was looked for. Where that leaves the reader is read off the page.
+      const el = scroller.current;
+      const place = el ? placeOf(el.scrollHeight, el.scrollTop, el.clientHeight) : { away: true, far: true };
+      stick.current = !place.away;
+      setAway(place.away);
+      setFar(place.far);
+    } else if (section === null) {
       stick.current = true;
       setAway(false);
       setFar(false);
+    } else if (section !== "find") {
+      // Anywhere but the list it was found from, the line looked for is let go: the story opens at its newest words again.
+      setSought(null);
+    }
+    if (section === null) {
       // A finger that taps the line brings the keyboard up. Until then it stays down.
       if (window.matchMedia("(pointer: fine)").matches) line.current?.focus({ preventScroll: true });
     }
     if (firstPage.current) firstPage.current = false;
     else void reload();
   }, [section, atIndex, reload]);
+
+  // Once the story moves on, the line that was looked for is let go, and its mark with it.
+  useEffect(() => {
+    if (busy) setSought(null);
+  }, [busy]);
 
   // Tab, from the line or from nowhere, is everything else. Any letter typed at nothing goes to the line.
   const ready = state !== null;
@@ -259,6 +267,8 @@ export function Play({
       track: {
         setLine: (input) => act(() => api.setTrackLine(worldId, storyId, input)),
         setLock: (input) => act(() => api.setTrackLock(worldId, storyId, input)),
+        readBehind: () => act(() => api.readBehind(worldId, storyId)),
+        stopBehind: () => act(() => api.stopReadingBehind(worldId, storyId)),
       },
     }),
     [act, play.reload, worldId, storyId],
@@ -325,7 +335,7 @@ export function Play({
         </a>
         <main className="story-col">
           <ReadingScope worldId={worldId} storyId={storyId} busy={busy} messages={state.messages} names={names} asked={play.asked}>
-            <Transcript worldId={worldId} state={state} live={live} busy={busy} editing={editing} setEditing={setEditing} actions={transcriptActions} />
+            <Transcript worldId={worldId} state={state} live={live} busy={busy} editing={editing} setEditing={setEditing} actions={transcriptActions} show={show} />
           </ReadingScope>
           <ReadingNotice />
           {state.quests.asking.length > 0 && (
@@ -367,6 +377,118 @@ export function Play({
             }}
             onIdeas={app.ideas ? async () => (await api.ideas(worldId, storyId)).ideas : undefined}
             playerName={playerName}
+            rolls={
+              book && (
+                <>
+                  <Button
+                    look="quiet"
+                    small
+                    aria-pressed={checking}
+                    onClick={() => {
+                      setChecking(!checking);
+                      setHurting(false);
+                      setAttacking(false);
+                      setFighting(false);
+                      setCasting(false);
+                      setResting(false);
+                    }}
+                    disabled={busy}
+                  >
+                    Check
+                  </Button>
+                  {book?.standing && (
+                    <Button
+                      look="quiet"
+                      small
+                      aria-pressed={attacking}
+                      onClick={() => {
+                        setAttacking(!attacking);
+                        setChecking(false);
+                        setHurting(false);
+                        setFighting(false);
+                        setCasting(false);
+                        setResting(false);
+                      }}
+                      disabled={busy}
+                    >
+                      Attack
+                    </Button>
+                  )}
+                  {book?.standing && (
+                    <Button
+                      look="quiet"
+                      small
+                      aria-pressed={casting}
+                      onClick={() => {
+                        setCasting(!casting);
+                        setResting(false);
+                        setChecking(false);
+                        setAttacking(false);
+                        setHurting(false);
+                        setFighting(false);
+                      }}
+                      disabled={busy}
+                    >
+                      Cast
+                    </Button>
+                  )}
+                  {book?.standing && (
+                    <Button
+                      look="quiet"
+                      small
+                      aria-pressed={hurting}
+                      onClick={() => {
+                        setHurting(!hurting);
+                        setChecking(false);
+                        setAttacking(false);
+                        setFighting(false);
+                        setCasting(false);
+                        setResting(false);
+                      }}
+                      disabled={busy}
+                    >
+                      Hit Points
+                    </Button>
+                  )}
+                  {book?.standing && (
+                    <Button
+                      look="quiet"
+                      small
+                      aria-pressed={fighting}
+                      onClick={() => {
+                        setFighting(!fighting);
+                        setChecking(false);
+                        setAttacking(false);
+                        setHurting(false);
+                        setCasting(false);
+                        setResting(false);
+                      }}
+                      disabled={busy}
+                    >
+                      Fight
+                    </Button>
+                  )}
+                  {book?.standing && (
+                    <Button
+                      look="quiet"
+                      small
+                      aria-pressed={resting}
+                      onClick={() => {
+                        setResting(!resting);
+                        setChecking(false);
+                        setAttacking(false);
+                        setHurting(false);
+                        setFighting(false);
+                        setCasting(false);
+                      }}
+                      disabled={busy}
+                    >
+                      Rest
+                    </Button>
+                  )}
+                </>
+              )
+            }
           >
             {canAct && lastNarrator && lastNarrator.variant?.status !== "failed" && (
               <>
@@ -391,114 +513,6 @@ export function Play({
             {canAct && state.canRedo && (
               <Button look="quiet" small onClick={putBack}>
                 Put it back
-              </Button>
-            )}
-            {book && (
-              <Button
-                look="quiet"
-                small
-                aria-pressed={checking}
-                onClick={() => {
-                  setChecking(!checking);
-                  setHurting(false);
-                  setAttacking(false);
-                  setFighting(false);
-                  setCasting(false);
-                  setResting(false);
-                }}
-                disabled={busy}
-              >
-                Check
-              </Button>
-            )}
-            {book?.standing && (
-              <Button
-                look="quiet"
-                small
-                aria-pressed={attacking}
-                onClick={() => {
-                  setAttacking(!attacking);
-                  setChecking(false);
-                  setHurting(false);
-                  setFighting(false);
-                  setCasting(false);
-                  setResting(false);
-                }}
-                disabled={busy}
-              >
-                Attack
-              </Button>
-            )}
-            {book?.standing && (
-              <Button
-                look="quiet"
-                small
-                aria-pressed={casting}
-                onClick={() => {
-                  setCasting(!casting);
-                  setResting(false);
-                  setChecking(false);
-                  setAttacking(false);
-                  setHurting(false);
-                  setFighting(false);
-                }}
-                disabled={busy}
-              >
-                Cast
-              </Button>
-            )}
-            {book?.standing && (
-              <Button
-                look="quiet"
-                small
-                aria-pressed={hurting}
-                onClick={() => {
-                  setHurting(!hurting);
-                  setChecking(false);
-                  setAttacking(false);
-                  setFighting(false);
-                  setCasting(false);
-                  setResting(false);
-                }}
-                disabled={busy}
-              >
-                Hit Points
-              </Button>
-            )}
-            {book?.standing && (
-              <Button
-                look="quiet"
-                small
-                aria-pressed={fighting}
-                onClick={() => {
-                  setFighting(!fighting);
-                  setChecking(false);
-                  setAttacking(false);
-                  setHurting(false);
-                  setCasting(false);
-                  setResting(false);
-                }}
-                disabled={busy}
-              >
-                Fight
-              </Button>
-            )}
-            {book?.standing && (
-              <Button
-                look="quiet"
-                small
-                aria-pressed={resting}
-                onClick={() => {
-                  setResting(!resting);
-                  setChecking(false);
-                  setAttacking(false);
-                  setHurting(false);
-                  setFighting(false);
-                  setCasting(false);
-                }}
-                disabled={busy}
-              >
-                Rest
               </Button>
             )}
           </Composer>
@@ -576,6 +590,7 @@ export function Play({
             onClick={() => {
               const el = scroller.current;
               stick.current = true;
+              setSought(null);
               toBottom(el ? glides(below(el.scrollHeight, el.scrollTop, el.clientHeight), el.clientHeight, busy) : false);
             }}
           >
@@ -603,22 +618,16 @@ export function Play({
       : `${quests.open} open${quests.asking.length > 0 ? ", one is waiting for your answer" : ""}`;
   const changeNote = state.changes > 0 ? `${plural(state.changes, "big change is", "big changes are")} waiting for your answer` : undefined;
   const word = (s: StorySection, text: string, note?: string): IndexWord => ({ to: at(s), word: text, current: section === s, note });
+  // In four groups: where the story stands, what has been kept from it, what
+  // works behind it, and the ways out.
   const words: IndexWord[][] = [
+    [word("who", "Who is here"), word("now", "The world now"), word("changes", "Big changes", changeNote)],
+    [word("memory", "Memory"), word("quests", "Owed and promised", questNote), word("heard", "What you have heard"), word("find", "Find in the story")],
+    [word("heads", "The two heads"), word("reply", "The last reply"), word("time", "Time and cost")],
     [
-      word("who", "Who is here"),
-      word("now", "The world now"),
-      word("reply", "The last reply"),
-      word("memory", "Memory"),
-      word("quests", "Owed and promised", questNote),
-      word("heard", "What you have heard"),
-      word("heads", "The two heads"),
-      word("changes", "The world", changeNote),
-      word("time", "Time and cost"),
       word("settings", "Settings"),
-    ],
-    [
-      { to: href.world(worldId), word: "Leave the story" },
       { to: href.guide(), word: "Guide" },
+      { to: href.world(worldId), word: "Leave the story" },
     ],
   ];
   const shown = state.messages.find((m) => m.id === (selectedId ?? state.lastNarratorId)) ?? null;
@@ -672,6 +681,7 @@ export function Play({
       )}
       {section === "now" && <Now worldId={worldId} storyId={storyId} stamp={`${state.messages.length} ${state.notes.state} ${state.scene.id} ${state.scene.storyTime} ${state.scene.place}`} />}
       {section === "changes" && <Changes worldId={worldId} storyId={storyId} onChanged={() => void play.reload()} />}
+      {section === "find" && <Find worldId={worldId} storyId={storyId} state={state} onShow={showFound} />}
       {section === "time" && <Time worldId={worldId} storyId={storyId} stamp={`${state.messages.length} ${state.notes.state}`} />}
       {section === "settings" && <Settings />}
       {toasts}
