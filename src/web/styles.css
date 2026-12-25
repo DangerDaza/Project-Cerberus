@@ -1261,6 +1261,51 @@ details[open] > summary {
 .idea:focus-visible {
   color: var(--now);
   text-decoration-color: var(--now);
+/*
+ * Something written inside the story: a message, a letter, a note, a sign.
+ * Still only the words: a hair of grey down its left side, a few grey words
+ * that say what it is, and its own words in another hand. No box, no fill.
+ */
+.beat-drawn {
+  padding-left: 18px;
+}
+
+.beat-drawn::after {
+  content: "";
+  position: absolute;
+  top: 19px;
+  bottom: 19px;
+  left: 0;
+  border-left: 1px solid var(--edge);
+}
+
+.drawn-label {
+  font-size: var(--small);
+  color: var(--floor);
+  margin-bottom: 4px;
+}
+
+.drawn-words {
+  white-space: pre-line;
+}
+
+.drawn-text .drawn-words {
+  font-family: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+  font-size: 0.92em;
+}
+
+.drawn-letter .drawn-words,
+.drawn-note .drawn-words {
+  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  font-style: italic;
+  font-size: 1.04em;
+}
+
+.drawn-sign .drawn-words {
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font-weight: 600;
+  font-size: 0.9em;
 }
 
 .story-text em {
@@ -1399,6 +1444,9 @@ details[open] > summary {
 .edit-box textarea {
   font-size: inherit;
   line-height: 1.6;
+  /* As tall as its words, by itself. There is nothing to drag and nothing to scroll. */
+  resize: none;
+  overflow: hidden;
 }
 
 /* The line you write on. No box: it is the next row of the story. */
@@ -1597,19 +1645,19 @@ details[open] > summary {
   padding: 6px 12px;
 }
 
-.banner {
-  font-size: var(--small);
-  color: var(--now);
-}
-
+/* What went wrong, or that Cerberus has stopped answering: a strip across the top of
+   the window, in the story's own column, over whatever part of the story is showing. */
 .toasts {
   position: fixed;
-  left: 50%;
-  top: 30px;
-  transform: translateX(-50%);
-  width: min(var(--column), calc(100vw - 48px));
+  left: 0;
+  right: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   background: var(--ground);
-  padding: 10px 0;
+  border-bottom: 1px solid var(--hair);
+  padding: 30px max(24px, calc((100vw - var(--column)) / 2)) 14px;
   font-size: 17px;
   line-height: 1.55;
   z-index: 5;
