@@ -80,7 +80,7 @@ test("Full is a third position on a world's switch, and a sheet then says what a
   await hers.getByRole("button", { name: "Save" }).click();
   await expect(hers).toBeHidden();
   await expect(page.locator('[data-vitals-of="Nine Coins"]')).toHaveText(
-    "Hit Points 13, Armor Class 14, speed 30 feet, Initiative +3. Immune to Poison. Vulnerable to Bludgeoning.",
+    "Hit Points 13, Armor Class 14, speed 30 feet, Initiative +3. Immune to Poison. Vulnerable to Bludgeoning. Hit Point Dice: 2d8.",
   );
 
   // A number outside what a sheet holds is refused in words.
@@ -492,4 +492,95 @@ test("a spell is cast from a sheet: the slot is spent, the app rolls for each ta
   const view = await json<RulebookWorldView>(await request.get(`/api/worlds/${worldId}/rulebook`));
   expect(view.sheets[id("Sam Calloway")]!.casting!.spells.map((s) => s.name).sort()).toEqual(["Cure Wounds", "Fire Bolt", "Fireball", "Hold Person", "Sacred Flame"]);
   expect(view.sheets[id("Sam Calloway")]!.casting!.slots).toEqual([4, 3, 2, 1, 0, 0, 0, 0, 0]);
+});
+
+test("a rest: a Short Rest spends Hit Point Dice, a Long Rest brings everything back, and a fight refuses one", async ({ page, request }) => {
+  const { worldId, storyId } = await openStory(page, request);
+  const id = await people(request, worldId);
+  await json(await request.put(`/api/worlds/${worldId}/rulebook`, { data: { mode: "full" } }));
+  const vitals = { ac: 13, speed: 30, initiative: 0, resist: [], immune: [], vulnerable: [], deathSaves: true };
+  await json(
+    await request.put(`/api/worlds/${worldId}/people/${id("Sam Calloway")}/sheet`, {
+      data: {
+        scores: { str: 10, dex: 10, con: 14, int: 10, wis: 16, cha: 10 },
+        proficiency: 3,
+        vitals: { ...vitals, hpMax: 30, hitDice: { count: 5, die: 8 } },
+        casting: { ability: "wis", level: 5, slots: [4, 3], spells: ["Bless", "Hold Person"].map((name) => ({ name })) },
+      },
+    }),
+  );
+  await json(await request.put(`/api/worlds/${worldId}/people/${id("Nine Coins")}/sheet`, { data: { vitals: { ...vitals, hpMax: 40 } } }));
+  const path = `/api/worlds/${worldId}/stories/${storyId}`;
+  await json(await request.post(`${path}/book/hp`, { data: { action: "damage", personId: id("Sam Calloway"), amount: 20 } }));
+  await json(await request.post(`${path}/book/hp`, { data: { action: "damage", personId: id("Nine Coins"), amount: 10 } }));
+  await page.reload();
+  await finished(page);
+
+  // The panel lists who can rest, how they stand, and the Hit Point Dice each has left.
+  const restButton = page.getByRole("button", { name: "Rest", exact: true });
+  await restButton.click();
+  const form = page.getByRole("form", { name: "Rest" });
+  const stands = (name: string) => form.locator(`[data-rest-of="${name}"] [data-rest-stands]`);
+  await expect(stands("Sam Calloway")).toHaveText("10 of 30 Hit Points. 5 of 5 Hit Point Dice left, d8+2 each.");
+  await expect(stands("Nine Coins")).toHaveText("30 of 40 Hit Points. No Hit Point Dice on their sheet.");
+  await expect(form.locator("[data-rest-plan]")).toContainText("An hour of quiet. Each Hit Point Die spent gives back its roll plus their Constitution modifier, at least 1");
+  await expect(form.getByLabel("Hit Point Dice for Nine Coins")).toHaveCount(0);
+
+  // A Short Rest: two dice of d8, each 3 on the fixed die, plus 2 for Constitution. 10 becomes 20.
+  await form.getByLabel("Hit Point Dice for Sam Calloway").fill("2");
+  await form.getByRole("button", { name: "Take a Short Rest" }).click();
+  const short = bookLines(page).last();
+  await expect(short).toHaveAttribute("data-rest", "short");
+  await expect(short).toContainText("Short Rest. Sam Calloway and Nine Coins rest for an hour, doing nothing strenuous, and nothing breaks it. Sam Calloway is healed. Sam Calloway is now hurt.");
+  await expect(short.locator(".book-numbers")).toHaveText(
+    "Sam Calloway: 2 Hit Point Dice (d8+2): 3 + 2, 3 + 2. 10 healed. 20 of 30 Hit Points. 3 of 5 Hit Point Dice left. Nine Coins: No Hit Point Die spent.",
+  );
+  await expect(stands("Sam Calloway")).toHaveText("20 of 30 Hit Points. 3 of 5 Hit Point Dice left, d8+2 each.");
+
+  // A spell slot spent and a spell held, then a Long Rest: Hit Points, dice and slots are back, and nobody is concentrating.
+  await json(await request.post(`${path}/book/cast`, { data: { personId: id("Sam Calloway"), spell: "Hold Person", targets: [id("Nine Coins")] } }));
+  await page.reload();
+  await finished(page);
+  await restButton.click();
+  await field(form, "Which rest").selectOption("long");
+  await expect(form.locator("[data-rest-plan]")).toContainText("At least eight hours, six of them asleep. All lost Hit Points and all spent Hit Point Dice come back");
+  await expect(form.getByLabel("Hit Point Dice for Sam Calloway")).toHaveCount(0);
+  await form.getByRole("button", { name: "Take a Long Rest" }).click();
+  const long = bookLines(page).last();
+  await expect(long).toHaveAttribute("data-rest", "long");
+  await expect(long).toContainText("Long Rest. Sam Calloway and Nine Coins rest for at least eight hours, most of them asleep, and nothing breaks it.");
+  await expect(long).toContainText("Sam Calloway is rested and whole again. Sam Calloway is now unhurt. Sam Calloway is no longer concentrating on Hold Person.");
+  await expect(long.locator(".book-numbers")).toHaveText(
+    "Sam Calloway: 30 of 30 Hit Points. All 5 Hit Point Dice are back. Spell slots and the day's spells are back. Nine Coins: 40 of 40 Hit Points.",
+  );
+  await expect(stands("Sam Calloway")).toHaveText("30 of 30 Hit Points. 5 of 5 Hit Point Dice left, d8+2 each.");
+  const now = async () => (await json<PlayState>(await request.get(path))).rulebook!;
+  expect((await now()).casting![0]).toMatchObject({ holding: "", slots: [{ level: 1, left: 4 }, { level: 2, left: 3 }] });
+
+  // The narrator is told what a rest is, and reads the line with no number of the game in it.
+  await say(page, "I wake, and put the kettle on.");
+  const prompt = await lastPrompt(request, worldId, storyId);
+  expect(prompt).toContain('Resting\nA dice line that begins "Short Rest" or "Long Rest" says who rested');
+  expect(prompt).toContain("<dice>Long Rest. Sam Calloway and Nine Coins rest for at least eight hours");
+  expect(prompt).not.toMatch(/\d+ of \d+|Hit Point Di/);
+
+  // Rolling Initiative breaks a rest, so none is taken while a fight is on.
+  await json(
+    await request.post(`${path}/book/fight`, {
+      data: { do: "start", fighters: [{ personId: id("Sam Calloway"), side: "with", surprised: false }, { personId: id("Nine Coins"), side: "against", surprised: false }] },
+    }),
+  );
+  await page.reload();
+  await finished(page);
+  await restButton.click();
+  await expect(form.locator("[data-rest-plan]")).toHaveText("A fight is on, and rolling Initiative breaks a rest. End the fight first.");
+  await expect(form.getByRole("button", { name: "Take a Short Rest" })).toBeDisabled();
+
+  // The sheet holds the Hit Point Dice, and a class fills them in: one for each level.
+  await page.goto(`/#/world/${worldId}/rulebook`);
+  await page.locator('[data-sheet-of="Sam Calloway"]').click();
+  const sheet = page.getByRole("dialog", { name: "Sam Calloway's sheet" });
+  const diceBox = sheet.locator("[data-sheet-hit-dice]");
+  await expect(field(diceBox, "Hit Point Dice")).toHaveValue("5");
+  await expect(field(diceBox, "Size of the die")).toHaveValue("8");
 });

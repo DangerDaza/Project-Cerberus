@@ -47,6 +47,8 @@ export function readDamageTypes(line: string): DamageType[] {
 
 // ---- vitals -----------------------------------------------------------------------
 
+const whole = (v: unknown, low: number, high: number): v is number => typeof v === "number" && Number.isInteger(v) && v >= low && v <= high;
+
 /** What a fight needs to know about one person. Kept on their sheet, and used only in a world played the Full way. */
 export interface Vitals {
   /** playing-the-game/damage-and-healing/hit-points: the Hit Points they have when uninjured. */
@@ -70,6 +72,41 @@ export interface Vitals {
    * a Game Master can "treat it like a character").
    */
   deathSaves: boolean;
+  /**
+   * rules-glossary/rules-definitions/hit-point-dice: the dice a creature can
+   * spend during a Short Rest to regain Hit Points. One size of die; a sheet
+   * without them spends none.
+   */
+  hitDice?: HitDice;
+}
+
+/** So many Hit Point Dice of one size, as "5d8". */
+export interface HitDice {
+  count: number;
+  die: number;
+}
+
+/** The sizes the book's classes and stat blocks use. */
+export const HIT_DIE_SIZES: readonly number[] = [4, 6, 8, 10, 12, 20];
+export const HIT_DICE_MOST = 99;
+
+/** Hit Point Dice from outside put in shape: nothing for none, or what is wrong with them. */
+export function readHitDice(raw: unknown): { hitDice: HitDice | undefined } | { problem: string } {
+  if (raw === undefined || raw === null) return { hitDice: undefined };
+  const h = (typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  if (h.count === 0) return { hitDice: undefined };
+  if (!whole(h.count, 1, HIT_DICE_MOST) || typeof h.die !== "number" || !HIT_DIE_SIZES.includes(h.die)) {
+    return { problem: `Hit Point Dice should be 1 to ${HIT_DICE_MOST} dice of one size: d4, d6, d8, d10, d12 or d20.` };
+  }
+  return { hitDice: { count: h.count, die: h.die } };
+}
+
+/** A stat block's Hit Point Dice, from the dice printed beside its Hit Points: "135 (18d10 + 36)" has 18d10. */
+export function hitDiceFromStatBlock(block: Pick<CreatureEntry, "hitPoints">): HitDice | undefined {
+  const m = /^(\d+)d(\d+)\b/.exec((block.hitPoints?.dice ?? "").trim());
+  if (!m) return undefined;
+  const read = readHitDice({ count: Number(m[1]), die: Number(m[2]) });
+  return "problem" in read ? undefined : read.hitDice;
 }
 
 export const HP_LOW = 1;
@@ -102,8 +139,6 @@ export function vitalsOf(sheet: Sheet): Vitals {
   return sheet.vitals ?? plainVitals(sheet);
 }
 
-const whole = (v: unknown, low: number, high: number): v is number => typeof v === "number" && Number.isInteger(v) && v >= low && v <= high;
-
 /**
  * Checks vitals that came from outside and puts them in shape, or says in
  * plain words what is wrong with them.
@@ -116,6 +151,8 @@ export function readVitals(raw: unknown): { vitals: Vitals } | { problem: string
   if (!whole(r.initiative, INITIATIVE_LOW, INITIATIVE_HIGH)) {
     return { problem: `The Initiative bonus should be a whole number from ${INITIATIVE_LOW} to ${INITIATIVE_HIGH}.` };
   }
+  const dice = readHitDice(r.hitDice);
+  if ("problem" in dice) return dice;
   const types = (v: unknown): DamageType[] => {
     const named = new Set((Array.isArray(v) ? v : []).filter((x): x is string => typeof x === "string"));
     return DAMAGE_TYPES.filter((t) => named.has(t));
@@ -130,6 +167,7 @@ export function readVitals(raw: unknown): { vitals: Vitals } | { problem: string
       immune: types(r.immune),
       vulnerable: types(r.vulnerable),
       deathSaves: r.deathSaves === true,
+      ...(dice.hitDice ? { hitDice: dice.hitDice } : {}),
     },
   };
 }
@@ -142,6 +180,7 @@ export function vitalsWords(v: Vitals): string {
     v.immune.length > 0 ? `Immune to ${v.immune.join(", ")}.` : "",
     v.vulnerable.length > 0 ? `Vulnerable to ${v.vulnerable.join(", ")}.` : "",
     v.deathSaves ? "Makes Death Saving Throws." : "",
+    v.hitDice ? `Hit Point Dice: ${v.hitDice.count}d${v.hitDice.die}.` : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -185,6 +224,7 @@ export function vitalsFromStatBlock(block: StatBlockVitals): { vitals: Vitals; n
 
   const walking = /^\s*(\d+)\s*ft/.exec(block.fields.Speed ?? "")?.[1];
   const speed = within(walking ? Number(walking) : COMMONER_SPEED, 0, SPEED_HIGH);
+  const hitDice = hitDiceFromStatBlock(block);
 
   return {
     vitals: {
@@ -196,6 +236,7 @@ export function vitalsFromStatBlock(block: StatBlockVitals): { vitals: Vitals; n
       immune: readDamageTypes(block.fields.Immunities ?? ""),
       vulnerable: readDamageTypes(block.fields.Vulnerabilities ?? ""),
       deathSaves: false,
+      ...(hitDice ? { hitDice } : {}),
     },
     notes,
   };
@@ -337,7 +378,9 @@ export type BookEvent =
   | { type: "death-save"; personId: number; who: string; rolled: number; fate: Fate }
   | { type: "aid"; personId: number; who: string }
   | { type: "dead"; personId: number; who: string }
-  | { type: "revive"; personId: number; who: string; hp: number; max: number };
+  | { type: "revive"; personId: number; who: string; hp: number; max: number }
+  /** A Long Rest finished: all lost Hit Points back, Temporary Hit Points gone. */
+  | { type: "rest"; personId: number; who: string; max: number };
 
 /**
  * How someone stands:
@@ -435,6 +478,12 @@ export function applyEvent(s: Standing, e: BookEvent): Standing {
       return s;
     case "dead":
       return down(s, { state: "dead", temp: 0, spared: false });
+    case "rest":
+      // rules-glossary/rules-definitions/long-rest: "To start a Long Rest, you must have at least 1 Hit
+      // Point", and at its end "You regain all lost Hit Points". Temporary Hit Points "last until
+      // they're depleted or you finish a Long Rest".
+      if (s.hp < 1) return s;
+      return { ...s, hp: e.max, temp: 0, state: "up", successes: 0, failures: 0, spared: false };
   }
 }
 
@@ -574,6 +623,8 @@ export function eventLine(e: BookEvent, stood: Stood): string {
       return `${e.who} is dead.`;
     case "revive":
       return `${e.who} is brought back to life. ${e.who} is now ${now}.`;
+    case "rest":
+      return before.state === "out" ? `${e.who} has slept it off and come round. ${e.who} is now ${now}.` : `${e.who} is rested and whole again. ${e.who} is now ${now}.`;
   }
 }
 

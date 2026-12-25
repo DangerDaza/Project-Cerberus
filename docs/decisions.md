@@ -4267,6 +4267,38 @@ whether their plots, Knives and secrets make a better story than an empty
 world is not known. The guide was written from the code and the README and
 read on the screen; nobody else has read it. The owner has seen none of this.
 
+## Time and cost
+
+Built unasked, on the night the owner said to research and build extras rather
+than sit idle. The owner had asked once what the response time is with the
+current set-up, and the answer had to be dug out of a world's file by hand.
+
+- **U1. A page of a story's own, added up from what is already saved.** Every
+  reply keeps how long its first word and its whole took and what was sent and
+  written (`variants.timing`, `variants.usage`, `variants.cost_usd`); every
+  taking of notes keeps what it used and when it began and ended
+  (`note_runs`). The page reads those and saves nothing new, so no world file
+  changes shape and a story played before the page existed is counted too.
+- **U2. The middle one and the slowest, not an average.** One reply that sat
+  for a minute would drag an average far from what playing feels like. The
+  middle one says what a reply usually takes, the slowest says how bad it
+  got, and "out of" says how many there were to go by.
+- **U3. Only what came back whole is timed, and everything is counted.** A
+  reply that was stopped was cut short and one that failed never wrote, so
+  neither says how long a reply takes. What they used is added up all the
+  same, and so is a reply that was undone or written again: it was asked for.
+- **U4. It says what it leaves out.** The tracker, the two heads and the
+  pretend player do not save what they use. The page names them as not
+  counted. Making them save it means a change to the world file's shape,
+  which is left for when the night's branches are one.
+- **U5. Cost is the list price, and says so.** It is the same estimate each
+  reply already shows, summed, with the number of requests whose model has no
+  known price beside it. What the owner really pays depends on their plan, and
+  the page says that in so many words.
+- **U6. Greys only.** The bars are three greys: the wait for the first word,
+  the rest of the writing, the notes. No colour, since colour means a head
+  changed the story.
+
 ## The look-over
 
 **O1. What it was, and what it left alone.** 2026-12-25.
@@ -4281,10 +4313,11 @@ every screen was pictured at 1180 by 860 and at 390 by 844, in Black first and
 then in Candle, Teletype, Bone and Carbon: 37 screens, and in Black 19 more
 forms and panels that open on a press. While it was being written an eighth
 batch landed (spells, newcomers, fresh material, a story saved as a file,
-long stories) and then a ninth (Put it back, two voice switches, "Since
-then" under a lorebook entry), and their screens were looked at the same way
-before this went in. The ninth needed nothing mended but the guide, which
-now names Put it back and the two switches. It changed order, grouping, wording and style. It
+long stories), then a ninth (Put it back, two voice switches, "Since then"
+under a lorebook entry) and a tenth (resting by the rule book, a story's page
+of time and cost), and their screens were looked at the same way before this
+went in. The ninth needed nothing mended but the guide, which now names Put
+it back and the two switches. It changed order, grouping, wording and style. It
 changed nothing about how a feature works: no address that worked before
 stopped working, nothing is saved differently, and no AI is told anything
 different.
@@ -4331,7 +4364,8 @@ to narrator, Dice, Ideas. They are the same words, in three groups: the story
 as it stands (Send and what can be done to the last reply), which keeps the
 first row to itself; what you add to your own line (the private note, ideas);
 and what is rolled (Dice, with the rule book's own rolls beside it, where
-they had been apart; Cast joined them when spells arrived). The gap between two groups is twice the gap between two
+they had been apart; Cast and Rest joined them when spells and resting
+arrived). The gap between two groups is twice the gap between two
 words. Nothing was renamed and nothing was removed.
 
 **O6. "Big changes", not "The world".** 2026-12-25. My choice.
@@ -4344,7 +4378,7 @@ Its address is unchanged.
 **O7. Lists of pages come in groups.** 2026-12-25. My choice.
 A story's other pages: where the story stands (who is here, the world now,
 big changes); what has been kept (memory, owed and promised, what you have
-heard); what works behind it (the two heads, the last reply); then settings,
+heard); what works behind it (the two heads, the last reply, time and cost); then settings,
 the guide and the way out. A world's pages: what it is made of (stories,
 people, places, lorebooks); what is moving (what has happened, plots, what
 people are saying, memory); how it is run (Knives and chance, the rule book,
@@ -4465,6 +4499,8 @@ change: the order is one file.
 - Sealing a starter world's Knives and chance cards (F7).
 - Choosing who to play in a starter world from more than the one person
   written as its player. Anyone can still be added on its People page.
+- What the tracker, the two heads and the pretend player use, on the Time and
+  cost page (U4), and the same sums for a whole world.
 - Things in the tracker (who holds what) and 0 to 100 bars (T1), a
   character's thoughts (T7), and a place's state changing by itself as time
   passes or as a plot moves (T17).
