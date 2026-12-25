@@ -2930,6 +2930,55 @@ select.tension-mark-fixed {
   display: block;
 }
 
+/* Spells: the Cast panel, and the spellcasting on a sheet. */
+.cast-form .check-plan .fine {
+  display: block;
+}
+.cast-form .cast-pay {
+  align-self: end;
+  margin: 0;
+}
+.cast-targets {
+  display: grid;
+  gap: 6px;
+}
+.sheet-casting {
+  display: grid;
+  gap: 8px;
+}
+.sheet-slots {
+  display: grid;
+  gap: 6px;
+}
+.sheet-slot {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+}
+.sheet-slot input {
+  width: 3.4em;
+  text-align: center;
+}
+.sheet-spells {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.sheet-spell {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--hair);
+}
+.sheet-spell > span {
+  color: var(--k1);
+  min-width: 0;
+}
+
 /* A fight: who is in it before it begins, then the order with whose turn it is. */
 .fight-now {
   margin: 6px 0 0;

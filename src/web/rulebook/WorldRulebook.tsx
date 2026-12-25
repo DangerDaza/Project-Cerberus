@@ -46,6 +46,8 @@ import { api, messageOf } from "../api.ts";
 import { href } from "../App.tsx";
 import { Button, Field, Loading, Modal, Notice } from "../ui.tsx";
 import { SheetAttacks } from "./Attack.tsx";
+import { SheetCasting } from "./Cast.tsx";
+import { slotWords, type Casting } from "../../shared/rulebook-spells.ts";
 import { sheetWords } from "./Check.tsx";
 import { Credit } from "./RulebookPage.tsx";
 
@@ -194,6 +196,12 @@ export function WorldRulebook({ world }: { world: WorldDetail }) {
                           .map((a) => a.name)
                           .join(", ")}
                         .
+                      </div>
+                    )}
+                    {full && sheet?.casting && (
+                      <div className="list-row-sub" data-casting-of={p.name}>
+                        Casts spells with {ABILITY_NAME[sheet.casting.ability]}. {slotWords(sheet.casting)}{" "}
+                        {sheet.casting.spells.length > 0 ? `Spells: ${sheet.casting.spells.map((s) => s.name).join(", ")}.` : "No spells on the sheet yet."}
                       </div>
                     )}
                   </div>
@@ -465,6 +473,8 @@ function SheetForm({
   const [deathSaves, setDeathSaves] = useState(startVitals.deathSaves);
   // What they attack with. Like the rest of what a fight needs, Light neither shows nor changes it.
   const [attacks, setAttacks] = useState<Attack[]>(start.attacks ?? []);
+  // Their spellcasting, the same way: kept as it is in a world played Light.
+  const [casting, setCasting] = useState<Casting | null>(start.casting ?? null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /** The stat block the boxes were last filled from, and what it could not hand over exactly. */
@@ -485,6 +495,8 @@ function SheetForm({
     setDeathSaves(v.deathSaves);
     // A stat block brings its attacks. A class brings none, and leaves the ones already here.
     if (sheet.attacks) setAttacks(sheet.attacks);
+    // A stat block or a spellcasting class brings its spellcasting; the spells already chosen stay when a class brings none.
+    if (sheet.casting) setCasting({ ...sheet.casting, spells: sheet.casting.spells.length > 0 ? sheet.casting.spells : (casting?.spells ?? []) });
     setScores(Object.fromEntries(ABILITIES.map((a) => [a, String(sheet.scores[a])])) as Record<Ability, string>);
     setProficiency(String(sheet.proficiency));
     setSkills(sheet.skills);
@@ -528,6 +540,7 @@ function SheetForm({
       sheet.vitals = kept;
     }
     if (attacks.length > 0) sheet.attacks = attacks;
+    if (casting) sheet.casting = casting;
     api
       .setSheet(worldId, person.id, sheet)
       .then(onSaved)
@@ -718,6 +731,7 @@ function SheetForm({
             </div>
             <FromArmor dexterity={numberOf(scores.dex)} onUse={(n) => setAc(String(n))} />
             <SheetAttacks attacks={attacks} onChange={setAttacks} sheet={typedSheet()} />
+            <SheetCasting casting={casting} onChange={setCasting} />
             <details className="sheet-damage" data-sheet-damage>
               <summary>
                 <span className="field-label">Damage they shrug off, or that hurts them more</span>

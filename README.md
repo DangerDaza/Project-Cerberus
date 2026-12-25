@@ -689,8 +689,13 @@ Armor Class and, on a hit, its damage: a sheet lists what someone strikes
 with, taken from a stat block, from the book's weapons, or typed. "Fight"
 rolls Initiative for everyone in it, keeps the order, the rounds and whose
 turn it is, rolls a dying person's Death Saving Throw as their turn starts,
-and can play someone else's turn for you. Spells and rests are not played by
-the app yet.
+and can play someone else's turn for you. "Cast" casts a spell from a sheet:
+the app spends the spell slot, rolls the spell attack or each target's saving
+throw, deals the damage or the healing where the spell's own words say what
+it is, keeps track of who is concentrating on what, and hands the narrator
+the spell's text from the rule book. A sheet's spellcasting comes from a stat
+block, from a class and level, or is typed. Rests are not played by the app
+yet.
 
 **Its test.** `npm run book-test` plays a scripted story of 24 turns in a
 world played by the rule book. Eleven of the things the player does are
