@@ -88,8 +88,9 @@ story. Words Evil caused are red and words Chaos caused are blue, at full
 strength while that reply is the newest and paler after.
 
 The one other red is the wipe: whenever you go to another page, red crosses
-the screen and the new page is there behind it. If your device is set to
-reduce motion, the page simply changes.
+the screen from the bottom left corner to the top right one, and the new page
+is there behind it. If your device is set to reduce motion, the page simply
+changes.
 
 A word that is underlined does something. A grey word is there if you want
 it. Nothing is an icon.
