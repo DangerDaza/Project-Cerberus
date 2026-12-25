@@ -537,6 +537,9 @@ describe("the two doors", () => {
       ["POST", "/api/remote/reopen", {}],
       ["POST", "/api/remote/tunnel", {}],
       ["POST", "/api/remote/sign-out", {}],
+      // What runs in the background, and what closing the app window does.
+      ["GET", "/api/services", undefined],
+      ["PUT", "/api/window", { stayForDevices: false }],
     ] as const) {
       const res = await phone<{ error: string }>(method, path, body);
       expect(res.status, `${method} ${path}`).toBe(403);

@@ -2633,6 +2633,33 @@ select.tension-mark-fixed {
 }
 
 .preset-map-yours {
+
+/* ---- settings: what runs in the background ------------------------------------ */
+
+.services {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.services-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.services-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--words);
+}
+
+.services-bad {
+  color: var(--now);
   font-weight: 600;
 }
 

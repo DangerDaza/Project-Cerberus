@@ -55,6 +55,8 @@ import { listRumours, toRumour } from "./rules/rumours.ts";
 import type { DoorInfo, DoorKind, LoginResult } from "../shared/remote.ts";
 import { PICTURE_MAX_BYTES, pictureKind } from "./picture.ts";
 import { LONGEST_MS, type Remote } from "./remote/remote.ts";
+import { WINDOW_DEFAULTS, type ServicesView, type ShellKind, type WindowChoices } from "../shared/services.ts";
+import type { Services } from "./services.ts";
 
 export interface AppDeps {
   app: AppDb;
@@ -73,6 +75,12 @@ export interface AppDeps {
   door?: DoorKind;
   /** The books of the door for other devices: its password, guesses and sign-ins. */
   remote?: Remote;
+  /** Everything that runs in the background, for the Settings page to list. Left out in tests. */
+  services?: Services;
+  /** How this Cerberus is shown to its player: its own window, or a console and a browser. */
+  shell?: ShellKind;
+  /** Made up at every start. Tells this running Cerberus from any other on the PC. */
+  instance?: string;
 }
 
 /** What a browser may load and do on a Cerberus page: only Cerberus's own files, and no other site may frame it. */
@@ -486,6 +494,34 @@ export function createApp(deps: AppDeps): Hono {
       }),
     );
   }
+
+  // what runs in the background
+  //
+  // None of it has a window, so this is where the PC sees it. Another device
+  // has no use for it, and the ports and the tunnel's state are the PC's own.
+
+  const windowChoices = (): WindowChoices => ({ ...WINDOW_DEFAULTS, ...appDb.getSetting<Partial<WindowChoices>>("window.choices", {}) });
+  const servicesView = (): ServicesView => ({
+    shell: deps.shell ?? "console",
+    instance: deps.instance ?? "",
+    since: (deps.services?.since ?? new Date(0)).toISOString(),
+    services: deps.services?.list() ?? [],
+    window: windowChoices(),
+  });
+
+  hono.get(
+    "/api/services",
+    atPc((c) => c.json(servicesView())),
+  );
+  hono.put(
+    "/api/window",
+    atPc(async (c) => {
+      const b = await body(c);
+      if (typeof b.stayForDevices !== "boolean") throw new UserError('"stayForDevices" should be true or false.');
+      appDb.setSetting("window.choices", { ...windowChoices(), stayForDevices: b.stayForDevices });
+      return c.json(servicesView());
+    }),
+  );
 
   // connections
   //

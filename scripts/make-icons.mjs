@@ -1,0 +1,56 @@
+// Makes the app window's icons from the screen's own icon (src/web/public/favicon.svg).
+// Run it again after that drawing changes: node scripts/make-icons.mjs
+//
+// It writes assets/icon.png (512 px), assets/tray.png (32 px) and assets/icon.ico,
+// which holds the sizes Windows asks for. An .ico file is a small list of
+// pictures; each one here is stored as a PNG, which Windows has read since Vista.
+
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium } from "@playwright/test";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const svg = readFileSync(join(root, "src", "web", "public", "favicon.svg"), "utf8");
+const out = join(root, "assets");
+mkdirSync(out, { recursive: true });
+
+const browser = await chromium.launch();
+const page = await browser.newPage();
+
+async function png(size) {
+  await page.setViewportSize({ width: size, height: size });
+  await page.setContent(
+    `<style>html,body{margin:0;background:transparent}svg{display:block;width:${size}px;height:${size}px}</style>${svg}`,
+  );
+  return page.screenshot({ omitBackground: true, clip: { x: 0, y: 0, width: size, height: size } });
+}
+
+function ico(pictures) {
+  const header = Buffer.alloc(6);
+  header.writeUInt16LE(1, 2); // an icon
+  header.writeUInt16LE(pictures.length, 4);
+  const entries = [];
+  let at = 6 + 16 * pictures.length;
+  for (const { size, data } of pictures) {
+    const entry = Buffer.alloc(16);
+    entry.writeUInt8(size >= 256 ? 0 : size, 0); // 0 means 256
+    entry.writeUInt8(size >= 256 ? 0 : size, 1);
+    entry.writeUInt16LE(1, 4); // colour planes
+    entry.writeUInt16LE(32, 6); // bits per pixel
+    entry.writeUInt32LE(data.length, 8);
+    entry.writeUInt32LE(at, 12);
+    at += data.length;
+    entries.push(entry);
+  }
+  return Buffer.concat([header, ...entries, ...pictures.map((p) => p.data)]);
+}
+
+writeFileSync(join(out, "icon.png"), await png(512));
+writeFileSync(join(out, "tray.png"), await png(32));
+const sizes = [16, 24, 32, 48, 64, 128, 256];
+const pictures = [];
+for (const size of sizes) pictures.push({ size, data: await png(size) });
+writeFileSync(join(out, "icon.ico"), ico(pictures));
+await browser.close();
+console.log(`  Wrote icon.png, tray.png and icon.ico (${sizes.join(", ")} px) to ${out}`);

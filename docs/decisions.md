@@ -1571,6 +1571,270 @@ shrinking of a chosen file has only run in the one browser the tests use; and
 the lists of people elsewhere (who is here, a world's people) still show
 names without pictures.
 
+## One window
+
+**W1. Cerberus gets a window of its own, made with Electron.** 2026-12-25.
+The owner asked for it in these words: "I dont want a bunch of windows
+running all the time", "I want the one window and services". Until now
+Cerberus was two things on the screen, a console that had to stay open and a
+tab in a browser, and each further part (the tunnel, and later a search model
+and voices) would have been one more. Now it is one window, and everything
+else is a hidden part of the same app. Three ways to make such a window were
+looked at on this date. Electron (45.8.2: its page engine is Chromium 156 and
+its own Node is 24.24.0, <https://releases.electronjs.org>) carries Node
+inside it, so the story server runs in it as it is written, and it gives the
+icon by the clock and an installer. Tauri 2 has a much smaller window, but it
+is written in Rust and has no Node: the server would have to be packed into a
+separate program and run beside it
+(<https://v2.tauri.app/learn/sidecar-nodejs/>), and the build would need a
+second toolchain. A bare Edge window (`msedge --app=`) needs nothing fetched,
+but it is Edge underneath with a different face, it has no icon by the clock,
+it cannot be told to stop the server when it closes, and a player would still
+install Node. Electron's cost is its size: about 160 MB fetched once on
+Windows. What it uses in memory while playing has not been measured. Before
+anything was built, it was checked by running it that Electron's own Node
+opens a world file with `node:sqlite`, in the app's main process and in a
+hidden one. The kind of window was chosen on a recommendation, not by the
+owner, and is listed under "Assumed" below.
+
+**W2. The story server is a hidden process of the app, not part of the
+window.** 2026-12-25. The app's main process (`src/desktop/main.ts`) holds
+the window and the icon by the clock and does nothing slow. The story server
+runs in a process of its own that has no window, which Electron calls a
+utility process (<https://www.electronjs.org/docs/latest/api/utility-process>).
+So a reply being written never makes the window stutter, and if the server
+falls over the window is still there to say so. The two speak in four
+messages (`src/shared/shell.ts`): the server says `ready` with its port,
+`failed` with a reason, or `stopped`; the app says `stop`. What the server
+prints goes to the log. The part that watches it (`src/desktop/supervisor.ts`)
+knows nothing of Electron and is handed a way to start a process, so its
+tests run without a window. It waits up to 30 seconds for `ready`. A server
+that stops by itself is started again, at most twice in a minute, and the
+window comes back to the page it was on; after that the window says what
+happened and offers to try again. To stop, the server is asked, given 6
+seconds, and only then ended.
+
+**W3. Starting Cerberus is a function, and loading a file starts nothing.**
+2026-12-25. `src/server/start.ts` used to start the server as it was loaded.
+It is now `startCerberus(options)`, which answers with the port, the list of
+background parts and a `stop()`. Two small files call it: `main.ts` for the
+console (what `start.bat` runs, with the same banner as before) and
+`service.ts` for the hidden process. `stop()` goes in one order: the
+background parts, the tunnel, no new requests, the door's own shut-down, a
+short wait for answers on their way out, then every connection, then the
+files, then the note of W4. A test starts the real server as a hidden
+process, ends whatever started it, and looks at what is left: nothing.
+
+**W4. One Cerberus for one set of worlds.** 2026-12-25. Two servers writing
+the same world files is the one thing this must never do. A running Cerberus
+leaves a note, `running.json`, in its data folder: its port, its process, and
+a name made at start. Starting another on the same folder reads the note and
+asks that port for its name; if the same name answers, the start is refused
+with the reason "running", whichever way it was started. A note left by a
+Cerberus that was ended without warning answers nothing and is written over.
+The window treats "running" as good news: it shows that Cerberus and starts
+nothing. The same holds for an older Cerberus that keeps no note but answers
+on the usual port. A Cerberus the window did not start is never stopped by
+the window. Opening the app twice gives the window that is already there
+(Electron's single-instance lock). If the usual port is taken by something
+that is not Cerberus, the window's server takes any free port, since nobody
+has to type its address; the console way still stops and says so.
+
+**W5. Closing the window stops Cerberus, except while other devices can
+play.** 2026-12-25. Closing is quitting: the window, the server, the door and
+the tunnel all end. The other answer, staying as an icon whenever the window
+is closed, is how a program ends up running for days unnoticed, which is the
+thing the owner asked to be rid of. The exception is the one case where
+closing would hurt: with playing from other devices switched on, a phone may
+be in the middle of a story. Then closing leaves Cerberus as an icon by the
+clock, and Windows shows a note the first time saying so. A click on the icon
+opens the window, and its menu has "Quit Cerberus". The exception has a
+switch, in Settings beside the list of W10, kept with the other settings
+(`window.choices`). The rule is one small function,
+`src/desktop/closing.ts`: stay only if the window started this Cerberus, the
+switch is on, the door is on, and there is an icon to stay as. When Windows
+shuts down or the player signs out, everything stops without asking. This
+rule is a pick, not the owner's, and is listed under "Assumed".
+
+**W6. The window is a page holder and nothing more.** 2026-12-25. It loads
+Cerberus from the story server the way a browser does, from
+`http://127.0.0.1` and the server's port. The pages get nothing a browser
+would not give them: no Node, no bridge script, the page engine's sandbox on.
+So every rule about what the screens may do still lives in one place, the
+server, and the same screens still work in a browser and on a phone. A link
+to any other address opens in the PC's own browser, and nothing can open a
+second window. Everything a page can ask permission for is refused, except
+writing to the clipboard and going full screen. There is no menu bar; a
+hidden menu keeps the usual keys working (copy and paste, zoom, full screen,
+reload). The two plain pages the app shows itself, "Starting" and "Could not
+start", carry no script; their buttons are links to an address that does not
+exist, which the app catches.
+
+**W7. The window fetches nothing by itself.** 2026-12-25. Cerberus promises
+that nothing is fetched from elsewhere while you play (C99, for the
+typeface). The page engine broke that by itself: a few seconds after its
+first start it asked Google for a spell-checking word list. It was found in
+the engine's own log of requests. Switching spell checking off for the window
+did not stop it; emptying the list of languages to check did, so both are
+done. The price is no red underline under misspelt words in the message box.
+A test opens the app with that log switched on, waits, closes it and fails on
+any address that is not this PC. With the fix taken out, the test fails and
+names the word list.
+
+**W8. Nothing is written beside the program.** 2026-12-25. Run from the
+code, Cerberus keeps everything in `data`, as before, so both ways of
+starting share one set of worlds. An installed Cerberus cannot count on being
+allowed to write in its own folder, so it keeps the same things in
+`%APPDATA%\Cerberus` (`src/desktop/places.ts`); `CERBERUS_DATA` still wins
+over both. The window's own things go in two folders inside the data folder:
+`window` (where it was and how big, and what the page engine keeps) and
+`logs` (`cerberus.log`, started afresh at 1 MB with the one before kept).
+The rule for every part, told to the other work going on at the same time:
+write only under the data folder, and start no process that shows a window.
+
+**W9. What is fetched, when, and how the installer is made.** 2026-12-25.
+Electron is a development package, so the built server still needs none of
+it. Its program is not fetched with the other packages (Electron's package
+has had no install step of its own since
+<https://github.com/electron/electron/pull/47756>): it is fetched the first
+time Cerberus is opened as a window, by the starter, which says so and how
+big it is. Someone who only ever uses the browser way never fetches it. The
+starter (`scripts/app.mjs`, behind `Cerberus.bat`) gets things ready, opens
+the app as a program of its own, and ends, so no console stays. The installer
+is made with electron-builder, run at a fixed version when asked
+(`npm run dist`) and not kept as a package. Its settings
+(`electron-builder.yml`): only the built app goes in; the files stay plain
+files instead of one archive, because the server reads the screen's files
+from disk; one click, for the signed-in user only, so it never asks for an
+administrator; and it publishes nowhere. The installer is not signed, so
+Windows warns before running it. It has to be made on Windows: on Linux the
+tool packs the app but fails at the last step.
+
+**W10. "Running in the background" is a list anyone can read.** 2026-12-25.
+Hidden parts are only better than open windows if they can still be seen. The
+server keeps a small list of them (`src/server/services.ts`): each has a
+name, one line on what it is for, a state (off, starting, running, not
+working) and a line on what it is doing now. Today there are three: the story
+server, the door for other devices, the tunnel. A further part, such as the
+search model, joins with one line where the server starts. A part that
+cannot say how it is doing is shown as not working, never left out. The list
+is `GET /api/services`, answered at the PC only, and Settings shows it and
+asks again every three seconds. The list also says which way Cerberus was
+started, so Settings can word it truly: "this one window" for the app, and
+for the console way a line that says the app way exists.
+
+**W11. A script that stands in for a program has to be run as Node.**
+2026-12-25. The tests put a script in place of Cloudflare's tunnel program
+(C90). The tunnel code ran such a script with "the program I am running in",
+which under Electron is the app itself, so a second Cerberus tried to open.
+A script is now started with the one setting that makes Electron behave as
+plain Node (`ELECTRON_RUN_AS_NODE`). A real `cloudflared` is a program and is
+started as before. Every process Cerberus starts is also told to show no
+window of its own.
+
+**W12. What was tested, where, and what was not.** 2026-12-25. New: 43 unit
+tests (`one-window.test.ts`: the note of W4, the list of W10, the rule of W5,
+where things are kept, where a window may be put back on the screens that
+are there now, the watcher of W2 with made-up processes, the log, the two
+plain pages, and the real server started and stopped as a hidden process);
+2 browser tests of the list in Settings; and 10 tests that open the real app
+(`tests/app`): one window with no menu bar, closing stops everything, a
+second opening, a server that dies, a Cerberus that is already running, both
+answers of W5, a link to another site, a start that fails, and W7. No
+earlier test had to change, apart from two lines added to the list of things
+only the PC may ask. There are 649 unit tests and 66 browser tests besides
+those 10, and all pass. Everything above was run on Linux. On a Windows
+machine of GitHub's (`.github/workflows/app-window.yml`), the 43 unit tests,
+the 10 app tests and the starter's own check were run and passed. The
+installer was made there too (122 MB), run the way a player would run it,
+and the installed Cerberus was opened once: it showed its screen, kept its
+settings in the user's own folder, and wrote nothing beside its program. The
+first try there failed at one thing, which is why W9 says "publishes
+nowhere": on a build machine the installer tool tries to put its result on
+GitHub unless told not to. Not done: it has never been opened on a PC with
+real worlds; nobody has looked at the icon by the clock or the note Windows
+shows, which the tests can only ask about; the installed Cerberus has been
+opened and closed but not played; the real tunnel is still untried (C90);
+and what the app uses in memory has not been measured.
+
+**W13. A shortcut opens the window with no console, and the window keeps
+itself built.** 2026-12-25. `Cerberus.bat` is a console by nature. It closes
+by itself (on the owner's PC it was there for under a second on a second
+start), but for that moment it is a second window, and the first try on that
+PC showed how unwelcome one is. So on Windows the starter leaves a shortcut,
+"Cerberus", beside the code (`scripts/shortcut.mjs`). It points at the
+window's own program with this copy's folder after it, so opening it shows
+the window and nothing else. A shortcut holds whole paths, so it cannot come
+with the code: it is made on the PC, each time the starter runs, and git
+ignores it. Two things follow from having no starter in front of the window.
+First, a shortcut cannot set the environment, so the three settings that
+decide which Cerberus this is (both ports and the data folder) can also be
+written after the program's name (`src/desktop/args.ts`), where they win
+over the environment, and the shortcut carries the ones the starter was
+given. Second, nothing would build the code again after an update, so the
+window does (`src/desktop/update.ts`). It asks the starter's own code what is
+out of date, so there is one answer and not two. If only the build is, it
+says "Getting the new version ready", has the build run out of sight (the
+app's own program run as plain Node, W11, and every step it starts told to
+show no window), and starts itself over, marked so that it never goes round
+twice. It never fetches packages: that replaces the window's own program,
+which Windows does not allow while it runs. Then the window says so and
+offers two things: "Fetch them now", which closes it and hands over to
+`Cerberus.bat`, told to wait until the window has gone (a console is shown
+for that one job, where the fetching can be watched), or "Not now", which
+opens the version from before, since what is built still fits what is
+fetched. An installed Cerberus is never built on the PC it runs on and never
+looks. The tests switch the looking off (`CERBERUS_NO_UPDATE`), so a touched
+file cannot pull the build out from under them.
+
+**W14. What the first try on the owner's PC showed, and what is tested
+now.** 2026-12-25. With the owner's yes, a separate copy was opened on their
+PC (Windows 11), with its own empty worlds and ports, beside two other copies
+of Cerberus that were left running and answered before and after. Its own
+check passed in 21 seconds, fetching and building included. With a world
+open, the app used about 450 MB of memory across its five processes, which
+answers what W1 and W12 left unmeasured. One thing went wrong, and not in
+Cerberus: the command used to open the starter for the try lost an empty
+argument on its way through PowerShell, and Windows opened a bare prompt
+instead of running it. It was closed, and it is the reason for W13. Search
+by meaning was merged meanwhile and is the fourth part in the list of W10.
+New tests: 16 unit tests (`no-console.test.ts`: the settings a shortcut
+carries, what the shortcut is made of, and every answer of the window
+bringing itself up to date) and 2 more that open the real app (settings on
+the command line win over the environment; and with a file of the code made
+newer than the build, the app opened with no starter builds, starts over and
+passes its check). There are 708 unit tests, 70 browser tests and 12 tests
+of the app window, and all pass on Linux; the 12 and the new unit tests also
+pass on the Windows machine of W12. There, one more thing is checked that
+the tests cannot ask the app about: what Windows actually puts on the
+screen. A script (`tests/app/no-console.ps1`) lists every window that is
+shown, about 25 times a second, while Cerberus is opened from its shortcut,
+once as it is and once with the code made newer than the build. It first
+opens a console on purpose and has to notice it, so that seeing none means
+something. On that machine it noticed the one opened on purpose, and from
+the shortcut the only windows that ever appeared were Cerberus's own. The
+same script then runs the one case a console is still used for (W13): the
+list of packages is made newer than what is fetched, the window is told
+beforehand to fetch (`CERBERUS_WHEN_PACKAGES=fetch`, which stands in for
+pressing the button on its page), and it has to close, a console has to
+appear and fetch, that console has to be gone at the end, and Cerberus has
+to open again and pass its check. On that machine all of it happened, in
+about 20 seconds. Later the same day, again with the owner's yes, the copy
+on their PC was moved to this version and opened from its shortcut the way
+a double-click opens it, with the same list of windows taken about 20 times
+a second: the one new window on the screen was Cerberus's own, no console,
+and the screen answered 1.3 seconds after the shortcut was opened. With
+search by meaning's packages the copy takes about 980 MB on disk, of which
+the packages are 965 MB; before them it was 518 MB. npm on that PC did not
+run the install steps of two of those packages (it now asks for each to be
+allowed first). The step of the search engine's package only fetches
+extras for graphics cards, and the engine ran on that PC without it when
+search by meaning was measured there (M-decisions below), under Node. In
+this copy search by meaning has not been switched on, so the engine inside
+the app window is still untried on Windows. Not done: the button itself on the "Cerberus has been
+updated" page has not been pressed by a person on Windows; the installed
+Cerberus has still only been opened and closed.
+
 ## Search by meaning
 
 Numbered M1 onward, apart from the C numbers, because it was built beside
@@ -1921,6 +2185,11 @@ No edited prompt has been played with a real AI.
   the Dooms Enhancement Suite. No licence has been chosen, so all rights are
   reserved for now.
 - "Cerberus" is a working title.
+- The owner asked for one window with everything else running hidden. That it
+  is Electron's window (W1), that closing it stops Cerberus except while other
+  devices can play (W5), and that `start.bat` and the browser way stay beside
+  it for now, are picks made while building. The owner has not seen it
+  running.
 
 ## Not built yet, on purpose
 
@@ -1944,3 +2213,12 @@ No edited prompt has been played with a real AI.
   your own), and a second lock in front of the door (C88).
 - A picture code to get the address onto a phone. It is copied by hand.
 - More than one player, each with a password of their own (C82).
+- Starting Cerberus when Windows starts.
+- Putting the shortcut on the desktop or in the Start menu for a copy run
+  from the code (W13). It is left beside the code, to move or copy by hand.
+  The installer makes its own.
+- Fetching packages from inside the window (W13). It hands that one job to a
+  console.
+- Spell checking in the message box (W7).
+- An installed Cerberus that brings itself up to date, and a signed installer
+  that Windows does not warn about (W9).
