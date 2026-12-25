@@ -965,7 +965,12 @@ the spell's text from the rule book. A sheet's spellcasting comes from a stat
 block, from a class and level, or is typed. "Rest" takes a Short Rest or a
 Long Rest: a Short Rest spends the Hit Point Dice you say and heals by them,
 a Long Rest brings back Hit Points, Hit Point Dice and spell slots, and
-neither is taken while a fight is on.
+neither is taken while a fight is on. A sheet can also list the features of a
+class, a species or a stat block that are always on and change a roll, such
+as Reliable Talent, Danger Sense, Evasion, Improved Critical or a Halfling's
+Luck. There are thirteen, each applied by the app wherever the book says it
+applies and named in the roll's own line; a sheet started from a class or a
+stat block ticks its own.
 
 **Its test.** `npm run book-test` plays a scripted story of 24 turns in a
 world played by the rule book. Eleven of the things the player does are

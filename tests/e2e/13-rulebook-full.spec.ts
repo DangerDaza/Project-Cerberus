@@ -584,3 +584,90 @@ test("a rest: a Short Rest spends Hit Point Dice, a Long Rest brings everything 
   await expect(field(diceBox, "Hit Point Dice")).toHaveValue("5");
   await expect(field(diceBox, "Size of the die")).toHaveValue("8");
 });
+
+test("features that change a roll are ticked on a sheet, named before the roll, and applied by the app", async ({ page, request }) => {
+  const { worldId, storyId } = await openStory(page, request);
+  const id = await people(request, worldId);
+  await json(await request.put(`/api/worlds/${worldId}/rulebook`, { data: { mode: "full" } }));
+  const vitals = { ac: 13, speed: 30, initiative: 0, resist: [], immune: [], vulnerable: [], deathSaves: true };
+  await json(
+    await request.put(`/api/worlds/${worldId}/people/${id("Sam Calloway")}/sheet`, {
+      data: {
+        scores: { str: 10, dex: 16, con: 10, int: 10, wis: 16, cha: 16 },
+        proficiency: 4,
+        skills: ["stealth"],
+        vitals: { ...vitals, hpMax: 30 },
+        attacks: [{ name: "Longsword", reach: "melee", span: "reach 5 ft.", bonus: 5, damage: [{ count: 1, sides: 8, plus: 3, kind: "Slashing" }], rider: "" }],
+        casting: { ability: "wis", level: 5, slots: [4, 3], spells: [{ name: "Burning Hands" }] },
+      },
+    }),
+  );
+  // A feature the app does not know is refused in words; Evasion is one it does.
+  const refused = await request.put(`/api/worlds/${worldId}/people/${id("Nine Coins")}/sheet`, { data: { vitals: { ...vitals, hpMax: 40 }, features: ["second-wind"] } });
+  expect(refused.status()).toBe(400);
+  expect(((await refused.json()) as { error: string }).error).toBe('"second-wind" is not a feature the app knows.');
+  await json(await request.put(`/api/worlds/${worldId}/people/${id("Nine Coins")}/sheet`, { data: { vitals: { ...vitals, hpMax: 40 }, features: ["evasion"] } }));
+
+  // On the world's Rule book page a sheet's features are a list of tick boxes, each with where it is from and what it does.
+  await page.goto(`/#/world/${worldId}/rulebook`);
+  await expect(page.locator('[data-features-of="Nine Coins"]')).toHaveText("Features: Evasion.");
+  await expect(page.locator('[data-features-of="Sam Calloway"]')).toHaveCount(0);
+  await page.locator('[data-sheet-of="Sam Calloway"]').click();
+  const sheet = page.getByRole("dialog", { name: "Sam Calloway's sheet" });
+  const features = sheet.locator("[data-sheet-features]");
+  const ticked = features.locator("[data-sheet-features-ticked]");
+  await expect(ticked).toHaveText("None");
+  await features.locator("> summary").click();
+  await expect(features.locator("[data-feature]")).toHaveCount(13);
+  await expect(features.locator('[data-feature="reliable-talent"]')).toContainText("Rogue, level 7. ");
+  await expect(features.locator('[data-feature="luck"]')).toContainText("Halfling");
+  for (const f of ["improved-critical", "jack-of-all-trades", "reliable-talent", "aura-of-protection"]) await features.locator(`[data-feature="${f}"] input`).check();
+  await expect(ticked).toHaveText("Jack of All Trades, Reliable Talent, Aura of Protection, Improved Critical");
+  await sheet.getByRole("button", { name: "Save" }).click();
+  await expect(sheet).toBeHidden();
+  await expect(page.locator('[data-features-of="Sam Calloway"]')).toHaveText("Features: Jack of All Trades, Reliable Talent, Aura of Protection, Improved Critical.");
+  const view = await json<RulebookWorldView>(await request.get(`/api/worlds/${worldId}/rulebook`));
+  expect(view.sheets[id("Sam Calloway")]!.features).toEqual(["jack-of-all-trades", "reliable-talent", "aura-of-protection", "improved-critical"]);
+  // Saving from the form kept the rest of the sheet.
+  expect(view.sheets[id("Sam Calloway")]!.casting!.spells.map((s) => s.name)).toEqual(["Burning Hands"]);
+
+  // In the story, the Check panel names each feature before the button is pressed.
+  await page.goto(`/#/world/${worldId}/story/${storyId}`);
+  await finished(page);
+  await page.getByRole("button", { name: "Check", exact: true }).click();
+  const check = page.getByRole("form", { name: "Roll a check" });
+  const plan = check.locator("[data-check-plan]");
+  await field(check, "Skill").selectOption("stealth");
+  await expect(plan).toContainText("d20 +3 (Dexterity 16) +4 (proficient).");
+  await expect(plan).toContainText("Reliable Talent: a 9 or lower on the die counts as 10.");
+  // A skill they lack takes half the Proficiency Bonus.
+  await field(check, "Skill").selectOption("acrobatics");
+  await expect(plan).toContainText("d20 +3 (Dexterity 16) +2 (Jack of All Trades).");
+  await expect(plan).not.toContainText("Reliable Talent");
+  // A saving throw takes the Aura's bonus, and the roll's line shows it.
+  await field(check, "What kind of roll").selectOption("save");
+  await field(check, "Ability").selectOption("con");
+  await expect(plan).toContainText("d20 +0 (Constitution 10) +3 (Aura of Protection).");
+  await check.getByRole("button", { name: "Roll", exact: true }).click();
+  await expect(check).toBeHidden();
+  const rolled = page.locator(".check-line").last();
+  await expect(rolled).toContainText("Sam Calloway, Constitution saving throw against medium (15): d20 rolled 12 plus 3, total 15. Succeeded.");
+  await expect(rolled).toContainText("Aura of Protection: +3.");
+
+  // The Attack panel says from which number a hit is a Critical Hit.
+  await page.getByRole("button", { name: "Attack", exact: true }).click();
+  const attack = page.getByRole("form", { name: "Attack" });
+  await expect(attack.locator("[data-attack-plan]")).toContainText("Improved Critical: a 19 or 20 on the die that hits is a Critical Hit.");
+  await attack.getByRole("button", { name: "Close" }).click();
+
+  // Evasion: Burning Hands asks a Dexterity saving throw for half. Nine Coins rolls 12 against 15 and fails, and takes half of 9.
+  const path = `/api/worlds/${worldId}/stories/${storyId}`;
+  await json(await request.post(`${path}/book/cast`, { data: { personId: id("Sam Calloway"), spell: "Burning Hands", targets: [id("Nine Coins")] } }));
+  await page.reload();
+  await finished(page);
+  const cast = bookLines(page).last();
+  await expect(cast).toContainText("Sam Calloway casts Burning Hands at Nine Coins.");
+  await expect(cast).toContainText("Nine Coins: Evasion: half the damage on a failure.");
+  const now = (await json<PlayState>(await request.get(path))).rulebook!;
+  expect(now.standing!.find((x) => x.name === "Nine Coins")!.standing.hp).toBe(36);
+});

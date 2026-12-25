@@ -14,6 +14,7 @@
 // as it did before it.
 
 import { ATTACK_EFFECTS } from "./rulebook-attack.ts";
+import { featureOf, hasFeature, withLuck } from "./rulebook-features.ts";
 import { BOOK_EFFECTS, bookCondition, type RollMode } from "./rulebook-play.ts";
 
 /** Which side someone fights on, seen from the player's own character. */
@@ -56,6 +57,8 @@ export interface InitiativePlan {
   penalty: number;
   mode: RollMode;
   because: string[];
+  /** Luck: a 1 on the d20 is rolled again. */
+  lucky: boolean;
 }
 
 /**
@@ -77,9 +80,15 @@ export interface InitiativePlan {
  *   taken to be in sight when a fight starts), and Exhaustion's 2 off the
  *   roll for each level.
  */
-export function planInitiative(bonus: number, conditionNames: readonly string[], opts: { surprised: boolean }): InitiativePlan {
+export function planInitiative(bonus: number, conditionNames: readonly string[], opts: { surprised: boolean; features?: readonly string[] }): InitiativePlan {
   const because: string[] = [];
   let better = false;
+  // "you have Advantage on Initiative rolls": the Barbarian's Feral Instinct and the Champion's Remarkable Athlete.
+  for (const id of ["feral-instinct", "remarkable-athlete"] as const) {
+    if (!hasFeature(opts.features, id)) continue;
+    better = true;
+    because.push(`${featureOf(id)?.name}: Advantage on Initiative.`);
+  }
   let worse = false;
   let penalty = 0;
   let helpless = false;
@@ -113,14 +122,16 @@ export function planInitiative(bonus: number, conditionNames: readonly string[],
   }
   const mode: RollMode = better && worse ? "normal" : better ? "advantage" : worse ? "disadvantage" : "normal";
   if (better && worse) because.push("Advantage and Disadvantage cancel: one die.");
-  return { bonus, penalty, mode, because };
+  return { bonus, penalty, mode, because, lucky: hasFeature(opts.features, "luck") };
 }
 
 /** Throw the dice an Initiative plan calls for. `d20` is handed in, so the server's die is the only one thrown. */
-export function throwInitiative(plan: InitiativePlan, d20: () => number): { dice: number[]; used: number; total: number } {
-  const dice = plan.mode === "normal" ? [d20()] : [d20(), d20()];
+export function throwInitiative(plan: InitiativePlan, d20: () => number): { dice: number[]; used: number; total: number; notes: string[] } {
+  const notes: string[] = [];
+  const die = withLuck(d20, plan.lucky, notes);
+  const dice = plan.mode === "normal" ? [die()] : [die(), die()];
   const used = plan.mode === "advantage" ? Math.max(...dice) : plan.mode === "disadvantage" ? Math.min(...dice) : dice[0]!;
-  return { dice, used, total: used + plan.bonus - plan.penalty };
+  return { dice, used, total: used + plan.bonus - plan.penalty, notes };
 }
 
 /**

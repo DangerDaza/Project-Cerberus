@@ -69,8 +69,8 @@ describe("Initiative, by the book", () => {
   it("is a Dexterity check with the sheet's Initiative bonus", () => {
     expect(initiative).toContain("they make a Dexterity check that determines their place in the Initiative order");
     const plan = planInitiative(3, [], { surprised: false });
-    expect(plan).toEqual({ bonus: 3, penalty: 0, mode: "normal", because: [] });
-    expect(throwInitiative(plan, falls(12))).toEqual({ dice: [12], used: 12, total: 15 });
+    expect(plan).toEqual({ bonus: 3, penalty: 0, mode: "normal", because: [], lucky: false });
+    expect(throwInitiative(plan, falls(12))).toEqual({ dice: [12], used: 12, total: 15, notes: [] });
   });
 
   it("has Disadvantage for someone surprised", () => {
@@ -79,14 +79,14 @@ describe("Initiative, by the book", () => {
     const plan = planInitiative(2, [], { surprised: true });
     expect(plan.mode).toBe("disadvantage");
     expect(plan.because).toEqual(["Surprised: Disadvantage."]);
-    expect(throwInitiative(plan, falls(17, 4))).toEqual({ dice: [17, 4], used: 4, total: 6 });
+    expect(throwInitiative(plan, falls(17, 4))).toEqual({ dice: [17, 4], used: 4, total: 6, notes: [] });
   });
 
   it("has Advantage for someone Invisible, and the higher die counts", () => {
     expect(glossary("invisible-condition")).toContain("If you're Invisible when you roll Initiative, you have Advantage on the roll");
     const plan = planInitiative(1, ["Invisible"], { surprised: false });
     expect(plan.mode).toBe("advantage");
-    expect(throwInitiative(plan, falls(3, 18))).toEqual({ dice: [3, 18], used: 18, total: 19 });
+    expect(throwInitiative(plan, falls(3, 18))).toEqual({ dice: [3, 18], used: 18, total: 19, notes: [] });
   });
 
   it("has Disadvantage for someone Incapacitated, and for each condition that says they are", () => {
