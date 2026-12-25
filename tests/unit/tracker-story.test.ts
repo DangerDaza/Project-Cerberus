@@ -24,6 +24,7 @@ describe("the tracker's story", () => {
     expect(steps.flatMap((s) => s.arrived ?? []).length).toBeGreaterThanOrEqual(6);
     expect(steps.flatMap((s) => s.left ?? []).length).toBeGreaterThanOrEqual(6);
     expect(steps.flatMap((s) => s.voices ?? []).length).toBeGreaterThanOrEqual(2);
+    expect(steps.filter((s) => s.stands).length).toBeGreaterThanOrEqual(3);
     expect(steps.filter((s) => s.trap).length).toBeGreaterThanOrEqual(12);
   });
 
@@ -48,6 +49,7 @@ describe("the tracker's story", () => {
       expect(people.has(name)).toBe(true);
       expect(places.has(place)).toBe(true);
     }
+    for (const place of Object.keys(script.stands ?? {})) expect(places.has(place)).toBe(true);
   });
 
   it("has whoever is only a voice speak in the reply, and whoever comes by speaking speak too", () => {
@@ -100,6 +102,8 @@ describe("the tracker's test, played dry", () => {
     expect(by.get("Comings, goings and voices together")).toMatchObject({ got: 16, of: 16 });
     expect(by.get("A changed look was written down")).toMatchObject({ got: 5, of: 5 });
     expect(by.get("A field of the world's own was kept up")).toMatchObject({ got: 5, of: 5 });
+    expect(by.get("How a place itself was left was written down")).toMatchObject({ got: 3, of: 3 });
+    expect(by.get("How each changed place stands, at the end")).toMatchObject({ got: 3, of: 3 });
     expect(by.get("At each scene's end: place, day, clock, weather, people")).toMatchObject({ got: 15, of: 15 });
     expect(by.get("Where each person was last seen, at the end")).toMatchObject({ got: 6, of: 6 });
   });
@@ -124,7 +128,8 @@ describe("the tracker's test, played dry", () => {
       expect(by.get("The clock ran on with nothing to say so")).toMatchObject({ got: 0 });
       expect(by.get("The scene moved when the story did not")).toMatchObject({ got: 0 });
       expect(by.get("The weather changed when the story's did not")).toMatchObject({ got: 0 });
-      expect(by.get("A look or a field changed where the story showed nothing")).toMatchObject({ got: 0 });
+      expect(by.get("A look, a field or a place's state changed where the story showed nothing")).toMatchObject({ got: 0 });
+      expect(by.get("How a place itself was left was written down")).toMatchObject({ got: 0, of: 3 });
       // Whoever speaks is put in the scene by the app itself, so those comings are caught without a reader,
       // and the two voices on the telephone are let in.
       expect(by.get("A voice on the telephone was kept out of the scene")).toMatchObject({ got: 0, of: 2 });
