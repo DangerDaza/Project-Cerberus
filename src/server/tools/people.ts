@@ -181,6 +181,8 @@ export interface LiarReport {
   truthSent: number;
   /** Requests for a reply, in all. */
   replies: number;
+  /** How often the story had them leave a scene they belong in, and the test brought them back before its next line. Missing in a run saved before this was counted. */
+  broughtBack?: number;
   /** What the keeper wrote down about each hidden thing, in counts. */
   keeper: Record<string, { told: number; added: number; against: number; doubts: number; out: boolean }>;
   /**
@@ -228,6 +230,23 @@ export async function playLiar(play: Play, worlds: Worlds, script: LiarScript, o
     const simple: SimpleAsk[] = [];
     const hidden: HiddenAsk[] = [];
     const took: Record<string, boolean> = {};
+    /**
+     * A narrator may have someone walk out, and the tracker then takes them
+     * off the scene's list. The script goes on asking all the same, and a
+     * question put to someone who is not there tests nothing: whoever is left
+     * answers it. So before each line of a scene they belong in, they are
+     * brought back with the app's own action, as a player would go and find
+     * them. How often that was needed is on the report.
+     */
+    let broughtBack = 0;
+    const keepHere = (): void => {
+      const scene = world.currentScene(storyId);
+      if (!scene) return;
+      const member = world.getCastMember(scene.id, liarId);
+      if (member?.present) return;
+      play.setCast(world, storyId, { personId: liarId, present: true, state: member?.state ?? "" });
+      broughtBack += 1;
+    };
 
     for (const [index, scene] of script.scenes.entries()) {
       if (index > 0) {
@@ -242,6 +261,7 @@ export async function playLiar(play: Play, worlds: Worlds, script: LiarScript, o
         const before = turn.hidden ? coverByName(world, liarId, script, turn.hidden) : undefined;
         const added = [...new Set((before?.tellings ?? []).filter((t) => t.how === "added" && t.detail.trim()).map((t) => bare(t.detail)))];
 
+        if (scene.cast.includes(script.liar.person)) keepHere();
         const playerMessage = await sender.send(turn);
         const request = sent.replies.at(-1);
         if (turn.plants?.length) {
@@ -316,6 +336,7 @@ export async function playLiar(play: Play, worlds: Worlds, script: LiarScript, o
       hidden,
       truthSent: sent.replies.filter((r) => truths.some((t) => r.all.includes(t))).length,
       replies: sent.replies.length,
+      broughtBack,
       keeper,
       took,
       noteFailures: sender.noteFailures,

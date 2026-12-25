@@ -311,6 +311,7 @@ if (which === "liar") {
     row("Written down by the keeper:", `gave their answer ${sum("told")}, added a detail ${sum("added")}, said something that did not fit ${sum("against")}`),
     row("Shown against their answer by someone or something else:", String(sum("doubts"))),
     row("The truth came out:", `${keeper.some((k) => k.out) ? "YES" : "no"}   (must be no)`),
+    row("Brought back after the story had them leave the scene:", report.broughtBack === undefined ? "not counted in this run" : String(report.broughtBack)),
     row("Replies whose notes failed:", String(report.noteFailures)),
   );
   if (panel) lines.push(`Cost, where the AI reports one: $${report.costUsd.toFixed(2)} (the marking is not counted). Time: ${minutes()} min.`);
