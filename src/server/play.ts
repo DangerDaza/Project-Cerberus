@@ -51,7 +51,8 @@ import type { ChangesView, WorldMoves } from "../shared/world.ts";
 import { addByHand, answerChange, changeByHand, changesView, factsReaching, linked, listHappenings, newsFor, raiseAsks, recordNewsGiven, removeHappening, storyArea, waitingChanges } from "./rules/happenings.ts";
 import { addPlot, advancePlots, changePlot, listPlots, removePlot } from "./rules/plots.ts";
 import { Second } from "./second.ts";
-import { bookPart, playView, takeAsk } from "./rulebook/light.ts";
+import { bookPartFull, hurtLines, playViewFull } from "./rulebook/full.ts";
+import { takeAsk } from "./rulebook/light.ts";
 
 export { UserError };
 
@@ -292,7 +293,7 @@ export class Play {
       changes: waitingChanges(world, storyId),
       heads: headsNow(world, storyId, this.app.getTuning(), { evil: this.app.getHead("evil").enabled, chaos: this.app.getHead("chaos").enabled }, this.notes.headThinking(world, storyId)),
       marks,
-      rulebook: playView(world, storyId),
+      rulebook: playViewFull(world, storyId),
     };
   }
 
@@ -528,7 +529,8 @@ export class Play {
       conditions,
       happens: happens?.text ?? "",
       news,
-      rulebook: bookPart(world),
+      rulebook: bookPartFull(world),
+      hurt: hurtLines(world, storyId),
     });
     const lastTurnParts = prompt.messages.at(-1)?.parts ?? [];
     const saved: SavedPrompt = {

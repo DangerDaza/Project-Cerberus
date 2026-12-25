@@ -243,6 +243,7 @@ export interface Scene {
 
 export type { SceneEventData, CastEventData } from "./events.ts";
 import type { CheckRoll, RulebookPlay } from "./rulebook-play.ts";
+import type { BookEvent, Stood } from "./rulebook-full.ts";
 import type { PretendJob } from "./world.ts";
 import type { Arc, Condition, Cover, HeadMark, HeadsNow, HeadsTuning, Quest, QuestKind, QuestsNow } from "./rules.ts";
 export type { Arc, Condition, ConditionCard, ConditionInput, ConditionRank, Cover, CoverCard, CoverInput, LiarSkill, PhaseCard, PhaseMove, Quest, QuestEnd, QuestKind, QuestNote, QuestOffer, QuestsNow, Seen, Telling } from "./rules.ts";
@@ -333,6 +334,10 @@ export interface DiceRoll {
   total: number;
   /** Set when the roll was a check or a saving throw made by the rule book: how it was worked out and how it came out. */
   check?: CheckRoll;
+  /** Set when this is something the rule book did to someone's Hit Points, in a world played the Full way. */
+  book?: BookEvent;
+  /** Beside `book`: how they stood before and after, for the screen. The story is never read from it. */
+  stood?: Stood;
 }
 
 export interface StoryMessage {

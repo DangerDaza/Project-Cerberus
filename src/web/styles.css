@@ -2639,6 +2639,8 @@ select.tension-mark-fixed {
 
 /* A sheet's tools: folded until asked for, with the ticked ones named beside the heading. */
 .sheet-from-class > summary,
+.sheet-from-armor > summary,
+.sheet-damage > summary,
 .sheet-tools > summary {
   cursor: pointer;
   display: flex;
@@ -2661,6 +2663,77 @@ select.tension-mark-fixed {
 .sheet-tool-group > .fine {
   display: block;
   margin-bottom: 0.25rem;
+}
+
+/* What a fight needs, on a sheet in a world played the Full way. */
+.sheet-fight {
+  display: grid;
+  gap: 12px;
+}
+.sheet-fight .sheet-scores {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.sheet-damage > .field-hint {
+  display: block;
+  margin-top: 0.25rem;
+}
+.sheet-from-armor .form-two {
+  margin-top: 0.75rem;
+  align-items: end;
+}
+.sheet-from-armor .btn {
+  margin-top: 0.5rem;
+}
+
+/* Hit Points on the play screen: a line for each person here, then what to do to one of them. */
+.standing-list {
+  display: grid;
+  gap: 8px;
+}
+.standing-row {
+  display: grid;
+  grid-template-columns: minmax(0, 9rem) minmax(3rem, 1fr) auto;
+  align-items: center;
+  gap: 2px 14px;
+}
+.standing-name {
+  color: var(--now);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.standing-bar {
+  height: 3px;
+  background: var(--hair);
+}
+.standing-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--k2);
+}
+.standing-row[data-state="dying"] .standing-bar > span,
+.standing-row[data-state="stable"] .standing-bar > span,
+.standing-row[data-state="out"] .standing-bar > span {
+  background: var(--edge);
+}
+.standing-count {
+  font-variant-numeric: tabular-nums;
+  color: var(--k1);
+}
+.standing-words {
+  grid-column: 1 / -1;
+}
+.standing-row[data-state="dead"] .standing-name,
+.standing-row[data-state="dead"] .standing-count {
+  color: var(--k4);
+  text-decoration: line-through;
+}
+.hp-ticks {
+  flex-wrap: wrap;
+  gap: 6px 24px;
+}
+.book-numbers {
+  display: block;
 }
 
 /* The book's own words, to read. */

@@ -51,6 +51,7 @@ import type {
 import type { ChangeChoice, ChangesPage, HappeningInput, PlotInput, PretendJob, PretendKind, WorldMoves } from "../shared/world.ts";
 import type { RuleEntry, RuleEntryView, RuleHit, RuleKind, RuleSectionView, RulebookInfo } from "../shared/rulebook.ts";
 import type { CheckInput, RulebookSetting, RulebookWorldView, Sheet } from "../shared/rulebook-play.ts";
+import type { HpRequest } from "../shared/rulebook-full.ts";
 
 /** What is chosen to start a story the app plays by itself. */
 export interface SecondInput {
@@ -257,6 +258,8 @@ export const api = {
   check: (worldId: string, storyId: number, input: Partial<CheckInput>) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/check`, input),
   skipCheckAsk: (worldId: string, storyId: number, askId: number) =>
     call<PlayState>("POST", `${storyPath(worldId, storyId)}/check/asks/${askId}/skip`, {}),
+  /** Damage, healing, a Death Saving Throw and the rest, in a world played the Full way. */
+  bookHp: (worldId: string, storyId: number, input: HpRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/hp`, input),
 
   giveCondition: (worldId: string, personId: number, input: ConditionInput) =>
     call<{ conditions: Condition[] }>("POST", `${worldPath(worldId)}/people/${personId}/conditions`, input),

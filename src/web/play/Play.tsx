@@ -15,6 +15,7 @@ import { askWords, Quests } from "../screens/Quests.tsx";
 import { Settings } from "../screens/Settings.tsx";
 import { Button, Loading, Notice } from "../ui.tsx";
 import { CheckAskCard, CheckForm, RulebookContext } from "../rulebook/Check.tsx";
+import { HitPointsForm } from "../rulebook/Full.tsx";
 import { Composer, type Draft } from "./Composer.tsx";
 import { HeadsPanel } from "./HeadsPanel.tsx";
 import { NotesSection, ReplyFacts } from "./ReplyPanel.tsx";
@@ -75,6 +76,7 @@ export function Play({
   const [newFace, setNewFace] = useState<string | null>(null);
   /** The form that rolls a check is open. Only ever in a world played by the rule book. */
   const [checking, setChecking] = useState(false);
+  const [hurting, setHurting] = useState(false);
   const atStory = section === null;
 
   // Stay at the newest words unless the player has scrolled up to read.
@@ -333,11 +335,44 @@ export function Play({
               </Button>
             )}
             {book && (
-              <Button look="quiet" small aria-pressed={checking} onClick={() => setChecking(!checking)} disabled={busy}>
+              <Button
+                look="quiet"
+                small
+                aria-pressed={checking}
+                onClick={() => {
+                  setChecking(!checking);
+                  setHurting(false);
+                }}
+                disabled={busy}
+              >
                 Check
               </Button>
             )}
+            {book?.standing && (
+              <Button
+                look="quiet"
+                small
+                aria-pressed={hurting}
+                onClick={() => {
+                  setHurting(!hurting);
+                  setChecking(false);
+                }}
+                disabled={busy}
+              >
+                Hit Points
+              </Button>
+            )}
           </Composer>
+          {book?.standing && hurting && !busy && (
+            <HitPointsForm
+              book={book}
+              onClose={() => setHurting(false)}
+              onChange={(input) => {
+                stick.current = true;
+                return act(() => api.bookHp(worldId, storyId, input));
+              }}
+            />
+          )}
           {book && checking && !busy && (
             <CheckForm
               state={state}
