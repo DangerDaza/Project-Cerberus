@@ -23,6 +23,7 @@ import {
   type PersonNow,
   type SceneFact,
   type SceneNow,
+  type TrackBehind,
   type TrackRead,
   type TrackedValue,
 } from "../../shared/tracker.ts";
@@ -34,6 +35,9 @@ import { Button, Field, Modal, Notice } from "../ui.tsx";
 export interface TrackActions {
   setLine: (input: LineInput) => Promise<boolean>;
   setLock: (input: LockInput) => Promise<boolean>;
+  /** Have the tracker read the replies of the scene it has not read. */
+  readBehind: () => Promise<boolean>;
+  stopBehind: () => Promise<boolean>;
 }
 
 /** Where a value came from, for whoever hovers over it. */
@@ -239,8 +243,41 @@ export function TrackLines({ person, fields, busy, actions }: { person: PersonNo
   );
 }
 
+/** The replies of the scene the tracker has not read, and the way to have it read them. Nothing at all when it has read every one. */
+export function TrackBehindNote({ behind, busy, actions }: { behind: TrackBehind; busy: boolean; actions: TrackActions }) {
+  if (behind.unread === 0 && !behind.reading) return null;
+  const n = behind.unread;
+  const them = n === 1 ? "it" : "them";
+  return (
+    <section className="side-section" aria-labelledby="track-behind-head" data-track-behind={behind.reading ? "reading" : "waiting"}>
+      <div className="side-head">
+        <h3 id="track-behind-head">Not read yet</h3>
+        {behind.reading ? (
+          <Button small look="quiet" onClick={() => void actions.stopBehind()} title="What has been read so far stays.">
+            Stop
+          </Button>
+        ) : (
+          <Button small disabled={busy} onClick={() => void actions.readBehind()}>
+            Read {them} now
+          </Button>
+        )}
+      </div>
+      {behind.reading ? (
+        <p className="fine" role="status">
+          Reading reply {Math.min(behind.reading.done + 1, behind.reading.of)} of {behind.reading.of}. The story can go on meanwhile.
+        </p>
+      ) : (
+        <p className="fine">
+          The tracker has not read {n === 1 ? "1 reply" : `${n} replies`} of this scene. It can read {them} now, oldest first. What it finds is laid where it belongs in the story, so anything set by hand since then still stands.
+        </p>
+      )}
+      {!behind.reading && behind.said && <p className="fine">{behind.said}</p>}
+    </section>
+  );
+}
+
 /** What the tracker's reading of the newest reply changed, each with the words that showed it. */
-export function TrackReadList({ read, notes, writing }: { read: TrackRead; notes: NotesStatus; writing: boolean }) {
+export function TrackReadList({ read, notes, writing, behind }: { read: TrackRead; notes: NotesStatus; writing: boolean; behind: TrackBehind }) {
   const waiting = writing || notes.state === "writing";
   return (
     <section className="side-section" aria-labelledby="track-read-head" data-track-read={read.state}>
@@ -249,7 +286,11 @@ export function TrackReadList({ read, notes, writing }: { read: TrackRead; notes
       </div>
       {read.state === "none" ? (
         <p className="fine">
-          {waiting ? "The tracker is reading the newest reply." : "The tracker has not read the newest reply. It reads with the note-taker: taking the notes again on the page Memory reads it again too."}
+          {waiting
+            ? "The tracker is reading the newest reply."
+            : behind.unread > 0 || behind.reading
+              ? "The tracker has not read the newest reply."
+              : "The tracker has not read the newest reply. It reads with the note-taker: taking the notes again on the page Memory reads it again too."}
         </p>
       ) : read.changes.length === 0 ? (
         <p className="fine">Nothing. Everything stands as it stood.</p>

@@ -17,7 +17,7 @@ import { moveClock } from "../../src/server/db/trackdb.ts";
 import { TRACK, TRACK_HERE, TRACK_READ } from "../../src/server/db/trackdb.ts";
 import type { PassagePiece } from "../../src/server/memory/notetaker.ts";
 import { lastSeen, ownFields, sceneNow, setOwnFields, standingLines, worldNow } from "../../src/server/rules/tracker.ts";
-import { TRACKER_RULES, TRACKER_RULES_LABEL, buildTrackerPrompt, readTracker, type TrackerInput } from "../../src/server/rules/tracker-reader.ts";
+import { TRACKER_RULES, TRACKER_RULES_LABEL, buildTrackerPrompt, cutLine, readTracker, type TrackerInput } from "../../src/server/rules/tracker-reader.ts";
 import { ownKey } from "../../src/shared/tracker.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
 
@@ -269,6 +269,29 @@ describe("what is believed of the tracker's answer", () => {
   it("reads an answer with words around it, and gives up on one with no object in it", () => {
     expect(readTracker('Here you go:\n```json\n{"minutes": 2,}\n```', input())?.facts).toHaveLength(1);
     expect(readTracker("Nothing changed.", input())).toBeNull();
+  });
+
+  it("ends a line that runs too long after its last whole clause, never in the middle of one", () => {
+    const long = "Grey coat over a work shirt, one cuff torn, both hands black with oil, a rag tied round the left palm, hair stuck down with rain, a split lip going dark at the corner and still bleeding";
+    expect(long.length).toBeGreaterThan(160);
+    const kept = cutLine(long, 160);
+    expect(kept.length).toBeLessThanOrEqual(160);
+    expect(long.startsWith(`${kept}, `)).toBe(true);
+    expect(kept.endsWith("hair stuck down with rain")).toBe(true);
+    // A line that fits is left as it is.
+    expect(cutLine("Left sleeve torn, a cut over one eye.", 160)).toBe("Left sleeve torn, a cut over one eye.");
+    // With no such place in its second half, the end of a word has to do.
+    const flat = `${"very ".repeat(40)}muddy`;
+    expect(cutLine(flat, 160).length).toBeLessThanOrEqual(160);
+    expect(cutLine(flat, 160).endsWith("very")).toBe(true);
+    // It is what a line the reader reports goes through.
+    const found = read({ people: [{ who: "Hanne Lund", look: long, quote: "hangs it by the stove" }] });
+    expect(found.lines[0]?.text).toBe(kept);
+  });
+
+  it("tells the reader that a line takes the place of the one before, and how long it may be", () => {
+    expect(TRACKER_RULES).toContain("takes the place of the line that stood");
+    expect(TRACKER_RULES).toContain("under 25 words");
   });
 
   it("is shown how things stood, and nothing about anyone's thoughts", () => {
