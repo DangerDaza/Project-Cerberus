@@ -7,13 +7,22 @@
 // typing it.
 
 import { useEffect, useState } from "react";
-import type { LoreAlsoRule, LoreBook, LoreEntry, LoreFields, LoreKind, LoreKnown, LorePlace, LoreTouch, LoreView, LoreWho } from "../../shared/lore.ts";
-import { LORE_LIMITS, aboutTokens, entryName, isPattern, keysFromText, keysToText } from "../../shared/lore.ts";
+import type { LoreAlsoRule, LoreBook, LoreEntry, LoreFields, LoreKind, LoreKnown, LorePlace, LoreSince, LoreTouch, LoreView, LoreWho } from "../../shared/lore.ts";
+import { LORE_LIMITS, LORE_SINCE_LIMITS, aboutTokens, entryName, isPattern, keysFromText, keysToText } from "../../shared/lore.ts";
+import { formatStoryTime } from "../../shared/time.ts";
 import { messageOf } from "../api.ts";
 import { count } from "../lib.ts";
 import { Button, Field } from "../ui.tsx";
 import { loreApi } from "./api.ts";
 import { Check, NumberBox, PeoplePick, WorldOr, href } from "./pieces.tsx";
+
+/** Why a line under "Since then" is not told, where it is not. */
+const SINCE_STATE: Record<LoreSince["state"], string> = {
+  told: "",
+  ended: "The story has moved on again, so it is not told",
+  undone: "Its reply was undone, so it is not told",
+  away: "Its story is deleted for now, so it is not told",
+};
 
 /** Where the page is with writing down what was typed. */
 export type SaveState = { at: "idle" | "waiting" | "saving" | "saved" } | { at: "failed"; error: string };
@@ -89,6 +98,21 @@ export function EntryEditor({
   const [groupsText, setGroupsText] = useState(() => entry.groups.join(", "));
   const [touches, setTouches] = useState<LoreTouch[] | null>(null);
   const [touchError, setTouchError] = useState<string | null>(null);
+  // The lines under the entry that say what a story has changed since it was written.
+  const [since, setSince] = useState<LoreSince[]>([]);
+  const [sinceError, setSinceError] = useState<string | null>(null);
+  const [newLine, setNewLine] = useState("");
+  const [newDate, setNewDate] = useState("");
+  const keepsUp = view.settings.sinceThen;
+  const sinceCall = (call: Promise<{ since: LoreSince[] }>, then?: () => void): void => {
+    setSinceError(null);
+    call
+      .then((r) => {
+        setSince(r.since);
+        then?.();
+      })
+      .catch((err: unknown) => setSinceError(messageOf(err)));
+  };
 
   const set = (change: Partial<LoreFields>): void => {
     setD((was) => ({ ...was, ...change }));
@@ -100,10 +124,16 @@ export function EntryEditor({
     let gone = false;
     setTouches(null);
     setTouchError(null);
+    setSince([]);
+    setSinceError(null);
+    setNewLine("");
+    setNewDate("");
     loreApi
       .touches(worldId, entry.id)
       .then((r) => {
-        if (!gone) setTouches(r.touches);
+        if (gone) return;
+        setTouches(r.touches);
+        setSince(r.since);
       })
       .catch((err: unknown) => {
         if (!gone) setTouchError(messageOf(err));
@@ -459,6 +489,58 @@ export function EntryEditor({
           </details>
         )}
 
+        {keepsUp && (
+          <section className="lore-touches lore-since" aria-label="Since then">
+            <h4>Since then</h4>
+            <p className="fine">
+              What a story has changed since this was written. The entry's own words stay as they are. These lines are told with it, as how things stand now, to every story of this world whose clock has
+              reached their date.
+            </p>
+            {since.length === 0 ? (
+              <p className="fine">Nothing yet.</p>
+            ) : (
+              <ul className="lore-kept">
+                {since.map((line) => (
+                  <li key={line.id} data-ended={line.state === "told" ? undefined : ""} data-since={line.state}>
+                    {line.text}
+                    <small>
+                      {[line.since ? `Since ${formatStoryTime(line.since)}` : "Whenever a story is set", line.storyTitle ? `From “${line.storyTitle}”` : "", SINCE_STATE[line.state]].filter(Boolean).join(". ")}
+                    </small>
+                    <Button small onClick={() => sinceCall(loreApi.deleteSince(worldId, line.id))}>
+                      Take this line away
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <Field label="What has changed" hint="One plain sentence, as it stands now. A note from the stories can be put here with its own button, below.">
+              <input type="text" value={newLine} maxLength={LORE_SINCE_LIMITS.text} onChange={(e) => setNewLine(e.target.value)} />
+            </Field>
+            <Field label="Since when, by the story's clock" hint="Like 1811-05-14T08:20, or words. Empty for whenever a story is set.">
+              <input type="text" value={newDate} maxLength={LORE_SINCE_LIMITS.since} onChange={(e) => setNewDate(e.target.value)} />
+            </Field>
+            <div className="row lore-words">
+              <Button
+                small
+                disabled={!newLine.trim()}
+                onClick={() =>
+                  sinceCall(loreApi.addSince(worldId, entry.id, { text: newLine, since: newDate }), () => {
+                    setNewLine("");
+                    setNewDate("");
+                  })
+                }
+              >
+                Add this line
+              </Button>
+            </div>
+            {sinceError && (
+              <p className="fine" role="alert">
+                {sinceError}
+              </p>
+            )}
+          </section>
+        )}
+
         <section className="lore-touches" aria-label="What memory says">
           <h4>What memory says</h4>
           {touchError ? (
@@ -477,6 +559,15 @@ export function EntryEditor({
                   <li key={t.factId} data-ended={t.ended ? "" : undefined}>
                     {t.text}
                     <small>{[t.storyTitle, t.since, t.ended ? "no longer so" : ""].filter(Boolean).join(", ")}</small>
+                    {keepsUp &&
+                      !t.ended &&
+                      (since.some((line) => line.factId === t.factId) ? (
+                        <small>It is under “Since then”.</small>
+                      ) : (
+                        <Button small onClick={() => sinceCall(loreApi.addSince(worldId, entry.id, { factId: t.factId }))}>
+                          Put this under “Since then”
+                        </Button>
+                      ))}
                   </li>
                 ))}
               </ul>
