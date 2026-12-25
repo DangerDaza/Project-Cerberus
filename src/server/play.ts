@@ -57,7 +57,8 @@ import { Second } from "./second.ts";
 import { getNewcomers, keepNewcomers } from "./newcomers/keeping.ts";
 import { dealFor, fillStocks, getFresh, settle, trimmedHistory } from "./fresh/freshening.ts";
 import { carryOver, changeScene, ownFields, sceneNow, setLine, setLock, setOwnFields, standingLines, worldNow } from "./rules/tracker.ts";
-import type { LineInput, LockInput, OwnField, SceneNow, WorldNow } from "../shared/tracker.ts";
+import { trackHistory } from "./rules/tracker-history.ts";
+import type { LineInput, LockInput, OwnField, SceneNow, TrackHistory, WorldNow } from "../shared/tracker.ts";
 import { aiOptions } from "./ai/inforce.ts";
 import { hurtLines } from "./rulebook/full.ts";
 import { spellLines } from "./rulebook/cast.ts";
@@ -1179,6 +1180,16 @@ export class Play {
     const now = worldNow(world, storyId);
     if (!now) throw new UserError("That story has no scene.", 404);
     return now;
+  }
+
+  /**
+   * How each person and place of this story came to be as they are: only what
+   * this story's own replies showed. Empty while it is switched off.
+   */
+  trackHistory(world: WorldDb, storyId: number): TrackHistory {
+    this.requireStory(world, storyId);
+    const on = this.app.getTracker().history === true;
+    return { on, ...(on ? trackHistory(world, storyId) : { people: [], places: [], scene: [] }) };
   }
 
   trackerFields(world: WorldDb): OwnField[] {

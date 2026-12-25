@@ -67,6 +67,8 @@ export interface TrackerJob {
   /** Empty means the note-taker's model when the connection is shared, otherwise the connection's default. */
   model: string;
   effort: Effort;
+  /** Whether "The world now" also shows how each person and place came to be as they are. Off unless switched on. */
+  history?: boolean;
 }
 
 /**
