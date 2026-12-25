@@ -185,7 +185,11 @@ How it is held together:
 - A request for someone who is not in the scene is dropped.
 - The narrator names a difficulty; the app does the arithmetic. It never
   reports a number of its own.
-
+- The narrator is told to write one of the table's names for how hard
+  something is. One written as "hard (20)" or "DC 20" still says one thing and
+  is read; words that are not on the table, or a name and a number that
+  disagree, are not, and the request is dropped. A request is never guessed
+  at.
 - A narrator may write the request and nothing else, when the player's own
   line was the attempt and there is no more story to tell before the roll.
   The request still becomes a card, and the reply, which then has no words of
