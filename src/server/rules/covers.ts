@@ -472,6 +472,12 @@ export interface OpenCover {
   story: string;
   /** Details they have added since, which they keep to. */
   added: string[];
+  /**
+   * What they own up to when the matter can be seen or checked on the spot.
+   * Empty when their card sets nothing, and for a clumsy liar, who owns up to
+   * nothing: the narrator is not told it for them either.
+   */
+  admits: string;
   truth: string;
   /** Whether the person is in the scene. Someone who is away cannot say anything about it. */
   here: boolean;
@@ -521,6 +527,7 @@ export function coversToCheck(
       matter: c.matter,
       story: c.story,
       added: addedTo(c),
+      admits: c.skill === "clumsy" ? "" : c.admits.trim(),
       truth: c.truth,
       here: presentIds.includes(c.personId),
       clues: c.clues.filter((k) => k.found === null).map((k) => ({ id: k.id, what: k.what, where: k.where })),

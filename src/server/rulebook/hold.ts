@@ -68,5 +68,15 @@ export function holdCheck(
   );
   const dc = concentrationDc(taken);
   const thrown = throwCheck(plan, dc, () => bookDice.d20());
-  return { ...base, why: "damage", mode: plan.mode, dice: thrown.dice, bonus: plan.modifier + plan.proficiency, penalty: plan.penalty, dc, kept: thrown.success, because: plan.because };
+  return {
+    ...base,
+    why: "damage",
+    mode: plan.mode,
+    dice: thrown.dice,
+    bonus: plan.modifier + plan.proficiency + plan.extra,
+    penalty: plan.penalty,
+    dc,
+    kept: thrown.success,
+    because: [...plan.because, ...thrown.notes],
+  };
 }

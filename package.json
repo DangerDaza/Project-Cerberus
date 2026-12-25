@@ -30,11 +30,13 @@
     "blind-replay": "tsc -p tsconfig.server.json && node dist/server/tools/heads-test.js replay",
     "world-test": "tsc -p tsconfig.server.json && node dist/server/tools/world-test.js",
     "tracker-test": "tsc -p tsconfig.server.json && node dist/server/tools/tracker-test.js",
+    "tracker-live": "tsc -p tsconfig.server.json && node dist/server/tools/tracker-live.js",
     "playthrough": "tsc -p tsconfig.server.json && node dist/server/tools/playthrough-test.js",
     "preset-test": "tsc -p tsconfig.server.json && node dist/server/tools/preset-test.js",
     "extras-test": "tsc -p tsconfig.server.json && node dist/server/tools/extras-test.js",
     "drawn-test": "tsc -p tsconfig.server.json && node dist/server/tools/drawn-test.js",
     "book-test": "tsc -p tsconfig.server.json && node dist/server/tools/book-test.js",
+    "full-test": "tsc -p tsconfig.server.json && node dist/server/tools/full-test.js",
     "lore-test": "tsc -p tsconfig.server.json && node dist/server/tools/lore-test.js",
     "check": "npm run typecheck && npm run test && npm run build && npm run test:e2e"
   },

@@ -43,6 +43,7 @@ import {
 import { attacksOf, type Attack } from "../../shared/rulebook-attack.ts";
 import { LEVEL_MAX, LEVEL_MIN, sheetFromClass, startedFrom } from "../../shared/rulebook-character.ts";
 import { sheetFromStatBlock, type SheetFromBook } from "../../shared/rulebook-sheet.ts";
+import { FEATURES, featureOf, featureWords, type Feature, type FeatureId } from "../../shared/rulebook-features.ts";
 import type { Person, WorldDetail } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
 import { href } from "../App.tsx";
@@ -52,6 +53,14 @@ import { SheetCasting } from "./Cast.tsx";
 import { slotWords, type Casting } from "../../shared/rulebook-spells.ts";
 import { sheetWords } from "./Check.tsx";
 import { Credit } from "./RulebookPage.tsx";
+
+/** Every feature the app knows, as one plain list. */
+const FEATURE_LIST: readonly Feature[] = FEATURES;
+
+/** "Features: Danger Sense, Luck." for a list of sheets. A world played the Light way names only the ones that change a check or a saving throw. */
+function featuresShown(features: readonly FeatureId[] | undefined, full: boolean): string {
+  return featureWords((features ?? []).filter((id) => full || !featureOf(id)?.full));
+}
 
 export function WorldRulebook({ world }: { world: WorldDetail }) {
   const [view, setView] = useState<RulebookWorldView | null>(null);
@@ -198,6 +207,11 @@ export function WorldRulebook({ world }: { world: WorldDetail }) {
                           .map((a) => a.name)
                           .join(", ")}
                         .
+                      </div>
+                    )}
+                    {featuresShown(sheet?.features, full) && (
+                      <div className="list-row-sub" data-features-of={p.name}>
+                        {featuresShown(sheet?.features, full)}
                       </div>
                     )}
                     {full && sheet?.casting && (
@@ -462,6 +476,9 @@ function SheetForm({
   const [tools, setTools] = useState<ToolId[]>(start.tools);
   // Thirty-seven tools are a long list for the few a person has: it stays folded until asked for, or until one is ticked.
   const [toolsOpen, setToolsOpen] = useState(start.tools.length > 0);
+  // The always-on features that change a roll of theirs. Folded the same way.
+  const [features, setFeatures] = useState<FeatureId[]>(start.features ?? []);
+  const [featuresOpen, setFeaturesOpen] = useState((start.features ?? []).length > 0);
   // What a fight needs. In Light it is neither shown nor changed, and what a sheet already holds is kept as it is.
   const startVitals = vitalsOf(start);
   const [kept, setKept] = useState<Vitals | undefined>(start.vitals);
@@ -511,6 +528,8 @@ function SheetForm({
     setSaves(sheet.saves);
     setTools(sheet.tools);
     if (sheet.tools.length > 0) setToolsOpen(true);
+    setFeatures(sheet.features ?? []);
+    if ((sheet.features ?? []).length > 0) setFeaturesOpen(true);
     setTaken({ ...from, notes: full ? [...notes, ...(fightNotes ?? [])] : notes });
     setError(null);
   }
@@ -549,6 +568,7 @@ function SheetForm({
     }
     if (attacks.length > 0) sheet.attacks = attacks;
     if (casting) sheet.casting = casting;
+    if (features.length > 0) sheet.features = features;
     api
       .setSheet(worldId, person.id, sheet)
       .then(onSaved)
@@ -715,6 +735,39 @@ function SheetForm({
               </div>
             </div>
           ))}
+        </details>
+        <details className="field sheet-tools sheet-features" open={featuresOpen} onToggle={(e) => setFeaturesOpen(e.currentTarget.open)} data-sheet-features>
+          <summary>
+            <span className="field-label">Features that change a roll</span>
+            <span className="fine" data-sheet-features-ticked>
+              {features.length === 0
+                ? "None"
+                : FEATURE_LIST.filter((f) => features.includes(f.id as FeatureId))
+                    .map((f) => f.name)
+                    .join(", ")}
+            </span>
+          </summary>
+          <span className="field-hint">
+            Always on, each as the rule book has it, and the app applies them by itself. A sheet started from a class or a stat block ticks its own;
+            a subclass's are ticked here.
+          </span>
+          <div className="sheet-features-list" role="group" aria-label="Features that change a roll">
+            {FEATURE_LIST.filter((f) => full || !f.full || features.includes(f.id as FeatureId)).map((f) => (
+              <label key={f.id} className="pick sheet-feature" data-feature={f.id}>
+                <input
+                  type="checkbox"
+                  checked={features.includes(f.id as FeatureId)}
+                  onChange={(e) => setFeatures(e.target.checked ? [...features, f.id as FeatureId] : features.filter((x) => x !== f.id))}
+                />
+                <span>
+                  <span className="pick-name">{f.name}</span>
+                  <small className="fine">
+                    {f.from}. {f.does}
+                  </small>
+                </span>
+              </label>
+            ))}
+          </div>
         </details>
         {full && (
           <div className="sheet-fight" role="group" aria-label="In a fight" data-sheet-fight>

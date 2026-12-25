@@ -229,6 +229,25 @@ export class Ledger {
     return rows.map((r) => this.read<T>(r));
   }
 
+  /**
+   * Every entry of these kinds that still counts, in every story, oldest
+   * first. The same answer as `listOfStory` for each story in turn, read in
+   * one pass: for a caller that needs all of a world's stories at once.
+   */
+  listOfKinds<T>(kinds: readonly string[]): Entry<T>[] {
+    if (kinds.length === 0) return [];
+    const rows = this.db.all<EntryRow>(
+      `SELECT e.*, 1 AS live FROM entries e
+       WHERE e.kind IN (${kinds.map(() => "?").join(", ")}) AND e.removed_at IS NULL
+         ${this.seesSealed ? "" : "AND e.sealed = 0"}
+         AND (e.turn_id IS NULL OR EXISTS (SELECT 1 FROM turns t WHERE t.id = e.turn_id AND t.undone_at IS NULL))
+         AND (e.run_id IS NULL OR EXISTS (SELECT 1 FROM live_runs r WHERE r.id = e.run_id))
+       ORDER BY e.id`,
+      ...kinds,
+    );
+    return rows.map((r) => this.read<T>(r));
+  }
+
   get<T>(id: number, kind?: string): Entry<T> | undefined {
     const row = this.select(["e.id = ?"], [id], true)[0];
     if (!row || (kind !== undefined && row.kind !== kind)) return undefined;

@@ -512,7 +512,10 @@ describe("what the narrator is reminded of", () => {
     await t.play.settled(t.world, second);
     await say(second, "I ask about the allotment shed.");
     // Sam is in both stories and knows it, so it can come up.
-    expect(memoryBlock(second)).toContain('The allotment shed burned down last night. (Since Tuesday 3 March 2026, 7:40 pm. From another story in this world, "A quiet night". Here, only Sam Calloway knows this.)');
+    // It says "last night" and is read a week later, so it comes with the day it was written.
+    expect(memoryBlock(second)).toContain(
+      'The allotment shed burned down last night. (Written on Tuesday 3 March 2026: its words that count from a day, such as "tomorrow" or "last week", count from that day. Since Tuesday 3 March 2026, 7:40 pm. From another story in this world, "A quiet night". Here, only Sam Calloway knows this.)',
+    );
 
     const third = t.play.createStory(t.world, {
       title: "Callum's morning",
@@ -525,6 +528,27 @@ describe("what the narrator is reminded of", () => {
     await say(third, "I ask about the allotment shed.");
     // Nobody here was there, so the narrator is not told.
     expect(memoryBlock(third)).not.toContain("allotment shed burned down");
+  });
+
+  it("hands a note that says 'last night' over with the day it was written, once that day has passed", async () => {
+    t.app.setNarrator({ ...t.app.getNarrator(), fullScenes: "current" });
+    const storyId = await startStory(t);
+    await say(storyId, "The allotment shed burned down last night.");
+    await say(storyId, "The blue van belongs to Callum Reyes.");
+
+    // Later the same day, "last night" still means what it meant.
+    await nextScene(storyId, "The end of the row", "2026-03-03T22:00");
+    await say(storyId, "I think about the allotment shed and the blue van.");
+    expect(memoryBlock(storyId)).toContain("The allotment shed burned down last night. (Since");
+    expect(memoryBlock(storyId)).not.toContain("Written on");
+
+    // A week on it would be read as the night before today, so the day it counts from is said.
+    await nextScene(storyId, "The end of the row", "2026-03-10T08:00");
+    await say(storyId, "I think about the allotment shed and the blue van.");
+    const block = memoryBlock(storyId);
+    expect(block).toContain('The allotment shed burned down last night. (Written on Tuesday 3 March 2026: its words that count from a day, such as "tomorrow" or "last week", count from that day. Since');
+    // A note with no such words is handed over as it always was.
+    expect(block).toMatch(/The blue van belongs to Callum Reyes\. \((?!Written on)/);
   });
 
   it("does not tell a story set earlier about something that happens later", async () => {
