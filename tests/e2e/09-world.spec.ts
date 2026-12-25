@@ -10,7 +10,7 @@ import { backToStory, elseWord, finished, json, openElse, openStory, replies, sa
 // news it is handed, so a test can see what arrived.
 // The story's screen says something about the world only while a big change
 // waits for an answer: one line over the line you write on. The rest is on the
-// page "The world", and a world's own pages are links, not tabs.
+// page "Big changes", and a world's own pages are links, not tabs.
 
 const changesLink = (page: Page) => page.locator("[data-changes-link]");
 const tab = (page: Page, name: string) => page.getByRole("link", { name, exact: true });
@@ -60,11 +60,11 @@ test("a plot moves by the story's clock, and its big step asks when the scene en
   await expect(replies(page).last()).not.toContainText("Word reaches you");
   await expect(changesLink(page)).toHaveCount(0);
 
-  // The scene ends, and the change asks: one line in the story, and a note beside "The world".
+  // The scene ends, and the change asks: one line in the story, and a note beside "Big changes".
   await endScene(page, 2);
   await expect(changesLink(page)).toHaveText("One big change in the world is waiting for your answer.");
   await changesLink(page).click();
-  await expect(elseWord(page, "The world")).toHaveAccessibleName(/1 big change is waiting for your answer$/);
+  await expect(elseWord(page, "Big changes")).toHaveAccessibleName(/1 big change is waiting for your answer$/);
   const ask = page.locator("[data-change]");
   await expect(ask).toContainText(SHUT);
   await expect(ask).toContainText("The shop changes hands");
@@ -81,7 +81,7 @@ test("a plot moves by the story's clock, and its big step asks when the scene en
   await expect(page.locator("[data-answered]")).toContainText(MENDED);
   await expect(page.locator("[data-answered]")).toContainText("You changed it");
   await expect(page.locator("[data-answered]")).toContainText(`Asked as: ${SHUT}`);
-  await expect(elseWord(page, "The world")).toHaveAccessibleName("The world");
+  await expect(elseWord(page, "Big changes")).toHaveAccessibleName("Big changes");
 
   // It reaches the story as news, and is on the world's record.
   await backToStory(page);
@@ -133,7 +133,7 @@ test("what is written by hand reaches a story only when it would have, and far-o
   await say(page, "Sam goes out for milk.");
   await expect(replies(page).last()).toContainText(`Word reaches you: ${NEAR}`);
   await expect(replies(page).last()).not.toContainText("Tobias");
-  await openElse(page, "The world");
+  await openElse(page, "Big changes");
   const moved = page.locator('[data-changes="moved"]');
   await expect(moved).toContainText(NEAR);
   await expect(moved).toContainText("The story has told it");

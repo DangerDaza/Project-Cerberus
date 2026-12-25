@@ -54,6 +54,7 @@ import {
 import type { Ability } from "../../shared/rulebook.ts";
 import { readAttacks } from "../../shared/rulebook-attack.ts";
 import { readVitals } from "../../shared/rulebook-full.ts";
+import { readFeatures } from "../../shared/rulebook-features.ts";
 import { readCasting } from "../../shared/rulebook-spells.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
@@ -165,6 +166,12 @@ export function checkSheet(raw: unknown): Sheet {
       }
       sheet.casting = read.casting;
     }
+  }
+  // The always-on features that change a roll of theirs. A sheet with none keeps no empty list.
+  if (r.features !== undefined && r.features !== null) {
+    const read = readFeatures(r.features);
+    if ("problem" in read) throw new UserError(read.problem);
+    if (read.features.length > 0) sheet.features = read.features;
   }
   return sheet;
 }
@@ -355,14 +362,14 @@ export function rollCheck(world: WorldDb, storyId: number, raw: unknown, opts: {
     proficiency: plan.proficiency,
     penalty: plan.penalty,
     success: thrown.success,
-    because: plan.because,
+    because: [...plan.because, ...thrown.notes],
     askId,
   };
   const roll: DiceRoll = {
     label: input.label,
     sides: 20,
     rolled: thrown.used,
-    bonus: plan.modifier + plan.proficiency - plan.penalty,
+    bonus: plan.modifier + plan.proficiency + plan.extra - plan.penalty,
     total: thrown.total,
     check,
   };
