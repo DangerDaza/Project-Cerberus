@@ -4426,7 +4426,7 @@ lower case. Ideas and one of the rule book's panels can be open at once. No colo
 the theme, and no screen is wider than a phone in any of the five themes.
 
 **O11. What has and has not been shown.** 2026-12-25.
-Shown: every test passes (1,794 unit, 187 browser, 14 app-window), with
+Shown: every test passes (1,821 unit, 190 browser, 14 app-window), with
 eight new browser tests (the order of Settings and its list, its addresses,
 the same inside a story, the grouped words, the grouped lists of pages, the
 list of pages level with the page's heading) and seven new unit tests. Every screen was
