@@ -32,7 +32,7 @@ import type { AppDb } from "../db/appdb.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { edited } from "../edited.ts";
 import { UserError } from "../errors.ts";
-import { factsReaching, heldBack, linked, listHappenings } from "./happenings.ts";
+import { factsReaching, HAPPENING, heldBack, linked, listHappenings, momentOf, reachOf, type HappeningBody } from "./happenings.ts";
 
 export const getDays = (app: AppDb): boolean => app.getSetting<boolean>("days.on", false) === true;
 export const setDays = (app: AppDb, on: boolean): void => app.setSetting("days.on", on);
@@ -178,26 +178,45 @@ export function saysDead(text: string, name: string): boolean {
   return found !== null && !/\b(?:believes?|thinks?|says?|said|claims?|claimed|fears?|hopes?|wishes|whether|if|that|until|unless|before|pretends?|told|heard)\s+$/i.test(text.slice(0, found.index));
 }
 
+interface Death {
+  /** The line of the record that says so. */
+  note: string;
+  /** Whether the player's character could know of it by now. Always so outside a story. */
+  heard: boolean;
+}
+
 /**
  * Everyone the world's own record says is dead by a story time, with the line that says so. An empty time counts everything.
  * In a story, a death another story has shown counts once it is let through there, and never before: until then they live.
  */
-function theDead(world: WorldDb, facts: readonly Fact[], clock: string, storyId: number | null): Map<number, string> {
+function theDead(world: WorldDb, facts: readonly Fact[], clock: string, storyId: number | null): Map<number, Death> {
   const open = new Set(world.listStories().map((s) => s.id));
   if (storyId !== null) open.add(storyId);
   const mine = (id: number | null): boolean => id === null || (storyId !== null && !linked(world) ? id === storyId : open.has(id));
   const held = storyId !== null && linked(world) ? heldBack(world, storyId) : null;
+  const player = storyId === null ? undefined : world.getStory(storyId)?.player_id;
+  /** The player read it in this story, or in another they played as the same person. */
+  const read = (id: number | null): boolean => id === null || id === storyId || world.getStory(id)?.player_id === player;
+  /** Word of it has come to them, the way any news does. */
+  const reached = (id: number): boolean => {
+    const places = world.listPlaces();
+    const moment = storyId === null ? null : momentOf(world, storyId, facts, places);
+    const h = world.rules.open.get<HappeningBody>(id, HAPPENING);
+    return moment !== null && h !== undefined && reachOf(h, moment, places).reaches;
+  };
   const lines = [
     ...listHappenings(world, world.rules.open)
       .filter((h) => (h.state === "true" || (storyId !== null && h.storyId === storyId)) && mine(h.storyId) && !held?.lines.has(h.id) && !(clock && isLater(h.when, clock)))
-      .map((h) => h.what),
-    ...(storyId === null ? facts : factsReaching(world, storyId, facts)).filter((f) => f.live && !f.removed && f.ended === null && f.saidById === null && mine(f.source?.storyId ?? null) && !(clock && isLater(f.since, clock))).map((f) => f.text),
-  ].filter((t) => /\b(?:died|dead|killed|murdered|hanged|executed|beheaded|poisoned)\b/.test(t));
-  const out = new Map<number, string>();
+      .map((h) => ({ text: h.what, heard: () => h.from === "hand" || (h.storyId !== null && read(h.storyId)) || reached(h.id) })),
+    ...(storyId === null ? facts : factsReaching(world, storyId, facts)).filter((f) => f.live && !f.removed && f.ended === null && f.saidById === null && mine(f.source?.storyId ?? null) && !(clock && isLater(f.since, clock))).map((f) => ({ text: f.text, heard: () => read(f.source?.storyId ?? null) || (player !== undefined && f.knowerIds.includes(player)) })),
+  ].filter((l) => /\b(?:died|dead|killed|murdered|hanged|executed|beheaded|poisoned)\b/.test(l.text));
+  const out = new Map<number, Death>();
   if (lines.length === 0) return out;
   for (const p of world.listPeople()) {
-    const line = lines.find((t) => saysDead(t, p.name));
-    if (line) out.set(p.id, line);
+    const says = lines.filter((l) => saysDead(l.text, p.name));
+    if (says.length === 0) continue;
+    const heard = storyId === null ? says[0] : says.find((l) => l.heard());
+    out.set(p.id, { note: (heard ?? says[0]!).text, heard: heard !== undefined });
   }
   return out;
 }
@@ -210,7 +229,7 @@ export function daysView(world: WorldDb, on: boolean): DaysView {
   const dead = theDead(world, world.memory.listFacts(), "", null);
   return {
     on,
-    people: world.listPeople().map((p) => ({ id: p.id, name: p.name, summary: p.summary, paused: held.has(p.id), gone: dead.get(p.id) ?? "", lines: lines.get(p.id) ?? [] })),
+    people: world.listPeople().map((p) => ({ id: p.id, name: p.name, summary: p.summary, paused: held.has(p.id), gone: dead.get(p.id)?.note ?? "", lines: lines.get(p.id) ?? [] })),
   };
 }
 
@@ -230,8 +249,12 @@ function takenUp(world: WorldDb, storyId: number, clock: string): Map<number, st
   return out;
 }
 
-/** Who would be where at the hour a story's scene has come to. Reads the open door only. */
-export function hourView(world: WorldDb, storyId: number, on: boolean, facts: readonly Fact[] = world.memory.listFacts()): HourView {
+/**
+ * Who would be where at the hour a story's scene has come to. Reads the open door only.
+ * The page and the narrator differ in one thing: of someone whose death the player's character has had no word of yet, the
+ * narrator is told nothing, while the page still has them at their day, since that is all anyone in the scene would know.
+ */
+export function hourView(world: WorldDb, storyId: number, on: boolean, opts: { facts?: readonly Fact[]; forNarrator?: boolean } = {}): HourView {
   const story = world.getStory(storyId);
   const scene = world.currentScene(storyId);
   const clock = scene?.storyTime ?? "";
@@ -240,7 +263,7 @@ export function hourView(world: WorldDb, storyId: number, on: boolean, facts: re
   if (!story || !scene) return view;
   const lines = dayLines(world);
   const held = onHold(world);
-  const dead = theDead(world, facts, clock, storyId);
+  const dead = theDead(world, opts.facts ?? world.memory.listFacts(), clock, storyId);
   const cast = new Map(world.listCast(scene.id).map((c) => [c.personId, c.present]));
   const places = world.listPlaces();
   const busy = view.tells ? takenUp(world, storyId, clock) : new Map<number, string>();
@@ -250,7 +273,7 @@ export function hourView(world: WorldDb, storyId: number, on: boolean, facts: re
     if (p.id === story.player_id) continue;
     const mine = lines.get(p.id) ?? [];
     if (mine.length === 0) view.without.push(p.name);
-    else if (dead.has(p.id)) view.gone.push({ name: p.name, note: dead.get(p.id)! });
+    else if (dead.get(p.id)?.heard || (opts.forNarrator && dead.has(p.id))) view.gone.push({ name: p.name, note: dead.get(p.id)!.note });
     else if (held.has(p.id)) view.paused.push(p.name);
     else if (view.tells) {
       const line = lineAt(mine, clock);
@@ -297,7 +320,7 @@ const doing = (line: DayLine): string => (line.doing ? `: ${line.doing}` : "");
 export function hourFor(world: WorldDb, storyId: number, turnId: number | null, opts: { facts: readonly Fact[]; recentText: string }): HourFor {
   const none: HourFor = { text: "", offered: [] };
   const scene = world.currentScene(storyId);
-  const view = hourView(world, storyId, true, opts.facts);
+  const view = hourView(world, storyId, true, { facts: opts.facts, forNarrator: true });
   if (!scene || !view.tells || view.people.length === 0) return none;
 
   // How often each thing has been said in this scene, this very reply left out.

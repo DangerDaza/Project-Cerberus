@@ -48,6 +48,9 @@ test("a day written by hand is what the story's page, the narrator and the next 
   await expect(person(page, "Old Ferris")).toContainText("Hollin's corner shop, behind the counter Every day, 8:00 am to 6:00 pm.");
   await expect(person(page, "Old Ferris")).toContainText("The kitchen at home, playing cards with the family Tuesday, 7:00 pm to 11:00 pm.");
 
+  const coinsId = (await json<{ people: Person[] }>(await request.get(`/api/worlds/${worldId}`))).people.find((p) => p.name === "Nine Coins")!.id;
+  await json(await request.put(`/api/worlds/${worldId}/days/${coinsId}`, { data: { lines: [{ days: [0, 1, 2, 3, 4, 5, 6], from: "18:00", to: "02:00", place: "The night market", doing: "selling old coins" }] } }));
+
   // A Tuesday evening in the kitchen: he would be here, and the narrator is told so.
   await page.goto(`/#/world/${worldId}/story/${storyId}`);
   await finished(page);
@@ -57,6 +60,10 @@ test("a day written by hand is what the story's page, the narrator and the next 
   const ferris = page.locator('[data-hour="here"] [data-hour-person="Old Ferris"]');
   await expect(ferris).toContainText("Playing cards with the family");
   await expect(ferris).toContainText("Until 11:00 pm.");
+  // Whoever is here and ought to be elsewhere: the page says where, and not only what they would be at.
+  const coins = page.locator('[data-hour="here"] [data-hour-person="Nine Coins"]');
+  await expect(coins).toContainText("The night market, selling old coins");
+  await expect(coins).toContainText("In the scene, away from where their day has them.");
   const state = await json<{ messages: { id: number; role: string; variant: { id: number } | null }[] }>(await request.get(`/api/worlds/${worldId}/stories/${storyId}`));
   const reply = state.messages.filter((m) => m.role === "narrator").at(-1)!;
   const sent = await (await request.get(`/api/worlds/${worldId}/stories/${storyId}/messages/${reply.id}/versions/${reply.variant!.id}/prompt`)).text();

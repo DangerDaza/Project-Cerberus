@@ -343,6 +343,19 @@ describe("when the app holds its tongue", () => {
     expect(daysView(t.world, true).people.find((p) => p.name === "Old Ferris")!.gone).toBe("Old Ferris was killed at the end of the row.");
   });
 
+  it("about a death far off, while the page leaves it out until word of it could have come", () => {
+    const far = { what: "Old Ferris died on the coast road.", who: "Old Ferris", when: `${TUESDAY}08:00`, size: "big", seen: "open", cause: "A storm.", from: "plot" } as const;
+    addHappening(t.world, { ...far, where: "Port Varren, across the sea" });
+    expect(told("Where's Ferris?")).toBe("");
+    const view = hourView(t.world, a, true);
+    expect(view.gone).toEqual([]);
+    expect(view.people.find((p) => p.name === "Old Ferris")).toMatchObject({ here: true, line: { doing: "behind the counter" } });
+    expect(JSON.stringify(view)).not.toContain("coast road");
+    // The same in plain sight of the scene is known at once.
+    addHappening(t.world, { ...far, what: "Old Ferris died in his chair.", where: SHOP });
+    expect(hourView(t.world, a, true).gone).toEqual([{ name: "Old Ferris", note: "Old Ferris died in his chair." }]);
+  });
+
   it("about a death another story has shown, only once it is let through", async () => {
     const DEATH = "Old Ferris was killed at the end of the row.";
     const b = t.play.createStory(t.world, { title: "Across the river", playerId: id(NINE), scene: { place: "The end of the row", storyTime: `${TUESDAY}10:00`, weather: "" }, castIds: [], opening: "" });
