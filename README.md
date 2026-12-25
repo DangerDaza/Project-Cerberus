@@ -453,6 +453,22 @@ the note-taker's AI unless you give it another in Settings, where it can also
 be switched off. Its rules are on the page of prompts and its switches are with
 the other jobs'. It rests while the note-taker is switched off.
 
+Someone who speaks without being there, a voice on the telephone or through a
+wall, is not put in the scene for having spoken: the tracker says so, with the
+words that show it.
+
+**Its test.** `npm run tracker-test` plays a story whose 42 replies are
+written beforehand, so what each one changed is known. The tracker reads every
+reply, and code marks it: whether the clock moved as the story said, whether
+the scene, the weather and the people changed with it, whether looks and the
+world's own fields were kept up, and whether anything changed where the story
+only remembered, dreamed, planned or foretold it. At the end of each scene it
+checks the place, the day, the clock, the weather and who is there. No narrator
+writes anything, so the only AI it asks is the tracker's own, once for each
+reply. Add `-- --stand-in` for a free dry run, `-- --model NAME` to have
+another model read. It works in `data/tracker-test`, and since nothing in its
+story is hidden, it prints what was missed in full.
+
 It has been played with the scripted stand-in only, not yet with a real AI.
 
 ## Playing from another device
@@ -746,6 +762,7 @@ npm run knife-test   the Knife test, the same way
 npm run heads-test   the heads test: material against a blank page (see The two heads)
 npm run blind-replay one scene told twice, heads awake and asleep, to choose between
 npm run world-test   two stories in one world with planted events, and ten blind pairs (see A world that moves)
+npm run tracker-test the tracker read against a story with a known answer sheet (see The tracker)
 npm run playthrough  the same story begun many times, plain against Cerberus
 npm run book-test    the rule book test: when the narrator asks for a roll, and what it writes from one (see The rule book)
 ```

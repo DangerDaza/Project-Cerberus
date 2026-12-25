@@ -29,8 +29,10 @@
 // tacks a fixed ending onto the old one. It reads for the tracker too, by a
 // script of its own: "20 minutes pass.", "An hour passes.", "The next morning
 // comes.", "Night falls at last.", "3 days go by.", "We go to PLACE.", "The
-// weather turns to WORDS.", "NAME walks out.", "NAME walks in.", "NAME is busy
-// with WHAT.", "NAME now wears WHAT.", "NAME seems WORDS.", and for a field of
+// weather turns to WORDS.", "NAME walks out.", "NAME walks in.", "NAME is only
+// a voice." (someone who speaks in the reply without being there), "NAME is
+// busy with WHAT.", "NAME now wears WHAT.", "NAME seems WORDS.", "It is 14:30,
+// 2 days on." (a jump to any time of day), and for a field of
 // the world's own "The FIELD is now WORDS." or "NAME's FIELD is now WORDS.".
 // Any other sentence changes nothing. Two more names try the note-taker's
 // failures:
@@ -199,6 +201,7 @@ export function standinTracker(req: AiRequest): string {
   const out: Record<string, unknown> = {};
   const left: unknown[] = [];
   const arrived: unknown[] = [];
+  const apart: unknown[] = [];
   const lines = new Map<string, Record<string, string>>();
   const own: unknown[] = [];
   const line = (who: string, key: string, value: string, quote: string): void => {
@@ -226,6 +229,11 @@ export function standinTracker(req: AiRequest): string {
       out.jump = { days: numberOf(days[1] ?? ""), clock: "09:00", quote };
       continue;
     }
+    const jumped = /^it is (\d\d:\d\d), (\w+) days? on$/i.exec(bare);
+    if (jumped && Number.isFinite(numberOf(jumped[2] ?? ""))) {
+      out.jump = { days: numberOf(jumped[2] ?? ""), clock: jumped[1], quote };
+      continue;
+    }
     const went = /^we go to (.+)$/i.exec(bare);
     if (went) {
       out.place = { name: went[1], quote };
@@ -239,6 +247,11 @@ export function standinTracker(req: AiRequest): string {
     const walked = /^(.+?) walks (out|in)$/i.exec(bare);
     if (walked) {
       (walked[2]?.toLowerCase() === "out" ? left : arrived).push({ who: person(walked[1] ?? "") ?? walked[1], quote });
+      continue;
+    }
+    const voice = /^(.+?) is only a voice$/i.exec(bare);
+    if (voice) {
+      apart.push({ who: person(voice[1] ?? "") ?? voice[1], quote });
       continue;
     }
     const busy = /^(.+?) is busy with (.+)$/i.exec(bare);
@@ -263,7 +276,7 @@ export function standinTracker(req: AiRequest): string {
     const whose = personField && person(personField[1] ?? "");
     if (personField && ofPerson && whose) own.push({ field: ofPerson, who: whose, now: personField[3], quote });
   }
-  return JSON.stringify({ ...out, left, arrived, people: [...lines.values()], fields: own });
+  return JSON.stringify({ ...out, left, arrived, apart, people: [...lines.values()], fields: own });
 }
 
 /** How the scripted note-taker tells a goal: someone means, wants, aims or intends to do something. */

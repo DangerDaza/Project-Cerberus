@@ -2711,11 +2711,46 @@ they are right now". With the tracker on, "Who is here" shows the three lines
 in its place; switched off, the typed line is back and the scene moves only
 by hand, exactly as before.
 
-**T14. What has and has not been checked.** 2026-12-25. 55 unit tests and 6
+**T14. What has and has not been checked.** 2026-12-25. 62 unit tests and 6
 browser tests, all with the scripted stand-in, whose reader only understands
 plain sentences ("An hour passes."). Whether a real model reports what
 changed, invents nothing, and keeps the time, the place and the people right
 over a long story is not shown by any of them.
+
+**T15. A voice is not a person in the room.** 2026-12-25. My choice. The app
+takes anyone who speaks in a reply to be in the scene, which is right nearly
+always and wrong for a voice on the telephone, a shout through a wall, or a
+letter read aloud. The tracker's reader is now told who the reply itself
+brought in by speaking, apart from who was there before it, and may say of
+any of them that they are only heard, with the words that show it. That is
+believed only of someone the reply brought in: someone who was already in the
+room is not taken out of it this way. Someone only heard is left as they were
+before the reply (off the scene's list, or away), is not sent to the narrator
+as present, and is not counted as seen at that place. If a later reply shows
+them walking in, they are in. Nothing is taken out of the record: the entry
+sits beside the reply, so Undo and "Another version" take it along.
+
+**T16. The tracker's test is marked by code, against replies written
+beforehand.** 2026-12-25. My choice. What a tracker gets wrong is a matter of
+fact, so its test needs no judges: `npm run tracker-test` plays a story of 42
+replies in three scenes, each written beforehand with what it changed. Over
+the story the clock moves nine times in ways the story states, the scene moves
+three times, the weather turns five times, people come seven times and go
+seven times, twice someone is only a voice on the telephone, and five looks
+and five values of the world's own fields change. Sixteen replies talk of
+things that did not happen now: remembered winters and floods, a dream, snow
+somewhere else, weather foretold, plans for another day, someone who says he
+ought to go and stays. Each reply is put in place of the stand-in narrator's
+own, the way an edit by hand is, so the tracker reads it exactly as the app
+would and no other AI is asked. A step is marked by what changed in the
+tracker's own state across it, so one miss is counted once and not again in
+every step after; the ends of scenes are marked against the story itself. The
+bars are mine: all but one of the stated moves of the clock, every move of the
+scene, all but one turn of the weather, all but two of the comings, goings and
+voices, all but one look and one field, at most one thing invented of each
+kind and three looks or fields changed where the story showed nothing, and
+everything right at the end of every scene. Its story hides nothing, so its
+report says in full what was missed.
 
 ## Voices
 
