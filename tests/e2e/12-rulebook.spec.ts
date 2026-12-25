@@ -53,7 +53,7 @@ test("a world is played without the rule book until you turn it on, then a sheet
   const sheet = page.getByRole("dialog", { name: "Sam Calloway's sheet" });
   await field(sheet, "Dexterity").fill("16");
   await expect(sheet.locator(".field").filter({ hasText: "Dexterity" }).first()).toContainText("(+3)");
-  await sheet.getByLabel("Stealth").check();
+  await sheet.getByRole("group", { name: "Skills they are proficient in" }).getByLabel("Stealth").check();
   await sheet.getByRole("button", { name: "Save" }).click();
   await expect(sheet).toBeHidden();
   await expect(row).toContainText("Dexterity 16 (+3)");
@@ -94,6 +94,70 @@ test("a world is played without the rule book until you turn it on, then a sheet
   await expect(page.getByRole("button", { name: "Check", exact: true })).toHaveCount(0);
   await say(page, "I keep walking.");
   expect(await lastPrompt(request, worldId, storyId)).not.toContain("[The rule book]");
+});
+
+test("a sheet is filled from one of the book's stat blocks, Expertise and all, and rolls the book's numbers", async ({ page, request }) => {
+  const { worldId, storyId } = await openStory(page, request);
+  await turnOn(request, worldId);
+  await page.goto(`/#/world/${worldId}/rulebook`);
+  const row = page.locator('[data-sheet-of="Sam Calloway"]');
+  await row.click();
+  const sheet = page.getByRole("dialog", { name: "Sam Calloway's sheet" });
+  const proficient = sheet.getByRole("group", { name: "Skills they are proficient in" });
+  const expert = sheet.getByRole("group", { name: "Skills they have Expertise in" });
+
+  // Expertise is only ever in a skill they are proficient in, and leaves with it.
+  await expect(expert).toContainText("Tick a skill above first.");
+  await proficient.getByLabel("Arcana").check();
+  await expert.getByLabel("Arcana").check();
+  await proficient.getByLabel("Arcana").uncheck();
+  await expect(expert.getByLabel("Arcana")).toHaveCount(0);
+
+  // Looking a name up finds the book's stat blocks, and nothing else of the book.
+  const lookup = field(sheet, "Take the numbers from the rule book");
+  await lookup.fill("zzzz");
+  await expect(sheet).toContainText("The rule book has no stat block by that name.");
+  const hits = sheet.getByRole("group", { name: "Stat blocks in the rule book" });
+  // Stat blocks with the letters in their name come alone, ahead of any that only mention them.
+  await lookup.fill("gua");
+  await expect(hits.getByRole("button")).toHaveText(["Guardian Naga page 296", "Guard page 296", "Guard Captain page 296", "Shield Guardian page 323"]);
+  await lookup.fill("spy");
+  await expect(hits.getByRole("button")).toHaveText(["Spy page 329"]);
+  await hits.getByRole("button", { name: "Spy" }).click();
+
+  // The Spy's numbers fill the boxes: Dexterity 15, Stealth +6 taken apart as +2 and twice the bonus of +2.
+  await expect(sheet.locator("[data-sheet-taken]")).toContainText("Filled from Spy, page 329 of the rule book. Not saved yet.");
+  await expect(lookup).toHaveValue("");
+  await expect(field(sheet, "Dexterity")).toHaveValue("15");
+  await expect(field(sheet, "Charisma")).toHaveValue("16");
+  await expect(field(sheet, "Proficiency Bonus")).toHaveValue("2");
+  for (const name of ["Deception", "Insight", "Investigation", "Perception", "Sleight of Hand", "Stealth"]) await expect(proficient.getByLabel(name)).toBeChecked();
+  await expect(proficient.getByLabel("Arcana")).not.toBeChecked();
+  for (const name of ["Investigation", "Perception", "Stealth"]) await expect(expert.getByLabel(name)).toBeChecked();
+  for (const name of ["Deception", "Insight", "Sleight of Hand"]) await expect(expert.getByLabel(name)).not.toBeChecked();
+  for (const name of ["Strength", "Dexterity", "Wisdom"]) await expect(sheet.getByRole("group", { name: "Saving throws they are proficient in" }).getByLabel(name)).not.toBeChecked();
+
+  // Nothing was saved by looking. The boxes can still be changed, and Save keeps what they hold.
+  await expect(row).toContainText("No sheet");
+  await field(sheet, "Strength").fill("12");
+  await sheet.getByRole("button", { name: "Save" }).click();
+  await expect(sheet).toBeHidden();
+  await expect(row).toContainText("Strength 12 (+1), Dexterity 15 (+2)");
+  await expect(row).toContainText("Proficient in Deception, Insight, Investigation, Perception, Sleight of Hand, Stealth.");
+  await expect(row).toContainText("Expertise in Investigation, Perception, Stealth.");
+
+  // In the story the roll is the one the book prints for a Spy: Stealth +6.
+  await page.goto(`/#/world/${worldId}/story/${storyId}`);
+  await finished(page);
+  await page.getByRole("button", { name: "Check", exact: true }).click();
+  const form = page.getByRole("form", { name: "Roll a check" });
+  await field(form, "Skill").selectOption("stealth");
+  await expect(form.locator("[data-check-plan]")).toContainText("d20 +2 (Dexterity 15) +4 (Expertise).");
+  await field(form, "Skill").selectOption("sleight-of-hand");
+  await expect(form.locator("[data-check-plan]")).toContainText("d20 +2 (Dexterity 15) +2 (proficient).");
+  await field(form, "Skill").selectOption("stealth");
+  await form.getByRole("button", { name: "Roll", exact: true }).click();
+  await expect(checks(page)).toHaveText(["Sam Calloway, Dexterity (Stealth) against medium (15): d20 rolled 12 plus 6, total 18. Succeeded."]);
 });
 
 test("the narrator asks for a roll, and the story goes on from how it came out", async ({ page, request }) => {

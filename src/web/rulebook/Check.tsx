@@ -75,7 +75,7 @@ function PlanWords({
         <>
           {" "}
           {signed(plan.modifier)} ({ABILITY_NAME[input.ability]} {sheet.scores[input.ability]})
-          {plan.proficiency > 0 && ` ${signed(plan.proficiency)} (proficient)`}
+          {plan.proficiency > 0 && ` ${signed(plan.proficiency)} (${plan.expert ? "Expertise" : "proficient"})`}
           {plan.penalty > 0 && ` ${signed(-plan.penalty)}`}
         </>
       )}
@@ -387,11 +387,13 @@ export function CheckLine({ roll }: { roll: DiceRoll }) {
 export function sheetWords(sheet: Sheet): string {
   const scores = ABILITIES.map((a) => `${ABILITY_NAME[a]} ${sheet.scores[a]} (${signed(abilityModifier(sheet.scores[a]))})`).join(", ");
   const skills = sheet.skills.map((id) => skillOf(id)?.name ?? id);
+  const expertise = sheet.expertise.map((id) => skillOf(id)?.name ?? id);
   const saves = sheet.saves.map((a) => ABILITY_NAME[a]);
   return [
     `${scores}.`,
     `Proficiency Bonus ${signed(sheet.proficiency)}.`,
     skills.length > 0 ? `Proficient in ${skills.join(", ")}.` : "",
+    expertise.length > 0 ? `Expertise in ${expertise.join(", ")}.` : "",
     saves.length > 0 ? `Saving throws: ${saves.join(", ")}.` : "",
   ]
     .filter(Boolean)

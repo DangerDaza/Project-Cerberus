@@ -93,8 +93,9 @@ from before opens unchanged and needs nothing converted.
 
 Light is the part of the book that fits a story told in words:
 
-- **A sheet for a person**: six ability scores, a Proficiency Bonus, and the
-  skills and saving throws they are proficient in. Someone with no sheet rolls
+- **A sheet for a person**: six ability scores, a Proficiency Bonus, the
+  skills and saving throws they are proficient in, and any skill they have
+  Expertise in (R19). Someone with no sheet rolls
   as the book's average, 10 in everything and trained in nothing, so a world
   can be switched on before anyone has been written up.
 - **Ability checks and saving throws** against a Difficulty Class: the book's
@@ -219,8 +220,9 @@ the recommended answers, and each is one small place in the code:
 - Should the book's Charmed and Frightened be allowed on the player's own
   character while a world plays by the book (R13)?
 - Nothing here has been tried with a real AI (R7). The test for it is R18.
-- A sheet is typed in by hand. Filling one from a creature's stat block in the
-  book would be a small addition and is not built.
+- A sheet can be filled from one of the book's stat blocks (R19), but not yet
+  from a species, a background and a class the way the book makes a
+  character. That belongs to the fuller way of playing.
 
 ## R18. A test for a real narrator
 
@@ -271,3 +273,42 @@ Playing it with the stand-in found one fault of the stand-in's own: it took
 "This needs a roll" from anything it was sent, and a long story sends those
 words back inside what it remembers, so it asked again after the roll. It now
 reads only the player's new line.
+
+## R19. A sheet from one of the book's stat blocks, and Expertise
+
+Typing six scores and a list of skills for everyone in a world is slow, and
+the book already holds 336 stat blocks with those numbers: a Spy, a Guard, a
+Commoner, a Wolf. On a person's sheet, "Take the numbers from the rule book"
+looks one up by name and fills the boxes from it. Nothing is saved by
+looking: the boxes can still be changed, and Save keeps what they hold.
+
+**A stat block prints its numbers worked out; a sheet keeps what they are made
+of.** The book prints "Stealth +6" and a saving throw of "+5". The sheet wants
+the score, the Proficiency Bonus and whether the creature is proficient. So
+each printed number is taken apart again by the book's own sums: a saving
+throw printed higher than the score alone gives is one the creature is
+proficient in; a skill the block lists is one it is proficient in.
+
+**That needed Expertise.** Of the 427 skill bonuses the book's stat blocks
+print, 159 are the score's bonus plus twice the Proficiency Bonus. The Spy's
+Stealth +6 is Dexterity 15 (+2) and twice a bonus of +2. That is the book's
+Expertise, so a sheet now also says which skills a person has Expertise in,
+and a roll with one of them counts the bonus twice. As in the book, Expertise
+is only ever in a skill the person is proficient in. A sheet saved before
+this has none and reads as it did.
+
+**Where the book's own numbers do not add up, the sheet keeps to the sums and
+says so.** Three stat blocks print a bonus that their score and Proficiency
+Bonus do not give (the Giant Frog's and the Shambling Mound's Stealth, the
+Young White Dragon's Intelligence saving throw). The book's text is kept as
+printed (R5); the sheet made from it follows the rule, and a line under the
+lookup says both numbers. Five summoned creatures have no Proficiency Bonus
+of their own, taking that of whoever called them up; their sheet starts at +2
+and says so.
+
+The unit tests make a sheet from every one of the 336 stat blocks and check
+that each saving throw and skill then rolls the number the book prints, apart
+from those three.
+
+Not taken over, because Light has no use for them: Armor Class, Hit Points,
+Speed, senses, attacks and everything else a stat block holds.

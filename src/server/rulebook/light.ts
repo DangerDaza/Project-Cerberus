@@ -118,10 +118,18 @@ export function checkSheet(raw: unknown): Sheet {
   }
   const list = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
   const skills = new Set(list(r.skills));
+  const expertise = new Set(list(r.expertise));
   const saves = new Set(list(r.saves));
   // Kept in the book's order, each once, and anything the book does not know dropped.
   sheet.skills = SKILLS.map((s) => s.id).filter((id) => skills.has(id));
+  sheet.expertise = SKILLS.map((s) => s.id).filter((id) => expertise.has(id));
   sheet.saves = ABILITIES.filter((a) => saves.has(a));
+  // rules-glossary/rules-definitions/expertise: "you gain it in one skill in which you have proficiency".
+  const without = sheet.expertise.find((id) => !skills.has(id));
+  if (without) {
+    const name = SKILLS.find((s) => s.id === without)?.name ?? without;
+    throw new UserError(`Expertise in ${name} needs proficiency in ${name}: the book gives Expertise only in a skill they are already proficient in.`);
+  }
   return sheet;
 }
 

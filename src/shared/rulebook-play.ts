@@ -92,6 +92,11 @@ export interface Sheet {
   proficiency: number;
   /** Skills they are proficient in. */
   skills: SkillId[];
+  /**
+   * Skills they have Expertise in, each of them also in `skills`: the
+   * Proficiency Bonus counts twice (rules-glossary/rules-definitions/expertise).
+   */
+  expertise: SkillId[];
   /** Abilities whose saving throws they are proficient in. */
   saves: Ability[];
 }
@@ -103,7 +108,7 @@ export const PROFICIENCY_MAX = 9;
 
 /** Someone the book calls average at everything and trained in nothing. A person with no sheet rolls as this. */
 export function plainSheet(): Sheet {
-  return { scores: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, proficiency: 2, skills: [], saves: [] };
+  return { scores: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 }, proficiency: 2, skills: [], expertise: [], saves: [] };
 }
 
 /** playing-the-game/the-six-abilities/ability-modifiers: 1 gives -5, 10 and 11 give 0, 30 gives +10. */
@@ -291,7 +296,7 @@ export interface CheckRoll {
   mode: RollMode;
   /** From the ability's score. */
   modifier: number;
-  /** Their Proficiency Bonus if it counted, otherwise 0. */
+  /** Their Proficiency Bonus if it counted, twice over with Expertise, otherwise 0. */
   proficiency: number;
   /** What Exhaustion took off. 0 or more. */
   penalty: number;
@@ -304,7 +309,10 @@ export interface CheckRoll {
 /** What a check works out to before any die is thrown. */
 export interface CheckPlan {
   modifier: number;
+  /** The Proficiency Bonus as it counts for this roll: 0, once, or twice with Expertise. */
   proficiency: number;
+  /** Whether Expertise doubled it. */
+  expert: boolean;
   penalty: number;
   mode: RollMode;
   /** Set when the roll fails whatever the die would say: the reason, in words. */
@@ -315,15 +323,17 @@ export interface CheckPlan {
 /**
  * Works out one check from a sheet and the names of the conditions the person
  * is under. The steps are those of playing-the-game/d20-tests: the ability's
- * modifier, the Proficiency Bonus if they are proficient, then Advantage and
- * Disadvantage, which cancel when a roll has both, however many of each
+ * modifier, the Proficiency Bonus if they are proficient (twice over for a
+ * skill they have Expertise in), then Advantage and Disadvantage, which cancel
+ * when a roll has both, however many of each
  * (playing-the-game/d20-tests/advantage-disadvantage/they-dont-stack).
  */
 export function planCheck(sheet: Sheet, conditionNames: readonly string[], input: Pick<CheckInput, "kind" | "ability" | "skill" | "advantage" | "disadvantage" | "needsSight" | "needsHearing" | "fearOutOfSight">): CheckPlan {
   const because: string[] = [];
   const modifier = abilityModifier(sheet.scores[input.ability]);
   const proficient = input.kind === "save" ? sheet.saves.includes(input.ability) : input.skill !== "" && sheet.skills.includes(input.skill);
-  const proficiency = proficient ? sheet.proficiency : 0;
+  const expert = proficient && input.kind === "check" && input.skill !== "" && sheet.expertise.includes(input.skill);
+  const proficiency = proficient ? sheet.proficiency * (expert ? 2 : 1) : 0;
   let better = input.advantage;
   let worse = input.disadvantage;
   let penalty = 0;
@@ -358,7 +368,7 @@ export function planCheck(sheet: Sheet, conditionNames: readonly string[], input
   const mode: RollMode = better && worse ? "normal" : better ? "advantage" : worse ? "disadvantage" : "normal";
   if (better && worse) because.push("Advantage and Disadvantage cancel: one die.");
   if (fails) because.push(fails);
-  return { modifier, proficiency, penalty, mode, fails, because };
+  return { modifier, proficiency, expert, penalty, mode, fails, because };
 }
 
 /**

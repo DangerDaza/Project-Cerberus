@@ -2,7 +2,7 @@
 // and the sheet of everyone in it. A world starts with the switch off, and
 // with it off nothing here reaches a story.
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   ABILITIES,
   ABILITY_NAME,
@@ -18,7 +18,8 @@ import {
   type Sheet,
   type SkillId,
 } from "../../shared/rulebook-play.ts";
-import type { Ability } from "../../shared/rulebook.ts";
+import type { Ability, RuleHit } from "../../shared/rulebook.ts";
+import { sheetFromStatBlock, type SheetFromBook } from "../../shared/rulebook-sheet.ts";
 import type { Person, WorldDetail } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
 import { href } from "../App.tsx";
@@ -160,6 +161,85 @@ export function WorldRulebook({ world }: { world: WorldDetail }) {
   );
 }
 
+/**
+ * Looks one of the book's stat blocks up by name and hands back the sheet it
+ * works out to. Nothing is saved here: the numbers go into the form, where
+ * they can still be changed.
+ */
+function FromBook({ onTaken }: { onTaken: (taken: SheetFromBook, from: { name: string; page: number }) => void }) {
+  const [q, setQ] = useState("");
+  const [hits, setHits] = useState<RuleHit[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [taking, setTaking] = useState(false);
+
+  useEffect(() => {
+    const wanted = q.trim();
+    if (wanted.length < 2) {
+      setHits(null);
+      return;
+    }
+    let gone = false;
+    const timer = window.setTimeout(() => {
+      api
+        .rulebookSearch(wanted, "creature")
+        .then((found) => {
+          if (gone) return;
+          // The book's search reads the whole text of a stat block. A name is what was typed here,
+          // so those whose name holds every word come alone, and the rest only when none does.
+          const words = wanted.toLowerCase().split(/\s+/);
+          const byName = found.filter((h) => words.every((w) => h.name.toLowerCase().includes(w)));
+          setHits((byName.length > 0 ? byName : found).slice(0, 12));
+          setError(null);
+        })
+        .catch((err: unknown) => {
+          if (!gone) setError(messageOf(err));
+        });
+    }, 180);
+    return () => {
+      gone = true;
+      window.clearTimeout(timer);
+    };
+  }, [q]);
+
+  function take(hit: RuleHit): void {
+    setTaking(true);
+    api
+      .rulebookEntry(hit.id)
+      .then((view) => {
+        if (view.entry.kind !== "creature") throw new Error("That is not one of the book's stat blocks.");
+        onTaken(sheetFromStatBlock(view.entry), { name: view.entry.name, page: view.entry.page });
+        setQ("");
+        setHits(null);
+        setError(null);
+      })
+      .catch((err: unknown) => setError(messageOf(err)))
+      .finally(() => setTaking(false));
+  }
+
+  return (
+    <div className="sheet-from-book">
+      <Field
+        label="Take the numbers from the rule book"
+        hint="Look up one of the book's stat blocks by name, such as Spy, Guard or Wolf. Its scores and proficiencies fill the boxes below, where you can still change them. Nothing is saved until you press Save."
+      >
+        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="A name from the rule book" autoComplete="off" />
+      </Field>
+      {error && <Notice>{error}</Notice>}
+      {hits && hits.length === 0 && <p className="muted">The rule book has no stat block by that name.</p>}
+      {hits && hits.length > 0 && (
+        <div className="chip-row sheet-hits" role="group" aria-label="Stat blocks in the rule book">
+          {hits.map((h) => (
+            <button key={h.id} type="button" className="chip sheet-hit" disabled={taking} onClick={() => take(h)}>
+              {h.name}
+              <span className="fine"> page {h.page}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** One person's sheet: six scores, a Proficiency Bonus, and what they are proficient in. */
 function SheetForm({
   worldId,
@@ -181,9 +261,27 @@ function SheetForm({
   );
   const [proficiency, setProficiency] = useState(String(start.proficiency));
   const [skills, setSkills] = useState<SkillId[]>(start.skills);
+  const [expertise, setExpertise] = useState<SkillId[]>(start.expertise);
   const [saves, setSaves] = useState<Ability[]>(start.saves);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** The stat block the boxes were last filled from, and what it could not hand over exactly. */
+  const [taken, setTaken] = useState<{ name: string; page: number; notes: string[] } | null>(null);
+  const takenRef = useRef<HTMLDivElement>(null);
+
+  function fill({ sheet, notes }: SheetFromBook, from: { name: string; page: number }): void {
+    setScores(Object.fromEntries(ABILITIES.map((a) => [a, String(sheet.scores[a])])) as Record<Ability, string>);
+    setProficiency(String(sheet.proficiency));
+    setSkills(sheet.skills);
+    setExpertise(sheet.expertise);
+    setSaves(sheet.saves);
+    setTaken({ ...from, notes });
+    setError(null);
+  }
+
+  useEffect(() => {
+    if (taken) takenRef.current?.scrollIntoView({ block: "nearest" });
+  }, [taken]);
 
   const numberOf = (text: string): number => (/^\d+$/.test(text.trim()) ? Number(text.trim()) : Number.NaN);
 
@@ -194,6 +292,8 @@ function SheetForm({
       scores: Object.fromEntries(ABILITIES.map((a) => [a, numberOf(scores[a])])) as Record<Ability, number>,
       proficiency: numberOf(proficiency),
       skills,
+      // Expertise goes with a proficiency, so it leaves with one.
+      expertise: expertise.filter((id) => skills.includes(id)),
       saves,
     };
     api
@@ -236,6 +336,19 @@ function SheetForm({
       }
     >
       <form id="sheet-form" className="form" onSubmit={save}>
+        <FromBook onTaken={fill} />
+        {taken && (
+          <div ref={takenRef} data-sheet-taken>
+            <Notice kind="ok">
+              Filled from {taken.name}, page {taken.page} of the rule book. Not saved yet.
+              {taken.notes.map((n) => (
+                <span key={n} style={{ display: "block" }}>
+                  {n}
+                </span>
+              ))}
+            </Notice>
+          </div>
+        )}
         <p className="muted">
           A score runs from {SCORE_MIN} to {SCORE_MAX}. In the book's words: 2 to 9 is a weak capability, 10 and 11 are the human average, 12 to 19 is
           a strong capability, 20 is the highest an adventurer's score goes, and anything above is extraordinary. The number in brackets is what the
@@ -281,6 +394,29 @@ function SheetForm({
               </label>
             ))}
           </div>
+        </div>
+        <div className="field" role="group" aria-label="Skills they have Expertise in">
+          <span className="field-label">Skills they have Expertise in</span>
+          <span className="field-hint">
+            In a skill they are proficient in, Expertise counts the Proficiency Bonus twice. The book gives it to few: a Rogue, a Bard, and creatures
+            such as a Spy.
+          </span>
+          {skills.length === 0 ? (
+            <p className="muted">Tick a skill above first. Expertise is only ever in a skill they are proficient in.</p>
+          ) : (
+            <div className="sheet-picks">
+              {SKILLS.filter((s) => skills.includes(s.id)).map((s) => (
+                <label key={s.id} className="pick">
+                  <input
+                    type="checkbox"
+                    checked={expertise.includes(s.id)}
+                    onChange={(e) => setExpertise(e.target.checked ? [...expertise, s.id] : expertise.filter((x) => x !== s.id))}
+                  />
+                  <span className="pick-name">{s.name}</span>
+                </label>
+              ))}
+            </div>
+          )}
         </div>
         <div className="field" role="group" aria-label="Saving throws they are proficient in">
           <span className="field-label">Saving throws they are proficient in</span>

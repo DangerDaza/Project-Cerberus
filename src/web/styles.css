@@ -2621,6 +2621,22 @@ select.tension-mark-fixed {
   padding-top: 6px;
 }
 
+/* Looking a stat block up to fill a sheet from: the names found, each one a word to press. */
+.sheet-from-book {
+  display: grid;
+  gap: 10px;
+}
+
+.sheet-hits {
+  gap: 8px 22px;
+}
+
+.sheet-hit .fine {
+  text-decoration: none;
+  display: inline-block;
+  margin-left: 0.4em;
+}
+
 /* The book's own words, to read. */
 .rule-text,
 .rule-part,
