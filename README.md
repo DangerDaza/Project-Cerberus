@@ -241,6 +241,15 @@ the window is closed, and it follows you: a line begun on the PC is on the
 phone when you open the story there, and sending it from either takes it off
 both.
 
+**The telling you left**, switched on in Settings ("Keep the telling I
+leave"), is for trying a different turn from an earlier point without losing
+the story you have. Take a few turns back with Undo and play on differently:
+the turns you left are kept, and the words "Other tellings" under your line
+list them. "Go to it" swaps the story over, and the telling you were in is
+kept in its place, so you can go back and forth. Only the telling you are in
+is the story, for the notes and for the rest of the world. Tellings are kept
+until the scene ends.
+
 **Undo** under the story takes back the last thing that happened: something
 you did since the last reply, or else the last exchange, and it hands your
 words back to the line. **Put it back** beside it is the way back from a slip

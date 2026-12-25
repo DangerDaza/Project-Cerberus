@@ -2786,6 +2786,64 @@ The third of the larger ideas built on its own branch. To drop it, hand
 nothing that arrives is then ever taken, and the line is the device's own, as
 before.
 
+**P23. The telling you left can be gone back to (off until switched on).**
+2026-12-25. Looked up first: what people who play in other apps every day
+lean on that Cerberus lacks. Going back to an earlier point and playing on
+differently, without losing what was there, is in all of them in some form.
+SillyTavern clones the chat into a second file ("Create Branch", "Create
+Checkpoint") and has an add-on that draws the files as a tree; NovelAI keeps
+every generation in "a branching timeline"; AI Dungeon keeps each Retry and
+has "Rewind"; LoreWeaver "branches the story from any message into a new
+timeline". Cerberus had Undo and "Put it back" (P16), and what Undo took off
+could never be reached again once the story moved on.
+- A clone is the wrong shape here. A second story with the same evening in it
+  would write its own notes into the same world, and the world would hold two
+  versions of one night: the thing stories in one world must never do to each
+  other. So nothing is cloned. Undo already only marks a turn as not part of
+  the story, and every other part looks only at that mark (P16). A telling
+  that was left is those marked turns, and going to it is: everything played
+  since the place the two part comes off, the turns that waited go back on.
+  What came off is a telling that was left in its turn, so the same step
+  leads back. One telling at a time is the story. The notes, the tracker, the
+  rule book, the heads and the quests follow it by construction, and no other
+  story ever sees the one that waits.
+- It lasts as long as its scene. Ending a scene sets the wider world moving
+  from what happened in it, which cannot be taken back (P16: the start of a
+  new scene cannot be put back). So a new scene settles which telling
+  happened, and the others are no longer offered. Nothing is removed from the
+  world's file, here or anywhere: a telling that is let go is turns that stay
+  marked as not part of the story, as every undone turn always has.
+- The telling left most recently is the Put-it-back stack itself, once it has
+  gone stale; it needs no hook in sending, rolling or anything else that
+  moves a story on. Older ones are a short list in one line of the world
+  file's own notes (`tellings:<story>`), five at most, the one left longest
+  ago let go first. Each remembers the line it parted at and which version of
+  that line it was written from, so "Another version" at an earlier point is
+  a telling too, and each telling gets its own version back.
+- A telling is offered only when the story can be swapped to it whole: its
+  scene is the current one, the line it parted at is in the story and ends a
+  turn, and all of its turns are still off the story. One that parted inside
+  another is offered again when the story is back in that one. The swap is
+  one step that happens whole or not at all.
+- On the page it is one word under the line, "Other tellings", shown only
+  when there is one. It opens a short list that says how many turns each
+  holds, when it was left and how it begins, each with "Go to it". Nothing
+  asks "are you sure": the way back is the same word.
+- Off until switched on in Settings ("Keep the telling I leave"), because it
+  changes what Undo followed by a new line means. Switched off, nothing is
+  kept and nothing is offered; switched off again later, what was kept stays
+  in the file and is simply not offered.
+- Not done: a telling that outlives its scene (that is a second story, and
+  the question above), a tree drawn on the page, and names for tellings.
+- Looked up and not built, for the owner to weigh: asking for another version
+  with a word about what should change (AI Dungeon's "Retry with changes",
+  SillyTavern's "Guided Swipe" add-on). Cerberus has a private note to the
+  narrator with a new line and with Continue, and none with "Another
+  version". It belongs with the narrator's prompt, which is another piece of
+  work.
+To drop it, leave the switch off; to take it out, `swapTelling` and
+`src/server/tellings.ts` come away and Undo is as it was.
+
 ## How a note is worded
 
 Numbering goes on from C123, which is on another branch (another AI behind
@@ -4664,6 +4722,11 @@ current set-up, and the answer had to be dug out of a world's file by hand.
   only what the screen shows, and never a private note; and that a
   half-written line follows you between devices, with the last device to
   write winning and nothing merged.
+- Nobody asked for the telling you left (P23). It was picked from what
+  players of other apps lean on every day, and every part of it is a pick
+  made while building: that it stays inside one scene, that five are kept,
+  the words "Other tellings" and "Go to it", and that it is off until
+  switched on.
 - The owner asked for deleting with a clear warning and a way back. That a
   deleted story leaves what the world learned from it in place (P6), that a
   deleted world waits until it is deleted for good and is never cleared by

@@ -1704,6 +1704,26 @@ details[open] > summary {
   line-height: var(--lead);
 }
 
+/* The tellings that were left, listed under the line when their word is pressed. */
+.tellings-say {
+  font-size: var(--small);
+  color: var(--k3);
+}
+
+.tellings-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+
+.tellings-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 14px;
+  padding: 6px 0;
+}
+
 .die-row {
   display: flex;
   flex-wrap: wrap;
