@@ -53,6 +53,7 @@ import { addByHand, answerChange, changeByHand, changesView, factsReaching, held
 import { addPlot, advancePlots, changePlot, listPlots, removePlot } from "./rules/plots.ts";
 import { Second } from "./second.ts";
 import { aiOptions } from "./ai/inforce.ts";
+import { bookPart, playView, takeAsk } from "./rulebook/light.ts";
 
 export { UserError };
 
@@ -293,6 +294,7 @@ export class Play {
       changes: waitingChanges(world, storyId),
       heads: headsNow(world, storyId, this.app.getTuning(), { evil: this.app.getHead("evil").enabled, chaos: this.app.getHead("chaos").enabled }, this.notes.headThinking(world, storyId)),
       marks,
+      rulebook: playView(world, storyId),
     };
   }
 
@@ -541,6 +543,7 @@ export class Play {
       conditions,
       happens: happens?.text ?? "",
       news,
+      rulebook: bookPart(world),
     });
     const lastTurnParts = prompt.messages.at(-1)?.parts ?? [];
     const saved: SavedPrompt = {
@@ -628,6 +631,8 @@ export class Play {
     }): void => {
       const costUsd = estimateCostUsd(f.servedModel ?? model, f.usage ?? null);
       world.db.transaction(() => {
+        // In a world played by the rule book, a roll the narrator asked for comes out of its words here.
+        live.text = takeAsk(world, storyId, { turnId: turn.id, messageId: message.id, variantId: variant.id, status: f.status, text: live.text });
         world.finishVariant(variant.id, {
           text: live.text,
           status: f.status,
