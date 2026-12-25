@@ -19,6 +19,7 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { BUILTIN_VOICES, type BuiltinVoiceStatus } from "../../shared/voice.ts";
+import { shutUnlessDownloading, whileDownloading } from "../engine-internet.ts";
 import { UserError } from "../errors.ts";
 import { pcmToWav, type Spoken } from "./speak.ts";
 
@@ -271,10 +272,11 @@ export class BuiltinVoice {
       if (!lib || dir === null) throw new UserError(NOT_INSTALLED, 409);
       // Models are looked for in Cerberus's own folder and nowhere else. The
       // internet is asked only while a fetch someone started is running.
+      // The switch for the internet is shared with search by meaning, so it is
+      // counted and not set: see engine-internet.ts.
       lib.env.allowLocalModels = true;
       lib.env.localModelPath = dir;
       lib.env.cacheDir = dir;
-      lib.env.allowRemoteModels = download;
       const sizes = new Map<string, { loaded: number; total: number }>();
       const options: VoiceLoadOptions = {
         // The version matters only to a fetch: a folder holds one version.
@@ -301,8 +303,11 @@ export class BuiltinVoice {
       // allowed from the internet, the package does not find a fetched model.
       const from = download ? this.model.id : this.modelFolder();
       if (from === null) throw new UserError(NOT_HERE, 409);
+      const start = (): Promise<VoiceSynth> => lib.pipeline("text-to-speech", from, options);
       try {
-        return await lib.pipeline("text-to-speech", from, options);
+        if (download) return await whileDownloading(lib.env, start);
+        shutUnlessDownloading(lib.env);
+        return await start();
       } catch (err) {
         if (err instanceof UserError) throw err;
         const raw = (err instanceof Error ? err.message : String(err)).replace(/\s+/g, " ").slice(0, 300);
@@ -312,8 +317,6 @@ export class BuiltinVoice {
           throw new UserError("The voice could not be downloaded: the place its files come from did not answer. Close Cerberus, start it again, and try once more.", 424);
         }
         throw new UserError(`The voice could not be downloaded: ${raw}`, 424);
-      } finally {
-        lib.env.allowRemoteModels = false;
       }
     })();
   }

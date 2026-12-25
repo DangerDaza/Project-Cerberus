@@ -3743,10 +3743,51 @@ owner's PC); that the model starts and reads at all; how it sounds; how
 fast it is on the owner's PC (figures published for this family of models
 say several times faster than speech on a four-core processor at five
 steps, and none of them was measured here); how much memory it takes; and
-whether a download of this model at the same moment as search by meaning
-starting its own can fail once and need a second press, since the two share
-one engine. The first real try is one press on "Download the voice" at the
-PC and then "Try it", or `npm run voice-test -- --download`.
+whether anything else goes wrong when this model and search by meaning's
+load at the same moment, since the two share one engine (the one way that
+was known is mended in V26). The first real try is one press on "Download
+the voice" at the PC and then "Try it", or `npm run voice-test -- --download`.
+
+**V25. A download that stops halfway lets go of the model.** 2026-12-25.
+Found by a review of this work, and mended there. The model's own files
+come first and the ten voices' small files after. When the model had come
+and started but one of the voices did not arrive, the download was rightly
+counted as failed, yet nothing held the started model any more and nothing
+would ever let go of it: some hundreds of megabytes stayed in use until
+Cerberus was closed, and Windows would have refused to delete its files. Now
+the model is let go of before the failure is reported. Pressing the button
+again fetches only what is missing, as before.
+
+**V26. The engine's switch for the internet is counted, not set.** 2026-12-25.
+Found by the same review, and mended here. Cerberus's own voice and search by
+meaning are run by one program, which has a single switch for whether it may
+fetch a model's files and reads it anew for every file (read in the
+program's own code, version 4.3.2). Each part set the switch for itself: open
+for its own download, shut for a start from files already here, and shut
+again when done. So search by meaning starting its model in the first
+seconds of the voice's download shut the switch under it and the download
+failed, and the other way round.
+
+The two could have been made to wait for each other. That was not done: a
+download takes minutes, and search by meaning would have stood still behind
+it in the middle of play. In its place the switch is counted
+(`src/server/engine-internet.ts`): it is open while at least one download
+that someone started is running, and shut the moment the last is over,
+however it ended. A start from files that are here no longer touches the
+switch while a download runs. It asks "only files that are here" for itself
+with every file, which the program obeys whatever the switch says, so
+nothing that was not asked for is fetched. Both models keep their files in
+the same folder, so the switch was the only setting the two fought over.
+
+Tests (`tests/unit/engine-internet.test.ts`): each part starts in the first
+moments of the other's download and the download finishes; one download
+failing does not shut the internet under the other; with nothing
+downloading, a start shuts the switch; and nothing else in Cerberus sets the
+switch. The stand-in engine now reads its switch for every file, as the real
+one does, and with the old way put back five of these tests fail. Search by
+meaning gained a place where a test can hand it an engine, as the voice had;
+nothing else of it changed. Like all of this, it has not been run with the
+real models.
 
 ## SillyTavern characters, brought in as people
 
