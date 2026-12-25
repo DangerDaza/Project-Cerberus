@@ -6,6 +6,7 @@ import type { CastMember, Person, PlayState, SceneInput } from "../../shared/typ
 import { PersonForm } from "../forms.tsx";
 import { cx } from "../lib.ts";
 import { PeoplePicker, SceneFields } from "../screens/World.tsx";
+import { WouldBeHere } from "../days/Would.tsx";
 import { Button, Modal } from "../ui.tsx";
 import type { Arc, Condition, Cover } from "../../shared/rules.ts";
 import { ConditionChips, type ConditionActions } from "./Conditions.tsx";
@@ -384,6 +385,7 @@ function EndScene({
           <div className="field">
             <span className="field-label">Who is there</span>
             <PeoplePicker people={others} picked={castIds} onChange={setCastIds} />
+            <WouldBeHere worldId={state.world.id} places={state.places} people={others} scene={scene} picked={castIds} onChange={setCastIds} />
           </div>
         )}
       </form>

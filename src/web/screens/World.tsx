@@ -11,6 +11,8 @@ import { PersonForm } from "../forms.tsx";
 import { LorePage } from "../lore/LorePage.tsx";
 import { loreApi } from "../lore/api.ts";
 import { shrinkPicture } from "../pictures.tsx";
+import { Days } from "../days/Days.tsx";
+import { WouldBeHere } from "../days/Would.tsx";
 import { Material } from "./Material.tsx";
 import { Memory } from "./Memory.tsx";
 import { Happened, Plots, SecondStory } from "./Moves.tsx";
@@ -31,6 +33,7 @@ const SECTION_WORDS: [WorldSection, string][][] = [
     ["stories", "Stories"],
     ["people", "People"],
     ["places", "Places"],
+    ["days", "Their days"],
     ["lore", "Lorebooks"],
     ["start", "Material to start from"],
   ],
@@ -97,9 +100,11 @@ export function World({
   }, [world]);
 
   const words: IndexWord[][] = [
-    // Material to start from is listed once it is switched on.
+    // "Material to start from" and "Their days" are listed once they are switched on.
     ...SECTION_WORDS.map((group) =>
-      group.filter(([id]) => id !== "start" || app.seeds || section === "start").map(([id, word]) => ({ to: href.world(worldId, id), word, current: section === id })),
+      group
+        .filter(([id]) => (id !== "start" || app.seeds || section === "start") && (id !== "days" || app.days))
+        .map(([id, word]) => ({ to: href.world(worldId, id), word, current: section === id })),
     ),
     [
       { to: api.backupUrl(worldId), word: "Save a backup", download: true, title: "Everything in this world as one file. AI keys are not in it." },
@@ -137,6 +142,7 @@ export function World({
           {section === "plots" && <Plots world={world} />}
           {section === "people" && <People world={world} onChange={() => void load()} onWorld={setWorld} />}
           {section === "places" && <Places world={world} onChange={setWorld} />}
+          {section === "days" && <Days world={world} />}
           {section === "talk" && <Rumours world={world} />}
           {section === "material" && <Material world={world} />}
           {section === "rulebook" && <WorldRulebook world={world} />}
@@ -420,6 +426,9 @@ function NewStory({ world, onClose }: { world: WorldDetail; onClose: () => void 
           <Field label="Who is there when it begins">
             <PeoplePicker people={others} picked={castIds} onChange={setCastIds} />
           </Field>
+        )}
+        {others.length > 0 && (
+          <WouldBeHere worldId={world.id} places={world.places} people={others} scene={{ place, storyTime }} picked={castIds} onChange={setCastIds} />
         )}
 
         <Field

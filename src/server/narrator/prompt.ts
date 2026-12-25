@@ -88,6 +88,8 @@ export interface PromptInput {
   lore?: { world: string; reply: string; last: string };
   /** What the tracker holds about the people here: what each is doing and how they look. Nothing sealed. */
   standing?: string;
+  /** Where the people of this world would usually be at this hour, from the days written for them. Empty or left out when that is off, which then adds nothing. Nothing sealed. */
+  hour?: string;
   /** Each person's own way of showing a moment, dealt for this reply. Empty or left out when fresh material is off, which then adds nothing. */
   fresh?: string;
   /** How a world played by the rule book has its rolls made. Empty or left out in every other world, which then adds nothing. */
@@ -134,6 +136,7 @@ export const FOR_THIS_REPLY = [
   "From memory",
   "Right now",
   "As things stand",
+  "At this hour",
   "What they say",
   "What is here",
   "What is going round",
@@ -428,6 +431,7 @@ export function buildPrompt(input: PromptInput): Prompt {
       text: `<standing>\nHow this place and the people here are at this moment, kept from what the story has shown so far. Carry on from it. The story may change any of it, and then it changes here too.\n${input.standing.trim()}\n</standing>`,
     });
   }
+  if (input.hour?.trim()) push("user", { label: "At this hour", text: input.hour.trim() });
   const says = input.says;
   if (says?.text) {
     const part: PromptPart = { label: "What they say", text: says.text };

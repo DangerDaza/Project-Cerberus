@@ -25,6 +25,7 @@ test.afterAll(async ({ request }) => {
   await request.put("/api/seeds", { data: { on: false } });
   await request.post("/api/remote/off", { data: {} });
   await request.put("/api/word", { data: { on: false } });
+  await request.put("/api/days", { data: { on: false } });
 });
 
 /** What the page has asked for and not been given yet, and what it was refused. The stream of a reply never ends, so it is left out. */
@@ -89,8 +90,9 @@ test("a signed-in phone can open every page, is refused nothing, and can press e
   await json(await request.put("/api/seeds", { data: { on: true } }));
   // A world with something on its pages: played by the rule book in full, and a story with a turn in it.
   await json(await request.put(`${api}/rulebook`, { data: { mode: "full" } }));
-  // A page that is only listed once it is switched on is opened too.
+  // Pages that are only listed once they are switched on are opened too.
   await json(await request.put("/api/word", { data: { on: true } }));
+  await json(await request.put("/api/days", { data: { on: true } }));
   await json(await request.post(`${api}/stories/${storyId}/send`, { data: { text: "I ask what the letter said.", note: "" } }));
   await settled();
 
@@ -133,6 +135,8 @@ test("a signed-in phone can open every page, is refused nothing, and can press e
   expect(ofWorld).toContain(`${world}/start`);
   expect(ofStory.length, "pages of a story").toBeGreaterThan(8);
   expect(ofStory).toContain(`${story}/word`);
+  expect(ofWorld).toContain(`${world}/days`);
+  expect(ofStory).toContain(`${story}/hour`);
 
   const every = [...new Set([...root, ...guide, ...chapter, `${world}/pages`, ...ofWorld, story, `${story}/else`, ...ofStory])];
   for (const address of every) {

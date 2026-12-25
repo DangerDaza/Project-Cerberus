@@ -21,6 +21,8 @@ import { TRACKER_RULES } from "./rules/tracker-reader.ts";
 import { HAND_RULES } from "./rules/knife.ts";
 import { GRAPEVINE_RULES } from "./rules/rumours.ts";
 import { WORD_RULES } from "./rules/wordof.ts";
+import { DAY_RULES } from "./rules/days.ts";
+import { DAY_PLAN_RULES } from "./rules/dayplan.ts";
 
 const JSON_SHAPE =
   "It ends by asking for one JSON object, and the app reads the answer by the names in it. Keep that part as it is, or the answer can't be read and is thrown away.";
@@ -159,6 +161,20 @@ export const PROMPT_LIST: readonly Listed[] = [
     leansOn:
       "It stands above a list the app makes by itself, of who has heard what. The list is sent as it is whatever you write here.",
     theDefault: WORD_RULES,
+  },
+  {
+    id: "days",
+    name: "What people would be at, at this hour",
+    about: "What the narrator is told, for one reply, about how to use where people usually are at the story's hour. Off until switched on in Settings.",
+    leansOn: "It stands above a list the app makes by itself from the days on a world's page. The sentence that says the story wins is what stops a habit from overruling what has happened.",
+    theDefault: DAY_RULES,
+  },
+  {
+    id: "dayplan",
+    name: "The rules for writing someone's day",
+    about: "How the app writes days for the people you tick, when you ask for that on a world's page Their days. Only there when days are switched on in Settings.",
+    leansOn: `${JSON_SHAPE} A line with no day, no hour or no place is left out.`,
+    theDefault: DAY_PLAN_RULES,
   },
 ];
 
