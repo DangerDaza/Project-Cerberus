@@ -69,6 +69,12 @@ export interface PromptInput {
   happens?: string;
   /** What has changed in the world outside this story and has reached this scene. */
   news?: { text: string; shown: string };
+  /**
+   * What the world's lorebooks say for this reply, already chosen and worded
+   * (lore/lore.ts): what stays with the world's description, what is for
+   * this reply only, and what is to be heard last.
+   */
+  lore?: { world: string; reply: string; last: string };
 }
 
 /** One line from memory, as the narrator is told it. */
@@ -97,7 +103,7 @@ export interface MemoryLine {
 }
 
 /** Parts that are written for one reply and never saved into the story. */
-export const FOR_THIS_REPLY = ["Continue", "From memory", "Right now", "What they say", "What is here", "What is going round", "What has changed", "Insight", "Conditions", "What happens", "For this reply only"];
+export const FOR_THIS_REPLY = ["Continue", "From the lorebooks", "Lore to keep in mind", "From memory", "Right now", "What they say", "What is here", "What is going round", "What has changed", "Insight", "Conditions", "What happens", "For this reply only"];
 
 const LENGTHS: Record<ReplyLength, string> = {
   short: "Keep this reply short: one or two brief paragraphs, under about 90 words.",
@@ -294,6 +300,11 @@ export function buildPrompt(input: PromptInput): Prompt {
     { label: "The world", text: worldPart(input), cache: true },
     { label: "The cast", text: castPart(input), cache: true },
   ];
+  // Lore that is told with every reply stands between the world and the
+  // cast. It carries no mark of its own: while it reads the same, the mark
+  // on the cast covers it, and when a book is changed the world above it is
+  // still re-read at the cached price.
+  if (input.lore?.world.trim()) system.splice(2, 0, { label: "The lorebooks", text: input.lore.world.trim() });
 
   // The story so far. Neighbouring pieces from the same side are joined into one turn.
   const messages: PromptMessage[] = [];
@@ -336,6 +347,8 @@ export function buildPrompt(input: PromptInput): Prompt {
       text: "<event>The player waits. Carry the scene on from where it stopped; the player's character does nothing new.</event>",
     });
   }
+  // Lore before memory: what was written beforehand, then what the story showed since.
+  if (input.lore?.reply.trim()) push("user", { label: "From the lorebooks", text: input.lore.reply.trim() });
   const memory = memoryPart(input);
   if (memory) push("user", memory);
   const phases = input.now;
@@ -380,6 +393,7 @@ export function buildPrompt(input: PromptInput): Prompt {
     if (conditions.shown !== conditions.text) part.shown = conditions.shown;
     push("user", part);
   }
+  if (input.lore?.last.trim()) push("user", { label: "Lore to keep in mind", text: input.lore.last.trim() });
   // Last before the director, so it is the freshest thing the narrator has read.
   if (input.happens?.trim()) push("user", { label: "What happens", text: input.happens.trim() });
   push("user", directorPart(input));

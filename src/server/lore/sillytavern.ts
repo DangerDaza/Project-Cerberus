@@ -186,6 +186,25 @@ function placeOf(st: Rec): LorePlace {
   return "reply";
 }
 
+/** What an entry's own text carries that is sent as written. */
+function textRemarks(content: string): { lines: string[]; macros: boolean; decorators: boolean } {
+  const lines: string[] = [];
+  const marks = unknownMacros(content);
+  if (marks.length > 0) lines.push(`Marks sent as written: ${marks.join(" ")}.`);
+  const tops = unknownDecorators(content);
+  if (tops.length > 0) lines.push(`Lines of at-signs sent as written: ${tops.join(" ")}.`);
+  return { lines, macros: marks.length > 0, decorators: tops.length > 0 };
+}
+
+/**
+ * What is kept about an entry and not acted on, in plain lines: what the
+ * record it came in with says, and what its text as it stands now carries.
+ */
+export function keptLines(original: Rec | null, content: string): string[] {
+  if (!original) return textRemarks(content).lines;
+  return fromSt({ ...original, content }).kept;
+}
+
 /**
  * What Cerberus makes of one SillyTavern entry. `flags` says which of the
  * differences it touches.
@@ -292,16 +311,10 @@ export function fromSt(st: Rec): { fields: PortableFields; kept: string[]; flags
     flags.add("automation");
     kept.push(`Automation ID for SillyTavern: ${st.automationId.trim()}.`);
   }
-  const marks = unknownMacros(f.content);
-  if (marks.length > 0) {
-    flags.add("macros");
-    kept.push(`Marks sent as written: ${marks.join(" ")}.`);
-  }
-  const lines = unknownDecorators(f.content);
-  if (lines.length > 0) {
-    flags.add("decorators");
-    kept.push(`Lines of at-signs sent as written: ${lines.join(" ")}.`);
-  }
+  const inText = textRemarks(f.content);
+  if (inText.macros) flags.add("macros");
+  if (inText.decorators) flags.add("decorators");
+  kept.push(...inText.lines);
 
   // What Cerberus itself wrote into the file the last time it sent the book out.
   const ours = isRec(st.extensions) && isRec(st.extensions.cerberus) ? st.extensions.cerberus : null;

@@ -43,6 +43,7 @@ import { MEANING_RULE, SEARCH_LINES, standingOut } from "./memory/meaning.ts";
 import { cleanFoundBy } from "./memory/words.ts";
 import type { ChangesPage } from "../shared/world.ts";
 import { Play, UserError } from "./play.ts";
+import { loreRoutes } from "./lore/routes.ts";
 import type { ConditionInput, ConditionRank, ClueInput, CoverInput, HeadsTuning, MaterialView, PhaseCard, RumourInput, Seen } from "../shared/rules.ts";
 import { endCondition, giveCondition, listConditions, removeCondition } from "./rules/conditions.ts";
 import { listArcs, toArc } from "./rules/phases.ts";
@@ -1518,6 +1519,9 @@ export function createApp(deps: AppDeps): Hono {
     const view: ChangesPage = { world: { id: w.id, name: w.getMeta("name") || w.id }, story: { id: storyId, title: w.getStory(storyId)?.title ?? "" }, ...play.changes(w, storyId) };
     return c.json(view);
   });
+
+  // The world's lorebooks have their addresses in a file of their own.
+  loreRoutes(hono, { world, id, otherWorld: (worldId) => worlds.get(worldId), lore: play.lore });
 
   hono.all("/api/*", (c) => c.json({ error: "That address doesn't exist." }, 404));
 

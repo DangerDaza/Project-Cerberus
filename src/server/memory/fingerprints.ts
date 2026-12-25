@@ -337,6 +337,17 @@ export class Meaning {
     }
   }
 
+  /** For the lorebooks, which keep fingerprints of their own entries: the engine in use, or null when there is none. */
+  engineInUse(): Embedder | null {
+    return this.engine().engine;
+  }
+
+  /** The fingerprint of `text`, if `prepare` has had it ready. Never waits. */
+  questionOf(text: string): Float32Array | null {
+    const { engine } = this.engine();
+    return engine ? (this.questions.get(this.questionKey(engine, text)) ?? null) : null;
+  }
+
   /** Written down by whoever was given a closeness and used it: how many notes it added to the reply. */
   used(added: number): void {
     if (this.last) this.last = { ...this.last, used: true, added };
