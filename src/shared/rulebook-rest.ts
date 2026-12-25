@@ -1,0 +1,163 @@
+// Playing by the rule book, the Full way: resting.
+//
+// Pure rules, with no server and no screen in them. Each is one of the
+// book's sentences:
+//
+// - rules-glossary/rules-definitions/short-rest: an hour of quiet, started
+//   with at least 1 Hit Point. "You can spend one or more of your Hit Point
+//   Dice to regain Hit Points. For each Hit Point Die you spend in this way,
+//   roll the die and add your Constitution modifier to it. You regain Hit
+//   Points equal to the total (minimum of 1 Hit Point). You can decide to
+//   spend an additional Hit Point Die after each roll."
+// - rules-glossary/rules-definitions/long-rest: at least eight hours, started
+//   with at least 1 Hit Point. "You regain all lost Hit Points and all spent
+//   Hit Point Dice." "Finishing a Long Rest removes 1 of your Exhaustion
+//   levels." Both rests are stopped by rolling Initiative.
+// - playing-the-game/damage-and-healing/temporary-hit-points/duration: they
+//   "last until they're depleted or you finish a Long Rest".
+// - Spell slots come back as each class's own feature says: with a Long Rest,
+//   and Pact Magic's with a Short Rest too (src/shared/rulebook-spells.ts).
+//
+// Like everything else in Full, nothing about a rest is stored. The Hit Point
+// Dice someone has left are read back from the rests in the story's lines.
+
+import { eventNumbers, type BookEvent, type Stood } from "./rulebook-full.ts";
+import { signed } from "./rulebook-play.ts";
+
+export type RestKind = "short" | "long";
+
+export const REST_NAME: Readonly<Record<RestKind, string>> = { short: "Short Rest", long: "Long Rest" };
+
+/** What a rest did for one of the people who took it. */
+export interface RestResult {
+  personId: number;
+  name: string;
+  /** A Short Rest: each Hit Point Die spent, as it rolled. */
+  dice: number[];
+  /** The size of their Hit Point Die, or 0 with none on the sheet. */
+  die: number;
+  /** Their Constitution modifier, added to each die. */
+  con: number;
+  /** Hit Point Dice they have after the rest, of how many on the sheet. */
+  diceLeft: number;
+  diceOf: number;
+  /** What the rest did to their Hit Points, when it did anything. */
+  book?: BookEvent;
+  stood?: Stood;
+  /** A Long Rest: the spell they were concentrating on, which sleep ended. */
+  dropped?: string;
+  /** Spell slots came back: all of them with a Long Rest, Pact Magic's with a Short Rest. */
+  slots?: boolean;
+  /** A Long Rest: the level of Exhaustion a card of theirs carries. The rest takes one off, and the card is changed by hand. */
+  exhaustion?: number;
+}
+
+/** A rest, kept with the dice line it made. */
+export interface RestRoll {
+  kind: RestKind;
+  /** Everyone who rested, by person id. */
+  people: number[];
+  results: RestResult[];
+}
+
+/** What the screen sends: which rest, who takes it, and for a Short Rest how many Hit Point Dice each may spend. */
+export interface RestRequest {
+  kind: RestKind;
+  people: { personId: number; dice?: number }[];
+}
+
+/** What the play screen knows about one person and a rest. */
+export interface RestView {
+  personId: number;
+  name: string;
+  own: boolean;
+  /** Empty when they can rest; otherwise why not. */
+  why: string;
+  hp: number;
+  max: number;
+  /** Their Hit Point Dice, or nothing with none on the sheet. */
+  hitDice: { die: number; left: number; of: number; con: number } | null;
+}
+
+// ---- Hit Point Dice ------------------------------------------------------------------
+
+/**
+ * Hit Point Dice spent and not yet back, read from the rests of a story in
+ * order: a Short Rest spends them, a Long Rest returns them all.
+ */
+export function hitDiceSpent(rests: readonly RestRoll[], personId: number): number {
+  let spent = 0;
+  for (const rest of rests) {
+    const mine = rest.results.find((r) => r.personId === personId);
+    if (!mine) continue;
+    spent = rest.kind === "long" ? 0 : spent + mine.dice.length;
+  }
+  return spent;
+}
+
+/** What one Hit Point Die gives back: the roll plus the Constitution modifier, and never less than 1. */
+export function hitDieHeals(rolled: number, con: number): number {
+  return Math.max(1, rolled + con);
+}
+
+/**
+ * Spends up to `ask` Hit Point Dice, one at a time. The book lets you decide
+ * after each roll whether to spend another, so the app stops as soon as they
+ * are at their Hit Point maximum and no die is wasted.
+ */
+export function spendHitDice(opts: { hp: number; max: number; die: number; con: number; ask: number; roll: (sides: number) => number }): { dice: number[]; healed: number } {
+  const dice: number[] = [];
+  let healed = 0;
+  while (dice.length < opts.ask && opts.hp + healed < opts.max) {
+    const rolled = opts.roll(opts.die);
+    dice.push(rolled);
+    healed += hitDieHeals(rolled, opts.con);
+  }
+  return { dice, healed };
+}
+
+// ---- the line a rest leaves in the story ------------------------------------------------
+
+const listed = (names: readonly string[]): string => (names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
+
+/**
+ * How a rest's line begins, as the narrator reads it: who rested and for how
+ * long. It carries no word of Hit Point Dice or spell slots; what the rest
+ * mended follows it in the same words as any other healing.
+ */
+export function restHead(rest: Pick<RestRoll, "kind" | "results">): string {
+  const who = listed(rest.results.map((r) => r.name));
+  const verb = rest.results.length === 1 ? "rests" : "rest";
+  return rest.kind === "short"
+    ? `Short Rest. ${who} ${verb} for an hour, doing nothing strenuous, and nothing breaks it.`
+    : `Long Rest. ${who} ${verb} for at least eight hours, most of them asleep, and nothing breaks it.`;
+}
+
+/** The numbers of one person's rest, for the player's screen only. */
+export function restNumbers(kind: RestKind, r: RestResult): string {
+  const parts: string[] = [];
+  if (kind === "short") {
+    if (r.dice.length > 0) {
+      const each = r.dice.map((d) => `${d}${r.con === 0 ? "" : ` ${r.con > 0 ? "+" : "\u2212"} ${Math.abs(r.con)}`}`).join(", ");
+      parts.push(`${r.dice.length} Hit Point ${r.dice.length === 1 ? "Die" : "Dice"} (d${r.die}${r.con === 0 ? "" : signed(r.con)}): ${each}`);
+    } else {
+      parts.push("no Hit Point Die spent");
+    }
+  }
+  if (r.book && r.stood) parts.push(eventNumbers(r.book, r.stood));
+  if (r.diceOf > 0) parts.push(kind === "long" ? `all ${r.diceOf} Hit Point Dice are back` : `${r.diceLeft} of ${r.diceOf} Hit Point Dice left`);
+  if (r.slots) parts.push(kind === "long" ? "spell slots and the day's spells are back" : "Pact Magic slots are back");
+  if (r.exhaustion) parts.push(`Exhaustion ${r.exhaustion} is on their card, and a Long Rest takes one level off: change the card`);
+  const text = parts
+    .filter(Boolean)
+    .map((part) => `${part.charAt(0).toUpperCase()}${part.slice(1)}`)
+    .join(". ");
+  return `${r.name}: ${text}.`;
+}
+
+/** What a rest will do, said before the button is pressed. */
+export function restPlan(kind: RestKind): string {
+  return kind === "short"
+    ? "An hour of quiet. Each Hit Point Die spent gives back its roll plus their Constitution modifier, at least 1, and the app stops spending as soon as someone is at full Hit Points. Pact Magic slots come back."
+    : "At least eight hours, six of them asleep. All lost Hit Points and all spent Hit Point Dice come back, Temporary Hit Points end, spell slots and the day's spells come back, and nobody is still concentrating on a spell.";
+}
