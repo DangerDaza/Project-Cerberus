@@ -56,6 +56,7 @@ export function useReadingAloud(): boolean {
 export function Beat({
   className,
   speaker,
+  drawn,
   listen,
   all,
   blocks,
@@ -63,6 +64,8 @@ export function Beat({
 }: {
   className: string;
   speaker?: string;
+  /** What kind of written thing this row is, when it is one: a message, a letter, a note, a sign. */
+  drawn?: string;
   /** The reply this row is part of, when it can be read aloud. */
   listen?: number;
   /** Every paragraph of the reply. */
@@ -80,7 +83,7 @@ export function Beat({
   const first = blocks[0] ?? 0;
 
   return (
-    <div className={className} data-speaker={speaker} data-speaking={speaking ? "" : undefined}>
+    <div className={className} data-speaker={speaker} data-drawn={drawn} data-speaking={speaking ? "" : undefined}>
       {children}
       {can && (
         <WordButton
