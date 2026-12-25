@@ -2,7 +2,7 @@
 // the kinds of voice service, what a picked voice is, and which words of a
 // reply are said. Nothing here reaches a service; see src/server/voice.
 
-import { drawnLabel, type Block } from "./blocks.ts";
+import { drawnLabel, parseBlocks, type Block } from "./blocks.ts";
 
 /**
  * elevenlabs: ElevenLabs' own service.
@@ -62,9 +62,25 @@ export interface VoiceJob {
   narrator: VoicePick | null;
   /** How fast it is played. 1 is as the service made it. */
   speed: number;
+  /**
+   * A new reply is read by itself once it is written, on the screen that
+   * asked for it. Off until someone switches it on: on, a story's words go to
+   * the voice service without a press for each reply.
+   */
+  auto: boolean;
+  /** The most that is read by itself in one visit, in letters. 0 is no limit. Listen is never held to it. */
+  autoLimit: number;
+  /** Listen reads on past the end of a reply, through the replies after it. Off until someone switches it on. */
+  readOn: boolean;
 }
 
-export const DEFAULT_VOICE_JOB: VoiceJob = { enabled: false, narrator: null, speed: 1 };
+/** How much may be read by itself in one visit, in letters, as the screen offers it. 0 is no limit. */
+export const AUTO_LIMITS: readonly number[] = [5_000, 20_000, 50_000, 150_000, 0];
+export const DEFAULT_AUTO_LIMIT = 20_000;
+/** About how many letters a voice says in a minute. Only ever used to put a limit into words. */
+export const LETTERS_A_MINUTE = 900;
+
+export const DEFAULT_VOICE_JOB: VoiceJob = { enabled: false, narrator: null, speed: 1, auto: false, autoLimit: DEFAULT_AUTO_LIMIT, readOn: false };
 
 /** The speeds the screen offers. Sound is slowed or hurried by the browser, so every service takes them. */
 export const VOICE_SPEEDS: readonly number[] = [0.8, 0.9, 1, 1.1, 1.25, 1.5];
@@ -250,6 +266,77 @@ export function readPick(value: unknown): VoicePick | null {
   if (typeof service !== "number" || !Number.isInteger(service) || service <= 0) return null;
   if (!voice || voice.length > 200 || label.length > 200) return null;
   return { service, voice, label: label || voice };
+}
+
+/** A limit on reading by itself as it came in from outside: one the screen offers, or the usual one. */
+export function readAutoLimit(value: unknown): number {
+  return typeof value === "number" && AUTO_LIMITS.includes(value) ? value : DEFAULT_AUTO_LIMIT;
+}
+
+/** How many letters go to a voice service when these paragraphs of a reply are read. */
+export function lettersOf(blocks: readonly Block[], which: readonly number[]): number {
+  let letters = 0;
+  for (const i of which) {
+    const block = blocks[i];
+    if (block) letters += saidOf(block).length;
+  }
+  return letters;
+}
+
+/** Whether that many letters more may still be read by itself in a visit that has already read `spent`. */
+export function withinLimit(spent: number, letters: number, limit: number): boolean {
+  return limit <= 0 || spent + letters <= limit;
+}
+
+/** A reply a screen asked for: which reply, and which version of it. */
+export interface AskedReply {
+  messageId: number;
+  variantId: number;
+}
+
+/** As much of a story's line as reading aloud needs to know. */
+export interface ReadableMessage {
+  id: number;
+  role: string;
+  text: string;
+  variant: { id: number; status: string } | null;
+}
+
+/**
+ * Whether the reply a screen asked for is now to be read by itself.
+ *
+ * "wait": it is still being written. "read": it is written, whole, and still
+ * the version on screen. "leave": anything else, and then it is never read by
+ * itself: it was stopped, it failed, another version is showing, or it is
+ * gone again.
+ */
+export function readsByItself(asked: AskedReply | null, messages: readonly ReadableMessage[], busy: boolean): "wait" | "read" | "leave" {
+  if (!asked) return "leave";
+  if (busy) return "wait";
+  const message = messages.find((m) => m.id === asked.messageId);
+  if (!message || message.role !== "narrator" || message.variant?.id !== asked.variantId) return "leave";
+  if (message.variant.status === "writing") return "wait";
+  return message.variant.status === "done" && message.text.trim() ? "read" : "leave";
+}
+
+/**
+ * The reply that is read after this one when reading goes on: the next thing
+ * the narrator wrote that is finished and has something to say. What the
+ * player typed, a roll of the dice and a scene's opening line are passed
+ * over, as they are never read. Null at the story's newest words, and when
+ * the reply itself is no longer in the story.
+ */
+export function replyAfter(messages: readonly ReadableMessage[], after: number, knownNames: readonly string[]): { messageId: number; blocks: number[] } | null {
+  const at = messages.findIndex((m) => m.id === after);
+  if (at < 0) return null;
+  for (let i = at + 1; i < messages.length; i++) {
+    const m = messages[i]!;
+    if (m.role !== "narrator" || !m.text.trim()) continue;
+    if (m.variant && (m.variant.status === "writing" || m.variant.status === "failed")) continue;
+    const blocks = readFrom(parseBlocks(m.text, { knownNames }), 0);
+    if (blocks.length > 0) return { messageId: m.id, blocks };
+  }
+  return null;
 }
 
 /** A speed kept inside what the screen offers. */
