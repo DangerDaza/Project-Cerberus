@@ -526,6 +526,10 @@ export function Play({
                 stick.current = true;
                 return act(() => api.bookFight(worldId, storyId, input));
               }}
+              onOpponents={(input) => {
+                stick.current = true;
+                return act(() => api.bookOpponents(worldId, storyId, input));
+              }}
             />
           )}
           {book?.standing && resting && !busy && (

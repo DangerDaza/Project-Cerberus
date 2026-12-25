@@ -25,6 +25,7 @@
 //   POST   /api/worlds/:world/stories/:story/book/hp       damage, healing, a Death Saving Throw ...: { personId, action, amount, kind, crit, knockOut }
 //   POST   /api/worlds/:world/stories/:story/book/cast     a spell is cast, rolled again, or let go: { personId, spell, slot, targets, ritual, plain, again, stop }
 //   POST   /api/worlds/:world/stories/:story/book/rest     a Short Rest or a Long Rest is taken: { kind, people: [{ personId, dice }] }
+//   POST   /api/worlds/:world/stories/:story/book/opponents  people made from the book's stat blocks, brought into the scene and into a fight that is on: { list: [{ id, count }] }
 //   POST   /api/worlds/:world/stories/:story/book/fight    a fight begins, the turn passes, the app plays a turn, someone joins or leaves, it ends: { do, fighters, fighter, personId }
 //   POST   /api/worlds/:world/stories/:story/book/attack   roll one attack: { personId, targetId, attack, how, close, longRange, crowded, cover, advantage, disadvantage, fearOutOfSight, onGrappler, knockOut }
 
@@ -37,6 +38,7 @@ import { RULE_KINDS, srd, type Rulebook } from "./library.ts";
 import { attackWith } from "./attack.ts";
 import { castSpell } from "./cast.ts";
 import { fightDo } from "./fight.ts";
+import { bringOpponents } from "./opponents.ts";
 import { takeRest } from "./rest.ts";
 import { changeHitPoints } from "./full.ts";
 import { clearSheet, rollCheck, setSetting, setSheet, skipAsk, worldView } from "./light.ts";
@@ -58,7 +60,7 @@ function kindOf(value: string | undefined, withSection: boolean): RuleKind | "se
 
 export function addRulebookRoutes(hono: Hono, deps?: RulebookDeps): void {
   const book = deps?.book ?? srd;
-  if (deps) addPlayRoutes(hono, deps);
+  if (deps) addPlayRoutes(hono, deps, book);
 
   hono.get("/api/rulebook", (c) => c.json(book().info()));
 
@@ -89,7 +91,7 @@ export function addRulebookRoutes(hono: Hono, deps?: RulebookDeps): void {
   });
 }
 
-function addPlayRoutes(hono: Hono, { worlds, play }: RulebookDeps): void {
+function addPlayRoutes(hono: Hono, { worlds, play }: RulebookDeps, book: () => Rulebook): void {
   const world = (c: Context): WorldDb => {
     const w = worlds.get(c.req.param("world") ?? "");
     if (!w) throw new UserError("That world doesn't exist.", 404);
@@ -183,6 +185,14 @@ function addPlayRoutes(hono: Hono, { worlds, play }: RulebookDeps): void {
     const w = world(c);
     const s = story(c, w);
     fightDo(w, s, await body(c), { writing: play.isWriting(w, s) });
+    play.nudge(w, s);
+    return c.json(play.getState(w, s));
+  });
+
+  hono.post(`${base}/book/opponents`, async (c) => {
+    const w = world(c);
+    const s = story(c, w);
+    bringOpponents(w, s, await body(c), { writing: play.isWriting(w, s) }, { book: book(), setCast: (input) => play.setCast(w, s, input) });
     play.nudge(w, s);
     return c.json(play.getState(w, s));
   });

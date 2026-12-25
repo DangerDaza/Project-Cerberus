@@ -54,6 +54,7 @@ import {
 import type { Ability } from "../../shared/rulebook.ts";
 import { readAttacks } from "../../shared/rulebook-attack.ts";
 import { readVitals } from "../../shared/rulebook-full.ts";
+import { readChallenge } from "../../shared/rulebook-encounter.ts";
 import { readFeatures } from "../../shared/rulebook-features.ts";
 import { readCasting } from "../../shared/rulebook-spells.ts";
 import type { DiceRoll } from "../../shared/types.ts";
@@ -173,6 +174,10 @@ export function checkSheet(raw: unknown): Sheet {
     if ("problem" in read) throw new UserError(read.problem);
     if (read.features.length > 0) sheet.features = read.features;
   }
+  // What they are worth as an opponent. A character's sheet has none.
+  const challenge = readChallenge(r.challenge);
+  if (challenge.error) throw new UserError(challenge.error);
+  if (challenge.challenge) sheet.challenge = challenge.challenge;
   return sheet;
 }
 

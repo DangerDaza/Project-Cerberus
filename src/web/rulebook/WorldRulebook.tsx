@@ -43,6 +43,7 @@ import {
 import { attacksOf, type Attack } from "../../shared/rulebook-attack.ts";
 import { LEVEL_MAX, LEVEL_MIN, sheetFromClass, startedFrom } from "../../shared/rulebook-character.ts";
 import { sheetFromStatBlock, type SheetFromBook } from "../../shared/rulebook-sheet.ts";
+import { CHALLENGE_RATINGS, XP_BY_RATING, XP_MOST, type Challenge } from "../../shared/rulebook-encounter.ts";
 import { FEATURES, featureOf, featureWords, type Feature, type FeatureId } from "../../shared/rulebook-features.ts";
 import type { Person, WorldDetail } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
@@ -493,6 +494,8 @@ function SheetForm({
   // Hit Point Dice, spent in a Short Rest: how many, and of what size. None is 0.
   const [hitDice, setHitDice] = useState(String(startVitals.hitDice?.count ?? 0));
   const [hitDie, setHitDie] = useState(startVitals.hitDice?.die ?? 8);
+  // What they are worth as an opponent, for the book's sums on how hard a fight is. A character has none.
+  const [challenge, setChallenge] = useState<Challenge | null>(start.challenge ?? null);
   // What they attack with. Like the rest of what a fight needs, Light neither shows nor changes it.
   const [attacks, setAttacks] = useState<Attack[]>(start.attacks ?? []);
   // Their spellcasting, the same way: kept as it is in a world played Light.
@@ -517,6 +520,8 @@ function SheetForm({
     setDeathSaves(v.deathSaves);
     setHitDice(String(v.hitDice?.count ?? 0));
     setHitDie(v.hitDice?.die ?? 8);
+    // A stat block brings its Challenge Rating. A class brings a level, and takes the rating away.
+    setChallenge(sheet.challenge ?? null);
     // A stat block brings its attacks. A class brings none, and leaves the ones already here.
     if (sheet.attacks) setAttacks(sheet.attacks);
     // A stat block or a spellcasting class brings its spellcasting; the spells already chosen stay when a class brings none.
@@ -569,6 +574,7 @@ function SheetForm({
     if (attacks.length > 0) sheet.attacks = attacks;
     if (casting) sheet.casting = casting;
     if (features.length > 0) sheet.features = features;
+    if (challenge) sheet.challenge = challenge;
     api
       .setSheet(worldId, person.id, sheet)
       .then(onSaved)
@@ -803,6 +809,36 @@ function SheetForm({
                   ))}
                 </select>
               </Field>
+            </div>
+            <div className="sheet-scores sheet-challenge" data-sheet-challenge>
+              <Field
+                label="Challenge Rating"
+                hint="For an opponent: what the rule book counts them as when it says how hard a fight is. A character has a level, from their Hit Point Dice, and no Challenge Rating."
+              >
+                <select
+                  value={challenge?.rating ?? ""}
+                  onChange={(e) => setChallenge(e.target.value ? { rating: e.target.value, xp: XP_BY_RATING[e.target.value] ?? 0 } : null)}
+                >
+                  <option value="">None</option>
+                  {CHALLENGE_RATINGS.map((r) => (
+                    <option key={r} value={r}>
+                      {r}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              {challenge && (
+                <Field label="XP they are worth">
+                  <input
+                    type="number"
+                    value={challenge.xp}
+                    onChange={(e) => setChallenge({ rating: challenge.rating, xp: Math.max(0, Math.round(Number(e.target.value)) || 0) })}
+                    min={0}
+                    max={XP_MOST}
+                    step={1}
+                  />
+                </Field>
+              )}
             </div>
             <FromArmor dexterity={numberOf(scores.dex)} onUse={(n) => setAc(String(n))} />
             <SheetAttacks attacks={attacks} onChange={setAttacks} sheet={typedSheet()} />

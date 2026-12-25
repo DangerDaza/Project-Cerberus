@@ -11,6 +11,7 @@ import type { Ability } from "./rulebook.ts";
 import type { Attack } from "./rulebook-attack.ts";
 import type { FightState } from "./rulebook-fight.ts";
 import type { StandingView, Vitals } from "./rulebook-full.ts";
+import type { Challenge } from "./rulebook-encounter.ts";
 import { hasFeature, withLuck, type FeatureId } from "./rulebook-features.ts";
 import type { RestView } from "./rulebook-rest.ts";
 import type { Casting, CastingView } from "./rulebook-spells.ts";
@@ -213,6 +214,12 @@ export interface Sheet {
    * sheet that has none.
    */
   features?: FeatureId[];
+  /**
+   * What they are worth as an opponent: the Challenge Rating and XP of the
+   * stat block the sheet was taken from, or ones given by hand
+   * (src/shared/rulebook-encounter.ts). Left out of a character's sheet.
+   */
+  challenge?: Challenge;
 }
 
 export const SCORE_MIN = 1;
