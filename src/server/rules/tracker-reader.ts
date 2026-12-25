@@ -1,0 +1,401 @@
+// The tracker's reader: what it is asked after each reply, and what is
+// believed of its answer.
+//
+// It is a reader of its own, beside the note-taker. The note-taker writes down
+// what must be remembered for weeks; the tracker says how things stand right
+// now: what time it is, where the scene is, what the weather is doing, who has
+// come and gone, and what can be seen of each person. The narrator is never
+// asked to keep any of this itself. A narrator that also has to keep a ledger
+// writes a worse story and a worse ledger.
+//
+// Its answer goes through the same kind of check as the note-taker's. The AI
+// reports, the code decides:
+//   - every change needs a quote that is really in the passage, or it is thrown out;
+//   - the clock only goes forward, and a few minutes at most without a quote;
+//   - nobody is brought into a scene who is not in the world's own list;
+//   - whoever is being played never leaves and has no lines kept about them;
+//   - what is fixed by hand is not touched.
+//
+// It reads only what the passage shows from outside. It is given nothing
+// sealed and asked for nothing a person thinks, so it has nothing to give away.
+
+import type { Prompt } from "../ai/types.ts";
+import { flatten } from "../../shared/quote.ts";
+import { formatStoryTime, isStoryDate } from "../../shared/time.ts";
+import { PERSON_LINES, TRACK_LIMITS, ownKey, type OwnField, type SceneFact } from "../../shared/tracker.ts";
+import { moveClock, type TimeMove } from "../db/trackdb.ts";
+import { passageSection, peopleSection, sourceOf, type PassagePiece } from "../memory/notetaker.ts";
+
+export const TRACKER_RULES_LABEL = "The tracker's rules";
+
+export const TRACKER_RULES = `You keep track of how things stand in a long-running story: what time it is, where the scene is, what the weather is doing, who is there, and what can be seen of each person. You are shown how things stood, and then the new passage. Report only what the passage changed. A program lays your report over what it holds, so whatever you leave out stays exactly as it was.
+
+Most passages change little. When nothing changed, an empty report is the right report.
+
+# What counts
+
+Only what the passage itself shows, as someone standing in the room would see or hear it. Never what a person thinks, plans or hides. Never something that is only talked about, remembered, feared or hoped for. Never a guess about what probably happened between the lines. Do not repeat what already stands: if someone was mending a net before the passage and still is, leave them out.
+
+# Quotes
+
+Every change except a short passing of time needs a quote: a few words copied from the passage letter for letter, in which the change can be seen. Copy them. Do not tidy them, do not leave words out of the middle, do not join two places together. A change whose quote is not in the passage is thrown away.
+
+# Time
+
+"minutes" is how much story time the passage took, as a whole number. A short exchange of words takes 1 to 5. Without a quote you may report at most 15. If the passage says or plainly shows that more time went by ("They walked for an hour"), report that length and quote the words.
+
+"jump" is for a passage that moves on to a named time of day: the next morning, that evening, three days later at dusk. Give "days" (0 for the same day) and "clock", the time it is at the end of the passage, as 24-hour HH:MM. If the passage names no hour, use 07:00 for morning, 12:00 for midday, 15:00 for afternoon, 19:00 for evening and 23:00 for night. A jump always needs a quote. When you give a jump, "minutes" is ignored.
+
+Time never runs backwards. A memory, a dream or a story someone tells does not move the clock.
+
+# Place
+
+Report "place" only when the scene itself has moved: at the end of the passage the player's character is somewhere else than at the start. Someone else leaving does not move the scene. If the new place is on the list of places, use its name exactly as listed. Otherwise name it in a few plain words, as the passage does.
+
+# Weather
+
+Report "weather" only when the passage shows what the weather is doing now and that differs from what stood. A few words: "Heavy rain, wind rising."
+
+# Who is there
+
+"left": someone who was present and, by the end of the passage, is no longer where the scene is. They walked out, were carried off, or were left behind when the scene moved. Crossing the room is not leaving.
+"arrived": someone from the list of people who was not present and now is. Only people on the list: a stranger whose name is not on it is not reported.
+Never report the player's character under either.
+
+# People
+
+For each person who is present, other than the player's character, you may report up to three lines. Give only the lines that changed.
+- "doing": what they are in the middle of at the end of the passage, in a few words. "Mending a net by the window."
+- "look": a change in how they look that will outlast this moment: clothes, a wound, something they carry, dirt, blood. "Left sleeve torn, a cut over one eye."
+- "seems": how they come across from outside right now, in a word or three: "Wary." "Tired and short with everyone." Only what shows in their face, voice or manner in the passage.
+One quote per person is enough: the words that show the change best.
+
+# Fields of this story's own
+
+The passage may come with a list of further fields that whoever plays this story wants kept. Each has a name, says whether it is kept once for the scene or once for each person, and says what belongs in it. Report one under "fields" only when the passage shows that it changed, with a quote: the field's name, "who" (the person's name, or empty for a field of the scene) and "now", its new value in a few words.
+
+# The answer
+
+Answer with one JSON object and nothing else. Leave out whatever did not change.
+
+{"minutes": 3, "quote": "", "jump": {"days": 1, "clock": "07:00", "quote": "..."}, "place": {"name": "...", "quote": "..."}, "weather": {"now": "...", "quote": "..."}, "left": [{"who": "...", "quote": "..."}], "arrived": [{"who": "...", "quote": "..."}], "people": [{"who": "...", "doing": "...", "look": "...", "seems": "...", "quote": "..."}], "fields": [{"field": "...", "who": "", "now": "...", "quote": "..."}]}`;
+
+export interface TrackerInput {
+  people: { id: number; name: string }[];
+  places: string[];
+  playerId: number;
+  /** How things stood just before the passage. */
+  before: {
+    seq: number;
+    place: string;
+    storyTime: string;
+    weather: string;
+    presentIds: number[];
+    /** What is kept about each person, by person and then by line. */
+    lines: Map<number | null, Record<string, { text: string; locked: boolean }>>;
+  };
+  /** The facts of the scene that are fixed by hand. */
+  locked: SceneFact[];
+  /** The fields of this world's own. */
+  fields: OwnField[];
+  passage: PassagePiece[];
+}
+
+/** Text made comparable, with the full stop a sentence ends on taken off. */
+const plain = (text: string): string => flatten(text).replace(/[.!?]+$/, "");
+
+function nameOf(input: Pick<TrackerInput, "people">, id: number): string {
+  return input.people.find((p) => p.id === id)?.name ?? "";
+}
+
+function stoodSection(input: TrackerInput): string {
+  const b = input.before;
+  const out: string[] = [`Scene ${b.seq}.`];
+  const fixed = (fact: SceneFact): string => (input.locked.includes(fact) ? " (fixed by hand: do not report it)" : "");
+  if (isStoryDate(b.storyTime)) out.push(`Time: ${formatStoryTime(b.storyTime)}.${fixed("time")}`);
+  else out.push(`Time: ${b.storyTime.trim() || "not said"}. This story keeps its time in words: do not report time.`);
+  out.push(`Place: ${b.place.trim() || "not said"}.${fixed("place")}`);
+  out.push(`Weather: ${b.weather.trim() || "not said"}.${fixed("weather")}`);
+  const present = b.presentIds.map((id) => nameOf(input, id)).filter(Boolean);
+  out.push(`Present: ${present.join(", ") || "nobody"}.`);
+  for (const id of b.presentIds) {
+    if (id === input.playerId) continue;
+    const kept = b.lines.get(id) ?? {};
+    const bits = PERSON_LINES.filter((l) => kept[l]?.text.trim()).map((l) => `${l}: ${kept[l]!.text.trim()}${kept[l]!.locked ? " (fixed by hand)" : ""}`);
+    if (bits.length > 0) out.push(`- ${nameOf(input, id)}. ${bits.join(" | ")}`);
+  }
+  return `# How things stood before the passage\n${out.join("\n")}`;
+}
+
+function fieldsSection(input: TrackerInput): string {
+  if (input.fields.length === 0) return "";
+  const b = input.before;
+  const lines = input.fields.map((f) => {
+    const key = ownKey(f.id);
+    const head = `- "${f.name}" (${f.about === "scene" ? "kept for the scene" : "kept for each person"})${f.hint.trim() ? `: ${f.hint.trim()}` : ""}`;
+    if (f.about === "scene") {
+      const now = b.lines.get(null)?.[key];
+      return `${head}\n  Now: ${now?.text.trim() || "nothing yet"}${now?.locked ? " (fixed by hand: do not report it)" : ""}`;
+    }
+    const each = b.presentIds
+      .filter((id) => b.lines.get(id)?.[key]?.text.trim())
+      .map((id) => `  ${nameOf(input, id)}: ${b.lines.get(id)![key]!.text.trim()}${b.lines.get(id)![key]!.locked ? " (fixed by hand)" : ""}`);
+    return each.length > 0 ? `${head}\n${each.join("\n")}` : head;
+  });
+  return `# Fields of this story's own\n${lines.join("\n")}`;
+}
+
+export function buildTrackerPrompt(input: TrackerInput): Prompt {
+  const sections = [
+    peopleSection(input),
+    input.places.length > 0 ? `# Places\n${input.places.map((p) => `- ${p}`).join("\n")}` : "",
+    stoodSection(input),
+    fieldsSection(input),
+    passageSection(input),
+  ].filter(Boolean);
+  return {
+    system: [{ label: TRACKER_RULES_LABEL, text: TRACKER_RULES, cache: true }],
+    messages: [{ role: "user", parts: [{ label: "The passage", text: sections.join("\n\n") }] }],
+  };
+}
+
+// ---- reading the answer -------------------------------------------------------------
+
+export interface TrackerFound {
+  facts: { fact: SceneFact; value: string; move?: TimeMove; quote: string; messageId: number | null }[];
+  /** `personId` null is a field of the scene's own. */
+  lines: { personId: number | null; line: string; text: string; quote: string; messageId: number | null }[];
+  here: { personId: number; here: boolean; quote: string; messageId: number | null }[];
+  rejected: { text: string; reason: string }[];
+}
+
+const NO_QUOTE = "Its quote is not in the passage.";
+
+function str(v: unknown): string {
+  return typeof v === "string" ? v.trim() : "";
+}
+
+function obj(v: unknown): Record<string, unknown> | null {
+  return typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+}
+
+function list(v: unknown): Record<string, unknown>[] {
+  return Array.isArray(v) ? v.map(obj).filter((o): o is Record<string, unknown> => o !== null) : [];
+}
+
+/** The JSON object in an answer, whatever was wrapped around it. Null if there is none. */
+function parse(answer: string): Record<string, unknown> | null {
+  const start = answer.indexOf("{");
+  const end = answer.lastIndexOf("}");
+  if (start < 0 || end <= start) return null;
+  const body = answer.slice(start, end + 1);
+  for (const candidate of [body, body.replace(/,\s*([}\]])/g, "$1")]) {
+    try {
+      const v = obj(JSON.parse(candidate));
+      if (v) return v;
+    } catch {
+      // Try the next form.
+    }
+  }
+  return null;
+}
+
+/** Cut to a length at the end of a word, so a line never stops mid-word. */
+function cut(text: string, max: number): string {
+  const t = text.replace(/\s+/g, " ").trim();
+  if (t.length <= max) return t;
+  const at = t.lastIndexOf(" ", max);
+  return t.slice(0, at > max / 2 ? at : max).trim();
+}
+
+function clockOf(v: unknown): string {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(str(v));
+  if (!m) return "";
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  return h < 24 && min < 60 ? `${String(h).padStart(2, "0")}:${m[2]}` : "";
+}
+
+/** How a move of the clock reads in the list of what was not believed. */
+function moveWords(move: TimeMove): string {
+  return "minutes" in move ? `${move.minutes} minutes pass` : `${move.days === 0 ? "The same day" : move.days === 1 ? "The next day" : `${move.days} days on`}, ${move.clock}`;
+}
+
+/**
+ * What is believed of the tracker's answer. Null when the answer cannot be
+ * read at all. Everything else it reports is either kept or listed under
+ * `rejected` with the reason.
+ */
+export function readTracker(answer: string, input: TrackerInput): TrackerFound | null {
+  const raw = parse(answer);
+  if (!raw) return null;
+  const found: TrackerFound = { facts: [], lines: [], here: [], rejected: [] };
+  const b = input.before;
+  const reject = (text: string, reason: string): void => {
+    found.rejected.push({ text: cut(text, 200), reason });
+  };
+
+  // Who a name means: the whole name, or a first name only one person has.
+  const byName = new Map(input.people.map((p) => [flatten(p.name), p.id]));
+  const who = (v: unknown): number | undefined => {
+    const name = flatten(str(v));
+    if (!name) return undefined;
+    const whole = byName.get(name);
+    if (whole !== undefined) return whole;
+    const first = input.people.filter((p) => flatten(p.name).split(" ")[0] === name);
+    return first.length === 1 ? first[0]!.id : undefined;
+  };
+
+  // ---- time ----
+  if (isStoryDate(b.storyTime)) {
+    const jump = obj(raw.jump);
+    const minutes = typeof raw.minutes === "number" && Number.isFinite(raw.minutes) ? Math.round(raw.minutes) : 0;
+    let move: TimeMove | null = null;
+    let quote = "";
+    let messageId: number | null = null;
+    if (jump) {
+      const days = typeof jump.days === "number" && Number.isInteger(jump.days) ? jump.days : -1;
+      const clock = clockOf(jump.clock);
+      const said = str(jump.quote);
+      const source = said ? sourceOf(said, input.passage) : null;
+      const words = days >= 0 && clock ? moveWords({ days, clock }) : `A jump in time: ${JSON.stringify(jump).slice(0, 120)}`;
+      if (days < 0 || days > TRACK_LIMITS.days || !clock) reject(words, "It does not say a number of days and a time of day.");
+      else if (source === null) reject(words, NO_QUOTE);
+      else {
+        move = { days, clock };
+        quote = said;
+        messageId = source;
+      }
+    }
+    if (!move && minutes > 0) {
+      const said = str(raw.quote);
+      const source = said ? sourceOf(said, input.passage) : null;
+      const most = TRACK_LIMITS.days * 1440;
+      if (minutes > TRACK_LIMITS.quietMinutes && source === null) {
+        // Some time did pass. How much is not shown, so it counts as a little.
+        reject(moveWords({ minutes }), `No line of the passage says so. Counted as ${TRACK_LIMITS.quietMinutes} minutes.`);
+        move = { minutes: TRACK_LIMITS.quietMinutes };
+      } else {
+        move = { minutes: Math.min(minutes, most) };
+        quote = source === null ? "" : said;
+        messageId = source;
+      }
+    }
+    if (move) {
+      const next = moveClock(b.storyTime, move);
+      if (input.locked.includes("time")) reject(moveWords(move), "The time is fixed by hand.");
+      else if (!next) {
+        // A few minutes on a clock that keeps only the day change nothing, and that is no fault.
+        if (!("minutes" in move)) reject(moveWords(move), "It would turn the clock back.");
+      } else found.facts.push({ fact: "time", value: next, move, quote, messageId });
+    }
+  }
+
+  // ---- place ----
+  const place = obj(raw.place);
+  const placeName = cut(str(place?.name), TRACK_LIMITS.place);
+  if (place && placeName && plain(placeName) !== plain(b.place)) {
+    const said = str(place.quote);
+    const source = said ? sourceOf(said, input.passage) : null;
+    const listed = input.places.find((p) => plain(p) === plain(placeName));
+    if (input.locked.includes("place")) reject(`Place: ${placeName}`, "The place is fixed by hand.");
+    else if (source === null) reject(`Place: ${placeName}`, NO_QUOTE);
+    else found.facts.push({ fact: "place", value: listed ?? placeName, quote: said, messageId: source });
+  }
+
+  // ---- weather ----
+  const weather = obj(raw.weather);
+  const weatherNow = cut(str(weather?.now), TRACK_LIMITS.weather);
+  if (weather && weatherNow && plain(weatherNow) !== plain(b.weather)) {
+    const said = str(weather.quote);
+    const source = said ? sourceOf(said, input.passage) : null;
+    if (input.locked.includes("weather")) reject(`Weather: ${weatherNow}`, "The weather is fixed by hand.");
+    else if (source === null) reject(`Weather: ${weatherNow}`, NO_QUOTE);
+    else found.facts.push({ fact: "weather", value: weatherNow, quote: said, messageId: source });
+  }
+
+  // ---- who is there ----
+  const wasHere = new Set(b.presentIds);
+  const moves = new Map<number, { here: boolean; quote: string; messageId: number | null; both: boolean }>();
+  for (const [key, here] of [["arrived", true], ["left", false]] as const) {
+    for (const item of list(raw[key]).slice(0, 12)) {
+      const name = str(item.who);
+      const words = `${name || "Someone"} ${here ? "arrived" : "left"}`;
+      const id = who(item.who);
+      const said = str(item.quote);
+      const source = said ? sourceOf(said, input.passage) : null;
+      if (id === undefined) reject(words, "Nobody of that name is in this world.");
+      else if (id === input.playerId) reject(words, "Your own character is always in the scene.");
+      else if (source === null) reject(words, NO_QUOTE);
+      else moves.set(id, { here, quote: said, messageId: source, both: moves.has(id) });
+    }
+  }
+  for (const [personId, m] of moves) {
+    // Someone who came and went within the passage is written down as gone: by speaking they may have been put in the scene.
+    if (m.here !== wasHere.has(personId) || m.both) found.here.push({ personId, here: m.here, quote: m.quote, messageId: m.messageId });
+  }
+  const hereNow = (id: number): boolean => wasHere.has(id) || moves.get(id)?.here === true;
+
+  // ---- people ----
+  for (const item of list(raw.people).slice(0, 16)) {
+    const name = str(item.who);
+    const given = PERSON_LINES.map((line) => ({ line, text: cut(str(item[line]), TRACK_LIMITS.line) })).filter((l) => l.text);
+    if (given.length === 0) continue;
+    const words = `${name || "Someone"}: ${given.map((l) => l.text).join(" | ")}`;
+    const id = who(item.who);
+    if (id === undefined) {
+      reject(words, "Nobody of that name is in this world.");
+      continue;
+    }
+    if (id === input.playerId) continue;
+    if (!hereNow(id)) {
+      reject(words, "They are not in the scene.");
+      continue;
+    }
+    const kept = b.lines.get(id) ?? {};
+    const changed = given.filter((l) => plain(l.text) !== plain(kept[l.line]?.text ?? "") && !kept[l.line]?.locked);
+    if (changed.length === 0) continue;
+    const said = str(item.quote);
+    const source = said ? sourceOf(said, input.passage) : null;
+    if (source === null) {
+      reject(words, NO_QUOTE);
+      continue;
+    }
+    for (const l of changed) found.lines.push({ personId: id, line: l.line, text: l.text, quote: said, messageId: source });
+  }
+
+  // ---- fields of the world's own ----
+  const fieldByName = new Map(input.fields.map((f) => [flatten(f.name), f]));
+  for (const item of list(raw.fields).slice(0, 24)) {
+    const field = fieldByName.get(flatten(str(item.field)));
+    const now = cut(str(item.now), TRACK_LIMITS.line);
+    if (!field || !now) continue;
+    const key = ownKey(field.id);
+    const name = str(item.who);
+    const words = `${field.name}${name ? ` (${name})` : ""}: ${now}`;
+    let personId: number | null = null;
+    if (field.about === "person") {
+      const id = who(item.who);
+      if (id === undefined) {
+        reject(words, "Nobody of that name is in this world.");
+        continue;
+      }
+      if (!hereNow(id)) {
+        reject(words, "They are not in the scene.");
+        continue;
+      }
+      personId = id;
+    }
+    const kept = b.lines.get(personId)?.[key];
+    if (kept?.locked || plain(kept?.text ?? "") === plain(now)) continue;
+    const said = str(item.quote);
+    const source = said ? sourceOf(said, input.passage) : null;
+    if (source === null) {
+      reject(words, NO_QUOTE);
+      continue;
+    }
+    found.lines.push({ personId, line: key, text: now, quote: said, messageId: source });
+  }
+
+  return found;
+}

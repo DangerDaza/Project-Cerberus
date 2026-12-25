@@ -27,6 +27,7 @@ import type {
 import { MemoryDb } from "./memorydb.ts";
 import { RULES_MIGRATION, RulesDb, Scrambler } from "./rulesdb.ts";
 import { openDb, now, type Db, type Migration } from "./sqlite.ts";
+import { TrackDb } from "./trackdb.ts";
 
 const MIGRATIONS: Migration[] = [
   {
@@ -417,12 +418,15 @@ export class WorldDb {
   readonly memory: MemoryDb;
   /** Conditions, phases, what was said and what was true, and anything sealed. */
   readonly rules: RulesDb;
+  /** How each scene has moved since it was set: what the tracker read from the replies. */
+  readonly track: TrackDb;
 
   constructor(id: string, path: string) {
     this.id = id;
     this.db = openDb(path, MIGRATIONS);
     this.memory = new MemoryDb(this.db);
     this.rules = new RulesDb(this.db, () => this.sealKey());
+    this.track = new TrackDb(this.db, this.rules);
   }
 
   /** The key sealed entries are scrambled with. Made the first time it is needed. */
@@ -612,13 +616,30 @@ export class WorldDb {
     this.db.run("UPDATE stories SET last_played_at = ? WHERE id = ?", now(), id);
   }
 
+  /**
+   * A scene as it stands now: what was set by hand, and over it everything
+   * the tracker has read from the replies since. Nothing the tracker read is
+   * written into the scene's row, so undoing a reply takes its changes along.
+   */
+  private sceneNow(r: SceneRow): Scene {
+    const scene = toScene(r);
+    const now = this.track.facts(r.story_id, r.id, scene);
+    return { ...scene, place: now.place, storyTime: now.storyTime, weather: now.weather };
+  }
+
   listScenes(storyId: number): Scene[] {
     return this.db
       .all<SceneRow>("SELECT * FROM scenes WHERE story_id = ? AND status != 'undone' ORDER BY seq", storyId)
-      .map(toScene);
+      .map((r) => this.sceneNow(r));
   }
 
   getScene(id: number): Scene | undefined {
+    const r = this.db.get<SceneRow>("SELECT * FROM scenes WHERE id = ?", id);
+    return r ? this.sceneNow(r) : undefined;
+  }
+
+  /** A scene as its own row has it: what was set by hand, before anything the tracker read. */
+  rawScene(id: number): Scene | undefined {
     const r = this.db.get<SceneRow>("SELECT * FROM scenes WHERE id = ?", id);
     return r ? toScene(r) : undefined;
   }
@@ -633,7 +654,7 @@ export class WorldDb {
       "SELECT * FROM scenes WHERE story_id = ? AND status != 'undone' ORDER BY seq DESC LIMIT 1",
       storyId,
     );
-    return r ? toScene(r) : undefined;
+    return r ? this.sceneNow(r) : undefined;
   }
 
   createScene(storyId: number, input: SceneInput): Scene {
@@ -673,7 +694,22 @@ export class WorldDb {
     );
   }
 
+  /**
+   * Who is in a scene, as it stands now: the scene's own record, and over it
+   * the comings and goings the tracker read from the replies.
+   */
   listCast(sceneId: number): CastMember[] {
+    const rows = this.rawCast(sceneId);
+    const storyId = this.sceneStoryId(sceneId);
+    return storyId === undefined ? rows : this.track.cast(storyId, sceneId, rows);
+  }
+
+  getCastMember(sceneId: number, personId: number): CastMember | undefined {
+    return this.listCast(sceneId).find((c) => c.personId === personId);
+  }
+
+  /** Who is in a scene as its own record has it, before anything the tracker read. */
+  rawCast(sceneId: number): CastMember[] {
     return this.db
       .all<{ person_id: number; present: number; state: string }>(
         "SELECT person_id, present, state FROM scene_cast WHERE scene_id = ? ORDER BY rowid",
@@ -682,8 +718,8 @@ export class WorldDb {
       .map((r) => ({ personId: r.person_id, present: r.present === 1, state: r.state }));
   }
 
-  getCastMember(sceneId: number, personId: number): CastMember | undefined {
-    return this.listCast(sceneId).find((c) => c.personId === personId);
+  rawCastMember(sceneId: number, personId: number): CastMember | undefined {
+    return this.rawCast(sceneId).find((c) => c.personId === personId);
   }
 
   setCastMember(sceneId: number, personId: number, present: boolean, state: string): void {
@@ -703,13 +739,16 @@ export class WorldDb {
 
   /** Everyone who has ever been in a scene of this story, in order of first appearance. */
   storyCastIds(storyId: number): number[] {
-    return this.db
+    const ids = this.db
       .all<{ person_id: number }>(
         `SELECT sc.person_id FROM scene_cast sc JOIN scenes s ON s.id = sc.scene_id
          WHERE s.story_id = ? GROUP BY sc.person_id ORDER BY MIN(sc.rowid)`,
         storyId,
       )
       .map((r) => r.person_id);
+    // Someone the tracker read arriving has been in the story too.
+    for (const id of this.track.arrivals(storyId)) if (!ids.includes(id)) ids.push(id);
+    return ids;
   }
 
   // turns, messages and versions

@@ -387,6 +387,7 @@ export function createApp(deps: AppDeps): Hono {
       .map((info) => (outside ? { ...info, baseUrl: "", keyHint: "" } : info)),
     narrator: appDb.getNarrator(),
     noteTaker: appDb.getNoteTaker(),
+    tracker: appDb.getTracker(),
     evil: appDb.getHead("evil"),
     chaos: appDb.getHead("chaos"),
     pretend: appDb.getPretend(),
@@ -631,6 +632,17 @@ export function createApp(deps: AppDeps): Hono {
       effort: oneOf(b, "effort", EFFORTS, "low"),
     };
     appDb.setNoteTaker(job);
+    return c.json(state());
+  });
+
+  /** Which AI keeps the tracker up to date, and whether it does. */
+  hono.put("/api/tracker", async (c) => {
+    const b = await body(c);
+    const connectionId = b.connectionId === null || b.connectionId === undefined ? null : int(b, "connectionId");
+    if (connectionId !== null && !appDb.getConnection(connectionId)) {
+      throw new UserError("That connection doesn't exist.", 404);
+    }
+    appDb.setTracker({ enabled: b.enabled !== false, connectionId, model: str(b, "model", 200).trim(), effort: oneOf(b, "effort", EFFORTS, "low") });
     return c.json(state());
   });
 
@@ -1339,6 +1351,31 @@ export function createApp(deps: AppDeps): Hono {
     const b = await body(c);
     play.setCast(w, id(c, "story"), { personId: int(b, "personId"), present: b.present !== false, state: str(b, "state", 200) });
     return c.json(play.getState(w, id(c, "story")));
+  });
+
+  // The tracker: lines written or fixed by hand, and the world view.
+
+  hono.put(`${base}/track/line`, async (c) => {
+    const w = world(c);
+    const b = await body(c);
+    play.setTrackLine(w, id(c, "story"), { line: str(b, "line", 40), text: str(b, "text", 400), ...(b.personId === undefined || b.personId === null ? {} : { personId: int(b, "personId") }) });
+    return c.json(play.getState(w, id(c, "story")));
+  });
+
+  hono.put(`${base}/track/lock`, async (c) => {
+    const w = world(c);
+    const b = await body(c);
+    play.setTrackLock(w, id(c, "story"), { what: str(b, "what", 40), locked: b.locked === true, ...(b.personId === undefined || b.personId === null ? {} : { personId: int(b, "personId") }) });
+    return c.json(play.getState(w, id(c, "story")));
+  });
+
+  hono.get(`${base}/now`, (c) => c.json(play.worldNow(world(c), id(c, "story"))));
+
+  hono.get("/api/worlds/:world/tracker-fields", (c) => c.json(play.trackerFields(world(c))));
+
+  hono.put("/api/worlds/:world/tracker-fields", async (c) => {
+    const b = await body(c);
+    return c.json(play.setTrackerFields(world(c), b.fields));
   });
 
   hono.post(`${base}/scene/end`, async (c) => {
