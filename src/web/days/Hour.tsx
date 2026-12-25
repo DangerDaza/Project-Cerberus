@@ -1,6 +1,7 @@
 // At this hour: where the people of a world would be at the hour a story has
 // come to, by the days written for them. The same sums the narrator is told
-// from, so what is read here is what can be counted on in the story.
+// from, so what is read here is what can be counted on in the story. Only a
+// death that no word has come of yet is not given away here.
 //
 // It is habit and not fact, and the page says so. "The world now" is the page
 // for where the stories have last shown people.
@@ -22,7 +23,7 @@ function after(p: HourPerson, clock: string): string {
   return `Until ${when}${then ? `, then ${then}` : ""}.`;
 }
 
-/** One person. Under the scene's own place its name is not said again, only what they would be at. */
+/** One person. Where their day has them at the scene's own place its name is not said again, only what they would be at. */
 function Row({ p, clock, placed = false }: { p: HourPerson; clock: string; placed?: boolean }) {
   const bits = [
     p.present ? (p.line && !p.here ? "In the scene, away from where their day has them." : "In the scene.") : "",
@@ -33,7 +34,7 @@ function Row({ p, clock, placed = false }: { p: HourPerson; clock: string; place
   return (
     <li className="card" data-hour-person={p.name}>
       <p className="fact-text">{p.name}</p>
-      <p>{!p.line ? "Nothing is written for this hour." : placed && p.line.doing ? capital(p.line.doing) : lineWords(p.line)}</p>
+      <p>{!p.line ? "Nothing is written for this hour." : placed && p.here && p.line.doing ? capital(p.line.doing) : lineWords(p.line)}</p>
       {bits.length > 0 && <p className="fine">{bits.join(" ")}</p>}
     </li>
   );
