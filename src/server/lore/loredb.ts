@@ -480,12 +480,15 @@ export class LoreDb {
 
   /**
    * Keep a book that was read from a file. It is put to use for the person
-   * who bears the card's name if there is one, and for the whole world
-   * otherwise. Nothing already here is touched.
+   * it is brought in for, when one is named (a card brought in as a person
+   * brings its book with it). Otherwise it is for the person who bears the
+   * card's name if there is one, and for the whole world if not. Nothing
+   * already here is touched.
    */
-  importBook(read: ReadBook, fileName: string): { book: LoreBook; report: LoreReport } {
+  importBook(read: ReadBook, fileName: string, forPersonId?: number): { book: LoreBook; report: LoreReport } {
     const people = this.byName();
-    const owner = read.cardName ? people.get(read.cardName.trim().toLowerCase()) : people.get(read.name.trim().toLowerCase());
+    const named = read.cardName ? people.get(read.cardName.trim().toLowerCase()) : people.get(read.name.trim().toLowerCase());
+    const owner = forPersonId !== undefined && this.world.getPerson(forPersonId) ? forPersonId : named;
     const ownerName = owner === undefined ? "" : (this.world.getPerson(owner)?.name ?? "");
     const notes = [...read.notes];
     const missing = new Map<string, number>();

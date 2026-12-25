@@ -341,3 +341,43 @@ test("a person who is deleted keeps their book and their entries, unseen, and ha
   await expect(entry(page).getByRole("checkbox", { name: /^Nine Coins/ })).toBeChecked();
   await expect(entry(page).locator("[data-gone]")).toHaveCount(0);
 });
+
+test("a character card brought in as a person brings its lorebook with it, in use for them whatever they are called", async ({ page, request }) => {
+  await ensureConnected(request);
+  const story = await newStory(request);
+  const cardFile = {
+    spec: "chara_card_v2",
+    data: {
+      name: "Odile Marsh",
+      description: "{{char}} keeps the signal box at the junction.",
+      personality: "exact, unhurried",
+      character_book: {
+        name: "The junction",
+        entries: [
+          { keys: ["lever"], content: "{{char}} oils the levers every Sunday.", enabled: true, insertion_order: 10 },
+          { keys: ["down line"], content: "The down line floods in March.", enabled: true, insertion_order: 20 },
+        ],
+      },
+    },
+  };
+
+  await page.goto(`/#/world/${story.worldId}/people`);
+  await page.getByLabel("A SillyTavern character card").setInputFiles({ name: "Odile Marsh.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(cardFile)) });
+  const form = page.getByRole("dialog", { name: "A new person" });
+  await expect(form.locator("[data-card-said]")).toContainText("lorebook of 2 entries. It comes in with them");
+  // Called something else on the way in: the book is still hers.
+  await form.getByLabel("Name", { exact: true }).fill("Odile of the junction");
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(form).toBeHidden();
+
+  const said = page.locator("[data-card-book]");
+  await expect(said).toContainText("The card's lorebook came in too: “The junction”, 2 entries, in use for Odile of the junction.");
+  await said.getByRole("link", { name: "Open it" }).click();
+
+  await expect(book(page).getByRole("heading", { name: "The junction" })).toBeVisible();
+  await expect(book(page).getByText("In use for Odile of the junction.")).toBeVisible();
+  const view = await json<LoreView>(await request.get(at(story.worldId)));
+  const odile = view.people.find((p) => p.name === "Odile of the junction")!.id;
+  await expect(books(page).locator(`[data-folder="person-${odile}"]`)).toContainText("The junction");
+  expect(view.books.find((b) => b.name === "The junction")?.links).toEqual([{ kind: "person", id: odile }]);
+});

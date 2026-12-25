@@ -99,7 +99,9 @@ export function loreRoutes(hono: Hono, deps: LoreRouteDeps): void {
     const bytes = new Uint8Array(await c.req.arrayBuffer());
     const fileName = (c.req.query("name") ?? "").slice(0, 200) || "lorebook.json";
     const read = readLoreFile(bytes, fileName);
-    const { book } = loreOf(w).importBook(read, fileName);
+    // A card that was just brought in as a person names that person, whatever they were called on saving.
+    const person = Number(c.req.query("person") ?? "");
+    const { book } = loreOf(w).importBook(read, fileName, Number.isInteger(person) && person > 0 ? person : undefined);
     changed(w);
     return c.json(both(w, book.id));
   });

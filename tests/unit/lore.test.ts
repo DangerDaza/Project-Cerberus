@@ -457,8 +457,8 @@ describe("the addresses the page talks to", () => {
     },
   };
 
-  async function upload(name: string, bytes: string): Promise<{ status: number; json: { view: LoreView; book: LoreBookView; error?: string } }> {
-    const res = await api.request(`http://localhost/api/worlds/${t.world.id}/lore/import?name=${encodeURIComponent(name)}`, {
+  async function upload(name: string, bytes: string, more = ""): Promise<{ status: number; json: { view: LoreView; book: LoreBookView; error?: string } }> {
+    const res = await api.request(`http://localhost/api/worlds/${t.world.id}/lore/import?name=${encodeURIComponent(name)}${more}`, {
       method: "POST",
       headers: { host: "localhost:42070", "content-type": "application/octet-stream" },
       body: bytes,
@@ -490,6 +490,17 @@ describe("the addresses the page talks to", () => {
     const res = await upload("nine.json", JSON.stringify(card));
     expect(res.json.book.book).toMatchObject({ name: "Nine Coins", origin: "card", links: [{ kind: "person", id: personId(t.world, "Nine Coins") }] });
     expect(res.json.book.report?.usedBy).toContain("while Nine Coins is in the scene");
+  });
+
+  it("put a card's book to use for the person it is brought in for, whatever the card calls them", async () => {
+    begin();
+    const sam = personId(t.world, "Sam Calloway");
+    const card = { spec: "chara_card_v2", data: { name: "Somebody Else", character_book: { name: "Their book", entries: [{ id: 0, keys: ["ledger"], content: "{{char}} keeps two ledgers.", enabled: true, insertion_order: 5, extensions: {} }] } } };
+    const res = await upload("else.json", JSON.stringify(card), `&person=${sam}`);
+    expect(res.json.book.book).toMatchObject({ name: "Their book", links: [{ kind: "person", id: sam }] });
+    // Somebody who is nobody here is not a person a book can be for: the card's own name decides, and failing that the whole world.
+    const stray = await upload("else.json", JSON.stringify(card), "&person=987654");
+    expect(stray.json.book.book.links).toEqual([{ kind: "world" }]);
   });
 
   it("refuse a file that is not a book, in plain words, and keep nothing of it", async () => {
