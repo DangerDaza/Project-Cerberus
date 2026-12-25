@@ -1339,7 +1339,10 @@ less motion. Under a finger every word is a target at least 44 pixels high.
 Red, at 6.3 to 1, and blue, at 11.2 to 1, are kept for the heads; their paler
 forms are 5.7 and 8.4 to 1.
 Replaced in part by C104 and C108, which bring a person's picture back, and
-by C109, which lets one more thing move and gives red one more use.
+by C109, which lets one more thing move and gives red one more use. These
+are now the rules of Black, one theme of eleven (T1): the colours, sizes and
+typeface named here are its values, and a screen draws from shared names
+(T3) so that another theme can give them other values.
 
 **C94. The story is one column, and you write on its last line.** 2026-12-25.
 The story is a single column, at most 620 pixels wide, that fills from the
@@ -3007,6 +3010,193 @@ cards (all 82 carry a card it can find and a name); none of them has been
 brought in through the screen yet. A second person of a name already
 in the world is allowed and said, not refused.
 
+## Themes
+
+Numbered T1 onward, apart from the C numbers, because it was built beside
+other work and must not take a number another branch is using.
+
+**T1. Ten themes beside Black, and a way to make your own.** 2026-12-25.
+The owner asked that people not be stuck with jet black, and for ten to
+choose from. Read as: ten new themes beside the look Cerberus has, which
+stays the one it starts in and is now called Black. They are picked in
+Settings, under "The look". The owner likes the look plain, hard-edged and
+dark, and does not want it to look like every other app, so the ten are not
+one layout in ten tints: a theme also sets the typeface, the sizes, the width
+of the column, the room between rows, how thick a line is, the shape of a
+face, whether headings are in capitals, and the mark and the waiting block on
+the line you write on. Three of the ten are light, because a set with no
+light theme leaves out everyone who reads in daylight. Which ten, their names
+and every value in them are picks made while building; the owner has seen
+none of them yet.
+
+| Theme | | Ground | Typeface | Words | Faintest words | Evil, and paled | Chaos, and paled |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Black | dark | `#000000` | Instrument Sans | 16.2 | 4.6 | 6.2 / 5.7 | 11.1 / 8.4 |
+| Ash | dark | `#171717` | Instrument Sans | 11.8 | 4.6 | 5.8 / 5.4 | 9.9 / 7.5 |
+| Teletype | dark | `#050906` | JetBrains Mono | 15.4 | 4.6 | 6.3 / 5.6 | 10.4 / 8.1 |
+| Candle | dark | `#130f0b` | Newsreader | 14.0 | 4.6 | 6.2 / 5.8 | 10.4 / 7.9 |
+| Vigil | dark | `#0a090c` | EB Garamond, Grenze Gotisch for headings | 15.2 | 4.6 | 5.8 / 5.4 | 10.5 / 8.0 |
+| Iron | dark | `#121416` | Bitter | 13.3 | 4.6 | 5.8 / 5.4 | 9.7 / 7.6 |
+| Narrow | dark | `#0c0c0c` | Sofia Sans Condensed | 15.9 | 4.6 | 5.8 / 5.5 | 10.4 / 8.1 |
+| Clear | dark | `#000000` | Atkinson Hyperlegible Next | 21.0 | 8.8 | 7.6 / 9.2 | 12.7 / 12.3 |
+| Bone | light | `#f0eadd` | Literata | 14.4 | 4.6 | 5.5 / 6.5 | 5.0 / 5.8 |
+| Concrete | light | `#e8e8e5` | Archivo | 16.0 | 4.6 | 5.1 / 6.5 | 5.3 / 6.0 |
+| Carbon | light | `#e6e3dc` | Courier Prime | 12.2 | 4.6 | 5.1 / 6.1 | 4.9 / 5.6 |
+
+The numbers are how far each colour stands off its ground, as the web's
+reading rules measure it: 1 is no difference, 21 is black on white, and 4.5
+is the least for words to be read with ease. They are worked out by the code
+that checks a theme (T4), not by eye.
+
+**T2. A theme is a list of values, never a stylesheet.** 2026-12-25.
+A theme can be handed from one person to another as a file (T9), so what a
+theme may hold had to be settled before anything else. A theme that carried
+its own stylesheet could hide the page, cover it with something that looks
+like a login, or fetch a picture from a stranger's site every time a story is
+opened, which tells that site when you play. So a theme holds only: colours,
+each written `#rrggbb`; numbers, each with a least and a most; the name of a
+typeface, either from the list that comes with Cerberus or the plain name of
+one on the device (letters, digits, spaces, dots and dashes); and a mark, a
+shape and a case, each from a short fixed list. `readTheme` in
+`src/shared/themes.ts` reads a theme from anything at all: what is missing is
+taken from Black, a number outside its limits is pulled back inside, a
+typeface or a mark that is not on a list falls back, and something that is
+not a colour where a colour belongs is refused in words. `themeVars` in the
+same file is the only thing that ever writes a theme into a page, and it
+builds every value from what was read, never passing a typed word through. A
+unit test hands it a theme in which every field tries to break out, and
+checks that what comes out is one rule of names and values and nothing more.
+The price is that a theme cannot move things about the page, add a picture
+behind the story or bring a typeface of its own in a file. Those would need
+their own rules for what is safe.
+
+**T3. Every colour, typeface, size and weight is a shared name.** 2026-12-25.
+The stylesheet already drew its colours from names. Now it draws everything a
+theme can change from names, all set once at the top of `src/web/styles.css`:
+the ground, six steps of words, two lines, each head's colour full and paled,
+the wipe, two typefaces, six sizes, two line heights, four weights, the room
+between letters, the column, the room between rows and paragraphs, the
+thickness of a line, a face's size and shape, and the mark and block on the
+line you write on. The README lists them for anyone adding a screen. The
+starting values are Black's, to the letter, and a unit test compares the two,
+so the look Cerberus had did not change by a single value when themes
+arrived; no earlier browser test had to change. A second test fails if the
+stylesheet names a colour anywhere else, because a screen that writes its own
+black looks wrong in ten themes of eleven and nobody would notice in the one
+they use.
+
+**T4. A theme that could not be read is refused.** 2026-12-25.
+`checkTheme` measures a theme and answers with what is wrong, each either a
+stop or a warning. Stops: the newest words stand off the ground by less than
+4.5 to 1; any step of the words by less than 3; a head's colour by less than
+4.5, or less than 3 once paled; a head's colour that is so nearly grey, or so
+near the colour of the words, that nobody could tell a head acted; and a red
+and a blue too alike to tell which head it was. Warnings: a fainter step
+between 3 and 4.5, a paled colour between 3 and 4.5 or close to the grey of
+older words, and a line under a box that is hard to see. A theme with a stop
+is not saved, by the screen or by the server, and the reason is said in
+words with the numbers in it. A warning is shown and allowed, because some
+people do want a faint look and can still read it. The eleven that ship have
+no stop and no warning, and a unit test keeps it so. "Too alike" and "nearly
+grey" are measured in a colour space made so that equal steps look equal
+(OKLab), since two colours can differ in the web's brightness sum and still
+look the same.
+
+**T5. Red is Evil and blue is Chaos in every theme.** 2026-12-25.
+Colour means a head acted (C91, C93), and the wipe is Evil's red (C109). No
+theme may change that meaning, so a theme does not get to choose "accent
+colours": it has exactly two, named for the heads, and the checks in T4 hold
+them to being readable, being colours, and being different. Each theme has
+its own red and blue because one red cannot be read on both black and paper:
+on a dark ground they are light (`#ff4a36`, `#5fc8ff` on Black), on a light
+one dark (`#b3200f`, `#0f62b8` on Bone). Once a reply is no longer the
+newest, each is drawn half its colour and half the fourth grey, as before;
+on a light theme that reads as duller and a little darker, not fainter. The
+wipe is the theme's own red. A browser test puts each of the eleven themes
+on, marks words in a story the way the app does, and reads the colours the
+browser really drew.
+
+**T6. The fainter greys are worked out.** 2026-12-25.
+Someone making a theme picks a ground and the colour of the words. The five
+fainter steps and the two lines are then worked out between those two
+(`greysFor`): each stands off the ground in the same proportion as Black's
+own steps, and the faintest never drops under 4.6 to 1, however soft the ink.
+Nine of the ten new themes are made that way. Clear sets its own, so that
+nothing in it is faint at all (its faintest words are 8.8 to 1). The editor
+can switch the working-out off and take each grey by hand, and T4 still
+checks the result.
+
+**T7. Eleven typefaces travel with the app.** 2026-12-25.
+A theme with real character needs letters of its own, and nothing may be
+fetched from a font service while you play (C93). So the typefaces are npm
+packages built into the app, like Instrument Sans already was: Atkinson
+Hyperlegible Next, Archivo with its widths, Sofia Sans Condensed, Newsreader,
+Literata, EB Garamond, Bitter, JetBrains Mono, Courier Prime, and Grenze
+Gotisch for headings only. All are under the SIL Open Font License 1.1, read
+from each package's own licence file. They add about 2.8 MB to the built app
+on disk. A browser loads only the files for the letters the page on screen is
+drawn in, so a phone on Black fetches what it fetched before. A theme may
+also name a typeface that is on the device; a device that does not have it
+shows its own plain one. Tests: a browser test and the app window's own "the
+window fetches nothing from the internet by itself" both pass.
+
+**T8. One look for the PC, written into the page as it is handed out.**
+2026-12-25. Which theme is on, and the themes made here, are saved with the
+PC's other settings (`look.chosen`, `look.own` in `app.db`), so the app
+window, a browser and a phone playing from that PC all show the same look.
+That it is one look for all devices, and not one per device, is a pick: it
+is one thing to explain and one place to change it. Any device that is
+signed in can change it; a theme can do no harm (T2). The server writes the
+chosen theme into the page itself as it hands it out, so the page arrives
+already in its theme and never shows black first on a light theme. For that
+the page is never kept by a browser. On the screen, picking a theme swaps one
+small block of names and values, so everything changes at once with nothing
+loaded again. The page's own rules already allowed a style written into it
+and still forbid anything from another site. A device that is already open
+somewhere else keeps the look it loaded with until its page is next loaded.
+The app window's own ground, seen at its edge while it is dragged larger,
+follows the theme too.
+
+**T9. Making one, and a theme as a file.** 2026-12-25.
+"Make my own from this" under any theme opens it as a starting point, and
+the whole page is drawn in the theme as it changes, so there is no small
+preview to trust. It shows the numbers of T4 as you go. Up to 40 themes of
+your own are kept. No two themes in the list have the same name; a second
+"Harbour" becomes "Harbour 2". A theme of your own can be changed and
+deleted; deleting asks first, and if it was the one that was on, Black comes
+back. The themes that ship cannot be changed or deleted, only copied. Any
+theme can be saved as a file, `Name.cerberus-theme.json`: a word that says
+what it is, a version, and the theme without its place in anyone's list.
+Bringing a file in always adds a theme and never puts it on, so a file from
+someone else changes nothing until you pick it. A file over 64 KB, a file
+that is not a theme, one saved by a newer Cerberus, and one that could not
+be read on screen are each refused in their own words.
+
+**T10. Pictures of people stay in greys unless a theme of your own says
+otherwise.** 2026-12-25. C108 draws people's pictures without their colours
+so that colour keeps meaning a head acted. All eleven themes keep that. A
+theme somebody makes may show them in colour; it is their screen, and the
+choice says what it gives up.
+
+**T11. What the tests have and have not shown.** 2026-12-25.
+53 unit tests: the colour sums; every shipped theme against the checks; the
+stylesheet against Black; reading a theme from broken and hostile input;
+what a theme writes into a page; the file there and back; what the PC keeps,
+including what an older or tampered copy could have left in its settings; and
+the addresses over the wire. 9 browser tests: the list; picking with no
+reload and the theme already in the page at the next visit; no typeface
+fetched from elsewhere; red and blue as drawn in all eleven; the wipe's
+colour; making, changing, leaving and deleting one; a file out and in, and
+four files that are refused or made safe; a phone; a second device. 1 test
+of the app window. Every earlier test still passes unchanged: with the other
+work of the same night merged in, 1,049 unit, 101 browser and 13 app-window
+tests in all. Pictures of every theme are taken
+from the real app by `scripts/theme-pictures.mjs`. Not checked: the owner
+has seen none of it; no real phone and no Windows PC, so how each typeface is
+drawn there has not been looked at; no screen reader; and whether the red and
+the blue can be told apart by someone who does not see colour in the usual
+way was reasoned from the numbers, never tried with such a reader.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from
@@ -3027,6 +3217,11 @@ in the world is allowed and said, not refused.
   before they had seen any of it. Reading to the end of one reply only, never
   reading a new reply by itself, the word "Listen", the three kinds of voice
   service and the pretend one (V1, V6, V12) are picks made while building.
+- The owner asked for themes, ten of them. Which ten and how each looks (T1),
+  that one look is shared by every device playing from a PC (T8), that a theme
+  nobody could read is refused outright (T4), and that a theme of your own may
+  show pictures in colour (T10) are picks made while building. The owner has
+  seen none of the themes yet.
 
 ## Not built yet, on purpose
 
@@ -3035,7 +3230,14 @@ in the world is allowed and said, not refused.
   there and what happened there lately.
 - Forgetting a story: taking what the world learned from a deleted story back
   out of its memory (P6).
-- A light theme.
+- A look of its own for each device playing from one PC, and a look that
+  follows the device's own light or dark setting (T8).
+- A change of theme reaching a device that is already open, before its page is
+  next loaded (T8).
+- A theme that moves parts of the page about, puts a picture behind the story,
+  or brings a typeface in its own file (T2).
+- The app window's two own pages ("Starting" and "Cerberus has been updated")
+  in the chosen theme. They are black whatever is on.
 - Importing or exporting characters. (A whole world can be saved and restored: C26.)
 - Joining two notes that say the same thing in different words.
 - Evil pressing the slow-burn Knife, or anything else that is sealed (C65).
