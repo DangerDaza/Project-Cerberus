@@ -43,7 +43,7 @@ export function PromptsSection() {
   const changed = prompts?.filter((p) => p.text !== null).length ?? 0;
 
   return (
-    <section className="section" data-prompts>
+    <section className="section" id="settings-prompts" data-prompts>
       <div className="section-head">
         <h3>The prompts Cerberus runs on</h3>
         {prompts && changed > 0 && (
@@ -130,9 +130,9 @@ export function PromptsSection() {
         >
           <p>
             Your own version of{" "}
-            {changed === 1 ? "one prompt" : `${changed} prompts`} will be
-            𝖆𝖓𝖓𝖎𝖍𝖎𝖑𝖆𝖙𝖊𝖉, and every prompt goes back to how it came. This can't
-            be undone.
+            {changed === 1 ? "one prompt" : `${changed} prompts`} goes for
+            good, and every prompt is back to how it came. This can't be
+            undone.
           </p>
         </Modal>
       )}
