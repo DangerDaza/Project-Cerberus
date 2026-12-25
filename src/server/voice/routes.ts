@@ -20,6 +20,7 @@ import {
   SAMPLE_LINE,
   VOICE_KINDS,
   piecesOf,
+  readAutoLimit,
   readPick,
   readSpeed,
   saidOf,
@@ -147,7 +148,7 @@ export function voiceRoutes(hono: Hono, deps: VoiceRouteDeps): void {
 
   hono.get("/api/voices", (c) => c.json(view()));
 
-  // The switch, the Narrator's voice and the speed.
+  // The switch, the Narrator's voice, the speed, and whether anything is read without a press.
   hono.put("/api/voices", async (c) => {
     const b = await read(c);
     const before = getVoiceJob(app);
@@ -158,6 +159,9 @@ export function voiceRoutes(hono: Hono, deps: VoiceRouteDeps): void {
       enabled: b.enabled === undefined ? before.enabled : b.enabled === true,
       narrator,
       speed: b.speed === undefined ? before.speed : readSpeed(b.speed),
+      auto: b.auto === undefined ? before.auto : b.auto === true,
+      autoLimit: b.autoLimit === undefined ? before.autoLimit : readAutoLimit(b.autoLimit),
+      readOn: b.readOn === undefined ? before.readOn : b.readOn === true,
     };
     setVoiceJob(app, job);
     return c.json(view());

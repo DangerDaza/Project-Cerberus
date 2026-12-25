@@ -36,6 +36,7 @@
     "extras-test": "tsc -p tsconfig.server.json && node dist/server/tools/extras-test.js",
     "drawn-test": "tsc -p tsconfig.server.json && node dist/server/tools/drawn-test.js",
     "book-test": "tsc -p tsconfig.server.json && node dist/server/tools/book-test.js",
+    "lore-test": "tsc -p tsconfig.server.json && node dist/server/tools/lore-test.js",
     "check": "npm run typecheck && npm run test && npm run build && npm run test:e2e"
   },
   "dependencies": {
