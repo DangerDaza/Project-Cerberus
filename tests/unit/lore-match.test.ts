@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { LoreFields, LoreSettings } from "../../src/shared/lore.ts";
 import { DEFAULT_LORE_SETTINGS, aboutTokens, blankFields, cleanSettings, keysFromText } from "../../src/shared/lore.ts";
 import type { Candidate, MatchInput } from "../../src/server/lore/match.ts";
-import { canStayWithWorld, keyIn, matchLore, messagesNeeded, timingOf } from "../../src/server/lore/match.ts";
+import { MOST_MATCH_MS, PATTERN_MS, canStayWithWorld, forgetSlowKeys, isSlowKey, keyIn, matchLore, messagesNeeded, timingOf } from "../../src/server/lore/match.ts";
 import { fillMacros, readDecorators, saysChar, unknownDecorators, unknownMacros, varies } from "../../src/server/lore/macros.ts";
 
 let nextId = 1;
@@ -525,5 +525,76 @@ describe("marks inside an entry's text", () => {
     expect(readDecorators("@@@not a mark")).toEqual({ text: "@@not a mark", force: null });
     expect(readDecorators("@@depth 4\nThe gate.")).toEqual({ text: "@@depth 4\nThe gate.", force: null });
     expect(unknownDecorators("@@depth 4\n@@activate\nThe gate.")).toEqual(["@@depth"]);
+  });
+});
+
+// A lorebook is a file anyone can write. Nothing in one may be able to hold the app up.
+describe("a file that would hold the app up", () => {
+  const timed = <T>(work: () => T): { ms: number; got: T } => {
+    const from = performance.now();
+    const got = work();
+    return { ms: performance.now() - from, got };
+  };
+
+  it("cannot do it with a mark that is never closed, however many spaces follow it", () => {
+    const spaces = `{{${" ".repeat(200_000)}`;
+    expect(timed(() => unknownMacros(spaces)).ms).toBeLessThan(500);
+    expect(timed(() => varies(spaces)).ms).toBeLessThan(500);
+    expect(timed(() => fillMacros(spaces, { user: "Sera", char: "Odile" }, () => 0.5)).got).toBe(spaces);
+    // Spaces inside a mark are still allowed, as they always were.
+    expect(fillMacros("{{  user  }} waves at {{ char }}.", { user: "Sera", char: "Odile" }, () => 0.5)).toBe("Sera waves at Odile.");
+    expect(unknownMacros("{{  getvar::x  }} and {{ user }}")).toEqual(["{{getvar}}"]);
+  });
+
+  it("cannot do it with a {{trim}} among a great many empty lines", () => {
+    const lines = "\n".repeat(200_000);
+    const r = timed(() => fillMacros(`One.${lines}{{trim}}${lines}Two.${lines}Three.`, { user: "", char: "" }, () => 0.5));
+    expect(r.ms).toBeLessThan(500);
+    expect(r.got).toBe(`One.Two.${lines}Three.`);
+  });
+
+  it("cannot do it with a pattern that takes for ever to say no: the pattern is given up on, said to be slow, and not tried again", () => {
+    forgetSlowKeys();
+    const hay = (raw: string) => ({ raw, low: raw.toLowerCase() });
+    const long = `${"a".repeat(60)}!`;
+    const first = timed(() => keyIn("/(a+)+$/", hay(long), false, false));
+    expect(first.got).toBe(false);
+    expect(first.ms).toBeLessThan(PATTERN_MS * 6);
+    expect(isSlowKey("/(a+)+$/")).toBe(true);
+    // Remembered: the second time costs nothing.
+    expect(timed(() => keyIn("/(a+)+$/", hay(long), false, false)).ms).toBeLessThan(5);
+    // An honest pattern is none the worse for the clock.
+    expect(keyIn("/shop(keeper)?s?/i", hay("The Shopkeeper nods."), false, false)).toBe(true);
+    expect(isSlowKey("/shop(keeper)?s?/i")).toBe(false);
+
+    // In a book, the entry is held back with that as its reason, and the rest of the book is told as ever.
+    forgetSlowKeys();
+    const bad = entry("Never told.", "/^(\\w+\\s?)+$/");
+    const good = entry("The well in Harrow Lane is dry.", "well");
+    const r = timed(() => run([bad, good], "Sera walks down to the old well behind the chapel and looks in!"));
+    expect(ids(r.got)).toEqual([good.id]);
+    expect(r.got.held).toEqual([{ id: bad.id, bookId: 1, why: "slow" }]);
+    expect(r.ms).toBeLessThan(PATTERN_MS * 6);
+    forgetSlowKeys();
+  });
+
+  it("cannot do it with a whole book of such patterns either", () => {
+    forgetSlowKeys();
+    const many = Array.from({ length: 40 }, (_, i) => entry(`Never told ${i}.`, `/(a+)+${"b".repeat(i + 1)}$/`));
+    const r = timed(() => run(many, `${"a".repeat(60)}!`));
+    expect(r.got.told).toEqual([]);
+    // Six may run out of time before the rest are left for later: well under a second, not forty times fifty thousandths.
+    expect(r.ms).toBeLessThan(1000);
+    forgetSlowKeys();
+  });
+
+  it("cannot do it with entries that bring each other in round after round: the clock ends it", () => {
+    expect(MOST_MATCH_MS).toBeLessThanOrEqual(2000);
+    // A chain of 200 entries, each naming the next, in a book of 3,000 more that are looked through every round.
+    const chain = Array.from({ length: 200 }, (_, i) => entry(`Link ${i} names link${i + 1}x.`, i === 0 ? "start" : `link${i}x`));
+    const crowd = Array.from({ length: 3000 }, (_, i) => entry(`Bystander ${i}.`, `nobody${i}, never${i}, nowhere${i}`));
+    const r = timed(() => run([...chain, ...crowd], "We start here.", { set: { budget: 0, maxSteps: 0 } }));
+    expect(r.got.told.length).toBeGreaterThan(0);
+    expect(r.ms).toBeLessThan(MOST_MATCH_MS + 1500);
   });
 });

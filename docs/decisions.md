@@ -3087,6 +3087,30 @@ another, one that is no lorebook is named with what was wrong and does not
 stop the rest, and the last one opens. These are timings on the build
 machine with a made-up book, not on a real phone.
 
+**L15. A lorebook file cannot hold the app up.** 2026-12-25.
+A lorebook is a file anyone can write, and while the app works out which
+entries to tell, nothing else in it runs. A fresh-eyes review of the night's
+code found two ways a file could freeze the whole app, both proven: a mark
+opened with two braces and followed by a long run of spaces took the cube of
+the run's length to read (85 seconds for 8,000 spaces, and an entry may be
+200,000 letters), and a keyword written as a pattern can be one that takes
+hours to say no, run before every reply. Looking for more of the kind found
+a third, a `{{trim}}` among a great many empty lines, and a fourth, entries
+that bring each other in for hundreds of rounds in a book of thousands.
+What was done: the marks are read in one pass, with the spaces taken off in
+code; `{{trim}}` is done by hand; a pattern is run with a clock on it of 50
+thousandths of a second, and one that runs out of time counts as not found,
+is remembered as slow, is not tried again while the app is up, and its entry
+is shown under "Try a line" as held back for that reason; once six patterns
+have run out of time within five seconds, no pattern not yet known to be
+quick is tried until that has passed, so a book full of them costs a third
+of a second and not minutes; and the rounds stop after a second and a half,
+with what has come up so far told. Only patterns pay for the clock, about a
+tenth of a thousandth of a second a time, and plain keywords never do. The
+address that takes a file in now counts what arrives, and stops a file that
+is too large while it is still arriving, whatever the request said of its
+own size. Each of these has a test that times it.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from

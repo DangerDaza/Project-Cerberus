@@ -20,20 +20,48 @@ export interface MacroNames {
 /** The marks that are filled in. Everything else between double braces is left alone. */
 const KNOWN = new Set(["user", "char", "noop", "newline", "trim", "random", "pick", "roll"]);
 
-const MACRO = /\{\{\s*([^{}]*?)\s*\}\}/g;
+// Whatever stands between two braces and the next two, read in one pass. The
+// spaces at its ends are taken off in code: a pattern that also allowed for
+// them took the cube of a run of spaces to give up on it, and an entry may
+// be 200,000 letters long.
+const MACRO = /\{\{([^{}]*)\}\}/g;
+
+/** What stands inside a mark, without the spaces at its ends. */
+const insideOf = (m: RegExpMatchArray): string => (m[1] ?? "").trim();
 
 function nameOf(inside: string): string {
   if (inside.startsWith("//")) return "//";
   return (/^[a-zA-Z_]+/.exec(inside)?.[0] ?? "").toLowerCase();
 }
 
+const TRIM_MARK = "\u0000trim\u0000";
+
+/**
+ * Take each {{trim}} out, with the empty lines on both sides of it. Done by
+ * hand and not by a pattern, which would go over a long run of empty lines
+ * once for every line in it.
+ */
+function withoutTrims(text: string): string {
+  const pieces = text.split(TRIM_MARK);
+  return pieces
+    .map((piece, i) => {
+      let from = 0;
+      let to = piece.length;
+      if (i > 0) while (from < to && piece[from] === "\n") from++;
+      if (i < pieces.length - 1) while (to > from && piece[to - 1] === "\n") to--;
+      return piece.slice(from, to);
+    })
+    .join("");
+}
+
 /** Marks in a text that Cerberus does not fill in, each once, as written. */
 export function unknownMacros(text: string): string[] {
   const out: string[] = [];
   for (const m of text.matchAll(MACRO)) {
-    const name = nameOf(m[1] ?? "");
+    const inside = insideOf(m);
+    const name = nameOf(inside);
     if (name === "//" || KNOWN.has(name)) continue;
-    const written = `{{${(m[1] ?? "").split(/[:\s]/)[0]}}}`;
+    const written = `{{${inside.split(/[:\s]/)[0]}}}`;
     if (!out.includes(written)) out.push(written);
   }
   return out;
@@ -42,7 +70,7 @@ export function unknownMacros(text: string): string[] {
 /** Whether a text can read differently from one reply to the next, by dice of its own. */
 export function varies(text: string): boolean {
   for (const m of text.matchAll(MACRO)) {
-    const name = nameOf(m[1] ?? "");
+    const name = nameOf(insideOf(m));
     if (name === "random" || name === "roll") return true;
   }
   return false;
@@ -91,7 +119,8 @@ export function fillMacros(text: string, names: MacroNames, random: () => number
   if (!text.includes("{{") && !text.includes("<")) return text;
   let trims = false;
   let picks = 0;
-  let out = text.replace(MACRO, (whole, inner: string) => {
+  let out = text.replace(MACRO, (whole, raw: string) => {
+    const inner = raw.trim();
     const name = nameOf(inner);
     if (name === "//") return "";
     if (name === "user" && /^user$/i.test(inner)) return names.user || whole;
@@ -100,7 +129,7 @@ export function fillMacros(text: string, names: MacroNames, random: () => number
     if (name === "newline" && /^newline$/i.test(inner)) return "\n";
     if (name === "trim" && /^trim$/i.test(inner)) {
       trims = true;
-      return "\u0000trim\u0000";
+      return TRIM_MARK;
     }
     if (name === "random" || name === "pick") {
       const list = choices(inner.slice(name.length));
@@ -114,7 +143,7 @@ export function fillMacros(text: string, names: MacroNames, random: () => number
     }
     return whole;
   });
-  if (trims) out = out.replace(/\n*\u0000trim\u0000\n*/g, "");
+  if (trims) out = withoutTrims(out);
   if (names.user) out = out.replace(/<USER>/gi, names.user);
   if (names.char) out = out.replace(/<BOT>|<CHAR>/gi, names.char);
   return out;
