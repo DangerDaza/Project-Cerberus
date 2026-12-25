@@ -3825,9 +3825,14 @@ SillyTavern now writes who an entry is for as a list, with a state to each
 item ("one of", "required", "excluded"). Cerberus knew only the older record
 of names and tags, and read the list as "anyone", without a word. All three
 forms it has had are read now, and a book goes back out in the form it came
-in. Books brought in before this are read once more when their world is next
-opened (L18). Tags, personas, and a filter that both keeps to some and bars
-others are kept, not used, and said.
+in. An entry made here goes out in the older form: SillyTavern 1.20.1 took one
+in and turned it into the right list by itself. Books brought in before this
+are read once more when their world is next opened (L18). Tags, personas, and
+a filter that both keeps to some and bars others are kept, not used, and said.
+In SillyTavern "one of" holds across kinds, so an entry for one of a character
+and a tag is told for either; Cerberus has no tags on people and tells it for
+the character alone. That is the narrower of the two readings, so nothing is
+told to someone it was not meant for.
 
 **X3. A file of another kind is named, with where it goes.** 2026-12-25.
 SillyTavern writes some fifteen kinds of file that end in `.json`, and takes
@@ -3879,7 +3884,11 @@ A group's file names the writer of each reply, and that was lost wherever the
 reply's own words did not. In a chat with several writers, a reply that never
 mentions its writer now opens with their name, and the guess that a paragraph
 in quotation marks is the writer speaking is offered there too. That puts a
-name before some plain narration, as SillyTavern's own page does.
+name before some plain narration, as SillyTavern's own page does. Both hang
+on one tick, "said by whoever the chat names over that reply". Unticked, the
+replies tell a story with several people in it, and no name is put before
+any: a narrator's story with one line sent as somebody else would otherwise
+come in as the narrator's card speaking from end to end.
 
 **X8. What has and has not been checked.** 2026-12-25.
 52 new unit tests and 4 new browser tests, with the stand-in AI. Not checked:

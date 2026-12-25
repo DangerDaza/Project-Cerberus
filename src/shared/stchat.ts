@@ -377,7 +377,12 @@ export interface ReplyBy {
   names: readonly string[];
   /** Whether a paragraph that opens with a quotation mark is said by the reply's own writer. */
   quotesAreTheirs: boolean;
-  /** Set in a chat with several writers: a reply that never says whose it is gets its writer's name put before it. */
+  /**
+   * Set in a chat with several writers who each speak for themselves: a reply
+   * that never says whose it is gets its writer's name put before it. Never
+   * for replies that tell a story, where the name would make the telling
+   * something that one of the people in it says.
+   */
   sayWhose?: boolean;
 }
 

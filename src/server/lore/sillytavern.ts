@@ -597,7 +597,8 @@ export function readLoreFile(bytes: Uint8Array, fileName: string): ReadBook {
   const looksLikeCard = typeof data.spec === "string" || (inner !== null && ("character_book" in inner || "first_mes" in inner)) || "first_mes" in data;
   if (looksLikeCard) {
     const cardName = String((inner?.name ?? data.name ?? "") as string).trim();
-    const book = inner && isRec(inner.character_book) ? inner.character_book : isRec(data.character_book) ? data.character_book : null;
+    // A book with no list of entries at all is an empty place for one, and not a damaged book.
+    const book = [inner?.character_book, data.character_book].filter(isRec).find((b) => "entries" in b);
     if (!book) {
       const extensions = isRec(inner?.extensions) ? inner.extensions : {};
       const tied = typeof extensions.world === "string" ? extensions.world.trim() : "";
