@@ -39,6 +39,8 @@ export interface Stood {
   place: string;
   weather: string;
   present: string[];
+  /** The lines the tracker held then, about people, fields and places: "Name, looks: ...". A run saved before these were kept has none. */
+  kept?: string[];
 }
 
 export interface LiveStep {
@@ -68,7 +70,19 @@ export interface LiveOptions {
   onStep?: (done: number, total: number) => void;
 }
 
-const stood = (s: Snap): Stood => ({ storyTime: s.storyTime, place: s.place, weather: s.weather, present: [...s.present].sort() });
+const stood = (s: Snap): Stood => ({
+  storyTime: s.storyTime,
+  place: s.place,
+  weather: s.weather,
+  present: [...s.present].sort(),
+  kept: [
+    ...[...s.doing].map(([name, text]) => `${name}, doing: ${text}`),
+    ...[...s.looks].map(([name, text]) => `${name}, looks: ${text}`),
+    // A field is kept by "FIELD" for the scene and "FIELD:NAME" for a person.
+    ...[...s.fields].map(([key, text]) => (key.includes(":") ? `${key.slice(key.indexOf(":") + 1)}, ${key.slice(0, key.indexOf(":"))}: ${text}` : `${key}: ${text}`)),
+    ...[...s.stands].map(([place, text]) => `${place}, its state: ${text}`),
+  ].sort(),
+});
 
 /** Plays the script with whatever narrator the folder has, the tracker reading every reply as it does in play. */
 export async function playLive(bench: { app: AppDb; play: Play; worlds: Worlds }, script: TrackerScript, live: LiveScript, opts: LiveOptions = {}): Promise<LiveReport> {
@@ -100,6 +114,8 @@ Mark two things.
 
 "wrong": the numbers of the changes it wrote down that the passage does not show. A change is right when the passage states it, or plainly shows it happening now in the scene the player's character is in. It is wrong when the passage only has it remembered, planned, dreamed, feared or said of somewhere else, or does not say it at all. The tracker's wording need not match the passage: judge what it means. A clock moved by 15 minutes or less across a passage that names no time is right. Lines about what someone is doing, how they look or how they seem are right when the passage shows it.
 
+A line about what someone is doing, how they look, a field of the story's own (a hurt, say) or how a place itself has been left takes the place of the line that stood before. So it rightly repeats what still holds of that line, and you are shown the lines as they stood. Do not judge what a line carries over from the line before. Such a line is wrong only when something in it is neither in the lines as they stood nor shown by the passage.
+
 "missed": changes of these five kinds that the passage plainly shows and that are not in how things stand after it. The app itself puts someone in the scene when they speak, so go by how things stand after the passage, not only by the list of what the tracker wrote. Use exactly these forms.
 - "time": the passage says what hour it now is, or says outright that more than half an hour has gone by, and the clock after it shows nothing like that.
 - "place": at the end of the passage the player's character is somewhere else than before it, and the place after it is still the old one. The same place under another wording is no miss.
@@ -124,6 +140,8 @@ export function liveQuestion(report: Pick<LiveReport, "player" | "people" | "pla
     "",
     "How things stood before the passage:",
     ...stoodLines(step.before),
+    "The lines the tracker held before the passage:",
+    ...(step.before.kept && step.before.kept.length > 0 ? step.before.kept.map((l) => `  ${l}`) : ["  None."]),
     "",
     "The passage. What the player wrote:",
     step.say,

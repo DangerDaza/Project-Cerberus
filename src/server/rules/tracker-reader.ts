@@ -78,6 +78,7 @@ For each person who is present, other than the player's character, you may repor
 - "look": a change in how they look that will outlast this moment: clothes, a wound, something they carry, dirt, blood. "Left sleeve torn, a cut over one eye." When someone arrives and the passage shows how they are dressed or what they carry, that is their look: report it.
 - "seems": how they come across from outside right now, in a word or three: "Wary." "Tired and short with everyone." Only what shows in their face, voice or manner in the passage.
 One quote per person is enough: the words that show the change best.
+A line you report takes the place of the line that stood, so write it whole: what still holds of the old line together with what is new, without what the passage shows is over. Keep every line under 25 words. When more has piled up than fits, keep what someone would notice first and let the smallest details go: a longer line is cut off.
 
 # Fields of this story's own
 
@@ -240,6 +241,20 @@ function cut(text: string, max: number): string {
   return t.slice(0, at > max / 2 ? at : max).trim();
 }
 
+/**
+ * A line the tracker keeps, cut to its length. A line that runs over is
+ * ended after its last whole clause, so what is kept never stops in the
+ * middle of a thought ("scratches bleeding down both"); only a line with no
+ * such place in its second half is cut at the end of a word.
+ */
+export function cutLine(text: string, max: number): string {
+  const t = text.replace(/\s+/g, " ").trim();
+  if (t.length <= max) return t;
+  const head = t.slice(0, max + 1);
+  const clause = Math.max(head.lastIndexOf(", "), head.lastIndexOf("; "), head.lastIndexOf(". "), head.lastIndexOf(": "));
+  return clause > max / 2 ? head.slice(0, clause).trim() : cut(t, max);
+}
+
 function clockOf(v: unknown): string {
   const m = /^(\d{1,2}):(\d{2})$/.exec(str(v));
   if (!m) return "";
@@ -338,7 +353,7 @@ export function readTracker(answer: string, input: TrackerInput): TrackerFound |
 
   // ---- weather ----
   const weather = obj(raw.weather);
-  const weatherNow = cut(str(weather?.now), TRACK_LIMITS.weather);
+  const weatherNow = cutLine(str(weather?.now), TRACK_LIMITS.weather);
   if (weather && weatherNow && plain(weatherNow) !== plain(b.weather)) {
     const said = str(weather.quote);
     const source = said ? sourceOf(said, input.passage) : null;
@@ -349,7 +364,7 @@ export function readTracker(answer: string, input: TrackerInput): TrackerFound |
 
   // ---- the place itself ----
   const stands = obj(raw.stands);
-  const standsNow = cut(str(stands?.now), TRACK_LIMITS.stands);
+  const standsNow = cutLine(str(stands?.now), TRACK_LIMITS.stands);
   if (stands && standsNow) {
     // It is about the place the scene is in once the passage is over.
     const where = found.facts.find((f) => f.fact === "place")?.value ?? b.place;
@@ -410,7 +425,7 @@ export function readTracker(answer: string, input: TrackerInput): TrackerFound |
   // ---- people ----
   for (const item of list(raw.people).slice(0, 16)) {
     const name = str(item.who);
-    const given = PERSON_LINES.map((line) => ({ line, text: cut(str(item[line]), TRACK_LIMITS.line) })).filter((l) => l.text);
+    const given = PERSON_LINES.map((line) => ({ line, text: cutLine(str(item[line]), TRACK_LIMITS.line) })).filter((l) => l.text);
     if (given.length === 0) continue;
     const words = `${name || "Someone"}: ${given.map((l) => l.text).join(" | ")}`;
     const id = who(item.who);
@@ -439,7 +454,7 @@ export function readTracker(answer: string, input: TrackerInput): TrackerFound |
   const fieldByName = new Map(input.fields.map((f) => [flatten(f.name), f]));
   for (const item of list(raw.fields).slice(0, 24)) {
     const field = fieldByName.get(flatten(str(item.field)));
-    const now = cut(str(item.now), TRACK_LIMITS.line);
+    const now = cutLine(str(item.now), TRACK_LIMITS.line);
     if (!field || !now) continue;
     const key = ownKey(field.id);
     const name = str(item.who);

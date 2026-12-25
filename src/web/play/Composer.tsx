@@ -22,6 +22,7 @@ export function Composer({
   onRoll,
   onIdeas,
   playerName,
+  rolls,
   children,
 }: {
   /** The line itself, so the page can put the cursor on it. */
@@ -37,6 +38,8 @@ export function Composer({
   playerName: string;
   /** What can be done to the story as it stands (another version, undo), as words for the row. */
   children?: ReactNode;
+  /** What the rule book adds to a roll (a check, an attack, a fight), as words that stand beside Dice. */
+  rolls?: ReactNode;
 }) {
   // The note line shows whenever it has been opened or there is a note in it,
   // so a note that comes back from Undo or a failed send is never hidden.
@@ -90,39 +93,51 @@ export function Composer({
   return (
     <div className="composer" data-busy={busy ? "" : undefined}>
       {/* Before the line, so that Shift+Tab from the line reaches these. They are drawn under it. */}
+      {/*
+        Three groups, so that twelve words read as three things: what to do
+        with the story as it stands, what to add to your own line, and what is
+        rolled. The first keeps a row to itself.
+      */}
       <div className="next" role="group" aria-label="What to do next">
-        {busy ? (
-          <Button look="quiet" small onClick={onStop}>
-            Stop
+        <span className="next-group">
+          {busy ? (
+            <Button look="quiet" small onClick={onStop}>
+              Stop
+            </Button>
+          ) : (
+            <Button look="quiet" small onClick={send} disabled={!canSend} title="Enter sends. Shift+Enter starts a new line.">
+              Send
+            </Button>
+          )}
+          {children}
+        </span>
+        <span className="next-group">
+          <Button
+            look="quiet"
+            small
+            aria-pressed={noteOpen}
+            onClick={() => {
+              if (noteOpen && draft.note === "") setNoteOpened(false);
+              else {
+                setNoteOpened(true);
+                requestAnimationFrame(() => noteBox.current?.focus());
+              }
+            }}
+          >
+            Private note to narrator
           </Button>
-        ) : (
-          <Button look="quiet" small onClick={send} disabled={!canSend} title="Enter sends. Shift+Enter starts a new line.">
-            Send
+          {onIdeas && (
+            <Button look="quiet" small aria-pressed={ideas !== null} onClick={() => void askIdeas()} disabled={busy || ideas === "asking"}>
+              {ideas === "asking" ? "Thinking of ideas…" : "Ideas"}
+            </Button>
+          )}
+        </span>
+        <span className="next-group">
+          <Button look="quiet" small aria-pressed={diceOpen} onClick={() => setDiceOpen(!diceOpen)} disabled={busy}>
+            Dice
           </Button>
-        )}
-        {children}
-        <Button
-          look="quiet"
-          small
-          aria-pressed={noteOpen}
-          onClick={() => {
-            if (noteOpen && draft.note === "") setNoteOpened(false);
-            else {
-              setNoteOpened(true);
-              requestAnimationFrame(() => noteBox.current?.focus());
-            }
-          }}
-        >
-          Private note to narrator
-        </Button>
-        <Button look="quiet" small aria-pressed={diceOpen} onClick={() => setDiceOpen(!diceOpen)} disabled={busy}>
-          Dice
-        </Button>
-        {onIdeas && (
-          <Button look="quiet" small aria-pressed={ideas !== null} onClick={() => void askIdeas()} disabled={busy || ideas === "asking"}>
-            {ideas === "asking" ? "Thinking of ideas…" : "Ideas"}
-          </Button>
-        )}
+          {rolls}
+        </span>
       </div>
 
       <div className="line">
