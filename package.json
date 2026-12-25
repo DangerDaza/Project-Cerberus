@@ -30,6 +30,7 @@
     "blind-replay": "tsc -p tsconfig.server.json && node dist/server/tools/heads-test.js replay",
     "world-test": "tsc -p tsconfig.server.json && node dist/server/tools/world-test.js",
     "tracker-test": "tsc -p tsconfig.server.json && node dist/server/tools/tracker-test.js",
+    "tracker-live": "tsc -p tsconfig.server.json && node dist/server/tools/tracker-live.js",
     "playthrough": "tsc -p tsconfig.server.json && node dist/server/tools/playthrough-test.js",
     "preset-test": "tsc -p tsconfig.server.json && node dist/server/tools/preset-test.js",
     "extras-test": "tsc -p tsconfig.server.json && node dist/server/tools/extras-test.js",

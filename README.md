@@ -703,6 +703,21 @@ comes along when the scene moves, and how a newcomer is dressed. The rules
 were sharpened again for those (T20); that last version has been played with
 the scripted stand-in only. One run is one story, not proof it always passes.
 
+**Its second test.** `npm run tracker-live` is the other half. The first test
+knows what every reply changed because its replies are written beforehand; a
+narrator's own prose is longer and looser than that, and nobody has read it
+before the tracker does. So here a script only says what the player does, for
+24 turns in the same world: the narrator writes the story, and the tracker
+reads each reply as it does in play. Each reading then goes to the judges
+(four models, each alone). They are shown how things stood, the passage and
+what the tracker wrote down, and say which of those changes the passage does
+not show, and which plain changes of time, place, weather and company it
+missed. Each change is decided by itself, by more than half of the judges;
+exactly half is a tie, printed for a person to read. Code checks that the
+clock never ran backwards. Add `-- --stand-in` for a free dry run with no
+judges, `-- --turns 12` for a shorter story. It has not been played with a
+real AI yet.
+
 It has also been timed over a scene of 1,000 replies and over a world of six
 stories (with the stand-in, in the build's own workspace, not on a PC). What
 grew faster than it should was mended: on a long story the scene view is read
@@ -1031,6 +1046,7 @@ npm run heads-test   the heads test: material against a blank page (see The two 
 npm run blind-replay one scene told twice, heads awake and asleep, to choose between
 npm run world-test   two stories in one world with planted events, and ten blind pairs (see A world that moves)
 npm run tracker-test the tracker read against a story with a known answer sheet (see The tracker)
+npm run tracker-live the tracker read against a story the narrator writes as it goes, marked by the judges
 npm run playthrough  the same story begun many times, plain against Cerberus
 npm run book-test    the rule book test: when the narrator asks for a roll, and what it writes from one (see The rule book)
 ```

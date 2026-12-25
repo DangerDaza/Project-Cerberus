@@ -3126,6 +3126,28 @@ every way to do it risks showing something stale: that reading again happens
 about four times in the work after each reply. Not measured: a PC, and a real
 story of several thousand replies.
 
+**T22. A second test: the narrator's own prose, marked by the judges.**
+2026-12-25. My choice. The first test (T16) is marked by code against replies
+I wrote, so it shows what the reader does with clear prose and known answers.
+It cannot show what the reader does with a narrator's own writing, which is
+what the owner will play. `npm run tracker-live` plays 24 turns in the first
+test's world with the real narrator, the tracker reading each reply as in
+play, the narrator told what the tracker holds. Nobody knows beforehand what
+a reply will change, so the judges mark each reading (the same panel the
+other AI-marked tests use: each judge alone, more than half decides). They are asked two narrow
+things: which written changes the passage does not show, and which plain
+changes of five kinds (time, place, weather, someone who came, someone who
+left) the tracker missed. Each change is decided by itself. Exactly half is a
+tie and is printed for a person, counted neither way. The bars, set before
+any real run: at most one written change in twenty that the passage does not
+show, a plain change missed in at most one reply of eight, every reply but
+one read, the clock never backwards, and no reply left unmarked. Looks, what
+people are doing and the world's own fields are judged only as "written and
+not shown", never as missed: what counts as a look worth keeping is too much
+a matter of taste for a panel to agree on. The note-taker beside the tracker
+is the stand-in, since its notes are not what is tested. Not yet played with
+a real AI.
+
 ## Voices
 
 Numbered V1 onward, apart from the C numbers, because it was built beside
