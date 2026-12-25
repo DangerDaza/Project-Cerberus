@@ -2179,6 +2179,66 @@ never a world's content.
 more beside the two doors' tests, and 2 browser tests, with the stand-in.
 No edited prompt has been played with a real AI.
 
+## The AI's own switches
+
+**A1. Every setting a service lets a request carry can be set, for each
+job.** 2026-12-25. The owner's words: "We also need toggles for the ai itself
+any switch we have access to the user should be able to flip". Five jobs each
+have a set of their own (`src/shared/aioptions.ts`): the narrator, the
+note-taker (with the keeper and the scene's account, which it also does), the
+two heads and the pretend player. The switches: the longest answer,
+temperature, top P, top K, min P, repeat penalty, frequency and presence
+penalty, seed, where to stop writing, thinking, fast mode, how long a prompt
+is kept ready, sending the effort to other AIs, and a box of further request
+fields written as JSON for anything not listed or newer than the list.
+Nothing is set as shipped and a setting that is not set is not sent, so each
+service's own default stands. "Restore defaults" clears one job or all.
+
+**A2. Only what the job's service and model take is offered, and what is not
+says why.** 2026-12-25. Anthropic has removed settings from its newer models
+and refuses a request that carries one, so the list follows its own tables
+(the Claude API skill's thinking and effort table, cached 2026-12-10, and the
+[migration guide](https://platform.claude.com/docs/en/models/opus-5-6/migration-guide)):
+the sampling numbers are gone from Opus 4.7 on, Sonnet 5 on, Haiku 5.5 and
+every Fable; asking for no thinking is refused by Opus 5.5 and 5.6, Sonnet 5.5
+and 5.6 and every Fable, and by Opus 5 and Haiku 5.5 above high effort; fast
+mode is on Opus 5.5 and Fable 5.2 only. The connector goes by the same
+answer as the screen, so a setting kept from an earlier model is not sent to
+one that would refuse it. A model whose name the app does not know (a
+proxy's own name) is offered everything of Claude's, with a caution. The
+other AIs share one connector across many services, so all of theirs are
+offered and each says which services know it, from
+[llama.cpp's server documentation](https://www.mintlify.com/ggml-org/llama.cpp/api/rest/chat-completions)
+and [OpenAI's reasoning guide](https://developers.openai.com/api/docs/guides/reasoning).
+What costs more is marked: fast mode, the hour-long cache, and effort on a
+reasoning model.
+
+**A3. A preset's numbers win over the job's for the narrator.** 2026-12-25.
+My choice. A world's preset is the narrower choice, so where both set
+temperature, the preset's is sent. A preset's numbers still go only to the
+other AIs (P6); the job's own reach Claude where the model takes them.
+
+**A4. A refused request is shown, not quietly mended.** 2026-12-25. My
+choice. If a service refuses a request because of a switch the person set,
+the failure says so in the service's words and the person changes the
+switch. The one quiet retry that remains is the preset's (P6).
+
+**A5. The longest answer replaces what a job asked for.** 2026-12-25. Several
+jobs ask for a short answer (a keeper's check, a bent rumour). When "longest
+answer" is set for that job it is used instead, and the screen says so.
+
+**A6. In force only in the running app, and only at the PC.** 2026-12-25.
+Like the person's own prompts (E4, E6): the tools that play a test story
+never load them, so a test measures the services as they come. The box of
+further fields cannot set the fields the app sets itself (model, messages,
+system, stream, tools).
+
+**A7. What has and has not been checked.** 2026-12-25. 21 unit tests, one
+beside the two doors' tests, and 2 browser tests, against pretend services
+that record what they were sent. No switch has been sent to a real service,
+Claude's included, so that a real model accepts each offered one is taken
+from the documentation and not shown.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from

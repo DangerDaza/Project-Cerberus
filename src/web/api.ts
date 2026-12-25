@@ -1,5 +1,6 @@
 // Every request the screen makes to the Cerberus server, in one place.
 
+import type { AiOptions } from "../shared/aioptions.ts";
 import type { PresetInput } from "../shared/presets.ts";
 import type { DoorInfo, LoginResult, RemoteStatus } from "../shared/remote.ts";
 import type { ServicesView, WindowChoices } from "../shared/services.ts";
@@ -23,6 +24,7 @@ import type {
   PlaceInput,
   PlayState,
   PromptEdit,
+  AiSwitches,
   PromptView,
   QuestsView,
   SceneInput,
@@ -158,6 +160,10 @@ export const api = {
   setPrompt: (id: string, text: string) => call<{ prompts: PromptEdit[] }>("PUT", `/api/prompts/${encodeURIComponent(id)}`, { text }),
   restorePrompt: (id: string) => call<{ prompts: PromptEdit[] }>("DELETE", `/api/prompts/${encodeURIComponent(id)}`),
   restoreAllPrompts: () => call<{ prompts: PromptEdit[] }>("DELETE", "/api/prompts"),
+  aiSwitches: () => call<{ jobs: AiSwitches[] }>("GET", "/api/ai-switches"),
+  setAiSwitches: (job: string, options: AiOptions) => call<{ jobs: AiSwitches[] }>("PUT", `/api/ai-switches/${encodeURIComponent(job)}`, options),
+  restoreAiSwitches: (job: string) => call<{ jobs: AiSwitches[] }>("DELETE", `/api/ai-switches/${encodeURIComponent(job)}`),
+  restoreAllAiSwitches: () => call<{ jobs: AiSwitches[] }>("DELETE", "/api/ai-switches"),
   createPreset: (input: PresetInput) => call<AppState>("POST", "/api/presets", input),
   updatePreset: (id: string, input: PresetInput) => call<AppState>("PUT", `/api/presets/${encodeURIComponent(id)}`, input),
   deletePreset: (id: string) => call<AppState>("DELETE", `/api/presets/${encodeURIComponent(id)}`),

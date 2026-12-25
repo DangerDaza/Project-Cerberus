@@ -2669,3 +2669,12 @@ select.tension-mark-fixed {
   font-size: 0.85rem;
   line-height: 1.5;
 }
+
+.ai-missing {
+  font-size: 0.9rem;
+}
+
+.ai-missing ul {
+  margin: 0.5rem 0 0;
+  padding-left: 1.2rem;
+}

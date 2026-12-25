@@ -642,6 +642,21 @@ describe("the two doors", () => {
       await pc("DELETE", "/api/prompts");
     });
 
+    it("keeps the AI's own switches for the PC as well", async () => {
+      expect((await pc("PUT", "/api/ai-switches/narrator", { seed: 5, extra: '{"mirostat": 2}' })).status).toBe(200);
+      for (const [method, path, body] of [
+        ["GET", "/api/ai-switches", undefined],
+        ["PUT", "/api/ai-switches/narrator", { seed: 6 }],
+        ["DELETE", "/api/ai-switches/narrator", undefined],
+        ["DELETE", "/api/ai-switches", undefined],
+      ] as const) {
+        const res = await phone<{ error: string }>(method, path, body);
+        expect(res.status, `${method} ${path}`).toBe(403);
+      }
+      expect(t.app.getAiOptions().narrator).toMatchObject({ seed: 5 });
+      await pc("DELETE", "/api/ai-switches");
+    });
+
     it("appear in nothing that either door hands out", async () => {
       const storyId = await startStory(t);
       const world = t.world.id;

@@ -52,6 +52,7 @@ import type { ChangesView, WorldMoves } from "../shared/world.ts";
 import { addByHand, answerChange, changeByHand, changesView, factsReaching, linked, listHappenings, newsFor, raiseAsks, recordNewsGiven, removeHappening, storyArea, waitingChanges } from "./rules/happenings.ts";
 import { addPlot, advancePlots, changePlot, listPlots, removePlot } from "./rules/plots.ts";
 import { Second } from "./second.ts";
+import { aiOptions } from "./ai/inforce.ts";
 
 export { UserError };
 
@@ -656,7 +657,7 @@ export class Play {
       try {
         const connector = makeConnector(row);
         const result = await connector.stream(
-          { prompt, model, effort: job.effort, maxTokens: null, signal: live.abort.signal, ...(sampling ? { sampling } : {}) },
+          { prompt, model, effort: job.effort, maxTokens: null, signal: live.abort.signal, ...(sampling ? { sampling } : {}), options: aiOptions("narrator") },
           (e) => {
             if (e.type !== "text") return;
             if (firstTextMs === null) firstTextMs = Date.now() - started;

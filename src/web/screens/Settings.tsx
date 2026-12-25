@@ -20,6 +20,7 @@ import { dollars, seconds } from "../lib.ts";
 import { Button, Field, Modal, Notice, Spinner } from "../ui.tsx";
 import { MeaningSection } from "./Meaning.tsx";
 import { PresetsSection } from "./Presets.tsx";
+import { AiSwitchesSection } from "./AiSwitches.tsx";
 import { PromptsSection } from "./Prompts.tsx";
 import { RemoteSection } from "./Remote.tsx";
 import { ServicesSection } from "./Services.tsx";
@@ -160,6 +161,8 @@ export function Settings() {
             <RemoteSection />
           )}
         </section>
+
+        <AiSwitchesSection />
 
         <PromptsSection />
 

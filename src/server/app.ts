@@ -14,6 +14,7 @@ import type {
   ConnectionKind,
   ConnectionTestResult,
   Effort,
+  AiSwitches,
   FactInput,
   FullScenes,
   MeaningJob,
@@ -34,6 +35,8 @@ import type {
 import { cleanPreset, type PresetInput } from "../shared/presets.ts";
 import type { PromptEdit } from "../shared/types.ts";
 import { usePromptEdits } from "./edited.ts";
+import { useAiOptions } from "./ai/inforce.ts";
+import { AI_JOBS, AI_OPTION_LIMITS, claudeTakes, cleanAiOptions, hasAiOptions, isAiJob, openAiTakes, readExtra, standInTakes, type AiJobId } from "../shared/aioptions.ts";
 import { markOf, PROMPT_LIST, PROMPT_MAX, promptEdits } from "./promptlist.ts";
 import { makeConnector, resolveModel } from "./ai/connect.ts";
 import { failures } from "./ai/failures.ts";
@@ -667,6 +670,80 @@ export function createApp(deps: AppDeps): Hono {
     if (outside) throw new UserError(PC_ONLY, 403);
     appDb.clearPromptEdits();
     return c.json({ prompts: prompts() });
+  });
+
+  // the AI's own switches, for each job
+
+  /** The connection, model and effort a job would use right now. */
+  const jobNow = (id: AiJobId): { row: ConnectionRow | null; model: string; effort: Effort } => {
+    const narrator = appDb.getNarrator();
+    if (id === "narrator") {
+      const row = narrator.connectionId === null ? null : (appDb.getConnection(narrator.connectionId) ?? null);
+      return { row, model: row ? resolveModel(row, narrator.model) : "", effort: narrator.effort };
+    }
+    const own = id === "noteTaker" ? appDb.getNoteTaker() : id === "pretend" ? appDb.getPretend() : appDb.getHead(id);
+    const connectionId = own.connectionId ?? narrator.connectionId;
+    const row = connectionId === null ? null : (appDb.getConnection(connectionId) ?? null);
+    const same = connectionId === narrator.connectionId;
+    return { row, model: row ? resolveModel(row, own.model.trim() || (same ? narrator.model : "")) : "", effort: own.effort };
+  };
+
+  /** What Settings is shown, with what is set put in force. */
+  const aiSwitches = (): AiSwitches[] => {
+    const stored = appDb.getAiOptions();
+    useAiOptions(stored);
+    return AI_JOBS.map((job) => {
+      const now = jobNow(job.id);
+      const options = cleanAiOptions(stored[job.id]);
+      const kind = now.row?.kind ?? null;
+      return {
+        id: job.id,
+        name: job.name,
+        about: job.about,
+        connection: now.row?.name ?? null,
+        kind,
+        model: now.model,
+        effort: now.effort,
+        options,
+        changed: hasAiOptions(options),
+        takes: kind === "openai" ? openAiTakes() : kind === "standin" ? standInTakes() : claudeTakes(now.model, now.effort),
+      };
+    });
+  };
+  // In force from the moment the app is up.
+  aiSwitches();
+
+  hono.get("/api/ai-switches", (c) => {
+    if (outside) throw new UserError(PC_ONLY, 403);
+    return c.json({ jobs: aiSwitches() });
+  });
+
+  hono.put("/api/ai-switches/:job", async (c) => {
+    if (outside) throw new UserError(PC_ONLY, 403);
+    const job = c.req.param("job");
+    if (!isAiJob(job)) throw new UserError("That job doesn't exist.", 404);
+    const b = await body(c);
+    const extra = typeof b.extra === "string" ? b.extra : "";
+    if (extra.length > AI_OPTION_LIMITS.extra) throw new UserError(`The further fields are too long. Keep them under ${AI_OPTION_LIMITS.extra} letters.`);
+    const problem = readExtra(extra).problem;
+    if (problem) throw new UserError(`The further fields can't be used. ${problem}`);
+    const options = cleanAiOptions(b);
+    appDb.setAiOptions(job, hasAiOptions(options) ? options : null);
+    return c.json({ jobs: aiSwitches() });
+  });
+
+  hono.delete("/api/ai-switches/:job", (c) => {
+    if (outside) throw new UserError(PC_ONLY, 403);
+    const job = c.req.param("job");
+    if (!isAiJob(job)) throw new UserError("That job doesn't exist.", 404);
+    appDb.setAiOptions(job, null);
+    return c.json({ jobs: aiSwitches() });
+  });
+
+  hono.delete("/api/ai-switches", (c) => {
+    if (outside) throw new UserError(PC_ONLY, 403);
+    appDb.clearAiOptions();
+    return c.json({ jobs: aiSwitches() });
   });
 
   // presets: ways of writing that a world can be set to

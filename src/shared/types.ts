@@ -1,6 +1,7 @@
 // Types shared by the server and the screen. Nothing here may import from
 // either side, so both can depend on it.
 
+import type { AiJobId, AiOptions, Takes } from "./aioptions.ts";
 import type { Preset } from "./presets.ts";
 import type { DoorKind } from "./remote.ts";
 
@@ -137,6 +138,22 @@ export interface AppState {
 }
 
 /** One of the prompts the app runs on, as Settings shows it. */
+/** One AI job's switches of the service's own, as Settings shows them. */
+export interface AiSwitches {
+  id: AiJobId;
+  name: string;
+  about: string;
+  /** The connection the job uses now, or null when none is set up. */
+  connection: string | null;
+  kind: "anthropic" | "openai" | "standin" | null;
+  model: string;
+  effort: Effort;
+  options: AiOptions;
+  /** Whether any is set. */
+  changed: boolean;
+  takes: Takes;
+}
+
 export interface PromptEdit {
   id: string;
   name: string;
