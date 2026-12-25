@@ -23,6 +23,7 @@ Version 1 is built in steps. Each one is finished and tested before the next.
 | 7 | A new look for every screen, on a PC and on a phone | Every screen is rebuilt in the look the owner picked, "Only the words", and every test passes on it. The owner looked at pictures of it and asked for two changes, which are built: the story in rows with each speaker's picture, and a red wipe between pages. The owner has not yet tried it running and signed it off |
 | The tracker | The scene kept up to date from what the story shows: the time, the place, the weather, who is here and what can be seen of each person. One more page for the whole world | Built. Played with the scripted stand-in only, not yet with a real AI |
 | One window | Cerberus as one window of its own, opened from a shortcut with no console. The story server, the door for other devices, the tunnel and search by meaning run hidden behind it, and start and stop with it | Built. Its tests pass on Linux, and on a Windows machine of GitHub's, where the installer was also made, installed and opened. Opened once on the owner's PC, as a separate copy with empty worlds. Not yet played there |
+| Voices | Reading a reply aloud from any line: "Listen" at the corner of each row, each person in a voice of their own, the rest in the Narrator's. ElevenLabs, Google's Gemini voices, or a voice program on your PC | Built, off until switched on. Tested with a stand-in voice service and a pretend voice only. No real voice service has been asked anything yet, so how it sounds is untried |
 
 ## Start it
 
@@ -502,6 +503,73 @@ What to know about the tunnel, all from
 On the PC itself, the door for other devices also answers at
 <http://localhost:42071> while it is switched on. That is a way to see what
 another device sees without a tunnel.
+
+## Reading a story aloud
+
+Cerberus can read a reply aloud. It is off until you switch it on, and while
+it is off nothing is ever sent to a voice service.
+
+**Set it up**, in Settings under "Voices", at the PC Cerberus runs on:
+
+1. "Add a voice service" and say what kind it is:
+   - **ElevenLabs.** Paste your ElevenLabs API key. Leave the address empty.
+   - **Google's Gemini voices.** Paste a Gemini API key. Leave the address
+     empty. It reads with `gemini-3.8-flash-tts` unless you name another model.
+   - **A voice program or service that answers the OpenAI way.** This is how
+     voice programs that run on your own PC answer (Kokoro and others), so a
+     voice can cost nothing per word. Give its address, for example
+     `http://localhost:8880`. Most need no key.
+   - **A pretend voice.** It hums in place of words. It costs nothing and
+     needs nothing, and is there to try the screens with.
+   "Test it" asks whether the service is there and takes the key. It reads
+   nothing aloud and costs nothing.
+2. Pick "The Narrator's voice" and press "Hear it". That reads one fixed
+   sentence, which is the only thing a voice service is ever sent besides the
+   lines you ask to hear.
+3. Tick "Read stories aloud".
+
+A person can be given a voice of their own on their page in the world, under
+"Voice when read aloud". Without one they are read in the Narrator's.
+
+**Use it.** Every row of a reply now has the word "Listen" at its corner
+when your pointer is on it, or after a tap on the reply on a phone. Press it
+and the reply is read from that row to its end: each person in their own
+voice, everything else in the Narrator's. The row being read stays bright and
+says "Stop". Listen on another row moves the reading there. It ends by itself
+at the end of the reply, when you leave the story, and when a new reply starts
+being written.
+
+**What is sent, and what never is.** Only a paragraph of a narrator's reply,
+as the story holds it, and only when you press Listen. Your own lines, your
+private notes to the narrator, the prompts, a preset's text, what the heads
+thought, memory notes and anything sealed are never sent: the screen names a
+reply and a paragraph by number and the PC takes the words from the story, so
+there is no way to ask for anything else. A key is typed, changed and tried
+at the PC only and is never sent to another device. Sound is never saved to
+the data folder.
+
+**What it costs**, as each service listed it on 2026-12-25. Prices change, so
+look at the service's own page before you rely on these:
+
+- ElevenLabs charges by the letter: 4 to 8 US cents per 1,000 letters
+  depending on the model. A reply of three paragraphs is about 1,200 letters.
+- Google charges for the sound it makes: `gemini-3.8-flash-tts` at 9 US
+  dollars per million tokens of sound until 31 December 2026 and 18 after,
+  at 25 tokens a second. That is about 1.4 cents a minute of speech now and
+  2.7 from January. The lighter `gemini-3.8-flash-lite-tts` is 6 dollars and
+  then 12. Google also lists a free tier.
+- A voice program on your own PC costs nothing per word.
+- OpenAI's own speech models were listed as closing on 6 January 2027, so
+  that kind is meant for voice programs and for other services that answer
+  the same way.
+
+A line heard twice in the same voice is asked for once, until Cerberus is
+closed or the voice service is changed.
+
+**Not tried yet.** Every test uses a stand-in voice service or the pretend
+voice. No real voice service has been asked anything, so how each one sounds,
+how long a line takes, and whether each still answers exactly as its
+documentation says are unknown until a key or a voice program is added.
 
 ## Where your stories are
 

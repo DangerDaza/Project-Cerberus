@@ -62,6 +62,7 @@ import { PICTURE_MAX_BYTES, pictureKind } from "./picture.ts";
 import { LONGEST_MS, type Remote } from "./remote/remote.ts";
 import { WINDOW_DEFAULTS, type ServicesView, type ShellKind, type WindowChoices } from "../shared/services.ts";
 import type { Services } from "./services.ts";
+import { voiceRoutes } from "./voice/routes.ts";
 
 export interface AppDeps {
   app: AppDb;
@@ -94,6 +95,8 @@ const CONTENT_RULES = [
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
+  // A line read aloud is fetched by the page and played from its own memory.
+  "media-src 'self' blob:",
   "font-src 'self' data:",
   "connect-src 'self'",
   "object-src 'none'",
@@ -1740,6 +1743,9 @@ export function createApp(deps: AppDeps): Hono {
     const view: ChangesPage = { world: { id: w.id, name: w.getMeta("name") || w.id }, story: { id: storyId, title: w.getStory(storyId)?.title ?? "" }, ...play.changes(w, storyId) };
     return c.json(view);
   });
+
+  // Voices: reading a story aloud. Everything about them is in src/server/voice.
+  voiceRoutes(hono, { app: appDb, play, outside, atPc, world, id });
 
   hono.all("/api/*", (c) => c.json({ error: "That address doesn't exist." }, 404));
 

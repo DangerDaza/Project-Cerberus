@@ -16,6 +16,7 @@ import { Settings } from "../screens/Settings.tsx";
 import { Button, Loading, Notice } from "../ui.tsx";
 import { CheckAskCard, CheckForm, RulebookContext } from "../rulebook/Check.tsx";
 import { HitPointsForm } from "../rulebook/Full.tsx";
+import { ReadingNotice, ReadingScope } from "../voice/Listen.tsx";
 import { Composer, type Draft } from "./Composer.tsx";
 import { HeadsPanel } from "./HeadsPanel.tsx";
 import { NotesSection, ReplyFacts } from "./ReplyPanel.tsx";
@@ -285,7 +286,10 @@ export function Play({
           Everything else
         </a>
         <main className="story-col">
-          <Transcript worldId={worldId} state={state} live={live} busy={busy} editing={editing} setEditing={setEditing} actions={transcriptActions} />
+          <ReadingScope worldId={worldId} storyId={storyId} busy={busy}>
+            <Transcript worldId={worldId} state={state} live={live} busy={busy} editing={editing} setEditing={setEditing} actions={transcriptActions} />
+          </ReadingScope>
+          <ReadingNotice />
           {state.quests.asking.length > 0 && (
             <QuestAsk asking={state.quests.asking} onAnswer={(offerId, yes) => act(() => api.answerQuest(worldId, storyId, offerId, yes))} />
           )}

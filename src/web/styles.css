@@ -3256,3 +3256,70 @@ button.track-value:hover {
   margin: 0.5rem 0 0;
   padding-left: 1.2rem;
 }
+
+/* ---- voices: reading a story aloud ----------------------------------------------- */
+
+/* "Listen" sits on the hair of grey over a row, at its right end: the corner
+   of the line it reads from. Like a line's other words it is there when you
+   are on the row, and it says "Stop" for as long as that row is being read.
+   The band of ground behind it is only as tall as the word, so that under a
+   finger, where the word is given more room, it covers none of the story. */
+.listen {
+  position: absolute;
+  top: 0;
+  right: 0;
+  transform: translateY(-50%);
+  padding-left: 12px;
+  background: linear-gradient(var(--ground), var(--ground)) center / 100% 1.5em no-repeat;
+  line-height: 1.2;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.beat:hover > .listen,
+.beat > .listen:focus-visible,
+.msg-selected .listen,
+.listen[data-on] {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.listen[data-on] {
+  color: var(--now);
+}
+
+/* While a reply is read aloud, the row being read is as bright as anything
+   gets, and the rest of the story steps back. No colour: colour is the heads'. */
+.transcript-inner[data-speaking] .msg,
+.transcript-inner[data-speaking] .event-line {
+  color: var(--k4);
+}
+
+.transcript-inner[data-speaking] .beat[data-speaking] {
+  color: var(--now);
+}
+
+.listen-notice {
+  margin-top: 17px;
+}
+
+.voices,
+.voice-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.voice-pick {
+  gap: 8px;
+}
+
+/* A name and the words after it (what kind it is, "Narrator") stand apart,
+   here and on an AI connection's card. */
+.conn-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+}
