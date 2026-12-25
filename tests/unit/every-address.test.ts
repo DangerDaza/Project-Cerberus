@@ -194,7 +194,7 @@ describe("every address that answers a read", () => {
     const before = JSON.stringify(t.play.getState(t.world, storyId));
     for (const { method, real, path } of everyAddress(storyId)) {
       const body = method === "GET" ? undefined : "{}";
-      const type = method === "GET" ? {} : { "content-type": "application/json" };
+      const type: Record<string, string> = method === "GET" ? {} : { "content-type": "application/json" };
       const pc = await local.request(`http://localhost${real}`, { method, headers: { host: "localhost:42070", origin: "https://elsewhere.example", "sec-fetch-site": "cross-site", ...type }, body });
       expect(pc.status, `the PC, ${method} ${path}`).toBe(403);
       const phone = await outside.request(`http://localhost${real}`, {
