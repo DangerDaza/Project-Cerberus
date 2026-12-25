@@ -140,6 +140,8 @@ export interface AppState {
   pretend: PretendJob;
   /** True when that would be the very AI that narrates. */
   pretendIsNarrator: boolean;
+  /** Whether the play screen offers ideas for what to do next. Off until switched on in Settings. */
+  ideas: boolean;
   /** The numbers the heads run on. */
   heads: HeadsTuning;
   lastPlayed: { worldId: string; storyId: number } | null;

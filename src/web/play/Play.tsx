@@ -73,7 +73,7 @@ export function Play({
   /** On a narrow screen: the list of those pages alone. */
   atIndex: boolean;
 }) {
-  const { refreshApp } = useApp();
+  const { refreshApp, app } = useApp();
   const play = usePlay(worldId, storyId);
   const { state, live, busy, act } = play;
   const [draft, setDraft] = useDraft(worldId, storyId);
@@ -327,6 +327,7 @@ export function Play({
               stick.current = true;
               return act(() => api.dice(worldId, storyId, label, sides, bonus));
             }}
+            onIdeas={app.ideas ? async () => (await api.ideas(worldId, storyId)).ideas : undefined}
             playerName={playerName}
           >
             {canAct && lastNarrator && lastNarrator.variant?.status !== "failed" && (

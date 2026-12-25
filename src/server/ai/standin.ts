@@ -46,6 +46,7 @@ import { BEATS as BEAT_KINDS } from "../../shared/rules.ts";
 import { questKindFromWords } from "../rules/quests.ts";
 import { flatten, words } from "../memory/words.ts";
 import { PRETEND_RULES_LABEL } from "../pretend.ts";
+import { SUGGEST_RULES_LABEL } from "../suggest.ts";
 import { TRACKER_RULES_LABEL } from "../rules/tracker-reader.ts";
 import { failures } from "./failures.ts";
 import { AiError, type AiEvent, type AiRequest, type AiResult, type Connector } from "./types.ts";
@@ -573,6 +574,14 @@ export function standinPretend(req: AiRequest): string {
   return does || "I look about and keep to myself.";
 }
 
+/** Scripted ideas of what to do next: three, built from who is present, and no AI. */
+export function standinIdeas(req: AiRequest): string {
+  const text = req.prompt.messages[0]?.parts.map((p) => p.text).join("\n") ?? "";
+  const first = /Present: ([^,.]+)/.exec(text)?.[1]?.trim();
+  const moves = first ? [`I ask ${first} what they want from me.`, `I take a closer look at ${first}.`, "I get up and walk out without a word."] : ["I look for what I came for.", "I take a closer look at the room.", "I get up and walk out without a word."];
+  return JSON.stringify({ moves });
+}
+
 /** The scripted account of a scene: what the player wrote in it, and nothing else. */
 export function standinAccount(req: AiRequest): string {
   const text = req.prompt.messages[0]?.parts.map((p) => p.text).join("\n") ?? "";
@@ -640,6 +649,10 @@ export class StandinConnector implements Connector {
 
       // Standing in for the note-taker, not the narrator.
       const job = req.prompt.system[0]?.label;
+      if (job === SUGGEST_RULES_LABEL) {
+        const answer = req.model === "stand-in-unreadable-notes" ? "I have no ideas in the form you asked for." : standinIdeas(req);
+        return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
+      }
       const isHead = job === EVIL_RULES_LABEL || job === CHAOS_RULES_LABEL || job === BLANK_RULES_LABEL;
       if (isHead || job === NOTE_RULES_LABEL || job === ACCOUNT_RULES_LABEL || job === KEEPER_RULES_LABEL || job === HAND_RULES_LABEL || job === GRAPEVINE_RULES_LABEL || job === PRETEND_RULES_LABEL || job === TRACKER_RULES_LABEL) {
         const answer =

@@ -1235,6 +1235,40 @@ details[open] > summary {
   flex-direction: column;
 }
 
+/* Ideas for what to do next: three lines under the one you write on, each a thing you can press. */
+.ideas {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 0 4px;
+}
+
+.ideas-head,
+.ideas-none {
+  font-size: var(--small);
+  color: var(--floor);
+}
+
+.idea {
+  font: inherit;
+  color: var(--k1);
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--edge);
+  text-underline-offset: 3px;
+}
+
+.idea:hover,
+.idea:focus-visible {
+  color: var(--now);
+  text-decoration-color: var(--now);
+}
+
 /*
  * Something written inside the story: a message, a letter, a note, a sign.
  * Still only the words: a hair of grey down its left side, a few grey words
