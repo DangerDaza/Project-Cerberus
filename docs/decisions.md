@@ -1339,7 +1339,10 @@ less motion. Under a finger every word is a target at least 44 pixels high.
 Red, at 6.3 to 1, and blue, at 11.2 to 1, are kept for the heads; their paler
 forms are 5.7 and 8.4 to 1.
 Replaced in part by C104 and C108, which bring a person's picture back, and
-by C109, which lets one more thing move and gives red one more use.
+by C109, which lets one more thing move and gives red one more use. These
+are now the rules of Black, one theme of eleven (T1): the colours, sizes and
+typeface named here are its values, and a screen draws from shared names
+(T3) so that another theme can give them other values.
 
 **C94. The story is one column, and you write on its last line.** 2026-12-25.
 The story is a single column, at most 620 pixels wide, that fills from the
@@ -2434,6 +2437,36 @@ that record what they were sent. No switch has been sent to a real service,
 Claude's included, so that a real model accepts each offered one is taken
 from the documentation and not shown.
 
+## Ideas for what to do next
+
+Built unasked, on a night the owner said to research and build extras rather
+than sit idle. Other story apps offer the player ready-made moves; here it is
+an extra that is off until switched on, so it can be kept or dropped.
+
+- **I1. Off until switched on.** One switch in Settings ("Offer ideas on the
+  play screen"). While it is off the play screen shows nothing of it and the
+  server refuses the request.
+- **I2. An idea is never sent for the player.** Pressing one puts it on the
+  line being written, to change or send. Nothing is added to the story and
+  nothing is remembered.
+- **I3. It can only know what the player knows.** The request holds the
+  player's own character, who is present, and the newest eight things the
+  player has been shown. No hidden notes, no secrets, no heads, no memory. So
+  an idea cannot give away what is sealed.
+- **I4. Three different kinds of move,** so they are not three wordings of
+  one: straight at what the character wants, finding something out, and one
+  the story would not expect. Each must name a person or thing that is there:
+  the owner's rule that the AI is given material and not asked to invent
+  freely.
+- **I5. The pretend player's AI writes them,** or the narrator's when none is
+  picked. It is the job that already writes player lines. Its own switches
+  apply.
+- **I6. Its rules are one of the prompts that can be changed** in Settings,
+  with Restore default, like the other nine.
+- **I7. Each press is one request and nothing is asked unpressed.** An answer
+  that can't be read is said so; nothing is retried by itself.
+
+Not checked with a real AI: only the scripted stand-in has answered it.
 ## Messages, letters and signs, drawn by the page
 
 **W1. The narrator marks it; the page draws it.** 2026-12-25.
@@ -2555,6 +2588,42 @@ nothing was deleted from looks as it did.
 **P9. A story can be given another title.** 2026-12-25.
 "Rename or delete" beside a story on its world's page. A story's title could
 not be changed after it was started.
+
+**P10. A word with no spaces breaks where its row ends.** 2026-12-25.
+A web address or a pasted name in a person's line, a place, a world's name or
+"You left off in" was kept whole, and the row grew as wide as the word: on a
+phone the People page was 1,800 pixels wide and scrolled sideways. Rows in
+lists now break such a word at their edge. The browser test writes the same
+long word everywhere a player can and visits each page at phone size.
+
+**P11. A box that holds too much is refused by its name, with the numbers.**
+2026-12-25.
+A character sheet pasted whole into "How they look" came back as `"look" is
+too long.`: the name the code uses, no limit, no count. It now reads
+"“How they look” holds 4,100 characters, and 4,000 is the most it can take.
+Shorten it by 100 and save again." The limits themselves are unchanged; what
+each box sends to the narrator is not this piece's to decide.
+
+**P12. A world restored from a backup says so in the list.** 2026-12-25.
+A restored backup arrives as a new world with the name of the one it was saved
+from, and the two lines in the list read the same. The copy's line now ends
+"Restored from a backup 2 minutes ago." It is one line in the world's own
+`meta` (`restored_at`), so no numbered change to a world's file.
+
+**P13. A reply stopped before a word arrived gets a row of its own.**
+2026-12-25.
+"Stopped early" is a note under a reply's words. With no words it hung under
+the player's own line, as if that had been stopped. It is now the narrator's
+row, under its own hairline: "Stopped before any words arrived."
+
+**P14. Words that named something that is not there.** 2026-12-25.
+"Add a person on the People tab first": there are no tabs, People is a page of
+the world, and the dialog had two words that both closed it. It now says
+"its People page" and offers "Go to People", which goes there. An Owed and
+promised page with nothing on it said so four times (once under each heading
+and once below); with nothing at all it now says so once. In Settings a
+connection's name, its kind and "Narrator" ran together as one word; they
+stand apart.
 
 ## How a note is worded
 
@@ -2711,11 +2780,93 @@ they are right now". With the tracker on, "Who is here" shows the three lines
 in its place; switched off, the typed line is back and the scene moves only
 by hand, exactly as before.
 
-**T14. What has and has not been checked.** 2026-12-25. 55 unit tests and 6
+**T14. What has and has not been checked.** 2026-12-25. 62 unit tests and 6
 browser tests, all with the scripted stand-in, whose reader only understands
 plain sentences ("An hour passes."). Whether a real model reports what
 changed, invents nothing, and keeps the time, the place and the people right
 over a long story is not shown by any of them.
+
+**T15. A voice is not a person in the room.** 2026-12-25. My choice. The app
+takes anyone who speaks in a reply to be in the scene, which is right nearly
+always and wrong for a voice on the telephone, a shout through a wall, or a
+letter read aloud. The tracker's reader is now told who the reply itself
+brought in by speaking, apart from who was there before it, and may say of
+any of them that they are only heard, with the words that show it. That is
+believed only of someone the reply brought in: someone who was already in the
+room is not taken out of it this way. Someone only heard is left as they were
+before the reply (off the scene's list, or away), is not sent to the narrator
+as present, and is not counted as seen at that place. If a later reply shows
+them walking in, they are in. Nothing is taken out of the record: the entry
+sits beside the reply, so Undo and "Another version" take it along.
+
+**T16. The tracker's test is marked by code, against replies written
+beforehand.** 2026-12-25. My choice. What a tracker gets wrong is a matter of
+fact, so its test needs no judges: `npm run tracker-test` plays a story of 42
+replies in three scenes, each written beforehand with what it changed. Over
+the story the clock moves nine times in ways the story states, the scene moves
+three times, the weather turns five times, people come seven times and go
+seven times, twice someone is only a voice on the telephone, five looks and
+five values of the world's own fields change, and three places are themselves
+left changed. Sixteen replies talk of
+things that did not happen now: remembered winters and floods, a dream, snow
+somewhere else, weather foretold, plans for another day, someone who says he
+ought to go and stays. Each reply is put in place of the stand-in narrator's
+own, the way an edit by hand is, so the tracker reads it exactly as the app
+would and no other AI is asked. A step is marked by what changed in the
+tracker's own state across it, so one miss is counted once and not again in
+every step after; the ends of scenes are marked against the story itself. The
+bars are mine: all but one of the stated moves of the clock, every move of the
+scene, all but one turn of the weather, all but two of the comings, goings and
+voices, all but one look, one field and one place's state, at most one thing
+invented of each kind and three looks, fields or places' states changed where
+the story showed nothing, and everything right at the end of every scene. Its story hides nothing, so its
+report says in full what was missed.
+
+**T17. How a place itself has been left is kept for the place, not for the
+scene.** 2026-12-25. My choice, inside the scope the owner picked ("the state
+of places"). A broken window is still broken when the story comes back, and it
+is broken for the next story that walks past. So the line is not a line of the
+scene: it is an entry with the place's name on it, tied like every entry to the
+reply that showed it, and how a place stands is worked out when it is asked
+for, from every open story of the world. Three rules decide it. The newest
+wins, by the story's own clock where both entries have one and by the order
+they were written down where they do not. What another story did later than
+this story's clock has not happened here yet, so it is left out; that keeps a
+story set last week from finding damage done tomorrow. And nothing from a
+sealed story is read at all. A place is known by its name on the world's list
+where it has one, so "the shop" and its full name are one place, and by the
+name the story gave it where it has none; such a place appears on "The world
+now" once something is kept about it. The reader is asked for one short line
+of what can be seen and will still be so (not who is there, not the weather,
+not a mess that is cleared in a minute), with a quote like everything else;
+when the same reply moves the scene, the line is about the place it moved to.
+By hand it can be written, cleared, fixed and let go; fixed, it is fixed for
+every story. The narrator is told only about the place it is writing in. Not
+done: a place's state does not change by itself as time passes (a flood does
+not drain), and a plot's step does not write one; both wait until the owner
+has seen this much.
+
+**T18. What the first two real runs showed, and what was changed for it.**
+2026-12-25. The test was read once by the connection's default model and once
+by claude-haiku-5-5, both at low effort. The first passed with every count
+full. The second made four slips in 42 replies, and each has its own answer.
+It quoted a church clock striking the hour and reported fifteen minutes: the
+rules had described a jump only as moving on to "the next morning" or "that
+evening", so they now say that any hour the passage says or shows it is, is a
+jump, because the app cannot set the clock from minutes. It took a window
+going dark for the rain having stopped: the rules now say that weather the
+passage does not mention has not changed, and that light and dark are the
+hour and not the weather. It reported someone leaving, rightly, with a quote
+that was not in the passage, and the app threw the report out as it must; but
+nothing kept the quote, so there was no telling what it had offered. A report
+that is thrown out now keeps its quote, the screen shows it beside the reason,
+and the test prints it. The rules also say now that a quote is one unbroken
+run of at least two words and that a name is not put where the passage says
+"he". The fourth was mine: a morning the story shows to be cold was marked as
+no change of weather, and a reader who writes "cold" there is not wrong, so
+the answer sheet now allows it. No bar was moved. Not done, on purpose: taking
+an hour that would turn the clock back to mean the same hour twelve hours on.
+Neither model needed it, and it would let a remembered morning move the clock.
 
 ## Voices
 
@@ -2898,6 +3049,7 @@ it. A JSON card comes in with no picture.
 **K5. The book inside a card is the lorebook system's.** 2026-12-25.
 A card that carries a lorebook says how many entries it has and where to
 bring the same file in as a book. Reading the book is not done here.
+(Since L13, below, the book comes in with the person by itself.)
 
 **K6. What has and has not been checked.** 2026-12-25.
 13 unit tests and 2 browser tests, with cards made for the tests. The shape
@@ -2920,12 +3072,386 @@ An extra built on the owner's overnight words ("research and build things we mig
 - **N8. Its rules are one more editable prompt** ("The rules for a newcomer's card").
 - **Not yet done.** Never played with a real AI. A name the narrator writes two ways with no word in common makes two people. Someone only described, who never speaks, is never kept.
 
+## Themes
+
+Numbered T1 onward, apart from the C numbers, because it was built beside
+other work and must not take a number another branch is using.
+
+**T1. Ten themes beside Black, and a way to make your own.** 2026-12-25.
+The owner asked that people not be stuck with jet black, and for ten to
+choose from. Read as: ten new themes beside the look Cerberus has, which
+stays the one it starts in and is now called Black. They are picked in
+Settings, under "The look". The owner likes the look plain, hard-edged and
+dark, and does not want it to look like every other app, so the ten are not
+one layout in ten tints: a theme also sets the typeface, the sizes, the width
+of the column, the room between rows, how thick a line is, the shape of a
+face, whether headings are in capitals, and the mark and the waiting block on
+the line you write on. Three of the ten are light, because a set with no
+light theme leaves out everyone who reads in daylight. Which ten, their names
+and every value in them are picks made while building; the owner has seen
+none of them yet.
+
+| Theme | | Ground | Typeface | Words | Faintest words | Evil, and paled | Chaos, and paled |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Black | dark | `#000000` | Instrument Sans | 16.2 | 4.6 | 6.2 / 5.7 | 11.1 / 8.4 |
+| Ash | dark | `#171717` | Instrument Sans | 11.8 | 4.6 | 5.8 / 5.4 | 9.9 / 7.5 |
+| Teletype | dark | `#050906` | JetBrains Mono | 15.4 | 4.6 | 6.3 / 5.6 | 10.4 / 8.1 |
+| Candle | dark | `#130f0b` | Newsreader | 14.0 | 4.6 | 6.2 / 5.8 | 10.4 / 7.9 |
+| Vigil | dark | `#0a090c` | EB Garamond, Grenze Gotisch for headings | 15.2 | 4.6 | 5.8 / 5.4 | 10.5 / 8.0 |
+| Iron | dark | `#121416` | Bitter | 13.3 | 4.6 | 5.8 / 5.4 | 9.7 / 7.6 |
+| Narrow | dark | `#0c0c0c` | Sofia Sans Condensed | 15.9 | 4.6 | 5.8 / 5.5 | 10.4 / 8.1 |
+| Clear | dark | `#000000` | Atkinson Hyperlegible Next | 21.0 | 8.8 | 7.6 / 9.2 | 12.7 / 12.3 |
+| Bone | light | `#f0eadd` | Literata | 14.4 | 4.6 | 5.5 / 6.5 | 5.0 / 5.8 |
+| Concrete | light | `#e8e8e5` | Archivo | 16.0 | 4.6 | 5.1 / 6.5 | 5.3 / 6.0 |
+| Carbon | light | `#e6e3dc` | Courier Prime | 12.2 | 4.6 | 5.1 / 6.1 | 4.9 / 5.6 |
+
+The numbers are how far each colour stands off its ground, as the web's
+reading rules measure it: 1 is no difference, 21 is black on white, and 4.5
+is the least for words to be read with ease. They are worked out by the code
+that checks a theme (T4), not by eye.
+
+**T2. A theme is a list of values, never a stylesheet.** 2026-12-25.
+A theme can be handed from one person to another as a file (T9), so what a
+theme may hold had to be settled before anything else. A theme that carried
+its own stylesheet could hide the page, cover it with something that looks
+like a login, or fetch a picture from a stranger's site every time a story is
+opened, which tells that site when you play. So a theme holds only: colours,
+each written `#rrggbb`; numbers, each with a least and a most; the name of a
+typeface, either from the list that comes with Cerberus or the plain name of
+one on the device (letters, digits, spaces, dots and dashes); and a mark, a
+shape and a case, each from a short fixed list. `readTheme` in
+`src/shared/themes.ts` reads a theme from anything at all: what is missing is
+taken from Black, a number outside its limits is pulled back inside, a
+typeface or a mark that is not on a list falls back, and something that is
+not a colour where a colour belongs is refused in words. `themeVars` in the
+same file is the only thing that ever writes a theme into a page, and it
+builds every value from what was read, never passing a typed word through. A
+unit test hands it a theme in which every field tries to break out, and
+checks that what comes out is one rule of names and values and nothing more.
+The price is that a theme cannot move things about the page, add a picture
+behind the story or bring a typeface of its own in a file. Those would need
+their own rules for what is safe.
+
+**T3. Every colour, typeface, size and weight is a shared name.** 2026-12-25.
+The stylesheet already drew its colours from names. Now it draws everything a
+theme can change from names, all set once at the top of `src/web/styles.css`:
+the ground, six steps of words, two lines, each head's colour full and paled,
+the wipe, two typefaces, six sizes, two line heights, four weights, the room
+between letters, the column, the room between rows and paragraphs, the
+thickness of a line, a face's size and shape, and the mark and block on the
+line you write on. The README lists them for anyone adding a screen. The
+starting values are Black's, to the letter, and a unit test compares the two,
+so the look Cerberus had did not change by a single value when themes
+arrived; no earlier browser test had to change. A second test fails if the
+stylesheet names a colour anywhere else, because a screen that writes its own
+black looks wrong in ten themes of eleven and nobody would notice in the one
+they use.
+
+**T4. A theme that could not be read is refused.** 2026-12-25.
+`checkTheme` measures a theme and answers with what is wrong, each either a
+stop or a warning. Stops: the newest words stand off the ground by less than
+4.5 to 1; any step of the words by less than 3; a head's colour by less than
+4.5, or less than 3 once paled; a head's colour that is so nearly grey, or so
+near the colour of the words, that nobody could tell a head acted; and a red
+and a blue too alike to tell which head it was. Warnings: a fainter step
+between 3 and 4.5, a paled colour between 3 and 4.5 or close to the grey of
+older words, and a line under a box that is hard to see. A theme with a stop
+is not saved, by the screen or by the server, and the reason is said in
+words with the numbers in it. A warning is shown and allowed, because some
+people do want a faint look and can still read it. The eleven that ship have
+no stop and no warning, and a unit test keeps it so. "Too alike" and "nearly
+grey" are measured in a colour space made so that equal steps look equal
+(OKLab), since two colours can differ in the web's brightness sum and still
+look the same.
+
+**T5. Red is Evil and blue is Chaos in every theme.** 2026-12-25.
+Colour means a head acted (C91, C93), and the wipe is Evil's red (C109). No
+theme may change that meaning, so a theme does not get to choose "accent
+colours": it has exactly two, named for the heads, and the checks in T4 hold
+them to being readable, being colours, and being different. Each theme has
+its own red and blue because one red cannot be read on both black and paper:
+on a dark ground they are light (`#ff4a36`, `#5fc8ff` on Black), on a light
+one dark (`#b3200f`, `#0f62b8` on Bone). Once a reply is no longer the
+newest, each is drawn half its colour and half the fourth grey, as before;
+on a light theme that reads as duller and a little darker, not fainter. The
+wipe is the theme's own red. A browser test puts each of the eleven themes
+on, marks words in a story the way the app does, and reads the colours the
+browser really drew.
+
+**T6. The fainter greys are worked out.** 2026-12-25.
+Someone making a theme picks a ground and the colour of the words. The five
+fainter steps and the two lines are then worked out between those two
+(`greysFor`): each stands off the ground in the same proportion as Black's
+own steps, and the faintest never drops under 4.6 to 1, however soft the ink.
+Nine of the ten new themes are made that way. Clear sets its own, so that
+nothing in it is faint at all (its faintest words are 8.8 to 1). The editor
+can switch the working-out off and take each grey by hand, and T4 still
+checks the result.
+
+**T7. Eleven typefaces travel with the app.** 2026-12-25.
+A theme with real character needs letters of its own, and nothing may be
+fetched from a font service while you play (C93). So the typefaces are npm
+packages built into the app, like Instrument Sans already was: Atkinson
+Hyperlegible Next, Archivo with its widths, Sofia Sans Condensed, Newsreader,
+Literata, EB Garamond, Bitter, JetBrains Mono, Courier Prime, and Grenze
+Gotisch for headings only. All are under the SIL Open Font License 1.1, read
+from each package's own licence file. They add about 2.8 MB to the built app
+on disk. A browser loads only the files for the letters the page on screen is
+drawn in, so a phone on Black fetches what it fetched before. A theme may
+also name a typeface that is on the device; a device that does not have it
+shows its own plain one. Tests: a browser test and the app window's own "the
+window fetches nothing from the internet by itself" both pass.
+
+**T8. One look for the PC, written into the page as it is handed out.**
+2026-12-25. Which theme is on, and the themes made here, are saved with the
+PC's other settings (`look.chosen`, `look.own` in `app.db`), so the app
+window, a browser and a phone playing from that PC all show the same look.
+That it is one look for all devices, and not one per device, is a pick: it
+is one thing to explain and one place to change it. Any device that is
+signed in can change it; a theme can do no harm (T2). The server writes the
+chosen theme into the page itself as it hands it out, so the page arrives
+already in its theme and never shows black first on a light theme. For that
+the page is never kept by a browser. On the screen, picking a theme swaps one
+small block of names and values, so everything changes at once with nothing
+loaded again. The page's own rules already allowed a style written into it
+and still forbid anything from another site. A device that is already open
+somewhere else keeps the look it loaded with until its page is next loaded.
+The app window's own ground, seen at its edge while it is dragged larger,
+follows the theme too.
+
+**T9. Making one, and a theme as a file.** 2026-12-25.
+"Make my own from this" under any theme opens it as a starting point, and
+the whole page is drawn in the theme as it changes, so there is no small
+preview to trust. It shows the numbers of T4 as you go. Up to 40 themes of
+your own are kept. No two themes in the list have the same name; a second
+"Harbour" becomes "Harbour 2". A theme of your own can be changed and
+deleted; deleting asks first, and if it was the one that was on, Black comes
+back. The themes that ship cannot be changed or deleted, only copied. Any
+theme can be saved as a file, `Name.cerberus-theme.json`: a word that says
+what it is, a version, and the theme without its place in anyone's list.
+Bringing a file in always adds a theme and never puts it on, so a file from
+someone else changes nothing until you pick it. A file over 64 KB, a file
+that is not a theme, one saved by a newer Cerberus, and one that could not
+be read on screen are each refused in their own words.
+
+**T10. Pictures of people stay in greys unless a theme of your own says
+otherwise.** 2026-12-25. C108 draws people's pictures without their colours
+so that colour keeps meaning a head acted. All eleven themes keep that. A
+theme somebody makes may show them in colour; it is their screen, and the
+choice says what it gives up.
+
+**T11. What the tests have and have not shown.** 2026-12-25.
+53 unit tests: the colour sums; every shipped theme against the checks; the
+stylesheet against Black; reading a theme from broken and hostile input;
+what a theme writes into a page; the file there and back; what the PC keeps,
+including what an older or tampered copy could have left in its settings; and
+the addresses over the wire. 9 browser tests: the list; picking with no
+reload and the theme already in the page at the next visit; no typeface
+fetched from elsewhere; red and blue as drawn in all eleven; the wipe's
+colour; making, changing, leaving and deleting one; a file out and in, and
+four files that are refused or made safe; a phone; a second device. 1 test
+of the app window. Every earlier test still passes unchanged: with the other
+work of the same night merged in, 1,049 unit, 101 browser and 13 app-window
+tests in all. Pictures of every theme are taken
+from the real app by `scripts/theme-pictures.mjs`. Not checked: the owner
+has seen none of it; no real phone and no Windows PC, so how each typeface is
+drawn there has not been looked at; no screen reader; and whether the red and
+the blue can be told apart by someone who does not see colour in the usual
+way was reasoned from the numbers, never tried with such a reader.
+
+## Lorebooks
+
+**L1. A lorebook is what was written before; memory is what happened since.** 2026-12-25.
+The owner: "we need a fully functional lore book system witha layout like
+the one in DES". The app already had memory, so the first question was how
+the two sit side by side without saying opposite things. A book says how the
+world stood before any story began; a memory note says what a story showed.
+So lore is told ahead of memory in every prompt, under a heading that says
+the story is right wherever the two differ, and nothing ever writes from one
+into the other. Under an entry, the page lists the memory notes that mention
+its keywords, so a book that has fallen behind the story can be seen and
+changed by hand. Code: `src/server/lore`, `src/shared/lore.ts`.
+
+**L2. Books live in the world's own file, and a folder is where a book is in use.** 2026-12-25.
+A backup of a world is its one file (C26), so the books are tables in that
+file and travel with it. There is no library across worlds: a book is copied
+into another world instead, where people an entry names are matched by name.
+A book is put to use for the whole world, for one story, or for one person,
+in which case it is told while they are in the scene. A book in use for
+nothing is on the shelf. Those places are the folders of the page's first
+panel, which is how the screen this was laid out after sorts its books too.
+The tables are made the first time a world's lore is asked for, with no
+numbered step, because several branches were adding numbered steps the same
+night.
+
+**L3. Lore never rewrites the story so far.** 2026-12-25.
+SillyTavern can place an entry
+[at a depth inside the chat, as a system, user or assistant message](https://docs.sillytavern.app/usage/core-concepts/worldinfo/).
+Here the story so far is sent exactly as it was sent last time, because the
+AI service re-reads an unchanged start of a prompt at a fraction of the
+price, and
+[a change at any point throws away everything cached after it](https://platform.claude.com/docs/en/build-with-claude/prompt-caching.md).
+So an entry has one of three places. "With the world's description" is kept
+for entries that are told with every reply, to everyone, with no dice, group
+or timing: those stand between the world and the cast and carry no cache
+mark of their own, so changing a book costs one re-read of the cast and
+nothing more. Everything else is told with the notes for this reply, ahead
+of memory, or last of all before the narrator writes, where a prompt is
+heard loudest. An entry that came in with a depth of 0 or 1 is put last; any
+other depth is told with the notes. The depth, the position and the role are
+kept and go back out with the book.
+
+**L4. Every setting that decides whether an entry is told works as it does in SillyTavern.** 2026-12-25.
+Keywords and patterns, the second list with its four ways of counting,
+order, chance, groups with weight, "highest order wins" and scoring, entries
+that stay, rest or wait, entries bringing in entries with their three
+switches and levels, looking further back until enough is told, how many
+messages are looked at, whole words and capitals, a limit on room with
+entries that ignore it, and the kinds of reply an entry is for: each is
+built to
+[the behaviour SillyTavern documents](https://docs.sillytavern.app/usage/core-concepts/worldinfo/),
+including that a limit on rounds and "look further back" cannot be used
+together and that an entry that is staying does not roll its chance again.
+Staying, resting and waiting are counted in messages. They are worked out
+from a record of what each reply was told, so Undo and "Another version"
+take them back, which SillyTavern's own stored timers also do for a swipe.
+`src/server/lore/match.ts` is the whole of it and asks nothing of anyone, so
+it is tested by itself (64 tests).
+
+**L5. An entry can say who knows it, and who has to be there.** 2026-12-25.
+The owner's rule for everything else in the app is that a secret must not be
+said by someone who cannot know it. An entry is known to anyone, to the
+people ticked, or to nobody in the story. The narrator is told which, in a
+line after the entry, and for "nobody" that it is there to shape what happens
+and that no one may say it. Apart from that, an entry can be kept to replies
+in which one of some people is in the scene, or none of them is, which is
+what SillyTavern's character filter becomes here. Names in a file that are
+nobody in this world are kept, shown, and written back out.
+
+**L6. Found by meaning as well as by keyword.** 2026-12-25.
+Search by meaning already reads memory notes (M1 and after). The same model
+reads the entries, and an entry whose meaning stands out against what was
+just said is told with no keyword in common. It can only add, at most four
+entries to a reply by default, and never an entry whose dice, group or
+timing would have held it back. A world chooses whether every entry, only
+the marked ones, or none may be found this way; it does nothing until search
+by meaning is switched on in Settings. SillyTavern says of its own version
+that [its results are hard to predict and keywords are the dependable way](https://docs.sillytavern.app/usage/core-concepts/worldinfo/),
+so keywords stay first and meaning needs several entries to compare before
+one can stand out.
+
+**L7. Only what an entry says is sent.** 2026-12-25.
+The title is for finding an entry again and is never sent, as in
+SillyTavern. In the text, the player's name, the character's name, random
+choices and dice are filled in; any other mark is sent as written and listed
+when the file comes in. "The character" is the person the book is in use
+for, or failing that the one other person in the scene. Text that changes
+from reply to reply is never left with the world's description, for the
+reason in L3.
+
+**L8. A file comes in whole and goes back out whole.** 2026-12-25.
+The owner asked that SillyTavern books "work"; the coordinator added that
+nothing should be lost silently. "Bring in a file" takes a lorebook file or
+a character card that carries a book, as text or inside a picture. Each
+entry keeps the record it came in as. Saving the book as a file starts from
+that record and changes only what was changed here, so a book that was not
+touched goes back out exactly as it came in, including settings Cerberus has
+never heard of. What Cerberus has and SillyTavern lacks (who knows an entry)
+is written where SillyTavern keeps what it does not know, so it survives a
+trip there and back. What Cerberus does differently is said in whole
+sentences when the file comes in, with how many entries each touches, and
+stays on the book's panel: entries placed at a depth, in the author's note,
+with the example messages or in an outlet; automation IDs; filters by tag;
+entries for kinds of request the app never makes, which come in switched
+off. Importing the character on a card as a person is another piece of work
+and reads the same file.
+
+**L9. Room is counted by a rule of thumb.** 2026-12-25.
+Every AI counts tokens its own way and none can be asked for free, so an
+entry's size is its letters divided by four. It is only used to share out
+room, 4,000 tokens of lore to a reply unless changed, never to bill. When
+more comes up than fits, entries told with every reply go first and then the
+highest order, as in SillyTavern.
+
+**L10. The page is three panels and saves as you type.** 2026-12-25.
+Books, the picked book's entries, the picked entry: the layout the owner
+asked for, in the look of step 7. The page needs the whole width, so the
+list of a world's pages is a page of its own here at every width, as it
+already is on a narrow screen. On a tall enough screen the page is exactly
+as high as the screen and each panel is read down by itself, so a long book
+does not carry the entry out of sight. Under 1180 pixels there are two
+panels, under 760 one. Which book and which entry are open is in the
+address, so the browser's Back goes from an entry to its book; the app reads
+all of those addresses as one page, so the red does not cross the screen
+between two entries. What is typed is written 600 thousandths of a second
+after the last keystroke, changes to one entry are laid over each other
+while they wait, and requests go one after another, so an older copy cannot
+land on a newer one. Deleting a book or an entry asks first.
+
+**L11. Someone who is deleted keeps their lore for when they are put back.** 2026-12-25.
+A story or a person that is deleted is only written down as deleted and can
+be put back as it was. Lore follows that. A book kept for them stays kept
+for them: nothing in it is told meanwhile, the page shows it on the shelf
+and says whose it still is, and what the page sends cannot take it from
+them, because the page cannot see them. An entry that names them as someone
+who knows it, or someone who has to be there, keeps the name through any
+change made meanwhile, and the file a book is saved as still names them.
+Before this, saving such an entry or such a book while they were gone cut
+them out of it for good, which nobody would have seen until they came back.
+
+**L12. The words lore is told with are a prompt like any other.** 2026-12-25.
+The owner had asked for every prompt and every injection to be open to
+change in Settings, with a way back. The three short texts that go in front
+of what the lorebooks say (with the world, for a reply, for last) are one
+entry on that list, "What the narrator is told about lorebooks", written
+one under the other with a line of dashes between them. A part whose line
+of dashes was lost falls back to the default, so lore is never told bare.
+The browser test of that page now counts the prompts from the app's own
+list and not from a number written in the test, so a new prompt from any
+part of the app does not break it.
+
+**L13. A card brought in as a person brings its book with it.** 2026-12-25.
+The character cards and the lorebooks were built side by side the same
+night, so at first a card only said that it carried a book and that the
+same file could be brought in again on the Lorebooks page. With both in one
+tree, saving the person brings the book in as well: a book of its own, in
+use for that person. The page names the person to the import outright, so
+the book is theirs whatever they were called on the way in, and a second
+person of a name already in the world gets their own book and not the
+first one's. A book that cannot be read does not stop the person from being
+saved; the page says what went wrong and where the file can be brought in
+again. There is no tick box to leave the book behind: it can be switched
+off or deleted on the Lorebooks page.
+
+**L14. A very large book, and several files at once.** 2026-12-25.
+A made-up book of 1,500 entries was brought in and used: the file came in
+in about a seventh of a second, a line was tried against it in about a
+thirtieth, and the page opened it in about a fifth. Typing in one of its
+entries was slow on a processor slowed to a phone's speed, because the
+whole list of 1,500 lines was drawn again with every letter. Now the page
+is told that something waits to be saved once and not with every letter,
+a line is drawn again only when its entry changes, and a line far off the
+screen is not laid out until it nears it. On a processor slowed six times,
+the time from a key to the letter on the screen went from about 115
+thousandths of a second to about 43; with a small book it is about 26.
+"Bring in a file" takes several files at once. They come in one after
+another, one that is no lorebook is named with what was wrong and does not
+stop the rest, and the last one opens. These are timings on the build
+machine with a made-up book, not on a real phone.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from
   the Dooms Enhancement Suite. No licence has been chosen, so all rights are
   reserved for now.
 - "Cerberus" is a working title.
+- Lorebooks were built overnight on one sentence from the owner, who asked
+  not to be asked anything that night. Picked while building, and not yet
+  seen by the owner: books live in each world's file and not in a library
+  across worlds (L2); the three places an entry can be told, and no entry
+  inside the story so far (L3); who knows an entry (L5); every entry may be
+  found by meaning unless a world says otherwise (L6); the Lorebooks page
+  hides the list of a world's pages to have the whole width (L10).
 - The owner asked for one window with everything else running hidden. That it
   is Electron's window (W1), that closing it stops Cerberus except while other
   devices can play (W5), and that `start.bat` and the browser way stay beside
@@ -2940,16 +3466,33 @@ An extra built on the owner's overnight words ("research and build things we mig
   before they had seen any of it. Reading to the end of one reply only, never
   reading a new reply by itself, the word "Listen", the three kinds of voice
   service and the pretend one (V1, V6, V12) are picks made while building.
+- The owner asked for themes, ten of them. Which ten and how each looks (T1),
+  that one look is shared by every device playing from a PC (T8), that a theme
+  nobody could read is refused outright (T4), and that a theme of your own may
+  show pictures in colour (T10) are picks made while building. The owner has
+  seen none of the themes yet.
 
 ## Not built yet, on purpose
 
 - Things in the tracker (who holds what) and 0 to 100 bars (T1), a
-  character's thoughts (T7), and a place's own state beyond who was last seen
-  there and what happened there lately.
+  character's thoughts (T7), and a place's state changing by itself as time
+  passes or as a plot moves (T17).
 - Forgetting a story: taking what the world learned from a deleted story back
   out of its memory (P6).
-- A light theme.
+- A look of its own for each device playing from one PC, and a look that
+  follows the device's own light or dark setting (T8).
+- A change of theme reaching a device that is already open, before its page is
+  next loaded (T8).
+- A theme that moves parts of the page about, puts a picture behind the story,
+  or brings a typeface in its own file (T2).
+- The app window's two own pages ("Starting" and "Cerberus has been updated")
+  in the chosen theme. They are black whatever is on.
 - Importing or exporting characters. (A whole world can be saved and restored: C26.)
+- For lorebooks: an entry placed inside the story so far (L3), outlets,
+  automation IDs and filters by tag (kept, not acted on: L8), dragging
+  entries into another order (they move one line at a time), a book put to
+  use for several worlds at once (it is copied), and writing an entry from
+  what a story established.
 - Joining two notes that say the same thing in different words.
 - Evil pressing the slow-burn Knife, or anything else that is sealed (C65).
 - Knives and chance cards made by the app. Everything a head works from is

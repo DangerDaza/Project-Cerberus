@@ -27,6 +27,8 @@ import {
   LINE_LABEL,
   OWN_FIELD_LIMITS,
   PERSON_LINES,
+  PLACE_STATE,
+  PLACE_STATE_LABEL,
   SCENE_FACTS,
   TRACK_LIMITS,
   ownKey,
@@ -104,6 +106,61 @@ export function setOwnFields(world: WorldDb, raw: unknown): OwnField[] {
   return out;
 }
 
+// ---- how a place itself stands --------------------------------------------------------
+
+/** How one place has been left, with where that came from. */
+export interface PlaceState extends TrackedValue {
+  /** The place, by its listed name where it has one. */
+  place: string;
+}
+
+/**
+ * How each place itself stands, as one story sees it: what any story of the
+ * world that may be read has shown of it, or been told by hand, the newest
+ * holding. A place belongs to the world, so a window broken in one story is
+ * broken in the next. Two things are left out: what a story that nobody may
+ * read yet has shown, and what another story shows at a time this story has
+ * not reached. With `before`, as this story had it just before that place in it.
+ *
+ * By the place's name, flattened: ask with `placeKey`.
+ */
+export function placeStates(world: WorldDb, storyId: number, before?: number): Map<string, PlaceState> {
+  const places = world.listPlaces();
+  const story = world.getStory(storyId);
+  const clock = world.currentScene(storyId)?.storyTime ?? "";
+  const stories = world.listStories().map((st) => st.id);
+  if (story && !stories.includes(storyId)) stories.push(storyId);
+  const items: { place: string; when: string; id: number; origin: TrackedValue["origin"]; text: string; quote: string; lock: boolean }[] = [];
+  for (const id of stories) {
+    for (const e of world.track.stands(id)) {
+      if (id === storyId && before !== undefined && e.body.at >= before) continue;
+      const row = world.rawScene(e.body.sceneId);
+      const when = row ? world.track.clockAt(id, e.body.sceneId, row, e.body.at) : "";
+      // Another story's tomorrow has not happened here yet.
+      if (id !== storyId && isStoryDate(when) && isStoryDate(clock) && isLater(when, clock)) continue;
+      items.push({ place: e.body.place ?? "", when, id: e.id, origin: e.body.origin, text: e.body.value, quote: e.body.quote, lock: e.body.lock === "on" });
+    }
+  }
+  // By story time where both have one, otherwise in the order they were written down.
+  items.sort((a, b) => (isStoryDate(a.when) && isStoryDate(b.when) && a.when.trim() !== b.when.trim() ? (isLater(a.when, b.when) ? 1 : -1) : a.id - b.id));
+  const out = new Map<string, PlaceState>();
+  for (const item of items) {
+    const key = placeKey(places, item.place);
+    const was = out.get(key);
+    const byHand = item.origin === "hand";
+    if (!byHand && was?.locked) continue;
+    out.set(key, { place: findPlace(places, item.place)?.name ?? item.place.trim(), text: item.text, origin: item.origin, locked: byHand ? item.lock : false, quote: item.quote });
+  }
+  // A state that was cleared says nothing, unless it is fixed that way.
+  for (const [key, value] of out) if (!value.text.trim() && !value.locked) out.delete(key);
+  return out;
+}
+
+/** The name a place's state is kept under: its listed name where it has one, flattened. */
+export function placeKey(places: readonly { name: string }[], name: string): string {
+  return flatten(findPlace(places as Parameters<typeof findPlace>[0], name)?.name ?? name);
+}
+
 // ---- the reader's side ----------------------------------------------------------------
 
 /**
@@ -126,19 +183,31 @@ export function trackerInput(world: WorldDb, storyId: number, turn: TurnRow, mes
     }
     before.set(about, out);
   }
+  const joined = world.track.joinedIn(storyId, row.id, turn.id).filter((id) => id !== story.player_id);
+  // How each place stood before the passage. What is fixed is taken as it is now, like the lines.
+  const fixedNow = placeStates(world, storyId);
+  const stood = placeStates(world, storyId, message.id);
+  const stands = [...new Set([...stood.keys(), ...fixedNow.keys()])].map((key) => ({
+    place: (stood.get(key) ?? fixedNow.get(key))!.place,
+    text: stood.get(key)?.text ?? "",
+    locked: fixedNow.get(key)?.locked === true,
+  }));
   return {
     people: world.listPeople().map((p) => ({ id: p.id, name: p.name })),
     places: world.listPlaces().map((p) => p.name),
+    stands,
     playerId: story.player_id,
     before: {
       seq: row.seq,
       place: facts.place,
       storyTime: facts.storyTime,
       weather: facts.weather,
+      // Whoever this reply put in the scene for speaking was not there before it. The reader is told so, and asked whether they really came.
       presentIds: world.track
         .cast(storyId, row.id, world.rawCast(row.id), message.id)
-        .filter((c) => c.present)
+        .filter((c) => c.present && !joined.includes(c.personId))
         .map((c) => c.personId),
+      joinedIds: joined,
       lines: before,
     },
     locked: world.track.facts(storyId, row.id, row).locked,
@@ -149,7 +218,15 @@ export function trackerInput(world: WorldDb, storyId: number, turn: TurnRow, mes
 
 /** Write down what the reader found in one reply. It counts for as long as that reading of the reply does. */
 export function recordReading(world: WorldDb, storyId: number, reading: { runId: number; turn: TurnRow; messageId: number }, found: TrackerFound): void {
-  world.track.record(storyId, { sceneId: reading.turn.scene_id, runId: reading.runId, turnId: reading.turn.id, messageId: reading.messageId }, found);
+  const { stands, ...rest } = found;
+  // What was found about the place itself is about the place the scene is in once the reply is over.
+  const row = stands ? world.rawScene(reading.turn.scene_id) : undefined;
+  const place = stands && row ? (found.facts.find((f) => f.fact === "place")?.value ?? world.track.facts(storyId, row.id, row, reading.messageId).place) : "";
+  world.track.record(
+    storyId,
+    { sceneId: reading.turn.scene_id, runId: reading.runId, turnId: reading.turn.id, messageId: reading.messageId },
+    stands && place.trim() ? { ...rest, stands: { ...stands, place: findPlace(world.listPlaces(), place)?.name ?? place.trim() } } : rest,
+  );
 }
 
 // ---- the scene view -------------------------------------------------------------------
@@ -177,10 +254,11 @@ function readOf(world: WorldDb, storyId: number, fields: readonly OwnField[]): T
     const b = c.body;
     if (b.field === "time") out.push({ about: FACT_LABEL.time, text: b.move && "minutes" in b.move ? minutesWords(b.move.minutes) : formatStoryTime(b.value), quote: b.quote });
     else if (isFact(b.field)) out.push({ about: FACT_LABEL[b.field], text: b.value, quote: b.quote });
+    else if (b.field === PLACE_STATE) out.push({ about: b.place ?? FACT_LABEL.place, text: `${PLACE_STATE_LABEL}: ${b.value}`, quote: b.quote });
     else if (isLine(b.field)) out.push({ about: name(c.personId), text: `${LINE_LABEL[b.field]}: ${b.value}`, quote: b.quote });
     else if (fieldName(b.field)) out.push({ about: c.personId === null ? fieldName(b.field) : name(c.personId), text: c.personId === null ? b.value : `${fieldName(b.field)}: ${b.value}`, quote: b.quote });
   }
-  for (const h of here) out.push({ about: name(h.personId), text: h.body.here ? "Came into the scene." : "Left the scene.", quote: h.body.quote });
+  for (const h of here) out.push({ about: name(h.personId), text: h.body.apart ? "Only heard, not in the scene." : h.body.here ? "Came into the scene." : "Left the scene.", quote: h.body.quote });
   return { state: "read", changes: out, rejected: read.rejected };
 }
 
@@ -226,9 +304,17 @@ export function sceneNow(world: WorldDb, storyId: number): SceneNow | null {
     locked: facts.locked,
     fields,
     own: ownOf(null, "scene"),
+    stands: standsAt(world, storyId, facts.place),
     people,
     read: readOf(world, storyId, fields),
   };
+}
+
+/** How the place of that name itself stands, as this story sees it. Null when nothing is kept about it. */
+function standsAt(world: WorldDb, storyId: number, place: string): TrackedValue | null {
+  if (!place.trim()) return null;
+  const found = placeStates(world, storyId).get(placeKey(world.listPlaces(), place));
+  return found ? { text: found.text, origin: found.origin, locked: found.locked, quote: found.quote } : null;
 }
 
 /**
@@ -241,6 +327,7 @@ export function standingLines(world: WorldDb, storyId: number): string {
   const now = sceneNow(world, storyId);
   if (!now) return "";
   const out: string[] = [];
+  if (now.stands?.text.trim()) out.push(`${now.place.trim() || "This place"}, as it has been left: ${now.stands.text.trim()}`);
   for (const f of now.fields) {
     const v = f.about === "scene" ? now.own[ownKey(f.id)] : undefined;
     if (v?.text.trim()) out.push(`${f.name}: ${v.text.trim()}`);
@@ -306,6 +393,14 @@ function lineOf(world: WorldDb, cast: readonly CastMember[], what: string, perso
 /** Write a line by hand. It stands until a later reply changes it, or for good when it is fixed. */
 export function setLine(world: WorldDb, storyId: number, input: LineInput): void {
   const { scene, cast } = sceneOf(world, storyId);
+  if (String(input.line) === PLACE_STATE) {
+    if (!scene.place.trim()) throw new UserError("This scene has no place yet. Give it one first.");
+    const state = String(input.text ?? "").replace(/\s+/g, " ").trim().slice(0, TRACK_LIMITS.stands);
+    const had = standsAt(world, storyId, scene.place);
+    if ((had?.text ?? "") === state) return;
+    world.track.setStands(storyId, scene.id, scene.place, { text: state, locked: had?.locked === true });
+    return;
+  }
   const { key, personId } = lineOf(world, cast, String(input.line), input.personId);
   const text = String(input.text ?? "").replace(/\s+/g, " ").trim().slice(0, TRACK_LIMITS.line);
   const was = world.track.lines(storyId, scene.id).get(personId)?.[key];
@@ -318,6 +413,13 @@ export function setLock(world: WorldDb, storyId: number, input: LockInput): void
   const { scene, row, cast } = sceneOf(world, storyId);
   const locked = input.locked === true;
   const what = String(input.what);
+  if (what === PLACE_STATE) {
+    if (!scene.place.trim()) throw new UserError("This scene has no place yet. Give it one first.");
+    const had = standsAt(world, storyId, scene.place);
+    if ((had?.locked === true) === locked) return;
+    world.track.setStands(storyId, scene.id, scene.place, { text: had?.text ?? "", locked });
+    return;
+  }
   if (isFact(what)) {
     const key = FACT_KEY[what];
     if (world.track.facts(storyId, scene.id, row).locked.includes(what) === locked) return;
@@ -429,12 +531,22 @@ export function worldNow(world: WorldDb, storyId: number): WorldNow | null {
     for (const s of found) placed.add(s.personId);
     return found;
   };
+  const states = placeStates(world, storyId);
   const all: PlaceNow[] = places.map((p) => ({
     name: p.name,
     area: p.area,
+    state: states.get(flatten(p.name))?.text.trim() ?? "",
     people: at(p.name),
     lately: news.filter((n) => samePlace(n.where, p.name)).slice(0, 3).map((n) => ({ what: n.what, when: n.when })),
   }));
+  // A place the story named itself, which is not on the world's list, is still a place once something is kept about it.
+  const listed = new Set(places.map((p) => flatten(p.name)));
+  for (const [key, st] of states) {
+    if (listed.has(key) || !st.text.trim() || key === flatten(here.place)) continue;
+    const found = seen.filter((sg) => !placed.has(sg.personId) && flatten(sg.place) === key);
+    for (const sg of found) placed.add(sg.personId);
+    all.push({ name: st.place, area: "", state: st.text.trim(), people: found, lately: [] });
+  }
   const hereName = findPlace(places, here.place)?.name;
   const isNear = (p: PlaceNow): boolean => p.name === hereName || (area !== "" && flatten(p.area) === area);
   const busy = (p: PlaceNow): number => p.people.length + p.lately.length;

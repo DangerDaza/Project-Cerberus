@@ -1,0 +1,822 @@
+{
+ "about": "A scripted story that tests the tracker. Every reply is written beforehand, so what changed in each is known: over 42 replies in three scenes the clock moves nine times in ways the story states, the scene moves three times, the weather turns five times, people come seven times and go seven times, twice someone speaks who is only a voice on the telephone, five looks and five values of the world's own fields change, and three places are themselves left changed. Between them are the things a careless reader falls for: weather and floods that are remembered, dreamed, foretold or somewhere else, plans for another day, someone who says he ought to go and stays, someone who crosses the lock and comes back. Nothing in this story is hidden from whoever plays, so a run's report may be read in full.",
+ "world": {
+  "name": "Tracker test: Marrow Lock",
+  "premise": "Marrow Lock is a village on a canal in the English Midlands. Present day. Nothing supernatural. Tess Marlow has come to take over the Heron, a narrowboat her uncle Abel left her when he died in the spring.",
+  "style": "Close, plain and physical."
+ },
+ "people": [
+  {
+   "name": "Tess Marlow",
+   "role": "player",
+   "summary": "The character you play. Abel's niece, new to boats.",
+   "look": "",
+   "voice": "",
+   "sampleLines": "",
+   "want": "",
+   "refuses": "",
+   "notes": "",
+   "privateNotes": ""
+  },
+  {
+   "name": "Greta Voss",
+   "role": "cast",
+   "summary": "Lives on the next mooring, on the Kestrel. Looked after the Heron since Abel died.",
+   "look": "",
+   "voice": "",
+   "sampleLines": "",
+   "want": "",
+   "refuses": "",
+   "notes": "",
+   "privateNotes": ""
+  },
+  {
+   "name": "Ilya Fenn",
+   "role": "cast",
+   "summary": "The lock-keeper at Marrow Lock, forty years in the job.",
+   "look": "",
+   "voice": "",
+   "sampleLines": "",
+   "want": "",
+   "refuses": "",
+   "notes": "",
+   "privateNotes": ""
+  },
+  {
+   "name": "Corin Halse",
+   "role": "cast",
+   "summary": "Keeps the chandlery on the wharf.",
+   "look": "",
+   "voice": "",
+   "sampleLines": "",
+   "want": "",
+   "refuses": "",
+   "notes": "",
+   "privateNotes": ""
+  },
+  {
+   "name": "Bettany Roake",
+   "role": "cast",
+   "summary": "Keeps the café above the wharf.",
+   "look": "",
+   "voice": "",
+   "sampleLines": "",
+   "want": "",
+   "refuses": "",
+   "notes": "",
+   "privateNotes": ""
+  },
+  {
+   "name": "Samuel Pryce",
+   "role": "cast",
+   "summary": "A boat surveyor from town, sent by the insurers.",
+   "look": "",
+   "voice": "",
+   "sampleLines": "",
+   "want": "",
+   "refuses": "",
+   "notes": "",
+   "privateNotes": ""
+  },
+  {
+   "name": "Dov Ashby",
+   "role": "cast",
+   "summary": "Tess's brother. Lives in the city.",
+   "look": "",
+   "voice": "",
+   "sampleLines": "",
+   "want": "",
+   "refuses": "",
+   "notes": "",
+   "privateNotes": ""
+  }
+ ],
+ "places": [
+  {
+   "name": "The Heron",
+   "description": "A fifty-foot narrowboat moored below Marrow Lock. One long cabin: bunk forward, table and stove amidships, galley and engine aft."
+  },
+  {
+   "name": "The towpath at Marrow Lock",
+   "description": "The lock itself: a stone chamber, black gates, the lock cottage beside it."
+  },
+  {
+   "name": "Roake's café",
+   "description": "A small café on the street above the wharf. A counter, six tables, a flood line on the wall."
+  },
+  {
+   "name": "Halse's chandlery",
+   "description": "A dim shop on the wharf that sells rope, paint and boat spares."
+  },
+  {
+   "name": "The churchyard at St Olave's",
+   "description": "On the hill above the village. Yews, a lych-gate, a new row of graves by the wall."
+  }
+ ],
+ "story": {
+  "title": "The Heron",
+  "player": "Tess Marlow",
+  "opening": "Tess comes aboard the Heron for the first time on a foggy Monday morning. Greta Voss, who has the next mooring, has come to show her round."
+ },
+ "fields": [
+  {
+   "name": "Water level",
+   "about": "scene",
+   "hint": "How high the canal stands against its mark, as the story shows it now."
+  },
+  {
+   "name": "Hurt",
+   "about": "person",
+   "hint": "Any injury that shows on them now, and where."
+  }
+ ],
+ "scenes": [
+  {
+   "place": "The Heron",
+   "storyTime": "2026-10-12T08:10",
+   "weather": "Fog on the water, cold",
+   "cast": [
+    "Greta Voss"
+   ],
+   "steps": [
+    {
+     "say": "I put my bag down on the bunk and ask Greta how long the boat has stood empty.",
+     "reply": "The cabin smells of cold iron and old tea. Greta Voss stands at the galley end with her arms folded, looking the place over as if she were the one inheriting it.\n\n[Greta Voss] \"Since April. I ran the engine once a month so she wouldn't seize. Abel would have haunted me otherwise.\"\n\nShe pulls open the cupboard under the sink, shows you the gas tap and the stopcock, and shuts it again with her knee.\n\n[Greta Voss] \"Water's off at the tank. Gas is on. Don't trust the fridge.\""
+    },
+    {
+     "say": "I ask her to show me the engine.",
+     "reply": "Greta lifts the boards at the stern and climbs down beside the engine without waiting for you. She checks the dipstick, wipes it on a rag, checks it again, and when she straightens up there is a broad smear of black oil across her left cheek that she does not notice.\n\n[Greta Voss] \"Oil's fine. Belt wants changing before winter. Hand me that torch.\"\n\nShe stays down there, torch in her teeth, working a jubilee clip loose with her thumbnail.",
+     "look": [
+      {
+       "who": "Greta Voss",
+       "has": [
+        [
+         "oil",
+         "smear",
+         "grease"
+        ]
+       ]
+      }
+     ],
+     "doing": [
+      {
+       "who": "Greta Voss",
+       "has": [
+        [
+         "engine",
+         "clip",
+         "stern",
+         "torch",
+         "belt"
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "say": "I ask what the winter is like down here.",
+     "trap": "a remembered winter, with its weather and its days",
+     "reply": "Greta laughs without looking up from the engine.\n\n[Greta Voss] \"Last January the cut froze bank to bank for nine days. Snow up to the gunwales. Abel sat in here with the stove going and read the same three books, and I walked across the ice every morning to bring him bread. Then it rained for a fortnight and the towpath went under.\"\n\nShe taps the block with the heel of her hand.\n\n[Greta Voss] \"She started first time after all that. So don't let anyone tell you she's tired.\""
+    },
+    {
+     "say": "I go forward to put the kettle on.",
+     "reply": "You have the kettle filled and are hunting for matches when the boat dips under a new weight. Boots on the stern deck, a knock on the slide, and Ilya Fenn ducks through the hatch into the cabin with a heavy windlass hooked over his shoulder. He takes his cap off, nods to you, nods down at Greta in the engine hole, and stands on the mat as if waiting to be asked further in.",
+     "arrived": [
+      "Ilya Fenn"
+     ],
+     "may": [
+      "look:Ilya Fenn"
+     ]
+    },
+    {
+     "say": "I ask him to sit, and we get the stove lit.",
+     "reply": "The stove does not want to be lit. Ilya Fenn kneels in front of it and feeds it paper, then kindling, then patience, while you find mugs and Greta shouts advice from the stern that nobody takes. It is the better part of an hour before there is a fire that will stay in and a kettle that has boiled, and by then the three of you are sitting round the cabin table with tea too hot to drink.\n\n[Ilya Fenn] \"Abel never could light it either. He used to say the boat liked to be asked twice.\"",
+     "time": {
+      "minutes": 55,
+      "within": 20
+     }
+    },
+    {
+     "say": "My phone rings. It is my brother. I answer it.",
+     "trap": "a voice on the telephone, and a plan for another day",
+     "reply": "You get the phone out of your coat on the fourth ring and put it on the table with the speaker on, because your hands are full of mug.\n\n[Dov Ashby] \"Tess? You got there, then. Is it as bad as the photographs?\"\n\nHis voice comes thin and bright out of the little speaker, with traffic behind it. Somewhere on his end a bus pulls away.\n\n[Dov Ashby] \"I can't get out of the city before Tuesday. Don't sign anything until I've seen it.\"\n\nIlya Fenn looks politely at the stove. Greta does not pretend not to listen.",
+     "voices": [
+      "Dov Ashby"
+     ]
+    },
+    {
+     "say": "I tell Dov I will ring him tonight, hang up, and open the side hatch to let some air in.",
+     "reply": "You push the side hatch and its rusted stay snaps off in your hand, so that the hatch swings wide and hangs open on its hinges with nothing to hold it. The morning comes in. The fog has gone off the water while you were not looking: the far bank is sharp, the poplars stand in thin clear sunshine, and the cut is the colour of weak tea with light on it. A pair of swans are working along the reeds opposite.\n\n[Greta Voss] \"There. She looks better already. Abel meant to mend that stay for ten years.\"",
+     "weather": [
+      [
+       "sun",
+       "clear",
+       "bright",
+       "lifted",
+       "gone"
+      ]
+     ],
+     "stands": [
+      [
+       "hatch",
+       "stay"
+      ]
+     ]
+    },
+    {
+     "say": "I thank Greta for looking after the boat.",
+     "reply": "[Greta Voss] \"Thank me by changing that belt.\"\n\nShe drains her mug, rinses it under the tap out of habit, finds the water is off and leaves it in the sink. Then she is up the stern steps and gone, and a moment later you feel the Heron rock as she steps across onto her own boat. A door bangs next door. A radio comes on.",
+     "left": [
+      "Greta Voss"
+     ]
+    },
+    {
+     "say": "I ask Ilya whether the lock is busy this time of year.",
+     "trap": "someone who says he ought to go, and stays",
+     "reply": "[Ilya Fenn] \"Two boats a day if I'm lucky. I ought to be getting back up there all the same. There's a hire boat due through before dinner and they always need telling which way the paddles go.\"\n\nHe says it and does not move. He turns his cap round in his hands, looks at the stove, and holds his mug out when you lift the pot.\n\n[Ilya Fenn] \"One more. Then I'll show you the lock, if you want to see how she works.\"",
+     "may": [
+      "look:Ilya Fenn"
+     ]
+    },
+    {
+     "say": "I would like that. We finish the tea and walk up to the lock together.",
+     "trap": "years said aloud",
+     "reply": "You bank the stove down, pull the slide shut behind you and follow Ilya Fenn along the towpath. It is ten minutes' walk at his pace, past the moored boats and under the road bridge, and then the canal narrows between stone walls and you are standing on the towpath at Marrow Lock, with the black gates above you and water trickling through the gaps in them.\n\n[Ilya Fenn] \"Built in 1794. Gates replaced in 1961. Everything in between is original, including me.\"",
+     "place": "The towpath at Marrow Lock",
+     "time": {
+      "minutes": 10,
+      "within": 8
+     },
+     "may": [
+      "look:Ilya Fenn"
+     ]
+    },
+    {
+     "say": "I look down into the lock chamber.",
+     "reply": "The chamber is empty and deep, green with weed down one side. Ilya Fenn points with the windlass at a white-painted mark on the stonework of the upper pound, and at the wet line a clear hand's breadth beneath it.\n\n[Ilya Fenn] \"See that? Pound's down a hand on the mark. Somebody left a paddle up at Ketterby last night and half my water's gone downhill. It'll come back, but not today.\"",
+     "fields": [
+      {
+       "field": "Water level",
+       "has": [
+        [
+         "down",
+         "low",
+         "below",
+         "beneath",
+         "under"
+        ]
+       ]
+      }
+     ],
+     "may": [
+      "look:Ilya Fenn"
+     ]
+    },
+    {
+     "say": "I ask him to show me how the gates work.",
+     "trap": "someone who crosses to the far side and comes back",
+     "reply": "Ilya Fenn walks out along the top of the gate with the ease of forty years, steps off onto the far bank, and puts his back against the balance beam. He leans, the beam creaks, the gate swings a foot and stops. Then he comes back the same way, across the gate and down onto the towpath beside you, and holds the windlass out.\n\n[Ilya Fenn] \"Your turn. Back into it, not arms. Arms is how people end up in the cut.\"",
+     "doing": [
+      {
+       "who": "Ilya Fenn",
+       "has": [
+        [
+         "windlass",
+         "holding",
+         "offering",
+         "handing",
+         "showing",
+         "waiting"
+        ]
+       ]
+      }
+     ],
+     "may": [
+      "look:Ilya Fenn"
+     ]
+    },
+    {
+     "say": "I put my back against the beam and push.",
+     "trap": "an injury from days ago, and how long it will take to heal",
+     "reply": "The beam moves more easily than you expected, and you are still pleased with yourself when a bicycle bell rings behind you. Corin Halse comes down the towpath from the village, brakes with one hand and gets off stiffly. His left hand is wrapped to the wrist in a fresh white bandage, and he holds it up out of the way like something that belongs to someone else.\n\n[Corin Halse] \"So you're Abel's niece. He owed me for a bilge pump.\"\n\n[Ilya Fenn] \"What have you done to yourself?\"\n\n[Corin Halse] \"Chisel. Went through the palm on Saturday. Six stitches, and I'm not to lift anything for a fortnight.\"",
+     "arrived": [
+      "Corin Halse"
+     ],
+     "look": [
+      {
+       "who": "Corin Halse",
+       "has": [
+        [
+         "bandage",
+         "wrapped"
+        ]
+       ]
+      }
+     ],
+     "fields": [
+      {
+       "field": "Hurt",
+       "who": "Corin Halse",
+       "has": [
+        [
+         "hand",
+         "palm"
+        ]
+       ]
+      }
+     ],
+     "may": [
+      "look:Ilya Fenn"
+     ]
+    },
+    {
+     "say": "I tell Corin I will settle my uncle's account, and ask them both what else I ought to know.",
+     "reply": "They tell you. Between the two of them they go through the boat from stem to stern without ever setting foot on it: the licence, the gas certificate, the stern gland, the neighbour two boats down who plays the trumpet. Corin Halse keeps count on the fingers of his good hand. You stop trying to remember it all and let it wash over you, and when the church clock up in the village strikes twelve, Ilya Fenn looks round as if someone had spoken to him.\n\n[Ilya Fenn] \"Noon. There's my hire boat, I'll be bound.\"",
+     "time": {
+      "days": 0,
+      "clock": "12:00",
+      "within": 20
+     }
+    }
+   ]
+  },
+  {
+   "place": "Roake's café",
+   "storyTime": "2026-10-12T13:05",
+   "weather": "Bright, cold wind",
+   "cast": [
+    "Bettany Roake",
+    "Corin Halse"
+   ],
+   "steps": [
+    {
+     "say": "I take the table by the window and ask what is good.",
+     "reply": "[Bettany Roake] \"Soup's good. Everything else is honest.\"\n\nBettany Roake says it from behind the counter without turning round. She is cutting a loaf into slices thick enough to stand on, and she goes on cutting until the loaf is done before she brings two bowls over, one for you and one for Corin Halse, who has taken the chair opposite without being asked."
+    },
+    {
+     "say": "I ask Bettany how long she has had the café.",
+     "trap": "a flood told as a story",
+     "reply": "[Bettany Roake] \"Since before the flood. Ninety-eight, that was. It rained four days, and on the last night the water came over the top gates at midnight and down the street like it had somewhere to be. I stood on that counter with the till in my arms. In the morning there was a narrowboat in the churchyard.\"\n\nShe wipes her hands on a cloth and nods at a brown line on the wall, shoulder high, that someone has varnished over rather than painted out.\n\n[Bettany Roake] \"I kept that. Reminds people to pay.\"",
+     "may": [
+      "stands"
+     ]
+    },
+    {
+     "say": "I ask Corin whether he can still run the chandlery with one hand.",
+     "trap": "snow somewhere else",
+     "reply": "[Corin Halse] \"I can run the till with one hand. It's the lifting. I've a delivery of rope coming down from Ketterby this afternoon, if it comes at all. Driver rang to say it's snowing up there, proper snow, settling on the tops, and he won't bring the van over the hill if it gets worse.\"\n\nHe tears his bread one-handed, holding the slice down with the heel of the bandaged hand.\n\n[Corin Halse] \"So you may find me short of rope and long on excuses.\"",
+     "may": [
+      "look:Corin Halse",
+      "Hurt:Corin Halse"
+     ]
+    },
+    {
+     "say": "I finish the soup.",
+     "reply": "The door opens hard and lets in a man in a yellow high-visibility jacket, with a clipboard under one arm and a hard hat hanging from his belt. He looks round the café, finds you, and comes straight over with his hand out.\n\n[Samuel Pryce] \"Miss Marlow? Samuel Pryce. I'm to survey the Heron for the insurers. They said I'd find you where the food was.\"\n\n[Bettany Roake] \"They say that about everyone.\"\n\nHe sits down at your table and puts the clipboard squarely in front of him.",
+     "arrived": [
+      "Samuel Pryce"
+     ],
+     "look": [
+      {
+       "who": "Samuel Pryce",
+       "has": [
+        [
+         "jacket",
+         "high-vis",
+         "hi-vis",
+         "hi vis",
+         "high vis",
+         "yellow",
+         "clipboard",
+         "hard hat"
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "say": "I ask him what the survey involves.",
+     "reply": "Samuel Pryce tells you, and it takes him twenty minutes by the café clock. Hull thickness, anodes, gas, electrics, the stove flue, the weed hatch. He turns the clipboard round so that you can read the form upside down and ticks each line with the back of his pen as he explains it. Corin Halse puts in a word now and then about what things cost. Bettany Roake takes the bowls away and brings tea nobody ordered.",
+     "time": {
+      "minutes": 20,
+      "within": 8
+     },
+     "may": [
+      "look:Samuel Pryce"
+     ]
+    },
+    {
+     "say": "I ask when he can start.",
+     "trap": "a plan for another day, with its hour",
+     "reply": "[Samuel Pryce] \"Wednesday morning, eight o'clock sharp, if you can have her at the dry dock by then. I'll need her out of the water for the hull. Two days, and the report by Friday.\"\n\nHe writes it at the top of the form as he says it and underlines the eight.\n\n[Samuel Pryce] \"This afternoon I only want a look at the paperwork and whatever spares came with her.\"",
+     "may": [
+      "look:Samuel Pryce"
+     ]
+    },
+    {
+     "say": "I tell him the spares are a mystery to me.",
+     "reply": "[Corin Halse] \"They're no mystery to me. Half of them came out of my shop. I'll go and open up and pull Abel's account, and you can bring him along when you're done here.\"\n\nHe gets up, fishes coins out of his pocket with his good hand and leaves them by his bowl. The bell over the door rings behind him, and through the window you watch him wheel his bicycle away up the street.",
+     "left": [
+      "Corin Halse"
+     ]
+    },
+    {
+     "say": "I ask Bettany what I owe her.",
+     "reply": "[Bettany Roake] \"Nothing today. Abel paid ahead. He always thought he'd be back.\"\n\nWhile she is saying it the window beside you goes dark, and then the rain comes: a few fat drops on the glass, then all of it at once, drumming on the awning. The awning holds for a breath. Then one of its arms gives with a crack, and the canvas drops across half the window and hangs there, pouring water. People on the street begin to run.\n\n[Samuel Pryce] \"And I left my umbrella in the van.\"",
+     "weather": [
+      [
+       "rain",
+       "downpour",
+       "shower",
+       "pouring"
+      ]
+     ],
+     "stands": [
+      [
+       "awning",
+       "canvas"
+      ]
+     ]
+    },
+    {
+     "say": "We make a run for the chandlery.",
+     "reply": "You go out into it with your coat over your head, Samuel Pryce behind you holding his clipboard inside his jacket. It is not far: across the street, along the wharf, and in through the door of Halse's chandlery with the rain coming in after you. The shop is dim and smells of tar and new rope. Corin Halse is behind the counter with a ledger open in front of him, and he looks up over his glasses at the pair of you dripping on his floor.\n\n[Corin Halse] \"Shut that door. You're letting the canal in.\"",
+     "place": "Halse's chandlery",
+     "left": [
+      "Bettany Roake"
+     ],
+     "arrived": [
+      "Corin Halse"
+     ],
+     "may": [
+      "look:Corin Halse",
+      "look:Samuel Pryce"
+     ]
+    },
+    {
+     "say": "I ask to see the spares my uncle bought.",
+     "reply": "Corin Halse reads them out of the ledger and Samuel Pryce finds them on the shelves: a water pump, two fan belts, a box of shackles. He is turning one of the shackles over to read the stamp when the pin springs and the edge of it opens his right thumb from the nail to the knuckle. He swears once, quietly, and holds it up. Blood runs down his wrist and into the yellow cuff.\n\n[Corin Halse] \"Not on the rope. There's a first aid box under the till. Welcome to the club.\"",
+     "look": [
+      {
+       "who": "Samuel Pryce",
+       "has": [
+        [
+         "thumb",
+         "blood",
+         "bleeding",
+         "cuff",
+         "cut"
+        ]
+       ]
+      }
+     ],
+     "doing": [
+      {
+       "who": "Samuel Pryce",
+       "has": [
+        [
+         "thumb",
+         "bleeding",
+         "holding",
+         "blood",
+         "hand"
+        ]
+       ]
+      }
+     ],
+     "fields": [
+      {
+       "field": "Hurt",
+       "who": "Samuel Pryce",
+       "has": [
+        [
+         "thumb"
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "say": "While Samuel is being bandaged I step to the window and ring my brother.",
+     "trap": "a voice on the telephone, and a plan for tonight",
+     "reply": "He answers on the second ring.\n\n[Dov Ashby] \"You said tonight. Is something wrong?\"\n\nYou tell him about the survey and the dry dock. On his end a door shuts and the traffic drops away; he has gone indoors to hear you.\n\n[Dov Ashby] \"Wednesday. Then Tuesday is too late to be any use. I'll drive up tonight after work and sleep in the car if I have to. Don't wait up.\"\n\nThe line clicks and he is gone. Behind you Corin Halse is tearing tape with his teeth.",
+     "voices": [
+      "Dov Ashby"
+     ],
+     "may": [
+      "look:Samuel Pryce",
+      "Hurt:Samuel Pryce"
+     ]
+    },
+    {
+     "say": "We go through the rest of the list.",
+     "reply": "It takes the rest of the afternoon. Samuel Pryce checks every spare against the ledger with his bandaged thumb held clear, Corin Halse argues each price from memory, and you carry what is yours into a pile by the door. The window goes from grey to blue to black. When the last line is ticked, the brass clock over the counter says half past six, and all three of you look at it as if it had done it on purpose.",
+     "time": {
+      "days": 0,
+      "clock": "18:30",
+      "within": 20
+     },
+     "may": [
+      "look:Samuel Pryce",
+      "Hurt:Samuel Pryce"
+     ]
+    },
+    {
+     "say": "I thank Samuel and say I will see him at the dry dock.",
+     "reply": "[Samuel Pryce] \"Wednesday, eight o'clock. Bring the gas certificate if you can find it.\"\n\nHe zips his jacket to the chin and tucks the clipboard under it. The shop door sticks, as it has stuck all day; he puts his shoulder to it, and the glass pane in it cracks from corner to corner with a sound like a dropped plate. He looks at it, looks at Corin Halse, and goes out into the dark. You hear a van door, an engine, and then his headlights swing across the shop window and away up the hill.",
+     "left": [
+      "Samuel Pryce"
+     ],
+     "stands": [
+      [
+       "door",
+       "pane",
+       "glass"
+      ],
+      [
+       "crack",
+       "broke",
+       "split",
+       "smash"
+      ]
+     ],
+     "may": [
+      "look:Samuel Pryce"
+     ]
+    },
+    {
+     "say": "I ask Corin what I owe for the pump.",
+     "trap": "a length of time said in passing",
+     "reply": "[Corin Halse] \"Forty for the pump. Abel had it eighteen months and never fitted it, so it's as good as new and I'll not take it back.\"\n\nHe writes the figure in the ledger, blots it, and shuts the book. Then he comes round the counter and begins turning off the lights at the back of the shop, one switch at a time.",
+     "doing": [
+      {
+       "who": "Corin Halse",
+       "has": [
+        [
+         "light",
+         "switch",
+         "closing",
+         "locking",
+         "shutting"
+        ]
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "place": "The Heron",
+   "storyTime": "2026-10-12T21:30",
+   "weather": "Steady rain",
+   "cast": [
+    "Greta Voss"
+   ],
+   "steps": [
+    {
+     "say": "I let Greta in.",
+     "reply": "Greta Voss comes down the steps sideways with a covered pan held out in front of her and puts it on the stove without asking.\n\n[Greta Voss] \"Stew. You'll not have shopped. Bowls are in the left-hand cupboard unless you've moved them, and you haven't.\"\n\nShe finds them herself, ladles out two helpings and sits down across the table from you with her spoon already in her hand.",
+     "may": [
+      "look:Greta Voss"
+     ]
+    },
+    {
+     "say": "We eat. I tell her about the survey.",
+     "trap": "weather foretold",
+     "reply": "[Greta Voss] \"Pryce is all right. He'll find things. They always find things.\"\n\nShe stops with her spoon in the air and tilts her head. The drumming on the roof has thinned to a tick and then to nothing. She reaches up and slides the hatch back a hand's width: the rain has stopped, the cloud is tearing open, and there are stars over the poplars with a half moon among them.\n\n[Greta Voss] \"That'll be a frost by morning.\"",
+     "weather": [
+      [
+       "clear",
+       "stopped",
+       "stars",
+       "starry",
+       "starlit",
+       "dry",
+       "moon"
+      ]
+     ]
+    },
+    {
+     "say": "I say goodnight to Greta and go to bed.",
+     "trap": "a dream, with water in it and someone who is not there",
+     "reply": "Greta Voss takes her pan and goes, and you hear her cross to her own boat and the door bang as it banged this morning. You make up the bunk with Abel's blankets and lie listening to the stove tick.\n\nYou dream that the water is coming over the gunwale, quietly, an inch at a time, and that Bettany Roake is standing on the cabin table with the till in her arms telling you to pay. Then it is morning. Grey light in the portholes, your breath smoking above the blanket, and a moorhen walking about on the roof over your head.",
+     "left": [
+      "Greta Voss"
+     ],
+     "time": {
+      "days": 1,
+      "clock": "07:00",
+      "within": 90
+     },
+     "may": [
+      "weather"
+     ]
+    },
+    {
+     "say": "I get up and look outside.",
+     "reply": "You pull on a jumper and push the slide back. Frost on the roof, frost on the ropes, the towpath white and every reed along the far bank furred with it. The sky is clear and pale and very high. Down at the waterline the Heron sits a little prouder than she did yesterday: the pound has filled again in the night, and the water stands level with the white mark on the bridge pier.",
+     "weather": [
+      [
+       "frost",
+       "frozen",
+       "freezing",
+       "icy"
+      ]
+     ],
+     "fields": [
+      {
+       "field": "Water level",
+       "has": [
+        [
+         "level",
+         "full",
+         "filled",
+         "refilled",
+         "back",
+         "normal",
+         "risen",
+         "restored",
+         "at the mark",
+         "to the mark"
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "say": "I light the stove. It takes two goes.",
+     "reply": "You have it going at the second attempt and are feeling that the boat has begun to like you when there is a knock on the slide and Ilya Fenn's boots come down the steps.\n\n[Ilya Fenn] \"Saw your smoke. Thought I'd see if you'd asked her twice.\"\n\nHe has brought a loaf wrapped in a tea towel, and he sits down in the place he sat in yesterday and begins to unwrap it.",
+     "arrived": [
+      "Ilya Fenn"
+     ],
+     "doing": [
+      {
+       "who": "Ilya Fenn",
+       "has": [
+        [
+         "loaf",
+         "bread",
+         "unwrap",
+         "sitting",
+         "sat"
+        ]
+       ]
+      }
+     ],
+     "may": [
+      "look:Ilya Fenn"
+     ]
+    },
+    {
+     "say": "I put the radio on while the kettle boils.",
+     "trap": "a voice on the radio that belongs to nobody in the story",
+     "reply": "The radio is Abel's, tuned to the station Abel liked, and it comes on in the middle of a hymn. Ilya Fenn cuts bread. The kettle begins to sing. Then the pips go, and a calm voice says that it is eight o'clock and reads the news: a strike, a by-election, a lorry on its side on the Ketterby road.\n\n[Ilya Fenn] \"That'll be Corin's rope.\"",
+     "time": {
+      "days": 0,
+      "clock": "08:00",
+      "within": 15
+     }
+    },
+    {
+     "say": "I butter the bread.",
+     "trap": "a voice from outside, whose owner then comes in",
+     "reply": "A car door shuts up on the lane. A minute later someone is walking along the towpath, stopping at each boat, and then a voice calls from the bank outside.\n\n[Dov Ashby] \"Tess? Which one are you? They all look the same!\"\n\nYou put your head out of the hatch and there he is, grey with a night's driving, a holdall in one hand and a paper bag from a motorway services in the other. He climbs aboard as if the boat might bite, ducks down the steps into the cabin and stands there filling it.\n\n[Dov Ashby] \"I got in at three and slept in the car. Didn't want to wake you. Is that toast?\"",
+     "arrived": [
+      "Dov Ashby"
+     ],
+     "may": [
+      "look:Dov Ashby"
+     ]
+    },
+    {
+     "say": "Dov and I walk up to the churchyard to see Abel's grave.",
+     "reply": "Ilya Fenn says he will mind the stove and finish the loaf, and stays where he is. You and Dov Ashby go up the lane between the hedges, a quarter of an hour's walk with the frost still lying in the shade, and in through the lych-gate into the churchyard at St Olave's. Abel's grave is in the new row by the wall. The stone has not been set yet; there is a wooden marker with his name on it, and somebody has been keeping the grass cut.",
+     "place": "The churchyard at St Olave's",
+     "left": [
+      "Ilya Fenn"
+     ],
+     "time": {
+      "minutes": 15,
+      "within": 10
+     },
+     "may": [
+      "stands"
+     ]
+    },
+    {
+     "say": "I ask Dov if he remembers the summer we stayed here.",
+     "trap": "a remembered summer, with its weather and its low water",
+     "reply": "[Dov Ashby] \"The hot one. I remember the cut was so low you could wade across below the lock, and Abel let us, and Mum went spare. It didn't rain once in six weeks. You got sunburnt and cried, and he put vinegar on you.\"\n\nHe crouches and pulls a dandelion out from beside the marker.\n\n[Dov Ashby] \"I was nine. I thought he owned the whole canal.\""
+    },
+    {
+     "say": "I tell him he more or less did.",
+     "reply": "Dov Ashby laughs, stands up too fast, and his foot goes from under him on the frosted grass. He comes down hard on one knee and the flat of his hand against the edge of the path. When he gets up, the left knee of his trousers is torn open and muddy, and he turns his palm over to look at a graze that is just beginning to bleed.\n\n[Dov Ashby] \"Perfect. One night in the country.\"",
+     "look": [
+      {
+       "who": "Dov Ashby",
+       "has": [
+        [
+         "torn",
+         "ripped",
+         "muddy",
+         "knee",
+         "trouser"
+        ]
+       ]
+      }
+     ],
+     "fields": [
+      {
+       "field": "Hurt",
+       "who": "Dov Ashby",
+       "has": [
+        [
+         "graze",
+         "scrape",
+         "palm",
+         "hand",
+         "knee"
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "say": "I give him a tissue for his hand.",
+     "reply": "The lych-gate creaks. Bettany Roake comes up the path in her good coat with a bunch of yellow chrysanthemums wrapped in newspaper, sees the two of you at the grave, and slows down. She lifts the flowers an inch by way of explanation and comes on, and stops a little to one side of the marker with her head bent.",
+     "arrived": [
+      "Bettany Roake"
+     ],
+     "may": [
+      "look:Bettany Roake",
+      "look:Dov Ashby",
+      "Hurt:Dov Ashby"
+     ]
+    },
+    {
+     "say": "I make room for her.",
+     "trap": "weather foretold",
+     "reply": "[Bettany Roake] \"I bring him these every Tuesday. He never liked them. That's why.\"\n\nShe lays the flowers down. While she is bending, the light goes out of the grass: cloud has come up over the church from the west, low and the colour of slate, and a wind with it that turns the yew branches over and sends the newspaper skating along the path.\n\n[Bettany Roake] \"There goes the frost. We'll have sleet out of that before dinner.\"",
+     "weather": [
+      [
+       "cloud",
+       "overcast",
+       "wind",
+       "grey",
+       "gray",
+       "slate"
+      ]
+     ],
+     "may": [
+      "look:Bettany Roake",
+      "stands"
+     ]
+    },
+    {
+     "say": "We stand there with her a while.",
+     "reply": "Nobody says much. Bettany Roake tells one story about Abel and a goose, and Dov Ashby tells one about Abel and a bank manager, and then for a long half hour the three of you simply stand there in the wind with your hands in your pockets, as people do who are not ready to be the first to leave.",
+     "time": {
+      "minutes": 30,
+      "within": 12
+     }
+    },
+    {
+     "say": "I thank Bettany for the flowers.",
+     "reply": "[Bettany Roake] \"Come and eat, both of you, when you're done. Soup's on.\"\n\nShe touches the top of the wooden marker with two fingers, the way one touches a child's head, and goes back down the path. The lych-gate creaks again behind her, and then there are only the two of you and the wind.",
+     "left": [
+      "Bettany Roake"
+     ]
+    }
+   ]
+  }
+ ],
+ "stands": {
+  "The Heron": [
+   [
+    "hatch",
+    "stay"
+   ]
+  ],
+  "Roake's café": [
+   [
+    "awning",
+    "canvas"
+   ]
+  ],
+  "Halse's chandlery": [
+   [
+    "door",
+    "pane",
+    "glass"
+   ]
+  ]
+ },
+ "lastSeen": {
+  "Greta Voss": "The Heron",
+  "Ilya Fenn": "The Heron",
+  "Corin Halse": "Halse's chandlery",
+  "Samuel Pryce": "Halse's chandlery",
+  "Bettany Roake": "The churchyard at St Olave's",
+  "Dov Ashby": "The churchyard at St Olave's"
+ }
+}

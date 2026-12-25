@@ -4,6 +4,7 @@
 import type { AiJobId, AiOptions, Takes } from "./aioptions.ts";
 import type { Preset } from "./presets.ts";
 import type { DoorKind } from "./remote.ts";
+import type { LookState } from "./themes.ts";
 
 export type ConnectionKind = "anthropic" | "openai" | "standin";
 
@@ -142,10 +143,14 @@ export interface AppState {
   pretend: PretendJob;
   /** True when that would be the very AI that narrates. */
   pretendIsNarrator: boolean;
+  /** Whether the play screen offers ideas for what to do next. Off until switched on in Settings. */
+  ideas: boolean;
   /** The numbers the heads run on. */
   heads: HeadsTuning;
   lastPlayed: { worldId: string; storyId: number } | null;
   totalCostUsd: number;
+  /** Which theme is on, and the themes made on this PC. */
+  look: LookState;
   /** Every way of writing a world can be set to: the ones that ship first, then this PC's own. */
   presets: Preset[];
 }
@@ -195,6 +200,8 @@ export interface WorldSummary {
   storyCount: number;
   peopleCount: number;
   lastPlayedAt: string | null;
+  /** When this world came in from a backup file, so it can be told from the one it copies. */
+  restoredAt: string | null;
 }
 
 export interface Person {
@@ -318,6 +325,8 @@ export interface Scene {
 
 export type { SceneEventData, CastEventData } from "./events.ts";
 import type { CheckRoll, RulebookPlay } from "./rulebook-play.ts";
+import type { AttackRoll } from "./rulebook-attack.ts";
+import type { FightEvent } from "./rulebook-fight.ts";
 import type { BookEvent, Stood } from "./rulebook-full.ts";
 import type { PretendJob } from "./world.ts";
 import type { Arc, Condition, Cover, HeadMark, HeadsNow, HeadsTuning, Quest, QuestKind, QuestsNow } from "./rules.ts";
@@ -414,6 +423,10 @@ export interface DiceRoll {
   book?: BookEvent;
   /** Beside `book`: how they stood before and after, for the screen. The story is never read from it. */
   stood?: Stood;
+  /** Set when the roll was an attack made by the rule book. A hit that did damage carries `book` and `stood` as well. */
+  attack?: AttackRoll;
+  /** Set when this is something that happened in a fight: it began, the turn passed, someone joined or left, it ended. A turn handed to someone dying carries their Death Saving Throw in `book` as well. */
+  fight?: FightEvent;
 }
 
 export interface StoryMessage {

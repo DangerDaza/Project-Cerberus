@@ -33,6 +33,7 @@ import type { AppDb } from "./db/appdb.ts";
 import { parseJson, type MessageRow, type TurnRow, type VariantRow, type WorldDb } from "./db/worlddb.ts";
 import { UserError } from "./errors.ts";
 import { Meaning, type MeaningOptions } from "./memory/fingerprints.ts";
+import { Lore, type LoreForReply } from "./lore/lore.ts";
 import { Notes } from "./memory/notes.ts";
 import { MEMORY_LINES, recall } from "./memory/recall.ts";
 import { words } from "./memory/words.ts";
@@ -56,7 +57,8 @@ import { getNewcomers, keepNewcomers } from "./newcomers/keeping.ts";
 import { carryOver, changeScene, ownFields, sceneNow, setLine, setLock, setOwnFields, standingLines, worldNow } from "./rules/tracker.ts";
 import type { LineInput, LockInput, OwnField, WorldNow } from "../shared/tracker.ts";
 import { aiOptions } from "./ai/inforce.ts";
-import { bookPartFull, hurtLines, playViewFull } from "./rulebook/full.ts";
+import { hurtLines } from "./rulebook/full.ts";
+import { bookPartFight, fightLines, playViewFight } from "./rulebook/fight.ts";
 import { takeAsk } from "./rulebook/light.ts";
 
 export { UserError };
@@ -124,6 +126,8 @@ export class Play {
 
   /** Finds notes by what they mean, behind the word search. Does nothing until switched on in Settings. */
   readonly meaning: Meaning;
+  /** What the world's lorebooks say for a reply. */
+  readonly lore: Lore;
 
   /** Newcomers being kept in the background, so a test can wait for them. */
   newcomerWork: Promise<unknown> = Promise.resolve();
@@ -131,6 +135,7 @@ export class Play {
   constructor(app: AppDb, opts: MeaningOptions = {}) {
     this.app = app;
     this.meaning = new Meaning(app, opts);
+    this.lore = new Lore(this.meaning);
     this.notes = new Notes(app, (world, storyId) => {
       // New notes get their fingerprints in the background, so they are ready by the next reply.
       void this.meaning.catchUp(world);
@@ -305,7 +310,7 @@ export class Play {
       heads: headsNow(world, storyId, this.app.getTuning(), { evil: this.app.getHead("evil").enabled, chaos: this.app.getHead("chaos").enabled }, this.notes.headThinking(world, storyId)),
       marks,
       now: this.notes.trackerOn() ? sceneNow(world, storyId) : null,
-      rulebook: playViewFull(world, storyId),
+      rulebook: playViewFight(world, storyId),
     };
   }
 
@@ -313,6 +318,7 @@ export class Play {
   subscribe(world: WorldDb, storyId: number, listener: (e: StreamEvent) => void): () => void {
     // A screen has opened this story: have search by meaning ready before the first reply, if it is on.
     this.meaning.warm(world);
+    this.lore.warm(world);
     const live = this.live.get(this.key(world, storyId));
     if (live) {
       listener({ type: "start", messageId: live.messageId, variantId: live.variantId, text: live.text });
@@ -384,8 +390,10 @@ export class Play {
       note: string;
       /** Build it as the screen may see it: nothing sealed decides anything. */
       forScreen?: boolean;
+      /** Another version of a reply that was already written once. */
+      again?: boolean;
     },
-  ): { prompt: Prompt; saved: SavedPrompt; offered: number[]; heardOffered: HeardOffer[]; happensId: number | null; newsOffered: number[] } {
+  ): { prompt: Prompt; saved: SavedPrompt; offered: number[]; heardOffered: HeardOffer[]; happensId: number | null; newsOffered: number[]; lore: LoreForReply | null } {
     const story = this.requireStory(world, storyId);
     const scenes = world.listScenes(storyId);
     const scene = scenes.at(-1)!;
@@ -525,6 +533,28 @@ export class Play {
     const happens = replyTurnId === null ? null : happensFor(world, storyId, replyTurnId, this.app.getTuning());
     // What has changed in the world outside this story and has reached this scene.
     const news = newsFor(world, storyId, replyTurnId, { facts: allFacts, recentText: [newest, opts.note].join("\n"), forScreen: opts.forScreen });
+    // What the world's lorebooks say that bears on this moment. A screen that
+    // looks at a prompt is shown what was sent at the time, so nothing is
+    // worked out again for it: the dice would fall differently.
+    const lore = opts.forScreen
+      ? null
+      : this.lore.forReply(
+          world,
+          {
+            storyId,
+            playerId: story.player_id,
+            opening: story.opening,
+            place: scene.place,
+            people,
+            presentIds,
+            spoken,
+            note: opts.note,
+            kind: opts.again ? "again" : opts.action === "send" ? "send" : "continue",
+            turnId: replyTurnId,
+            world: world.getWorldInput(),
+          },
+          recentText,
+        );
 
     const preset = this.app.getPreset(world.getMeta("preset"));
     const presetWords = preset ? presetText(preset) : "";
@@ -554,9 +584,11 @@ export class Play {
       conditions,
       happens: happens?.text ?? "",
       news,
+      lore: lore?.prompt,
       standing: this.notes.trackerOn() ? standingLines(world, storyId) : "",
-      rulebook: bookPartFull(world),
+      rulebook: bookPartFight(world),
       hurt: hurtLines(world, storyId),
+      fight: fightLines(world, storyId),
     });
     const lastTurnParts = prompt.messages.at(-1)?.parts ?? [];
     const saved: SavedPrompt = {
@@ -573,6 +605,7 @@ export class Play {
       heardOffered: opts.forScreen ? [] : heard.offered,
       happensId: opts.forScreen ? null : (happens?.eventId ?? null),
       newsOffered: opts.forScreen ? [] : news.offered,
+      lore,
     };
   }
 
@@ -587,11 +620,14 @@ export class Play {
     // The part of the world this story is in moves as story time passes, not
     // only when a scene ends: a plot's step that has come due close by happens now.
     if (linked(world)) advancePlots(world, world.currentScene(storyId)?.storyTime ?? "", { area: storyArea(world, storyId, world.listPlaces()) });
-    const { prompt, saved, offered, heardOffered, happensId, newsOffered } = this.buildFor(world, storyId, {
+    const { prompt, saved, offered, heardOffered, happensId, newsOffered, lore } = this.buildFor(world, storyId, {
       beforeMessageId: message.id,
       action,
       note: turn.note,
+      again: world.listVariants(message.id).length > 0,
     });
+    // What the lorebooks told this reply, so an entry that stays or rests for some messages can be counted from it.
+    if (lore) this.lore.record(world, storyId, turn.id, lore);
     // What comes by itself is offered for a couple of replies and then let go.
     // Counted per turn, so "Another version" of the same reply does not use one up.
     recordOffers(world.rules.all, turn.id, offered);
@@ -857,6 +893,8 @@ export class Play {
         note = how.note.trim();
         if (how.action === "send" && how.text.trim()) newest = how.text.trim();
       }
+      // The entries' own fingerprints are read in beside it. They never hold the reply up.
+      this.lore.warm(world);
       await this.meaning.prepare(world, [newest, note].join("\n"));
     } catch {
       // Nothing about getting ready may stop a reply.
