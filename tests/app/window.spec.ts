@@ -1,0 +1,246 @@
+// Cerberus as an app: one window, and everything else hidden behind it.
+
+import { spawn, type ChildProcess } from "node:child_process";
+import { mkdirSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { expect, test, type ElectronApplication } from "@playwright/test";
+import { answers, closeWindow, emptyData, envFor, launch, note, open, root, services, until } from "./helpers.ts";
+
+const apps: ElectronApplication[] = [];
+const others: ChildProcess[] = [];
+
+test.afterEach(async () => {
+  for (const app of apps.splice(0)) {
+    // A test that already closed its app leaves nothing to do here.
+    await app.evaluate(({ app: a }) => a.quit()).catch(() => {});
+    await app.close().catch(() => {});
+  }
+  for (const child of others.splice(0)) child.kill();
+});
+
+/** The door for other devices tells anyone which door it is, signed in or not. */
+async function doorOpen(port: number): Promise<boolean> {
+  try {
+    return (await fetch(`http://127.0.0.1:${port}/api/door`, { signal: AbortSignal.timeout(800) })).ok;
+  } catch {
+    return false;
+  }
+}
+
+test("opens one window that shows Cerberus, and closing it stops everything", async () => {
+  const { app, win, data, port } = await open(42300);
+  apps.push(app);
+
+  expect(app.windows()).toHaveLength(1);
+  await expect(win).toHaveTitle("Cerberus");
+  // No menu bar under the title: the window holds the story and nothing else.
+  expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.isMenuBarVisible())).toBe(false);
+
+  // The story server is a hidden part of the app, and says so.
+  const view = await services(port);
+  expect(view.shell).toBe("window");
+  expect(view.services.map((s) => [s.id, s.state])).toEqual([
+    ["server", "on"],
+    ["outside-door", "off"],
+    ["tunnel", "off"],
+  ]);
+  expect(note(data)?.port).toBe(port);
+
+  const closed = app.waitForEvent("close");
+  await closeWindow(app);
+  await closed;
+
+  expect(await answers(port)).toBe(false);
+  // It left by the front door: the note that says "running here" is gone.
+  expect(note(data)).toBeNull();
+});
+
+test("Settings lists what runs in the background, and offers to stay for other devices", async () => {
+  const { app, win } = await open(42302);
+  apps.push(app);
+
+  await win.goto("http://127.0.0.1:42302/#/settings");
+  const section = win.locator("section", { has: win.getByRole("heading", { name: "Running in the background" }) });
+  await expect(section).toContainText("Cerberus is this one window.");
+  await expect(section.locator('[data-service="server"]')).toContainText("running");
+  await expect(section.locator('[data-service="server"]')).toContainText("http://localhost:42302");
+  await expect(section.locator('[data-service="tunnel"]')).toContainText("off");
+
+  const stay = section.getByRole("checkbox", { name: /Keep Cerberus running when I close the window/ });
+  await expect(stay).toBeChecked();
+  await stay.uncheck();
+  await expect.poll(async () => (await services(42302)).window.stayForDevices).toBe(false);
+});
+
+test("opening Cerberus a second time shows the window that is already there", async () => {
+  const { app, data, port } = await open(42304);
+  apps.push(app);
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.minimize());
+
+  // The second start finds the first and ends at once, without a window of its own.
+  const electronPath = (await import("electron")).default as unknown as string;
+  const second = spawn(electronPath, [...(process.platform === "linux" ? ["--no-sandbox"] : []), "."], {
+    cwd: root,
+    env: envFor(data, port),
+    stdio: "ignore",
+  });
+  others.push(second);
+  const code = await new Promise<number | null>((done) => second.once("exit", done));
+  expect(code).toBe(0);
+
+  expect(app.windows()).toHaveLength(1);
+  expect(
+    await until(() => app.evaluate(({ BrowserWindow }) => !(BrowserWindow.getAllWindows()[0]?.isMinimized() ?? true))),
+    "the first window came back up",
+  ).toBe(true);
+  expect((await services(port)).instance).toBe(note(data)?.instance);
+});
+
+test("a story server that dies is started again, and the window comes back", async () => {
+  const { app, win, data, port } = await open(42306);
+  apps.push(app);
+  const first = note(data)!;
+
+  process.kill(first.pid);
+
+  expect(await until(() => (note(data)?.instance ?? first.instance) !== first.instance), "a new story server took over").toBe(true);
+  await win.waitForURL(`http://127.0.0.1:${note(data)!.port}/**`);
+  await win.getByRole("heading", { name: "Worlds" }).first().waitFor();
+  expect(note(data)!.port).toBe(port);
+  expect(app.windows()).toHaveLength(1);
+});
+
+test("a Cerberus that already works on these worlds is shown, not doubled", async () => {
+  const data = emptyData();
+  // The older way of starting, on another port than the app would pick.
+  const console_ = spawn(process.execPath, ["dist/server/main.js"], { cwd: root, env: envFor(data, 42320), stdio: "ignore" });
+  others.push(console_);
+  expect(await until(() => answers(42320)), "the console's Cerberus started").toBe(true);
+
+  const { app, win } = await launch(42308, data);
+  apps.push(app);
+  await win.waitForURL("http://127.0.0.1:42320/**");
+  await win.getByRole("heading", { name: "Worlds" }).first().waitFor();
+  // Nothing was started on the app's own port.
+  expect(await answers(42308)).toBe(false);
+
+  // Closing the window leaves the Cerberus it did not start alone.
+  const closed = app.waitForEvent("close");
+  await closeWindow(app);
+  await closed;
+  expect(await answers(42320)).toBe(true);
+});
+
+test("while other devices can play, closing the window leaves Cerberus running by the clock", async () => {
+  const { app, data, port } = await open(42310);
+  apps.push(app);
+
+  const at = `http://127.0.0.1:${port}`;
+  const send = (method: string, path: string, body: unknown = {}): Promise<Response> =>
+    fetch(`${at}${path}`, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  expect((await send("PUT", "/api/remote/password", { password: "five made up words here" })).ok).toBe(true);
+  expect((await send("POST", "/api/remote/on")).ok).toBe(true);
+  expect(await until(async () => (await services(port)).services.find((s) => s.id === "tunnel")?.state === "on")).toBe(true);
+
+  await closeWindow(app);
+
+  // The window is gone from the screen, and everything behind it carries on.
+  expect(await until(() => app.evaluate(({ BrowserWindow }) => !(BrowserWindow.getAllWindows()[0]?.isVisible() ?? true)))).toBe(true);
+  expect(await answers(port)).toBe(true);
+  expect(await doorOpen(port + 1), "the door for other devices is still open").toBe(true);
+  expect(note(data)?.port).toBe(port);
+
+  // Opening Cerberus again brings the same window back.
+  await app.evaluate(({ app: a }) => a.emit("second-instance"));
+  expect(await until(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.isVisible() ?? false))).toBe(true);
+
+  // Quit, from the icon by the clock, stops all of it.
+  const closed = app.waitForEvent("close");
+  await app.evaluate(({ app: a }) => a.quit());
+  await closed;
+  expect(await answers(port)).toBe(false);
+  expect(await doorOpen(port + 1)).toBe(false);
+  expect(note(data)).toBeNull();
+});
+
+test("with that choice switched off, closing the window stops Cerberus even while other devices can play", async () => {
+  const { app, port } = await open(42312);
+  apps.push(app);
+  const at = `http://127.0.0.1:${port}`;
+  const send = (method: string, path: string, body: unknown = {}): Promise<Response> =>
+    fetch(`${at}${path}`, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  await send("PUT", "/api/remote/password", { password: "five made up words here" });
+  await send("POST", "/api/remote/on");
+  expect((await send("PUT", "/api/window", { stayForDevices: false })).ok).toBe(true);
+
+  const closed = app.waitForEvent("close");
+  await closeWindow(app);
+  await closed;
+  expect(await answers(port)).toBe(false);
+});
+
+test("a link to another site opens in the PC's browser, never inside the window", async () => {
+  const { app, win, port } = await open(42314);
+  apps.push(app);
+  await app.evaluate(({ shell }) => {
+    const opened: string[] = [];
+    (globalThis as unknown as { opened: string[] }).opened = opened;
+    shell.openExternal = (url: string) => {
+      opened.push(url);
+      return Promise.resolve();
+    };
+  });
+
+  await win.evaluate(() => {
+    const link = document.createElement("a");
+    link.href = "https://example.com/somewhere";
+    link.textContent = "out";
+    document.body.append(link);
+    link.click();
+    window.open("https://example.com/a-new-window");
+  });
+
+  const opened = (): Promise<string[]> => app.evaluate(() => (globalThis as unknown as { opened: string[] }).opened);
+  await expect.poll(opened).toEqual(expect.arrayContaining(["https://example.com/somewhere", "https://example.com/a-new-window"]));
+  expect(win.url()).toContain(`http://127.0.0.1:${port}/`);
+  expect(app.windows()).toHaveLength(1);
+});
+
+test("when Cerberus cannot start, the window says why and can try again", async () => {
+  const data = emptyData();
+  // A folder where the settings file should be: the story server cannot open it.
+  mkdirSync(join(data, "app.db"));
+
+  const { app, win } = await launch(42316, data);
+  apps.push(app);
+  await expect(win.getByRole("heading", { name: "Cerberus could not start" })).toBeVisible();
+  await expect(win.getByText("Your worlds are not touched by this.")).toBeVisible();
+  expect(app.windows()).toHaveLength(1);
+
+  rmSync(join(data, "app.db"), { recursive: true });
+  await win.getByRole("link", { name: "Try again" }).click();
+  await win.waitForURL("http://127.0.0.1:42316/**");
+  await win.getByRole("heading", { name: "Worlds" }).first().waitFor();
+});
+
+test("the window fetches nothing from the internet by itself", async () => {
+  const { app, win } = await launch(42318);
+  apps.push(app);
+  // Every request the window's own session makes, for pages and for itself.
+  await app.evaluate(({ session }) => {
+    const seen: string[] = [];
+    (globalThis as unknown as { seen: string[] }).seen = seen;
+    session.defaultSession.webRequest.onBeforeRequest((details, go) => {
+      seen.push(details.url);
+      go({});
+    });
+  });
+  await win.waitForURL("http://127.0.0.1:42318/**");
+  await win.getByRole("heading", { name: "Worlds" }).first().waitFor();
+  await win.reload();
+  await win.getByRole("heading", { name: "Worlds" }).first().waitFor();
+
+  const seen = await app.evaluate(() => (globalThis as unknown as { seen: string[] }).seen);
+  expect(seen.length).toBeGreaterThan(0);
+  expect(seen.filter((url) => !url.startsWith("http://127.0.0.1:42318/") && !url.startsWith("data:") && !url.startsWith("devtools:"))).toEqual([]);
+});
