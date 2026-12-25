@@ -22,6 +22,7 @@ import {
   type Standing,
   type StandingView,
 } from "../../shared/rulebook-full.ts";
+import { conditionsFor } from "../../shared/rulebook-attack.ts";
 import { hasFeature } from "../../shared/rulebook-features.ts";
 import { BOOK_EFFECTS, bookCondition, type RulebookPlay } from "../../shared/rulebook-play.ts";
 import type { DiceRoll } from "../../shared/types.ts";
@@ -121,7 +122,7 @@ export function rollDeathSave(world: WorldDb, storyId: number, person: { id: num
  */
 export function rollCheckNow(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean }): DiceRoll {
   const full = getSetting(world).mode === "full";
-  return rollCheck(world, storyId, raw, { ...opts, ...(full ? { standing: (personId) => standingIn(world, storyId, personId).standing } : {}) });
+  return rollCheck(world, storyId, raw, { ...opts, ...(full ? { counting: (personId, names) => conditionsFor(names, standingIn(world, storyId, personId).standing) } : {}) });
 }
 
 // ---- changing Hit Points -------------------------------------------------------------

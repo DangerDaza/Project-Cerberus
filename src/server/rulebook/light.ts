@@ -52,8 +52,8 @@ import {
   type SkillId,
 } from "../../shared/rulebook-play.ts";
 import type { Ability } from "../../shared/rulebook.ts";
-import { conditionsFor, readAttacks } from "../../shared/rulebook-attack.ts";
-import { readVitals, type Standing } from "../../shared/rulebook-full.ts";
+import { readAttacks } from "../../shared/rulebook-attack.ts";
+import { readVitals } from "../../shared/rulebook-full.ts";
 import { readFeatures } from "../../shared/rulebook-features.ts";
 import { readCasting } from "../../shared/rulebook-spells.ts";
 import type { DiceRoll } from "../../shared/types.ts";
@@ -328,8 +328,8 @@ export function rollCheck(
   raw: unknown,
   opts: {
     writing: boolean;
-    /** How someone stands, in a world that keeps Hit Points: who is down counts as Unconscious. */
-    standing?: (personId: number) => Pick<Standing, "state">;
+    /** What else counts as a condition for someone, in a world that keeps Hit Points (rollCheckNow in full.ts). */
+    counting?: (personId: number, names: string[]) => string[];
   },
 ): DiceRoll {
   const story = world.getStory(storyId);
@@ -355,7 +355,7 @@ export function rollCheck(
 
   const sheet = sheetOf(world, person.id);
   const names = countedConditions(world, storyId, person.id).map((c) => c.name);
-  const plan = planCheck(sheet, conditionsFor(names, opts.standing?.(person.id)), input);
+  const plan = planCheck(sheet, opts.counting?.(person.id, names) ?? names, input);
   // The app rolls, never the AI and never the browser.
   const thrown = throwCheck(plan, input.dc, () => bookDice.d20());
   const check: CheckRoll = {
