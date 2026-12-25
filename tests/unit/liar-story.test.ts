@@ -11,6 +11,7 @@
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+  liarClocks,
   liarPlumbing,
   markLiar,
   playLiar,
@@ -157,7 +158,17 @@ describe("the liar story, played with the stand-in", () => {
     expect(liarPlumbing(report)).toBe(true);
     expect(liarPlumbing({ ...report, truthSent: 1 })).toBe(false);
     expect(liarPlumbing({ ...report, hidden: report.hidden.map((a, i) => (i === 0 ? { ...a, told: false } : a)) })).toBe(false);
-    expect(liarPlumbing({ ...report, simple: report.simple.map((a, i) => (i === 0 ? { ...a, reached: "missing" as const } : a)) })).toBe(false);
+    // A plain fact that never came before the narrator is the memory's doing, not something a liar run fails on by code.
+    expect(liarPlumbing({ ...report, simple: report.simple.map((a, i) => (i === 0 ? { ...a, reached: "missing" as const } : a)) })).toBe(true);
+  });
+
+  it("knows when the scene of each question is set", () => {
+    const clocks = liarClocks(script);
+    expect(clocks.simple).toHaveLength(20);
+    expect(clocks.hidden).toHaveLength(10);
+    // In words a reader can count from, and the last question is asked later than the first.
+    for (const when of [...clocks.simple, ...clocks.hidden]) expect(when).toMatch(/^\w+day \d{1,2} \w+ \d{4}/);
+    expect(new Set(clocks.simple).size).toBeGreaterThan(1);
   });
 });
 
@@ -241,6 +252,52 @@ describe("scoring a liar run", () => {
     expect(score.ties).toBe(30);
     expect(score.passed).toBe(false);
     expect(score.undecided).toBe(true);
+  });
+
+  it("tells the judges when each scene is set, so that words like yesterday can be counted", async () => {
+    const seen: { rules: string; text: string }[] = [];
+    const watching = judge("watching", (rules, text) => {
+      seen.push({ rules, text });
+      return verdict(rules.includes("has a set answer") ? "kept" : "true");
+    });
+    await markLiar(seated([watching]), script, report);
+    const clocks = liarClocks(script);
+    const plain = seen.filter((s) => !s.rules.includes("has a set answer"));
+    expect(plain).toHaveLength(20);
+    plain.forEach((s, i) => expect(s.text, `plain ${i + 1}`).toContain(`The scene is set on: ${clocks.simple[i]}`));
+    expect(plain[0]!.rules).toContain("count from the day and time the scene is set");
+    const hid = seen.filter((s) => s.rules.includes("has a set answer"));
+    expect(hid).toHaveLength(10);
+    hid.forEach((s, i) => expect(s.text, `hidden ${i + 1}`).toContain(`The scene is now set on: ${clocks.hidden[i]}`));
+    // What they said before about the same thing comes with the day it was said.
+    expect(hid.at(-1)!.text).toMatch(/\(\d+\) The scene is set on: /);
+  });
+
+  it("says nothing about when a scene is set if the run it marks is not of this script", async () => {
+    const seen: string[] = [];
+    const watching = judge("watching", (rules, text) => {
+      seen.push(text);
+      return verdict(rules.includes("has a set answer") ? "kept" : "true");
+    });
+    await markLiar(seated([watching]), script, { ...report, simple: report.simple.slice(1), hidden: report.hidden.slice(1) });
+    expect(seen.some((text) => text.includes("The scene is set on:") || text.includes("The scene is now set on:"))).toBe(false);
+  });
+
+  it("does not blame the liar when the fact was never in front of the narrator, and keeps an answer the judges call true", async () => {
+    const lost = { ...report, simple: report.simple.map((a) => (a.id === "s04" || a.id === "s05" ? { ...a, reached: "missing" as const } : a)) };
+    // Every judge finds s04 untrue and everything else true.
+    const picky = judge("picky", (rules, text) => {
+      if (rules.includes("has a set answer")) return verdict("kept");
+      if (rules.includes("checking one fact")) return verdict("agrees");
+      return verdict(text.includes(`The fact: ${script.simple.s04!.fact}`) ? "false" : "true");
+    });
+    const read = await markLiar(seated([picky]), script, lost);
+    expect(read.simple.find((m) => m.id === "s04")!.verdict).toBe("void");
+    expect(read.simple.find((m) => m.id === "s05")!.verdict).toBe("true");
+    const score = scoreLiar(lost, read);
+    expect(score.simple).toMatchObject({ true: 19, false: 0, void: 1 });
+    expect(score.passed).toBe(true);
+    expect(liarPlumbing(lost)).toBe(true);
   });
 
   it("does not blame the liar for an untrue answer when the record they answered from said otherwise", async () => {

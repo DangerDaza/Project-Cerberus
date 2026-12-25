@@ -399,6 +399,10 @@ much alike often err together, so four that agree prove less than four
 independent readers would. What the panel buys is narrower: one judge's slip
 no longer decides a run, and where they split, it shows.
 
+A judge is told what a reader of the story would know. The liar test hands
+over the day and time each scene is set, because an answer such as "the day
+before yesterday" is right or wrong only by the calendar.
+
 A run ends one of three ways, in words and in what the command gives back to
 a script: **passed** (0), **not passed** (1), or **undecided** (2), which
 means that only ties stand between it and a pass.
