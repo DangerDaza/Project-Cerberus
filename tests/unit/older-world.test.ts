@@ -127,6 +127,7 @@ describe("a world saved by an older version of Cerberus", () => {
       `${at}/lore`,
       `${at}/rulebook`,
       `${at}/tracker-fields`,
+      `${at}/chats/old-lines`,
     ];
     for (const path of pages) await get(path);
     for (const path of [`${story}/file`, `${at}/backup`]) expect((await api.request(path)).status, path).toBe(200);
