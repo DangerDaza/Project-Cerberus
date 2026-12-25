@@ -4407,7 +4407,7 @@ stnotes.ts`). Nothing on the PC was ever at risk from either.
   can show.
 - One turn still fetches the whole story three times. Packed, that is small.
 - A few things to press are narrower than a thumb on a phone ("Pin", "Fix",
-  some links in running text).
+  some links in running text). Links are now 44 pixels tall under a finger (H2).
 - What is typed in the message box and not yet sent is kept in that browser,
   and stays there after signing out.
 - Lorebooks were read on their own branch, before they were brought in. Two
@@ -4767,6 +4767,43 @@ pictured before and after in a test browser. Not shown: no real phone, no
 Windows PC, no screen reader, and nobody but the builder has looked. The
 order of Settings, the groups and the name "Big changes" are picks, easy to
 change: the order is one file.
+
+## Every page, from a signed-in phone
+
+**H1. The story's page has no heading, and a check must not wait for one.** 2026-12-25.
+A check that opened every page as a phone signed in at the outside door got
+stuck on the story's own page. The page was well. The check waited, without a
+limit, for the page's heading, and the story's page has none on purpose
+(C93). Asked in other ways it answered within 6 milliseconds, at both doors.
+The whole walk is now a test (`tests/e2e/29-phone-pages.spec.ts`): a phone
+signs in, finds the pages through the lists of words that lead to them, opens
+each one, and fails if any request is refused or fails, if a page never
+finishes loading, or if something on it is hard to press. At the end it sends
+a line and gets its reply. A page added to one of those lists is walked
+without touching the test. The same walk was done once by hand with the live
+stream held back, as Cloudflare's free tunnel does, and nothing differed.
+
+**H2. A link takes a finger too.** 2026-12-25.
+C93 says every word is a target at least 44 pixels high under a finger. The
+words that are buttons were; many that are links were 18 to 26. Now, where
+the pointer is a finger, a link by itself at the head of a part, and each
+link in a run or a list of them (the rule book's chapters and contents), gets
+a line 44 pixels high. That makes the rule book's front page on a phone 1.6
+times as long. A link inside a sentence keeps its line and can be pressed
+13 pixels above and below its words, so the text does not move. Where two such
+links stand on neighbouring lines their room overlaps, and each still answers
+on its own words. The filters on the Memory page, the fold on the Lorebooks
+page and the line you write on got the same height; the writing line looks
+exactly as it did. With a mouse nothing changed. Dialogs were not measured,
+and nor were pages the test's world leaves empty.
+
+**H3. Seen and left: a seventh tab.** 2026-12-25.
+Every open tab of a story keeps one connection for the live stream, and a
+browser allows six to one plain http address. So a seventh story tab in the
+same browser waits until another is closed. It has been so since the stream
+was built. It cannot happen in the app's own window, and moving about in one
+tab leaves nothing open behind it. Letting a hidden tab give its stream up
+would mend it.
 
 ## Assumed, not yet confirmed by the owner
 
