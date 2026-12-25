@@ -15,6 +15,7 @@ import { SUGGEST_RULES } from "./suggest.ts";
 import { CHAOS_RULES, EVIL_RULES } from "./rules/heads.ts";
 import { KEEPER_RULES } from "./rules/keeper.ts";
 import { NEWCOMER_RULES } from "./newcomers/newcomers.ts";
+import { STOCK_RULES } from "./fresh/stock.ts";
 import { TRACKER_RULES } from "./rules/tracker-reader.ts";
 import { HAND_RULES } from "./rules/knife.ts";
 import { GRAPEVINE_RULES } from "./rules/rumours.ts";
@@ -80,6 +81,13 @@ export const PROMPT_LIST: readonly Listed[] = [
     about: "How someone the narrator made up is given a card, once they have spoken in two replies. Only used when keeping newcomers is switched on in Settings.",
     leansOn: `${JSON_SHAPE} What they want is decided by the app and handed over in one line; a want that comes back without the name it was given is thrown away.`,
     theDefault: NEWCOMER_RULES,
+  },
+  {
+    id: "stock",
+    name: "The rules for a person's own ways",
+    about: "How each person's own ways of showing a moment are written, once, from their card. Only used when fresh material is switched on in Settings.",
+    leansOn: `${JSON_SHAPE} The six kinds of moment are fixed names in the answer; a kind that is left out simply has nothing to deal.`,
+    theDefault: STOCK_RULES,
   },
   {
     id: "keeper",
