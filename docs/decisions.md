@@ -3383,6 +3383,24 @@ the last reply changed, and can be set by hand. The other way round, a
 caught. English only, like the rest of the reader. Not yet played with a real
 AI when this was written.
 
+Its real round, 2026-12-25 14:00 UTC, on the owner's PC with the mend in
+place. First test, default model, once: passed, every count full, nothing
+thrown out, a reading 1.5 s, $0.29. First test, claude-haiku-5-5, three
+times: passed all three, each with the weather turning 5 of 5, no weather
+changed that the story's did not, every scene's end 15 of 15 and comings and
+goings 16 of 16; the one count below full marks was a changed look, 4 of 5
+in one run, at its bar. Second test, once: passed, 24 of 24 read, 89 changes
+written down, none that more than half the judges found the passage did not
+show, no plain change missed, the clock never backwards, one report thrown
+out by the app (someone who was in the scene reported as only heard). Two
+lines split the judges two against two, a place and a leaving, neither about
+weather; they were not read by a person, and counted against the run they
+would still leave it inside its bar of four. What the round does not show:
+the new check in code never fired in the small model's three runs, because
+the slip itself did not happen. Before the mend that model passed one round
+in four, so three in three is better than chance alone would make likely,
+and is still only three.
+
 ## Voices
 
 Numbered V1 onward, apart from the C numbers, because it was built beside
