@@ -2434,6 +2434,75 @@ that record what they were sent. No switch has been sent to a real service,
 Claude's included, so that a real model accepts each offered one is taken
 from the documentation and not shown.
 
+## Messages, letters and signs, drawn by the page
+
+**W1. The narrator marks it; the page draws it.** 2026-12-25.
+The owner said yes to messages and letters that look like what they are. A
+SillyTavern preset gets that by having the AI write HTML. Here the narrator
+writes a plain mark and the words, and the page does the drawing:
+`[text from NAME]`, `[letter from NAME]`, `[note]` or `[sign]` at the start of
+a paragraph, then the words on the lines below, with no blank line inside.
+It is the same square brackets a speaker's name already uses, so any model
+can write it, it can be shown while it is still being written, and nothing
+the AI writes is ever run as markup. "message" and "notice" are read as
+"text" and "sign", and "to NAME" is read too.
+
+**W2. It is a switch, on in the two presets that ship.** 2026-12-25.
+"Show messages, letters and signs as what they are" is a switch in the
+Description group, so the narrator's own rules are untouched and a world with
+no preset is told as before. The page draws a mark whenever it finds one,
+switch or no switch, so a reply edited by hand can use it too.
+
+**W3. Still only the words.** 2026-12-25.
+No box, no fill, no colour: a hair of grey down the left, a few grey words
+that say what it is ("Message from Hanne Lund"), and the words themselves in
+another hand: even-width type for a message, a slanted serif for a letter or
+a note, spaced capitals for a sign. A person named in a mark is not taken
+for someone speaking.
+
+**W4. What has and has not been checked.** 2026-12-25.
+8 unit tests and 1 browser test, with a reply edited by hand. No real AI has
+been asked to write a mark yet, so whether the switch's sentence is enough
+for a narrator to use it at the right moments is unproven.
+
+## Playing it every day
+
+Found by playing Cerberus as someone new would, with the stand-in narrator, on
+a PC-sized and a phone-sized screen. Each entry is something that got in the
+way, what was done about it, and the test that now watches it
+(`tests/e2e/20-daily-play.spec.ts` unless another file is named).
+
+**P1. Losing touch is said at the top of the window.** 2026-12-25.
+"Lost touch with Cerberus. Trying again…" stood above the story's first line,
+so in any story longer than a screen it was out of sight: the app looked alive
+while nothing was arriving. It now stands in the strip at the top of the window,
+over whatever part of the story is showing, and goes by itself when Cerberus
+answers. While the story is on screen it is the only thing said about it: the
+notice "Cerberus isn't answering" used to appear beside it, said the same
+thing, and stayed after it had stopped being true. The strip has the ground's
+colour and a hairline under it, so the story does not show through beside it.
+
+**P2. A reply that failed names the button that is there.** 2026-12-25.
+A reply that came back empty, was declined, or was cut short by Cerberus closing
+said "Press Another version". A failed reply offers one word, "Try again", so
+the advice named a button that was not on the screen. The words now say "Try
+again". A reply stopped by hand still says Continue or Another version, because
+it shows both.
+
+**P3. The box for changing a reply is as tall as its words.** 2026-12-25.
+The box was sized by counting line breaks, at most eighteen rows, with its own
+scrolling switched off by the look. A long paragraph is one line break and many
+rows, so the end of a long reply could not be seen or reached while changing
+it. The box now measures its words and grows with them; the page scrolls, not
+the box.
+
+**P4. What you were writing outlives the window.** 2026-12-25.
+A half-written line and its private note were kept for as long as the window
+was open. Closing the window, or the app starting over after an update, lost
+them. They are now kept in the browser until they are sent, one for each story,
+on that device only. Known edge: a window closed in the same instant a line is
+sent can keep that line as if it were still being written.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from
