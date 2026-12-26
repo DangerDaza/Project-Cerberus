@@ -1123,7 +1123,8 @@ dialog.modal::backdrop {
 }
 
 @media (pointer: coarse) {
-  .word-more > summary {
+  .word-more > summary,
+  .past-fold > summary {
     padding-block: 9px;
   }
 }

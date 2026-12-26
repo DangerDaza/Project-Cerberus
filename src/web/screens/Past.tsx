@@ -69,7 +69,7 @@ const changes = (n: number): string => (n === 1 ? "one change" : `${count(n)} ch
 function Fold({ name, steps, mark, children }: { name: string; steps: number; mark: Record<string, string>; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
-    <details {...mark} onToggle={(e) => setOpen(e.currentTarget.open)}>
+    <details className="past-fold" {...mark} onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary>
         {name} <span className="fine">{changes(steps)}</span>
       </summary>
