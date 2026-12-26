@@ -502,6 +502,7 @@ export function createApp(deps: AppDeps): Hono {
     look: look.state(),
     // The first launch is gone through at the PC, where an AI can be connected.
     firstLaunch: !outside && welcome.waiting(),
+    phoneLink: !outside && (remote?.isOn() ?? false),
     presets: appDb.listPresets(),
   });
 
@@ -585,6 +586,13 @@ export function createApp(deps: AppDeps): Hono {
       "/api/remote/tunnel",
       atPc((c) => {
         remote.restartTunnel();
+        return c.json(remote.status());
+      }),
+    );
+    hono.post(
+      "/api/remote/program",
+      atPc((c) => {
+        remote.fetchProgram();
         return c.json(remote.status());
       }),
     );

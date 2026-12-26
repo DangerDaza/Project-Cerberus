@@ -105,6 +105,10 @@
   --caret-clip: none;
   --mark: "\203a ";
 
+  /* A code for a phone's camera. A camera wants dark on light, so these are the same in every theme. */
+  --qr-dark: #000000;
+  --qr-light: #ffffff;
+
   /* What is typed exactly as it stands: a prompt, a file's name, a key. The same in every theme. */
   --type-code: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
   --size-code: 13px;
@@ -2646,6 +2650,56 @@ select.tension-mark-fixed {
 .remote-steps {
   list-style: decimal;
   padding-left: 20px;
+}
+
+/* The code to scan, and the address beside it. Under it on a narrow screen. */
+.remote-scan {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 14px var(--gap);
+}
+
+.remote-scan-words {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.qr {
+  flex: none;
+  display: block;
+  width: 176px;
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+}
+
+.qr-big {
+  width: 288px;
+}
+
+.qr-light {
+  fill: var(--qr-light);
+}
+
+.qr-dark {
+  fill: var(--qr-dark);
+}
+
+.remote-fetching {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.remote-fetching progress {
+  width: 100%;
+  max-width: 360px;
+  height: 6px;
+  accent-color: var(--k2);
 }
 
 /* ---- signing in ------------------------------------------------------------------------ */

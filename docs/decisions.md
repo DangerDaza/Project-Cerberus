@@ -1291,7 +1291,8 @@ says it has no limit on wrong passwords and that its basic sign-in is weak,
 which is why C82 to C85 exist. Cerberus runs the same program the same way,
 pointed at the outside door, when playing from other devices is switched on.
 It reads the address the program prints, shows it in Settings, and stops the
-program when it is switched off or closed. It does not download the program:
+program when it is switched off or closed. It does not download the program
+(changed on 2026-12-26: it can fetch it on a press, see Ph5 and Ph6):
 it looks where `CERBERUS_CLOUDFLARED` says, then beside Cerberus, then where
 the PC keeps its programs, and if it is nowhere it says how to get it from
 [Cloudflare's downloads page](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/).
@@ -4234,6 +4235,105 @@ drawn there has not been looked at; no screen reader; and whether the red and
 the blue can be told apart by someone who does not see colour in the usual
 way was reasoned from the numbers, never tried with such a reader.
 
+## Comfort
+
+**Cf1. What it is, and why this.** 2026-12-25.
+An extra, built overnight on the coordinator's note and not on the owner's
+words: research one thing that fits and build it, switched off. The note
+suggested comfort of reading and use, "since the owner wants other people to
+use Cerberus", and the research agreed. A story app is read for hours, the
+eleven themes each fix their own letter sizes, and nothing let a player make
+the letters bigger, still the page, or play without a mouse and be told where
+they are. Seven choices, in Settings under Comfort.
+
+**Cf2. Everything is off, and off means nothing changes.** 2026-12-25.
+Every choice starts off. With all of them off no name is laid over the theme
+and no element is added to any page; a test reads the page before and after
+and finds no difference. Three of them (the way past the list of pages, the
+heading taken to, the line a screen reader is told) would do no harm switched
+on for everyone, and most apps have them on. They start off only because the
+night's extras all do. See "Assumed".
+
+**Cf3. Kept by the device, not by the PC.** 2026-12-25.
+A theme is one look for every device that plays from a PC (Th8). Comfort
+is the other way round: it is kept in the browser's own storage on the device
+it was set on. A phone and a PC want different sizes, and a second person
+playing from the same PC should not be handed the first one's. The cost: a
+browser whose storage is cleared forgets it.
+
+**Cf4. Bigger letters multiply the theme's own sizes.** 2026-12-25.
+Six steps, 100% to 200%. Every size a theme names is multiplied, so a theme
+keeps its own proportions; 200% is the largest because that is what a page is
+asked to stand up to (WCAG 2.2, 1.4.4). The reading column grows half as fast
+as the letters: at the same width a line of twice the size would hold half as
+many words, and at twice the width it would not fit a window. A few sizes that
+are not the theme's (the hint beside the story, the list of pages' width) are
+multiplied by the same number.
+
+**Cf5. Room in the text, in two steps.** 2026-12-25.
+"Most" is the spacing WCAG 2.2 names in 1.4.12: lines at least 1.5, letters
+at 0.12 of their size, words at 0.16, paragraphs two letter heights apart.
+"More" is half way there. A theme that already has more keeps what it has.
+The numbers come from the research that rule rests on (spacing helps a reader
+who loses their place); the rule itself only asks that a page survives them,
+not that it offers them.
+
+**Cf6. One easy typeface, and no typeface "for dyslexia".** 2026-12-25.
+Atkinson Hyperlegible, which already comes with the app, can take the place
+of a theme's typefaces. A face made for dyslexia was looked into and left
+out: the studies of the two best known found no gain in speed or accuracy
+over an ordinary clear face once spacing was equal.
+
+**Cf7. Motion has three positions.** 2026-12-25.
+The app already stood still where a device asked for less motion. The choice
+adds the two cases a device's setting cannot say: less motion here although
+the device asks for none (the red between pages is strong), and all of it
+although the device asks for less (a PC with its own animations switched off
+for speed, whose owner still wants the wipe they asked for).
+
+**Cf8. A thick line round what Tab has reached.** 2026-12-25.
+A theme's own line there is as thin as its other lines. The choice makes it
+three pixels in the theme's brightest ink. Two is what WCAG 2.2 names (2.4.13);
+three is easier to find on a black page.
+
+**Cf9. Finding your way without a mouse.** 2026-12-25.
+Four things under one tick box, because none is much use without the others.
+"Skip to the page" is the first thing Tab reaches. When a page changes, its
+heading is taken to, so a screen reader reads where you now are; not on the
+first page of a visit, and never when something on the new page has already
+asked for the keyboard (the line you write on does). The window is named
+after the page, in front of whatever name the page gave it itself. And on the
+story page Tab is left alone: without this it turns to the story's other
+pages, which is quick for someone who sees the page and a trap for someone
+who does not. With it on, the words under the line stand after the line in
+the page's own order, as they are drawn, and the hint beside the story no
+longer shows a Tab key.
+
+**Cf10. A screen reader is told when a reply starts and ends, never the middle.**
+2026-12-25.
+A reply arrives a few words at a time. Announced as it arrives it is read in
+broken pieces, or cut off again and again. So one hidden line says "The
+narrator is writing." and then how it ended; the words in between are not
+announced. A second position reads the finished reply out after that, each
+speaker named once ("Sam says:"). It makes no sound of its own. Reading a
+story aloud to everyone is Voices, a different thing.
+
+**Cf11. What has and has not been shown.** 2026-12-25.
+Shown: its own tests (20 unit, 12 browser) and every earlier test pass (2,237
+unit, 228 browser, 15 app-window, on the version that holds the Update
+button). With
+letters at twice the size and the most room, eight kinds of page were checked
+on a PC and on a phone and none is wider than its screen; 49 pages were
+pictured that way in Black, and at 150% with more room and the easy typeface
+in Bone. Not shown: no real screen reader has read any of it, so Cf9 and Cf10
+rest on what the guides for such pages say and on what a test browser reports
+as the page's names and roles. The line that says the narrator is writing may
+be said twice, because the page already has a small "writing" mark of its
+own. At twice the size in a small PC window the page beside the list of pages
+is narrow. No real phone and no Windows PC. Left out on purpose: bigger
+things to press (a touch screen already gets them) and a typeface for
+dyslexia (Cf6).
+
 ## Lorebooks
 
 **L1. A lorebook is what was written before; memory is what happened since.** 2026-12-25.
@@ -5574,104 +5674,127 @@ this: it says so. Going back to a kept copy is by hand. Nothing looks for
 updates by itself; the page asks only when its button is pressed, so Cerberus
 still fetches nothing from the internet unasked.
 
-## Comfort
+## The phone link
 
-**Cf1. What it is, and why this.** 2026-12-25.
-An extra, built overnight on the coordinator's note and not on the owner's
-words: research one thing that fits and build it, switched off. The note
-suggested comfort of reading and use, "since the owner wants other people to
-use Cerberus", and the research agreed. A story app is read for hours, the
-eleven themes each fix their own letter sizes, and nothing let a player make
-the letters bigger, still the page, or play without a mouse and be told where
-they are. Seven choices, in Settings under Comfort.
+**Ph1. The address is drawn as a QR code, by Cerberus itself.** 2026-12-26.
+The owner had a small script that opens a tunnel and shows its address as a
+QR code, and asked for that inside Cerberus. The address of the phone link is
+a long random one that is new at every start (C88), so typing it into a phone
+was the awkward step. Cerberus now draws it as a QR code on the PC's screen.
+The code is worked out in `src/shared/qr.ts`, written for this, with nothing
+taken in from outside: the address must never be sent to a service to be made
+into a picture, and a library would be one more thing shipped for some four
+hundred lines. It follows the standard (ISO/IEC 18004): bytes, every size from
+1 to 40, the four levels of error correction (the screen uses M), and the
+mask the standard's own scoring prefers. It is always black on white with the
+empty rim of four squares, whatever the theme, because cameras expect dark on
+light; the two colours are names in the theme like every other
+(`--qr-dark`, `--qr-light`) and are the same in all of them.
 
-**Cf2. Everything is off, and off means nothing changes.** 2026-12-25.
-Every choice starts off. With all of them off no name is laid over the theme
-and no element is added to any page; a test reads the page before and after
-and finds no difference. Three of them (the way past the list of pages, the
-heading taken to, the line a screen reader is told) would do no harm switched
-on for everyone, and most apps have them on. They start off only because the
-night's extras all do. See "Assumed".
+**Ph2. How it is known to be a real QR code.** 2026-12-26. Nothing in
+Cerberus reads a QR code, so the tests ask a reader that shares no code with
+it, [jsQR](https://github.com/cozmo/jsQR), which is fetched for tests only
+and never shipped. Every size at every level (160 codes), each of the eight
+masks, and text outside plain English letters are read back and compared. One
+code is left out of that reader's list and named in the test: size 23 at level
+L, where jsQR's own table of positions holds 74 and the standard has 78. That
+code, with all the others, was read once by a second reader (zxing-cpp), by
+hand, which is not kept in the tests. In the browser tests a picture is taken
+of the code as the screen shows it, on the page, in Settings and in a window
+as narrow as a phone, and the picture is what is read. Not tried: a real
+phone's camera.
 
-**Cf3. Kept by the device, not by the PC.** 2026-12-25.
-A theme is one look for every device that plays from a PC (Th8). Comfort
-is the other way round: it is kept in the browser's own storage on the device
-it was set on. A phone and a PC want different sizes, and a second person
-playing from the same PC should not be handed the first one's. The cost: a
-browser whose storage is cleared forgets it.
+**Ph3. The code holds the address and nothing else.** 2026-12-26. No
+password and nothing that signs a device in is in it. Whoever scans it, or
+photographs the screen, arrives at the sign-in page and is asked for the
+password like anyone else, with the same wait and the same shut door after
+wrong tries (C82 to C85). None of that was changed.
 
-**Cf4. Bigger letters multiply the theme's own sizes.** 2026-12-25.
-Six steps, 100% to 200%. Every size a theme names is multiplied, so a theme
-keeps its own proportions; 200% is the largest because that is what a page is
-asked to stand up to (WCAG 2.2, 1.4.4). The reading column grows half as fast
-as the letters: at the same width a line of twice the size would hold half as
-many words, and at twice the width it would not fit a window. A few sizes that
-are not the theme's (the hint beside the story, the list of pages' width) are
-multiplied by the same number.
+**Ph4. A page of its own, at the PC only.** 2026-12-26. "Phone link" is one
+of the words down the side, beside Settings: whether the link is on, one
+switch, and the code. A copy with no password yet is asked for one first,
+with the same form Settings has. Everything else about the door stays in
+Settings (who is signed in, what happened at the door, a new password), which
+now shows the code too, and the page leads there. While the link is on the
+word says "on" on every page that lists it, so an open door is never out of
+sight. Another device is not shown the word, is not told whether the link is
+on, and is shown the Worlds page at the page's address; every address behind
+it is refused there as before (C81). It is not a part of Settings, so the
+order file has no line for it.
 
-**Cf5. Room in the text, in two steps.** 2026-12-25.
-"Most" is the spacing WCAG 2.2 names in 1.4.12: lines at least 1.5, letters
-at 0.12 of their size, words at 0.16, paragraphs two letter heights apart.
-"More" is half way there. A theme that already has more keeps what it has.
-The numbers come from the research that rule rests on (spacing helps a reader
-who loses their place); the rule itself only asks that a page survives them,
-not that it offers them.
+**Ph5. Cerberus can fetch Cloudflare's tunnel program, on a press.**
+2026-12-26. This changes one sentence of C88, "It does not download the
+program". A PC that has never had `cloudflared` used to be told where to get
+it. Now the page offers "Get it for me". Cloudflare publishes the program on
+its releases page on GitHub, and
+[its downloads page](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/)
+links there and nowhere else. Cerberus asks GitHub which release is the newest
+([the same question anyone may ask](https://docs.github.com/en/rest/releases/releases)),
+takes the one file that is the program itself for this kind of computer
+(Windows and Linux; a Mac's comes packed, so a Mac is given the steps to do it
+by hand), and compares what arrived with the SHA-256 published for that file.
+The SHA-256 is published twice, by GitHub beside the file and by Cloudflare
+in the release's notes: whichever is there is used, where both are there they
+must agree, and where neither is there nothing is fetched. A file that is
+longer, shorter or different is not kept, a file is only fetched from an
+address that begins with the releases page's own, and a program already
+there is left as it was until a new one has passed. Nothing is installed and
+no rights are asked for: the program is kept in the data folder, under
+`programs`, with a note of its version. It is fetched only on a press and
+only at the PC; switching the link on never fetches anything. What leaves the
+PC is the request for the file, which says "cerberus-app" and nothing about
+the player.
 
-**Cf6. One easy typeface, and no typeface "for dyslexia".** 2026-12-25.
-Atkinson Hyperlegible, which already comes with the app, can take the place
-of a theme's typefaces. A face made for dyslexia was looked into and left
-out: the studies of the two best known found no gain in speed or accuracy
-over an ordinary clear face once spacing was equal.
+**Ph6. Where the program is looked for.** 2026-12-26. Beside Cerberus, then
+the one Cerberus fetched, then where the PC keeps its programs. A program the
+player put there or installed is used as it is, is never replaced, and is
+theirs to keep up to date. The one Cerberus fetched has "Fetch the newest" in
+Settings, because Cloudflare's program does not update itself on Windows
+(C88): the running tunnel lets go of the old file just before the new one
+takes its place and starts again after, so the address changes, and the
+button says so. `CERBERUS_CLOUDFLARED` now names the one place to look, where
+it used to be the first of several. A place that was named should mean that
+place, and the tests need a PC that has no program at all.
 
-**Cf7. Motion has three positions.** 2026-12-25.
-The app already stood still where a device asked for less motion. The choice
-adds the two cases a device's setting cannot say: less motion here although
-the device asks for none (the red between pages is strong), and all of it
-although the device asks for less (a PC with its own animations switched off
-for speed, whose owner still wants the wipe they asked for).
+**Ph7. The program is told not to update itself while it runs.**
+2026-12-26. Cerberus starts it with `--no-autoupdate`.
+[Cloudflare's page of run parameters](https://developers.cloudflare.com/tunnel/reference/run-parameters/)
+says that a program running by itself in the background looks for a newer
+version once a day and restarts when it has one, and that this does not happen
+on Windows, for a copy installed by a package manager, or in a terminal. On
+Linux a restart would give the quick tunnel a new address that nobody at the
+phone could see, and would leave a file on the PC that is no longer the one
+Cerberus checked. On Windows the word changes nothing.
 
-**Cf8. A thick line round what Tab has reached.** 2026-12-25.
-A theme's own line there is as thin as its other lines. The choice makes it
-three pixels in the theme's brightest ink. Two is what WCAG 2.2 names (2.4.13);
-three is easier to find on a black page.
+**Ph8. What the check does not cover.** 2026-12-26. The checksum and the
+file come from the same site, so the check catches a download that was cut,
+damaged or swapped on the way, not a release that was wrong at its source.
+Windows signs programs in a way of its own; Cerberus does not look at that
+signature. Windows may still ask about, or with Smart App Control stop, a
+program that was fetched and not installed (Q3); what it does with this one
+is not known. GitHub answers 60 such questions an hour from one address
+without a sign-in, and Cerberus says so in words when that is why it was
+refused.
 
-**Cf9. Finding your way without a mouse.** 2026-12-25.
-Four things under one tick box, because none is much use without the others.
-"Skip to the page" is the first thing Tab reaches. When a page changes, its
-heading is taken to, so a screen reader reads where you now are; not on the
-first page of a visit, and never when something on the new page has already
-asked for the keyboard (the line you write on does). The window is named
-after the page, in front of whatever name the page gave it itself. And on the
-story page Tab is left alone: without this it turns to the story's other
-pages, which is quick for someone who sees the page and a trap for someone
-who does not. With it on, the words under the line stand after the line in
-the page's own order, as they are drawn, and the hint beside the story no
-longer shows a Tab key.
-
-**Cf10. A screen reader is told when a reply starts and ends, never the middle.**
-2026-12-25.
-A reply arrives a few words at a time. Announced as it arrives it is read in
-broken pieces, or cut off again and again. So one hidden line says "The
-narrator is writing." and then how it ended; the words in between are not
-announced. A second position reads the finished reply out after that, each
-speaker named once ("Sam says:"). It makes no sound of its own. Reading a
-story aloud to everyone is Voices, a different thing.
-
-**Cf11. What has and has not been shown.** 2026-12-25.
-Shown: its own tests (20 unit, 12 browser) and every earlier test pass (2,237
-unit, 228 browser, 15 app-window, on the version that holds the Update
-button). With
-letters at twice the size and the most room, eight kinds of page were checked
-on a PC and on a phone and none is wider than its screen; 49 pages were
-pictured that way in Black, and at 150% with more room and the easy typeface
-in Bone. Not shown: no real screen reader has read any of it, so Cf9 and Cf10
-rest on what the guides for such pages say and on what a test browser reports
-as the page's names and roles. The line that says the narrator is writing may
-be said twice, because the page already has a small "writing" mark of its
-own. At twice the size in a small PC window the page beside the list of pages
-is narrow. No real phone and no Windows PC. Left out on purpose: bigger
-things to press (a touch screen already gets them) and a typeface for
-dyslexia (Cf6).
+**Ph9. What the tests have and have not shown.** 2026-12-26. 42 unit tests
+are new: 9 on the code itself (Ph2), 31 on fetching the program (which file,
+what a release says, a file that is wrong, cut off or silent, GitHub refusing,
+two presses, the phone link starting the tunnel once the program is there, the
+two doors), and 2 beside the door's own. Three browser tests play it through:
+the page with its password, switch and code, the code read from the screen,
+a signed-in phone that is shown none of it, Cerberus closed and opened again
+with everything as it was left; and a PC without the program, which fetches it
+on a press, and one sent a changed file, which keeps nothing and says so. On
+the day: 2,259 unit tests and 219 browser tests pass.
+In all of them a pretend releases page on the test's own machine stands in
+for GitHub and a script stands in for the program, so nothing was fetched
+from Cloudflare and no tunnel was opened. Three safeguards were broken on
+purpose (the checksum not compared, the address not checked, the tunnel not
+started after fetching) and each break failed a test. On GitHub's Windows
+machine the fetching itself is tried, with putting the new file in the place
+of a program that was running a moment before. Not tried: the real download,
+"Get it for me" pressed on a real Windows PC, what Windows says about the
+fetched program, and a real phone scanning the code.
 
 ## Assumed, not yet confirmed by the owner
 
@@ -5797,7 +5920,10 @@ dyslexia (Cf6).
 - More than one second story at a time in a world.
 - A tunnel that keeps one address (a named Cloudflare tunnel on a domain of
   your own), and a second lock in front of the door (C88).
-- A picture code to get the address onto a phone. It is copied by hand.
+- Switching the phone link on from the app window's menu beside the clock.
+  It is switched on its page.
+- Fetching Cloudflare's tunnel program on a Mac, and looking at the
+  signature Windows puts on programs (Ph5, Ph8).
 - More than one player, each with a password of their own (C82).
 - Starting Cerberus when Windows starts.
 - Putting the shortcut on the desktop or in the Start menu for a copy run

@@ -483,22 +483,25 @@ export const GUIDE: GuideGroup[] = [
           { p: "Cerberus runs on one PC and stays there, with your keys and your worlds. It can also be opened from a phone or another computer, through a free tunnel from Cloudflare." },
           {
             steps: [
-              "Get Cloudflare's tunnel program, cloudflared. Cerberus does not download it for you.",
-              "In Settings, set a password of at least 15 characters, or press *Make one for me*. Keep it somewhere safe: Cerberus cannot show it again.",
-              "Press *Switch on*. After a few seconds an address appears. Open it on the other device and sign in.",
+              "At the PC, open *Phone link*. It is among the words down the side, beside *Settings*.",
+              "Set a password of at least 15 characters, or press *Make one for me*. Keep it somewhere safe: Cerberus cannot show it again.",
+              "Press *Switch on*. The tunnel needs a small program from Cloudflare, called cloudflared. If the PC does not have it, press *Get it for me*: Cerberus fetches it from Cloudflare's own releases page, checks that it is the file Cloudflare published, and keeps it in its data folder.",
+              "After a few seconds a code appears. Point the phone's camera at it, or open the address under it on the other device, and sign in.",
             ],
           },
+          { p: "While the link is on, the word *Phone link* says so on every page that lists it. *Switch off* on the same page closes the door at once." },
           { h: "What keeps it safe" },
           {
             list: [
+              "The code holds the address and nothing else, and Cerberus draws it itself: the address is never sent anywhere to be made into a picture. Whoever scans it is still asked for the password.",
               "Nothing is answered without the password, and wrong ones are made to wait longer and longer until the door shuts.",
               "Keys never leave the PC. Another device is told that an AI is connected, not its key or where it points.",
               "The PC lists the devices that are signed in and can sign any of them out.",
               "A reply is written on the PC. If the phone locks half way, the reply is finished and saved all the same.",
             ],
           },
-          { p: "The address is a new one every time the tunnel starts, so send it to your phone before you leave the PC." },
-          { where: "*Settings*, under *Playing from other devices*, and only on the PC itself." },
+          { p: "The address is a new one every time the tunnel starts, so scan the code or send the address to your phone before you leave the PC." },
+          { where: "*Phone link* has the switch and the code. *Settings*, under *Playing from other devices*, has the rest: who is signed in, what happened at the door, a new password. Both only on the PC itself." },
         ],
       },
       {

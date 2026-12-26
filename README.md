@@ -1055,17 +1055,50 @@ in a few thousandths of a second (T21).
 
 Cerberus runs on one PC and stays there, with your keys and your worlds. It
 can also be opened from a phone or another computer, through a free tunnel
-from Cloudflare. All of it is set up in **Settings**, under **Playing from
-other devices**, and only on the PC itself.
+from Cloudflare. The quick way is the **Phone link** page, among the words
+down the side: one switch, and a code for the phone's camera. Everything else
+about it is in **Settings**, under **Playing from other devices**. Both are
+only on the PC itself; another device is shown neither.
 
-1. Get Cloudflare's tunnel program, `cloudflared`. On Windows, download the
-   64-bit installer (the `.msi` file) from
-   [Cloudflare's downloads page](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/)
-   and run it. Cerberus does not download it for you.
-2. In Settings, set a password of at least 15 characters, or press **Make one
-   for me**. Keep it somewhere safe: Cerberus cannot show it again.
-3. Press **Switch on**. After a few seconds an address ending in
-   `trycloudflare.com` appears. Open it on the other device and sign in.
+1. At the PC, open **Phone link**.
+2. Set a password of at least 15 characters, or press **Make one for me**.
+   Keep it somewhere safe: Cerberus cannot show it again.
+3. Press **Switch on**. The tunnel needs Cloudflare's tunnel program,
+   `cloudflared`. If the PC does not have it, the page says so and offers
+   **Get it for me** (see below).
+4. After a few seconds a QR code appears, with an address ending in
+   `trycloudflare.com` under it. Point the phone's camera at the code, or
+   open the address on the other device, and sign in.
+
+While the link is on, the word **Phone link** says "on" on every page that
+lists it. **Switch off** closes the door at once.
+
+Cloudflare's tunnel program:
+
+- **Get it for me** fetches it only when it is pressed, and only at the PC.
+  Cerberus asks GitHub which release of `cloudflared` is the newest, takes the
+  one file for this kind of computer from
+  [Cloudflare's own releases page](https://github.com/cloudflare/cloudflared/releases/latest)
+  (about 60 MB; it is where
+  [Cloudflare's downloads page](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/)
+  links to), and compares what arrived with the SHA-256 published for that
+  file. A file that differs is not kept. Nothing is installed: the program is
+  kept in the data folder, under `programs`, and nothing but the request for
+  the file leaves the PC.
+- It works on Windows and Linux. On a Mac, and for anyone who would rather do
+  it by hand, the page lists the steps: get the installer from Cloudflare's
+  downloads page and run it.
+- Cerberus looks for the program beside itself first (`cloudflared.exe`), then
+  for the one it fetched, then where the PC keeps its programs. A program you
+  installed yourself is used as it is and is yours to keep up to date. The one
+  Cerberus fetched has a **Fetch the newest** button in Settings; Cloudflare's
+  program does not update itself on Windows.
+- Setting `CERBERUS_CLOUDFLARED` names the one place to look, and nowhere else
+  is looked at.
+
+The code is drawn by Cerberus itself, on the PC. The address is never sent to
+anything outside to be made into a picture. It holds the address and nothing
+else: whoever scans it is still asked for the password.
 
 What keeps it safe:
 
@@ -1085,8 +1118,8 @@ What keeps it safe:
 What to know about the tunnel, all from
 [Cloudflare's own page](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/):
 
-- The address is a new random one every time the tunnel starts. Send it to
-  your phone before you leave the PC. If the PC restarts while you are out,
+- The address is a new random one every time the tunnel starts. Scan the
+  code before you leave the PC. If the PC restarts while you are out,
   the new address is on a screen you cannot see.
 - Cloudflare makes no promise that a free tunnel stays up, and means it for
   trying things out, not for a public site.
@@ -1452,7 +1485,8 @@ Settings you can pass when starting, as environment variables:
 | --- | --- | --- |
 | `CERBERUS_PORT` | The port it answers on | `42070` |
 | `CERBERUS_OUTSIDE_PORT` | The port of the door for other devices, which the tunnel points at | `42071` |
-| `CERBERUS_CLOUDFLARED` | Where Cloudflare's tunnel program is, if it is not installed the usual way | not set |
+| `CERBERUS_CLOUDFLARED` | The one place Cloudflare's tunnel program is, or is to be kept once fetched. Nowhere else is looked at | not set |
+| `CERBERUS_CLOUDFLARED_RELEASES` | Where the newest release of the tunnel program is asked for. For tests, which put a pretend releases page here | GitHub's answer for `cloudflare/cloudflared` |
 | `CERBERUS_DATA` | Where it saves | `data`, next to this file. For an installed Cerberus, `%APPDATA%\Cerberus` |
 | `CERBERUS_NO_OPEN` | Set to anything to leave the browser alone | not set |
 | `CERBERUS_WHEN_PACKAGES` | What the app window does when an update needs new packages, instead of asking: `fetch` them, or open the `old` version | not set, so it asks |
