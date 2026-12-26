@@ -1,0 +1,201 @@
+// The part of Settings that updates Cerberus itself.
+//
+// It shows which version is in use, looks whether there is a newer one,
+// fetches it, and switches to another branch. Afterwards Cerberus has to
+// start over: its own window does that by itself, a console has to be closed
+// and started again. It is only shown at the PC.
+
+import { useEffect, useState } from "react";
+import type { UpdateView } from "../../shared/update.ts";
+import { api, messageOf } from "../api.ts";
+import { ago } from "../lib.ts";
+import { Button, Notice, Spinner } from "../ui.tsx";
+
+type Doing = "" | "look" | "update" | "switch" | "restart";
+
+export function UpdateSection() {
+  const [view, setView] = useState<UpdateView | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [doing, setDoing] = useState<Doing>("");
+  const [picked, setPicked] = useState("");
+  /** The branch "Switch" was pressed for, while it asks whether that is meant. */
+  const [asking, setAsking] = useState("");
+  const [said, setSaid] = useState("");
+
+  useEffect(() => {
+    api
+      .update()
+      .then(setView)
+      .catch((err: unknown) => setError(messageOf(err)));
+  }, []);
+
+  if (!view) return error ? <Notice>{error}</Notice> : <Spinner label="Loading" />;
+  if (!view.can) {
+    return (
+      <div className="card update">
+        <p className="muted">{view.why}</p>
+      </div>
+    );
+  }
+
+  const restart = (): void => {
+    setDoing("restart");
+    api.updateRestart().catch((err: unknown) => {
+      setDoing("");
+      setError(messageOf(err));
+    });
+  };
+
+  /** Runs one of the jobs, shows where things stand after it, and starts over when a new version came in. */
+  const run = (what: Exclude<Doing, "" | "restart">, job: () => Promise<UpdateView>, done: (next: UpdateView) => string): void => {
+    setDoing(what);
+    setError(null);
+    setSaid("");
+    job()
+      .then((next) => {
+        setView(next);
+        setSaid(done(next));
+        setDoing("");
+        if (what !== "look" && next.waiting && next.canRestart) restart();
+      })
+      .catch((err: unknown) => {
+        setDoing("");
+        setError(messageOf(err));
+      });
+  };
+
+  const others = view.branches.filter((b) => b !== view.branch);
+  const choice = others.includes(picked) ? picked : (others[0] ?? "");
+  const waits = view.behind ?? 0;
+  const afterwards = view.canRestart ? "Cerberus then starts over by itself." : "Afterwards, close Cerberus and start it again.";
+
+  return (
+    <div className="card update">
+      <p data-update="in-use">
+        {view.branch ? (
+          <>
+            Cerberus is on <b>{view.branch}</b>, version <b>{view.commit}</b>
+          </>
+        ) : (
+          <>
+            Cerberus stands on one fixed version, <b>{view.commit}</b>, and follows no branch
+          </>
+        )}
+        <span className="muted">{view.when ? `, made ${ago(view.when)}.` : "."}</span>
+        {view.subject && <span className="fine update-line">{view.subject}</span>}
+      </p>
+
+      {error && <Notice onDismiss={() => setError(null)}>{error}</Notice>}
+
+      {view.waiting && doing !== "restart" && (
+        <p data-update="waiting" role="status">
+          <b>A newer version is on this PC than the one that is running.</b>{" "}
+          {view.canRestart ? (
+            <Button look="primary" onClick={restart}>
+              Start over now
+            </Button>
+          ) : (
+            "Close Cerberus and start it again to use it."
+          )}
+        </p>
+      )}
+      {doing === "restart" && (
+        <p role="status">
+          <Spinner label="Starting over with the new version" />
+        </p>
+      )}
+
+      {view.changed.length > 0 && (
+        <p className="fine" data-update="changed">
+          Changed on this PC: {view.changed.slice(0, 5).join(", ")}
+          {view.changed.length > 5 ? ` and ${view.changed.length - 5} more` : ""}. An update will not write over them, so it refuses until they are put back.
+        </p>
+      )}
+
+      <div className="update-row">
+        <Button disabled={doing !== ""} onClick={() => run("look", api.updateLook, (next) => (next.branch ? "" : "Looked. Pick a branch below to move to its newest version."))}>
+          {doing === "look" ? "Looking" : "Look for updates"}
+        </Button>
+        {view.branch && (
+          <Button
+            look={waits > 0 ? "primary" : "default"}
+            disabled={doing !== ""}
+            onClick={() => run("update", api.updateNow, (next) => (next.waiting ? "Updated." : "This was already the newest version."))}
+          >
+            {doing === "update" ? "Updating" : "Update"}
+          </Button>
+        )}
+        <span className="muted" role="status" data-update="status">
+          {said ||
+            (view.behind === null
+              ? view.looked
+                ? ""
+                : "Not looked yet since Cerberus started."
+              : waits === 0
+                ? "This is the newest version."
+                : waits === 1
+                  ? "1 change is waiting."
+                  : `${waits} changes are waiting.`)}
+        </span>
+      </div>
+
+      {view.news.length > 0 && (
+        <ul className="update-news" data-update="news">
+          {view.news.map((line, i) => (
+            <li key={i}>{line}</li>
+          ))}
+          {waits > view.news.length && <li className="muted">and {waits - view.news.length} more</li>}
+        </ul>
+      )}
+
+      {others.length > 0 && (
+        <div className="update-row">
+          <label className="update-pick">
+            <span>Another branch</span>
+            <select
+              value={choice}
+              disabled={doing !== ""}
+              onChange={(e) => {
+                setPicked(e.target.value);
+                setAsking("");
+              }}
+            >
+              {others.map((b) => (
+                <option key={b} value={b}>
+                  {b}
+                </option>
+              ))}
+            </select>
+          </label>
+          {asking === choice ? (
+            <span data-update="asking">
+              Switch Cerberus to <b>{choice}</b>? {afterwards}{" "}
+              <Button
+                look="primary"
+                disabled={doing !== ""}
+                onClick={() => {
+                  setAsking("");
+                  run("switch", () => api.updateSwitch(choice), (next) => `Switched to ${next.branch}.`);
+                }}
+              >
+                Yes, switch
+              </Button>{" "}
+              <Button look="quiet" onClick={() => setAsking("")}>
+                No
+              </Button>
+            </span>
+          ) : (
+            <Button disabled={doing !== "" || !choice} onClick={() => setAsking(choice)}>
+              {doing === "switch" ? "Switching" : "Switch"}
+            </Button>
+          )}
+        </div>
+      )}
+
+      <p className="fine">
+        Update fetches the newest version of the branch Cerberus is on. {afterwards} Your worlds are not part of this and are not changed by it. Before a new version opens them for the first time,
+        a copy of them as they were is kept beside them, in the folder "kept-before-update" (the last three).
+      </p>
+    </div>
+  );
+}

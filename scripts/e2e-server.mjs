@@ -25,4 +25,8 @@ process.env.CERBERUS_CLOUDFLARED = fileURLToPath(new URL("../tests/fixtures/stan
 // starter world already there. The first launch has a server of its own to be tested on.
 process.env.CERBERUS_WELCOME ??= "off";
 
+// The Update button works on two throwaway git folders, never on the code these tests run from.
+const { makeUpdateRepos } = await import("../tests/fixtures/update-repos.mjs");
+process.env.CERBERUS_UPDATE_ROOT ??= makeUpdateRepos() || join(process.env.CERBERUS_DATA, "no-git");
+
 await import("../dist/server/main.js");
