@@ -28,7 +28,7 @@ const pick = (page: Page, name: string) => page.getByRole("button", { name: new 
 
 async function openLook(page: Page, request: APIRequestContext, all = true): Promise<void> {
   await ensureConnected(request);
-  await page.goto("/#/settings");
+  await page.goto("/#/settings/look");
   await expect(page.getByRole("heading", { name: "The look" })).toBeVisible();
   if (all) await page.getByRole("button", { name: /^Show all \d+ themes$/ }).click();
 }
@@ -175,7 +175,7 @@ test("what a head did keeps its colour in every theme, full on the newest reply 
 test("the red that crosses the screen between pages is Evil's red in the theme that is on", async ({ page, request }) => {
   await ensureConnected(request);
   await request.put("/api/look", { data: { chosen: "bone" } });
-  await page.goto("/#/settings");
+  await page.goto("/#/settings/look");
   await expect(page.getByRole("heading", { name: "The look" })).toBeVisible();
   const wipe = await page.evaluate(() => {
     const slab = document.createElement("div");
@@ -337,7 +337,7 @@ test("on a phone the themes can be picked and made, and nothing runs off the sid
   const fits = async (): Promise<void> => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   };
-  await page.goto("/#/settings");
+  await page.goto("/#/settings/look");
   await expect(page.getByRole("heading", { name: "The look" })).toBeVisible();
   await page.getByRole("button", { name: /^Show all \d+ themes$/ }).click();
   await expect(list(page).locator(".look-item")).toHaveCount(11);
@@ -372,7 +372,7 @@ test("another device playing from the same PC arrives in the look that was chose
 
   const other = await browser.newContext({ baseURL: "http://localhost:42171" });
   const second = await other.newPage();
-  await second.goto("/#/settings");
+  await second.goto("/#/settings/look");
   await expect(second.locator("html")).toHaveAttribute("data-theme", "iron");
   expect(await ground(second)).toBe(theme("iron").ground);
   await expect(second.getByRole("heading", { name: "The look" })).toBeVisible();

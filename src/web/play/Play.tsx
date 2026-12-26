@@ -703,7 +703,7 @@ export function Play({
 
   return (
     <RulebookContext.Provider value={book}>
-    <Frame name="Everything else" words={words} indexAt={href.storyElse(worldId, storyId)} atIndex={atIndex} back={href.story(worldId, storyId)}>
+    <Frame name="Everything else" words={words} indexAt={href.storyElse(worldId, storyId)} atIndex={atIndex} back={href.story(worldId, storyId)} split={section === "settings"}>
       {section === "who" && (
         <main className="page" aria-labelledby="page-title">
           <div className="page-head">

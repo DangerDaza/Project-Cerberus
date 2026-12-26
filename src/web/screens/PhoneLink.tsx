@@ -15,7 +15,7 @@ export function PhoneLink() {
   const { status, error } = hold;
 
   return (
-    <main className="page">
+    <main className="page pressable">
       <div className="page-head">
         <h1>Phone link</h1>
         <p>Play from your phone, or from another computer. Cerberus stays on this PC, and so do your keys and your worlds.</p>

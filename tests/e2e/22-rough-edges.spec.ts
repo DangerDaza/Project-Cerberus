@@ -119,7 +119,7 @@ test("a world restored from a backup says so in the list, so it can be told from
 
 test("in Settings a connection's name, its kind and \"Narrator\" stand apart", async ({ page, request }) => {
   await ensureConnected(request);
-  await page.goto("/#/settings");
+  await page.goto("/#/settings/connections");
   const name = page.locator(".conn-name").first();
   await expect(name).toBeVisible();
   // The room between the end of the name and the first word after it.
