@@ -26,6 +26,7 @@ import {
   STANDARD_ARRAY_BY_CLASS,
   UNARMED_STRIKE,
   classKey,
+  speciesKey,
   martialArtsDie,
   proficiencyAtLevel,
   readSkillChoice,
@@ -310,7 +311,7 @@ export function makerPlan(cls: ClassEntry, level: number, background: Background
   const given = background ? readSkills(background.skillProficiencies) : [];
   const choice = readSkillChoice(cls.coreTraits["Skill Proficiencies"] ?? "");
   const more = (extras?.skills ?? []).filter((s) => lvl >= s.level).reduce((n, s) => n + s.count, 0);
-  const fromSpecies = species ? SPECIES_SKILLS[species.id.replace(/^species:/, "")] : undefined;
+  const fromSpecies = species ? SPECIES_SKILLS[speciesKey(species)] : undefined;
   const expert = (extras?.expertise ?? []).filter((e) => lvl >= e.level);
 
   const tools: ToolChoice[] = [];

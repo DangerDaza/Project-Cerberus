@@ -3351,6 +3351,28 @@ select.tension-mark-fixed {
   text-align: center;
 }
 
+/* Experience: the part of the play screen that adds it, and the level part of a sheet. */
+.experience-part {
+  display: grid;
+  gap: 4px;
+}
+.experience-shared {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.experience-shared input {
+  width: 4em;
+  text-align: center;
+}
+.sheet-what {
+  display: grid;
+  gap: 8px;
+}
+.sheet-level .row {
+  align-items: baseline;
+}
+
 /* A fight: who is in it before it begins, then the order with whose turn it is. */
 .fight-now {
   margin: 6px 0 0;

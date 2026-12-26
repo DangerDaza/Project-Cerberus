@@ -21,6 +21,7 @@ import { AttackForm } from "../rulebook/Attack.tsx";
 import { CastForm } from "../rulebook/Cast.tsx";
 import { FightForm, FightNow } from "../rulebook/Fight.tsx";
 import { RestForm } from "../rulebook/Rest.tsx";
+import { ExperienceForm } from "../rulebook/Experience.tsx";
 import { HitPointsForm } from "../rulebook/Full.tsx";
 import { ReadingNotice, ReadingScope } from "../voice/Listen.tsx";
 import { below, glides, offersJump, placeOf } from "./away.ts";
@@ -70,6 +71,8 @@ export function Play({
   const [fighting, setFighting] = useState(false);
   const [casting, setCasting] = useState(false);
   const [resting, setResting] = useState(false);
+  /** The Experience part is open. In a world played by the rule book, Light or Full. */
+  const [gaining, setGaining] = useState(false);
   const atStory = section === null;
 
   // Stay at the newest words unless the player has scrolled up to read.
@@ -386,6 +389,7 @@ export function Play({
                     aria-pressed={checking}
                     onClick={() => {
                       setChecking(!checking);
+                      setGaining(false);
                       setHurting(false);
                       setAttacking(false);
                       setFighting(false);
@@ -403,6 +407,7 @@ export function Play({
                       aria-pressed={attacking}
                       onClick={() => {
                         setAttacking(!attacking);
+                        setGaining(false);
                         setChecking(false);
                         setHurting(false);
                         setFighting(false);
@@ -421,6 +426,7 @@ export function Play({
                       aria-pressed={casting}
                       onClick={() => {
                         setCasting(!casting);
+                        setGaining(false);
                         setResting(false);
                         setChecking(false);
                         setAttacking(false);
@@ -439,6 +445,7 @@ export function Play({
                       aria-pressed={hurting}
                       onClick={() => {
                         setHurting(!hurting);
+                        setGaining(false);
                         setChecking(false);
                         setAttacking(false);
                         setFighting(false);
@@ -457,6 +464,7 @@ export function Play({
                       aria-pressed={fighting}
                       onClick={() => {
                         setFighting(!fighting);
+                        setGaining(false);
                         setChecking(false);
                         setAttacking(false);
                         setHurting(false);
@@ -475,6 +483,7 @@ export function Play({
                       aria-pressed={resting}
                       onClick={() => {
                         setResting(!resting);
+                        setGaining(false);
                         setChecking(false);
                         setAttacking(false);
                         setHurting(false);
@@ -484,6 +493,25 @@ export function Play({
                       disabled={busy}
                     >
                       Rest
+                    </Button>
+                  )}
+                  {book?.experience && (
+                    <Button
+                      look="quiet"
+                      small
+                      aria-pressed={gaining}
+                      onClick={() => {
+                        setGaining(!gaining);
+                        setChecking(false);
+                        setAttacking(false);
+                        setHurting(false);
+                        setFighting(false);
+                        setCasting(false);
+                        setResting(false);
+                      }}
+                      data-experience-open
+                    >
+                      Experience
                     </Button>
                   )}
                 </>
@@ -530,6 +558,9 @@ export function Play({
                 return act(() => api.bookOpponents(worldId, storyId, input));
               }}
             />
+          )}
+          {book?.experience && gaining && (
+            <ExperienceForm worldId={worldId} view={book.experience} onClose={() => setGaining(false)} onAdd={(input) => act(() => api.addExperience(worldId, storyId, input))} />
           )}
           {book?.standing && resting && !busy && (
             <RestForm

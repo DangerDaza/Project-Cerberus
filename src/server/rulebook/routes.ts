@@ -14,6 +14,7 @@
 //
 //   GET    /api/worlds/:world/rulebook                 the switch and everyone's sheet
 //   PUT    /api/worlds/:world/rulebook                 turn the switch: { mode, narratorAsks }
+//   PUT    /api/worlds/:world/rulebook/species         the species this world made for itself: { species: [{ id, name, about, like, speed, traits }] }
 //   PUT    /api/worlds/:world/people/:id/sheet         write a person's sheet
 //   DELETE /api/worlds/:world/people/:id/sheet         take it away
 //   POST   /api/worlds/:world/stories/:story/check     roll a check or a saving throw
@@ -27,6 +28,7 @@
 //   POST   /api/worlds/:world/stories/:story/book/rest     a Short Rest or a Long Rest is taken: { kind, people: [{ personId, dice }] }
 //   POST   /api/worlds/:world/stories/:story/book/opponents  people made from the book's stat blocks, brought into the scene and into a fight that is on: { list: [{ id, count }] }
 //   POST   /api/worlds/:world/stories/:story/book/fight    a fight begins, the turn passes, the app plays a turn, someone joins or leaves, it ends: { do, fighters, fighter, personId }
+//   POST   /api/worlds/:world/stories/:story/experience    add to the Experience Points of the player's own character: { amount, why } or { fight: true, shared }
 //   POST   /api/worlds/:world/stories/:story/book/attack   roll one attack: { personId, targetId, attack, how, close, longRange, crowded, cover, advantage, disadvantage, fearOutOfSight, onGrappler, knockOut }
 
 import type { Context, Hono } from "hono";
@@ -42,6 +44,8 @@ import { bringOpponents } from "./opponents.ts";
 import { takeRest } from "./rest.ts";
 import { changeHitPoints, rollCheckNow } from "./full.ts";
 import { clearSheet, setSetting, setSheet, skipAsk, worldView } from "./light.ts";
+import { addExperience } from "./levels.ts";
+import { setOwnSpecies } from "./species.ts";
 
 /** What the addresses for playing by the book need. Left out, only the reading addresses are added. */
 export interface RulebookDeps {
@@ -127,6 +131,12 @@ function addPlayRoutes(hono: Hono, { worlds, play }: RulebookDeps, book: () => R
     return c.json(worldView(w));
   });
 
+  hono.put("/api/worlds/:world/rulebook/species", async (c) => {
+    const w = world(c);
+    setOwnSpecies(w, (await body(c)).species, book());
+    return c.json(worldView(w));
+  });
+
   hono.put("/api/worlds/:world/people/:id/sheet", async (c) => {
     const w = world(c);
     setSheet(w, id(c, "id"), await body(c));
@@ -145,6 +155,15 @@ function addPlayRoutes(hono: Hono, { worlds, play }: RulebookDeps, book: () => R
     const w = world(c);
     const s = story(c, w);
     rollCheckNow(w, s, await body(c), { writing: play.isWriting(w, s) });
+    play.nudge(w, s);
+    return c.json(play.getState(w, s));
+  });
+
+  // Experience is kept on the sheet, not in the story, so it can be added while the narrator writes and in Light as well.
+  hono.post(`${base}/experience`, async (c) => {
+    const w = world(c);
+    const s = story(c, w);
+    addExperience(w, s, await body(c));
     play.nudge(w, s);
     return c.json(play.getState(w, s));
   });

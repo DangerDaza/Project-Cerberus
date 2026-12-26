@@ -1304,6 +1304,23 @@ Armor Class, Hit Points and the attacks are worked out as you pick. "Put it
 on the sheet" fills the sheet's boxes, where everything can still be changed
 by hand, and nothing is saved until Save. No AI is asked anything.
 
+A character gains experience and goes up in level. While you play,
+"Experience" under the line you write on adds Experience Points to the
+person you play: for a job done (an easy job, a job or a hard job, counted as
+one fight of the book's budget for their level), for opponents who are down
+(each worth the XP of their Challenge Rating, once, shared with those who
+fought beside you), or a number you type. With enough for the next level by
+the book's table, "Go up to level N" on their sheet asks only what the new
+level leaves to choose and lists every change before it makes one. It is
+laid over the sheet as it stands, so whatever you changed by hand stays
+changed, and nothing is saved until Save. Experience is kept on the sheet
+and the narrator is told nothing of it.
+
+A world can have species of its own beside the rule book's nine. On the
+world's Rule book page, "Species of this world" gives each a name, your own
+words, and one of the book's species to play as for the rules, or none. They
+are offered wherever a character is made. The app ships none.
+
 **Its test.** `npm run book-test` plays a scripted story of 24 turns in a
 world played by the rule book. Eleven of the things the player does are
 uncertain attempts, where the narrator is meant to stop and ask for a roll;

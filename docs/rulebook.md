@@ -786,6 +786,68 @@ chosen without them and is one small place in the code:
     that goes against the book is named and the sheet cannot be taken until
     it is put right.
 
+59. Experience and going up a level (R36), and species a world makes for
+    itself (R37), were built on 26 December, after the owner said they
+    wanted to start a character at level 1, do jobs, go up in level, and
+    play species the rule book does not hold. How each works was chosen
+    without them. Neither has a switch of its own: each shows only in a
+    world with the rule book on, and does nothing until pressed.
+60. Experience is a number on the sheet, not something saved in the story.
+    No new kind of thing is kept in a story for it, so Undo does not take
+    experience back. An award is taken back by typing the same number below
+    0. What was added during a story is kept beside it as a short list, for
+    the player to read.
+61. From the play screen only the person you play gains experience. Every
+    sheet has the Experience Points box, so a companion's is typed there.
+62. A job done is counted as one fight of the book's "XP Budget per
+    Character" for the character's level: low for an easy job, moderate for
+    a job, high for a hard one (50, 75 and 100 at level 1). The book gives
+    experience for what is overcome and prints no table for a job; this is
+    the nearest number it does print. Any other number can be typed.
+63. Opponents who are down are worth the XP of their Challenge Rating, each
+    of them once in a story. An opponent is someone who stood against the
+    player in a fight of the story, or someone in the scene whose sheet has
+    a Challenge Rating and who never stood beside the player in one. Down
+    is dead, out, or at 0 Hit Points and stable. The sum is shared equally,
+    rounded down, between everyone on the player's side of the latest
+    fight; the number it is shared between can be changed before it is
+    taken. Someone whose sheet has no Challenge Rating is named with no
+    number, and what they were worth is typed.
+64. The narrator is told nothing of it: not the experience, not the level,
+    and it awards none. A test reads the whole request. A table that goes
+    up by milestones types the number the next level takes into the box,
+    which the sheet says beside it.
+65. A level is gained one at a time, and only with the Experience Points
+    the book's Character Advancement table asks for. Level 20 is the last.
+66. Hit Points at a new level are the book's fixed number for the class
+    unless the die rolled at the table is typed in (at least 1 with the
+    Constitution modifier, as the book has it). The app does not roll it.
+67. The higher level is laid over the sheet as it stands, never written in
+    its place. A number moves by the difference between the two levels, so
+    Hit Points raised by hand stay raised. A list gains what the level adds
+    and loses only what the level takes away. An attack the steps wrote is
+    worked out again only while it still reads as the steps wrote it; one
+    changed by hand is named and left alone.
+68. A sheet filled by "Fill the sheet", or one that was only told what it
+    is, keeps no choices. Going up a level then moves what the book gives
+    for certain (the Proficiency Bonus, Hit Points, Hit Point Dice, spell
+    slots, saving throws, the features that are always on) and hands the
+    rest back as lines to do by hand, as "Fill the sheet" always has.
+69. One class. Gaining a level in a second class (the book's Multiclassing)
+    is not built. A feat taken in place of an Ability Score Improvement
+    stays unplaced (pick 50), and the Champion is still the one subclass
+    (pick 57).
+70. A species of a world plays, for the rules, as one of the book's nine
+    or as none of them. Traits of its own are words on the sheet's notes
+    and the app plays none of them. What a species looks like belongs in
+    the person's own description and the world's lore, which is what the
+    narrator reads; the words typed on the Rule book page are for the
+    player, and are not sent.
+71. The app ships no species of its own. A world keeps at most 40.
+72. A species taken off a world's list leaves every sheet made as one as
+    it is. Such a sheet still goes up a level, worked out without the
+    species, and says so.
+
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): weapon mastery properties; damage a stat
 block gives only under a condition ("plus 2 (1d4) Slashing damage if the
@@ -1379,8 +1441,10 @@ steps in the book's order, each as something to pick:
 **It ends in the same sheet.** "Put it on the sheet" fills the boxes of the
 sheet's own form, exactly as "Fill the sheet" does, with fewer sentences
 left. Nothing is saved until Save, and every box can still be changed by
-hand first. The maker keeps nothing of its own and the saved sheet does not
-remember that it was made this way.
+hand first. The maker keeps nothing of its own. Since R36 the sheet it fills
+remembers what it was made from (the class, the level, the background, the
+species and each choice), so that the same steps can be asked again one level
+higher.
 
 **Held against the book.** What the book prints only in a table is written
 out in the code and compared with the table by the tests, row for row: the
@@ -1402,3 +1466,112 @@ checks), the `made` option of `sheetFromClass` in
 `src/shared/rulebook-character.ts`, `src/web/rulebook/Maker.tsx` (the steps),
 tests `tests/unit/rulebook-maker.test.ts` and
 `tests/e2e/13-rulebook-maker.spec.ts`.
+
+## R36. Experience, and going up a level
+
+Until now a sheet stood still. A character made at level 1 stayed level 1
+unless the player worked the next level out by hand with the book open and
+typed every number over. The book's own way is short: "While going on
+adventures, your character gains experience, represented by Experience
+Points (XP)", and "When your XP total equals or exceeds a number in the
+Experience Points column, you reach the corresponding level" (page 23).
+
+**Experience is a number on the sheet.** `experience` on a sheet, from 0
+upward, changeable by hand like every other box. A sheet also remembers what
+it was made from: `character`, with the class, the level, the background,
+the species, and the choices of the steps when it was made step by step
+(R35). "Fill the sheet" keeps the same without choices. A stat block keeps
+none. A sheet that has none can be told what it is ("That is what they
+are"), which changes nothing else on it.
+
+**Gaining it, while playing.** In a world with the rule book on, the row
+under the line you write on has "Experience". It is for the person you play
+and offers three ways:
+
+- **A job done.** "An easy job", "A job" or "A hard job": one fight of the
+  book's XP Budget per Character at the character's level, at low, moderate
+  or high difficulty.
+- **Opponents who are down** (Full only). Everyone who stood against the
+  player and is dead, out or stable at 0, each worth the XP of their
+  Challenge Rating, shared between those on the player's side. Each
+  opponent is counted once in a story, whatever happens to them after.
+- **A number,** with a few words on what it was for. Below 0 takes
+  experience back.
+
+The panel says where the character stands ("120 of the 300 Experience
+Points level 2 takes. 180 to go.") and, once there is enough, leads to their
+sheet.
+
+**Going up a level, on the sheet.** The sheet's "Level and experience" part
+shows the same line and, with enough experience, "Go up to level N". It
+asks only what the new level leaves to choose, each as something to pick:
+where an Ability Score Improvement goes, a new class skill or Expertise, a
+caster's new cantrips and prepared spells, the Champion at Fighter 3. It
+names the features the level gives and the page of the book they are on. In
+Full the Hit Point Die rolled at the table can be typed; left empty, the
+book's fixed number is used. Before anything is taken it lists every change
+it would make to the sheet, line by line, and what stays for the player to
+do by hand.
+
+**It is laid over the sheet, not written in its place.** The steps are
+worked out twice, at the old level and at the new one, with the same
+choices, and the difference between the two is put on the sheet as it
+stands. Whatever was changed by hand since the sheet was made stays changed
+(picks 67 and 68). Nothing is saved until Save.
+
+**Held against the book.** The Character Advancement table and the Fixed
+Hit Points by Class table are compared with the code row for row by the
+tests. Every one of the twelve classes is taken from level 1 to 20 one
+level at a time, and the sheet it ends with is compared with the sheet the
+steps make at level 20 in one go: they are the same.
+
+**No AI.** Nothing in it asks any AI anything, and the narrator is told
+nothing of it (pick 64).
+
+Where it is: `src/shared/rulebook-levels.ts` (the tables, what a job is
+worth, laying a level over a sheet), `src/server/rulebook/levels.ts` (what
+the play screen is told, adding experience), the address
+`POST /api/worlds/:world/stories/:story/experience`,
+`src/web/rulebook/Experience.tsx`, `src/web/rulebook/LevelUp.tsx` and the
+"Level and experience" part of the sheet in
+`src/web/rulebook/WorldRulebook.tsx`, tests
+`tests/unit/rulebook-levels.test.ts` and
+`tests/e2e/13-rulebook-levels.spec.ts`.
+
+## R37. Species a world makes for itself
+
+The rule book has nine species. A world of its own often has others, and a
+character of one of them had no honest place on a sheet: the player picked
+whichever of the nine was nearest and the sheet then called them that.
+
+**What it is.** A world's Rule book page has "Species of this world". Each
+species there has:
+
+- a name, and the player's own words on what they are like;
+- for the rules, one of the book's nine that it plays as, or none. Playing
+  as one, it gets that species' speed, skill and traits exactly as the book
+  gives them, under its own name. Playing as none, it gets a speed and
+  nothing else;
+- traits of its own, as short lines.
+
+They are offered beside the book's nine wherever a character is made
+("Fill the sheet" and the steps), under "Of this world". A sheet made as
+one says so in its notes: which of the book's species it plays by, and the
+traits of its own, with "What these do is not on the sheet."
+
+**What the app does not do with it.** It plays no trait the player typed:
+those are words (pick 70). It sends none of the Rule book page's words to
+the narrator. How a people look and live is the world's lore and each
+person's own description, which is where the narrator already reads it.
+
+**The book's own species are untouched.** A world with none of its own is
+offered the book's nine entries themselves. A test also makes, for each of
+the nine, a species that plays as it: the sheet a Fighter, a Wizard and a
+Rogue get is the same either way.
+
+Where it is: `readOwnSpecies`, `ownSpeciesEntry` and `speciesIn` in
+`src/shared/rulebook-levels.ts`, `speciesKey` in
+`src/shared/rulebook-character.ts`, `src/server/rulebook/species.ts` (kept
+with the world, under `rulebook_species`), the address
+`PUT /api/worlds/:world/rulebook/species`, and
+`src/web/rulebook/Species.tsx`.

@@ -61,7 +61,8 @@ import type { LineInput, LockInput, OwnField, SceneNow, WorldNow } from "../shar
 import { aiOptions } from "./ai/inforce.ts";
 import { hurtLines } from "./rulebook/full.ts";
 import { spellLines } from "./rulebook/cast.ts";
-import { bookPartRest, playViewRest } from "./rulebook/rest.ts";
+import { bookPartRest } from "./rulebook/rest.ts";
+import { playViewLevels } from "./rulebook/levels.ts";
 import { fightLines } from "./rulebook/fight.ts";
 import { takeAsk } from "./rulebook/light.ts";
 import { draftOf, dropDraft, keepDraft } from "./drafts.ts";
@@ -339,7 +340,7 @@ export class Play {
       heads: headsNow(world, storyId, this.app.getTuning(), { evil: this.app.getHead("evil").enabled, chaos: this.app.getHead("chaos").enabled }, this.notes.headThinking(world, storyId)),
       marks,
       now: this.sceneNow(world, storyId),
-      rulebook: playViewRest(world, storyId),
+      rulebook: playViewLevels(world, storyId),
     };
   }
 

@@ -55,6 +55,7 @@ import type { Ability } from "../../shared/rulebook.ts";
 import { readAttacks } from "../../shared/rulebook-attack.ts";
 import { readVitals } from "../../shared/rulebook-full.ts";
 import { readChallenge } from "../../shared/rulebook-encounter.ts";
+import { readCharacter, readExperience } from "../../shared/rulebook-levels.ts";
 import { readFeatures } from "../../shared/rulebook-features.ts";
 import { readCasting } from "../../shared/rulebook-spells.ts";
 import type { DiceRoll } from "../../shared/types.ts";
@@ -62,6 +63,7 @@ import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { countsAt, listConditions } from "../rules/conditions.ts";
 import { spellNamed } from "./library.ts";
+import { ownSpecies } from "./species.ts";
 import { linked } from "../rules/happenings.ts";
 
 const MODE_KEY = "rulebook";
@@ -178,7 +180,19 @@ export function checkSheet(raw: unknown): Sheet {
   const challenge = readChallenge(r.challenge);
   if (challenge.error) throw new UserError(challenge.error);
   if (challenge.challenge) sheet.challenge = challenge.challenge;
+  // What the sheet was made from, and their Experience Points: what going up a level needs. A sheet may leave both out.
+  const character = readCharacter(r.character);
+  if (character.error) throw new UserError(character.error);
+  if (character.character) sheet.character = character.character;
+  const experience = readExperience(r.experience);
+  if (experience.error) throw new UserError(experience.error);
+  if (experience.experience !== null && experience.experience > 0) sheet.experience = experience.experience;
   return sheet;
+}
+
+/** Whether someone has a sheet of their own. Someone with none still rolls, as someone average. */
+export function hasSheet(world: WorldDb, personId: number): boolean {
+  return world.rules.open.list<Sheet>(SHEET, { personId }).length > 0;
 }
 
 /** The sheet of everyone who has one. */
@@ -214,7 +228,7 @@ export function clearSheet(world: WorldDb, personId: number): void {
 }
 
 export function worldView(world: WorldDb): RulebookWorldView {
-  return { setting: getSetting(world), sheets: listSheets(world) };
+  return { setting: getSetting(world), sheets: listSheets(world), species: ownSpecies(world) };
 }
 
 // ---- the die ----------------------------------------------------------------------

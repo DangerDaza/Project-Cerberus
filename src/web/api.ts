@@ -67,6 +67,7 @@ import type { AttackRequest } from "../shared/rulebook-attack.ts";
 import type { FightRequest } from "../shared/rulebook-fight.ts";
 import type { OpponentsRequest } from "../shared/rulebook-encounter.ts";
 import type { RestRequest } from "../shared/rulebook-rest.ts";
+import type { ExperienceRequest, OwnSpeciesInput } from "../shared/rulebook-levels.ts";
 import type { CastRequest } from "../shared/rulebook-spells.ts";
 import type { HpRequest } from "../shared/rulebook-full.ts";
 
@@ -337,6 +338,10 @@ export const api = {
   setWorldRulebook: (worldId: string, change: Partial<RulebookSetting>) => call<RulebookWorldView>("PUT", `${worldPath(worldId)}/rulebook`, change),
   setSheet: (worldId: string, personId: number, sheet: Sheet) => call<RulebookWorldView>("PUT", `${worldPath(worldId)}/people/${personId}/sheet`, sheet),
   clearSheet: (worldId: string, personId: number) => call<RulebookWorldView>("DELETE", `${worldPath(worldId)}/people/${personId}/sheet`),
+  /** The species a world made for itself, written as a whole list. */
+  setOwnSpecies: (worldId: string, species: OwnSpeciesInput[]) => call<RulebookWorldView>("PUT", `${worldPath(worldId)}/rulebook/species`, { species }),
+  /** Adds to the Experience Points of the player's own character: a number, or what the opponents who are down are worth. */
+  addExperience: (worldId: string, storyId: number, input: ExperienceRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/experience`, input),
   /** Roll a check. With `askId` it answers the narrator's request, whose own terms are used. */
   check: (worldId: string, storyId: number, input: Partial<CheckInput>) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/check`, input),
   skipCheckAsk: (worldId: string, storyId: number, askId: number) =>

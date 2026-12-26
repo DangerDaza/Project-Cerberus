@@ -157,6 +157,16 @@ export function classKey(cls: Pick<ClassEntry, "id">): string {
   return cls.id.replace(/^class:/, "");
 }
 
+/**
+ * The species whose traits count, as the tables here name it: "species:elf"
+ * gives "elf". A species a world made for itself plays by the traits of one
+ * of the book's (src/shared/rulebook-levels.ts), and gives that one's name;
+ * one that plays by none gives a name no table knows.
+ */
+export function speciesKey(species: Pick<SpeciesEntry, "id" | "like">): string {
+  return (species.like ?? species.id).replace(/^species:/, "");
+}
+
 // ---- reading what the book prints --------------------------------------------------------
 
 const plain = (text: string): string =>
@@ -369,7 +379,7 @@ export function sheetFromClass(
     const count = choice.count + (choice.any ? 0 : more);
     left.push(choice.any ? `${who} chooses any ${times(choice.count, "skill", "skills")}.` : `${who} chooses ${times(count, "skill", "skills")} from ${listed(skillNames(choice.from), "and")}.`);
   }
-  const fromSpecies = species ? SPECIES_SKILLS[species.id.replace(/^species:/, "")] : undefined;
+  const fromSpecies = species ? SPECIES_SKILLS[speciesKey(species)] : undefined;
   if (species && fromSpecies && made.speciesSkill === undefined) {
     left.push(
       fromSpecies.among
@@ -377,7 +387,14 @@ export function sheetFromClass(
         : `${a(species.name)} is also proficient in one more skill of their choice.`,
     );
   }
-  if (species?.name === "Human") left.push("A Human also has one more Origin feat. The book recommends Skilled, which gives three more skills or tools.");
+  if (species && speciesKey(species) === "human") left.push(`${a(species.name)} also has one more Origin feat. The book recommends Skilled, which gives three more skills or tools.`);
+  // A species the world made for itself: which of the book's it plays as, and its traits in the world's own words.
+  if (species?.like && species.likeName) {
+    left.push(`${a(species.name)} plays by the rule book's traits of ${an(species.likeName)}${species.traits.length > 0 ? `: ${listed(species.traits, "and")}` : ""}.`);
+  }
+  if (species?.ownTraits && species.ownTraits.length > 0) {
+    left.push(`${a(species.name)} of this world also has: ${species.ownTraits.join("; ")}. What these do is not on the sheet.`);
+  }
   for (const more of extras.also) if (lvl >= more.level) left.push(more.text);
 
   const expertise = extras.expertise.filter((e) => lvl >= e.level);
@@ -408,7 +425,7 @@ export function sheetFromClass(
   };
   // The always-on features that change a roll, which this class at this level and this species give for certain.
   // Light plays checks and saving throws only, so a feature of a fight is left for a world played the Full way.
-  const speciesId = species ? species.id.replace(/^species:/, "") : null;
+  const speciesId = species ? speciesKey(species) : null;
   // A subclass is the player's choice. The Champion is the one the rule book prints for a Fighter.
   const champion: FeatureId[] = key === "fighter" && lvl >= 3 && made.champion ? ["remarkable-athlete", "improved-critical", ...(lvl >= 15 ? (["superior-critical"] as const) : [])] : [];
   const features = [...featuresFor(key, lvl, speciesId), ...champion].filter((id) => opts.full || !featureOf(id)?.full);

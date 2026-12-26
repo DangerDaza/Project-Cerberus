@@ -12,6 +12,7 @@ import type { Attack } from "./rulebook-attack.ts";
 import type { FightState } from "./rulebook-fight.ts";
 import type { StandingView, Vitals } from "./rulebook-full.ts";
 import type { Challenge } from "./rulebook-encounter.ts";
+import type { Character, ExperienceView, OwnSpecies } from "./rulebook-levels.ts";
 import { hasFeature, withLuck, type FeatureId } from "./rulebook-features.ts";
 import type { RestView } from "./rulebook-rest.ts";
 import type { Casting, CastingView } from "./rulebook-spells.ts";
@@ -220,6 +221,14 @@ export interface Sheet {
    * (src/shared/rulebook-encounter.ts). Left out of a character's sheet.
    */
   challenge?: Challenge;
+  /**
+   * What the sheet was made from by the rule book's steps: class, level,
+   * background, species and each choice, kept so that they can go up a level
+   * (src/shared/rulebook-levels.ts). Left out of any other sheet.
+   */
+  character?: Character;
+  /** character-creation/level-advancement: their Experience Points. Left out of a sheet that has none. */
+  experience?: number;
 }
 
 export const SCORE_MIN = 1;
@@ -737,10 +746,14 @@ export interface RulebookPlay {
   casting?: CastingView[];
   /** In a world played the Full way: what a rest could do for each person in the scene, the player's own character first. */
   rest?: RestView[];
+  /** The player's own character's level and Experience Points, and what could be added to them now. */
+  experience?: ExperienceView;
 }
 
 /** A world's Rule book page. */
 export interface RulebookWorldView {
   setting: RulebookSetting;
   sheets: Record<number, Sheet>;
+  /** The species this world made for itself, beside the rule book's. */
+  species: OwnSpecies[];
 }

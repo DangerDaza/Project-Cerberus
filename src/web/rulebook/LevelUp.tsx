@@ -1,0 +1,262 @@
+// Going up a level, on a sheet's page. The rules are in
+// src/shared/rulebook-levels.ts; this asks only what the new level leaves to
+// choose and shows what it changes on the sheet as it stands. Nothing is
+// saved here: "Go up" fills the boxes, where everything can still be changed
+// by hand, and Save is the sheet's own.
+
+import { useEffect, useMemo, useState } from "react";
+import type { Ability, ArmorEntry, BackgroundEntry, ClassEntry, SpeciesEntry, SpellEntry, WeaponEntry } from "../../shared/rulebook.ts";
+import { grownChoices, levelNews, levelUp, type LevelUp as Leveled } from "../../shared/rulebook-levels.ts";
+import { makeCharacter, makerPlan, type MakerBook, type MakerChoices } from "../../shared/rulebook-maker.ts";
+import { ABILITIES, ABILITY_NAME, abilityModifier, signed, skillOf, type Sheet, type SkillId } from "../../shared/rulebook-play.ts";
+import { api, messageOf } from "../api.ts";
+import { Button, Field, Notice } from "../ui.tsx";
+import { SpellPicks } from "./Maker.tsx";
+
+/** "a Fighter", "an Elf". */
+const aOr = (word: string): string => `${/^[aeiou]/i.test(word) ? "an" : "a"} ${word}`;
+const listed = (items: readonly string[]): string => (items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
+
+interface Props {
+  /** The sheet as the boxes hold it now, with what it was made from. */
+  mine: Sheet;
+  cls: ClassEntry;
+  background: BackgroundEntry | null;
+  species: SpeciesEntry | null;
+  /** The world is played the Full way: Hit Points, attacks and spells are part of it. */
+  full: boolean;
+  onLeveled: (up: Leveled) => void;
+  onClose: () => void;
+}
+
+/** Opens the book's armour, weapons and spells once, then asks what the new level leaves to choose. */
+export function LevelUp(props: Props) {
+  const [book, setBook] = useState<MakerBook | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let gone = false;
+    Promise.all([api.rulebookEntries("armor"), api.rulebookEntries("weapon"), api.rulebookEntries("spell")])
+      .then(([armor, weapons, spells]) => {
+        if (gone) return;
+        setBook({
+          armor: armor.filter((e): e is ArmorEntry => e.kind === "armor"),
+          weapons: weapons.filter((e): e is WeaponEntry => e.kind === "weapon"),
+          spells: spells.filter((e): e is SpellEntry => e.kind === "spell"),
+        });
+      })
+      .catch((err: unknown) => {
+        if (!gone) setError(messageOf(err));
+      });
+    return () => {
+      gone = true;
+    };
+  }, []);
+
+  if (error) return <Notice>{error}</Notice>;
+  if (!book || !props.mine.character) return <p className="muted">Opening the rule book...</p>;
+  // Another level is another set of questions: start them afresh.
+  return <Rise key={`${props.cls.id}/${props.mine.character.level}`} book={book} {...props} />;
+}
+
+function Rise({ mine, cls, background, species, full, book, onLeveled, onClose }: Props & { book: MakerBook }) {
+  const character = mine.character!;
+  const to = character.level + 1;
+  const before = useMemo(() => makerPlan(cls, character.level, background, species, book), [cls, character.level, background, species, book]);
+  const plan = useMemo(() => makerPlan(cls, to, background, species, book), [cls, to, background, species, book]);
+  const news = useMemo(() => levelNews(cls, before, plan), [cls, before, plan]);
+  // The choices of the steps, when the sheet keeps them: what was chosen stays chosen, and each new question starts unanswered.
+  const [choices, setChoices] = useState<MakerChoices | null>(() => (character.choices ? grownChoices(character.choices, plan) : null));
+  const [rolled, setRolled] = useState("");
+  const set = (patch: Partial<MakerChoices>): void => setChoices((c) => (c ? { ...c, ...patch } : c));
+
+  const die = mine.vitals?.hitDice?.die ?? null;
+  const face = rolled.trim() === "" ? null : /^\d+$/.test(rolled.trim()) ? Number(rolled.trim()) : Number.NaN;
+  const up = useMemo(() => levelUp(mine, { cls, background, species, book }, choices, { full, rolled: face }), [mine, cls, background, species, book, choices, full, face]);
+  // The skills the steps come to at the new level: Expertise goes only to one of these.
+  const proficient = useMemo(() => (choices ? makeCharacter(cls, to, background, species, choices, book, { full }).sheet.skills : []), [choices, cls, to, background, species, book, full]);
+  const expertAmong = plan.expertise ? proficient.filter((id) => plan.expertise!.among === null || plan.expertise!.among.includes(id)) : [];
+  const improvement = news.improvement;
+  const toggle = <T,>(list: readonly T[], item: T, on: boolean): T[] => (on ? [...list, item] : list.filter((x) => x !== item));
+  const con = abilityModifier(up.sheet.scores.con);
+
+  return (
+    <div className="maker level-up" data-level-up>
+      <section className="maker-step">
+        <h4 className="maker-head">Going up to level {to}</h4>
+        <p className="maker-sum" data-level-news>
+          {news.features.length > 0
+            ? `Level ${to} gives ${aOr(cls.name)}: ${listed(news.features)}. What each does is on page ${cls.page} of the rule book and after.`
+            : `Level ${to} gives ${aOr(cls.name)} no new feature by name.`}
+        </p>
+        {!choices && (
+          <p className="muted" data-level-plain>
+            This sheet was filled in without the steps, so the app adds only what the level gives for certain, from the scores the sheet has now. What
+            is left to choose is listed below, to do by hand in the boxes.
+          </p>
+        )}
+      </section>
+
+      {choices && improvement !== null && (
+        <section className="maker-step" data-level-step="improvement">
+          <div className="field" role="group" aria-label="Ability Score Improvement">
+            <span className="field-label">Ability Score Improvement</span>
+            <span className="field-hint">It raises one score by 2 or two scores by 1, none above 20. Pick the same score twice for 2. One traded for another feat stays unplaced.</span>
+            <div className="maker-improve">
+              <span className="fine">Level {to}</span>
+              {([0, 1] as const).map((slot) => (
+                <select
+                  key={slot}
+                  aria-label={`Level ${to}, point ${slot + 1}`}
+                  value={choices.improvements[improvement]?.[slot] ?? ""}
+                  onChange={(e) => {
+                    const ability = (e.target.value || null) as Ability | null;
+                    set({
+                      improvements: choices.improvements.map((pair, at) => (at === improvement ? (slot === 0 ? [ability, pair[1] ?? null] : [pair[0] ?? null, ability]) : pair)),
+                    });
+                  }}
+                  data-level-improve={slot}
+                >
+                  <option value="">Not placed</option>
+                  {ABILITIES.map((a) => (
+                    <option key={a} value={a}>
+                      {ABILITY_NAME[a]}
+                    </option>
+                  ))}
+                </select>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {choices && news.skills > 0 && plan.classSkills && (
+        <section className="maker-step" data-level-step="skills">
+          <div className="field" role="group" aria-label="Skills from the class">
+            <span className="field-label">
+              {news.skills} more from the {cls.name}'s list
+            </span>
+            <span className="field-hint">
+              {choices.classSkills.length} of {plan.classSkills.count} chosen.
+            </span>
+            <div className="sheet-picks">
+              {plan.classSkills.from.map((id) => {
+                const given = plan.classSkills!.given.includes(id);
+                const on = choices.classSkills.includes(id);
+                return (
+                  <label key={id} className="pick">
+                    <input
+                      type="checkbox"
+                      checked={given || on}
+                      disabled={given || (!on && choices.classSkills.length >= plan.classSkills!.count)}
+                      onChange={(e) => set({ classSkills: toggle<SkillId>(choices.classSkills, id, e.target.checked) })}
+                      data-level-skill={id}
+                    />
+                    <span className="pick-name">{skillOf(id)?.name ?? id}</span>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {choices && news.expertise > 0 && plan.expertise && (
+        <section className="maker-step" data-level-step="expertise">
+          <div className="field" role="group" aria-label="Expertise">
+            <span className="field-label">Expertise in {news.expertise} more</span>
+            <span className="field-hint">
+              Only in a skill they are proficient in. {choices.expertise.length} of {plan.expertise.count} chosen.
+            </span>
+            <div className="sheet-picks">
+              {expertAmong.map((id) => {
+                const on = choices.expertise.includes(id);
+                return (
+                  <label key={id} className="pick">
+                    <input
+                      type="checkbox"
+                      checked={on}
+                      disabled={!on && choices.expertise.length >= plan.expertise!.count}
+                      onChange={(e) => set({ expertise: toggle<SkillId>(choices.expertise, id, e.target.checked) })}
+                      data-level-expertise={id}
+                    />
+                    <span className="pick-name">{skillOf(id)?.name ?? id}</span>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {choices && full && plan.spells && (
+        <section className="maker-step" data-level-step="spells">
+          <p className="muted">
+            {news.cantrips > 0 || news.prepared > 0
+              ? `Level ${to} gives ${[news.cantrips > 0 ? `${news.cantrips} more ${news.cantrips === 1 ? "cantrip" : "cantrips"}` : "", news.prepared > 0 ? `${news.prepared} more prepared ${news.prepared === 1 ? "spell" : "spells"}` : ""].filter(Boolean).join(" and ")}. `
+              : ""}
+            The ones they have are ticked. One can be swapped for another here as well.
+          </p>
+          <SpellPicks spells={plan.spells} choices={choices} set={set} />
+        </section>
+      )}
+
+      {choices && plan.champion && !character.choices?.champion && (
+        <section className="maker-step" data-level-step="subclass">
+          <label className="check">
+            <input type="checkbox" checked={choices.champion} onChange={(e) => set({ champion: e.target.checked })} data-level-champion />
+            <span>
+              Their subclass is the Champion
+              <span className="field-hint">The one subclass the rule book prints for a Fighter. Its always-on features are ticked for them.</span>
+            </span>
+          </label>
+        </section>
+      )}
+
+      <section className="maker-step" data-level-step="result">
+        {full && die !== null && (
+          <Field
+            label="Hit Point Die rolled at your table"
+            hint={`Left empty, the book's fixed number is used: ${die / 2 + 1}${con === 0 ? "" : ` ${signed(con)} for Constitution`}. Or roll a d${die} and type what it showed.`}
+          >
+            <input inputMode="numeric" value={rolled} onChange={(e) => setRolled(e.target.value)} autoComplete="off" data-level-rolled />
+          </Field>
+        )}
+        {up.problems.map((p) => (
+          <Notice key={p}>{p}</Notice>
+        ))}
+        <p className="muted">What it changes on the sheet:</p>
+        <ul className="maker-list" data-level-changes>
+          {up.changes.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+        {up.open.length > 0 && (
+          <div data-level-open-lines>
+            <p className="muted">Still to choose. You can go up as it is, and each of these stays a line to do by hand.</p>
+            <ul className="maker-list">
+              {up.open.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {up.left.length > 0 && (
+          <ul className="maker-list" data-level-left>
+            {up.left.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        )}
+        <div className="row">
+          <Button small look="primary" disabled={up.problems.length > 0} onClick={() => onLeveled(up)} data-level-take>
+            Go up to level {to}
+          </Button>
+          <Button small onClick={onClose}>
+            Not now
+          </Button>
+        </div>
+      </section>
+    </div>
+  );
+}

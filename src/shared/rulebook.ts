@@ -165,6 +165,16 @@ export interface SpeciesEntry extends EntryBase {
   size: string;
   speed: string;
   traits: string[];
+  /**
+   * Only on a species a world made for itself (src/shared/rulebook-levels.ts):
+   * the id of the book's species whose traits it plays by, or null for none.
+   * One of the book's own species has no such line.
+   */
+  like?: string | null;
+  /** The name of that species of the book, for a sentence. */
+  likeName?: string;
+  /** A world's own species: its traits in the world's own words, which no rule of the app plays. */
+  ownTraits?: string[];
 }
 
 export interface BackgroundEntry extends EntryBase {

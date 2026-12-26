@@ -18,8 +18,10 @@ import {
   startChoices,
   type MakerBook,
   type MakerChoices,
+  type MakerPlan,
   type ScoreMethod,
 } from "../../shared/rulebook-maker.ts";
+import { characterOf } from "../../shared/rulebook-levels.ts";
 import { ABILITIES, ABILITY_NAME, abilityModifier, signed, skillOf, toolOf, type SkillId, type ToolId } from "../../shared/rulebook-play.ts";
 import type { SheetFromBook } from "../../shared/rulebook-sheet.ts";
 import { api, messageOf } from "../api.ts";
@@ -81,8 +83,6 @@ function Steps({ cls, level, background, species, full, book, onTaken, onClose }
   const [typed, setTyped] = useState<Record<Ability, string>>(() => Object.fromEntries(ABILITIES.map((a) => [a, String(plan.suggested[a])])) as Record<Ability, string>);
   const made = useMemo(() => makeCharacter(cls, level, background, species, choices, book, { full }), [cls, level, background, species, choices, book, full]);
   const set = (patch: Partial<MakerChoices>): void => setChoices((c) => ({ ...c, ...patch }));
-  // Which spell levels are unfolded. A long list stays folded until asked for; level 1 starts open.
-  const [unfolded, setUnfolded] = useState<number[]>([1]);
 
   function setScores(next: Record<Ability, number>): void {
     set({ scores: next });
@@ -113,8 +113,6 @@ function Steps({ cls, level, background, species, full, book, onTaken, onClose }
   const proficient = made.sheet.skills;
   const classPicked = choices.classSkills.length;
   const expertAmong = plan.expertise ? proficient.filter((id) => plan.expertise!.among === null || plan.expertise!.among.includes(id)) : [];
-  const cantrips = plan.spells?.list.filter((s) => s.level === 0) ?? [];
-  const spellLevels = plan.spells ? [...new Set(plan.spells.list.filter((s) => s.level > 0).map((s) => s.level))] : [];
   const v = made.sheet.vitals;
   const abilityOptions = (among: readonly Ability[], none: string) => (
     <>
@@ -384,75 +382,7 @@ function Steps({ cls, level, background, species, full, book, onTaken, onClose }
       {full && plan.spells && (
         <section className="maker-step" data-maker-step="spells">
           <h4 className="maker-head">{++step}. Spells</h4>
-          {plan.spells.cantrips > 0 && (
-            <div className="field" role="group" aria-label="Cantrips">
-              <span className="field-label">Cantrips</span>
-              <span className="field-hint" data-maker-cantrips>
-                {choices.cantrips.length} of {plan.spells.cantrips} chosen.
-              </span>
-              <div className="sheet-picks">
-                {cantrips.map((s) => {
-                  const on = choices.cantrips.includes(s.name);
-                  return (
-                    <label key={s.id} className="pick">
-                      <input
-                        type="checkbox"
-                        checked={on}
-                        disabled={!on && choices.cantrips.length >= plan.spells!.cantrips}
-                        onChange={(e) => set({ cantrips: toggle(choices.cantrips, s.name, e.target.checked) })}
-                        data-maker-spell={s.name}
-                      />
-                      <span className="pick-name">{s.name}</span>
-                    </label>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-          <div className="field" role="group" aria-label="Prepared spells">
-            <span className="field-label">Prepared spells</span>
-            <span className="field-hint" data-maker-prepared>
-              {choices.spells.length} of {plan.spells.prepared} chosen, of level 1{plan.spells.maxLevel > 1 ? ` to ${plan.spells.maxLevel}` : ""}.
-            </span>
-            {spellLevels.map((lvl) => {
-              const here = plan.spells!.list.filter((s) => s.level === lvl);
-              const picked = here.filter((s) => choices.spells.includes(s.name)).length;
-              return (
-                <details
-                  key={lvl}
-                  className="maker-spells"
-                  open={unfolded.includes(lvl)}
-                  onToggle={(e) => {
-                    const now = e.currentTarget.open;
-                    setUnfolded((was) => (now ? [...new Set([...was, lvl])] : was.filter((x) => x !== lvl)));
-                  }}
-                  data-maker-spell-level={lvl}
-                >
-                  <summary>
-                    Level {lvl}
-                    <span className="fine"> {picked > 0 ? `${picked} chosen` : `${here.length} to choose from`}</span>
-                  </summary>
-                  <div className="sheet-picks">
-                    {here.map((s) => {
-                      const on = choices.spells.includes(s.name);
-                      return (
-                        <label key={s.id} className="pick">
-                          <input
-                            type="checkbox"
-                            checked={on}
-                            disabled={!on && choices.spells.length >= plan.spells!.prepared}
-                            onChange={(e) => set({ spells: toggle(choices.spells, s.name, e.target.checked) })}
-                            data-maker-spell={s.name}
-                          />
-                          <span className="pick-name">{s.name}</span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                </details>
-              );
-            })}
-          </div>
+          <SpellPicks spells={plan.spells} choices={choices} set={set} />
         </section>
       )}
 
@@ -505,7 +435,13 @@ function Steps({ cls, level, background, species, full, book, onTaken, onClose }
             small
             look="primary"
             disabled={made.problems.length > 0}
-            onClick={() => onTaken({ sheet: made.sheet, notes: made.left }, { name: startedFrom(cls, level, background, species), page: cls.page })}
+            onClick={() =>
+              // The sheet remembers what it was made from and each choice, so that they can go up a level by the same steps.
+              onTaken(
+                { sheet: { ...made.sheet, character: characterOf(cls, level, background, species, choices) }, notes: made.left },
+                { name: startedFrom(cls, level, background, species), page: cls.page },
+              )
+            }
             data-maker-take
           >
             Put it on the sheet
@@ -516,5 +452,95 @@ function Steps({ cls, level, background, species, full, book, onTaken, onClose }
         </div>
       </section>
     </div>
+  );
+}
+
+/** A caster's cantrips and prepared spells, ticked from the class's own list. Shared by the steps and by going up a level. */
+export function SpellPicks({
+  spells,
+  choices,
+  set,
+}: {
+  spells: NonNullable<MakerPlan["spells"]>;
+  choices: Pick<MakerChoices, "cantrips" | "spells">;
+  set: (patch: Partial<MakerChoices>) => void;
+}) {
+  // Which spell levels are unfolded. A long list stays folded until asked for; level 1 starts open.
+  const [unfolded, setUnfolded] = useState<number[]>([1]);
+  const toggle = <T,>(list: readonly T[], item: T, on: boolean): T[] => (on ? [...list, item] : list.filter((x) => x !== item));
+  const cantrips = spells.list.filter((s) => s.level === 0);
+  const spellLevels = [...new Set(spells.list.filter((s) => s.level > 0).map((s) => s.level))];
+  return (
+    <>
+      {spells.cantrips > 0 && (
+        <div className="field" role="group" aria-label="Cantrips">
+          <span className="field-label">Cantrips</span>
+          <span className="field-hint" data-maker-cantrips>
+            {choices.cantrips.length} of {spells.cantrips} chosen.
+          </span>
+          <div className="sheet-picks">
+            {cantrips.map((s) => {
+              const on = choices.cantrips.includes(s.name);
+              return (
+                <label key={s.id} className="pick">
+                  <input
+                    type="checkbox"
+                    checked={on}
+                    disabled={!on && choices.cantrips.length >= spells.cantrips}
+                    onChange={(e) => set({ cantrips: toggle(choices.cantrips, s.name, e.target.checked) })}
+                    data-maker-spell={s.name}
+                  />
+                  <span className="pick-name">{s.name}</span>
+                </label>
+              );
+            })}
+          </div>
+        </div>
+      )}
+      <div className="field" role="group" aria-label="Prepared spells">
+        <span className="field-label">Prepared spells</span>
+        <span className="field-hint" data-maker-prepared>
+          {choices.spells.length} of {spells.prepared} chosen, of level 1{spells.maxLevel > 1 ? ` to ${spells.maxLevel}` : ""}.
+        </span>
+        {spellLevels.map((lvl) => {
+          const here = spells.list.filter((s) => s.level === lvl);
+          const picked = here.filter((s) => choices.spells.includes(s.name)).length;
+          return (
+            <details
+              key={lvl}
+              className="maker-spells"
+              open={unfolded.includes(lvl)}
+              onToggle={(e) => {
+                const now = e.currentTarget.open;
+                setUnfolded((was) => (now ? [...new Set([...was, lvl])] : was.filter((x) => x !== lvl)));
+              }}
+              data-maker-spell-level={lvl}
+            >
+              <summary>
+                Level {lvl}
+                <span className="fine"> {picked > 0 ? `${picked} chosen` : `${here.length} to choose from`}</span>
+              </summary>
+              <div className="sheet-picks">
+                {here.map((s) => {
+                  const on = choices.spells.includes(s.name);
+                  return (
+                    <label key={s.id} className="pick">
+                      <input
+                        type="checkbox"
+                        checked={on}
+                        disabled={!on && choices.spells.length >= spells.prepared}
+                        onChange={(e) => set({ spells: toggle(choices.spells, s.name, e.target.checked) })}
+                        data-maker-spell={s.name}
+                      />
+                      <span className="pick-name">{s.name}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </details>
+          );
+        })}
+      </div>
+    </>
   );
 }

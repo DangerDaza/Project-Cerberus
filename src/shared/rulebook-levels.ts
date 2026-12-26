@@ -1,0 +1,685 @@
+// Going up a level, and the species a world makes for itself. Shared by the
+// server and the screen. Nothing here touches a world.
+//
+// A sheet made by the rule book's steps remembers what it was made from: the
+// class, the level, the background, the species and each choice. Experience
+// is a number on the sheet. With enough of it the same steps are asked again
+// one level higher, and what the higher level gives is laid over the sheet as
+// it stands now, so that whatever was changed by hand since stays changed.
+//
+// The numbers are the book's own: the Character Advancement table for what a
+// level costs, and the XP Budget per Character table for what a job is worth
+// when no fight says so.
+
+import type { Ability, BackgroundEntry, ClassEntry, SpeciesEntry } from "./rulebook.ts";
+import { LEVEL_MAX, LEVEL_MIN, sheetFromClass } from "./rulebook-character.ts";
+import { XP_BUDGET, type Budget } from "./rulebook-encounter.ts";
+import { AC_HIGH, AC_LOW, HIT_DICE_MOST, HP_HIGH, HP_LOW, INITIATIVE_HIGH, INITIATIVE_LOW, SPEED_HIGH, type Vitals } from "./rulebook-full.ts";
+import { makeCharacter, makerPlan, type MakerBook, type MakerChoices, type MakerPlan, type Raise, type ScoreMethod } from "./rulebook-maker.ts";
+import { ABILITIES, ABILITY_NAME, PROFICIENCY_MAX, PROFICIENCY_MIN, SCORE_MAX, SCORE_MIN, SKILLS, TOOLS, abilityModifier, signed, skillOf, toolOf, type Sheet, type SkillId, type ToolId } from "./rulebook-play.ts";
+import { featureOf } from "./rulebook-features.ts";
+import { slotWords } from "./rulebook-spells.ts";
+
+// ---- experience ----------------------------------------------------------------------------
+
+/**
+ * character-creation/level-advancement, the Character Advancement table: the
+ * Experience Points a character needs to reach each level from 1 to 20.
+ */
+export const XP_FOR_LEVEL: readonly number[] = [
+  0, 300, 900, 2_700, 6_500, 14_000, 23_000, 34_000, 48_000, 64_000, 85_000, 100_000, 120_000, 140_000, 165_000, 195_000, 225_000, 265_000, 305_000, 355_000,
+];
+
+/** The page of the rule book that says how a level is gained (character-creation/level-advancement). */
+export const ADVANCEMENT_PAGE = 23;
+
+/** "class:fighter" as a word for a list, when the book is not open: "Fighter". */
+export function classWord(id: string): string {
+  return id
+    .replace(/^class:/, "")
+    .split("-")
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(" ");
+}
+
+/** The most a sheet keeps. Past level 20 the book has no further level to reach. */
+export const EXPERIENCE_MOST = 9_999_999;
+/** The most one award adds or takes off. */
+export const AWARD_MOST = 1_000_000;
+
+const levelIn = (level: number): number => Math.min(LEVEL_MAX, Math.max(LEVEL_MIN, Math.round(level)));
+
+/** What a level costs: "When your XP total equals or exceeds a number in the Experience Points column, you reach the corresponding level." */
+export function experienceFor(level: number): number {
+  return XP_FOR_LEVEL[levelIn(level) - 1] ?? 0;
+}
+
+/** The level an Experience Point total reaches by the table. */
+export function levelReached(experience: number): number {
+  let level = LEVEL_MIN;
+  for (let l = LEVEL_MIN; l <= LEVEL_MAX; l += 1) if (experience >= experienceFor(l)) level = l;
+  return level;
+}
+
+/** Where a character stands on the way to their next level. */
+export interface Progress {
+  level: number;
+  experience: number;
+  /** What the next level costs. Null at level 20. */
+  next: number | null;
+  /** How much is still missing. 0 when there is enough, and at level 20. */
+  missing: number;
+  /** There is a next level and enough experience for it. */
+  ready: boolean;
+}
+
+export function progressOf(level: number, experience: number): Progress {
+  const at = levelIn(level);
+  const next = at >= LEVEL_MAX ? null : experienceFor(at + 1);
+  const missing = next === null ? 0 : Math.max(0, next - experience);
+  return { level: at, experience, next, missing, ready: next !== null && missing === 0 };
+}
+
+/** "120 of the 300 Experience Points level 2 takes." */
+export function progressWords(p: Progress): string {
+  if (p.next === null) return `${p.experience.toLocaleString("en-US")} Experience Points. Level ${LEVEL_MAX} is the highest the rule book goes.`;
+  const next = p.next.toLocaleString("en-US");
+  const has = p.experience.toLocaleString("en-US");
+  return p.ready
+    ? `${has} Experience Points, and level ${p.level + 1} takes ${next}: enough to go up a level.`
+    : `${has} of the ${next} Experience Points level ${p.level + 1} takes. ${p.missing.toLocaleString("en-US")} to go.`;
+}
+
+/**
+ * What a job is worth when no fight says so. The book counts experience by
+ * what was overcome, and gives each character a budget for a fight of low,
+ * moderate or high difficulty at their level
+ * (gameplay-toolbox/combat-encounters/combat-encounter-difficulty/step-2-determine-your-xp-budget).
+ * A job done is counted here as one such fight: an easy errand low, an
+ * ordinary job moderate, one that nearly went wrong high.
+ */
+export function jobExperience(level: number): Budget {
+  const [low, moderate, high] = XP_BUDGET[levelIn(level) - 1]!;
+  return { low, moderate, high };
+}
+
+/** An opponent who is down, and what the rule book says they are worth. */
+export interface FoeDown {
+  personId: number;
+  name: string;
+  /** The XP of their Challenge Rating. Null: their sheet gives none, and what they are worth is the player's to say. */
+  xp: number | null;
+}
+
+/** What the play screen is told about the player's own character's level and experience. */
+export interface ExperienceView {
+  personId: number;
+  name: string;
+  /** "Fighter", when the sheet says what it was made from. */
+  className: string | null;
+  /** Their level: from what the sheet was made from, or else as far as the sheet tells it (its Hit Point Dice). Null: it tells nothing. */
+  level: number | null;
+  /** The sheet says what it was made from, so they can go up a level by the rule book. */
+  made: boolean;
+  /** They have a sheet at all. Without one there is nothing to keep experience on. */
+  hasSheet: boolean;
+  experience: number;
+  progress: Progress | null;
+  /** What a job done is worth at their level. Null with no level. */
+  jobs: Budget | null;
+  /** Opponents who are down in this story and whose experience was not taken yet. Only in a world played the Full way. */
+  foes: FoeDown[];
+  /** How many share that experience: everyone on the player's side of the latest fight, their own character included. */
+  sharers: number;
+  /** What was last added in this story, oldest first. */
+  recent: { amount: number; why: string }[];
+}
+
+/** Adding to someone's Experience Points from the play screen: a number, or what the opponents who are down are worth. */
+export type ExperienceRequest = { amount: number; why?: string } | { fight: true; shared?: number };
+
+/** What the opponents who are down come to for each of those who share it. The book divides it evenly; what is left over is dropped. */
+export function fightShare(foes: readonly FoeDown[], sharers: number): number {
+  const total = foes.reduce((n, f) => n + (f.xp ?? 0), 0);
+  return Math.floor(total / Math.max(1, Math.round(sharers)));
+}
+
+/** Checks the experience on a sheet that came from outside. */
+export function readExperience(raw: unknown): { experience: number | null; error?: string } {
+  if (raw === undefined || raw === null) return { experience: null };
+  if (typeof raw !== "number" || !Number.isInteger(raw) || raw < 0 || raw > EXPERIENCE_MOST) {
+    return { experience: null, error: `Experience Points should be a whole number from 0 to ${EXPERIENCE_MOST.toLocaleString("en-US")}.` };
+  }
+  return { experience: raw };
+}
+
+// ---- what a sheet was made from --------------------------------------------------------------
+
+/**
+ * What a character's sheet was made from, kept so that they can go up a level
+ * by the rule book. A sheet taken from a stat block, or filled in by hand
+ * alone, has none.
+ */
+export interface Character {
+  /** The class, by its id in the rule book: "class:fighter". */
+  cls: string;
+  level: number;
+  /** "background:soldier", or null for none. */
+  background: string | null;
+  /** One of the book's species ("species:elf"), one the world made for itself ("own:mossling"), or null for none. */
+  species: string | null;
+  /** Each choice made in the steps. Null when the sheet was filled from the four boxes and the choices left to do by hand. */
+  choices: MakerChoices | null;
+}
+
+const ID = /^[a-z0-9][a-z0-9-]{0,59}$/;
+const idOf = (raw: unknown, prefixes: readonly string[]): string | null => {
+  if (typeof raw !== "string") return null;
+  const at = raw.indexOf(":");
+  if (at < 1) return null;
+  return prefixes.includes(raw.slice(0, at)) && ID.test(raw.slice(at + 1)) ? raw : null;
+};
+const abilityOf = (raw: unknown): Ability | null => ABILITIES.find((a) => a === raw) ?? null;
+const skillIds: readonly string[] = SKILLS.map((s) => s.id);
+const toolIds: readonly string[] = TOOLS.map((t) => t.id);
+const METHODS: readonly ScoreMethod[] = ["array", "points", "own"];
+const listOf = (raw: unknown, most: number): unknown[] => (Array.isArray(raw) ? raw.slice(0, most) : []);
+const namesOf = (raw: unknown, most: number): string[] => [
+  ...new Set(
+    listOf(raw, most)
+      .filter((x): x is string => typeof x === "string")
+      .map((x) => x.trim().slice(0, 80))
+      .filter(Boolean),
+  ),
+];
+
+/** Puts the choices of the steps in shape. Anything it does not know is dropped: whether a choice follows the book is the maker's to say. */
+export function readChoices(raw: unknown): MakerChoices | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const r = raw as Record<string, unknown>;
+  const rawScores = (r.scores && typeof r.scores === "object" ? r.scores : {}) as Record<string, unknown>;
+  const scores = {} as Record<Ability, number>;
+  for (const a of ABILITIES) {
+    const v = rawScores[a];
+    if (typeof v !== "number" || !Number.isInteger(v) || v < SCORE_MIN || v > SCORE_MAX) return null;
+    scores[a] = v;
+  }
+  const rawRaise = (r.raise && typeof r.raise === "object" ? r.raise : null) as Record<string, unknown> | null;
+  const raise: Raise | null = rawRaise ? { pattern: rawRaise.pattern === "1-1-1" ? "1-1-1" : "2-1", two: abilityOf(rawRaise.two), one: abilityOf(rawRaise.one) } : null;
+  return {
+    method: METHODS.find((m) => m === r.method) ?? "own",
+    scores,
+    raise,
+    improvements: listOf(r.improvements, 10).map((pair) => {
+      const p = listOf(pair, 2);
+      return [abilityOf(p[0]), abilityOf(p[1])];
+    }),
+    classSkills: namesOf(r.classSkills, 18).filter((id): id is SkillId => skillIds.includes(id)),
+    speciesSkill: typeof r.speciesSkill === "string" && skillIds.includes(r.speciesSkill) ? (r.speciesSkill as SkillId) : null,
+    expertise: namesOf(r.expertise, 18).filter((id): id is SkillId => skillIds.includes(id)),
+    tools: listOf(r.tools, 4).map((list) => namesOf(list, 12).filter((id): id is ToolId => toolIds.includes(id))),
+    equipment: listOf(r.equipment, 4).map((key) => (typeof key === "string" && /^[A-Z]$/.test(key) ? key : null)),
+    cantrips: namesOf(r.cantrips, 40),
+    spells: namesOf(r.spells, 80),
+    champion: r.champion === true,
+  };
+}
+
+/** Checks what a sheet says it was made from. */
+export function readCharacter(raw: unknown): { character: Character | null; error?: string } {
+  if (raw === undefined || raw === null) return { character: null };
+  if (typeof raw !== "object" || Array.isArray(raw)) return { character: null, error: "What the sheet was made from was not understood." };
+  const r = raw as Record<string, unknown>;
+  const cls = idOf(r.cls, ["class"]);
+  if (!cls) return { character: null, error: "A sheet made from a class says which class, by its name in the rule book." };
+  if (typeof r.level !== "number" || !Number.isInteger(r.level) || r.level < LEVEL_MIN || r.level > LEVEL_MAX) {
+    return { character: null, error: `A level is a whole number from ${LEVEL_MIN} to ${LEVEL_MAX}.` };
+  }
+  return {
+    character: {
+      cls,
+      level: r.level,
+      background: idOf(r.background, ["background"]),
+      species: idOf(r.species, ["species", OWN]),
+      choices: readChoices(r.choices),
+    },
+  };
+}
+
+/**
+ * The choices of a lower level, made to fit the questions of a higher one:
+ * what was chosen stays chosen, and each new question starts unanswered.
+ * With no choices kept, the higher level starts from the scores the sheet
+ * has now, typed in, so that nothing of the sheet is lost.
+ */
+export function grownChoices(old: MakerChoices | null, plan: MakerPlan, sheetScores?: Record<Ability, number>): MakerChoices {
+  const base: MakerChoices = old ?? {
+    method: sheetScores ? "own" : "array",
+    scores: { ...(sheetScores ?? plan.suggested) },
+    raise: null,
+    improvements: [],
+    classSkills: [],
+    speciesSkill: null,
+    expertise: [],
+    tools: [],
+    equipment: [],
+    cantrips: [],
+    spells: [],
+    champion: false,
+  };
+  return {
+    ...base,
+    scores: { ...base.scores },
+    improvements: plan.improvements.map((_, i) => {
+      const pair = base.improvements[i] ?? [];
+      return [pair[0] ?? null, pair[1] ?? null];
+    }),
+    tools: plan.tools.map((_, i) => [...(base.tools[i] ?? [])]),
+    equipment: plan.equipment.map((_, i) => base.equipment[i] ?? null),
+  };
+}
+
+// ---- laying a higher level over a sheet -------------------------------------------------------
+
+const clamp = (n: number, low: number, high: number): number => Math.min(high, Math.max(low, n));
+const listed = (items: readonly string[]): string => (items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
+const sameThing = (x: unknown, y: unknown): boolean => JSON.stringify(x) === JSON.stringify(y);
+
+/**
+ * A list on the sheet after the change: what the higher level adds is added,
+ * what the choices took off again is taken off, and everything else is as
+ * the sheet has it now.
+ */
+function mergedList<T>(mine: readonly T[], before: readonly T[], after: readonly T[], key: (item: T) => string = String): { list: T[]; added: T[]; gone: T[] } {
+  const was = new Set(before.map(key));
+  const now = new Set(after.map(key));
+  const have = new Set(mine.map(key));
+  const gone = mine.filter((item) => was.has(key(item)) && !now.has(key(item)));
+  const added = after.filter((item) => !was.has(key(item)) && !have.has(key(item)));
+  return { list: [...mine.filter((item) => !gone.includes(item)), ...added], added, gone };
+}
+
+export interface Leveled {
+  sheet: Sheet;
+  /** What changed on the sheet, a line each, for the player to read before saving. */
+  changes: string[];
+}
+
+/**
+ * The sheet after going up: `before` and `after` are what the steps make at
+ * the old level and at the new one, and the difference between the two is
+ * laid over `mine`, the sheet as it stands. A number changed by hand keeps
+ * the change and moves by as much as the level moves it. An attack changed by
+ * hand is left alone and named, since its numbers cannot be worked out again.
+ */
+export function sheetAfterLevel(mine: Sheet, before: Sheet, after: Sheet): Leveled {
+  const changes: string[] = [];
+  const moved = (label: string, was: number, now: number, show: (n: number) => string = String): void => {
+    if (was !== now) changes.push(`${label} ${show(was)} to ${show(now)}.`);
+  };
+  const sheet: Sheet = { ...mine, scores: { ...mine.scores } };
+
+  for (const a of ABILITIES) {
+    sheet.scores[a] = clamp(mine.scores[a] + (after.scores[a] - before.scores[a]), SCORE_MIN, SCORE_MAX);
+    moved(ABILITY_NAME[a], mine.scores[a], sheet.scores[a]);
+  }
+  sheet.proficiency = clamp(mine.proficiency + (after.proficiency - before.proficiency), PROFICIENCY_MIN, PROFICIENCY_MAX);
+  moved("Proficiency Bonus", mine.proficiency, sheet.proficiency, signed);
+
+  const told = <T>(label: string, m: { added: T[]; gone: T[] }, name: (item: T) => string): void => {
+    if (m.added.length > 0) changes.push(`${label} added: ${listed(m.added.map(name))}.`);
+    if (m.gone.length > 0) changes.push(`${label} taken off: ${listed(m.gone.map(name))}.`);
+  };
+  const saves = mergedList(mine.saves, before.saves, after.saves);
+  sheet.saves = ABILITIES.filter((a) => saves.list.includes(a));
+  told("Saving throws", saves, (a) => ABILITY_NAME[a]);
+  const skills = mergedList(mine.skills, before.skills, after.skills);
+  sheet.skills = SKILLS.map((s) => s.id).filter((id) => skills.list.includes(id));
+  told("Skills", skills, (id) => skillOf(id)?.name ?? id);
+  const expertise = mergedList(mine.expertise, before.expertise, after.expertise);
+  sheet.expertise = SKILLS.map((s) => s.id).filter((id) => expertise.list.includes(id) && sheet.skills.includes(id));
+  told("Expertise", expertise, (id) => skillOf(id)?.name ?? id);
+  const tools = mergedList(mine.tools, before.tools, after.tools);
+  sheet.tools = TOOLS.map((t) => t.id).filter((id) => tools.list.includes(id));
+  told("Tools", tools, (id) => toolOf(id)?.name ?? id);
+  const features = mergedList(mine.features ?? [], before.features ?? [], after.features ?? []);
+  if (features.list.length > 0) sheet.features = features.list;
+  else delete sheet.features;
+  told("Features", features, (id) => featureOf(id)?.name ?? id);
+
+  if (after.vitals) {
+    const b = before.vitals;
+    const n = after.vitals;
+    if (mine.vitals && b) {
+      const m = mine.vitals;
+      const v: Vitals = {
+        ...m,
+        hpMax: clamp(m.hpMax + (n.hpMax - b.hpMax), HP_LOW, HP_HIGH),
+        ac: clamp(m.ac + (n.ac - b.ac), AC_LOW, AC_HIGH),
+        speed: clamp(m.speed + (n.speed - b.speed), 0, SPEED_HIGH),
+        initiative: clamp(m.initiative + (n.initiative - b.initiative), INITIATIVE_LOW, INITIATIVE_HIGH),
+        resist: mergedList(m.resist, b.resist, n.resist).list,
+      };
+      const dice = m.hitDice ?? null;
+      const more = (n.hitDice?.count ?? 0) - (b.hitDice?.count ?? 0);
+      if (dice) v.hitDice = { ...dice, count: clamp(dice.count + more, 0, HIT_DICE_MOST) };
+      else if (n.hitDice) v.hitDice = { ...n.hitDice };
+      moved("Hit Points", m.hpMax, v.hpMax);
+      moved("Hit Point Dice", dice?.count ?? 0, v.hitDice?.count ?? 0);
+      moved("Armor Class", m.ac, v.ac);
+      moved("Initiative", m.initiative, v.initiative, signed);
+      moved("Speed", m.speed, v.speed, (x) => `${x} feet`);
+      sheet.vitals = v;
+    } else {
+      sheet.vitals = { ...n };
+    }
+  }
+
+  const mineAttacks = mine.attacks ?? [];
+  const wasAttacks = before.attacks ?? [];
+  const nowAttacks = after.attacks ?? [];
+  const again: string[] = [];
+  const byHand: string[] = [];
+  const attacks = mineAttacks.flatMap((attack) => {
+    const was = wasAttacks.find((x) => x.name === attack.name);
+    const now = nowAttacks.find((x) => x.name === attack.name);
+    if (!was) return [attack];
+    if (sameThing(attack, was)) {
+      if (!now) return [];
+      if (!sameThing(now, was)) again.push(now.name);
+      return [now];
+    }
+    if (now && !sameThing(now, was)) byHand.push(attack.name);
+    return [attack];
+  });
+  const newAttacks = nowAttacks.filter((x) => !wasAttacks.some((w) => w.name === x.name) && !mineAttacks.some((m) => m.name === x.name));
+  attacks.push(...newAttacks);
+  if (attacks.length > 0) sheet.attacks = attacks;
+  else delete sheet.attacks;
+  if (again.length > 0) changes.push(`Attacks worked out again with the new numbers: ${listed(again)}.`);
+  if (newAttacks.length > 0) changes.push(`Attacks added: ${listed(newAttacks.map((x) => x.name))}.`);
+  if (byHand.length > 0) {
+    changes.push(`${listed(byHand)} ${byHand.length === 1 ? "was" : "were"} changed by hand since ${byHand.length === 1 ? "it was" : "they were"} made, so ${byHand.length === 1 ? "it is" : "they are"} left as ${byHand.length === 1 ? "it is" : "they are"}. Check the numbers under Attacks.`);
+  }
+
+  if (after.casting) {
+    const n = after.casting;
+    const b = before.casting;
+    if (mine.casting) {
+      const m = mine.casting;
+      const spells = mergedList(m.spells, b?.spells ?? [], n.spells, (s) => s.name);
+      const slots = m.slots.map((count, i) => Math.max(0, count + ((n.slots[i] ?? 0) - (b?.slots[i] ?? 0))));
+      sheet.casting = { ...m, level: n.level, slots, pact: n.pact ? { ...n.pact } : m.pact, spells: spells.list };
+      if (!sameThing(m.slots, slots) || !sameThing(m.pact, sheet.casting.pact)) changes.push(slotWords(sheet.casting));
+      told("Spells", spells, (s) => s.name);
+    } else {
+      // The sheet had no spellcasting on it: what the level comes to is put on whole.
+      sheet.casting = { ...n, spells: [...n.spells] };
+      changes.push(slotWords(sheet.casting));
+      told("Spells", { added: n.spells, gone: [] }, (s) => s.name);
+    }
+  }
+  return { sheet, changes };
+}
+
+// ---- going up one level -------------------------------------------------------------------------
+
+/** What a sheet is said to be made from, as the sheet keeps it. */
+export function characterOf(cls: Pick<ClassEntry, "id">, level: number, background: Pick<BackgroundEntry, "id"> | null, species: Pick<SpeciesEntry, "id"> | null, choices: MakerChoices | null): Character {
+  return { cls: cls.id, level: levelIn(level), background: background?.id ?? null, species: species?.id ?? null, choices };
+}
+
+/** The class, background and species a sheet was made from, found again in the rule book and the world, and the book's tables. */
+export interface Origin {
+  cls: ClassEntry;
+  background: BackgroundEntry | null;
+  species: SpeciesEntry | null;
+  book: MakerBook;
+}
+
+/** What one more level brings that is worth saying before it is taken. */
+export interface LevelNews {
+  /** The level being reached. */
+  level: number;
+  /** The class's features of that level, by name, as its Features table lists them. */
+  features: string[];
+  /** It is one of the class's Ability Score Improvement levels: the place of that improvement in the plan. Null: it is not. */
+  improvement: number | null;
+  /** How many more skills of the class's list there are to choose. */
+  skills: number;
+  /** How many more skills Expertise goes to. */
+  expertise: number;
+  /** How many more cantrips and prepared spells a caster has. */
+  cantrips: number;
+  prepared: number;
+  /** A Fighter reaches level 3, where a subclass is chosen. */
+  subclass: boolean;
+}
+
+export function levelNews(cls: ClassEntry, before: MakerPlan, after: MakerPlan): LevelNews {
+  const more = (now: number | undefined, was: number | undefined): number => Math.max(0, (now ?? 0) - (was ?? 0));
+  return {
+    level: after.level,
+    features: cls.features.filter((f) => f.level === after.level).map((f) => f.name),
+    improvement: after.improvements.length > before.improvements.length ? after.improvements.length - 1 : null,
+    skills: more(after.classSkills?.count, before.classSkills?.count),
+    expertise: more(after.expertise?.count, before.expertise?.count),
+    cantrips: more(after.spells?.cantrips, before.spells?.cantrips),
+    prepared: more(after.spells?.prepared, before.spells?.prepared),
+    subclass: after.champion && !before.champion,
+  };
+}
+
+export interface LevelUp extends Leveled {
+  /** The level reached. */
+  level: number;
+  /** Choices the new level brings that are not made yet, a line each. The level can be taken with these open. */
+  open: string[];
+  /** Choices that go against the book. The level is not to be taken while there are any. */
+  problems: string[];
+  /** What is left to do by hand on the sheet, a line each. */
+  left: string[];
+}
+
+/**
+ * One level more for the sheet as it stands (character-creation/level-advancement/gaining-a-level).
+ * With the choices of the steps kept, the same steps are worked out at the
+ * old level and at the new one, with `choices` as they are answered now, and
+ * the difference is laid over the sheet. With none kept, only what the class
+ * gives for certain at the new level is added, from the scores the sheet has,
+ * and the rest comes back as lines to do by hand.
+ *
+ * Hit Points go up the fixed way unless `rolled` gives the face the Hit Point
+ * Die showed: "Roll that die, add your Constitution modifier to the roll, and
+ * add the total (minimum of 1) to your Hit Point maximum."
+ */
+export function levelUp(mine: Sheet, origin: Origin, choices: MakerChoices | null, opts: { full: boolean; rolled?: number | null }): LevelUp {
+  const { cls, background, species, book } = origin;
+  const character = mine.character;
+  const none = (problem: string): LevelUp => ({ sheet: mine, changes: [], level: character?.level ?? LEVEL_MIN, open: [], problems: [problem], left: [] });
+  if (!character) return none("This sheet does not say which class it was made from.");
+  if (character.level >= LEVEL_MAX) return none(`Level ${LEVEL_MAX} is the highest the rule book goes.`);
+  const from = character.level;
+  const to = from + 1;
+  const full = opts.full;
+
+  let before: Sheet;
+  let after: Sheet;
+  let open: string[] = [];
+  let problems: string[] = [];
+  let left: string[];
+  let kept: MakerChoices | null = null;
+  if (character.choices && choices) {
+    const b = makeCharacter(cls, from, background, species, grownChoices(character.choices, makerPlan(cls, from, background, species, book)), book, { full });
+    const a = makeCharacter(cls, to, background, species, choices, book, { full });
+    before = b.sheet;
+    after = a.sheet;
+    open = a.open.filter((line) => !b.open.includes(line));
+    problems = a.problems;
+    left = a.left.filter((line) => !b.left.includes(line));
+    kept = choices;
+  } else {
+    // No choices kept: the scores are the sheet's own, and only what is certain moves.
+    const made = { scores: { final: { ...mine.scores }, words: "" } };
+    const b = sheetFromClass(cls, from, background, species, { full, made });
+    const a = sheetFromClass(cls, to, background, species, { full, made });
+    before = b.sheet;
+    after = a.sheet;
+    left = a.left.filter((line) => line !== "" && !b.left.includes(line));
+    const news = levelNews(cls, makerPlan(cls, from, background, species, book), makerPlan(cls, to, background, species, book));
+    if (news.improvement !== null) left.unshift(`Level ${to} is an Ability Score Improvement: raise one score by 2 or two scores by 1 in the boxes below, none above 20, or trade it for another feat.`);
+    if (news.expertise > 0) left.push(`Level ${to} gives Expertise in ${news.expertise} more ${news.expertise === 1 ? "skill" : "skills"}: tick ${news.expertise === 1 ? "it" : "them"} under Expertise.`);
+    if (news.cantrips > 0 || news.prepared > 0) left.push(`Level ${to} gives a caster more spells: add them under Spellcasting.`);
+    if (news.subclass) left.push("Level 3 is where a Fighter chooses a subclass. The Champion's always-on features can be ticked under Features.");
+  }
+
+  // The die rolled at the table in place of the fixed number, for this one level.
+  const die = after.vitals?.hitDice?.die;
+  if (after.vitals && die && opts.rolled !== undefined && opts.rolled !== null) {
+    if (!Number.isInteger(opts.rolled) || opts.rolled < 1 || opts.rolled > die) {
+      problems = [...problems, `A d${die} Hit Point Die shows a whole number from 1 to ${die}.`];
+    } else {
+      const con = abilityModifier(after.scores.con);
+      after = { ...after, vitals: { ...after.vitals, hpMax: after.vitals.hpMax - (die / 2 + 1 + con) + Math.max(1, opts.rolled + con) } };
+    }
+  }
+
+  const merged = sheetAfterLevel(mine, before, after);
+  const changes = [`Level ${from} to ${to}.`, ...merged.changes];
+  return {
+    sheet: { ...merged.sheet, character: { ...character, level: to, choices: kept } },
+    changes,
+    level: to,
+    open,
+    problems,
+    left,
+  };
+}
+
+// ---- species a world makes for itself ---------------------------------------------------------
+
+/** The prefix of the id of a species a world made for itself: "own:mossling". */
+export const OWN = "own";
+export const OWN_SPECIES_MOST = 40;
+export const OWN_NAME_MOST = 40;
+export const OWN_ABOUT_MOST = 600;
+export const OWN_TRAITS_MOST = 12;
+export const OWN_TRAIT_MOST = 200;
+export const OWN_SPEED_LOW = 5;
+export const OWN_SPEED_HIGH = 120;
+
+/**
+ * A species a world has that the rule book does not. It has a name and words
+ * of its own, and for the rules it plays as one of the book's species, or as
+ * none of them.
+ */
+export interface OwnSpecies {
+  /** "own:mossling". Given by the app from the name, and kept when the name changes. */
+  id: string;
+  name: string;
+  /** What they are like, in the world's own words. For the player to read. */
+  about: string;
+  /** The species of the rule book whose traits they have ("species:elf"). Null: none of the book's. */
+  like: string | null;
+  /** Walking speed in feet. Null: that of the species they play as, or 30. */
+  speed: number | null;
+  /** Traits in the world's own words, a line each. They are put on a sheet's notes, and no rule of the app plays them. */
+  traits: string[];
+}
+
+/** One as a screen sends it: a new one has no id yet. */
+export type OwnSpeciesInput = Omit<OwnSpecies, "id"> & { id?: string };
+
+const slugOf = (name: string): string =>
+  name
+    .toLowerCase()
+    .normalize("NFKD")
+    // The marks an accented letter comes apart into go, and the letter stays.
+    .replace(/\p{M}+/gu, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40) || "species";
+
+/** Checks a world's own species as they came from outside. `bookIds` are the ids of the rule book's species. */
+export function readOwnSpecies(raw: unknown, bookIds: readonly string[]): { species: OwnSpecies[]; error?: string } {
+  if (!Array.isArray(raw)) return { species: [], error: "The species of a world come as a list." };
+  if (raw.length > OWN_SPECIES_MOST) return { species: [], error: `A world keeps ${OWN_SPECIES_MOST} species of its own at most.` };
+  const out: OwnSpecies[] = [];
+  const names = new Set<string>();
+  const ids = new Set<string>();
+  for (const item of raw) {
+    const r = (item && typeof item === "object" ? item : {}) as Record<string, unknown>;
+    const name = typeof r.name === "string" ? r.name.replace(/\s+/g, " ").trim() : "";
+    if (!name) return { species: [], error: "A species needs a name." };
+    if (name.length > OWN_NAME_MOST) return { species: [], error: `A species' name is ${OWN_NAME_MOST} letters at most.` };
+    if (names.has(name.toLowerCase())) return { species: [], error: `There are two species called ${name}.` };
+    names.add(name.toLowerCase());
+    let like: string | null = null;
+    if (r.like !== undefined && r.like !== null && r.like !== "") {
+      if (typeof r.like !== "string" || !bookIds.includes(r.like)) return { species: [], error: `${name} can play as one of the rule book's species, or as none of them.` };
+      like = r.like;
+    }
+    let speed: number | null = null;
+    if (r.speed !== undefined && r.speed !== null && r.speed !== "") {
+      if (typeof r.speed !== "number" || !Number.isInteger(r.speed) || r.speed < OWN_SPEED_LOW || r.speed > OWN_SPEED_HIGH) {
+        return { species: [], error: `${name}'s speed should be a whole number of feet from ${OWN_SPEED_LOW} to ${OWN_SPEED_HIGH}.` };
+      }
+      speed = r.speed;
+    }
+    const about = typeof r.about === "string" ? r.about.trim() : "";
+    if (about.length > OWN_ABOUT_MOST) return { species: [], error: `What ${name} are like is ${OWN_ABOUT_MOST} letters at most.` };
+    const traits = (Array.isArray(r.traits) ? r.traits : [])
+      .filter((x): x is string => typeof x === "string")
+      .map((x) => x.replace(/\s+/g, " ").trim())
+      .filter(Boolean);
+    if (traits.length > OWN_TRAITS_MOST) return { species: [], error: `${name} can have ${OWN_TRAITS_MOST} traits of their own at most.` };
+    if (traits.some((t) => t.length > OWN_TRAIT_MOST)) return { species: [], error: `Each trait of ${name} is ${OWN_TRAIT_MOST} letters at most.` };
+    // An id that came with it is kept, so a sheet made as this species still finds it after a new name.
+    let id = idOf(r.id, [OWN]);
+    if (!id || ids.has(id)) {
+      const base = `${OWN}:${slugOf(name)}`;
+      id = base;
+      for (let n = 2; ids.has(id); n += 1) id = `${base}-${n}`;
+    }
+    ids.add(id);
+    out.push({ id, name, about, like, speed, traits });
+  }
+  return { species: out };
+}
+
+/**
+ * A world's own species as the rules read a species: the traits of the
+ * book's species it plays as, under its own name. One that plays as none of
+ * the book's has a speed and nothing else the rules know.
+ */
+export function ownSpeciesEntry(own: OwnSpecies, book: readonly SpeciesEntry[]): SpeciesEntry {
+  const base = own.like ? book.find((s) => s.id === own.like) : undefined;
+  return {
+    id: own.id,
+    kind: "species",
+    name: own.name,
+    section: base?.section ?? "",
+    page: base?.page ?? 0,
+    creatureType: base?.creatureType ?? "Humanoid",
+    size: base?.size ?? "Medium",
+    speed: own.speed !== null ? `${own.speed} feet` : (base?.speed ?? "30 feet"),
+    traits: base?.traits ?? [],
+    like: base ? base.id : null,
+    likeName: base?.name,
+    ownTraits: own.traits,
+  };
+}
+
+/** The species a character can be in a world: the rule book's, then the world's own. */
+export function speciesIn(book: readonly SpeciesEntry[], own: readonly OwnSpecies[]): SpeciesEntry[] {
+  return [...book, ...own.map((o) => ownSpeciesEntry(o, book))];
+}
+
+/** "Plays as an Elf, with a speed of 35 feet." for a list of a world's own species. */
+export function ownSpeciesWords(own: OwnSpecies, book: readonly SpeciesEntry[]): string {
+  const base = own.like ? book.find((s) => s.id === own.like) : undefined;
+  const as = base ? `Plays by the rule book's traits of ${/^[aeiou]/i.test(base.name) ? "an" : "a"} ${base.name}` : "Has none of the rule book's traits";
+  const speed = own.speed !== null ? `, with a speed of ${own.speed} feet` : "";
+  const traits = own.traits.length > 0 ? ` Of their own: ${own.traits.join("; ")}.` : "";
+  return `${as}${speed}.${traits}`;
+}
