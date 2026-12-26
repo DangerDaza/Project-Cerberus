@@ -1264,6 +1264,31 @@ details[open] > summary {
   min-width: 0;
 }
 
+.pictures > .section-head {
+  margin-top: 14px;
+}
+
+/* Drawing their picture. What is drawn is shown whole, in its own colours. */
+.maker {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.maker-drawn {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 18px;
+}
+
+.maker-drawn img {
+  width: min(240px, 100%);
+  height: auto;
+}
+
 /* ---- the story ----------------------------------------------------------------- */
 
 .story {
@@ -1684,6 +1709,36 @@ details[open] > summary {
 
 .msg-foot .btn,
 .versions .btn {
+  font-size: var(--small);
+}
+
+/* The picture under a reply. Its room is there before it is, so the story below does not jump. */
+.scene-picture {
+  margin: 0 0 var(--row);
+  max-width: 620px;
+}
+
+.scene-picture-room {
+  background: var(--hair);
+}
+
+.scene-picture img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.scene-picture figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 18px;
+  margin-top: 8px;
+  font-size: var(--small);
+  color: var(--k3);
+}
+
+.scene-picture .btn {
   font-size: var(--small);
 }
 
@@ -4801,6 +4856,7 @@ button.track-value:hover {
   margin-top: 17px;
 }
 
+.pictures,
 .voices,
 .voice-pick {
   display: flex;

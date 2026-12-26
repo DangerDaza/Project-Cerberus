@@ -14,6 +14,7 @@ import type {
 } from "../shared/types.ts";
 import { api, messageOf } from "./api.ts";
 import { seconds } from "./lib.ts";
+import { PortraitMaker } from "./pictures/PortraitMaker.tsx";
 import { Face, shrinkPicture } from "./pictures.tsx";
 import { PersonVoiceField } from "./voice/VoicePicker.tsx";
 import { PersonWays } from "./fresh/PersonWays.tsx";
@@ -349,7 +350,7 @@ export function PersonForm({
     return () => URL.revokeObjectURL(shownPicture);
   }, [shownPicture]);
   const hasPicture = picture === null ? !!existing?.picture : picture !== "none";
-  async function choosePicture(file: File | undefined): Promise<void> {
+  async function choosePicture(file: Blob | undefined): Promise<void> {
     if (!file) return;
     setReading(true);
     setError(null);
@@ -491,6 +492,7 @@ export function PersonForm({
             aria-label="Picture file"
             onChange={(e) => void choosePicture(e.target.files?.[0])}
           />
+          <PortraitMaker look={p.look} summary={p.summary} name={p.name} onUse={choosePicture} />
         </div>
         <div className="form-two">
           <Field label="Name">

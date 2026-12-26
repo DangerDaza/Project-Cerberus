@@ -82,6 +82,7 @@ import type { Services } from "./services.ts";
 import { BuiltinVoice } from "./voice/builtin.ts";
 import type { Updater } from "./update.ts";
 import type { UpdateView } from "../shared/update.ts";
+import { pictureRoutes } from "./pictures/routes.ts";
 import { voiceRoutes } from "./voice/routes.ts";
 
 export interface AppDeps {
@@ -2159,6 +2160,9 @@ export function createApp(deps: AppDeps): Hono {
   chatRoutes(hono, { world, id, notes: play.notes, fullWorld });
   // Voices: reading a story aloud. Everything about them is in src/server/voice.
   voiceRoutes(hono, { app: appDb, play, builtin: deps.builtinVoice ?? new BuiltinVoice({ modelsDir: null }), outside, atPc, world, id });
+
+  // Pictures drawn by ComfyUI. Everything about them is in src/server/pictures.
+  pictureRoutes(hono, { app: appDb, play, outside, atPc, world, id });
 
   hono.all("/api/*", (c) => c.json({ error: "That address doesn't exist." }, 404));
 

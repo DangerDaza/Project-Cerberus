@@ -29,6 +29,7 @@ import { PromptsSection } from "./Prompts.tsx";
 import { RemoteSection } from "./Remote.tsx";
 import { ServicesSection } from "./Services.tsx";
 import { UpdateSection } from "./Update.tsx";
+import { PicturesSection } from "./Pictures.tsx";
 import { VoicesSection } from "./Voices.tsx";
 import { groupsFor, partIn } from "./settingsOrder.ts";
 import { takeToPart } from "../comfort.ts";
@@ -493,6 +494,13 @@ export function Settings() {
             <section className="section" id="settings-voices">
               <h3>Voices</h3>
               <VoicesSection />
+            </section>
+          </Part>
+
+          <Part id="pictures">
+            <section className="section" id="settings-pictures">
+              <h3>Pictures</h3>
+              <PicturesSection />
             </section>
           </Part>
 

@@ -557,6 +557,29 @@ export const GUIDE: GuideGroup[] = [
           { young: "This part has been tried with a pretend voice only, not yet with a real voice service." },
         ],
       },
+      {
+        id: "pictures",
+        title: "Pictures",
+        line: "Portraits and moments of a story, drawn on your own graphics card.",
+        body: [
+          { p: "Cerberus can have ComfyUI draw the people and the moments of a story. ComfyUI is a free program that runs picture models. It can run on this PC or on another computer of yours, and nothing goes to a picture service on the internet. Until its address is saved, nothing about drawing shows anywhere else." },
+          {
+            steps: [
+              "Start ComfyUI. On the PC Cerberus runs on, open *Settings*, then *Pictures*, and type its address.",
+              "Press *Save*. Cerberus says whether ComfyUI answers and looks for the files *Anima* and *Moss Image* need.",
+              "Press *Change* beside a way to draw, then *Check it*, to see whether anything is missing.",
+            ],
+          },
+          { h: "People" },
+          { p: "A person's page has *Draw a picture*. The words come from how they look, and you can change them or have the AI write them. The picture is shown first. It is theirs once you press *Use this picture* and then *Save*." },
+          { h: "Moments" },
+          { p: "Beside each reply is *Picture this*. The note-taker's AI describes the moment, and the picture goes under the reply. *Draw again* takes other words or another way to draw, and *The one before* brings the last one back. *Settings* can also draw one by itself every few replies; that is off until you choose it." },
+          { p: "The AI that describes a moment is told only what your screen shows: the newest lines, the place, and how people look. Your private notes and anything sealed are never in it." },
+          { h: "Your own workflows" },
+          { p: "*Add a way* takes any ComfyUI workflow saved with Export (API). Put %prompt% in it where the description goes." },
+          { where: "*Settings*, under *Pictures*, at the PC Cerberus runs on." },
+        ],
+      },
     ],
   },
   {

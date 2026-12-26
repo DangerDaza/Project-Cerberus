@@ -54,6 +54,7 @@ import type { ChangesView, WorldMoves } from "../shared/world.ts";
 import { addByHand, answerChange, changeByHand, changesView, factsReaching, heldBack, linked, listHappenings, newsFor, raiseAsks, recordNewsGiven, removeHappening, storyArea, waitingChanges } from "./rules/happenings.ts";
 import { addPlot, advancePlots, changePlot, listPlots, removePlot } from "./rules/plots.ts";
 import { Second } from "./second.ts";
+import { Studio } from "./pictures/studio.ts";
 import { getWord, recordWordGiven, setSeen, wordFor, wordView, type WordFor } from "./rules/wordof.ts";
 import type { WordView } from "../shared/wordof.ts";
 import { getDays, hourFor, hourView, recordHourGiven, type HourFor } from "./rules/days.ts";
@@ -165,8 +166,12 @@ export class Play {
     }
   }
 
+  /** Portraits and scenes being drawn. */
+  readonly studio: Studio;
+
   constructor(app: AppDb, opts: MeaningOptions = {}) {
     this.app = app;
+    this.studio = new Studio(app, { state: (world, storyId) => this.getState(world, storyId), changed: (world, storyId) => this.nudge(world, storyId) });
     this.meaning = new Meaning(app, opts);
     this.lore = new Lore(this.meaning);
     this.notes = new Notes(app, (world, storyId) => {
@@ -350,6 +355,7 @@ export class Play {
       marks,
       now: this.sceneNow(world, storyId),
       rulebook: playViewUses(world, storyId),
+      pictures: this.studio.view(world, storyId),
     };
   }
 
@@ -781,6 +787,8 @@ export class Play {
           });
       }
       if (f.status === "done") this.freshAfter(world, storyId, live.text);
+      // A picture of it, when pictures are set to be drawn by themselves and enough replies have gone by.
+      if (f.status === "done" && world.getMessage(message.id)?.active_variant_id === variant.id) this.studio.afterReply(world, storyId, message.id);
       emit({ type: "end", ok: f.status === "done" });
     };
 
@@ -850,6 +858,7 @@ export class Play {
     for (const l of this.live.values()) l.abort.abort();
     this.notes.stopAll();
     this.second.stopAll();
+    this.studio.stopAll();
   }
 
   // ---- people the narrator brings in ------------------------------------------
@@ -1054,6 +1063,7 @@ export class Play {
       }
       // An edit is kept as its own version, so the narrator's original is never lost.
       const variant = world.addVariant({ messageId, text: clean, status: "done", edited: true });
+      if (message.active_variant_id !== null) this.studio.carry(world, storyId, messageId, message.active_variant_id, variant.id);
       const isLast = this.lastNarrator(world, storyId)?.id === messageId;
       if (isLast && message.turn_id !== null) this.revertAutoCast(world, message.turn_id);
       world.activateVariant(messageId, variant.id);

@@ -24,6 +24,7 @@ Version 1 is built in steps. Each one is finished and tested before the next.
 | The tracker | The scene kept up to date from what the story shows: the time, the place, the weather, who is here and what can be seen of each person. One more page for the whole world | Built. Its own test passed once with a real AI; not yet played in a story of the owner's |
 | One window | Cerberus as one window of its own, opened from a shortcut with no console. The story server, the door for other devices, the tunnel and search by meaning run hidden behind it, and start and stop with it | Built. Its tests pass on Linux, and on a Windows machine of GitHub's, where the installer was also made, installed and opened. Opened once on the owner's PC, as a separate copy with empty worlds. Not yet played there |
 | Voices | Reading a reply aloud from any line: a play button at the corner of each row, each person in a voice of their own, the rest in the Narrator's. ElevenLabs, Google's Gemini voices, or a voice program on your PC | Built, off until switched on. Tested with a stand-in voice service and a pretend voice only. No real voice service has been asked anything yet, so how it sounds is untried |
+| Pictures | Portraits on a person's page and pictures under replies, drawn by ComfyUI on this PC or another computer, with Anima, Moss Image or a workflow of your own | Built, off until ComfyUI's address is saved. Its tests use a pretend ComfyUI; `npm run picture-test` drew four pictures with a real one. No real AI has described a moment for it yet |
 | First launch | What a new player meets: three steps in place of an empty list (an AI, a look, a world), a guide inside the app to what Cerberus does, and two more worlds to begin in, each with people, places and plots already moving | Built. Never shown to a copy that already has worlds. Its tests pass, with the scripted stand-in. The two new worlds have not been played with a real AI, and the owner has seen none of it |
 | Getting it running on a new PC | A check before the first start that says in plain words what a PC is missing and how to get it, and steps for someone who has never had Cerberus | Built. Tried on a Windows machine of GitHub's, from the ZIP to the open window. Not yet tried on a new PC |
 | The look-over | Every screen of the combined app read on a PC and on a phone, in Black and in two dark and two light themes, after eight pieces of work had each added screens without seeing the others' | Done once. Settings has a clear order and a list at its top, the words under the line and the lists of pages are grouped, and uneven wording and spacing were mended. No feature works differently. Looked at in pictures taken by a test browser, not yet by the owner and not on a real phone |
@@ -1411,6 +1412,35 @@ closed or the voice service is changed.
 voice. No real voice service has been asked anything, so how each one sounds,
 how long a line takes, and whether each still answers exactly as its
 documentation says are unknown until a key or a voice program is added.
+
+## Pictures
+
+Cerberus can draw a person's portrait, and the moment a reply tells of, with
+[ComfyUI](https://github.com/comfyanonymous/ComfyUI): a free program that runs
+picture models on your own graphics card. It is off until ComfyUI's address is
+saved in Settings, under "Pictures".
+
+- **Where ComfyUI runs.** On the same PC the address is usually
+  `http://127.0.0.1:8188`. On another computer it is that computer's name or
+  number, and ComfyUI there has to answer other computers. Don't open it to
+  the internet: it has no password. A private network such as Tailscale is the
+  safe way. A phone never needs to reach it, because only Cerberus asks it
+  anything.
+- **Ways to draw.** Two are there from the start: Anima, picked for portraits,
+  and Moss Image, picked for scenes. Their files are not part of Cerberus. If
+  yours go by other names, Cerberus looks for them when the address is saved,
+  and "Change" lists what ComfyUI has. Anima's own licence forbids commercial
+  use of the model. Moss Image needs ComfyUI 0.42 or newer.
+- **A workflow of your own.** "Add a way" takes a file saved with Export (API).
+  Cerberus fills in `%prompt%`, `%negative_prompt%`, `%width%`, `%height%` and
+  `%seed%`, and also `%steps%`, `%scale%`, `%sampler%`, `%scheduler%`,
+  `%denoise%`, `%model%`, `%clip%` and `%vae%`.
+- **Portraits.** "Draw a picture" on a person's page. It is shown before it is
+  kept.
+- **Scenes.** "Picture this" beside a reply. The note-taker's AI describes the
+  moment from what your own screen shows and nothing else, and the picture goes
+  under the reply, for that version of it. It is kept in the world's file, so a
+  backup has it. Settings can draw one by itself every few replies.
 
 ## Where your stories are
 
