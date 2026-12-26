@@ -52,6 +52,7 @@ import { PRETEND_RULES_LABEL } from "../pretend.ts";
 import { TRACKER_RULES_LABEL } from "../rules/tracker-reader.ts";
 import { NEWCOMER_RULES_LABEL } from "../newcomers/newcomers.ts";
 import { SUGGEST_RULES_LABEL } from "../suggest.ts";
+import { DAY_PLAN_RULES_LABEL } from "../rules/dayplan.ts";
 import { MOMENTS, STOCK_RULES_LABEL, WAYS_EACH } from "../fresh/stock.ts";
 import { failures } from "./failures.ts";
 import { AiError, type AiEvent, type AiRequest, type AiResult, type Connector } from "./types.ts";
@@ -696,6 +697,10 @@ export class StandinConnector implements Connector {
         const answer = req.model === "stand-in-unreadable-notes" ? "I have no ideas in the form you asked for." : standinIdeas(req);
         return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
       }
+      if (job === DAY_PLAN_RULES_LABEL) {
+        const answer = standinDays(req);
+        return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
+      }
       const isHead = job === EVIL_RULES_LABEL || job === CHAOS_RULES_LABEL || job === BLANK_RULES_LABEL;
       if (isHead || job === NOTE_RULES_LABEL || job === ACCOUNT_RULES_LABEL || job === KEEPER_RULES_LABEL || job === HAND_RULES_LABEL || job === GRAPEVINE_RULES_LABEL || job === PRETEND_RULES_LABEL || job === TRACKER_RULES_LABEL || job === NEWCOMER_RULES_LABEL || job === STOCK_RULES_LABEL) {
         const answer =
@@ -782,6 +787,28 @@ export function standinNewcomer(req: AiRequest): string {
     want: decided ? (drift ? "Wants a quiet life." : dealt) : "",
     refuses: decided ? "Will not say so outright." : "",
   });
+}
+
+/**
+ * Days for the people asked for, for the stand-in: at the first listed place by
+ * day and at home by night, each an hour later than the one before. Its own
+ * faults are left in, as an AI's would be: one line with no hour in it, and
+ * somebody nobody asked for.
+ */
+export function standinDays(req: AiRequest): string {
+  if (req.model === "stand-in-unreadable-notes") return "I read the cards, but I have nothing in the form you asked for.";
+  const text = req.prompt.messages.at(-1)?.parts.map((p) => p.text).join("\n") ?? "";
+  const place = /# Its places\n- ([^:\n]+)/.exec(text)?.[1]?.trim() ?? "the square";
+  const people = [...text.slice(text.indexOf("# Write a day for these people")).matchAll(/^## (.+)$/gm)].map((m) => m[1]!.trim());
+  const day = (name: string, i: number): object => ({
+    name,
+    lines: [
+      { days: "mon-fri", from: `${8 + (i % 4)}:00`, to: "18:00", place: place.toLowerCase(), doing: "going about the day's work." },
+      { days: "every day", from: "22:00", to: "06:00", place: "home", doing: "asleep" },
+      { days: "sunday", from: "in the morning", to: "", place, doing: "" },
+    ],
+  });
+  return JSON.stringify({ days: [...people.map(day), day("Nobody At All", 0)] });
 }
 
 /**

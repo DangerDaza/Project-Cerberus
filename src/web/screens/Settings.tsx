@@ -377,6 +377,32 @@ export function Settings() {
             </section>
           </Part>
 
+          <Part id="days">
+            <section className="section" id="settings-days" data-days>
+              <h3>Days of their own</h3>
+              <p className="muted">
+                Left to itself, a story leaves its people standing where you last saw them: the smith is at the forge at three in the morning, and whoever you ask for is always in. With this on,
+                everyone in a world can have a day of their own, a few lines of where they are and what they are at, hour by hour. The narrator is told who would be where at the story's hour, who
+                has somewhere else to be, and that a place is empty at night. It is habit, not fact: what the story shows always wins. A world gains a page, Their days, and a story a page, At this
+                hour. No AI is asked anything for this, and it adds a few lines to what the narrator is sent with a reply. You can write the days by hand. If you would rather have them written for
+                you, a button on Their days does it with one request to the note-taker's AI each time you press it.
+              </p>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={app.days}
+                  onChange={(e) => {
+                    api
+                      .setDays(e.target.checked)
+                      .then(() => refreshApp())
+                      .catch((err: unknown) => setError(messageOf(err)));
+                  }}
+                />
+                <span>Let people have a day of their own</span>
+              </label>
+            </section>
+          </Part>
+
           <Part id="voices">
             <section className="section" id="settings-voices">
               <h3>Voices</h3>

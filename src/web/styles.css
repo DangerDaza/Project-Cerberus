@@ -371,6 +371,7 @@ input[type="url"],
 input[type="search"],
 input[type="date"],
 input[type="datetime-local"],
+input[type="time"],
 input:not([type]),
 select,
 textarea {
@@ -1114,6 +1115,74 @@ dialog.modal::backdrop {
   .word-more > summary {
     padding-block: 9px;
   }
+}
+
+/* On "Their days": one person's lines, and in the form one line to a block. */
+.day-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* When it is goes to the next line whole, never in the middle of an hour. */
+.day-lines .fine {
+  display: inline-block;
+}
+
+.day-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 18px;
+  border: 0;
+  border-bottom: var(--rule) solid var(--hair);
+}
+
+.day-row > .form-two {
+  width: 100%;
+}
+
+.day-when {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 32px;
+}
+
+/* The two hours of a line stay side by side, on a phone too. */
+.day-hours {
+  display: flex;
+  gap: 32px;
+}
+
+.day-picks {
+  flex-flow: row wrap;
+  gap: 0 18px;
+  border-bottom: 0;
+}
+
+.day-picks > .pick {
+  border-top: 0;
+}
+
+.day-drafts,
+.day-write {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.day-drafts {
+  margin-bottom: 26px;
+}
+
+.day-drafts > *,
+.day-write > .section-head,
+.day-write > .pick-list {
+  width: 100%;
 }
 
 .fact-ended .fact-text,

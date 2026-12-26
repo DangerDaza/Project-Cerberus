@@ -1075,6 +1075,42 @@ could have heard acted like it and nobody knew what could not have reached
 them. With it off it was 2 of 4, and one man cut off from all news spoke of it
 twice. That is one telling of one short story each way.
 
+## Days of their own
+
+Off until you switch it on in Settings ("Days of their own").
+
+Left to itself a story leaves its people standing where you last saw them. With
+this on, everyone in a world can have a day: a few lines of where they usually
+are and what they are at, by the hour and the day of the week. The app works
+out who would be where at the hour your story has come to, and the narrator is
+told what bears on the scene:
+
+- who here is at their own work, and until when;
+- who here has somewhere else to be, or will have within the hour;
+- who is not in the scene and might walk in, because their day has them here;
+- that a place is empty at this hour, and who is there next;
+- where someone you have just spoken of would be.
+
+It is habit, not fact, and the narrator is told so: whatever the story has
+shown wins. Nothing is said of the person you play, of someone who has left the
+scene, of someone who is in the middle of another story at about that hour, or
+of the dead.
+
+A world gains a page, "Their days", where days are written and changed. You can
+write them by hand. Or tick some people and press the button, which makes one
+request to the note-taker's AI and shows you what it wrote; nothing is saved
+until you keep it. A story gains a page, "At this hour", with who would be
+where. When you begin a story or a scene, a line under "Who is there" says whose
+day has them at that place then, and ticks them if you press it.
+
+Apart from that button no AI is asked anything. With the switch on, a few lines
+are added to what the narrator is sent with a reply; with it off, what is sent
+is what it was before. The sums are in `src/shared/days.ts`, what the narrator
+is told in `src/server/rules/days.ts`, the button's request in
+`src/server/rules/dayplan.ts`, the pages in `src/web/days/`, and the reasons in
+`docs/decisions.md` under "Days of their own". It has only been played with the
+stand-in, never with a real AI.
+
 ## Playing from another device
 
 Cerberus runs on one PC and stays there, with your keys and your worlds. It
