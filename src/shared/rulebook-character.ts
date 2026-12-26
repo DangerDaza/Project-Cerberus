@@ -22,7 +22,7 @@ import { featureOf, featuresFor, type FeatureId } from "./rulebook-features.ts";
 import { UNARMORED_DEFENSE, armorClassWith, hitDieOf, hitPointsAt, readArmorClass, speedOf } from "./rulebook-full.ts";
 import { slotWords, slotsFor, type SheetSpell } from "./rulebook-spells.ts";
 import { SUBCLASS_LEVEL, speedBonus, subclassOf } from "./rulebook-classes.ts";
-import { alwaysPrepared, classPicks, type Gifts, type Picks } from "./rulebook-picks.ts";
+import { alwaysPrepared, classPicks, type AlwaysSpell, type Gifts, type Picks } from "./rulebook-picks.ts";
 import {
   ABILITIES,
   ABILITY_NAME,
@@ -302,6 +302,8 @@ export interface Made {
   /** The class's own choices as answered in the steps, and what they give. Left out: not asked, and the sheet says what the steps ask. */
   picks?: Picks;
   gifts?: Gifts;
+  /** The spells they always have prepared, as the steps worked them out with the rule book at hand. Left out: worked out here, without the ones a choice names. */
+  always?: AlwaysSpell[];
 }
 
 /** The name the maker gives a Monk's own Unarmed Strike among the attacks. */
@@ -435,7 +437,7 @@ export function sheetFromClass(
   const speciesId = species ? speciesKey(species) : null;
   // A subclass is the player's choice. The Champion is the one the rule book prints for a Fighter.
   const sub = lvl >= SUBCLASS_LEVEL && made.subclass === true;
-  const champion: FeatureId[] = key === "fighter" && sub ? ["remarkable-athlete", "improved-critical", ...(lvl >= 15 ? (["superior-critical"] as const) : [])] : [];
+  const champion: FeatureId[] = key === "fighter" && sub ? ["remarkable-athlete", "improved-critical", ...(lvl >= 15 ? (["superior-critical"] as const) : []), ...(lvl >= 18 ? (["defy-death"] as const) : [])] : [];
   // What a choice of the steps switches on: a Thaumaturge's or a Magician's bonus to a check.
   const chosen = (made.gifts?.features ?? []).filter((id): id is FeatureId => featureOf(id) !== undefined);
   const features = [...featuresFor(key, lvl, speciesId), ...champion, ...chosen].filter((id) => opts.full || !featureOf(id)?.full);
@@ -486,7 +488,11 @@ export function sheetFromClass(
     : 10 + dex + (unarmored ? abilityModifier(scores[bare.with]) : 0) + shieldPlus;
   // A Barbarian's Fast Movement ("while you aren't wearing Heavy armor") and a Monk's Unarmored Movement ("while you
   // aren't wearing armor or wielding a Shield").
-  const fast = key === "barbarian" ? (/^Heavy/i.test(worn?.armor?.category ?? "") ? 0 : speedBonus(key, lvl)) : key === "monk" ? (worn?.armor || worn?.shield ? 0 : speedBonus(key, lvl)) : 0;
+  // A Ranger's Roving, from level 6: "Your Speed increases by 10 feet while you aren't wearing Heavy armor."
+  const fast =
+    key === "barbarian" || key === "ranger" ? (/^Heavy/i.test(worn?.armor?.category ?? "") ? 0 : speedBonus(key, lvl)) : key === "monk" ? (worn?.armor || worn?.shield ? 0 : speedBonus(key, lvl)) : 0;
+  // Resistance a choice of the steps gives: a Land Druid's Nature's Ward, a Draconic Sorcerer's Elemental Affinity.
+  const resist = [...new Set([...(speciesId === "dwarf" ? (["Poison"] as const) : []), ...(made.gifts?.resist ?? [])])];
   // character-origins/character-species/species-descriptions/dwarf: "Your Hit Point maximum increases by 1, and it
   // increases by 1 again whenever you gain a level", and "You have Resistance to Poison damage".
   const dwarf = speciesId === "dwarf";
@@ -498,7 +504,7 @@ export function sheetFromClass(
     ac,
     speed: speedOf(species) + fast,
     initiative: dex + alert,
-    resist: dwarf ? ["Poison"] : [],
+    resist,
     immune: [],
     vulnerable: [],
     deathSaves: true,
@@ -520,7 +526,12 @@ export function sheetFromClass(
         : `Armor Class is ${ac} with no armour on: 10 plus the Dexterity modifier. Choose what they wear beside the Armor Class box.`,
     );
   }
-  if (fast > 0) left.push(`Speed is ${sheet.vitals.speed} feet: ${fast} more for ${key === "monk" ? "a Monk's Unarmored Movement, with no armour and no Shield" : "a Barbarian's Fast Movement, with no Heavy armor"}.`);
+  if (fast > 0) {
+    left.push(
+      `Speed is ${sheet.vitals.speed} feet: ${fast} more for ${key === "monk" ? "a Monk's Unarmored Movement, with no armour and no Shield" : key === "ranger" ? "a Ranger's Roving, with no Heavy armor" : "a Barbarian's Fast Movement, with no Heavy armor"}.`,
+    );
+  }
+  for (const line of made.gifts?.resistWhy ?? []) left.push(line);
   if (alert > 0 && background) {
     left.push(`Initiative is ${signed(dex + alert)}: the Dexterity modifier, and the Proficiency Bonus from ${an(background.name)}'s feat, Alert.`);
   } else if (feat && background) {
@@ -541,7 +552,8 @@ export function sheetFromClass(
   const spellcasting = slotsFor(key, lvl);
   if (spellcasting) {
     // "You always have the ... spell prepared": theirs whatever they choose, and counted against nothing.
-    const always = alwaysPrepared({ cls: key, level: lvl, sub, picks: made.picks ?? {} });
+    // The steps hand the list over with the spells chosen for a feature named in it (a Warlock's Mystic Arcanum).
+    const always = made.always ?? alwaysPrepared({ cls: key, level: lvl, sub, picks: made.picks ?? {} });
     const spells: SheetSpell[] = [
       ...(made.spells ?? []).filter((x) => !always.some((y) => y.name.toLowerCase() === x.name.toLowerCase())),
       ...always.map((x): SheetSpell => ({ name: x.name, per: x.per, asLevel: 0, ...(x.free > 0 ? { free: x.free } : {}) })),

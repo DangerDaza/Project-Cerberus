@@ -110,6 +110,23 @@ export const FEATURES = [
     full: true,
   },
   {
+    id: "defy-death",
+    name: "Defy Death",
+    from: "Fighter (Champion), level 18",
+    section: "classes/fighter/fighter-subclass-champion/level-18-survivor",
+    does: "Death Saving Throws are rolled with Advantage, and an 18 or higher on one counts as a 20.",
+    full: true,
+  },
+  {
+    id: "elusive",
+    name: "Elusive",
+    from: "Rogue, level 18",
+    cls: { id: "rogue", level: 18 },
+    section: "classes/rogue/rogue-class-features/level-18-elusive",
+    does: "No attack roll has Advantage against them, unless they are Incapacitated.",
+    full: true,
+  },
+  {
     id: "thaumaturge",
     name: "Thaumaturge",
     from: "Cleric (Divine Order), level 1",

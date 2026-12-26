@@ -25,7 +25,7 @@ import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { bookEvents, fateOf, requireFull, sceneIds } from "./full.ts";
-import { holdCheck } from "./hold.ts";
+import { castingNow, holdCheck } from "./hold.ts";
 import { bookDice, countedConditions, sheetOf } from "./light.ts";
 import { heldLine } from "../../shared/rulebook-spells.ts";
 import { strikeOf } from "../../shared/rulebook-strikes.ts";
@@ -72,8 +72,16 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
   // What their class adds: Rage Damage, Sneak Attack and the like, each a tick of the panel.
   const theirs = usesNow(world, storyId, attacker.id);
   const ticked = Array.isArray(r.extras) ? r.extras.filter((x): x is string => typeof x === "string") : [];
-  const strike = strikeOf(theirs?.cls ?? null, theirs?.state.on ?? [], ticked, { how, kind: onSheet.damage[0]?.kind ?? "", targetHurt: before.hp < max });
-  const attack = { ...onSheet, bonus: onSheet.bonus + strike.toHit, damage: [...onSheet.damage, ...strike.damage] };
+  const strike = strikeOf(theirs?.cls ?? null, theirs?.state.on ?? [], ticked, {
+    how,
+    kind: onSheet.damage[0]?.kind ?? "",
+    targetHurt: before.hp < max,
+    attack: onSheet.name,
+    holding: castingNow(world, storyId, attacker.id).holding,
+  });
+  // A Monk's Empowered Strikes change the type of the attack's own damage; everything else only adds to it.
+  const ownDamage = strike.kind ? onSheet.damage.map((d) => ({ ...d, kind: strike.kind! })) : onSheet.damage;
+  const attack = { ...onSheet, bonus: onSheet.bonus + strike.toHit, damage: [...ownDamage, ...strike.damage] };
   const input: AttackInput = {
     ...PLAIN_ATTACK,
     how,
@@ -91,6 +99,9 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
   const names = (personId: number): string[] => countedConditions(world, storyId, personId).map((c) => c.name);
   const plan = planAttack(attack, conditionsFor(names(attacker.id), own), conditionsFor(names(target.id), before), targetVitals.ac, input, {
     features: sheet.features,
+    targetFeatures: sheetOf(world, target.id).features,
+    ...(strike.advantage ? { advantage: strike.advantage } : {}),
+    ...(strike.forgo ? { forgo: true } : {}),
   });
   if (plan.cannot) throw new UserError(plan.cannot, 409);
 

@@ -913,6 +913,47 @@ Fully playable classes (R38 to R42):
     they have become. The Beast's numbers are in its stat block in the rule
     book, and using them is the player's.
 90. A Wizard's spellbook is not kept: the app keeps the prepared spells.
+91. A casting that a feature gives without a spell slot, of a spell chosen
+    at the moment (Divine Intervention, a Land Druid's Natural Recovery,
+    a Wizard's Signature Spells), is a use under Features that adds one
+    spell slot of the right level. The spell is then cast from the Cast
+    panel with it. Nothing new is kept for it, and Undo takes it back.
+92. A Warlock's Mystic Arcanum spells are on the sheet as cast once a day,
+    and a Wizard's Spell Mastery spells as cast at will. Casting a mastered
+    spell at a higher level with a spell slot is by hand.
+93. A saving throw made again (Indomitable, a Monk's Disciplined Survivor)
+    is a use that asks which saving throw failed and its DC, and rolls it
+    again in the same line. The app cannot know which roll in the story it
+    replaces, so what the first failure did is undone by hand.
+94. Relentless Rage is the one use open to someone at 0 Hit Points. Its DC
+    is counted from its own uses in the story and is not shown as a line
+    among what is left; a Short or a Long Rest clears it.
+95. A Fiend Warlock's Fiendish Resilience and a Monk's Superior Defense are
+    switched on under Features and halve damage wherever it is dealt, as a
+    Barbarian's Rage does. Nature's Ward and Elemental Affinity, which
+    follow a choice of the steps, are written into the sheet's Resistances.
+96. A tick on the Attack panel that deals a damage type of the player's
+    choosing (Divine Strike, Primal Strike) carries a short list beside it.
+    Choosing a type does not tick it.
+97. A Rogue's later Cunning Strike effects are ticks that each cost Sneak
+    Attack dice. One that no longer fits, by dice or by the number of
+    effects, is left out with a line saying why, and the attack is still
+    rolled. The saving throw an effect asks is a use under Features.
+98. Hunter's Mark's damage is a tick offered only while the Ranger is
+    concentrating on Hunter's Mark. Which creature is marked is the
+    player's to know: the tick says "against the creature they marked".
+99. Overchannel is a tick on the Cast panel, never on by itself, and comes
+    off after each casting. What it costs from the second time is rolled
+    and dealt in the casting's own line, and ignores Resistance and
+    Immunity as the book says.
+100. What a casting does to its caster (Blessed Healer's Hit Points,
+    Overchannel's damage and the Concentration saving throw that follows)
+    rides beside the casting's own line. No new kind of line is saved.
+101. A Champion's Defy Death keeps both dice of the Advantage on the line,
+    and an 18 or a 19 is kept as the 20 it counts as.
+102. A Bard's Magical Secrets widens the list of spells offered from level
+    10. The steps cannot tell which prepared spells are "new" at each
+    level, so any of them may come from the three other lists.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): what a weapon's mastery property does after a
@@ -944,8 +985,8 @@ Not played by the app in a rest: a Hit Point maximum or an ability score
 that a rest returns to normal, and the passing of the hour or the night on
 the story's clock, which the narrator is told to move.
 
-Not played by the app among features: the features of a class above level 5
-that are spent or switched on (R38); a stat block's Pack Tactics (18 stat blocks) and Legendary
+Not played by the app among features: what R43 lists as the player's at
+levels 6 to 20; a stat block's Pack Tactics (18 stat blocks) and Legendary
 Resistance (32), which turn on where allies stand and on a choice; the
 Halfling's Brave and the Elf's Fey Ancestry, which turn on what a saving
 throw is against; a Dragonborn's and a Tiefling's Resistance, which follow a
@@ -1656,8 +1697,9 @@ lets someone do was played. The owner's words: "there's no way to select the
 fighter class and then gain all of the things for a fighter of my level."
 
 **What it is.** Every feature the rule book gives the twelve classes at
-levels 1 to 5, and the one subclass it prints for each, is written out with
-how the app plays it: about 110 features. Each carries one or more of seven
+levels 1 to 20, and the one subclass it prints for each, is written out with
+how the app plays it: 232 features (about 110 of them at levels 1 to 5,
+which were built first; levels 6 to 20 are R43). Each carries one or more of seven
 words (pick 75), and a sheet that names a class lists them under "What a
 level N Class has", newest level last:
 
@@ -1679,7 +1721,7 @@ Favored Enemy, Weapon Mastery) is written out for all twenty levels and
 held against the book's tables by the tests, column for column.
 
 **Held against the book.** A test reads every class's own list of features
-and every subclass's sections for levels 1 to 5 and fails when one has no
+and every subclass's sections for all twenty levels and fails when one has no
 note, or a note names a feature the book does not have at that level.
 
 Where it is: `src/shared/rulebook-classes.ts`, test
@@ -1846,3 +1888,97 @@ Where it is: `src/shared/rulebook-strikes.ts`, `vitalsNow` in
 `src/server/rulebook/used.ts`, `src/server/rulebook/attack.ts` and
 `cast.ts`, `planCheck` in `src/shared/rulebook-play.ts`, tests
 `tests/unit/rulebook-strikes.test.ts`.
+
+## R43. Levels 6 to 20
+
+The first pass built every class to level 5. This one takes all twelve to
+level 20, by the same rule: a feature the app can play is played, and one
+that turns on something the app cannot see says so on the sheet and is the
+player's.
+
+**Every feature has its note.** The 111 features the book gives at levels 6
+to 20, the subclasses' included, each say how they are played, in the same
+seven words as R38. The test that holds the notes against the book's own
+lists now runs to level 20.
+
+**Used under Features.** Forty-five more buttons, each counted and brought
+back by the rest the book names:
+
+| Class | What is new under Features |
+| --- | --- |
+| Barbarian | Relentless Rage (at 0 Hit Points: a Constitution saving throw whose DC grows by 5 a use, twice their level in Hit Points on a success), Persistent Rage, a Berserker's Intimidating Presence and a Rage to have it again. |
+| Bard | Superior Inspiration, a Lore Bard's Peerless Skill (spent only when it turns the roll). |
+| Cleric | Divine Intervention (a spell slot of level 1 to 5 to cast with, or told to the narrator; Wish at level 20), the Temporary Hit Points of Potent Spellcasting. |
+| Druid | A Land Druid's Natural Recovery (spell slots, and one Circle spell without a slot) and Nature's Sanctuary, an Archdruid's Evergreen Wild Shape and Nature Magician. |
+| Fighter | Indomitable (the saving throw again with their level added), a Champion's Heroic Rally. |
+| Monk | Wholeness of Body, Disciplined Survivor, Perfect Focus, Superior Defense, an Open Hand Monk's Quivering Palm and its end (10d12 Force against a Constitution saving throw). Flurry of Blows, Patient Defense and Deflect Attacks grow as Heightened Focus and Deflect Energy say. |
+| Paladin | Abjure Foes, Restoring Touch, a Devotion Paladin's Holy Nimbus, its Radiant damage, and a level 5 spell slot to have it again. |
+| Ranger | Tireless, Nature's Veil, a Hunter's Superior Hunter's Prey and Superior Hunter's Defense. |
+| Rogue | The saving throw a Cunning Strike effect asks, Stroke of Luck. |
+| Sorcerer | Innate Sorcery for Sorcery Points, Metamagic without points at level 20, a Draconic Sorcerer's Dragon Wings. |
+| Warlock | A Fiend Warlock's Dark One's Own Luck, Fiendish Resilience and Hurl Through Hell; Magical Cunning brings every Pact slot back at level 20. |
+| Wizard | The two Signature Spells, each a level 3 spell slot to cast with once before a rest. |
+
+**On an attack.** Eleven more ticks (R42): a Barbarian's Brutal Strike, which
+gives up the Advantage and is refused with Disadvantage; a Rogue's second
+Cunning Strike, a Thief's Stealth Attack, and Daze, Knock Out and Obscure,
+each paid in Sneak Attack dice; Hunter's Mark's Force damage, a d10 at level
+20, with Advantage from level 17; a Paladin's Radiant Strikes; a Cleric's
+Divine Strike and a Druid's Primal Strike, with the damage type chosen
+beside the tick; a Monk's Empowered Strikes, which make their Unarmed Strike
+deal Force damage.
+
+**On a spell.** A Cleric's or a Druid's Potent Spellcasting adds their Wisdom
+modifier to a cantrip's damage; an Evoker's Empowered Evocation adds
+Intelligence to one damage roll of an Evocation spell; a Draconic Sorcerer's
+Elemental Affinity adds Charisma to one roll of the damage type they chose; a
+Life Cleric's Blessed Healer heals the Cleric too, and from level 17 Supreme
+Healing takes every healing die at its highest. An Evoker's Overchannel is a
+tick on the Cast panel: every damage die at its highest, free the first time,
+and from the second 2d12 Necrotic damage a level of the slot, one d12 more a
+level each time after, until a Long Rest. A Ranger of level 13 makes no
+saving throw to keep Hunter's Mark when hurt.
+
+**Always on.** Two more features that change a roll (R31), which makes
+seventeen: a Rogue's Elusive (no attack has Advantage against them unless
+they cannot act) and a Champion's Defy Death (a Death Saving Throw with
+Advantage, an 18 or 19 counting as a 20). A Ranger walks 10 feet farther
+from level 6. A Land Druid's Nature's Ward and a Draconic Sorcerer's
+Elemental Affinity are Resistances on the sheet.
+
+**In the steps.** Twelve more choices (R41), asked when making a character
+and when going up to the level that brings each: Blessed Strikes (Cleric 7),
+Elemental Fury (Druid 7), Defensive Tactics (Hunter 7), Elemental Affinity
+(Draconic Sorcerer 6), Magical Discoveries (Lore Bard 6: two spells of the
+Cleric's, Druid's or Wizard's list, of a level they have spell slots for),
+Mystic Arcanum (Warlock 11, 13, 15, 17: one Warlock spell of level 6, 7, 8,
+9), Spell Mastery (Wizard 18: a level 1 and a level 2 spell with a casting
+time of an action) and Signature Spells (Wizard 20: two of level 3). The
+spells they bring are put on the sheet as always prepared, with the Power
+Words of a Bard of level 20, a Warlock's Contact Other Plane and a Draconic
+Sorcerer's Summon Dragon. From level 10 a Bard is offered the Cleric's,
+Druid's and Wizard's spells beside their own.
+
+**Still the player's.** What turns on where people stand, on whose turn it
+is, or on a judgment of the story, as before: a Brutal Strike's and a
+Cunning Strike's own effects after the roll, the auras of a Paladin (their
+bonus to saving throws is typed into the roll's box), a Monk's and a
+Rogue's movement, Extra Attack's further attacks (press Attack again),
+Reliable or Advantage on a roll that a feature gives only in some cases
+(tick Advantage), the Epic Boon feat at level 19 (its numbers by hand, as
+every feat but the background's), a Beast's numbers in Wild Shape, and
+conditions a feature gives, which are given as any condition is. Each such
+feature says so in its note on the sheet.
+
+**Held against the book.** Each number is quoted from its sentence in a
+test: `tests/unit/rulebook-classes-high.test.ts` (what is counted and every
+new use), `rulebook-strikes-high.test.ts` (ticks, how an attack is then
+rolled, and stories), `rulebook-cast-high.test.ts` (spells and features in
+a story, Defy Death), `rulebook-picks-high.test.ts` (the choices, the
+always-prepared spells, and every class made whole at levels 6, 11 and 20
+with every choice answered), and in a browser
+`tests/e2e/13-rulebook-high-levels.spec.ts`, at desk and phone size.
+
+Where it is: the same files as R38 to R42. No new kind of line is saved in
+a story (picks 91 to 102), so a story played at these levels opens in an
+older Cerberus as far as it understands its lines.

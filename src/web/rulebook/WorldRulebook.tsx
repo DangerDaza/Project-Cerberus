@@ -59,7 +59,7 @@ import {
   type OwnSpecies,
 } from "../../shared/rulebook-levels.ts";
 import { FEATURES, featureOf, featureWords, type Feature, type FeatureId } from "../../shared/rulebook-features.ts";
-import { BACK_WORDS, NOTES_TO, WAY_WORDS, classStateOf, countWords, featuresAt, resourcesOf } from "../../shared/rulebook-classes.ts";
+import { BACK_WORDS, WAY_WORDS, classStateOf, countWords, featuresAt, resourcesOf } from "../../shared/rulebook-classes.ts";
 import type { Person, WorldDetail } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
 import { href } from "../App.tsx";
@@ -1180,7 +1180,8 @@ function ClassGives({ character, name, numbers, full }: { character: Character; 
   const notes = featuresAt(character.cls, character.level, sub);
   if (notes.length === 0) return null;
   const state = numbers ? classStateOf({ character, ...numbers }) : null;
-  const counted = state ? resourcesOf(state) : [];
+  // A count that only grows with each use (Relentless Rage's DC, Overchannel's cost) is the app's to keep, and is not listed.
+  const counted = state ? resourcesOf(state).filter((r) => !r.tally) : [];
   return (
     <details className="sheet-gives" open data-sheet-gives>
       <summary>
@@ -1206,11 +1207,6 @@ function ClassGives({ character, name, numbers, full }: { character: Character; 
         <p className="fine" data-sheet-counted>
           {full ? "Counted while you play, under Features: " : "Counted while you play in a world played the Full way: "}
           {counted.map((r) => `${r.name}, ${countWords(r, r.max)} (${BACK_WORDS[r.back].replace(/\.$/, "").replace(/^./, (c) => c.toLowerCase())})`).join("; ")}.
-        </p>
-      )}
-      {character.level > NOTES_TO && (
-        <p className="fine">
-          Features of levels above {NOTES_TO} are not listed here yet. The sheet has them as lines to play by hand.
         </p>
       )}
     </details>

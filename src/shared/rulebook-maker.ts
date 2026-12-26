@@ -39,7 +39,7 @@ import {
 import { ABILITIES, ABILITY_NAME, SKILLS, TOOLS, abilityFrom, abilityModifier, skillOf, type SkillId, type ToolId } from "./rulebook-play.ts";
 import { slotsFor, type SheetSpell } from "./rulebook-spells.ts";
 import { SUBCLASS_LEVEL, subclassOf } from "./rulebook-classes.ts";
-import { MASTERY_WORDS, alwaysPrepared, classPicks, giftsOf, keptPicks, pickState, type AlwaysSpell, type ClassPick, type Picks } from "./rulebook-picks.ts";
+import { MASTERY_WORDS, SECRET_LISTS, alwaysPrepared, classPicks, giftsOf, keptPicks, pickState, type AlwaysSpell, type ClassPick, type Picks } from "./rulebook-picks.ts";
 
 // ---- a Monk's Martial Arts --------------------------------------------------------------
 
@@ -346,7 +346,11 @@ export function makerPlan(cls: ClassEntry, level: number, background: Background
           cantrips: CANTRIPS[key]?.[lvl - 1] ?? 0,
           prepared,
           maxLevel,
-          list: book.spells.filter((s) => s.classes.includes(cls.name) && s.level <= maxLevel).sort((x, y) => x.level - y.level || x.name.localeCompare(y.name)),
+          // classes/bard/bard-class-features/level-10-magical-secrets: from level 10 a Bard's prepared spells may come
+          // "from the Bard, Cleric, Druid, and Wizard spell lists". Cantrips are not prepared spells, and stay the Bard's own.
+          list: book.spells
+            .filter((s) => s.level <= maxLevel && (s.classes.includes(cls.name) || (key === "bard" && lvl >= 10 && s.level >= 1 && SECRET_LISTS.some((c) => s.classes.includes(c)))))
+            .sort((x, y) => x.level - y.level || x.name.localeCompare(y.name)),
         }
       : null;
 
@@ -556,9 +560,10 @@ export function makeCharacter(
   const answers = keptPicks(picks, choices.picks);
   const gifts = giftsOf({ cls: cls.id, level: plan.level, sub, picks: answers }, book);
   for (const id of gifts.skills) proficient.add(id as SkillId);
-  const always = alwaysPrepared({ cls: cls.id, level: plan.level, sub, picks: answers });
+  const always = alwaysPrepared({ cls: cls.id, level: plan.level, sub, picks: answers }, book);
   made.picks = answers;
   made.gifts = gifts;
+  made.always = always;
   if (plan.subclass) {
     made.subclass = choices.subclass;
     if (!choices.subclass) open.push(`Subclass: the rule book prints one for ${an(cls.name)}, the ${plan.subclass.name}. Tick it to have its features.`);

@@ -75,12 +75,19 @@ export function AttackForm({ book, onAttack, onClose }: { book: RulebookPlay; on
   // What the attacker's class adds to an attack, each a tick: Rage Damage, Sneak Attack and the like. A tick that
   // starts on stays on until it is taken off, and one that starts off is on only for the attack it was ticked for.
   const [extras, setExtras] = useState<Record<string, boolean>>({});
+  /** The damage type picked for a tick that offers some: a Divine Strike's, a Primal Strike's. */
+  const [extraKinds, setExtraKinds] = useState<Record<string, string>>({});
   const klass = attacker ? classStateOf(sheetOf(attacker.personId)) : null;
   const switchedOn = (book.uses ?? []).find((u) => u.personId === attacker?.personId)?.on.map((o) => o.id) ?? [];
-  const ticks = strikeTicks(klass, switchedOn, how);
-  const ticked = ticks.filter((t) => extras[`${attacker?.personId}/${t.id}`] ?? t.start).map((t) => t.id);
+  const strikeScene = { attack: attack.name, holding: (book.casting ?? []).find((c) => c.personId === attacker?.personId)?.holding ?? "" };
+  const ticks = strikeTicks(klass, switchedOn, how, strikeScene);
+  const ticked = ticks
+    .filter((t) => extras[`${attacker?.personId}/${t.id}`] ?? t.start)
+    .map((t) => (t.kinds ? `${t.id}:${extraKinds[`${attacker?.personId}/${t.id}`] ?? t.kinds[0]}` : t.id));
   const hurt = !!target && target.standing.hp < target.max;
-  const strike = strikeOf(klass, switchedOn, ticked, { how, kind: attack.damage[0]?.kind ?? "", targetHurt: hurt });
+  const strike = strikeOf(klass, switchedOn, ticked, { how, kind: attack.damage[0]?.kind ?? "", targetHurt: hurt, ...strikeScene });
+  // A Monk's Empowered Strikes change the type of the attack's own damage; everything else only adds to it.
+  const ownDamage = strike.kind ? attack.damage.map((d) => ({ ...d, kind: strike.kind! })) : attack.damage;
 
   useEffect(() => {
     ref.current?.scrollIntoView({ block: "nearest" });
@@ -108,7 +115,12 @@ export function AttackForm({ book, onAttack, onClose }: { book: RulebookPlay; on
     knockOut: how === "melee" && knockOut,
   };
   const plan = target
-    ? planAttack(attack, own, theirs, vitalsOf(sheetOf(target.personId)).ac, input, { features: attacker ? sheetOf(attacker.personId).features : undefined })
+    ? planAttack(attack, own, theirs, vitalsOf(sheetOf(target.personId)).ac, input, {
+        features: attacker ? sheetOf(attacker.personId).features : undefined,
+        targetFeatures: sheetOf(target.personId).features,
+        ...(strike.advantage ? { advantage: strike.advantage } : {}),
+        ...(strike.forgo ? { forgo: true } : {}),
+      })
     : null;
 
   function submit(e: FormEvent): void {
@@ -248,13 +260,27 @@ export function AttackForm({ book, onAttack, onClose }: { book: RulebookPlay; on
             <label className="check" key={t.id}>
               <input
                 type="checkbox"
-                checked={ticked.includes(t.id)}
+                checked={ticked.some((x) => x.split(":")[0] === t.id)}
                 onChange={(e) => setExtras({ ...extras, [`${attacker?.personId}/${t.id}`]: e.target.checked })}
                 data-attack-extra={t.id}
               />
               <span>
                 {t.name}
                 <span className="field-hint">{t.says}</span>
+                {t.kinds && (
+                  <select
+                    aria-label={`${t.name}: the damage`}
+                    value={extraKinds[`${attacker?.personId}/${t.id}`] ?? t.kinds[0]}
+                    onChange={(e) => setExtraKinds({ ...extraKinds, [`${attacker?.personId}/${t.id}`]: e.target.value })}
+                    data-attack-extra-kind={t.id}
+                  >
+                    {t.kinds.map((k) => (
+                      <option key={k} value={k}>
+                        {k}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </span>
             </label>
           ))}
@@ -266,7 +292,7 @@ export function AttackForm({ book, onAttack, onClose }: { book: RulebookPlay; on
             <b>No attack. </b>
           ) : (
             <>
-              <b>{dice}</b> {signed(plan.bonus + strike.toHit - plan.penalty)} against Armor Class {plan.ac}. A hit deals {damageWords([...attack.damage, ...strike.damage])}.{" "}
+              <b>{dice}</b> {signed(plan.bonus + strike.toHit - plan.penalty)} against Armor Class {plan.ac}. A hit deals {damageWords([...ownDamage, ...strike.damage])}.{" "}
             </>
           )}
           {[...plan.because, ...strike.hitWhy, ...strike.damageWhy].map((line) => (

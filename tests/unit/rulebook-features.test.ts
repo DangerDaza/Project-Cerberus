@@ -77,6 +77,8 @@ const SENTENCES: Record<FeatureId, string> = {
   "remarkable-athlete": "you have Advantage on Initiative rolls and Strength (Athletics) checks.",
   "improved-critical": "Your attack rolls with weapons and Unarmed Strikes can score a Critical Hit on a roll of 19 or 20 on the d20.",
   "superior-critical": "Your attack rolls with weapons and Unarmed Strikes can now score a Critical Hit on a roll of 18-20 on the d20.",
+  "defy-death": "You have Advantage on Death Saving Throws. Moreover, when you roll 18-20 on a Death Saving Throw, you gain the benefit of rolling a 20 on it.",
+  elusive: "No attack roll can have Advantage against you unless you have the Incapacitated condition.",
   thaumaturge: "your mystical connection to the divine gives you a bonus to your Intelligence (Arcana or Religion) checks. The bonus equals your Wisdom modifier (minimum of +1).",
   magician: "your mystical connection to nature gives you a bonus to your Intelligence (Arcana or Nature) checks. The bonus equals your Wisdom modifier (minimum bonus of +1).",
   "gnomish-cunning": "***Gnomish Cunning.*** You have Advantage on Intelligence, Wisdom, and Charisma saving throws.",
@@ -86,9 +88,9 @@ const SENTENCES: Record<FeatureId, string> = {
 
 describe("what the book says of each feature", () => {
   it("has the sentence the code follows, in the section the feature names", () => {
-    expect(all).toHaveLength(15);
-    expect(FEATURES_MOST).toBe(15);
-    expect(new Set(all.map((f) => f.id)).size).toBe(15);
+    expect(all).toHaveLength(17);
+    expect(FEATURES_MOST).toBe(17);
+    expect(new Set(all.map((f) => f.id)).size).toBe(17);
     for (const f of all) {
       if (f.id === "magic-resistance") continue;
       expect(words(f.section), f.name).toContain(SENTENCES[f.id as FeatureId]);

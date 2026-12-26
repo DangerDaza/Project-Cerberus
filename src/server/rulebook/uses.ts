@@ -12,10 +12,11 @@
 import { ATTACK_EFFECTS, conditionsFor } from "../../shared/rulebook-attack.ts";
 import {
   BACK_WORDS,
-  STATES,
   actionsOf,
   leftOf,
   resourcesOf,
+  stateName,
+  usableDown,
   useAction,
   useSaveLine,
   type Resource,
@@ -93,8 +94,9 @@ export function usesView(world: WorldDb, storyId: number): UsesView[] {
       name: person.name,
       own: personId === story.player_id,
       title: `Level ${uses.cls.level} ${classWord(uses.cls.cls)}`,
-      counted: uses.resources.map((r) => ({ id: r.id, name: r.name, left: now.left[r.id] ?? 0, max: r.max, unit: r.unit, back: BACK_WORDS[r.back] })),
-      on: uses.state.on.map((id) => ({ id, name: STATES[id]?.name ?? id })),
+      // Something only kept count of (how often Relentless Rage was used) is not a thing to run out of, and is not listed.
+      counted: uses.resources.filter((r) => !r.tally).map((r) => ({ id: r.id, name: r.name, left: now.left[r.id] ?? 0, max: r.max, unit: r.unit, back: BACK_WORDS[r.back] })),
+      on: uses.state.on.map((id) => ({ id, name: stateName(id) })),
       actions,
     });
   }
@@ -143,9 +145,12 @@ export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: 
 
   const own = stands(person.id);
   if (own.state === "dead") throw new UserError(`${person.name} is dead.`, 409);
-  if (own.state !== "up") throw new UserError(`${person.name} is down, and can do nothing until they are on their feet again.`, 409);
+  // One thing is used at 0 Hit Points and takes no action: a Barbarian's Relentless Rage ("If you drop to 0 Hit
+  // Points while your Rage is active and don't die outright, you can make a DC 10 Constitution saving throw").
+  const atZero = usableDown(typeof r.action === "string" ? r.action : "");
+  if (own.state !== "up" && !atZero) throw new UserError(`${person.name} is down, and can do nothing until they are on their feet again.`, 409);
   // rules-glossary/rules-definitions/incapacitated: no action, Bonus Action or Reaction.
-  const stuck = names(person.id).find((n) => ATTACK_EFFECTS[bookCondition(n)?.key ?? ""]?.noAction);
+  const stuck = atZero ? undefined : names(person.id).find((n) => ATTACK_EFFECTS[bookCondition(n)?.key ?? ""]?.noAction);
   if (stuck) throw new UserError(`${stuck.trim()}: ${person.name} can take no action, Bonus Action or Reaction.`, 409);
 
   const now = nowOf(world, storyId, person, sheet, uses, events);
@@ -191,6 +196,7 @@ export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: 
     if (before.state === "dead") throw new UserError(`${target.name} is dead. Leave them out of it.`, 409);
     const plan = planCheck(sheetOf(world, target.id), conditionsFor(names(target.id), before), {
       kind: "save",
+      raging: usesNow(world, storyId, target.id)?.state.on.includes("rage") ?? false,
       ability: ask.ability,
       skill: "",
       advantage: false,
@@ -199,6 +205,11 @@ export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: 
       needsHearing: false,
       fearOutOfSight: false,
     });
+    // What the feature itself adds to the roll: a Fighter's level on the saving throw Indomitable makes again.
+    if (ask.plus && !plan.fails) {
+      plan.extra += ask.plus.amount;
+      plan.because.push(ask.plus.why);
+    }
     const thrown = throwCheck(plan, ask.dc, () => bookDice.d20());
     const save: UseSave = {
       targetId: target.id,
@@ -218,6 +229,8 @@ export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: 
       const { taken, because } = damageAgainst(vitalsNow(world, storyId, target.id), amount, ask.damage.kind);
       touch(target, { type: "damage", personId: target.id, who: target.name, amount, kind: ask.damage.kind, taken, crit: false, knockOut: false, max: maxOf(target.id), fate: fateOf(world, storyId, target.id), because });
     }
+    // Hit Points a success brings: Relentless Rage sets a Barbarian at 0 to twice their level.
+    if (ask.heal && ask.heal > 0 && save.success) touch(target, { type: "heal", personId: target.id, who: target.name, amount: ask.heal, max: maxOf(target.id) });
   }
 
   for (const effect of out.effects) {
@@ -231,6 +244,10 @@ export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: 
       else touch(target, { type: "temp", personId: target.id, who: target.name, amount: effect.amount });
     } else if (effect.type === "heal") {
       touch(target, { type: "heal", personId: target.id, who: target.name, amount: effect.amount, max: maxOf(target.id) });
+    } else if (effect.type === "harm") {
+      // Damage with no roll to avoid it, taken through their defences like any other.
+      const { taken, because } = damageAgainst(vitalsNow(world, storyId, target.id), effect.amount, effect.kind);
+      touch(target, { type: "damage", personId: target.id, who: target.name, amount: effect.amount, kind: effect.kind, taken, crit: false, knockOut: false, max: maxOf(target.id), fate: fateOf(world, storyId, target.id), because });
     } else {
       // Part of a hit given back. It is told as a hit that did less, never as healing.
       touch(target, { type: "heal", personId: target.id, who: target.name, amount: effect.amount, max: maxOf(target.id) }, (after, max) => `${target.name} is now ${standingWords(after, max)}.`);

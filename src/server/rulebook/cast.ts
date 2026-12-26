@@ -12,8 +12,8 @@
 // narrator in the book's words, for the reply that follows the casting.
 
 import type { SpellEntry } from "../../shared/rulebook.ts";
-import { ATTACK_EFFECTS, PLAIN_ATTACK, conditionsFor, damageNumbers, damageTaken, planAttack, rollDamage, throwAttack, type Attack, type DamageRolled } from "../../shared/rulebook-attack.ts";
-import { applyEvent, eventLine, standingOf, vitalsOf, type BookEvent, type Stood } from "../../shared/rulebook-full.ts";
+import { ATTACK_EFFECTS, PLAIN_ATTACK, conditionsFor, damageNumbers, damageTaken, planAttack, rollDamage, throwAttack, type Attack, type DamagePart, type DamageRolled } from "../../shared/rulebook-attack.ts";
+import { applyEvent, eventLine, standingOf, vitalsOf, type BookEvent, type DamageType, type Stood } from "../../shared/rulebook-full.ts";
 import { hasFeature } from "../../shared/rulebook-features.ts";
 import { abilityModifier, bookCondition, incapacitated, planCheck, throwCheck, type RulebookPlay } from "../../shared/rulebook-play.ts";
 import {
@@ -47,8 +47,20 @@ import { bookEvents, fateOf, requireFull, sceneIds } from "./full.ts";
 import { holdCheck, spellEvents } from "./hold.ts";
 import { spellNamed, spellText } from "./library.ts";
 import { bookDice, countedConditions, getSetting, sheetOf } from "./light.ts";
-import { SUBCLASS_LEVEL, classKeyOf, classStateOf } from "../../shared/rulebook-classes.ts";
-import { isOn, vitalsNow } from "./used.ts";
+import { SUBCLASS_LEVEL, classKeyOf, classStateOf, type ClassState, type UseRoll } from "../../shared/rulebook-classes.ts";
+import { AFFINITIES } from "../../shared/rulebook-picks.ts";
+import { isOn, usesNow, vitalsNow } from "./used.ts";
+
+/** Whether someone may Overchannel: an Evoker of level 14 (classes/wizard/wizard-subclass-evoker/level-14-overchannel). */
+const mayOverchannel = (s: ClassState | null): boolean => !!s && classKeyOf(s.cls) === "wizard" && s.sub && s.level >= 14;
+/** The highest spell slot Overchannel reaches: "a spell slot of levels 1-5". */
+export const OVERCHANNEL_TOP = 5;
+
+/** Damage with a number added to one of its parts: the first, or the first of a type. */
+function plusOn(parts: readonly DamagePart[], plus: number, kind?: DamageType): DamagePart[] {
+  const at = plus > 0 ? parts.findIndex((p) => kind === undefined || p.kind === kind) : -1;
+  return parts.map((p, i) => (i === at ? { ...p, plus: p.plus + plus } : p));
+}
 
 export const CAST_TARGETS_MOST = 12;
 
@@ -109,6 +121,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
       slots: slotsLeft(casting, state),
       holding: state.holding,
       spells,
+      ...(mayOverchannel(classStateOf(sheet)) ? { overchannel: usesNow(world, storyId, personId)?.state.spent.overchannel ?? 0 } : {}),
     });
   }
   return out;
@@ -254,12 +267,61 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
   const bonus = spellAttackBonus(sheet, casting);
   const dice = effect ? effectDice(effect, { above: entry.level > 0 ? slot - entry.level : 0, casterLevel: casting.level, modifier }) : { damage: [], heal: null };
   const die = (sides: number): number => bookDice.die(sides);
+  const level = theirs?.level ?? 0;
+  const chose = (pick: string, option: string): boolean => (theirs?.picks?.[pick] ?? []).includes(option);
+  /** What the caster's class did to this casting, a line each, for the player's screen. */
+  const ownWhy: string[] = [];
+
+  // classes/wizard/wizard-subclass-evoker/level-14-overchannel: "When you cast a Wizard spell with a spell slot of
+  // levels 1-5 that deals damage, you can deal maximum damage with that spell on the turn you cast it."
+  const overchannel = r.overchannel === true;
+  if (overchannel) {
+    if (!mayOverchannel(theirs)) throw new UserError(`${caster.name} has no Overchannel: it is an Evoker's, from Wizard level 14.`);
+    if (how !== "slot" || slot > OVERCHANNEL_TOP) throw new UserError(`Overchannel is for a spell cast with a spell slot of level 1 to ${OVERCHANNEL_TOP}.`);
+    if (dice.damage.length === 0) throw new UserError(`The app rolls no damage for ${entry.name}, so there is nothing for Overchannel to raise.`);
+    ownWhy.push("Overchannel: every damage die counts as its highest number.");
+  }
+  const damageDie = overchannel ? (sides: number): number => sides : die;
+  // classes/cleric/cleric-subclass-life-domain/level-17-supreme-healing: "don't roll those dice for the healing;
+  // instead use the highest number possible for each die."
+  const supreme = classKey === "cleric" && hasSub && level >= 17;
+  const healDie = supreme ? (sides: number): number => sides : die;
+
+  // What a class adds to a spell's damage. On every damage roll of a cantrip: Potent Spellcasting
+  // (classes/cleric/cleric-class-features/level-7-blessed-strikes and classes/druid/druid-class-features/level-7-elemental-fury,
+  // "Add your Wisdom modifier to the damage you deal with any Cleric cantrip").
+  const everyTime =
+    entry.level === 0 && how !== "again" && level >= 7 && ((classKey === "cleric" && chose("blessed-strikes", "potent-spellcasting")) || (classKey === "druid" && chose("elemental-fury", "potent-spellcasting")))
+      ? Math.max(0, abilityModifier(sheet.scores.wis))
+      : 0;
+  // On one damage roll of the spell: an Evoker's Empowered Evocation (classes/wizard/wizard-subclass-evoker/level-10-empowered-evocation,
+  // "Whenever you cast a Wizard spell from the Evocation school, you can add your Intelligence modifier to one damage roll of that spell") ...
+  const empowered = classKey === "wizard" && hasSub && level >= 10 && entry.school === "Evocation" && how !== "again" ? Math.max(0, abilityModifier(sheet.scores.int)) : 0;
+  // ... and a Draconic Sorcerer's Elemental Affinity (classes/sorcerer/sorcerer-subclass-draconic-sorcery/level-6-elemental-affinity,
+  // "when you cast a spell that deals damage of that type, you can add your Charisma modifier to one damage roll of that spell").
+  const kin = classKey === "sorcerer" && hasSub && level >= 6 && how !== "again" ? AFFINITIES.find((kind) => chose("affinity", kind.toLowerCase())) : undefined;
+  const affinity = kin && dice.damage.some((p) => p.kind === kin) ? Math.max(0, abilityModifier(sheet.scores.cha)) : 0;
+  const everyRoll = plusOn(dice.damage, everyTime);
+  const firstRoll = plusOn(plusOn(everyRoll, empowered), affinity, kin);
+  let first = true;
+  /** The damage to roll now: the first roll of the casting carries what a class adds once. */
+  const damageNow = (): DamagePart[] => {
+    if (!first) return everyRoll;
+    first = false;
+    if (everyTime > 0) ownWhy.push(`Potent Spellcasting: ${everyTime} more damage, their Wisdom modifier.`);
+    if (empowered > 0) ownWhy.push(`Empowered Evocation: ${empowered} more on one damage roll, their Intelligence modifier.`);
+    if (affinity > 0) ownWhy.push(`Elemental Affinity: ${affinity} more on one roll of ${kin} damage, their Charisma modifier.`);
+    return firstRoll;
+  };
 
   // playing-the-game/damage-and-healing/saving-throws-and-damage/damage-against-multiple-targets:
   // "roll the damage once for all the targets". Healing for several is rolled once the same way.
   let rolled: DamageRolled[] = [];
-  if (effect?.save && dice.damage.length > 0) rolled = rollDamage(dice.damage, false, die);
-  if (effect?.heal && dice.heal) rolled = rollDamage([dice.heal], false, die);
+  if (effect?.save && dice.damage.length > 0) rolled = rollDamage(damageNow(), false, damageDie);
+  if (effect?.heal && dice.heal) {
+    rolled = rollDamage([dice.heal], false, healDie);
+    if (supreme && dice.heal.count > 0) ownWhy.push("Supreme Healing: every healing die counts as its highest number.");
+  }
   const halved = rolled.map((d) => ({ ...d, total: Math.floor(d.total / 2) }));
 
   const free = concentrationFreeFrom(entry);
@@ -286,7 +348,7 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
         close: effect.attack === "melee",
         advantage: r.advantage === true || innate,
         disadvantage: r.disadvantage === true,
-      }, { features: sheet.features, weapon: false });
+      }, { features: sheet.features, weapon: false, targetFeatures: targetSheet.features });
       if (innate && r.advantage !== true) plan.because.unshift("Innate Sorcery: Advantage.");
       if (plan.cannot) throw new UserError(plan.cannot, 409);
       const thrown = throwAttack(plan, () => bookDice.d20());
@@ -302,11 +364,11 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
         crit: thrown.crit,
         because: [...plan.because, ...thrown.notes],
       };
-      if (thrown.hit) result.damage = rollDamage(dice.damage, thrown.crit, die);
+      if (thrown.hit) result.damage = rollDamage(damageNow(), thrown.crit, damageDie);
       // Acid Arrow: "On a miss, the arrow splashes the target with acid for half as much of the initial damage only."
       // An Evoker's Potent Cantrip does the same for a cantrip that misses.
       else if (effect.half || (potent && dice.damage.length > 0)) {
-        const whole = rollDamage(dice.damage, false, die);
+        const whole = rollDamage(damageNow(), false, damageDie);
         result.damage = whole.map((d) => ({ ...d, total: Math.floor(d.total / 2) }));
         result.attack.because.push(`${effect.half ? "Half the damage on a miss" : "Potent Cantrip: half the damage on a miss"}: ${damageNumbers(whole)}, halved.`);
       }
@@ -380,6 +442,40 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
     results.push(result);
   }
 
+  // What the casting did to the caster themselves, kept beside it in the same line.
+  let ownEvent: BookEvent | undefined;
+  let ownStood: Stood | undefined;
+  let ownHeld: Held | undefined;
+  let use: UseRoll | undefined;
+  const ownMax = vitalsOf(sheet).hpMax;
+  const ownBefore = standingOf(events, caster.id, ownMax);
+  // classes/cleric/cleric-subclass-life-domain/level-6-blessed-healer: "Immediately after you cast a spell with a spell
+  // slot that restores Hit Points to a creature other than you, you regain Hit Points equal to 2 plus the spell slot's level."
+  const blessed = classKey === "cleric" && hasSub && level >= 6 && (how === "slot" || how === "pact") && results.some((x) => x.targetId !== caster.id && x.book?.type === "heal");
+  if (blessed && ownBefore.state === "up" && ownBefore.hp < ownMax) {
+    ownEvent = { type: "heal", personId: caster.id, who: caster.name, amount: 2 + slot, max: ownMax };
+    ownStood = { before: ownBefore, after: applyEvent(ownBefore, ownEvent), max: ownMax };
+    ownWhy.push(`Blessed Healer: ${2 + slot} Hit Points for ${caster.name}, 2 plus the slot's level.`);
+  }
+  if (overchannel) {
+    // "The first time you do so, you suffer no adverse effect. If you use this feature again before you finish a Long
+    // Rest, you take 2d12 Necrotic damage for each level of the spell slot immediately after you cast it. This damage
+    // ignores Resistance and Immunity. Each time you use this feature again before finishing a Long Rest, the Necrotic
+    // damage per spell level increases by 1d12."
+    const before = usesNow(world, storyId, caster.id)?.state.spent.overchannel ?? 0;
+    use = { personId: caster.id, who: caster.name, action: "overchannel", name: "Overchannel", spent: [{ id: "overchannel", by: 1 }], notes: [] };
+    if (before >= 1) {
+      const burn = Array.from({ length: (before + 1) * slot }, () => die(12));
+      const amount = burn.reduce((sum, d) => sum + d, 0);
+      ownEvent = { type: "damage", personId: caster.id, who: caster.name, amount, kind: "Necrotic", taken: amount, crit: false, knockOut: false, max: ownMax, fate: fateOf(world, storyId, caster.id), because: ["Overchannel: this damage ignores Resistance and Immunity."] };
+      ownStood = { before: ownBefore, after: applyEvent(ownBefore, ownEvent), max: ownMax };
+      ownHeld = holdCheck(world, storyId, caster, amount, ownStood.after, spellsNow);
+      ownWhy.push(`Overchannel, used ${before + 1} times since a Long Rest: ${before + 1}d12 Necrotic damage for each level of the slot, ${burn.length}d12 (${burn.join(", ")}) = ${amount}.`);
+    } else {
+      ownWhy.push("Overchannel costs them nothing the first time. Again before a Long Rest, it costs 2d12 Necrotic damage for each level of the slot.");
+    }
+  }
+
   const made: CastRoll = {
     personId: caster.id,
     who: caster.name,
@@ -393,6 +489,7 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
     bonus,
     rolled,
     results,
+    ...(ownWhy.length > 0 ? { own: ownWhy } : {}),
   };
   const parts: string[] = [castHead(made)];
   for (const res of results) {
@@ -401,8 +498,23 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
     else if (res.attack?.hit) parts.push("It does no damage of its own.");
     if (res.held) parts.push(heldLine(res.held));
   }
+  if (ownEvent && ownStood) {
+    if (ownEvent.type === "damage") parts.push(`The spell is more than ${caster.name} can channel unharmed.`);
+    parts.push(eventLine(ownEvent, ownStood));
+    if (ownHeld) parts.push(heldLine(ownHeld));
+  }
   parts.push(castHolds(made));
-  return write(parts.filter((p) => p !== "").join(" "), { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, cast: made });
+  return write(parts.filter((p) => p !== "").join(" "), {
+    label: "",
+    sides: 0,
+    rolled: 0,
+    bonus: 0,
+    total: 0,
+    cast: made,
+    ...(ownEvent && ownStood ? { book: ownEvent, stood: ownStood } : {}),
+    ...(ownHeld ? { held: ownHeld } : {}),
+    ...(use ? { use } : {}),
+  });
 }
 
 // ---- what the narrator is told ---------------------------------------------------------

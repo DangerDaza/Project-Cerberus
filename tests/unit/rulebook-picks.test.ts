@@ -248,7 +248,8 @@ describe("the choices of a class, held against the rule book", () => {
   it("asks nothing of someone whose class it does not know, and nothing more of a Monk or a Wizard", () => {
     expect(classPicks({ cls: "class:gardener", level: 5, sub: true, picks: {}, proficient: () => true, skills: [] }, tables)).toEqual([]);
     expect(asks("monk", 20, { sub: true })).toEqual([]);
-    expect(asks("wizard", 20, { sub: true })).toEqual([]);
+    expect(asks("wizard", 17, { sub: true })).toEqual([]);
+    expect(asks("wizard", 20, { sub: true }).map((p) => p.id)).toEqual(["mastery-1", "mastery-2", "signature"]);
     // In the order the levels bring them.
     expect(asks("ranger", 3, { sub: true }).map((p) => p.id)).toEqual(["masteries", "style", "prey"]);
     expect(asks("druid", 3, { sub: true }).map((p) => p.id)).toEqual(["order", "land"]);

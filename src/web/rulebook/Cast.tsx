@@ -52,6 +52,7 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
   const [withSlot, setWithSlot] = useState(false);
   const [plain, setPlain] = useState(false);
   const [again, setAgain] = useState(false);
+  const [over, setOver] = useState(false);
   const [edge, setEdge] = useState<"none" | "advantage" | "disadvantage">("none");
   const [working, setWorking] = useState(false);
   const ref = useRef<HTMLFormElement>(null);
@@ -92,6 +93,9 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
   const spent = bySlot && levels.length === 0;
   const noneLeft = !!spell && spell.how === "day" && spell.left <= 0 && !again;
   const ready = !!spell && !spent && !noneLeft && (!effect || aimed.length > 0);
+  // An Evoker's Overchannel, from Wizard level 14: for a spell that deals damage, cast with a spell slot of level 1 to 5.
+  const mayOver = caster.overchannel !== undefined && bySlot && slotLevel >= 1 && slotLevel <= 5 && dice.damage.length > 0;
+  const overNow = mayOver && over;
 
   function submit(e: FormEvent): void {
     e.preventDefault();
@@ -108,9 +112,13 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
       again: again && !plain,
       advantage: edge === "advantage",
       disadvantage: edge === "disadvantage",
+      ...(overNow ? { overchannel: true } : {}),
     }).then((ok) => {
       setWorking(false);
-      if (ok) setAgain(false);
+      if (ok) {
+        setAgain(false);
+        setOver(false);
+      }
     });
   }
 
@@ -235,6 +243,20 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
                 <span>It is already cast: only roll it again</span>
               </label>
             )}
+            {mayOver && (
+              <label className="check">
+                <input type="checkbox" checked={over} onChange={(e) => setOver(e.target.checked)} data-cast-overchannel />
+                <span>
+                  Overchannel
+                  <span className="field-hint">
+                    Every damage die counts as its highest number.{" "}
+                    {(caster.overchannel ?? 0) === 0
+                      ? "The first time since a Long Rest costs them nothing."
+                      : `Used ${caster.overchannel === 1 ? "once" : `${caster.overchannel} times`} since a Long Rest: it costs them ${(caster.overchannel ?? 0) + 1}d12 Necrotic damage for each level of the slot.`}
+                  </span>
+                </span>
+              </label>
+            )}
           </div>
           <p className="check-plan" data-cast-plan>
             {will ? <b>{will} </b> : <b>The app casts it and rolls nothing. </b>}
@@ -306,7 +328,14 @@ export function CastLine({ roll, text }: { roll: DiceRoll; text: string }) {
     if (r.book && r.stood) numbers.push(`${eventNumbers(r.book, r.stood)}.`);
     if (r.held && r.held.dice.length > 0) numbers.push(heldNumbers(r.held));
   }
-  const because = c.results.flatMap((r) => [...(r.attack?.because ?? []), ...(r.save?.because ?? []), ...(r.more ? [r.more] : [])].map((line) => `${r.target}: ${line}`));
+  // What the casting did to the caster themselves: a Life Cleric's Blessed Healer, the price of an Evoker's Overchannel.
+  if (roll.book && roll.stood) numbers.push(`${eventNumbers(roll.book, roll.stood)}.`);
+  if (roll.held && roll.held.dice.length > 0) numbers.push(heldNumbers(roll.held));
+  const because = [
+    ...c.results.flatMap((r) => [...(r.attack?.because ?? []), ...(r.save?.because ?? []), ...(r.more ? [r.more] : [])].map((line) => `${r.target}: ${line}`)),
+    ...(c.own ?? []),
+    ...(roll.book?.type === "damage" ? roll.book.because : []),
+  ];
   return (
     <>
       {text}

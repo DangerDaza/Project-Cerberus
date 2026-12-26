@@ -14,9 +14,33 @@
 
 import type { SpellEntry, WeaponEntry } from "./rulebook.ts";
 import { CLASS_COLUMNS, METAMAGIC, SUBCLASS_LEVEL, classKeyOf, masteryCount, type ClassKey } from "./rulebook-classes.ts";
+import type { DamageType } from "./rulebook-full.ts";
 import { SKILLS } from "./rulebook-play.ts";
 
-export const PICK_IDS = ["style", "style-cantrips", "masteries", "order", "lore-skills", "metamagic", "invocations", "prey", "land"] as const;
+export const PICK_IDS = [
+  "style",
+  "style-cantrips",
+  "masteries",
+  "order",
+  "lore-skills",
+  "metamagic",
+  "invocations",
+  "prey",
+  "land",
+  // Levels 6 to 20.
+  "blessed-strikes",
+  "elemental-fury",
+  "tactics",
+  "affinity",
+  "discoveries",
+  "arcanum-6",
+  "arcanum-7",
+  "arcanum-8",
+  "arcanum-9",
+  "mastery-1",
+  "mastery-2",
+  "signature",
+] as const;
 export type PickId = (typeof PICK_IDS)[number];
 /** The answers given, by pick. Each answer is an option's id. */
 export type Picks = Partial<Record<PickId, string[]>>;
@@ -99,6 +123,37 @@ const PREY: readonly PickOption[] = [
   { id: "colossus-slayer", name: "Colossus Slayer", does: "Once a turn, a hit with a weapon deals 1d8 more to a creature that is already hurt. It is a tick on the attack." },
   { id: "horde-breaker", name: "Horde Breaker", does: "Once a turn, one more attack with the same weapon against another creature within 5 feet of the first. Press Attack again." },
 ];
+
+/** classes/cleric/cleric-class-features/level-7-blessed-strikes */
+const BLESSED_STRIKES: readonly PickOption[] = [
+  { id: "divine-strike", name: "Divine Strike", does: "Once a turn, a hit with a weapon deals 1d8 more Necrotic or Radiant damage, 2d8 from level 14. It is a tick on the attack." },
+  { id: "potent-spellcasting", name: "Potent Spellcasting", does: "Their Wisdom modifier on the damage of a Cleric cantrip: the app adds it. From level 14 such a cantrip also gives Temporary Hit Points, under Features." },
+];
+/** classes/druid/druid-class-features/level-7-elemental-fury */
+const ELEMENTAL_FURY: readonly PickOption[] = [
+  { id: "potent-spellcasting", name: "Potent Spellcasting", does: "Their Wisdom modifier on the damage of a Druid cantrip: the app adds it. From level 15 such a cantrip reaches 300 feet farther." },
+  { id: "primal-strike", name: "Primal Strike", does: "Once a turn, a hit with a weapon or a Beast form's attack deals 1d8 more Cold, Fire, Lightning or Thunder damage, 2d8 from level 15. It is a tick on the attack." },
+];
+/** classes/ranger/ranger-subclass-hunter/level-7-defensive-tactics */
+const TACTICS: readonly PickOption[] = [
+  { id: "escape-the-horde", name: "Escape the Horde", does: "Opportunity Attacks have Disadvantage against them. Tick Disadvantage on those." },
+  { id: "multiattack-defense", name: "Multiattack Defense", does: "A creature that hits them has Disadvantage on its other attack rolls against them that turn. Tick Disadvantage on those." },
+];
+/** classes/sorcerer/sorcerer-subclass-draconic-sorcery/level-6-elemental-affinity: "Acid, Cold, Fire, Lightning, or Poison". */
+export const AFFINITIES = ["Acid", "Cold", "Fire", "Lightning", "Poison"] as const;
+/** classes/druid/druid-subclass-circle-of-the-land/level-10-natures-ward: the Nature's Ward table. */
+export const WARDS: Readonly<Record<string, DamageType>> = { arid: "Fire", polar: "Cold", temperate: "Lightning", tropical: "Poison" };
+/** A Warlock's Mystic Arcanum: the level of spell, and the Warlock level that brings it. */
+export const ARCANA: readonly { id: PickId; spell: number; from: number }[] = [
+  { id: "arcanum-6", spell: 6, from: 11 },
+  { id: "arcanum-7", spell: 7, from: 13 },
+  { id: "arcanum-8", spell: 8, from: 15 },
+  { id: "arcanum-9", spell: 9, from: 17 },
+];
+/** The spell lists a Lore Bard's Magical Discoveries and a Bard's Magical Secrets reach into. */
+export const SECRET_LISTS = ["Cleric", "Druid", "Wizard"] as const;
+/** The highest level of spell a Bard has spell slots for: the Bard Features table, as every full caster's. */
+const bardSlotLevel = (level: number): number => Math.min(9, Math.ceil(level / 2));
 
 /** classes/druid/druid-subclass-circle-of-the-land/level-3-circle-of-the-land-spells: each land's table, by Druid level. */
 export const LANDS: readonly { id: string; name: string; spells: readonly [level: number, names: readonly string[]][] }[] = [
@@ -205,6 +260,13 @@ const chosen = (picks: Picks, id: PickId): string[] => picks[id] ?? [];
 const has = (picks: Picks, id: PickId, option: string): boolean => chosen(picks, id).includes(option);
 const listed = (items: readonly string[], last: "or" | "and" = "and"): string => (items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")} ${last} ${items.at(-1)}`);
 const times = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+/** Spells as options to tick, by level and name. */
+const spellOptions = (book: PickBook, keep: (s: SpellEntry) => boolean, opts: { levels?: boolean } = {}): PickOption[] =>
+  book.spells
+    .filter(keep)
+    .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name))
+    // A list that runs over several levels says each spell's level beside its name, so it can be read down.
+    .map((s) => ({ id: s.id, name: opts.levels ? `${s.name} (${s.level === 0 ? "cantrip" : `level ${s.level}`})` : s.name, does: s.level === 0 ? `${s.school} cantrip.` : `Level ${s.level} ${s.school}.` }));
 const cantripsOf = (book: PickBook, cls: string): PickOption[] =>
   book.spells
     .filter((s) => s.level === 0 && s.classes.includes(cls))
@@ -286,6 +348,63 @@ export function classPicks(input: PickInput, book: PickBook): ClassPick[] {
     });
   }
   if (key === "ranger" && sub) out.push({ id: "prey", feature: "Hunter's Prey", says: "One of the two. A Short or a Long Rest lets it be changed: change it here.", count: 1, options: [...PREY] });
+  if (key === "ranger" && sub && L >= 7) out.push({ id: "tactics", feature: "Defensive Tactics", says: "One of the two. A Short or a Long Rest lets it be changed: change it here.", count: 1, options: [...TACTICS] });
+  if (key === "cleric" && L >= 7) out.push({ id: "blessed-strikes", feature: "Blessed Strikes", says: "One of the two.", count: 1, options: [...BLESSED_STRIKES] });
+  if (key === "druid" && L >= 7) out.push({ id: "elemental-fury", feature: "Elemental Fury", says: "One of the two.", count: 1, options: [...ELEMENTAL_FURY] });
+  if (key === "sorcerer" && sub && L >= 6) {
+    out.push({
+      id: "affinity",
+      feature: "Elemental Affinity",
+      says: "One damage type. They have Resistance to it, and their Charisma modifier goes on one damage roll of a spell that deals it.",
+      count: 1,
+      options: AFFINITIES.map((kind) => ({ id: kind.toLowerCase(), name: kind, does: "" })),
+    });
+  }
+  if (key === "bard" && sub && L >= 6) {
+    // classes/bard/bard-subclass-college-of-lore/level-6-magical-discoveries
+    out.push({
+      id: "discoveries",
+      feature: "Magical Discoveries",
+      says: "Two spells from the Cleric's, the Druid's or the Wizard's list: cantrips, or spells of a level they have spell slots for. They are always prepared. A new Bard level lets one be changed: change it here.",
+      count: 2,
+      options: spellOptions(book, (s) => s.level <= bardSlotLevel(L) && SECRET_LISTS.some((c) => s.classes.includes(c)), { levels: true }),
+    });
+  }
+  if (key === "warlock") {
+    // classes/warlock/warlock-class-features/level-11-mystic-arcanum
+    for (const a of ARCANA) {
+      if (L < a.from) continue;
+      out.push({
+        id: a.id,
+        feature: "Mystic Arcanum",
+        says: `One Warlock spell of level ${a.spell}. It is cast once before a Long Rest, without a spell slot. A new Warlock level lets it be changed: change it here.`,
+        count: 1,
+        options: spellOptions(book, (s) => s.level === a.spell && s.classes.includes("Warlock")),
+      });
+    }
+  }
+  if (key === "wizard" && L >= 18) {
+    // classes/wizard/wizard-class-features/level-18-spell-mastery: "a level 1 and a level 2 spell in your spellbook that have a casting time of an action".
+    for (const [id, level] of [["mastery-1", 1], ["mastery-2", 2]] as const) {
+      out.push({
+        id,
+        feature: "Spell Mastery",
+        says: `One level ${level} Wizard spell with a casting time of an action. It is always prepared, and is cast at level ${level} without a spell slot as often as they like. A Long Rest lets it be changed: change it here.`,
+        count: 1,
+        options: spellOptions(book, (s) => s.level === level && s.classes.includes("Wizard") && /^Action/.test(s.castingTime)),
+      });
+    }
+  }
+  if (key === "wizard" && L >= 20) {
+    // classes/wizard/wizard-class-features/level-20-signature-spells
+    out.push({
+      id: "signature",
+      feature: "Signature Spells",
+      says: "Two level 3 Wizard spells. They are always prepared, and each is cast once at level 3 without a spell slot before a Short or a Long Rest: under Features.",
+      count: 2,
+      options: spellOptions(book, (s) => s.level === 3 && s.classes.includes("Wizard")),
+    });
+  }
   if (key === "druid" && sub) {
     out.push({
       id: "land",
@@ -345,6 +464,10 @@ export interface Gifts {
   masteries: Record<string, string>;
   /** What was chosen and what it gives, a line each, for the sheet's notes. */
   lines: string[];
+  /** Damage they have Resistance to: a Land Druid's Nature's Ward, a Draconic Sorcerer's Elemental Affinity. */
+  resist: DamageType[];
+  /** Why, a line each, for the sheet's notes. */
+  resistWhy: string[];
 }
 
 export function giftsOf(input: Pick<PickInput, "cls" | "level" | "sub" | "picks">, book: PickBook): Gifts {
@@ -352,7 +475,7 @@ export function giftsOf(input: Pick<PickInput, "cls" | "level" | "sub" | "picks"
   const L = Math.min(20, Math.max(1, Math.trunc(input.level)));
   const sub = input.sub && L >= SUBCLASS_LEVEL;
   const p = input.picks;
-  const out: Gifts = { acInArmor: 0, ranged: 0, skills: [], moreCantrips: 0, cantrips: [], martial: false, features: [], masteries: {}, lines: [] };
+  const out: Gifts = { acInArmor: 0, ranged: 0, skills: [], moreCantrips: 0, cantrips: [], martial: false, features: [], masteries: {}, lines: [], resist: [], resistWhy: [] };
   if (!key) return out;
 
   const styles = chosen(p, "style");
@@ -408,6 +531,30 @@ export function giftsOf(input: Pick<PickInput, "cls" | "level" | "sub" | "picks"
   if (key === "druid" && sub) {
     const land = LANDS.find((x) => has(p, "land", x.id));
     if (land) out.lines.push(`Circle of the Land, ${land.name}: its spells are always prepared and are among their spells.`);
+    const ward = land && L >= 10 ? WARDS[land.id] : undefined;
+    if (ward) {
+      out.resist.push(ward);
+      out.resistWhy.push(`Resistance to ${ward} damage: Nature's Ward, for the ${land!.name.toLowerCase()} land they chose. If the land is changed, change it under Resistances too.`);
+    }
+  }
+  if (key === "ranger" && sub && L >= 7) {
+    const tactic = TACTICS.find((x) => has(p, "tactics", x.id));
+    if (tactic) out.lines.push(`Defensive Tactics, ${tactic.name}: ${tactic.does}`);
+  }
+  if (key === "cleric" && L >= 7) {
+    const o = BLESSED_STRIKES.find((x) => has(p, "blessed-strikes", x.id));
+    if (o) out.lines.push(`Blessed Strikes, ${o.name}: ${o.does}`);
+  }
+  if (key === "druid" && L >= 7) {
+    const o = ELEMENTAL_FURY.find((x) => has(p, "elemental-fury", x.id));
+    if (o) out.lines.push(`Elemental Fury, ${o.name}: ${o.does}`);
+  }
+  if (key === "sorcerer" && sub && L >= 6) {
+    const kind = AFFINITIES.find((x) => has(p, "affinity", x.toLowerCase()));
+    if (kind) {
+      out.resist.push(kind);
+      out.resistWhy.push(`Resistance to ${kind} damage: Elemental Affinity. The app also adds their Charisma modifier to one damage roll of a spell that deals ${kind} damage.`);
+    }
   }
   return out;
 }
@@ -431,7 +578,7 @@ export interface AlwaysSpell {
  * without a spell slot. They do not count against the spells a class
  * prepares.
  */
-export function alwaysPrepared(input: Pick<PickInput, "cls" | "level" | "sub" | "picks">): AlwaysSpell[] {
+export function alwaysPrepared(input: Pick<PickInput, "cls" | "level" | "sub" | "picks">, book?: Pick<PickBook, "spells">): AlwaysSpell[] {
   const key = classKeyOf(input.cls);
   if (!key) return [];
   const L = Math.min(20, Math.max(1, Math.trunc(input.level)));
@@ -448,6 +595,22 @@ export function alwaysPrepared(input: Pick<PickInput, "cls" | "level" | "sub" | 
   // classes/ranger/ranger-class-features/level-1-favored-enemy
   // The names are spelled as the rule book's spell list spells them, with its own apostrophe: a sheet keeps a spell under that spelling.
   if (key === "ranger") add("Hunter\u2019s Mark", "Favored Enemy", 0, CLASS_COLUMNS.favoredEnemy[L - 1] ?? 0);
+  // A spell chosen in the steps is kept by its id; its name is the book's to give. With no book at hand they are left out.
+  const named = (pick: PickId): string[] => (input.picks[pick] ?? []).flatMap((id) => (book?.spells ?? []).filter((s) => s.id === id).map((s) => s.name));
+  // classes/bard/bard-class-features/level-20-words-of-creation: "You always have the Power Word Heal and Power Word Kill spells prepared."
+  if (key === "bard" && L >= 20) for (const name of ["Power Word Heal", "Power Word Kill"]) add(name, "Words of Creation");
+  // classes/bard/bard-subclass-college-of-lore/level-6-magical-discoveries: "You always have the chosen spells prepared".
+  if (key === "bard" && sub && L >= 6) for (const name of named("discoveries")) add(name, "Magical Discoveries");
+  // classes/sorcerer/sorcerer-subclass-draconic-sorcery/level-18-dragon-companion: "You can also cast it once without a spell slot".
+  if (key === "sorcerer" && sub && L >= 18) add("Summon Dragon", "Dragon Companion", 0, 1);
+  // classes/warlock/warlock-class-features/level-9-contact-patron
+  if (key === "warlock" && L >= 9) add("Contact Other Plane", "Contact Patron", 0, 1);
+  // classes/warlock/warlock-class-features/level-11-mystic-arcanum: "You can cast your arcanum spell once without expending a spell slot".
+  if (key === "warlock") for (const a of ARCANA) if (L >= a.from) for (const name of named(a.id)) add(name, "Mystic Arcanum", 1);
+  // classes/wizard/wizard-class-features/level-18-spell-mastery: "you can cast them at their lowest level without expending a spell slot".
+  if (key === "wizard" && L >= 18) for (const name of [...named("mastery-1"), ...named("mastery-2")]) add(name, "Spell Mastery", -1);
+  // classes/wizard/wizard-class-features/level-20-signature-spells: "You always have these spells prepared".
+  if (key === "wizard" && L >= 20) for (const name of named("signature")) add(name, "Signature Spells");
   if (sub) {
     const table = SUBCLASS_SPELLS[key];
     for (const [from, names] of table?.spells ?? []) if (L >= from) for (const name of names) add(name, table!.feature);

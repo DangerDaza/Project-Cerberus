@@ -106,15 +106,26 @@ export function standingView(world: WorldDb, storyId: number): StandingView[] {
  * off the roll. It is tied to no ability score, so nothing else counts.
  */
 export function rollDeathSave(world: WorldDb, storyId: number, person: { id: number; name: string }): Extract<BookEvent, { type: "death-save" }> {
-  let rolled = bookDice.d20();
-  const lucky = rolled === 1 && hasFeature(sheetOf(world, person.id).features, "luck");
-  if (lucky) rolled = bookDice.d20();
+  const features = sheetOf(world, person.id).features;
+  let lucky = false;
+  const die = (): number => {
+    const first = bookDice.d20();
+    if (first !== 1 || !hasFeature(features, "luck")) return first;
+    lucky = true;
+    return bookDice.d20();
+  };
+  // classes/fighter/fighter-subclass-champion/level-18-survivor, "Defy Death": "You have Advantage on Death Saving
+  // Throws. Moreover, when you roll 18-20 on a Death Saving Throw, you gain the benefit of rolling a 20 on it."
+  const defy = hasFeature(features, "defy-death");
+  const dice = defy ? [die(), die()] : [die()];
+  const high = Math.max(...dice);
+  const rolled = defy && high >= 18 ? 20 : high;
   let off = 0;
   for (const c of countedConditions(world, storyId, person.id)) {
     const found = bookCondition(c.name);
     off += found ? (BOOK_EFFECTS[found.key]?.offPerLevel ?? 0) * found.level : 0;
   }
-  return { type: "death-save", personId: person.id, who: person.name, rolled, fate: fateOf(world, storyId, person.id), ...(lucky ? { lucky } : {}), ...(off > 0 ? { off } : {}) };
+  return { type: "death-save", personId: person.id, who: person.name, rolled, fate: fateOf(world, storyId, person.id), ...(lucky ? { lucky } : {}), ...(off > 0 ? { off } : {}), ...(defy ? { dice } : {}) };
 }
 
 /**

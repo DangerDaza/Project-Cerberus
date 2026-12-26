@@ -692,6 +692,8 @@ export interface CastRoll {
   /** The dice rolled once for everyone, for a spell with a saving throw or one that heals. */
   rolled: DamageRolled[];
   results: CastResult[];
+  /** What the caster's class did to the casting, a line each, for the player's screen: Empowered Evocation, Blessed Healer, Overchannel. */
+  own?: string[];
 }
 
 /** What the screen sends to cast a spell. */
@@ -712,6 +714,8 @@ export interface CastRequest {
   again?: boolean;
   advantage?: boolean;
   disadvantage?: boolean;
+  /** An Evoker's Overchannel: every damage die counts as its highest number, and from the second time before a Long Rest it hurts them. */
+  overchannel?: boolean;
   /** Not a casting: they stop concentrating. */
   stop?: boolean;
 }
@@ -919,4 +923,6 @@ export interface CastingView {
   /** The spell they are concentrating on, or nothing. */
   holding: string;
   spells: SpellView[];
+  /** An Evoker who may Overchannel: how often they have since a Long Rest. Left out for everyone else. */
+  overchannel?: number;
 }

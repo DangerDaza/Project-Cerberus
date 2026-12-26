@@ -218,7 +218,7 @@ describe("what is counted, and which rest brings it back", () => {
     expect(ids(who("fighter", 1))).toEqual(["second-wind 2 one-short"]);
     expect(words("classes/fighter/fighter-class-features/level-2-action-surge")).toContain("Once you use this feature, you can't do so again until you finish a Short or Long Rest. Starting at level 17, you can use it twice before a rest");
     expect(ids(who("fighter", 5))).toEqual(["second-wind 3 one-short", "action-surge 1 short"]);
-    expect(ids(who("fighter", 17))).toEqual(["second-wind 4 one-short", "action-surge 2 short"]);
+    expect(ids(who("fighter", 17))).toEqual(["second-wind 4 one-short", "action-surge 2 short", "indomitable 3 long"]);
     expect(words("classes/monk/monk-class-features/level-2-monks-focus")).toContain("it is unavailable until you finish a Short or Long Rest, at the end of which you regain all your expended points");
     expect(ids(who("monk", 1))).toEqual([]);
     expect(ids(who("monk", 5))).toEqual(["focus 5 short", "uncanny-metabolism 1 long"]);
@@ -284,7 +284,7 @@ describe("what is counted, and which rest brings it back", () => {
     expect(usesOf([on("sacred-weapon"), { type: "scene" }], 1, none).on).toEqual([]);
     expect(usesOf([on("wild-shape"), { type: "fight-end" }, { type: "scene" }, { type: "rest", personId: 1, kind: "short" }], 1, none).on).toEqual(["wild-shape"]);
     expect(usesOf([on("wild-shape"), { type: "rest", personId: 1, kind: "long" }], 1, none).on).toEqual([]);
-    expect(Object.keys(STATES).sort()).toEqual(["innate-sorcery", "rage", "sacred-weapon", "wild-shape"]);
+    expect(Object.keys(STATES).sort()).toEqual(["dragon-wings", "holy-nimbus", "innate-sorcery", "quivering-palm", "rage", "sacred-weapon", "superior-defense", "wild-shape"]);
   });
 });
 
@@ -300,7 +300,7 @@ describe("using a feature", () => {
     // A subclass gives nothing before level 3.
     expect(names(who("cleric", 2, { sub: true }))).not.toContain("preserve-life");
     expect(names(who("rogue", 4))).toEqual([]);
-    expect(names(who("rogue", 5))).toEqual(["uncanny-dodge"]);
+    expect(names(who("rogue", 5))).toEqual(["uncanny-dodge", "cunning-strike-save"]);
     // Every use belongs to a feature that has a note.
     for (const key of CLASS_KEYS) {
       const s = who(key, NOTES_TO, { sub: true });

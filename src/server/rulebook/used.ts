@@ -7,10 +7,10 @@
 // feature itself, because a rest, an attack and a casting each need to know
 // how things stand.
 
-import { backWords, classStateOf, resourcesOf, usesOf, type ClassState, type Resource, type UseEvent, type UseState } from "../../shared/rulebook-classes.ts";
+import { RESIST, backWords, classStateOf, resourcesOf, usesOf, type ClassState, type Resource, type UseEvent, type UseState } from "../../shared/rulebook-classes.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
-import { vitalsOf, type Vitals } from "../../shared/rulebook-full.ts";
+import { DAMAGE_TYPES, vitalsOf, type DamageType, type Vitals } from "../../shared/rulebook-full.ts";
 import { sheetOf } from "./light.ts";
 
 /** Everything that changed what anyone has left of their class's features in a story, in the order it happened. */
@@ -47,13 +47,25 @@ export function isOn(world: WorldDb, storyId: number, personId: number, id: stri
 /**
  * Someone's defences as they stand now: the sheet's, and what a feature that
  * is switched on adds. A raging Barbarian has "Resistance to Bludgeoning,
- * Piercing, and Slashing damage" (classes/barbarian/barbarian-class-features/level-1-rage).
+ * Piercing, and Slashing damage" (classes/barbarian/barbarian-class-features/level-1-rage);
+ * a Monk's Superior Defense is "Resistance to all damage except Force damage"
+ * (classes/monk/monk-class-features/level-18-superior-defense); and a Fiend
+ * Patron Warlock's Fiendish Resilience is Resistance to the one type they
+ * chose (classes/warlock/warlock-subclass-fiend-patron/level-10-fiendish-resilience).
  */
 export function vitalsNow(world: WorldDb, storyId: number, personId: number, events?: UseEvent[]): Vitals {
   const vitals = vitalsOf(sheetOf(world, personId));
-  if (!isOn(world, storyId, personId, "rage", events)) return vitals;
-  const more = (["Bludgeoning", "Piercing", "Slashing"] as const).filter((kind) => !vitals.resist.includes(kind));
-  return more.length > 0 ? { ...vitals, resist: [...vitals.resist, ...more] } : vitals;
+  const on = usesNow(world, storyId, personId, events)?.state.on ?? [];
+  if (on.length === 0) return vitals;
+  const more = new Set<DamageType>();
+  if (on.includes("rage")) for (const kind of ["Bludgeoning", "Piercing", "Slashing"] as const) more.add(kind);
+  if (on.includes("superior-defense")) for (const kind of DAMAGE_TYPES) if (kind !== "Force") more.add(kind);
+  for (const id of on) {
+    const kind = id.startsWith(RESIST) ? DAMAGE_TYPES.find((t) => t === id.slice(RESIST.length)) : undefined;
+    if (kind) more.add(kind);
+  }
+  const added = [...more].filter((kind) => !vitals.resist.includes(kind));
+  return added.length > 0 ? { ...vitals, resist: [...vitals.resist, ...added] } : vitals;
 }
 
 /** What a rest brings back of someone's class features, in words for the player's screen. */

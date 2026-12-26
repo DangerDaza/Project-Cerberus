@@ -1337,7 +1337,7 @@ a Long Rest brings back Hit Points, Hit Point Dice and spell slots, and
 neither is taken while a fight is on. A sheet can also list the features of a
 class, a species or a stat block that are always on and change a roll, such
 as Reliable Talent, Danger Sense, Evasion, Improved Critical or a Halfling's
-Luck. There are fifteen, each applied by the app wherever the book says it
+Luck. There are seventeen, each applied by the app wherever the book says it
 applies and named in the roll's own line; a sheet started from a class or a
 stat block ticks its own.
 
@@ -1388,9 +1388,24 @@ dice. A raging Barbarian takes half damage from weapons and has Advantage on
 Strength; a Sorcerer's Innate Sorcery raises their spell save DC and gives
 Advantage on their spell attacks; a Life Cleric's healing spells restore
 more; a spell a class may cast without a spell slot (a Paladin's Divine
-Smite, a Ranger's Hunter's Mark) is counted for that. This is built for
-levels 1 to 5 of all twelve classes and the one subclass the rule book
-prints for each; the features of higher levels are on the sheet as lines.
+Smite, a Ranger's Hunter's Mark) is counted for that.
+
+This is built for all twenty levels of all twelve classes and the one
+subclass the rule book prints for each. The later levels bring more of the
+same: a Fighter's Indomitable makes a failed saving throw again with their
+level added, a Barbarian's Relentless Rage is used at 0 Hit Points, a Cleric's
+Divine Intervention and a Wizard's Signature Spells give a spell slot to cast
+with, a Monk's Superior Defense and a Fiend Warlock's chosen damage type
+halve what they take. An attack gains ticks for a Brutal Strike, the later
+Cunning Strike effects, Hunter's Mark, Radiant Strikes, and a Divine or
+Primal Strike of a damage type you choose. A spell gains an Evoker's
+Overchannel as a tick on "Cast", and a Life Cleric's, an Evoker's and a
+Draconic Sorcerer's extra healing and damage are added by the app. The steps
+ask what those levels choose: Blessed Strikes, Elemental Fury, a Hunter's
+Defensive Tactics, a Draconic Sorcerer's damage type, a Lore Bard's two
+spells from other lists, a Warlock's Mystic Arcanum, a Wizard's Spell Mastery
+and Signature Spells. What still waits on you at the table is said on the
+sheet beside each feature.
 
 A character gains experience and goes up in level. While you play,
 "Experience" under the line you write on adds Experience Points to the
