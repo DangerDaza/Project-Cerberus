@@ -77,6 +77,7 @@ import { getFresh, setFresh, setStock, setWays, waysView, writeStock } from "./f
 import { LONGEST_MS, type Remote } from "./remote/remote.ts";
 import { WINDOW_DEFAULTS, type ServicesView, type ShellKind, type WindowChoices } from "../shared/services.ts";
 import type { Services } from "./services.ts";
+import { BuiltinVoice } from "./voice/builtin.ts";
 import type { Updater } from "./update.ts";
 import type { UpdateView } from "../shared/update.ts";
 import { voiceRoutes } from "./voice/routes.ts";
@@ -110,6 +111,8 @@ export interface AppDeps {
   restart?: () => void;
   /** Whether the first launch is waiting. Left out, one is made that goes by the worlds folder alone. */
   welcome?: Welcome;
+  /** Cerberus's own voice: one for both doors. Left out in tests, where there is then none. */
+  builtinVoice?: BuiltinVoice;
 }
 
 /** What a browser may load and do on a Cerberus page: only Cerberus's own files, and no other site may frame it. */
@@ -2118,7 +2121,7 @@ export function createApp(deps: AppDeps): Hono {
   loreRoutes(hono, { world, id, otherWorld: (worldId) => worlds.get(worldId), lore: play.lore });
   chatRoutes(hono, { world, id, notes: play.notes, fullWorld });
   // Voices: reading a story aloud. Everything about them is in src/server/voice.
-  voiceRoutes(hono, { app: appDb, play, outside, atPc, world, id });
+  voiceRoutes(hono, { app: appDb, play, builtin: deps.builtinVoice ?? new BuiltinVoice({ modelsDir: null }), outside, atPc, world, id });
 
   hono.all("/api/*", (c) => c.json({ error: "That address doesn't exist." }, 404));
 
