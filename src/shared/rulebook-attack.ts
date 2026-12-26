@@ -477,6 +477,12 @@ export interface AttackExtras {
   features?: readonly string[];
   /** False for a spell's attack, which the Champion's features do not touch. */
   weapon?: boolean;
+  /** The target's always-on features: nothing has Advantage against a Rogue who is Elusive. */
+  targetFeatures?: readonly string[];
+  /** Why the attacker's class gives this attack Advantage: a Ranger's Precise Hunter against the creature they marked. */
+  advantage?: string;
+  /** A Barbarian's Brutal Strike: any Advantage is given up, and the attack cannot be made with Disadvantage. */
+  forgo?: boolean;
 }
 
 /** The way an attack is made, given what it can do and what was asked. */
@@ -583,12 +589,30 @@ export function planAttack(attack: Attack, own: readonly string[], theirs: reado
     }
   }
 
+  if (extras.advantage) {
+    better = true;
+    because.push(extras.advantage);
+  }
+  // classes/rogue/rogue-class-features/level-18-elusive: "No attack roll can have Advantage against you unless you have the Incapacitated condition."
+  if (better && !targetHelpless && hasFeature(extras.targetFeatures, "elusive")) {
+    better = false;
+    because.push("The target is Elusive: no attack has Advantage against them.");
+  }
+
   const cover = COVER_AC[input.cover];
   if (cover > 0) because.push(`${input.cover === "half" ? "Half" : "Three-quarters"} cover: ${cover} more Armor Class.`);
   const knockOut = input.knockOut && how === "melee";
   if (input.knockOut && how !== "melee") because.push("Only a melee attack can knock someone out: this one cannot.");
   if (better && worse) because.push("Advantage and Disadvantage cancel: one die.");
-  const mode: RollMode = better && worse ? "normal" : better ? "advantage" : worse ? "disadvantage" : "normal";
+  let mode: RollMode = better && worse ? "normal" : better ? "advantage" : worse ? "disadvantage" : "normal";
+  // classes/barbarian/barbarian-class-features/level-9-brutal-strike: "you can forgo any Advantage on one Strength-based
+  // attack roll of your choice on your turn. The chosen attack roll mustn't have Disadvantage."
+  if (extras.forgo && mode === "advantage") {
+    mode = "normal";
+    because.push("Brutal Strike: the Advantage is given up.");
+  } else if (extras.forgo && mode === "disadvantage") {
+    cannot ||= "A Brutal Strike cannot be made with Disadvantage: take that tick off.";
+  }
   // "Your attack rolls with weapons and Unarmed Strikes can score a Critical Hit on a roll of 19 or 20 on the d20", and at level 15 "18-20".
   const weapon = extras.weapon !== false;
   const critFrom = weapon && hasFeature(extras.features, "superior-critical") ? 18 : weapon && hasFeature(extras.features, "improved-critical") ? 19 : 20;
@@ -706,6 +730,8 @@ export interface AttackRequest extends Partial<AttackInput> {
   targetId: number;
   /** The attack's name, as on the sheet, or "Unarmed Strike". */
   attack: string;
+  /** What their class adds to it, by the ticks of src/shared/rulebook-strikes.ts: "sneak-attack", "rage-damage" and the rest. */
+  extras?: string[];
 }
 
 const usedOf = (a: Pick<AttackRoll, "dice" | "mode">): number => (a.mode === "advantage" ? Math.max(...a.dice) : a.mode === "disadvantage" ? Math.min(...a.dice) : (a.dice[0] ?? 0));

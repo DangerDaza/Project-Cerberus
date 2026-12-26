@@ -1,0 +1,272 @@
+// Playing by the rule book, the Full way: what a class adds to an attack.
+//
+// Pure rules. Each is a tick on the Attack panel, offered only to someone
+// whose class, level and choices give it, and only while what it needs is
+// switched on (a Barbarian's Rage, a Paladin's Sacred Weapon). The app rolls
+// the extra dice with the attack's own, so a Critical Hit doubles them as it
+// doubles the weapon's ("roll the attack's damage dice twice",
+// playing-the-game/damage-and-healing/critical-hits).
+
+import type { DamagePart } from "./rulebook-attack.ts";
+import { SUBCLASS_LEVEL, classKeyOf, markDie, rageDamage, sneakDice, type ClassState } from "./rulebook-classes.ts";
+import type { DamageType } from "./rulebook-full.ts";
+import { abilityModifier, signed } from "./rulebook-play.ts";
+
+export const STRIKE_IDS = [
+  "rage-damage",
+  "frenzy",
+  "brutal-strike",
+  "sneak-attack",
+  "cunning-strike",
+  "cunning-strike-2",
+  "cunning-stealth",
+  "cunning-daze",
+  "cunning-knock-out",
+  "cunning-obscure",
+  "colossus-slayer",
+  "hunters-mark",
+  "sacred-weapon",
+  "radiant-strikes",
+  "divine-strike",
+  "primal-strike",
+  "empowered-strikes",
+] as const;
+export type StrikeId = (typeof STRIKE_IDS)[number];
+
+export interface StrikeTick {
+  id: StrikeId;
+  name: string;
+  /** What ticking it does, and when the book allows it. */
+  says: string;
+  /** Ticked when the panel opens. */
+  start: boolean;
+  /** The damage types to choose among, the first unless another is named: a request says "primal-strike:Fire". */
+  kinds?: readonly DamageType[];
+}
+
+/** What an attack is, as far as a class's ticks care. */
+export interface StrikeScene {
+  /** The attack's name on the sheet: a Monk's Empowered Strikes are for their Unarmed Strike alone. */
+  attack?: string;
+  /** The spell the attacker is concentrating on: Hunter's Mark adds to a hit only while it lasts. */
+  holding?: string;
+}
+
+const has = (s: ClassState, pick: string, option: string): boolean => (s.picks?.[pick] ?? []).includes(option);
+const plain = (text: string): string => text.replace(/\u2019/g, "'").trim().toLowerCase();
+
+/** The Cunning Strike effects that cost Sneak Attack dice, with the level that brings each (a Thief's own needs the subclass). */
+const CUNNING: readonly { id: StrikeId; name: string; cost: number; from: number; thief?: true; says: string }[] = [
+  // classes/rogue/rogue-class-features/level-5-cunning-strike
+  { id: "cunning-strike", name: "Cunning Strike", cost: 1, from: 5, says: "Poison, Trip or Withdraw in place of one Sneak Attack die. Say which; the saving throw Poison or Trip asks of the target is rolled under Features." },
+  // classes/rogue/rogue-class-features/level-11-improved-cunning-strike: "up to two Cunning Strike effects ... paying the die cost for each effect".
+  { id: "cunning-strike-2", name: "A second Cunning Strike", cost: 1, from: 11, says: "Another of Poison, Trip or Withdraw with the same Sneak Attack, for one more die." },
+  // classes/rogue/rogue-subclass-thief/level-9-supreme-sneak
+  { id: "cunning-stealth", name: "Stealth Attack", cost: 1, from: 9, thief: true, says: "For one die: hidden, the attack does not give them away if they end the turn behind Three-Quarters or Total Cover." },
+  // classes/rogue/rogue-class-features/level-14-devious-strikes
+  { id: "cunning-daze", name: "Daze", cost: 2, from: 14, says: "For two dice: a Constitution saving throw, rolled under Features, or on its next turn the target only moves, or takes an action, or takes a Bonus Action." },
+  { id: "cunning-knock-out", name: "Knock Out", cost: 6, from: 14, says: "For six dice: a Constitution saving throw, rolled under Features, or the target is Unconscious for a minute or until it takes damage." },
+  { id: "cunning-obscure", name: "Obscure", cost: 3, from: 14, says: "For three dice: a Dexterity saving throw, rolled under Features, or the target is Blinded until the end of its next turn." },
+];
+
+/** How many dice a Brutal Strike adds: classes/barbarian/barbarian-class-features/level-17-improved-brutal-strike, "increases to 2d10". */
+const brutalDice = (L: number): number => (L >= 17 ? 2 : 1);
+/** A Divine Strike's or a Primal Strike's dice: "increases to 2d8" at Cleric level 14 and Druid level 15. */
+const blessedDice = (L: number, from: number): number => (L >= from ? 2 : 1);
+
+/** The ticks an attacker is offered, for an attack made hand to hand or from a distance. */
+export function strikeTicks(s: ClassState | null, on: readonly string[], how: "melee" | "ranged", scene: StrikeScene = {}): StrikeTick[] {
+  const key = classKeyOf(s?.cls);
+  if (!s || !key) return [];
+  const L = Math.min(20, Math.max(1, Math.trunc(s.level)));
+  const sub = s.sub && L >= SUBCLASS_LEVEL;
+  const out: StrikeTick[] = [];
+  if (key === "barbarian" && on.includes("rage")) {
+    // classes/barbarian/barbarian-class-features/level-1-rage, "Rage Damage".
+    out.push({ id: "rage-damage", name: "Made with Strength", says: `Rage Damage: ${rageDamage(L)} more on a hit with a weapon or an Unarmed Strike that uses Strength.`, start: how === "melee" });
+    // classes/barbarian/barbarian-subclass-path-of-the-berserker/level-3-frenzy
+    if (sub) out.push({ id: "frenzy", name: "Frenzy", says: `After a Reckless Attack, the first hit of their turn made with Strength deals ${rageDamage(L)}d6 more.`, start: false });
+  }
+  if (key === "barbarian" && L >= 9) {
+    // classes/barbarian/barbarian-class-features/level-9-brutal-strike
+    out.push({
+      id: "brutal-strike",
+      name: "Brutal Strike",
+      says: `After a Reckless Attack, one attack made with Strength gives up its Advantage and deals ${brutalDice(L)}d10 more on a hit. It cannot be made with Disadvantage. ${L >= 17 ? "Two different effects go" : "One effect goes"} with it, yours to say.`,
+      start: false,
+    });
+  }
+  if (key === "rogue") {
+    // classes/rogue/rogue-class-features/level-1-sneak-attack
+    out.push({
+      id: "sneak-attack",
+      name: "Sneak Attack",
+      says: `Once a turn, with a Finesse or a Ranged weapon: ${sneakDice(L)}d6 more when they have Advantage, or an ally who can act is within 5 feet of the target and they have no Disadvantage.`,
+      start: false,
+    });
+    for (const c of CUNNING) if (L >= c.from && (!c.thief || sub)) out.push({ id: c.id, name: c.name, says: c.says, start: false });
+  }
+  if (key === "ranger" && sub && has(s, "prey", "colossus-slayer")) {
+    // classes/ranger/ranger-subclass-hunter/level-3-hunters-prey
+    out.push({ id: "colossus-slayer", name: "Colossus Slayer", says: "Once a turn, a hit with a weapon deals 1d8 more to a creature that is missing any of its Hit Points.", start: false });
+  }
+  if (key === "ranger" && plain(scene.holding ?? "") === "hunter's mark") {
+    // spells/spell-descriptions/hunters-mark: "you deal an extra 1d6 Force damage to the target whenever you hit it with an attack roll".
+    out.push({
+      id: "hunters-mark",
+      name: "Against the creature they marked",
+      says: `Hunter's Mark: 1d${markDie(L)} Force damage more on a hit.${L >= 17 ? " Precise Hunter: the attack has Advantage." : ""}`,
+      start: false,
+    });
+  }
+  if (key === "paladin" && sub && on.includes("sacred-weapon")) {
+    // classes/paladin/paladin-subclass-oath-of-devotion/level-3-sacred-weapon
+    out.push({ id: "sacred-weapon", name: "With the Sacred Weapon", says: `${signed(Math.max(1, abilityModifier(s.scores.cha)))} on the attack roll, their Charisma modifier.`, start: true });
+  }
+  if (key === "paladin" && L >= 11 && how === "melee") {
+    // classes/paladin/paladin-class-features/level-11-radiant-strikes
+    out.push({ id: "radiant-strikes", name: "Radiant Strikes", says: "A hit with a Melee weapon or an Unarmed Strike deals 1d8 more Radiant damage.", start: true });
+  }
+  if (key === "cleric" && L >= 7 && has(s, "blessed-strikes", "divine-strike")) {
+    // classes/cleric/cleric-class-features/level-7-blessed-strikes
+    out.push({ id: "divine-strike", name: "Divine Strike", says: `Once a turn, a hit with a weapon deals ${blessedDice(L, 14)}d8 more Radiant or Necrotic damage.`, start: false, kinds: ["Radiant", "Necrotic"] });
+  }
+  if (key === "druid" && L >= 7 && has(s, "elemental-fury", "primal-strike")) {
+    // classes/druid/druid-class-features/level-7-elemental-fury
+    out.push({
+      id: "primal-strike",
+      name: "Primal Strike",
+      says: `Once a turn, a hit with a weapon or a Beast form's attack deals ${blessedDice(L, 15)}d8 more Cold, Fire, Lightning or Thunder damage.`,
+      start: false,
+      kinds: ["Cold", "Fire", "Lightning", "Thunder"],
+    });
+  }
+  if (key === "monk" && L >= 6 && plain(scene.attack ?? "") === "unarmed strike") {
+    // classes/monk/monk-class-features/level-6-empowered-strikes
+    out.push({ id: "empowered-strikes", name: "Empowered Strikes", says: "Their Unarmed Strike deals Force damage in place of its own type.", start: false });
+  }
+  return out;
+}
+
+export interface Strike {
+  /** Added to the d20. */
+  toHit: number;
+  /** More damage on a hit, of the attack's own type unless it says another. */
+  damage: DamagePart[];
+  /** What was added to the attack roll, a line each. */
+  hitWhy: string[];
+  /** What was added to the damage, a line each. Said only when the attack hits. */
+  damageWhy: string[];
+  /** The attack's own damage is of this type instead: a Monk's Empowered Strikes. */
+  kind?: DamageType;
+  /** Why the attack has Advantage: a Ranger's Precise Hunter. */
+  advantage?: string;
+  /** Any Advantage is given up, and the attack cannot be made with Disadvantage: a Brutal Strike. */
+  forgo?: true;
+}
+
+/** A tick as a request names it: "sneak-attack", or "primal-strike:Fire" for one with a damage type to choose. */
+const tickId = (ticked: string): string => ticked.split(":")[0] ?? "";
+
+/**
+ * What the ticks come to for one attack. A tick the attacker is not offered
+ * is left out without a word, so a request cannot give anyone what their
+ * class does not.
+ */
+export function strikeOf(
+  s: ClassState | null,
+  on: readonly string[],
+  ticked: readonly string[],
+  ctx: { how: "melee" | "ranged"; kind: DamageType | ""; targetHurt: boolean } & StrikeScene,
+): Strike {
+  const out: Strike = { toHit: 0, damage: [], hitWhy: [], damageWhy: [] };
+  if (!s) return out;
+  const offered = strikeTicks(s, on, ctx.how, ctx);
+  const want = (id: StrikeId): boolean => offered.some((t) => t.id === id) && ticked.some((t) => tickId(t) === id);
+  /** The damage type chosen for a tick that offers some: the one named, or the first. */
+  const kindOf = (id: StrikeId): DamageType | "" => {
+    const kinds = offered.find((t) => t.id === id)?.kinds ?? [];
+    const named = ticked.find((t) => tickId(t) === id)?.split(":")[1];
+    return kinds.find((k) => k === named) ?? kinds[0] ?? "";
+  };
+  const L = Math.min(20, Math.max(1, Math.trunc(s.level)));
+  const dice = (count: number, sides: number, kind: DamageType | "" = ctx.kind): DamagePart => ({ count, sides, plus: 0, kind });
+  if (want("rage-damage")) {
+    out.damage.push({ count: 0, sides: 0, plus: rageDamage(L), kind: ctx.kind });
+    out.damageWhy.push(`Rage Damage: ${rageDamage(L)} more.`);
+  }
+  if (want("frenzy")) {
+    out.damage.push(dice(rageDamage(L), 6));
+    out.damageWhy.push(`Frenzy: ${rageDamage(L)}d6 more.`);
+  }
+  if (want("brutal-strike")) {
+    out.forgo = true;
+    out.damage.push(dice(brutalDice(L), 10));
+    out.damageWhy.push(`Brutal Strike: ${brutalDice(L)}d10 more, and ${L >= 17 ? "two of its effects, yours to say" : "one of its effects, yours to say"}.`);
+  }
+  if (want("sneak-attack")) {
+    // "Each effect has a die cost, which is the number of Sneak Attack damage dice you must forgo to add the effect."
+    const most = L >= 11 ? 2 : 1;
+    let left = sneakDice(L);
+    const taken: string[] = [];
+    const not: string[] = [];
+    for (const c of CUNNING) {
+      if (!want(c.id)) continue;
+      if (taken.length >= most) not.push(`${c.name} was left out: ${most === 1 ? "one Cunning Strike effect goes" : "two Cunning Strike effects go"} with a Sneak Attack.`);
+      else if (c.cost > left) not.push(`${c.name} was left out: it costs ${c.cost}d6, and ${left}d6 of the Sneak Attack ${left === 1 ? "is" : "are"} left.`);
+      else {
+        left -= c.cost;
+        taken.push(c.name);
+      }
+    }
+    if (left > 0) out.damage.push(dice(left, 6));
+    const given = sneakDice(L) - left;
+    out.damageWhy.push(
+      taken.length === 0
+        ? `Sneak Attack: ${left}d6 more.`
+        : taken.length === 1 && taken[0] === "Cunning Strike"
+          ? `Sneak Attack: ${left}d6 more, one die given up for a Cunning Strike.`
+          : left === 0
+            ? `Sneak Attack: all ${given}d6 given up for ${taken.join(" and ")}.`
+            : `Sneak Attack: ${left}d6 more, ${given}d6 given up for ${taken.join(" and ")}.`,
+      ...not,
+    );
+  }
+  if (want("colossus-slayer")) {
+    if (ctx.targetHurt) {
+      out.damage.push(dice(1, 8));
+      out.damageWhy.push("Colossus Slayer: 1d8 more.");
+    } else {
+      out.damageWhy.push("Colossus Slayer adds nothing: the target was missing none of its Hit Points.");
+    }
+  }
+  if (want("hunters-mark")) {
+    out.damage.push(dice(1, markDie(L), "Force"));
+    out.damageWhy.push(`Hunter's Mark: 1d${markDie(L)} Force damage more.`);
+    // classes/ranger/ranger-class-features/level-17-precise-hunter
+    if (L >= 17) out.advantage = "Precise Hunter: Advantage against the creature they marked.";
+  }
+  if (want("sacred-weapon")) {
+    out.toHit = Math.max(1, abilityModifier(s.scores.cha));
+    out.hitWhy.push(`Sacred Weapon: ${signed(out.toHit)}.`);
+  }
+  if (want("radiant-strikes")) {
+    out.damage.push(dice(1, 8, "Radiant"));
+    out.damageWhy.push("Radiant Strikes: 1d8 Radiant damage more.");
+  }
+  if (want("divine-strike")) {
+    const kind = kindOf("divine-strike");
+    out.damage.push(dice(blessedDice(L, 14), 8, kind));
+    out.damageWhy.push(`Divine Strike: ${blessedDice(L, 14)}d8 ${kind} damage more.`);
+  }
+  if (want("primal-strike")) {
+    const kind = kindOf("primal-strike");
+    out.damage.push(dice(blessedDice(L, 15), 8, kind));
+    out.damageWhy.push(`Primal Strike: ${blessedDice(L, 15)}d8 ${kind} damage more.`);
+  }
+  if (want("empowered-strikes")) {
+    out.kind = "Force";
+    out.damageWhy.push("Empowered Strikes: Force damage.");
+  }
+  return out;
+}

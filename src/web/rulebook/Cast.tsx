@@ -48,8 +48,11 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
   const [slot, setSlot] = useState(0);
   const [targets, setTargets] = useState<number[]>([]);
   const [ritual, setRitual] = useState(false);
+  // A spell a feature lets them cast without a spell slot is cast that way first, unless they would rather spend one.
+  const [withSlot, setWithSlot] = useState(false);
   const [plain, setPlain] = useState(false);
   const [again, setAgain] = useState(false);
+  const [over, setOver] = useState(false);
   const [edge, setEdge] = useState<"none" | "advantage" | "disadvantage">("none");
   const [working, setWorking] = useState(false);
   const ref = useRef<HTMLFormElement>(null);
@@ -66,7 +69,7 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
   if (!caster) {
     return (
       <form ref={ref} className="popover form cast-form" aria-label="Cast" onSubmit={(e) => e.preventDefault()}>
-        <p className="muted">Nobody here who is on their feet has spellcasting on their sheet. It is added on the world's Rule book page, under a person's sheet.</p>
+        <p className="muted">Nobody here who is on their feet has spellcasting on their sheet. A class that casts spells brings it: a sheet opens from the person's own page, under People.</p>
         <div className="row">
           <Button onClick={onClose}>Close</Button>
         </div>
@@ -75,7 +78,9 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
   }
 
   const people = (book.standing ?? []).filter((s) => s.standing.state !== "dead");
-  const bySlot = !!spell && spell.how === "slot" && !(ritual && spell.ritual) && !again;
+  const freeLeft = spell && spell.how === "slot" ? (spell.free ?? 0) : 0;
+  const free = freeLeft > 0 && !withSlot && !again && !(ritual && spell?.ritual);
+  const bySlot = !!spell && spell.how === "slot" && !(ritual && spell.ritual) && !again && !free;
   const open = caster.slots.filter((s) => s.left > 0 && spell && s.level >= spell.level);
   const levels = [...new Set(open.map((s) => s.level))].sort((a, b) => a - b);
   const slotLevel = bySlot ? (levels.includes(slot) ? slot : (levels[0] ?? 0)) : spell ? spell.asLevel || spell.level : 0;
@@ -88,6 +93,9 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
   const spent = bySlot && levels.length === 0;
   const noneLeft = !!spell && spell.how === "day" && spell.left <= 0 && !again;
   const ready = !!spell && !spent && !noneLeft && (!effect || aimed.length > 0);
+  // An Evoker's Overchannel, from Wizard level 14: for a spell that deals damage, cast with a spell slot of level 1 to 5.
+  const mayOver = caster.overchannel !== undefined && bySlot && slotLevel >= 1 && slotLevel <= 5 && dice.damage.length > 0;
+  const overNow = mayOver && over;
 
   function submit(e: FormEvent): void {
     e.preventDefault();
@@ -99,13 +107,18 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
       slot: bySlot ? slotLevel : 0,
       targets: aimed,
       ritual: ritual && spell.ritual && spell.how === "slot" && !again,
+      free,
       plain,
       again: again && !plain,
       advantage: edge === "advantage",
       disadvantage: edge === "disadvantage",
+      ...(overNow ? { overchannel: true } : {}),
     }).then((ok) => {
       setWorking(false);
-      if (ok) setAgain(false);
+      if (ok) {
+        setAgain(false);
+        setOver(false);
+      }
     });
   }
 
@@ -150,7 +163,7 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
         {caster.holding && <span data-cast-holding> Concentrating on {caster.holding}.</span>}
       </p>
       {!spell ? (
-        <p className="muted">{caster.name} has no spells on their sheet yet. They are added on the world's Rule book page.</p>
+        <p className="muted">{caster.name} has no spells on their sheet yet. They are chosen on their sheet, which opens from their own page under People.</p>
       ) : (
         <>
           <p className="fine" data-cast-meta>
@@ -170,7 +183,13 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
               </Field>
             ) : (
               <p className="fine cast-pay" data-cast-pay>
-                {again ? "Cast before: nothing more is spent." : ritual && spell.ritual ? "Cast as a Ritual: it takes 10 minutes longer and costs no spell slot." : payWords(spell)}
+                {again
+                  ? "Cast before: nothing more is spent."
+                  : ritual && spell.ritual
+                    ? "Cast as a Ritual: it takes 10 minutes longer and costs no spell slot."
+                    : free
+                      ? `Cast without a spell slot: ${freeLeft === 1 ? "once more" : `${freeLeft} more times`} before a Long Rest.`
+                      : payWords(spell)}
               </p>
             )}
             {effect && (
@@ -206,6 +225,12 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
                 <span>As a Ritual</span>
               </label>
             )}
+            {freeLeft > 0 && (
+              <label className="check">
+                <input type="checkbox" checked={withSlot} onChange={(e) => setWithSlot(e.target.checked)} disabled={again} data-cast-with-slot />
+                <span>Spend a spell slot instead</span>
+              </label>
+            )}
             {spell.effect && (
               <label className="check">
                 <input type="checkbox" checked={plain} onChange={(e) => setPlain(e.target.checked)} />
@@ -216,6 +241,20 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
               <label className="check">
                 <input type="checkbox" checked={again && !plain} onChange={(e) => setAgain(e.target.checked)} disabled={plain} />
                 <span>It is already cast: only roll it again</span>
+              </label>
+            )}
+            {mayOver && (
+              <label className="check">
+                <input type="checkbox" checked={over} onChange={(e) => setOver(e.target.checked)} data-cast-overchannel />
+                <span>
+                  Overchannel
+                  <span className="field-hint">
+                    Every damage die counts as its highest number.{" "}
+                    {(caster.overchannel ?? 0) === 0
+                      ? "The first time since a Long Rest costs them nothing."
+                      : `Used ${caster.overchannel === 1 ? "once" : `${caster.overchannel} times`} since a Long Rest: it costs them ${(caster.overchannel ?? 0) + 1}d12 Necrotic damage for each level of the slot.`}
+                  </span>
+                </span>
               </label>
             )}
           </div>
@@ -289,7 +328,14 @@ export function CastLine({ roll, text }: { roll: DiceRoll; text: string }) {
     if (r.book && r.stood) numbers.push(`${eventNumbers(r.book, r.stood)}.`);
     if (r.held && r.held.dice.length > 0) numbers.push(heldNumbers(r.held));
   }
-  const because = c.results.flatMap((r) => [...(r.attack?.because ?? []), ...(r.save?.because ?? [])].map((line) => `${r.target}: ${line}`));
+  // What the casting did to the caster themselves: a Life Cleric's Blessed Healer, the price of an Evoker's Overchannel.
+  if (roll.book && roll.stood) numbers.push(`${eventNumbers(roll.book, roll.stood)}.`);
+  if (roll.held && roll.held.dice.length > 0) numbers.push(heldNumbers(roll.held));
+  const because = [
+    ...c.results.flatMap((r) => [...(r.attack?.because ?? []), ...(r.save?.because ?? []), ...(r.more ? [r.more] : [])].map((line) => `${r.target}: ${line}`)),
+    ...(c.own ?? []),
+    ...(roll.book?.type === "damage" ? roll.book.because : []),
+  ];
   return (
     <>
       {text}
@@ -442,7 +488,7 @@ export function SheetCasting({ casting, onChange }: { casting: Casting | null; o
               <b>{s.name}</b>{" "}
               <span className="fine">
                 {levelOf(s.name) === 0 ? "Cantrip" : levelOf(s.name) !== undefined ? `Level ${levelOf(s.name)}` : ""}
-                {levelOf(s.name) !== 0 ? `. ${PER_NAME(s.per)}${s.asLevel ? `, as a level ${s.asLevel} spell` : ""}` : ""}.
+                {levelOf(s.name) !== 0 ? `. ${PER_NAME(s.per)}${s.asLevel ? `, as a level ${s.asLevel} spell` : ""}${s.free ? `, and ${s.free === 1 ? "once" : `${s.free} times`} before a Long Rest without one` : ""}` : ""}.
               </span>
             </span>
             <Button small look="quiet" aria-label={`Take ${s.name} off the sheet`} onClick={() => set({ spells: casting.spells.filter((x) => x.name !== s.name) })}>

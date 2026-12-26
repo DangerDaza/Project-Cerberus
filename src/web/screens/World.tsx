@@ -1,6 +1,6 @@
 // One world: its stories, its people and places, and what the narrator is told about it.
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { readCardFile, type CardRead } from "../../shared/stcard.ts";
 import type { Person, Place, StorySummary, WorldDetail } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
@@ -17,7 +17,8 @@ import { Material } from "./Material.tsx";
 import { Memory } from "./Memory.tsx";
 import { Happened, Plots, SecondStory } from "./Moves.tsx";
 import { Rumours } from "./Rumours.tsx";
-import { WorldRulebook } from "../rulebook/WorldRulebook.tsx";
+import { SHEET_TO_OPEN, SheetForm, SheetLines, WorldRulebook, classLine } from "../rulebook/WorldRulebook.tsx";
+import type { RulebookWorldView } from "../../shared/rulebook-play.ts";
 import { ago, isPickerTime } from "../lib.ts";
 import { Button, Field, Loading, Modal, Notice } from "../ui.tsx";
 import { KeptLine } from "../starters.tsx";
@@ -549,6 +550,49 @@ function People({ world, onChange, onWorld }: { world: WorldDetail; onChange: ()
   const [cardBook, setCardBook] = useState<{ text: string; bookId: number | null } | null>(null);
   const [reading, setReading] = useState(false);
   const chooser = useRef<HTMLInputElement>(null);
+  // In a world played by the rule book, a person's class, level and sheet are on their own page here.
+  const [book, setBook] = useState<RulebookWorldView | null>(null);
+  const [sheetOf, setSheetOf] = useState<Person | null>(null);
+  useEffect(() => {
+    let gone = false;
+    void api
+      .worldRulebook(world.id)
+      .then((view) => {
+        if (!gone) setBook(view);
+      })
+      .catch(() => {});
+    return () => {
+      gone = true;
+    };
+  }, [world.id]);
+  const played = book !== null && book.setting.mode !== "off" ? book : null;
+  // The play screen's Experience part leads here with someone's sheet to open.
+  useEffect(() => {
+    if (!played) return;
+    const wanted = Number(window.sessionStorage.getItem(SHEET_TO_OPEN) ?? "");
+    if (!wanted) return;
+    window.sessionStorage.removeItem(SHEET_TO_OPEN);
+    const person = world.people.find((p) => p.id === wanted);
+    if (person) setSheetOf(person);
+  }, [played, world.people]);
+  const classPart = (person: Person | "new"): ReactNode =>
+    !played ? undefined : (
+      <div className="field person-class" data-person-class>
+        <span className="field-label">Class and level</span>
+        {person === "new" ? (
+          <span className="muted">This world is played by the rule book. Save them first: their class and level come next.</span>
+        ) : (
+          <div className="row">
+            <span className="muted" data-person-class-words>
+              {classLine(played.sheets[person.id]) || (played.sheets[person.id] ? "A sheet with no class." : "No class yet.")}
+            </span>
+            <Button onClick={() => setSheetOf(person)} data-person-class-open>
+              {classLine(played.sheets[person.id]) ? "Class and sheet" : "Give them a class"}
+            </Button>
+          </div>
+        )}
+      </div>
+    );
 
   async function chooseCard(file: File | undefined): Promise<void> {
     if (!file) return;
@@ -619,27 +663,45 @@ function People({ world, onChange, onWorld }: { world: WorldDetail; onChange: ()
         </div>
       ) : (
         <div className="card-list">
-          {world.people.map((p) => (
-            <button key={p.id} type="button" className="list-row" onClick={() => setEditing(p)}>
-              <div className="list-row-main">
-                <div className="list-row-title">
-                  {p.name}
-                  {p.role === "player" && <span className="badge"> You can play them</span>}
+          {world.people.map((p) => {
+            const row = (
+              <button key={p.id} type="button" className="list-row" onClick={() => setEditing(p)}>
+                <div className="list-row-main">
+                  <div className="list-row-title">
+                    {p.name}
+                    {p.role === "player" && <span className="badge"> You can play them</span>}
+                  </div>
+                  <div className="list-row-sub">{p.summary || "No description yet."}</div>
+                  {played && <SheetLines person={p} view={played} />}
                 </div>
-                <div className="list-row-sub">{p.summary || "No description yet."}</div>
+              </button>
+            );
+            // Played by the rule book, each person has a second button: their class and sheet.
+            return played ? (
+              <div key={p.id} className="person-row" data-person-row={p.name}>
+                {row}
+                <Button small onClick={() => setSheetOf(p)} data-sheet-of={p.name}>
+                  Class and sheet
+                </Button>
               </div>
-            </button>
-          ))}
+            ) : (
+              row
+            );
+          })}
         </div>
       )}
       {editing && (
         <PersonForm
           worldId={world.id}
           existing={editing === "new" ? undefined : editing}
+          classPart={classPart(editing)}
           onClose={() => setEditing(null)}
-          onSaved={() => {
+          onSaved={(person) => {
+            // A new character you can play, in a world played by the rule book: their class is asked next.
+            const next = editing === "new" && played && person.role === "player" ? person : null;
             setEditing(null);
             onChange();
+            if (next) setSheetOf(next);
           }}
           onDelete={
             editing === "new"
@@ -649,6 +711,20 @@ function People({ world, onChange, onWorld }: { world: WorldDetail; onChange: ()
                   setEditing(null);
                 }
           }
+        />
+      )}
+      {sheetOf && played && (
+        <SheetForm
+          worldId={world.id}
+          person={sheetOf}
+          existing={played.sheets[sheetOf.id]}
+          own={played.species}
+          full={played.setting.mode === "full"}
+          onClose={() => setSheetOf(null)}
+          onSaved={(next) => {
+            setBook(next);
+            setSheetOf(null);
+          }}
         />
       )}
       <DeletedList title="Deleted people" word="Put them back" things={world.deleted.people} onPutBack={async (id) => onWorld(await api.restorePerson(world.id, id))} />

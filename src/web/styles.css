@@ -3236,6 +3236,77 @@ select.tension-mark-fixed {
 .sheet-tool-group {
   margin-top: 0.75rem;
 }
+
+/* Making a character step by step, under "start from a class": layout only, the colours are the page's. */
+.maker {
+  display: grid;
+  gap: 1.25rem;
+  margin-top: 1rem;
+}
+.maker-step {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.maker-head {
+  margin: 0;
+  font: inherit;
+  font-weight: 600;
+}
+.maker-sum,
+.maker-list {
+  margin: 0;
+}
+.maker-list {
+  padding-left: 1.1rem;
+}
+.maker-improve {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin-top: 0.5rem;
+}
+.maker-option {
+  padding-block: 0.25rem;
+}
+.maker-spells > summary {
+  cursor: pointer;
+  padding-block: 0.35rem;
+}
+/* A spell to choose: its name to tick, then its heading in a line and the way to its own words. */
+.spell-pick {
+  min-width: 0;
+}
+.spell-more {
+  padding-inline-start: 24px;
+}
+.spell-words {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.5rem 0 0.75rem;
+  border-block: var(--rule) solid var(--hair);
+  min-width: 0;
+}
+.spell-words > * {
+  margin: 0;
+}
+.maker .form-two,
+.maker .btn {
+  margin-top: 0;
+}
+@media (pointer: coarse) {
+  .maker-spells > summary,
+  .maker .pick {
+    padding-block: 9px;
+  }
+}
+@media (max-width: 640px) {
+  .maker-scores {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
 .sheet-tool-group > .fine {
   display: block;
   margin-bottom: 0.25rem;
@@ -3424,6 +3495,183 @@ select.tension-mark-fixed {
   text-align: center;
 }
 
+/* A person's class and sheet, reached from their own page. */
+.person-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: start;
+  gap: 4px 12px;
+}
+.person-row > .btn {
+  margin-top: 10px;
+  min-height: 44px;
+}
+.person-class .row {
+  align-items: baseline;
+}
+.sheet-class-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+}
+.sheet-class {
+  display: grid;
+  gap: 10px;
+}
+.sheet-gives > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  cursor: pointer;
+  min-height: 44px;
+}
+.sheet-gives ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.sheet-gives li {
+  padding-bottom: 8px;
+  border-bottom: var(--rule) solid var(--hair);
+}
+.sheet-gives .gives-does {
+  display: block;
+  color: var(--k1);
+}
+.sheet-by-hand[open] > summary {
+  margin-bottom: 12px;
+}
+.sheet-by-hand[open] {
+  display: grid;
+  gap: 16px;
+}
+@media (max-width: 560px) {
+  .person-row {
+    grid-template-columns: 1fr;
+  }
+  .person-row > .btn {
+    margin-top: 0;
+    justify-self: start;
+  }
+}
+
+/* Class features while playing: what is left of each, and what can be used. */
+.use-title {
+  margin: 0;
+}
+.use-counted,
+.use-actions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.use-counted li {
+  display: grid;
+  grid-template-columns: minmax(9em, auto) auto 1fr;
+  align-items: baseline;
+  gap: 4px 16px;
+  padding-bottom: 6px;
+  border-bottom: var(--rule) solid var(--hair);
+}
+.use-counted .fine {
+  min-width: 0;
+}
+.use-action {
+  border-bottom: var(--rule) solid var(--hair);
+}
+.use-name {
+  display: grid;
+  grid-template-columns: minmax(9em, auto) 1fr;
+  align-items: baseline;
+  gap: 4px 16px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+/* A name that is pressed reads as the app's other words to press do: underlined. What only counts above has none. */
+.use-name > span:first-child {
+  color: var(--now);
+  text-decoration: underline;
+  text-decoration-thickness: var(--underline);
+  text-underline-offset: 4px;
+}
+.use-name[aria-expanded="true"] > span:first-child {
+  font-weight: 600;
+}
+.use-action[data-blocked] .use-name > span:first-child {
+  color: var(--k2);
+}
+.use-head {
+  margin: 0;
+}
+.use-body {
+  display: grid;
+  gap: 8px;
+  padding: 0 0 10px;
+}
+.use-body .check-plan {
+  margin: 0;
+}
+.use-ticks {
+  display: grid;
+  gap: 4px;
+}
+.use-share {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.use-number {
+  width: 5em;
+  text-align: center;
+}
+@media (max-width: 560px) {
+  .use-counted li,
+  .use-name {
+    grid-template-columns: 1fr auto;
+  }
+  .use-counted li .fine,
+  .use-name .fine {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Experience: the part of the play screen that adds it, and the level part of a sheet. */
+.experience-part {
+  display: grid;
+  gap: 4px;
+}
+.experience-shared {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.experience-shared input {
+  width: 4em;
+  text-align: center;
+}
+.sheet-what {
+  display: grid;
+  gap: 8px;
+}
+.sheet-level .row {
+  align-items: baseline;
+}
+
 /* A fight: who is in it before it begins, then the order with whose turn it is. */
 .fight-now {
   margin: 6px 0 0;
@@ -3484,6 +3732,38 @@ select.tension-mark-fixed {
 .fight-join > .form-two,
 .fight-join > .row {
   margin-top: 10px;
+}
+/* How hard the fight is by the book, and the opponents about to be brought in from it. */
+.encounter {
+  display: grid;
+  gap: 4px;
+}
+.encounter > p {
+  margin: 0;
+}
+.opponents > .field,
+.opponents > .chip-row,
+.opponents > .opponents-list,
+.fight-join > .encounter {
+  margin-top: 10px;
+}
+@media (pointer: coarse) {
+  .fight-join > summary {
+    padding-block: 9px;
+  }
+  .opponents-row input {
+    min-height: 44px;
+  }
+}
+.opponents-list {
+  display: grid;
+  gap: 8px;
+}
+.opponents-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 5rem auto;
+  align-items: center;
+  gap: 4px 20px;
 }
 @media (max-width: 560px) {
   .fight-setup-row {
@@ -4862,5 +5142,36 @@ button.track-value:hover {
     display: grid;
     grid-template-columns: repeat(3, max-content);
     justify-content: start;
+  }
+}
+
+/* What a class adds to an attack: a tick each, with a line on when the book allows it. */
+.attack-extras {
+  display: grid;
+  gap: 6px;
+  margin-block: 8px;
+}
+.attack-extras .field-hint,
+.class-pick .field-hint {
+  display: block;
+}
+/* A tick that deals a damage type of their choosing: the list sits under its line, as wide as its words. */
+.attack-extras select {
+  width: auto;
+  min-width: 9rem;
+  margin-top: 2px;
+}
+@media (pointer: coarse) {
+  .attack-extras select {
+    min-height: 44px;
+  }
+}
+/* The class's own choices in the steps: an option that says what it gives takes a whole row. */
+.class-picks .sheet-picks {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-width: 640px) {
+  .class-picks .sheet-picks {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

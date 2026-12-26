@@ -251,17 +251,22 @@ describe("twenty-four characters, worked by hand", () => {
       const one = sheetFromClass(cls(name), 1, null, null, { full: true }).sheet.vitals!;
       const five = sheetFromClass(cls(name), 5, null, null, { full: true }).sheet.vitals!;
       expect({ hp1: one.hpMax, hp5: five.hpMax, ac: one.ac, initiative: one.initiative }).toEqual(want);
-      expect(five).toMatchObject({ ac: want.ac, initiative: want.initiative, speed: 30, deathSaves: true, resist: [], immune: [], vulnerable: [] });
+      // A Barbarian's Fast Movement (level 5) and a Monk's Unarmored Movement (level 2) are 10 feet more, with no armour on.
+      const speed = name === "Barbarian" || name === "Monk" ? 40 : 30;
+      expect(one.speed).toBe(30);
+      expect(five).toMatchObject({ ac: want.ac, initiative: want.initiative, speed, deathSaves: true, resist: [], immune: [], vulnerable: [] });
     });
   }
 
   it("takes a species' speed, and says in a line each what it worked out and what it left", () => {
     const goliath = species.find((s) => s.name === "Goliath")!;
     const made = sheetFromClass(cls("Monk"), 3, null, goliath, { full: true });
-    expect(made.sheet.vitals!.speed).toBe(35);
+    // A Goliath walks 35 feet, and a Monk of level 2 or more 10 farther with no armour and no Shield.
+    expect(made.sheet.vitals!.speed).toBe(45);
+    expect(sheetFromClass(cls("Monk"), 1, null, goliath, { full: true }).sheet.vitals!.speed).toBe(35);
     expect(made.left.join("\n")).toContain("Hit Points");
     expect(made.left.join("\n")).toContain("Unarmored Defense");
-    expect(made.left.join("\n")).toContain("features of a class");
+    expect(made.left.join("\n")).toContain("is under Features on the play screen");
     // A Monk casts no spells, so nothing is said of them.
     expect(made.sheet).not.toHaveProperty("casting");
     expect(checkSheet(made.sheet).vitals).toEqual(made.sheet.vitals);

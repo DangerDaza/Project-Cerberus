@@ -7,6 +7,7 @@
 // any quarter (an attack, the Hit Points panel, another spell) can break
 // someone's Concentration.
 
+import { classKeyOf, classStateOf } from "../../shared/rulebook-classes.ts";
 import type { Standing } from "../../shared/rulebook-full.ts";
 import { planCheck, throwCheck } from "../../shared/rulebook-play.ts";
 import { castingOf, concentrationDc, type CastingState, type Held, type SpellEvent } from "../../shared/rulebook-spells.ts";
@@ -32,6 +33,11 @@ export function spellEvents(world: WorldDb, storyId: number): SpellEvent[] {
     }
     if (d.held && !d.held.kept) events.push({ type: "lost", personId: d.held.personId });
     if (d.rest) for (const personId of d.rest.people) events.push({ type: "rest", personId, kind: d.rest.kind });
+    // A class feature that trades in spell slots, or hurt someone who was holding a spell.
+    if (d.use) {
+      for (const x of d.use.slots ?? []) events.push({ type: "slots", personId: d.use.personId, level: x.level, by: x.by, pact: x.pact === true });
+      for (const r of d.use.results ?? []) if (r.held && !r.held.kept) events.push({ type: "lost", personId: r.held.personId });
+    }
   }
   return events;
 }
@@ -61,6 +67,9 @@ export function holdCheck(
   const base = { personId: person.id, who: person.name, spell };
   if (after.state !== "up") return { ...base, why: "fell", mode: "normal", dice: [], bonus: 0, penalty: 0, dc: 0, kept: false, because: [] };
   if (taken <= 0) return undefined;
+  // classes/ranger/ranger-class-features/level-13-relentless-hunter: "Taking damage can't break your Concentration on Hunter's Mark."
+  const theirs = classStateOf(sheetOf(world, person.id));
+  if (theirs && classKeyOf(theirs.cls) === "ranger" && theirs.level >= 13 && spell.replace(/\u2019/g, "'").toLowerCase() === "hunter's mark") return undefined;
   const plan = planCheck(
     sheetOf(world, person.id),
     countedConditions(world, storyId, person.id).map((c) => c.name),
