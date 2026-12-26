@@ -19,7 +19,7 @@ test.afterEach(async ({ request }) => {
 test("the prompts are behind a warning, and backing out opens nothing", async ({
   page,
 }) => {
-  await page.goto("/#/settings");
+  await page.goto("/#/settings/prompts");
   await expect(section(page).locator("[data-prompt]")).toHaveCount(0);
   await section(page).getByRole("button", { name: "Open the prompts" }).click();
   await expect(dialog(page)).toContainText(
@@ -40,7 +40,7 @@ test("a prompt is changed, reaches the narrator, and is restored", async ({
   request,
 }) => {
   await ensureConnected(request);
-  await page.goto("/#/settings");
+  await page.goto("/#/settings/prompts");
   await section(page).getByRole("button", { name: "Open the prompts" }).click();
   await dialog(page).getByRole("button", { name: "Let me in" }).click();
   // However many prompts the app lists, each one has its card.

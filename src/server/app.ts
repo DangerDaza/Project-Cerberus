@@ -75,6 +75,8 @@ import { getFresh, setFresh, setStock, setWays, waysView, writeStock } from "./f
 import { LONGEST_MS, type Remote } from "./remote/remote.ts";
 import { WINDOW_DEFAULTS, type ServicesView, type ShellKind, type WindowChoices } from "../shared/services.ts";
 import type { Services } from "./services.ts";
+import type { Updater } from "./update.ts";
+import type { UpdateView } from "../shared/update.ts";
 import { voiceRoutes } from "./voice/routes.ts";
 
 export interface AppDeps {
@@ -100,6 +102,10 @@ export interface AppDeps {
   shell?: ShellKind;
   /** Made up at every start. Tells this running Cerberus from any other on the PC. */
   instance?: string;
+  /** The Update button's work. Left out in tests, and then Settings says this copy cannot update itself. */
+  update?: Updater;
+  /** Starts the whole app over after an update. Only the app window hands one in. */
+  restart?: () => void;
   /** Whether the first launch is waiting. Left out, one is made that goes by the worlds folder alone. */
   welcome?: Welcome;
 }
@@ -499,6 +505,7 @@ export function createApp(deps: AppDeps): Hono {
     look: look.state(),
     // The first launch is gone through at the PC, where an AI can be connected.
     firstLaunch: !outside && welcome.waiting(),
+    phoneLink: !outside && (remote?.isOn() ?? false),
     presets: appDb.listPresets(),
   });
 
@@ -586,6 +593,13 @@ export function createApp(deps: AppDeps): Hono {
       }),
     );
     hono.post(
+      "/api/remote/program",
+      atPc((c) => {
+        remote.fetchProgram();
+        return c.json(remote.status());
+      }),
+    );
+    hono.post(
       "/api/remote/sign-out",
       atPc(async (c) => {
         const b = await body(c);
@@ -620,6 +634,61 @@ export function createApp(deps: AppDeps): Hono {
       if (typeof b.stayForDevices !== "boolean") throw new UserError('"stayForDevices" should be true or false.');
       appDb.setSetting("window.choices", { ...windowChoices(), stayForDevices: b.stayForDevices });
       return c.json(servicesView());
+    }),
+  );
+
+  // updating
+  //
+  // Fetching a newer version of Cerberus itself, or another branch of it.
+  // It changes the program on the PC, so it is the PC's alone: a device that
+  // signed in from outside can play, and can never change what runs here.
+
+  const NO_UPDATE: UpdateView = {
+    can: false,
+    why: "This Cerberus cannot update itself.",
+    branch: "",
+    commit: "",
+    when: "",
+    subject: "",
+    branches: [],
+    behind: null,
+    news: [],
+    looked: null,
+    changed: [],
+    waiting: false,
+    canRestart: false,
+  };
+  hono.get(
+    "/api/update",
+    atPc(async (c) => c.json(deps.update ? await deps.update.view() : NO_UPDATE)),
+  );
+  hono.post(
+    "/api/update/look",
+    atPc(async (c) => c.json(deps.update ? await deps.update.look() : NO_UPDATE)),
+  );
+  hono.post(
+    "/api/update",
+    atPc(async (c) => {
+      if (!deps.update) throw new UserError(NO_UPDATE.why, 409);
+      return c.json(await deps.update.update());
+    }),
+  );
+  hono.post(
+    "/api/update/switch",
+    atPc(async (c) => {
+      if (!deps.update) throw new UserError(NO_UPDATE.why, 409);
+      const b = await body(c);
+      if (typeof b.branch !== "string" || !b.branch) throw new UserError('"branch" should be the name of a branch.');
+      return c.json(await deps.update.switchTo(b.branch));
+    }),
+  );
+  hono.post(
+    "/api/update/restart",
+    atPc((c) => {
+      if (!deps.restart) throw new UserError("This Cerberus cannot start itself over. Close it and start it again.", 409);
+      // Answer first: the answer could not be sent once everything is stopping.
+      setTimeout(deps.restart, 150);
+      return c.json({ ok: true });
     }),
   );
 

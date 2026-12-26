@@ -73,7 +73,7 @@ test("voices are off to begin with: no Listen in a story, and Settings says noth
   await rows(page).first().hover();
   await expect(listens(page)).toHaveCount(0);
 
-  await page.goto("/#/settings");
+  await page.goto("/#/settings/voices");
   await expect(state(page)).toHaveAttribute("data-voices-state", "off");
   await expect(state(page)).toContainText("Off.");
   await expect(state(page)).toContainText("Nothing is read and nothing is sent.");
@@ -84,7 +84,7 @@ test("voices are off to begin with: no Listen in a story, and Settings says noth
 
 test("a voice is set up in Settings: a voice service, the Narrator's voice, then the switch", async ({ page, request }) => {
   await ensureConnected(request);
-  await page.goto("/#/settings");
+  await page.goto("/#/settings/voices");
 
   // Switched on with nothing set up, it says what is missing and stays unable to read.
   await section(page).getByRole("checkbox", { name: /Read stories aloud/ }).check();
