@@ -226,14 +226,16 @@ function FightOn({
               <span className="fine fight-words">
                 {SIDE_NAME[f.side]}. Initiative {f.total}. {s ? `${s.words[0]?.toUpperCase() ?? ""}${s.words.slice(1)}.` : "No longer here."}
               </span>
-              {!f.own && (
-                <Button look="quiet" small disabled={working} aria-label={`${f.name}: ${f.side === "with" ? "Now against you" : "Now with you"}`} onClick={() => send({ do: "side", personId: f.personId, side: f.side === "with" ? "against" : "with" })}>
-                  {f.side === "with" ? "Now against you" : "Now with you"}
+              <span className="fight-does">
+                {!f.own && (
+                  <Button look="quiet" small disabled={working} aria-label={`${f.name}: ${f.side === "with" ? "Now against you" : "Now with you"}`} onClick={() => send({ do: "side", personId: f.personId, side: f.side === "with" ? "against" : "with" })}>
+                    {f.side === "with" ? "Now against you" : "Now with you"}
+                  </Button>
+                )}
+                <Button look="quiet" small disabled={working} aria-label={`${f.name} is out of the fight`} onClick={() => send({ do: "leave", personId: f.personId })}>
+                  Out of it
                 </Button>
-              )}
-              <Button look="quiet" small disabled={working} aria-label={`${f.name} is out of the fight`} onClick={() => send({ do: "leave", personId: f.personId })}>
-                Out of it
-              </Button>
+              </span>
             </li>
           );
         })}
