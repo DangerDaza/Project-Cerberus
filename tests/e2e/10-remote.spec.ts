@@ -35,7 +35,7 @@ test.afterAll(async ({ request }) => {
 
 test("at the PC: set a password, switch it on, and get the address to open elsewhere", async ({ page, request }) => {
   await ensureConnected(request);
-  await page.goto("/#/settings");
+  await page.goto("/#/settings/devices");
   const section = page.locator("section", { has: page.getByRole("heading", { name: "Playing from other devices" }) });
   await expect(section.getByText("Cerberus stays on this PC")).toBeVisible();
 
@@ -86,7 +86,7 @@ test("on the phone: nothing without the password, and wrong ones get locked out"
   expect((await context.request.post("/api/remote/reopen", { data: {} })).status()).toBe(401);
 
   // The PC is told, and can forget the wrong tries.
-  await pc.goto("/#/settings");
+  await pc.goto("/#/settings/devices");
   const section = pc.locator("section", { has: pc.getByRole("heading", { name: "Playing from other devices" }) });
   await expect(section.getByText("5 wrong passwords in a row. Nobody can try again for")).toBeVisible();
   await section.getByText("What has happened at the door").click();
@@ -192,7 +192,7 @@ test("on the phone: keys and connections stay with the PC", async ({ browser, re
   );
   const { context, page } = await phone(browser);
   await signIn(page);
-  await page.goto("/#/settings");
+  await page.goto("/#/settings/connections");
   await expect(page.getByText("Connections hold keys, and keys never leave the PC")).toBeVisible();
   const card = page.locator(".card-list > .card", { hasText: "Keyed" });
   await expect(card).toContainText("Set up on the PC");
@@ -216,6 +216,7 @@ test("on the phone: keys and connections stay with the PC", async ({ browser, re
   expect((await context.request.get("/api/remote")).status()).toBe(403);
 
   // Signing out on the phone ends it there.
+  await page.goto("/#/settings/devices");
   await page.getByRole("button", { name: "Sign out on this device" }).click();
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
   expect((await context.request.get("/api/state")).status()).toBe(401);
@@ -229,7 +230,7 @@ test("at the PC: a device can be signed out, and switching off closes the door",
   await signIn(page);
   await expect(page.getByRole("heading", { name: "Worlds" })).toBeVisible();
 
-  await pc.goto("/#/settings");
+  await pc.goto("/#/settings/devices");
   const section = pc.locator("section", { has: pc.getByRole("heading", { name: "Playing from other devices" }) });
   // Earlier tests left their phones signed in, so there are several to choose from.
   const rows = section.locator("li", { hasText: "last here" });
@@ -242,7 +243,7 @@ test("at the PC: a device can be signed out, and switching off closes the door",
   await expect(section.getByText("Signed in now")).toBeHidden();
 
   // The phone is asked for the password again the next time it does anything.
-  await page.goto("/#/settings");
+  await page.goto("/#/settings/devices");
   await page.reload();
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
 

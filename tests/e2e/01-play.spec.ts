@@ -335,7 +335,7 @@ test("on a narrow screen one word opens everything else, a page at a time", asyn
 
 test("settings: add, test, change and delete a connection, and the key is never shown again", async ({ page, request }) => {
   await ensureConnected(request);
-  await page.goto("/#/settings");
+  await page.goto("/#/settings/connections");
   await page.getByRole("button", { name: "Add a connection" }).click();
   await page.getByRole("button", { name: /Claude through a proxy/ }).click();
   await expect(page.getByLabel("Address")).toHaveValue("http://localhost:42068");

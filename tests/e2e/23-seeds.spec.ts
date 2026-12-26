@@ -22,7 +22,7 @@ test("a world offers no starting material until it is switched on", async ({ pag
 test("say a line, see suggestions, and only what is ticked is added to the world", async ({ page, request }) => {
   await ensureConnected(request);
   const world = await json<WorldDetail>(await request.post("/api/worlds", { data: { starter: true } }));
-  await page.goto("/#/settings");
+  await page.goto("/#/settings/seeds");
   await page.locator("[data-seeds]").getByLabel("Offer material to start from on a world's pages").click();
   await expect.poll(async () => (await json<AppState>(await request.get("/api/state"))).seeds).toBe(true);
 

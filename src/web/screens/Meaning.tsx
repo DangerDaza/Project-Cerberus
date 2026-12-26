@@ -105,7 +105,7 @@ export function MeaningSection() {
           </Field>
           {!status.builtinInstalled && (
             <Notice>
-              This copy of Cerberus was installed without the part that runs a built-in model. Run <code>npm install</code> in the Cerberus folder on the PC, or choose an AI connection above.
+              This copy of Cerberus was installed without the part that runs a built-in model. Run <code>npm install</code> in the Cerberus folder on the PC, or choose an AI connection as what does the reading.
             </Notice>
           )}
           {status.builtinInstalled && !chosen.downloaded && !fetching && (

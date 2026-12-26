@@ -15,6 +15,7 @@ import {
   type ConditionRank,
   type Seen,
 } from "../../shared/rules.ts";
+import { isLater } from "../../shared/time.ts";
 import type { Entry, Ledger } from "../db/rulesdb.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
@@ -122,6 +123,18 @@ export function listConditions(
     .filter((c) => opts.includeEnded === true || c.ended === null);
 }
 
+/**
+ * Whether a condition counts in one story at one moment. What another story
+ * did to someone later than this story's clock has not happened here yet, so
+ * it is left out, the way it is for places and for news. Three things count
+ * everywhere at once: what was given by hand, what was given outside any
+ * story, and what has its time in words, because nothing can be held back by
+ * a date that is not one.
+ */
+export function countsAt(c: Pick<Condition, "origin" | "storyId" | "since">, storyId: number | null, clock: string): boolean {
+  return c.origin === "player" || c.storyId === null || c.storyId === storyId || !isLater(c.since, clock);
+}
+
 export interface GiveOptions {
   personId: number;
   origin: Condition["origin"];
@@ -153,9 +166,11 @@ export function giveCondition(world: WorldDb, input: ConditionInput, opts: GiveO
       `${person.name} is a character you play, and the app does not decide how your own character feels. Only conditions of the body, such as Hurt or Exhausted, can be given to them.`,
     );
   }
-  // What the player may be told about is only what the player can see. The
-  // app's own count includes sealed ones.
-  const visible = listConditions(byHand ? world.rules.open : world.rules.all, { personId: person.id, ignoreRuns: opts.ignoreRuns });
+  // What the player may be told about is only what the player can see, and a
+  // refusal is told. So sealed ones are counted only for one that is sealed too.
+  // Only what counts in this story by now can stand in the way: someone hurt
+  // in June can still be hurt in a story set in March.
+  const visible = listConditions(byHand || card.seen !== "sealed" ? world.rules.open : world.rules.all, { personId: person.id, ignoreRuns: opts.ignoreRuns }).filter((c) => countsAt(c, card.storyId ?? null, opts.since));
   if (visible.some((c) => c.name.toLowerCase() === card.name.toLowerCase())) {
     return refuse(`${person.name} is already ${card.name}. The same condition does not stack with itself.`);
   }

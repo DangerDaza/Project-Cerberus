@@ -158,6 +158,6 @@ export function restNumbers(kind: RestKind, r: RestResult): string {
 /** What a rest will do, said before the button is pressed. */
 export function restPlan(kind: RestKind): string {
   return kind === "short"
-    ? "An hour of quiet. Each Hit Point Die spent gives back its roll plus their Constitution modifier, at least 1, and the app stops spending as soon as someone is at full Hit Points. Pact Magic slots come back."
+    ? "An hour of quiet. Each Hit Point Die spent gives back its roll plus their Constitution modifier, at least 1, and the app stops spending as soon as someone is at full Hit Points. Pact Magic slots come back, and anyone knocked out comes round."
     : "At least eight hours, six of them asleep. All lost Hit Points and all spent Hit Point Dice come back, Temporary Hit Points end, spell slots and the day's spells come back, and nobody is still concentrating on a spell.";
 }

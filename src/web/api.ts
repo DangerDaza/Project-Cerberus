@@ -6,6 +6,7 @@ import type { AiOptions } from "../shared/aioptions.ts";
 import type { PresetInput } from "../shared/presets.ts";
 import type { DoorInfo, LoginResult, RemoteStatus } from "../shared/remote.ts";
 import type { ServicesView, WindowChoices } from "../shared/services.ts";
+import type { UpdateView } from "../shared/update.ts";
 import type {
   AppState,
   CastMember,
@@ -101,6 +102,11 @@ export function setAway(value: boolean): void {
   away = value;
 }
 
+/** True when this screen is on another device than the PC Cerberus runs on. */
+export function isAway(): boolean {
+  return away;
+}
+
 export async function call<T>(method: string, path: string, body?: unknown, opts?: { outlive?: boolean }): Promise<T> {
   let res: Response;
   try {
@@ -162,12 +168,21 @@ export const api = {
   remoteOff: () => call<RemoteStatus>("POST", "/api/remote/off", {}),
   remoteReopen: () => call<RemoteStatus>("POST", "/api/remote/reopen", {}),
   remoteTunnel: () => call<RemoteStatus>("POST", "/api/remote/tunnel", {}),
+  /** Fetch Cloudflare's tunnel program. Answers at once; the status says how far it has got. */
+  remoteProgram: () => call<RemoteStatus>("POST", "/api/remote/program", {}),
   /** Sign one device out, or every device when no id is given. */
   remoteSignOut: (id?: string) => call<RemoteStatus>("POST", "/api/remote/sign-out", id === undefined ? {} : { id }),
 
   // What runs in the background, and what closing the app window does. The PC only.
   services: () => call<ServicesView>("GET", "/api/services"),
   setWindow: (choices: WindowChoices) => call<ServicesView>("PUT", "/api/window", choices),
+
+  // Updating Cerberus itself. The PC only.
+  update: () => call<UpdateView>("GET", "/api/update"),
+  updateLook: () => call<UpdateView>("POST", "/api/update/look", {}),
+  updateNow: () => call<UpdateView>("POST", "/api/update", {}),
+  updateSwitch: (branch: string) => call<UpdateView>("POST", "/api/update/switch", { branch }),
+  updateRestart: () => call<{ ok: true }>("POST", "/api/update/restart", {}),
 
   createConnection: (input: ConnectionInput) => call<AppState>("POST", "/api/connections", input),
   updateConnection: (id: number, input: ConnectionInput) => call<AppState>("PUT", `/api/connections/${id}`, input),
