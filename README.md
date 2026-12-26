@@ -1674,6 +1674,21 @@ with one narrator, not proof that it always goes so. Tools and a sheet
 started from a class were not part of that run and have been played with the
 scripted stand-in only.
 
+**One sentence, with and without.** The narrator's rules say of every roll
+that "On a twenty-sided die 10 is ordinary, 15 is good, 5 is poor", while the
+rule book says only that a roll succeeded or failed. `npm run dice-test` finds
+out whether that sentence is worth keeping in a world played by the rule book.
+It plays the same story of 24 turns twice, once with the sentence in the rules
+and once without it, and makes the dice go against it: success on a 4, failure
+on a 16. The judges read whether each reply wrote the outcome the dice gave,
+and the report puts the two side by side. About 70 requests for a reply and
+about 110 short ones for the marking. `-- --stand-in` is a free dry run. It
+works in `data/dice-test`, and your own rules are not changed. Played once
+with a real narrator (25 December 2026, nine minutes), it made no difference:
+all 13 rolls were written as the dice gave them with the sentence, and all 13
+without it. That is one story each way, so a small sample, and the rules are
+as they were.
+
 **The fight test.** `npm run full-test` plays one fight in a world played the
 Full way: twelve turns at a river ford, with two spells cast in the fight and
 a Short Rest after it. The app does every roll and the script fixes every
@@ -1740,6 +1755,7 @@ npm run tracker-test the tracker read against a story with a known answer sheet 
 npm run tracker-live the tracker read against a story the narrator writes as it goes, marked by the judges
 npm run playthrough  the same story begun many times, plain against Cerberus
 npm run book-test    the rule book test: when the narrator asks for a roll, and what it writes from one (see The rule book)
+npm run dice-test    the rule book's story twice, with and without one sentence about dice in the narrator's rules (see The rule book)
 npm run full-test    the rule book's fight test: whether the narrator tells the fight the app kept, and adds no blow of its own (see The rule book)
 npm run word-test    the test of "Word of you": who acts as if they had heard what your character did (see Word of you)
 npm run ideas-test   ideas for what to do next, asked for before every line of a short story: are the three really different, and does each keep to what your own character says, does or tries
