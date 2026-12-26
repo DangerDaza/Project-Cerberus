@@ -152,7 +152,7 @@ test("what is written by hand reaches a story only when it would have, and far-o
 test("the app plays a second story that nobody can read until it is opened", async ({ page, request }) => {
   const { worldId, storyId } = await openStory(page, request);
 
-  await page.goto(`/#/settings`);
+  await page.goto(`/#/settings/pretend`);
   await expect(page.locator("[data-pretend-job]")).toContainText("The pretend player is the same AI and model as the narrator");
 
   await page.goto(`/#/world/${worldId}`);

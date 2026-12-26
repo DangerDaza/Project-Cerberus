@@ -173,6 +173,9 @@ test("at the PC: a password, one switch, and a code that reads as the address", 
   // On a narrow window the code still fits and still reads.
   await page.setViewportSize({ width: 390, height: 780 });
   await page.goto(`${copy.base}/#/phone`);
+  // Settings has a code too, and stays on the screen until the red wipe has covered it.
+  await expect(page.getByRole("heading", { name: "Phone link", exact: true })).toBeVisible();
+  await expect(page.locator(".wipe")).toHaveCount(0);
   await expect(page.getByTestId("qr")).toBeVisible();
   await fits(page);
   expect(await readCode(page, page.getByTestId("qr"))).toBe(TUNNEL_ADDRESS);
