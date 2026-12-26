@@ -23,7 +23,7 @@ Version 1 is built in steps. Each one is finished and tested before the next.
 | 7 | A new look for every screen, on a PC and on a phone | Every screen is rebuilt in the look the owner picked, "Only the words", and every test passes on it. The owner looked at pictures of it and asked for two changes, which are built: the story in rows with each speaker's picture, and a red wipe between pages. The owner has not yet tried it running and signed it off |
 | The tracker | The scene kept up to date from what the story shows: the time, the place, the weather, who is here and what can be seen of each person. One more page for the whole world | Built. Its own test passed once with a real AI; not yet played in a story of the owner's |
 | One window | Cerberus as one window of its own, opened from a shortcut with no console. The story server, the door for other devices, the tunnel and search by meaning run hidden behind it, and start and stop with it | Built. Its tests pass on Linux, and on a Windows machine of GitHub's, where the installer was also made, installed and opened. Opened once on the owner's PC, as a separate copy with empty worlds. Not yet played there |
-| Voices | Reading a reply aloud from any line: "Listen" at the corner of each row, each person in a voice of their own, the rest in the Narrator's. ElevenLabs, Google's Gemini voices, or a voice program on your PC | Built, off until switched on. Tested with a stand-in voice service and a pretend voice only. No real voice service has been asked anything yet, so how it sounds is untried |
+| Voices | Reading a reply aloud from any line: a play button at the corner of each row, each person in a voice of their own, the rest in the Narrator's. ElevenLabs, Google's Gemini voices, or a voice program on your PC | Built, off until switched on. Tested with a stand-in voice service and a pretend voice only. No real voice service has been asked anything yet, so how it sounds is untried |
 | First launch | What a new player meets: three steps in place of an empty list (an AI, a look, a world), a guide inside the app to what Cerberus does, and two more worlds to begin in, each with people, places and plots already moving | Built. Never shown to a copy that already has worlds. Its tests pass, with the scripted stand-in. The two new worlds have not been played with a real AI, and the owner has seen none of it |
 | Getting it running on a new PC | A check before the first start that says in plain words what a PC is missing and how to get it, and steps for someone who has never had Cerberus | Built. Tried on a Windows machine of GitHub's, from the ZIP to the open window. Not yet tried on a new PC |
 | The look-over | Every screen of the combined app read on a PC and on a phone, in Black and in two dark and two light themes, after eight pieces of work had each added screens without seeing the others' | Done once. Settings has a clear order and a list at its top, the words under the line and the lists of pages are grouped, and uneven wording and spacing were mended. No feature works differently. Looked at in pictures taken by a test browser, not yet by the owner and not on a real phone |
@@ -307,8 +307,8 @@ box: you write on the last line of the story. Older text is dimmer, and
 brightens when you scroll up to read it. A story that has gone on for a long
 time opens at its newest hundred lines, so it stays as quick as a new one:
 "Show earlier" above them brings back a hundred more, and "Show all" the
-whole of it. From more than a screen up the story, "Jump to the newest words"
-at the foot of the window takes you back down.
+whole of it. Whenever you have scrolled up, the round arrow at the
+bottom right of the window takes you back to the newest words.
 
 **Find in the story**, among a story's other pages, lists every line that has
 a word, a name or a few words in a row, the newest first. Press one and the
@@ -1357,11 +1357,10 @@ says why.
 A person can be given a voice of their own on their page in the world, under
 "Voice when read aloud". Without one they are read in the Narrator's.
 
-**Use it.** Every row of a reply now has the word "Listen" at its corner
-when your pointer is on it, or after a tap on the reply on a phone. Press it
+**Use it.** Every row of a reply has a play button at its corner. Press it
 and the reply is read from that row to its end: each person in their own
 voice, everything else in the Narrator's. The row being read stays bright and
-says "Stop". Listen on another row moves the reading there. It ends by itself
+has a stop button. Play on another row moves the reading there. It ends by itself
 at the end of the reply, when you leave the story, and when a new reply starts
 being written.
 
@@ -1373,14 +1372,14 @@ Two more things are in the same part of Settings, each off until you tick it:
   stopped is not read. "By itself, read at most" limits how much is read
   without a press in one visit to the page, from about 5 minutes of reading
   to no limit; it starts at about 20 minutes (20,000 letters). When the
-  limit is reached the page says so once, and Listen still reads any line.
-- **Read on into the next reply.** Listen goes on past the end of a reply,
+  limit is reached the page says so once, and the play button still reads any line.
+- **Read on into the next reply.** Reading goes on past the end of a reply,
   through the replies after it, until the story's newest words or until you
-  press Stop. What you typed yourself is passed over. The page follows the
+  press stop. What you typed yourself is passed over. The page follows the
   reading down the story while you are looking at it.
 
 **What is sent, and what never is.** Only a paragraph of a narrator's reply,
-as the story holds it, and only when you press Listen, or, if you ticked
+as the story holds it, and only when you press play, or, if you ticked
 "Read new replies by themselves", when a reply you asked for is written. Your own lines, your
 private notes to the narrator, the prompts, a preset's text, what the heads
 thought, memory notes and anything sealed are never sent: the screen names a

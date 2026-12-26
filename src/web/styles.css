@@ -1992,14 +1992,40 @@ details[open] > summary {
   padding-left: 18px;
 }
 
+/* Back to the newest words: at the bottom right whenever the reader has scrolled up from them. */
 .jump {
   position: fixed;
-  left: 50%;
-  bottom: 30px;
-  transform: translateX(-50%);
-  font-size: var(--small);
+  right: calc(24px + env(safe-area-inset-right, 0px));
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  z-index: 3;
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: var(--rule) solid var(--k3);
+  border-radius: 50%;
   background: var(--ground);
-  padding: 6px 12px;
+  color: var(--now);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .jump:hover {
+    background: var(--now);
+    border-color: var(--now);
+    color: var(--ground);
+  }
+}
+
+.jump svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 /* What went wrong, or that Cerberus has stopped answering: a strip across the top of
@@ -4696,33 +4722,68 @@ button.track-value:hover {
 
 /* ---- voices: reading a story aloud ----------------------------------------------- */
 
-/* "Listen" sits on the hair of grey over a row, at its right end: the corner
-   of the line it reads from. Like a line's other words it is there when you
-   are on the row, and it says "Stop" for as long as that row is being read.
-   The band of ground behind it is only as tall as the word, so that under a
-   finger, where the word is given more room, it covers none of the story. */
+/* The play button sits on the hair of grey over a row, at its right end: the
+   corner of the line it reads from. It is always in sight, and becomes a stop
+   button for as long as that row is being read. What can be pressed is wider
+   than what is drawn, so that a finger finds it and little of the story is
+   covered. */
 .listen {
   position: absolute;
   top: 0;
-  right: 0;
+  right: -5px;
+  width: 36px;
+  height: 36px;
   transform: translateY(-50%);
-  padding-left: 12px;
-  background: linear-gradient(var(--ground), var(--ground)) center / 100% 1.5em no-repeat;
-  line-height: 1.2;
-  opacity: 0;
-  pointer-events: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--k2);
+  cursor: pointer;
 }
 
-.beat:hover > .listen,
-.beat > .listen:focus-visible,
-.msg-selected .listen,
-.listen[data-on] {
-  opacity: 1;
-  pointer-events: auto;
+.listen svg {
+  width: 26px;
+  height: 26px;
+  border: var(--rule) solid var(--k3);
+  border-radius: 50%;
+  background: var(--ground);
+  fill: currentColor;
 }
 
-.listen[data-on] {
-  color: var(--now);
+.listen[data-on] svg {
+  background: var(--now);
+  border-color: var(--now);
+  color: var(--ground);
+}
+
+/* Not on a touch screen, where the last button pressed would go on looking pointed at. */
+@media (hover: hover) {
+  .listen:hover svg {
+    background: var(--now);
+    border-color: var(--now);
+    color: var(--ground);
+  }
+}
+
+@media (pointer: coarse) {
+  .listen {
+    right: -7px;
+    width: 44px;
+    height: 44px;
+  }
+
+  .listen svg {
+    width: 30px;
+    height: 30px;
+  }
+}
+
+.beat .listen-missing {
+  margin-top: 10px;
+  font-size: var(--small);
+  color: var(--k2);
 }
 
 /* While a reply is read aloud, the row being read is as bright as anything

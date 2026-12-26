@@ -66,14 +66,21 @@ test.afterEach(async ({ request }) => {
   for (const s of view.services) await json(await request.delete(`/api/voices/services/${s.id}`));
 });
 
-test("voices are off to begin with: no Listen in a story, and Settings says nothing is sent", async ({ page, request }) => {
+test("voices are off to begin with: a play button says so and leads to Settings, and nothing is sent", async ({ page, request }) => {
   const sent = watchSpeak(page);
   await openStory(page, request);
   await expect(rows(page)).not.toHaveCount(0);
-  await rows(page).first().hover();
-  await expect(listens(page)).toHaveCount(0);
-
-  await page.goto("/#/settings/voices");
+  // The button is on every row without pointing at anything, and pressed it says what is missing.
+  await expect(listens(page)).toHaveCount(await rows(page).count());
+  await expect(listens(page).first()).toBeVisible();
+  await expect(listens(page).first()).toHaveCSS("opacity", "1");
+  await listens(page).first().click();
+  const told = rows(page).first().getByRole("status");
+  await expect(told).toContainText("Reading aloud is not switched on yet.");
+  await listens(page).first().click();
+  await expect(told).toHaveCount(0);
+  await listens(page).first().click();
+  await told.getByRole("link", { name: "Set up a voice" }).click();
   await expect(state(page)).toHaveAttribute("data-voices-state", "off");
   await expect(state(page)).toContainText("Off.");
   await expect(state(page)).toContainText("Nothing is read and nothing is sent.");
@@ -123,7 +130,7 @@ test("a voice is set up in Settings: a voice service, the Narrator's voice, then
   await expect(section(page).getByRole("group", { name: "The Narrator's voice" }).getByRole("combobox", { name: "Voice", exact: true })).toHaveValue("low");
   await expect(section(page).getByLabel("How fast")).toHaveValue("1.25");
 
-  // And now every row of a reply has the word.
+  // And now a press on any row of a reply reads it.
   await openStory(page, request);
   await expect(listens(page)).toHaveCount(await rows(page).count());
 });
@@ -253,16 +260,15 @@ test("a person is given a voice of their own on their page", async ({ page, requ
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test("a tap on a reply brings the word, with room for a finger, and a tap on it reads", async ({ page, request }) => {
+  test("every row has its button without a tap first, with room for a finger, and a tap on it reads", async ({ page, request }) => {
     await voicesOn(request);
     await openStory(page, request);
     await rewrite(page, 'The kettle clicks off.\n\n[Nine Coins] "You\'re late."\n\nShe does not turn round.');
-    await rows(page).nth(1).locator("p").first().tap();
     const word = rows(page).nth(1).getByRole("button", { name: "Listen from here" });
     await expect(word).toBeVisible();
     const box = (await word.boundingBox())!;
     expect(box.height).toBeGreaterThanOrEqual(44);
-    // The word stays inside the screen.
+    // The button stays inside the screen.
     expect(box.x + box.width).toBeLessThanOrEqual(390);
 
     const seen = await watchRows(page);
