@@ -1281,7 +1281,7 @@ a Long Rest brings back Hit Points, Hit Point Dice and spell slots, and
 neither is taken while a fight is on. A sheet can also list the features of a
 class, a species or a stat block that are always on and change a roll, such
 as Reliable Talent, Danger Sense, Evasion, Improved Critical or a Halfling's
-Luck. There are thirteen, each applied by the app wherever the book says it
+Luck. There are fifteen, each applied by the app wherever the book says it
 applies and named in the roll's own line; a sheet started from a class or a
 stat block ticks its own.
 
@@ -1295,14 +1295,46 @@ budget for the levels of everyone with you), with the book's warnings when there
 one far above your level. That is for you to read, if you want to know.
 None of it is sent to the narrator, and it changes nothing by itself.
 
-A character can be made step by step. On a person's sheet, under "Or start
-from a class", "Make the choices step by step" asks the book's own questions
-in the book's order: how the six scores are made (the Standard Array, Point
-Cost, or typed in) and what raises them, which skills and tools, the class's
-and background's starting equipment, and for a spellcaster which spells.
-Armor Class, Hit Points and the attacks are worked out as you pick. "Put it
-on the sheet" fills the sheet's boxes, where everything can still be changed
-by hand, and nothing is saved until Save. No AI is asked anything.
+A character's class is given on their own page. In a world played by the
+rule book, a person's page under People has "Class and level" with "Give them
+a class", and the sheet it opens begins with the class and the level: choose
+them, and everything a character of that class and level has comes with it.
+The sheet then lists what the class gives, feature by feature, with how the
+app plays each. The loose numbers wait under "Change the numbers by hand".
+
+A character can be made step by step. "Make the choices step by step" asks
+the book's own questions in the book's order: how the six scores are made
+(the Standard Array, Point Cost, or typed in) and what raises them, which
+skills and tools, what the class itself chooses (a Fighting Style, the
+weapons whose mastery they use, a Cleric's or a Druid's order, a Sorcerer's
+Metamagic, a Warlock's invocations, and from level 3 the subclass the rule
+book prints for the class), the class's and background's starting equipment,
+and for a spellcaster which spells. Only the class's own spells are offered,
+only of a level they have spell slots for, and only as many as the class's
+table gives; the spells a class always has prepared are put on the sheet
+beside them. Armor Class, Hit Points and the attacks are worked out as you
+pick. "Put it on the sheet" fills the sheet's boxes, where everything can
+still be changed by hand, and nothing is saved until Save. No AI is asked
+anything.
+
+A class is played, not only written down. "Features" under the line you
+write on holds what the class lets them use at their level, with what is
+left of each: a Barbarian's Rage, a Bard's Bardic Inspiration, a Cleric's and
+a Paladin's Channel Divinity, a Druid's Wild Shape, a Fighter's Second Wind
+and Action Surge, a Monk's Focus Points, a Paladin's Lay on Hands, a
+Sorcerer's Sorcery Points and Metamagic, a Warlock's Magical Cunning, a
+Wizard's Arcane Recovery. Using one is a line in the story, the app counts
+it, a Short or a Long Rest brings back what the book says it brings back,
+and Undo takes a use back. What a class adds to a hit is a tick on "Attack"
+(Rage Damage, a Berserker's Frenzy, a Rogue's Sneak Attack, a Hunter's
+Colossus Slayer, a Devotion Paladin's Sacred Weapon), and the app rolls the
+dice. A raging Barbarian takes half damage from weapons and has Advantage on
+Strength; a Sorcerer's Innate Sorcery raises their spell save DC and gives
+Advantage on their spell attacks; a Life Cleric's healing spells restore
+more; a spell a class may cast without a spell slot (a Paladin's Divine
+Smite, a Ranger's Hunter's Mark) is counted for that. This is built for
+levels 1 to 5 of all twelve classes and the one subclass the rule book
+prints for each; the features of higher levels are on the sheet as lines.
 
 A character gains experience and goes up in level. While you play,
 "Experience" under the line you write on adds Experience Points to the

@@ -416,8 +416,9 @@ narrator still says how hard a thing is.
 
 A stat block (R19) suits a guard or a wolf. A person the story is about is
 better made the way the book makes a character: a class, a level, a
-background, a species. On a person's sheet, "Or start from a class" takes
-those four and fills the boxes.
+background, a species. On a person's sheet, its class and level (R40; a
+folded line, "Or start from a class", until then) take
+those four and fill the boxes.
 
 **Only what the book gives for certain is filled in.**
 
@@ -497,7 +498,7 @@ print no Initiative and get their Dexterity modifier, with a note. A line
 such as "Poison; Exhaustion, Poisoned" names damage types and conditions
 together; only the damage types are taken.
 
-**From a class.** "Or start from a class" (R21) works out Hit Points the way
+**From a class.** A sheet's class and level (R21, R40) work out Hit Points the way
 the book does with fixed numbers: the Level 1 Hit Points by Class table plus
 the Constitution modifier, then the Fixed Hit Points by Class table plus the
 Constitution modifier for each level after. Armor Class is 10 plus the
@@ -848,8 +849,74 @@ chosen without them and is one small place in the code:
     it is. Such a sheet still goes up a level, worked out without the
     species, and says so.
 
+Fully playable classes (R38 to R42):
+
+73. Levels 1 to 5 first, for all twelve classes. Every feature of those
+    levels is in the app with how it is played. The features of level 6 and
+    above are on the sheet as lines, as before, until they are built.
+74. One subclass a class: the one the rule book prints (Path of the
+    Berserker, College of Lore, Life Domain, Circle of the Land, Champion,
+    Warrior of the Open Hand, Oath of Devotion, Hunter, Thief, Draconic
+    Sorcery, Fiend Patron, Evoker). It is a tick, since there is one to
+    choose. This replaces pick 57 and the Champion's line of pick 69.
+75. Every feature is sorted into what the app does with it, and the sheet
+    says which: on the sheet (worked into its numbers), in a roll (applied
+    by the app), counted (used under Features), a choice (asked in the
+    steps), spells, yours (the player says or ticks it), or for the story.
+    Nothing is left unnamed.
+76. Using a feature is a line of dice in the story, like an attack or a
+    spell, with a `use` beside its numbers. No new kind of event is saved,
+    so an older Cerberus still opens the story.
+77. What is left of a feature is read back from the story's lines, never
+    kept beside them. Undo therefore takes a use back, and a rest that is
+    undone takes back what it restored.
+78. What is switched on (Rage, Innate Sorcery, Sacred Weapon, Wild Shape)
+    ends with the fight, a rest or a new scene, or when the player ends it.
+    The book's shorter clocks (a Rage that ends after a round with no
+    attack, a minute, ten minutes) are not counted: the app keeps no rounds
+    outside a fight.
+79. A feature that asks a saving throw of someone rolls it in the same line,
+    with everything a saving throw has (their conditions, their features).
+    A condition that follows (Stunned, Frightened) is said, and giving the
+    card is the player's, as with a spell.
+80. Class and level are on the character's own page, and the sheet opens
+    on them. The loose boxes are behind "Change the numbers by hand". The
+    world's Rule book page no longer lists sheets; it says where they are.
+81. A sheet filled in one press ("Fill the sheet") takes no subclass and
+    none of the class's own choices, and says so in a line each. The steps
+    ask them. A choice is never guessed.
+82. Weapon Mastery: the kinds of weapon are chosen, and what the property
+    does is written on that attack. Saying that it happens after a hit is
+    the player's, because most of them turn on where people stand.
+83. Fighting Style: Archery and Defense are worked into the sheet's
+    numbers. Great Weapon Fighting (a 1 or 2 on a damage die counts as 3)
+    and Two-Weapon Fighting are the player's to call.
+84. A spell a class always has prepared is put on the sheet by the steps
+    and counts against nothing. One with castings that cost no spell slot
+    (Divine Smite, Find Steed, Hunter's Mark) keeps that number on the
+    spell, and the Cast panel spends those first unless "Spend a spell slot
+    instead" is ticked. They come back with a Long Rest.
+85. An invocation that gives a spell puts the spell on the sheet, cast
+    without a slot. Every other invocation is words on the sheet. Pact of
+    the Blade's weapon and Pact of the Tome's spells are added by hand.
+86. What a class adds to a hit is a tick on the Attack panel, never added
+    unasked, because each turns on something the app cannot see (Advantage
+    or an ally beside the target for Sneak Attack, a Reckless Attack for
+    Frenzy). Only the two that follow from something switched on start
+    ticked: Rage Damage for a blow by hand, and Sacred Weapon.
+87. A tick that is sent for someone whose class does not give it is left
+    out without a word, so a request cannot give anyone what their class
+    does not.
+88. Divine Smite is cast from the Cast panel after a hit and its damage is
+    dealt from "Hit Points". It is not joined to the attack's own line.
+89. Wild Shape gives the Temporary Hit Points and tells the narrator what
+    they have become. The Beast's numbers are in its stat block in the rule
+    book, and using them is the player's.
+90. A Wizard's spellbook is not kept: the app keeps the prepared spells.
+
 Not played by the app in an attack (each is left to the player, most by the
-"How the moment leans" choice): weapon mastery properties; damage a stat
+"How the moment leans" choice): what a weapon's mastery property does after a
+hit, which the attack names when it is one of theirs (pick 82); damage a stat
 block gives only under a condition ("plus 2 (1d4) Slashing damage if the
 attack roll had Advantage"); a Charmed creature not attacking its charmer;
 whether the attacker can see an Invisible target; a Petrified creature's
@@ -870,15 +937,15 @@ condition is given), counterspelling, Temporary Hit Points a spell gives,
 and a second saving throw at the end of a turn. Magic Missile, and any other
 spell that harms without an attack roll or a saving throw, is cast and its
 damage dealt from "Hit Points". Which spells a class may prepare, and how
-many, is not checked: a sheet holds whichever spells it is given.
+many, is checked in the steps and when going up a level (R41); the sheet's
+own boxes, for changes by hand, hold whichever spells they are given.
 
-Not played by the app in a rest: a class feature that comes back with a
-rest (none is spent by the app yet), a Hit Point maximum or an ability score
+Not played by the app in a rest: a Hit Point maximum or an ability score
 that a rest returns to normal, and the passing of the hour or the night on
 the story's clock, which the narrator is told to move.
 
-Not played by the app among features: every feature that is spent or
-switched on; a stat block's Pack Tactics (18 stat blocks) and Legendary
+Not played by the app among features: the features of a class above level 5
+that are spent or switched on (R38); a stat block's Pack Tactics (18 stat blocks) and Legendary
 Resistance (32), which turn on where allies stand and on a choice; the
 Halfling's Brave and the Elf's Fey Ancestry, which turn on what a saving
 throw is against; a Dragonborn's and a Tiefling's Resistance, which follow a
@@ -1164,7 +1231,7 @@ rulebook-rest.test.ts`. Hit Point Dice and the Long Rest's event are in
 `src/shared/rulebook-full.ts` with the rest of what a sheet says about a
 fight.
 
-## R31. Features that change a roll: thirteen that are always on
+## R31. Features that change a roll: the ones that are always on
 
 A sheet may list features, and the app applies each one by itself wherever
 the book says it applies. They are the features of the rule book that are
@@ -1409,8 +1476,8 @@ and a Human that is half a dozen sentences to work through by hand in boxes
 further down the page, with the book open beside it, before there is any
 story.
 
-**What it is.** Under "Or start from a class", beside "Fill the sheet", a
-second button: "Make the choices step by step". It opens the book's own
+**What it is.** On a sheet's class and level (R40), beside "Fill the sheet",
+a second button: "Make the choices step by step". It opens the book's own
 steps in the book's order, each as something to pick:
 
 1. **Ability scores.** The book's three ways: the Standard Array (the six
@@ -1430,10 +1497,14 @@ steps in the book's order, each as something to pick:
    Armor Class by the armour table's own rule; each weapon becomes an attack
    by the weapon table and their scores, with the Proficiency Bonus only
    where the class's own "Weapon Proficiencies" line covers it.
-5. **Spells** (Full only, for a class that casts). Cantrips and prepared
+5. **What the class chooses** (R41): the subclass from level 3, a Fighting
+   Style, the weapons whose mastery they use, an order, Metamagic,
+   invocations and the like.
+6. **Spells** (Full only, for a class that casts). Cantrips and prepared
    spells, as many as the class's Features table gives at that level, from
-   the class's own spell list up to the highest slot they have.
-6. **Subclass,** for a Fighter of level 3 or more: the Champion or not.
+   the class's own spell list up to the highest slot they have. The spells
+   the class always has prepared are named above them and are not among the
+   ones to choose.
 7. **What it comes to.** Armor Class, Hit Points, Initiative and the attacks,
    worked out again at every pick; what is still to choose; and "Put it on
    the sheet".
@@ -1575,3 +1646,203 @@ Where it is: `readOwnSpecies`, `ownSpeciesEntry` and `speciesIn` in
 with the world, under `rulebook_species`), the address
 `PUT /api/worlds/:world/rulebook/species`, and
 `src/web/rulebook/Species.tsx`.
+
+## R38. What a class gives, feature by feature
+
+A sheet started from a class said what the class gives in a handful of
+sentences and left the rest to the book. A player who chose Fighter could
+not see, in the app, what a Fighter of their level has, and nothing a class
+lets someone do was played. The owner's words: "there's no way to select the
+fighter class and then gain all of the things for a fighter of my level."
+
+**What it is.** Every feature the rule book gives the twelve classes at
+levels 1 to 5, and the one subclass it prints for each, is written out with
+how the app plays it: about 110 features. Each carries one or more of seven
+words (pick 75), and a sheet that names a class lists them under "What a
+level N Class has", newest level last:
+
+- **on the sheet**: worked into its numbers (Unarmored Defense, a Draconic
+  Sorcerer's Hit Points, Fast Movement);
+- **in a roll**: the app applies it when the roll is made (Danger Sense,
+  Jack of All Trades, Rage's Advantage, Potent Cantrip);
+- **counted**: used under Features while playing, with what is left;
+- **a choice**: asked in the steps;
+- **spells**: spells the class has by itself;
+- **yours**: the player says or ticks it (Reckless Attack's Advantage,
+  Cunning Action);
+- **for the story**: nothing to roll (a Druid's secret language).
+
+**The numbers.** What a class's Features table gives level by level (Rages,
+Rage Damage, Bardic Die, Channel Divinity, Wild Shape, Second Wind, Focus
+Points, Martial Arts die, Sneak Attack dice, Sorcery Points, invocations,
+Favored Enemy, Weapon Mastery) is written out for all twenty levels and
+held against the book's tables by the tests, column for column.
+
+**Held against the book.** A test reads every class's own list of features
+and every subclass's sections for levels 1 to 5 and fails when one has no
+note, or a note names a feature the book does not have at that level.
+
+Where it is: `src/shared/rulebook-classes.ts`, test
+`tests/unit/rulebook-classes.test.ts`, and `ClassGives` in
+`src/web/rulebook/WorldRulebook.tsx`.
+
+## R39. Class features are used in a story
+
+**What it is.** In a world played Full, "Features" stands under the line
+you write on, beside Check, Attack and Cast. It lists, for everyone in the
+scene whose sheet names a class, what is counted with what is left ("Rage 2
+of 3, all back with a Long Rest"), what is switched on now, and a button
+for each thing the class lets them use at their level: about forty in all.
+Pressing one says what it does and asks only what it needs: who it is for,
+how much, which Beast.
+
+**What happens.** The app does what the book says and no more: Second Wind
+rolls 1d10 and their level and heals; Lay on Hands takes the number from
+its pool; Divine Spark rolls its d8s and heals, or rolls the target's
+Constitution saving throw and harms; Turn Undead rolls a Wisdom saving
+throw for each Undead named; Stunning Strike spends a Focus Point and rolls
+the Constitution saving throw; a Sorcerer turns a spell slot into Sorcery
+Points or points into a slot at the book's prices; Arcane Recovery and
+Magical Cunning give spell slots back. The line in the story says what
+happened in words and never a number of Hit Points, as every line of Full
+does (R25), and the narrator writes from it.
+
+**Counted from the story.** A use is a line of dice with a `use` beside its
+numbers (pick 76). What is left of anything is read back from those lines
+in order: uses spent, what a Short or a Long Rest brought back by the
+book's own sentence for that feature, what is switched on and what ended
+it. Nothing is kept beside the story, so Undo takes a use back whole, with
+what it healed (pick 77). A rest names what came back for each person.
+
+**Refused in words.** With nothing left it says so and when it comes back.
+Someone whose sheet names no class is told where to give them one. A use
+that needs a target, an amount or a spell slot they do not have says which.
+
+Where it is: the actions and resources in `src/shared/rulebook-classes.ts`,
+`src/server/rulebook/used.ts` (reading the story back) and `uses.ts` (using
+one), `src/web/rulebook/Features.tsx`, the address
+`POST /api/worlds/:world/stories/:story/book/use`, tests
+`tests/unit/rulebook-uses.test.ts`.
+
+## R40. Class and level are on the character's own page
+
+The owner opened their new character's page to give them a class and found
+nothing: the class was a folded line, "Or start from a class", on a sheet
+that was reached from the world's Rule book page. Their words: "that menu
+should be in the character screen, not in a rule book screen", and "you
+don't even select a class when you go in."
+
+**What it is.** In a world played by the rule book, a person's own page
+under People has "Class and level": what they are ("Level 3 Paladin", or
+"No class yet.") and a button, "Give them a class" or "Class and sheet".
+The list of people says the same under each name, with a button to the
+sheet. The world's Rule book page keeps the switch, the species and the
+book, and says where the sheets went.
+
+**The sheet begins with the class.** The first thing on a sheet is the
+class and the level, with a background and a species to choose. Everything
+below follows from them. A sheet that names a class shows what a character
+of that class and level has (R38) and, with enough experience, the button
+to go up a level (R36). The loose boxes (scores, skills, Hit Points,
+attacks, spells) are behind one fold, "Change the numbers by hand", which
+also holds a stat block from the rule book for someone who has no class. A
+box that is wrong when Save is pressed opens the fold by itself.
+
+Where it is: `classPart` in `src/web/screens/World.tsx`, the sheet's form
+in `src/web/rulebook/WorldRulebook.tsx`, test
+`tests/e2e/13-rulebook-classes.spec.ts`.
+
+## R41. What a class chooses, and the spells it always has
+
+The steps (R35) asked what every character chooses. What a class chooses
+for itself was a sentence on the sheet. The owner's words: "there's no
+structure for like picking spells and stuff. Like, not all classes have
+access to all spells."
+
+**The class's own choices.** The steps now ask each one, with what it gives:
+
+| Choice | Who | What the app does with it |
+| --- | --- | --- |
+| Subclass | Every class, from level 3 | Its features come with each level; its uses are under Features. |
+| Fighting Style | Fighter 1, Paladin 2, Ranger 2; a second for a Champion at 7 | Archery: 2 on attacks with Ranged weapons. Defense: 1 Armor Class in armour. Blessed Warrior and Druidic Warrior: two cantrips, asked next. The other two are the player's (pick 83). |
+| Weapon Mastery | Barbarian, Fighter, Paladin, Ranger, Rogue | As many kinds as the class's table gives, among the weapons the class may use it with. The property is written on that attack (pick 82). |
+| Divine Order, Primal Order | Cleric, Druid | Protector and Warden: Martial weapons count as trained. Thaumaturge and Magician: one more cantrip, and their Wisdom modifier on two skills, added by the app. |
+| Metamagic | Sorcerer, from level 2 | The options chosen are the ones offered under Features. |
+| Eldritch Invocations | Warlock | As many as the table gives. One that asks for a higher level or another invocation says so and cannot be ticked. A spell it gives is put on the sheet (pick 85). |
+| Three skills | Lore Bard | Added to their skills, before Expertise is chosen. |
+| Hunter's Prey | Hunter | Colossus Slayer is a tick on the attack. |
+| A kind of land | Land Druid | Its spells are always prepared. |
+
+An open choice never blocks: it is a line "still to choose", as every open
+choice of the steps is. A choice against the book does block, in words.
+Going up a level asks only what the new level adds (a Warlock's two more
+invocations at level 2, a Fighter's fourth mastery at level 4) and keeps
+the earlier answers under a fold, where they can be changed.
+
+**Spells.** Only the class's own spells are offered, only of a level they
+have spell slots for, and only as many cantrips and prepared spells as the
+class's table gives; one more than that cannot be ticked. This was so
+before, and the step now says it in a line of its own. Casting already
+refused a slot below the spell's level (R29).
+
+**Always prepared.** The spells a feature says they always have (a Druid's
+Speak with Animals, a Paladin's Divine Smite and Find Steed, a Ranger's
+Hunter's Mark, the spells of the Life Domain, the Oath of Devotion,
+Draconic Sorcery, the Fiend and a Land Druid's land) are put on the sheet
+by the steps, named above the ones to choose, and counted against nothing,
+as the book's "Always-Prepared Spells" says. Where the book lets one be
+cast without a spell slot so many times before a Long Rest, the Cast panel
+counts that (pick 84).
+
+**Held against the book.** Every table in it is compared with the book's
+own by the tests: the four Fighting Style feats, the eight mastery
+properties and every weapon's, the two orders, each land's and each
+subclass's spell table row for row, all twenty-eight invocations with the
+level and the invocation each asks for, and every always-prepared spell as
+a spell of the book under the book's own spelling.
+
+Where it is: `src/shared/rulebook-picks.ts`, `picks` and `subclass` among
+the choices in `src/shared/rulebook-maker.ts`,
+`src/web/rulebook/ClassPicks.tsx`, tests `tests/unit/rulebook-picks.test.ts`
+and `tests/e2e/13-rulebook-classes.spec.ts`.
+
+## R42. What a class adds to a roll
+
+**On an attack.** The Attack panel has "From their class" for an attacker
+whose class adds something, each a tick (pick 86), and the plan above the
+button shows the roll with it before it is made:
+
+| Tick | Who, and when | What the app rolls |
+| --- | --- | --- |
+| Made with Strength | A Barbarian while raging | Rage Damage by the table: 2, 3 or 4 more. |
+| Frenzy | A Berserker while raging | As many d6 as their Rage Damage. |
+| Sneak Attack | A Rogue | The d6s their level gives. |
+| Cunning Strike | A Rogue from level 5 | One Sneak Attack die fewer. |
+| Colossus Slayer | A Hunter who chose it | 1d8, only against someone already hurt. |
+| With the Sacred Weapon | A Devotion Paladin while it lasts | Their Charisma modifier, at least 1, on the attack roll. |
+
+The extra dice are rolled with the weapon's own, so a Critical Hit doubles
+them as the book says. The attack's line names what was added.
+
+**While something is on.** A raging Barbarian takes half the Bludgeoning,
+Piercing and Slashing damage dealt to them, by an attack, a spell, a
+feature or from "Hit Points", and has Advantage on Strength checks and
+Strength saving throws. A Sorcerer's Innate Sorcery raises the spell save
+DC of their spells by 1 and gives Advantage on their spell attacks.
+
+**When a spell is cast.** A Life Cleric's spell cast with a spell slot that
+gives back Hit Points gives 2 more and the slot's level (Disciple of Life).
+An Evoker's cantrip that misses, or that its target saves against, still
+deals half its damage (Potent Cantrip).
+
+**In a check.** A Thaumaturge adds their Wisdom modifier, at least 1, to
+Arcana and Religion checks, and a Magician to Arcana and Nature. These are
+two more features that are always on (R31), which makes fifteen.
+
+Each is held to the book's own sentence by a test that quotes it, and each
+is played in a story by a test: the dice, the Hit Points, the refusal.
+
+Where it is: `src/shared/rulebook-strikes.ts`, `vitalsNow` in
+`src/server/rulebook/used.ts`, `src/server/rulebook/attack.ts` and
+`cast.ts`, `planCheck` in `src/shared/rulebook-play.ts`, tests
+`tests/unit/rulebook-strikes.test.ts`.
