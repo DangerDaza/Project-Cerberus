@@ -339,6 +339,13 @@ export const api = {
     call<PlayState>("PUT", `${storyPath(worldId, storyId)}/messages/${messageId}`, { text }),
   chooseVersion: (worldId: string, storyId: number, messageId: number, index: number) =>
     call<PlayState>("POST", `${storyPath(worldId, storyId)}/messages/${messageId}/version`, { index }),
+  /** The bytes of a picture under a reply. */
+  scenePictureUrl: (worldId: string, storyId: number, pictureId: number) => `${storyPath(worldId, storyId)}/pictures/${pictureId}`,
+  drawScene: (worldId: string, storyId: number, messageId: number, ask: { words?: string; way?: string }) =>
+    call<PlayState>("POST", `${storyPath(worldId, storyId)}/messages/${messageId}/picture`, ask),
+  stopScenePicture: (worldId: string, storyId: number, messageId: number) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/messages/${messageId}/picture/stop`, {}),
+  swapScenePicture: (worldId: string, storyId: number, messageId: number) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/messages/${messageId}/picture/swap`, {}),
+  removeScenePicture: (worldId: string, storyId: number, messageId: number) => call<PlayState>("DELETE", `${storyPath(worldId, storyId)}/messages/${messageId}/picture`),
   prompt: (worldId: string, storyId: number, messageId: number, versionId: number) =>
     call<PromptView>("GET", `${storyPath(worldId, storyId)}/messages/${messageId}/versions/${versionId}/prompt`),
   updateScene: (worldId: string, storyId: number, scene: SceneInput) =>

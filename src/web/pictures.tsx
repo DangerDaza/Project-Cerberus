@@ -37,7 +37,11 @@ function fetchPicture(address: string): Promise<void> {
  * picture, or it has not arrived yet.
  */
 export function usePicture(worldId: string, person: Pictured | undefined): string | null {
-  const address = person && person.picture ? api.pictureUrl(worldId, person) : "";
+  return usePictureAt(person && person.picture ? api.pictureUrl(worldId, person) : "");
+}
+
+/** Something an <img> can show for the picture at an address, or null: there is no address, or it has not arrived yet. */
+export function usePictureAt(address: string): string | null {
   const [, redraw] = useState(0);
   useEffect(() => {
     if (!address || held.has(address)) return;

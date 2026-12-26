@@ -41,6 +41,7 @@
 //   stand-in-unreadable-notes  answers in a form the app cannot read
 //   stand-in-one-bad-note      writes one malformed note among the others
 
+import { PICTURE_RULES_LABEL, PORTRAIT_RULES_LABEL } from "../pictures/describe.ts";
 import { ACCOUNT_RULES_LABEL, NOTE_RULES_LABEL } from "../memory/notetaker.ts";
 import { KEEPER_RULES_LABEL } from "../rules/keeper.ts";
 import { HAND_RULES_LABEL } from "../rules/knife.ts";
@@ -705,6 +706,11 @@ export class StandinConnector implements Connector {
       }
       if (job === DAY_PLAN_RULES_LABEL) {
         const answer = standinDays(req);
+        return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
+      }
+      if (job === PICTURE_RULES_LABEL || job === PORTRAIT_RULES_LABEL) {
+        if (req.model === "stand-in-refuses") return { text: "", stopReason: "refusal", problem: "refusal", problemDetail: "The stand-in was asked to refuse.", usage: usage(0), model: req.model };
+        const answer = job === PICTURE_RULES_LABEL ? "Two people stand in a small lamplit kitchen while rain runs down the window behind them." : "A weathered woman with a grey braid and a patient smile, in a blue work coat.";
         return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
       }
       if (job === SEED_RULES_LABEL) {
