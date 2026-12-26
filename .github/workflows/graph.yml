@@ -17,6 +17,7 @@ on:
       - "tests/unit/older-world.test.ts"
       - "tests/unit/deleting.test.ts"
       - "tests/helpers/**"
+      - "tests/speed/**"
       - "package-lock.json"
       - ".github/workflows/graph.yml"
 
@@ -33,6 +34,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -41,3 +44,13 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: What worlds are kept in
         run: npx vitest run tests/unit/graph.test.ts tests/unit/moveover.test.ts tests/unit/backupfile.test.ts tests/unit/older-world.test.ts tests/unit/deleting.test.ts tests/unit/world.test.ts tests/unit/memory.test.ts
+      # The last version that kept worlds the old way, timed on the same machine.
+      - name: Speed, now and before the graph
+        shell: pwsh
+        run: |
+          node tests/speed/replies.mjs
+          git worktree add ../before f5f8e11
+          New-Item -ItemType Junction -Path ../before/node_modules -Target (Resolve-Path node_modules) | Out-Null
+          Copy-Item tests/speed/replies.mjs ../before/replies.mjs
+          Set-Location ../before
+          node replies.mjs
