@@ -185,6 +185,13 @@ export const NODES = {
   LoreSince: { id: n(), entry_id: n(), text: text(), since: text(), fact_id: of(), created_at: text() },
   /** Known by the number of the entry. */
   LoreMeaning: { id: n(), made_by: text(), of_text: text(), numbers: text() },
+
+  /** People who belong together: a guild, a family firm, a gang, a town council. */
+  Faction: { id: n(), name: text(), about: text(), run_id: of(), removed: n(), created_at: text() },
+  /** One thing someone has. Two maces are two Items of one `sort`. */
+  Item: { id: n(), name: text(), sort: text(), created_at: text() },
+  /** Someone's death, as a story showed it. */
+  Death: { id: n(), how: text(), day: text(), place: text(), quote: text(), story_id: of(), scene_id: of(), run_id: of(), message_id: of(), removed: n(), created_at: text() },
 } as const satisfies Record<string, Record<string, Column>>;
 
 export type Label = keyof typeof NODES;
@@ -193,6 +200,30 @@ interface Link {
   between: readonly [Label, Label];
   columns: Record<string, Column>;
 }
+
+/**
+ * What every bond carries, whatever two things it is between: what kind it is
+ * and in what words, from when and until when, the words it was read from, and
+ * where they stood. `run_id` and `ended_run` are the readings that found it
+ * and found it over, so Undo takes either back. `ord` is its own number.
+ */
+const bond = () => ({
+  ord: n(),
+  kind: text(),
+  words: text(),
+  since: text(),
+  until: text(),
+  quote: text(),
+  origin: text("hand"),
+  story_id: of(),
+  run_id: of(),
+  message_id: of(),
+  ended: n(),
+  ended_run: of(),
+  ended_quote: text(),
+  removed: n(),
+  created_at: text(),
+});
 
 export const LINKS = {
   /** A person is in a scene. `ord` is the order they came to be in scenes. */
@@ -206,6 +237,22 @@ export const LINKS = {
   /** A lorebook is kept for a story, or for whenever a person is in the scene. */
   FOR_STORY: { between: ["LoreBook", "Story"], columns: {} },
   FOR_PERSON: { between: ["LoreBook", "Person"], columns: {} },
+
+  /** What two people are to each other. */
+  TIE: { between: ["Person", "Person"], columns: bond() },
+  /** Who belongs to a faction, leads it, or is against it. */
+  MEMBER: { between: ["Person", "Faction"], columns: bond() },
+  /** Where someone lives or works, or what place is theirs. */
+  HOME: { between: ["Person", "Place"], columns: bond() },
+  /** What someone has on them or owns. */
+  HOLDS: { between: ["Person", "Item"], columns: bond() },
+  /** How two factions stand to each other. */
+  SIDE: { between: ["Faction", "Faction"], columns: bond() },
+  /** Where a faction has its seat, or what it rules. */
+  SEAT: { between: ["Faction", "Place"], columns: bond() },
+  /** Who died, and by whose hand when a story showed it. */
+  DIED: { between: ["Person", "Death"], columns: {} },
+  KILLED: { between: ["Person", "Death"], columns: {} },
 } as const satisfies Record<string, Link>;
 
 export type LinkLabel = keyof typeof LINKS;

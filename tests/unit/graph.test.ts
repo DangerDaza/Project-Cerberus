@@ -112,6 +112,22 @@ describe("the graph a world is kept in", () => {
     }
   });
 
+  it("goes to rest and wakes again without anyone noticing, and not in the middle of a change", () => {
+    const g = at("rest.graph");
+    g.create("Person", { name: "Edda" });
+    g.rest();
+    expect(g.things<{ name: string }>("Person").map((p) => p.name)).toEqual(["Edda"]);
+    g.transaction(() => {
+      g.create("Person", { name: "Bram" });
+      // Others wake meanwhile, more of them than are ever open at once.
+      for (let i = 0; i < 6; i++) at(`other${i}.graph`).create("Person", { name: "Someone" });
+      g.rest();
+      g.create("Person", { name: "Cato" });
+    });
+    g.rest();
+    expect(g.all<{ name: string }>("MATCH (n:Person) RETURN n.name AS name ORDER BY n.id").map((p) => p.name)).toEqual(["Edda", "Bram", "Cato"]);
+  });
+
   it("frees its file when it is closed, so it can be moved or thrown away", () => {
     const g = at("closed.graph");
     g.create("Person", { name: "Edda" });

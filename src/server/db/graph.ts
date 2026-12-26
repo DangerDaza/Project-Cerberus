@@ -11,6 +11,9 @@
 //   - One transaction at a time, joined by anything that asks again inside it.
 //   - A stamp for each kind of thing that changes whenever one was written, so
 //     something worked out from the database can be kept until then.
+//   - Rest. An open database holds on to 50 MB and more, so one that has not
+//     been asked anything for a while is closed, and opened again by itself
+//     the next time it is asked. Nobody outside this file can tell.
 //   - Whole numbers come back as numbers, never as BigInt.
 
 import { createRequire } from "node:module";
@@ -59,14 +62,24 @@ const NOT_KEPT: ReadonlySet<Label> = new Set<Label>(["Variant", "ScenePicture", 
 /** How many answers are kept for each kind of thing. */
 const MOST_KEPT = 64;
 
+/** How many worlds are open at once. One more, and the one left alone longest goes to rest. */
+const MOST_AWAKE = 3;
+/** How long a world is left alone before it goes to rest, in ms. */
+const REST_AFTER = 120_000;
+/** The worlds that are open, the one used longest ago first. */
+const awake = new Set<Graph>();
+let watch: NodeJS.Timeout | undefined;
+
 const setters = (name: string, props: Params): string =>
   Object.keys(props)
     .map((k) => `${name}.${k} = $${k}`)
     .join(", ");
 
 export class Graph {
-  private readonly db: Ladybug.Database;
-  private readonly connection: Ladybug.Connection;
+  private readonly path: string;
+  private db: Ladybug.Database | undefined;
+  private connection: Ladybug.Connection | undefined;
+  private used = 0;
   private readonly statements = new Map<string, Ladybug.PreparedStatement>();
   private readonly last = new Map<Label | LinkLabel, number>();
   private readonly stamps = new Map<Label | LinkLabel, number>();
@@ -77,21 +90,57 @@ export class Graph {
   private closed = false;
 
   constructor(path: string) {
+    this.path = path;
+    this.wake();
+  }
+
+  private wake(): Ladybug.Connection {
+    this.used = Date.now();
+    if (this.connection) {
+      // To the end of the line: the one used last.
+      awake.delete(this);
+      awake.add(this);
+      return this.connection;
+    }
+    if (this.closed) throw new Error("This world has been closed.");
     const lb = ladybug();
-    this.db = new lb.Database(path, POOL_BYTES, true, false, MOST_BYTES, true, -1, true, true, KEY_INDEX);
-    this.db.initSync();
-    this.connection = new lb.Connection(this.db, 2);
-    this.connection.initSync();
+    const db = new lb.Database(this.path, POOL_BYTES, true, false, MOST_BYTES, true, -1, true, true, KEY_INDEX);
+    db.initSync();
+    const connection = new lb.Connection(db, 2);
+    connection.initSync();
+    this.db = db;
+    this.connection = connection;
+    awake.add(this);
+    for (const other of awake) {
+      if (awake.size <= MOST_AWAKE) break;
+      if (other !== this) other.rest();
+    }
+    watch ??= setInterval(() => {
+      for (const g of awake) if (Date.now() - g.used > REST_AFTER) g.rest();
+    }, 30_000).unref();
+    return connection;
+  }
+
+  /** Lets go of the file and the memory it took, until something is asked again. Not in the middle of a change. */
+  rest(): void {
+    if (!this.connection || this.depth > 0) return;
+    awake.delete(this);
+    this.statements.clear();
+    this.connection.closeSync();
+    this.db!.closeSync();
+    this.connection = undefined;
+    this.db = undefined;
   }
 
   private ask(cypher: string, params: Params): Record<string, unknown>[] {
+    const connection = this.wake();
     let statement = this.statements.get(cypher);
     if (!statement) {
-      statement = this.connection.prepareSync(cypher);
+      statement = connection.prepareSync(cypher);
       if (!statement.isSuccess()) throw new Error(`${statement.getErrorMessage()}\n${cypher}`);
       this.statements.set(cypher, statement);
     }
-    const answer = this.connection.executeSync(statement, params as Record<string, Ladybug.LbugValue>);
+    const answer = connection.executeSync(statement, params as Record<string, Ladybug.LbugValue>);
     const results = Array.isArray(answer) ? answer : [answer];
     try {
       return results.at(-1)!.getAllSync() as Record<string, unknown>[];
@@ -308,9 +357,8 @@ export class Graph {
 
   close(): void {
     if (this.closed) return;
+    this.depth = 0;
+    this.rest();
     this.closed = true;
-    this.statements.clear();
-    this.connection.closeSync();
-    this.db.closeSync();
   }
 }
