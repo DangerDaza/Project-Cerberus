@@ -67,7 +67,7 @@ import type { DoorInfo, DoorKind, LoginResult } from "../shared/remote.ts";
 import { PICTURE_MAX_BYTES, pictureKind } from "./picture.ts";
 import { changeFaction, mendBond, removeBond, removeFaction } from "./links/bonds.ts";
 import { removeDeath } from "./links/deaths.ts";
-import { getLinks, linkByHand, personPast, placePast, revengePlot, setLinks, webView, whoHasNow, workOut, workOutOnce } from "./links/web.ts";
+import { getLinks, linkByHand, personPast, placePast, revengePlot, setLinks, visited, visitedPast, webView, whoHasNow, workOut, workOutOnce } from "./links/web.ts";
 import { getNewcomers, setNewcomers } from "./newcomers/keeping.ts";
 import { getWord, setWord } from "./rules/wordof.ts";
 import { getSeeds, keepSeeds, setSeeds, suggestSeeds } from "./seeds/seeding.ts";
@@ -1404,6 +1404,11 @@ export function createApp(deps: AppDeps): Hono {
 
   hono.get("/api/worlds/:world/web/has", (c) => c.json({ links: whoHasNow(world(c), c.req.query("q") ?? "") }));
   hono.get("/api/worlds/:world/web/person/:id", (c) => c.json(personPast(world(c), id(c, "id"))));
+  /** Places only the stories know: everywhere they have been that is not on the world's list, and what happened there. */
+  hono.get("/api/worlds/:world/web/visited", (c) => {
+    const at = c.req.query("at");
+    return c.json(at ? visitedPast(world(c), at) : { places: visited(world(c)) });
+  });
   hono.get("/api/worlds/:world/web/place/:id", (c) => c.json(placePast(world(c), id(c, "id"))));
 
   hono.post("/api/worlds/:world/places", async (c) => {

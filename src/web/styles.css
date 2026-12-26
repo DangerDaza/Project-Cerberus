@@ -5705,3 +5705,174 @@ button.track-value:hover {
 .goods-list > li > span {
   overflow-wrap: anywhere;
 }
+
+/*
+ * The web of a world. A picture made of names and hairlines: a person is
+ * plain, a faction is strong, a place is faint. Choosing one leaves only what
+ * it is tied to.
+ */
+.web-box {
+  position: relative;
+  height: min(64vh, 620px);
+  min-height: 320px;
+  border-top: var(--rule) solid var(--hair);
+  border-bottom: var(--rule) solid var(--hair);
+  overflow: hidden;
+}
+
+.web-picture {
+  display: block;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.web-picture:active {
+  cursor: grabbing;
+}
+
+.web-zoom {
+  position: absolute;
+  right: 0;
+  bottom: 8px;
+  display: flex;
+  gap: 14px;
+}
+
+.web-tie line {
+  stroke: var(--edge);
+  stroke-width: 1;
+}
+
+.web-tie-near line {
+  stroke: var(--k2);
+}
+
+.web-tie text {
+  fill: var(--k2);
+  font-size: 12px;
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: var(--ground);
+  stroke-width: 4px;
+}
+
+.web-name {
+  cursor: pointer;
+}
+
+.web-name text {
+  fill: var(--k1);
+  font-size: 16px;
+  text-anchor: middle;
+  dominant-baseline: middle;
+  paint-order: stroke;
+  stroke: var(--ground);
+  stroke-width: 7px;
+  stroke-linejoin: round;
+}
+
+.web-faction text {
+  font-weight: var(--strong);
+}
+
+.web-place text {
+  fill: var(--k3);
+}
+
+.web-name:hover text,
+.web-chosen text {
+  fill: var(--now);
+}
+
+.web-chosen text {
+  text-decoration: underline;
+}
+
+.web-name:focus-visible {
+  outline: none;
+}
+
+.web-name:focus-visible text {
+  fill: var(--now);
+  text-decoration: underline;
+}
+
+.web-far {
+  opacity: 0.22;
+}
+
+.web-one {
+  margin-top: var(--gap);
+}
+
+.web-links,
+.web-deaths,
+.past-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.web-links > li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+}
+
+.web-links > .web-holder {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.web-links > li[data-over] {
+  color: var(--k3);
+}
+
+.web-go {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--k1);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.web-go:hover {
+  color: var(--now);
+}
+
+.web-give {
+  margin-top: var(--gap);
+}
+
+.web-deaths {
+  gap: 24px;
+}
+
+.past-lines {
+  gap: 14px;
+}
+
+.past-lines p {
+  margin: 2px 0;
+}
+
+.place-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+}
+
+.place-row .btn {
+  flex: none;
+}

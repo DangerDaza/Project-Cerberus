@@ -425,6 +425,34 @@ const titleOf = (world: WorldDb, storyId: number | null): string => (storyId ===
 export function placePast(world: WorldDb, placeId: number): PastView {
   const place = world.listPlaces().find((p) => p.id === placeId);
   if (!place) throw new UserError("That place isn't in this world.", 404);
+  return pastAt(world, place);
+}
+
+/** Everywhere the stories of the world have been that is not on its list of places, by the name the story gave it. */
+export function visited(world: WorldDb): string[] {
+  const known = world.listPlaces().map((p) => p.name);
+  const out: string[] = [];
+  const add = (name: string): void => {
+    if (name.trim() && ![...known, ...out].some((n) => samePlace(n, name))) out.push(name.trim());
+  };
+  const moved = world.rules.open.list<TrackBody>(TRACK).map((e) => e.body).filter((b) => b.field === "place");
+  for (const story of world.listStories()) {
+    for (const scene of world.listScenes(story.id)) {
+      add(world.rawScene(scene.id)?.place ?? scene.place);
+      for (const b of moved) if (b.sceneId === scene.id) add(b.value);
+    }
+  }
+  return out;
+}
+
+/** What happened somewhere that only a story named. */
+export function visitedPast(world: WorldDb, name: string): PastView {
+  const place = visited(world).find((n) => samePlace(n, name));
+  if (!place) throw new UserError("No story of this world has been there.", 404);
+  return pastAt(world, { name: place });
+}
+
+function pastAt(world: WorldDb, place: { name: string }): PastView {
   const is = (name: string): boolean => samePlace(name, place.name);
   const lines: PastLine[] = [];
   const moved = world.rules.open.list<TrackBody>(TRACK).map((e) => e.body);

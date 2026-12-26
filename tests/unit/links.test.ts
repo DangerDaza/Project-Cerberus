@@ -9,7 +9,7 @@ import { standinHeard } from "../../src/server/ai/standin.ts";
 import { createApp } from "../../src/server/app.ts";
 import { allBonds, bondsIn, listFactions, removeBond, whoHas } from "../../src/server/links/bonds.ts";
 import { deathViews } from "../../src/server/links/deaths.ts";
-import { linkByHand, linkLines, personPast, placePast, revengePlot, setLinks, sentenceOf, webView, workOut } from "../../src/server/links/web.ts";
+import { linkByHand, linkLines, personPast, placePast, revengePlot, setLinks, sentenceOf, visited, visitedPast, webView, workOut } from "../../src/server/links/web.ts";
 import { whoTalks } from "../../src/server/links/near.ts";
 import { loreOf } from "../../src/server/lore/loredb.ts";
 import { listPlots } from "../../src/server/rules/plots.ts";
@@ -224,6 +224,9 @@ describe("what they lived through", () => {
     expect(texts(personPast(t.world, edda))).toMatch(/broke a window[\s\S]*mended the window/);
     expect(texts(placePast(t.world, place))).toMatch(/broke a window[\s\S]*mended the window/);
     expect(new Set(placePast(t.world, place).lines.map((l) => l.storyId))).toEqual(new Set([s, b]));
+    // A place no list has is remembered under the name the story gave it.
+    expect(visited(t.world)).toEqual(["The kitchen at home"]);
+    expect(visitedPast(t.world, "the kitchen at home").lines.length).toBeGreaterThan(0);
     t.world.db.set("Story", b, { sealed: 1 });
     for (const v of [personPast(t.world, edda), placePast(t.world, place)]) {
       expect(texts(v)).toContain("broke a window");
@@ -250,7 +253,7 @@ describe("talk", () => {
 describe("the page", () => {
   it("shows the web, mends a link, and answers who has a thing", async () => {
     const edda = add("Edda Roe");
-    const hono: Hono = createApp({ app: t.app, worlds: t.worlds, play: t.play, version: "test", webDir: null });
+    const hono: Hono = createApp({ app: t.app, worlds: t.worlds, play: t.play, version: "test" });
     const call = async <T>(method: string, at: string, body?: unknown): Promise<{ status: number; body: T }> => {
       const r = await hono.request(`/api/worlds/${t.world.id}/web${at}`, { method, ...(body === undefined ? {} : { body: JSON.stringify(body), headers: { "content-type": "application/json" } }) });
       return { status: r.status, body: (await r.json()) as T };
