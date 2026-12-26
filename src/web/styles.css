@@ -3136,6 +3136,68 @@ select.tension-mark-fixed {
 }
 
 /*
+ * Settings is a column that picks a part, beside the part (its own rules are
+ * further down this sheet). Its widths are given as they suit a theme's own
+ * letters, so larger letters take them along. And where three things side by
+ * side would leave the part too narrow to read in, the column is a page and
+ * each part is one, as on a narrow screen: the measure is the room Settings
+ * has, counted in its own letters, which is why it is named here, and only
+ * with larger letters or more room, as something whose width can be asked.
+ */
+@media (min-width: 761px) {
+  :root[data-letters="roomy"] .frame[data-split] .frame-index {
+    flex-basis: min(calc(192px * var(--text-scale)), 30vw);
+  }
+}
+
+:root[data-letters="roomy"] .frame[data-split] .frame-in {
+  max-width: calc(1160px + (var(--text-scale) - 1) * 760px);
+}
+
+:root[data-letters="roomy"] .settings {
+  container: settings / inline-size;
+  grid-template-columns: calc(220px * var(--text-scale)) minmax(0, 1fr);
+}
+
+@container settings (max-width: 40em) {
+  :root[data-letters="roomy"] .settings-side,
+  :root[data-letters="roomy"] .settings-page {
+    grid-column: 1 / -1;
+  }
+
+  :root[data-letters="roomy"] .settings-side {
+    position: static;
+    max-height: none;
+    overflow: visible;
+  }
+
+  :root[data-letters="roomy"] .settings:not([data-part]) .settings-page,
+  :root[data-letters="roomy"] .settings[data-part] .settings-side {
+    display: none;
+  }
+
+  /* No part is open beside the column, so none of its words is marked. */
+  :root[data-letters="roomy"] .settings-list a[aria-current="page"] {
+    color: var(--k2);
+    border-left-color: var(--hair);
+    font-weight: var(--weight);
+  }
+
+  :root[data-letters="roomy"] .settings-back {
+    align-self: flex-start;
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--k2);
+  }
+
+  :root[data-letters="roomy"] .settings-back::before {
+    content: "\2190";
+    margin-right: 8px;
+  }
+}
+
+/*
  * The way past the list of pages, for whoever finds their way by keyboard
  * (Settings, Comfort). It is the first thing Tab reaches, and is out of sight
  * until then.

@@ -465,6 +465,10 @@ They are kept by the device, in the browser's own storage, not by the PC: a
 phone and a PC want different sizes, and someone else who plays from the same
 PC is not handed yours. "Switch all of this off" puts everything back.
 
+Settings itself gives way to larger letters: its list of parts stays beside
+the open part while there is room for both, and where there is not, the list
+is a page and each part is one, as on a phone.
+
 Two things are left out on purpose. No typeface "for dyslexia" is offered,
 because the studies of them found no gain over an ordinary clear face; room
 between letters and lines is what helped. And bigger things to press are not
@@ -472,7 +476,7 @@ a choice, because a touch screen already gets them.
 
 It has been tried in a test browser only. **No real screen reader has read
 it yet**, so the two choices made for one are the least certain. The decisions
-are Cf1 to Cf11 in `docs/decisions.md`.
+are Cf1 to Cf12 in `docs/decisions.md`.
 
 ## Memory
 

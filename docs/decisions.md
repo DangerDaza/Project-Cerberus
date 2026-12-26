@@ -4319,11 +4319,12 @@ speaker named once ("Sam says:"). It makes no sound of its own. Reading a
 story aloud to everyone is Voices, a different thing.
 
 **Cf11. What has and has not been shown.** 2026-12-25.
-Shown: its own tests (20 unit, 12 browser) and every earlier test pass. The
+Shown: its own tests (20 unit, 14 browser) and every earlier test pass. The
 whole of each suite last ran on the version that holds the Update button
-(2,237 unit, 228 browser, 15 app-window). After the phone link landed, every
-unit test (2,279) and the app-window tests (15) were run again, and of the
-browser tests the 69 that the merge could touch. With
+(2,237 unit, 228 browser, 15 app-window). After Settings came to show a part
+at a time (Cf12), every unit test (2,280) and the app-window tests (15) were
+run again, and of the browser tests the 146 in the 24 files that change
+touched or that open Settings. With
 letters at twice the size and the most room, eight kinds of page were checked
 on a PC and on a phone and none is wider than its screen; 49 pages were
 pictured that way in Black, and at 150% with more room and the easy typeface
@@ -4335,6 +4336,22 @@ own. At twice the size in a small PC window the page beside the list of pages
 is narrow. No real phone and no Windows PC. Left out on purpose: bigger
 things to press (a touch screen already gets them) and a typeface for
 dyslexia (Cf6).
+
+**Cf12. Fitted to a Settings that shows one part at a time.** 2026-12-26.
+Settings became a list of its parts beside the one that is open (Se1), after
+Comfort was built. Comfort is one of those parts, and three things were
+fitted. The widths of that page are given for a theme's own letters, so with
+larger letters they are multiplied by the same number as the letters; and
+where the room Settings has is less than forty of its own letters across,
+the list is a page and each part is one, exactly as Se1 has it on a narrow
+screen. That is measured from the room Settings has, counted in its own
+letters, so twice the size in an ordinary PC window gives the two pages and
+the same in a very wide one gives the columns; with Comfort off none of it
+applies. Picking a part from the list takes the keyboard to that part's
+heading, for whoever finds their way without a mouse (Cf9). And where the
+heading "Settings" is out of sight, because it stayed behind with the list,
+the keyboard is taken to the first heading that is in sight; the window
+keeps the name "Settings".
 
 ## Lorebooks
 

@@ -93,6 +93,18 @@ function heading(): HTMLElement | null {
   return document.querySelector<HTMLElement>("#root main h1, #root .frame-main h1, #root h1");
 }
 
+/**
+ * The heading the keyboard is taken to: the page's own, or, where that is out
+ * of sight, the first heading that is in sight. (One part of Settings on a
+ * narrow screen is a page by itself, and the heading "Settings" stays behind
+ * with the list of parts.)
+ */
+function inSight(h1: HTMLElement): HTMLElement {
+  const seen = (el: HTMLElement): boolean => el.getClientRects().length > 0;
+  if (seen(h1)) return h1;
+  return [...document.querySelectorAll<HTMLElement>("#root main :is(h2, h3)")].find(seen) ?? h1;
+}
+
 /** Take the keyboard, and a screen reader with it, to an element that is not otherwise stopped at. */
 function takeTo(el: HTMLElement): void {
   if (!el.hasAttribute("tabindex")) el.tabIndex = -1;
@@ -140,7 +152,7 @@ export function settleOnPage(arrived: boolean): () => void {
     const h1 = heading();
     if (!h1) return false;
     nameWindow(h1);
-    if (page.move && !pageHasKeyboard()) takeTo(h1);
+    if (page.move && !pageHasKeyboard()) takeTo(inSight(h1));
     page.move = false;
     page.head = h1;
     return true;
@@ -192,13 +204,14 @@ export function plainTitle(): void {
 
 /** Past the list of pages, to the page itself: its heading, or the page when it has none. */
 export function skipToPage(): void {
-  const to = heading() ?? document.querySelector<HTMLElement>("#root main");
+  const h1 = heading();
+  const to = h1 ? inSight(h1) : document.querySelector<HTMLElement>("#root main");
   if (!to) return;
   takeTo(to);
   to.scrollIntoView({ block: "start" });
 }
 
-/** One part of a long page was asked for by its address: take the keyboard to its heading. */
+/** One part of Settings was opened from its list: take the keyboard to its heading. */
 export function takeToPart(part: HTMLElement): void {
   if (!now.way) return;
   const head = part.querySelector<HTMLElement>("h2, h3");
