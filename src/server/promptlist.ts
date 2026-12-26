@@ -15,6 +15,7 @@ import { SUGGEST_RULES } from "./suggest.ts";
 import { CHAOS_RULES, EVIL_RULES } from "./rules/heads.ts";
 import { KEEPER_RULES } from "./rules/keeper.ts";
 import { NEWCOMER_RULES } from "./newcomers/newcomers.ts";
+import { PICTURE_RULES, PORTRAIT_RULES } from "./pictures/describe.ts";
 import { SEED_RULES } from "./seeds/seeds.ts";
 import { STOCK_RULES } from "./fresh/stock.ts";
 import { TRACKER_RULES } from "./rules/tracker-reader.ts";
@@ -175,6 +176,20 @@ export const PROMPT_LIST: readonly Listed[] = [
     about: "How the app writes days for the people you tick, when you ask for that on a world's page Their days. Only there when days are switched on in Settings.",
     leansOn: `${JSON_SHAPE} A line with no day, no hour or no place is left out.`,
     theDefault: DAY_PLAN_RULES,
+  },
+  {
+    id: "picture",
+    name: "The rules for describing a moment to draw",
+    about: "How a reply is put into words for a picture of it. Only used once ComfyUI is set up in Settings, under Pictures.",
+    leansOn: "The whole answer is what is drawn, so it must hold the description and nothing else. The rule about anyone under eighteen, and that nothing is sexual, is in here and nowhere else.",
+    theDefault: PICTURE_RULES,
+  },
+  {
+    id: "portrait",
+    name: "The rules for describing a person to draw",
+    about: "How a person is put into words for their portrait, when you ask for that. Only used once ComfyUI is set up in Settings, under Pictures.",
+    leansOn: "The whole answer goes into the box of words, so it must hold the description and nothing else. The rule about anyone under eighteen, and that nothing is sexual, is in here and nowhere else.",
+    theDefault: PORTRAIT_RULES,
   },
 ];
 

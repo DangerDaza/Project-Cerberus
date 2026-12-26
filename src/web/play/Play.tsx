@@ -243,6 +243,12 @@ export function Play({
         go(href.story(worldId, storyId, "reply"));
       },
       addNewFace: (name) => setNewFace(name),
+      picture: {
+        draw: (messageId, ask) => void act(() => api.drawScene(worldId, storyId, messageId, ask ?? {})),
+        stop: (messageId) => void act(() => api.stopScenePicture(worldId, storyId, messageId)),
+        swap: (messageId) => void act(() => api.swapScenePicture(worldId, storyId, messageId)),
+        remove: (messageId) => void act(() => api.removeScenePicture(worldId, storyId, messageId)),
+      },
     }),
     // `play.undo` and `act` keep their identity, so this object does too.
     [act, play.undo, worldId, storyId, setDraft],

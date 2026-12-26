@@ -61,6 +61,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
       ["tellings", "The telling you left"],
       ["leftoff", "Where you left off"],
       ["voices", "Voices"],
+      ["pictures", "Pictures"],
     ],
   },
   {

@@ -9,8 +9,10 @@ import { OLDEST_AGE } from "../../shared/keep.ts";
 import { withoutCheckTag } from "../../shared/rulebook-play.ts";
 import type { HeadMark } from "../../shared/rules.ts";
 import { formatStoryTime } from "../../shared/time.ts";
+import type { SceneDrawing, ScenePicture } from "../../shared/pictures.ts";
 import type { LiveInfo, Person, PlayState, SceneInput, StoryMessage } from "../../shared/types.ts";
 import { useSettingsHref } from "../App.tsx";
+import { api } from "../api.ts";
 import { FailureView } from "../forms.tsx";
 import { count, cx } from "../lib.ts";
 import { Face } from "../pictures.tsx";
@@ -21,6 +23,7 @@ import { FightLine } from "../rulebook/Fight.tsx";
 import { RestLine } from "../rulebook/Rest.tsx";
 import { UseLine } from "../rulebook/Features.tsx";
 import { BookLine } from "../rulebook/Full.tsx";
+import { ScenePictureView, type PictureActions } from "../pictures/ScenePicture.tsx";
 import { Button, Spinner, WordButton } from "../ui.tsx";
 import { useReadingAloud } from "../voice/Listen.tsx";
 import { firstDrawn, heldAfterMore, heldAtOpen, heldToShow } from "./earlier.ts";
@@ -37,6 +40,8 @@ export interface TranscriptActions {
   /** Show the facts about one reply. */
   select: (messageId: number) => void;
   addNewFace: (name: string) => void;
+  /** The picture under a reply. */
+  picture: PictureActions;
 }
 
 /** Failures the player fixes in Settings, not by trying again. */
@@ -106,6 +111,9 @@ export const Transcript = memo(function Transcript({
     kept.current = next;
     return next;
   }, [state.marks]);
+
+  const pictureOf = useMemo(() => new Map(state.pictures.kept.map((p) => [p.messageId, p])), [state.pictures.kept]);
+  const drawingOf = useMemo(() => new Map(state.pictures.drawing.map((p) => [p.messageId, p])), [state.pictures.drawing]);
 
   // A long story is drawn from its newest part. The rest waits behind "Show earlier".
   const total = state.messages.length;
@@ -215,6 +223,10 @@ export const Transcript = memo(function Transcript({
             people={state.people}
             knownNames={knownNames}
             marks={marksOf.get(m.id)?.marks ?? NO_MARKS}
+            storyId={state.story.id}
+            canDraw={state.pictures.on}
+            picture={pictureOf.get(m.id)}
+            drawing={drawingOf.get(m.id)}
             age={age}
             picked={picked === m.id}
             setPicked={setPicked}
@@ -477,6 +489,10 @@ const NarratorMessage = memo(function NarratorMessage({
   people,
   knownNames,
   marks,
+  storyId,
+  canDraw,
+  picture,
+  drawing,
   age,
   picked,
   setPicked,
@@ -495,6 +511,12 @@ const NarratorMessage = memo(function NarratorMessage({
   knownNames: readonly string[];
   /** What the heads caused in this reply. */
   marks: readonly HeadMark[];
+  storyId: number;
+  /** Pictures are set up. */
+  canDraw: boolean;
+  picture: ScenePicture | undefined;
+  /** Its picture is on its way, or could not be drawn. */
+  drawing: SceneDrawing | undefined;
   age: number;
   picked: boolean;
   setPicked: (id: number | null) => void;
@@ -620,9 +642,20 @@ const NarratorMessage = memo(function NarratorMessage({
         </>
       )}
 
+      {!writing && !editing && (picture || drawing) && (
+        <ScenePictureView
+          address={picture ? api.scenePictureUrl(worldId, storyId, picture.id) : ""}
+          messageId={m.id}
+          picture={picture}
+          drawing={drawing}
+          actions={actions.picture}
+        />
+      )}
+
       {!writing && !editing && (
         <div className="msg-tools">
           {!failed && <WordButton className="msg-edit" word="Edit" label="Edit this reply" onClick={onEdit} />}
+          {canDraw && !failed && !picture && !drawing && text.trim() && <WordButton word="Picture this" label="Picture this moment" onClick={() => actions.picture.draw(m.id)} />}
           <WordButton word="Facts" label="Show the facts about this reply" onClick={() => actions.select(m.id)} />
         </div>
       )}
