@@ -67,7 +67,7 @@ test("a new reply is not read by itself until that is switched on in Settings, a
   const story = page.url();
 
   // Both switches are in Settings, off, and say what they do.
-  await page.goto("/#/settings");
+  await page.goto("/#/settings/voices");
   const auto = section(page).getByRole("checkbox", { name: /Read new replies by themselves/ });
   const readOn = section(page).getByRole("checkbox", { name: /Read on into the next reply/ });
   await expect(auto).not.toBeChecked();
@@ -259,7 +259,7 @@ test.describe("reading on", () => {
 
     // Switched on, in Settings.
     const story = page.url();
-    await page.goto("/#/settings");
+    await page.goto("/#/settings/voices");
     await section(page).getByRole("checkbox", { name: /Read on into the next reply/ }).check();
     await expect.poll(async () => (await json<VoicesView>(await request.get("/api/voices"))).job.readOn).toBe(true);
     await page.goto(story);

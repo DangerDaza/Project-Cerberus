@@ -5252,6 +5252,46 @@ current set-up, and the answer had to be dug out of a world's file by hand.
   the rest of the writing, the notes. No colour, since colour means a head
   changed the story.
 
+## Settings a part at a time, and what can be pressed
+
+**Se1. A second column, and one part at a time.** 2026-12-26. The owner asked
+for it: a column like the one on the left, holding the settings by category,
+"instead of having to scroll" through one long page. This replaces O3 and the
+list at the top of O2; the order, the five groups and the addresses (O4) are as
+they were. `#/settings` alone opens the first part. Below 1040 pixels there is
+no room for three things side by side, so the column is a page, each part is a
+page, and "All settings" leads back.
+
+Every part stays loaded and is only hidden, so a password half typed or a theme
+half made is still there after a look at another part. A dialog left open when
+the browser's Back changes the part is closed, since a hidden one would hold
+the whole page shut.
+
+**Se2. What can be pressed looks it.** 2026-12-26. The owner's report: some
+things in Settings were buttons and didn't look it, and some looked it and
+weren't. Everything was a word, underlined or not. In Settings, and in the
+dialogs it opens, a button now has a line all round it, and the main one is
+filled; a box to fill in is a shade off the ground; a drop-down has a larger
+wedge; a switch is bigger and says "on" with a tick; something that folds open
+has a plus sign; a theme that isn't on says "Use this". Remarks beside a name
+("Narrator", "on now") are quieter than anything that can be pressed. The rest
+of the app keeps its underlined words. The rules are one block at the end of
+`src/web/styles.css`, under `.pressable`, which
+the Phone link page has too.
+
+**Se3. The drop-downs.** 2026-12-26. The owner said some did not work properly,
+without saying which, so every one was tried with every choice it has. Two
+faults were found. Picking which AI does a job threw the whole form away and
+drew a new one, so the drop-down vanished from under the keyboard: a form is
+now made afresh only when a connection is added or removed. And "Model" was a
+text box with the browser's own suggestions, which show only names like the one
+already in the box, so that with a model chosen the others could not be seen,
+and the choice was saved only on leaving the box. The heads and the pretend
+player were offered no names at all. All five are now a real drop-down of
+everything the service offers, saved as it is picked, with a line for typing a
+name the list lacks (`src/web/screens/ModelField.tsx`). A service that gives no
+list still gets the box.
+
 ## The look-over
 
 **O1. What it was, and what it left alone.** 2026-12-25.
@@ -5291,7 +5331,8 @@ The order is one small file, `src/web/screens/settingsOrder.ts`, and a unit
 test fails if the page and the list differ. Where one part speaks of another
 as "above" or "further down", the new order keeps that true.
 
-**O3. Every part of Settings stays open.** 2026-12-25. My choice.
+**O3. Every part of Settings stays open.** 2026-12-25. My choice. Replaced by
+Se1 on 2026-12-26.
 The page could have been made short by folding each part shut until it is
 pressed. It was not: a player looking for a setting would have to open parts
 to find it, every part's state (on, off, which AI) would be hidden at a

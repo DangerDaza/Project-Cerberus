@@ -5,7 +5,7 @@ import { finished, json, openStory, say } from "./helpers.ts";
 
 test("someone the narrator made up, who speaks in two replies, becomes a person of the world", async ({ page, request }) => {
   const { worldId, storyId } = await openStory(page, request);
-  await page.goto("/#/settings");
+  await page.goto("/#/settings/newcomers");
   const box = page.locator("[data-newcomers] input[type=checkbox]");
   await expect(box).not.toBeChecked();
   await box.click();

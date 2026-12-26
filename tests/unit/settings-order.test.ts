@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { groupsFor, ONLY_AT_THE_PC, partIn, SETTINGS_GROUPS } from "../../src/web/screens/settingsOrder.ts";
 
-// The order of the Settings page: one list says which parts there are and
+// The order of Settings: one list says which parts there are and
 // where each stands, and the page has to have a part for every line of it.
 
 const read = (file: string): string => readFileSync(new URL(`../../src/web/screens/${file}`, import.meta.url), "utf8");
@@ -38,6 +38,13 @@ describe("the order of Settings", () => {
     expect(drawn).toEqual(parts);
   });
 
+  it("wraps every part in a <Part> of its own name, so that only the one picked is shown", () => {
+    const page = read("Settings.tsx");
+    const wrapped = [...page.matchAll(/<Part id="([a-z-]+)">\s*<(?:section className="section" id="settings-([a-z-]+)"|(Presets|AiSwitches|Prompts)Section)/g)];
+    expect(wrapped.map((m) => m[1])).toEqual(parts);
+    for (const m of wrapped) if (m[2]) expect(m[2]).toBe(m[1]);
+  });
+
   it("leaves out, away from the PC, the parts only the PC has", () => {
     const away = groupsFor(true).flatMap((g) => g.parts.map(([id]) => id));
     expect(away).toEqual(parts.filter((id) => !ONLY_AT_THE_PC.has(id)));
@@ -50,7 +57,7 @@ describe("the order of Settings", () => {
     expect(partIn("#/world/w1/story/3/settings/tracker")).toBe("tracker");
     expect(partIn("#/settings")).toBeNull();
     expect(partIn("#/world/w1/story/3/settings")).toBeNull();
-    // A part that is not there is no part: the page opens at its top.
+    // A part that is not there is no part: the first one is shown.
     expect(partIn("#/settings/nothing-of-the-kind")).toBeNull();
     expect(partIn("#/world/w1/people")).toBeNull();
   });
