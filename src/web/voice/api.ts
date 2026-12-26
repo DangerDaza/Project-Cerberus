@@ -1,7 +1,7 @@
 // What the screen asks the server about voices. Sound comes back as it is;
 // everything else is the usual questions and answers.
 
-import type { BuiltinTryResult, PersonVoices, VoiceJob, VoiceOption, VoicePick, VoiceServiceInput, VoiceTestResult, VoicesView } from "../../shared/voice.ts";
+import type { BuiltinTryResult, CustomVoicesView, MadeVoice, PersonVoices, VoiceJob, VoiceOption, VoicePick, VoiceServiceInput, VoiceTestResult, VoicesView } from "../../shared/voice.ts";
 import { ApiError, SIGN_IN_EVENT, call } from "../api.ts";
 
 const worldPath = (worldId: string): string => `/api/worlds/${encodeURIComponent(worldId)}`;
@@ -48,6 +48,16 @@ export const voiceApi = {
   deleteService: (id: number) => call<VoicesView>("DELETE", `/api/voices/services/${id}`),
   testService: (input: VoiceServiceInput & { id?: number }) => call<VoiceTestResult>("POST", "/api/voices/services/test", input),
   options: (serviceId: number) => call<{ voices: VoiceOption[] }>("GET", `/api/voices/services/${serviceId}/voices`),
+
+  /** The custom voices Google keeps under one voice service's key. At the PC only. */
+  customVoices: (serviceId: number) => call<CustomVoicesView>("GET", `/api/voices/services/${serviceId}/custom`),
+  /** Has Google make a voice from a sentence or two about how it should sound. Google keeps it from then on. */
+  describeVoice: (serviceId: number, input: { name: string; description: string }) => call<MadeVoice>("POST", `/api/voices/services/${serviceId}/custom/described`, input),
+  /** Has Google make a voice from a recording and the spoken agreement. Sent only by the button under whose voice it may be. */
+  recordVoice: (serviceId: number, input: { name: string; sample: string; consent: string }) =>
+    call<MadeVoice>("POST", `/api/voices/services/${serviceId}/custom/recorded`, { ...input, agreed: true }),
+  /** Has Google stop keeping a custom voice. It cannot be had back. */
+  deleteCustomVoice: (serviceId: number, voice: string) => call<VoicesView>("DELETE", `/api/voices/services/${serviceId}/custom/${encodeURIComponent(voice)}`),
 
   /** Starts the download of Cerberus's own voice. Sent only by the button under what its makers forbid. */
   fetchOwn: () => call<VoicesView>("POST", "/api/voices/builtin/fetch", { agreed: true }),

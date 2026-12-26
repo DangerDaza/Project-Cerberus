@@ -15,6 +15,7 @@ import { BUILTIN_VOICES, DEFAULT_VOICE_MODEL, GOOGLE_VOICES, PRETEND_VOICES, typ
 import { normalizeOpenAiBaseUrl } from "../ai/openai.ts";
 import { UserError } from "../errors.ts";
 import type { BuiltinVoice } from "./builtin.ts";
+import { listCustomVoices } from "./custom.ts";
 import type { VoiceService } from "./store.ts";
 
 const ELEVENLABS = "https://api.elevenlabs.io";
@@ -82,8 +83,17 @@ export function pcmToWav(pcm: Uint8Array, rate: number, channels = 1): Uint8Arra
 
 // ---- what went wrong, in a sentence ------------------------------------------------
 
-function fail(sentence: string): UserError {
+export function fail(sentence: string): UserError {
   return new UserError(sentence, SERVICE_FAILED);
+}
+
+/** A voice service said no. `answered` is the number it said it with, for the few places that act on which no it was. */
+export class ServiceRefused extends UserError {
+  readonly answered: number;
+  constructor(sentence: string, answered: number) {
+    super(sentence, SERVICE_FAILED);
+    this.answered = answered;
+  }
 }
 
 /** Where a service answers, or empty when its address cannot be one. */
@@ -127,15 +137,16 @@ async function refusal(service: VoiceService, res: Response): Promise<UserError>
   const said = saidBy(service, body);
   const tail = said ? ` It said: “${said}”` : "";
   const s = res.status;
-  if (s === 401 || s === 403) return fail(`${service.name} refused the key.${tail} Check the key in Settings, under Voices.`);
-  if (s === 404) return fail(`${service.name} doesn't know that voice or that model.${tail} Pick the voice again in Settings, under Voices.`);
-  if (s === 429) return fail(`${service.name} says its limit is reached for now.${tail} Wait a little, or look at your plan on the service's own site.`);
-  if (s === 400 || s === 422) return fail(`${service.name} would not take the request.${tail}`);
-  if (s >= 500) return fail(`${service.name} is having trouble on its side.${tail} Try again in a moment.`);
-  return fail(`${service.name} answered with an error (${s}).${tail}`);
+  const no = (sentence: string): UserError => new ServiceRefused(sentence, s);
+  if (s === 401 || s === 403) return no(`${service.name} refused the key.${tail} Check the key in Settings, under Voices.`);
+  if (s === 404) return no(`${service.name} doesn't know that voice or that model.${tail} Pick the voice again in Settings, under Voices.`);
+  if (s === 429) return no(`${service.name} says its limit is reached for now.${tail} Wait a little, or look at your plan on the service's own site.`);
+  if (s === 400 || s === 422) return no(`${service.name} would not take the request.${tail}`);
+  if (s >= 500) return no(`${service.name} is having trouble on its side.${tail} Try again in a moment.`);
+  return no(`${service.name} answered with an error (${s}).${tail}`);
 }
 
-async function ask(service: VoiceService, url: string, init: RequestInit, signal?: AbortSignal): Promise<Response> {
+export async function ask(service: VoiceService, url: string, init: RequestInit, signal?: AbortSignal): Promise<Response> {
   const timeout = AbortSignal.timeout(TIMEOUT_MS);
   let res: Response;
   try {
@@ -158,14 +169,14 @@ async function soundOf(service: VoiceService, res: Response): Promise<Spoken> {
   return checked(service, bytes);
 }
 
-function checked(service: VoiceService, bytes: Uint8Array): Spoken {
+export function checked(service: VoiceService, bytes: Uint8Array): Spoken {
   if (bytes.length > MAX_BYTES) throw fail(`${service.name} answered with more sound than Cerberus takes for one paragraph.`);
   const kind = soundKind(bytes);
   if (!kind) throw fail(`${service.name} answered, but not with sound Cerberus can play. Check the address and the model in Settings, under Voices.`);
   return { bytes, kind };
 }
 
-function needAddress(service: VoiceService): string {
+export function needAddress(service: VoiceService): string {
   const base = voiceAddress(service);
   if (!base) throw new UserError(`${service.name} has no address Cerberus can use. Give it one in Settings, under Voices, starting with http:// or https://.`, 409);
   return base;
@@ -252,6 +263,11 @@ async function googleSpeak(service: VoiceService, voice: string, text: string, s
   );
   const sound = googleSound(await res.json().catch(() => null));
   if (!sound) throw fail(`${service.name} answered, but there was no sound in it. Check the model in Settings, under Voices.`);
+  return googleBytes(service, sound);
+}
+
+/** Sound as Google hands it over, as text with a label, made into sound a browser plays. */
+export function googleBytes(service: VoiceService, sound: { data: string; mime: string }): Spoken {
   const bytes = new Uint8Array(Buffer.from(sound.data, "base64"));
   if (soundKind(bytes)) return checked(service, bytes);
   // Bare sound with no file around it: 16 bits a sample, one channel, at the speed its label says.
@@ -376,11 +392,30 @@ export async function speak(service: VoiceService, voice: string, text: string, 
   }
 }
 
+/**
+ * The Custom voices that Google keeps under this key, as voices
+ * to pick from. When Google will not list them (no key yet, offline, an
+ * address that knows nothing of them), the voices that come with the service
+ * are still there to pick, so this answers with none instead of failing.
+ */
+async function customOptions(service: VoiceService, signal?: AbortSignal): Promise<VoiceOption[]> {
+  try {
+    return (await listCustomVoices(service, signal)).map((v) => ({
+      id: v.id,
+      name: v.name,
+      about: v.how === "described" ? "made from a description" : v.how === "recorded" ? "made from a recording" : "",
+      custom: true,
+    }));
+  } catch {
+    return [];
+  }
+}
+
 /** The voices a service offers. Empty when it has no way of saying: its voice is then typed by name. */
 export async function listVoices(service: VoiceService, signal?: AbortSignal): Promise<VoiceOption[]> {
   if (service.kind === "pretend") return [...PRETEND_VOICES];
   if (service.kind === "builtin") return [...BUILTIN_VOICES];
-  if (service.kind === "google") return [...GOOGLE_VOICES];
+  if (service.kind === "google") return [...(await customOptions(service, signal)), ...GOOGLE_VOICES];
   if (service.kind === "elevenlabs") return elevenVoices(service, signal);
   try {
     return await openAiVoices(service, signal);
@@ -401,7 +436,7 @@ export async function tryService(service: VoiceService, signal?: AbortSignal): P
   if (service.kind === "elevenlabs") return (await elevenVoices(service, signal)).length;
   if (service.kind === "google") {
     await ask(service, `${needAddress(service)}/v1beta/models?pageSize=1`, { headers: { "x-goog-api-key": service.apiKey, accept: "application/json" } }, signal);
-    return GOOGLE_VOICES.length;
+    return GOOGLE_VOICES.length + (await customOptions(service, signal)).length;
   }
   try {
     return (await openAiVoices(service, signal)).length;

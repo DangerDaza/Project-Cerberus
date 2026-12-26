@@ -4813,6 +4813,30 @@ button.track-value:hover {
   gap: 8px;
 }
 
+/* Custom voices: the list of them, and the sentence that is said aloud to
+   agree to a voice being made from a recording. The sentence is set apart and
+   large enough to read out from a step back. */
+.custom-voices {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.custom-voice-consent {
+  padding: 10px 14px;
+  border-left: var(--rule) solid var(--edge);
+  color: var(--now);
+  font-size: var(--size-story);
+  line-height: var(--lead-story);
+}
+
+.custom-voices audio,
+.form audio {
+  width: 100%;
+  max-width: 420px;
+}
+
 /* A name and the words after it (what kind it is, "Narrator") stand apart,
    here and on an AI connection's card. */
 .conn-name {
