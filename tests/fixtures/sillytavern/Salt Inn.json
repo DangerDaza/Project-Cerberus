@@ -1,0 +1,116 @@
+{
+    "entries": {
+        "0": {
+            "uid": 0,
+            "key": [
+                "ledger"
+            ],
+            "keysecondary": [],
+            "comment": "The ledger",
+            "content": "The ledger is bound in seal skin.",
+            "constant": false,
+            "vectorized": false,
+            "selective": true,
+            "selectiveLogic": 0,
+            "addMemo": true,
+            "order": 100,
+            "position": 0,
+            "disable": false,
+            "ignoreBudget": false,
+            "excludeRecursion": false,
+            "preventRecursion": false,
+            "matchPersonaDescription": false,
+            "matchCharacterDescription": false,
+            "matchCharacterPersonality": false,
+            "matchCharacterDepthPrompt": false,
+            "matchScenario": false,
+            "matchCreatorNotes": false,
+            "delayUntilRecursion": 0,
+            "probability": 100,
+            "useProbability": true,
+            "depth": 4,
+            "outletName": "",
+            "group": "",
+            "groupOverride": false,
+            "groupWeight": 100,
+            "scanDepth": null,
+            "caseSensitive": null,
+            "matchWholeWords": null,
+            "useGroupScoring": null,
+            "automationId": "",
+            "role": 0,
+            "sticky": null,
+            "cooldown": null,
+            "delay": null,
+            "triggers": [],
+            "characterFilter": [
+                {
+                    "type": "character",
+                    "name": "Mira Holt",
+                    "state": "oneOf"
+                }
+            ]
+        },
+        "1": {
+            "uid": 1,
+            "key": [
+                "ferry"
+            ],
+            "keysecondary": [],
+            "comment": "ferry",
+            "content": "The ferry runs on Tuesdays.",
+            "constant": false,
+            "vectorized": false,
+            "selective": true,
+            "selectiveLogic": 0,
+            "addMemo": true,
+            "order": 100,
+            "position": 0,
+            "disable": false,
+            "ignoreBudget": false,
+            "excludeRecursion": false,
+            "preventRecursion": false,
+            "matchPersonaDescription": false,
+            "matchCharacterDescription": false,
+            "matchCharacterPersonality": false,
+            "matchCharacterDepthPrompt": false,
+            "matchScenario": false,
+            "matchCreatorNotes": false,
+            "delayUntilRecursion": 0,
+            "probability": 100,
+            "useProbability": true,
+            "depth": 4,
+            "outletName": "",
+            "group": "",
+            "groupOverride": false,
+            "groupWeight": 100,
+            "scanDepth": null,
+            "caseSensitive": null,
+            "matchWholeWords": null,
+            "useGroupScoring": null,
+            "automationId": "",
+            "role": 0,
+            "sticky": null,
+            "cooldown": null,
+            "delay": null,
+            "triggers": [],
+            "characterFilter": [
+                {
+                    "type": "character",
+                    "name": "Mira Holt",
+                    "state": "excluded"
+                },
+                {
+                    "type": "tag",
+                    "name": "winter",
+                    "state": "required"
+                },
+                {
+                    "type": "persona",
+                    "name": "user-default.png",
+                    "state": "oneOf"
+                }
+            ]
+        }
+    }
+}

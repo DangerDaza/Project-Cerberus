@@ -8,7 +8,7 @@ import { ensureConnected, json } from "./helpers.ts";
 
 test("Settings lists every hidden part and how it is doing", async ({ page, request }) => {
   await ensureConnected(request);
-  await page.goto("/#/settings");
+  await page.goto("/#/settings/services");
   const section = page.locator("section", { has: page.getByRole("heading", { name: "Running in the background" }) });
 
   // Started from a console, it says so, and names the way that is one window.
@@ -28,7 +28,7 @@ test("Settings lists every hidden part and how it is doing", async ({ page, requ
 
 test("the list follows a part that starts by itself", async ({ page, request }) => {
   await ensureConnected(request);
-  await page.goto("/#/settings");
+  await page.goto("/#/settings/services");
   const section = page.locator("section", { has: page.getByRole("heading", { name: "Running in the background" }) });
   await expect(section.locator('[data-service="tunnel"]')).toHaveAttribute("data-state", "off");
 

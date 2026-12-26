@@ -375,8 +375,25 @@ export type BookEvent =
   | { type: "heal"; personId: number; who: string; amount: number; max: number }
   | { type: "temp"; personId: number; who: string; amount: number }
   | { type: "set"; personId: number; who: string; hp: number; max: number }
-  | { type: "death-save"; personId: number; who: string; rolled: number; fate: Fate; /** Luck: the die first came up 1 and was rolled again. */ lucky?: boolean }
-  | { type: "aid"; personId: number; who: string }
+  | {
+      type: "death-save";
+      personId: number;
+      who: string;
+      /** The d20 as it fell. */
+      rolled: number;
+      fate: Fate;
+      /** Luck: the die first came up 1 and was rolled again. */
+      lucky?: boolean;
+      /** What Exhaustion takes off the roll. Left out when it takes nothing. */
+      off?: number;
+    }
+  /**
+   * First aid worked. With `rested`, it was the end of a Short Rest that
+   * brought someone knocked out round: the same thing happens to them, only
+   * the line differs. It is not a kind of its own, because a version of
+   * Cerberus from before it could then not open the story.
+   */
+  | { type: "aid"; personId: number; who: string; rested?: true }
   | { type: "dead"; personId: number; who: string }
   | { type: "revive"; personId: number; who: string; hp: number; max: number }
   /** A Long Rest finished: all lost Hit Points back, Temporary Hit Points gone. */
@@ -416,6 +433,11 @@ function wouldDie(s: Standing, fate: Fate): Standing {
   return fate === "spared" ? down(s, { state: "stable", spared: true }) : down(s, { state: "dead", temp: 0 });
 }
 
+/** A Death Saving Throw's total: the die, less what Exhaustion takes off a D20 Test. */
+export function deathSaveTotal(e: { rolled: number; off?: number }): number {
+  return e.rolled - (e.off ?? 0);
+}
+
 /**
  * How someone stands after one more thing has happened to them. Every branch
  * is a sentence of playing-the-game/damage-and-healing.
@@ -434,7 +456,8 @@ export function applyEvent(s: Standing, e: BookEvent): Standing {
       if (s.hp > 0) {
         if (left < s.hp) return { ...s, temp, hp: s.hp - left };
         // "You can instead reduce the creature to 1 Hit Point. The creature then has the Unconscious condition."
-        if (e.knockOut && s.state === "up") return { ...s, temp, hp: 1, state: "out" };
+        // Someone knocked out already has that 1 Hit Point, and the choice is there for the next blow too.
+        if (e.knockOut) return { ...s, temp, hp: 1, state: "out" };
         if (e.fate === "dies") return down({ ...s, temp }, { state: "dead", temp: 0 });
         // Massive Damage: "the character dies if the remainder equals or exceeds their Hit Point maximum".
         if (left - s.hp >= e.max) return wouldDie({ ...s, temp }, e.fate);
@@ -464,15 +487,19 @@ export function applyEvent(s: Standing, e: BookEvent): Standing {
       if (s.state !== "dying") return s;
       // "If you roll a 20 on the d20, you regain 1 Hit Point."
       if (e.rolled === 20) return { ...s, hp: 1, state: "up", successes: 0, failures: 0 };
-      // "If the roll is 10 or higher, you succeed." A 1 is two failures.
-      const successes = s.successes + (e.rolled >= 10 ? 1 : 0);
-      const failures = s.failures + (e.rolled === 1 ? 2 : e.rolled < 10 ? 1 : 0);
+      // "If the roll is 10 or higher, you succeed", and a D20 Test's roll "is reduced by 2 times your Exhaustion
+      // level". The 1 and the 20 are what the die itself shows. A 1 is two failures.
+      const saved = deathSaveTotal(e) >= 10;
+      const successes = s.successes + (saved ? 1 : 0);
+      const failures = s.failures + (e.rolled === 1 ? 2 : saved ? 0 : 1);
       if (failures >= 3) return wouldDie(s, e.fate);
       if (successes >= 3) return down(s, { state: "stable" });
       return { ...s, successes, failures };
     }
     case "aid":
-      // First aid: a dying creature becomes Stable; one knocked out comes round.
+      // First aid: a dying creature becomes Stable; one knocked out comes round, as they do at the end of a Short Rest
+      // (playing-the-game/damage-and-healing/healing, "Knocking Out a Creature": "It then starts a Short Rest, at the
+      // end of which that condition ends on it"). They keep the 1 Hit Point they were left with.
       if (s.state === "dying") return down(s, { state: "stable" });
       if (s.state === "out") return { ...s, state: "up" };
       return s;
@@ -590,7 +617,7 @@ export function eventLine(e: BookEvent, stood: Stood): string {
     case "damage": {
       const what = e.kind ? `${e.kind} damage` : "damage";
       if (e.taken <= 0) return `${e.who} takes ${what} and is not harmed by it at all. ${e.who} is ${now}.`;
-      if (after.hp === before.hp && after.state === before.state && after.failures === before.failures) {
+      if (after.hp === before.hp && after.state === before.state && after.failures === before.failures && !(e.knockOut && after.state === "out")) {
         return `${e.who} takes ${what}, and it does not get through to them. ${e.who} is ${now}, no worse than before.`;
       }
       const head = `${e.who} takes ${what}: ${blowWords(e.taken, max)}${e.crit ? ", from a Critical Hit" : ""}.${e.because.length > 0 ? ` ${e.because.join(" ")}` : ""}`;
@@ -609,15 +636,17 @@ export function eventLine(e: BookEvent, stood: Stood): string {
     case "set":
       return `Set by the player: ${e.who} is now ${now}.`;
     case "death-save": {
-      const head = `Death Saving Throw for ${e.who}: d20 rolled ${e.rolled}${e.lucky ? " (Luck: a 1 was rolled again)" : ""}.`;
+      const off = e.off ? `, minus ${e.off} for Exhaustion, total ${deathSaveTotal(e)}` : "";
+      const head = `Death Saving Throw for ${e.who}: d20 rolled ${e.rolled}${e.lucky ? " (Luck: a 1 was rolled again)" : ""}${off}.`;
       if (after.state === "up") return `${head} ${e.who} comes round, on their feet again but only just.`;
       if (after.state === "dead") return `${head} Failed. ${e.who} dies.`;
       if (after.state === "stable") {
         return after.spared ? `${head} Failed. ${e.who} does not die: unconscious, at death's door, and no longer dying.` : `${head} Succeeded. ${e.who} is no longer dying: unconscious, and stable.`;
       }
-      return `${head} ${e.rolled >= 10 ? "Succeeded" : "Failed"}. ${e.who} is still unconscious and dying.`;
+      return `${head} ${deathSaveTotal(e) >= 10 ? "Succeeded" : "Failed"}. ${e.who} is still unconscious and dying.`;
     }
     case "aid":
+      if (e.rested) return `${e.who} comes round. ${e.who} is now ${now}.`;
       return before.state === "out" ? `First aid for ${e.who} worked: they come round.` : `First aid for ${e.who} worked: no longer dying, still unconscious.`;
     case "dead":
       return `${e.who} is dead.`;

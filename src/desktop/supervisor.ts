@@ -49,6 +49,8 @@ export interface SupervisorOptions {
   onDown?: () => void;
   /** It is running again after dying, perhaps on another port. */
   onBack?: (ready: Ready) => void;
+  /** It asks for the whole app to be started over, after an update. */
+  onRestart?: () => void;
   /** It died and was not brought back. */
   onGone?: (failure: ServiceFailure) => void;
 }
@@ -98,6 +100,8 @@ export class Supervisor {
       child.onMessage((message) => {
         if (message.type === "failed") {
           said = new ServiceFailure(message.code, message.port, message.message);
+        } else if (message.type === "restart") {
+          if (settled && !this.stopping) this.opts.onRestart?.();
         } else if (message.type === "ready" && !settled) {
           settled = true;
           clearTimeout(timer);

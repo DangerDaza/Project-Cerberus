@@ -30,6 +30,7 @@ import {
   type SkillId,
   type ToolId,
 } from "../../shared/rulebook-play.ts";
+import { conditionsFor } from "../../shared/rulebook-attack.ts";
 import type { Ability } from "../../shared/rulebook.ts";
 import type { DiceRoll, PlayState } from "../../shared/types.ts";
 import { href } from "../App.tsx";
@@ -70,7 +71,9 @@ function PlanWords({
   input: Pick<CheckInput, "kind" | "ability" | "skill" | "tool" | "advantage" | "disadvantage" | "needsSight" | "needsHearing" | "fearOutOfSight">;
 }) {
   const sheet = sheetFor(book, personId);
-  const plan = planCheck(sheet, book.counted[personId] ?? [], input);
+  // Someone who is down counts as Unconscious, as the server counts them.
+  const standing = (book.standing ?? []).find((s) => s.personId === personId)?.standing;
+  const plan = planCheck(sheet, conditionsFor(book.counted[personId] ?? [], standing), input);
   const dice = plan.fails ? "No roll" : plan.mode === "advantage" ? "The higher of two d20" : plan.mode === "disadvantage" ? "The lower of two d20" : "d20";
   return (
     <p className="check-plan" data-check-plan>

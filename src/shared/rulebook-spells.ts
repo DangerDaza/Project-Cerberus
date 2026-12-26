@@ -316,8 +316,14 @@ export interface SpellEffect {
   attack: "melee" | "ranged" | null;
   /** The saving throw each target makes against the caster's spell save DC. */
   save: Ability | null;
-  /** On a successful save: half the damage. Otherwise none. */
+  /** Half the damage on a successful save, or on a miss where a spell attack says so. Otherwise none. */
   half: boolean;
+  /**
+   * When the saving throw is made. "cast": at the casting. "later": in a
+   * moment the spell names afterwards, so a casting rolls nothing and "It is
+   * already cast" rolls it then. "end": when the spell ends.
+   */
+  when: "cast" | "later" | "end";
   /** Dealt on a hit, or on a failed save. Empty when the app rolls only the attack or the saving throw. */
   damage: SpellDice[];
   heal: SpellDice | null;
@@ -329,7 +335,7 @@ export interface SpellEffect {
 
 const TYPE = DAMAGE_TYPES.join("|");
 const DICE = String.raw`(\d+)d(\d+)(?: \+ (\d+))?`;
-const DAMAGE = String.raw`${DICE} (?:(${TYPE}) )?damage`;
+const DAMAGE = String.raw`${DICE} (?:(${TYPE}) )?damage(?: of the chosen type)?`;
 const ABIL = "Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma";
 
 const part = (m: RegExpExecArray | RegExpMatchArray, at: number, mod = false): SpellDice => ({
@@ -350,20 +356,26 @@ function attackDamage(text: string): SpellDice[] {
   return plain ? [part(plain, 1)] : [];
 }
 
-/** The damage a saving throw decides, and where in the text it is said. */
-function saveDamage(text: string): { parts: SpellDice[]; at: number } {
+/**
+ * The damage a saving throw decides, and where in the text it is said: the
+ * first a spell names, in whichever of the forms (Storm of Vengeance strikes
+ * with thunder when it appears and with lightning two turns later). The book
+ * leaves the "a" out of "on a failed save" twice.
+ */
+function saveDamage(text: string): { parts: SpellDice[]; from: number; to: number } {
   const second = String.raw`(?: and ${DAMAGE})?`;
   const forms = [
-    new RegExp(String.raw`tak(?:ing|es?) ${DAMAGE}${second} on a failed save`),
+    new RegExp(String.raw`tak(?:ing|es?) ${DAMAGE}${second} on (?:a )?failed save`),
     new RegExp(String.raw`saving throw or take ${DAMAGE}${second}`),
-    new RegExp(String.raw`[Oo]n a failed save, [^.]*?takes? ${DAMAGE}${second}`),
+    new RegExp(String.raw`[Oo]n (?:a )?failed save, [^.]*?takes? ${DAMAGE}${second}`),
   ];
+  let first: RegExpExecArray | null = null;
   for (const form of forms) {
     const m = form.exec(text);
-    if (!m) continue;
-    return { parts: m[5] ? [part(m, 1), part(m, 5)] : [part(m, 1)], at: m.index + m[0].length };
+    if (m && (!first || m.index < first.index)) first = m;
   }
-  return { parts: [], at: -1 };
+  if (!first) return { parts: [], from: -1, to: -1 };
+  return { parts: first[5] ? [part(first, 1), part(first, 5)] : [part(first, 1)], from: first.index, to: first.index + first[0].length };
 }
 
 /**
@@ -379,6 +391,37 @@ function savesIn(text: string): { ability: Ability; at: number }[] {
     if (ability && !m[1]) out.push({ ability, at: m.index });
   }
   return out;
+}
+
+/**
+ * Spells whose first saving throw is not made at the casting, by the book's
+ * own words for when it is. The target of Sanctuary makes none, whoever
+ * strikes at them does; the Stunned target of Power Word Stun makes one at the
+ * end of its turns and none against the word itself.
+ */
+export const SAVED_LATER: readonly { words: string; when: "later" | "end" }[] = [
+  // Power Word Stun, Searing Smite.
+  { words: "makes a Constitution saving throw at the end of each of its turns", when: "later" },
+  { words: "At the start of each of its turns until the spell ends, the target takes", when: "later" },
+  // Sanctuary, Holy Aura.
+  { words: "any creature who targets the warded creature", when: "later" },
+  { words: "hits an affected creature with a melee attack roll", when: "later" },
+  // Forcecage, Magic Circle.
+  { words: "If the creature tries to use teleportation or interplanar travel to", when: "later" },
+  // Detect Thoughts, Dispel Evil and Good, Magic Jar, Dragon's Breath.
+  { words: "If you probe deeper, the target makes a Wisdom saving throw", when: "later" },
+  { words: "As a Magic action, you target one creature you can see within 5 feet of you that has one of the creature types above", when: "later" },
+  { words: "You can attempt to possess any Humanoid within 100 feet of you", when: "later" },
+  { words: "the target can take a Magic action to exhale", when: "later" },
+  // Delayed Blast Fireball.
+  { words: "When the spell ends, the bead explodes", when: "end" },
+];
+
+/** When the first saving throw a spell names is made: read from what is said before it, and in its own sentence. */
+function savedWhen(text: string, at: number): SpellEffect["when"] {
+  const stop = text.indexOf(".", at);
+  const said = stop < 0 ? text : text.slice(0, stop);
+  return SAVED_LATER.find((l) => said.includes(l.words))?.when ?? "cast";
 }
 
 function healing(text: string): SpellDice | null {
@@ -399,12 +442,14 @@ function healing(text: string): SpellDice | null {
  * modifier". Anything else a spell does is left as the book wrote it.
  */
 export function spellEffect(entry: Pick<SpellEntry, "level" | "scaling">, text: string): SpellEffect | null {
-  const made = /[Mm]ake a (melee|ranged) spell attack/.exec(text);
+  const made = /[Mm]ake (?:a|one) (melee|ranged) spell attack/.exec(text);
   const attack = made ? (made[1] as "melee" | "ranged") : null;
   const saves = attack ? [] : savesIn(text);
-  const bySave = saves.length > 0 ? saveDamage(text) : { parts: [], at: -1 };
-  // The saving throw that decides the damage is the one named last before it; with no damage, the first the spell names.
-  const save = saves.length === 0 ? null : (bySave.parts.length > 0 ? (saves.filter((x) => x.at < bySave.at).pop() ?? saves[0]!) : saves[0]!).ability;
+  // The first saving throw a spell names is the one a casting asks for. Damage said after another belongs to that
+  // one, which comes later or in another case (Earthquake's falling buildings), and is not this casting's.
+  const save = saves[0]?.ability ?? null;
+  const found = saves.length > 0 ? saveDamage(text) : { parts: [], from: -1, to: -1 };
+  const bySave = found.parts.length > 0 && (saves[1] === undefined || saves[1].at > found.to) ? found : { parts: [], from: -1, to: -1 };
   const damage = attack ? attackDamage(text) : bySave.parts;
   let heal = attack ? null : healing(text);
   // A spell that both harms and heals (one or the other, as its caster chooses) is not guessed at.
@@ -412,12 +457,20 @@ export function spellEffect(entry: Pick<SpellEntry, "level" | "scaling">, text: 
   if (heal && save) heal = null;
   if (!attack && !save && !heal) return null;
 
+  // Half is said for the saving throw in hand, so before the text goes on to another.
+  const half = attack
+    ? /On a miss, [^.]*half as much/.test(text)
+    : damage.length > 0 && /half as much damage|half the initial damage/.test(text.slice(bySave.from, saves[1]?.at ?? text.length));
+
   const scaling = entry.scaling ?? "";
   let perSlot: SpellEffect["perSlot"] = null;
   let cantrip: SpellEffect["cantrip"] = null;
   if (damage.length > 0) {
     const both = new RegExp(String.raw`The (?:${TYPE}) damage and the (?:${TYPE}) damage increase by (\d+)d(\d+) for each spell slot level above`).exec(scaling);
-    const more = new RegExp(String.raw`[Tt]he (?:(${TYPE}) )?(?:base |initial )?damage(?: \(both initial and later\))? increases by (\d+)d(\d+) for each spell slot level above`).exec(scaling);
+    const whose = String.raw`(?: \(both initial and later\)| of the Clenched Fist| the wall deals when it appears)?`;
+    const more =
+      new RegExp(String.raw`[Tt]he (?:(${TYPE}) )?(?:base |initial )?damage${whose} increases by (\d+)d(\d+)(?: and the damage [^.]*)? for (?:each spell|every) slot level above`).exec(scaling) ??
+      /Both types of damage increase by ()(\d+)d(\d+) for each spell slot level above/.exec(scaling);
     if (both) perSlot = { count: Number(both[1]), sides: Number(both[2]), plus: 0, kind: "", all: true };
     else if (more && (!more[1] || damage.some((d) => d.kind === more[1]))) {
       perSlot = { count: Number(more[2]), sides: Number(more[3]), plus: 0, kind: (more[1] as DamageType | undefined) ?? "", all: false };
@@ -431,7 +484,59 @@ export function spellEffect(entry: Pick<SpellEntry, "level" | "scaling">, text: 
     if (dice) perSlot = { count: Number(dice[1]), sides: Number(dice[2]), plus: 0, kind: "", all: false };
     else if (flat) perSlot = { count: 0, sides: 0, plus: Number(flat[1]), kind: "", all: false };
   }
-  return { attack, save, half: damage.length > 0 && save !== null && /half as much damage|half the initial damage/.test(text), damage, heal, perSlot, cantrip };
+  return { attack, save, half, when: save && saves[0] ? savedWhen(text, saves[0].at) : "cast", damage, heal, perSlot, cantrip };
+}
+
+/**
+ * The spell slot level from which a spell needs no Concentration any more, or
+ * 0 when it needs it at every level: "If you use a level 5+ spell slot, the
+ * spell doesn't require Concentration" (Bestow Curse), "without requiring
+ * Concentration, if cast with a level 4+ spell slot" (Major Image).
+ */
+export function concentrationFreeFrom(entry: Pick<SpellEntry, "concentration" | "scaling">): number {
+  const said = entry.scaling ?? "";
+  const m = /level (\d)\+ spell slot, the spell doesn[’']t require Concentration/.exec(said) ?? /without requiring Concentration, if cast with a level (\d)\+ spell slot/.exec(said);
+  return entry.concentration && m ? Number(m[1]) : 0;
+}
+
+/**
+ * How long a spell lasts when it is cast with a slot of this level, written
+ * the way the book writes a duration: "Concentration, up to 10 minutes" for
+ * Bestow Curse from a level 4 slot, "8 hours" from a level 5 one, "Until
+ * dispelled" from a level 9 one. Twelve of the book's spells last longer from
+ * a higher slot. For every other, and for a slot that is not known (0), it is
+ * the duration in the spell's heading.
+ */
+export function lastsWith(entry: Pick<SpellEntry, "level" | "duration" | "concentration" | "scaling">, slot: number): string {
+  const said = entry.scaling ?? "";
+  if (slot <= entry.level || said === "") return entry.duration;
+  // "The duration increases by 1 hour for each spell slot level above 3."
+  const more = /duration increases by (\d+) hours? for each spell slot level above (\d)/.exec(said);
+  const hours = /^(\d+) hours?$/.exec(entry.duration);
+  if (more && hours) return `${Number(hours[1]) + Number(more[1]) * (slot - Number(more[2]))} hours`;
+
+  const free = concentrationFreeFrom(entry);
+  const held = entry.concentration && (free === 0 || slot < free);
+  const written = (time: string): string => (held ? `Concentration, up to ${time}` : time);
+  const from = (low: string, high: string | undefined, plus: string | undefined): boolean => slot >= Number(low) && (plus === "+" || slot <= Number(high ?? low));
+  // "level 5 (up to 10 minutes), 6 (up to 1 hour), or 7+ (up to 8 hours)", "a level 9 spell slot (up to 8 hours)"
+  if (/last longer|duration is longer|duration increases with/.test(said)) {
+    for (const m of said.matchAll(/(\d)(?:[–-](\d)|(\+))?(?: spell slot)? \((?:up to )?(\d+ (?:minutes?|hours?|days?))\)/g)) {
+      if (from(m[1]!, m[2], m[3])) return written(m[4]!);
+    }
+  }
+  // "using a level 4 spell slot, you can maintain Concentration on it for up to 10 minutes"
+  const kept = /level (\d) spell slot, you can maintain Concentration on it for up to (\d+ (?:minutes?|hours?))/.exec(said);
+  if (kept && held && from(kept[1]!, undefined, undefined)) return written(kept[2]!);
+  // "8 hours (level 5-6 slot) or 24 hours (level 7-8 slot)"
+  for (const m of said.matchAll(/(\d+ hours?) \(level (\d)(?:[–-](\d))? slot\)/g)) {
+    if (from(m[2]!, m[3], undefined)) return written(m[1]!);
+  }
+  // "If you use a level 7 or 8 spell slot, the duration is 365 days."
+  const days = /level (\d) or (\d) spell slot, the duration is (\d+ days)/.exec(said);
+  if (days && from(days[1]!, days[2], undefined)) return written(days[3]!);
+  if (/level 9 spell slot, the spell lasts until it is ended by one of the spells mentioned/.test(said) && slot === 9) return "Until one of the spells named here ends it";
+  return free > 0 && !held ? "Until dispelled" : entry.duration;
 }
 
 /** The tier a cantrip has reached: 0 below level 5, then 1, 2 and 3 at levels 5, 11 and 17 (the "Cantrip Upgrade" lines). */
@@ -477,7 +582,7 @@ export function effectWords(effect: SpellEffect | null, dice: { damage: DamagePa
   const damage = dice.damage.map(diceWords).join(" and ");
   if (effect.attack) {
     const head = `A ${effect.attack} spell attack, ${signed(numbers.bonus)} to hit, against each target.`;
-    return damage ? `${head} On a hit: ${damage} damage.` : `${head} The app rolls the attack only.`;
+    return damage ? `${head} On a hit: ${damage} damage${effect.half ? ", half on a miss" : ""}.` : `${head} The app rolls the attack only.`;
   }
   if (effect.save) {
     const head = `Each target makes a ${ABILITY_NAME[effect.save]} saving throw against ${numbers.dc}.`;
@@ -618,7 +723,7 @@ export function castRollLine(c: Pick<CastRoll, "who" | "spell">, r: CastResult):
     const used = usedOf(a);
     const net = a.bonus - a.penalty;
     const head = `Attack roll for ${c.who} against ${r.target}, with ${c.spell}: d20 rolled ${used}${twoOf(a)}${netWords(net)}, total ${used + net} against Armor Class ${a.ac}.`;
-    if (!a.hit) return `${head} ${used === 1 ? "A 1 on the die: it misses, whatever the total." : "It misses."}`;
+    if (!a.hit) return `${head} ${used === 1 ? "A 1 on the die: it misses, whatever the total." : "It misses."}${r.damage.length > 0 ? " Even so, some of it reaches them: half the damage." : ""}`;
     if (used === 20) return `${head} A 20 on the die: a Critical Hit.`;
     return `${head} ${a.crit ? "It hits, and it is a Critical Hit." : "It hits."}`;
   }
@@ -632,10 +737,11 @@ export function castRollLine(c: Pick<CastRoll, "who" | "spell">, r: CastResult):
   return "";
 }
 
-/** What a casting says about the caster's own Concentration. */
-export function castHolds(c: Pick<CastRoll, "who" | "spell" | "concentration" | "dropped">): string {
-  const dropped = c.dropped ? `${c.who} is no longer concentrating on ${c.dropped}. It ends. ` : "";
-  return c.concentration ? `${dropped}${c.who} is concentrating on ${c.spell} now.` : dropped.trim();
+/** What a casting says about the caster's own Concentration. Nothing of the new spell when it hurt them so much that they lost it at once. */
+export function castHolds(c: Pick<CastRoll, "personId" | "who" | "spell" | "concentration" | "dropped" | "results">): string {
+  const dropped = c.dropped ? `${c.who} is no longer concentrating on ${c.dropped}. It ends.` : "";
+  const lost = c.results.some((r) => r.held?.personId === c.personId && !r.held.kept);
+  return [dropped, c.concentration && !lost ? `${c.who} is concentrating on ${c.spell} now.` : ""].filter((t) => t !== "").join(" ");
 }
 
 /** What a casting cost, for the player's screen: "A level 3 spell slot." */
@@ -759,6 +865,8 @@ export interface SpellView {
   /** Where it is in the rule book. */
   section: string;
   concentration: boolean;
+  /** From this spell slot level up it needs no Concentration. 0 when it needs it at every level. */
+  freeFrom: number;
   ritual: boolean;
   /** How it is paid for when not cast as a Ritual. */
   how: Exclude<CastHow, "ritual" | "pact" | "again">;

@@ -30,7 +30,7 @@ test("switched on in Settings, a story opened three days later says how long ago
   await say(page, "Sam hangs up his coat and asks where the dog has got to.");
   await json(await request.post(`/api/worlds/${story.worldId}/stories/${story.storyId}/quests`, { data: { kind: "promise", text: "Walk the dog before the rain stops" } }));
 
-  await page.goto("/#/settings");
+  await page.goto("/#/settings/leftoff");
   await page.locator("[data-left-off-switch]").getByLabel("Say where I left off").click();
   await expect.poll(async () => (await json<AppState>(await request.get("/api/state"))).leftOff).toBe(true);
 

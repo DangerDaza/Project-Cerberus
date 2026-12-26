@@ -7,6 +7,7 @@
 //   fail       says it could not reach Cloudflare and stops
 //   config     complains about a config file and stops
 //   silent     prints nothing at all
+//   args       says what it was started with and stops
 
 const mode = process.env.STANDIN_TUNNEL ?? "";
 const say = (line) => process.stderr.write(`2026-01-01T00:00:00Z ${line}\n`);
@@ -17,6 +18,10 @@ if (mode === "fail") {
 }
 if (mode === "config") {
   say("ERR quick tunnels are not supported while a config.yml file is present in the .cloudflared directory");
+  process.exit(1);
+}
+if (mode === "args") {
+  say(`ERR started with: ${process.argv.slice(2).join(" ")}`);
   process.exit(1);
 }
 if (mode !== "silent") {

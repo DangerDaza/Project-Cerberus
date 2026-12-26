@@ -21,11 +21,16 @@ on:
       - "src/server/running.ts"
       - "src/server/services.ts"
       - "src/server/remote/tunnel.ts"
+      - "src/server/remote/cloudflared.ts"
+      - "tests/unit/cloudflared.test.ts"
+      - "tests/helpers/fake-releases.ts"
       - "scripts/**"
       - "tests/app/**"
       - "tests/unit/one-window.test.ts"
       - "tests/unit/no-console.test.ts"
+      - "tests/unit/setup-check.test.ts"
       - "Cerberus.bat"
+      - "start.bat"
       - "electron-builder.yml"
       - "package.json"
       - "package-lock.json"
@@ -41,11 +46,16 @@ on:
       - "src/server/running.ts"
       - "src/server/services.ts"
       - "src/server/remote/tunnel.ts"
+      - "src/server/remote/cloudflared.ts"
+      - "tests/unit/cloudflared.test.ts"
+      - "tests/helpers/fake-releases.ts"
       - "scripts/**"
       - "tests/app/**"
       - "tests/unit/one-window.test.ts"
       - "tests/unit/no-console.test.ts"
+      - "tests/unit/setup-check.test.ts"
       - "Cerberus.bat"
+      - "start.bat"
       - "electron-builder.yml"
       - "package.json"
       - "package-lock.json"
@@ -75,7 +85,12 @@ jobs:
       - name: Build
         run: npm run build
       - name: The parts that need no window
-        run: npx vitest run tests/unit/one-window.test.ts tests/unit/no-console.test.ts
+        run: npx vitest run tests/unit/one-window.test.ts tests/unit/no-console.test.ts tests/unit/setup-check.test.ts
+      # Putting a fetched program in the place of one that was running a moment
+      # ago is the part Windows does differently. A pretend releases page on
+      # this machine is asked; nothing is fetched from Cloudflare.
+      - name: Fetching the tunnel program, as Windows keeps files
+        run: npx vitest run tests/unit/cloudflared.test.ts -t "fetching the program"
       - name: Fetch the window's own program
         run: node node_modules/electron/install.js
       - name: The app window itself
@@ -93,6 +108,29 @@ jobs:
       - name: From the shortcut, no console appears
         shell: pwsh
         run: ./tests/app/no-console.ps1 -Data "${{ runner.temp }}\cerberus-launcher" -Port 42360
+      # The way someone new starts it: the code as the ZIP GitHub hands out,
+      # extracted into a folder with spaces in its name, and Cerberus.bat opened
+      # in it. Nothing is fetched or built for it beforehand. This machine has
+      # Node.js and much else a new PC has not, so it shows that the steps work,
+      # not that nothing else is needed.
+      - name: A first start, from the ZIP
+        shell: pwsh
+        env:
+          CERBERUS_PORT: "42370"
+          CERBERUS_OUTSIDE_PORT: "42371"
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP "Cerberus.zip"
+          git archive --format=zip --prefix=Cerberus/ -o $zip HEAD
+          Expand-Archive $zip (Join-Path $env:RUNNER_TEMP "for somebody new")
+          $copy = Join-Path $env:RUNNER_TEMP "for somebody new\Cerberus"
+          Set-Location $copy
+          node scripts\setup-check.mjs
+          if ($LASTEXITCODE -ne 0) { throw "The setup check found something missing on this machine." }
+          cmd /d /c "Cerberus.bat --wait --check"
+          $log = [string](Get-Content "data\logs\cerberus.log" -Raw -ErrorAction SilentlyContinue)
+          if ($log -notlike "*Check passed: the window shows Cerberus from port 42370*") { throw "The first start did not end with Cerberus's window. The log said: $log" }
+          foreach ($left in "Cerberus.lnk", "data\app.db") { if (-not (Test-Path $left)) { throw "The first start left no $left." } }
+          Write-Host "From the ZIP to the open window, with nothing done by hand."
       - name: Make the installer
         run: npx --yes electron-builder@26.18.0 --win nsis --publish never
       # The installer is run the way a player would run it, and the installed
@@ -129,13 +167,13 @@ jobs:
           path: release/*.exe
           if-no-files-found: error
           retention-days: 14
-      # The logs lie in three places on two drives; one folder is easier to keep.
+      # The logs lie in four places on two drives; one folder is easier to keep.
       - name: Gather what the failed steps left
         if: failure()
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force what-failed | Out-Null
-          foreach ($from in "test-results", "${{ runner.temp }}\cerberus-launcher\logs", "$env:APPDATA\Cerberus\logs") {
+          foreach ($from in "test-results", "${{ runner.temp }}\cerberus-launcher\logs", "${{ runner.temp }}\for somebody new\Cerberus\data\logs", "$env:APPDATA\Cerberus\logs") {
             if (Test-Path $from) { Copy-Item $from (Join-Path what-failed ($from -replace '[:\\/]+', '_')) -Recurse -Force }
           }
       - name: Keep what the failed steps left

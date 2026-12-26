@@ -18,7 +18,9 @@
 //
 // Pure: no server, no screen.
 
-import { withoutNotes } from "./stnotes.ts";
+import { isPng } from "./stcard.ts";
+import { whatBytesAre, whatItIs, whatTextIs } from "./stkind.ts";
+import { marksLeft, withoutNotes } from "./stnotes.ts";
 import { cleanPatches, cleanSampling, cleanSwitches, EMPTY_PRESET, PRESET_LIMITS, type PresetInput, type PresetPov, type PresetSpeech, type PresetTense, type Sampling } from "./presets.ts";
 
 /** What becomes of a block unless the person says otherwise. */
@@ -36,8 +38,10 @@ export interface StBlock {
 export interface StRead {
   /** Blocks that are switched on and hold words, in the preset's own order. */
   blocks: StBlock[];
-  /** How many more are in the file but switched off. */
+  /** How many more are in the file but switched off, or in no list of what is sent. */
   off: number;
+  /** What else the file holds that does not come over, each a plain sentence. */
+  left: string[];
   sampling: Sampling;
   pov: PresetPov;
   tense: PresetTense;
@@ -52,7 +56,15 @@ interface RawPrompt {
   content?: unknown;
   role?: unknown;
   marker?: unknown;
+  /** 1 for a block that is put inside the chat, `injection_depth` messages from its end. */
+  injection_position?: unknown;
+  injection_depth?: unknown;
+  /** The kinds of request it goes with. All of them, when the list is empty. */
+  injection_trigger?: unknown;
 }
+
+type Rec = Record<string, unknown>;
+const isRec = (v: unknown): v is Rec => v !== null && typeof v === "object" && !Array.isArray(v);
 
 const RULES: { verdict: StVerdict; why: string; test: (b: { name: string; text: string; role: string; id: string }) => boolean }[] = [
   {
@@ -151,46 +163,189 @@ function asksOf(blocks: StBlock[]): { switches: string[]; speech: PresetSpeech }
   };
 }
 
+// ---- the blocks of a file, and their order ------------------------------------------------
+
+/** The blocks every preset has, with whether they are on in one that gives no order of its own. */
+const USUAL: readonly { identifier: string; enabled: boolean }[] = [
+  { identifier: "main", enabled: true },
+  { identifier: "enhanceDefinitions", enabled: false },
+  { identifier: "nsfw", enabled: true },
+  { identifier: "jailbreak", enabled: true },
+];
+
+/** Whose order counts: the one every character shares, and before it was kept there, the one for nobody in particular. */
+const EVERYONE = [100001, 100000];
+
+/** The three texts of a preset from before there were blocks, as blocks. */
+const OLDEST = [
+  { field: "main_prompt", on: null, identifier: "main", name: "Main prompt" },
+  { field: "nsfw_prompt", on: "nsfw_toggle", identifier: "nsfw", name: "Second prompt" },
+  { field: "jailbreak_prompt", on: "jailbreak_system", identifier: "jailbreak", name: "Last instructions" },
+] as const;
+
+function orderIn(v: unknown): unknown[] | null {
+  if (!Array.isArray(v)) return null;
+  // The prompt list exported by itself has one order, and it stands there bare.
+  if (v.some((o) => isRec(o) && typeof o.identifier === "string")) return v;
+  const orders = v.filter((o): o is { character_id?: unknown; order: unknown[] } => isRec(o) && Array.isArray(o.order));
+  const found = EVERYONE.map((id) => orders.find((o) => Number(o.character_id) === id)).find((o) => o) ?? orders.at(-1);
+  return found && found.order.length > 0 ? found.order : null;
+}
+
+function blocksOf(file: Rec): { prompts: RawPrompt[]; order: unknown[] } | null {
+  // SillyTavern can save a preset whole, or only its list of prompts, which then stands under "data".
+  const at = !Array.isArray(file.prompts) && isRec(file.data) && Array.isArray(file.data.prompts) ? file.data : file;
+  if (Array.isArray(at.prompts)) return { prompts: at.prompts.filter(isRec), order: orderIn(at.prompt_order) ?? [...USUAL] };
+  const old = OLDEST.filter((o) => typeof file[o.field] === "string");
+  if (old.length === 0) return null;
+  return {
+    prompts: old.map((o) => ({ identifier: o.identifier, name: o.name, content: file[o.field] })),
+    order: old.map((o) => ({ identifier: o.identifier, enabled: o.on === null || file[o.on] !== false })),
+  };
+}
+
+// ---- words one block sets and another uses --------------------------------------------------
+
+/** The most that is put in for one mark, for all of a file's marks together, and how deep one may stand inside another. */
+const VARS = { one: 20_000, all: 1_000_000, deep: 20 } as const;
+
+/**
+ * Many presets keep their words in one block ({{setvar::tone::Dry.}}) and
+ * use them in another ({{getvar::tone}}). Sent as written neither says
+ * anything, so the words are put where they are used, in the order the
+ * blocks are sent in. A mark for words nobody set stays as it is.
+ */
+function withVariables(text: string, vars: Map<string, string>, room: { left: number }): string {
+  const fill = (inside: string): string => {
+    const m = /^\s*(set|add|get)(?:global)?var::([^:]{1,100})(?:::([^]*))?$/i.exec(inside);
+    if (!m) return `{{${inside}}}`;
+    const what = m[1]!.toLowerCase();
+    const name = m[2]!.trim();
+    if (what === "get") {
+      const words = vars.get(name);
+      if (words === undefined || words.length > room.left) return `{{${inside}}}`;
+      room.left -= words.length;
+      return words;
+    }
+    const words = `${what === "add" ? (vars.get(name) ?? "") : ""}${m[3] ?? ""}`.slice(0, VARS.one);
+    if (words.length > room.left) return `{{${inside}}}`;
+    room.left -= words.length;
+    vars.set(name, words);
+    return "";
+  };
+  if (!/var::/i.test(text)) return text;
+  // One walk: what stands before each open mark waits until that mark is closed.
+  const waiting: string[] = [];
+  let out = "";
+  for (const piece of text.split(/(\{\{|\}\})/)) {
+    if (piece === "{{") {
+      if (waiting.length === VARS.deep) return text;
+      waiting.push(out);
+      out = "";
+    } else if (piece === "}}" && waiting.length > 0) out = waiting.pop()! + fill(out);
+    else out += piece;
+  }
+  while (waiting.length > 0) out = `${waiting.pop()!}{{${out}`;
+  return out;
+}
+
+// ---- what is said about a block ---------------------------------------------------------------
+
+const ONLY_FOR: Record<string, string> = {
+  continue: "a reply is carried on",
+  regenerate: "a reply is written again",
+  swipe: "another version of a reply is asked for",
+  impersonate: "the AI writes your part",
+  quiet: "something is asked behind the chat",
+};
+
+const and = (words: string[]): string => (words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} or ${words.at(-1)!}`);
+
+function verdictOn(block: { id: string; name: string; text: string; role: string }, raw: RawPrompt): { verdict: StVerdict; why: string } {
+  const words = plainMacros(block.text);
+  if (!words.replace(/\{\{[^{}]*\}\}/g, "").trim()) {
+    return { verdict: "covered", why: "It holds nothing but marks that only SillyTavern fills in, so it has no words to bring over." };
+  }
+  const found = judge(block);
+  const kinds = Array.isArray(raw.injection_trigger) ? raw.injection_trigger.filter((t): t is string => typeof t === "string") : [];
+  if (found.verdict === "keep" && kinds.length > 0 && !kinds.includes("normal")) {
+    return { verdict: "covered", why: `SillyTavern sends it only when ${and(kinds.map((k) => ONLY_FOR[k] ?? k))}. Here it would go with every reply.` };
+  }
+  const more: string[] = [];
+  if (raw.injection_position === 1) {
+    const deep = Number(raw.injection_depth) || 0;
+    more.push(`In SillyTavern it sits inside the chat, ${deep === 0 ? "at its very end" : `${deep} ${deep === 1 ? "message" : "messages"} from the end`}. Here it goes with the rest of the preset.`);
+  }
+  const marks = marksLeft(words);
+  if (marks.length > 0) more.push(`It holds marks only SillyTavern fills in (${marks.slice(0, 6).join(" ")}${marks.length > 6 ? " and more" : ""}), which would be sent as written, so reword it.`);
+  return { verdict: found.verdict, why: [found.why, ...more].join(" ") };
+}
+
+/** What a file holds besides its blocks, and does not come over. Nothing of a connection is read, let alone said: such a file can hold a password. */
+function leftOf(file: Rec): string[] {
+  const out: string[] = [];
+  const numbers = [
+    ["frequency_penalty", "frequency penalty"],
+    ["presence_penalty", "presence penalty"],
+    ["top_a", "Top A"],
+  ].flatMap(([key, name]) => (Number(file[key!]) ? [`${name} ${Number(file[key!])}`] : []));
+  if (numbers.length > 0) out.push(`Cerberus has no place for ${numbers.length === 1 ? "one of the file's numbers" : "some of the file's numbers"}: ${numbers.join(", ")}.`);
+  if (typeof file.assistant_prefill === "string" && file.assistant_prefill.trim()) out.push("The words the file starts every reply with are left out. Claude's newer models refuse a request that does that.");
+  const scripts = isRec(file.extensions) && Array.isArray(file.extensions.regex_scripts) ? file.extensions.regex_scripts.length : 0;
+  if (scripts > 0) out.push(`The file carries ${scripts} regex ${scripts === 1 ? "script" : "scripts"}. Cerberus runs no scripts, so ${scripts === 1 ? "it is" : "they are"} left out.`);
+  if ("openai_max_context" in file || "openai_max_tokens" in file || "chat_completion_source" in file) {
+    out.push("Which AI is used, how long a reply may be and how much of the story it is sent are settings of Cerberus itself, and stay as they are. So do the lines SillyTavern sends to start a chat or to carry a reply on.");
+  }
+  return out;
+}
+
 /** What a SillyTavern preset holds, or null when the file is not one. Never throws. */
 export function readStPreset(parsed: unknown): StRead | null {
-  if (!parsed || typeof parsed !== "object") return null;
-  const file = parsed as Record<string, unknown>;
-  if (!Array.isArray(file.prompts) || !Array.isArray(file.prompt_order)) return null;
+  if (!isRec(parsed)) return null;
+  const file = parsed;
+  const found = blocksOf(file);
+  if (!found) return null;
 
   const byId = new Map<string, RawPrompt>();
-  for (const p of file.prompts as RawPrompt[]) {
-    if (p && typeof p === "object" && typeof p.identifier === "string") byId.set(p.identifier, p);
-  }
-  // The order every chat uses is the last one written; an older one for a single character may sit before it.
-  const orders = (file.prompt_order as unknown[]).filter((o): o is { order: unknown[] } => !!o && typeof o === "object" && Array.isArray((o as { order?: unknown }).order));
-  const order = orders.at(-1)?.order ?? [];
+  for (const p of found.prompts) if (typeof p.identifier === "string") byId.set(p.identifier, p);
+  const textOf = (raw: RawPrompt): string => (typeof raw.content === "string" ? withoutNotes(raw.content.replace(/\r\n/g, "\n")).trim() : "");
 
   const blocks: StBlock[] = [];
+  const listed = new Set<string>();
+  const vars = new Map<string, string>();
+  const room = { left: VARS.all };
   let off = 0;
-  for (const entry of order) {
-    if (!entry || typeof entry !== "object") continue;
-    const e = entry as { identifier?: unknown; enabled?: unknown };
-    const raw = typeof e.identifier === "string" ? byId.get(e.identifier) : undefined;
+  for (const entry of found.order) {
+    if (!isRec(entry) || typeof entry.identifier !== "string" || listed.has(entry.identifier)) continue;
+    const raw = byId.get(entry.identifier);
+    listed.add(entry.identifier);
     if (!raw || raw.marker === true) continue;
-    const text = typeof raw.content === "string" ? raw.content.replace(/\r\n/g, "\n").trim() : "";
-    if (!text) continue;
-    if (e.enabled !== true) {
+    const written = textOf(raw);
+    if (!written) continue;
+    if (entry.enabled !== true) {
       off++;
       continue;
     }
     const block = {
-      id: String(e.identifier),
+      id: entry.identifier,
       name: (typeof raw.name === "string" ? raw.name : "").trim().slice(0, 120) || "Unnamed",
-      text,
+      text: withVariables(written, vars, room).trim(),
       role: typeof raw.role === "string" ? raw.role : "system",
     };
-    blocks.push({ id: block.id, name: block.name, text: block.text, ...judge(block) });
+    if (!block.text) {
+      blocks.push({ id: block.id, name: block.name, text: written, verdict: "covered", why: "It only sets words that other blocks use. They have been put in where they are used." });
+      continue;
+    }
+    blocks.push({ id: block.id, name: block.name, text: block.text, ...verdictOn(block, raw) });
   }
+  // A block that is in the file and in no order is one SillyTavern does not send either.
+  for (const [id, raw] of byId) if (!listed.has(id) && raw.marker !== true && textOf(raw)) off++;
   if (blocks.length === 0 && off === 0) return null;
 
   return {
     blocks,
     off,
+    left: leftOf(file),
     sampling: cleanSampling({
       temperature: file.temperature,
       topP: file.top_p,
@@ -204,11 +359,33 @@ export function readStPreset(parsed: unknown): StRead | null {
   };
 }
 
+export const PRESET_FILE_BYTES = 20_000_000;
+
+/** A file someone chose for a preset, parsed, or why it can't be. */
+export function openPresetFile(bytes: Uint8Array): { ok: true; parsed: unknown } | { ok: false; why: string } {
+  if (bytes.length > PRESET_FILE_BYTES) return { ok: false, why: "That file is too large to be a preset." };
+  const notText = whatBytesAre(bytes);
+  if (notText) return { ok: false, why: notText };
+  if (isPng(bytes)) return { ok: false, why: "That file is a picture. A preset is a .json file. If it is a character's picture, it is brought in on a world's People page." };
+  const text = new TextDecoder("utf-8").decode(bytes).replace(/^\uFEFF/, "");
+  try {
+    return { ok: true, parsed: JSON.parse(text) };
+  } catch {
+    return { ok: false, why: whatTextIs(text, "preset") ?? "That file could not be read. A preset is a .json file." };
+  }
+}
+
+/** Why a file that could be opened is no preset. */
+export function whyNoPreset(parsed: unknown): string {
+  if (isRec(parsed) && blocksOf(parsed)) return "That file is a SillyTavern preset, but none of its blocks holds any words, so there is nothing to bring over.";
+  return whatItIs(parsed, "preset") ?? "That file is neither a Cerberus preset nor a SillyTavern chat preset.";
+}
+
 /** The words SillyTavern swaps for names, put into words the narrator here understands. */
 export function plainMacros(text: string): string {
   const named = text
     .replace(/\{\{\s*user\s*\}\}|<USER>/gi, "the player's character")
-    .replace(/\{\{\s*char\s*\}\}|<BOT>/gi, "the person speaking");
+    .replace(/\{\{\s*char(IfNotGroup)?\s*\}\}|<BOT>|<CHAR>|<CHARIFNOTGROUP>/gi, "the person speaking");
   return withoutNotes(named)
     .replace(/\{\{\s*(trim|noop)\s*\}\}/gi, "")
     .replace(/\n{3,}/g, "\n\n")
