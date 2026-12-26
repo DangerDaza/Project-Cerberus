@@ -38,6 +38,7 @@ test("Settings has a column that lists its parts in five groups, and every word 
     "The telling you left",
     "Where you left off",
     "Voices",
+    "Pictures",
     "Other devices",
     "In the background",
     "Update",

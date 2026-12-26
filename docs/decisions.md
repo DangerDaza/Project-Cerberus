@@ -6574,6 +6574,38 @@ proves nothing by itself; the counts by code are what can be checked. 13
 unit tests cover it with the stand-in. Not done: no real model has been
 tried yet.
 
+## Pictures
+
+The owner asked for pictures from local models, "specifically comfy ui", with
+"the option to use a local model on a seperate computer", and named Moss Image
+("very fast") and Anima ("the quality im looking for"). The rest is Claude's
+pick.
+
+- **Pi1. Only the server talks to ComfyUI.** The address is typed at the PC and
+  never told to another device. A phone can have a picture drawn without
+  ComfyUI being open to it.
+- **Pi2. A way to draw is a model with its files, or a whole workflow.**
+  Portraits and scenes each name theirs: Anima and Moss Image to begin with.
+- **Pi3. The AI that describes a moment is told what the player's screen shows
+  and nothing else.** So a picture cannot give a sealed secret away. A sealed
+  story is never drawn.
+- **Pi4. A portrait is shown before it is kept,** and is kept the way a chosen
+  file is.
+- **Pi5. A scene's picture belongs to one version of one reply.** Another
+  version has none; an edit by hand keeps it. The picture it took the place of
+  is kept beside it, one deep.
+- **Pi6. The table for scene pictures is made when the first one is kept,** not
+  as an upgrade of every world file. A world with pictures still opens in an
+  older Cerberus.
+- **Pi7. Drawing by itself is off until chosen,** counts replies since the last
+  picture, and stops after two failures in a row until one works or Settings
+  are changed.
+- **Pi8. The descriptions keep pictures decent by default:** nothing sexual, and
+  anyone who may be under eighteen plainly dressed. Both prompts can be changed
+  in Settings like every other.
+- **Pi9. Scene pictures are shown in their own colours** in every theme. Faces
+  beside lines still follow the theme.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from

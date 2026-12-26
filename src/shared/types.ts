@@ -378,6 +378,7 @@ export interface Scene {
 }
 
 export type { SceneEventData, CastEventData } from "./events.ts";
+import type { ScenePictures } from "./pictures.ts";
 import type { CheckRoll, RulebookPlay } from "./rulebook-play.ts";
 import type { AttackRoll } from "./rulebook-attack.ts";
 import type { FightEvent } from "./rulebook-fight.ts";
@@ -749,6 +750,8 @@ export interface PlayState {
   now: SceneNow | null;
   /** Sheets and a waiting roll, in a world played by the rule book. Null or left out in every other world. */
   rulebook?: RulebookPlay | null;
+  /** The pictures under replies, kept and on their way. */
+  pictures: ScenePictures;
 }
 
 /** The Quests page of one story. */
