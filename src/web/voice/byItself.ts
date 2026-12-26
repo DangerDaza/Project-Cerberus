@@ -54,7 +54,7 @@ export function limitInWords(limit: number): string {
 
 /** What is said, once a visit, when a reply is not read by itself because of the limit. */
 export function limitSentence(limit: number): string {
-  return `Reading by itself has stopped for this visit: it has read as much as it is allowed, ${limitInWords(limit).toLowerCase()}. Listen still reads any line. The limit is in Settings, under Voices.`;
+  return `Reading by itself has stopped for this visit: it has read as much as it is allowed, ${limitInWords(limit).toLowerCase()}. The play button still reads any line. The limit is in Settings, under Voices.`;
 }
 
 /** The story this screen has just begun. Its opening is a reply this screen asked for. */

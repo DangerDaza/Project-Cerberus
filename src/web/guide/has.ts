@@ -26,7 +26,7 @@ export function partsHere(): Record<Part, boolean> {
     tracker: pages(STORY_SECTIONS, "now"),
     /** Lorebooks bring a page to every world. */
     lorebooks: pages(WORLD_SECTIONS, "lore"),
-    /** Reading aloud: "Voices" in Settings, "Listen" on every row of a reply. */
+    /** Reading aloud: "Voices" in Settings, a play button on every row of a reply. */
     voices: true,
     /** SillyTavern character cards: "Bring in a SillyTavern character" on a world's People page. */
     cards: true,

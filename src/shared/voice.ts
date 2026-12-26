@@ -72,9 +72,9 @@ export interface VoiceJob {
    * the voice service without a press for each reply.
    */
   auto: boolean;
-  /** The most that is read by itself in one visit, in letters. 0 is no limit. Listen is never held to it. */
+  /** The most that is read by itself in one visit, in letters. 0 is no limit. A press of play is never held to it. */
   autoLimit: number;
-  /** Listen reads on past the end of a reply, through the replies after it. Off until someone switches it on. */
+  /** A press of play reads on past the end of a reply, through the replies after it. Off until someone switches it on. */
   readOn: boolean;
 }
 
@@ -121,7 +121,7 @@ export interface VoicesView {
   services: VoiceServiceInfo[];
   /** Cerberus's own voice, whether or not anyone has asked for it. */
   builtin: BuiltinVoiceStatus;
-  /** True when a press of Listen would be read: voices are on and the Narrator has a voice on a service that is still there. */
+  /** True when a press of play would be read: voices are on and the Narrator has a voice on a service that is still there. */
   ready: boolean;
   /** When voices are on but nothing can be read yet: what is missing, in a sentence. Otherwise empty. */
   missing: string;

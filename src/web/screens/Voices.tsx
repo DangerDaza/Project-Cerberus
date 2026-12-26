@@ -64,11 +64,11 @@ export function VoicesSection() {
   return (
     <div className="voices" data-voices={job.enabled ? (voices.ready ? "ready" : "waiting") : "off"}>
       <p className="muted">
-        Cerberus can read a story aloud. With voices on, every line of a reply has the word Listen at its corner. Press it and the reply is read from that line to its end: each person in
-        their own voice, and everything else in the Narrator's. Press Stop, or Listen on another line, whenever you like.
+        Cerberus can read a story aloud. Every line of a reply has a play button at its corner. Press it and the reply is read from that line to its end: each person in
+        their own voice, and everything else in the Narrator's. Press stop, or play on another line, whenever you like.
       </p>
       <p className="muted">
-        Only the words a reply shows are ever sent to a voice service, and only when you press Listen, unless you switch on reading new replies by themselves, below. Your private notes, the
+        Only the words a reply shows are ever sent to a voice service, and only when you press play, unless you switch on reading new replies by themselves, below. Your private notes, the
         prompts and anything sealed are never read. A voice service that charges, charges for what it reads. Cerberus's own voice charges nothing and sends nothing anywhere.
       </p>
 
@@ -98,7 +98,7 @@ export function VoicesSection() {
           <span>
             Read stories aloud
             <span className="field-hint" style={{ display: "block" }}>
-              Switched off, there is no Listen in a story and nothing is ever sent to a voice service.
+              Switched off, the play buttons in a story only say how to set this up, and nothing is ever sent to a voice service.
             </span>
           </span>
         </label>
@@ -137,7 +137,7 @@ export function VoicesSection() {
         {job.auto && (
           <Field
             label="By itself, read at most"
-            hint="In one visit, which lasts until this page is closed or loaded again. A reply is read whole or not at all. Listen is never held to this. A voice service that charges, charges by the letter."
+            hint="In one visit, which lasts until this page is closed or loaded again. A reply is read whole or not at all. The play button is never held to this. A voice service that charges, charges by the letter."
           >
             <select value={job.autoLimit} onChange={(e) => save({ autoLimit: Number(e.target.value) })}>
               {AUTO_LIMITS.map((limit) => (
@@ -154,7 +154,7 @@ export function VoicesSection() {
           <span>
             Read on into the next reply
             <span className="field-hint" style={{ display: "block" }}>
-              Listen goes on past the end of a reply, through the replies after it, until the story's newest words or until you press Stop. What you typed yourself is passed over.
+              The play button goes on past the end of a reply, through the replies after it, until the story's newest words or until you press stop. What you typed yourself is passed over.
             </span>
           </span>
         </label>
@@ -164,7 +164,7 @@ export function VoicesSection() {
           <span className="muted">
             {job.enabled
               ? voices.ready
-                ? `Listen is at the corner of every line of a reply.${job.auto ? " New replies are read by themselves." : ""}`
+                ? `A play button is at the corner of every line of a reply.${job.auto ? " New replies are read by themselves." : ""}`
                 : voices.missing
               : "Nothing is read and nothing is sent."}
           </span>

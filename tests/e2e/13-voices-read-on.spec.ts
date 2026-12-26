@@ -219,7 +219,7 @@ test("reading by itself keeps to its limit for one visit, says so once, and List
   // The second would go past the limit: none of it is read, and the page says why.
   await say(page, "I put the kettle on.");
   await expect(notice(page)).toContainText("Reading by itself has stopped for this visit");
-  await expect(notice(page)).toContainText("Listen still reads any line.");
+  await expect(notice(page)).toContainText("The play button still reads any line.");
   expect(sent.length).toBe(afterFirst);
   await expect(lit(page)).toHaveCount(0);
   await notice(page).getByRole("button").click();
