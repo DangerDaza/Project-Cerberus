@@ -240,10 +240,18 @@ export class Lore {
       random: this.random,
     });
 
-    const texts = (place: ToldEntry["place"]): string[] => matched.told.filter((t) => t.place === place && t.text.trim()).map((t) => t.text.trim());
+    // The same words are said once, however many books hold them: a character's
+    // file and a lorebook often carry copies of one another. The last of them
+    // keeps its place, because later is heard louder. What is kept for last is
+    // the exception: it is there to be heard again.
+    const texts = (place: ToldEntry["place"]): string[] =>
+      matched.told
+        .filter((t) => t.place === place && t.text.trim())
+        .map((t) => t.text.trim())
+        .filter((text, i, all) => all.lastIndexOf(text) === i);
     const words = loreWords();
     const inWorld = texts("world");
-    const inReply = texts("reply");
+    const inReply = texts("reply").filter((text) => !inWorld.includes(text));
     const atLast = texts("last");
     return {
       active,

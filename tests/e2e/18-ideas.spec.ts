@@ -19,7 +19,7 @@ test("ideas are off to begin with, and the play screen says nothing of them", as
 
 test("switched on in Settings, the line offers three ideas, and picking one only puts it on the line", async ({ page, request }) => {
   const story = await openStory(page, request);
-  await page.goto("/#/settings");
+  await page.goto("/#/settings/ideas");
   const section = page.locator("[data-ideas]");
   await section.getByLabel("Offer ideas on the play screen").click();
   await expect.poll(async () => (await json<AppState>(await request.get("/api/state"))).ideas).toBe(true);

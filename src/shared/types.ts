@@ -161,6 +161,8 @@ export interface AppState {
    * someone who already has worlds, and never through the door for other devices.
    */
   firstLaunch: boolean;
+  /** True while the phone link is switched on. Only the PC itself is told; another device always hears false. */
+  phoneLink: boolean;
   /** Every way of writing a world can be set to: the ones that ship first, then this PC's own. */
   presets: Preset[];
 }

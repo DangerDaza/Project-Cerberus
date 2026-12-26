@@ -25,14 +25,57 @@ Version 1 is built in steps. Each one is finished and tested before the next.
 | One window | Cerberus as one window of its own, opened from a shortcut with no console. The story server, the door for other devices, the tunnel and search by meaning run hidden behind it, and start and stop with it | Built. Its tests pass on Linux, and on a Windows machine of GitHub's, where the installer was also made, installed and opened. Opened once on the owner's PC, as a separate copy with empty worlds. Not yet played there |
 | Voices | Reading a reply aloud from any line: "Listen" at the corner of each row, each person in a voice of their own, the rest in the Narrator's. ElevenLabs, Google's Gemini voices, or a voice program on your PC | Built, off until switched on. Tested with a stand-in voice service and a pretend voice only. No real voice service has been asked anything yet, so how it sounds is untried |
 | First launch | What a new player meets: three steps in place of an empty list (an AI, a look, a world), a guide inside the app to what Cerberus does, and two more worlds to begin in, each with people, places and plots already moving | Built. Never shown to a copy that already has worlds. Its tests pass, with the scripted stand-in. The two new worlds have not been played with a real AI, and the owner has seen none of it |
+| Getting it running on a new PC | A check before the first start that says in plain words what a PC is missing and how to get it, and steps for someone who has never had Cerberus | Built. Tried on a Windows machine of GitHub's, from the ZIP to the open window. Not yet tried on a new PC |
 | The look-over | Every screen of the combined app read on a PC and on a phone, in Black and in two dark and two light themes, after eight pieces of work had each added screens without seeing the others' | Done once. Settings has a clear order and a list at its top, the words under the line and the lists of pages are grouped, and uneven wording and spacing were mended. No feature works differently. Looked at in pictures taken by a test browser, not yet by the owner and not on a real phone |
 
 ## Start it
 
-You need [Node.js](https://nodejs.org) 22.13 or newer. The LTS version on that page is new enough.
+### On a PC that has never had it
 
-There are two ways to start Cerberus. Both use the same worlds and settings,
-so you can go between them.
+You need Windows 10 or 11, about 2 GB of room, and the internet for the first
+start.
+
+1. **Get Node.js**, the free program Cerberus runs on, unless the PC has it
+   already. Go to <https://nodejs.org/en/download>, press "Windows Installer
+   (.msi)", open what it fetched, and leave every choice as it is.
+2. **Get Cerberus.** On its GitHub page, press the green **Code** button and
+   then **Download ZIP**.
+3. **Extract it.** Right-click the ZIP and choose **Extract All**. Pick a folder
+   of your own, such as `C:\Cerberus`. Leave out the Desktop and Documents if
+   OneDrive copies them to the internet, which it does on many PCs, and leave
+   out Program Files.
+4. **Double-click `Cerberus.bat`** in that folder. If Windows asks whether you
+   trust the file, that is because it came from the internet and carries no
+   signature. The first start fetches and builds for a few minutes, and then
+   Cerberus opens and leads you through the rest.
+
+Before it fetches anything, that first start looks at the PC. If something is
+missing, or the folder is a poor one, it says so in plain words, with how to
+put it right. If fetching goes wrong, it prints the whole list. Ask for that
+list yourself at any time with `node scripts/setup-check.mjs`. It changes
+nothing.
+
+**If Windows blocks it.** Windows 11 has a protection called Smart App Control.
+Where it is on, it can stop programs it does not know, and Cerberus is one. It
+has no way to let a single program through, only a switch for the whole PC, in
+Windows Security under "App & browser control". It is there to protect the PC,
+so weigh that before you touch it.
+
+**A newer version.** Close Cerberus. Extract the new ZIP to a new folder, copy
+the `data` folder from the old one into it, and double-click `Cerberus.bat`
+there. Everything you have played is in `data`. Keep the old folder until the
+new one has opened with your worlds in it: a world that a newer version has
+opened cannot go back to an older one.
+
+**To be rid of it.** Close Cerberus and delete its folder, stories and all.
+Node.js is removed in Windows Settings, under Apps.
+
+### The two ways to start it
+
+Cerberus needs [Node.js](https://nodejs.org) 22.13 or newer, and of the 23s
+23.4 or newer. The LTS version on that page is new enough.
+
+Both ways use the same worlds and settings, so you can go between them.
 
 **As one window.** On Windows, double-click `Cerberus.bat` the first time. It
 shows a console while it fetches and builds, opens Cerberus in a window of its
@@ -47,7 +90,7 @@ browser opens at <http://localhost:42070>. To stop Cerberus, close the console
 or press Ctrl+C in it. This is how every step before "One window" was started,
 and it stays until the window has been tried on the owner's PC.
 
-The first start takes about a minute either way, because it fetches the
+The first start takes a few minutes either way, because it fetches the
 packages the app is built from and builds it. The first start as one window
 also fetches the window's own program, about 160 MB, once. After that a start
 takes a few seconds.
@@ -58,6 +101,29 @@ version ready", builds out of sight, and starts over. If the update needs new
 packages, the window says so and offers to fetch them. That one job is done in
 a console, because it replaces the window's own program, which cannot be done
 while the window is open.
+
+### The Update button
+
+Settings has a part called **Update**, at the PC only. It shows the branch and
+version in use. **Look for updates** asks git whether the branch has anything
+newer and lists it, and changes nothing. **Update** moves the branch forward.
+**Another branch** lists every branch, and **Switch** asks first and then
+moves to that branch at its newest version. Afterwards Cerberus has to start
+over: as one window it does that by itself and rebuilds as described above;
+started from a console, close it and start it again.
+
+It needs Git on the PC and a copy that was fetched with `git clone`. It only
+ever moves forward, and it refuses, naming the file, when a file of Cerberus's
+own was changed on the PC. A copy that stands on one fixed version and follows
+no branch has nothing to update to until a branch is picked.
+
+Your worlds are not git's and an update does not touch them. Because a newer
+version may save them in a way an older one cannot read, every start looks
+which version last had them open, and when it was another one it first copies
+`app.db` and the `worlds` folder to `kept-before-update` inside the data
+folder. The last three copies are kept. To go back: close Cerberus, switch the
+code back, and put the files of the copy in the place of the ones in the data
+folder.
 
 ## One window
 
@@ -183,9 +249,9 @@ world instead".
 what Cerberus does, a short chapter to a part: connecting an AI, the story
 screen, worlds and scenes, memory, quests, people with rules, what people
 hide, the two heads, Knives and chance cards, a world that moves, plots,
-the tracker, presets, lorebooks, SillyTavern characters, the rule book,
-themes, reading aloud, playing from another device, where your stories are,
-and the one window. Each chapter says what the part is for, what
+the tracker, presets, lorebooks, SillyTavern characters, a SillyTavern chat
+carried on here, the rule book, themes, reading aloud, playing from another
+device, where your stories are, and the one window. Each chapter says what the part is for, what
 it does while you play, and where it is found. Opened from inside a story, it
 keeps the way back to the story.
 
@@ -287,12 +353,17 @@ A world's pages are grouped the same way: what the world is made of
 happened, plots, what people are saying, memory), and how it is run (Knives
 and chance, the rule book, about this world).
 
-Settings is one long page in five groups, with a list at its top that leads
-to each part: to begin with (the AI and the look); how the story is written; what the app
-keeps; more in a story; this PC. Each group's heading has a way back to the
-list. Every part has an address of its own (`#/settings/voices`,
-`#/settings/presets`), so a page that tells you to change something in
-Settings can take you to the part it means.
+Settings has a column of its own beside the main one. It lists every part in
+five groups (to begin with; how the story is written; what the app keeps; more
+in a story; this PC), and the part you pick is the only one shown. On a phone
+or in a narrow window the column is a page, each part is a page, and "All
+settings" leads back. Every part has an address of its own
+(`#/settings/voices`, `#/settings/presets`), so a page that tells you to change
+something in Settings can take you to the part it means.
+
+In Settings, what can be pressed looks it: a button has a line all round it, a
+box to type in or pick from is filled, a drop-down has a wedge at its end, and
+a link inside a sentence is underlined. Anything else is only words.
 
 Whatever theme is on, the app is one ground and a few greys of ink. Colour
 means one thing: a head changed the story. Words Evil caused are red and words
@@ -575,11 +646,12 @@ and where and when the story stands now. Then it becomes a story:
 - Everyone the chat names over a reply becomes a person of the world, with a
   name and nothing else, unless someone of that name is already there. A reply
   by "Narrator", "Game Master" and the like is read as the story being told.
-- Lines SillyTavern hides from its AI are left out. So is what a reader never
-  saw: a model's thinking, tracker blocks, comments. Marks that say who is
-  speaking become Cerberus's own, and in a chat with one character a
-  paragraph that opens with a quotation mark is taken as that character
-  speaking (a tick box, there to be unticked).
+- Lines SillyTavern hides from its AI are left out, unless you tick to bring
+  them in: people often hide the older part of a long chat to save room. What
+  a reader never saw is always left out: a model's thinking, tracker blocks,
+  comments. Marks that say who is speaking become Cerberus's own, and a
+  paragraph that opens with a quotation mark is taken as the reply's own
+  writer speaking (a tick box, there to be unticked).
 - A chat that stops on a line of yours keeps that line out of the story and
   puts it in the message box, ready to send.
 - A long chat is cut into scenes of 30 exchanges, because the narrator
@@ -742,6 +814,8 @@ asks one question: would this reach your character?
 - It is dated later than your story's clock, or only those who were there
   know, or it is none of the above: it does not arrive. A secret can still
   reach you through someone who was there.
+- Your character was there, in another story you played as them: it is not
+  news. They know it already, and their memory brings it along.
 
 Give each place the part of the world it is in, on the Places page. Go to a
 far place and what happened there is in front of you. The app does not make
@@ -899,6 +973,16 @@ four with every count full. A passing run is one story, not proof it always
 passes; and both rounds of sharpening were made after seeing this very story,
 so a story it has not seen is the fairer test (the second test, below).
 
+A fifth round followed a mend for that slip (T25): the rules now say what
+weather is, and the app throws out a weather that is only the hour. The
+default model passed again with every count full. The small model was played
+three times and passed all three: the weather was right throughout and every
+scene's end was right, and the one count below full marks in any of them was
+a changed look written down four times of five, inside its bar. The app's new
+check never had to act in those three, because the slip did not happen: the
+sentence in the rules may be what did it, or three rounds may have been lucky,
+and the check is there for the round where the sentence is not enough.
+
 **Its second test.** `npm run tracker-live` is the other half. The first test
 knows what every reply changed because its replies are written beforehand; a
 narrator's own prose is longer and looser than that, and nobody has read it
@@ -937,6 +1021,14 @@ The reader does not hold the 25 words to the letter: four lines of 59, all of
 them about how the boat had been left, ran to between 26 and 29. Two runs of
 one script are not proof it always passes.
 
+Its third real run, the same day with the weather mend in place (6 minutes,
+$0.80 before the judges), passed as well: all 24 replies read, 89 changes
+written down, none found not shown, no plain change missed, the clock never
+backwards. The app threw out one report, of someone who was in the scene
+being only heard. Two lines split the judges two against two, a place and a
+leaving; nobody has read those two, and counted against the run they would
+still leave it inside its bar.
+
 It has also been timed over a scene of 1,000 replies and over a world of six
 stories (with the stand-in, in the build's own workspace, not on a PC). What
 grew faster than it should was mended: on a long story the scene view is read
@@ -946,17 +1038,50 @@ in a few thousandths of a second (T21).
 
 Cerberus runs on one PC and stays there, with your keys and your worlds. It
 can also be opened from a phone or another computer, through a free tunnel
-from Cloudflare. All of it is set up in **Settings**, under **Playing from
-other devices**, and only on the PC itself.
+from Cloudflare. The quick way is the **Phone link** page, among the words
+down the side: one switch, and a code for the phone's camera. Everything else
+about it is in **Settings**, under **Playing from other devices**. Both are
+only on the PC itself; another device is shown neither.
 
-1. Get Cloudflare's tunnel program, `cloudflared`. On Windows, download the
-   64-bit installer (the `.msi` file) from
-   [Cloudflare's downloads page](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/)
-   and run it. Cerberus does not download it for you.
-2. In Settings, set a password of at least 15 characters, or press **Make one
-   for me**. Keep it somewhere safe: Cerberus cannot show it again.
-3. Press **Switch on**. After a few seconds an address ending in
-   `trycloudflare.com` appears. Open it on the other device and sign in.
+1. At the PC, open **Phone link**.
+2. Set a password of at least 15 characters, or press **Make one for me**.
+   Keep it somewhere safe: Cerberus cannot show it again.
+3. Press **Switch on**. The tunnel needs Cloudflare's tunnel program,
+   `cloudflared`. If the PC does not have it, the page says so and offers
+   **Get it for me** (see below).
+4. After a few seconds a QR code appears, with an address ending in
+   `trycloudflare.com` under it. Point the phone's camera at the code, or
+   open the address on the other device, and sign in.
+
+While the link is on, the word **Phone link** says "on" on every page that
+lists it. **Switch off** closes the door at once.
+
+Cloudflare's tunnel program:
+
+- **Get it for me** fetches it only when it is pressed, and only at the PC.
+  Cerberus asks GitHub which release of `cloudflared` is the newest, takes the
+  one file for this kind of computer from
+  [Cloudflare's own releases page](https://github.com/cloudflare/cloudflared/releases/latest)
+  (about 60 MB; it is where
+  [Cloudflare's downloads page](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/)
+  links to), and compares what arrived with the SHA-256 published for that
+  file. A file that differs is not kept. Nothing is installed: the program is
+  kept in the data folder, under `programs`, and nothing but the request for
+  the file leaves the PC.
+- It works on Windows and Linux. On a Mac, and for anyone who would rather do
+  it by hand, the page lists the steps: get the installer from Cloudflare's
+  downloads page and run it.
+- Cerberus looks for the program beside itself first (`cloudflared.exe`), then
+  for the one it fetched, then where the PC keeps its programs. A program you
+  installed yourself is used as it is and is yours to keep up to date. The one
+  Cerberus fetched has a **Fetch the newest** button in Settings; Cloudflare's
+  program does not update itself on Windows.
+- Setting `CERBERUS_CLOUDFLARED` names the one place to look, and nowhere else
+  is looked at.
+
+The code is drawn by Cerberus itself, on the PC. The address is never sent to
+anything outside to be made into a picture. It holds the address and nothing
+else: whoever scans it is still asked for the password.
 
 What keeps it safe:
 
@@ -976,8 +1101,8 @@ What keeps it safe:
 What to know about the tunnel, all from
 [Cloudflare's own page](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/):
 
-- The address is a new random one every time the tunnel starts. Send it to
-  your phone before you leave the PC. If the PC restarts while you are out,
+- The address is a new random one every time the tunnel starts. Scan the
+  code before you leave the PC. If the PC restarts while you are out,
   the new address is on a screen you cannot see.
 - Cloudflare makes no promise that a free tunnel stays up, and means it for
   trying things out, not for a public site.
@@ -1089,7 +1214,11 @@ Everything is saved in the `data` folder next to this file, on this PC only:
 Copy the folder to back it up, or use "Save a backup" on a world's page to get
 that one world as a single file. "Restore a backup" on the Worlds page adds
 such a file back as a new world, beside the one it was saved from; the list
-says which of the two came from a backup. The folder is never added to the repository.
+says which of the two came from a backup. The file can only be read by
+restoring it, on this PC or any other. That keeps it from being read by
+accident; it is not a lock, and there is no password to lose. Backups made
+before this, which any database program could open, are restored as before. A
+Cerberus from before this can't restore the new ones. The folder is never added to the repository.
 An API key is kept in `app.db` and is never shown again after you save it. Only
 its last few characters are, so you can tell keys apart.
 
@@ -1269,7 +1398,8 @@ The four judges were split on nothing. One fight with one narrator is not
 proof that it always goes so, and the rest of Full has met the scripted
 stand-in only.
 
-`docs/rulebook.md` says why each part is built the way it is.
+`docs/rulebook.md` says why each part is built the way it is, and
+`docs/rulebook-check.md` what a second reading of Full against the book found.
 
 Look something up without starting the app:
 
@@ -1297,6 +1427,7 @@ npm run build        build what start.bat runs
 npm run test:e2e     the browser tests (needs a build first)
 npm run check        all of the above, in order
 npm run app          open Cerberus as one window (what Cerberus.bat runs)
+node scripts/setup-check.mjs   what this PC lacks for Cerberus, if anything
 npm run test:app     the tests of the app window (needs a build first, and a screen: on Linux, put xvfb-run -a in front)
 npm run dist         make the installed app into the release folder (see One window)
 npm run theme-pictures -- <folder>   a picture of every theme, from the real app (see Themes)
@@ -1337,10 +1468,12 @@ Settings you can pass when starting, as environment variables:
 | --- | --- | --- |
 | `CERBERUS_PORT` | The port it answers on | `42070` |
 | `CERBERUS_OUTSIDE_PORT` | The port of the door for other devices, which the tunnel points at | `42071` |
-| `CERBERUS_CLOUDFLARED` | Where Cloudflare's tunnel program is, if it is not installed the usual way | not set |
+| `CERBERUS_CLOUDFLARED` | The one place Cloudflare's tunnel program is, or is to be kept once fetched. Nowhere else is looked at | not set |
+| `CERBERUS_CLOUDFLARED_RELEASES` | Where the newest release of the tunnel program is asked for. For tests, which put a pretend releases page here | GitHub's answer for `cloudflare/cloudflared` |
 | `CERBERUS_DATA` | Where it saves | `data`, next to this file. For an installed Cerberus, `%APPDATA%\Cerberus` |
 | `CERBERUS_NO_OPEN` | Set to anything to leave the browser alone | not set |
 | `CERBERUS_WHEN_PACKAGES` | What the app window does when an update needs new packages, instead of asking: `fetch` them, or open the `old` version | not set, so it asks |
+| `CERBERUS_UPDATE_ROOT` | The folder the Update button works on, instead of the code Cerberus runs from. The tests use it | not set |
 | `CERBERUS_NO_UPDATE` | Set to `1` to stop the app window rebuilding itself when the code is newer than the build. The tests use it | not set |
 | `CERBERUS_HEADS` | Set to `off` to start a fresh install with the two heads asleep. The tests use it | not set |
 | `CERBERUS_JUDGES` | The models that mark the tests, separated by commas (see How the tests are marked) | the four named there |
@@ -1383,8 +1516,8 @@ So that a new screen sits with the rest:
 - A list of pages comes in groups, with a gap between one group and the next
   (`words` of `Frame` in `src/web/App.tsx` is a list of groups).
 - A new part of Settings is a line in `src/web/screens/settingsOrder.ts`,
-  inside the group it belongs to, and a `<section id="settings-<id>">` in the
-  same place on the page. A unit test fails if the list and the page differ.
+  inside the group it belongs to, and in `Settings.tsx`, at the same place in
+  the order, a `<Part id="<id>">` round a `<section id="settings-<id>">`. A unit test fails if the list and the page differ.
   A link that sends someone to Settings names the part:
   `href.settings("voices")`, or the story's own Settings address with
   `/voices` after it.

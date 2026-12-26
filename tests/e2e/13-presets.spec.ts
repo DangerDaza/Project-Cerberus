@@ -16,7 +16,7 @@ test.afterEach(async ({ request }) => {
 
 test("switches are flipped, saved under a name, and reach the narrator of a world set to it", async ({ page, request }) => {
   await ensureConnected(request);
-  await page.goto("/#/settings");
+  await page.goto("/#/settings/presets");
   await expect(section(page).locator("[data-preset]")).toHaveCount(2);
 
   await section(page).getByRole("button", { name: "New preset" }).click();
@@ -77,7 +77,7 @@ test("switches are flipped, saved under a name, and reach the narrator of a worl
 
 test("a preset that came with Cerberus can be copied but not changed, and one of your own can be removed", async ({ page, request }) => {
   await ensureConnected(request);
-  await page.goto("/#/settings");
+  await page.goto("/#/settings/presets");
   const shipped = section(page).locator('[data-preset="Close and literal"]');
   await expect(shipped.getByRole("button", { name: "Edit" })).toHaveCount(0);
   await expect(shipped.getByRole("button", { name: "Remove" })).toHaveCount(0);
@@ -105,7 +105,7 @@ test("a SillyTavern preset file is shown block by block, and what is ticked beco
     ],
     prompt_order: [{ character_id: 100001, order: [{ identifier: "main", enabled: true }, { identifier: "chatHistory", enabled: true }, { identifier: "prose", enabled: true }, { identifier: "gfx", enabled: true }, { identifier: "off", enabled: false }] }],
   };
-  await page.goto("/#/settings");
+  await page.goto("/#/settings/presets");
   await section(page).getByLabel("Choose a preset file").setInputFiles({ name: "From elsewhere.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(file)) });
 
   const box = dialog(page).locator("[data-st-import]");
@@ -131,14 +131,27 @@ test("a SillyTavern preset file is shown block by block, and what is ticked beco
 
 test("a file that is no preset is turned away in words", async ({ page, request }) => {
   await ensureConnected(request);
-  await page.goto("/#/settings");
+  await page.goto("/#/settings/presets");
   await section(page).getByLabel("Choose a preset file").setInputFiles({ name: "notes.json", mimeType: "application/json", buffer: Buffer.from('{"hello":1}') });
   await expect(section(page).getByRole("alert")).toContainText("neither a Cerberus preset nor a SillyTavern chat preset");
+  await section(page).getByLabel("Choose a preset file").setInputFiles({ name: "ChatML.json", mimeType: "application/json", buffer: Buffer.from('{"name":"x","input_sequence":"a","output_sequence":"b"}') });
+  await expect(section(page).getByRole("alert")).toContainText("instruct template");
+});
+
+test("a preset SillyTavern saved says what else its file holds, and doesn't tick a block that only goes with some requests", async ({ page, request }) => {
+  await ensureConnected(request);
+  await page.goto("/#/settings/presets");
+  await section(page).getByLabel("Choose a preset file").setInputFiles("tests/fixtures/sillytavern/Made up - preset.json");
+  const box = dialog(page).locator("[data-st-import]");
+  await expect(box.locator("[data-st-block]")).toHaveCount(3);
+  await expect(box.locator('[data-st-block="covered"]', { hasText: "Carry on" })).toContainText("only when a reply is carried on");
+  await expect(box.locator('[data-st-block="keep"]')).toHaveCount(1);
+  await expect(box.locator("[data-st-left]")).toContainText("frequency penalty 0.4");
 });
 
 test("the whole panel can be taken out, and what is sent is then worked on directly", async ({ page, request }) => {
   await ensureConnected(request);
-  await page.goto("/#/settings");
+  await page.goto("/#/settings/presets");
   await section(page).locator('[data-preset="A told tale"]').getByRole("button", { name: "Copy" }).click();
   await expect(dialog(page).locator('[data-switch="slow"]')).toBeVisible();
   const before = await dialog(page).locator(".preset-told").first().innerText();

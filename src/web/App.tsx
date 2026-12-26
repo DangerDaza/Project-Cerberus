@@ -5,10 +5,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { DoorInfo } from "../shared/remote.ts";
 import type { AppState } from "../shared/types.ts";
-import { api, messageOf, setAway, SIGN_IN_EVENT } from "./api.ts";
+import { api, isAway, messageOf, setAway, SIGN_IN_EVENT } from "./api.ts";
 import { Play } from "./play/Play.tsx";
 import { RulebookPage } from "./rulebook/RulebookPage.tsx";
 import { Login } from "./screens/Login.tsx";
+import { PhoneLink } from "./screens/PhoneLink.tsx";
 import { notePlace } from "./guide/from.ts";
 import { Guide } from "./guide/Guide.tsx";
 import { Settings } from "./screens/Settings.tsx";
@@ -37,6 +38,8 @@ export type WelcomeStep = (typeof WELCOME_STEPS)[number];
 export type Route =
   | { screen: "worlds" }
   | { screen: "settings" }
+  /** The phone link: the switch and the code to scan. Only at the PC; anywhere else it is the Worlds page. */
+  | { screen: "phone" }
   /** The first launch. Only shown on a PC that has never had a world; anywhere else it is the Worlds page. */
   | { screen: "welcome"; step: WelcomeStep }
   /** The guide to what Cerberus does. `chapter` empty is its list of chapters. */
@@ -51,6 +54,7 @@ export type Route =
 function parseRoute(hash: string): Route {
   const parts = hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
   if (parts[0] === "settings") return { screen: "settings" };
+  if (parts[0] === "phone") return { screen: "phone" };
   if (parts[0] === "rulebook") return { screen: "rulebook", at: parts.slice(1).join("/") };
   if (parts[0] === "welcome") return { screen: "welcome", step: WELCOME_STEPS.find((x) => x === parts[1]) ?? "ai" };
   if (parts[0] === "guide") return { screen: "guide", chapter: parts[1] ?? "" };
@@ -93,6 +97,8 @@ export const href = {
   now: (worldId: string, storyId: number): string => `${world(worldId)}/story/${storyId}/now`,
   /** Settings, or one part of it by the id it has in screens/settingsOrder.ts: "voices", "presets". */
   settings: (part = ""): string => (part ? `#/settings/${part}` : "#/settings"),
+  /** The phone link: one switch, and the address as a code for a phone's camera. */
+  phone: (): string => "#/phone",
   /** A step of the first launch. */
   welcome: (step: WelcomeStep = "ai"): string => (step === "ai" ? "#/welcome" : `#/welcome/${step}`),
   /** The guide, or one chapter of it. */
@@ -242,6 +248,7 @@ export function Frame({
   atIndex = false,
   back,
   wide = false,
+  split = false,
   children,
 }: {
   /** What the list of words is a list of: "Everything else", or a world's name. */
@@ -261,6 +268,8 @@ export function Frame({
    * page of its own at every width, as it is on a narrow screen.
    */
   wide?: boolean;
+  /** The page has a column of its own beside the list of words, so it is given more room. Settings is one. */
+  split?: boolean;
   children: ReactNode;
 }) {
   // Esc goes back to the story, unless it is busy closing something else.
@@ -278,7 +287,7 @@ export function Frame({
   }, [back]);
 
   return (
-    <div className="frame" data-at={atIndex ? "index" : "page"} data-index={indexAt ? "apart" : "above"} data-wide={wide && indexAt && !atIndex ? "" : undefined}>
+    <div className="frame" data-at={atIndex ? "index" : "page"} data-index={indexAt ? "apart" : "above"} data-wide={wide && indexAt && !atIndex ? "" : undefined} data-split={split || undefined}>
       {(indexAt || back) && (
         <div className="frame-top">
           {indexAt && !atIndex ? <a href={indexAt}>{indexWord ?? name}</a> : <span className="frame-name">{indexAt ? name : ""}</span>}
@@ -310,13 +319,18 @@ export function Frame({
   );
 }
 
-/** The words down the left of the pages that belong to no world. */
-export function rootWords(at: "worlds" | "settings" | "rulebook" | "guide"): IndexWord[][] {
+/**
+ * The words down the left of the pages that belong to no world. The phone
+ * link is set up at the PC, so another device is not shown its word.
+ * `phoneOn` puts "on" under that word, so an open door is never out of sight.
+ */
+export function rootWords(at: "worlds" | "settings" | "rulebook" | "guide" | "phone", phoneOn = false): IndexWord[][] {
   return [
     [
       { to: href.worlds(), word: "Worlds", current: at === "worlds" },
       { to: href.rulebook(), word: "Rule book", current: at === "rulebook" },
       { to: href.guide(), word: "Guide", current: at === "guide" },
+      ...(isAway() ? [] : [{ to: href.phone(), word: "Phone link", current: at === "phone", ...(phoneOn ? { note: "on" } : {}) }]),
       { to: href.settings(), word: "Settings", current: at === "settings" },
     ],
   ];
@@ -403,23 +417,31 @@ export function App() {
 
   // The first launch stands where the list of worlds would be, on a PC that has never had one.
   const welcome = value.app.firstLaunch && (route.screen === "worlds" || route.screen === "welcome");
+  const phoneOn = value.app.phoneLink;
+  // The phone link is set up at the PC. On another device its address shows the worlds.
+  const phoneElsewhere = route.screen === "phone" && value.app.door === "outside";
 
   return (
     <AppContext.Provider value={value}>
       {welcome && <Welcome step={route.screen === "welcome" ? route.step : "ai"} />}
-      {!welcome && (route.screen === "worlds" || route.screen === "welcome") && (
-        <Frame name="Cerberus" words={rootWords("worlds")}>
+      {((!welcome && (route.screen === "worlds" || route.screen === "welcome")) || phoneElsewhere) && (
+        <Frame name="Cerberus" words={rootWords("worlds", phoneOn)}>
           <Worlds />
+        </Frame>
+      )}
+      {route.screen === "phone" && !phoneElsewhere && (
+        <Frame name="Cerberus" words={rootWords("phone", phoneOn)}>
+          <PhoneLink />
         </Frame>
       )}
       {route.screen === "guide" && <Guide chapter={route.chapter} />}
       {route.screen === "settings" && (
-        <Frame name="Cerberus" words={rootWords("settings")}>
+        <Frame name="Cerberus" words={rootWords("settings", phoneOn)} split>
           <Settings />
         </Frame>
       )}
       {route.screen === "rulebook" && (
-        <Frame name="Cerberus" words={rootWords("rulebook")}>
+        <Frame name="Cerberus" words={rootWords("rulebook", phoneOn)}>
           <RulebookPage at={route.at} />
         </Frame>
       )}

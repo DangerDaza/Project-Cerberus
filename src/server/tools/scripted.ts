@@ -259,9 +259,17 @@ export async function playScript(play: Play, worlds: Worlds, script: StoryScript
     const turnId = turnOf(messageId);
     return world.memory.listFacts({ storyId }).filter((f) => f.source?.turnId === turnId);
   };
+  /** The exchange that planted each fact, once it has been played. */
+  const plantedOn = new Map<string, number>();
   /**
    * Whether the old fact is off the record: at least one note from before this
    * exchange states it, and every one that does has been marked as ended.
+   *
+   * Which notes state it cannot be read off its telling words alone: one word
+   * or one number turns up in notes about other things, and those rightly
+   * stand. So the notes that the exchange which planted it left are the old
+   * fact. Only where that exchange left none that states it does every note
+   * with its words count.
    */
   const endedBefore = (factId: string, messageId: number): boolean => {
     const old = script.facts[factId];
@@ -270,7 +278,10 @@ export async function playScript(play: Play, worlds: Worlds, script: StoryScript
     const stating = world.memory
       .listFacts({ storyId })
       .filter((f) => (f.source?.turnId ?? 0) < turnId && (f.text.includes(old.plant) || says(f.text, old.expect)));
-    return stating.length > 0 && stating.every((f) => f.ended !== null);
+    const planted = plantedOn.get(factId);
+    const own = planted === undefined ? [] : stating.filter((f) => f.source?.turnId === planted);
+    const those = own.length > 0 ? own : stating;
+    return those.length > 0 && those.every((f) => f.ended !== null);
   };
 
   const lastReplacing = script.scenes.flatMap((s) => s.turns).filter((t) => t.replaces?.length).at(-1);
@@ -279,19 +290,20 @@ export async function playScript(play: Play, worlds: Worlds, script: StoryScript
   const plantedQuests = Object.entries(script.facts).filter(([, f]) => f.quest !== undefined);
   /** Whether a note states a planted fact: in the script's own words, or with its telling words. */
   const states = (text: string, f: ScriptFact): boolean => text.includes(f.plant) || says(text, f.expect);
-  /** The exchange that planted each of them, once it has been played. */
-  const plantedOn = new Map<string, number>();
   /**
    * The one quest that holds a planted debt, promise or goal. Its words alone
    * do not say which: a weekday or a sum turns up in many notes. So first the
    * quest with a note that states it and was taken from the exchange that
-   * planted it, then one of the kind it was planted as, then the oldest.
+   * planted it, then one of the kind it was planted as, then the oldest. One
+   * the script has not planted yet is held by nobody, whatever words a quest
+   * of the narrator's own happens to share with it.
    */
   const holderOf = (id: string, f: ScriptFact, all: Quest[]): Quest | undefined => {
-    const stating = all.filter((q) => q.notes.some((n) => states(n.text, f)));
     const turnId = plantedOn.get(id);
+    if (turnId === undefined) return undefined;
+    const stating = all.filter((q) => q.notes.some((n) => states(n.text, f)));
     const turnOfNote = new Map(world.memory.listFacts({ storyId }).map((x) => [x.id, x.source?.turnId ?? 0]));
-    const fromItsTurn = turnId === undefined ? undefined : stating.find((q) => q.notes.some((n) => states(n.text, f) && turnOfNote.get(n.factId) === turnId));
+    const fromItsTurn = stating.find((q) => q.notes.some((n) => states(n.text, f) && turnOfNote.get(n.factId) === turnId));
     return fromItsTurn ?? stating.find((q) => q.kind === f.quest) ?? stating[0];
   };
   /** The planted debts, promises and goals that a quest holds, among all the quests there are now. */
@@ -335,7 +347,7 @@ export async function playScript(play: Play, worlds: Worlds, script: StoryScript
     const plainChange = (turn.replaces ?? []).length > 0 && (turn.replaces ?? []).every((id) => script.facts[id]?.quest === undefined);
     if (plainChange && expected.size === 0 && asking.length > 0) questLog.plainChangesThatAsked += 1;
     const turnId = turnOf(messageId);
-    for (const id of turn.plants ?? []) if (script.facts[id]?.quest !== undefined) plantedOn.set(id, turnId);
+    for (const id of turn.plants ?? []) plantedOn.set(id, turnId);
     // Who holds what is settled once, before any answer changes the list.
     const all = play.quests(world, storyId);
     for (const { quest, offer } of asking) {

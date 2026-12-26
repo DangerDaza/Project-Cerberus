@@ -208,7 +208,7 @@ test("Chaos rolls after a reply, the story shows it in blue, and the sliders cha
 
 test("Settings chooses which AI thinks for each head", async ({ page, request }) => {
   await ensureConnected(request);
-  await page.goto("/#/settings");
+  await page.goto("/#/settings/heads");
   const evil = page.locator('[data-head-job="evil"]');
   await expect(evil.getByLabel("Which AI thinks for Evil")).toHaveValue("");
   await evil.getByLabel("Effort").selectOption("high");

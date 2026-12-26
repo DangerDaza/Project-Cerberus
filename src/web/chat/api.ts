@@ -8,7 +8,7 @@ const at = (worldId: string): string => `/api/worlds/${encodeURIComponent(worldI
 
 export const chatApi = {
   /** What a chat file holds. Nothing is brought in. */
-  look: (worldId: string, file: File) => request<ChatLook>("POST", `${at(worldId)}/look?name=${encodeURIComponent(file.name)}`, file),
+  look: (worldId: string, file: File, hidden = false) => request<ChatLook>("POST", `${at(worldId)}/look?name=${encodeURIComponent(file.name)}${hidden ? "&hidden=1" : ""}`, file),
   /** The same file again, with what was chosen: it becomes a story. */
   bringIn: (worldId: string, file: File, choices: ChatChoices) =>
     request<{ brought: ChatBrought; world: WorldDetail }>("POST", `${at(worldId)}?choices=${encodeURIComponent(JSON.stringify(choices))}`, file),

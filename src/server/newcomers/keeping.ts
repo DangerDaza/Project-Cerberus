@@ -32,7 +32,7 @@ export async function writeCard(app: AppDb, ask: Parameters<typeof buildNewcomer
   const costUsd = estimateCostUsd(result.model || model, result.usage);
   if (costUsd) app.addCost(costUsd);
   if (result.problem === "refusal") return null;
-  return readNewcomer(result.text, ask.dealt);
+  return readNewcomer(result.text, ask.dealt, ask.passages);
 }
 
 const busy = new Set<string>();
@@ -79,7 +79,8 @@ export async function keepNewcomers(app: AppDb, world: WorldDb, storyId: number,
         const person = world.createPerson({
           name: stranger.name,
           role: "cast",
-          summary: card.summary,
+          // A summary the passages did not bear out was thrown away; the plain fact of where they were met stands in.
+          summary: card.summary || `${stranger.name}, met in the story "${story.title}".`,
           look: card.look,
           voice: card.voice,
           sampleLines: "",
