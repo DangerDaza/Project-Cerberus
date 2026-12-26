@@ -1351,9 +1351,107 @@ a Long Rest brings back Hit Points, Hit Point Dice and spell slots, and
 neither is taken while a fight is on. A sheet can also list the features of a
 class, a species or a stat block that are always on and change a roll, such
 as Reliable Talent, Danger Sense, Evasion, Improved Critical or a Halfling's
-Luck. There are thirteen, each applied by the app wherever the book says it
+Luck. There are seventeen, each applied by the app wherever the book says it
 applies and named in the roll's own line; a sheet started from a class or a
 stat block ticks its own.
+
+The Fight panel can also bring opponents in straight from the rule book.
+Under "Opponents from the rule book" you look a stat block up by name, say
+how many, and press: each becomes a person of the world with the stat block's
+sheet, comes into the scene, and joins the fight against you if one is on.
+Folded away in the same panel, "How hard this fight is by the rule book" does
+the book's own sums (the XP of everyone against you, held against the book's
+budget for the levels of everyone with you), with the book's warnings when there are many opponents or
+one far above your level. That is for you to read, if you want to know.
+None of it is sent to the narrator, and it changes nothing by itself.
+
+A character's class is given on their own page. In a world played by the
+rule book, a person's page under People has "Class and level" with "Give them
+a class", and the sheet it opens begins with the class and the level: choose
+them, and everything a character of that class and level has comes with it.
+The sheet then lists what the class gives, feature by feature, with how the
+app plays each. The loose numbers wait under "Change the numbers by hand".
+
+A character can be made step by step. "Make the choices step by step" asks
+the book's own questions in the book's order: how the six scores are made
+(the Standard Array, Point Cost, or typed in) and what raises them, which
+skills and tools, what the class itself chooses (a Fighting Style, the
+weapons whose mastery they use, a Cleric's or a Druid's order, a Sorcerer's
+Metamagic, a Warlock's invocations, and from level 3 the subclass the rule
+book prints for the class), the class's and background's starting equipment,
+and for a spellcaster which spells. Only the class's own spells are offered,
+only of a level they have spell slots for, and only as many as the class's
+table gives; the spells a class always has prepared are put on the sheet
+beside them. Armor Class, Hit Points and the attacks are worked out as you
+pick. "Put it on the sheet" fills the sheet's boxes, where everything can
+still be changed by hand, and nothing is saved until Save. No AI is asked
+anything.
+
+A class is played, not only written down. "Features" under the line you
+write on holds what the class lets them use at their level, with what is
+left of each: a Barbarian's Rage, a Bard's Bardic Inspiration, a Cleric's and
+a Paladin's Channel Divinity, a Druid's Wild Shape, a Fighter's Second Wind
+and Action Surge, a Monk's Focus Points, a Paladin's Lay on Hands, a
+Sorcerer's Sorcery Points and Metamagic, a Warlock's Magical Cunning, a
+Wizard's Arcane Recovery. Using one is a line in the story, the app counts
+it, a Short or a Long Rest brings back what the book says it brings back,
+and Undo takes a use back. What a class adds to a hit is a tick on "Attack"
+(Rage Damage, a Berserker's Frenzy, a Rogue's Sneak Attack, a Hunter's
+Colossus Slayer, a Devotion Paladin's Sacred Weapon), and the app rolls the
+dice. A raging Barbarian takes half damage from weapons and has Advantage on
+Strength; a Sorcerer's Innate Sorcery raises their spell save DC and gives
+Advantage on their spell attacks; a Life Cleric's healing spells restore
+more; a spell a class may cast without a spell slot (a Paladin's Divine
+Smite, a Ranger's Hunter's Mark) is counted for that.
+
+This is built for all twenty levels of all twelve classes and the one
+subclass the rule book prints for each. The later levels bring more of the
+same: a Fighter's Indomitable makes a failed saving throw again with their
+level added, a Barbarian's Relentless Rage is used at 0 Hit Points, a Cleric's
+Divine Intervention and a Wizard's Signature Spells give a spell slot to cast
+with, a Monk's Superior Defense and a Fiend Warlock's chosen damage type
+halve what they take. An attack gains ticks for a Brutal Strike, the later
+Cunning Strike effects, Hunter's Mark, Radiant Strikes, and a Divine or
+Primal Strike of a damage type you choose. A spell gains an Evoker's
+Overchannel as a tick on "Cast", and a Life Cleric's, an Evoker's and a
+Draconic Sorcerer's extra healing and damage are added by the app. The steps
+ask what those levels choose: Blessed Strikes, Elemental Fury, a Hunter's
+Defensive Tactics, a Draconic Sorcerer's damage type, a Lore Bard's two
+spells from other lists, a Warlock's Mystic Arcanum, a Wizard's Spell Mastery
+and Signature Spells. What still waits on you at the table is said on the
+sheet beside each feature.
+
+A character gains experience and goes up in level. While you play,
+"Experience" under the line you write on adds Experience Points to the
+person you play: for a job done (an easy job, a job or a hard job, counted as
+one fight of the book's budget for their level), for opponents who are down
+(each worth the XP of their Challenge Rating, once, shared with those who
+fought beside you), or a number you type. With enough for the next level by
+the book's table, "Go up to level N" on their sheet asks only what the new
+level leaves to choose and lists every change before it makes one. It is
+laid over the sheet as it stands, so whatever you changed by hand stays
+changed, and nothing is saved until Save. Experience is kept on the sheet
+and the narrator is told nothing of it.
+
+Save never loses a class without a word. A class chosen on a sheet, the
+answers of the steps and a level being gone up to are not in the sheet's
+boxes until their own button is pressed, so Save presses it first and then
+saves, and a line above Save says beforehand what it will do. When that
+button would be refused (a choice against the book, a level that is no
+number), Save keeps nothing and says why.
+
+The narrator is told what each person is, in one line of words: their class
+and level, their subclass, species and background, what they are armed
+with, the armour they set out in, and a caster's spells. It is told so that
+it writes a Fighter as a Fighter and hands nobody a spell they do not have.
+It is told no number of the sheet but the level, and is told never to write
+that number or a word of the game. Only the stand-in narrator has been
+asked with it so far.
+
+A world can have species of its own beside the rule book's nine. On the
+world's Rule book page, "Species of this world" gives each a name, your own
+words, and one of the book's species to play as for the rules, or none. They
+are offered wherever a character is made. The app ships none.
 
 **Its test.** `npm run book-test` plays a scripted story of 24 turns in a
 world played by the rule book. Eleven of the things the player does are
