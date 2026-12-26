@@ -32,6 +32,7 @@ test("Settings lists its parts at the top in five groups, and draws them in that
     "Voices",
     "Other devices",
     "Running in the background",
+    "Update",
     "Spent so far",
   ]);
 
