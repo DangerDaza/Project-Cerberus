@@ -33,11 +33,10 @@ interface Copy {
   stop(): Promise<void>;
 }
 
-/** Start a Cerberus of its own, with the small starter world, and the tunnel program wherever `env` says. */
-async function startCopy(env: Record<string, string>): Promise<Copy> {
+/** Start a Cerberus of its own, with the small starter world, and the tunnel program wherever `env` says. `data` left out is a folder nobody has used. */
+async function startCopy(env: Record<string, string>, data = mkdtempSync(join(tmpdir(), "cerberus-phone-link-"))): Promise<Copy> {
   const port = nextPort;
   nextPort += 2;
-  const data = mkdtempSync(join(tmpdir(), "cerberus-phone-link-"));
   const own: Record<string, string> = {};
   for (const [key, value] of Object.entries(process.env)) if (value !== undefined) own[key] = value;
   const child: ChildProcess = spawn(process.execPath, [join(root, "dist/server/main.js")], {
@@ -196,8 +195,29 @@ test("at the PC: a password, one switch, and a code that reads as the address", 
   expect((await context.request.post("/api/remote/program", { data: {} })).status()).toBe(403);
   expect((await context.request.post("/api/remote/off", { data: {} })).status()).toBe(403);
 
-  // The PC sees it come in, and one switch shuts the door on it.
   await expect(stateLine(page)).toContainText("1 device is signed in.");
+
+  // Cerberus is closed and opened again. The password and the switch are as
+  // they were left, the program is where it was, and the page shows the code
+  // without asking for anything: no password, nothing to fetch.
+  const data = copy.data;
+  await copy.stop();
+  copy = await startCopy({ CERBERUS_CLOUDFLARED: STANDIN }, data);
+  await page.goto(`${copy.base}/#/phone`);
+  await expect(stateLine(page)).toContainText("The phone link is on.");
+  await expect(page.getByTestId("remote-address")).toHaveText(TUNNEL_ADDRESS);
+  expect(await readCode(page, page.getByTestId("qr"))).toBe(TUNNEL_ADDRESS);
+  await expect(page.getByRole("heading", { name: "First, a password" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Get it for me" })).toHaveCount(0);
+  await expect(page.getByText("is not on this PC yet")).toHaveCount(0);
+  // A program the player put there is theirs to keep up to date: Cerberus offers to fetch nothing.
+  await page.goto(`${copy.base}/#/settings/devices`);
+  await expect(page.getByTestId("remote-address")).toHaveText(TUNNEL_ADDRESS);
+  await expect(page.getByRole("button", { name: "Fetch the newest" })).toHaveCount(0);
+  await page.goto(`${copy.base}/#/phone`);
+
+  // One switch shuts the door.
+  await expect(stateLine(page)).toContainText("The phone link is on.");
   await page.getByRole("button", { name: "Switch off" }).click();
   await expect(stateLine(page)).toContainText("The phone link is off.");
   await expect(page.getByTestId("qr")).toHaveCount(0);

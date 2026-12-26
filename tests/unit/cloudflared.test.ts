@@ -36,7 +36,8 @@ beforeEach(async () => {
 afterEach(async () => {
   await page?.close();
   page = undefined;
-  rmSync(dir, { recursive: true, force: true });
+  // Windows lets go of a program's file a moment after the program has stopped.
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 /** A fetcher for a Linux PC, whatever this machine is, that keeps the program in the test's own folder. */
