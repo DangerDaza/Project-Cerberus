@@ -106,7 +106,7 @@ while the window is open.
 
 ### The Update button
 
-Settings has a part called **Update**, at the PC only. It shows the branch and
+Settings has a part called **Update**. It shows the branch and
 version in use. **Look for updates** asks git whether the branch has anything
 newer and lists it, and changes nothing. **Update** moves the branch forward.
 **Another branch** lists every branch, and **Switch** asks first and then
@@ -118,6 +118,14 @@ It needs Git on the PC and a copy that was fetched with `git clone`. It only
 ever moves forward, and it refuses, naming the file, when a file of Cerberus's
 own was changed on the PC. A copy that stands on one fixed version and follows
 no branch has nothing to update to until a branch is picked.
+
+A device that signed in at the door for other devices has the part too,
+without the choice of branch, which stays at the PC. It asks before it
+updates: the new start cuts the device off for about a minute. The tunnel is
+left running through that start and taken over by the Cerberus that comes up,
+so the address stays the same and the page comes back by itself. If the new
+version needs packages, they are fetched without asking, since nobody is at
+the PC to ask.
 
 Your worlds are not git's and an update does not touch them. Because a newer
 version may save them in a way an older one cannot read, every start looks

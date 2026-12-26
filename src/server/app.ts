@@ -111,7 +111,7 @@ export interface AppDeps {
   /** The Update button's work. Left out in tests, and then Settings says this copy cannot update itself. */
   update?: Updater;
   /** Starts the whole app over after an update. Only the app window hands one in. */
-  restart?: () => void;
+  restart?: (unattended: boolean) => void;
   /** Whether the first launch is waiting. Left out, one is made that goes by the worlds folder alone. */
   welcome?: Welcome;
   /** Cerberus's own voice: one for both doors. Left out in tests, where there is then none. */
@@ -652,8 +652,8 @@ export function createApp(deps: AppDeps): Hono {
   // updating
   //
   // Fetching a newer version of Cerberus itself, or another branch of it.
-  // It changes the program on the PC, so it is the PC's alone: a device that
-  // signed in from outside can play, and can never change what runs here.
+  // It only ever moves the code forward along the branch the PC chose, from
+  // the place the PC fetched it from.
 
   const NO_UPDATE: UpdateView = {
     can: false,
@@ -670,21 +670,15 @@ export function createApp(deps: AppDeps): Hono {
     waiting: false,
     canRestart: false,
   };
-  hono.get(
-    "/api/update",
-    atPc(async (c) => c.json(deps.update ? await deps.update.view() : NO_UPDATE)),
-  );
-  hono.post(
-    "/api/update/look",
-    atPc(async (c) => c.json(deps.update ? await deps.update.look() : NO_UPDATE)),
-  );
-  hono.post(
-    "/api/update",
-    atPc(async (c) => {
-      if (!deps.update) throw new UserError(NO_UPDATE.why, 409);
-      return c.json(await deps.update.update());
-    }),
-  );
+  // Looking, updating and starting over are open to a device that signed in: whoever plays from a phone can
+  // bring Cerberus up to date from there. Nothing reaches these from outside without signing in. Which branch
+  // Cerberus follows stays the PC's alone.
+  hono.get("/api/update", async (c) => c.json(deps.update ? await deps.update.view() : NO_UPDATE));
+  hono.post("/api/update/look", async (c) => c.json(deps.update ? await deps.update.look() : NO_UPDATE));
+  hono.post("/api/update", async (c) => {
+    if (!deps.update) throw new UserError(NO_UPDATE.why, 409);
+    return c.json(await deps.update.update());
+  });
   hono.post(
     "/api/update/switch",
     atPc(async (c) => {
@@ -694,15 +688,14 @@ export function createApp(deps: AppDeps): Hono {
       return c.json(await deps.update.switchTo(b.branch));
     }),
   );
-  hono.post(
-    "/api/update/restart",
-    atPc((c) => {
-      if (!deps.restart) throw new UserError("This Cerberus cannot start itself over. Close it and start it again.", 409);
-      // Answer first: the answer could not be sent once everything is stopping.
-      setTimeout(deps.restart, 150);
-      return c.json({ ok: true });
-    }),
-  );
+  hono.post("/api/update/restart", (c) => {
+    const restart = deps.restart;
+    if (!restart) throw new UserError("This Cerberus cannot start itself over. Close it and start it again at the PC.", 409);
+    // Answer first: the answer could not be sent once everything is stopping. Asked from another device,
+    // nobody is at the PC to answer a question on the way back up.
+    setTimeout(() => restart(outside), 150);
+    return c.json({ ok: true });
+  });
 
   // connections
   //

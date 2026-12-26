@@ -148,11 +148,17 @@ function buildHidden(): Promise<number> {
   });
 }
 
+const UNATTENDED = "--unattended";
+
 /** Ends this run and starts the app over, so it runs what was just built. */
-function startOver(why = "Built. Starting again with the new version.", built = true): void {
+function startOver(why = "Built. Starting again with the new version.", built = true, unattended = false): void {
   log.say(why);
   // "--updated" says the build is done. After an update from Settings it is not: the next start looks and builds.
-  app.relaunch({ args: [...process.argv.slice(1).filter((arg) => arg !== "--updated"), ...(built ? ["--updated"] : [])] });
+  // "--unattended" says nobody is at the PC: the update was asked for from another device, which is cut off
+  // until Cerberus is back. It is carried through the build, and no further.
+  const carried = process.argv.slice(1).filter((arg) => arg !== "--updated" && arg !== UNATTENDED);
+  const alone = unattended || (built && process.argv.includes(UNATTENDED));
+  app.relaunch({ args: [...carried, ...(built ? ["--updated"] : []), ...(alone ? [UNATTENDED] : [])] });
   void quit();
 }
 
@@ -198,7 +204,9 @@ async function start(): Promise<void> {
   } else if (result.kind === "packages") {
     log.say("The code wants packages that are not fetched yet.");
     // Whoever starts Cerberus can say beforehand what to do, and is then not asked.
-    const told = process.env.CERBERUS_WHEN_PACKAGES;
+    // With nobody at the PC there is nobody to ask, and the device that asked for the update waits outside:
+    // the packages are fetched where that can be done alone, and otherwise the version from before opens.
+    const told = process.env.CERBERUS_WHEN_PACKAGES ?? (process.argv.includes(UNATTENDED) ? (isWindows ? "fetch" : "old") : undefined);
     if (told === "fetch" && isWindows) {
       handOver();
       return;
@@ -245,7 +253,7 @@ async function connect(): Promise<void> {
           void win?.loadURL(appUrl() + pageBefore);
           pageBefore = "";
         },
-        onRestart: () => startOver("Updated from Settings. Starting again to get the new version ready.", false),
+        onRestart: (unattended) => startOver("Updated from Settings. Starting again to get the new version ready.", false, unattended),
         onGone: (failure) => showFailed(failure.message),
       });
       try {

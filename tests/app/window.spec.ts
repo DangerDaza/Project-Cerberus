@@ -302,6 +302,28 @@ test("after an update from Settings the whole app starts over by itself, and com
   const before = note(data)!;
   expect(await ask("GET", "/api/update")).toMatchObject({ can: true, canRestart: true, waiting: false });
 
+  // Other devices can play, through a tunnel. Its address is what a phone would lose at a new start.
+  const send = (method: string, path: string, body: unknown): Promise<Response> =>
+    fetch(`http://127.0.0.1:42350${path}`, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const tunnelNow = async (): Promise<{ state: string; address: string }> => ((await (await fetch("http://127.0.0.1:42350/api/remote")).json()) as { tunnel: { state: string; address: string } }).tunnel;
+  /** Which stand-in tunnel program is running: each start of it writes its own number. */
+  const tunnelLog = join(data, "logs", "tunnel.log");
+  const standIn = (): number => Number(/stand-in (\d+)/.exec(existsSync(tunnelLog) ? readFileSync(tunnelLog, "utf8") : "")?.[1] ?? 0);
+  const alive = (pid: number): boolean => {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  expect((await send("PUT", "/api/remote/password", { password: "gravel-otter-seventeen-lamps" })).ok).toBe(true);
+  expect((await send("POST", "/api/remote/on", {})).ok).toBe(true);
+  expect(await until(async () => (await tunnelNow()).state === "on", 20_000)).toBe(true);
+  const address = (await tunnelNow()).address;
+  const tunnel = standIn();
+  expect(tunnel).toBeGreaterThan(0);
+
   expect(await ask("POST", "/api/update")).toMatchObject({ waiting: true, subject: "A door that creaks" });
   expect((await ask("POST", "/api/update/restart")).ok).toBe(true);
 
@@ -310,6 +332,15 @@ test("after an update from Settings the whole app starts over by itself, and com
   expect(said()).toContain("Updated from Settings. Starting again to get the new version ready.");
   // The one that came back runs the version that was fetched, so nothing waits any more.
   expect(await ask("GET", "/api/update")).toMatchObject({ waiting: false, subject: "A door that creaks" });
+
+  // The tunnel was never stopped: the same program, at the same address, taken over by the Cerberus that came back.
+  expect(await until(async () => (await tunnelNow()).state === "on", 20_000), said()).toBe(true);
+  expect((await tunnelNow()).address).toBe(address);
+  expect(standIn()).toBe(tunnel);
+  expect(alive(tunnel)).toBe(true);
+  // Switched off, a tunnel that was taken over stops like any other.
+  expect((await send("POST", "/api/remote/off", {})).ok).toBe(true);
+  expect(await until(() => !alive(tunnel), 10_000)).toBe(true);
 
   // It was started by the app, not by this test: found by the story server it keeps, and stopped.
   const server = note(data)!.pid;

@@ -538,14 +538,12 @@ export function Settings() {
             </Part>
           )}
 
-          {!away && (
-            <Part id="update">
+          <Part id="update">
             <section className="section" id="settings-update">
               <h3>Update</h3>
-              <UpdateSection />
+              <UpdateSection away={away} />
             </section>
-            </Part>
-          )}
+          </Part>
 
           <Part id="spent">
             <section className="section" id="settings-spent">

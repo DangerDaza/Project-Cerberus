@@ -7,7 +7,8 @@
 // address is a new random one every time it starts.
 
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, rmSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 import type { TunnelStatus } from "../../shared/remote.ts";
 import type { TunnelControl } from "./remote.ts";
 
@@ -17,6 +18,70 @@ const GIVE_UP_MS = 45_000;
 
 /** Said when the program is nowhere to be found. The screen offers the ways to get it. */
 export const HOW_TO_GET_IT = "Cloudflare's tunnel program (cloudflared) is not on this PC yet.";
+
+/**
+ * Keeping the tunnel through a new start of Cerberus.
+ *
+ * A quick tunnel's address is a new one every time the program starts, and a
+ * phone that is playing has no way to learn the new one. So when Cerberus
+ * starts over after an update, the tunnel's program is left running: it keeps
+ * its address and simply finds nobody home for a moment. The Cerberus that
+ * comes up reads a note the old one left, makes sure the program is still
+ * there and still leads to this door, and takes it over.
+ *
+ * For that the program must not hang on Cerberus: it is started on its own,
+ * and it writes to a file instead of to Cerberus, since a program whose
+ * listener has gone is ended by the first line it tries to say.
+ */
+export interface KeepTunnel {
+  /** The note one Cerberus leaves the next: which program, and its address. */
+  note: string;
+  /** The file the program writes what it says to. */
+  log: string;
+  /** Whether the address still leads to this Cerberus's door. Left out: the door is asked through the address. */
+  verify?: (address: string) => Promise<boolean>;
+  /** How old a note may be. Left out: half an hour, which covers a new start that has to fetch packages. */
+  maxAgeMs?: number;
+}
+
+interface KeptNote {
+  pid: number;
+  address: string;
+  port: number;
+  at: number;
+}
+
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    // "Not allowed" still means there is such a program.
+    return (err as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
+function end(pid: number): void {
+  try {
+    process.kill(pid);
+  } catch {
+    // Already gone.
+  }
+}
+
+/** Asks the door, through the tunnel's address, whether it is this kind of door. */
+async function leadsToTheDoor(address: string): Promise<boolean> {
+  for (let tries = 0; tries < 6; tries++) {
+    try {
+      const reply = await fetch(`${address}/api/door`, { signal: AbortSignal.timeout(5000) });
+      if (reply.ok && ((await reply.json()) as { door?: string }).door === "outside") return true;
+    } catch {
+      // Not yet, or not at all.
+    }
+    await new Promise((done) => setTimeout(done, 2000));
+  }
+  return false;
+}
 
 export class Tunnel implements TunnelControl {
   private readonly port: number;
@@ -28,6 +93,13 @@ export class Tunnel implements TunnelControl {
   private lastLine = "";
   private sawConfig = false;
   private timer: NodeJS.Timeout | undefined;
+  private readonly keep: KeepTunnel | null;
+  /** While the program writes to a file: how far the file has been read, and what reads on. */
+  private readAt = 0;
+  private tail: NodeJS.Timeout | undefined;
+  /** A program taken over from the Cerberus before this one. It is not this one's child. */
+  private adopted = 0;
+  private watch: NodeJS.Timeout | undefined;
 
   /**
    * `candidates` are files to look for, best first. If none of them exists,
@@ -35,7 +107,8 @@ export class Tunnel implements TunnelControl {
    * programs. An empty `fallback` means the PC is not asked: the program is
    * one of the candidates or it is missing.
    */
-  constructor(opts: { port: number; candidates?: string[]; fallback?: string; giveUpMs?: number }) {
+  constructor(opts: { port: number; candidates?: string[]; fallback?: string; giveUpMs?: number; keep?: KeepTunnel }) {
+    this.keep = opts.keep ?? null;
     this.port = opts.port;
     this.candidates = opts.candidates?.filter(Boolean) ?? [];
     this.fallback = opts.fallback ?? "cloudflared";
@@ -66,8 +139,88 @@ export class Tunnel implements TunnelControl {
     return { command: found, args };
   }
 
+  /** Takes the note the Cerberus before this one left, if there is one. It is read once and never twice. */
+  private takeNote(): KeptNote | null {
+    if (!this.keep) return null;
+    try {
+      const note = JSON.parse(readFileSync(this.keep.note, "utf8")) as Partial<KeptNote>;
+      rmSync(this.keep.note, { force: true });
+      if (typeof note.pid !== "number" || !Number.isInteger(note.pid) || note.pid <= 0) return null;
+      if (typeof note.address !== "string" || !ADDRESS.test(note.address)) return null;
+      return { pid: note.pid, address: note.address, port: Number(note.port), at: Number(note.at) };
+    } catch {
+      return null;
+    }
+  }
+
+  /** Takes over the program the Cerberus before this one left running. False when there is none to take. */
+  private adopt(): boolean {
+    const note = this.takeNote();
+    if (!note || !this.keep) return false;
+    const fresh = Date.now() - note.at < (this.keep.maxAgeMs ?? 30 * 60_000);
+    if (!fresh || note.port !== this.port || !alive(note.pid)) {
+      // A program that leads to another port, or was left too long ago to be sure of, is not kept.
+      if (fresh && alive(note.pid)) end(note.pid);
+      return false;
+    }
+    const pid = note.pid;
+    this.adopted = pid;
+    this.state = { state: "starting", address: "", problem: "" };
+    void (this.keep.verify ?? leadsToTheDoor)(note.address)
+      .catch(() => false)
+      .then((leads) => {
+        if (this.adopted !== pid) return;
+        if (leads && alive(pid)) {
+          this.state = { state: "on", address: note.address.toLowerCase(), problem: "" };
+          this.watch = setInterval(() => {
+            if (this.adopted !== pid || alive(pid)) return;
+            clearInterval(this.watch);
+            this.adopted = 0;
+            this.state = { state: "failed", address: "", problem: "The tunnel stopped by itself. Check that this PC is online, then try again." };
+          }, 5000);
+          this.watch.unref();
+          return;
+        }
+        // It no longer leads here: end it and ask Cloudflare for a new address.
+        this.adopted = 0;
+        end(pid);
+        this.state = { state: "off", address: "", problem: "" };
+        this.start();
+      });
+    return true;
+  }
+
+  /**
+   * Lets go of the tunnel without stopping it, and leaves a note for the
+   * Cerberus that starts next. Only a tunnel that has its address is kept.
+   * Answers whether it was.
+   */
+  leave(): boolean {
+    const pid = this.child?.pid ?? this.adopted;
+    if (!this.keep || !pid || this.state.state !== "on") {
+      this.stop();
+      return false;
+    }
+    try {
+      mkdirSync(dirname(this.keep.note), { recursive: true });
+      writeFileSync(this.keep.note, JSON.stringify({ pid, address: this.state.address, port: this.port, at: Date.now() } satisfies KeptNote));
+    } catch {
+      this.stop();
+      return false;
+    }
+    clearTimeout(this.timer);
+    clearInterval(this.tail);
+    clearInterval(this.watch);
+    this.child?.unref();
+    this.child = null;
+    this.adopted = 0;
+    this.state = { state: "off", address: "", problem: "" };
+    return true;
+  }
+
   start(): void {
-    if (this.child) return;
+    if (this.child || this.adopted) return;
+    if (this.adopt()) return;
     const program = this.program();
     if (!program) {
       this.state = { state: "missing", address: "", problem: HOW_TO_GET_IT };
@@ -79,11 +232,22 @@ export class Tunnel implements TunnelControl {
     this.sawConfig = false;
 
     let child: ChildProcess;
+    let log = -1;
     try {
-      child = spawn(command, args, { stdio: ["ignore", "pipe", "pipe"], windowsHide: true, env });
+      if (this.keep) {
+        // On its own and writing to a file, so it can outlive this Cerberus. See KeepTunnel.
+        mkdirSync(dirname(this.keep.log), { recursive: true });
+        log = openSync(this.keep.log, "w");
+        child = spawn(command, args, { stdio: ["ignore", log, log], windowsHide: true, env, detached: true });
+      } else {
+        child = spawn(command, args, { stdio: ["ignore", "pipe", "pipe"], windowsHide: true, env });
+      }
     } catch {
       this.state = { state: "missing", address: "", problem: HOW_TO_GET_IT };
       return;
+    } finally {
+      // The program has its own hold on the file now.
+      if (log >= 0) closeSync(log);
     }
     this.child = child;
 
@@ -104,6 +268,34 @@ export class Tunnel implements TunnelControl {
     };
     child.stdout?.on("data", read);
     child.stderr?.on("data", read);
+    if (this.keep) {
+      const file = this.keep.log;
+      this.readAt = 0;
+      const more = (): void => {
+        try {
+          const from = openSync(file, "r");
+          try {
+            const chunk = Buffer.alloc(64 * 1024);
+            for (let got = readSync(from, chunk, 0, chunk.length, this.readAt); got > 0; got = readSync(from, chunk, 0, chunk.length, this.readAt)) {
+              this.readAt += got;
+              read(chunk.subarray(0, got));
+            }
+          } finally {
+            closeSync(from);
+          }
+        } catch {
+          // Read again at the next look.
+        }
+      };
+      clearInterval(this.tail);
+      this.tail = setInterval(() => {
+        if (this.child !== child) return clearInterval(this.tail);
+        more();
+      }, 200);
+      this.tail.unref();
+      // What it said last, just before it went, says why it went.
+      child.once("exit", more);
+    }
 
     child.on("error", (err: NodeJS.ErrnoException) => {
       if (this.child !== child) return;
@@ -141,9 +333,14 @@ export class Tunnel implements TunnelControl {
 
   stop(): void {
     clearTimeout(this.timer);
+    clearInterval(this.tail);
+    clearInterval(this.watch);
     const child = this.child;
+    const adopted = this.adopted;
     this.child = null;
+    this.adopted = 0;
     this.state = { state: "off", address: "", problem: "" };
     child?.kill();
+    if (adopted) end(adopted);
   }
 }

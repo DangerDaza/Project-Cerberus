@@ -59,7 +59,7 @@ export interface StartOptions {
    * the app window can; left out, the Update part of Settings says to close
    * Cerberus and start it again.
    */
-  restart?: () => void;
+  restart?: (unattended: boolean) => void;
 }
 
 /** Why Cerberus could not start. `message` is a sentence for the player. */
@@ -153,6 +153,19 @@ export async function startCerberus(options: StartOptions = {}): Promise<Running
     app.db.close();
   };
 
+  // CERBERUS_UPDATE_ROOT points the Update button at another folder. The tests use it, so none ever updates the code it runs from.
+  const updater = new Updater({ root: resolve(env.CERBERUS_UPDATE_ROOT ?? projectRoot), canRestart: options.restart !== undefined });
+  // Starting over after an update leaves the tunnel running, so a phone keeps its address. If the new start
+  // never comes, the word is taken back, so that an ordinary close still stops the tunnel.
+  let keepTunnel = false;
+  const restart = options.restart
+    ? (unattended: boolean): void => {
+        keepTunnel = true;
+        setTimeout(() => (keepTunnel = false), 60_000).unref();
+        options.restart!(unattended);
+      }
+    : undefined;
+
   const hono = createApp({
     app,
     worlds,
@@ -166,14 +179,13 @@ export async function startCerberus(options: StartOptions = {}): Promise<Running
     instance,
     welcome,
     builtinVoice,
-    // CERBERUS_UPDATE_ROOT points the Update button at another folder. The tests use it, so none ever updates the code it runs from.
-    update: new Updater({ root: resolve(env.CERBERUS_UPDATE_ROOT ?? projectRoot), canRestart: options.restart !== undefined }),
-    restart: options.restart,
+    update: updater,
+    restart,
   });
 
   // The same app again, as other devices get it: nothing without signing in,
   // and nothing that belongs to the PC alone.
-  const outside = createApp({ app, worlds, play, version: version(projectRoot), webDir, remote, door: "outside", welcome, builtinVoice });
+  const outside = createApp({ app, worlds, play, version: version(projectRoot), webDir, remote, door: "outside", welcome, builtinVoice, update: updater, restart });
   // Cloudflare's tunnel program. Said where it is (CERBERUS_CLOUDFLARED), it
   // is looked for there and nowhere else. Otherwise: beside Cerberus, then the
   // copy Cerberus fetched itself, then wherever the PC keeps its programs.
@@ -191,6 +203,12 @@ export async function startCerberus(options: StartOptions = {}): Promise<Running
     port: outsidePort,
     candidates: named ? [named] : [join(projectRoot, "cloudflared.exe"), join(projectRoot, "cloudflared"), program.path],
     fallback: named ? "" : "cloudflared",
+    keep: {
+      note: join(dataDir, "tunnel.json"),
+      log: join(dataDir, "logs", "tunnel.log"),
+      // A script that stands in for the program in tests opens no tunnel, so there is no address to ask through.
+      ...(/\.m?js$/.test(named) ? { verify: () => Promise.resolve(true) } : {}),
+    },
   });
   remote.attach(new OutsideDoor({ fetch: outside.fetch, port: outsidePort }), tunnel, program);
 
@@ -265,9 +283,9 @@ export async function startCerberus(options: StartOptions = {}): Promise<Running
   const stop = (): Promise<void> => {
     stopping ??= (async () => {
       play.stopAll();
-      tunnel.stop();
+      if (!keepTunnel) tunnel.stop();
       server.close();
-      await remote.shutDown();
+      await remote.shutDown(keepTunnel);
       // Give a reply that was being written a moment to save what it has.
       await new Promise((done) => setTimeout(done, 300));
       // Screens that are still listening would keep the port open for ever.
