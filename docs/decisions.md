@@ -5272,6 +5272,8 @@ when the version being read has some.
 The same story with rules beside the conditions, at the start as before, and
 all after the story, the narrator's own included. Most of what it counts is
 checked by code: rules that can be seen kept or broken in the words.
+It has only been run with the stand-in so far, which shows that every part
+runs and nothing about which place is best.
 
 ## What the first real preset comparison showed
 
