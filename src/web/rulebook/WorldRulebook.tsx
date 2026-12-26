@@ -210,8 +210,16 @@ export function WorldRulebook({ world }: { world: WorldDetail }) {
           <h3>Sheets</h3>
         </div>
         <p className="muted">
-          A person's class, level and sheet are on their own page now. Open <a href={href.world(world.id, "people")}>People</a>, and press Class and sheet
-          beside anyone.
+          {on ? (
+            <>
+              A person's class, level and sheet are on their own page. Open <a href={href.world(world.id, "people")}>People</a>, and press Class and sheet beside
+              anyone.
+            </>
+          ) : (
+            <>
+              With the rule book on, <a href={href.world(world.id, "people")}>People</a> has a class, a level and a sheet for everyone.
+            </>
+          )}
         </p>
       </section>
 

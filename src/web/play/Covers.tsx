@@ -350,7 +350,7 @@ export function CoversEditor({
             Add something else they hide
           </Button>
         )}
-        <Field label="How well they keep it straight" hint="Ordinary and skilled differ only in how hard they are to read, and reading people is not built yet.">
+        <Field label="How well they keep it straight" hint="How hard it is for your character to tell that they are lying, when you have them read.">
           <select value={skill} onChange={(e) => setSkill(e.target.value as LiarSkill)}>
             {LIAR_SKILLS.map((s) => (
               <option key={s} value={s}>

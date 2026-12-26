@@ -9,11 +9,12 @@
 import type { ConditionCard } from "./rules.ts";
 import type { Ability } from "./rulebook.ts";
 import type { Attack } from "./rulebook-attack.ts";
-import type { FightState } from "./rulebook-fight.ts";
+import type { FightState, Side } from "./rulebook-fight.ts";
 import type { StandingView, Vitals } from "./rulebook-full.ts";
 import type { Challenge } from "./rulebook-encounter.ts";
 import type { Character, ExperienceView, OwnSpecies } from "./rulebook-levels.ts";
 import { hasFeature, withLuck, type FeatureId } from "./rulebook-features.ts";
+import type { GoodsOffer, GoodsView } from "./rulebook-goods.ts";
 import type { UsesView } from "./rulebook-classes.ts";
 import type { RestView } from "./rulebook-rest.ts";
 import type { Casting, CastingView } from "./rulebook-spells.ts";
@@ -757,6 +758,12 @@ export interface RulebookPlay {
   ownMayDie?: boolean;
   /** In a world played the Full way: the fight that is on, or null. */
   fight?: FightState | null;
+  /** In a world played the Full way: the side each person was last on in any fight of the world. */
+  sides?: Record<number, Side>;
+  /** What everyone in the scene carries, the player's own character first. */
+  goods?: GoodsView[];
+  /** What the latest reply says changed hands, waiting for the player to say whether it did. */
+  goodsOffers?: GoodsOffer[];
   /** In a world played the Full way: the spellcasting of everyone in the scene who has any, the player's own character first. */
   casting?: CastingView[];
   /** In a world played the Full way: what a rest could do for each person in the scene, the player's own character first. */

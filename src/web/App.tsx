@@ -309,7 +309,7 @@ export function Frame({
             </div>
           ))}
         </nav>
-        <div className="frame-main">{children}</div>
+        <div className="frame-main pressable">{children}</div>
       </div>
       {back && (
         <a className="hint" href={back}>

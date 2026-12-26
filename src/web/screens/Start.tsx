@@ -36,7 +36,7 @@ function keptLine(k: SeedKept): string {
 export function Start({ world, onChange }: { world: WorldDetail; onChange: (w: WorldDetail) => void }) {
   const { app } = useApp();
   const settings = useSettingsHref();
-  const [line, setLine] = useState("");
+  const [line, setLine] = useState(world.premise.trim().slice(0, SEED_LIMITS.line));
   const [starts, setStarts] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

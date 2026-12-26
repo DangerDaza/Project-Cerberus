@@ -5,6 +5,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FullWord } from "../full.tsx";
+import type { PlayState } from "../../shared/types.ts";
 import { api } from "../api.ts";
 import { Frame, go, href, PageError, useApp, type IndexWord, type StorySection } from "../App.tsx";
 import { PersonForm } from "../forms.tsx";
@@ -23,15 +24,17 @@ import { CastForm } from "../rulebook/Cast.tsx";
 import { FightForm, FightNow } from "../rulebook/Fight.tsx";
 import { RestForm } from "../rulebook/Rest.tsx";
 import { FeaturesForm } from "../rulebook/Features.tsx";
+import { GoodsAsk, GoodsForm } from "../rulebook/Goods.tsx";
+import type { RulebookPlay } from "../../shared/rulebook-play.ts";
 import { ExperienceForm } from "../rulebook/Experience.tsx";
-import { HitPointsForm } from "../rulebook/Full.tsx";
+import { HitPointsForm, OwnHitPoints } from "../rulebook/Full.tsx";
 import { ReadingNotice, ReadingScope } from "../voice/Listen.tsx";
 import { below, glides, isAway } from "./away.ts";
 import { Composer, type Draft } from "./Composer.tsx";
 import { HeadsPanel } from "./HeadsPanel.tsx";
 import { LeftOffLines } from "./LeftOff.tsx";
 import { NotesSection, ReplyFacts } from "./ReplyPanel.tsx";
-import { ScenePanel, type SceneActions } from "./ScenePanel.tsx";
+import { EndScene, ScenePanel, type SceneActions } from "./ScenePanel.tsx";
 import { TellingsList } from "./Tellings.tsx";
 import { NowLine } from "./Tracker.tsx";
 import { Now } from "../screens/Now.tsx";
@@ -47,6 +50,26 @@ import { Said } from "./Said.tsx";
 const EMPTY: Draft = { text: "", note: "" };
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+
+/** The parts of the rule book that open under the line. */
+type BookPart = "check" | "attack" | "cast" | "hp" | "fight" | "rest" | "features" | "goods" | "experience";
+
+/** Which of them a world has: Hit Points and all that goes with them only when it is played the Full way. */
+function partsOf(book: RulebookPlay): { id: BookPart; word: string }[] {
+  const full = book.standing !== undefined;
+  const all: [BookPart, string, boolean][] = [
+    ["check", "Check", true],
+    ["attack", "Attack", full],
+    ["cast", "Cast", full],
+    ["hp", "Hit Points", full],
+    ["fight", "Fight", full],
+    ["rest", "Rest", full],
+    ["features", "Features", book.uses !== undefined],
+    ["goods", "Belongings", book.goods !== undefined],
+    ["experience", "Experience", book.experience !== undefined],
+  ];
+  return all.filter(([, , on]) => on).map(([id, word]) => ({ id, word }));
+}
 
 export function Play({
   worldId,
@@ -73,20 +96,10 @@ export function Play({
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [editing, setEditing] = useState<number | null>(null);
   const [newFace, setNewFace] = useState<string | null>(null);
-  /** The form that rolls a check is open. Only ever in a world played by the rule book. */
-  const [checking, setChecking] = useState(false);
-  const [hurting, setHurting] = useState(false);
-  const [attacking, setAttacking] = useState(false);
-  const [fighting, setFighting] = useState(false);
-  const [casting, setCasting] = useState(false);
-  const [resting, setResting] = useState(false);
-  const [using, setUsing] = useState(false);
-  /** The Experience part is open. In a world played by the rule book, Light or Full. */
-  const [gaining, setGaining] = useState(false);
-  // One part at a time: any other part opening puts the class features away.
-  useEffect(() => {
-    if (checking || hurting || attacking || fighting || casting || resting || gaining) setUsing(false);
-  }, [checking, hurting, attacking, fighting, casting, resting, gaining]);
+  /** Which part of the rule book is open under the line. One at a time, and only ever in a world played by it. */
+  const [part, setPart] = useState<BookPart | null>(null);
+  const closePart = useCallback(() => setPart(null), []);
+  const [ending, setEnding] = useState(false);
   /** Whether the list of tellings that were left is open under the line. */
   const [telling, setTelling] = useState(false);
   const atStory = section === null;
@@ -348,7 +361,7 @@ export function Play({
     return (
       <RulebookContext.Provider value={book}>
       <div
-        className="story"
+        className="story pressable"
         ref={scroller}
         data-reading={away ? "" : undefined}
         onScroll={(e) => {
@@ -390,6 +403,15 @@ export function Play({
               onSkip={() => act(() => api.skipCheckAsk(worldId, storyId, book.ask!.id))}
             />
           )}
+          {book?.goodsOffers?.[0] && canAct && (
+            <GoodsAsk
+              key={book.goodsOffers[0].id}
+              offer={book.goodsOffers[0]}
+              more={book.goodsOffers.length - 1}
+              onAnswer={(yes) => act(() => api.answerGoods(worldId, storyId, book.goodsOffers![0]!.id, yes))}
+            />
+          )}
+          {state.moved && canAct && <SceneMoved key={`${state.scene.id} ${state.moved.by} ${state.moved.to}`} moved={state.moved} sceneId={state.scene.id} onEnd={() => setEnding(true)} />}
           {state.changes > 0 && (
             <p className="waiting-line">
               <a href={href.changes(worldId, storyId)} data-changes-link>
@@ -422,162 +444,22 @@ export function Play({
             onIdeas={app.ideas ? async () => (await api.ideas(worldId, storyId)).ideas : undefined}
             playerName={playerName}
             rolls={
-              book && (
-                <>
-                  <Button
-                    look="quiet"
-                    small
-                    aria-pressed={checking}
-                    onClick={() => {
-                      setChecking(!checking);
-                      setGaining(false);
-                      setHurting(false);
-                      setAttacking(false);
-                      setFighting(false);
-                      setCasting(false);
-                      setResting(false);
-                    }}
-                    disabled={busy}
-                  >
-                    Check
-                  </Button>
-                  {book?.standing && (
-                    <Button
-                      look="quiet"
-                      small
-                      aria-pressed={attacking}
-                      onClick={() => {
-                        setAttacking(!attacking);
-                        setGaining(false);
-                        setChecking(false);
-                        setHurting(false);
-                        setFighting(false);
-                        setCasting(false);
-                        setResting(false);
-                      }}
-                      disabled={busy}
-                    >
-                      Attack
-                    </Button>
-                  )}
-                  {book?.standing && (
-                    <Button
-                      look="quiet"
-                      small
-                      aria-pressed={casting}
-                      onClick={() => {
-                        setCasting(!casting);
-                        setGaining(false);
-                        setResting(false);
-                        setChecking(false);
-                        setAttacking(false);
-                        setHurting(false);
-                        setFighting(false);
-                      }}
-                      disabled={busy}
-                    >
-                      Cast
-                    </Button>
-                  )}
-                  {book?.standing && (
-                    <Button
-                      look="quiet"
-                      small
-                      aria-pressed={hurting}
-                      onClick={() => {
-                        setHurting(!hurting);
-                        setGaining(false);
-                        setChecking(false);
-                        setAttacking(false);
-                        setFighting(false);
-                        setCasting(false);
-                        setResting(false);
-                      }}
-                      disabled={busy}
-                    >
-                      Hit Points
-                    </Button>
-                  )}
-                  {book?.standing && (
-                    <Button
-                      look="quiet"
-                      small
-                      aria-pressed={fighting}
-                      onClick={() => {
-                        setFighting(!fighting);
-                        setGaining(false);
-                        setChecking(false);
-                        setAttacking(false);
-                        setHurting(false);
-                        setCasting(false);
-                        setResting(false);
-                      }}
-                      disabled={busy}
-                    >
-                      Fight
-                    </Button>
-                  )}
-                  {book?.standing && (
-                    <Button
-                      look="quiet"
-                      small
-                      aria-pressed={resting}
-                      onClick={() => {
-                        setResting(!resting);
-                        setGaining(false);
-                        setChecking(false);
-                        setAttacking(false);
-                        setHurting(false);
-                        setFighting(false);
-                        setCasting(false);
-                      }}
-                      disabled={busy}
-                    >
-                      Rest
-                    </Button>
-                  )}
-                  {book?.uses && (
-                    <Button
-                      look="quiet"
-                      small
-                      aria-pressed={using}
-                      onClick={() => {
-                        setUsing(!using);
-                        setGaining(false);
-                        setChecking(false);
-                        setAttacking(false);
-                        setHurting(false);
-                        setFighting(false);
-                        setCasting(false);
-                        setResting(false);
-                      }}
-                      disabled={busy}
-                      data-features-open
-                    >
-                      Features
-                    </Button>
-                  )}
-                  {book?.experience && (
-                    <Button
-                      look="quiet"
-                      small
-                      aria-pressed={gaining}
-                      onClick={() => {
-                        setGaining(!gaining);
-                        setChecking(false);
-                        setAttacking(false);
-                        setHurting(false);
-                        setFighting(false);
-                        setCasting(false);
-                        setResting(false);
-                      }}
-                      data-experience-open
-                    >
-                      Experience
-                    </Button>
-                  )}
-                </>
-              )
+              book &&
+              partsOf(book).map(({ id, word }) => (
+                <Button
+                  key={id}
+                  look="quiet"
+                  small
+                  aria-pressed={part === id}
+                  onClick={() => setPart(part === id ? null : id)}
+                  // Experience is kept on the sheet, so it can be added while the narrator writes.
+                  disabled={busy && id !== "experience"}
+                  data-features-open={id === "features" ? "" : undefined}
+                  data-experience-open={id === "experience" ? "" : undefined}
+                >
+                  {word}
+                </Button>
+              ))
             }
           >
             {canAct && lastNarrator && lastNarrator.variant?.status !== "failed" && (
@@ -605,6 +487,11 @@ export function Play({
                 Put it back
               </Button>
             )}
+            {canAct && state.messages.some((m) => m.role === "narrator") && (
+              <Button look="quiet" small onClick={() => setEnding(true)} title="Say where and when the next scene opens. The wider world moves when a scene ends.">
+                End the scene
+              </Button>
+            )}
             {canAct && state.tellings.length > 0 && (
               <Button look="quiet" small aria-pressed={telling} onClick={() => setTelling(!telling)}>
                 Other tellings
@@ -621,11 +508,12 @@ export function Play({
               }}
             />
           )}
+          {book?.standing && <OwnHitPoints standing={book.standing} />}
           {book?.fight && <FightNow fight={book.fight} />}
-          {book?.standing && fighting && !busy && (
+          {book?.standing && part === "fight" && !busy && (
             <FightForm
               book={book}
-              onClose={() => setFighting(false)}
+              onClose={closePart}
               onDo={(input) => {
                 stick.current = true;
                 return act(() => api.bookFight(worldId, storyId, input));
@@ -636,64 +524,74 @@ export function Play({
               }}
             />
           )}
-          {book?.experience && gaining && (
-            <ExperienceForm worldId={worldId} view={book.experience} onClose={() => setGaining(false)} onAdd={(input) => act(() => api.addExperience(worldId, storyId, input))} />
+          {book?.goods && part === "goods" && !busy && (
+            <GoodsForm
+              goods={book.goods}
+              onClose={closePart}
+              onChange={(input) => {
+                stick.current = true;
+                return act(() => api.changeGoods(worldId, storyId, input));
+              }}
+            />
           )}
-          {book?.uses && using && !busy && (
+          {book?.experience && part === "experience" && (
+            <ExperienceForm worldId={worldId} view={book.experience} onClose={closePart} onAdd={(input) => act(() => api.addExperience(worldId, storyId, input))} />
+          )}
+          {book?.uses && part === "features" && !busy && (
             <FeaturesForm
               book={book}
-              onClose={() => setUsing(false)}
+              onClose={closePart}
               onUse={(input) => {
                 stick.current = true;
                 return act(() => api.bookUse(worldId, storyId, input));
               }}
             />
           )}
-          {book?.standing && resting && !busy && (
+          {book?.standing && part === "rest" && !busy && (
             <RestForm
               book={book}
-              onClose={() => setResting(false)}
+              onClose={closePart}
               onRest={(input) => {
                 stick.current = true;
                 return act(() => api.bookRest(worldId, storyId, input));
               }}
             />
           )}
-          {book?.standing && casting && !busy && (
+          {book?.standing && part === "cast" && !busy && (
             <CastForm
               book={book}
-              onClose={() => setCasting(false)}
+              onClose={closePart}
               onCast={(input) => {
                 stick.current = true;
                 return act(() => api.bookCast(worldId, storyId, input));
               }}
             />
           )}
-          {book?.standing && attacking && !busy && (
+          {book?.standing && part === "attack" && !busy && (
             <AttackForm
               book={book}
-              onClose={() => setAttacking(false)}
+              onClose={closePart}
               onAttack={(input) => {
                 stick.current = true;
                 return act(() => api.bookAttack(worldId, storyId, input));
               }}
             />
           )}
-          {book?.standing && hurting && !busy && (
+          {book?.standing && part === "hp" && !busy && (
             <HitPointsForm
               book={book}
-              onClose={() => setHurting(false)}
+              onClose={closePart}
               onChange={(input) => {
                 stick.current = true;
                 return act(() => api.bookHp(worldId, storyId, input));
               }}
             />
           )}
-          {book && checking && !busy && (
+          {book && part === "check" && !busy && (
             <CheckForm
               state={state}
               book={book}
-              onClose={() => setChecking(false)}
+              onClose={closePart}
               onRoll={(input) => {
                 stick.current = true;
                 return act(() => api.check(worldId, storyId, input));
@@ -726,6 +624,7 @@ export function Play({
         </a>
         {toasts}
         {newFaceForm}
+        {ending && <EndScene state={state} onClose={() => setEnding(false)} onEnd={sceneActions.endScene} />}
       </div>
       </RulebookContext.Provider>
     );
@@ -825,6 +724,43 @@ export function Play({
       {toasts}
     </Frame>
     </RulebookContext.Provider>
+  );
+}
+
+/** Which offers to end a scene were waved away on this screen, so that the same one is not made twice. */
+const wavedAway = new Set<string>();
+
+/**
+ * The story has gone somewhere else, or hours on, and the scene is still the
+ * one it began as. The wider world waits for a scene to end, so it is offered.
+ */
+function SceneMoved({ moved, sceneId, onEnd }: { moved: NonNullable<PlayState["moved"]>; sceneId: number; onEnd: () => void }) {
+  // Asked once for each place, and once for a scene that has gone on long.
+  const offer = `${sceneId} ${moved.by === "place" ? moved.to : "long"}`;
+  const [gone, setGone] = useState(wavedAway.has(offer));
+  if (gone) return null;
+  return (
+    <section className="quest-ask scene-moved" aria-label="The story has moved on" data-scene-moved>
+      <div className="quest-ask-head">
+        <strong>End this scene?</strong>
+      </div>
+      <p className="quest-ask-text">
+        The story has gone from {moved.from} to {moved.to} since it began. Plots, news and big changes move when a scene ends.
+      </p>
+      <div className="row">
+        <Button look="primary" onClick={onEnd}>
+          End the scene
+        </Button>
+        <Button
+          onClick={() => {
+            wavedAway.add(offer);
+            setGone(true);
+          }}
+        >
+          Not yet
+        </Button>
+      </div>
+    </section>
   );
 }
 

@@ -6,7 +6,7 @@ import { Hono } from "hono";
 import { createApp } from "../../src/server/app.ts";
 import { listBlades, listCards } from "../../src/server/rules/heads.ts";
 import { buildSeedPrompt, dealLetters, readSeeds } from "../../src/server/seeds/seeds.ts";
-import { setSeeds } from "../../src/server/seeds/seeding.ts";
+import { getSeeds, setSeeds } from "../../src/server/seeds/seeding.ts";
 import type { SeedAnswer, SeedKept } from "../../src/shared/seeds.ts";
 import { makeTestApp, type TestApp } from "../helpers/app.ts";
 
@@ -130,7 +130,9 @@ describe("asked of the server", () => {
     Promise.resolve(api.request(`http://localhost/api/worlds/${t.world.id}${path}`, { method: "POST", headers: { host: "localhost:42070", "content-type": "application/json" }, body: JSON.stringify(data) }));
   const counts = () => ({ people: t.world.listPeople().length, places: t.world.listPlaces().length, knives: listBlades(t.world.rules.open).length, cards: listCards(t.world.rules.open).length });
 
-  it("is off until switched on, for suggesting and for keeping", async () => {
+  it("is on from the start and asks nothing by itself; switched off, it neither suggests nor keeps", async () => {
+    expect(getSeeds(t.app)).toBe(true);
+    setSeeds(t.app, false);
     expect((await post("/seeds", { line: "A river town." })).status).toBe(409);
     expect((await post("/seeds/keep", { people: [{ name: "Dell Vane", summary: "x" }] })).status).toBe(409);
   });

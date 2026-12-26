@@ -44,6 +44,7 @@ import { listArcs, movePhase, phaseLines, removeArc, setArc, takeBackMove, toArc
 import { coverBackIn, coverLines, coverOut, hereLines, listCovers, recordOffers, removeCover, setCovers, strainFrom, toCover, touches, unplant } from "./rules/covers.ts";
 import { untakeSteps } from "./rules/knife.ts";
 import { addBlade, addCard, answerEarned, fixTension, happensFor, headsNow, listBlades, listCards, recordGiven, removeBlade, removeCard, setVerdict, shownIn, updateBlade, updateCard } from "./rules/heads.ts";
+import { formatStoryTime, hoursBetween } from "../shared/time.ts";
 import { containsQuote } from "../shared/quote.ts";
 import type { HeadMark, HeadVerdict, MaterialView } from "../shared/rules.ts";
 import { addRumour, heardLines, listRumours, recordHeardOffers, removeRumour, unpass, updateRumour, type HeardOffer } from "./rules/rumours.ts";
@@ -69,6 +70,7 @@ import { hurtLines } from "./rulebook/full.ts";
 import { spellLines } from "./rulebook/cast.ts";
 import { bookPartUses, playViewUses } from "./rulebook/uses.ts";
 import { fightLines } from "./rulebook/fight.ts";
+import { bookPartGoods, goodsLines, takeGoods, withGoods } from "./rulebook/goods.ts";
 import { sheetLines } from "./rulebook/told.ts";
 import { takeAsk } from "./rulebook/light.ts";
 import { draftOf, dropDraft, keepDraft } from "./drafts.ts";
@@ -124,6 +126,27 @@ function sceneStartOf(m: MessageRow, scenes: Scene[]): SceneInput | null {
   if (data?.start) return data.start;
   const scene = scenes.find((s) => s.id === (data?.sceneId ?? m.scene_id));
   return scene ? { place: scene.place, storyTime: scene.storyTime, weather: scene.weather } : null;
+}
+
+/** How long a scene runs on the story's clock before its end is offered. */
+const LONG_SCENE_HOURS = 6;
+
+/**
+ * Whether the story has left where its scene began: somewhere else, or hours
+ * on. Much of the world waits for a scene to end (plots far off, news, big
+ * changes), so the screen offers it then. Nothing ends by itself.
+ */
+function movedOn(messages: readonly StoryMessage[], scene: Scene): PlayState["moved"] {
+  const start = messages.findLast((m) => m.kind === "scene" && m.sceneId === scene.id)?.sceneStart;
+  // Until something has been written in it, a scene has only been set up.
+  if (!start || !messages.some((m) => m.role === "narrator" && m.sceneId === scene.id && m.text.trim() !== "")) return null;
+  const plain = (place: string): string => place.toLowerCase().replace(/^the\s+/, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const [was, now] = [plain(start.place), plain(scene.place)];
+  // "The inn" and "The inn, upstairs" are one place told more closely.
+  if (was && now && !was.includes(now) && !now.includes(was)) return { by: "place", from: start.place, to: scene.place };
+  const hours = hoursBetween(start.storyTime, scene.storyTime);
+  if (hours !== null && hours >= LONG_SCENE_HOURS) return { by: "time", from: formatStoryTime(start.storyTime), to: formatStoryTime(scene.storyTime) };
+  return null;
 }
 
 function startOf(scene: Scene): SceneInput {
@@ -350,11 +373,12 @@ export class Play {
       arcs: listArcs(world, world.rules.open).map(toArc),
       covers: listCovers(world.rules.open, { includeOut: true }).map(toCover),
       quests: questsNow(world, storyId),
+      moved: movedOn(messages, scene),
       changes: waitingChanges(world, storyId),
       heads: headsNow(world, storyId, this.app.getTuning(), { evil: this.app.getHead("evil").enabled, chaos: this.app.getHead("chaos").enabled }, this.notes.headThinking(world, storyId)),
       marks,
       now: this.sceneNow(world, storyId),
-      rulebook: playViewUses(world, storyId),
+      rulebook: withGoods(world, storyId, playViewUses(world, storyId)),
       pictures: this.studio.view(world, storyId),
     };
   }
@@ -654,7 +678,8 @@ export class Play {
       lore: lore?.prompt,
       standing: this.notes.trackerOn() ? standingLines(world, storyId) : "",
       hour: hour?.text ?? "",
-      rulebook: bookPartUses(world),
+      rulebook: [bookPartUses(world), bookPartGoods(world)].filter(Boolean).join("\n\n"),
+      carried: goodsLines(world, storyId),
       sheets: sheetLines(world, storyId),
       hurt: hurtLines(world, storyId),
       fight: fightLines(world, storyId),
@@ -757,8 +782,10 @@ export class Play {
     }): void => {
       const costUsd = estimateCostUsd(f.servedModel ?? model, f.usage ?? null);
       world.db.transaction(() => {
-        // In a world played by the rule book, a roll the narrator asked for comes out of its words here.
-        live.text = takeAsk(world, storyId, { turnId: turn.id, messageId: message.id, variantId: variant.id, status: f.status, text: live.text });
+        // In a world played by the rule book, what the narrator says changed hands and a roll it asked for come out of its words here.
+        const reply = { turnId: turn.id, messageId: message.id, variantId: variant.id, status: f.status };
+        live.text = takeGoods(world, storyId, { ...reply, text: live.text });
+        live.text = takeAsk(world, storyId, { ...reply, text: live.text });
         world.finishVariant(variant.id, {
           text: live.text,
           status: f.status,

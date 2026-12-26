@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { formatStoryTime } from "../../shared/time.ts";
 import type { CastMember, Person, PlayState, SceneInput } from "../../shared/types.ts";
 import { PersonForm } from "../forms.tsx";
+import { useRulebook } from "../rulebook/Check.tsx";
 import { cx } from "../lib.ts";
 import { PeoplePicker, SceneFields } from "../screens/World.tsx";
 import { WouldBeHere } from "../days/Would.tsx";
@@ -237,6 +238,9 @@ function CastRow({
 }) {
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(member.state);
+  // In a world played the Full way: hurt, down or dead, as the narrator is told it. Unhurt goes without saying.
+  const stands = useRulebook()?.standing?.find((s) => s.personId === person.id);
+  const hurt = stands && (stands.standing.state !== "up" || stands.standing.hp < stands.max) ? stands.words : "";
 
   function finish(save: boolean): void {
     setEditing(false);
@@ -250,6 +254,11 @@ function CastRow({
         <div className="cast-name">
           <span>{person.name}</span>
           {isPlayer && <span className="badge badge-accent">you</span>}
+          {hurt && (
+            <span className="badge" data-stands={stands?.standing.state}>
+              {hurt}
+            </span>
+          )}
         </div>
         {tracked ? (
           tracked.person && <TrackLines person={tracked.person} fields={tracked.now.fields} busy={busy} actions={tracked.actions} />
@@ -332,7 +341,7 @@ function SceneEditor({
   );
 }
 
-function EndScene({
+export function EndScene({
   state,
   onClose,
   onEnd,

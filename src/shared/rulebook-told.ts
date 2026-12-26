@@ -6,8 +6,8 @@
 //
 // Only what the sheet holds is told. A sheet keeps weapons as attacks and
 // spells as spells, and with the steps' choices it keeps which starting
-// equipment was taken, from which the armour they set out in is read. It
-// keeps no list of belongings, so nothing is said of any.
+// equipment was taken, from which the armour they set out in is read. What
+// someone carries is told apart from this, reply by reply (server/rulebook/goods.ts).
 
 import { subclassOf, SUBCLASS_LEVEL } from "./rulebook-classes.ts";
 import type { Sheet } from "./rulebook-play.ts";

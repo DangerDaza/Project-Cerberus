@@ -383,6 +383,7 @@ import type { CheckRoll, RulebookPlay } from "./rulebook-play.ts";
 import type { AttackRoll } from "./rulebook-attack.ts";
 import type { FightEvent } from "./rulebook-fight.ts";
 import type { RestRoll } from "./rulebook-rest.ts";
+import type { GoodsChange } from "./rulebook-goods.ts";
 import type { UseRoll } from "./rulebook-classes.ts";
 import type { CastRoll, Held } from "./rulebook-spells.ts";
 import type { BookEvent, Stood } from "./rulebook-full.ts";
@@ -493,6 +494,8 @@ export interface DiceRoll {
   rest?: RestRoll;
   /** Set when someone used a feature of their class: what it spent, what it rolled and what it did. What is left of it is read back from these. */
   use?: UseRoll;
+  /** Set when someone came to have something or gave it up, by the player's own word. What they carry is read back from these. */
+  goods?: GoodsChange;
 }
 
 export interface StoryMessage {
@@ -736,6 +739,11 @@ export interface PlayState {
   covers: Cover[];
   /** How many quests are open in this story, and which ones the story has shown over and is asking about. */
   quests: QuestsNow;
+  /**
+   * Set when the story has gone somewhere else, or hours on, since this scene
+   * began: how it was then, in words. The screen offers to end the scene.
+   */
+  moved: { by: "place" | "time"; from: string; to: string } | null;
   /** How many big changes in the world are waiting for your answer before they reach this story. */
   changes: number;
   /** Where the two heads stand in this story. */

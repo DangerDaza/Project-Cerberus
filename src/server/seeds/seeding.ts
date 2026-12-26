@@ -17,7 +17,7 @@ import { addBlade, addCard } from "../rules/heads.ts";
 import { addPlot } from "../rules/plots.ts";
 import { buildSeedPrompt, dealLetters, readSeeds, type Dice } from "./seeds.ts";
 
-export const getSeeds = (app: AppDb): boolean => app.getSetting<boolean>("seeds.on", false) === true;
+export const getSeeds = (app: AppDb): boolean => app.getSetting<boolean>("seeds.on", true) === true;
 export const setSeeds = (app: AppDb, on: boolean): void => app.setSetting("seeds.on", on);
 
 const realDice: Dice = (n) => Math.floor(Math.random() * n);

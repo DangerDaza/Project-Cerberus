@@ -82,6 +82,17 @@ export function isLater(a: string, b: string): boolean {
   return a.trim().slice(0, n) > b.trim().slice(0, n);
 }
 
+/** Hours from story time `a` to `b`. Null when either is words, or a date with no time of day. */
+export function hoursBetween(a: string, b: string): number | null {
+  const at = (t: string): number | null => {
+    const p = parse(t);
+    return p && p.hour !== null ? Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) : null;
+  };
+  const x = at(a);
+  const y = at(b);
+  return x === null || y === null ? null : (y - x) / 3_600_000;
+}
+
 /** Which day of the week a story time falls on, 0 for Sunday. Null when it is words, not a date. */
 export function weekdayOf(storyTime: string): number | null {
   const p = parse(storyTime);
