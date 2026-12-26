@@ -26,6 +26,8 @@ import { ABILITIES, ABILITY_NAME, abilityModifier, signed, skillOf, toolOf, type
 import type { SheetFromBook } from "../../shared/rulebook-sheet.ts";
 import { api, messageOf } from "../api.ts";
 import { Button, Field, Notice } from "../ui.tsx";
+import { ClassPicks } from "./ClassPicks.tsx";
+import type { AlwaysSpell } from "../../shared/rulebook-picks.ts";
 
 /** "a Fighter", "an Elf". */
 const aOr = (word: string): string => `${/^[aeiou]/i.test(word) ? "an" : "a"} ${word}`;
@@ -114,6 +116,8 @@ function Steps({ cls, level, background, species, full, book, onTaken, onClose }
   const classPicked = choices.classSkills.length;
   const expertAmong = plan.expertise ? proficient.filter((id) => plan.expertise!.among === null || plan.expertise!.among.includes(id)) : [];
   const v = made.sheet.vitals;
+  // A world played Light keeps no attacks and no spells, so only the choices that touch a check are asked there.
+  const classAsks = full ? made.picks : made.picks.filter((p) => p.id === "order" || p.id === "lore-skills");
   const abilityOptions = (among: readonly Ability[], none: string) => (
     <>
       <option value="">{none}</option>
@@ -350,6 +354,24 @@ function Steps({ cls, level, background, species, full, book, onTaken, onClose }
         </section>
       )}
 
+      {(plan.subclass || classAsks.length > 0) && (
+        <section className="maker-step" data-maker-step="class">
+          <h4 className="maker-head">
+            {++step}. What {aOr(cls.name)} chooses
+          </h4>
+          {plan.subclass && (
+            <label className="check">
+              <input type="checkbox" checked={choices.subclass} onChange={(e) => set({ subclass: e.target.checked })} data-maker-subclass />
+              <span>
+                Their subclass is the {plan.subclass.name}
+                <span className="field-hint">The one subclass the rule book prints for {aOr(cls.name)}. Its features come with each level, and what it lets them use is under Features while playing.</span>
+              </span>
+            </label>
+          )}
+          <ClassPicks picks={classAsks} answers={choices.picks} onChange={(picks) => set({ picks })} />
+        </section>
+      )}
+
       {full && plan.equipment.length > 0 && (
         <section className="maker-step" data-maker-step="equipment">
           <h4 className="maker-head">{++step}. Starting equipment</h4>
@@ -382,20 +404,7 @@ function Steps({ cls, level, background, species, full, book, onTaken, onClose }
       {full && plan.spells && (
         <section className="maker-step" data-maker-step="spells">
           <h4 className="maker-head">{++step}. Spells</h4>
-          <SpellPicks spells={plan.spells} choices={choices} set={set} />
-        </section>
-      )}
-
-      {plan.champion && (
-        <section className="maker-step" data-maker-step="subclass">
-          <h4 className="maker-head">{++step}. Subclass</h4>
-          <label className="check">
-            <input type="checkbox" checked={choices.champion} onChange={(e) => set({ champion: e.target.checked })} data-maker-champion />
-            <span>
-              Their subclass is the Champion
-              <span className="field-hint">The one subclass the rule book prints for a Fighter. Its always-on features are ticked for them.</span>
-            </span>
-          </label>
+          <SpellPicks spells={plan.spells} choices={choices} set={set} cantrips={made.cantrips} always={made.always} />
         </section>
       )}
 
@@ -412,7 +421,11 @@ function Steps({ cls, level, background, species, full, book, onTaken, onClose }
         {(made.sheet.attacks ?? []).length > 0 && (
           <ul className="maker-list" data-maker-attacks>
             {(made.sheet.attacks ?? []).map((a) => (
-              <li key={a.name}>{attackWords(a)}</li>
+              <li key={a.name}>
+                {attackWords(a)}
+                {/* The mastery property they use with it, as the choice above put it on the attack. */}
+                {/Mastery, \w+:/.test(a.rider) && <span className="fine"> {a.rider.slice(a.rider.search(/Mastery, \w+:/))}</span>}
+              </li>
             ))}
           </ul>
         )}
@@ -457,14 +470,22 @@ function Steps({ cls, level, background, species, full, book, onTaken, onClose }
 
 /** A caster's cantrips and prepared spells, ticked from the class's own list. Shared by the steps and by going up a level. */
 export function SpellPicks({
-  spells,
+  spells: asked,
   choices,
   set,
+  cantrips: cantripCount,
+  always = [],
 }: {
   spells: NonNullable<MakerPlan["spells"]>;
   choices: Pick<MakerChoices, "cantrips" | "spells">;
   set: (patch: Partial<MakerChoices>) => void;
+  /** How many cantrips they choose, when a choice of the class gives one more than its table. */
+  cantrips?: number;
+  /** The spells they always have prepared: shown as theirs, and not offered again. */
+  always?: readonly AlwaysSpell[];
 }) {
+  const theirs = (name: string): boolean => always.some((a) => a.name.toLowerCase() === name.toLowerCase());
+  const spells = { ...asked, cantrips: cantripCount ?? asked.cantrips, list: asked.list.filter((s) => !theirs(s.name)) };
   // Which spell levels are unfolded. A long list stays folded until asked for; level 1 starts open.
   const [unfolded, setUnfolded] = useState<number[]>([1]);
   const toggle = <T,>(list: readonly T[], item: T, on: boolean): T[] => (on ? [...list, item] : list.filter((x) => x !== item));
@@ -472,6 +493,14 @@ export function SpellPicks({
   const spellLevels = [...new Set(spells.list.filter((s) => s.level > 0).map((s) => s.level))];
   return (
     <>
+      <p className="muted" data-maker-spell-rule>
+        Only the class's own spells are offered, and only of a level they have spell slots for.
+      </p>
+      {always.length > 0 && (
+        <p className="maker-sum" data-maker-always>
+          Always prepared, and counted against nothing: {always.map((a) => `${a.name} (${a.from}${a.free > 0 ? `, ${a.free === 1 ? "once" : `${a.free} times`} without a spell slot before a Long Rest` : a.per === -1 ? ", without a spell slot" : ""})`).join(", ")}.
+        </p>
+      )}
       {spells.cantrips > 0 && (
         <div className="field" role="group" aria-label="Cantrips">
           <span className="field-label">Cantrips</span>

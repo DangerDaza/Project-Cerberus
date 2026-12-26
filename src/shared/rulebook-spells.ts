@@ -148,6 +148,12 @@ export interface SheetSpell {
   per: number;
   /** For a spell cast at will or by the day: the level it is cast at, when a stat block says ("level 3 version"). 0 for its own. */
   asLevel: number;
+  /**
+   * For a spell cast with a spell slot: how many times before a Long Rest it
+   * can be cast without one ("You can also cast the spell once without
+   * expending a spell slot"). Left out for none.
+   */
+  free?: number;
 }
 
 export const SPELLS_MOST = 60;
@@ -239,7 +245,9 @@ export function readCasting(raw: unknown): { casting: Casting | undefined } | { 
       if (!(per >= -1 && per <= PER_DAY_MOST)) return { problem: `How often ${name} can be cast should be with a spell slot, at will, or 1 to ${PER_DAY_MOST} times a day.` };
       const asLevel = s.asLevel === undefined || s.asLevel === null ? 0 : whole(s.asLevel);
       if (!(asLevel >= 0 && asLevel <= SLOT_LEVELS)) return { problem: `The level ${name} is cast at should be from 1 to 9, or left out.` };
-      spells.push({ name, per, asLevel: per === 0 ? 0 : asLevel });
+      const free = s.free === undefined || s.free === null ? 0 : whole(s.free);
+      if (!(free >= 0 && free <= PER_DAY_MOST)) return { problem: `How often ${name} can be cast without a spell slot should be 0 to ${PER_DAY_MOST} times before a Long Rest.` };
+      spells.push({ name, per, asLevel: per === 0 ? 0 : asLevel, ...(per === 0 && free > 0 ? { free } : {}) });
     }
   }
   return { casting: { ability, level, slots, pact, dc, attack, spells } };
@@ -661,6 +669,8 @@ export interface CastResult {
   stood?: Stood;
   /** Their own Concentration, when this hurt them while they held a spell. */
   held?: Held;
+  /** What the caster's class added, in words for the player: a Life Domain Cleric's Disciple of Life. */
+  more?: string;
 }
 
 /** One casting, kept with the dice line it made. */
@@ -694,6 +704,8 @@ export interface CastRequest {
   targets?: number[];
   /** Cast as a Ritual: no spell slot (spells/casting-spells/spell-level/casting-without-slots). */
   ritual?: boolean;
+  /** Cast without a spell slot, as a feature lets them so many times before a Long Rest (a Paladin's Divine Smite, a Ranger's Hunter's Mark). */
+  free?: boolean;
   /** Spend the slot and roll nothing. */
   plain?: boolean;
   /** The spell is already cast: roll what it does once more, and spend nothing. */
@@ -888,6 +900,8 @@ export interface SpellView {
   left: number;
   /** The level it is cast at, for a spell cast at will or by the day. */
   asLevel: number;
+  /** For a spell cast with a spell slot: castings without one that are left before a Long Rest. Left out when it has none at all. */
+  free?: number;
   /** What the app rolls for it; null when it only casts it. */
   effect: SpellEffect | null;
 }

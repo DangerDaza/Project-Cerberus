@@ -12,6 +12,7 @@ import { ABILITIES, ABILITY_NAME, abilityModifier, signed, skillOf, type Sheet, 
 import { api, messageOf } from "../api.ts";
 import { Button, Field, Notice } from "../ui.tsx";
 import { SpellPicks } from "./Maker.tsx";
+import { ClassPicks } from "./ClassPicks.tsx";
 
 /** "a Fighter", "an Elf". */
 const aOr = (word: string): string => `${/^[aeiou]/i.test(word) ? "an" : "a"} ${word}`;
@@ -74,7 +75,21 @@ function Rise({ mine, cls, background, species, full, book, onLeveled, onClose }
   const face = rolled.trim() === "" ? null : /^\d+$/.test(rolled.trim()) ? Number(rolled.trim()) : Number.NaN;
   const up = useMemo(() => levelUp(mine, { cls, background, species, book }, choices, { full, rolled: face }), [mine, cls, background, species, book, choices, full, face]);
   // The skills the steps come to at the new level: Expertise goes only to one of these.
-  const proficient = useMemo(() => (choices ? makeCharacter(cls, to, background, species, choices, book, { full }).sheet.skills : []), [choices, cls, to, background, species, book, full]);
+  const made = useMemo(() => (choices ? makeCharacter(cls, to, background, species, choices, book, { full }) : null), [choices, cls, to, background, species, book, full]);
+  const proficient = made?.sheet.skills ?? [];
+  // The class's own choices: the ones with an answer still to give are asked, and the others can be changed under a fold.
+  const classAsks = (made?.picks ?? []).filter((p) => full || p.id === "order" || p.id === "lore-skills");
+  // Which were answered in full when this opened: a question does not jump under the fold while it is being answered.
+  const [settled] = useState<string[]>(() => {
+    const start = character.choices ? grownChoices(character.choices, plan) : null;
+    if (!start) return [];
+    return makeCharacter(cls, to, background, species, start, book, { full })
+      .picks.filter((p) => (start.picks[p.id] ?? []).length >= p.count)
+      .map((p) => p.id);
+  });
+  const openAsks = classAsks.filter((p) => !settled.includes(p.id));
+  const doneAsks = classAsks.filter((p) => settled.includes(p.id));
+  const takesSubclass = !!plan.subclass && !character.choices?.subclass;
   const expertAmong = plan.expertise ? proficient.filter((id) => plan.expertise!.among === null || plan.expertise!.among.includes(id)) : [];
   const improvement = news.improvement;
   const toggle = <T,>(list: readonly T[], item: T, on: boolean): T[] => (on ? [...list, item] : list.filter((x) => x !== item));
@@ -189,6 +204,27 @@ function Rise({ mine, cls, background, species, full, book, onLeveled, onClose }
         </section>
       )}
 
+      {choices && (takesSubclass || classAsks.length > 0) && (
+        <section className="maker-step" data-level-step="class">
+          {takesSubclass && plan.subclass && (
+            <label className="check">
+              <input type="checkbox" checked={choices.subclass} onChange={(e) => set({ subclass: e.target.checked })} data-level-subclass />
+              <span>
+                Their subclass is the {plan.subclass.name}
+                <span className="field-hint">The one subclass the rule book prints for {aOr(cls.name)}. Its features come with each level, and what it lets them use is under Features while playing.</span>
+              </span>
+            </label>
+          )}
+          <ClassPicks picks={openAsks} answers={choices.picks} onChange={(picks) => set({ picks })} />
+          {doneAsks.length > 0 && (
+            <details className="maker-spells" data-level-earlier>
+              <summary>Choices of the class made earlier, which can be changed</summary>
+              <ClassPicks picks={doneAsks} answers={choices.picks} onChange={(picks) => set({ picks })} />
+            </details>
+          )}
+        </section>
+      )}
+
       {choices && full && plan.spells && (
         <section className="maker-step" data-level-step="spells">
           <p className="muted">
@@ -197,19 +233,7 @@ function Rise({ mine, cls, background, species, full, book, onLeveled, onClose }
               : ""}
             The ones they have are ticked. One can be swapped for another here as well.
           </p>
-          <SpellPicks spells={plan.spells} choices={choices} set={set} />
-        </section>
-      )}
-
-      {choices && plan.champion && !character.choices?.champion && (
-        <section className="maker-step" data-level-step="subclass">
-          <label className="check">
-            <input type="checkbox" checked={choices.champion} onChange={(e) => set({ champion: e.target.checked })} data-level-champion />
-            <span>
-              Their subclass is the Champion
-              <span className="field-hint">The one subclass the rule book prints for a Fighter. Its always-on features are ticked for them.</span>
-            </span>
-          </label>
+          <SpellPicks spells={plan.spells} choices={choices} set={set} cantrips={made?.cantrips} always={made?.always} />
         </section>
       )}
 

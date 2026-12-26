@@ -38,6 +38,8 @@ import {
 } from "./rulebook-character.ts";
 import { ABILITIES, ABILITY_NAME, SKILLS, TOOLS, abilityFrom, abilityModifier, skillOf, type SkillId, type ToolId } from "./rulebook-play.ts";
 import { slotsFor, type SheetSpell } from "./rulebook-spells.ts";
+import { SUBCLASS_LEVEL, subclassOf } from "./rulebook-classes.ts";
+import { MASTERY_WORDS, alwaysPrepared, classPicks, giftsOf, keptPicks, pickState, type AlwaysSpell, type ClassPick, type Picks } from "./rulebook-picks.ts";
 
 // ---- a Monk's Martial Arts --------------------------------------------------------------
 
@@ -292,8 +294,8 @@ export interface MakerPlan {
   equipment: EquipmentChoice[];
   /** A class that casts: how many cantrips and prepared spells, up to which level, and its list. */
   spells: { ability: Ability; cantrips: number; prepared: number; maxLevel: number; list: SpellEntry[] } | null;
-  /** A Fighter of level 3 or more has a subclass, and the Champion is the one the book prints. */
-  champion: boolean;
+  /** From level 3 a class has a subclass. The rule book prints one for each class, and this is it. Null below level 3. */
+  subclass: { id: string; name: string } | null;
   /** The feat the background gives, by name ("Alert", "Magic Initiate (Cleric)"). Empty with no background. */
   feat: string;
 }
@@ -359,7 +361,7 @@ export function makerPlan(cls: ClassEntry, level: number, background: Background
     tools,
     equipment,
     spells,
-    champion: key === "fighter" && lvl >= 3,
+    subclass: lvl >= SUBCLASS_LEVEL ? subclassOf(key) : null,
     feat: background ? tidy(background.feat.replace(/\(see [^)]*\)/gi, "")) : "",
   };
 }
@@ -384,8 +386,10 @@ export interface MakerChoices {
   /** Cantrips and spells, by their names in the rule book. */
   cantrips: string[];
   spells: string[];
-  /** A Fighter's subclass is the Champion. */
-  champion: boolean;
+  /** Their subclass is the one the rule book prints for the class. It gives nothing before level 3. */
+  subclass: boolean;
+  /** The class's own choices: Fighting Style, Weapon Mastery, an Order, Metamagic, Eldritch Invocations and the like. */
+  picks: Picks;
 }
 
 /** Where a maker starts: the scores as the book suggests them for the class, and nothing else chosen. */
@@ -402,7 +406,8 @@ export function startChoices(plan: MakerPlan): MakerChoices {
     equipment: plan.equipment.map(() => null),
     cantrips: [],
     spells: [],
-    champion: false,
+    subclass: false,
+    picks: {},
   };
 }
 
@@ -423,6 +428,12 @@ export interface MadeCharacter extends StartedSheet {
   problems: string[];
   /** The six scores as they end up. */
   scores: Scores;
+  /** The class's own choices at this level, as they stand with the answers given: what the steps ask under "What the class lets them choose". */
+  picks: ClassPick[];
+  /** The spells they have prepared whatever they choose. They are not chosen, and count against nothing. */
+  always: AlwaysSpell[];
+  /** How many cantrips they choose from the class's own list: the table's number, and one more for a Thaumaturge or a Magician. */
+  cantrips: number;
 }
 
 /**
@@ -536,6 +547,23 @@ export function makeCharacter(
       proficient.add(id);
     }
   }
+  // The class's own choices. One that is not allowed is named and left out; the rest give what they give.
+  const sub = plan.subclass !== null && choices.subclass;
+  const picks = classPicks({ cls: cls.id, level: plan.level, sub, picks: choices.picks, proficient: (w) => proficientWith(cls, w), skills: [...proficient] }, book);
+  const asked = pickState(picks, choices.picks);
+  problems.push(...asked.problems);
+  open.push(...asked.open);
+  const answers = keptPicks(picks, choices.picks);
+  const gifts = giftsOf({ cls: cls.id, level: plan.level, sub, picks: answers }, book);
+  for (const id of gifts.skills) proficient.add(id as SkillId);
+  const always = alwaysPrepared({ cls: cls.id, level: plan.level, sub, picks: answers });
+  made.picks = answers;
+  made.gifts = gifts;
+  if (plan.subclass) {
+    made.subclass = choices.subclass;
+    if (!choices.subclass) open.push(`Subclass: the rule book prints one for ${an(cls.name)}, the ${plan.subclass.name}. Tick it to have its features.`);
+  }
+
   if (plan.expertise) {
     const { count, among } = plan.expertise;
     const picked = unique(choices.expertise);
@@ -598,8 +626,14 @@ export function makeCharacter(
       made.worn = { armor, shield };
       const sheetSoFar = { scores: final, proficiency: proficiencyAtLevel(plan.level) };
       const attacks: Attack[] = weapons.map((w) => {
-        const attack = attackFromWeapon(w, sheetSoFar, { proficient: proficientWith(cls, w) });
-        return monk && !armor && !shield ? asMonkWeapon(attack, w, final, plan.level) : attack;
+        // A Protector and a Warden are proficient with Martial weapons, whatever the class's own line says.
+        const plain = attackFromWeapon(w, sheetSoFar, { proficient: proficientWith(cls, w) || (gifts.martial && /^Martial/i.test(w.category)) });
+        const attack = monk && !armor && !shield ? asMonkWeapon(plain, w, final, plan.level) : plain;
+        // feats/feat-descriptions/fighting-style-feats/archery: "a +2 bonus to attack rolls you make with Ranged weapons".
+        if (gifts.ranged > 0 && /Ranged/i.test(w.category)) attack.bonus += gifts.ranged;
+        const mastery = gifts.masteries[w.id];
+        if (mastery) attack.rider = `${attack.rider} Mastery, ${mastery}: ${MASTERY_WORDS[mastery] ?? ""}`.trim();
+        return attack;
       });
       if (attacks.length > 0) made.attacks = attacks;
       const also = [...carried, ...(gold > 0 ? [`${gold} GP`] : [])];
@@ -613,23 +647,26 @@ export function makeCharacter(
 
   // Spells, which Light does not keep either.
   if (opts.full && plan.spells) {
-    const { cantrips, prepared, maxLevel, list } = plan.spells;
+    const { prepared, maxLevel, list } = plan.spells;
+    const cantrips = plan.spells.cantrips + gifts.moreCantrips;
     const find = (name: string): SpellEntry | undefined => list.find((s) => same(s.name, name));
-    const small = unique(choices.cantrips);
-    const big = unique(choices.spells);
+    // A spell they always have prepared is theirs already, and choosing it would waste the choice.
+    const theirs = (name: string): boolean => always.some((a) => same(a.name, name));
+    const small = unique(choices.cantrips).filter((n) => !theirs(n));
+    const big = unique(choices.spells).filter((n) => !theirs(n));
     const bad = [...small.filter((n) => find(n)?.level !== 0), ...big.filter((n) => !((find(n)?.level ?? 0) >= 1))];
     if (bad.length > 0) problems.push(`${listed(bad)} ${bad.length === 1 ? "is" : "are"} not on ${an(cls.name)}'s spell list at a level they can cast (up to level ${maxLevel}).`);
     else if (small.length > cantrips) problems.push(`${an(cls.name).replace(/^a/, "A")} of level ${plan.level} knows ${times(cantrips, "cantrip", "cantrips")}, and ${small.length} are ticked.`);
     else if (big.length > prepared) problems.push(`${an(cls.name).replace(/^a/, "A")} of level ${plan.level} has ${times(prepared, "prepared spell", "prepared spells")}, and ${big.length} are ticked.`);
     else {
-      const names = [...small, ...big].map((n) => find(n)!).sort((x, y) => x.level - y.level || x.name.localeCompare(y.name));
+      // Blessed Warrior and Druidic Warrior: cantrips of another class's list, which count as theirs.
+      const other = gifts.cantrips.flatMap((n) => book.spells.filter((s) => same(s.name, n) && !small.some((x) => same(x, n))));
+      const names = [...small.map((n) => find(n)!), ...other, ...big.map((n) => find(n)!)].sort((x, y) => x.level - y.level || x.name.localeCompare(y.name));
       made.spells = names.map((s): SheetSpell => ({ name: s.name, per: 0, asLevel: 0 }));
       if (small.length < cantrips) open.push(`Spells: ${times(cantrips - small.length, "more cantrip", "more cantrips")}.`);
       if (big.length < prepared) open.push(`Spells: ${times(prepared - big.length, "more spell", "more spells")} of level 1${maxLevel > 1 ? ` to ${maxLevel}` : ""}.`);
     }
   }
-
-  if (plan.champion) made.champion = choices.champion;
 
   const started = sheetFromClass(cls, plan.level, background, species, { full: opts.full, made });
   return {
@@ -638,5 +675,8 @@ export function makeCharacter(
     open,
     problems,
     scores: final,
+    picks,
+    always,
+    cantrips: (plan.spells?.cantrips ?? 0) + gifts.moreCantrips,
   };
 }

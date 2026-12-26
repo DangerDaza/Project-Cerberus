@@ -28,6 +28,8 @@ import { bookEvents, fateOf, requireFull, sceneIds } from "./full.ts";
 import { holdCheck } from "./hold.ts";
 import { bookDice, countedConditions, sheetOf } from "./light.ts";
 import { heldLine } from "../../shared/rulebook-spells.ts";
+import { strikeOf } from "../../shared/rulebook-strikes.ts";
+import { usesNow, vitalsNow } from "./used.ts";
 
 const id = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v : Number.NaN);
 
@@ -53,11 +55,12 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
 
   const sheet = sheetOf(world, attacker.id);
   const wanted = typeof r.attack === "string" ? r.attack.trim().toLowerCase() : "";
-  const attack = attacksOf(sheet).find((a) => a.name.toLowerCase() === wanted);
-  if (!attack) throw new UserError(`${attacker.name} has no attack by that name. Their attacks are on their sheet, on the world's Rule book page.`);
+  const onSheet = attacksOf(sheet).find((a) => a.name.toLowerCase() === wanted);
+  if (!onSheet) throw new UserError(`${attacker.name} has no attack by that name. Their attacks are on their sheet, on the world's Rule book page.`);
 
   const events = bookEvents(world, storyId);
-  const targetVitals = vitalsOf(sheetOf(world, target.id));
+  // A raging Barbarian takes half of Bludgeoning, Piercing and Slashing damage.
+  const targetVitals = vitalsNow(world, storyId, target.id);
   const max = targetVitals.hpMax;
   const before = standingOf(events, target.id, max);
   const own = standingOf(events, attacker.id, vitalsOf(sheet).hpMax);
@@ -65,7 +68,12 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
   if (before.state === "dead") throw new UserError(`${target.name} is dead already.`, 409);
 
   const cover = COVERS.find((c) => c.id === r.cover)?.id ?? "none";
-  const how = howOf(attack, r.how === "ranged" ? "ranged" : "melee");
+  const how = howOf(onSheet, r.how === "ranged" ? "ranged" : "melee");
+  // What their class adds: Rage Damage, Sneak Attack and the like, each a tick of the panel.
+  const theirs = usesNow(world, storyId, attacker.id);
+  const ticked = Array.isArray(r.extras) ? r.extras.filter((x): x is string => typeof x === "string") : [];
+  const strike = strikeOf(theirs?.cls ?? null, theirs?.state.on ?? [], ticked, { how, kind: onSheet.damage[0]?.kind ?? "", targetHurt: before.hp < max });
+  const attack = { ...onSheet, bonus: onSheet.bonus + strike.toHit, damage: [...onSheet.damage, ...strike.damage] };
   const input: AttackInput = {
     ...PLAIN_ATTACK,
     how,
@@ -102,7 +110,7 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
     ac: plan.ac,
     hit: thrown.hit,
     crit: thrown.crit,
-    because: [...plan.because, ...thrown.notes],
+    because: [...plan.because, ...strike.hitWhy, ...thrown.notes, ...(thrown.hit ? strike.damageWhy : [])],
     damage: rolled,
     rider: thrown.hit ? attack.rider : "",
   };

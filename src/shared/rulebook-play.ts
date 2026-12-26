@@ -517,6 +517,8 @@ export function planCheck(
   input: Pick<CheckInput, "kind" | "ability" | "skill" | "tool" | "advantage" | "disadvantage" | "needsSight" | "needsHearing" | "fearOutOfSight"> & {
     /** A saving throw against a spell, which Magic Resistance has Advantage on. */
     againstSpell?: boolean;
+    /** Their Rage is on: "You have Advantage on Strength checks and Strength saving throws" (classes/barbarian/barbarian-class-features/level-1-rage). */
+    raging?: boolean;
   },
 ): CheckPlan {
   const because: string[] = [];
@@ -580,6 +582,14 @@ export function planCheck(
       better = true;
       because.push("Remarkable Athlete: Advantage.");
     }
+    // A Cleric's Thaumaturge and a Druid's Magician: "a bonus to your Intelligence (Arcana or Religion) checks. The
+    // bonus equals your Wisdom modifier (minimum of +1)", and the same for Arcana or Nature.
+    for (const [id, name, other] of [["thaumaturge", "Thaumaturge", "religion"], ["magician", "Magician", "nature"]] as const) {
+      if (has(id) && input.ability === "int" && (input.skill === "arcana" || input.skill === other)) {
+        extra = Math.max(1, abilityModifier(sheet.scores.wis));
+        because.push(`${name}: ${signed(extra)}.`);
+      }
+    }
   } else {
     // "Advantage on Dexterity saving throws unless you have the Incapacitated condition"
     if (has("danger-sense") && input.ability === "dex" && !helpless) {
@@ -599,6 +609,10 @@ export function planCheck(
       extra = Math.max(1, abilityModifier(sheet.scores.cha));
       because.push(`Aura of Protection: ${signed(extra)}.`);
     }
+  }
+  if (input.raging && input.ability === "str") {
+    better = true;
+    because.push("Rage: Advantage.");
   }
   // "If your total for a Strength check or Strength saving throw is less than your Strength score"
   if (has("indomitable-might") && input.ability === "str") {

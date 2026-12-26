@@ -1176,7 +1176,7 @@ export function SheetForm({
  * to the table.
  */
 function ClassGives({ character, name, numbers, full }: { character: Character; name: string; numbers: Pick<Sheet, "scores" | "proficiency"> | null; full: boolean }) {
-  const sub = character.choices?.champion === true;
+  const sub = character.choices?.subclass === true;
   const notes = featuresAt(character.cls, character.level, sub);
   if (notes.length === 0) return null;
   const state = numbers ? classStateOf({ character, ...numbers }) : null;

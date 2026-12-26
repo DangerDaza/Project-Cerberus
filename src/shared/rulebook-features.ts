@@ -110,6 +110,20 @@ export const FEATURES = [
     full: true,
   },
   {
+    id: "thaumaturge",
+    name: "Thaumaturge",
+    from: "Cleric (Divine Order), level 1",
+    section: "classes/cleric/cleric-class-features/level-1-divine-order",
+    does: "Their Wisdom modifier, at least 1, on Intelligence (Arcana or Religion) checks.",
+  },
+  {
+    id: "magician",
+    name: "Magician",
+    from: "Druid (Primal Order), level 1",
+    section: "classes/druid/druid-class-features/level-1-primal-order",
+    does: "Their Wisdom modifier, at least 1, on Intelligence (Arcana or Nature) checks.",
+  },
+  {
     id: "gnomish-cunning",
     name: "Gnomish Cunning",
     from: "Gnome",

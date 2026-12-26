@@ -31,6 +31,7 @@ import { UserError } from "../errors.ts";
 import { heldLine } from "../../shared/rulebook-spells.ts";
 import { holdCheck } from "./hold.ts";
 import { bookDice, bookPart, countedConditions, getSetting, playView, rollCheck, sheetOf } from "./light.ts";
+import { isOn, vitalsNow } from "./used.ts";
 
 export function requireFull(world: WorldDb): void {
   if (getSetting(world).mode !== "full") {
@@ -124,7 +125,16 @@ export function rollDeathSave(world: WorldDb, storyId: number, person: { id: num
  */
 export function rollCheckNow(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean }): DiceRoll {
   const full = getSetting(world).mode === "full";
-  return rollCheck(world, storyId, raw, { ...opts, ...(full ? { counting: (personId, names) => conditionsFor(names, standingIn(world, storyId, personId).standing) } : {}) });
+  return rollCheck(world, storyId, raw, {
+    ...opts,
+    ...(full
+      ? {
+          counting: (personId, names) => conditionsFor(names, standingIn(world, storyId, personId).standing),
+          // A Barbarian's Rage: Advantage on Strength checks and Strength saving throws.
+          raging: (personId) => isOn(world, storyId, personId, "rage"),
+        }
+      : {}),
+  });
 }
 
 // ---- changing Hit Points -------------------------------------------------------------
@@ -148,7 +158,8 @@ export function changeHitPoints(world: WorldDb, storyId: number, raw: unknown, o
   if (!scene || !person) throw new UserError("That person isn't in this world.", 404);
   if (!sceneIds(world, storyId).includes(person.id)) throw new UserError(`${person.name} is not in the scene.`);
 
-  const vitals = vitalsOf(sheetOf(world, person.id));
+  // A raging Barbarian takes half of Bludgeoning, Piercing and Slashing damage.
+  const vitals = vitalsNow(world, storyId, person.id);
   const max = vitals.hpMax;
   const before = standingOf(bookEvents(world, storyId), person.id, max);
   const who = person.name;

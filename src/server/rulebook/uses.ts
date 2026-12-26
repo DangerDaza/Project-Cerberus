@@ -38,7 +38,7 @@ import { holdCheck, spellEvents } from "./hold.ts";
 import { playViewLevels } from "./levels.ts";
 import { bookDice, countedConditions, getSetting, sheetOf } from "./light.ts";
 import { bookPartRest } from "./rest.ts";
-import { useEvents, usesNow } from "./used.ts";
+import { useEvents, usesNow, vitalsNow } from "./used.ts";
 
 // ---- what the play screen is told ----------------------------------------------------
 
@@ -215,7 +215,7 @@ export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: 
     said.push(useSaveLine(save, ABILITY_NAME[ask.ability]), `${target.name} ${save.success ? ask.pass : ask.fail}.`);
     const amount = ask.damage ? (save.success ? (ask.damage.onPass === "half" ? Math.floor(ask.damage.amount / 2) : 0) : ask.damage.amount) : 0;
     if (ask.damage && amount > 0) {
-      const { taken, because } = damageAgainst(vitalsOf(sheetOf(world, target.id)), amount, ask.damage.kind);
+      const { taken, because } = damageAgainst(vitalsNow(world, storyId, target.id), amount, ask.damage.kind);
       touch(target, { type: "damage", personId: target.id, who: target.name, amount, kind: ask.damage.kind, taken, crit: false, knockOut: false, max: maxOf(target.id), fate: fateOf(world, storyId, target.id), because });
     }
   }

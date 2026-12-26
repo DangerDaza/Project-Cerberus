@@ -10,6 +10,7 @@
 import { backWords, classStateOf, resourcesOf, usesOf, type ClassState, type Resource, type UseEvent, type UseState } from "../../shared/rulebook-classes.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
+import { vitalsOf, type Vitals } from "../../shared/rulebook-full.ts";
 import { sheetOf } from "./light.ts";
 
 /** Everything that changed what anyone has left of their class's features in a story, in the order it happened. */
@@ -41,6 +42,18 @@ export function usesNow(world: WorldDb, storyId: number, personId: number, event
 /** Whether something a feature switches on is on for someone now: "rage", "innate-sorcery", "sacred-weapon", "wild-shape". */
 export function isOn(world: WorldDb, storyId: number, personId: number, id: string, events?: UseEvent[]): boolean {
   return usesNow(world, storyId, personId, events)?.state.on.includes(id) ?? false;
+}
+
+/**
+ * Someone's defences as they stand now: the sheet's, and what a feature that
+ * is switched on adds. A raging Barbarian has "Resistance to Bludgeoning,
+ * Piercing, and Slashing damage" (classes/barbarian/barbarian-class-features/level-1-rage).
+ */
+export function vitalsNow(world: WorldDb, storyId: number, personId: number, events?: UseEvent[]): Vitals {
+  const vitals = vitalsOf(sheetOf(world, personId));
+  if (!isOn(world, storyId, personId, "rage", events)) return vitals;
+  const more = (["Bludgeoning", "Piercing", "Slashing"] as const).filter((kind) => !vitals.resist.includes(kind));
+  return more.length > 0 ? { ...vitals, resist: [...vitals.resist, ...more] } : vitals;
 }
 
 /** What a rest brings back of someone's class features, in words for the player's screen. */

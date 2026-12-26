@@ -19,6 +19,7 @@ import { makeCharacter, makerPlan, type MakerBook, type MakerChoices, type Maker
 import { ABILITIES, ABILITY_NAME, PROFICIENCY_MAX, PROFICIENCY_MIN, SCORE_MAX, SCORE_MIN, SKILLS, TOOLS, abilityModifier, signed, skillOf, toolOf, type Sheet, type SkillId, type ToolId } from "./rulebook-play.ts";
 import { featureOf } from "./rulebook-features.ts";
 import { slotWords } from "./rulebook-spells.ts";
+import { readPicks } from "./rulebook-picks.ts";
 
 // ---- experience ----------------------------------------------------------------------------
 
@@ -221,7 +222,9 @@ export function readChoices(raw: unknown): MakerChoices | null {
     equipment: listOf(r.equipment, 4).map((key) => (typeof key === "string" && /^[A-Z]$/.test(key) ? key : null)),
     cantrips: namesOf(r.cantrips, 40),
     spells: namesOf(r.spells, 80),
-    champion: r.champion === true,
+    // A sheet saved before every class had its subclass kept it as a Fighter's "champion".
+    subclass: r.subclass === true || r.champion === true,
+    picks: readPicks(r.picks),
   };
 }
 
@@ -265,11 +268,13 @@ export function grownChoices(old: MakerChoices | null, plan: MakerPlan, sheetSco
     equipment: [],
     cantrips: [],
     spells: [],
-    champion: false,
+    subclass: false,
+    picks: {},
   };
   return {
     ...base,
     scores: { ...base.scores },
+    picks: Object.fromEntries(Object.entries(base.picks).map(([id, list]) => [id, [...(list ?? [])]])),
     improvements: plan.improvements.map((_, i) => {
       const pair = base.improvements[i] ?? [];
       return [pair[0] ?? null, pair[1] ?? null];
@@ -408,6 +413,13 @@ export function sheetAfterLevel(mine: Sheet, before: Sheet, after: Sheet): Level
     if (mine.casting) {
       const m = mine.casting;
       const spells = mergedList(m.spells, b?.spells ?? [], n.spells, (s) => s.name);
+      // A spell both levels have, which the new level casts another way (a Ranger's Hunter's Mark, free more often):
+      // the new way, unless the sheet's own was changed by hand.
+      spells.list = spells.list.map((s) => {
+        const was = b?.spells.find((x) => x.name === s.name);
+        const now = n.spells.find((x) => x.name === s.name);
+        return was && now && sameThing(s, was) ? now : s;
+      });
       const slots = m.slots.map((count, i) => Math.max(0, count + ((n.slots[i] ?? 0) - (b?.slots[i] ?? 0))));
       sheet.casting = { ...m, level: n.level, slots, pact: n.pact ? { ...n.pact } : m.pact, spells: spells.list };
       if (!sameThing(m.slots, slots) || !sameThing(m.pact, sheet.casting.pact)) changes.push(slotWords(sheet.casting));
@@ -452,7 +464,7 @@ export interface LevelNews {
   /** How many more cantrips and prepared spells a caster has. */
   cantrips: number;
   prepared: number;
-  /** A Fighter reaches level 3, where a subclass is chosen. */
+  /** They reach level 3, where a class's subclass is chosen. */
   subclass: boolean;
 }
 
@@ -466,7 +478,7 @@ export function levelNews(cls: ClassEntry, before: MakerPlan, after: MakerPlan):
     expertise: more(after.expertise?.count, before.expertise?.count),
     cantrips: more(after.spells?.cantrips, before.spells?.cantrips),
     prepared: more(after.spells?.prepared, before.spells?.prepared),
-    subclass: after.champion && !before.champion,
+    subclass: after.subclass !== null && before.subclass === null,
   };
 }
 
@@ -526,11 +538,14 @@ export function levelUp(mine: Sheet, origin: Origin, choices: MakerChoices | nul
     before = b.sheet;
     after = a.sheet;
     left = a.left.filter((line) => line !== "" && !b.left.includes(line));
-    const news = levelNews(cls, makerPlan(cls, from, background, species, book), makerPlan(cls, to, background, species, book));
+    const after_ = makerPlan(cls, to, background, species, book);
+    const news = levelNews(cls, makerPlan(cls, from, background, species, book), after_);
     if (news.improvement !== null) left.unshift(`Level ${to} is an Ability Score Improvement: raise one score by 2 or two scores by 1 in the boxes below, none above 20, or trade it for another feat.`);
     if (news.expertise > 0) left.push(`Level ${to} gives Expertise in ${news.expertise} more ${news.expertise === 1 ? "skill" : "skills"}: tick ${news.expertise === 1 ? "it" : "them"} under Expertise.`);
     if (news.cantrips > 0 || news.prepared > 0) left.push(`Level ${to} gives a caster more spells: add them under Spellcasting.`);
-    if (news.subclass) left.push("Level 3 is where a Fighter chooses a subclass. The Champion's always-on features can be ticked under Features.");
+    if (news.subclass && after_.subclass) {
+      left.push(`Level 3 is where ${/^[aeiou]/i.test(cls.name) ? "an" : "a"} ${cls.name} chooses a subclass. The rule book prints one, the ${after_.subclass.name}. This sheet was filled without the steps: to take it with its features, choose the class again on the sheet and make the choices step by step.`);
+    }
   }
 
   // The die rolled at the table in place of the fixed number, for this one level.

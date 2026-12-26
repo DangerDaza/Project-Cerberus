@@ -42,6 +42,8 @@ test("a character is made step by step from the rule book, and the sheet can sti
     "Scores: a Soldier raises Strength, Dexterity and Constitution, one of them by 2 and another by 1, or all three by 1.",
     "Skills: 2 more skills from the class's list.",
     "Skills: the one a Human is proficient in besides.",
+    "Weapon Mastery: 3 more to choose.",
+    "Fighting Style: 1 more to choose.",
     "Tools: 1 more for Soldier.",
     "Equipment: Fighter's starting equipment, A, B or C.",
     "Equipment: Soldier's starting equipment, A or B.",
@@ -97,6 +99,9 @@ test("a character is made step by step from the rule book, and the sheet can sti
     "Spear: +5 to hit, reach 5 ft. or range 20/60 ft. 1d6 + 3 Piercing.",
     "Shortbow: +4 to hit, range 80/320 ft. 1d6 + 2 Piercing.",
   ]);
+  // What a Fighter chooses for themselves: a Fighting Style, and the three kinds of weapon whose mastery they use.
+  await maker.locator('[data-pick="style"] [data-pick-option="great-weapon-fighting"] input').check();
+  for (const weapon of ["greatsword", "flail", "javelin"]) await maker.locator(`[data-pick="masteries"] [data-pick-option="weapon:${weapon}"] input`).check();
   await expect(maker.locator("[data-maker-open]")).toHaveCount(0);
   await expect(maker.locator("[data-maker-done]")).toBeVisible();
 

@@ -4696,3 +4696,23 @@ button.track-value:hover {
     justify-content: start;
   }
 }
+
+/* What a class adds to an attack: a tick each, with a line on when the book allows it. */
+.attack-extras {
+  display: grid;
+  gap: 6px;
+  margin-block: 8px;
+}
+.attack-extras .field-hint,
+.class-pick .field-hint {
+  display: block;
+}
+/* The class's own choices in the steps: an option that says what it gives takes a whole row. */
+.class-picks .sheet-picks {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-width: 640px) {
+  .class-picks .sheet-picks {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

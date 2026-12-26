@@ -177,7 +177,7 @@ describe("what a sheet keeps for going up a level", () => {
       equipment: ["A", "a", 3],
       cantrips: ["Light", 7],
       spells: ["  Shield  "],
-      champion: "yes",
+      subclass: "yes",
     });
     expect(read).toEqual({
       method: "own",
@@ -194,7 +194,8 @@ describe("what a sheet keeps for going up a level", () => {
       equipment: ["A", null, null],
       cantrips: ["Light"],
       spells: ["Shield"],
-      champion: false,
+      subclass: false,
+      picks: {},
     });
     expect(readChoices({ scores: { str: 99 } })).toBeNull();
     expect(readChoices("x")).toBeNull();
@@ -397,7 +398,11 @@ describe("going up a level", () => {
   });
 
   it("an Ability Score Improvement moves every number its modifier is in", () => {
-    const { sheet } = madeBy(fighter, 3, soldier);
+    const { sheet } = madeBy(fighter, 3, (c) => {
+      soldier(c);
+      c.subclass = true;
+      c.picks = { style: ["great-weapon-fighting"], masteries: ["weapon:greatsword", "weapon:javelin", "weapon:shortbow"] };
+    });
     // Strength 17, Constitution 14: twelve at level 1 and eight for each level after.
     expect(sheet.scores).toMatchObject({ str: 17, con: 14 });
     expect(sheet.vitals!.hpMax).toBe(12 + 8 + 8);
@@ -407,9 +412,12 @@ describe("going up a level", () => {
     const choices = next(fighter, sheet);
     expect(choices.improvements).toEqual([[null, null]]);
     const unplaced = levelUp(sheet, fighter, choices, { full: true });
-    expect(unplaced.open).toHaveLength(1);
+    // Level 4 also gives a Fighter the mastery property of one more kind of weapon.
+    expect(unplaced.open).toHaveLength(2);
     expect(unplaced.open[0]).toMatch(/^Scores: 2 points of 1 Ability Score Improvement \(level 4\) are not placed\./);
+    expect(unplaced.open[1]).toBe("Weapon Mastery: 1 more to choose.");
     choices.improvements = [["str", "con"]];
+    choices.picks = { ...choices.picks, masteries: [...choices.picks.masteries!, "weapon:flail"] };
     const up = levelUp(sheet, fighter, choices, { full: true });
     expect(up.open).toEqual([]);
     expect(up.sheet.scores).toMatchObject({ str: 18, con: 15 });
@@ -434,13 +442,13 @@ describe("going up a level", () => {
     const plan2 = makerPlan(fighter.cls, 2, fighter.background, fighter.species, tables);
     const plan3 = makerPlan(fighter.cls, 3, fighter.background, fighter.species, tables);
     expect(levelNews(fighter.cls, plan2, plan3)).toMatchObject({ subclass: true, features: ["Fighter Subclass"] });
-    const choices = { ...next(fighter, sheet), champion: true };
+    const choices = { ...next(fighter, sheet), subclass: true };
     const up = levelUp(sheet, fighter, choices, { full: true });
     const without = levelUp(sheet, fighter, next(fighter, sheet), { full: true });
     const gained = (up.sheet.features ?? []).filter((id) => !(without.sheet.features ?? []).includes(id));
     expect(gained.length).toBeGreaterThan(0);
     expect(up.changes.find((line) => line.startsWith("Features added:"))).toBeDefined();
-    expect(up.sheet.character!.choices!.champion).toBe(true);
+    expect(up.sheet.character!.choices!.subclass).toBe(true);
   });
 
   it("a Wizard reaching level 2 has one more slot and one more spell, and Expertise from Scholar", () => {

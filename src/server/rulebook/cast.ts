@@ -47,6 +47,8 @@ import { bookEvents, fateOf, requireFull, sceneIds } from "./full.ts";
 import { holdCheck, spellEvents } from "./hold.ts";
 import { spellNamed, spellText } from "./library.ts";
 import { bookDice, countedConditions, getSetting, sheetOf } from "./light.ts";
+import { SUBCLASS_LEVEL, classKeyOf, classStateOf } from "../../shared/rulebook-classes.ts";
+import { isOn, vitalsNow } from "./used.ts";
 
 export const CAST_TARGETS_MOST = 12;
 
@@ -91,6 +93,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
         how,
         left: how === "day" ? Math.max(0, s.per - (state.used[entry.name.toLowerCase()] ?? 0)) : 0,
         asLevel: how === "will" || how === "day" ? s.asLevel || entry.level : 0,
+        ...(how === "slot" && (s.free ?? 0) > 0 ? { free: Math.max(0, (s.free ?? 0) - (state.used[entry.name.toLowerCase()] ?? 0)) } : {}),
         effect: effectOf(entry),
       });
     }
@@ -101,7 +104,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
       ability: casting.ability,
       level: casting.level,
       modifier: abilityModifier(sheet.scores[casting.ability]),
-      dc: spellSaveDc(sheet, casting),
+      dc: spellSaveDc(sheet, casting) + (isOn(world, storyId, personId, "innate-sorcery") ? 1 : 0),
       bonus: spellAttackBonus(sheet, casting),
       slots: slotsLeft(casting, state),
       holding: state.holding,
@@ -194,6 +197,15 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
     }
     how = "day";
     slot = known.asLevel || entry.level;
+  } else if (r.free === true) {
+    // "You can cast it without expending a spell slot, but you must finish a Long Rest before you can cast it in this way again."
+    const free = known.free ?? 0;
+    if (free <= 0) throw new UserError(`${caster.name} has no way to cast ${entry.name} without a spell slot.`);
+    if ((state.used[entry.name.toLowerCase()] ?? 0) >= free) {
+      throw new UserError(`${caster.name} has cast ${entry.name} without a spell slot ${free === 1 ? "once" : `${free} times`} already. That comes back with a Long Rest; a spell slot still casts it.`, 409);
+    }
+    how = "day";
+    slot = entry.level;
   } else if (r.ritual === true) {
     if (!entry.ritual) throw new UserError(`${entry.name} cannot be cast as a Ritual.`);
     how = "ritual";
@@ -223,7 +235,22 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
   if (effect?.attack && targets.some((t) => t.id === caster.id)) throw new UserError("Nobody attacks themselves.");
 
   const modifier = abilityModifier(sheet.scores[casting.ability]);
-  const dc = spellSaveDc(sheet, casting);
+  // What the caster's class adds to a casting.
+  const theirs = classStateOf(sheet);
+  const classKey = classKeyOf(theirs?.cls);
+  const hasSub = !!theirs && theirs.sub && theirs.level >= SUBCLASS_LEVEL;
+  // classes/sorcerer/sorcerer-class-features/level-1-innate-sorcery: "The spell save DC of your Sorcerer spells
+  // increases by 1", and "You have Advantage on the attack rolls of Sorcerer spells you cast".
+  const innate = classKey === "sorcerer" && isOn(world, storyId, caster.id, "innate-sorcery");
+  // classes/cleric/cleric-subclass-life-domain/level-3-disciple-of-life: "When a spell you cast with a spell slot
+  // restores Hit Points to a creature, that creature regains additional Hit Points on the turn you cast the spell.
+  // The additional Hit Points equal 2 plus the spell slot's level."
+  const disciple = classKey === "cleric" && hasSub && (how === "slot" || how === "pact") ? 2 + slot : 0;
+  // classes/wizard/wizard-subclass-evoker/level-3-potent-cantrip: "When you cast a cantrip at a creature and you miss
+  // with the attack roll or the target succeeds on a saving throw against the cantrip, the target takes half the
+  // cantrip's damage (if any) but suffers no additional effect."
+  const potent = classKey === "wizard" && hasSub && entry.level === 0 && how !== "again";
+  const dc = spellSaveDc(sheet, casting) + (innate ? 1 : 0);
   const bonus = spellAttackBonus(sheet, casting);
   const dice = effect ? effectDice(effect, { above: entry.level > 0 ? slot - entry.level : 0, casterLevel: casting.level, modifier }) : { damage: [], heal: null };
   const die = (sides: number): number => bookDice.die(sides);
@@ -244,7 +271,8 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
   const results: CastResult[] = [];
   for (const target of targets) {
     const targetSheet = sheetOf(world, target.id);
-    const vitals = vitalsOf(targetSheet);
+    // A raging Barbarian takes half of Bludgeoning, Piercing and Slashing damage.
+    const vitals = vitalsNow(world, storyId, target.id);
     const max = vitals.hpMax;
     const before = standingOf(events, target.id, max);
     if (effect && before.state === "dead") throw new UserError(`${target.name} is dead. Leave them out of it.`, 409);
@@ -256,9 +284,10 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
         ...PLAIN_ATTACK,
         how: effect.attack,
         close: effect.attack === "melee",
-        advantage: r.advantage === true,
+        advantage: r.advantage === true || innate,
         disadvantage: r.disadvantage === true,
       }, { features: sheet.features, weapon: false });
+      if (innate && r.advantage !== true) plan.because.unshift("Innate Sorcery: Advantage.");
       if (plan.cannot) throw new UserError(plan.cannot, 409);
       const thrown = throwAttack(plan, () => bookDice.d20());
       crit = thrown.crit;
@@ -275,16 +304,18 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
       };
       if (thrown.hit) result.damage = rollDamage(dice.damage, thrown.crit, die);
       // Acid Arrow: "On a miss, the arrow splashes the target with acid for half as much of the initial damage only."
-      else if (effect.half) {
+      // An Evoker's Potent Cantrip does the same for a cantrip that misses.
+      else if (effect.half || (potent && dice.damage.length > 0)) {
         const whole = rollDamage(dice.damage, false, die);
         result.damage = whole.map((d) => ({ ...d, total: Math.floor(d.total / 2) }));
-        result.attack.because.push(`Half the damage on a miss: ${damageNumbers(whole)}, halved.`);
+        result.attack.because.push(`${effect.half ? "Half the damage on a miss" : "Potent Cantrip: half the damage on a miss"}: ${damageNumbers(whole)}, halved.`);
       }
     } else if (effect?.save) {
       const theirs = conditionsFor(names(target.id), before);
       const plan = planCheck(targetSheet, theirs, {
         kind: "save",
         againstSpell: true,
+        raging: isOn(world, storyId, target.id, "rage"),
         ability: effect.save,
         skill: "",
         advantage: r.advantage === true,
@@ -299,6 +330,9 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
       // you instead take no damage if you succeed on the saving throw and only half damage if you fail", and not while Incapacitated.
       const evades = effect.save === "dex" && effect.half && rolled.length > 0 && hasFeature(targetSheet.features, "evasion") && !incapacitated(theirs);
       if (evades) because.push(thrown.success ? "Evasion: no damage on a success." : "Evasion: half the damage on a failure.");
+      // Potent Cantrip gives half where a success would give none. Evasion still turns that half into nothing.
+      const stillHalf = potent && !effect.half && thrown.success && rolled.length > 0 && !evades;
+      if (stillHalf) because.push("Potent Cantrip: half the damage on a success.");
       result.save = {
         ability: effect.save,
         mode: plan.mode,
@@ -309,12 +343,13 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
         success: thrown.success,
         because,
       };
-      result.damage = evades ? (thrown.success ? [] : halved) : thrown.success ? (effect.half ? halved : []) : rolled;
+      result.damage = evades ? (thrown.success ? [] : halved) : thrown.success ? (effect.half || stillHalf ? halved : []) : rolled;
     }
 
     let event: BookEvent | undefined;
     if (effect?.heal && rolled[0]) {
-      event = { type: "heal", personId: target.id, who: target.name, amount: Math.max(1, rolled[0].total), max };
+      event = { type: "heal", personId: target.id, who: target.name, amount: Math.max(1, rolled[0].total) + disciple, max };
+      if (disciple > 0) result.more = `Disciple of Life: ${disciple} more Hit Points.`;
     } else if (result.damage.length > 0) {
       const { dealt, taken, because } = damageTaken(result.damage, vitals);
       const kinds = new Set(result.damage.map((d) => d.kind));

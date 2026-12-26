@@ -222,6 +222,7 @@ describe("a character made step by step", () => {
       c.speciesSkill = "insight";
       c.tools = [["dice"]];
       c.equipment = ["A", "A"];
+      c.picks = { style: ["archery"], masteries: ["weapon:greatsword", "weapon:javelin", "weapon:shortbow"] };
     });
     expect(m.problems).toEqual([]);
     expect(m.open).toEqual([]);
@@ -238,8 +239,8 @@ describe("a character made step by step", () => {
     // Strength 17 is +3, and the Proficiency Bonus 2.
     expect(attacks.Greatsword).toMatchObject({ bonus: 5, damage: [{ count: 2, sides: 6, plus: 3, kind: "Slashing" }], reach: "melee" });
     expect(attacks.Javelin).toMatchObject({ bonus: 5, damage: [{ count: 1, sides: 6, plus: 3, kind: "Piercing" }], reach: "either" });
-    // Dexterity 14 is +2.
-    expect(attacks.Shortbow).toMatchObject({ bonus: 4, damage: [{ count: 1, sides: 6, plus: 2, kind: "Piercing" }], reach: "ranged" });
+    // Dexterity 14 is +2, and the Archery style 2 more on the roll of a Ranged weapon, and of no other.
+    expect(attacks.Shortbow).toMatchObject({ bonus: 6, damage: [{ count: 1, sides: 6, plus: 2, kind: "Piercing" }], reach: "ranged" });
     expect(m.left).toContain("The scores are the Standard Array, placed as the book suggests for a Fighter. Soldier raised Strength by 2 and Constitution by 1.");
     expect(m.left).toContain("Armor Class is 16 in Chain Mail. If their Dexterity changes, work it out again beside the Armor Class box.");
     expect(m.left).toContain("Their attacks are worked out from the book's weapon table and their scores: Greatsword, Flail, Javelin, Spear and Shortbow.");
@@ -247,6 +248,13 @@ describe("a character made step by step", () => {
     expect(m.left.find((l) => l.startsWith("They also carry"))).toBe(
       "They also carry 8 Javelins, Dungeoneer's Pack, 20 Arrows, Gaming Set (same as above), Healer's Kit, Quiver, Traveler's Clothes and 18 GP. A sheet keeps no list of belongings: note what matters on their page.",
     );
+    // The mastery property of each kind of weapon chosen is written on its attack, and on no other.
+    expect(attacks.Greatsword!.rider).toContain("Mastery, Graze: A miss still deals damage equal to the ability modifier used");
+    expect(attacks.Javelin!.rider).toContain("Mastery, Slow:");
+    expect(attacks.Shortbow!.rider).toContain("Mastery, Vex:");
+    expect(attacks.Flail!.rider).not.toContain("Mastery");
+    expect(m.left).toContain("Fighting Style, Archery: 2 more on attack rolls with Ranged weapons. The steps add it to those attacks.");
+    expect(m.left).toContain("Weapon Mastery: Greatsword (Graze), Javelin (Slow) and Shortbow (Vex). What each property does is written on the attack, and saying that it happens is yours.");
     // No sentence is left that hands one of the made choices back.
     expect(m.left.join(" ")).not.toMatch(/chooses \d+ skills|Choose what they wear|proficient in one more skill/);
   });
@@ -258,11 +266,13 @@ describe("a character made step by step", () => {
       "Scores: a Soldier raises Strength, Dexterity and Constitution, one of them by 2 and another by 1, or all three by 1.",
       "Skills: 2 more skills from the class's list.",
       "Skills: the one a Human is proficient in besides.",
+      "Weapon Mastery: 3 more to choose.",
+      "Fighting Style: 1 more to choose.",
       "Tools: 1 more for Soldier.",
       "Equipment: Fighter's starting equipment, A, B or C.",
       "Equipment: Soldier's starting equipment, A or B.",
     ]);
-    expect(m.left.slice(0, 6)).toEqual(m.open.map((line) => `Still to choose. ${line}`));
+    expect(m.left.slice(0, 8)).toEqual(m.open.map((line) => `Still to choose. ${line}`));
     const plain = sheetFromClass(cls("Fighter"), 1, background("Soldier"), species("Human"), { full: true }).sheet;
     expect(m.sheet).toEqual(plain);
   });
@@ -278,6 +288,7 @@ describe("a character made step by step", () => {
       c.equipment = ["A", "B"];
       c.cantrips = ["Fire Bolt", "Light", "Mage Hand"];
       c.spells = ["Magic Missile", "Shield", "Mage Armor", "Detect Magic", "Misty Step", "Scorching Ray"];
+      c.subclass = true;
     });
     expect(m.plan.spells).toMatchObject({ ability: "int", cantrips: 3, prepared: 6, maxLevel: 2 });
     expect(m.plan.expertise).toEqual({ count: 1, among: ["arcana", "history", "investigation", "medicine", "nature", "religion"] });
@@ -303,6 +314,8 @@ describe("a character made step by step", () => {
       c.classSkills = ["acrobatics", "deception", "perception", "persuasion"];
       c.expertise = ["stealth", "perception"];
       c.equipment = ["A", "A"];
+      c.subclass = true;
+      c.picks = { masteries: ["weapon:dagger", "weapon:shortbow"] };
     });
     expect(m.plan.improvements).toEqual([4]);
     expect(m.problems).toEqual([]);
@@ -337,14 +350,14 @@ describe("a character made step by step", () => {
 
   it("a Fighter of level 3 can say their subclass is the Champion", () => {
     const champion = make("Fighter", 3, null, null, (c) => {
-      c.champion = true;
+      c.subclass = true;
     });
-    expect(champion.plan.champion).toBe(true);
+    expect(champion.plan.subclass).toEqual({ id: "subclass:champion", name: "Champion" });
     expect(champion.sheet.features).toEqual(expect.arrayContaining(["remarkable-athlete", "improved-critical"]));
     const not = make("Fighter", 3, null, null, () => {});
     expect(not.sheet.features ?? []).not.toContain("improved-critical");
-    expect(make("Fighter", 2, null, null, () => {}).plan.champion).toBe(false);
-    expect(make("Fighter", 15, null, null, (c) => (c.champion = true)).sheet.features).toContain("superior-critical");
+    expect(make("Fighter", 2, null, null, () => {}).plan.subclass).toBeNull();
+    expect(make("Fighter", 15, null, null, (c) => (c.subclass = true)).sheet.features).toContain("superior-critical");
   });
 
   it("names every choice that goes against the book, and leaves it off the sheet", () => {

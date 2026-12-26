@@ -351,6 +351,8 @@ export function rollCheck(
     writing: boolean;
     /** What else counts as a condition for someone, in a world that keeps Hit Points (rollCheckNow in full.ts). */
     counting?: (personId: number, names: string[]) => string[];
+    /** Whether someone's Rage is on, which only a world played the Full way knows. */
+    raging?: (personId: number) => boolean;
   },
 ): DiceRoll {
   const story = world.getStory(storyId);
@@ -376,7 +378,7 @@ export function rollCheck(
 
   const sheet = sheetOf(world, person.id);
   const names = countedConditions(world, storyId, person.id).map((c) => c.name);
-  const plan = planCheck(sheet, opts.counting?.(person.id, names) ?? names, input);
+  const plan = planCheck(sheet, opts.counting?.(person.id, names) ?? names, { ...input, raging: opts.raging?.(person.id) ?? false });
   // The app rolls, never the AI and never the browser.
   const thrown = throwCheck(plan, input.dc, () => bookDice.d20());
   const check: CheckRoll = {

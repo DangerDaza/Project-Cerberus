@@ -79,6 +79,9 @@ test("a world's own species, a character made as one, experience from jobs, and 
   await maker.locator('[data-maker-tool="background-0"]').selectOption("dice");
   await maker.locator('[data-maker-equipment="class-A"]').check();
   await maker.locator('[data-maker-equipment="background-A"]').check();
+  // What a Fighter chooses for themselves: a Fighting Style, and the three kinds of weapon whose mastery they use.
+  await maker.locator('[data-pick="style"] [data-pick-option="great-weapon-fighting"] input').check();
+  for (const weapon of ["greatsword", "flail", "javelin"]) await maker.locator(`[data-pick="masteries"] [data-pick-option="weapon:${weapon}"] input`).check();
   await expect(maker.locator("[data-maker-done]")).toBeVisible();
   await maker.locator("[data-maker-take]").click();
   const taken = sheet.locator("[data-sheet-taken]");
@@ -164,13 +167,13 @@ test("a world's own species, a character made as one, experience from jobs, and 
   await field(sheet, "Experience Points").fill("900");
   await sheet.locator("[data-level-open]").click();
   await expect(rise.locator("[data-level-news]")).toContainText("Level 3 gives a Fighter: Fighter Subclass.");
-  await rise.locator("[data-level-champion]").check();
+  await rise.locator("[data-level-subclass]").check();
   await expect(rise.locator("[data-level-changes]")).toContainText("Features added:");
   await rise.locator("[data-level-take]").click();
   await sheet.getByRole("button", { name: "Save" }).click();
   await expect(sheet).toHaveCount(0);
   saved = (await sheetsOf(request, worldId)).sheets[sam]!;
-  expect(saved.character).toMatchObject({ level: 3, choices: { champion: true } });
+  expect(saved.character).toMatchObject({ level: 3, choices: { subclass: true } });
   expect(saved.vitals).toMatchObject({ hpMax: 30, hitDice: { count: 3, die: 10 } });
   expect(saved.experience).toBe(900);
 
@@ -345,7 +348,8 @@ test.describe("on a small touch screen", () => {
               equipment: ["A"],
               cantrips: ["Light", "Mage Hand", "Fire Bolt"],
               spells: ["Shield", "Magic Missile", "Sleep", "Detect Magic", "Mage Armor", "Misty Step"],
-              champion: false,
+              subclass: false,
+              picks: {},
             },
           },
         },

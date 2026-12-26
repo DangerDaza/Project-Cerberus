@@ -425,13 +425,16 @@ export interface ClassState {
   proficiency: number;
   /** The Metamagic options chosen in the steps, by id. Empty: any of them may be named. */
   metamagic?: readonly string[];
+  /** The class's own choices as the steps kept them, by pick: "prey", "style" and the rest. */
+  picks?: Readonly<Record<string, readonly string[] | undefined>>;
 }
 
 /** What a sheet says its character is, or nothing for a sheet that names no class of the book. */
 export function classStateOf(sheet: Pick<Sheet, "character" | "scores" | "proficiency">): ClassState | null {
   const c = sheet.character;
   if (!c || !classKeyOf(c.cls)) return null;
-  return { cls: c.cls, level: c.level, sub: c.choices?.champion === true, scores: sheet.scores, proficiency: sheet.proficiency };
+  const picks = c.choices?.picks ?? {};
+  return { cls: c.cls, level: c.level, sub: c.choices?.subclass === true, scores: sheet.scores, proficiency: sheet.proficiency, metamagic: picks.metamagic ?? [], picks };
 }
 
 const mod = (s: ClassState, a: Ability): number => abilityModifier(s.scores[a]);

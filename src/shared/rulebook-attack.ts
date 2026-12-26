@@ -706,6 +706,8 @@ export interface AttackRequest extends Partial<AttackInput> {
   targetId: number;
   /** The attack's name, as on the sheet, or "Unarmed Strike". */
   attack: string;
+  /** What their class adds to it, by the ticks of src/shared/rulebook-strikes.ts: "sneak-attack", "rage-damage" and the rest. */
+  extras?: string[];
 }
 
 const usedOf = (a: Pick<AttackRoll, "dice" | "mode">): number => (a.mode === "advantage" ? Math.max(...a.dice) : a.mode === "disadvantage" ? Math.min(...a.dice) : (a.dice[0] ?? 0));
