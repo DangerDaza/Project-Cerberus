@@ -12,6 +12,7 @@ import { aiOptions } from "../ai/inforce.ts";
 import { estimateCostUsd } from "../ai/pricing.ts";
 import type { AppDb } from "../db/appdb.ts";
 import type { WorldDb } from "../db/worlddb.ts";
+import { useOf, type Keep } from "../used.ts";
 import { buildNewcomerPrompt, dealWant, passagesOf, readNewcomer, toKeep, type Dealt, type Dice, type NewcomerCard } from "./newcomers.ts";
 
 export const getNewcomers = (app: AppDb): boolean => app.getSetting<boolean>("newcomers.on", false) === true;
@@ -21,18 +22,25 @@ const TRIES = 2;
 const realDice: Dice = (n) => Math.floor(Math.random() * n);
 
 /** Asks an AI for a newcomer's card. Null when nothing is set up, the AI declined, or the answer could not be read. */
-export async function writeCard(app: AppDb, ask: Parameters<typeof buildNewcomerPrompt>[0]): Promise<NewcomerCard | null> {
+export async function writeCard(app: AppDb, ask: Parameters<typeof buildNewcomerPrompt>[0], keep?: Keep): Promise<NewcomerCard | null> {
   const notes = app.getNoteTaker();
   const narrator = app.getNarrator();
   const connectionId = notes.connectionId ?? narrator.connectionId;
   const row = connectionId === null ? undefined : app.getConnection(connectionId);
   if (!row) return null;
   const model = resolveModel(row, notes.model.trim() || (connectionId === narrator.connectionId ? narrator.model : ""));
-  const result = await makeConnector(row).stream({ prompt: buildNewcomerPrompt(ask), model, effort: notes.effort, maxTokens: 1500, signal: new AbortController().signal, options: aiOptions("noteTaker") }, () => {});
+  const used = useOf(keep);
+  const result = await makeConnector(row)
+    .stream({ prompt: buildNewcomerPrompt(ask), model, effort: notes.effort, maxTokens: 1500, signal: new AbortController().signal, options: aiOptions("noteTaker") }, () => {})
+    .catch((err: unknown) => {
+      used(false, model, null);
+      throw err;
+    });
   const costUsd = estimateCostUsd(result.model || model, result.usage);
   if (costUsd) app.addCost(costUsd);
-  if (result.problem === "refusal") return null;
-  return readNewcomer(result.text, ask.dealt, ask.passages);
+  const card = result.problem === "refusal" ? null : readNewcomer(result.text, ask.dealt, ask.passages);
+  used(card !== null, result.model || model, result.usage);
+  return card;
 }
 
 const busy = new Set<string>();
@@ -72,7 +80,7 @@ export async function keepNewcomers(app: AppDb, world: WorldDb, storyId: number,
               .map((c) => c.personId)
           : [];
         const dealt: Dealt | null = dealWant(world.listPeople(), { playerId: story.player_id, presentIds }, dice);
-        const card = await writeCard(app, { name: stranger.name, passages: passagesOf(replies, stranger.name), dealt, premise: world.getMeta("premise") });
+        const card = await writeCard(app, { name: stranger.name, passages: passagesOf(replies, stranger.name), dealt, premise: world.getMeta("premise") }, { world, storyId, as: "newcomers" });
         if (!card) continue;
         // Someone may have added them by hand while the card was being written.
         if (world.listPeople().some((p) => p.name.toLowerCase() === stranger.name.toLowerCase())) continue;

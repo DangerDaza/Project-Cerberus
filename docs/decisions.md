@@ -5618,6 +5618,48 @@ current set-up, and the answer had to be dug out of a world's file by hand.
 - **U6. Greys only.** The bars are three greys: the wait for the first word,
   the rest of the writing, the notes. No colour, since colour means a head
   changed the story.
+- **U7. The helpers keep what they use too.** This replaces the second half
+  of U4. The tracker, the two heads, the pretend player, ideas for what to do
+  next and newcomers' cards each keep one small entry a request: who asked,
+  the model, whether it came back whole, what was sent and written, the cost
+  where the price is known, and how long it took. The entries go in the
+  table the rest of a world's bookkeeping lives in (the tracker's readings
+  are there already), under a kind of their own, so no world file changes
+  shape and an older Cerberus that opens the file sees nothing it has to
+  understand. An entry carries its story and no reply: an entry tied to a
+  reply stops counting when the reply is undone, and U3 says a request that
+  was made is counted whatever became of its reply.
+- **U8. A helper has a line once it has asked for something.** The page does
+  not list five rows of noughts for helpers that are switched off. The
+  tracker reads every reply, so its time gets a row among the times as well;
+  it reads beside the note-taker and holds nothing up, and the page says so.
+- **U9. A helper that works in silence stays silent.** The keeper reads a
+  reply only when someone in the scene hides something; a Knife takes its
+  step, and talk is passed on, only when a world has one. Whether any of them
+  had work is itself something the page must not show: the owner asked not to
+  be told what is sealed, and a row that appears, a count that goes up by one
+  or a bar that grows longer would tell. So what such a helper used is kept
+  under the job it works beside (the notes for the keeper, a scene's account
+  for the Knife and for talk), with a mark and with no time, and nothing in
+  the entry names the helper. The sums add its tokens and its cost to that
+  job's line and count no request and no time for it. If that line has no
+  request of its own, a line with tokens and no request would say that
+  something ran there unseen, so the entry joins the notes instead, or else
+  the replies; with nothing to join it is left out of every sum. The page's
+  own words for this are "the notes, with everything else that is read from a
+  reply once it is written" and "scene accounts, with everything else that is
+  done when a scene ends": true, and no more than anyone can read on the page
+  that lists the prompts. Nothing here is new knowledge for someone who opens
+  the world's file either: the entry looks like a second small reading of the
+  notes.
+- **U10. Counted from when it was built, and the page says so.** A story
+  played before this shows its replies, notes and scene accounts in full and
+  its helpers only from then on. The page says that, and says what it still
+  leaves out: what belongs to no one story (fresh material written for a
+  person) and reading aloud.
+- **U11. Keeping the count never stops the work.** Writing the entry is
+  wrapped so that a failure, or a world that is closing, costs one count and
+  nothing else. A request that fails is kept as failed, with nothing used.
 
 ## The tracker's past ("How it came to be so")
 

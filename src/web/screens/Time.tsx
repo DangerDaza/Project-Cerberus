@@ -3,14 +3,26 @@
 // this page only adds them up (shared/usage.ts) and draws them.
 //
 // It counts what keeps a count: the narrator's replies, the notes taken after
-// a reply, and a scene's account. It says so, and says what it leaves out.
+// a reply, a scene's account, and the helpers around a story (the tracker, the
+// two heads, the pretend player, ideas, newcomers' cards). A helper has a line
+// once it has asked for something. The page says what it counts and what it
+// leaves out.
 
 import { useCallback, useEffect, useState } from "react";
-import { RECENT_REPLIES, sent, type Spread, type StoryUsage, type UsageLine } from "../../shared/usage.ts";
+import { HELPER_JOBS, RECENT_REPLIES, sent, type HelperJob, type Spread, type StoryUsage, type UsageLine } from "../../shared/usage.ts";
 import { api, messageOf } from "../api.ts";
 import { PageError } from "../App.tsx";
 import { count, dollars, seconds } from "../lib.ts";
 import { Loading } from "../ui.tsx";
+
+/** What each helper is called on the page. */
+const HELPERS: Record<HelperJob, string> = {
+  tracker: "The tracker",
+  heads: "The two heads",
+  pretend: "The pretend player",
+  ideas: "Ideas for what to do next",
+  newcomers: "Newcomers' cards",
+};
 
 const plural = (n: number, one: string, many: string): string => `${count(n)} ${n === 1 ? one : many}`;
 
@@ -59,11 +71,16 @@ export function Time({ worldId, storyId, stamp }: { worldId: string; storyId: nu
     { what: "A whole reply", spread: usage.reply.total },
     { what: "The notes after a reply", spread: usage.notes.total },
     { what: "A scene's account", spread: usage.scene.total },
+    // The tracker reads every reply, so its time is worth a row once it has read one.
+    ...(usage.tracker.total ? [{ what: "The tracker's reading of a reply", spread: usage.tracker.total }] : []),
   ];
+  // A helper is listed once it has asked for something.
+  const helpers = HELPER_JOBS.filter((job) => usage[job].requests > 0);
   const jobs: { what: string; line: UsageLine }[] = [
     { what: "The narrator's replies", line: usage.reply },
     { what: "Notes after replies", line: usage.notes },
     { what: "Scene accounts", line: usage.scene },
+    ...helpers.map((job) => ({ what: HELPERS[job], line: usage[job] })),
     { what: "In all", line: usage.all },
   ];
   // The bars share one scale: the longest wait among the replies listed, with its notes.
@@ -119,7 +136,7 @@ export function Time({ worldId, storyId, stamp }: { worldId: string; storyId: nu
             </div>
             <p className="fine">
               Only what came back whole is timed: a reply you stopped was cut short, and one that failed never wrote. Notes are taken once the reply is on the page, and never
-              hold the story up.
+              hold the story up; neither does the tracker, which reads the reply at the same time.
             </p>
           </section>
 
@@ -193,8 +210,10 @@ export function Time({ worldId, storyId, stamp }: { worldId: string; storyId: nu
           )}
 
           <p className="fine" data-left-out>
-            Counted here: the narrator's replies, and the note-taker's notes and scene accounts. The tracker, the two heads and the pretend player do not keep what they use yet, so
-            they are not in these numbers.
+            Counted here: the narrator's replies; the notes, with everything else that is read from a reply once it is written; scene accounts, with everything else that is done
+            when a scene ends; and the tracker, the two heads, the pretend player, ideas for what to do next and newcomers' cards, each on a line of its own once it has asked for
+            something. Only replies, notes and scene accounts kept what they used from the start: a story begun before the rest learned to shows less for them than they used. Not
+            counted: what belongs to no one story, such as fresh material written for a person, and reading aloud.
           </p>
         </>
       )}
