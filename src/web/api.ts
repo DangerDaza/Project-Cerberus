@@ -226,6 +226,7 @@ export const api = {
   setHead: (head: HeadName, job: HeadJob) => call<AppState>("PUT", `/api/heads/${head}`, job),
   setIdeas: (on: boolean) => call<AppState>("PUT", "/api/ideas", { on }),
   setKeepTellings: (on: boolean) => call<AppState>("PUT", "/api/tellings", { on }),
+  setLeftOff: (on: boolean) => call<AppState>("PUT", "/api/leftoff", { on }),
   setPretend: (job: PretendJob) => call<AppState>("PUT", "/api/pretend", job),
   /** Only what is sent changes. */
   setTuning: (change: Partial<HeadsTuning>) => call<AppState>("PUT", "/api/heads", change),

@@ -71,6 +71,7 @@ import { fightLines } from "./rulebook/fight.ts";
 import { sheetLines } from "./rulebook/told.ts";
 import { takeAsk } from "./rulebook/light.ts";
 import { draftOf, dropDraft, keepDraft } from "./drafts.ts";
+import { getLeftOff, leftOffOf } from "./leftoff.ts";
 import { canPutBack, keepStack, standing, undoneStack, type CastBefore, type Undone } from "./putback.ts";
 import { describeTelling, getTellings, keepLeft, keepStaleStack, MOST_TURNS, newestLine, tellingsInReach } from "./tellings.ts";
 
@@ -336,6 +337,7 @@ export class Play {
       canRedo: !live && canPutBack(world, storyId),
       tellings: !live && getTellings(this.app) ? tellingsInReach(world, storyId).map((t) => describeTelling(world, t)) : [],
       draft: draftOf(world, storyId),
+      leftOff: getLeftOff(this.app) ? leftOffOf(world, storyId, scenes) : null,
       lastNarratorId: lastNarrator?.id ?? null,
       canRewrite: lastNarrator !== undefined && lastNarrator.scene_id === scene.id,
       notes: this.notes.status(world, storyId, lastNarrator),

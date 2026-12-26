@@ -1938,6 +1938,31 @@ details[open] > summary {
   color: var(--k3);
 }
 
+/* Where you left off: a few quiet lines over the line you write on, after hours away. */
+.leftoff {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 12px 0 14px;
+  font-size: var(--small);
+  color: var(--k2);
+  overflow-wrap: anywhere;
+}
+
+.leftoff-when {
+  color: var(--k1);
+}
+
+.leftoff-word {
+  color: var(--k3);
+}
+
+.leftoff-list {
+  margin: 0;
+  padding-left: 18px;
+}
+
 .jump {
   position: fixed;
   left: 50%;

@@ -72,6 +72,7 @@ import { getSuggest, setSuggest, suggestMoves } from "./suggesting.ts";
 import { daysView, getDays, setDay, setDays } from "./rules/days.ts";
 import { suggestDays } from "./rules/dayplan.ts";
 import { getTellings, setTellings } from "./tellings.ts";
+import { getLeftOff, setLeftOff } from "./leftoff.ts";
 import { Look } from "./look.ts";
 import { themeFileName } from "../shared/themes.ts";
 import { getFresh, setFresh, setStock, setWays, waysView, writeStock } from "./fresh/freshening.ts";
@@ -508,6 +509,7 @@ export function createApp(deps: AppDeps): Hono {
     pretendIsNarrator: play.second.sameAsNarrator(),
     ideas: getSuggest(appDb),
     keepTellings: getTellings(appDb),
+    leftOff: getLeftOff(appDb),
     heads: appDb.getTuning(),
     lastPlayed: lastPlayedStillThere(worlds, appDb.getSetting<AppState["lastPlayed"]>("lastPlayed", null)),
     totalCostUsd: appDb.getSetting<number>("cost.total", 0),
@@ -1089,6 +1091,13 @@ export function createApp(deps: AppDeps): Hono {
   hono.put("/api/tellings", async (c) => {
     const b = await body(c);
     setTellings(appDb, b.on === true);
+    return c.json(state());
+  });
+
+  /** Whether a story opened after hours away says where it was left. Off until switched on. */
+  hono.put("/api/leftoff", async (c) => {
+    const b = await body(c);
+    setLeftOff(appDb, b.on === true);
     return c.json(state());
   });
 

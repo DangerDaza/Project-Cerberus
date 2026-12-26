@@ -28,6 +28,7 @@ import { ReadingNotice, ReadingScope } from "../voice/Listen.tsx";
 import { below, glides, offersJump, placeOf } from "./away.ts";
 import { Composer, type Draft } from "./Composer.tsx";
 import { HeadsPanel } from "./HeadsPanel.tsx";
+import { LeftOffLines } from "./LeftOff.tsx";
 import { NotesSection, ReplyFacts } from "./ReplyPanel.tsx";
 import { ScenePanel, type SceneActions } from "./ScenePanel.tsx";
 import { TellingsList } from "./Tellings.tsx";
@@ -390,6 +391,16 @@ export function Play({
                 {state.changes === 1 ? "One big change in the world is waiting for your answer." : `${state.changes} big changes in the world are waiting for your answer.`}
               </a>
             </p>
+          )}
+          {state.leftOff && (
+            <LeftOffLines
+              leftOff={state.leftOff}
+              messages={state.messages}
+              worldId={worldId}
+              storyId={storyId}
+              memoryTo={href.story(worldId, storyId, "memory")}
+              questsTo={href.quests(worldId, storyId)}
+            />
           )}
           {state.now && <NowLine now={state.now} to={href.story(worldId, storyId, "who")} />}
           <Composer
