@@ -13,7 +13,7 @@ t.connect({});
 const opened = [];
 for (let i = 0; i < 5; i++) {
   const from = performance.now();
-  t.worlds.create({ name: `World ${i}`, premise: "", tone: "", rules: "" });
+  t.worlds.create({ name: `World ${i}`, premise: "", style: "", tone: "", rules: "", narratorNotes: "" });
   opened.push(performance.now() - from);
 }
 const story = await startStory(t);
