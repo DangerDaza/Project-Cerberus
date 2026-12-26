@@ -27,6 +27,7 @@ import { AiSwitchesSection } from "./AiSwitches.tsx";
 import { PromptsSection } from "./Prompts.tsx";
 import { RemoteSection } from "./Remote.tsx";
 import { ServicesSection } from "./Services.tsx";
+import { UpdateSection } from "./Update.tsx";
 import { VoicesSection } from "./Voices.tsx";
 import { groupsFor, partIn, type SettingsGroup } from "./settingsOrder.ts";
 import { takeToPart } from "../comfort.ts";
@@ -371,6 +372,13 @@ export function Settings() {
           <section className="section" id="settings-services">
             <h3>Running in the background</h3>
             <ServicesSection />
+          </section>
+        )}
+
+        {!away && (
+          <section className="section" id="settings-update">
+            <h3>Update</h3>
+            <UpdateSection />
           </section>
         )}
 

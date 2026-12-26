@@ -23,6 +23,8 @@ import { Remote } from "./remote/remote.ts";
 import { Tunnel } from "./remote/tunnel.ts";
 import { alreadyRunning, clearRunning, writeRunning } from "./running.ts";
 import { Services } from "./services.ts";
+import { codeVersion, keepBeforeNewVersion } from "./keptcopy.ts";
+import { Updater } from "./update.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 // From src/server (run directly) or dist/server (built), the project is two folders up.
@@ -50,6 +52,12 @@ export interface StartOptions {
    * start as it used to, with the small starter world already there.
    */
   welcome?: boolean;
+  /**
+   * Starts the whole app over, so a version that was just fetched runs. Only
+   * the app window can; left out, the Update part of Settings says to close
+   * Cerberus and start it again.
+   */
+  restart?: () => void;
 }
 
 /** Why Cerberus could not start. `message` is a sentence for the player. */
@@ -122,6 +130,9 @@ export async function startCerberus(options: StartOptions = {}): Promise<Running
     );
   }
 
+  // A newer version than the one that last had these worlds open: keep them as they were first.
+  keepBeforeNewVersion(dataDir, codeVersion(projectRoot, version(projectRoot)));
+
   const app = new AppDb(join(dataDir, "app.db"));
   const worlds = new Worlds(join(dataDir, "worlds"));
   const play = new Play(app, { modelsDir: join(dataDir, "models") });
@@ -150,6 +161,9 @@ export async function startCerberus(options: StartOptions = {}): Promise<Running
     shell,
     instance,
     welcome,
+    // CERBERUS_UPDATE_ROOT points the Update button at another folder. The tests use it, so none ever updates the code it runs from.
+    update: new Updater({ root: resolve(env.CERBERUS_UPDATE_ROOT ?? projectRoot), canRestart: options.restart !== undefined }),
+    restart: options.restart,
   });
 
   // The same app again, as other devices get it: nothing without signing in,

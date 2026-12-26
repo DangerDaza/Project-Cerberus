@@ -3698,6 +3698,49 @@ ol.rule-list {
   font-weight: var(--strong);
 }
 
+/* ---- settings: update ---------------------------------------------------------- */
+
+.update {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.update p {
+  margin: 0;
+}
+
+.update-line {
+  display: block;
+}
+
+.update-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--words);
+}
+
+.update-pick {
+  display: flex;
+  align-items: center;
+  gap: var(--words);
+  min-width: 0;
+}
+
+.update-pick span {
+  white-space: nowrap;
+}
+
+.update-pick select {
+  max-width: min(100%, 26em);
+}
+
+.update-news {
+  margin: 0;
+  padding-left: 1.2em;
+}
+
 /* ---- settings: the look ------------------------------------------------------- */
 
 .look {

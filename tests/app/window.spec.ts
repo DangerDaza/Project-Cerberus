@@ -1,10 +1,13 @@
 // Cerberus as an app: one window, and everything else hidden behind it.
 
-import { spawn, type ChildProcess } from "node:child_process";
+import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { expect, test, type ElectronApplication } from "@playwright/test";
+import type { UpdateView } from "../../src/shared/update.ts";
+// @ts-expect-error a plain script with no types of its own
+import { makeUpdateRepos } from "../fixtures/update-repos.mjs";
 import { answers, closeWindow, emptyData, envFor, launch, note, open, root, services, until } from "./helpers.ts";
 
 const apps: ElectronApplication[] = [];
@@ -276,6 +279,44 @@ test("the settings a shortcut carries are read from the command line, and win", 
   await win.getByRole("heading", { name: "Worlds" }).first().waitFor();
   expect(note(data)?.port).toBe(42320);
   expect(await answers(42330)).toBe(false);
+});
+
+test("after an update from Settings the whole app starts over by itself, and comes back on the same worlds", async () => {
+  test.setTimeout(120_000);
+  const pc = makeUpdateRepos();
+  test.skip(!pc, "this machine has no git");
+  const data = emptyData();
+  const env = envFor(data, 42350, { CERBERUS_UPDATE_ROOT: pc });
+  const logFile = join(data, "logs", "cerberus.log");
+  const said = (): string => (existsSync(logFile) ? readFileSync(logFile, "utf8") : "");
+  const ask = async (method: string, path: string): Promise<UpdateView & { ok?: boolean }> =>
+    (await (await fetch(`http://127.0.0.1:42350${path}`, { method, headers: { "content-type": "application/json" }, body: method === "POST" ? "{}" : undefined })).json()) as UpdateView & { ok?: boolean };
+
+  // Started the way a shortcut starts it, so nothing but the app itself can bring it back.
+  const program = createRequire(import.meta.url)("electron") as string;
+  const child = spawn(program, [...(process.platform === "linux" ? ["--no-sandbox"] : []), root], { cwd: root, env, stdio: "ignore" });
+  others.push(child);
+  expect(await until(() => answers(42350), 60_000), said()).toBe(true);
+  const before = note(data)!;
+  expect(await ask("GET", "/api/update")).toMatchObject({ can: true, canRestart: true, waiting: false });
+
+  expect(await ask("POST", "/api/update")).toMatchObject({ waiting: true, subject: "A door that creaks" });
+  expect((await ask("POST", "/api/update/restart")).ok).toBe(true);
+
+  // The first Cerberus ends, and one with another name for itself answers on the same port.
+  expect(await until(() => note(data) !== null && note(data)!.instance !== before.instance && answers(42350), 60_000), said()).toBe(true);
+  expect(said()).toContain("Updated from Settings. Starting again to get the new version ready.");
+  // The one that came back runs the version that was fetched, so nothing waits any more.
+  expect(await ask("GET", "/api/update")).toMatchObject({ waiting: false, subject: "A door that creaks" });
+
+  // It was started by the app, not by this test: found by the story server it keeps, and stopped.
+  const server = note(data)!.pid;
+  const parent =
+    process.platform === "win32"
+      ? execFileSync("powershell", ["-NoProfile", "-Command", `(Get-CimInstance Win32_Process -Filter "ProcessId=${server}").ParentProcessId`])
+      : execFileSync("ps", ["-o", "ppid=", "-p", String(server)]);
+  process.kill(Number(String(parent).trim()));
+  expect(await until(async () => !(await answers(42350)), 20_000)).toBe(true);
 });
 
 // Last in this file on purpose: it builds Cerberus again, which the tests above should not have happen under them.
