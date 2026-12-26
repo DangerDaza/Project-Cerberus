@@ -4185,14 +4185,14 @@ Built on the night of 25 December 2026 as an extra, on the back of two real comp
 
 Why: the same story told again repeated 39 to 50% of its events when the world was empty, and 6 to 12% when the world had Knives, chance cards and facts in it, whether the two heads were awake or asleep. The heads and the narrator invent little of their own. What makes a story go its own way is what the world already holds. The ready-made worlds hold plenty; a world someone makes themselves starts with nothing.
 
-- **W1. One page of a world, "Material to start from", shown only when the switch in Settings is on.** The player writes a line or two about the world and presses Suggest. The page says, beside the button, that each press is one request to the note-taker's AI.
-- **W2. A suggestion writes nothing.** The answer is shown as people, places, Knives, chance cards and plots, each with a tick box. Only Keep writes, and only what is ticked. Keeping asks no AI. What was kept leaves the list; the rest stays to pick from.
-- **W3. Everything kept goes in through the checks a player's own typing goes through.** A piece that does not pass (a name the world already has, a Knife on someone who was not kept, a plot with no first day) is left out and the page says which and why. It stays on the list, so that a Knife can still be kept together with its person. The rest still go in.
-- **W4. The first letter of each suggested name is dealt by the app**, a different one for each and none that a name in the world already starts with. Left alone, an AI reaches for the same few names in every world.
-- **W5. Thrown away when the answer is read:** anyone or anywhere the world already has, a name used twice, a name with square brackets, a Knife on nobody who is here or suggested, plots when no first day was given, and anything past four people, four places, four Knives, four chance cards and two plots of three steps.
-- **W6. Plots are suggested only when the world's first day is given**, because a plot's steps are counted in days from a date. Their steps go in as small, open changes; the player can change them on the Plots page.
-- **W7. People kept this way are ordinary people of the world**, marked in their private notes as suggested by the AI and kept by the player. Nothing is sealed: the player has read all of it.
-- **W8. Its rules are an editable prompt** ("The rules for a world's starting material", id `seed`).
+- **Ma1. One page of a world, "Material to start from", shown only when the switch in Settings is on.** The player writes a line or two about the world and presses Suggest. The page says, beside the button, that each press is one request to the note-taker's AI.
+- **Ma2. A suggestion writes nothing.** The answer is shown as people, places, Knives, chance cards and plots, each with a tick box. Only Keep writes, and only what is ticked. Keeping asks no AI. What was kept leaves the list; the rest stays to pick from.
+- **Ma3. Everything kept goes in through the checks a player's own typing goes through.** A piece that does not pass (a name the world already has, a Knife on someone who was not kept, a plot with no first day) is left out and the page says which and why. It stays on the list, so that a Knife can still be kept together with its person. The rest still go in.
+- **Ma4. The first letter of each suggested name is dealt by the app**, a different one for each and none that a name in the world already starts with. Left alone, an AI reaches for the same few names in every world.
+- **Ma5. Thrown away when the answer is read:** anyone or anywhere the world already has, a name used twice, a name with square brackets, a Knife on nobody who is here or suggested, plots when no first day was given, and anything past four people, four places, four Knives, four chance cards and two plots of three steps.
+- **Ma6. Plots are suggested only when the world's first day is given**, because a plot's steps are counted in days from a date. Their steps go in as small, open changes; the player can change them on the Plots page.
+- **Ma7. People kept this way are ordinary people of the world**, marked in their private notes as suggested by the AI and kept by the player. Nothing is sealed: the player has read all of it.
+- **Ma8. Its rules are an editable prompt** ("The rules for a world's starting material", id `seed`).
 
 Picked without the owner, and easy to change: the note-taker's AI writes it (not the narrator's); nothing is kept from the player, so a world started this way has no surprises of the kind the ready-made worlds keep; it suggests no talk and no hidden things; one request, not one for each kind.
 
@@ -5887,7 +5887,7 @@ as a pull request of its own.
 
 ## The same person, played in two stories
 
-**C147. What your character was there for is never news to them.** 2026-12-25.
+**C158. What your character was there for is never news to them.** 2026-12-25.
 Found while measuring what the narrator is told. With one person played in
 two stories of a world, the second story handed the narrator what they had
 done themselves in the first as something "as the talk of this part of the

@@ -102,6 +102,7 @@ export const GUIDE: GuideGroup[] = [
           { p: "There is no message box. You write on the last line of the story. *Enter* sends. *Shift+Enter* starts a new line. Typing while nothing is chosen goes to the line." },
           { p: "A line you have begun and not sent is kept. It is still on the line after the window is closed, and it follows you: a line begun on the PC is on the phone when you open the story there, and sending it from either takes it off both." },
           { p: "A story that has gone on for a long time opens at its newest hundred lines, so it stays as quick as a new one. *Show earlier* above them brings back a hundred more, and *Show all* the whole of it. From more than a screen up the story, *Jump to the newest words* at the foot of the window takes you back down." },
+          { p: "*Where you left off* is off until you switch it on in *Settings*. With it on, a story you open six hours or more after its last line begins with a few quiet lines over your own: how long ago you were here, what the scene before this one came to, your last line, and what is still open." },
           { h: "Under the line" },
           { p: "The words under the line come in three groups. The first row is for the story as it stands: send, or do something to the last reply. After it come what you can add to your own line, and what is rolled." },
           {
@@ -110,6 +111,7 @@ export const GUIDE: GuideGroup[] = [
               "*Edit* lets you change the last reply's words yourself.",
               "*Continue* carries on a reply that stopped early.",
               "*Undo* takes back the last exchange, and with it everything the app learned from it. *Put it back* then stands beside it until the story moves on, and returns exactly what Undo took off.",
+              "*Other tellings* stands there when you have taken turns back and played on differently, and goes back to the turns you left. The telling you were in is kept in its place, until the scene ends. It is off until you switch it on in *Settings*, under *The telling you left*.",
               "*Private note to narrator* adds a line that only the narrator reads, for this one message.",
               "*Ideas* offers three things the person you play could do now, when you are stuck. Press one to put it on your line; nothing is sent until you send it. It is written from what you have been shown and nothing else, so it cannot give anything away. It is off until you switch it on in *Settings*, under *Ideas for what to do next*.",
               "*Dice* makes a roll. The result goes into the story and the narrator has to write from it. In a world played by the rule book, *Check*, *Attack*, *Cast*, *Hit Points*, *Fight* and *Rest* stand beside it.",
@@ -142,6 +144,7 @@ export const GUIDE: GuideGroup[] = [
           { p: "The two larger worlds come with plots that have already begun, things their people hide, and talk whose truth is written down. When you make one, *Keep its secrets from me* puts all of that in sealed: the story uses it and no page shows it, so you find out by playing. Untick it and everything is on the world's pages, to read and to change." },
           { h: "A world of your own" },
           { p: "*New world* on the Worlds page starts an empty one. Give it a name and say what it is: the place, the time, the tone, what is and is not possible. The narrator reads that before every reply. Then add its people and its places, each on a page of its own." },
+          { p: "*Material to start from* is a page every world gains once you switch it on in *Settings*. Write a line or two about the world and press *Suggest*: one request to the note-taker's AI comes back with people, places, Knives, chance cards and, if you give the first day, plots. Only what you tick is added. It is there because a story in an empty world tends to go the same way every time." },
           { where: "The *Worlds* page lists them. A world's own pages are down its left side: Stories, People, Places, and the rest." },
         ],
       },
@@ -376,6 +379,37 @@ export const GUIDE: GuideGroup[] = [
     title: "Making it yours",
     chapters: [
       {
+        id: "extras",
+        title: "What is off until you switch it on",
+        line: "The extras, what each one does, and which of them ask an AI for more.",
+        body: [
+          { p: "Some parts of Cerberus add something to a story that not everyone wants. They are off to begin with, and nothing of them shows until you tick them. Try one at a time: it is easier to tell what it changed." },
+          { h: "These ask no AI for anything" },
+          {
+            list: [
+              "*Word of you.* People have heard what your character did, or have not, by distance and time. See [[word|Word of you]].",
+              "*Days of their own.* People have a day by the hour, and the narrator is told who would be where. See [[days|Days of their own]].",
+              "*Where you left off.* A few lines when you come back to a story after hours away.",
+              "*The telling you left.* Take turns back, play on differently, and still go back to the turns you left.",
+              "*How it came to be so*, under *The tracker*. How each person and place changed over the story, with the words that showed it.",
+              "*Comfort.* Bigger letters, more room, less motion, and help for a keyboard or a screen reader. See [[comfort|Comfort]].",
+            ],
+          },
+          { h: "These ask an AI for more" },
+          {
+            list: [
+              "*Ideas.* Three things your character could do now. One request each time you press it.",
+              "*Material to start from.* People, places and plots suggested for a world. One request each time you press *Suggest*.",
+              "*Made-up people.* Someone the narrator makes up and keeps using becomes a person of the world. One request for each person kept.",
+              "*Fresh material.* Two switches against habits in the writing. Giving people their own ways is one request for each person, once. Cutting worn phrases asks nothing.",
+            ],
+          },
+          { p: "Reading aloud, under *Voices*, is off as well." },
+          { where: "*Settings*, each under its own name. Most are in the group *More in a story*." },
+          { young: "Most of these have been tried mostly with a scripted stand-in, not at length with a real AI." },
+        ],
+      },
+      {
         id: "presets",
         title: "Presets",
         line: "A panel of switches for how the story is written. Or take the panel out.",
@@ -516,6 +550,7 @@ export const GUIDE: GuideGroup[] = [
         body: [
           { p: "Cerberus can read a reply aloud. It is off until you switch it on, and while it is off nothing is ever sent to a voice service." },
           { p: "Every row of a reply has the word *Listen*. Press it and the reply is read from that row to its end: each person in their own voice, everything else in the Narrator's. A person is given a voice on their page in the world." },
+          { p: "The voices come from a service you add, or from *Cerberus's own voice*: a small model that runs on this PC, with no key and nothing to pay. It is English only and has to be downloaded once, about 263 MB, with its own button. What it reads never leaves the PC." },
           { p: "Only a paragraph of the narrator's reply is ever sent, and only when you press Listen. Your own lines, your private notes, memory and anything sealed are never sent." },
           { p: "Two more switches are off until you tick them. *Read new replies by themselves* reads each reply as soon as it is written, without a press, up to a limit you set. *Read on into the next reply* lets Listen carry on past the end of a reply until the story's newest words or until you press Stop." },
           { where: "*Settings*, under *Voices*, at the PC Cerberus runs on." },

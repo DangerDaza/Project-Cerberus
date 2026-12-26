@@ -244,6 +244,16 @@ shown.
 "New world" on the Worlds page offers the same three under "Use a ready-made
 world instead".
 
+### Material to start from
+
+A story in an empty world settles into the same few beats, and one with
+something in it does not. Switched on in Settings ("Offer material to start
+from on a world's pages"), every world gains a page of that name. Write a
+line or two about the world and press Suggest: one request to the
+note-taker's AI comes back with people, places, Knives, chance cards and,
+when you give the world's first day, plots. Change any of it and tick what to
+keep. Nothing is saved before, and only what is ticked is added.
+
 ### The guide
 
 **Guide**, in the index of every page that has one, opens a plain account of

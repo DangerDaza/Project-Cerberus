@@ -35,7 +35,7 @@ test.afterEach(async ({ request }) => {
 });
 
 test("it is offered in Settings, and nothing is downloaded until the button under what its makers forbid is pressed", async ({ page, request }) => {
-  await page.goto("/#/settings");
+  await page.goto("/#/settings/voices");
   await expect(card(page)).toHaveAttribute("data-own-voice", "not-here");
   await expect(card(page)).toContainText("Cerberus's own voice");
   await expect(card(page)).toContainText("Free, no key");
@@ -121,7 +121,7 @@ test("a story is read in it, a row at a time", async ({ page, request }) => {
 
 test("it is removed from the PC with its own button, after asking", async ({ page, request }) => {
   await downloaded(request);
-  await page.goto("/#/settings");
+  await page.goto("/#/settings/voices");
   await expect(card(page)).toHaveAttribute("data-own-voice", "here");
 
   await card(page).getByRole("button", { name: "Remove" }).click();
