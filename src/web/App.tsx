@@ -18,6 +18,7 @@ import { World } from "./screens/World.tsx";
 import { Worlds } from "./screens/Worlds.tsx";
 import { themeOf } from "../shared/theme-list.ts";
 import { applyTheme } from "./theme.ts";
+import { lessMotionNow, plainTitle, settleOnPage, skipToPage, useComfort } from "./comfort.ts";
 import { Button, Loading, Notice } from "./ui.tsx";
 import { WIPE_COVER_MS, WIPE_REVEAL_MS, wipeSlab } from "./wipe.ts";
 
@@ -118,7 +119,8 @@ type Wipe = "cover" | "reveal" | null;
 
 const sameRoute = (a: Route, b: Route): boolean => JSON.stringify(a) === JSON.stringify(b);
 
-const still = (): boolean => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** No red between pages: the device asks for less motion, or its owner has here (Settings, Comfort). */
+const still = (): boolean => lessMotionNow();
 
 /**
  * How long this half of the wipe takes, and the size and lie of the slab for
@@ -141,8 +143,8 @@ function wipeStyle(wipe: "cover" | "reveal"): CSSProperties {
  * The page to show, and the red that crosses the screen between one page and
  * the next. The address changes at once; the page shown follows it only when
  * the red has covered the old one, so the new page is never seen arriving.
- * Where the device asks for less motion there is no red and the page changes
- * at once.
+ * Where the device asks for less motion, or comfort does, there is no red and
+ * the page changes at once.
  */
 function useRoute(): { route: Route; wipe: Wipe } {
   const [route, setRoute] = useState<Route>(() => parseRoute(window.location.hash));
@@ -394,6 +396,21 @@ export function App() {
     if (look) applyTheme(themeOf(look));
   }, [look]);
 
+  // Finding your way by keyboard or screen reader (Settings, Comfort; off until switched on):
+  // the window is named after the page, and a page that was changed to has its heading taken to.
+  const way = useComfort().way;
+  const routeKey = JSON.stringify(route);
+  const settled = useRef<string | null>(null);
+  useEffect(() => {
+    const arrived = settled.current !== null && settled.current !== routeKey;
+    settled.current = routeKey;
+    if (!way) {
+      plainTitle();
+      return;
+    }
+    return settleOnPage(arrived);
+  }, [routeKey, way]);
+
   const value = useMemo(() => (app ? { app, setApp, refreshApp } : null), [app, refreshApp]);
 
   if (signIn) return <Login door={signIn} onSignedIn={() => void refreshApp()} />;
@@ -423,6 +440,11 @@ export function App() {
 
   return (
     <AppContext.Provider value={value}>
+      {way && (
+        <button type="button" className="skip" onClick={skipToPage}>
+          Skip to the page
+        </button>
+      )}
       {welcome && <Welcome step={route.screen === "welcome" ? route.step : "ai"} />}
       {((!welcome && (route.screen === "worlds" || route.screen === "welcome")) || phoneElsewhere) && (
         <Frame name="Cerberus" words={rootWords("worlds", phoneOn)}>

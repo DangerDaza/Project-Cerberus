@@ -4,6 +4,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from "react";
 import { Button, Field } from "../ui.tsx";
+import { useComfort } from "../comfort.ts";
 
 export interface Draft {
   text: string;
@@ -66,6 +67,7 @@ export function Composer({
   }
   const box = useRef<HTMLTextAreaElement | null>(null);
   const noteBox = useRef<HTMLInputElement>(null);
+  const way = useComfort().way;
 
   // The line grows with what is written on it.
   useLayoutEffect(() => {
@@ -90,14 +92,12 @@ export function Composer({
     setNoteOpened(false);
   }
 
-  return (
-    <div className="composer" data-busy={busy ? "" : undefined}>
-      {/* Before the line, so that Shift+Tab from the line reaches these. They are drawn under it. */}
-      {/*
-        Three groups, so that twelve words read as three things: what to do
-        with the story as it stands, what to add to your own line, and what is
-        rolled. The first keeps a row to itself.
-      */}
+  /*
+    Three groups, so that twelve words read as three things: what to do
+    with the story as it stands, what to add to your own line, and what is
+    rolled. The first keeps a row to itself.
+  */
+  const next = (
       <div className="next" role="group" aria-label="What to do next">
         <span className="next-group">
           {busy ? (
@@ -139,6 +139,17 @@ export function Composer({
           {rolls}
         </span>
       </div>
+  );
+
+  return (
+    <div className="composer" data-busy={busy ? "" : undefined}>
+      {/*
+        The words are drawn under the line. They stand before it in the page,
+        so that Shift+Tab from the line reaches them while Tab turns to the
+        story's other pages. With "find my way by keyboard" on (Settings,
+        Comfort), Tab is left alone, and they stand where they are drawn.
+      */}
+      {!way && next}
 
       <div className="line">
         <textarea
@@ -220,6 +231,8 @@ export function Composer({
           }}
         />
       )}
+
+      {way && next}
     </div>
   );
 }

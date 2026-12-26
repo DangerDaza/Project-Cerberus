@@ -19,6 +19,7 @@ test("Settings has a column that lists its parts in five groups, and every word 
   await expect(words).toHaveText([
     "AI connections",
     "The look",
+    "Comfort",
     "The narrator",
     "Presets",
     "Fresh material",

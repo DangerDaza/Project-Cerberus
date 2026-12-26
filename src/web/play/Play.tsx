@@ -38,6 +38,8 @@ import { Hour } from "../days/Hour.tsx";
 import { Transcript, type TranscriptActions } from "./Transcript.tsx";
 import { useDraft } from "./useDraft.ts";
 import { usePlay } from "./usePlay.ts";
+import { comfortNow, lessMotionNow, useComfort } from "../comfort.ts";
+import { Said } from "./Said.tsx";
 
 const EMPTY: Draft = { text: "", note: "" };
 
@@ -59,6 +61,7 @@ export function Play({
   const { refreshApp, app } = useApp();
   const play = usePlay(worldId, storyId);
   const { state, live, busy, act } = play;
+  const comfort = useComfort();
   // The names the story's rows are split by. Reading aloud splits a reply the same way.
   const people = state?.people;
   const names = useMemo(() => (people ?? []).map((p) => p.name), [people]);
@@ -109,7 +112,7 @@ export function Play({
   );
   const toBottom = useCallback((smooth: boolean): void => {
     const el = scroller.current;
-    if (el) el.scrollTo({ top: el.scrollHeight, behavior: smooth ? "smooth" : "instant" });
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: smooth && !lessMotionNow() ? "smooth" : "instant" });
   }, []);
   // Coming back to the story from one of its other pages, it opens at its newest words, however far up
   // it was left. Said here, before the page is painted: the story is fetched afresh on the way back, but
@@ -179,7 +182,8 @@ export function Play({
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
       const at = e.target instanceof HTMLElement ? e.target : null;
       const nowhere = !at || at === document.body || at === scroller.current;
-      const toElse = e.key === "Tab" && !e.shiftKey && (nowhere || at === line.current);
+      // With "find your way by keyboard" on (Settings, Comfort), Tab is left to move through the page as it does everywhere.
+      const toElse = e.key === "Tab" && !e.shiftKey && (nowhere || at === line.current) && !comfortNow().way;
       const toLine = nowhere && e.key.length === 1;
       // Asked last, and only for a key that would do something: looking for an open dialog reads
       // the whole page, and a letter typed on the line of a long story should not pay for that.
@@ -345,6 +349,9 @@ export function Play({
           Everything else
         </a>
         <main className="story-col">
+          {/* For whoever has the page read out (Settings, Comfort): the story's name to arrive at, and a line that says when a reply starts and ends. */}
+          {comfort.way && <h1 className="sr-only">{state.story.title}</h1>}
+          {comfort.say !== "nothing" && <Said say={comfort.say} messages={state.messages} live={live} names={names} />}
           <ReadingScope worldId={worldId} storyId={storyId} busy={busy} messages={state.messages} names={names} asked={play.asked}>
             <Transcript worldId={worldId} state={state} live={live} busy={busy} editing={editing} setEditing={setEditing} actions={transcriptActions} show={show} />
           </ReadingScope>
@@ -668,7 +675,8 @@ export function Play({
           </Button>
         )}
         <a className="hint" href={href.story(worldId, storyId, lastSection.current)}>
-          <span className="key">Tab</span>
+          {/* With "find my way by keyboard" on, Tab is not the key for this any more: the words alone are the way there. */}
+          {!comfort.way && <span className="key">Tab</span>}
           <span>everything else</span>
         </a>
         {toasts}

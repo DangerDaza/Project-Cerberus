@@ -3,6 +3,7 @@
 // loading anything again.
 
 import { isDark, themeCss, type Theme } from "../shared/themes.ts";
+import { applyComfort } from "./comfort.ts";
 
 const STYLE_ID = "theme";
 
@@ -31,4 +32,6 @@ export function applyTheme(theme: Theme): void {
   // The browser's own parts (scroll bars, the bar round the page on a phone) follow the theme too.
   meta("color-scheme", isDark(theme) ? "dark" : "light");
   meta("theme-color", theme.ground);
+  // Comfort is worked out from the theme's own sizes, so it is laid over the new one.
+  applyComfort();
 }

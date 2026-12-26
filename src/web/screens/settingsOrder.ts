@@ -24,6 +24,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
     parts: [
       ["connections", "AI connections"],
       ["look", "The look"],
+      ["comfort", "Comfort"],
     ],
   },
   {

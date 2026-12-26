@@ -19,6 +19,7 @@ import { useApp, useSettingsHref } from "../App.tsx";
 import { ConnectionForm, FailureView, kindLabel, PRESETS, type ConnectionPreset } from "../forms.tsx";
 import { dollars, seconds } from "../lib.ts";
 import { Button, Field, Modal, Notice, Spinner } from "../ui.tsx";
+import { ComfortSection } from "./Comfort.tsx";
 import { LookSection } from "./Look.tsx";
 import { ModelField, useModels } from "./ModelField.tsx";
 import { MeaningSection } from "./Meaning.tsx";
@@ -30,6 +31,7 @@ import { ServicesSection } from "./Services.tsx";
 import { UpdateSection } from "./Update.tsx";
 import { VoicesSection } from "./Voices.tsx";
 import { groupsFor, partIn } from "./settingsOrder.ts";
+import { takeToPart } from "../comfort.ts";
 
 const EFFORTS: [Effort, string][] = [
   ["default", "The model's own default"],
@@ -116,6 +118,9 @@ export function Settings() {
     // On a narrow screen the word that was pressed is gone with the column, so the keyboard goes on to the part.
     const at = document.activeElement;
     if (part && at instanceof HTMLElement && at !== document.body && at.offsetParent === null) page.current?.focus();
+    // For whoever finds their way without a mouse (Comfort): the keyboard goes to the heading of the part that was opened.
+    const opened = part ? document.getElementById(`settings-${part}`) : null;
+    if (opened) takeToPart(opened);
   }, [part]);
 
   return (
@@ -189,6 +194,13 @@ export function Settings() {
             <section className="section" id="settings-look">
               <h3>The look</h3>
               <LookSection />
+            </section>
+          </Part>
+
+          <Part id="comfort">
+            <section className="section" id="settings-comfort">
+              <h3>Comfort</h3>
+              <ComfortSection />
             </section>
           </Part>
 
