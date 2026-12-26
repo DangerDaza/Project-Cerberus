@@ -1,8 +1,10 @@
-// A world's "Rule book" page: whether this world is played by the rule book,
-// and the sheet of everyone in it. A world starts with the switch off, and
-// with it off nothing here reaches a story.
+// A world's "Rule book" page: whether this world is played by the rule book.
+// A world starts with the switch off, and with it off nothing here reaches a
+// story. Also here: a person's sheet, which is opened from their own page
+// under People. A sheet begins with their class and level; the loose numbers
+// are behind it, for changes by hand.
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   ABILITIES,
   ABILITY_NAME,
@@ -43,7 +45,21 @@ import {
 import { attacksOf, type Attack } from "../../shared/rulebook-attack.ts";
 import { LEVEL_MAX, LEVEL_MIN, sheetFromClass, startedFrom } from "../../shared/rulebook-character.ts";
 import { sheetFromStatBlock, type SheetFromBook } from "../../shared/rulebook-sheet.ts";
+import { CHALLENGE_RATINGS, XP_BY_RATING, XP_MOST, type Challenge } from "../../shared/rulebook-encounter.ts";
+import {
+  ADVANCEMENT_PAGE,
+  EXPERIENCE_MOST,
+  characterOf,
+  classWord,
+  progressOf,
+  progressWords,
+  speciesIn,
+  type Character,
+  type LevelUp as Leveled,
+  type OwnSpecies,
+} from "../../shared/rulebook-levels.ts";
 import { FEATURES, featureOf, featureWords, type Feature, type FeatureId } from "../../shared/rulebook-features.ts";
+import { BACK_WORDS, WAY_WORDS, classStateOf, countWords, featuresAt, resourcesOf } from "../../shared/rulebook-classes.ts";
 import type { Person, WorldDetail } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
 import { href } from "../App.tsx";
@@ -52,6 +68,9 @@ import { SheetAttacks } from "./Attack.tsx";
 import { SheetCasting } from "./Cast.tsx";
 import { slotWords, type Casting } from "../../shared/rulebook-spells.ts";
 import { sheetWords } from "./Check.tsx";
+import { LevelUp } from "./LevelUp.tsx";
+import { Maker, type Waiting } from "./Maker.tsx";
+import { OwnSpeciesSection } from "./Species.tsx";
 import { Credit } from "./RulebookPage.tsx";
 
 /** Every feature the app knows, as one plain list. */
@@ -62,11 +81,20 @@ function featuresShown(features: readonly FeatureId[] | undefined, full: boolean
   return featureWords((features ?? []).filter((id) => full || !featureOf(id)?.full));
 }
 
+/** Where the play screen leaves the id of the person whose sheet this page should open. */
+export const SHEET_TO_OPEN = "cerberus.sheet-to-open";
+
+/** "Level 2 Fighter. 450 Experience Points." for a list of sheets. Nothing for a sheet that keeps neither. */
+function levelWords(sheet: Sheet | undefined): string {
+  if (!sheet || (!sheet.character && !sheet.experience)) return "";
+  const xp = `${(sheet.experience ?? 0).toLocaleString("en-US")} Experience Points.`;
+  return sheet.character ? `Level ${sheet.character.level} ${classWord(sheet.character.cls)}. ${xp}` : xp;
+}
+
 export function WorldRulebook({ world }: { world: WorldDetail }) {
   const [view, setView] = useState<RulebookWorldView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [editing, setEditing] = useState<Person | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -177,56 +205,17 @@ export function WorldRulebook({ world }: { world: WorldDetail }) {
         </div>
       </section>
 
-      <section className="section">
+      <section className="section" data-sheets-moved>
         <div className="section-head">
           <h3>Sheets</h3>
         </div>
-        {!on && <p className="muted">Sheets are used only while this world is played by the rule book. They can be written beforehand.</p>}
-        {world.people.length === 0 ? (
-          <div className="empty">
-            <p>Nobody lives here yet. Add people on the People page first.</p>
-          </div>
-        ) : (
-          <div className="card-list">
-            {world.people.map((p) => {
-              const sheet = view.sheets[p.id];
-              return (
-                <button key={p.id} type="button" className="list-row" data-sheet-of={p.name} onClick={() => setEditing(p)}>
-                  <div className="list-row-main">
-                    <div className="list-row-title">{p.name}</div>
-                    <div className="list-row-sub">{sheet ? sheetWords(sheet) : "No sheet. They roll as someone average at everything, trained in nothing."}</div>
-                    {full && (
-                      <div className="list-row-sub" data-vitals-of={p.name}>
-                        {vitalsWords(vitalsOf(sheet ?? plainSheet()))}
-                      </div>
-                    )}
-                    {full && (
-                      <div className="list-row-sub" data-attacks-of={p.name}>
-                        Attacks:{" "}
-                        {attacksOf(sheet ?? plainSheet())
-                          .map((a) => a.name)
-                          .join(", ")}
-                        .
-                      </div>
-                    )}
-                    {featuresShown(sheet?.features, full) && (
-                      <div className="list-row-sub" data-features-of={p.name}>
-                        {featuresShown(sheet?.features, full)}
-                      </div>
-                    )}
-                    {full && sheet?.casting && (
-                      <div className="list-row-sub" data-casting-of={p.name}>
-                        Casts spells with {ABILITY_NAME[sheet.casting.ability]}. {slotWords(sheet.casting)}{" "}
-                        {sheet.casting.spells.length > 0 ? `Spells: ${sheet.casting.spells.map((s) => s.name).join(", ")}.` : "No spells on the sheet yet."}
-                      </div>
-                    )}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        )}
+        <p className="muted">
+          A person's class, level and sheet are on their own page now. Open <a href={href.world(world.id, "people")}>People</a>, and press Class and sheet
+          beside anyone.
+        </p>
       </section>
+
+      <OwnSpeciesSection worldId={world.id} species={view.species} onChanged={setView} />
 
       <section className="section">
         <p className="muted">
@@ -235,21 +224,56 @@ export function WorldRulebook({ world }: { world: WorldDetail }) {
         <Credit />
       </section>
 
-      {editing && (
-        <SheetForm
-          worldId={world.id}
-          person={editing}
-          existing={view.sheets[editing.id]}
-          full={full}
-          onClose={() => setEditing(null)}
-          onSaved={(next) => {
-            setView(next);
-            setEditing(null);
-          }}
-        />
+    </>
+  );
+}
+
+/** What a sheet says, as the lines under someone's name in the list of people. Nothing while the world is played without the rule book. */
+export function SheetLines({ person, view }: { person: Person; view: RulebookWorldView }) {
+  if (view.setting.mode === "off") return null;
+  const full = view.setting.mode === "full";
+  const sheet = view.sheets[person.id];
+  const p = person;
+  return (
+    <>
+      {levelWords(sheet) && (
+        <div className="list-row-sub" data-level-of={p.name}>
+          {levelWords(sheet)}
+        </div>
+      )}
+      <div className="list-row-sub">{sheet ? sheetWords(sheet) : "No sheet. They roll as someone average at everything, trained in nothing."}</div>
+      {full && (
+        <div className="list-row-sub" data-vitals-of={p.name}>
+          {vitalsWords(vitalsOf(sheet ?? plainSheet()))}
+        </div>
+      )}
+      {full && (
+        <div className="list-row-sub" data-attacks-of={p.name}>
+          Attacks:{" "}
+          {attacksOf(sheet ?? plainSheet())
+            .map((a) => a.name)
+            .join(", ")}
+          .
+        </div>
+      )}
+      {featuresShown(sheet?.features, full) && (
+        <div className="list-row-sub" data-features-of={p.name}>
+          {featuresShown(sheet?.features, full)}
+        </div>
+      )}
+      {full && sheet?.casting && (
+        <div className="list-row-sub" data-casting-of={p.name}>
+          Casts spells with {ABILITY_NAME[sheet.casting.ability]}. {slotWords(sheet.casting)}{" "}
+          {sheet.casting.spells.length > 0 ? `Spells: ${sheet.casting.spells.map((s) => s.name).join(", ")}.` : "No spells on the sheet yet."}
+        </div>
       )}
     </>
   );
+}
+
+/** "Level 2 Fighter" for a button or a heading, or nothing for a sheet that names no class. */
+export function classLine(sheet: Sheet | undefined): string {
+  return sheet?.character ? `Level ${sheet.character.level} ${classWord(sheet.character.cls)}` : "";
 }
 
 /**
@@ -331,6 +355,8 @@ function FromBook({ onTaken }: { onTaken: (taken: SheetFromBook, from: { name: s
   );
 }
 
+const upperFirst = (text: string): string => text.replace(/^./, (c) => c.toUpperCase());
+
 /** The book's classes, backgrounds and species, asked for once the first time someone opens the list. */
 interface Origins {
   classes: ClassEntry[];
@@ -344,35 +370,27 @@ interface Origins {
  * boxes; what the book leaves to choose comes back as a line each, and the
  * boxes stay open for it. Nothing is saved here.
  */
-function FromClass({ full, onTaken }: { full: boolean; onTaken: (taken: SheetFromBook, from: { name: string; page: number }) => void }) {
-  const [open, setOpen] = useState(false);
-  const [origins, setOrigins] = useState<Origins | null>(null);
-  const [error, setError] = useState<string | null>(null);
+function FromClass({
+  full,
+  origins,
+  error,
+  onTaken,
+  onWaiting,
+}: {
+  full: boolean;
+  /** The book's classes, backgrounds and species, with the world's own species after the book's. Null until they are asked for. */
+  origins: Origins | null;
+  error: string | null;
+  onTaken: (taken: SheetFromBook, from: { name: string; page: number }) => void;
+  /** Tells the sheet that a class is chosen here and not on it yet, so that Save does not lose it. */
+  onWaiting: (waiting: Waiting | null) => void;
+}) {
   const [classId, setClassId] = useState("");
   const [level, setLevel] = useState("1");
   const [backgroundId, setBackgroundId] = useState("");
   const [speciesId, setSpeciesId] = useState("");
-
-  useEffect(() => {
-    if (!open || origins) return;
-    let gone = false;
-    Promise.all([api.rulebookEntries("class"), api.rulebookEntries("background"), api.rulebookEntries("species")])
-      .then(([classes, backgrounds, species]) => {
-        if (gone) return;
-        setOrigins({
-          classes: classes.filter((e): e is ClassEntry => e.kind === "class"),
-          backgrounds: backgrounds.filter((e): e is BackgroundEntry => e.kind === "background"),
-          species: species.filter((e): e is SpeciesEntry => e.kind === "species"),
-        });
-        setError(null);
-      })
-      .catch((err: unknown) => {
-        if (!gone) setError(messageOf(err));
-      });
-    return () => {
-      gone = true;
-    };
-  }, [open, origins]);
+  // The steps that make the book's choices one by one, under the four boxes.
+  const [making, setMaking] = useState(false);
 
   const cls = origins?.classes.find((c) => c.id === classId);
   const lvl = /^\d+$/.test(level.trim()) ? Number(level.trim()) : Number.NaN;
@@ -383,17 +401,37 @@ function FromClass({ full, onTaken }: { full: boolean; onTaken: (taken: SheetFro
     const background = origins?.backgrounds.find((b) => b.id === backgroundId) ?? null;
     const species = origins?.species.find((x) => x.id === speciesId) ?? null;
     const { sheet, left } = sheetFromClass(cls, lvl, background, species, { full });
-    onTaken({ sheet, notes: left }, { name: startedFrom(cls, lvl, background, species), page: cls.page });
+    // The sheet remembers what it was started from, so that they can go up a level later. No choice was made here to keep.
+    onTaken({ sheet: { ...sheet, character: characterOf(cls, lvl, background, species, null) }, notes: left }, { name: startedFrom(cls, lvl, background, species), page: cls.page });
   }
 
+  // A class chosen here is not on the sheet until one of the two buttons is pressed. Save does the plain one itself
+  // rather than lose the class without a word; with the steps open, the steps say what waits instead.
+  const startRef = useRef(start);
+  startRef.current = start;
+  const clsName = cls?.name ?? "";
+  useEffect(() => {
+    if (making && clsName !== "" && levelOk) return;
+    if (clsName === "") {
+      onWaiting(null);
+      return;
+    }
+    const words = levelOk ? `a level ${lvl} ${clsName}` : clsName;
+    onWaiting({
+      words,
+      does: `Save fills the sheet as ${words} with the rule book's suggestions, and keeps it. To make each choice yourself first, use the steps.`,
+      problems: levelOk ? [] : [`Their level should be a whole number from ${LEVEL_MIN} to ${LEVEL_MAX}.`],
+      take: () => startRef.current(),
+    });
+  }, [making, clsName, levelOk, lvl, onWaiting]);
+  useEffect(() => () => onWaiting(null), [onWaiting]);
+
   return (
-    <details className="field sheet-from-class" open={open} onToggle={(e) => setOpen(e.currentTarget.open)} data-sheet-from-class>
-      <summary>
-        <span className="field-label">Or start from a class, the way the rule book makes a character</span>
-      </summary>
+    <div className="sheet-from-class" data-sheet-from-class>
       <span className="field-hint">
-        Pick a class and a level and, if you like, a background and a species. The boxes below get the saving throws, skills, tools, Proficiency Bonus
-        and suggested scores the book gives them, and a line for each choice the book leaves to you. Nothing is saved until you press Save.
+        Choose their class and level and, if they have them, a background and a species. Everything a character of that class and level has comes
+        with it: Hit Points, saving throws, skills, the class's features, spells and spell slots. The steps ask each choice the rule book gives. Filling
+        the sheet takes the book's suggestions and leaves each choice as a line to do. Nothing is saved until you press Save.
       </span>
       {error && <Notice>{error}</Notice>}
       {!origins && !error && <p className="muted">Opening the rule book...</p>}
@@ -426,32 +464,155 @@ function FromClass({ full, onTaken }: { full: boolean; onTaken: (taken: SheetFro
               </select>
             </Field>
             <Field label="Species">
-              <select value={speciesId} onChange={(e) => setSpeciesId(e.target.value)}>
-                <option value="">No species</option>
-                {origins.species.map((x) => (
-                  <option key={x.id} value={x.id}>
-                    {x.name}
-                  </option>
-                ))}
+              <select value={speciesId} onChange={(e) => setSpeciesId(e.target.value)} data-from-class-species>
+                <SpeciesOptions species={origins.species} />
               </select>
             </Field>
           </div>
-          <div>
+          <div className="row">
+            <Button small look="primary" disabled={!cls || !levelOk} onClick={() => setMaking(true)} data-maker-open-steps>
+              Make the choices step by step
+            </Button>
             <Button small disabled={!cls || !levelOk} onClick={start}>
               Fill the sheet
             </Button>
           </div>
+          {making && cls && levelOk && (
+            <Maker
+              cls={cls}
+              level={lvl}
+              background={origins.backgrounds.find((b) => b.id === backgroundId) ?? null}
+              species={origins.species.find((x) => x.id === speciesId) ?? null}
+              full={full}
+              onTaken={onTaken}
+              onClose={() => setMaking(false)}
+              onWaiting={onWaiting}
+            />
+          )}
         </>
       )}
-    </details>
+    </div>
+  );
+}
+
+/** The species to choose from: the rule book's, then the world's own under a heading of their own. */
+function SpeciesOptions({ species }: { species: readonly SpeciesEntry[] }) {
+  const book = species.filter((x) => x.like === undefined);
+  const own = species.filter((x) => x.like !== undefined);
+  return (
+    <>
+      <option value="">No species</option>
+      {book.map((x) => (
+        <option key={x.id} value={x.id}>
+          {x.name}
+        </option>
+      ))}
+      {own.length > 0 && (
+        <optgroup label="Of this world">
+          {own.map((x) => (
+            <option key={x.id} value={x.id}>
+              {x.name}
+            </option>
+          ))}
+        </optgroup>
+      )}
+    </>
+  );
+}
+
+/**
+ * Says what a sheet was made from when the sheet does not: a class and a
+ * level, and if wanted a background and a species. It changes nothing else on
+ * the sheet; it only lets them go up a level by the rule book from here on.
+ */
+function WhatTheyAre({
+  origins,
+  level,
+  onSaid,
+  onWaiting,
+}: {
+  origins: Origins;
+  level: number | null;
+  onSaid: (character: Character) => void;
+  /** Tells the sheet that a class is named here and not on it yet, so that Save does not lose it. */
+  onWaiting: (waiting: Waiting | null) => void;
+}) {
+  const [classId, setClassId] = useState("");
+  const [lvl, setLvl] = useState(String(level ?? 1));
+  const [backgroundId, setBackgroundId] = useState("");
+  const [speciesId, setSpeciesId] = useState("");
+  const cls = origins.classes.find((c) => c.id === classId);
+  const n = /^\d+$/.test(lvl.trim()) ? Number(lvl.trim()) : Number.NaN;
+  const ok = !!cls && n >= LEVEL_MIN && n <= LEVEL_MAX;
+  function say(): void {
+    if (!cls || !ok) return;
+    onSaid(characterOf(cls, n, origins.backgrounds.find((b) => b.id === backgroundId) ?? null, origins.species.find((x) => x.id === speciesId) ?? null, null));
+  }
+  // A class named here is not on the sheet until the button is pressed. Save presses it rather than lose it.
+  const sayRef = useRef(say);
+  sayRef.current = say;
+  const clsName = cls?.name ?? "";
+  useEffect(() => {
+    if (clsName === "") {
+      onWaiting(null);
+      return;
+    }
+    const words = ok ? `a level ${n} ${clsName}` : clsName;
+    onWaiting({
+      words,
+      does: `Save keeps them as ${words}. Nothing else on the sheet changes.`,
+      problems: ok ? [] : [`Their level should be a whole number from ${LEVEL_MIN} to ${LEVEL_MAX}.`],
+      take: () => sayRef.current(),
+    });
+  }, [clsName, ok, n, onWaiting]);
+  useEffect(() => () => onWaiting(null), [onWaiting]);
+  return (
+    <div className="sheet-what" data-sheet-what>
+      <div className="form-two">
+        <Field label="Their class">
+          <select value={classId} onChange={(e) => setClassId(e.target.value)} data-what-class>
+            <option value="">Choose a class</option>
+            {origins.classes.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Their level now" hint={`From ${LEVEL_MIN} to ${LEVEL_MAX}.`}>
+          <input inputMode="numeric" value={lvl} onChange={(e) => setLvl(e.target.value)} data-what-level />
+        </Field>
+      </div>
+      <div className="form-two">
+        <Field label="Their background">
+          <select value={backgroundId} onChange={(e) => setBackgroundId(e.target.value)}>
+            <option value="">No background</option>
+            {origins.backgrounds.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Their species">
+          <select value={speciesId} onChange={(e) => setSpeciesId(e.target.value)}>
+            <SpeciesOptions species={origins.species} />
+          </select>
+        </Field>
+      </div>
+      <Button small disabled={!ok} onClick={say} data-what-say>
+        That is what they are
+      </Button>
+    </div>
   );
 }
 
 /** One person's sheet: six scores, a Proficiency Bonus, and what they are proficient in. */
-function SheetForm({
+export function SheetForm({
   worldId,
   person,
   existing,
+  own,
   full,
   onSaved,
   onClose,
@@ -459,6 +620,8 @@ function SheetForm({
   worldId: string;
   person: Person;
   existing: Sheet | undefined;
+  /** The species this world made for itself. */
+  own: OwnSpecies[];
   /** The world is played the Full way: the sheet also says what a fight needs. */
   full: boolean;
   onSaved: (view: RulebookWorldView) => void;
@@ -493,15 +656,64 @@ function SheetForm({
   // Hit Point Dice, spent in a Short Rest: how many, and of what size. None is 0.
   const [hitDice, setHitDice] = useState(String(startVitals.hitDice?.count ?? 0));
   const [hitDie, setHitDie] = useState(startVitals.hitDice?.die ?? 8);
+  // What they are worth as an opponent, for the book's sums on how hard a fight is. A character has none.
+  const [challenge, setChallenge] = useState<Challenge | null>(start.challenge ?? null);
   // What they attack with. Like the rest of what a fight needs, Light neither shows nor changes it.
   const [attacks, setAttacks] = useState<Attack[]>(start.attacks ?? []);
   // Their spellcasting, the same way: kept as it is in a world played Light.
   const [casting, setCasting] = useState<Casting | null>(start.casting ?? null);
+  // What the sheet was made from, and their Experience Points: what going up a level needs.
+  const [character, setCharacter] = useState<Character | null>(start.character ?? null);
+  const [experience, setExperience] = useState(String(start.experience ?? 0));
+  // The loose numbers wait behind the class. They start open only on a sheet that has numbers and names no class.
+  const [handOpen, setHandOpen] = useState(existing !== undefined && existing.character === undefined);
+  /** The questions of the next level are open under the Experience box. */
+  const [rising, setRising] = useState(false);
+  // The book's classes, backgrounds and species, opened the first time something here needs them.
+  const [bookOrigins, setBookOrigins] = useState<Origins | null>(null);
+  const [originsError, setOriginsError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  /** The stat block the boxes were last filled from, and what it could not hand over exactly. */
-  const [taken, setTaken] = useState<{ name: string; page: number; notes: string[] } | null>(null);
+  /** What the boxes were last filled from, and what it could not hand over exactly. */
+  const [taken, setTaken] = useState<{ words: string; notes: string[] } | null>(null);
   const takenRef = useRef<HTMLDivElement>(null);
+  // What is chosen above and not in the boxes yet: a class, the steps' answers, what they are, a new level. Save
+  // puts it on the sheet before it saves, so that pressing Save never loses it without a word.
+  const [waiting, setWaiting] = useState<{ cls: Waiting | null; what: Waiting | null; level: Waiting | null }>({ cls: null, what: null, level: null });
+  const waitClass = useCallback((w: Waiting | null) => setWaiting((x) => ({ ...x, cls: w })), []);
+  const waitWhat = useCallback((w: Waiting | null) => setWaiting((x) => ({ ...x, what: w })), []);
+  const waitLevel = useCallback((w: Waiting | null) => setWaiting((x) => ({ ...x, level: w })), []);
+  /** The one Save acts on: a level, else a class chosen to fill the sheet from, else what they were only said to be. */
+  const pending = waiting.level ?? waiting.cls ?? waiting.what;
+  /** A sheet with numbers and no class is filled anew by a class: Save asks once, and this is what it asked about. */
+  const [agreed, setAgreed] = useState("");
+  /** What waited is in the boxes now: the sheet is sent as soon as they hold it. */
+  const [saveNext, setSaveNext] = useState(false);
+  const errorRef = useRef<HTMLDivElement>(null);
+
+  // The class comes first on a sheet, so the book's classes, backgrounds and species are asked for at once.
+  useEffect(() => {
+    if (bookOrigins) return;
+    let gone = false;
+    Promise.all([api.rulebookEntries("class"), api.rulebookEntries("background"), api.rulebookEntries("species")])
+      .then(([classes, backgrounds, species]) => {
+        if (gone) return;
+        setBookOrigins({
+          classes: classes.filter((e): e is ClassEntry => e.kind === "class"),
+          backgrounds: backgrounds.filter((e): e is BackgroundEntry => e.kind === "background"),
+          species: species.filter((e): e is SpeciesEntry => e.kind === "species"),
+        });
+        setOriginsError(null);
+      })
+      .catch((err: unknown) => {
+        if (!gone) setOriginsError(messageOf(err));
+      });
+    return () => {
+      gone = true;
+    };
+  }, [bookOrigins]);
+  // The world's own species come after the book's, each playing by the book's species it names.
+  const origins = useMemo<Origins | null>(() => (bookOrigins ? { ...bookOrigins, species: speciesIn(bookOrigins.species, own) } : null), [bookOrigins, own]);
 
   function fill({ sheet, notes, fightNotes }: SheetFromBook, from: { name: string; page: number }): void {
     // A stat block or a class says what a fight needs too. Without either, the numbers follow the new scores.
@@ -517,6 +729,8 @@ function SheetForm({
     setDeathSaves(v.deathSaves);
     setHitDice(String(v.hitDice?.count ?? 0));
     setHitDie(v.hitDice?.die ?? 8);
+    // A stat block brings its Challenge Rating. A class brings a level, and takes the rating away.
+    setChallenge(sheet.challenge ?? null);
     // A stat block brings its attacks. A class brings none, and leaves the ones already here.
     if (sheet.attacks) setAttacks(sheet.attacks);
     // A stat block or a spellcasting class brings its spellcasting; the spells already chosen stay when a class brings none.
@@ -530,8 +744,22 @@ function SheetForm({
     if (sheet.tools.length > 0) setToolsOpen(true);
     setFeatures(sheet.features ?? []);
     if ((sheet.features ?? []).length > 0) setFeaturesOpen(true);
-    setTaken({ ...from, notes: full ? [...notes, ...(fightNotes ?? [])] : notes });
+    // A class says what the sheet was made from. A stat block is no character, and takes that away.
+    setCharacter(sheet.character ?? null);
+    // A stat block is numbers and no class: they are shown.
+    if (!sheet.character) setHandOpen(true);
+    setRising(false);
+    setTaken({ words: `Filled from ${from.name}, page ${from.page} of the rule book.`, notes: full ? [...notes, ...(fightNotes ?? [])] : notes });
     setError(null);
+  }
+
+  /** One level more, worked out below, is put into the boxes. Nothing is saved until Save. */
+  function leveled(up: Leveled): void {
+    fill({ sheet: up.sheet, notes: [] }, { name: "", page: ADVANCEMENT_PAGE });
+    setTaken({
+      words: `Level ${up.level} reached, as page ${ADVANCEMENT_PAGE} of the rule book has it.`,
+      notes: [...up.changes.slice(1), ...up.open.map((line) => `Still to choose: ${line}`), ...up.left],
+    });
   }
 
   useEffect(() => {
@@ -548,9 +776,8 @@ function SheetForm({
     return ok ? { scores: typed, proficiency: bonus } : null;
   };
 
-  function save(e: FormEvent): void {
-    e.preventDefault();
-    setBusy(true);
+  /** The sheet as the boxes hold it now. A box that holds no number gives one that is no number. */
+  function sheetNow(): Sheet {
     const sheet: Sheet = {
       scores: Object.fromEntries(ABILITIES.map((a) => [a, numberOf(scores[a])])) as Record<Ability, number>,
       proficiency: numberOf(proficiency),
@@ -569,6 +796,52 @@ function SheetForm({
     if (attacks.length > 0) sheet.attacks = attacks;
     if (casting) sheet.casting = casting;
     if (features.length > 0) sheet.features = features;
+    if (challenge) sheet.challenge = challenge;
+    if (character) sheet.character = character;
+    if (numberOf(experience) > 0) sheet.experience = numberOf(experience);
+    return sheet;
+  }
+
+  /** The sheet for going up a level: null while a box above holds something that is no number. */
+  function sheetToRaise(): Sheet | null {
+    if (!typedSheet()) return null;
+    const sheet = sheetNow();
+    const v = sheet.vitals;
+    if (full && v && [v.hpMax, v.ac, v.speed, v.initiative, v.hitDice?.count ?? 0].some((x) => Number.isNaN(x))) return null;
+    return sheet;
+  }
+
+  function save(e: FormEvent): void {
+    e.preventDefault();
+    if (experience.trim() !== "" && !(numberOf(experience) <= EXPERIENCE_MOST)) {
+      setError(`Experience Points should be a whole number from 0 to ${EXPERIENCE_MOST.toLocaleString("en-US")}.`);
+      return;
+    }
+    if (pending) {
+      const stop = pending.problems[0];
+      if (stop !== undefined) {
+        setError(`Nothing is saved yet. ${upperFirst(pending.words)} cannot go onto the sheet as it stands. ${stop}`);
+        return;
+      }
+      // Only a class that fills the sheet replaces numbers someone typed: that is asked about once.
+      if (pending === waiting.cls && existing && !existing.character && agreed !== pending.words) {
+        setAgreed(pending.words);
+        setError(
+          `Nothing is saved yet. You chose ${pending.words} above, and saving fills this sheet anew from the class: the numbers it has now are replaced. Press Save again to do that. To keep the numbers, set Class back to "Choose a class", or only say what they are in the boxes under it.`,
+        );
+        return;
+      }
+      pending.take();
+      setSaveNext(true);
+      return;
+    }
+    send();
+  }
+
+  /** Sends the sheet as the boxes hold it. */
+  function send(): void {
+    setBusy(true);
+    const sheet = sheetNow();
     api
       .setSheet(worldId, person.id, sheet)
       .then(onSaved)
@@ -577,6 +850,30 @@ function SheetForm({
         setBusy(false);
       });
   }
+
+  // What waited was put into the boxes by Save: once they hold it, the sheet goes.
+  useEffect(() => {
+    if (!saveNext) return;
+    setSaveNext(false);
+    send();
+    // Only the turn of saveNext matters: send reads the boxes as they are by then.
+  }, [saveNext]);
+
+  useEffect(() => {
+    if (error) errorRef.current?.scrollIntoView({ block: "nearest" });
+  }, [error]);
+
+  // What the level part shows: the level they have, how far the next is, and what the sheet was made from as the book has it.
+  const xp = numberOf(experience) > 0 ? numberOf(experience) : 0;
+  const level = character ? character.level : !challenge && numberOf(hitDice) >= 1 ? Math.min(LEVEL_MAX, numberOf(hitDice)) : null;
+  const progress = level === null ? null : progressOf(level, xp);
+  const madeFrom = {
+    cls: character ? (origins?.classes.find((c) => c.id === character.cls) ?? null) : null,
+    background: character?.background ? (origins?.backgrounds.find((b) => b.id === character.background) ?? null) : null,
+    species: character?.species ? (origins?.species.find((x) => x.id === character.species) ?? null) : null,
+    lostSpecies: !!character?.species && !!origins && !origins.species.some((x) => x.id === character.species),
+  };
+  const raising = rising ? sheetToRaise() : null;
 
   function remove(): void {
     setBusy(true);
@@ -608,13 +905,90 @@ function SheetForm({
         </>
       }
     >
-      <form id="sheet-form" className="form" onSubmit={save}>
-        <FromBook onTaken={fill} />
-        <FromClass full={full} onTaken={fill} />
+      <form id="sheet-form" className="form" onSubmit={save} onInvalidCapture={() => setHandOpen(true)}>
+        <div className="sheet-class sheet-level" data-sheet-level>
+          <div className="sheet-class-head">
+            <span className="field-label">Class and level</span>
+            <span className="fine" data-sheet-level-words>
+              {character ? `Level ${character.level} ${madeFrom.cls?.name ?? classWord(character.cls)}` : level !== null ? `Level ${level} by their Hit Point Dice` : "No level kept"}
+              {xp > 0 ? `, ${xp.toLocaleString("en-US")} Experience Points` : ""}
+            </span>
+          </div>
+          {character ? (
+            <>
+              <p className="maker-sum" data-sheet-character>
+                Made as {madeFrom.cls ? startedFrom(madeFrom.cls, character.level, madeFrom.background, madeFrom.species) : `a level ${character.level} ${classWord(character.cls)}`}.{" "}
+                {character.choices ? "The choices of the steps are kept with it." : "It was filled in without the steps, so no choices are kept with it."}
+              </p>
+              <ClassGives character={character} name={madeFrom.cls?.name ?? classWord(character.cls)} numbers={typedSheet()} full={full} />
+            </>
+          ) : (
+            <>
+              <FromClass full={full} origins={origins} error={originsError} onTaken={fill} onWaiting={waitClass} />
+              {existing && (
+                <>
+                  <p className="muted" data-sheet-no-character>
+                    This sheet has numbers and does not say which class they are, so the app cannot take it up a level by the rule book. Choosing a
+                    class above fills the sheet anew. To keep its numbers, only say here what they are: saying it changes nothing else on the sheet.
+                  </p>
+                  {origins ? (
+                    <WhatTheyAre origins={origins} level={level} onSaid={setCharacter} onWaiting={waitWhat} />
+                  ) : (
+                    !originsError && <p className="muted">Opening the rule book...</p>
+                  )}
+                </>
+              )}
+            </>
+          )}
+          {(character || existing) && (
+            <Field
+              label="Experience Points"
+              hint={`${progress ? progressWords(progress) : "Kept here for when they have a level."} While you play, the Experience part under the line you write on adds them here.`}
+            >
+              <input inputMode="numeric" value={experience} onChange={(e) => setExperience(e.target.value)} autoComplete="off" data-sheet-experience />
+            </Field>
+          )}
+          {character && progress && (
+            <div className="row">
+              {progress.next !== null && (
+                <Button small disabled={!progress.ready || rising} onClick={() => setRising(true)} data-level-open>
+                  Go up to level {character.level + 1}
+                </Button>
+              )}
+              <Button
+                small
+                look="quiet"
+                onClick={() => {
+                  setCharacter(null);
+                  setRising(false);
+                }}
+                data-sheet-forget
+              >
+                Choose the class again
+              </Button>
+              {progress.next !== null && !progress.ready && (
+                <span className="fine">
+                  A table that goes up by milestones instead can type {progress.next.toLocaleString("en-US")} into the box.
+                </span>
+              )}
+            </div>
+          )}
+          {character && rising && originsError && <Notice>{originsError}</Notice>}
+          {character && rising && origins && !madeFrom.cls && <Notice>The rule book has no class this sheet names.</Notice>}
+          {character && rising && origins && madeFrom.cls && !raising && <Notice>A box on this sheet holds something that is no number. Mend it, then go up.</Notice>}
+          {character && rising && origins && madeFrom.cls && raising && (
+            <>
+              {madeFrom.lostSpecies && (
+                <p className="muted">The species this sheet was made as is no longer among this world's own. The level is worked out without it.</p>
+              )}
+              <LevelUp mine={raising} cls={madeFrom.cls} background={madeFrom.background} species={madeFrom.species} full={full} onLeveled={leveled} onClose={() => setRising(false)} onWaiting={waitLevel} />
+            </>
+          )}
+        </div>
         {taken && (
           <div ref={takenRef} data-sheet-taken>
             <Notice kind="ok">
-              Filled from {taken.name}, page {taken.page} of the rule book. Not saved yet.
+              {taken.words} Not saved yet.
               {taken.notes.map((n) => (
                 <span key={n} style={{ display: "block" }}>
                   {n}
@@ -623,6 +997,14 @@ function SheetForm({
             </Notice>
           </div>
         )}
+        <details className="sheet-tools sheet-by-hand" open={handOpen} onToggle={(e) => setHandOpen(e.currentTarget.open)} data-sheet-by-hand>
+          <summary>
+            <span className="field-label">Change the numbers by hand</span>
+            <span className="fine">
+              {character ? "Everything the class filled in, to change where your table differs" : "For someone with no class: a stat block from the rule book, or your own numbers"}
+            </span>
+          </summary>
+        <FromBook onTaken={fill} />
         <p className="muted">
           A score runs from {SCORE_MIN} to {SCORE_MAX}. In the book's words: 2 to 9 is a weak capability, 10 and 11 are the human average, 12 to 19 is
           a strong capability, 20 is the highest an adventurer's score goes, and anything above is extraordinary. The number in brackets is what the
@@ -804,6 +1186,36 @@ function SheetForm({
                 </select>
               </Field>
             </div>
+            <div className="sheet-scores sheet-challenge" data-sheet-challenge>
+              <Field
+                label="Challenge Rating"
+                hint="For an opponent: what the rule book counts them as when it says how hard a fight is. A character has a level, from their Hit Point Dice, and no Challenge Rating."
+              >
+                <select
+                  value={challenge?.rating ?? ""}
+                  onChange={(e) => setChallenge(e.target.value ? { rating: e.target.value, xp: XP_BY_RATING[e.target.value] ?? 0 } : null)}
+                >
+                  <option value="">None</option>
+                  {CHALLENGE_RATINGS.map((r) => (
+                    <option key={r} value={r}>
+                      {r}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              {challenge && (
+                <Field label="XP they are worth">
+                  <input
+                    type="number"
+                    value={challenge.xp}
+                    onChange={(e) => setChallenge({ rating: challenge.rating, xp: Math.max(0, Math.round(Number(e.target.value)) || 0) })}
+                    min={0}
+                    max={XP_MOST}
+                    step={1}
+                  />
+                </Field>
+              )}
+            </div>
             <FromArmor dexterity={numberOf(scores.dex)} onUse={(n) => setAc(String(n))} />
             <SheetAttacks attacks={attacks} onChange={setAttacks} sheet={typedSheet()} />
             <SheetCasting casting={casting} onChange={setCasting} />
@@ -855,9 +1267,62 @@ function SheetForm({
             </label>
           </div>
         )}
-        {error && <Notice>{error}</Notice>}
+        </details>
+        {pending && pending.problems.length === 0 && (
+          <p className="fine" data-sheet-waiting>
+            {pending.does}
+          </p>
+        )}
+        {error && (
+          <div ref={errorRef} data-sheet-error>
+            <Notice>{error}</Notice>
+          </div>
+        )}
       </form>
     </Modal>
+  );
+}
+
+/**
+ * What their class gives them at their level, feature by feature, with how
+ * the app plays each: on the sheet, in a roll, counted while playing, or left
+ * to the table.
+ */
+function ClassGives({ character, name, numbers, full }: { character: Character; name: string; numbers: Pick<Sheet, "scores" | "proficiency"> | null; full: boolean }) {
+  const sub = character.choices?.subclass === true;
+  const notes = featuresAt(character.cls, character.level, sub);
+  if (notes.length === 0) return null;
+  const state = numbers ? classStateOf({ character, ...numbers }) : null;
+  // A count that only grows with each use (Relentless Rage's DC, Overchannel's cost) is the app's to keep, and is not listed.
+  const counted = state ? resourcesOf(state).filter((r) => !r.tally) : [];
+  return (
+    <details className="sheet-gives" open data-sheet-gives>
+      <summary>
+        <span className="field-label">
+          What a level {character.level} {name} has
+        </span>
+        <span className="fine">
+          {notes.length} {notes.length === 1 ? "feature" : "features"}
+        </span>
+      </summary>
+      <ul>
+        {notes.map((f) => (
+          <li key={`${f.level}-${f.name}`} data-gives={f.name}>
+            <b>{f.name}</b>{" "}
+            <span className="fine">
+              Level {f.level}. {f.ways.map((w) => WAY_WORDS[w]).join(", ")}.
+            </span>
+            <span className="gives-does">{f.does}</span>
+          </li>
+        ))}
+      </ul>
+      {counted.length > 0 && (
+        <p className="fine" data-sheet-counted>
+          {full ? "Counted while you play, under Features: " : "Counted while you play in a world played the Full way: "}
+          {counted.map((r) => `${r.name}, ${countWords(r, r.max)} (${BACK_WORDS[r.back].replace(/\.$/, "").replace(/^./, (c) => c.toLowerCase())})`).join("; ")}.
+        </p>
+      )}
+    </details>
   );
 }
 

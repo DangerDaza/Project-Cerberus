@@ -148,6 +148,12 @@ export interface SheetSpell {
   per: number;
   /** For a spell cast at will or by the day: the level it is cast at, when a stat block says ("level 3 version"). 0 for its own. */
   asLevel: number;
+  /**
+   * For a spell cast with a spell slot: how many times before a Long Rest it
+   * can be cast without one ("You can also cast the spell once without
+   * expending a spell slot"). Left out for none.
+   */
+  free?: number;
 }
 
 export const SPELLS_MOST = 60;
@@ -239,7 +245,9 @@ export function readCasting(raw: unknown): { casting: Casting | undefined } | { 
       if (!(per >= -1 && per <= PER_DAY_MOST)) return { problem: `How often ${name} can be cast should be with a spell slot, at will, or 1 to ${PER_DAY_MOST} times a day.` };
       const asLevel = s.asLevel === undefined || s.asLevel === null ? 0 : whole(s.asLevel);
       if (!(asLevel >= 0 && asLevel <= SLOT_LEVELS)) return { problem: `The level ${name} is cast at should be from 1 to 9, or left out.` };
-      spells.push({ name, per, asLevel: per === 0 ? 0 : asLevel });
+      const free = s.free === undefined || s.free === null ? 0 : whole(s.free);
+      if (!(free >= 0 && free <= PER_DAY_MOST)) return { problem: `How often ${name} can be cast without a spell slot should be 0 to ${PER_DAY_MOST} times before a Long Rest.` };
+      spells.push({ name, per, asLevel: per === 0 ? 0 : asLevel, ...(per === 0 && free > 0 ? { free } : {}) });
     }
   }
   return { casting: { ability, level, slots, pact, dc, attack, spells } };
@@ -500,6 +508,17 @@ export function concentrationFreeFrom(entry: Pick<SpellEntry, "concentration" | 
 }
 
 /**
+ * A spell's heading in one line, for a list where spells are chosen by name:
+ * "Evocation. Action; 150 feet; Instantaneous." The casting time is cut at
+ * its first comma, where the book goes on to say when a Reaction is taken;
+ * the spell's own words say the rest.
+ */
+export function spellFacts(entry: Pick<SpellEntry, "school" | "castingTime" | "range" | "duration">): string {
+  const time = entry.castingTime.split(",")[0]!.trim();
+  return `${entry.school}. ${[time, entry.range, entry.duration].filter((x) => x !== "").join("; ")}.`;
+}
+
+/**
  * How long a spell lasts when it is cast with a slot of this level, written
  * the way the book writes a duration: "Concentration, up to 10 minutes" for
  * Bestow Curse from a level 4 slot, "8 hours" from a level 5 one, "Until
@@ -661,6 +680,8 @@ export interface CastResult {
   stood?: Stood;
   /** Their own Concentration, when this hurt them while they held a spell. */
   held?: Held;
+  /** What the caster's class added, in words for the player: a Life Domain Cleric's Disciple of Life. */
+  more?: string;
 }
 
 /** One casting, kept with the dice line it made. */
@@ -682,6 +703,8 @@ export interface CastRoll {
   /** The dice rolled once for everyone, for a spell with a saving throw or one that heals. */
   rolled: DamageRolled[];
   results: CastResult[];
+  /** What the caster's class did to the casting, a line each, for the player's screen: Empowered Evocation, Blessed Healer, Overchannel. */
+  own?: string[];
 }
 
 /** What the screen sends to cast a spell. */
@@ -694,12 +717,16 @@ export interface CastRequest {
   targets?: number[];
   /** Cast as a Ritual: no spell slot (spells/casting-spells/spell-level/casting-without-slots). */
   ritual?: boolean;
+  /** Cast without a spell slot, as a feature lets them so many times before a Long Rest (a Paladin's Divine Smite, a Ranger's Hunter's Mark). */
+  free?: boolean;
   /** Spend the slot and roll nothing. */
   plain?: boolean;
   /** The spell is already cast: roll what it does once more, and spend nothing. */
   again?: boolean;
   advantage?: boolean;
   disadvantage?: boolean;
+  /** An Evoker's Overchannel: every damage die counts as its highest number, and from the second time before a Long Rest it hurts them. */
+  overchannel?: boolean;
   /** Not a casting: they stop concentrating. */
   stop?: boolean;
 }
@@ -773,6 +800,11 @@ export type SpellEvent =
   | { type: "lost"; personId: number }
   /** A rest: a Long Rest brings back spell slots and the day's castings, a Short Rest only Pact Magic. */
   | { type: "rest"; personId: number; kind: "short" | "long" }
+  /**
+   * A class feature spent spell slots of a level (`by` above 0) or gave some back (below 0): Arcane Recovery,
+   * Font of Magic, Magical Cunning. Font of Magic can give more than the sheet has; they are gone with a Long Rest.
+   */
+  | { type: "slots"; personId: number; level: number; by: number; pact: boolean }
   /** A new scene: nobody is still concentrating. */
   | { type: "scene" };
 
@@ -800,7 +832,14 @@ export function castingOf(events: readonly SpellEvent[], personId: number): Cast
     }
     if (e.personId !== personId) continue;
     if (e.type === "lost") s = { ...s, holding: "" };
-    else if (e.type === "rest") {
+    else if (e.type === "slots") {
+      const spent = [...s.spent];
+      if (e.pact) s = { ...s, pactSpent: Math.max(0, s.pactSpent + e.by) };
+      else if (e.level >= 1 && e.level <= SLOT_LEVELS) {
+        spent[e.level - 1] = (spent[e.level - 1] ?? 0) + e.by;
+        s = { ...s, spent };
+      }
+    } else if (e.type === "rest") {
       // A Long Rest is slept through, and "During sleep, you have the Unconscious condition"
       // (rules-glossary/rules-definitions/long-rest), which ends Concentration.
       s = e.kind === "long" ? { spent: nine([]), pactSpent: 0, used: {}, holding: "" } : { ...s, pactSpent: 0 };
@@ -828,7 +867,9 @@ export interface SlotLeft {
 export function slotsLeft(c: Pick<Casting, "slots" | "pact">, s: CastingState): SlotLeft[] {
   const out: SlotLeft[] = [];
   c.slots.forEach((of, i) => {
-    if (of > 0) out.push({ level: i + 1, left: Math.max(0, of - (s.spent[i] ?? 0)), of, pact: false });
+    // A slot a feature made (Font of Magic) counts even at a level the sheet has none of.
+    const left = Math.max(0, of - (s.spent[i] ?? 0));
+    if (of > 0 || left > 0) out.push({ level: i + 1, left, of, pact: false });
   });
   if (c.pact) out.push({ level: c.pact.level, left: Math.max(0, c.pact.count - s.pactSpent), of: c.pact.count, pact: true });
   return out;
@@ -874,6 +915,8 @@ export interface SpellView {
   left: number;
   /** The level it is cast at, for a spell cast at will or by the day. */
   asLevel: number;
+  /** For a spell cast with a spell slot: castings without one that are left before a Long Rest. Left out when it has none at all. */
+  free?: number;
   /** What the app rolls for it; null when it only casts it. */
   effect: SpellEffect | null;
 }
@@ -891,4 +934,6 @@ export interface CastingView {
   /** The spell they are concentrating on, or nothing. */
   holding: string;
   spells: SpellView[];
+  /** An Evoker who may Overchannel: how often they have since a Long Rest. Left out for everyone else. */
+  overchannel?: number;
 }

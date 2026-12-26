@@ -31,6 +31,8 @@ import {
 import { DAMAGE_TYPES, eventNumbers, vitalsOf, type DamageType } from "../../shared/rulebook-full.ts";
 import { bookCondition, plainSheet, signed, type RulebookPlay, type Sheet } from "../../shared/rulebook-play.ts";
 import type { WeaponEntry } from "../../shared/rulebook.ts";
+import { classStateOf } from "../../shared/rulebook-classes.ts";
+import { strikeOf, strikeTicks } from "../../shared/rulebook-strikes.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
 import { Button, Field, Notice } from "../ui.tsx";
@@ -70,6 +72,22 @@ export function AttackForm({ book, onAttack, onClose }: { book: RulebookPlay; on
   const [knockOut, setKnockOut] = useState(false);
   const [working, setWorking] = useState(false);
   const ref = useRef<HTMLFormElement>(null);
+  // What the attacker's class adds to an attack, each a tick: Rage Damage, Sneak Attack and the like. A tick that
+  // starts on stays on until it is taken off, and one that starts off is on only for the attack it was ticked for.
+  const [extras, setExtras] = useState<Record<string, boolean>>({});
+  /** The damage type picked for a tick that offers some: a Divine Strike's, a Primal Strike's. */
+  const [extraKinds, setExtraKinds] = useState<Record<string, string>>({});
+  const klass = attacker ? classStateOf(sheetOf(attacker.personId)) : null;
+  const switchedOn = (book.uses ?? []).find((u) => u.personId === attacker?.personId)?.on.map((o) => o.id) ?? [];
+  const strikeScene = { attack: attack.name, holding: (book.casting ?? []).find((c) => c.personId === attacker?.personId)?.holding ?? "" };
+  const ticks = strikeTicks(klass, switchedOn, how, strikeScene);
+  const ticked = ticks
+    .filter((t) => extras[`${attacker?.personId}/${t.id}`] ?? t.start)
+    .map((t) => (t.kinds ? `${t.id}:${extraKinds[`${attacker?.personId}/${t.id}`] ?? t.kinds[0]}` : t.id));
+  const hurt = !!target && target.standing.hp < target.max;
+  const strike = strikeOf(klass, switchedOn, ticked, { how, kind: attack.damage[0]?.kind ?? "", targetHurt: hurt, ...strikeScene });
+  // A Monk's Empowered Strikes change the type of the attack's own damage; everything else only adds to it.
+  const ownDamage = strike.kind ? attack.damage.map((d) => ({ ...d, kind: strike.kind! })) : attack.damage;
 
   useEffect(() => {
     ref.current?.scrollIntoView({ block: "nearest" });
@@ -97,14 +115,23 @@ export function AttackForm({ book, onAttack, onClose }: { book: RulebookPlay; on
     knockOut: how === "melee" && knockOut,
   };
   const plan = target
-    ? planAttack(attack, own, theirs, vitalsOf(sheetOf(target.personId)).ac, input, { features: attacker ? sheetOf(attacker.personId).features : undefined })
+    ? planAttack(attack, own, theirs, vitalsOf(sheetOf(target.personId)).ac, input, {
+        features: attacker ? sheetOf(attacker.personId).features : undefined,
+        targetFeatures: sheetOf(target.personId).features,
+        ...(strike.advantage ? { advantage: strike.advantage } : {}),
+        ...(strike.forgo ? { forgo: true } : {}),
+      })
     : null;
 
   function submit(e: FormEvent): void {
     e.preventDefault();
     if (!attacker || !target || !plan || plan.cannot) return;
     setWorking(true);
-    void onAttack({ personId: attacker.personId, targetId: target.personId, attack: attack.name, ...input }).then(() => setWorking(false));
+    void onAttack({ personId: attacker.personId, targetId: target.personId, attack: attack.name, ...input, extras: ticked }).then(() => {
+      setWorking(false);
+      // Sneak Attack, Frenzy and Colossus Slayer are once a turn: the next attack starts without them.
+      setExtras((was) => Object.fromEntries(Object.entries(was).filter(([key]) => ticks.some((t) => t.start && key.endsWith(`/${t.id}`)))));
+    });
   }
 
   if (alive.length < 2) {
@@ -226,16 +253,49 @@ export function AttackForm({ book, onAttack, onClose }: { book: RulebookPlay; on
           </label>
         )}
       </div>
+      {ticks.length > 0 && (
+        <div className="attack-extras" role="group" aria-label="From their class" data-attack-extras>
+          <span className="field-label">From their class</span>
+          {ticks.map((t) => (
+            <label className="check" key={t.id}>
+              <input
+                type="checkbox"
+                checked={ticked.some((x) => x.split(":")[0] === t.id)}
+                onChange={(e) => setExtras({ ...extras, [`${attacker?.personId}/${t.id}`]: e.target.checked })}
+                data-attack-extra={t.id}
+              />
+              <span>
+                {t.name}
+                <span className="field-hint">{t.says}</span>
+                {t.kinds && (
+                  <select
+                    aria-label={`${t.name}: the damage`}
+                    value={extraKinds[`${attacker?.personId}/${t.id}`] ?? t.kinds[0]}
+                    onChange={(e) => setExtraKinds({ ...extraKinds, [`${attacker?.personId}/${t.id}`]: e.target.value })}
+                    data-attack-extra-kind={t.id}
+                  >
+                    {t.kinds.map((k) => (
+                      <option key={k} value={k}>
+                        {k}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </span>
+            </label>
+          ))}
+        </div>
+      )}
       {plan && target && (
         <p className="check-plan" data-attack-plan>
           {plan.cannot ? (
             <b>No attack. </b>
           ) : (
             <>
-              <b>{dice}</b> {signed(plan.bonus - plan.penalty)} against Armor Class {plan.ac}. A hit deals {damageWords(attack.damage)}.{" "}
+              <b>{dice}</b> {signed(plan.bonus + strike.toHit - plan.penalty)} against Armor Class {plan.ac}. A hit deals {damageWords([...ownDamage, ...strike.damage])}.{" "}
             </>
           )}
-          {plan.because.map((line) => (
+          {[...plan.because, ...strike.hitWhy, ...strike.damageWhy].map((line) => (
             <span key={line} className="fine">
               {line}{" "}
             </span>

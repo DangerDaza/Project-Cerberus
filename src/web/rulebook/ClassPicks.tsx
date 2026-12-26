@@ -1,0 +1,65 @@
+// The class's own choices, as the steps and going up a level ask them: a
+// Fighting Style, the kinds of weapon whose mastery they use, an Order,
+// Metamagic, Eldritch Invocations and the like. The rules are in
+// src/shared/rulebook-picks.ts; this only draws each question with its
+// options and hands back the answers.
+
+import type { ClassPick, PickId, Picks } from "../../shared/rulebook-picks.ts";
+
+/** A question with more options than this is folded once it is answered. */
+const LONG = 8;
+
+export function ClassPicks({ picks, answers, onChange }: { picks: readonly ClassPick[]; answers: Picks; onChange: (next: Picks) => void }) {
+  const set = (id: PickId, list: string[]): void => {
+    const next: Picks = { ...answers };
+    if (list.length > 0) next[id] = list;
+    else delete next[id];
+    onChange(next);
+  };
+  return (
+    <>
+      {picks.map((pick) => {
+        const mine = answers[pick.id] ?? [];
+        const full = mine.length >= pick.count;
+        const options = pick.options.map((o) => {
+          const on = mine.includes(o.id);
+          // A question with one answer swaps it for another; one with several stops taking more when it is full.
+          const blocked = !on && (!!o.why || (pick.count > 1 && full));
+          return (
+            <label key={o.id} className="pick class-pick" data-pick-option={o.id}>
+              <input
+                type="checkbox"
+                checked={on}
+                disabled={blocked}
+                onChange={(e) => set(pick.id, e.target.checked ? (pick.count === 1 ? [o.id] : [...mine, o.id]) : mine.filter((x) => x !== o.id))}
+              />
+              <span className="pick-name">
+                {o.name}
+                {(on || pick.options.length <= LONG || o.why) && (o.why || o.does) && <span className="field-hint">{o.why || o.does}</span>}
+              </span>
+            </label>
+          );
+        });
+        const named = pick.options.filter((o) => mine.includes(o.id)).map((o) => o.name);
+        return (
+          <div key={pick.id} className="field class-picks" role="group" aria-label={pick.feature} data-pick={pick.id}>
+            <span className="field-label">{pick.feature}</span>
+            <span className="field-hint" data-pick-count>
+              {pick.says} {mine.length} of {pick.count} chosen{named.length > 0 ? `: ${named.join(", ")}` : ""}.
+            </span>
+            {pick.options.length > LONG ? (
+              <details className="maker-spells" open={!full} data-pick-fold>
+                <summary>
+                  {pick.options.length} to choose from
+                </summary>
+                <div className="sheet-picks">{options}</div>
+              </details>
+            ) : (
+              <div className="sheet-picks">{options}</div>
+            )}
+          </div>
+        );
+      })}
+    </>
+  );
+}

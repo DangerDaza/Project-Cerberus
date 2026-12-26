@@ -189,6 +189,7 @@ describe("a sheet started from a class, a level, a background and a species", ()
       "A Human is also proficient in one more skill of their choice.",
       "A Human also has one more Origin feat. The book recommends Skilled, which gives three more skills or tools.",
       "A Rogue of level 6 has Expertise in 4 of their skills.",
+      'A Rogue chooses a subclass at level 3. The rule book prints one, the Thief: "Make the choices step by step" takes it, and its features come with each level.',
       "Light keeps scores, proficiencies and the features that change a check or a saving throw. Whatever else a class gives, such as Hit Points and spells, is not here.",
     ]);
     expect(startedFrom(cls("Rogue"), 6, background("Criminal"), kind("Human"))).toBe("a level 6 Rogue, Criminal, Human");

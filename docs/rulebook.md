@@ -416,8 +416,9 @@ narrator still says how hard a thing is.
 
 A stat block (R19) suits a guard or a wolf. A person the story is about is
 better made the way the book makes a character: a class, a level, a
-background, a species. On a person's sheet, "Or start from a class" takes
-those four and fills the boxes.
+background, a species. On a person's sheet, its class and level (R40; a
+folded line, "Or start from a class", until then) take
+those four and fill the boxes.
 
 **Only what the book gives for certain is filled in.**
 
@@ -497,7 +498,7 @@ print no Initiative and get their Dexterity modifier, with a note. A line
 such as "Poison; Exhaustion, Poisoned" names damage types and conditions
 together; only the damage types are taken.
 
-**From a class.** "Or start from a class" (R21) works out Hit Points the way
+**From a class.** A sheet's class and level (R21, R40) work out Hit Points the way
 the book does with fixed numbers: the Level 1 Hit Points by Class table plus
 the Constitution modifier, then the Fixed Hit Points by Class table plus the
 Constitution modifier for each level after. Armor Class is 10 plus the
@@ -706,9 +707,293 @@ chosen without them and is one small place in the code:
     story: twelve turns, 13 replies. Its story, its bars for a pass, and that
     a narrator's own request for a roll is turned down during it, are first
     guesses made before any real run.
+38. Opponents from the rule book (R33) were built as an extra, on a branch of
+    their own, after a search for what players of this game with an AI
+    narrator miss most. The two things said most often were that the AI goes
+    easy on the player and that it makes numbers up. A step-by-step way to
+    make a character, and features that are spent and come back with a rest,
+    were weighed and left for later.
+39. It has no switch of its own. It is one folded part of the Fight panel,
+    which only a world played the Full way has, and it does nothing until it
+    is opened and pressed. Nothing of it is sent to any AI.
+40. A party of mixed levels is read by adding up each character's own row of
+    the book's table. The book says to multiply one row by the number of
+    characters, which is the same sum when the levels are the same.
+41. A character's level is the number of Hit Point Dice on their sheet (R30).
+    Someone whose sheet has a Challenge Rating has no level, so an ally taken
+    from a stat block is named as left out of the budget. Someone against you
+    with no Challenge Rating is named as left out of the total.
+42. The book's warning about a powerful creature is held against the lowest
+    level among the characters with you.
+43. A stat block's XP in its lair (27 stat blocks have one) is not used. A
+    sheet takes the first XP of the Challenge line, and the box can be typed
+    over.
+44. The Archmage's stat block prints 8,000 XP at Challenge Rating 12, where
+    the book's own table gives 8,400. It is the only one of 331 that differs.
+    A sheet keeps what the stat block prints; a rating picked by hand gets
+    the table's number.
+45. An opponent brought in is a person of the world like any other, named by
+    the stat block ("Bandit", "Bandit 2"). They are not tidied away when the
+    fight ends. Where they came from is written in the player's own notes on
+    them, which no AI is sent, and the narrator is given one line of plain
+    words about them ("A bandit: medium or small humanoid.").
+46. The reading changes nothing. It refuses no fight and makes none easier or
+    harder. It is words for the player to read before they press.
+47. Making a character step by step (R35) was built as a second extra, on a
+    branch of its own, after the coordinator's note. Nobody asked for it by
+    name. It has no switch of its own: it is one more button under "start
+    from a class", and it does nothing until pressed. It sits on the second
+    reading of Full (R34), so a Criminal's Alert and the notes that reading
+    added are the same sentences here.
+48. Dice are not rolled for scores. The book's third way ("Roll four d6s and
+    record the total of the highest three dice") is done at the table and
+    typed in, from 3 to 18. A score that some other house rule made is typed
+    in the same way; the app only checks the range.
+49. Point Cost may be underspent. The book gives 27 points and does not say
+    they must all go.
+50. An Ability Score Improvement traded for another feat is left unplaced.
+    The maker knows the one feat whose effect is a number on a sheet at the
+    start (Alert, through R34); every other feat stays a line to play by
+    hand. A Human's extra Origin feat stays a line too.
+51. Starting equipment is one of the book's lettered choices for the class
+    and one for the background. Buying equipment with the gold of the last
+    choice is left to the player: the sheet then gets no armour and no
+    attack, and says so. Of what is carried, the sheet keeps the armour, the
+    Shield and the weapons, because those are numbers a fight uses. The rest
+    is named once in the notes. A sheet has no list of belongings.
+52. Armour is taken as worn whether or not the class is trained with it. No
+    class's own starting equipment hands it armour it lacks training for, so
+    the question only comes up for armour typed in later by hand.
+53. A weapon held in two lots (a Rogue's two Daggers and a Criminal's two)
+    is one attack. Ammunition is not counted.
+54. A Monk's weapons and Unarmed Strike are written with Martial Arts in
+    them: the better of Strength and Dexterity, and the Martial Arts die
+    where it is more than the weapon's own. The book makes both a choice
+    ("You can"); the maker takes the better number, and the attack's words
+    say that it holds only with no armour and no Shield.
+55. A Barbarian's and a Monk's last feature (two scores up by 4, to 25 at
+    most) is added by the maker, because nothing in it is a choice.
+56. Spells: every class that casts is treated as picking so many cantrips
+    and so many prepared spells from its own list, by the Cantrips and
+    Prepared Spells columns of its Features table. A Wizard's spellbook
+    (which holds more than is prepared), a Cleric's or Druid's or Paladin's
+    always-prepared spells from a subclass, a Warlock's Eldritch Invocations
+    and the spells a species or a feat adds are not there. Add them under
+    Spellcasting by hand.
+57. Of the Fighter's subclasses the maker offers the Champion, the one the
+    rule book prints. No other class's subclass is asked for.
+58. A choice not made is not a fault. The sheet can be taken with choices
+    open, and each open one becomes a line at the top of the notes. A choice
+    that goes against the book is named and the sheet cannot be taken until
+    it is put right.
+
+59. Experience and going up a level (R36), and species a world makes for
+    itself (R37), were built on 26 December, after the owner said they
+    wanted to start a character at level 1, do jobs, go up in level, and
+    play species the rule book does not hold. How each works was chosen
+    without them. Neither has a switch of its own: each shows only in a
+    world with the rule book on, and does nothing until pressed.
+60. Experience is a number on the sheet, not something saved in the story.
+    No new kind of thing is kept in a story for it, so Undo does not take
+    experience back. An award is taken back by typing the same number below
+    0. What was added during a story is kept beside it as a short list, for
+    the player to read.
+61. From the play screen only the person you play gains experience. Every
+    sheet has the Experience Points box, so a companion's is typed there.
+62. A job done is counted as one fight of the book's "XP Budget per
+    Character" for the character's level: low for an easy job, moderate for
+    a job, high for a hard one (50, 75 and 100 at level 1). The book gives
+    experience for what is overcome and prints no table for a job; this is
+    the nearest number it does print. Any other number can be typed.
+63. Opponents who are down are worth the XP of their Challenge Rating, each
+    of them once in a story. An opponent is someone who stood against the
+    player in a fight of the story, or someone in the scene whose sheet has
+    a Challenge Rating and who never stood beside the player in one. Down
+    is dead, out, or at 0 Hit Points and stable. The sum is shared equally,
+    rounded down, between everyone on the player's side of the latest
+    fight; the number it is shared between can be changed before it is
+    taken. Someone whose sheet has no Challenge Rating is named with no
+    number, and what they were worth is typed.
+64. The narrator is told nothing of experience, and it awards none. A test
+    reads the whole request. What it is told of a level is one line of
+    words about who someone is (R44, picks 106 to 109), never how far the
+    next level is. A table that goes up by milestones types the number the
+    next level takes into the box, which the sheet says beside it.
+65. A level is gained one at a time, and only with the Experience Points
+    the book's Character Advancement table asks for. Level 20 is the last.
+66. Hit Points at a new level are the book's fixed number for the class
+    unless the die rolled at the table is typed in (at least 1 with the
+    Constitution modifier, as the book has it). The app does not roll it.
+67. The higher level is laid over the sheet as it stands, never written in
+    its place. A number moves by the difference between the two levels, so
+    Hit Points raised by hand stay raised. A list gains what the level adds
+    and loses only what the level takes away. An attack the steps wrote is
+    worked out again only while it still reads as the steps wrote it; one
+    changed by hand is named and left alone.
+68. A sheet filled by "Fill the sheet", or one that was only told what it
+    is, keeps no choices. Going up a level then moves what the book gives
+    for certain (the Proficiency Bonus, Hit Points, Hit Point Dice, spell
+    slots, saving throws, the features that are always on) and hands the
+    rest back as lines to do by hand, as "Fill the sheet" always has.
+69. One class. Gaining a level in a second class (the book's Multiclassing)
+    is not built. A feat taken in place of an Ability Score Improvement
+    stays unplaced (pick 50), and the Champion is still the one subclass
+    (pick 57).
+70. A species of a world plays, for the rules, as one of the book's nine
+    or as none of them. Traits of its own are words on the sheet's notes
+    and the app plays none of them. What a species looks like belongs in
+    the person's own description and the world's lore, which is what the
+    narrator reads; the words typed on the Rule book page are for the
+    player, and are not sent.
+71. The app ships no species of its own. A world keeps at most 40.
+72. A species taken off a world's list leaves every sheet made as one as
+    it is. Such a sheet still goes up a level, worked out without the
+    species, and says so.
+
+Fully playable classes (R38 to R42):
+
+73. Levels 1 to 5 first, for all twelve classes. Every feature of those
+    levels is in the app with how it is played. The features of level 6 and
+    above are on the sheet as lines, as before, until they are built.
+74. One subclass a class: the one the rule book prints (Path of the
+    Berserker, College of Lore, Life Domain, Circle of the Land, Champion,
+    Warrior of the Open Hand, Oath of Devotion, Hunter, Thief, Draconic
+    Sorcery, Fiend Patron, Evoker). It is a tick, since there is one to
+    choose. This replaces pick 57 and the Champion's line of pick 69.
+75. Every feature is sorted into what the app does with it, and the sheet
+    says which: on the sheet (worked into its numbers), in a roll (applied
+    by the app), counted (used under Features), a choice (asked in the
+    steps), spells, yours (the player says or ticks it), or for the story.
+    Nothing is left unnamed.
+76. Using a feature is a line of dice in the story, like an attack or a
+    spell, with a `use` beside its numbers. No new kind of event is saved,
+    so an older Cerberus still opens the story.
+77. What is left of a feature is read back from the story's lines, never
+    kept beside them. Undo therefore takes a use back, and a rest that is
+    undone takes back what it restored.
+78. What is switched on (Rage, Innate Sorcery, Sacred Weapon, Wild Shape)
+    ends with the fight, a rest or a new scene, or when the player ends it.
+    The book's shorter clocks (a Rage that ends after a round with no
+    attack, a minute, ten minutes) are not counted: the app keeps no rounds
+    outside a fight.
+79. A feature that asks a saving throw of someone rolls it in the same line,
+    with everything a saving throw has (their conditions, their features).
+    A condition that follows (Stunned, Frightened) is said, and giving the
+    card is the player's, as with a spell.
+80. Class and level are on the character's own page, and the sheet opens
+    on them. The loose boxes are behind "Change the numbers by hand". The
+    world's Rule book page no longer lists sheets; it says where they are.
+81. A sheet filled in one press ("Fill the sheet") takes no subclass and
+    none of the class's own choices, and says so in a line each. The steps
+    ask them. A choice is never guessed.
+82. Weapon Mastery: the kinds of weapon are chosen, and what the property
+    does is written on that attack. Saying that it happens after a hit is
+    the player's, because most of them turn on where people stand.
+83. Fighting Style: Archery and Defense are worked into the sheet's
+    numbers. Great Weapon Fighting (a 1 or 2 on a damage die counts as 3)
+    and Two-Weapon Fighting are the player's to call.
+84. A spell a class always has prepared is put on the sheet by the steps
+    and counts against nothing. One with castings that cost no spell slot
+    (Divine Smite, Find Steed, Hunter's Mark) keeps that number on the
+    spell, and the Cast panel spends those first unless "Spend a spell slot
+    instead" is ticked. They come back with a Long Rest.
+85. An invocation that gives a spell puts the spell on the sheet, cast
+    without a slot. Every other invocation is words on the sheet. Pact of
+    the Blade's weapon and Pact of the Tome's spells are added by hand.
+86. What a class adds to a hit is a tick on the Attack panel, never added
+    unasked, because each turns on something the app cannot see (Advantage
+    or an ally beside the target for Sneak Attack, a Reckless Attack for
+    Frenzy). Only the two that follow from something switched on start
+    ticked: Rage Damage for a blow by hand, and Sacred Weapon.
+87. A tick that is sent for someone whose class does not give it is left
+    out without a word, so a request cannot give anyone what their class
+    does not.
+88. Divine Smite is cast from the Cast panel after a hit and its damage is
+    dealt from "Hit Points". It is not joined to the attack's own line.
+89. Wild Shape gives the Temporary Hit Points and tells the narrator what
+    they have become. The Beast's numbers are in its stat block in the rule
+    book, and using them is the player's.
+90. A Wizard's spellbook is not kept: the app keeps the prepared spells.
+91. A casting that a feature gives without a spell slot, of a spell chosen
+    at the moment (Divine Intervention, a Land Druid's Natural Recovery,
+    a Wizard's Signature Spells), is a use under Features that adds one
+    spell slot of the right level. The spell is then cast from the Cast
+    panel with it. Nothing new is kept for it, and Undo takes it back.
+92. A Warlock's Mystic Arcanum spells are on the sheet as cast once a day,
+    and a Wizard's Spell Mastery spells as cast at will. Casting a mastered
+    spell at a higher level with a spell slot is by hand.
+93. A saving throw made again (Indomitable, a Monk's Disciplined Survivor)
+    is a use that asks which saving throw failed and its DC, and rolls it
+    again in the same line. The app cannot know which roll in the story it
+    replaces, so what the first failure did is undone by hand.
+94. Relentless Rage is the one use open to someone at 0 Hit Points. Its DC
+    is counted from its own uses in the story and is not shown as a line
+    among what is left; a Short or a Long Rest clears it.
+95. A Fiend Warlock's Fiendish Resilience and a Monk's Superior Defense are
+    switched on under Features and halve damage wherever it is dealt, as a
+    Barbarian's Rage does. Nature's Ward and Elemental Affinity, which
+    follow a choice of the steps, are written into the sheet's Resistances.
+96. A tick on the Attack panel that deals a damage type of the player's
+    choosing (Divine Strike, Primal Strike) carries a short list beside it.
+    Choosing a type does not tick it.
+97. A Rogue's later Cunning Strike effects are ticks that each cost Sneak
+    Attack dice. One that no longer fits, by dice or by the number of
+    effects, is left out with a line saying why, and the attack is still
+    rolled. The saving throw an effect asks is a use under Features.
+98. Hunter's Mark's damage is a tick offered only while the Ranger is
+    concentrating on Hunter's Mark. Which creature is marked is the
+    player's to know: the tick says "against the creature they marked".
+99. Overchannel is a tick on the Cast panel, never on by itself, and comes
+    off after each casting. What it costs from the second time is rolled
+    and dealt in the casting's own line, and ignores Resistance and
+    Immunity as the book says.
+100. What a casting does to its caster (Blessed Healer's Hit Points,
+    Overchannel's damage and the Concentration saving throw that follows)
+    rides beside the casting's own line. No new kind of line is saved.
+101. A Champion's Defy Death keeps both dice of the Advantage on the line,
+    and an 18 or a 19 is kept as the 20 it counts as.
+102. A Bard's Magical Secrets widens the list of spells offered from level
+    10. The steps cannot tell which prepared spells are "new" at each
+    level, so any of them may come from the three other lists.
+103. Save never loses a class without a word (R44). What is chosen on a
+    sheet's page and is not in its boxes yet (a class to fill the sheet
+    from, the answers of the steps, what someone was only said to be, a
+    level being gone up to) is put on the sheet by Save itself, as that
+    part's own button would, and then saved. A line above Save says
+    beforehand what it will do.
+104. When something still stops it (a choice against the book, a level
+    that is no number, a die that cannot be, the book still opening), Save
+    keeps nothing and says so in the stopper's own words: "Nothing is
+    saved yet." A sheet is never saved with the class left out.
+105. A class chosen where it would fill anew a sheet that has numbers and
+    no class is asked about once: the first Save keeps nothing and says
+    what the second will replace. Nothing else asks twice.
+106. The narrator is told what each person is by the rule book, in one
+    line of words: class, level, the subclass once they have it, species
+    and background, up to four weapons, the armour and Shield of the
+    starting equipment they chose, and a caster's spells, twelve by name
+    and the rest counted. It is told for the player's character and for
+    everyone in the story's cast whose sheet names a class.
+107. No number of the sheet is told but the level: no Hit Points, Armor
+    Class, bonus, spell slot or Experience Points. The lines above say a
+    level runs from 1 to 20, and never to write the number, the word
+    "level", or a class or a spell as a word of the game.
+108. The part stands right under the cast, with what is read again at the
+    cached price. It changes only when a sheet or the cast does. The
+    request keeps its three marks, and a test reads them.
+109. Only what a sheet holds is told. There is no list of belongings yet,
+    so armour is "what they set out in", read from the steps' kept answer,
+    and a sheet filled in one press names none. A world played Light keeps
+    no attacks or spells, and is told class, level, species and background
+    only. A world that is not played by the rule book is told nothing.
+110. Where spells are chosen, each has its heading in a line (school,
+    casting time, range, duration) and "What it does", which opens the
+    book's own words under it with the credit the book asks for. The
+    words are asked for when wanted, one spell at a time.
 
 Not played by the app in an attack (each is left to the player, most by the
-"How the moment leans" choice): weapon mastery properties; damage a stat
+"How the moment leans" choice): what a weapon's mastery property does after a
+hit, which the attack names when it is one of theirs (pick 82); damage a stat
 block gives only under a condition ("plus 2 (1d4) Slashing damage if the
 attack roll had Advantage"); a Charmed creature not attacking its charmer;
 whether the attacker can see an Invisible target; a Petrified creature's
@@ -729,20 +1014,26 @@ condition is given), counterspelling, Temporary Hit Points a spell gives,
 and a second saving throw at the end of a turn. Magic Missile, and any other
 spell that harms without an attack roll or a saving throw, is cast and its
 damage dealt from "Hit Points". Which spells a class may prepare, and how
-many, is not checked: a sheet holds whichever spells it is given.
+many, is checked in the steps and when going up a level (R41); the sheet's
+own boxes, for changes by hand, hold whichever spells they are given.
 
-Not played by the app in a rest: a class feature that comes back with a
-rest (none is spent by the app yet), a Hit Point maximum or an ability score
+Not played by the app in a rest: a Hit Point maximum or an ability score
 that a rest returns to normal, and the passing of the hour or the night on
 the story's clock, which the narrator is told to move.
 
-Not played by the app among features: every feature that is spent or
-switched on; a stat block's Pack Tactics (18 stat blocks) and Legendary
+Not played by the app among features: what R43 lists as the player's at
+levels 6 to 20; a stat block's Pack Tactics (18 stat blocks) and Legendary
 Resistance (32), which turn on where allies stand and on a choice; the
 Halfling's Brave and the Elf's Fey Ancestry, which turn on what a saving
 throw is against; a Dragonborn's and a Tiefling's Resistance, which follow a
 choice the sheet's notes leave to the player; and the half of Remarkable
 Athlete that moves someone after a Critical Hit.
+
+Not played by the app among opponents: XP given for a fight won and gaining a
+level by it; the book's advice on a whole day of fights and on the ground a
+fight is fought on; a stat block's Legendary Actions and Lair Actions, which
+stay in its text in the rule book; and one roll for a group of the same
+creature.
 
 A Stable creature's own waking after 1d4 hours
 is left to the player (heal them 1). A Hit Point maximum lowered by a
@@ -1017,7 +1308,7 @@ rulebook-rest.test.ts`. Hit Point Dice and the Long Rest's event are in
 `src/shared/rulebook-full.ts` with the rest of what a sheet says about a
 fight.
 
-## R31. Features that change a roll: thirteen that are always on
+## R31. Features that change a roll: the ones that are always on
 
 A sheet may list features, and the app applies each one by itself wherever
 the book says it applies. They are the features of the rule book that are
@@ -1152,3 +1443,645 @@ where they should sit.
 Where it is: `src/server/tools/fulltest.ts` (playing, counting, marking,
 scoring), `src/server/tools/full-test.ts` (the command),
 `tests/fixtures/full-story.json`, `tests/unit/full-story.test.ts`.
+
+## R33. Opponents from the rule book, and how hard the fight is by the book
+
+Full keeps a fight honestly once it is on. Who is in it was still made up:
+before this, an opponent with the book's numbers took a visit to the world's
+"Rule book" page for every one of them (make a person, open their sheet, look
+the stat block up, save, come back, bring them into the scene). And nothing
+said whether the fight about to begin was a scuffle or a death sentence.
+
+Players who have tried an AI as the narrator of this game say the same two
+things in the threads read for this (links in the pull request): it goes easy
+on them, and it makes numbers up. This part answers both with the book's own
+numbers and no AI at all.
+
+**Bringing opponents in.** The Fight panel has a folded part, "Opponents from
+the rule book". Look up any of the book's 336 stat blocks by name, say how
+many, and press. For each one the app:
+
+- makes a person of the world, in the cast, named by the stat block: "Bandit",
+  then "Bandit 2", "Bandit 3", skipping names already in use;
+- gives them one line of plain words for the narrator, made from the stat
+  block's size and kind ("A bandit: medium or small humanoid."), and writes
+  where they came from in the player's own notes on them, which no AI is sent;
+- gives them the stat block's whole sheet, the same one "Take the numbers from
+  the rule book" gives (R14, R23, R27, R29, R31);
+- brings them into the scene, with the same line in the story as for anyone;
+- and, when a fight is on, has them join it against you, each with an
+  Initiative roll of their own (R28).
+
+Everything asked for is checked before anybody is made. At most 12 are
+brought in at once, and a fight holds 24. Undo takes each line back as it
+would for anyone.
+
+**A Challenge Rating on a sheet.** A sheet may now say what its owner is
+worth as an opponent: a Challenge Rating and XP. A stat block's sheet takes
+them from its own Challenge line. In a world played the Full way the sheet's
+form has the two boxes, and picking a rating fills the XP from the book's
+"Experience Points by Challenge Rating" table
+(`monsters/parts-of-a-stat-block/challenge-rating/experience-points`). The
+table gives Challenge Rating 0 as "0 or 10"; picking 0 fills 10.
+
+**How hard the fight is.** The book's "Combat Encounter Difficulty"
+(`gameplay-toolbox/combat-encounters/combat-encounter-difficulty`) gives three
+steps, and the app follows them as written:
+
+1. Its "XP Budget per Character" table gives each level a budget for a fight
+   of low, moderate and high difficulty. The app adds up the row of each
+   character who is with you.
+2. It adds up the XP of everyone against you.
+3. The book says "Spend as much of your XP budget as you can without going
+   over", so a total is read as the lowest of the three it fits inside. A
+   total over the high budget is said to be harder than a fight of high
+   difficulty.
+
+The line is in the Fight panel before the fight begins and while it is on,
+folded away under "How hard this fight is by the rule book". It is folded
+because the rest of the panel says how others stand in words and not in
+numbers, and the line names what each of them is worth: left open, it told the
+player what a stranger was before the story had. Under "Opponents from the
+rule book" it shows how the fight would read with the picked
+opponents in it, before anyone is made. It says the total, the three budgets,
+and what the book says such a fight is like, in the book's own terms. Under
+it come the book's own warnings, each only when it applies
+(`gameplay-toolbox/combat-encounters/troubleshooting`):
+
+- more than two opponents for each character;
+- an opponent whose Challenge Rating is above a character's level (the book's
+  own example is an Ogre against a level 1 Wizard);
+- an opponent worth 0 XP, who adds nothing to the sum.
+
+**Who is counted.** With you: everyone whose sheet has Hit Point Dice and no
+Challenge Rating. The number of dice is their level. Against you: everyone
+whose sheet has a Challenge Rating. Anyone else in the fight is named as left
+out, with the reason, so the line never looks more sure than it is. With
+nobody to count on one side, the line says so and gives no reading.
+
+**What the narrator is told.** That the new people are in the scene, by name
+and by their one line, as for anyone. Nothing of the sums: no XP, no
+Challenge Rating, no budget, no reading. A test reads the whole request and
+holds that. The reading is worked out on the page from the sheets the play
+screen already has, and no request to any AI is made for any of it.
+
+**Held against the book.** Both tables in the code are compared with the
+book's tables row for row. Every one of the 331 stat blocks that has a
+rating is held against the XP table, which found the one the book prints
+otherwise (R26, item 44). The three worked examples in the book's own text
+(four characters of level 1 with 200 XP to spend, five of level 3 with 1,125,
+six of level 15 with 46,800) come out low, moderate and high. The sentences
+the code follows are looked up in the book by the tests, so a change to the
+book's data that moved them would fail.
+
+Where it is: `src/shared/rulebook-encounter.ts` (the tables, the sums, the
+words), `src/server/rulebook/opponents.ts` (making the opponents), POST
+`/api/worlds/:world/stories/:story/book/opponents`,
+`src/web/rulebook/Opponents.tsx` (the folded part and the line), the
+Challenge Rating row in `src/web/rulebook/WorldRulebook.tsx`, tests
+`tests/unit/rulebook-encounter.test.ts` and
+`tests/e2e/13-rulebook-opponents.spec.ts`.
+
+## R35. Making a character step by step
+
+A sheet started from a class (R21) fills in what the book gives for certain
+and hands every choice back as a sentence: where the scores go, what the
+background raises, the Ability Score Improvements, the class's skills, a
+species' skill, Expertise, the tools with a choice in them, what is worn,
+what they fight with, which spells. For a level 1 Fighter who is a Soldier
+and a Human that is half a dozen sentences to work through by hand in boxes
+further down the page, with the book open beside it, before there is any
+story.
+
+**What it is.** On a sheet's class and level (R40), beside "Fill the sheet",
+a second button: "Make the choices step by step". It opens the book's own
+steps in the book's order, each as something to pick:
+
+1. **Ability scores.** The book's three ways: the Standard Array (the six
+   numbers placed where the book suggests for the class; taking a number
+   another ability has swaps the two), Point Cost (27 points, counted by the
+   book's table as you type), or scores typed in. Then what the background
+   raises (one by 2 and another by 1, or all three by 1) and where each
+   Ability Score Improvement of the levels gained goes. A line shows the six
+   scores as they stand.
+2. **Skills.** So many from the class's list, with what the background gives
+   ticked already; the one a Human or an Elf adds; and where Expertise goes,
+   only among skills they have.
+3. **Tools,** where the class or the background leaves a choice (a Bard's
+   three instruments, a Soldier's gaming set).
+4. **Starting equipment** (Full only). The class's and the background's
+   lettered choices, as the book prints them. Armour and a Shield become the
+   Armor Class by the armour table's own rule; each weapon becomes an attack
+   by the weapon table and their scores, with the Proficiency Bonus only
+   where the class's own "Weapon Proficiencies" line covers it.
+5. **What the class chooses** (R41): the subclass from level 3, a Fighting
+   Style, the weapons whose mastery they use, an order, Metamagic,
+   invocations and the like.
+6. **Spells** (Full only, for a class that casts). Cantrips and prepared
+   spells, as many as the class's Features table gives at that level, from
+   the class's own spell list up to the highest slot they have. The spells
+   the class always has prepared are named above them and are not among the
+   ones to choose.
+7. **What it comes to.** Armor Class, Hit Points, Initiative and the attacks,
+   worked out again at every pick; what is still to choose; and "Put it on
+   the sheet".
+
+**It ends in the same sheet.** "Put it on the sheet" fills the boxes of the
+sheet's own form, exactly as "Fill the sheet" does, with fewer sentences
+left. Nothing is saved until Save, and every box can still be changed by
+hand first. The maker keeps nothing of its own. Since R36 the sheet it fills
+remembers what it was made from (the class, the level, the background, the
+species and each choice), so that the same steps can be asked again one level
+higher.
+
+**Held against the book.** What the book prints only in a table is written
+out in the code and compared with the table by the tests, row for row: the
+cost of each score, and the Cantrips and Prepared Spells columns of all
+eight casting classes for all twenty levels. What the book prints as text is
+read from the text: every class's and background's "Starting Equipment" line
+(twelve classes and four backgrounds, each read by a test, with nothing that
+is armour or a weapon left unrecognised), and the four forms of "Weapon
+Proficiencies". The sentences the raises, the Alert feat, Martial Arts and
+the level 20 features follow are looked up in the book by the tests. Whole
+characters are made and their numbers checked by hand in the tests' own
+comments.
+
+**No AI.** Nothing in it asks any AI anything, and nothing of it is sent to
+the narrator beyond what a sheet already sends.
+
+Where it is: `src/shared/rulebook-maker.ts` (the plan, the choices, the
+checks), the `made` option of `sheetFromClass` in
+`src/shared/rulebook-character.ts`, `src/web/rulebook/Maker.tsx` (the steps),
+tests `tests/unit/rulebook-maker.test.ts` and
+`tests/e2e/13-rulebook-maker.spec.ts`.
+
+## R36. Experience, and going up a level
+
+Until now a sheet stood still. A character made at level 1 stayed level 1
+unless the player worked the next level out by hand with the book open and
+typed every number over. The book's own way is short: "While going on
+adventures, your character gains experience, represented by Experience
+Points (XP)", and "When your XP total equals or exceeds a number in the
+Experience Points column, you reach the corresponding level" (page 23).
+
+**Experience is a number on the sheet.** `experience` on a sheet, from 0
+upward, changeable by hand like every other box. A sheet also remembers what
+it was made from: `character`, with the class, the level, the background,
+the species, and the choices of the steps when it was made step by step
+(R35). "Fill the sheet" keeps the same without choices. A stat block keeps
+none. A sheet that has none can be told what it is ("That is what they
+are"), which changes nothing else on it.
+
+**Gaining it, while playing.** In a world with the rule book on, the row
+under the line you write on has "Experience". It is for the person you play
+and offers three ways:
+
+- **A job done.** "An easy job", "A job" or "A hard job": one fight of the
+  book's XP Budget per Character at the character's level, at low, moderate
+  or high difficulty.
+- **Opponents who are down** (Full only). Everyone who stood against the
+  player and is dead, out or stable at 0, each worth the XP of their
+  Challenge Rating, shared between those on the player's side. Each
+  opponent is counted once in a story, whatever happens to them after.
+- **A number,** with a few words on what it was for. Below 0 takes
+  experience back.
+
+The panel says where the character stands ("120 of the 300 Experience
+Points level 2 takes. 180 to go.") and, once there is enough, leads to their
+sheet.
+
+**Going up a level, on the sheet.** The sheet's "Level and experience" part
+shows the same line and, with enough experience, "Go up to level N". It
+asks only what the new level leaves to choose, each as something to pick:
+where an Ability Score Improvement goes, a new class skill or Expertise, a
+caster's new cantrips and prepared spells, the Champion at Fighter 3. It
+names the features the level gives and the page of the book they are on. In
+Full the Hit Point Die rolled at the table can be typed; left empty, the
+book's fixed number is used. Before anything is taken it lists every change
+it would make to the sheet, line by line, and what stays for the player to
+do by hand.
+
+**It is laid over the sheet, not written in its place.** The steps are
+worked out twice, at the old level and at the new one, with the same
+choices, and the difference between the two is put on the sheet as it
+stands. Whatever was changed by hand since the sheet was made stays changed
+(picks 67 and 68). Nothing is saved until Save.
+
+**Held against the book.** The Character Advancement table and the Fixed
+Hit Points by Class table are compared with the code row for row by the
+tests. Every one of the twelve classes is taken from level 1 to 20 one
+level at a time, and the sheet it ends with is compared with the sheet the
+steps make at level 20 in one go: they are the same.
+
+**No AI.** Nothing in it asks any AI anything, and the narrator is told
+nothing of it (pick 64).
+
+Where it is: `src/shared/rulebook-levels.ts` (the tables, what a job is
+worth, laying a level over a sheet), `src/server/rulebook/levels.ts` (what
+the play screen is told, adding experience), the address
+`POST /api/worlds/:world/stories/:story/experience`,
+`src/web/rulebook/Experience.tsx`, `src/web/rulebook/LevelUp.tsx` and the
+"Level and experience" part of the sheet in
+`src/web/rulebook/WorldRulebook.tsx`, tests
+`tests/unit/rulebook-levels.test.ts` and
+`tests/e2e/13-rulebook-levels.spec.ts`.
+
+## R37. Species a world makes for itself
+
+The rule book has nine species. A world of its own often has others, and a
+character of one of them had no honest place on a sheet: the player picked
+whichever of the nine was nearest and the sheet then called them that.
+
+**What it is.** A world's Rule book page has "Species of this world". Each
+species there has:
+
+- a name, and the player's own words on what they are like;
+- for the rules, one of the book's nine that it plays as, or none. Playing
+  as one, it gets that species' speed, skill and traits exactly as the book
+  gives them, under its own name. Playing as none, it gets a speed and
+  nothing else;
+- traits of its own, as short lines.
+
+They are offered beside the book's nine wherever a character is made
+("Fill the sheet" and the steps), under "Of this world". A sheet made as
+one says so in its notes: which of the book's species it plays by, and the
+traits of its own, with "What these do is not on the sheet."
+
+**What the app does not do with it.** It plays no trait the player typed:
+those are words (pick 70). It sends none of the Rule book page's words to
+the narrator. How a people look and live is the world's lore and each
+person's own description, which is where the narrator already reads it.
+
+**The book's own species are untouched.** A world with none of its own is
+offered the book's nine entries themselves. A test also makes, for each of
+the nine, a species that plays as it: the sheet a Fighter, a Wizard and a
+Rogue get is the same either way.
+
+Where it is: `readOwnSpecies`, `ownSpeciesEntry` and `speciesIn` in
+`src/shared/rulebook-levels.ts`, `speciesKey` in
+`src/shared/rulebook-character.ts`, `src/server/rulebook/species.ts` (kept
+with the world, under `rulebook_species`), the address
+`PUT /api/worlds/:world/rulebook/species`, and
+`src/web/rulebook/Species.tsx`.
+
+## R38. What a class gives, feature by feature
+
+A sheet started from a class said what the class gives in a handful of
+sentences and left the rest to the book. A player who chose Fighter could
+not see, in the app, what a Fighter of their level has, and nothing a class
+lets someone do was played. The owner's words: "there's no way to select the
+fighter class and then gain all of the things for a fighter of my level."
+
+**What it is.** Every feature the rule book gives the twelve classes at
+levels 1 to 20, and the one subclass it prints for each, is written out with
+how the app plays it: 232 features (about 110 of them at levels 1 to 5,
+which were built first; levels 6 to 20 are R43). Each carries one or more of seven
+words (pick 75), and a sheet that names a class lists them under "What a
+level N Class has", newest level last:
+
+- **on the sheet**: worked into its numbers (Unarmored Defense, a Draconic
+  Sorcerer's Hit Points, Fast Movement);
+- **in a roll**: the app applies it when the roll is made (Danger Sense,
+  Jack of All Trades, Rage's Advantage, Potent Cantrip);
+- **counted**: used under Features while playing, with what is left;
+- **a choice**: asked in the steps;
+- **spells**: spells the class has by itself;
+- **yours**: the player says or ticks it (Reckless Attack's Advantage,
+  Cunning Action);
+- **for the story**: nothing to roll (a Druid's secret language).
+
+**The numbers.** What a class's Features table gives level by level (Rages,
+Rage Damage, Bardic Die, Channel Divinity, Wild Shape, Second Wind, Focus
+Points, Martial Arts die, Sneak Attack dice, Sorcery Points, invocations,
+Favored Enemy, Weapon Mastery) is written out for all twenty levels and
+held against the book's tables by the tests, column for column.
+
+**Held against the book.** A test reads every class's own list of features
+and every subclass's sections for all twenty levels and fails when one has no
+note, or a note names a feature the book does not have at that level.
+
+Where it is: `src/shared/rulebook-classes.ts`, test
+`tests/unit/rulebook-classes.test.ts`, and `ClassGives` in
+`src/web/rulebook/WorldRulebook.tsx`.
+
+## R39. Class features are used in a story
+
+**What it is.** In a world played Full, "Features" stands under the line
+you write on, beside Check, Attack and Cast. It lists, for everyone in the
+scene whose sheet names a class, what is counted with what is left ("Rage 2
+of 3, all back with a Long Rest"), what is switched on now, and a button
+for each thing the class lets them use at their level: about forty in all.
+Pressing one says what it does and asks only what it needs: who it is for,
+how much, which Beast.
+
+**What happens.** The app does what the book says and no more: Second Wind
+rolls 1d10 and their level and heals; Lay on Hands takes the number from
+its pool; Divine Spark rolls its d8s and heals, or rolls the target's
+Constitution saving throw and harms; Turn Undead rolls a Wisdom saving
+throw for each Undead named; Stunning Strike spends a Focus Point and rolls
+the Constitution saving throw; a Sorcerer turns a spell slot into Sorcery
+Points or points into a slot at the book's prices; Arcane Recovery and
+Magical Cunning give spell slots back. The line in the story says what
+happened in words and never a number of Hit Points, as every line of Full
+does (R25), and the narrator writes from it.
+
+**Counted from the story.** A use is a line of dice with a `use` beside its
+numbers (pick 76). What is left of anything is read back from those lines
+in order: uses spent, what a Short or a Long Rest brought back by the
+book's own sentence for that feature, what is switched on and what ended
+it. Nothing is kept beside the story, so Undo takes a use back whole, with
+what it healed (pick 77). A rest names what came back for each person.
+
+**Refused in words.** With nothing left it says so and when it comes back.
+Someone whose sheet names no class is told where to give them one. A use
+that needs a target, an amount or a spell slot they do not have says which.
+
+Where it is: the actions and resources in `src/shared/rulebook-classes.ts`,
+`src/server/rulebook/used.ts` (reading the story back) and `uses.ts` (using
+one), `src/web/rulebook/Features.tsx`, the address
+`POST /api/worlds/:world/stories/:story/book/use`, tests
+`tests/unit/rulebook-uses.test.ts`.
+
+## R40. Class and level are on the character's own page
+
+The owner opened their new character's page to give them a class and found
+nothing: the class was a folded line, "Or start from a class", on a sheet
+that was reached from the world's Rule book page. Their words: "that menu
+should be in the character screen, not in a rule book screen", and "you
+don't even select a class when you go in."
+
+**What it is.** In a world played by the rule book, a person's own page
+under People has "Class and level": what they are ("Level 3 Paladin", or
+"No class yet.") and a button, "Give them a class" or "Class and sheet".
+The list of people says the same under each name, with a button to the
+sheet. The world's Rule book page keeps the switch, the species and the
+book, and says where the sheets went.
+
+**The sheet begins with the class.** The first thing on a sheet is the
+class and the level, with a background and a species to choose. Everything
+below follows from them. A sheet that names a class shows what a character
+of that class and level has (R38) and, with enough experience, the button
+to go up a level (R36). The loose boxes (scores, skills, Hit Points,
+attacks, spells) are behind one fold, "Change the numbers by hand", which
+also holds a stat block from the rule book for someone who has no class. A
+box that is wrong when Save is pressed opens the fold by itself.
+
+Where it is: `classPart` in `src/web/screens/World.tsx`, the sheet's form
+in `src/web/rulebook/WorldRulebook.tsx`, test
+`tests/e2e/13-rulebook-classes.spec.ts`.
+
+## R41. What a class chooses, and the spells it always has
+
+The steps (R35) asked what every character chooses. What a class chooses
+for itself was a sentence on the sheet. The owner's words: "there's no
+structure for like picking spells and stuff. Like, not all classes have
+access to all spells."
+
+**The class's own choices.** The steps now ask each one, with what it gives:
+
+| Choice | Who | What the app does with it |
+| --- | --- | --- |
+| Subclass | Every class, from level 3 | Its features come with each level; its uses are under Features. |
+| Fighting Style | Fighter 1, Paladin 2, Ranger 2; a second for a Champion at 7 | Archery: 2 on attacks with Ranged weapons. Defense: 1 Armor Class in armour. Blessed Warrior and Druidic Warrior: two cantrips, asked next. The other two are the player's (pick 83). |
+| Weapon Mastery | Barbarian, Fighter, Paladin, Ranger, Rogue | As many kinds as the class's table gives, among the weapons the class may use it with. The property is written on that attack (pick 82). |
+| Divine Order, Primal Order | Cleric, Druid | Protector and Warden: Martial weapons count as trained. Thaumaturge and Magician: one more cantrip, and their Wisdom modifier on two skills, added by the app. |
+| Metamagic | Sorcerer, from level 2 | The options chosen are the ones offered under Features. |
+| Eldritch Invocations | Warlock | As many as the table gives. One that asks for a higher level or another invocation says so and cannot be ticked. A spell it gives is put on the sheet (pick 85). |
+| Three skills | Lore Bard | Added to their skills, before Expertise is chosen. |
+| Hunter's Prey | Hunter | Colossus Slayer is a tick on the attack. |
+| A kind of land | Land Druid | Its spells are always prepared. |
+
+An open choice never blocks: it is a line "still to choose", as every open
+choice of the steps is. A choice against the book does block, in words.
+Going up a level asks only what the new level adds (a Warlock's two more
+invocations at level 2, a Fighter's fourth mastery at level 4) and keeps
+the earlier answers under a fold, where they can be changed.
+
+**Spells.** Only the class's own spells are offered, only of a level they
+have spell slots for, and only as many cantrips and prepared spells as the
+class's table gives; one more than that cannot be ticked. This was so
+before, and the step now says it in a line of its own. Casting already
+refused a slot below the spell's level (R29).
+
+**Always prepared.** The spells a feature says they always have (a Druid's
+Speak with Animals, a Paladin's Divine Smite and Find Steed, a Ranger's
+Hunter's Mark, the spells of the Life Domain, the Oath of Devotion,
+Draconic Sorcery, the Fiend and a Land Druid's land) are put on the sheet
+by the steps, named above the ones to choose, and counted against nothing,
+as the book's "Always-Prepared Spells" says. Where the book lets one be
+cast without a spell slot so many times before a Long Rest, the Cast panel
+counts that (pick 84).
+
+**Held against the book.** Every table in it is compared with the book's
+own by the tests: the four Fighting Style feats, the eight mastery
+properties and every weapon's, the two orders, each land's and each
+subclass's spell table row for row, all twenty-eight invocations with the
+level and the invocation each asks for, and every always-prepared spell as
+a spell of the book under the book's own spelling.
+
+Where it is: `src/shared/rulebook-picks.ts`, `picks` and `subclass` among
+the choices in `src/shared/rulebook-maker.ts`,
+`src/web/rulebook/ClassPicks.tsx`, tests `tests/unit/rulebook-picks.test.ts`
+and `tests/e2e/13-rulebook-classes.spec.ts`.
+
+## R42. What a class adds to a roll
+
+**On an attack.** The Attack panel has "From their class" for an attacker
+whose class adds something, each a tick (pick 86), and the plan above the
+button shows the roll with it before it is made:
+
+| Tick | Who, and when | What the app rolls |
+| --- | --- | --- |
+| Made with Strength | A Barbarian while raging | Rage Damage by the table: 2, 3 or 4 more. |
+| Frenzy | A Berserker while raging | As many d6 as their Rage Damage. |
+| Sneak Attack | A Rogue | The d6s their level gives. |
+| Cunning Strike | A Rogue from level 5 | One Sneak Attack die fewer. |
+| Colossus Slayer | A Hunter who chose it | 1d8, only against someone already hurt. |
+| With the Sacred Weapon | A Devotion Paladin while it lasts | Their Charisma modifier, at least 1, on the attack roll. |
+
+The extra dice are rolled with the weapon's own, so a Critical Hit doubles
+them as the book says. The attack's line names what was added.
+
+**While something is on.** A raging Barbarian takes half the Bludgeoning,
+Piercing and Slashing damage dealt to them, by an attack, a spell, a
+feature or from "Hit Points", and has Advantage on Strength checks and
+Strength saving throws. A Sorcerer's Innate Sorcery raises the spell save
+DC of their spells by 1 and gives Advantage on their spell attacks.
+
+**When a spell is cast.** A Life Cleric's spell cast with a spell slot that
+gives back Hit Points gives 2 more and the slot's level (Disciple of Life).
+An Evoker's cantrip that misses, or that its target saves against, still
+deals half its damage (Potent Cantrip).
+
+**In a check.** A Thaumaturge adds their Wisdom modifier, at least 1, to
+Arcana and Religion checks, and a Magician to Arcana and Nature. These are
+two more features that are always on (R31), which makes fifteen.
+
+Each is held to the book's own sentence by a test that quotes it, and each
+is played in a story by a test: the dice, the Hit Points, the refusal.
+
+Where it is: `src/shared/rulebook-strikes.ts`, `vitalsNow` in
+`src/server/rulebook/used.ts`, `src/server/rulebook/attack.ts` and
+`cast.ts`, `planCheck` in `src/shared/rulebook-play.ts`, tests
+`tests/unit/rulebook-strikes.test.ts`.
+
+## R43. Levels 6 to 20
+
+The first pass built every class to level 5. This one takes all twelve to
+level 20, by the same rule: a feature the app can play is played, and one
+that turns on something the app cannot see says so on the sheet and is the
+player's.
+
+**Every feature has its note.** The 111 features the book gives at levels 6
+to 20, the subclasses' included, each say how they are played, in the same
+seven words as R38. The test that holds the notes against the book's own
+lists now runs to level 20.
+
+**Used under Features.** Forty-five more buttons, each counted and brought
+back by the rest the book names:
+
+| Class | What is new under Features |
+| --- | --- |
+| Barbarian | Relentless Rage (at 0 Hit Points: a Constitution saving throw whose DC grows by 5 a use, twice their level in Hit Points on a success), Persistent Rage, a Berserker's Intimidating Presence and a Rage to have it again. |
+| Bard | Superior Inspiration, a Lore Bard's Peerless Skill (spent only when it turns the roll). |
+| Cleric | Divine Intervention (a spell slot of level 1 to 5 to cast with, or told to the narrator; Wish at level 20), the Temporary Hit Points of Potent Spellcasting. |
+| Druid | A Land Druid's Natural Recovery (spell slots, and one Circle spell without a slot) and Nature's Sanctuary, an Archdruid's Evergreen Wild Shape and Nature Magician. |
+| Fighter | Indomitable (the saving throw again with their level added), a Champion's Heroic Rally. |
+| Monk | Wholeness of Body, Disciplined Survivor, Perfect Focus, Superior Defense, an Open Hand Monk's Quivering Palm and its end (10d12 Force against a Constitution saving throw). Flurry of Blows, Patient Defense and Deflect Attacks grow as Heightened Focus and Deflect Energy say. |
+| Paladin | Abjure Foes, Restoring Touch, a Devotion Paladin's Holy Nimbus, its Radiant damage, and a level 5 spell slot to have it again. |
+| Ranger | Tireless, Nature's Veil, a Hunter's Superior Hunter's Prey and Superior Hunter's Defense. |
+| Rogue | The saving throw a Cunning Strike effect asks, Stroke of Luck. |
+| Sorcerer | Innate Sorcery for Sorcery Points, Metamagic without points at level 20, a Draconic Sorcerer's Dragon Wings. |
+| Warlock | A Fiend Warlock's Dark One's Own Luck, Fiendish Resilience and Hurl Through Hell; Magical Cunning brings every Pact slot back at level 20. |
+| Wizard | The two Signature Spells, each a level 3 spell slot to cast with once before a rest. |
+
+**On an attack.** Eleven more ticks (R42): a Barbarian's Brutal Strike, which
+gives up the Advantage and is refused with Disadvantage; a Rogue's second
+Cunning Strike, a Thief's Stealth Attack, and Daze, Knock Out and Obscure,
+each paid in Sneak Attack dice; Hunter's Mark's Force damage, a d10 at level
+20, with Advantage from level 17; a Paladin's Radiant Strikes; a Cleric's
+Divine Strike and a Druid's Primal Strike, with the damage type chosen
+beside the tick; a Monk's Empowered Strikes, which make their Unarmed Strike
+deal Force damage.
+
+**On a spell.** A Cleric's or a Druid's Potent Spellcasting adds their Wisdom
+modifier to a cantrip's damage; an Evoker's Empowered Evocation adds
+Intelligence to one damage roll of an Evocation spell; a Draconic Sorcerer's
+Elemental Affinity adds Charisma to one roll of the damage type they chose; a
+Life Cleric's Blessed Healer heals the Cleric too, and from level 17 Supreme
+Healing takes every healing die at its highest. An Evoker's Overchannel is a
+tick on the Cast panel: every damage die at its highest, free the first time,
+and from the second 2d12 Necrotic damage a level of the slot, one d12 more a
+level each time after, until a Long Rest. A Ranger of level 13 makes no
+saving throw to keep Hunter's Mark when hurt.
+
+**Always on.** Two more features that change a roll (R31), which makes
+seventeen: a Rogue's Elusive (no attack has Advantage against them unless
+they cannot act) and a Champion's Defy Death (a Death Saving Throw with
+Advantage, an 18 or 19 counting as a 20). A Ranger walks 10 feet farther
+from level 6. A Land Druid's Nature's Ward and a Draconic Sorcerer's
+Elemental Affinity are Resistances on the sheet.
+
+**In the steps.** Twelve more choices (R41), asked when making a character
+and when going up to the level that brings each: Blessed Strikes (Cleric 7),
+Elemental Fury (Druid 7), Defensive Tactics (Hunter 7), Elemental Affinity
+(Draconic Sorcerer 6), Magical Discoveries (Lore Bard 6: two spells of the
+Cleric's, Druid's or Wizard's list, of a level they have spell slots for),
+Mystic Arcanum (Warlock 11, 13, 15, 17: one Warlock spell of level 6, 7, 8,
+9), Spell Mastery (Wizard 18: a level 1 and a level 2 spell with a casting
+time of an action) and Signature Spells (Wizard 20: two of level 3). The
+spells they bring are put on the sheet as always prepared, with the Power
+Words of a Bard of level 20, a Warlock's Contact Other Plane and a Draconic
+Sorcerer's Summon Dragon. From level 10 a Bard is offered the Cleric's,
+Druid's and Wizard's spells beside their own.
+
+**Still the player's.** What turns on where people stand, on whose turn it
+is, or on a judgment of the story, as before: a Brutal Strike's and a
+Cunning Strike's own effects after the roll, the auras of a Paladin (their
+bonus to saving throws is typed into the roll's box), a Monk's and a
+Rogue's movement, Extra Attack's further attacks (press Attack again),
+Reliable or Advantage on a roll that a feature gives only in some cases
+(tick Advantage), the Epic Boon feat at level 19 (its numbers by hand, as
+every feat but the background's), a Beast's numbers in Wild Shape, and
+conditions a feature gives, which are given as any condition is. Each such
+feature says so in its note on the sheet.
+
+**Held against the book.** Each number is quoted from its sentence in a
+test: `tests/unit/rulebook-classes-high.test.ts` (what is counted and every
+new use), `rulebook-strikes-high.test.ts` (ticks, how an attack is then
+rolled, and stories), `rulebook-cast-high.test.ts` (spells and features in
+a story, Defy Death), `rulebook-picks-high.test.ts` (the choices, the
+always-prepared spells, and every class made whole at levels 6, 11 and 20
+with every choice answered), and in a browser
+`tests/e2e/13-rulebook-high-levels.spec.ts`, at desk and phone size.
+
+Where it is: the same files as R38 to R42. No new kind of line is saved in
+a story (picks 91 to 102), so a story played at these levels opens in an
+older Cerberus as far as it understands its lines.
+
+## R44. What playing the classes by hand found
+
+Another thread played this branch by hand in a browser, with the stand-in
+narrator, and listed what was half done. Two of its findings stopped a
+class from being played whole, and are mended here with three smaller ones
+from the same screens. What it found outside the class screens (a list of
+belongings and gold, how companions fight, where "End the scene" is) is not
+touched here.
+
+**Save keeps the class.** A class chosen on a sheet was lost without a word
+when Save was pressed before "Fill the sheet" or "Put it on the sheet", and
+going up a level had the same trap. Now Save does that part's own button
+first and then saves, in one press (pick 103):
+
+| What waits above | What Save does |
+| --- | --- |
+| A class and level chosen, the steps closed | Fills the sheet with the book's suggestions, as "Fill the sheet" does |
+| The steps open | Puts the answers given so far on the sheet, as "Put it on the sheet" does; what is still open stays a line to do |
+| "Go up to level N" open | Takes them up as it stands there, as the inner "Go up to level N" does |
+| A sheet with numbers, only said to be a class and level | Keeps what they were said to be, and changes no number |
+
+A line above Save says which of these it will do. When that part's own
+button would be refused, Save is refused too and repeats the reason after
+"Nothing is saved yet." (pick 104). The one case that could cost typed
+numbers, a class chosen to fill anew a sheet that has numbers and no class,
+is asked about once (pick 105). "Not now" and "Close the steps" put the
+part away, and then nothing of it waits.
+
+**The narrator knows what they are.** Until now nothing of a class reached
+the narrator, so it could not write a Fighter as a Fighter. Its request has
+a new standing part, "Their sheets", right under the cast (picks 106 to
+109):
+
+    <sheets>
+    What these people are by the rule book. Write each as what they are...
+    - Sam Calloway: a level 3 Fighter (Champion), a Human, a Soldier by
+      background. Armed with a Greatsword, a Flail, a Javelin, a Spear and
+      more besides. Set out in Chain Mail.
+    - Walter Brask: a level 5 Wizard. Armed with a Dagger and a
+      Quarterstaff. Spells they have ready: Fire Bolt, Light, Shield and
+      Fireball.
+    </sheets>
+
+The words above the lines say how to use them: let a level show in how
+sure someone is and never write the number or a word of the game, and hand
+nobody a weapon or a spell that is not named for them unless the story has
+put it in their hands. No number of the sheet but the level is told. The
+part is the same from reply to reply, so it is read again at the cached
+price; `tests/unit/rulebook-told.test.ts` reads the whole request, its
+order and its three marks. It has not been read by a real narrator: only
+the stand-in has been asked.
+
+**Smaller mends on the same screens.** Where spells are chosen, in the steps
+and at a new level, each spell says its school, casting time, range and
+duration, and "What it does" opens the rule book's own words (pick 110).
+Under Features, a name that is pressed is underlined as the app's other
+words to press are, and what is only counted is not; each list says which
+it is. The Check, Cast and Experience panels, and five refusals, said a
+sheet is on the world's Rule book page; a sheet opens from the person's own
+page since R40, and they say so now.
+
+Where it is: `src/web/rulebook/WorldRulebook.tsx` (what waits, and Save),
+`Maker.tsx` and `LevelUp.tsx` (each says what it holds), `src/shared/rulebook-told.ts`
+and `src/server/rulebook/told.ts` (the narrator's lines), `spellFacts` in
+`src/shared/rulebook-spells.ts`. In a browser:
+`tests/e2e/13-rulebook-trial.spec.ts`.

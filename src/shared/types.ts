@@ -372,6 +372,7 @@ import type { CheckRoll, RulebookPlay } from "./rulebook-play.ts";
 import type { AttackRoll } from "./rulebook-attack.ts";
 import type { FightEvent } from "./rulebook-fight.ts";
 import type { RestRoll } from "./rulebook-rest.ts";
+import type { UseRoll } from "./rulebook-classes.ts";
 import type { CastRoll, Held } from "./rulebook-spells.ts";
 import type { BookEvent, Stood } from "./rulebook-full.ts";
 import type { PretendJob } from "./world.ts";
@@ -479,6 +480,8 @@ export interface DiceRoll {
   held?: Held;
   /** Set when this is a rest: spell slots and the day's castings come back by it. */
   rest?: RestRoll;
+  /** Set when someone used a feature of their class: what it spent, what it rolled and what it did. What is left of it is read back from these. */
+  use?: UseRoll;
 }
 
 export interface StoryMessage {
