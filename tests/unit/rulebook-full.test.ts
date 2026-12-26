@@ -750,7 +750,7 @@ describe("a world played the Full way", () => {
     await say(storyId, "I look around the kitchen.");
     // Nobody is hurt: the rules are in the standing part, and there is no block.
     let sent = promptOf(storyId);
-    expect(sent.system.map((p) => p.label)).toEqual(["The narrator's rules", "The rule book", "The world", "The cast"]);
+    expect(sent.system.map((p) => p.label)).toEqual(["The narrator's rules", "The rule book", "The world", "The cast", "Other people"]);
     expect(sent.system[1]!.text).toContain("Hurt, falling and dying");
     expect(sent.messages.flatMap((m) => m.parts.map((p) => p.label))).not.toContain("How they stand");
 

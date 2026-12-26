@@ -60,7 +60,7 @@ import { readCasting } from "../../shared/rulebook-spells.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
-import { listConditions } from "../rules/conditions.ts";
+import { countsAt, listConditions } from "../rules/conditions.ts";
 import { spellNamed } from "./library.ts";
 import { linked } from "../rules/happenings.ts";
 
@@ -296,12 +296,14 @@ function inScene(world: WorldDb, storyId: number, personId: number): boolean {
 
 /**
  * The conditions that count for one person's rolls in one story: those a
- * screen may see, still in force, and not left behind in another story when
- * the stories of this world have been cut apart.
+ * screen may see, still in force, not from a story set later than this one's
+ * clock, and not left behind in another story when the stories of this world
+ * have been cut apart.
  */
 export function countedConditions(world: WorldDb, storyId: number, personId: number): Condition[] {
   const apart = !linked(world);
-  return listConditions(world.rules.open, { personId }).filter((c) => !(apart && c.origin !== "player" && c.storyId !== null && c.storyId !== storyId));
+  const clock = world.currentScene(storyId)?.storyTime ?? "";
+  return listConditions(world.rules.open, { personId }).filter((c) => countsAt(c, storyId, clock) && !(apart && c.origin !== "player" && c.storyId !== null && c.storyId !== storyId));
 }
 
 /**

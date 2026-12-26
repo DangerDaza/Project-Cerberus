@@ -17,7 +17,7 @@ import { moveClock } from "../../src/server/db/trackdb.ts";
 import { TRACK, TRACK_HERE, TRACK_READ } from "../../src/server/db/trackdb.ts";
 import type { PassagePiece } from "../../src/server/memory/notetaker.ts";
 import { lastSeen, ownFields, sceneNow, setOwnFields, standingLines, worldNow } from "../../src/server/rules/tracker.ts";
-import { TRACKER_RULES, TRACKER_RULES_LABEL, buildTrackerPrompt, cutLine, readTracker, type TrackerInput } from "../../src/server/rules/tracker-reader.ts";
+import { TRACKER_RULES, TRACKER_RULES_LABEL, buildTrackerPrompt, cutLine, hourNotWeather, readTracker, type TrackerInput } from "../../src/server/rules/tracker-reader.ts";
 import { ownKey } from "../../src/shared/tracker.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
 
@@ -91,6 +91,25 @@ describe("what is believed of the tracker's answer", () => {
     // The quote it offered is kept beside the reason, so that it can be seen what went wrong with it.
     expect(found.rejected).toEqual([{ text: "Weather: Clear and cold", reason: "Its quote is not in the passage.", quote: "the sky had cleared completely" }]);
     expect(read({ left: [{ who: "Hanne Lund", quote: "" }] }).rejected).toEqual([{ text: "Hanne Lund left", reason: "Its quote is not in the passage." }]);
+  });
+
+  it("throws out a weather that is only the hour, however true its quote, and keeps one that names what the air is doing", () => {
+    for (const hour of ["Night", "Dark now", "Dusk falling", "Evening, lamps lit", "Night, the yard gone black", "Morning light", "Nearly dark outside"]) expect(hourNotWeather(hour), hour).toBe(true);
+    for (const weather of ["Night fog", "Cold morning, clear", "Dark clouds, wind rising", "Evening, rain easing", "Morning sun", "Clear and cold", "Heavy rain", "Ash falling", "Close and airless", "Night, stars out"])
+      expect(hourNotWeather(weather), weather).toBe(false);
+    // A word this does not know is doubted only when a part of the day comes first.
+    expect(hourNotWeather("Sporefall")).toBe(false);
+
+    const dusk = read({ weather: { now: "Evening, yard dark", quote: "comes in through the yard door" } });
+    expect(dusk.facts).toEqual([]);
+    expect(dusk.rejected).toEqual([{ text: "Weather: Evening, yard dark", reason: "That is the hour, not the weather.", quote: "comes in through the yard door" }]);
+    const eased = read({ weather: { now: "Evening, rain easing", quote: "before the rain lets up" } });
+    expect(eased.facts).toEqual([{ fact: "weather", value: "Evening, rain easing", quote: "before the rain lets up", messageId: 12 }]);
+  });
+
+  it("tells the reader what weather is, and that the hour is not it", () => {
+    expect(TRACKER_RULES).toContain("Weather is what the air is doing");
+    expect(TRACKER_RULES).toContain("is never the weather");
   });
 
   it("lets a few minutes pass without a quote, and no more than that", () => {
