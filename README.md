@@ -130,7 +130,7 @@ the PC to ask.
 Your worlds are not git's and an update does not touch them. Because a newer
 version may save them in a way an older one cannot read, every start looks
 which version last had them open, and when it was another one it first copies
-`app.db` and the folders of worlds to `kept-before-update` inside the data
+the settings and the folders of worlds to `kept-before-update` inside the data
 folder. The last three copies are kept. To go back: close Cerberus, switch the
 code back, and put the files of the copy in the place of the ones in the data
 folder.
@@ -937,6 +937,39 @@ repeats itself. About 1,750 requests, or half with `-- --runs 5`. Add
 `-- --stand-in` to either for a free dry run. They work in `data/world-test`
 and `data/playthrough`, so Cerberus can stay open.
 
+## The web of a world
+
+This part has only been played with a scripted stand-in.
+
+A world keeps the links between its people, places, factions and things, in
+its own file, and every story in it shares them: who is whose sister, who
+works for whom, who leads what, who lives where, who carries the mace.
+
+- **Before you play**, an AI reads what you wrote about the world and works
+  out the links in it. Private notes, and lore that is kept from people, are
+  not sent. "Work them out again" on the web's page does it over.
+- **While you play**, one small request after each reply reads what changed.
+  A link needs words of the reply to rest on, and goes with Undo and with
+  another version like any other note.
+- **The narrator is told** how the people in the scene are tied, what they
+  carry, and what someone lived through in an earlier story, if they were
+  there for it.
+
+A world has four pages for it. **The web** draws the links; choose someone to
+see only theirs, and add, mend or take away a link by hand. **Who has what**
+answers "who has a mace?", and in a world played by the rule book everyone's
+pack is in it. **Revenge** lists each death and who would want an answer for
+it: those tied to the one who died who could have heard by now, a day for
+those close by and three for those far off. What nobody saw, nobody knows.
+"Make it a plot" sets one of them moving. **Places** has "What happened here"
+for each place, over every story, and a person's page has the same.
+
+Nothing from a sealed story, and no private note, is on any of them.
+
+It is on. Settings, under "Links", switches it off. People the narrator makes
+up now get a page of their own unless you switch that off, and talk passes
+only between people who have something to do with each other.
+
 ## The tracker
 
 A scene used to stand still unless you moved it: the clock, the place and the
@@ -1477,7 +1510,10 @@ saved in Settings, under "Pictures".
 
 Everything is saved in the `data` folder next to this file, on this PC only:
 
-- `data/app.db` holds the settings and the AI connections, including any keys.
+- `data/settings.graph` holds the settings and the AI connections, including any keys.
+- `data/app.db`, if you have it, is where an earlier Cerberus keeps the same.
+  It is read at each start and never changed: what was changed there since, and
+  not here, is taken over.
 - `data/graph/` holds one file per world, with every story in it.
 - `data/graph/deleted/` holds the worlds you deleted, whole, until you put
   them back or delete them for good.
@@ -1498,7 +1534,7 @@ restoring it, on this PC or any other. That keeps it from being read by
 accident; it is not a lock, and there is no password to lose. Backups made
 before this, which any database program could open, are restored as before. A
 Cerberus from before this can't restore the new ones. The folder is never added to the repository.
-An API key is kept in `app.db` and is never shown again after you save it. Only
+An API key is kept in `settings.graph` and is never shown again after you save it. Only
 its last few characters are, so you can tell keys apart.
 
 ### A story as a file
@@ -1536,7 +1572,7 @@ Each asks first, and says what goes, what stays and how it comes back.
 
 None of these destroys anything. Under each list is what was deleted from it,
 with **Put it back**, which brings it back as it was. A deleted world's file is
-moved into `data/worlds/deleted/`. The one step that can't be taken back is
+moved into `data/graph/deleted/`. The one step that can't be taken back is
 **Delete for good**, beside a deleted world on the Worlds page, and it can only
 be done at the PC.
 

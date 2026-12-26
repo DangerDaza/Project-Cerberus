@@ -1180,7 +1180,7 @@ export function createApp(deps: AppDeps): Hono {
     kept: keptOf(w),
   });
 
-  hono.get("/api/worlds", (c) => c.json({ worlds: worlds.summaries() }));
+  hono.get("/api/worlds", (c) => c.json({ worlds: worlds.summaries(), notBrought: worlds.notBrought.map((w) => w.id) }));
 
   /** The worlds Cerberus comes with, for whoever is choosing one. Nothing in the answer gives anything away. */
   hono.get("/api/starters", (c) => c.json({ starters: STARTERS.map(starterInfo) }));

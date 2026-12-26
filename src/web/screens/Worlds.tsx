@@ -14,6 +14,8 @@ import { Button, Field, Loading, Modal, Notice } from "../ui.tsx";
 export function Worlds() {
   const { app, setApp } = useApp();
   const [worlds, setWorlds] = useState<WorldSummary[] | null>(null);
+  // Worlds an earlier Cerberus kept that could not be copied over.
+  const [notBrought, setNotBrought] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [connecting, setConnecting] = useState<ConnectionPreset | null>(null);
   const [creating, setCreating] = useState(false);
@@ -41,7 +43,9 @@ export function Worlds() {
 
   const load = useCallback(async () => {
     try {
-      setWorlds((await api.worlds()).worlds);
+      const all = await api.worlds();
+      setWorlds(all.worlds);
+      setNotBrought(all.notBrought);
       setError(null);
       // The list above is the page. If this one can't be read, the page is still whole.
       setDeleted(await api.deletedWorlds().then((d) => d.worlds, () => []));
@@ -92,6 +96,13 @@ export function Worlds() {
               Continue
             </Button>
           </p>
+        )}
+
+        {notBrought.length > 0 && (
+          <Notice>
+            {notBrought.length === 1 ? "A world" : `${notBrought.length} worlds`} from an earlier Cerberus could not be copied over ({notBrought.join(", ")}). The old{" "}
+            {notBrought.length === 1 ? "file is" : "files are"} untouched, and an earlier version still opens {notBrought.length === 1 ? "it" : "them"}. The reason is in the log.
+          </Notice>
         )}
 
         {restoreError && <Notice onDismiss={() => setRestoreError(null)}>{restoreError}</Notice>}

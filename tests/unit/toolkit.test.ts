@@ -9,19 +9,19 @@ import { borrowSettings } from "../../src/server/tools/toolkit.ts";
 
 describe("borrowing the settings of the copy in use", () => {
   it("copies its connections and its choice of AI for each job, and leaves it as it was", () => {
-    const mainFile = join(mkdtempSync(join(tmpdir(), "cerberus-toolkit-main-")), "app.db");
-    const main = new AppDb(mainFile);
+    const mainDir = mkdtempSync(join(tmpdir(), "cerberus-toolkit-main-"));
+    const main = new AppDb(mainDir);
     main.createConnection({ name: "Spare", kind: "standin", baseUrl: "", apiKey: "", defaultModel: "", refusalFallback: false });
     const used = main.createConnection({ name: "The one in use", kind: "standin", baseUrl: "", apiKey: "", defaultModel: "a-model", refusalFallback: false });
     main.setNarrator({ ...main.getNarrator(), connectionId: used.id });
     main.setNoteTaker({ ...main.getNoteTaker(), connectionId: used.id });
     main.db.close();
 
-    const mine = new AppDb(join(mkdtempSync(join(tmpdir(), "cerberus-toolkit-own-")), "app.db"));
+    const mine = new AppDb(mkdtempSync(join(tmpdir(), "cerberus-toolkit-own-")));
     // Something left from an earlier run goes: the copy in use is the only source.
     mine.createConnection({ name: "Left over", kind: "standin", baseUrl: "", apiKey: "", defaultModel: "", refusalFallback: false });
     expect(mine.getNarrator().connectionId).toBeNull();
-    borrowSettings(mine, mainFile);
+    borrowSettings(mine, mainDir);
 
     expect(mine.listConnections().map((c) => c.name).sort()).toEqual(["Spare", "The one in use"]);
     const narrator = mine.getNarrator().connectionId;
@@ -30,7 +30,7 @@ describe("borrowing the settings of the copy in use", () => {
     expect(mine.getConnection(mine.getNoteTaker().connectionId!)?.name).toBe("The one in use");
     mine.db.close();
 
-    const after = new AppDb(mainFile);
+    const after = new AppDb(mainDir);
     expect(after.listConnections().map((c) => c.name).sort()).toEqual(["Spare", "The one in use"]);
     after.db.close();
   });

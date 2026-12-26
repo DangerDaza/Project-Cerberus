@@ -9,12 +9,15 @@ import { standinHeard } from "../../src/server/ai/standin.ts";
 import { createApp } from "../../src/server/app.ts";
 import { allBonds, bondsIn, listFactions, removeBond, whoHas } from "../../src/server/links/bonds.ts";
 import { deathViews } from "../../src/server/links/deaths.ts";
-import { linkByHand, linkLines, personPast, placePast, revengePlot, setLinks, sentenceOf, visited, visitedPast, webView, workOut } from "../../src/server/links/web.ts";
+import { linkByHand, linkLines, personPast, placePast, revengePlot, setLinks, sentenceOf, visited, visitedPast, syncPacks, webView, workOut } from "../../src/server/links/web.ts";
 import { whoTalks } from "../../src/server/links/near.ts";
 import { loreOf } from "../../src/server/lore/loredb.ts";
 import { listPlots } from "../../src/server/rules/plots.ts";
 import type { PersonInput } from "../../src/shared/types.ts";
 import type { WebView } from "../../src/shared/links.ts";
+import { setGoods } from "../../src/server/rulebook/goods.ts";
+import { setSetting } from "../../src/server/rulebook/light.ts";
+import { recordsIn } from "../helpers/held.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
 
 const SAM = "Sam Calloway";
@@ -53,7 +56,7 @@ describe("links read from a reply", () => {
     add("Bram Roe");
     const s = await startStory(t, [COINS, "Edda Roe"]);
     await say(s, "Edda Roe is Bram Roe's sister. Edda Roe carries a rusty mace. Bram Roe belongs to the Lantern Guild.");
-    expect(lines(s)).toEqual(expect.arrayContaining(["Edda Roe is family of Bram Roe (sister)", "Edda Roe carries rusty mace", "Bram Roe belongs to the Lantern Guild"]));
+    expect(lines(s)).toEqual(expect.arrayContaining(["Edda Roe is family of Bram Roe (sister)", "Edda Roe carries rusty mace", "Bram Roe belongs to The Lantern Guild"]));
     await say(s, "Hello again.");
     expect(told()).toContain("Edda Roe is family of Bram Roe (sister)");
     expect(told()).toContain("carries rusty mace");
@@ -247,6 +250,36 @@ describe("talk", () => {
     linkByHand(t.world, { type: "MEMBER", kind: "member", from: tam, toName: "The Lantern Guild" });
     const talks = whoTalks(t.world);
     expect([talks(edda, bram), talks(bram, tam), talks(edda, tam)]).toEqual([true, true, false]);
+  });
+});
+
+describe("a backup", () => {
+  it("brings every link back, and what was made of them", async () => {
+    const edda = add("Edda Roe");
+    const bram = add("Bram Roe");
+    const s = await startStory(t, [COINS, "Edda Roe", "Bram Roe"]);
+    linkByHand(t.world, { type: "MEMBER", kind: "member", from: bram, toName: "Lantern Guild" });
+    await say(s, "Edda Roe is Bram Roe's sister. Edda Roe carries a rusty mace. Nine Coins kills Bram Roe.");
+    const back = t.worlds.restore(t.worlds.backup(t.world.id)!.bytes);
+    expect(recordsIn(back)).toEqual(recordsIn(t.world));
+    expect(allBonds(back).map(sentenceOf)).toEqual(allBonds(t.world).map(sentenceOf));
+    expect(allBonds(back).length).toBeGreaterThanOrEqual(3);
+    expect(deathViews(back, s)).toEqual(deathViews(t.world, s));
+    expect(whoHas(back, "mace").map((b) => b.from.id)).toEqual([edda]);
+  });
+});
+
+describe("a pack kept by the rule book", () => {
+  it("is links as well, in step with the pack", () => {
+    const edda = add("Edda Roe");
+    setSetting(t.world, { mode: "light" });
+    setGoods(t.world, edda, "a mace, 2 torches");
+    syncPacks(t.world);
+    expect(allBonds(t.world).map((b) => [sentenceOf(b), b.words]).sort()).toEqual([["Edda Roe carries mace", ""], ["Edda Roe carries torches (2 of them)", "2 of them"]].sort());
+    setGoods(t.world, edda, "a torch");
+    syncPacks(t.world);
+    expect(whoHas(t.world, "mace").filter((b) => !b.ended)).toEqual([]);
+    expect(whoHas(t.world, "torch").filter((b) => !b.ended)).toHaveLength(1);
   });
 });
 

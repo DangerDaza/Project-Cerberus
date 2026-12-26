@@ -41,7 +41,7 @@ function emptyHome(): Home {
   process.env.CERBERUS_STANDIN_DELAY_MS = "0";
   process.env.CERBERUS_HEADS = "off";
   const dir = mkdtempSync(join(tmpdir(), "cerberus-starters-"));
-  const app = new AppDb(join(dir, "app.db"));
+  const app = new AppDb(dir);
   const worlds = new Worlds(join(dir, "graph"));
   const play = new Play(app, {});
   return {

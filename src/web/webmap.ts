@@ -10,10 +10,10 @@ export interface Spot {
 }
 
 /** Roughly how much room a name takes, so that names do not stand on each other. */
-const WIDE = 150;
-const HIGH = 46;
+const WIDE = 128;
+const HIGH = 34;
 
-export function layOut(keys: readonly string[], ties: readonly (readonly [string, string])[]): Spot[] {
+export function layOut(keys: readonly string[], ties: readonly (readonly [string, string])[], tall = false): Spot[] {
   const n = keys.length;
   const index = new Map(keys.map((k, i) => [k, i]));
   const pairs = ties.map(([a, b]) => [index.get(a), index.get(b)] as const).filter((p): p is readonly [number, number] => p[0] !== undefined && p[1] !== undefined && p[0] !== p[1]);
@@ -32,7 +32,7 @@ export function layOut(keys: readonly string[], ties: readonly (readonly [string
     y[i] = r * Math.sin(at * 2.4);
   });
   const rounds = n > 250 ? 90 : n > 100 ? 180 : 320;
-  const room = 130;
+  const room = 96;
   for (let step = 0; step < rounds; step++) {
     const heat = 34 * (1 - step / rounds) + 1;
     const dx = new Array<number>(n).fill(0);
@@ -49,8 +49,8 @@ export function layOut(keys: readonly string[], ties: readonly (readonly [string
         dx[j]! -= ax * push * 0.06;
         dy[j]! -= ay * push * 0.06;
       }
-      dx[i]! -= x[i]! * 0.012;
-      dy[i]! -= y[i]! * 0.02;
+      dx[i]! -= x[i]! * 0.03;
+      dy[i]! -= y[i]! * 0.055;
     }
     for (const [a, b] of pairs) {
       const ax = x[a]! - x[b]!;
@@ -68,6 +68,10 @@ export function layOut(keys: readonly string[], ties: readonly (readonly [string
       x[i]! += dx[i]! * go;
       y[i]! += dy[i]! * go;
     }
+  }
+  // On a screen held upright the picture stands up too.
+  if (tall) {
+    for (let i = 0; i < n; i++) [x[i], y[i]] = [y[i]! * 0.95, x[i]! * 0.8];
   }
   // Last, any two that still stand on each other are moved apart.
   for (let step = 0; step < 40; step++) {

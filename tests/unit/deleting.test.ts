@@ -229,10 +229,10 @@ describe("deleting a whole world", () => {
 
   it("never reaches outside the folder of deleted worlds", async () => {
     await call("DELETE", `/api/worlds/${t.world.id}`);
-    for (const name of ["..%2F..%2Fapp", "..", "%2e%2e", "app.db"]) {
+    for (const name of ["..%2F..%2Fapp", "..", "%2e%2e", "settings.graph"]) {
       expect((await call("DELETE", `/api/deleted-worlds/${name}`)).status).toBe(404);
       expect((await call("POST", `/api/deleted-worlds/${name}/restore`)).status).toBe(404);
     }
-    expect(existsSync(join(t.dir, "app.db"))).toBe(true);
+    expect(existsSync(join(t.dir, "settings.graph"))).toBe(true);
   });
 });

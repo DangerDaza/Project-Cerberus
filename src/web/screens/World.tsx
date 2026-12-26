@@ -121,7 +121,7 @@ export function World({
   ];
 
   return (
-    <Frame name={world?.name ?? "This world"} indexWord="All pages" words={words} indexAt={href.worldPages(worldId)} atIndex={atIndex} wide={section === "lore"}>
+    <Frame name={world?.name ?? "This world"} indexWord="All pages" words={words} indexAt={href.worldPages(worldId)} atIndex={atIndex} wide={section === "lore" || section === "web"}>
       {error ? (
         <PageError message={error} onRetry={() => void load()} />
       ) : !world ? (

@@ -31,7 +31,7 @@ export const BOND_KINDS = {
     loves: { words: "loves", back: "is loved by" },
     friend: { words: "is a friend of" },
     protects: { words: "looks after", back: "is looked after by" },
-    serves: { words: "works for", back: "is worked for by" },
+    serves: { words: "works for", back: "has working for them" },
     owes: { words: "owes", back: "is owed by" },
     trusts: { words: "trusts", back: "is trusted by" },
     distrusts: { words: "does not trust", back: "is not trusted by" },

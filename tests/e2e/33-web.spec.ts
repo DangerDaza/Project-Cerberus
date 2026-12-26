@@ -60,7 +60,7 @@ test("the web is worked out from what is written, can be browsed and mended, and
   await page.goto(`/#/world/${worldId}/revenge`);
   const death = page.locator('[data-death="Edda Roe"]');
   await expect(death).toContainText("Killed by Old Tam");
-  await expect(death.locator('[data-avenger="Bram Roe"]')).toContainText("Surely wants an answer");
+  await expect(death.locator('[data-avenger="Bram Roe"]')).toContainText("Would surely want an answer");
   await expect(death.locator('[data-avenger="Bram Roe"]')).toHaveAttribute("data-heard", "false");
 
   // And the place it happened in remembers it.

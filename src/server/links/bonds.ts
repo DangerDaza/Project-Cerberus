@@ -220,7 +220,7 @@ export function factionNamed(world: WorldDb, name: string, about = "", runId: nu
   const bare = (n: string): string => flatten(n).replace(/^the /, "");
   const there = listFactions(world).find((f) => bare(f.name) === bare(clean));
   if (there) return there.id;
-  return world.db.create("Faction", { name: clean, about: tidy(about, LINK_LIMITS.about), run_id: runId, removed: 0, created_at: now() });
+  return world.db.create("Faction", { name: clean.slice(0, 1).toUpperCase() + clean.slice(1), about: tidy(about, LINK_LIMITS.about), run_id: runId, removed: 0, created_at: now() });
 }
 
 export function changeFaction(world: WorldDb, id: number, raw: { name?: unknown; about?: unknown }): void {

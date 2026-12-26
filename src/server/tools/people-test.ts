@@ -38,6 +38,7 @@ import type { Panel } from "./judges.ts";
 import type { KnifeMarks, KnifeReport, KnifeScript, LiarMarks, LiarReport, LiarScript } from "./people.ts";
 
 const { AppDb } = await import("../db/appdb.ts");
+const { withSettingsOf } = await import("../db/settingsgraph.ts");
 const { Worlds } = await import("../db/worlds.ts");
 const { Play } = await import("../play.ts");
 const { ScriptStopped } = await import("./scripted.ts");
@@ -100,8 +101,8 @@ const turns = script.scenes.reduce((n, s) => n + s.turns.length, 0);
 const mainDir = resolve(join(root, "data"));
 const dataDir = standIn ? mkdtempSync(join(tmpdir(), "cerberus-people-test-")) : resolve(process.env.CERBERUS_DATA ?? join(mainDir, "people-test"));
 mkdirSync(dataDir, { recursive: true });
-const app = new AppDb(join(dataDir, "app.db"));
-const worlds = new Worlds(join(dataDir, "worlds"));
+const app = new AppDb(dataDir);
+const worlds = new Worlds(join(dataDir, "graph"));
 const play = new Play(app);
 // These tests are about one person keeping to their rules. The heads would change the story they check.
 play.notes.headsAsleep = true;
@@ -127,9 +128,11 @@ const settingsFrom = process.env.CERBERUS_SETTINGS_FROM ? resolve(process.env.CE
 /** Copies the app's connections and its choice of AI for each job into this folder, as they stand now. */
 function borrowSettings(): void {
   if (settingsFrom === null || settingsFrom === resolve(dataDir)) return;
-  const mainFile = join(settingsFrom, "app.db");
-  if (!existsSync(mainFile)) return;
-  const main = new AppDb(mainFile);
+  withSettingsOf(settingsFrom, takeFrom);
+}
+
+function takeFrom(folder: string): void {
+  const main = new AppDb(folder);
   try {
     for (const c of app.listConnections()) app.deleteConnection(c.id);
     const ids = new Map<number, number>();

@@ -245,7 +245,7 @@ export class Worlds {
 
   /**
    * A world as one file: everything in it, written out as text (moveover.ts),
-   * even while the world is being played. AI keys are not in it; they never leave app.db.
+   * even while the world is being played. AI keys are not in it; they never leave the settings.
    * It is wrapped, so it can only be read by restoring it.
    */
   backup(id: string): { name: string; bytes: Uint8Array } | undefined {

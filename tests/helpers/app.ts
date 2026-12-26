@@ -28,7 +28,7 @@ export function makeTestApp(meaning: MeaningOptions = {}): TestApp {
   // The heads sleep unless a test wakes them: their dice would change stories that are checked word for word.
   process.env.CERBERUS_HEADS = "off";
   const dir = mkdtempSync(join(tmpdir(), "cerberus-test-"));
-  const app = new AppDb(join(dir, "app.db"));
+  const app = new AppDb(dir);
   const worlds = new Worlds(join(dir, "graph"));
   const play = new Play(app, meaning);
   const world = worlds.create(STARTER_WORLD, { starter: true });

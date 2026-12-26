@@ -129,7 +129,7 @@ jobs:
           cmd /d /c "Cerberus.bat --wait --check"
           $log = [string](Get-Content "data\logs\cerberus.log" -Raw -ErrorAction SilentlyContinue)
           if ($log -notlike "*Check passed: the window shows Cerberus from port 42370*") { throw "The first start did not end with Cerberus's window. The log said: $log" }
-          foreach ($left in "Cerberus.lnk", "data\app.db") { if (-not (Test-Path $left)) { throw "The first start left no $left." } }
+          foreach ($left in "Cerberus.lnk", "data\settings.graph") { if (-not (Test-Path $left)) { throw "The first start left no $left." } }
           Write-Host "From the ZIP to the open window, with nothing done by hand."
       - name: Make the installer
         run: npx --yes electron-builder@26.18.0 --win nsis --publish never
@@ -157,7 +157,7 @@ jobs:
           $kept = Join-Path $env:APPDATA "Cerberus"
           Get-Content (Join-Path $kept "logs\cerberus.log") -ErrorAction SilentlyContinue
           if ($run.ExitCode -ne 0) { throw "The installed Cerberus did not pass its own check: it ended with $($run.ExitCode)." }
-          if (-not (Test-Path (Join-Path $kept "app.db"))) { throw "The installed Cerberus did not keep its settings in $kept." }
+          if (-not (Test-Path (Join-Path $kept "settings.graph"))) { throw "The installed Cerberus did not keep its settings in $kept." }
           if (Test-Path (Join-Path $app.DirectoryName "resources\app\data")) { throw "The installed Cerberus wrote beside its own program." }
           Write-Host "The installed Cerberus opened, showed its screen, and kept its worlds in its own folder for this user."
       - name: Keep the installer

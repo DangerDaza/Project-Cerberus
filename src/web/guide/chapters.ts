@@ -313,6 +313,27 @@ export const GUIDE: GuideGroup[] = [
         ],
       },
       {
+        id: "web",
+        title: "The web of a world",
+        line: "Who is what to whom, who has what, who would want revenge, and what happened somewhere.",
+        body: [
+          { p: "A world keeps the links between its people, places, factions and things. An AI works out the first ones from what you wrote about the world, before you play, and after each reply it adds what the story showed. Every story in the world shares them." },
+          {
+            list: [
+              "*The web.* A picture of who is tied to whom. Choose someone to see only what is theirs. A link can be added, put right or taken away by hand.",
+              "*Who has what.* Everything anyone is known to have. Type *mace* and you see everyone who has one.",
+              "*Revenge.* When someone dies, who would want an answer for it and what they are to the one who died. Only people who could have heard are named, and word takes time to travel.",
+              "*What happened here*, on the *Places* page. Everything that ever happened in one place, in every story of the world. A person's page has the same for them.",
+            ],
+          },
+          { p: "The narrator is told how the people in the scene are tied. It is also told what someone lived through in an earlier story, so they remember it when you meet again." },
+          { p: "Nothing sealed is on these pages, and nothing on them says that something was left out." },
+          { p: "It costs one small AI request with each reply, and one when a world's links are first worked out. *Settings*, under *Links*, switches it off." },
+          { where: "A world's *The web*, *Who has what*, *Revenge* and *Places* pages." },
+          { young: STAND_IN },
+        ],
+      },
+      {
         id: "word",
         title: "Word of you",
         line: "What your character does gets about, and who has heard of it. Off until you switch it on.",
@@ -399,11 +420,10 @@ export const GUIDE: GuideGroup[] = [
           {
             list: [
               "*Ideas.* Three things your character could do now. One request each time you press it.",
-              "*Made-up people.* Someone the narrator makes up and keeps using becomes a person of the world. One request for each person kept.",
               "*Fresh material.* Two switches against habits in the writing. Giving people their own ways is one request for each person, once. Cutting worn phrases asks nothing.",
             ],
           },
-          { p: "Reading aloud, under *Voices*, is off as well." },
+          { p: "Reading aloud, under *Voices*, is off as well. *Made-up people* is on: someone the narrator makes up and keeps using gets a page of their own, for one request each." },
           { where: "*Settings*, each under its own name. Most are in the group *More in a story*." },
           { young: "Most of these have been tried mostly with a scripted stand-in, not at length with a real AI." },
         ],
@@ -622,6 +642,7 @@ export const GUIDE: GuideGroup[] = [
         line: "One folder on this PC. How to back it up and bring it back.",
         body: [
           { p: "Everything is saved on this PC, in Cerberus's data folder, and nowhere else. Each world is one file with every story in it. The settings and the AI connections, with any keys, are in a file of their own." },
+          { p: "Worlds and settings from an earlier Cerberus are copied over at the start. The old files are never changed, so the earlier version still finds everything as it left it. What you play in one version is not in the other." },
           { p: "*Save a backup*, in a world's index, gives you that one world as a single file, which only Cerberus reads. Keys are not in it. *Restore a backup* on the Worlds page adds such a file back as a new world. Copying the whole data folder backs up everything at once." },
           { h: "Deleting, and putting back" },
           { p: "A story, a person, a place or a whole world can be deleted from the screen. Each asks first, and says what goes and what stays. None of it destroys anything: under each list is what was deleted from it, with *Put it back*, which brings it back as it was. The one step that cannot be taken back is *Delete for good*, beside a deleted world on the Worlds page, and it can only be done at the PC." },

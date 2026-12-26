@@ -287,9 +287,10 @@ interface View {
 function Picture({ ends, bonds, chosen, onChoose }: { ends: End[]; bonds: Bond[]; chosen: string | null; onChoose: (key: string | null) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 800, h: 520 });
+  const tall = size.h > size.w;
   const shape = ends.map(keyOf).join(" ") + "|" + bonds.map((b) => `${keyOf(b.from)}>${keyOf(b.to)}`).join(" ");
   // Laid out again only when who is tied to whom has changed, not on every word that is mended.
-  const spots = useMemo(() => new Map(layOut(ends.map(keyOf), bonds.map((b) => [keyOf(b.from), keyOf(b.to)] as const)).map((s) => [s.key, s])), [shape]);
+  const spots = useMemo(() => new Map(layOut(ends.map(keyOf), bonds.map((b) => [keyOf(b.from), keyOf(b.to)] as const), tall).map((s) => [s.key, s])), [shape, tall]);
   const [view, setView] = useState<View | null>(null);
   useEffect(() => {
     const el = box.current;
@@ -298,13 +299,13 @@ function Picture({ ends, bonds, chosen, onChoose }: { ends: End[]; bonds: Bond[]
     see.observe(el);
     return () => see.disconnect();
   }, []);
-  // All of it in sight to begin with, but never so small that the names cannot be read.
+  // All of it in sight to begin with. The names keep their size as long as there is room for them.
   const whole = useMemo((): View => {
     const all = [...spots.values()];
     if (all.length === 0) return { x: size.w / 2, y: size.h / 2, scale: 1 };
     const [x0, x1] = [Math.min(...all.map((s) => s.x)) - 90, Math.max(...all.map((s) => s.x)) + 90];
     const [y0, y1] = [Math.min(...all.map((s) => s.y)) - 30, Math.max(...all.map((s) => s.y)) + 30];
-    const scale = Math.min(1.1, Math.max(0.6, Math.min(size.w / (x1 - x0), size.h / (y1 - y0))));
+    const scale = Math.min(1.1, Math.max(0.3, Math.min(size.w / (x1 - x0), size.h / (y1 - y0))));
     return { scale, x: size.w / 2 - ((x0 + x1) / 2) * scale, y: size.h / 2 - ((y0 + y1) / 2) * scale };
   }, [spots, size]);
   useEffect(() => setView(null), [spots]);
@@ -369,7 +370,7 @@ function Picture({ ends, bonds, chosen, onChoose }: { ends: End[]; bonds: Bond[]
           if (!moved.current) onChoose(null);
         }}
       >
-        <g transform={`translate(${at.x} ${at.y}) scale(${at.scale})`}>
+        <g transform={`translate(${at.x} ${at.y}) scale(${at.scale})`} style={{ fontSize: `${(14 / Math.min(1, Math.max(0.55, at.scale))).toFixed(1)}px` }}>
           {bonds.map((b) => {
             const a = spots.get(keyOf(b.from));
             const z = spots.get(keyOf(b.to));
@@ -724,7 +725,7 @@ export function Belongings({ world }: { world: WorldDetail }) {
 
 // ---- revenge ------------------------------------------------------------------------------------------------
 
-const STRENGTH = ["", "Might", "Likely", "Surely"];
+const STRENGTH = ["", "Might want", "Would likely want", "Would surely want"];
 
 export function Revenge({ world }: { world: WorldDetail }) {
   const { web, setWeb, error, setError } = useWeb(world.id);
@@ -773,7 +774,7 @@ export function Revenge({ world }: { world: WorldDetail }) {
                         <span className="now-name">{a.name}</span> <span className="fine">{a.why}</span>
                         <br />
                         <span className="fine">
-                          {STRENGTH[a.strength]} wants an answer. {a.heard ? `Has heard: ${a.how}.` : `${a.how.slice(0, 1).toUpperCase()}${a.how.slice(1)}.`}
+                          {STRENGTH[a.strength]} an answer. {a.heard ? `Has heard: ${a.how}.` : `${a.how.slice(0, 1).toUpperCase()}${a.how.slice(1)}.`}
                           {a.heard && d.by ? (a.knowsWho ? ` Knows it was ${d.by.name}.` : " Does not know who did it.") : ""}
                           {a.torn ? ` Torn: ${a.name} ${a.torn}.` : ""}
                         </span>

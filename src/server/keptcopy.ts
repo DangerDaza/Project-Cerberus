@@ -13,13 +13,14 @@
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { SETTINGS_FILE, SETTINGS_FILES } from "./db/settingsgraph.ts";
 
 /** How many copies are kept. Older ones go when a new one is made. */
 export const KEPT_COPIES = 3;
 export const KEPT_FOLDER = "kept-before-update";
 const NOTE = "version.json";
 /** What a copy holds: the settings and connections, and every world. */
-const HELD = ["app.db", "app.db-wal", "app.db-shm", "worlds", "graph"];
+const HELD = ["app.db", "app.db-wal", "app.db-shm", ...SETTINGS_FILES, "worlds", "graph"];
 
 /** Which version of the code this is: git's number for it, else the version written in the package. */
 export function codeVersion(root: string, packageVersion: string): string {
@@ -58,7 +59,7 @@ export function keepBeforeNewVersion(dataDir: string, version: string, now = new
     const there = HELD.filter((name) => existsSync(join(dataDir, name)));
     // A folder that has never held a world has nothing to keep. One with no note was last opened by a
     // version from before these copies were made, which is exactly a version change.
-    if (there.includes("app.db") || there.includes("worlds") || there.includes("graph")) {
+    if (there.includes("app.db") || there.includes(SETTINGS_FILE) || there.includes("worlds") || there.includes("graph")) {
       const stamp = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}-${two(now.getHours())}${two(now.getMinutes())}${two(now.getSeconds())}`;
       const safe = (last ?? "earlier").replace(/[^A-Za-z0-9._-]/g, "");
       const folder = join(dataDir, KEPT_FOLDER, `${stamp}-from-${safe}`);

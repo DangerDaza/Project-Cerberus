@@ -135,7 +135,7 @@ export async function startCerberus(options: StartOptions = {}): Promise<Running
   // A newer version than the one that last had these worlds open: keep them as they were first.
   keepBeforeNewVersion(dataDir, codeVersion(projectRoot, version(projectRoot)));
 
-  const app = new AppDb(join(dataDir, "app.db"));
+  const app = new AppDb(dataDir);
   const worlds = new Worlds(join(dataDir, "graph"), join(dataDir, "worlds"));
   const play = new Play(app, { modelsDir: join(dataDir, "models") });
   // Cerberus's own voice keeps its files beside the model for search by meaning. Nothing is fetched until someone asks.
