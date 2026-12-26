@@ -537,6 +537,7 @@ describe("the two doors", () => {
       ["POST", "/api/remote/off", {}],
       ["POST", "/api/remote/reopen", {}],
       ["POST", "/api/remote/tunnel", {}],
+      ["POST", "/api/remote/program", {}],
       ["POST", "/api/remote/sign-out", {}],
       // What runs in the background, and what closing the app window does.
       ["GET", "/api/services", undefined],
@@ -577,6 +578,17 @@ describe("the two doors", () => {
     expect(JSON.stringify(set.json)).not.toContain(made.json.password);
     expect((await phone<LoginResult>("POST", "/api/login", { password: made.json.password })).json.ok).toBe(true);
     expect((await pc<RemoteStatus>("POST", "/api/remote/sign-out", {})).json.devices).toHaveLength(0);
+  });
+
+  it("tells the PC, and only the PC, whether the phone link is on", async () => {
+    await signIn();
+    expect((await pc<AppState>("GET", "/api/state")).json.phoneLink).toBe(true);
+    // A signed-in phone knows well enough that it is on. It is not told, because the word leads to a page only the PC has.
+    expect((await phone<AppState>("GET", "/api/state")).json.phoneLink).toBe(false);
+    await pc("POST", "/api/remote/off", {});
+    expect((await pc<AppState>("GET", "/api/state")).json.phoneLink).toBe(false);
+    await pc("POST", "/api/remote/on", {});
+    expect((await pc<AppState>("GET", "/api/state")).json.phoneLink).toBe(true);
   });
 
   it("sets headers on every answer that keep other sites from framing or sniffing it", async () => {
@@ -992,6 +1004,14 @@ describe("the tunnel", () => {
     expect(on).toEqual({ state: "on", address: "https://stand-in-tunnel-for-tests.trycloudflare.com", problem: "" });
     tunnel.stop();
     expect(tunnel.status()).toEqual({ state: "off", address: "", problem: "" });
+  });
+
+  it("starts it as a quick tunnel to the outside door, told not to replace itself while it runs", async () => {
+    process.env.STANDIN_TUNNEL = "args";
+    tunnel = new Tunnel({ port: 42999, candidates: [STANDIN], fallback: "cerberus-no-such-program" });
+    tunnel.start();
+    const s = await until(tunnel, (x) => x.state !== "starting");
+    expect(s.problem).toContain("started with: tunnel --no-autoupdate --url http://127.0.0.1:42999");
   });
 
   it("says how to get the program when the PC does not have it", async () => {

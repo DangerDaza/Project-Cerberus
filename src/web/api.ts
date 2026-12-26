@@ -101,6 +101,11 @@ export function setAway(value: boolean): void {
   away = value;
 }
 
+/** True when this screen is on another device than the PC Cerberus runs on. */
+export function isAway(): boolean {
+  return away;
+}
+
 export async function call<T>(method: string, path: string, body?: unknown, opts?: { outlive?: boolean }): Promise<T> {
   let res: Response;
   try {
@@ -162,6 +167,8 @@ export const api = {
   remoteOff: () => call<RemoteStatus>("POST", "/api/remote/off", {}),
   remoteReopen: () => call<RemoteStatus>("POST", "/api/remote/reopen", {}),
   remoteTunnel: () => call<RemoteStatus>("POST", "/api/remote/tunnel", {}),
+  /** Fetch Cloudflare's tunnel program. Answers at once; the status says how far it has got. */
+  remoteProgram: () => call<RemoteStatus>("POST", "/api/remote/program", {}),
   /** Sign one device out, or every device when no id is given. */
   remoteSignOut: (id?: string) => call<RemoteStatus>("POST", "/api/remote/sign-out", id === undefined ? {} : { id }),
 
