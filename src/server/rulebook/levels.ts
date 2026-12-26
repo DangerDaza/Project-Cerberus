@@ -48,6 +48,13 @@ function sidesOf(world: WorldDb, storyId: number): { against: Set<number>; besid
   let latest = new Set<number>();
   for (const e of fightEvents(world, storyId)) {
     if (e.type === "start") latest = new Set();
+    if (e.type === "side") {
+      // Whoever changed sides counts for the side they ended on.
+      (e.side === "against" ? beside : against).delete(e.personId);
+      (e.side === "against" ? against : beside).add(e.personId);
+      if (e.side === "against") latest.delete(e.personId);
+      else latest.add(e.personId);
+    }
     const joined = e.type === "start" ? e.fighters : e.type === "join" ? [e.fighter] : [];
     for (const f of joined) {
       if (f.side === "against") {

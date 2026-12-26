@@ -976,7 +976,7 @@ export function createApp(deps: AppDeps): Hono {
     return c.json(state());
   });
 
-  /** Whether a world's page offers material to start from. Off until switched on. */
+  /** Whether a world's page offers material to start from. On until switched off: nothing asks an AI until Suggest is pressed. */
   hono.put("/api/seeds", async (c) => {
     const b = await body(c);
     setSeeds(appDb, b.on === true);

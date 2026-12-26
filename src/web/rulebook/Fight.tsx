@@ -4,7 +4,7 @@
 // keeps the order; this only asks and shows.
 
 import { useEffect, useRef, useState, type FormEvent, type Ref } from "react";
-import { SIDES, fightBecause, fightNumbers, type FightRequest, type FightState, type Side } from "../../shared/rulebook-fight.ts";
+import { SIDES, fightBecause, fightNumbers, sideGuess, type FightRequest, type FightState, type Side } from "../../shared/rulebook-fight.ts";
 import { sidedOf, type OpponentsRequest, type Sided } from "../../shared/rulebook-encounter.ts";
 import { eventNumbers, type StandingView } from "../../shared/rulebook-full.ts";
 import type { RulebookPlay, Sheet } from "../../shared/rulebook-play.ts";
@@ -66,9 +66,9 @@ export function FightForm({
     : undefined;
 
   return fight ? (
-    <FightOn ref={ref} fight={fight} standing={standing} sheets={book.sheets} working={working} send={send} bring={bring} onClose={onClose} />
+    <FightOn ref={ref} fight={fight} last={book.sides ?? {}} standing={standing} sheets={book.sheets} working={working} send={send} bring={bring} onClose={onClose} />
   ) : (
-    <FightStart ref={ref} standing={standing} sheets={book.sheets} working={working} send={send} bring={bring} onClose={onClose} />
+    <FightStart ref={ref} last={book.sides ?? {}} standing={standing} sheets={book.sheets} working={working} send={send} bring={bring} onClose={onClose} />
   );
 }
 
@@ -87,6 +87,7 @@ interface Chosen {
 /** Before a fight: who is in it, on which side, and who is caught unawares. */
 function FightStart({
   ref,
+  last,
   standing,
   sheets,
   working,
@@ -95,6 +96,8 @@ function FightStart({
   onClose,
 }: {
   ref: Ref<HTMLFormElement>;
+  /** The side each person was last on. */
+  last: Record<number, Side>;
   standing: StandingView[];
   sheets: Record<number, Sheet>;
   working: boolean;
@@ -104,7 +107,7 @@ function FightStart({
 }) {
   const alive = standing.filter((s) => s.standing.state !== "dead");
   const [chosen, setChosen] = useState<Record<number, Chosen>>({});
-  const of = (s: StandingView): Chosen => chosen[s.personId] ?? { inIt: true, side: s.own ? "with" : "against", surprised: false };
+  const of = (s: StandingView): Chosen => chosen[s.personId] ?? { inIt: true, side: s.own ? "with" : sideGuess(sheets[s.personId], last[s.personId]), surprised: false };
   const set = (s: StandingView, change: Partial<Chosen>): void => setChosen((c) => ({ ...c, [s.personId]: { ...of(s), ...change } }));
   const fighters = alive.filter((s) => of(s).inIt);
   const { withYou, againstYou } = sides(
@@ -178,6 +181,7 @@ function FightStart({
 function FightOn({
   ref,
   fight,
+  last,
   standing,
   sheets,
   working,
@@ -187,6 +191,7 @@ function FightOn({
 }: {
   ref: Ref<HTMLFormElement>;
   fight: FightState;
+  last: Record<number, Side>;
   standing: StandingView[];
   sheets: Record<number, Sheet>;
   working: boolean;
@@ -201,7 +206,8 @@ function FightOn({
   const outside = standing.filter((s) => s.standing.state !== "dead" && !fight.fighters.some((f) => f.personId === s.personId));
   const [joinerId, setJoinerId] = useState(0);
   const joiner = outside.find((s) => s.personId === joinerId) ?? outside[0];
-  const [joinSide, setJoinSide] = useState<Side>("against");
+  const [joinChosen, setJoinSide] = useState<Side | null>(null);
+  const joinSide = joinChosen ?? (joiner ? sideGuess(sheets[joiner.personId], last[joiner.personId]) : "against");
   const [joinSurprised, setJoinSurprised] = useState(false);
   // How the fight reads by the book: everyone in it, whether or not they are still standing.
   const { withYou, againstYou } = sides(fight.fighters, sheets);
@@ -220,6 +226,11 @@ function FightOn({
               <span className="fine fight-words">
                 {SIDE_NAME[f.side]}. Initiative {f.total}. {s ? `${s.words[0]?.toUpperCase() ?? ""}${s.words.slice(1)}.` : "No longer here."}
               </span>
+              {!f.own && (
+                <Button look="quiet" small disabled={working} aria-label={`${f.name} changes sides`} onClick={() => send({ do: "side", personId: f.personId, side: f.side === "with" ? "against" : "with" })}>
+                  {f.side === "with" ? "Now against you" : "Now with you"}
+                </Button>
+              )}
               <Button look="quiet" small disabled={working} aria-label={`${f.name} is out of the fight`} onClick={() => send({ do: "leave", personId: f.personId })}>
                 Out of it
               </Button>
@@ -231,7 +242,7 @@ function FightOn({
         <p className="muted" data-fight-hint>
           {now.own
             ? "It is your turn. Make your move with Attack or Check, write it, and end your turn."
-            : `It is ${now.name}'s turn. The app can play it: their first attack, at whoever struck them last. Or make their move yourself with Attack, and end their turn.`}
+            : `It is ${now.name}'s turn. The app can play it: their attack or their best spell, at whoever struck them last, or healing for someone dying on their side. Or make their move yourself with Attack or Cast, and end their turn.`}
           {sideDown ? " Nobody on one side is still standing: end the fight when the story has." : ""}
         </p>
       )}
@@ -254,7 +265,10 @@ function FightOn({
           <summary>Someone joins the fight</summary>
           <div className="form-two">
             <Field label="Who joins">
-              <select value={joiner.personId} onChange={(e) => setJoinerId(Number(e.target.value))}>
+              <select value={joiner.personId} onChange={(e) => {
+                  setJoinerId(Number(e.target.value));
+                  setJoinSide(null);
+                }}>
                 {outside.map((s) => (
                   <option key={s.personId} value={s.personId}>
                     {s.name}

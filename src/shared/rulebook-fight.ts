@@ -172,6 +172,8 @@ export type FightEvent =
   | { type: "join"; fighter: Fighter }
   /** Someone is out of it: fled, yielded, taken away. `turn` and `round` are how it stands afterwards; `over` when that left nobody to fight. */
   | { type: "leave"; personId: number; who: string; turn: number; round: number; fresh: boolean; next: string; skipped: Skipped[]; over: boolean }
+  /** Someone in it is on the other side from now on: they were set down wrong, or they turned. */
+  | { type: "side"; personId: number; who: string; side: Side }
   | { type: "end" };
 
 /** A fight as it stands. */
@@ -195,9 +197,34 @@ export function applyFight(state: FightState | null, e: FightEvent): FightState 
     case "leave":
       if (!state || e.over) return null;
       return { round: e.round, turn: e.turn, fighters: state.fighters.filter((f) => f.personId !== e.personId) };
+    case "side":
+      return state ? { ...state, fighters: state.fighters.map((f) => (f.personId === e.personId ? { ...f, side: e.side } : f)) } : null;
     case "end":
       return null;
   }
+}
+
+/** The side each person was last on, in the order the fights were fought. The player's own character is left out: they are always on their own. */
+export function sidesTaken(events: readonly FightEvent[]): Record<number, Side> {
+  const out: Record<number, Side> = {};
+  for (const e of events) {
+    const joined = e.type === "start" ? e.fighters : e.type === "join" ? [e.fighter] : [];
+    for (const f of joined) if (!f.own) out[f.personId] = f.side;
+    if (e.type === "side") out[e.personId] = e.side;
+  }
+  return out;
+}
+
+/**
+ * The side someone is put on before the player has said: the one they last
+ * fought on, else against for an opponent out of the rule book (a sheet with
+ * a Challenge Rating), else beside the player for someone made as a character,
+ * with a class. Nothing is known of anyone else, and they start against.
+ */
+export function sideGuess(sheet: { challenge?: unknown; character?: unknown } | undefined, last: Side | undefined): Side {
+  if (last) return last;
+  if (sheet?.challenge) return "against";
+  return sheet?.character ? "with" : "against";
 }
 
 /** The fight a story's events leave on, or null when none is. */
@@ -286,6 +313,8 @@ export function fightLine(e: FightEvent): string {
     case "leave":
       if (e.over) return `${e.who} is out of the fight. The fight is over.`;
       return join(`${e.who} is out of the fight.`, skippedWords(e.skipped), e.fresh ? `Round ${e.round} begins.` : "", e.next ? turnOf(e.next) : "");
+    case "side":
+      return e.side === "with" ? `${e.who} fights beside the player's character from here on.` : `${e.who} fights against the player's character from here on.`;
     case "end":
       return "The fight is over.";
   }
@@ -323,7 +352,12 @@ export function fightBecause(e: FightEvent): string[] {
 export function fightBlock(state: FightState): string {
   const now = state.fighters.find((f) => f.personId === state.turn);
   const order = state.fighters.map((f) => f.name).join(", then ");
-  return `<fight>\nA fight is on, round ${state.round}. They act in this order, one turn each in a round: ${order}. ${now ? `It is ${now.name}'s turn now.` : ""}\n</fight>`;
+  // Who stands with whom, so that a companion is not written as an enemy.
+  const own = state.fighters.find((f) => f.own);
+  const beside = state.fighters.filter((f) => f.side === "with" && !f.own).map((f) => f.name);
+  const against = state.fighters.filter((f) => f.side === "against").map((f) => f.name);
+  const sides = own && against.length > 0 ? ` ${beside.length > 0 ? `${beside.join(" and ")} ${beside.length > 1 ? "fight" : "fights"} beside ${own.name}, against` : `${own.name} fights alone against`} ${against.join(" and ")}.` : "";
+  return `<fight>\nA fight is on, round ${state.round}. They act in this order, one turn each in a round: ${order}. ${now ? `It is ${now.name}'s turn now.` : ""}${sides}\n</fight>`;
 }
 
 // ---- what the screen asks for --------------------------------------------------------------
@@ -342,4 +376,6 @@ export type FightRequest =
   | { do: "play" }
   | { do: "join"; fighter: FighterInput }
   | { do: "leave"; personId: number }
+  /** Someone in the fight is on the other side from now on. */
+  | { do: "side"; personId: number; side: Side }
   | { do: "end" };

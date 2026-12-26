@@ -144,7 +144,7 @@ export const GUIDE: GuideGroup[] = [
           { p: "The two larger worlds come with plots that have already begun, things their people hide, and talk whose truth is written down. When you make one, *Keep its secrets from me* puts all of that in sealed: the story uses it and no page shows it, so you find out by playing. Untick it and everything is on the world's pages, to read and to change." },
           { h: "A world of your own" },
           { p: "*New world* on the Worlds page starts an empty one. Give it a name and say what it is: the place, the time, the tone, what is and is not possible. The narrator reads that before every reply. Then add its people and its places, each on a page of its own." },
-          { p: "*Material to start from* is a page every world gains once you switch it on in *Settings*. Write a line or two about the world and press *Suggest*: one request to the note-taker's AI comes back with people, places, Knives, chance cards and, if you give the first day, plots. Only what you tick is added. It is there because a story in an empty world tends to go the same way every time." },
+          { p: "*Material to start from* is a page every world has. Write a line or two about the world and press *Suggest*: one request to the note-taker's AI comes back with people, places, Knives, chance cards and, if you give the first day, plots. Only what you tick is added. It is there because a story in an empty world tends to go the same way every time." },
           { where: "The *Worlds* page lists them. A world's own pages are down its left side: Stories, People, Places, and the rest." },
         ],
       },
@@ -399,7 +399,6 @@ export const GUIDE: GuideGroup[] = [
           {
             list: [
               "*Ideas.* Three things your character could do now. One request each time you press it.",
-              "*Material to start from.* People, places and plots suggested for a world. One request each time you press *Suggest*.",
               "*Made-up people.* Someone the narrator makes up and keeps using becomes a person of the world. One request for each person kept.",
               "*Fresh material.* Two switches against habits in the writing. Giving people their own ways is one request for each person, once. Cutting worn phrases asks nothing.",
             ],

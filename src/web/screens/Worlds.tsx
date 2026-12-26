@@ -1,5 +1,6 @@
 // The first screen: your worlds, and on a fresh install, connecting an AI.
 
+import type { RulebookMode } from "../../shared/rulebook-play.ts";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { DeletedWorld, WorldDetail, WorldSummary } from "../../shared/types.ts";
 import { api, messageOf } from "../api.ts";
@@ -192,6 +193,7 @@ export function NewWorld({ onClose, onMade, plain }: { onClose: () => void; onMa
   const [name, setName] = useState("");
   const [premise, setPremise] = useState("");
   const [style, setStyle] = useState("");
+  const [mode, setMode] = useState<RulebookMode>("off");
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -201,7 +203,10 @@ export function NewWorld({ onClose, onMade, plain }: { onClose: () => void; onMa
     setBusy(true);
     setError(null);
     try {
-      made(await api.createWorld({ name, premise, style }));
+      const world = await api.createWorld({ name, premise, style });
+      // The world is made either way. Should this not go through, its Rule book page has the same choice.
+      if (mode !== "off") await api.setWorldRulebook(world.id, { mode }).catch(() => {});
+      made(world);
     } catch (err) {
       setError(messageOf(err));
       setBusy(false);
@@ -258,6 +263,13 @@ export function NewWorld({ onClose, onMade, plain }: { onClose: () => void; onMa
         </Field>
         <Field label="How it should be written" hint="Optional. For example: close and plain, or lush and slow.">
           <textarea value={style} onChange={(e) => setStyle(e.target.value)} rows={3} />
+        </Field>
+        <Field label="How it is played" hint="By the rule book, people have classes and levels, and the app rolls the dice. It can be changed later.">
+          <select value={mode} onChange={(e) => setMode(e.target.value as RulebookMode)} data-new-world-mode>
+            <option value="off">Story only, without the rule book</option>
+            <option value="full">By the rule book: classes, Hit Points, fights and spells</option>
+            <option value="light">By the rule book, light: only checks</option>
+          </select>
         </Field>
         {!plain && (
           <p className="fine">

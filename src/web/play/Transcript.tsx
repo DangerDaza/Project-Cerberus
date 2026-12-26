@@ -6,6 +6,7 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { speakersIn } from "../../shared/blocks.ts";
 import { OLDEST_AGE } from "../../shared/keep.ts";
+import { withoutGoodsTags } from "../../shared/rulebook-goods.ts";
 import { withoutCheckTag } from "../../shared/rulebook-play.ts";
 import type { HeadMark } from "../../shared/rules.ts";
 import { formatStoryTime } from "../../shared/time.ts";
@@ -280,6 +281,14 @@ const EventMessage = memo(function EventMessage({ message: m, seq, age }: { mess
       </p>
     );
   }
+  if (m.kind === "dice" && m.dice?.goods) {
+    // Something changed hands by the player's own word.
+    return (
+      <p className="beat event-line book-line" data-age={age} data-goods>
+        {m.text}
+      </p>
+    );
+  }
   if (m.kind === "dice" && m.dice?.use) {
     // A feature of someone's class, used: what it spent, what it rolled, and what it did.
     return (
@@ -517,7 +526,7 @@ const NarratorMessage = memo(function NarratorMessage({
   const writing = liveText !== null || v?.status === "writing";
   // Where the narrator may ask for a roll, its request is taken out of the reply when it is saved. It is not shown on the way either.
   const asks = useRulebook()?.narratorAsks === true;
-  const text = liveText === null ? m.text : asks ? withoutCheckTag(liveText) : liveText;
+  const text = liveText === null ? m.text : asks ? withoutCheckTag(withoutGoodsTags(liveText)) : liveText;
   const failure = v?.failure ?? null;
   const failed = v?.status === "failed";
   const stopped = v?.status === "stopped" && !writing;
