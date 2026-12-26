@@ -27,6 +27,7 @@ test("Settings has a column that lists its parts in five groups, and every word 
     "The prompts",
     "The note-taker",
     "The tracker",
+    "Links",
     "Made-up people",
     "Material to start from",
     "Search by meaning",
@@ -216,7 +217,7 @@ test("a world's pages are listed in groups: what it is made of, what is moving, 
   await page.goto(`/#/world/${story.worldId}`);
   const list = page.locator(".frame-index");
   await expect(list.locator(".frame-words")).toHaveCount(4);
-  await expect(list.locator(".frame-words").nth(0).getByRole("link")).toHaveText(["Stories", "People", "Places", "Lorebooks", "Material to start from"]);
+  await expect(list.locator(".frame-words").nth(0).getByRole("link")).toHaveText(["Stories", "People", "Places", "The web", "Who has what", "Revenge", "Lorebooks", "Material to start from"]);
   await expect(list.locator(".frame-words").nth(1).getByRole("link")).toHaveText(["What has happened", "Plots", "What people are saying", "Memory"]);
   await expect(list.locator(".frame-words").nth(2).getByRole("link")).toHaveText(["Knives and chance", "Rule book", "About this world"]);
   await expect(list.locator(".frame-words").nth(3).getByRole("link")).toHaveText(["Save a backup", "All worlds", "Guide", "Settings"]);

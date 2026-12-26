@@ -947,7 +947,7 @@ works for whom, who leads what, who lives where, who carries the mace.
 
 - **Before you play**, an AI reads what you wrote about the world and works
   out the links in it. Private notes, and lore that is kept from people, are
-  not sent. "Work them out again" on the web's page does it over.
+  not sent. "Work it out again" on the web's page does it over.
 - **While you play**, one small request after each reply reads what changed.
   A link needs words of the reply to rest on, and goes with Undo and with
   another version like any other note.
@@ -961,7 +961,7 @@ answers "who has a mace?", and in a world played by the rule book everyone's
 pack is in it. **Revenge** lists each death and who would want an answer for
 it: those tied to the one who died who could have heard by now, a day for
 those close by and three for those far off. What nobody saw, nobody knows.
-"Make it a plot" sets one of them moving. **Places** has "What happened here"
+"Set them on it" makes it a plot of theirs. **Places** has "What happened here"
 for each place, over every story, and a person's page has the same.
 
 Nothing from a sealed story, and no private note, is on any of them.

@@ -6679,9 +6679,10 @@ happened to them; people met in a scene getting a card; place histories; a
 picture of the web; revenge; and "All inventory should be tracked as links".
 How each works is a pick made while building.
 
-- **We1. Seven kinds of link, and words beside them.** Ties between people
+- **We1. Six sorts of link, and words beside them.** Ties between people
   (family, love, friend, enemy, work, owes, knows), belonging to a faction,
-  living somewhere, holding a thing, and so on. The kind is from a short list
+  living somewhere, having a thing, where factions stand with each other, and
+  where they sit. The kind is from a short list
   so that code can follow it; "his half-sister, by the miller" goes in the
   words.
 - **We2. A reader of its own.** One small request after each reply, on the
