@@ -25,6 +25,15 @@ const POOL_BYTES = 512 * 1024 * 1024;
 /** The most one world may grow to. Without a limit every open world lays claim to 8 TB of address space, and the tenth fails. */
 const MOST_BYTES = 64 * 1024 * 1024 * 1024;
 
+/**
+ * No index on the numbers things are known by. Each kind of thing would hold
+ * 2 MB for its own, used or not: 75 MB for every open world, and seven times
+ * the file. Finding something without one was as fast in a story of 2,000
+ * replies. The database does not see to it that a number is used only once,
+ * then; `nextId` does.
+ */
+const KEY_INDEX = false;
+
 let engine: typeof Ladybug | undefined;
 /** Loaded the first time a world is opened, and not by looking at this file. */
 const ladybug = (): typeof Ladybug => (engine ??= createRequire(import.meta.url)("@ladybugdb/core") as typeof Ladybug);
@@ -69,7 +78,7 @@ export class Graph {
 
   constructor(path: string) {
     const lb = ladybug();
-    this.db = new lb.Database(path, POOL_BYTES, true, false, MOST_BYTES);
+    this.db = new lb.Database(path, POOL_BYTES, true, false, MOST_BYTES, true, -1, true, true, KEY_INDEX);
     this.db.initSync();
     this.connection = new lb.Connection(this.db, 2);
     this.connection.initSync();
