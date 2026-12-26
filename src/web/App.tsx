@@ -19,6 +19,7 @@ import { Worlds } from "./screens/Worlds.tsx";
 import { themeOf } from "../shared/theme-list.ts";
 import { applyTheme } from "./theme.ts";
 import { lessMotionNow, plainTitle, settleOnPage, skipToPage, useComfort } from "./comfort.ts";
+import { FullWord } from "./full.tsx";
 import { Button, Loading, Notice } from "./ui.tsx";
 import { WIPE_COVER_MS, WIPE_REVEAL_MS, wipeSlab } from "./wipe.ts";
 
@@ -290,12 +291,11 @@ export function Frame({
 
   return (
     <div className="frame" data-at={atIndex ? "index" : "page"} data-index={indexAt ? "apart" : "above"} data-wide={wide && indexAt && !atIndex ? "" : undefined} data-split={split || undefined}>
-      {(indexAt || back) && (
-        <div className="frame-top">
-          {indexAt && !atIndex ? <a href={indexAt}>{indexWord ?? name}</a> : <span className="frame-name">{indexAt ? name : ""}</span>}
-          {back && <a href={back}>The story</a>}
-        </div>
-      )}
+      <div className="frame-top" data-bare={indexAt || back ? undefined : ""}>
+        {(indexAt || back) && (indexAt && !atIndex ? <a href={indexAt}>{indexWord ?? name}</a> : <span className="frame-name">{indexAt ? name : ""}</span>)}
+        <FullWord />
+        {back && <a href={back}>The story</a>}
+      </div>
       <div className="frame-in">
         <nav className="frame-index" aria-label={name}>
           {words.map((group, i) => (

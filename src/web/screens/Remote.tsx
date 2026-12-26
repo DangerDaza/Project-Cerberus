@@ -321,6 +321,9 @@ export function TheAddress({ hold, status, big = false }: { hold: RemoteHold; st
               </div>
               <p className="fine">The code holds the address and nothing else. The phone is still asked for the password.</p>
               <p className="fine">
+                On an Android phone, press <b>Full screen</b> at the top of a page to take the browser's own bars away.
+              </p>
+              <p className="fine">
                 It is a new address every time the tunnel starts, so scan it or send it to your phone before you leave the PC. It stops working when Cerberus is closed or switched off here.
               </p>
             </div>

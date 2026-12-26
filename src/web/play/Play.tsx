@@ -4,6 +4,7 @@
 // pages of its own, and the story keeps running behind them.
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { FullWord } from "../full.tsx";
 import { api } from "../api.ts";
 import { Frame, go, href, PageError, useApp, type IndexWord, type StorySection } from "../App.tsx";
 import { PersonForm } from "../forms.tsx";
@@ -356,9 +357,12 @@ export function Play({
           setFar(place.far);
         }}
       >
-        <a className="story-else" href={href.storyElse(worldId, storyId)}>
-          Everything else
-        </a>
+        <div className="story-top">
+          <FullWord />
+          <a className="story-else" href={href.storyElse(worldId, storyId)}>
+            Everything else
+          </a>
+        </div>
         <main className="story-col">
           {/* For whoever has the page read out (Settings, Comfort): the story's name to arrive at, and a line that says when a reply starts and ends. */}
           {comfort.way && <h1 className="sr-only">{state.story.title}</h1>}

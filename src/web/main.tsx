@@ -5,9 +5,11 @@ import { App } from "./App.tsx";
 import "./faces.ts";
 import "./styles.css";
 import { applyComfort } from "./comfort.ts";
+import { watchFull } from "./full.tsx";
 
 // What this device keeps for comfort (larger letters, less motion) is on the page before anything is drawn.
 applyComfort();
+watchFull();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

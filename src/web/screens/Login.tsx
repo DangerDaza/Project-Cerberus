@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { DoorInfo } from "../../shared/remote.ts";
 import { api, messageOf } from "../api.ts";
+import { FullWord } from "../full.tsx";
 import { Button, Notice } from "../ui.tsx";
 
 /** "1:05" for sixty-five seconds. */
@@ -97,6 +98,7 @@ export function Login({ door, onSignedIn }: { door: DoorInfo; onSignedIn: () => 
             </Button>
           </form>
         )}
+        <FullWord />
       </main>
     </>
   );

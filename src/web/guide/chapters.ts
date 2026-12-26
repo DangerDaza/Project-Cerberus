@@ -587,6 +587,7 @@ export const GUIDE: GuideGroup[] = [
               "A reply is written on the PC. If the phone locks half way, the reply is finished and saved all the same.",
             ],
           },
+          { p: "On an Android phone, *Full screen* at the top of a page takes the browser's own bars away. *Leave full screen*, or the phone's Back, brings them back." },
           { p: "The address is a new one every time the tunnel starts, so scan the code or send the address to your phone before you leave the PC." },
           { where: "*Phone link* has the switch and the code. *Settings*, under *Playing from other devices*, has the rest: who is signed in, what happened at the door, a new password. Both only on the PC itself." },
         ],
