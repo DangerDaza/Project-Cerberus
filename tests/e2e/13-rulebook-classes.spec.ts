@@ -105,7 +105,7 @@ test("a Paladin is given their class on their own page, makes the class's choice
 
   // Spells: only the Paladin's own, only of a level they have slots for, and only as many as their table gives.
   const spells = maker.locator('[data-maker-step="spells"]');
-  await expect(spells.locator("[data-maker-spell-rule]")).toHaveText("Only the class's own spells are offered, and only of a level they have spell slots for.");
+  await expect(spells.locator("[data-maker-spell-rule]")).toContainText("Only the class's own spells are offered, and only of a level they have spell slots for.");
   await expect(spells.locator("[data-maker-prepared]")).toContainText("0 of 4 chosen");
   // Fireball is no Paladin spell, and Aid is one of level 2, which a Paladin of level 3 has no slot for.
   await expect(spells.locator('[data-maker-spell="Fireball"]')).toHaveCount(0);

@@ -82,7 +82,7 @@ export function ExperienceForm({
       </p>
       {!view.hasSheet ? (
         <p className="muted" data-experience-no-sheet>
-          {view.name} has no sheet yet, so there is nowhere to keep experience. {sheetLink("Give them one on the world's Rule book page.")}
+          {view.name} has no sheet yet, so there is nowhere to keep experience. {sheetLink("Give them one from their own page, under People.")}
         </p>
       ) : (
         <>

@@ -814,10 +814,11 @@ chosen without them and is one small place in the code:
     fight; the number it is shared between can be changed before it is
     taken. Someone whose sheet has no Challenge Rating is named with no
     number, and what they were worth is typed.
-64. The narrator is told nothing of it: not the experience, not the level,
-    and it awards none. A test reads the whole request. A table that goes
-    up by milestones types the number the next level takes into the box,
-    which the sheet says beside it.
+64. The narrator is told nothing of experience, and it awards none. A test
+    reads the whole request. What it is told of a level is one line of
+    words about who someone is (R44, picks 106 to 109), never how far the
+    next level is. A table that goes up by milestones types the number the
+    next level takes into the box, which the sheet says beside it.
 65. A level is gained one at a time, and only with the Experience Points
     the book's Character Advancement table asks for. Level 20 is the last.
 66. Hit Points at a new level are the book's fixed number for the class
@@ -954,6 +955,41 @@ Fully playable classes (R38 to R42):
 102. A Bard's Magical Secrets widens the list of spells offered from level
     10. The steps cannot tell which prepared spells are "new" at each
     level, so any of them may come from the three other lists.
+103. Save never loses a class without a word (R44). What is chosen on a
+    sheet's page and is not in its boxes yet (a class to fill the sheet
+    from, the answers of the steps, what someone was only said to be, a
+    level being gone up to) is put on the sheet by Save itself, as that
+    part's own button would, and then saved. A line above Save says
+    beforehand what it will do.
+104. When something still stops it (a choice against the book, a level
+    that is no number, a die that cannot be, the book still opening), Save
+    keeps nothing and says so in the stopper's own words: "Nothing is
+    saved yet." A sheet is never saved with the class left out.
+105. A class chosen where it would fill anew a sheet that has numbers and
+    no class is asked about once: the first Save keeps nothing and says
+    what the second will replace. Nothing else asks twice.
+106. The narrator is told what each person is by the rule book, in one
+    line of words: class, level, the subclass once they have it, species
+    and background, up to four weapons, the armour and Shield of the
+    starting equipment they chose, and a caster's spells, twelve by name
+    and the rest counted. It is told for the player's character and for
+    everyone in the story's cast whose sheet names a class.
+107. No number of the sheet is told but the level: no Hit Points, Armor
+    Class, bonus, spell slot or Experience Points. The lines above say a
+    level runs from 1 to 20, and never to write the number, the word
+    "level", or a class or a spell as a word of the game.
+108. The part stands right under the cast, with what is read again at the
+    cached price. It changes only when a sheet or the cast does. The
+    request keeps its three marks, and a test reads them.
+109. Only what a sheet holds is told. There is no list of belongings yet,
+    so armour is "what they set out in", read from the steps' kept answer,
+    and a sheet filled in one press names none. A world played Light keeps
+    no attacks or spells, and is told class, level, species and background
+    only. A world that is not played by the rule book is told nothing.
+110. Where spells are chosen, each has its heading in a line (school,
+    casting time, range, duration) and "What it does", which opens the
+    book's own words under it with the credit the book asks for. The
+    words are asked for when wanted, one spell at a time.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): what a weapon's mastery property does after a
@@ -1982,3 +2018,70 @@ with every choice answered), and in a browser
 Where it is: the same files as R38 to R42. No new kind of line is saved in
 a story (picks 91 to 102), so a story played at these levels opens in an
 older Cerberus as far as it understands its lines.
+
+## R44. What playing the classes by hand found
+
+Another thread played this branch by hand in a browser, with the stand-in
+narrator, and listed what was half done. Two of its findings stopped a
+class from being played whole, and are mended here with three smaller ones
+from the same screens. What it found outside the class screens (a list of
+belongings and gold, how companions fight, where "End the scene" is) is not
+touched here.
+
+**Save keeps the class.** A class chosen on a sheet was lost without a word
+when Save was pressed before "Fill the sheet" or "Put it on the sheet", and
+going up a level had the same trap. Now Save does that part's own button
+first and then saves, in one press (pick 103):
+
+| What waits above | What Save does |
+| --- | --- |
+| A class and level chosen, the steps closed | Fills the sheet with the book's suggestions, as "Fill the sheet" does |
+| The steps open | Puts the answers given so far on the sheet, as "Put it on the sheet" does; what is still open stays a line to do |
+| "Go up to level N" open | Takes them up as it stands there, as the inner "Go up to level N" does |
+| A sheet with numbers, only said to be a class and level | Keeps what they were said to be, and changes no number |
+
+A line above Save says which of these it will do. When that part's own
+button would be refused, Save is refused too and repeats the reason after
+"Nothing is saved yet." (pick 104). The one case that could cost typed
+numbers, a class chosen to fill anew a sheet that has numbers and no class,
+is asked about once (pick 105). "Not now" and "Close the steps" put the
+part away, and then nothing of it waits.
+
+**The narrator knows what they are.** Until now nothing of a class reached
+the narrator, so it could not write a Fighter as a Fighter. Its request has
+a new standing part, "Their sheets", right under the cast (picks 106 to
+109):
+
+    <sheets>
+    What these people are by the rule book. Write each as what they are...
+    - Sam Calloway: a level 3 Fighter (Champion), a Human, a Soldier by
+      background. Armed with a Greatsword, a Flail, a Javelin, a Spear and
+      more besides. Set out in Chain Mail.
+    - Walter Brask: a level 5 Wizard. Armed with a Dagger and a
+      Quarterstaff. Spells they have ready: Fire Bolt, Light, Shield and
+      Fireball.
+    </sheets>
+
+The words above the lines say how to use them: let a level show in how
+sure someone is and never write the number or a word of the game, and hand
+nobody a weapon or a spell that is not named for them unless the story has
+put it in their hands. No number of the sheet but the level is told. The
+part is the same from reply to reply, so it is read again at the cached
+price; `tests/unit/rulebook-told.test.ts` reads the whole request, its
+order and its three marks. It has not been read by a real narrator: only
+the stand-in has been asked.
+
+**Smaller mends on the same screens.** Where spells are chosen, in the steps
+and at a new level, each spell says its school, casting time, range and
+duration, and "What it does" opens the rule book's own words (pick 110).
+Under Features, a name that is pressed is underlined as the app's other
+words to press are, and what is only counted is not; each list says which
+it is. The Check, Cast and Experience panels, and five refusals, said a
+sheet is on the world's Rule book page; a sheet opens from the person's own
+page since R40, and they say so now.
+
+Where it is: `src/web/rulebook/WorldRulebook.tsx` (what waits, and Save),
+`Maker.tsx` and `LevelUp.tsx` (each says what it holds), `src/shared/rulebook-told.ts`
+and `src/server/rulebook/told.ts` (the narrator's lines), `spellFacts` in
+`src/shared/rulebook-spells.ts`. In a browser:
+`tests/e2e/13-rulebook-trial.spec.ts`.

@@ -249,6 +249,11 @@ export function FeaturesForm({ book, onUse, onClose }: { book: RulebookPlay; onU
         {who.on.length > 0 && <span data-use-on> On now: {who.on.map((o) => o.name).join(", ")}.</span>}
       </p>
       {who.counted.length > 0 && (
+        <p className="field-label use-head" data-use-head="left">
+          What is left: counted by the app, and nothing here is pressed.
+        </p>
+      )}
+      {who.counted.length > 0 && (
         <ul className="use-counted" aria-label="What is left">
           {who.counted.map((c) => (
             <li key={c.id} data-counted={c.id}>
@@ -260,6 +265,11 @@ export function FeaturesForm({ book, onUse, onClose }: { book: RulebookPlay; onU
             </li>
           ))}
         </ul>
+      )}
+      {who.actions.length > 0 && (
+        <p className="field-label use-head" data-use-head="use">
+          What can be used: press a name to read what it will do. Nothing happens until you press Use.
+        </p>
       )}
       <ul className="use-actions" aria-label="What can be used">
         {who.actions.map((a) => {

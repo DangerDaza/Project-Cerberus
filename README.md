@@ -1419,6 +1419,21 @@ laid over the sheet as it stands, so whatever you changed by hand stays
 changed, and nothing is saved until Save. Experience is kept on the sheet
 and the narrator is told nothing of it.
 
+Save never loses a class without a word. A class chosen on a sheet, the
+answers of the steps and a level being gone up to are not in the sheet's
+boxes until their own button is pressed, so Save presses it first and then
+saves, and a line above Save says beforehand what it will do. When that
+button would be refused (a choice against the book, a level that is no
+number), Save keeps nothing and says why.
+
+The narrator is told what each person is, in one line of words: their class
+and level, their subclass, species and background, what they are armed
+with, the armour they set out in, and a caster's spells. It is told so that
+it writes a Fighter as a Fighter and hands nobody a spell they do not have.
+It is told no number of the sheet but the level, and is told never to write
+that number or a word of the game. Only the stand-in narrator has been
+asked with it so far.
+
 A world can have species of its own beside the rule book's nine. On the
 world's Rule book page, "Species of this world" gives each a name, your own
 words, and one of the book's species to play as for the rules, or none. They

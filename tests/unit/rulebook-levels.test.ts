@@ -731,7 +731,7 @@ describe("experience in a story, and a world's species, on the app's side", () =
     expect(ownSpecies(t.world).map((s) => s.name)).toEqual(["Mossling"]);
   });
 
-  it("tells the narrator nothing of experience, levels or a world's species", async () => {
+  it("tells the narrator nothing of experience, of the next level, or of a species nobody in the story is", async () => {
     const storyId = await ready();
     setOwnSpecies(t.world, [MOSSLING]);
     addExperience(t.world, storyId, { amount: 300, why: "the first job" });
@@ -741,5 +741,7 @@ describe("experience in a story, and a world's species, on the app's side", () =
     const sent = t.play.promptView(t.world, storyId, reply.id, reply.variant!.id);
     const everything = [...sent.system, ...sent.messages.flatMap((m) => m.parts)].map((p) => p.text).join("\n");
     expect(everything).not.toMatch(/Experience Points|\bXP\b|level 2|Mossling|the first job/i);
+    // What they are now is told, in a line of words under the cast (R44).
+    expect(sent.system.find((part) => part.label === "Their sheets")?.text).toContain("- Sam Calloway: a level 1 Fighter.");
   });
 });

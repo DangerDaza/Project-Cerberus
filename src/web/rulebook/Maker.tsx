@@ -4,8 +4,8 @@
 // saved here: "Put it on the sheet" fills the boxes below, where everything
 // can still be changed by hand, and Save is the sheet's own.
 
-import { useEffect, useMemo, useState } from "react";
-import type { Ability, ArmorEntry, BackgroundEntry, ClassEntry, SpeciesEntry, SpellEntry, WeaponEntry } from "../../shared/rulebook.ts";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import type { Ability, ArmorEntry, BackgroundEntry, ClassEntry, RuleSectionView, SpeciesEntry, SpellEntry, WeaponEntry } from "../../shared/rulebook.ts";
 import { attackWords } from "../../shared/rulebook-attack.ts";
 import { STANDARD_ARRAY, startedFrom } from "../../shared/rulebook-character.ts";
 import {
@@ -24,10 +24,48 @@ import {
 import { characterOf } from "../../shared/rulebook-levels.ts";
 import { ABILITIES, ABILITY_NAME, abilityModifier, signed, skillOf, toolOf, type SkillId, type ToolId } from "../../shared/rulebook-play.ts";
 import type { SheetFromBook } from "../../shared/rulebook-sheet.ts";
+import { spellFacts } from "../../shared/rulebook-spells.ts";
 import { api, messageOf } from "../api.ts";
 import { Button, Field, Notice } from "../ui.tsx";
 import { ClassPicks } from "./ClassPicks.tsx";
+import { Blocks, Credit } from "./RulebookPage.tsx";
 import type { AlwaysSpell } from "../../shared/rulebook-picks.ts";
+
+/** The rule book's own words for one spell, asked for when someone wants to read them, with the credit the book asks for. */
+function SpellWords({ spell, onClose }: { spell: SpellEntry; onClose: () => void }) {
+  const [view, setView] = useState<RuleSectionView | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let gone = false;
+    api
+      .rulebookSection(spell.section)
+      .then((v) => {
+        if (!gone) setView(v);
+      })
+      .catch((err: unknown) => {
+        if (!gone) setError(messageOf(err));
+      });
+    return () => {
+      gone = true;
+    };
+  }, [spell.section]);
+  return (
+    <div className="spell-words rule-text" data-spell-words={spell.name}>
+      <p className="maker-sum">
+        <b>{spell.name}</b>, page {spell.page} of the rule book.
+      </p>
+      {error && <Notice>{error}</Notice>}
+      {!view && !error && <p className="muted">Opening the rule book...</p>}
+      {view && <Blocks blocks={view.section.blocks} />}
+      {view && <Credit />}
+      <div className="row">
+        <Button small onClick={onClose} data-spell-words-close>
+          Close
+        </Button>
+      </div>
+    </div>
+  );
+}
 
 /** "a Fighter", "an Elf". */
 const aOr = (word: string): string => `${/^[aeiou]/i.test(word) ? "an" : "a"} ${word}`;
@@ -36,6 +74,23 @@ const METHOD_WORDS: Record<ScoreMethod, string> = {
   points: `Point Cost: ${POINTS} points to spend`,
   own: "Typed in: rolled, or as your table agreed",
 };
+
+/**
+ * Something chosen on a sheet's page that is not in the sheet's boxes yet: a
+ * class, the answers of the steps, a new level. Saving the sheet as it stands
+ * would lose it without a word, so Save is told of it: Save puts it on the
+ * sheet first, or stops and says what is still in the way.
+ */
+export interface Waiting {
+  /** What it is, in a few words that fit a sentence: "a level 3 Fighter", "level 4". */
+  words: string;
+  /** What Save does with it, as a whole sentence. */
+  does: string;
+  /** What still stops it from going onto the sheet. With any, Save stops and says the first. */
+  problems: string[];
+  /** Puts it into the sheet's boxes, as its own button does. */
+  take: () => void;
+}
 
 interface Props {
   cls: ClassEntry;
@@ -46,6 +101,8 @@ interface Props {
   full: boolean;
   onTaken: (taken: SheetFromBook, from: { name: string; page: number }) => void;
   onClose: () => void;
+  /** Tells the sheet what the steps hold that is not on it yet, so that Save does not lose it. */
+  onWaiting?: (waiting: Waiting | null) => void;
 }
 
 /** Opens the book's armour, weapons and spells once, then asks the questions. */
@@ -72,19 +129,55 @@ export function Maker(props: Props) {
     };
   }, []);
 
+  // Until the questions are on the page, Save cannot put their answers on the sheet, and says so.
+  const { onWaiting, cls, level, background, species } = props;
+  const opening = !book;
+  useEffect(() => {
+    if (!opening) return;
+    onWaiting?.({
+      words: startedFrom(cls, level, background, species),
+      does: "",
+      problems: [error ?? "The rule book is still opening. Press Save again in a moment."],
+      take: () => {},
+    });
+  }, [opening, error, onWaiting, cls, level, background, species]);
+  // With the steps closed, nothing of theirs waits any longer.
+  useEffect(() => () => onWaiting?.(null), [onWaiting]);
+
   if (error) return <Notice>{error}</Notice>;
   if (!book) return <p className="muted">Opening the rule book...</p>;
   // Another class, level, background or species is another set of questions: start them afresh.
   return <Steps key={`${props.cls.id}/${props.level}/${props.background?.id ?? ""}/${props.species?.id ?? ""}`} book={book} {...props} />;
 }
 
-function Steps({ cls, level, background, species, full, book, onTaken, onClose }: Props & { book: MakerBook }) {
+function Steps({ cls, level, background, species, full, book, onTaken, onClose, onWaiting }: Props & { book: MakerBook }) {
   const plan = useMemo(() => makerPlan(cls, level, background, species, book), [cls, level, background, species, book]);
   const [choices, setChoices] = useState<MakerChoices>(() => startChoices(plan));
   // Scores are kept as typed, so a box can be emptied on the way to another number.
   const [typed, setTyped] = useState<Record<Ability, string>>(() => Object.fromEntries(ABILITIES.map((a) => [a, String(plan.suggested[a])])) as Record<Ability, string>);
   const made = useMemo(() => makeCharacter(cls, level, background, species, choices, book, { full }), [cls, level, background, species, choices, book, full]);
   const set = (patch: Partial<MakerChoices>): void => setChoices((c) => ({ ...c, ...patch }));
+
+  /** The sheet remembers what it was made from and each choice, so that they can go up a level by the same steps. */
+  function put(): void {
+    onTaken(
+      { sheet: { ...made.sheet, character: characterOf(cls, level, background, species, choices) }, notes: made.left },
+      { name: startedFrom(cls, level, background, species), page: cls.page },
+    );
+  }
+  // Save on the sheet does the same as "Put it on the sheet" before it saves, so that the answers given here are never lost.
+  const putRef = useRef(put);
+  putRef.current = put;
+  const stops = made.problems.join("\n");
+  useEffect(() => {
+    const words = startedFrom(cls, level, background, species);
+    onWaiting?.({
+      words,
+      does: `Save puts ${words} on the sheet as the steps have them, and keeps it.`,
+      problems: stops === "" ? [] : stops.split("\n"),
+      take: () => putRef.current(),
+    });
+  }, [stops, onWaiting, cls, level, background, species]);
 
   function setScores(next: Record<Ability, number>): void {
     set({ scores: next });
@@ -448,13 +541,7 @@ function Steps({ cls, level, background, species, full, book, onTaken, onClose }
             small
             look="primary"
             disabled={made.problems.length > 0}
-            onClick={() =>
-              // The sheet remembers what it was made from and each choice, so that they can go up a level by the same steps.
-              onTaken(
-                { sheet: { ...made.sheet, character: characterOf(cls, level, background, species, choices) }, notes: made.left },
-                { name: startedFrom(cls, level, background, species), page: cls.page },
-              )
-            }
+            onClick={put}
             data-maker-take
           >
             Put it on the sheet
@@ -486,6 +573,28 @@ export function SpellPicks({
 }) {
   const theirs = (name: string): boolean => always.some((a) => a.name.toLowerCase() === name.toLowerCase());
   const spells = { ...asked, cantrips: cantripCount ?? asked.cantrips, list: asked.list.filter((s) => !theirs(s.name)) };
+  // The one spell whose own words are open, right under its row.
+  const [reading, setReading] = useState("");
+  /** One spell to choose: its box and name, its heading in a line, and the way to what it does. */
+  const row = (s: SpellEntry, on: boolean, full: boolean, change: (on: boolean) => void) => (
+    <Fragment key={s.id}>
+      <div className="spell-pick">
+        <label className="pick">
+          <input type="checkbox" checked={on} disabled={!on && full} onChange={(e) => change(e.target.checked)} data-maker-spell={s.name} />
+          <span className="pick-name">{s.name}</span>
+        </label>
+        <div className="spell-more">
+          <span className="fine" data-spell-facts={s.name}>
+            {spellFacts(s)}
+          </span>{" "}
+          <Button small aria-expanded={reading === s.id} onClick={() => setReading(reading === s.id ? "" : s.id)} data-spell-read={s.name}>
+            What it does
+          </Button>
+        </div>
+      </div>
+      {reading === s.id && <SpellWords spell={s} onClose={() => setReading("")} />}
+    </Fragment>
+  );
   // Which spell levels are unfolded. A long list stays folded until asked for; level 1 starts open.
   const [unfolded, setUnfolded] = useState<number[]>([1]);
   const toggle = <T,>(list: readonly T[], item: T, on: boolean): T[] => (on ? [...list, item] : list.filter((x) => x !== item));
@@ -494,7 +603,8 @@ export function SpellPicks({
   return (
     <>
       <p className="muted" data-maker-spell-rule>
-        Only the class's own spells are offered, and only of a level they have spell slots for.
+        Only the class's own spells are offered, and only of a level they have spell slots for. Under each is its school, how long it takes to cast,
+        how far it reaches and how long it lasts. "What it does" opens the rule book's own words for it.
       </p>
       {always.length > 0 && (
         <p className="maker-sum" data-maker-always>
@@ -508,21 +618,7 @@ export function SpellPicks({
             {choices.cantrips.length} of {spells.cantrips} chosen.
           </span>
           <div className="sheet-picks">
-            {cantrips.map((s) => {
-              const on = choices.cantrips.includes(s.name);
-              return (
-                <label key={s.id} className="pick">
-                  <input
-                    type="checkbox"
-                    checked={on}
-                    disabled={!on && choices.cantrips.length >= spells.cantrips}
-                    onChange={(e) => set({ cantrips: toggle(choices.cantrips, s.name, e.target.checked) })}
-                    data-maker-spell={s.name}
-                  />
-                  <span className="pick-name">{s.name}</span>
-                </label>
-              );
-            })}
+            {cantrips.map((s) => row(s, choices.cantrips.includes(s.name), choices.cantrips.length >= spells.cantrips, (on) => set({ cantrips: toggle(choices.cantrips, s.name, on) })))}
           </div>
         </div>
       )}
@@ -550,21 +646,7 @@ export function SpellPicks({
                 <span className="fine"> {picked > 0 ? `${picked} chosen` : `${here.length} to choose from`}</span>
               </summary>
               <div className="sheet-picks">
-                {here.map((s) => {
-                  const on = choices.spells.includes(s.name);
-                  return (
-                    <label key={s.id} className="pick">
-                      <input
-                        type="checkbox"
-                        checked={on}
-                        disabled={!on && choices.spells.length >= spells.prepared}
-                        onChange={(e) => set({ spells: toggle(choices.spells, s.name, e.target.checked) })}
-                        data-maker-spell={s.name}
-                      />
-                      <span className="pick-name">{s.name}</span>
-                    </label>
-                  );
-                })}
+                {here.map((s) => row(s, choices.spells.includes(s.name), choices.spells.length >= spells.prepared, (on) => set({ spells: toggle(choices.spells, s.name, on) })))}
               </div>
             </details>
           );

@@ -508,6 +508,17 @@ export function concentrationFreeFrom(entry: Pick<SpellEntry, "concentration" | 
 }
 
 /**
+ * A spell's heading in one line, for a list where spells are chosen by name:
+ * "Evocation. Action; 150 feet; Instantaneous." The casting time is cut at
+ * its first comma, where the book goes on to say when a Reaction is taken;
+ * the spell's own words say the rest.
+ */
+export function spellFacts(entry: Pick<SpellEntry, "school" | "castingTime" | "range" | "duration">): string {
+  const time = entry.castingTime.split(",")[0]!.trim();
+  return `${entry.school}. ${[time, entry.range, entry.duration].filter((x) => x !== "").join("; ")}.`;
+}
+
+/**
  * How long a spell lasts when it is cast with a slot of this level, written
  * the way the book writes a duration: "Concentration, up to 10 minutes" for
  * Bestow Curse from a level 4 slot, "8 hours" from a level 5 one, "Until

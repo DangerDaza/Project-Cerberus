@@ -154,7 +154,7 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
   if (!here.includes(caster.id)) throw new UserError(`${caster.name} is not in the scene.`);
   const sheet = sheetOf(world, caster.id);
   const casting = sheet.casting;
-  if (!casting) throw new UserError(`${caster.name} has no spellcasting on their sheet. It is added on the world's Rule book page.`);
+  if (!casting) throw new UserError(`${caster.name} has no spellcasting on their sheet. A class that casts spells brings it: their sheet opens from their own page under People.`);
 
   const events = bookEvents(world, storyId);
   const spellsSoFar = spellEvents(world, storyId);
@@ -181,7 +181,7 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
   const wanted = typeof r.spell === "string" ? r.spell : "";
   const entry = spellNamed(wanted);
   const known = entry ? casting.spells.find((s) => s.name.toLowerCase() === entry.name.toLowerCase()) : undefined;
-  if (!entry || !known) throw new UserError(`${caster.name} does not have that spell. Their spells are on their sheet, on the world's Rule book page.`);
+  if (!entry || !known) throw new UserError(`${caster.name} does not have that spell. Their spells are on their sheet, which opens from their own page under People.`);
 
   // How it is paid for.
   const asked = r.slot === undefined || r.slot === null ? 0 : id(r.slot);

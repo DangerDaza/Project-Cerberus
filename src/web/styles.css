@@ -3202,6 +3202,24 @@ select.tension-mark-fixed {
   cursor: pointer;
   padding-block: 0.35rem;
 }
+/* A spell to choose: its name to tick, then its heading in a line and the way to its own words. */
+.spell-pick {
+  min-width: 0;
+}
+.spell-more {
+  padding-inline-start: 24px;
+}
+.spell-words {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.5rem 0 0.75rem;
+  border-block: var(--rule) solid var(--hair);
+  min-width: 0;
+}
+.spell-words > * {
+  margin: 0;
+}
 .maker .form-two,
 .maker .btn {
   margin-top: 0;
@@ -3510,11 +3528,21 @@ select.tension-mark-fixed {
   text-align: left;
   cursor: pointer;
 }
+/* A name that is pressed reads as the app's other words to press do: underlined. What only counts above has none. */
+.use-name > span:first-child {
+  color: var(--now);
+  text-decoration: underline;
+  text-decoration-thickness: var(--underline);
+  text-underline-offset: 4px;
+}
 .use-name[aria-expanded="true"] > span:first-child {
   font-weight: 600;
 }
 .use-action[data-blocked] .use-name > span:first-child {
   color: var(--k2);
+}
+.use-head {
+  margin: 0;
 }
 .use-body {
   display: grid;

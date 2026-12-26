@@ -135,7 +135,7 @@ export function addExperience(world: WorldDb, storyId: number, raw: unknown): vo
   if (getSetting(world).mode === "off") throw new UserError("This world is not played by the rule book. It can be switched on on the world's Rule book page.", 409);
   const person = world.getPerson(story.player_id);
   if (!person) throw new UserError("That story has no character of yours to give experience to.", 404);
-  if (!hasSheet(world, person.id)) throw new UserError(`${person.name} has no sheet yet. Give them one on the world's Rule book page first.`, 409);
+  if (!hasSheet(world, person.id)) throw new UserError(`${person.name} has no sheet yet. Give them one first, from their own page under People.`, 409);
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
 
   let amount: number;

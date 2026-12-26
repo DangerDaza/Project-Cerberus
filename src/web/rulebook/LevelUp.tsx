@@ -4,14 +4,14 @@
 // saved here: "Go up" fills the boxes, where everything can still be changed
 // by hand, and Save is the sheet's own.
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Ability, ArmorEntry, BackgroundEntry, ClassEntry, SpeciesEntry, SpellEntry, WeaponEntry } from "../../shared/rulebook.ts";
 import { grownChoices, levelNews, levelUp, type LevelUp as Leveled } from "../../shared/rulebook-levels.ts";
 import { makeCharacter, makerPlan, type MakerBook, type MakerChoices } from "../../shared/rulebook-maker.ts";
 import { ABILITIES, ABILITY_NAME, abilityModifier, signed, skillOf, type Sheet, type SkillId } from "../../shared/rulebook-play.ts";
 import { api, messageOf } from "../api.ts";
 import { Button, Field, Notice } from "../ui.tsx";
-import { SpellPicks } from "./Maker.tsx";
+import { SpellPicks, type Waiting } from "./Maker.tsx";
 import { ClassPicks } from "./ClassPicks.tsx";
 
 /** "a Fighter", "an Elf". */
@@ -28,6 +28,8 @@ interface Props {
   full: boolean;
   onLeveled: (up: Leveled) => void;
   onClose: () => void;
+  /** Tells the sheet that a level is open here and not on it yet, so that Save does not lose it. */
+  onWaiting?: (waiting: Waiting | null) => void;
 }
 
 /** Opens the book's armour, weapons and spells once, then asks what the new level leaves to choose. */
@@ -54,13 +56,24 @@ export function LevelUp(props: Props) {
     };
   }, []);
 
+  // Until the questions are on the page, Save cannot take them up a level, and says so.
+  const { onWaiting } = props;
+  const to = (props.mine.character?.level ?? 0) + 1;
+  const opening = !book || !props.mine.character;
+  useEffect(() => {
+    if (!opening) return;
+    onWaiting?.({ words: `level ${to}`, does: "", problems: [error ?? "The rule book is still opening. Press Save again in a moment."], take: () => {} });
+  }, [opening, error, onWaiting, to]);
+  // With the questions closed, no level waits any longer.
+  useEffect(() => () => onWaiting?.(null), [onWaiting]);
+
   if (error) return <Notice>{error}</Notice>;
   if (!book || !props.mine.character) return <p className="muted">Opening the rule book...</p>;
   // Another level is another set of questions: start them afresh.
   return <Rise key={`${props.cls.id}/${props.mine.character.level}`} book={book} {...props} />;
 }
 
-function Rise({ mine, cls, background, species, full, book, onLeveled, onClose }: Props & { book: MakerBook }) {
+function Rise({ mine, cls, background, species, full, book, onLeveled, onClose, onWaiting }: Props & { book: MakerBook }) {
   const character = mine.character!;
   const to = character.level + 1;
   const before = useMemo(() => makerPlan(cls, character.level, background, species, book), [cls, character.level, background, species, book]);
@@ -74,6 +87,20 @@ function Rise({ mine, cls, background, species, full, book, onLeveled, onClose }
   const die = mine.vitals?.hitDice?.die ?? null;
   const face = rolled.trim() === "" ? null : /^\d+$/.test(rolled.trim()) ? Number(rolled.trim()) : Number.NaN;
   const up = useMemo(() => levelUp(mine, { cls, background, species, book }, choices, { full, rolled: face }), [mine, cls, background, species, book, choices, full, face]);
+  // Save on the sheet does the same as "Go up" before it saves, so that the answers given here are never lost.
+  const upRef = useRef(up);
+  upRef.current = up;
+  const leveledRef = useRef(onLeveled);
+  leveledRef.current = onLeveled;
+  const stops = up.problems.join("\n");
+  useEffect(() => {
+    onWaiting?.({
+      words: `level ${to}`,
+      does: `Save takes them up to level ${to} as it stands here, and keeps it. "Not now" leaves them at level ${to - 1}.`,
+      problems: stops === "" ? [] : stops.split("\n"),
+      take: () => leveledRef.current(upRef.current),
+    });
+  }, [stops, onWaiting, to]);
   // The skills the steps come to at the new level: Expertise goes only to one of these.
   const made = useMemo(() => (choices ? makeCharacter(cls, to, background, species, choices, book, { full }) : null), [choices, cls, to, background, species, book, full]);
   const proficient = made?.sheet.skills ?? [];

@@ -282,8 +282,8 @@ export function CheckForm({
       </Field>
       <PlanWords book={book} personId={personId} input={input} />
       <p className="fine">
-        The app rolls, by the rule book, from the sheet. The result goes into the story and the narrator has to work with it. Sheets are written on{" "}
-        <a href={href.world(state.world.id, "rulebook")}>the world's Rule book page</a>.
+        The app rolls, by the rule book, from the sheet. The result goes into the story and the narrator has to work with it. A sheet opens from
+        the person's own page, on <a href={href.world(state.world.id, "people")}>the world's People page</a>.
       </p>
       <div className="row">
         <Button look="primary" type="submit" disabled={rolling || !dcOk}>

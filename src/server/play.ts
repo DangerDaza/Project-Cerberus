@@ -63,6 +63,7 @@ import { hurtLines } from "./rulebook/full.ts";
 import { spellLines } from "./rulebook/cast.ts";
 import { bookPartUses, playViewUses } from "./rulebook/uses.ts";
 import { fightLines } from "./rulebook/fight.ts";
+import { sheetLines } from "./rulebook/told.ts";
 import { takeAsk } from "./rulebook/light.ts";
 import { draftOf, dropDraft, keepDraft } from "./drafts.ts";
 import { canPutBack, keepStack, standing, undoneStack, type CastBefore, type Undone } from "./putback.ts";
@@ -633,6 +634,7 @@ export class Play {
       lore: lore?.prompt,
       standing: this.notes.trackerOn() ? standingLines(world, storyId) : "",
       rulebook: bookPartUses(world),
+      sheets: sheetLines(world, storyId),
       hurt: hurtLines(world, storyId),
       fight: fightLines(world, storyId),
       fresh: freshWays,

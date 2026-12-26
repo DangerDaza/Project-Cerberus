@@ -69,7 +69,7 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
   if (!caster) {
     return (
       <form ref={ref} className="popover form cast-form" aria-label="Cast" onSubmit={(e) => e.preventDefault()}>
-        <p className="muted">Nobody here who is on their feet has spellcasting on their sheet. It is added on the world's Rule book page, under a person's sheet.</p>
+        <p className="muted">Nobody here who is on their feet has spellcasting on their sheet. A class that casts spells brings it: a sheet opens from the person's own page, under People.</p>
         <div className="row">
           <Button onClick={onClose}>Close</Button>
         </div>
@@ -163,7 +163,7 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
         {caster.holding && <span data-cast-holding> Concentrating on {caster.holding}.</span>}
       </p>
       {!spell ? (
-        <p className="muted">{caster.name} has no spells on their sheet yet. They are added on the world's Rule book page.</p>
+        <p className="muted">{caster.name} has no spells on their sheet yet. They are chosen on their sheet, which opens from their own page under People.</p>
       ) : (
         <>
           <p className="fine" data-cast-meta>

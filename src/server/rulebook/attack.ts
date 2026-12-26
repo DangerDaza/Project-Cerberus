@@ -56,7 +56,7 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
   const sheet = sheetOf(world, attacker.id);
   const wanted = typeof r.attack === "string" ? r.attack.trim().toLowerCase() : "";
   const onSheet = attacksOf(sheet).find((a) => a.name.toLowerCase() === wanted);
-  if (!onSheet) throw new UserError(`${attacker.name} has no attack by that name. Their attacks are on their sheet, on the world's Rule book page.`);
+  if (!onSheet) throw new UserError(`${attacker.name} has no attack by that name. Their attacks are on their sheet, which opens from their own page under People.`);
 
   const events = bookEvents(world, storyId);
   // A raging Barbarian takes half of Bludgeoning, Piercing and Slashing damage.

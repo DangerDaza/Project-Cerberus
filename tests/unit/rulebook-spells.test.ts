@@ -32,6 +32,7 @@ import {
   slotsLeft,
   spellAttackBonus,
   spellEffect,
+  spellFacts,
   spellSaveDc,
   type Casting,
   type SpellEvent,
@@ -428,6 +429,25 @@ describe("casting in words", () => {
     expect(heldLine({ ...held, why: "stopped", dice: [], dc: 0, kept: false })).toBe("Ada stops concentrating on Bless. It ends.");
     expect(heldNumbers({ ...held, why: "damage", dice: [12], dc: 10, kept: true })).toBe("Concentration, a Constitution saving throw: d20 12 + 2 = 14 against 10.");
     expect(heldNumbers({ ...held, why: "fell", dice: [], dc: 0, kept: false })).toBe("");
+  });
+});
+
+describe("a spell's heading in one line, where spells are chosen by name", () => {
+  it("says school, casting time, range and duration as the book heads the spell", () => {
+    expect(spellFacts(spell("Fireball"))).toBe("Evocation. Action; 150 feet; Instantaneous.");
+    expect(spellFacts(spell("Bless"))).toBe("Enchantment. Action; 30 feet; Concentration, up to 1 minute.");
+    expect(spellFacts(spell("Find Familiar"))).toBe("Conjuration. 1 hour or Ritual; 10 feet; Instantaneous.");
+    // The book goes on to say when a Reaction is taken: that is left to the spell's own words.
+    expect(spell("Counterspell").castingTime).toMatch(/^Reaction, which you take when/);
+    expect(spellFacts(spell("Counterspell"))).toBe("Abjuration. Reaction; 60 feet; Instantaneous.");
+  });
+
+  it("has all four for every spell of the book, in a line short enough for a list", () => {
+    for (const s of spells) {
+      const line = spellFacts(s);
+      expect(line, s.name).toMatch(/^[A-Z][a-z]+\. [^;]+; [^;]+; [^;]+\.$/);
+      expect(line.length, s.name).toBeLessThanOrEqual(90);
+    }
   });
 });
 
