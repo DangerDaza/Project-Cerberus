@@ -1,7 +1,7 @@
 // Playing from another device: the password, the lockout, what stays on the
 // PC, and a reply that finishes whether or not anyone is still watching.
 
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -28,7 +28,7 @@ import {
   waitWords,
   type TunnelControl,
 } from "../../src/server/remote/remote.ts";
-import { HOW_TO_GET_IT, Tunnel } from "../../src/server/remote/tunnel.ts";
+import { HOW_TO_GET_IT, Tunnel, type KeepTunnel } from "../../src/server/remote/tunnel.ts";
 import { fakeOpenAi, type FakeServer } from "../helpers/fake-ai.ts";
 import { makeTestApp, startStory, type TestApp } from "../helpers/app.ts";
 
@@ -986,6 +986,119 @@ async function until(tunnel: Tunnel, want: (s: TunnelStatus) => boolean): Promis
   }
   return tunnel.status();
 }
+
+describe("the tunnel, kept through a new start of Cerberus", () => {
+  let folder: string;
+  const made: Tunnel[] = [];
+  const keep = (more: Partial<KeepTunnel> = {}): KeepTunnel => ({ note: join(folder, "tunnel.json"), log: join(folder, "logs", "tunnel.log"), verify: () => Promise.resolve(true), ...more });
+  const make = (port = 42999, more: Partial<KeepTunnel> = {}): Tunnel => {
+    const t = new Tunnel({ port, candidates: [STANDIN], fallback: "cerberus-no-such-program", keep: keep(more) });
+    made.push(t);
+    return t;
+  };
+  /** Which stand-in program wrote the file: each start of it says its own number. */
+  const standIn = (): number => Number(/stand-in (\d+)/.exec(readFileSync(join(folder, "logs", "tunnel.log"), "utf8"))?.[1] ?? 0);
+  const alive = (pid: number): boolean => {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const gone = async (pid: number): Promise<boolean> => {
+    for (let n = 0; n < 200 && alive(pid); n++) await new Promise((r) => setTimeout(r, 25));
+    return !alive(pid);
+  };
+
+  beforeEach(() => {
+    folder = mkdtempSync(join(tmpdir(), "cerberus-tunnel-"));
+  });
+  afterEach(() => {
+    for (const t of made.splice(0)) t.stop();
+    const left = existsSync(join(folder, "logs", "tunnel.log")) ? standIn() : 0;
+    if (left && alive(left)) process.kill(left);
+    rmSync(folder, { recursive: true, force: true });
+  });
+
+  it("reads the address from the file the program writes to, and stops it like any other", async () => {
+    const tunnel = make();
+    tunnel.start();
+    expect((await until(tunnel, (s) => s.state !== "starting")).address).toBe("https://stand-in-tunnel-for-tests.trycloudflare.com");
+    const pid = standIn();
+    expect(alive(pid)).toBe(true);
+    tunnel.stop();
+    expect(await gone(pid)).toBe(true);
+    expect(existsSync(join(folder, "tunnel.json"))).toBe(false);
+  });
+
+  it("is left running with a note, and the next Cerberus takes it over with the same address and starts no second one", async () => {
+    const first = make();
+    first.start();
+    await until(first, (s) => s.state === "on");
+    const pid = standIn();
+    expect(first.leave()).toBe(true);
+    expect(first.status().state).toBe("off");
+    expect(alive(pid)).toBe(true);
+
+    const next = make();
+    next.start();
+    expect(await until(next, (s) => s.state !== "starting")).toEqual({ state: "on", address: "https://stand-in-tunnel-for-tests.trycloudflare.com", problem: "" });
+    expect(standIn()).toBe(pid);
+    expect(alive(pid)).toBe(true);
+    // The note is read once: it never brings the same program back a second time.
+    expect(existsSync(join(folder, "tunnel.json"))).toBe(false);
+    // Taken over, it is stopped like its own.
+    next.stop();
+    expect(await gone(pid)).toBe(true);
+  });
+
+  it("ends a kept program that no longer leads to this door, and asks for a new address", async () => {
+    const first = make();
+    first.start();
+    await until(first, (s) => s.state === "on");
+    const pid = standIn();
+    first.leave();
+
+    const next = make(42999, { verify: () => Promise.resolve(false) });
+    next.start();
+    expect((await until(next, (s) => s.state === "on")).state).toBe("on");
+    expect(await gone(pid)).toBe(true);
+    expect(standIn()).not.toBe(pid);
+  });
+
+  it("does not take over a program that leads to another port, or a note about a program that is gone", async () => {
+    const first = make(42999);
+    first.start();
+    await until(first, (s) => s.state === "on");
+    const pid = standIn();
+    first.leave();
+    const other = make(42998);
+    other.start();
+    await until(other, (s) => s.state === "on");
+    expect(standIn()).not.toBe(pid);
+    expect(await gone(pid)).toBe(true);
+    other.stop();
+
+    writeFileSync(join(folder, "tunnel.json"), JSON.stringify({ pid: 2 ** 22 + 12345, address: "https://old-one.trycloudflare.com", port: 42998, at: Date.now() }));
+    const again = make(42998);
+    again.start();
+    expect((await until(again, (s) => s.state === "on")).address).toBe("https://stand-in-tunnel-for-tests.trycloudflare.com");
+  });
+
+  it("is not kept before it has its address: there would be nothing to come back to", async () => {
+    process.env.STANDIN_TUNNEL = "silent";
+    try {
+      const tunnel = make();
+      tunnel.start();
+      await new Promise((r) => setTimeout(r, 300));
+      expect(tunnel.leave()).toBe(false);
+      expect(existsSync(join(folder, "tunnel.json"))).toBe(false);
+    } finally {
+      delete process.env.STANDIN_TUNNEL;
+    }
+  });
+});
 
 describe("the tunnel", () => {
   let tunnel: Tunnel | undefined;

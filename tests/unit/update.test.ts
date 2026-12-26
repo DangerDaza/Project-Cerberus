@@ -216,7 +216,9 @@ describe("the Update button's addresses", () => {
     expect(restarts).toBe(1);
   });
 
-  it("is never answered at the door for other devices", async () => {
+  const PHONE = { host: "calm-river-example.trycloudflare.com", "x-forwarded-proto": "https", "cf-connecting-ip": "203.0.113.7", "user-agent": "a phone" };
+
+  it("answers nothing at the door for other devices to a device that has not signed in", async () => {
     let asked = 0;
     const spy: Git = () => {
       asked++;
@@ -226,7 +228,6 @@ describe("the Update button's addresses", () => {
     const remote = new Remote(t.app);
     const outside = createApp({ app: t.app, worlds: t.worlds, play: t.play, version: "test", remote, door: "outside", update: new Updater({ root: pc, git: spy }), restart: () => restarts++ });
     const before = asked;
-    const phone = { host: "story.example.com", "x-forwarded-proto": "https", "cf-connecting-ip": "203.0.113.7" };
     for (const [method, path] of [
       ["GET", "/api/update"],
       ["POST", "/api/update/look"],
@@ -234,12 +235,46 @@ describe("the Update button's addresses", () => {
       ["POST", "/api/update/switch"],
       ["POST", "/api/update/restart"],
     ] as const) {
-      const res = await send(outside, method, path, method === "POST" ? { branch: "side" } : undefined, phone);
-      expect([401, 403], `${method} ${path}`).toContain(res.status);
+      const res = await send(outside, method, path, method === "POST" ? { branch: "side" } : undefined, PHONE);
+      expect(res.status, `${method} ${path}`).toBe(401);
     }
     await new Promise((done) => setTimeout(done, 250));
     expect(asked).toBe(before);
     expect(restarts).toBe(0);
+  });
+
+  it("lets a signed-in device look, update and start Cerberus over, and keeps the choice of branch at the PC", async () => {
+    const restarts: boolean[] = [];
+    const remote = new Remote(t.app, { cost: { n: 1024, r: 8, p: 1 } });
+    await remote.setPassword("gravel-otter-seventeen-lamps");
+    await remote.turn(true);
+    const updater = new Updater({ root: pc, canRestart: true });
+    const restart = (unattended: boolean): void => void restarts.push(unattended);
+    const local = createApp({ app: t.app, worlds: t.worlds, play: t.play, version: "test", remote, update: updater, restart });
+    const outside = createApp({ app: t.app, worlds: t.worlds, play: t.play, version: "test", remote, door: "outside", update: updater, restart });
+    const signIn = await send(outside, "POST", "/api/login", { password: "gravel-otter-seventeen-lamps" }, PHONE);
+    expect(signIn.status).toBe(200);
+    const phone = { ...PHONE, cookie: (signIn.headers.get("set-cookie") ?? "").split(";")[0]!, origin: `https://${PHONE.host}` };
+
+    commit(origin, "story.txt", "two\n", "A second version");
+    expect(((await (await send(outside, "GET", "/api/update", undefined, phone)).json()) as UpdateView).branch).toBe("main");
+    expect(((await (await send(outside, "POST", "/api/update/look", {}, phone)).json()) as UpdateView).behind).toBe(1);
+    const updated = await send(outside, "POST", "/api/update", {}, phone);
+    expect(updated.status).toBe(200);
+    expect((await updated.json()) as UpdateView).toMatchObject({ waiting: true, canRestart: true, subject: "A second version" });
+    expect(readFileSync(join(pc, "story.txt"), "utf8")).toBe("two\n");
+
+    // Which branch Cerberus follows is the PC's to choose.
+    const switched = await send(outside, "POST", "/api/update/switch", { branch: "side" }, phone);
+    expect(switched.status).toBe(403);
+    expect(git(pc, "symbolic-ref", "--short", "HEAD")).toBe("main");
+
+    // Asked from a phone, nobody is at the PC to answer a question on the way back up; asked at the PC, somebody is.
+    expect((await send(outside, "POST", "/api/update/restart", {}, phone)).status).toBe(200);
+    await new Promise((done) => setTimeout(done, 250));
+    expect((await send(local, "POST", "/api/update/restart", {})).status).toBe(200);
+    await new Promise((done) => setTimeout(done, 250));
+    expect(restarts).toEqual([true, false]);
   });
 });
 

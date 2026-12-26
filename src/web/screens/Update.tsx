@@ -3,7 +3,12 @@
 // It shows which version is in use, looks whether there is a newer one,
 // fetches it, and switches to another branch. Afterwards Cerberus has to
 // start over: its own window does that by itself, a console has to be closed
-// and started again. It is only shown at the PC.
+// and started again.
+//
+// A device that signed in from outside can look and update too. It is told
+// that starting over cuts it off for a moment, waits out of sight until
+// Cerberus answers again, and comes back by itself. Which branch Cerberus
+// follows is chosen at the PC only.
 
 import { useEffect, useState } from "react";
 import type { UpdateView } from "../../shared/update.ts";
@@ -13,7 +18,10 @@ import { Button, Notice, Spinner } from "../ui.tsx";
 
 type Doing = "" | "look" | "update" | "switch" | "restart";
 
-export function UpdateSection() {
+/** How long a device waits for Cerberus to come back before it says where to look. */
+const BACK_WITHIN_MS = 6 * 60_000;
+
+export function UpdateSection({ away = false }: { away?: boolean }) {
   const [view, setView] = useState<UpdateView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [doing, setDoing] = useState<Doing>("");
@@ -21,6 +29,9 @@ export function UpdateSection() {
   /** The branch "Switch" was pressed for, while it asks whether that is meant. */
   const [asking, setAsking] = useState("");
   const [said, setSaid] = useState("");
+  /** Away from the PC, Update asks first: it ends in a new start, which cuts this device off for a moment. */
+  const [sure, setSure] = useState(false);
+  const [lost, setLost] = useState(false);
 
   useEffect(() => {
     api
@@ -38,12 +49,33 @@ export function UpdateSection() {
     );
   }
 
+  /** Waits until Cerberus answers again, then loads the page afresh, since the page itself may be a new one. */
+  const comeBack = (): void => {
+    const until = Date.now() + BACK_WITHIN_MS;
+    const ask = (): void => {
+      api
+        .door()
+        .then(() => window.location.reload())
+        .catch(() => {
+          if (Date.now() > until) setLost(true);
+          else window.setTimeout(ask, 2500);
+        });
+    };
+    // It answered a moment ago and is only now going down: asking at once would find the old one.
+    window.setTimeout(ask, 6000);
+  };
+
   const restart = (): void => {
     setDoing("restart");
-    api.updateRestart().catch((err: unknown) => {
-      setDoing("");
-      setError(messageOf(err));
-    });
+    api
+      .updateRestart()
+      .then(() => {
+        if (away) comeBack();
+      })
+      .catch((err: unknown) => {
+        setDoing("");
+        setError(messageOf(err));
+      });
   };
 
   /** Runs one of the jobs, shows where things stand after it, and starts over when a new version came in. */
@@ -67,7 +99,14 @@ export function UpdateSection() {
   const others = view.branches.filter((b) => b !== view.branch);
   const choice = others.includes(picked) ? picked : (others[0] ?? "");
   const waits = view.behind ?? 0;
-  const afterwards = view.canRestart ? "Cerberus then starts over by itself." : "Afterwards, close Cerberus and start it again.";
+  const afterwards = view.canRestart
+    ? away
+      ? "Cerberus then starts over by itself, which cuts this device off for about a minute. It comes back by itself."
+      : "Cerberus then starts over by itself."
+    : away
+      ? "The new version is used once Cerberus has been closed and started again at the PC."
+      : "Afterwards, close Cerberus and start it again.";
+  const thePc = away ? "the PC" : "this PC";
 
   return (
     <div className="card update">
@@ -89,11 +128,16 @@ export function UpdateSection() {
 
       {view.waiting && doing !== "restart" && (
         <p data-update="waiting" role="status">
-          <b>A newer version is on this PC than the one that is running.</b>{" "}
+          <b>A newer version is on {thePc} than the one that is running.</b>{" "}
           {view.canRestart ? (
-            <Button look="primary" onClick={restart}>
-              Start over now
-            </Button>
+            <>
+              <Button look="primary" onClick={restart}>
+                Start over now
+              </Button>
+              {away && <span className="fine update-line">This device is cut off for about a minute and comes back by itself.</span>}
+            </>
+          ) : away ? (
+            "It is used once Cerberus has been closed and started again at the PC."
           ) : (
             "Close Cerberus and start it again to use it."
           )}
@@ -101,13 +145,22 @@ export function UpdateSection() {
       )}
       {doing === "restart" && (
         <p role="status">
-          <Spinner label="Starting over with the new version" />
+          {lost ? (
+            <span data-update="lost">
+              Cerberus has not come back at this address. If it started with a new address, the PC shows it under Other devices.
+            </span>
+          ) : (
+            <>
+              <Spinner label="Starting over with the new version" />
+              {away && <span className="fine update-line">This device is cut off for about a minute. This page comes back by itself.</span>}
+            </>
+          )}
         </p>
       )}
 
       {view.changed.length > 0 && (
         <p className="fine" data-update="changed">
-          Changed on this PC: {view.changed.slice(0, 5).join(", ")}
+          Changed on {thePc}: {view.changed.slice(0, 5).join(", ")}
           {view.changed.length > 5 ? ` and ${view.changed.length - 5} more` : ""}. An update will not write over them, so it refuses until they are put back.
         </p>
       )}
@@ -119,8 +172,11 @@ export function UpdateSection() {
         {view.branch && (
           <Button
             look={waits > 0 ? "primary" : "default"}
-            disabled={doing !== ""}
-            onClick={() => run("update", api.updateNow, (next) => (next.waiting ? "Updated." : "This was already the newest version."))}
+            disabled={doing !== "" || sure}
+            onClick={() => {
+              if (away && view.canRestart) setSure(true);
+              else run("update", api.updateNow, (next) => (next.waiting ? "Updated." : "This was already the newest version."));
+            }}
           >
             {doing === "update" ? "Updating" : "Update"}
           </Button>
@@ -139,6 +195,24 @@ export function UpdateSection() {
         </span>
       </div>
 
+      {sure && (
+        <p data-update="sure">
+          Update Cerberus now? {afterwards}{" "}
+          <Button
+            look="primary"
+            onClick={() => {
+              setSure(false);
+              run("update", api.updateNow, (next) => (next.waiting ? "Updated." : "This was already the newest version."));
+            }}
+          >
+            Yes, update
+          </Button>{" "}
+          <Button look="quiet" onClick={() => setSure(false)}>
+            No
+          </Button>
+        </p>
+      )}
+
       {view.news.length > 0 && (
         <ul className="update-news" data-update="news">
           {view.news.map((line, i) => (
@@ -148,7 +222,7 @@ export function UpdateSection() {
         </ul>
       )}
 
-      {others.length > 0 && (
+      {!away && others.length > 0 && (
         <div className="update-row">
           <label className="update-pick">
             <span>Another branch</span>
@@ -195,6 +269,7 @@ export function UpdateSection() {
       <p className="fine">
         Update fetches the newest version of the branch Cerberus is on. {afterwards} Your worlds are not part of this and are not changed by it. Before a new version opens them for the first time,
         a copy of them as they were is kept beside them, in the folder "kept-before-update" (the last three).
+        {away && " Switching to another branch is done at the PC."}
       </p>
     </div>
   );

@@ -94,6 +94,8 @@ export interface TunnelControl {
   start(): void;
   stop(): void;
   status(): TunnelStatus;
+  /** Lets go of the tunnel without stopping it, for the Cerberus that starts next. Answers whether it was kept. */
+  leave?(): boolean;
 }
 
 /** What fetches Cloudflare's tunnel program for a PC that has none. */
@@ -267,8 +269,10 @@ export class Remote {
   }
 
   /** Stop answering other devices because the app is closing. What is saved stays as it is. */
-  async shutDown(): Promise<void> {
-    this.tunnel?.stop();
+  async shutDown(keepTunnel = false): Promise<void> {
+    // Starting over after an update: the tunnel keeps running, and with it the address a phone is playing at.
+    if (keepTunnel && this.tunnel?.leave) this.tunnel.leave();
+    else this.tunnel?.stop();
     await this.door?.close();
   }
 

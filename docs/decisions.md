@@ -6432,6 +6432,7 @@ would see the question.
 
 **U3. Only at the PC.** The addresses refuse at the door for other devices,
 signed in or not: a phone can play, and can never change what runs on the PC.
+*Changed the same day, see U7: the owner found this made no sense.*
 
 **U4. Starting over.** The hidden story server cannot restart the app it is a
 part of, so it asks the window to (`restart` in `src/shared/shell.ts`), and
@@ -6684,6 +6685,36 @@ pick.
   in Settings like every other.
 - **Pi9. Scene pictures are shown in their own colours** in every theme. Faces
   beside lines still follow the theme.
+
+**U7. A signed-in device can update too.** 2026-12-26. The owner, playing
+from a phone, could not update and asked why anyone would build it that way.
+So looking, updating and starting over are open at the door for other devices
+to a device that has signed in; without signing in nothing is answered, as
+with everything there. What it can do is narrow: move the code forward along
+the branch the PC follows, from the place the PC fetched it from. Which branch
+that is stays the PC's alone, so the switch still refuses from outside. The
+phone asks before it updates, because the new start cuts it off for a moment,
+and then waits out of sight and loads the page again when Cerberus answers.
+
+**U8. The tunnel stays up through the new start.** A quick tunnel gets a new
+random address every time Cloudflare's program starts, and a phone that just
+pressed Update could not learn it. So at a new start after an update the
+program is not stopped. It is started on its own and writes to a file
+(`logs/tunnel.log`) instead of to Cerberus, the Cerberus that goes leaves a
+note (`tunnel.json`: which program, which address, which port), and the one
+that comes up takes the program over after asking the door through that
+address whether it still leads here. A note is read once, is good for half an
+hour, and a program that leads elsewhere is ended and a new address asked
+for. Closing Cerberus, or switching other devices off, stops the tunnel as
+before. Seen from the phone: about a minute of nothing, then the same address
+again.
+
+**U9. Nobody at the PC.** A new start that was asked for from another device
+is marked as such (`--unattended`). If the new version wants packages, the
+window would otherwise stop and ask "Fetch them now?", with the phone locked
+out until someone walks to the PC. Marked, it fetches them on Windows, where
+it can do that alone, and opens the version from before elsewhere. Asked for
+at the PC, the question is still asked.
 
 ## Assumed, not yet confirmed by the owner
 

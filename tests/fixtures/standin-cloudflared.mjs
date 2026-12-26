@@ -25,6 +25,8 @@ if (mode === "args") {
   process.exit(1);
 }
 if (mode !== "silent") {
+  // Which program this is, so a test can tell one start of it from another.
+  say(`INF stand-in ${process.pid}`);
   say(`INF Requesting new quick Tunnel on https://api.trycloudflare.com for ${process.argv.slice(2).join(" ")}`);
   say("INF +--------------------------------------------------------------------------------------------+");
   say("INF |  Your quick Tunnel has been created! Visit it at (it may take some time to be reachable):  |");

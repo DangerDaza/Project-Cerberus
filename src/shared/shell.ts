@@ -13,7 +13,11 @@ export type FromService =
     }
   | { type: "stopped" }
   /** The code on this PC was updated: start the whole app over, so the new version runs. */
-  | { type: "restart" };
+  | {
+      type: "restart";
+      /** True when nobody is at the PC to answer a question: it was asked for from another device. */
+      unattended?: boolean;
+    };
 
 /** From the window to the story server. */
 export type ToService = { type: "stop" };
