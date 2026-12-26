@@ -5860,10 +5860,6 @@ fetched program, and a real phone scanning the code.
   name "Big changes" for the story page that was "The world" (O6), the groups
   of a story's and a world's pages (O7), and two warnings reworded in plain
   letters (O9) are picks made while looking. The owner has seen none of it.
-- The check before a first start was asked for by the coordinator while the
-  owner was away. What it stops for, what it only asks about, and 2 GB as the
-  room to have (Q1), that it installs nothing (Q2), and the README's way to
-  update (Q4) are picks made while building.
 - Comfort (letter size, room in the text, motion, finding your way without a
   mouse, what a screen reader is told) was built overnight as an extra, on the
   coordinator's note. That every choice starts off (Cf2), that it is kept by
@@ -5871,6 +5867,10 @@ fetched program, and a real phone scanning the code.
   that no typeface for dyslexia is offered (Cf6), and everything about how a
   screen reader is helped (Cf9, Cf10) are picks made while building. The
   owner has seen none of it.
+- The check before a first start was asked for by the coordinator while the
+  owner was away. What it stops for, what it only asks about, and 2 GB as the
+  room to have (Q1), that it installs nothing (Q2), and the README's way to
+  update (Q4) are picks made while building.
 
 ## Not built yet, on purpose
 
