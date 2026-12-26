@@ -111,6 +111,18 @@ export function goodsOf(world: WorldDb, personId: number, book?: Rulebook): Good
   return pack ? heldGoods(pack.sum) : { things: [], copper: 0 };
 }
 
+/** Everyone whose pack the rule book keeps, with what is in it. Empty in a world that is not played by one. */
+export function packs(world: WorldDb): Map<number, Goods> {
+  const out = new Map<number, Goods>();
+  if (getSetting(world).mode === "off") return out;
+  const all = changes(world);
+  for (const p of world.listPeople()) {
+    const pack = packOf(world, p.id, all);
+    if (pack) out.set(p.id, heldGoods(pack.sum));
+  }
+  return out;
+}
+
 function within(goods: Goods): Goods {
   if (goods.things.length > THINGS_MOST) throw new UserError(`Someone can carry ${THINGS_MOST} kinds of things at most here.`);
   if (goods.things.some((t) => t.count > COUNT_MOST) || goods.copper > COPPER_MOST) throw new UserError("That is more than anyone can carry.");

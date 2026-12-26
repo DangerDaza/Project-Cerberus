@@ -41,6 +41,7 @@
 //   stand-in-unreadable-notes  answers in a form the app cannot read
 //   stand-in-one-bad-note      writes one malformed note among the others
 
+import { LINK_RULES_LABEL, LINK_START_RULES_LABEL } from "../links/reader.ts";
 import { PICTURE_RULES_LABEL, PORTRAIT_RULES_LABEL } from "../pictures/describe.ts";
 import { ACCOUNT_RULES_LABEL, NOTE_RULES_LABEL } from "../memory/notetaker.ts";
 import { KEEPER_RULES_LABEL } from "../rules/keeper.ts";
@@ -310,6 +311,62 @@ export function standinTracker(req: AiRequest): string {
     if (personField && ofPerson && whose) own.push({ field: ofPerson, who: whose, now: personField[3], quote });
   }
   return JSON.stringify({ ...out, left, arrived, apart, people: [...lines.values()], fields: own });
+}
+
+/** Plain words for the kinds of link the scripted reader knows. */
+const LINK_WORDS: [RegExp, string][] = [
+  [/^(.+?) is (.+?)'s (sister|brother|mother|father|son|daughter|cousin|uncle|aunt)$/i, "family"],
+  [/^(.+?) is a friend of (.+)$/i, "friend"],
+  [/^(.+?) is an enemy of (.+)$/i, "enemy"],
+  [/^(.+?) works for (.+)$/i, "serves"],
+  [/^(.+?) loves (.+)$/i, "loves"],
+  [/^(.+?) lives at (.+)$/i, "lives"],
+  [/^(.+?) belongs to (.+)$/i, "member"],
+  [/^(.+?) leads (.+)$/i, "leads"],
+];
+
+/**
+ * The scripted reader of links, for a reply and for a world's pages alike:
+ * "X is Y's sister.", "X is a friend of Y.", "X works for Y.", "X lives at
+ * PLACE.", "X belongs to FACTION.", "X is no longer a friend of Y.", "X
+ * carries a mace.", "X wields a mace.", "X gives the mace to Y.", "X loses the
+ * mace.", "X dies.", "X kills Y."
+ */
+export function standinLinks(req: AiRequest): string {
+  const text = req.prompt.messages[0]?.parts.map((p) => p.text).join("\n") ?? "";
+  const start = req.prompt.system[0]?.label === LINK_START_RULES_LABEL;
+  const lines = start ? text.split("\n").map((l) => l.replace(/^(?:Who|Looks|Wants|Will not|More|In): /, "")) : playerLines(text);
+  const out = { links: [] as unknown[], ended: [] as unknown[], things: [] as unknown[], gone: [] as unknown[], deaths: [] as unknown[] };
+  for (const sentence of lines.flatMap(sentencesOf)) {
+    const quote = req.model === "stand-in-bad-notes" ? "words that were never said in this story" : sentence;
+    const bare = sentence.replace(/[.!?]+$/, "").trim();
+    const link = LINK_WORDS.map(([re, kind]) => ({ m: re.exec(bare), kind })).find((x) => x.m);
+    if (link?.m) {
+      out.links.push({ who: link.m[1], kind: link.kind, to: link.m[2], words: link.m[3] ?? "", quote });
+      continue;
+    }
+    const over = /^(.+?) is no longer an? (friend|enemy) of (.+)$/i.exec(bare);
+    if (over) {
+      out.ended.push({ who: over[1], kind: over[2]?.toLowerCase(), to: over[3], quote });
+      continue;
+    }
+    const has = /^(.+?) (carries|wields|wears) an? (.+)$/i.exec(bare);
+    if (has) {
+      out.things.push({ who: has[1], item: has[3], sort: "", how: has[2]?.toLowerCase(), quote });
+      continue;
+    }
+    const gives = /^(.+?) gives the (.+?) to (.+)$/i.exec(bare);
+    const loses = /^(.+?) loses the (.+)$/i.exec(bare);
+    if (gives || loses) {
+      out.gone.push({ who: (gives ?? loses)?.[1], item: (gives ?? loses)?.[2], to: gives?.[3] ?? "", quote });
+      continue;
+    }
+    const kills = /^(.+?) kills (.+)$/i.exec(bare);
+    const dies = /^(.+?) dies$/i.exec(bare);
+    if (kills) out.deaths.push({ who: kills[2], by: kills[1], how: "", quote });
+    else if (dies) out.deaths.push({ who: dies[1], by: "", how: "", quote });
+  }
+  return JSON.stringify(out);
 }
 
 /** How the scripted note-taker tells a goal: someone means, wants, aims or intends to do something. */
@@ -718,6 +775,10 @@ export class StandinConnector implements Connector {
       }
       if (job === SEED_RULES_LABEL) {
         const answer = standinSeeds(req);
+        return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
+      }
+      if (job === LINK_RULES_LABEL || job === LINK_START_RULES_LABEL) {
+        const answer = req.model === "stand-in-unreadable-notes" ? "Nothing in the form you asked for." : standinLinks(req);
         return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
       }
       const isHead = job === EVIL_RULES_LABEL || job === CHAOS_RULES_LABEL || job === BLANK_RULES_LABEL;

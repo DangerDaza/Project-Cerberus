@@ -69,6 +69,10 @@ export interface PromptInput {
   heard?: { text: string; shown: string };
   /** What the people here could know of the player's character from before this scene. Empty or left out when that is off, which then adds nothing. Nothing sealed. */
   word?: string;
+  /** How the people here are tied, what they have on them, and who has a death to answer. Nothing sealed. */
+  links?: string;
+  /** What the people here lived through in other stories and remember. Nothing sealed. */
+  brings?: string;
   /** What the player's character has judged about someone present, from a roll the app made. */
   insight?: { text: string; shown: string };
   /** What the people present must and cannot do for now, already decided by the app. */
@@ -153,6 +157,8 @@ export const FOR_THIS_REPLY = [
   "What is going round",
   "What has changed",
   "Word of you",
+  "How they are tied",
+  "What they bring with them",
   "Insight",
   "Conditions",
   "How they stand",
@@ -496,6 +502,8 @@ export function buildPrompt(input: PromptInput): Prompt {
     if (news.shown !== news.text) part.shown = news.shown;
     push("user", part);
   }
+  if (input.links?.trim()) push("user", { label: "How they are tied", text: input.links.trim() });
+  if (input.brings?.trim()) push("user", { label: "What they bring with them", text: input.brings.trim() });
   if (input.word?.trim()) push("user", { label: "Word of you", text: input.word.trim() });
   const insight = input.insight;
   if (insight?.text) {

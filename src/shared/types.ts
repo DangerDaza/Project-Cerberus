@@ -137,8 +137,10 @@ export interface AppState {
   narrator: NarratorJob;
   noteTaker: NoteTakerJob;
   tracker: TrackerJob;
-  /** Whether people the narrator makes up are kept as people of the world. Off until switched on in Settings. */
+  /** Whether people the narrator makes up are kept as people of the world. On unless switched off in Settings. */
   newcomers: boolean;
+  /** Whether links between people, places, factions and things are kept from what stories show. On unless switched off in Settings. */
+  links: boolean;
   /** Whether the narrator is told what the people in a scene could have heard of the player's character. Off until switched on in Settings. */
   word: boolean;
   /** Whether the people of a world can have a day of their own. Off until switched on in Settings. */

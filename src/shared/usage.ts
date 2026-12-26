@@ -23,10 +23,10 @@ import type { Usage } from "./types.ts";
  * Who asked the AI: the narrator for a reply, the note-taker after a reply,
  * the note-taker for a scene's account, or one of the helpers around a story.
  */
-export type UsageJob = "reply" | "notes" | "scene" | "tracker" | "heads" | "pretend" | "ideas" | "newcomers" | "pictures";
+export type UsageJob = "reply" | "notes" | "scene" | "tracker" | "links" | "heads" | "pretend" | "ideas" | "newcomers" | "pictures";
 
 /** The helpers, in the order a page lists them. Each has a line only once it has asked for something. */
-export const HELPER_JOBS = ["tracker", "heads", "pretend", "ideas", "newcomers", "pictures"] as const satisfies readonly UsageJob[];
+export const HELPER_JOBS = ["tracker", "links", "heads", "pretend", "ideas", "newcomers", "pictures"] as const satisfies readonly UsageJob[];
 export type HelperJob = (typeof HELPER_JOBS)[number];
 
 /** One request to an AI, as it was saved. */
@@ -86,6 +86,7 @@ export interface StoryUsage {
   notes: UsageLine;
   scene: UsageLine;
   tracker: UsageLine;
+  links: UsageLine;
   heads: UsageLine;
   pretend: UsageLine;
   ideas: UsageLine;
@@ -201,6 +202,7 @@ export function summariseUsage(given: readonly UsageRow[]): StoryUsage {
     notes: lineOf(of("notes")),
     scene: lineOf(of("scene")),
     tracker: lineOf(of("tracker")),
+    links: lineOf(of("links")),
     heads: lineOf(of("heads")),
     pretend: lineOf(of("pretend")),
     ideas: lineOf(of("ideas")),
