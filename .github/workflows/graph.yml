@@ -46,6 +46,7 @@ jobs:
         run: npx vitest run tests/unit/graph.test.ts tests/unit/moveover.test.ts tests/unit/backupfile.test.ts tests/unit/older-world.test.ts tests/unit/deleting.test.ts tests/unit/world.test.ts tests/unit/memory.test.ts
       # The last version that kept worlds the old way, timed on the same machine.
       - name: Speed, now and before the graph
+        if: always()
         shell: pwsh
         run: |
           node tests/speed/replies.mjs

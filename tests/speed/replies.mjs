@@ -27,4 +27,16 @@ for (let i = 0; i < 30; i++) {
   whole.push(performance.now() - from);
 }
 console.log(`A new world: ${middle(opened)} ms. Until the AI is asked: ${middle(sent)} ms. A whole reply with its notes: ${middle(whole)} ms.`);
+// One small save, and one small question.
+const saves = [];
+const asks = [];
+for (let i = 0; i < 60; i++) {
+  let from = performance.now();
+  t.world.setMeta("speed", String(i));
+  saves.push(performance.now() - from);
+  from = performance.now();
+  t.world.getMeta(`speed${i}`);
+  asks.push(performance.now() - from);
+}
+console.log(`One small save: ${saves.sort((a, b) => a - b)[30].toFixed(2)} ms. One small question: ${asks.sort((a, b) => a - b)[30].toFixed(2)} ms.`);
 t.cleanup();
