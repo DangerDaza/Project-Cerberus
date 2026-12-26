@@ -50,7 +50,7 @@ test("until it is switched on, playing on after Undo offers nothing and keeps no
 
 test("switched on in Settings, the turns you left are listed, and the story goes to them and back", async ({ page, request }) => {
   const story = await openStory(page, request);
-  await page.goto("/#/settings");
+  await page.goto("/#/settings/tellings");
   await page.locator("[data-keep-tellings]").getByLabel("Keep the telling I leave").click();
   await expect.poll(async () => (await json<AppState>(await request.get("/api/state"))).keepTellings).toBe(true);
   await page.goto(`/#/world/${story.worldId}/story/${story.storyId}`);

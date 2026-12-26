@@ -133,6 +133,8 @@ export function takeRest(world: WorldDb, storyId: number, raw: unknown, opts: { 
       // The app rolls, never the AI and never the browser.
       const spent = hd ? spendHitDice({ hp: before.hp, max, die: hd.die, con, ask, roll: (sides) => bookDice.die(sides) }) : { dice: [], healed: 0 };
       if (spent.dice.length > 0) event = { type: "heal", personId, who: person.name, amount: spent.healed, max };
+      // Knocked out, and no die spent: the end of the Short Rest is what brings them round.
+      else if (before.state === "out") event = { type: "aid", personId, who: person.name, rested: true };
       const after = event ? applyEvent(before, event) : before;
       results.push({
         ...base,

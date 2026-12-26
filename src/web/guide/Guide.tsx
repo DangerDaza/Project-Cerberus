@@ -1,7 +1,7 @@
 // The guide, as a page: its list of chapters, or one chapter.
 
 import { Fragment, useEffect, type ReactNode } from "react";
-import { Frame, href, rootWords, type IndexWord } from "../App.tsx";
+import { Frame, href, rootWords, useApp, type IndexWord } from "../App.tsx";
 import { chaptersFor, type GuideBlock } from "./chapters.ts";
 import { placeBefore } from "./from.ts";
 import { partsHere } from "./has.ts";
@@ -69,6 +69,7 @@ function wayBack(): { story?: string; words: IndexWord[] } {
 }
 
 export function Guide({ chapter }: { chapter: string }) {
+  const { app } = useApp();
   const groups = chaptersFor(partsHere());
   const all = groups.flatMap((g) => g.chapters);
   const known = new Set(all.map((c) => c.id));
@@ -88,7 +89,8 @@ export function Guide({ chapter }: { chapter: string }) {
     window.scrollTo(0, 0);
   }, [chapter]);
 
-  const words = back.words.length > 0 ? [...rootWords("guide"), back.words] : rootWords("guide");
+  const root = rootWords("guide", app.phoneLink);
+  const words = back.words.length > 0 ? [...root, back.words] : root;
 
   return (
     <Frame name="Cerberus" words={words} back={back.story}>

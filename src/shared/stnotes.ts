@@ -32,3 +32,19 @@ export function withoutNotes(text: string): string {
   }
   return kept === 0 ? text : out + text.slice(kept);
 }
+
+/**
+ * The marks in a text that only SillyTavern fills in ({{getvar::mood}},
+ * {{random::a::b}}), each once, by name. What is still between double braces
+ * after a reader has put its own words in is sent as written, so the person
+ * is told which.
+ */
+export function marksLeft(text: string): string[] {
+  const out = new Set<string>();
+  // Whatever stands between two braces and the next two, in one pass.
+  for (const m of text.matchAll(/\{\{([^{}]*)\}\}/g)) {
+    const name = /^[^\s:]+/.exec(m[1]!.trim())?.[0];
+    if (name) out.add(`{{${name.slice(0, 40)}}}`);
+  }
+  return [...out];
+}

@@ -1,5 +1,7 @@
 // The worlds folder: one file per world. A world can be backed up by copying
-// its file, and restored by dropping the file back into this folder.
+// its file, and restored by dropping the copy back into this folder. The file
+// "Save a backup" gives is not such a copy (backupfile.ts): it comes back
+// through "Restore a backup", which takes either.
 
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -7,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { DeletedWorld, WorldInput, WorldSummary } from "../../shared/types.ts";
 import { failures } from "../ai/failures.ts";
+import { backupKind, unwrapBackup, wrapBackup } from "./backupfile.ts";
 import { now, openAsIs } from "./sqlite.ts";
 import { seedStarterWorld } from "./starter.ts";
 import { WorldDb } from "./worlddb.ts";
@@ -139,6 +142,7 @@ export class Worlds {
   /**
    * A world as one file: everything in it, tidied and safe to copy even while
    * the world is being played. AI keys are not in it; they never leave app.db.
+   * It is wrapped, so it can only be read by restoring it.
    */
   backup(id: string): { name: string; bytes: Uint8Array } | undefined {
     const world = this.get(id);
@@ -148,14 +152,22 @@ export class Worlds {
       const file = join(dir, "world.db");
       world.db.exec(`VACUUM INTO '${file.replace(/'/g, "''")}'`);
       const day = new Date().toISOString().slice(0, 10);
-      return { name: `${id}-${day}.cerberus.db`, bytes: readFileSync(file) };
+      return { name: `${id}-${day}.cerberus`, bytes: wrapBackup(readFileSync(file)) };
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   }
 
-  /** Bring a backup in as a new world. The file is checked before it is trusted. */
-  restore(bytes: Uint8Array): WorldDb {
+  /**
+   * Bring a backup in as a new world: one that "Save a backup" gave, now or
+   * before backups were wrapped, or a plain copy of a world's file. The file
+   * is checked before it is trusted.
+   */
+  restore(file: Uint8Array): WorldDb {
+    if (backupKind(file) === "newer") {
+      throw new BackupError("That backup was made by a newer version of Cerberus. Update Cerberus, then restore it.");
+    }
+    const bytes = unwrapBackup(file);
     if (bytes.length < 100 || Buffer.from(bytes.subarray(0, 16)).toString("latin1") !== SQLITE_HEADER) {
       throw new BackupError("That file is not a Cerberus world backup.");
     }

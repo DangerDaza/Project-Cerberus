@@ -12,7 +12,7 @@
 // narrator in the book's words, for the reply that follows the casting.
 
 import type { SpellEntry } from "../../shared/rulebook.ts";
-import { ATTACK_EFFECTS, PLAIN_ATTACK, conditionsFor, damageTaken, planAttack, rollDamage, throwAttack, type Attack, type DamageRolled } from "../../shared/rulebook-attack.ts";
+import { ATTACK_EFFECTS, PLAIN_ATTACK, conditionsFor, damageNumbers, damageTaken, planAttack, rollDamage, throwAttack, type Attack, type DamageRolled } from "../../shared/rulebook-attack.ts";
 import { applyEvent, eventLine, standingOf, vitalsOf, type BookEvent, type Stood } from "../../shared/rulebook-full.ts";
 import { hasFeature } from "../../shared/rulebook-features.ts";
 import { abilityModifier, bookCondition, incapacitated, planCheck, throwCheck, type RulebookPlay } from "../../shared/rulebook-play.ts";
@@ -21,6 +21,8 @@ import {
   castHolds,
   castRollLine,
   castingOf,
+  concentrationFreeFrom,
+  lastsWith,
   effectDice,
   heldLine,
   pickSlot,
@@ -34,6 +36,7 @@ import {
   type CastingView,
   type Held,
   type SpellEffect,
+  type SpellEvent,
   type SpellView,
 } from "../../shared/rulebook-spells.ts";
 import type { DiceRoll } from "../../shared/types.ts";
@@ -83,6 +86,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
         meta: metaOf(entry),
         section: entry.section,
         concentration: entry.concentration,
+        freeFrom: concentrationFreeFrom(entry),
         ritual: entry.ritual,
         how,
         left: how === "day" ? Math.max(0, s.per - (state.used[entry.name.toLowerCase()] ?? 0)) : 0,
@@ -171,6 +175,11 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
   if (r.again === true) {
     const before = [...spellsSoFar].reverse().find((e) => e.type === "cast" && e.personId === caster.id && e.how !== "again" && e.spell === entry.name);
     if (!before || before.type !== "cast") throw new UserError(`${caster.name} has not cast ${entry.name} in this story, so there is nothing of it to roll again.`, 409);
+    // rules-glossary/rules-definitions/concentration: "If the effect's creator loses Concentration, the effect ends", so
+    // there is nothing left of it to roll. Only a spell that does its work as it ends (Delayed Blast Fireball) still has its roll.
+    if (before.concentration && state.holding !== entry.name && effectOf(entry)?.when !== "end") {
+      throw new UserError(`${caster.name} is no longer concentrating on ${entry.name}, so it has ended. It has to be cast again.`, 409);
+    }
     how = "again";
     slot = before.slot;
   } else if (entry.level === 0) {
@@ -196,7 +205,9 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
     slot = picked.level;
   }
 
-  const effect = r.plain === true ? null : effectOf(entry);
+  const read = r.plain === true ? null : effectOf(entry);
+  // A saving throw the spell asks for later is not made at the casting.
+  const effect = how === "again" || read?.when === "cast" ? read : null;
   if (how === "again" && !effect) throw new UserError(`The app rolls nothing for ${entry.name}, so there is nothing to roll again.`);
 
   // Who it is cast at.
@@ -223,6 +234,12 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
   if (effect?.save && dice.damage.length > 0) rolled = rollDamage(dice.damage, false, die);
   if (effect?.heal && dice.heal) rolled = rollDamage([dice.heal], false, die);
   const halved = rolled.map((d) => ({ ...d, total: Math.floor(d.total / 2) }));
+
+  const free = concentrationFreeFrom(entry);
+  const concentration = entry.concentration && how !== "again" && !(free > 0 && slot >= free);
+  // "You lose Concentration on an effect the moment you start casting a spell that requires Concentration": should the
+  // new spell hurt its own caster, it is the new one that their saving throw keeps.
+  const spellsNow: SpellEvent[] = concentration ? [...spellsSoFar, { type: "cast", personId: caster.id, spell: entry.name, how, slot, concentration }] : spellsSoFar;
 
   const results: CastResult[] = [];
   for (const target of targets) {
@@ -257,6 +274,12 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
         because: [...plan.because, ...thrown.notes],
       };
       if (thrown.hit) result.damage = rollDamage(dice.damage, thrown.crit, die);
+      // Acid Arrow: "On a miss, the arrow splashes the target with acid for half as much of the initial damage only."
+      else if (effect.half) {
+        const whole = rollDamage(dice.damage, false, die);
+        result.damage = whole.map((d) => ({ ...d, total: Math.floor(d.total / 2) }));
+        result.attack.because.push(`Half the damage on a miss: ${damageNumbers(whole)}, halved.`);
+      }
     } else if (effect?.save) {
       const theirs = conditionsFor(names(target.id), before);
       const plan = planCheck(targetSheet, theirs, {
@@ -314,7 +337,7 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
       result.book = event;
       result.stood = stood;
       // Their own Concentration, if this hurt them while they held a spell.
-      const held = holdCheck(world, storyId, target, event.type === "damage" ? event.taken : 0, stood.after, spellsSoFar);
+      const held = holdCheck(world, storyId, target, event.type === "damage" ? event.taken : 0, stood.after, spellsNow);
       if (held) result.held = held;
       // Someone named twice is not; but the next target must see what this one's blow did to the story so far.
       events.push(event);
@@ -322,7 +345,6 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
     results.push(result);
   }
 
-  const concentration = entry.concentration && how !== "again";
   const made: CastRoll = {
     personId: caster.id,
     who: caster.name,
@@ -365,8 +387,12 @@ export function bookPartSpells(world: WorldDb): string {
 
 const TOLD_MOST = 1400;
 
-/** A spell's description for the narrator: its range and how long it lasts, then the book's words, without the lines about spell slots. */
-export function toldOf(entry: SpellEntry): string {
+/**
+ * A spell's description for the narrator: its range and how long it lasts,
+ * then the book's words, without the lines about spell slots. `slot` is the
+ * level of the slot it was cast with, which for some spells changes how long.
+ */
+export function toldOf(entry: SpellEntry, slot = 0): string {
   const lines = spellText(entry).split("\n");
   const from = lines.findIndex((l) => l.startsWith("Duration:"));
   const body = lines
@@ -380,7 +406,8 @@ export function toldOf(entry: SpellEntry): string {
     const end = cut.lastIndexOf(". ");
     text = end > 0 ? cut.slice(0, end + 1) : cut;
   }
-  return `Range: ${entry.range}. It lasts: ${entry.duration.replace(/^Concentration, up to/, "for as long as its caster concentrates, up to")}. ${text}`;
+  const lasts = lastsWith(entry, slot).replace(/^Concentration, up to/, "for as long as its caster concentrates, up to");
+  return `Range: ${entry.range}. It lasts: ${lasts}. ${text}`;
 }
 
 /**
@@ -397,20 +424,25 @@ export function spellLines(world: WorldDb, storyId: number): string {
     const person = world.getPerson(personId);
     if (holding && person) lines.push(`- ${person.name} is concentrating on ${holding}.`);
   }
-  const cast: string[] = [];
+  // Each spell's name, and the slot it was last cast with.
+  const cast = new Map<string, number>();
   for (const m of world.listMessages(storyId)) {
-    if (m.role === "narrator") cast.length = 0;
+    if (m.role === "narrator") cast.clear();
     else if (m.kind === "dice") {
-      const spell = parseJson<DiceRoll>(m.data)?.cast?.spell;
-      if (spell && !cast.includes(spell)) cast.push(spell);
+      const made = parseJson<DiceRoll>(m.data)?.cast;
+      if (made) cast.set(made.spell, made.slot);
     }
   }
-  for (const holding of new Set(sceneIds(world, storyId).map((p) => castingOf(events, p).holding))) {
-    if (holding && !cast.includes(holding)) cast.push(holding);
+  // And each spell that is still held, however long ago it was cast.
+  for (const personId of sceneIds(world, storyId)) {
+    const holding = castingOf(events, personId).holding;
+    if (!holding || cast.has(holding)) continue;
+    const made = events.findLast((e) => e.type === "cast" && e.personId === personId && e.spell === holding && e.how !== "again");
+    cast.set(holding, made?.type === "cast" ? made.slot : 0);
   }
-  for (const name of cast) {
+  for (const [name, slot] of cast) {
     const entry = spellNamed(name);
-    if (entry) lines.push(`What ${entry.name} does, in the rule book's words. ${toldOf(entry)}`);
+    if (entry) lines.push(`What ${entry.name} does, in the rule book's words. ${toldOf(entry, slot)}`);
   }
   if (lines.length === 0) return "";
   return `<spells>\n${lines.join("\n")}\n</spells>`;

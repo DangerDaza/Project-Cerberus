@@ -11,7 +11,9 @@ export type FromService =
       /** A sentence for the player. */
       message: string;
     }
-  | { type: "stopped" };
+  | { type: "stopped" }
+  /** The code on this PC was updated: start the whole app over, so the new version runs. */
+  | { type: "restart" };
 
 /** From the window to the story server. */
 export type ToService = { type: "stop" };
