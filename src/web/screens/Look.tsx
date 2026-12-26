@@ -123,10 +123,13 @@ export function LookSection() {
           return (
             <li key={t.id} className="look-item" data-on={isOn || undefined}>
               <button type="button" className="look-pick" aria-pressed={isOn} aria-label={t.about ? `${t.name}. ${t.about}` : t.name} onClick={() => choose(t)}>
-                <span className="look-name">
-                  {t.name}
-                  {isOn && <span className="badge">on now</span>}
-                  {own && <span className="badge">made here</span>}
+                <span className="look-top">
+                  <span className="look-name">
+                    {t.name}
+                    {isOn && <span className="badge">on now</span>}
+                    {own && <span className="badge">made here</span>}
+                  </span>
+                  {!isOn && <span className="look-use">Use this</span>}
                 </span>
                 {t.about && <span className="look-about">{t.about}</span>}
                 <Sample theme={t} />

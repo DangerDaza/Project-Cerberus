@@ -1291,7 +1291,8 @@ says it has no limit on wrong passwords and that its basic sign-in is weak,
 which is why C82 to C85 exist. Cerberus runs the same program the same way,
 pointed at the outside door, when playing from other devices is switched on.
 It reads the address the program prints, shows it in Settings, and stops the
-program when it is switched off or closed. It does not download the program:
+program when it is switched off or closed. It does not download the program
+(changed on 2026-12-26: it can fetch it on a press, see Ph5 and Ph6):
 it looks where `CERBERUS_CLOUDFLARED` says, then beside Cerberus, then where
 the PC keeps its programs, and if it is nowhere it says how to get it from
 [Cloudflare's downloads page](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/).
@@ -5170,6 +5171,46 @@ current set-up, and the answer had to be dug out of a world's file by hand.
   the rest of the writing, the notes. No colour, since colour means a head
   changed the story.
 
+## Settings a part at a time, and what can be pressed
+
+**Se1. A second column, and one part at a time.** 2026-12-26. The owner asked
+for it: a column like the one on the left, holding the settings by category,
+"instead of having to scroll" through one long page. This replaces O3 and the
+list at the top of O2; the order, the five groups and the addresses (O4) are as
+they were. `#/settings` alone opens the first part. Below 1040 pixels there is
+no room for three things side by side, so the column is a page, each part is a
+page, and "All settings" leads back.
+
+Every part stays loaded and is only hidden, so a password half typed or a theme
+half made is still there after a look at another part. A dialog left open when
+the browser's Back changes the part is closed, since a hidden one would hold
+the whole page shut.
+
+**Se2. What can be pressed looks it.** 2026-12-26. The owner's report: some
+things in Settings were buttons and didn't look it, and some looked it and
+weren't. Everything was a word, underlined or not. In Settings, and in the
+dialogs it opens, a button now has a line all round it, and the main one is
+filled; a box to fill in is a shade off the ground; a drop-down has a larger
+wedge; a switch is bigger and says "on" with a tick; something that folds open
+has a plus sign; a theme that isn't on says "Use this". Remarks beside a name
+("Narrator", "on now") are quieter than anything that can be pressed. The rest
+of the app keeps its underlined words. The rules are one block at the end of
+`src/web/styles.css`, under `.pressable`, which
+the Phone link page has too.
+
+**Se3. The drop-downs.** 2026-12-26. The owner said some did not work properly,
+without saying which, so every one was tried with every choice it has. Two
+faults were found. Picking which AI does a job threw the whole form away and
+drew a new one, so the drop-down vanished from under the keyboard: a form is
+now made afresh only when a connection is added or removed. And "Model" was a
+text box with the browser's own suggestions, which show only names like the one
+already in the box, so that with a model chosen the others could not be seen,
+and the choice was saved only on leaving the box. The heads and the pretend
+player were offered no names at all. All five are now a real drop-down of
+everything the service offers, saved as it is picked, with a line for typing a
+name the list lacks (`src/web/screens/ModelField.tsx`). A service that gives no
+list still gets the box.
+
 ## The look-over
 
 **O1. What it was, and what it left alone.** 2026-12-25.
@@ -5209,7 +5250,8 @@ The order is one small file, `src/web/screens/settingsOrder.ts`, and a unit
 test fails if the page and the list differ. Where one part speaks of another
 as "above" or "further down", the new order keeps that true.
 
-**O3. Every part of Settings stays open.** 2026-12-25. My choice.
+**O3. Every part of Settings stays open.** 2026-12-25. My choice. Replaced by
+Se1 on 2026-12-26.
 The page could have been made short by folding each part shut until it is
 pressed. It was not: a player looking for a setting would have to open parts
 to find it, every part's state (on, off, which AI) would be hidden at a
@@ -5548,6 +5590,174 @@ file from the internet, Smart App Control, OneDrive really getting in the way,
 a PC with an ARM processor, and whether someone who isn't the owner finds the
 steps easy.
 
+## The Update button
+
+**U1. Settings updates Cerberus, and switches its branch.** 2026-12-26. The
+owner asked for an Update button like the one their two SillyTavern
+extensions have: the version in use, Update, and a list of branches to switch
+to. A copy of Cerberus run from its code is a git folder, so the button does
+what a person would type there (`src/server/update.ts`): fetch, then move the
+branch in use forward, or check another one out. It was written for Cerberus
+and holds no code of either extension. It asks git and nothing else. Packages
+and the build stay with the start that follows, which already notices newer
+code (W13), so there is one way of getting a new version ready and not two.
+
+**U2. It only moves forward and writes over nothing.** A file of Cerberus's
+own that was changed on the PC stops an update or a switch, which names the
+file. A copy with commits of its own is left where it is. Branch names are
+taken only from git's own list and only in a shape git cannot read as an
+option. Git is never allowed to stop and ask for a password, since nobody
+would see the question.
+
+**U3. Only at the PC.** The addresses refuse at the door for other devices,
+signed in or not: a phone can play, and can never change what runs on the PC.
+
+**U4. Starting over.** The hidden story server cannot restart the app it is a
+part of, so it asks the window to (`restart` in `src/shared/shell.ts`), and
+the window starts the whole app over without the mark that says "already
+built". Started from a console there is nothing that could, and the page says
+to close Cerberus and start it again. The page knows a new start is owed
+because the version on the PC is no longer the one that was there when this
+Cerberus started, which also holds after an update made by hand.
+
+**U5. A copy of the worlds before a new version opens them.** An update can
+change how worlds are saved, and an older version cannot always read them
+afterwards. So every start compares the code's version with the one noted in
+the data folder (`version.json`) and, when they differ, copies `app.db` and
+`worlds` to `kept-before-update` before anything opens them
+(`src/server/keptcopy.ts`). That covers every way of updating, not only the
+button. A data folder with worlds and no note was last opened by a version
+from before this, so it gets a copy too. Only the last three are kept; a copy
+that cannot be made is said in the log and never stops a start. Picked without
+asking the owner: that copies are made at all, their number, and their place.
+
+**U6. Not done.** An installed Cerberus (the installer) is not updated by
+this: it says so. Going back to a kept copy is by hand. Nothing looks for
+updates by itself; the page asks only when its button is pressed, so Cerberus
+still fetches nothing from the internet unasked.
+
+## The phone link
+
+**Ph1. The address is drawn as a QR code, by Cerberus itself.** 2026-12-26.
+The owner had a small script that opens a tunnel and shows its address as a
+QR code, and asked for that inside Cerberus. The address of the phone link is
+a long random one that is new at every start (C88), so typing it into a phone
+was the awkward step. Cerberus now draws it as a QR code on the PC's screen.
+The code is worked out in `src/shared/qr.ts`, written for this, with nothing
+taken in from outside: the address must never be sent to a service to be made
+into a picture, and a library would be one more thing shipped for some four
+hundred lines. It follows the standard (ISO/IEC 18004): bytes, every size from
+1 to 40, the four levels of error correction (the screen uses M), and the
+mask the standard's own scoring prefers. It is always black on white with the
+empty rim of four squares, whatever the theme, because cameras expect dark on
+light; the two colours are names in the theme like every other
+(`--qr-dark`, `--qr-light`) and are the same in all of them.
+
+**Ph2. How it is known to be a real QR code.** 2026-12-26. Nothing in
+Cerberus reads a QR code, so the tests ask a reader that shares no code with
+it, [jsQR](https://github.com/cozmo/jsQR), which is fetched for tests only
+and never shipped. Every size at every level (160 codes), each of the eight
+masks, and text outside plain English letters are read back and compared. One
+code is left out of that reader's list and named in the test: size 23 at level
+L, where jsQR's own table of positions holds 74 and the standard has 78. That
+code, with all the others, was read once by a second reader (zxing-cpp), by
+hand, which is not kept in the tests. In the browser tests a picture is taken
+of the code as the screen shows it, on the page, in Settings and in a window
+as narrow as a phone, and the picture is what is read. Not tried: a real
+phone's camera.
+
+**Ph3. The code holds the address and nothing else.** 2026-12-26. No
+password and nothing that signs a device in is in it. Whoever scans it, or
+photographs the screen, arrives at the sign-in page and is asked for the
+password like anyone else, with the same wait and the same shut door after
+wrong tries (C82 to C85). None of that was changed.
+
+**Ph4. A page of its own, at the PC only.** 2026-12-26. "Phone link" is one
+of the words down the side, beside Settings: whether the link is on, one
+switch, and the code. A copy with no password yet is asked for one first,
+with the same form Settings has. Everything else about the door stays in
+Settings (who is signed in, what happened at the door, a new password), which
+now shows the code too, and the page leads there. While the link is on the
+word says "on" on every page that lists it, so an open door is never out of
+sight. Another device is not shown the word, is not told whether the link is
+on, and is shown the Worlds page at the page's address; every address behind
+it is refused there as before (C81). It is not a part of Settings, so the
+order file has no line for it.
+
+**Ph5. Cerberus can fetch Cloudflare's tunnel program, on a press.**
+2026-12-26. This changes one sentence of C88, "It does not download the
+program". A PC that has never had `cloudflared` used to be told where to get
+it. Now the page offers "Get it for me". Cloudflare publishes the program on
+its releases page on GitHub, and
+[its downloads page](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/)
+links there and nowhere else. Cerberus asks GitHub which release is the newest
+([the same question anyone may ask](https://docs.github.com/en/rest/releases/releases)),
+takes the one file that is the program itself for this kind of computer
+(Windows and Linux; a Mac's comes packed, so a Mac is given the steps to do it
+by hand), and compares what arrived with the SHA-256 published for that file.
+The SHA-256 is published twice, by GitHub beside the file and by Cloudflare
+in the release's notes: whichever is there is used, where both are there they
+must agree, and where neither is there nothing is fetched. A file that is
+longer, shorter or different is not kept, a file is only fetched from an
+address that begins with the releases page's own, and a program already
+there is left as it was until a new one has passed. Nothing is installed and
+no rights are asked for: the program is kept in the data folder, under
+`programs`, with a note of its version. It is fetched only on a press and
+only at the PC; switching the link on never fetches anything. What leaves the
+PC is the request for the file, which says "cerberus-app" and nothing about
+the player.
+
+**Ph6. Where the program is looked for.** 2026-12-26. Beside Cerberus, then
+the one Cerberus fetched, then where the PC keeps its programs. A program the
+player put there or installed is used as it is, is never replaced, and is
+theirs to keep up to date. The one Cerberus fetched has "Fetch the newest" in
+Settings, because Cloudflare's program does not update itself on Windows
+(C88): the running tunnel lets go of the old file just before the new one
+takes its place and starts again after, so the address changes, and the
+button says so. `CERBERUS_CLOUDFLARED` now names the one place to look, where
+it used to be the first of several. A place that was named should mean that
+place, and the tests need a PC that has no program at all.
+
+**Ph7. The program is told not to update itself while it runs.**
+2026-12-26. Cerberus starts it with `--no-autoupdate`.
+[Cloudflare's page of run parameters](https://developers.cloudflare.com/tunnel/reference/run-parameters/)
+says that a program running by itself in the background looks for a newer
+version once a day and restarts when it has one, and that this does not happen
+on Windows, for a copy installed by a package manager, or in a terminal. On
+Linux a restart would give the quick tunnel a new address that nobody at the
+phone could see, and would leave a file on the PC that is no longer the one
+Cerberus checked. On Windows the word changes nothing.
+
+**Ph8. What the check does not cover.** 2026-12-26. The checksum and the
+file come from the same site, so the check catches a download that was cut,
+damaged or swapped on the way, not a release that was wrong at its source.
+Windows signs programs in a way of its own; Cerberus does not look at that
+signature. Windows may still ask about, or with Smart App Control stop, a
+program that was fetched and not installed (Q3); what it does with this one
+is not known. GitHub answers 60 such questions an hour from one address
+without a sign-in, and Cerberus says so in words when that is why it was
+refused.
+
+**Ph9. What the tests have and have not shown.** 2026-12-26. 42 unit tests
+are new: 9 on the code itself (Ph2), 31 on fetching the program (which file,
+what a release says, a file that is wrong, cut off or silent, GitHub refusing,
+two presses, the phone link starting the tunnel once the program is there, the
+two doors), and 2 beside the door's own. Three browser tests play it through:
+the page with its password, switch and code, the code read from the screen,
+a signed-in phone that is shown none of it, Cerberus closed and opened again
+with everything as it was left; and a PC without the program, which fetches it
+on a press, and one sent a changed file, which keeps nothing and says so. On
+the day: 2,259 unit tests and 219 browser tests pass.
+In all of them a pretend releases page on the test's own machine stands in
+for GitHub and a script stands in for the program, so nothing was fetched
+from Cloudflare and no tunnel was opened. Three safeguards were broken on
+purpose (the checksum not compared, the address not checked, the tunnel not
+started after fetching) and each break failed a test. On GitHub's Windows
+machine the fetching itself is tried, with putting the new file in the place
+of a program that was running a moment before. Not tried: the real download,
+"Get it for me" pressed on a real Windows PC, what Windows says about the
+fetched program, and a real phone scanning the code.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from
@@ -5673,7 +5883,10 @@ steps easy.
 - More than one second story at a time in a world.
 - A tunnel that keeps one address (a named Cloudflare tunnel on a domain of
   your own), and a second lock in front of the door (C88).
-- A picture code to get the address onto a phone. It is copied by hand.
+- Switching the phone link on from the app window's menu beside the clock.
+  It is switched on its page.
+- Fetching Cloudflare's tunnel program on a Mac, and looking at the
+  signature Windows puts on programs (Ph5, Ph8).
 - More than one player, each with a password of their own (C82).
 - Starting Cerberus when Windows starts.
 - Putting the shortcut on the desktop or in the Start menu for a copy run

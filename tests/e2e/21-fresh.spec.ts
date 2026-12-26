@@ -23,7 +23,7 @@ test("both switches are off to begin with, and a person's page says nothing of t
 
 test("switched on, a person gets ways of their own, the narrator is handed them, and they can be changed by hand", async ({ page, request }) => {
   const story = await openStory(page, request);
-  await page.goto("/#/settings");
+  await page.goto("/#/settings/fresh");
   const section = page.locator("[data-fresh]");
   await section.getByLabel("Give each person their own ways of showing a moment").click();
   await section.getByLabel("Cut worn phrases from what the narrator rereads").click();

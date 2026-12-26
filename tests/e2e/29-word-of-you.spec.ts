@@ -33,7 +33,7 @@ test("a stranger two days on has heard what was done, until it is hushed up", as
   await openElse(page, "Who is here");
   await expect(elseWord(page, "Word of you")).toHaveCount(0);
 
-  await page.goto("/#/settings");
+  await page.goto("/#/settings/word");
   const box = page.locator("[data-word] input[type=checkbox]");
   await expect(page.locator("[data-word]")).toContainText("No AI is asked anything more for this.");
   await expect(box).not.toBeChecked();

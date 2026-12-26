@@ -17,7 +17,7 @@ test.afterEach(async ({ request }) => {
 
 test("search by meaning is off until switched on, and says what a download would be before anything is fetched", async ({ page, request }) => {
   await ensureConnected(request);
-  await page.goto("/#/settings");
+  await page.goto("/#/settings/meaning");
   await expect(section(page).getByRole("checkbox", { name: /Search memory by meaning as well/ })).not.toBeChecked();
   await expect(state(page)).toHaveAttribute("data-meaning-state", "off");
   await expect(state(page)).toContainText("Off.");
@@ -30,7 +30,7 @@ test("search by meaning is off until switched on, and says what a download would
 
 test("switched on with nothing downloaded, it says so plainly and the story plays on by words", async ({ page, request }) => {
   await ensureConnected(request);
-  await page.goto("/#/settings");
+  await page.goto("/#/settings/meaning");
   await section(page).getByRole("checkbox", { name: /Search memory by meaning as well/ }).check();
   await expect(state(page)).toHaveAttribute("data-meaning-state", "failed");
   await expect(state(page)).toContainText(/has not been downloaded yet|without the part that runs a built-in model/);
@@ -41,7 +41,7 @@ test("switched on with nothing downloaded, it says so plainly and the story play
 
 test("a connection can do the reading, and Settings says what it did before the last reply", async ({ page, request }) => {
   await ensureConnected(request);
-  await page.goto("/#/settings");
+  await page.goto("/#/settings/meaning");
   await section(page).getByLabel("What does the reading").selectOption("connection");
   await section(page).getByLabel("Which connection").selectOption({ label: "Stand-in" });
   await section(page).getByRole("checkbox", { name: /Search memory by meaning as well/ }).check();
@@ -51,7 +51,7 @@ test("a connection can do the reading, and Settings says what it did before the 
   await say(page, "The spare key is under the blue flowerpot.");
   await say(page, "I look for the key.");
 
-  await page.goto("/#/settings");
+  await page.goto("/#/settings/meaning");
   await expect(state(page)).toHaveAttribute("data-meaning-state", "on");
   await expect(section(page).getByText(/Before the last reply it took \d+ thousandths of a second/)).toBeVisible();
   // It survives a reload: the choice is saved, not only shown.
