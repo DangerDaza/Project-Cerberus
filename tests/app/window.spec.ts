@@ -106,15 +106,17 @@ test("a story server that dies is started again, and the window comes back to th
   apps.push(app);
   const first = note(data)!;
   await win.getByRole("link", { name: "Settings" }).first().click();
-  await win.getByRole("heading", { name: "AI connections" }).waitFor();
+  // A small screen gives a small window, where Settings is its list first: a part is picked from it.
+  await win.getByRole("navigation", { name: "Parts of Settings" }).getByRole("link", { name: "The narrator" }).click();
+  await win.getByRole("heading", { name: "The narrator" }).waitFor();
   const page = win.url().slice(`http://127.0.0.1:${port}`.length);
-  expect(page).toBe("/#/settings");
+  expect(page).toBe("/#/settings/narrator");
 
   process.kill(first.pid);
 
   expect(await until(() => (note(data)?.instance ?? first.instance) !== first.instance), "a new story server took over").toBe(true);
   await win.waitForURL(`http://127.0.0.1:${note(data)!.port}${page}`);
-  await win.getByRole("heading", { name: "AI connections" }).waitFor();
+  await win.getByRole("heading", { name: "The narrator" }).waitFor();
   expect(note(data)!.port).toBe(port);
   expect(app.windows()).toHaveLength(1);
 });
