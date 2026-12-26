@@ -4360,7 +4360,7 @@ An extra built on the owner's overnight words ("id rather you do some research a
 
 ## Material to start a world from
 
-Built on the night of 25 December 2026 as an extra, on the back of two real comparisons that night. Not asked for by name. Off until switched on.
+Built on the night of 25 December 2026 as an extra, on the back of two real comparisons that night. Not asked for by name. Since 2026-12-26 on until switched off: a check by hand found that a world someone makes themselves starts with nothing going on. Nothing is asked of an AI until Suggest is pressed. An empty world's first page leads to it, and it starts from the world's own description.
 
 Why: the same story told again repeated 39 to 50% of its events when the world was empty, and 6 to 12% when the world had Knives, chance cards and facts in it, whether the two heads were awake or asleep. The heads and the narrator invent little of their own. What makes a story go its own way is what the world already holds. The ready-made worlds hold plenty; a world someone makes themselves starts with nothing.
 
@@ -5935,8 +5935,8 @@ dialogs it opens, a button now has a line all round it, and the main one is
 filled; a box to fill in is a shade off the ground; a drop-down has a larger
 wedge; a switch is bigger and says "on" with a tick; something that folds open
 has a plus sign; a theme that isn't on says "Use this". Remarks beside a name
-("Narrator", "on now") are quieter than anything that can be pressed. The rest
-of the app keeps its underlined words. The rules are one block at the end of
+("Narrator", "on now") are quieter than anything that can be pressed. Se4 has since brought
+this to the rest of the app. The rules are one block at the end of
 `src/web/styles.css`, under `.pressable`, which
 the Phone link page has too.
 
@@ -5952,6 +5952,19 @@ player were offered no names at all. All five are now a real drop-down of
 everything the service offers, saved as it is picked, with a line for typing a
 name the list lacks (`src/web/screens/ModelField.tsx`). A service that gives no
 list still gets the box.
+
+**Se4. The same everywhere.** 2026-12-26. The owner asked for what was half
+done to be fixed, and this was on the list. Every page beside a list of pages,
+the story screen and the dialogs they open follow Se2. The words under the
+line you write on have a line round them, smaller than elsewhere, because
+there are many. The story itself, the line you write on and the lists of pages
+stay only words.
+
+**Se5. Ending a scene from the story.** 2026-12-26. "End the scene" stands
+under the line, beside Send, and not only on "Who is here". It is also offered
+when the story has gone to another place or six hours have passed in it, since
+plots, news and big changes wait for a scene to end. "Not yet" puts the offer
+away until the next place. The owner did not pick the six hours.
 
 ## The look-over
 

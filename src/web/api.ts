@@ -68,6 +68,7 @@ import type { Theme } from "../shared/themes.ts";
 import type { RuleEntry, RuleEntryView, RuleHit, RuleKind, RuleSectionView, RulebookInfo } from "../shared/rulebook.ts";
 import type { CheckInput, RulebookSetting, RulebookWorldView, Sheet } from "../shared/rulebook-play.ts";
 import type { AttackRequest } from "../shared/rulebook-attack.ts";
+import type { Goods, GoodsRequest } from "../shared/rulebook-goods.ts";
 import type { FightRequest } from "../shared/rulebook-fight.ts";
 import type { OpponentsRequest } from "../shared/rulebook-encounter.ts";
 import type { RestRequest } from "../shared/rulebook-rest.ts";
@@ -396,6 +397,12 @@ export const api = {
   /** A Short Rest or a Long Rest is taken by some of the people in the scene. */
   bookRest: (worldId: string, storyId: number, input: RestRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/rest`, input),
   bookUse: (worldId: string, storyId: number, input: UseRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/use`, input),
+  /** What a person carries, on their own page. */
+  goods: (worldId: string, personId: number) => call<Goods>("GET", `${worldPath(worldId)}/people/${personId}/goods`),
+  setGoods: (worldId: string, personId: number, text: string) => call<Goods>("PUT", `${worldPath(worldId)}/people/${personId}/goods`, { text }),
+  /** Something changes hands in a story. */
+  changeGoods: (worldId: string, storyId: number, input: GoodsRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/goods`, input),
+  answerGoods: (worldId: string, storyId: number, offerId: number, yes: boolean) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/goods/offers/${offerId}`, { yes }),
   /** One thing in a fight: it begins, the turn passes, the app plays a turn, someone joins or leaves, it ends. */
   bookFight: (worldId: string, storyId: number, input: FightRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/fight`, input),
   bookOpponents: (worldId: string, storyId: number, input: OpponentsRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/opponents`, input),

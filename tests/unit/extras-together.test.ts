@@ -61,9 +61,10 @@ const asked = (storyId: number): Record<string, number> => {
 };
 
 describe("the extras, all of them together", () => {
-  it("are every one of them off in a new Cerberus, and each switch turns on its own part alone", async () => {
+  it("are every one of them off in a new Cerberus but starting material, which asks nothing until it is pressed, and each switch turns on its own part alone", async () => {
     const start = await call<AppState>("GET", "/api/state");
-    expect(on(start)).toEqual([false, false, false, false, false, false, false, false]);
+    expect(on(start)).toEqual([...EXTRAS.map((extra) => extra === "seeds"), false]);
+    await call("PUT", "/api/seeds", { on: false });
     expect(t.app.getSetting("voices.job", null)).toBeNull();
     for (const [i, extra] of EXTRAS.entries()) {
       expect(on(await call<AppState>("PUT", `/api/${extra}`, { on: true })).map(Number).reduce((a, b) => a + b)).toBe(1);

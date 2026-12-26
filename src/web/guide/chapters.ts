@@ -114,7 +114,7 @@ export const GUIDE: GuideGroup[] = [
               "*Other tellings* stands there when you have taken turns back and played on differently, and goes back to the turns you left. The telling you were in is kept in its place, until the scene ends. It is off until you switch it on in *Settings*, under *The telling you left*.",
               "*Private note to narrator* adds a line that only the narrator reads, for this one message.",
               "*Ideas* offers three things the person you play could do now, when you are stuck. Press one to put it on your line; nothing is sent until you send it. It is written from what you have been shown and nothing else, so it cannot give anything away. It is off until you switch it on in *Settings*, under *Ideas for what to do next*.",
-              "*Dice* makes a roll. The result goes into the story and the narrator has to write from it. In a world played by the rule book, *Check*, *Attack*, *Cast*, *Hit Points*, *Fight* and *Rest* stand beside it.",
+              "*Dice* makes a roll. The result goes into the story and the narrator has to write from it. In a world played by the rule book, *Check*, *Attack*, *Cast*, *Hit Points*, *Fight*, *Rest* and *Belongings* stand beside it.",
             ],
           },
           { h: "Everything else" },
@@ -132,7 +132,7 @@ export const GUIDE: GuideGroup[] = [
         line: "A world is one file. Stories in it share its people and places.",
         body: [
           { p: "A *world* holds people, places, and everything that has happened. It is saved as one file on this PC. A *story* is set in a world and follows one person, the one you play. Several stories can be set in the same world, and what one of them shows can become news in another." },
-          { p: "A story is made of *scenes*. A scene ends when you say so, with *End the scene* on the page *Who is here*. That is the moment the app catches up: a short account of the scene is written for memory, talk passes from one person to the next, and the wider world moves on." },
+          { p: "A story is made of *scenes*. A scene ends when you say so, with *End the scene* under the line you write on, or on the page *Who is here*. It is offered when the story has gone somewhere else or many hours have passed. That is the moment the app catches up: a short account of the scene is written for memory, talk passes from one person to the next, and the wider world moves on." },
           { h: "The worlds that come with Cerberus" },
           {
             list: [
@@ -144,7 +144,7 @@ export const GUIDE: GuideGroup[] = [
           { p: "The two larger worlds come with plots that have already begun, things their people hide, and talk whose truth is written down. When you make one, *Keep its secrets from me* puts all of that in sealed: the story uses it and no page shows it, so you find out by playing. Untick it and everything is on the world's pages, to read and to change." },
           { h: "A world of your own" },
           { p: "*New world* on the Worlds page starts an empty one. Give it a name and say what it is: the place, the time, the tone, what is and is not possible. The narrator reads that before every reply. Then add its people and its places, each on a page of its own." },
-          { p: "*Material to start from* is a page every world gains once you switch it on in *Settings*. Write a line or two about the world and press *Suggest*: one request to the note-taker's AI comes back with people, places, Knives, chance cards and, if you give the first day, plots. Only what you tick is added. It is there because a story in an empty world tends to go the same way every time." },
+          { p: "*Material to start from* is a page every world has. Write a line or two about the world and press *Suggest*: one request to the note-taker's AI comes back with people, places, Knives, chance cards and, if you give the first day, plots. Only what you tick is added. It is there because a story in an empty world tends to go the same way every time." },
           { where: "The *Worlds* page lists them. A world's own pages are down its left side: Stories, People, Places, and the rest." },
         ],
       },
@@ -399,7 +399,6 @@ export const GUIDE: GuideGroup[] = [
           {
             list: [
               "*Ideas.* Three things your character could do now. One request each time you press it.",
-              "*Material to start from.* People, places and plots suggested for a world. One request each time you press *Suggest*.",
               "*Made-up people.* Someone the narrator makes up and keeps using becomes a person of the world. One request for each person kept.",
               "*Fresh material.* Two switches against habits in the writing. Giving people their own ways is one request for each person, once. Cutting worn phrases asks nothing.",
             ],
@@ -499,6 +498,8 @@ export const GUIDE: GuideGroup[] = [
           { p: "The switch has a third position, *Full*, which adds Hit Points: a sheet also says how many someone has and their Armor Class, *Hit Points* under the line deals damage and healing by the book, and *Attack* rolls against Armor Class and, on a hit, the damage. The narrator is told who is hurt, down or dead in words, never as a number, and the person you play is not killed by a die unless you tick that the dice may. *Fight* rolls Initiative for everyone in it and keeps the order, the rounds and whose turn it is. *Cast* casts a spell from someone's sheet: the app spends the spell slot, rolls the spell attack or each target's saving throw, deals the damage or the healing, and keeps track of who is concentrating on what. *Rest* takes a Short Rest or a Long Rest: a Short Rest spends the Hit Point Dice you say and heals by them, a Long Rest brings back Hit Points, Hit Point Dice and spell slots, and neither is taken while a fight is on." },
           { p: "A character's class is given on their own page: *People*, the person, *Give them a class*. Choose the class and level, and everything a character of that class and level has comes with it. *Make the choices step by step* asks what the rule book leaves to choose: the scores, skills and equipment, the class's own choices such as a Fighting Style, a subclass from level 3, and spells, of which only the class's own are offered, of a level they have spell slots for. *Fill the sheet* takes the book's suggestions in one press. The loose numbers stay under *Change the numbers by hand*." },
           { p: "While you play, *Features* under the line you write on holds what the class lets them use: a Barbarian's Rage, a Fighter's Second Wind, a Cleric's Channel Divinity and the like, each with what is left of it. The app counts every use, a rest brings back what the book says it brings back, and *Undo* takes a use back. What a class adds to a hit, such as a Rogue's Sneak Attack, is a tick on *Attack*. All twelve classes are played this way from level 1 to level 20, each with the one subclass the rule book prints for it." },
+          { p: "People carry things. *Belongings* under the line lists what someone has and their coins, and changes it; beside a person under *People* the same list is written by hand. The narrator is told what they carry. When it writes that something changed hands, you are asked, and nothing moves until you say yes." },
+          { p: "In a fight someone stands with you or against you, and can change sides while it is on. *Play their turn* has them make every attack their class has, cast a spell where one does more, or heal a friend who is dying." },
           { p: "A sheet can also list the *features that change a roll*: the ones from a class, a species or a stat block that are always on, such as Reliable Talent, Danger Sense, Evasion, Improved Critical or a Halfling's Luck. There are seventeen. The app applies each one wherever the book says it applies and names it in the roll's own line. A sheet started from a class or a stat block ticks its own." },
           { p: "A character gains experience and goes up in level. *Experience* under the line you write on adds Experience Points to the person you play: for a job done, for opponents who are down, or a number you type. When they have enough for the next level by the book's table, their sheet offers to take them up. It asks only what the new level leaves to choose, shows every change first, and keeps whatever you changed on the sheet by hand. The narrator is told nothing of experience." },
           { p: "*Save* on a sheet keeps whatever is chosen above it. With a class chosen, the steps open or a new level open, Save puts that on the sheet first and then saves, and a line above it says beforehand what it will do. When something still stops it, Save keeps nothing and says what." },
@@ -506,7 +507,7 @@ export const GUIDE: GuideGroup[] = [
           { p: "A world can have species of its own beside the rule book's nine. *Species of this world* on the world's *Rule book* page gives each a name, your own words, and one of the book's species to play as for the rules, or none. They are offered wherever a character is made." },
           { p: "Turned off again, a story goes on exactly as it did before. Playing by the rules is a choice for one world, never the way Cerberus works." },
           { where: "*Rule book* in the index, to read. A world's *Rule book* page, to play by it. A person's own page under *People*, for their class and sheet." },
-          { young: "Checks and saving throws were played once with a real AI and went as the dice gave them. Hit Points, attacks, fights, spells, rests and everything a class gives have only been tried with a scripted stand-in." },
+          { young: "Checks and saving throws were played once with a real AI and went as the dice gave them. Hit Points, attacks, fights, spells, rests, belongings and everything a class gives have only been tried with a scripted stand-in." },
         ],
       },
       {

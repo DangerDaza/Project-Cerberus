@@ -3870,9 +3870,15 @@ select.tension-mark-fixed {
   align-items: start;
   gap: 4px 12px;
 }
-.person-row > .btn {
+.person-row > .list-row {
+  border-top: 0;
+}
+.person-row-words {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
   margin-top: 10px;
-  min-height: 44px;
 }
 .person-class .row {
   align-items: baseline;
@@ -3921,9 +3927,8 @@ select.tension-mark-fixed {
   .person-row {
     grid-template-columns: 1fr;
   }
-  .person-row > .btn {
+  .person-row-words {
     margin-top: 0;
-    justify-self: start;
   }
 }
 
@@ -4088,7 +4093,11 @@ select.tension-mark-fixed {
 .fight-words {
   grid-column: 1;
 }
-.fight-row > button {
+.fight-does {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
   grid-column: 2;
   grid-row: 1 / span 2;
   align-self: center;
@@ -5359,14 +5368,15 @@ button.track-value:hover {
   }
 }
 
-/* ---- Settings: what can be pressed looks it, and nothing else does ----------------- */
+/* ---- What can be pressed looks it, and nothing else does --------------------------- */
 
 /*
  * Four things, each told apart at a glance: a button has a line all round it,
  * a box to type in or pick from is filled, a drop-down has a wedge at its end
  * as well, and a link inside a sentence is underlined. Anything with none of
- * these is only words. The dialogs Settings opens are inside it, so they
- * follow the same rule. The Phone link page has the same class.
+ * these is only words. It holds on every page beside a list of pages and on
+ * the story screen, with the dialogs they open. The story's own words and the
+ * line you write on are left as they are.
  *
  * The class is said three times over to come before the rules that keep the
  * words of a list quiet until the pointer is on their line.
@@ -5610,4 +5620,64 @@ button.track-value:hover {
   .class-picks .sheet-picks {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* ---- The story screen: the words under the line are buttons ------------------------- */
+
+.pressable.pressable.pressable .next .btn {
+  min-height: 30px;
+  padding: 3px 10px;
+  border-color: var(--edge);
+  color: var(--k2);
+}
+.pressable.pressable.pressable .next .btn:hover,
+.pressable.pressable.pressable .next .btn[aria-pressed="true"] {
+  background: var(--now);
+  border-color: var(--now);
+  color: var(--ground);
+}
+.pressable.pressable.pressable .next .btn:disabled {
+  background: none;
+  border-color: var(--edge);
+  color: var(--floor);
+}
+.composer .next {
+  gap: 8px 24px;
+}
+.next .next-group {
+  align-items: center;
+  gap: 8px;
+}
+.own-hp {
+  margin: 10px 0 0;
+}
+@media (pointer: coarse) {
+  .pressable.pressable.pressable .next .btn {
+    min-height: 44px;
+  }
+}
+
+/* The line you write on is the next line of the story, not a box. */
+.pressable .line textarea {
+  margin-top: 0;
+  padding: 0;
+  background-color: transparent;
+}
+
+/* What someone carries: a thing to a line, and a word to take it off. */
+.goods-list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.goods-list > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.goods-list > li > span {
+  overflow-wrap: anywhere;
 }

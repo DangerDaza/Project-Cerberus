@@ -181,7 +181,7 @@ test("the words under the line come in three groups, and the first keeps a row t
 
   const words = async (n: number): Promise<string[]> => (await groups.nth(n).getByRole("button").allInnerTexts()).map((w) => w.trim());
   // What to do with the story as it stands.
-  expect(await words(0)).toEqual(["Send", "Another version", "Edit", "Continue", "Undo"]);
+  expect(await words(0)).toEqual(["Send", "Another version", "Edit", "Continue", "Undo", "End the scene"]);
   // What you add to your own line. Ideas joins it when ideas are switched on.
   expect(await words(1)).toEqual(["Private note to narrator"]);
   // What is rolled. A world played by the rule book adds its own rolls here.
@@ -216,7 +216,7 @@ test("a world's pages are listed in groups: what it is made of, what is moving, 
   await page.goto(`/#/world/${story.worldId}`);
   const list = page.locator(".frame-index");
   await expect(list.locator(".frame-words")).toHaveCount(4);
-  await expect(list.locator(".frame-words").nth(0).getByRole("link")).toHaveText(["Stories", "People", "Places", "Lorebooks"]);
+  await expect(list.locator(".frame-words").nth(0).getByRole("link")).toHaveText(["Stories", "People", "Places", "Lorebooks", "Material to start from"]);
   await expect(list.locator(".frame-words").nth(1).getByRole("link")).toHaveText(["What has happened", "Plots", "What people are saying", "Memory"]);
   await expect(list.locator(".frame-words").nth(2).getByRole("link")).toHaveText(["Knives and chance", "Rule book", "About this world"]);
   await expect(list.locator(".frame-words").nth(3).getByRole("link")).toHaveText(["Save a backup", "All worlds", "Guide", "Settings"]);

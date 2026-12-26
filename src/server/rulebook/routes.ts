@@ -17,6 +17,10 @@
 //   PUT    /api/worlds/:world/rulebook/species         the species this world made for itself: { species: [{ id, name, about, like, speed, traits }] }
 //   PUT    /api/worlds/:world/people/:id/sheet         write a person's sheet
 //   DELETE /api/worlds/:world/people/:id/sheet         take it away
+//   GET    /api/worlds/:world/people/:id/goods         what a person carries: { things: [{ name, count }], copper }
+//   PUT    /api/worlds/:world/people/:id/goods         write down everything they carry: { text }, one thing to a line
+//   POST   /api/worlds/:world/stories/:story/goods     something changes hands in a story: { personId, gains, loses }
+//   POST   /api/worlds/:world/stories/:story/goods/offers/:id   whether what the narrator says changed hands did: { yes }
 //   POST   /api/worlds/:world/stories/:story/check     roll a check or a saving throw
 //   POST   /api/worlds/:world/stories/:story/check/asks/:id/skip   wave away a roll the narrator asked for
 //
@@ -40,6 +44,7 @@ import { RULE_KINDS, srd, type Rulebook } from "./library.ts";
 import { attackWith } from "./attack.ts";
 import { castSpell } from "./cast.ts";
 import { fightDo } from "./fight.ts";
+import { answerGoods, changeGoods, goodsOf, setGoods } from "./goods.ts";
 import { bringOpponents } from "./opponents.ts";
 import { takeRest } from "./rest.ts";
 import { useFeature } from "./uses.ts";
@@ -150,6 +155,14 @@ function addPlayRoutes(hono: Hono, { worlds, play }: RulebookDeps, book: () => R
     return c.json(worldView(w));
   });
 
+  hono.get("/api/worlds/:world/people/:id/goods", (c) => c.json(goodsOf(world(c), id(c, "id"), book())));
+
+  hono.put("/api/worlds/:world/people/:id/goods", async (c) => {
+    const w = world(c);
+    setGoods(w, id(c, "id"), (await body(c)).text);
+    return c.json(goodsOf(w, id(c, "id"), book()));
+  });
+
   const base = "/api/worlds/:world/stories/:story";
 
   hono.post(`${base}/check`, async (c) => {
@@ -205,6 +218,23 @@ function addPlayRoutes(hono: Hono, { worlds, play }: RulebookDeps, book: () => R
     const w = world(c);
     const s = story(c, w);
     useFeature(w, s, await body(c), { writing: play.isWriting(w, s) });
+    play.nudge(w, s);
+    return c.json(play.getState(w, s));
+  });
+
+  // What people carry is kept in Light as well: it needs no Hit Points.
+  hono.post(`${base}/goods`, async (c) => {
+    const w = world(c);
+    const s = story(c, w);
+    changeGoods(w, s, await body(c), { writing: play.isWriting(w, s) });
+    play.nudge(w, s);
+    return c.json(play.getState(w, s));
+  });
+
+  hono.post(`${base}/goods/offers/:id`, async (c) => {
+    const w = world(c);
+    const s = story(c, w);
+    answerGoods(w, s, id(c, "id"), (await body(c)).yes === true);
     play.nudge(w, s);
     return c.json(play.getState(w, s));
   });

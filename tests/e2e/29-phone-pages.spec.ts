@@ -23,7 +23,7 @@ test.beforeAll(async ({ request }) => {
 
 test.afterAll(async ({ request }) => {
   await request.post("/api/remote/off", { data: {} });
-  for (const extra of ["word", "days", "seeds", "tellings", "leftoff"]) await request.put(`/api/${extra}`, { data: { on: false } });
+  for (const extra of ["word", "days", "tellings", "leftoff"]) await request.put(`/api/${extra}`, { data: { on: false } });
 });
 
 /** What the page has asked for and not been given yet, and what it was refused. The stream of a reply never ends, so it is left out. */

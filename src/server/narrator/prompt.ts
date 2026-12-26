@@ -75,6 +75,8 @@ export interface PromptInput {
   conditions?: { text: string; shown: string };
   /** In a world played by the rule book the Full way: who here is hurt, down or dead. */
   hurt?: string;
+  /** In a world played by the rule book: what the people here have with them. */
+  carried?: string;
   /** While a fight is on in such a world: the round, the order and whose turn it is. */
   fight?: string;
   /** In such a world: who is concentrating on a spell, and what a spell just cast does, in the rule book's words. */
@@ -154,6 +156,7 @@ export const FOR_THIS_REPLY = [
   "Insight",
   "Conditions",
   "How they stand",
+  "What they carry",
   "Fresh material",
   "The fight",
   "Spells",
@@ -507,6 +510,7 @@ export function buildPrompt(input: PromptInput): Prompt {
     push("user", part);
   }
   if (input.hurt?.trim()) push("user", { label: "How they stand", text: input.hurt.trim() });
+  if (input.carried?.trim()) push("user", { label: "What they carry", text: input.carried.trim() });
   if (input.fresh?.trim()) push("user", { label: "Fresh material", text: input.fresh.trim() });
   if (input.fight?.trim()) push("user", { label: "The fight", text: input.fight.trim() });
   if (input.spells?.trim()) push("user", { label: "Spells", text: input.spells.trim() });

@@ -18,6 +18,7 @@ import {
   orderFighters,
   pickTarget,
   planInitiative,
+  sideGuess,
   throwInitiative,
   type FightEvent,
   type FightState,
@@ -33,7 +34,7 @@ import { attackWith } from "../../src/server/rulebook/attack.ts";
 import { bookPartFight, fightDo, fightEvents, fightLines, fightNow } from "../../src/server/rulebook/fight.ts";
 import { changeHitPoints, standingIn } from "../../src/server/rulebook/full.ts";
 import { srd } from "../../src/server/rulebook/library.ts";
-import { bookDice, setSetting, setSheet } from "../../src/server/rulebook/light.ts";
+import { bookDice, setSetting, setSheet, sheetOf } from "../../src/server/rulebook/light.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
 
 const book = srd();
@@ -255,7 +256,7 @@ describe("a fight in words", () => {
 
   it("tells the narrator the round, the order and whose turn it is, and no roll", () => {
     expect(fightBlock({ round: 2, turn: 1, fighters: [b, a] })).toBe(
-      "<fight>\nA fight is on, round 2. They act in this order, one turn each in a round: Nine Coins, then Sam Calloway. It is Sam Calloway's turn now.\n</fight>",
+      "<fight>\nA fight is on, round 2. They act in this order, one turn each in a round: Nine Coins, then Sam Calloway. It is Sam Calloway's turn now. Sam Calloway fights alone against Nine Coins.\n</fight>",
     );
   });
 });
@@ -462,6 +463,81 @@ describe("a fight in a story", () => {
     expect(now(storyId)).toMatchObject({ round: 2, turn: "Sam Calloway" });
   });
 
+  it("puts someone on the other side, tells the narrator who stands with whom, and takes it back with Undo", async () => {
+    const storyId = await ready();
+    bookDice.d20 = falls(10, 9, 3);
+    begin(storyId, three());
+    const side = (): string => fightNow(t.world, storyId)!.fighters.find((f) => f.personId === nine())!.side;
+    expect(side()).toBe("against");
+    act(storyId, { do: "side", personId: nine(), side: "with" });
+    expect(last(storyId)).toBe("Nine Coins fights beside the player's character from here on.");
+    expect(side()).toBe("with");
+    expect(now(storyId)).toMatchObject({ round: 1, turn: "Nine Coins" });
+    expect(() => act(storyId, { do: "side", personId: sam(), side: "against" })).toThrow(/always on your side/);
+    // The next fight anywhere in the world starts from the side they were last on.
+    expect(t.play.getState(t.world, storyId).rulebook?.sides?.[nine()]).toBe("with");
+    t.play.undo(t.world, storyId);
+    expect(side()).toBe("against");
+    expect(t.play.getState(t.world, storyId).rulebook?.sides?.[nine()]).toBe("against");
+  });
+
+  it("guesses a side from the last fight, then a Challenge Rating, then a class", () => {
+    expect(sideGuess(undefined, undefined)).toBe("against");
+    expect(sideGuess({ character: { cls: "class:wizard" } }, undefined)).toBe("with");
+    expect(sideGuess({ character: {}, challenge: { rating: "1" } }, undefined)).toBe("against");
+    expect(sideGuess({ character: {} }, "against")).toBe("against");
+  });
+
+  it("has someone who casts play a spell and not a punch, a slot only where it is worth one, and a healing spell for a dying friend", async () => {
+    const storyId = await ready();
+    const magic = (ability: "int" | "wis", spells: string[], slots: number[]) => ({ ...sheetOf(t.world, nine()), attacks: [], casting: { ability, level: 1, slots, spells: spells.map((name) => ({ name })) } });
+    const cast = (): string[] => lines(storyId).filter((m) => m.dice?.cast).map((m) => m.text);
+    setSheet(t.world, nine(), magic("int", ["Fire Bolt"], []));
+    begin(storyId);
+    act(storyId, { do: "play" });
+    expect(cast()).toHaveLength(1);
+    expect(cast()[0]).toContain("Fire Bolt");
+    expect(lines(storyId).filter((m) => m.dice?.attack && !m.dice.cast)).toEqual([]);
+    expect(now(storyId)).toMatchObject({ turn: "Sam Calloway" });
+
+    // Sam is far from falling: the spell that costs a slot is stronger, and is spent.
+    act(storyId, { do: "next" });
+    setSheet(t.world, nine(), magic("int", ["Fire Bolt", "Burning Hands"], [2]));
+    act(storyId, { do: "play" });
+    expect(cast().at(-1)).toContain("Burning Hands");
+    // Nearly down: what costs nothing is enough.
+    hurt(storyId, sam(), standingIn(t.world, storyId, sam()).standing.hp - 1);
+    act(storyId, { do: "next" });
+    act(storyId, { do: "play" });
+    expect(cast().at(-1)).toContain("Fire Bolt");
+
+    act(storyId, { do: "end" });
+    changeHitPoints(t.world, storyId, { personId: sam(), action: "heal", amount: 30 }, { writing: false });
+    setSheet(t.world, nine(), magic("wis", ["Sacred Flame", "Cure Wounds"], [2]));
+    setSheet(t.world, walter(), { vitals: vitals(10, 10, 0, { deathSaves: true }) });
+    bookDice.d20 = falls(10, 9, 3);
+    begin(storyId, [
+      { personId: sam(), side: "with", surprised: false },
+      { personId: nine(), side: "against", surprised: false },
+      { personId: walter(), side: "against", surprised: false },
+    ]);
+    while (now(storyId)!.turn !== "Nine Coins") act(storyId, { do: "next" });
+    hurt(storyId, walter(), 10);
+    expect(hpOf(storyId, walter()).state).toBe("dying");
+    act(storyId, { do: "play" });
+    expect(cast().at(-1)).toContain("Cure Wounds");
+    expect(hpOf(storyId, walter()).state).toBe("up");
+  });
+
+  it("makes every attack a class has in a turn", async () => {
+    const storyId = await ready();
+    setSheet(t.world, nine(), { ...sheetOf(t.world, nine()), character: { cls: "class:fighter", level: 5, background: null, species: null, choices: null } });
+    begin(storyId);
+    act(storyId, { do: "play" });
+    expect(lines(storyId).filter((m) => m.dice?.attack)).toHaveLength(2);
+    expect(now(storyId)).toMatchObject({ turn: "Sam Calloway" });
+  });
+
   it("never plays your own character, and says why a turn it plays comes to nothing", async () => {
     const storyId = await ready();
     begin(storyId);
@@ -559,7 +635,7 @@ describe("a fight in a story", () => {
     const sent = t.play.promptView(t.world, storyId, reply.id, reply.variant!.id);
     const parts = sent.messages.flatMap((m) => m.parts);
     expect(parts.find((p) => p.label === "The fight")!.text).toBe(
-      "<fight>\nA fight is on, round 1. They act in this order, one turn each in a round: Nine Coins, then Sam Calloway. It is Sam Calloway's turn now.\n</fight>",
+      "<fight>\nA fight is on, round 1. They act in this order, one turn each in a round: Nine Coins, then Sam Calloway. It is Sam Calloway's turn now. Sam Calloway fights alone against Nine Coins.\n</fight>",
     );
     const dice = parts.filter((p) => p.label === "Dice").map((p) => p.text);
     expect(dice[0]).toBe("<dice>A fight begins. They act in this order: Nine Coins, then Sam Calloway. Round 1. It is Nine Coins's turn.</dice>");

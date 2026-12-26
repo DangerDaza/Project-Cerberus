@@ -2,17 +2,22 @@ import { expect, test } from "@playwright/test";
 import type { AppState, WorldDetail } from "../../src/shared/types.ts";
 import { ensureConnected, json } from "./helpers.ts";
 
-// Material to start a world from: off until switched on, one request when
+// Material to start a world from: a page of every world unless switched off, one request when
 // pressed, and nothing added that was not ticked.
 
 test.afterEach(async ({ request }) => {
-  await request.put("/api/seeds", { data: { on: false } });
+  await request.put("/api/seeds", { data: { on: true } });
 });
 
-test("a world offers no starting material until it is switched on", async ({ page, request }) => {
+test("a world offers starting material, and none once that is switched off", async ({ page, request }) => {
   await ensureConnected(request);
   const world = await json<WorldDetail>(await request.post("/api/worlds", { data: { starter: true } }));
-  expect((await json<AppState>(await request.get("/api/state"))).seeds).toBe(false);
+  expect((await json<AppState>(await request.get("/api/state"))).seeds).toBe(true);
+  await page.goto(`/#/world/${world.id}/pages`);
+  await expect(page.getByRole("link", { name: "Material to start from" })).toBeVisible();
+  await page.goto("/#/settings/seeds");
+  await page.locator("[data-seeds]").getByLabel("Offer material to start from on a world's pages").click();
+  await expect.poll(async () => (await json<AppState>(await request.get("/api/state"))).seeds).toBe(false);
   await page.goto(`/#/world/${world.id}/pages`);
   await expect(page.getByRole("link", { name: "People", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Material to start from" })).toHaveCount(0);
@@ -22,10 +27,6 @@ test("a world offers no starting material until it is switched on", async ({ pag
 test("say a line, see suggestions, and only what is ticked is added to the world", async ({ page, request }) => {
   await ensureConnected(request);
   const world = await json<WorldDetail>(await request.post("/api/worlds", { data: { starter: true } }));
-  await page.goto("/#/settings/seeds");
-  await page.locator("[data-seeds]").getByLabel("Offer material to start from on a world's pages").click();
-  await expect.poll(async () => (await json<AppState>(await request.get("/api/state"))).seeds).toBe(true);
-
   await page.goto(`/#/world/${world.id}/start`);
   const start = page.locator('[data-start="on"]');
   await expect(start).toContainText("One request to the note-taker's AI each time you press it.");

@@ -17,6 +17,7 @@ import { Material } from "./Material.tsx";
 import { Memory } from "./Memory.tsx";
 import { Happened, Plots, SecondStory } from "./Moves.tsx";
 import { Rumours } from "./Rumours.tsx";
+import { PersonGoods } from "../rulebook/Goods.tsx";
 import { SHEET_TO_OPEN, SheetForm, SheetLines, WorldRulebook, classLine } from "../rulebook/WorldRulebook.tsx";
 import type { RulebookWorldView } from "../../shared/rulebook-play.ts";
 import { ago, isPickerTime } from "../lib.ts";
@@ -181,6 +182,15 @@ function Stories({ world, onChange }: { world: WorldDetail; onChange: (w: WorldD
       )}
 
       <KeptLine kept={world.kept} />
+
+      {app.seeds && world.stories.length === 0 && !world.suggestedStory && world.people.length <= 1 && (
+        <Notice kind="info">
+          <span data-empty-world>
+            {world.people.length === 0 ? "Nobody lives here yet, and nothing is going on." : "Only one person lives here, and nothing is going on."} A story goes its own way when the world has people who want things,
+            places and trouble in it. <a href={href.world(world.id, "start")}>Have some suggested</a>, or <a href={href.world(world.id, "people")}>add your own</a>.
+          </span>
+        </Notice>
+      )}
 
       {world.stories.length === 0 ? (
         <div className="empty">
@@ -560,6 +570,7 @@ function People({ world, onChange, onWorld }: { world: WorldDetail; onChange: ()
   // In a world played by the rule book, a person's class, level and sheet are on their own page here.
   const [book, setBook] = useState<RulebookWorldView | null>(null);
   const [sheetOf, setSheetOf] = useState<Person | null>(null);
+  const [goodsOf, setGoodsOf] = useState<Person | null>(null);
   useEffect(() => {
     let gone = false;
     void api
@@ -683,13 +694,18 @@ function People({ world, onChange, onWorld }: { world: WorldDetail; onChange: ()
                 </div>
               </button>
             );
-            // Played by the rule book, each person has a second button: their class and sheet.
+            // Played by the rule book, each person has two more buttons: their class and sheet, and what they carry.
             return played ? (
               <div key={p.id} className="person-row" data-person-row={p.name}>
                 {row}
-                <Button small onClick={() => setSheetOf(p)} data-sheet-of={p.name}>
-                  Class and sheet
-                </Button>
+                <div className="person-row-words">
+                  <Button small onClick={() => setSheetOf(p)} data-sheet-of={p.name}>
+                    Class and sheet
+                  </Button>
+                  <Button small onClick={() => setGoodsOf(p)} data-goods-of={p.name}>
+                    Belongings
+                  </Button>
+                </div>
               </div>
             ) : (
               row
@@ -720,6 +736,7 @@ function People({ world, onChange, onWorld }: { world: WorldDetail; onChange: ()
           }
         />
       )}
+      {goodsOf && <PersonGoods worldId={world.id} person={goodsOf} onClose={() => setGoodsOf(null)} />}
       {sheetOf && played && (
         <SheetForm
           worldId={world.id}

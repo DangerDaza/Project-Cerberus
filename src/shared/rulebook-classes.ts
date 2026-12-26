@@ -634,6 +634,19 @@ export function classStateOf(sheet: Pick<Sheet, "character" | "scores" | "profic
   return { cls: c.cls, level: c.level, sub: c.choices?.subclass === true, scores: sheet.scores, proficiency: sheet.proficiency, metamagic: picks.metamagic ?? [], picks };
 }
 
+/**
+ * How many attacks someone's class gives them with one Attack action:
+ * "You can attack twice instead of once whenever you take the Attack action
+ * on your turn" at level 5 for five classes, and a Fighter's Two and Three
+ * Extra Attacks at 11 and 20.
+ */
+export function attacksATurn(cls: string | undefined, level: number): number {
+  const key = classKeyOf(cls);
+  if (level < 5 || !key || !["barbarian", "fighter", "monk", "paladin", "ranger"].includes(key)) return 1;
+  if (key !== "fighter") return 2;
+  return level >= 20 ? 4 : level >= 11 ? 3 : 2;
+}
+
 const mod = (s: ClassState, a: Ability): number => abilityModifier(s.scores[a]);
 const hasSub = (s: ClassState): boolean => s.sub && s.level >= SUBCLASS_LEVEL;
 

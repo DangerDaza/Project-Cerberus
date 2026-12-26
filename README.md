@@ -248,8 +248,8 @@ world instead".
 ### Material to start from
 
 A story in an empty world settles into the same few beats, and one with
-something in it does not. Switched on in Settings ("Offer material to start
-from on a world's pages"), every world gains a page of that name. Write a
+something in it does not. Every world has a page of that name, and an empty
+one leads to it (Settings can take the page away). Write a
 line or two about the world and press Suggest: one request to the
 note-taker's AI comes back with people, places, Knives, chance cards and,
 when you give the world's first day, plots. Change any of it and tick what to
@@ -354,10 +354,10 @@ says otherwise.
 
 Under the line you write on are the words for what can be done next, in
 three groups. The first row is for the story as it stands: Send, and what can
-be done to the last reply (Another version, Edit, Continue, Undo). After it
+be done to the last reply (Another version, Edit, Continue, Undo), and End the scene. After it
 come what you can add to your own line (Private note to narrator, and Ideas
 when it is switched on), then what is rolled (Dice, and in a world played by
-the rule book Check, Attack, Cast, Hit Points, Fight and Rest).
+the rule book Check, Attack, Cast, Hit Points, Fight, Rest and Belongings).
 
 Everything else is one key away. **Tab** opens the other pages of a story,
 at the one you last used. They are listed in groups: where the story stands
@@ -1615,6 +1615,17 @@ the book's own sums (the XP of everyone against you, held against the book's
 budget for the levels of everyone with you), with the book's warnings when there are many opponents or
 one far above your level. That is for you to read, if you want to know.
 None of it is sent to the narrator, and it changes nothing by itself.
+
+Someone in a fight stands with you or against you, and can change sides while
+it is on. "Play their turn" has them do what they are good at: every attack
+their class has, a spell where one does more, a healing spell for a friend who
+is dying.
+
+People carry things. "Belongings" under the line you write on lists what
+someone has and their coins, and changes it; "Belongings" beside a person
+under People is the same list, to write by hand. The narrator is told what is
+carried. When it writes that something changed hands, you are asked, and
+nothing moves until you say yes.
 
 A character's class is given on their own page. In a world played by the
 rule book, a person's page under People has "Class and level" with "Give them

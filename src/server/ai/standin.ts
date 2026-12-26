@@ -163,6 +163,9 @@ export function standinReply(req: AiRequest, salt = 0): string {
     for (const m of last.matchAll(/<dice>(?:Check|Saving throw) for ([^,]+),[^<]*? (Succeeded|Failed)\.<\/dice>/g)) {
       parts.push(`${m[1] ?? "Someone"} ${m[2] === "Succeeded" ? "manages it" : "does not manage it"}.`);
     }
+    // "This changes hands: Sam Calloway gets a silver key; 12 GP." has it write that down the way a narrator would.
+    const hands = /This changes hands: (.+?) (gets|gives) ([^.]+)\./.exec(last);
+    if (hands && book.text.includes("What people carry")) parts.push(`<${hands[2]} who="${hands[1]}">${hands[3]}</${hands[2]}>`);
     // Only the player's own new line counts: the same words come back later inside what the story remembers.
     // And a line a roll has already answered counts for nothing: after a reply that was only a request, the
     // player's line and the roll that settled it reach the narrator together.
