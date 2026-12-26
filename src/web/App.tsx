@@ -28,7 +28,7 @@ export const WORLD_SECTIONS = ["stories", "people", "places", "happened", "plots
 export type WorldSection = (typeof WORLD_SECTIONS)[number];
 
 /** Everything a story has besides its words. */
-export const STORY_SECTIONS = ["who", "now", "reply", "memory", "quests", "heard", "heads", "changes", "find", "time", "settings"] as const;
+export const STORY_SECTIONS = ["who", "now", "reply", "memory", "quests", "heard", "heads", "changes", "word", "find", "time", "settings"] as const;
 export type StorySection = (typeof STORY_SECTIONS)[number];
 
 /** The steps of the first launch, in order. */

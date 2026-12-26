@@ -33,6 +33,7 @@ import { ScenePanel, type SceneActions } from "./ScenePanel.tsx";
 import { NowLine } from "./Tracker.tsx";
 import { Now } from "../screens/Now.tsx";
 import { Time } from "../screens/Time.tsx";
+import { WordOfYou } from "../screens/WordOfYou.tsx";
 import { Transcript, type TranscriptActions } from "./Transcript.tsx";
 import { useDraft } from "./useDraft.ts";
 import { usePlay } from "./usePlay.ts";
@@ -690,7 +691,14 @@ export function Play({
   // works behind it, and the ways out.
   const words: IndexWord[][] = [
     [word("who", "Who is here"), word("now", "The world now"), word("changes", "Big changes", changeNote)],
-    [word("memory", "Memory"), word("quests", "Owed and promised", questNote), word("heard", "What you have heard"), word("find", "Find in the story")],
+    [
+      word("memory", "Memory"),
+      word("quests", "Owed and promised", questNote),
+      word("heard", "What you have heard"),
+      // Listed only when it is switched on, so that nobody who never asked for it meets it.
+      ...(app.word ? [word("word", "Word of you")] : []),
+      word("find", "Find in the story"),
+    ],
     [word("heads", "The two heads"), word("reply", "The last reply"), word("time", "Time and cost")],
     [
       word("settings", "Settings"),
@@ -749,6 +757,7 @@ export function Play({
       )}
       {section === "now" && <Now worldId={worldId} storyId={storyId} stamp={`${state.messages.length} ${state.notes.state} ${state.scene.id} ${state.scene.storyTime} ${state.scene.place}`} />}
       {section === "changes" && <Changes worldId={worldId} storyId={storyId} onChanged={() => void play.reload()} />}
+      {section === "word" && <WordOfYou worldId={worldId} storyId={storyId} stamp={`${state.messages.length} ${state.notes.state} ${state.scene.id} ${state.scene.storyTime} ${state.scene.place} ${state.cast.length}`} />}
       {section === "find" && <Find worldId={worldId} storyId={storyId} state={state} onShow={showFound} />}
       {section === "time" && <Time worldId={worldId} storyId={storyId} stamp={`${state.messages.length} ${state.notes.state}`} />}
       {section === "settings" && <Settings />}

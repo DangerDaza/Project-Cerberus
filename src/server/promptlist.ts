@@ -19,6 +19,7 @@ import { STOCK_RULES } from "./fresh/stock.ts";
 import { TRACKER_RULES } from "./rules/tracker-reader.ts";
 import { HAND_RULES } from "./rules/knife.ts";
 import { GRAPEVINE_RULES } from "./rules/rumours.ts";
+import { WORD_RULES } from "./rules/wordof.ts";
 
 const JSON_SHAPE =
   "It ends by asking for one JSON object, and the app reads the answer by the names in it. Keep that part as it is, or the answer can't be read and is thrown away.";
@@ -141,6 +142,15 @@ export const PROMPT_LIST: readonly Listed[] = [
     about: "How the app writes three things your character could do, when you ask for ideas. Off until switched on in Settings.",
     leansOn: "The answer must be one JSON object with a list called moves. Anything else is read as no ideas.",
     theDefault: SUGGEST_RULES,
+  },
+  {
+    id: "word",
+    name: "What people have heard of you",
+    about:
+      "What the narrator is told, for one reply, about how to use what the people in the scene could have heard of your character. Off until switched on in Settings.",
+    leansOn:
+      "It stands above a list the app makes by itself, of who has heard what. The list is sent as it is whatever you write here.",
+    theDefault: WORD_RULES,
   },
 ];
 

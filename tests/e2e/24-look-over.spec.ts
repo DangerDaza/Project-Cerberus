@@ -31,6 +31,7 @@ test("Settings has a column that lists its parts in five groups, and every word 
     "The two heads",
     "The pretend player",
     "Ideas",
+    "Word of you",
     "Voices",
     "Other devices",
     "In the background",

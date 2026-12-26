@@ -3848,6 +3848,26 @@ An extra built on the owner's overnight words ("research and build things we mig
 - **N8. Its rules are one more editable prompt** ("The rules for a newcomer's card").
 - **Not yet done.** Never played with a real AI. A name the narrator writes two ways with no word in common makes two people. Someone only described, who never speaks, is never kept.
 
+## Word of you
+
+An extra built on the owner's overnight words ("id rather you do some research and build things we might not need than play for hours"), not asked for by name. Off until switched on in Settings. Every pick here is Claude's and easy to change.
+
+- **Y1. Why.** The gate for news (step 5) asks one question: would this reach the player's character? Nothing asked it the other way round. What the player's character did in front of everyone reached other stories, but the people they went on to meet were never told, and nothing said to the narrator that a stranger knows nothing. So a barman could know a secret and a neighbour could be blank about a fire. Two things found by search on 25 December 2026 point the same way. Apps that sell a living world lead with people who react to what you did: Voyage, from the makers of AI Dungeon (<https://techcrunch.com/2026/04/21/voyage-is-an-ai-rpg-platform-for-creating-custom-gaming-worlds-with-ai-generated-npc-interactions>), and Wanderfolk, where gossip carries a score from one person to the next (<https://wanderfolk-website.pages.dev/how-ai-npcs-work>). And a paper on characters who should only know what they could know found that when they were handed only what they could have known, they turned away 81 of 100 questions they should not be able to answer, against 9 to 11 of 100 when notes were simply looked up (<https://arxiv.org/abs/2606.25632>).
+- **Y2. The same distances, turned round.** Where it happened, one hour. The same part of the world, six. Someone who knows the player's character, or anyone else the line is about, three days, wherever they are. News for the whole world, seven days. Anyone else, never. All but the one hour are the numbers the news already uses, so a thing cannot reach a neighbour sooner than it reaches the player.
+- **Y3. No score.** The other apps keep a number for how someone feels about you. Here the narrator is told what a person has heard and is left to decide, from that person's card, what they make of it. The owner turned down 0 to 100 bars in the tracker, and a number would say the same thing of a priest and a thief.
+- **Y4. Only what is public.** A line goes about only if the note-taker marked it as something anyone could come to know. It goes about in the sentence written for outsiders, so if that sentence does not name the player's character, people know a window was broken and not who broke it. The page lists those apart.
+- **Y5. Since they last met.** Someone met before is given only what has reached them since the last scene that had both of them, in any story of the world. What they knew then has had its scene.
+- **Y6. Never "they are strangers".** The app knows which meetings a story has shown and not which it has left out. So it says no story has shown them meeting, and says nothing at all where a card names the other, speaks of "you", or shares a family name, where an older note says they know something of them, or where they were there when the story began. The narrator's instructions say a card or the story wins.
+- **Y7. Nothing sealed.** Neither the narrator's block nor the page uses anything from a story nobody may read, or any sealed line: the player would be treated for something they have never seen. A big change another story has not let through stays out too, with everything that waits with it.
+- **Y8. Pushed for a while, then left.** A thing is handed over for one person in four replies, then only when the talk comes to it. At most four people and two things each in a reply, big things first. Another version of a reply is handed the same and uses nothing up, and Undo gives it back.
+- **Y9. No AI.** It is worked out by code from what is already saved. It adds a few lines to what the narrator is sent, in the part that is different for every reply, so the cheap re-reading of the rest is not disturbed. With the switch off, what is sent is letter for letter what it was before (a test holds it to that).
+- **Y10. Hush it up, let it get about.** The one button on each line of the page changes how that line was marked, for every story of the world. It does not make anyone forget: whoever a story has already told still knows.
+- **Y11. Its instructions are one more editable prompt** ("What people have heard of you"). They stand in the block itself and not in the narrator's rules, so that nothing changes for anyone who leaves it off.
+- **Y12. A real-AI test of its own, with a free dry run.** Who could have heard what is worked out by code, and tested without an AI. Two things only a real narrator can show: that someone who could have heard acts like it, and that someone who could not stays ignorant. The second is the harder one, because the narrator has read the whole story and knows everything. `npm run word-test` plays ten turns in six scenes of a made-up river valley. In the first, the player's character shows up a cheating corn dealer in front of the whole market, and then does something only a friend sees. After that four people who could have heard of the first are met one at a time, each in a scene of their own so that nobody hears it from the one before; one person is met whom nothing can have reached, and is asked twice; and two of those who have heard are asked about the secret. The player's character never brings it up herself. Choices made here: the four who have heard have different reasons to mind (one buys the dealer's corn, one lives by hauling it, one owes him money, one is her aunt), because the promise is that people take it their own way; before anyone is met the test sees to it that the world's list holds the public deed as public and the secret as secret, and reports what the note-taker had done by itself, so that a slip in the notes is seen and does not spoil the rest; and the same story is told a second time with the switch off, because a narrator may do some of this unasked and the owner has to decide whether the extra is worth keeping. The judges are never told which telling a reply is from, and every reason they give is in the report. The bars, for the telling with the switch on: nobody knows what they could not, two in three of those who could have heard act like it (some people keep what they have heard to themselves), and the app's own part whole. The other telling is only there to compare with.
+- **The page keeps to what the player's character could know.** Added when a second pair of eyes read this. The world's list also holds what others did about the player's character where the character could not see it: someone went to the police about them in another story, hid something in their coat, or a plot against them moved. The page listed all of it the moment it was saved. It now leaves a thing out until it has reached the character the way any news does. Nothing is different for the narrator, who was never handed it sooner than that. What this story showed, what the character was there for, and what the player wrote on the world's page by hand are always listed. The page also folds away all but the newest five things each person has heard, because in a long story it is a great deal.
+- **Played with a real AI once** (the test above, 25 December 2026), and it passed: with the switch on, 4 of 4 who could have heard acted like it and 4 of 4 marks found nobody knowing what could not have reached them; with it off, 2 of 4 and 2 of 4. All four brought it up in their first reply, which may be too eager. One telling of one short story each way is a good sign and not proof.
+- **Not yet done.** No long story has been played with it. It rests on the note-taker marking what is public, and on places being given the part of the world they are in; with no part written, every place counts as near every other, and the page says so. Talk does not change as it travels, though the grapevine does that for what is said.
+
 ## A SillyTavern chat, brought in as a story
 
 Built overnight on the coordinator's note, not on the owner's own words: now
@@ -5749,6 +5769,11 @@ fetched program, and a real phone scanning the code.
   (B2), that people come in with a name only (B4), the reading of quotation
   marks (B5), scenes of 30 exchanges under a stand-in account (B6), and that
   old lines are read for notes alone (B7) are picks made while building.
+- "Word of you" was built overnight on the owner's words about research and
+  things we might not need, not on a request for it. All of it is a pick: that
+  it is worth having (Y1), the distances (Y2), no score (Y3), four people and
+  four replies (Y8), what the button does (Y10), and what its test asks and
+  has to reach (Y12).
 - Lorebooks were built overnight on one sentence from the owner, who asked
   not to be asked anything that night. Picked while building, and not yet
   seen by the owner: books live in each world's file and not in a library
@@ -5809,6 +5834,9 @@ fetched program, and a real phone scanning the code.
 
 ## Not built yet, on purpose
 
+- What someone has heard changing as it travels, a score for how people feel
+  about the player's character, and word of anyone but the player's character
+  (Y3).
 - Anything that hands Cerberus to other people: a licence, a page to get it
   from, a signature on the installer (W9). Whether and how is the owner's to
   decide.

@@ -1025,6 +1025,56 @@ stories (with the stand-in, in the build's own workspace, not on a PC). What
 grew faster than it should was mended: on a long story the scene view is read
 in a few thousandths of a second (T21).
 
+## Word of you
+
+Off until you switch it on in Settings ("Word of you").
+
+What your character does gets about. With this on, the narrator is told, for
+each person in the scene, what they could have heard of it by now, and who has
+heard nothing at all. It is the question the world already asks about news,
+turned round: would this have reached them?
+
+- Where it happened, within the hour. In the same part of the world, within a
+  few hours.
+- Someone who knows your character, or anyone else it is about: a few days,
+  wherever they are.
+- News for the whole world: about a week. Anyone else: never. A stranger who
+  has heard nothing does not know your character's name.
+- Someone met before gets only what has reached them since you last met.
+- What only those who were there know stays with them.
+
+A story then has a page, "Word of you", with who has heard what, what has got
+about and how far, and what is still being kept. "Hush it up" keeps a thing to
+those who were there, and "Let it get about" does the opposite, for every
+story in the world.
+
+It asks no AI anything. It adds a few lines to what the narrator is sent with
+a reply. The code is in `src/server/rules/wordof.ts`, the page in
+`src/web/screens/WordOfYou.tsx`, and the reasons in `docs/decisions.md` under
+"Word of you". It has been played with a real AI once, in the test below.
+
+**Its test.** `npm run word-test` plays a scripted story of 10 turns in six
+scenes, in a made-up river valley. In the first scene the player's character
+shows up a cheating corn dealer in front of a whole market, and then does
+something only a friend sees. After that they meet four people who could have
+heard of the first and one who could not, and never bring it up. Code counts
+whether the narrator was told the right thing about each of them, whether the
+secret ever stood in what it was told, and how the two deeds came onto the
+world's list. The judges read whether those who could have heard act like it,
+and whether those who could not know stay ignorant. The story is told twice,
+with the switch on and off, so the report shows what the switch adds; the
+judges are not told which is which, and every reason they give is in the
+report. To pass, with the switch on: nobody knows what they could not, and two
+in three of those who could have heard act like it. 22 requests for a reply,
+about 32 for notes, and at most 64 short ones for the marking; the tracker and
+the two heads are left out. Add `-- --stand-in` for a free dry run, or
+`-- --on-only` to leave out the second telling and half the requests. It works
+in `data/word-test`, so Cerberus can stay open. It ran once with a
+real AI, on 25 December 2026, and passed. With the switch on, 4 of 4 people who
+could have heard acted like it and nobody knew what could not have reached
+them. With it off it was 2 of 4, and one man cut off from all news spoke of it
+twice. That is one telling of one short story each way.
+
 ## Playing from another device
 
 Cerberus runs on one PC and stays there, with your keys and your worlds. It
@@ -1533,6 +1583,7 @@ npm run tracker-live the tracker read against a story the narrator writes as it 
 npm run playthrough  the same story begun many times, plain against Cerberus
 npm run book-test    the rule book test: when the narrator asks for a roll, and what it writes from one (see The rule book)
 npm run full-test    the rule book's fight test: whether the narrator tells the fight the app kept, and adds no blow of its own (see The rule book)
+npm run word-test    the test of "Word of you": who acts as if they had heard what your character did (see Word of you)
 npm run lore-test    the lorebook test: whether the narrator uses an entry, lets the story win over the book, and keeps what nobody present knows (see Lorebooks)
 ```
 

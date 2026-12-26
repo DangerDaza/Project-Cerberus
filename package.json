@@ -38,6 +38,7 @@
     "book-test": "tsc -p tsconfig.server.json && node dist/server/tools/book-test.js",
     "full-test": "tsc -p tsconfig.server.json && node dist/server/tools/full-test.js",
     "lore-test": "tsc -p tsconfig.server.json && node dist/server/tools/lore-test.js",
+    "word-test": "tsc -p tsconfig.server.json && node dist/server/tools/word-test.js",
     "check": "npm run typecheck && npm run test && npm run build && npm run test:e2e"
   },
   "dependencies": {

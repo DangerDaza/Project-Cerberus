@@ -1103,6 +1103,19 @@ dialog.modal::backdrop {
   font-size: var(--small);
 }
 
+/* On "Word of you": what has reached one person, under their name. */
+.word-heard {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (pointer: coarse) {
+  .word-more > summary {
+    padding-block: 9px;
+  }
+}
+
 .fact-ended .fact-text,
 .fact-removed .fact-text {
   color: var(--k3);
