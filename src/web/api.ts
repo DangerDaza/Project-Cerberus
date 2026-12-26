@@ -5,6 +5,7 @@ import type { AiOptions } from "../shared/aioptions.ts";
 import type { PresetInput } from "../shared/presets.ts";
 import type { DoorInfo, LoginResult, RemoteStatus } from "../shared/remote.ts";
 import type { ServicesView, WindowChoices } from "../shared/services.ts";
+import type { UpdateView } from "../shared/update.ts";
 import type {
   AppState,
   CastMember,
@@ -174,6 +175,13 @@ export const api = {
   // What runs in the background, and what closing the app window does. The PC only.
   services: () => call<ServicesView>("GET", "/api/services"),
   setWindow: (choices: WindowChoices) => call<ServicesView>("PUT", "/api/window", choices),
+
+  // Updating Cerberus itself. The PC only.
+  update: () => call<UpdateView>("GET", "/api/update"),
+  updateLook: () => call<UpdateView>("POST", "/api/update/look", {}),
+  updateNow: () => call<UpdateView>("POST", "/api/update", {}),
+  updateSwitch: (branch: string) => call<UpdateView>("POST", "/api/update/switch", { branch }),
+  updateRestart: () => call<{ ok: true }>("POST", "/api/update/restart", {}),
 
   createConnection: (input: ConnectionInput) => call<AppState>("POST", "/api/connections", input),
   updateConnection: (id: number, input: ConnectionInput) => call<AppState>("PUT", `/api/connections/${id}`, input),

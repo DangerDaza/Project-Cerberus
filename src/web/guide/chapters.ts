@@ -509,6 +509,18 @@ export const GUIDE: GuideGroup[] = [
           { where: "*Settings*, under *Running in the background*." },
         ],
       },
+      {
+        id: "update",
+        title: "Updating Cerberus",
+        line: "Settings fetches a newer version of Cerberus, or another branch of it.",
+        body: [
+          { p: "*Look for updates* asks whether there is a newer version and lists what it would bring. It changes nothing. *Update* fetches it. Opened as its own window, Cerberus then starts over by itself; started from a console, close it and start it again." },
+          { p: "*Another branch* lists every branch there is. *Switch* asks first, then moves Cerberus to that branch at its newest version." },
+          { p: "Your worlds are not part of an update. Before a new version opens them for the first time, a copy of them as they were is kept beside them in the folder *kept-before-update*, the last three, so there is a way back." },
+          { p: "An update never writes over a file of Cerberus's own that was changed on this PC. It says which file and stops." },
+          { where: "*Settings*, under *Update*. Only at the PC Cerberus runs on." },
+        ],
+      },
     ],
   },
 ];

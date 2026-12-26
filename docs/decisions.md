@@ -5528,6 +5528,52 @@ file from the internet, Smart App Control, OneDrive really getting in the way,
 a PC with an ARM processor, and whether someone who isn't the owner finds the
 steps easy.
 
+## The Update button
+
+**U1. Settings updates Cerberus, and switches its branch.** 2026-12-26. The
+owner asked for an Update button like the one their two SillyTavern
+extensions have: the version in use, Update, and a list of branches to switch
+to. A copy of Cerberus run from its code is a git folder, so the button does
+what a person would type there (`src/server/update.ts`): fetch, then move the
+branch in use forward, or check another one out. It was written for Cerberus
+and holds no code of either extension. It asks git and nothing else. Packages
+and the build stay with the start that follows, which already notices newer
+code (W13), so there is one way of getting a new version ready and not two.
+
+**U2. It only moves forward and writes over nothing.** A file of Cerberus's
+own that was changed on the PC stops an update or a switch, which names the
+file. A copy with commits of its own is left where it is. Branch names are
+taken only from git's own list and only in a shape git cannot read as an
+option. Git is never allowed to stop and ask for a password, since nobody
+would see the question.
+
+**U3. Only at the PC.** The addresses refuse at the door for other devices,
+signed in or not: a phone can play, and can never change what runs on the PC.
+
+**U4. Starting over.** The hidden story server cannot restart the app it is a
+part of, so it asks the window to (`restart` in `src/shared/shell.ts`), and
+the window starts the whole app over without the mark that says "already
+built". Started from a console there is nothing that could, and the page says
+to close Cerberus and start it again. The page knows a new start is owed
+because the version on the PC is no longer the one that was there when this
+Cerberus started, which also holds after an update made by hand.
+
+**U5. A copy of the worlds before a new version opens them.** An update can
+change how worlds are saved, and an older version cannot always read them
+afterwards. So every start compares the code's version with the one noted in
+the data folder (`version.json`) and, when they differ, copies `app.db` and
+`worlds` to `kept-before-update` before anything opens them
+(`src/server/keptcopy.ts`). That covers every way of updating, not only the
+button. A data folder with worlds and no note was last opened by a version
+from before this, so it gets a copy too. Only the last three are kept; a copy
+that cannot be made is said in the log and never stops a start. Picked without
+asking the owner: that copies are made at all, their number, and their place.
+
+**U6. Not done.** An installed Cerberus (the installer) is not updated by
+this: it says so. Going back to a kept copy is by hand. Nothing looks for
+updates by itself; the page asks only when its button is pressed, so Cerberus
+still fetches nothing from the internet unasked.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from
