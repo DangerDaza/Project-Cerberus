@@ -182,6 +182,17 @@ describe("taking notes after a reply", () => {
     expect(facts()).toEqual([]);
   });
 
+  it("keeps a reply's other notes when one of them was written malformed, and says one was left out", async () => {
+    const storyId = await startStory(t);
+    t.app.setNoteTaker({ ...t.app.getNoteTaker(), model: "stand-in-one-bad-note" });
+    await say(storyId, "The landlord is coming on Saturday morning.");
+    const notes = t.play.getState(t.world, storyId).notes;
+    expect(notes.state).toBe("done");
+    expect(notes.failure).toBeNull();
+    expect(facts().map((f) => f.text)).toEqual(["The landlord is coming on Saturday morning."]);
+    expect(notes.rejected).toEqual([{ text: "One item of the answer", reason: "It could not be read as it was written, and was left out. The rest was kept." }]);
+  });
+
   it("a failed second try does not lose the notes of the first", async () => {
     const storyId = await startStory(t);
     await say(storyId, "The boiler was serviced in January.");

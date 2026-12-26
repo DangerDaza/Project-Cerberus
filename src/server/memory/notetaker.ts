@@ -360,6 +360,133 @@ export interface RawNotes {
   found: unknown[];
   doubt: unknown[];
   heard: unknown[];
+  /** How many items of its lists could not be read and were left out. Set only when the answer was broken. */
+  unread?: number;
+}
+
+/** Without a comma before a closing bracket, which a reader now and then leaves behind. */
+const noTrailingCommas = (text: string): string => text.replace(/,\s*([}\]])/g, "$1");
+
+/** The answer's object in the shape the checker takes: every list a list, whatever was sent. */
+function shaped(o: Record<string, unknown>): RawNotes {
+  const list = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
+  return { notes: list(o.notes), ended: list(o.ended), learned: list(o.learned), over: list(o.over), body: list(o.body), moved: list(o.moved), settled: list(o.settled), said: list(o.said), found: list(o.found), doubt: list(o.doubt), heard: list(o.heard), arrived: list(o.arrived), tension: o.tension, brought: o.brought };
+}
+
+/**
+ * Reads an object that is broken somewhere inside, piece by piece.
+ *
+ * One malformed item (a stray string between two keys, say) makes the whole
+ * answer unreadable as JSON, and that once cost a reply all of its notes for
+ * the sake of one. So the object's keys are walked by hand, each list is read
+ * one item at a time, and only the items that cannot be read are left out.
+ * Brackets are matched outside strings; nothing is guessed or repaired inside
+ * an item. Null when not one item and not one plain value could be read.
+ */
+export function salvageNotes(body: string): { object: Record<string, unknown>; unread: number } | null {
+  const n = body.length;
+  const space = (i: number): number => {
+    while (i < n && /[\s,]/.test(body[i]!)) i += 1;
+    return i;
+  };
+  /** Just past the string that opens at i. */
+  const pastString = (i: number): number => {
+    let j = i + 1;
+    while (j < n) {
+      if (body[j] === "\\") j += 2;
+      else if (body[j] === '"') return j + 1;
+      else j += 1;
+    }
+    return n;
+  };
+  /** Just past the bracket that closes the one at i, or the end of the text where none does. */
+  const pastBracket = (i: number): number => {
+    let depth = 0;
+    let j = i;
+    while (j < n) {
+      const c = body[j]!;
+      if (c === '"') {
+        j = pastString(j);
+        continue;
+      }
+      if (c === "{" || c === "[") depth += 1;
+      else if (c === "}" || c === "]") {
+        depth -= 1;
+        if (depth === 0) return j + 1;
+      }
+      j += 1;
+    }
+    return n;
+  };
+  /** Just past a value that is neither a string nor in brackets: a number, true, false, null. */
+  const pastPlain = (i: number): number => {
+    let j = i;
+    while (j < n && !/[,}\]\s]/.test(body[j]!)) j += 1;
+    return j;
+  };
+  const pastValue = (i: number): number => (body[i] === '"' ? pastString(i) : body[i] === "{" || body[i] === "[" ? pastBracket(i) : pastPlain(i));
+  const read = (text: string): { ok: true; value: unknown } | { ok: false } => {
+    for (const candidate of [text, noTrailingCommas(text)]) {
+      try {
+        return { ok: true, value: JSON.parse(candidate) as unknown };
+      } catch {
+        // Try the next form.
+      }
+    }
+    return { ok: false };
+  };
+
+  const object: Record<string, unknown> = {};
+  let unread = 0;
+  let kept = 0;
+  let i = body.indexOf("{") + 1;
+  if (i === 0) return null;
+  while (i < n) {
+    i = space(i);
+    if (i >= n || body[i] === "}") break;
+    if (body[i] !== '"') {
+      // Not a key: step over whatever it is.
+      i = Math.max(i + 1, pastValue(i));
+      continue;
+    }
+    const keyEnd = pastString(i);
+    const key = read(body.slice(i, keyEnd));
+    i = space(keyEnd);
+    if (body[i] !== ":") continue; // A string with no value after it.
+    i = space(i + 1);
+    if (i >= n) break;
+    const end = pastValue(i);
+    if (!key.ok || typeof key.value !== "string") {
+      i = end;
+      continue;
+    }
+    if (body[i] === "[") {
+      const items: unknown[] = [];
+      // Up to the list's own closing bracket, or to the end where the answer was cut off inside it.
+      const stop = body[end - 1] === "]" ? end - 1 : end;
+      let k = i + 1;
+      while (k < stop) {
+        k = space(k);
+        if (k >= stop) break;
+        const itemEnd = Math.min(Math.max(k + 1, pastValue(k)), stop);
+        const item = read(body.slice(k, itemEnd));
+        if (item.ok) {
+          items.push(item.value);
+          kept += 1;
+        } else unread += 1;
+        k = itemEnd;
+      }
+      object[key.value] = items;
+    } else {
+      const value = read(body.slice(i, end));
+      if (value.ok) {
+        object[key.value] = value.value;
+        kept += 1;
+      } else unread += 1;
+    }
+    i = end;
+  }
+  return kept > 0 ? { object, unread } : null;
 }
 
 /** Finds the JSON object in an answer, whatever was wrapped around it. Null if there is none. */
@@ -368,18 +495,18 @@ export function parseNotes(answer: string): RawNotes | null {
   const end = answer.lastIndexOf("}");
   if (start < 0 || end <= start) return null;
   const body = answer.slice(start, end + 1);
-  for (const candidate of [body, body.replace(/,\s*([}\]])/g, "$1")]) {
+  for (const candidate of [body, noTrailingCommas(body)]) {
     try {
       const v: unknown = JSON.parse(candidate);
       if (typeof v !== "object" || v === null || Array.isArray(v)) continue;
-      const o = v as Record<string, unknown>;
-      const list = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
-      return { notes: list(o.notes), ended: list(o.ended), learned: list(o.learned), over: list(o.over), body: list(o.body), moved: list(o.moved), settled: list(o.settled), said: list(o.said), found: list(o.found), doubt: list(o.doubt), heard: list(o.heard), arrived: list(o.arrived), tension: o.tension, brought: o.brought };
+      return shaped(v as Record<string, unknown>);
     } catch {
       // Try the next form.
     }
   }
-  return null;
+  // Broken somewhere inside: keep what can be read, and say how much could not.
+  const saved = salvageNotes(body);
+  return saved ? { ...shaped(saved.object), unread: saved.unread } : null;
 }
 
 export interface CheckedNote {
