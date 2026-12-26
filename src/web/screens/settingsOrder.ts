@@ -62,13 +62,14 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
     parts: [
       ["devices", "Other devices"],
       ["services", "Running in the background"],
+      ["update", "Update"],
       ["spent", "Spent so far"],
     ],
   },
 ];
 
 /** Parts that are only shown at the PC Cerberus runs on. */
-export const ONLY_AT_THE_PC = new Set(["services"]);
+export const ONLY_AT_THE_PC = new Set(["services", "update"]);
 
 /** The groups as a device sees them: away from the PC, the parts only the PC has are left out. */
 export function groupsFor(away: boolean): SettingsGroup[] {

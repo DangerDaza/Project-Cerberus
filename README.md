@@ -102,6 +102,29 @@ packages, the window says so and offers to fetch them. That one job is done in
 a console, because it replaces the window's own program, which cannot be done
 while the window is open.
 
+### The Update button
+
+Settings has a part called **Update**, at the PC only. It shows the branch and
+version in use. **Look for updates** asks git whether the branch has anything
+newer and lists it, and changes nothing. **Update** moves the branch forward.
+**Another branch** lists every branch, and **Switch** asks first and then
+moves to that branch at its newest version. Afterwards Cerberus has to start
+over: as one window it does that by itself and rebuilds as described above;
+started from a console, close it and start it again.
+
+It needs Git on the PC and a copy that was fetched with `git clone`. It only
+ever moves forward, and it refuses, naming the file, when a file of Cerberus's
+own was changed on the PC. A copy that stands on one fixed version and follows
+no branch has nothing to update to until a branch is picked.
+
+Your worlds are not git's and an update does not touch them. Because a newer
+version may save them in a way an older one cannot read, every start looks
+which version last had them open, and when it was another one it first copies
+`app.db` and the `worlds` folder to `kept-before-update` inside the data
+folder. The last three copies are kept. To go back: close Cerberus, switch the
+code back, and put the files of the copy in the place of the ones in the data
+folder.
+
 ## One window
 
 Started with its shortcut or `Cerberus.bat`, Cerberus is one window. Everything else it needs
@@ -1420,6 +1443,7 @@ Settings you can pass when starting, as environment variables:
 | `CERBERUS_DATA` | Where it saves | `data`, next to this file. For an installed Cerberus, `%APPDATA%\Cerberus` |
 | `CERBERUS_NO_OPEN` | Set to anything to leave the browser alone | not set |
 | `CERBERUS_WHEN_PACKAGES` | What the app window does when an update needs new packages, instead of asking: `fetch` them, or open the `old` version | not set, so it asks |
+| `CERBERUS_UPDATE_ROOT` | The folder the Update button works on, instead of the code Cerberus runs from. The tests use it | not set |
 | `CERBERUS_NO_UPDATE` | Set to `1` to stop the app window rebuilding itself when the code is newer than the build. The tests use it | not set |
 | `CERBERUS_HEADS` | Set to `off` to start a fresh install with the two heads asleep. The tests use it | not set |
 | `CERBERUS_JUDGES` | The models that mark the tests, separated by commas (see How the tests are marked) | the four named there |

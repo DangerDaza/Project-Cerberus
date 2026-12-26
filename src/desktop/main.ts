@@ -149,9 +149,10 @@ function buildHidden(): Promise<number> {
 }
 
 /** Ends this run and starts the app over, so it runs what was just built. */
-function startOver(): void {
-  log.say("Built. Starting again with the new version.");
-  app.relaunch({ args: [...process.argv.slice(1).filter((arg) => arg !== "--updated"), "--updated"] });
+function startOver(why = "Built. Starting again with the new version.", built = true): void {
+  log.say(why);
+  // "--updated" says the build is done. After an update from Settings it is not: the next start looks and builds.
+  app.relaunch({ args: [...process.argv.slice(1).filter((arg) => arg !== "--updated"), ...(built ? ["--updated"] : [])] });
   void quit();
 }
 
@@ -244,6 +245,7 @@ async function connect(): Promise<void> {
           void win?.loadURL(appUrl() + pageBefore);
           pageBefore = "";
         },
+        onRestart: () => startOver("Updated from Settings. Starting again to get the new version ready.", false),
         onGone: (failure) => showFailed(failure.message),
       });
       try {
