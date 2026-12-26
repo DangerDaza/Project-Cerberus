@@ -23,6 +23,7 @@ import { limitInWords } from "../voice/byItself.ts";
 import { ReadingNotice } from "../voice/Listen.tsx";
 import { setVoices, useVoices } from "../voice/store.ts";
 import { VoicePicker } from "../voice/VoicePicker.tsx";
+import { OwnVoice } from "./OwnVoice.tsx";
 
 /** What a test found, in a sentence. */
 function testWords(test: VoiceTestResult): string {
@@ -45,6 +46,9 @@ export function VoicesSection() {
   if (!voices) return <div className="card">{error ? <Notice>{error}</Notice> : <Spinner label="Looking" />}</div>;
 
   const { job, services } = voices;
+  // Cerberus's own voice has a card of its own; the cards below are the services someone set up.
+  const own = services.find((s) => s.kind === "builtin");
+  const others = services.filter((s) => s.kind !== "builtin");
   const save = (change: Parameters<typeof voiceApi.setJob>[0]): void => {
     setError(null);
     setVoices({ ...voices, job: { ...job, ...change } });
@@ -65,19 +69,24 @@ export function VoicesSection() {
       </p>
       <p className="muted">
         Only the words a reply shows are ever sent to a voice service, and only when you press Listen, unless you switch on reading new replies by themselves, below. Your private notes, the
-        prompts and anything sealed are never read. A voice service that charges, charges for what it reads.
+        prompts and anything sealed are never read. A voice service that charges, charges for what it reads. Cerberus's own voice charges nothing and sends nothing anywhere.
       </p>
+
+      <div className="section-head">
+        <h4>A voice that needs no key</h4>
+      </div>
+      <OwnVoice own={voices.builtin} away={away} narrates={own !== undefined && job.narrator?.service === own.id} />
 
       <div className="section-head">
         <h4>Voice services</h4>
         {!away && <Button onClick={() => setAdding(true)}>Add a voice service</Button>}
       </div>
       {away && <p className="muted">Voice services are added, changed and tried at the PC Cerberus runs on. Their keys stay there.</p>}
-      {services.length === 0 ? (
-        <p className="muted">None yet. {away ? "" : "Add one to give the Narrator a voice."}</p>
+      {others.length === 0 ? (
+        <p className="muted">None yet. {away ? "" : own ? "Add one to hear other voices." : "Add one, or download Cerberus's own voice above, to give the Narrator a voice."}</p>
       ) : (
         <div className="card-list">
-          {services.map((s) => (
+          {others.map((s) => (
             <ServiceCard key={s.id} service={s} away={away} narrates={job.narrator?.service === s.id} onEdit={() => setEditing(s)} onRemove={() => setRemoving(s)} />
           ))}
         </div>
@@ -294,6 +303,7 @@ function ServiceCard({
 }
 
 const ADDRESS_HINT: Record<VoiceKind, string> = {
+  builtin: "",
   elevenlabs: "Leave empty for ElevenLabs' own service.",
   google: "Leave empty for Google's own service.",
   openai: "Where it answers. A voice program on this PC is usually at http://localhost:8880.",
@@ -301,6 +311,7 @@ const ADDRESS_HINT: Record<VoiceKind, string> = {
 };
 
 const KEY_HINT: Record<VoiceKind, string> = {
+  builtin: "",
   elevenlabs: "Your ElevenLabs API key. It is saved on this PC only and sent nowhere except ElevenLabs.",
   google: "Your Gemini API key. It is saved on this PC only and sent nowhere except Google.",
   openai: "Most voice programs on a PC need no key. It is saved on this PC only.",
@@ -308,6 +319,7 @@ const KEY_HINT: Record<VoiceKind, string> = {
 };
 
 const MODEL_HINT: Record<VoiceKind, string> = {
+  builtin: "",
   elevenlabs: "Leave empty for the one ElevenLabs picks. Otherwise its name exactly as ElevenLabs lists it.",
   google: `Leave empty for ${DEFAULT_VOICE_MODEL.google}. Otherwise its name exactly as Google lists it.`,
   openai: `Leave empty for ${DEFAULT_VOICE_MODEL.openai}, a name most voice programs take whatever they run.`,
@@ -384,7 +396,8 @@ function ServiceForm({ existing, onSaved, onClose }: { existing?: VoiceServiceIn
                 setTest(null);
               }}
             >
-              {VOICE_KINDS.map((k) => (
+              {/* Cerberus's own voice is not added here: it has its own card and buttons. */}
+              {VOICE_KINDS.filter((k) => k !== "builtin").map((k) => (
                 <option key={k} value={k}>
                   {VOICE_KIND_LABEL[k]}
                 </option>

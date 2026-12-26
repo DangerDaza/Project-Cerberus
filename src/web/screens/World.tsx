@@ -11,6 +11,8 @@ import { PersonForm } from "../forms.tsx";
 import { LorePage } from "../lore/LorePage.tsx";
 import { loreApi } from "../lore/api.ts";
 import { shrinkPicture } from "../pictures.tsx";
+import { Days } from "../days/Days.tsx";
+import { WouldBeHere } from "../days/Would.tsx";
 import { Material } from "./Material.tsx";
 import { Memory } from "./Memory.tsx";
 import { Happened, Plots, SecondStory } from "./Moves.tsx";
@@ -20,6 +22,7 @@ import type { RulebookWorldView } from "../../shared/rulebook-play.ts";
 import { ago, isPickerTime } from "../lib.ts";
 import { Button, Field, Loading, Modal, Notice } from "../ui.tsx";
 import { KeptLine } from "../starters.tsx";
+import { Start } from "./Start.tsx";
 import { storyBegunHere } from "../voice/byItself.ts";
 
 /**
@@ -31,7 +34,9 @@ const SECTION_WORDS: [WorldSection, string][][] = [
     ["stories", "Stories"],
     ["people", "People"],
     ["places", "Places"],
+    ["days", "Their days"],
     ["lore", "Lorebooks"],
+    ["start", "Material to start from"],
   ],
   [
     ["happened", "What has happened"],
@@ -71,6 +76,7 @@ export function World({
   /** On a narrow screen: the list of those pages alone. */
   atIndex: boolean;
 }) {
+  const { app } = useApp();
   const [world, setWorld] = useState<WorldDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -95,7 +101,12 @@ export function World({
   }, [world]);
 
   const words: IndexWord[][] = [
-    ...SECTION_WORDS.map((group) => group.map(([id, word]) => ({ to: href.world(worldId, id), word, current: section === id }))),
+    // "Their days" and "Material to start from" are listed only once they are switched on, so that nobody who never asked for them meets them.
+    ...SECTION_WORDS.map((group) =>
+      group
+        .filter(([id]) => (id !== "days" || app.days) && (id !== "start" || app.seeds || section === "start"))
+        .map(([id, word]) => ({ to: href.world(worldId, id), word, current: section === id })),
+    ),
     [
       { to: api.backupUrl(worldId), word: "Save a backup", download: true, title: "Everything in this world as one file. AI keys are not in it." },
       { to: href.worlds(), word: "All worlds" },
@@ -132,9 +143,11 @@ export function World({
           {section === "plots" && <Plots world={world} />}
           {section === "people" && <People world={world} onChange={() => void load()} onWorld={setWorld} />}
           {section === "places" && <Places world={world} onChange={setWorld} />}
+          {section === "days" && <Days world={world} />}
           {section === "talk" && <Rumours world={world} />}
           {section === "material" && <Material world={world} />}
           {section === "rulebook" && <WorldRulebook world={world} />}
+          {section === "start" && <Start world={world} onChange={setWorld} />}
           {section === "about" && <About world={world} onChange={setWorld} />}
         </main>
       )}
@@ -414,6 +427,9 @@ function NewStory({ world, onClose }: { world: WorldDetail; onClose: () => void 
           <Field label="Who is there when it begins">
             <PeoplePicker people={others} picked={castIds} onChange={setCastIds} />
           </Field>
+        )}
+        {others.length > 0 && (
+          <WouldBeHere worldId={world.id} places={world.places} people={others} scene={{ place, storyTime }} picked={castIds} onChange={setCastIds} />
         )}
 
         <Field

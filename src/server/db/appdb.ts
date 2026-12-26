@@ -69,6 +69,7 @@ export const DEFAULT_TRACKER: TrackerJob = {
   connectionId: null,
   model: "",
   effort: "low",
+  history: false,
 };
 
 export const DEFAULT_HEAD: HeadJob = {

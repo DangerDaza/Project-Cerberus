@@ -19,6 +19,7 @@ import { useApp, useSettingsHref } from "../App.tsx";
 import { ConnectionForm, FailureView, kindLabel, PRESETS, type ConnectionPreset } from "../forms.tsx";
 import { dollars, seconds } from "../lib.ts";
 import { Button, Field, Modal, Notice, Spinner } from "../ui.tsx";
+import { ComfortSection } from "./Comfort.tsx";
 import { LookSection } from "./Look.tsx";
 import { ModelField, useModels } from "./ModelField.tsx";
 import { MeaningSection } from "./Meaning.tsx";
@@ -30,6 +31,7 @@ import { ServicesSection } from "./Services.tsx";
 import { UpdateSection } from "./Update.tsx";
 import { VoicesSection } from "./Voices.tsx";
 import { groupsFor, partIn } from "./settingsOrder.ts";
+import { takeToPart } from "../comfort.ts";
 
 const EFFORTS: [Effort, string][] = [
   ["default", "The model's own default"],
@@ -116,6 +118,9 @@ export function Settings() {
     // On a narrow screen the word that was pressed is gone with the column, so the keyboard goes on to the part.
     const at = document.activeElement;
     if (part && at instanceof HTMLElement && at !== document.body && at.offsetParent === null) page.current?.focus();
+    // For whoever finds their way without a mouse (Comfort): the keyboard goes to the heading of the part that was opened.
+    const opened = part ? document.getElementById(`settings-${part}`) : null;
+    if (opened) takeToPart(opened);
   }, [part]);
 
   return (
@@ -189,6 +194,13 @@ export function Settings() {
             <section className="section" id="settings-look">
               <h3>The look</h3>
               <LookSection />
+            </section>
+          </Part>
+
+          <Part id="comfort">
+            <section className="section" id="settings-comfort">
+              <h3>Comfort</h3>
+              <ComfortSection />
             </section>
           </Part>
 
@@ -296,6 +308,31 @@ export function Settings() {
             </section>
           </Part>
 
+          <Part id="seeds">
+            <section className="section" id="settings-seeds" data-seeds>
+              <h3>Material to start a world from</h3>
+              <p className="muted">
+                A story in an empty world tends to go the same way every time, because the narrator and the two heads have nothing of the world's own to work from. With this on, a world gains the
+                page Material to start from. There you say a line or two about the world and press Suggest, and the note-taker's AI writes a few people who want things, places, Knives, chance
+                cards and, if you give the world's first day, a plot or two. You read them, change what you like, and tick the ones to keep. Each press is one request to that AI. Nothing is added
+                to a world that you did not tick.
+              </p>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={app.seeds}
+                  onChange={(e) => {
+                    api
+                      .setSeeds(e.target.checked)
+                      .then(() => refreshApp())
+                      .catch((err: unknown) => setError(messageOf(err)));
+                  }}
+                />
+                <span>Offer material to start from on a world's pages</span>
+              </label>
+            </section>
+          </Part>
+
           <Part id="meaning">
             <section className="section" id="settings-meaning">
               <h3>Search by meaning</h3>
@@ -348,6 +385,106 @@ export function Settings() {
                   }}
                 />
                 <span>Offer ideas on the play screen</span>
+              </label>
+            </section>
+          </Part>
+
+          <Part id="word">
+            <section className="section" id="settings-word" data-word>
+              <h3>Word of you</h3>
+              <p className="muted">
+                What your character does gets about. With this on, the narrator is told what the people in a scene could have heard of it by now, and who has heard nothing at all. It goes by what
+                your stories have shown: how long ago it was, how far off, who was there, and who knows whom. The barman across the river has heard who broke the window. A stranger off the train
+                does not even know your name. A story gains a page, Word of you, that shows who has heard what, where you can also hush a thing up or let it get about. No AI is asked anything more
+                for this. It adds a few lines to what the narrator is sent with a reply.
+              </p>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={app.word}
+                  onChange={(e) => {
+                    api
+                      .setWord(e.target.checked)
+                      .then(() => refreshApp())
+                      .catch((err: unknown) => setError(messageOf(err)));
+                  }}
+                />
+                <span>Let word of my character get about</span>
+              </label>
+            </section>
+          </Part>
+
+          <Part id="days">
+            <section className="section" id="settings-days" data-days>
+              <h3>Days of their own</h3>
+              <p className="muted">
+                Left to itself, a story leaves its people standing where you last saw them: the smith is at the forge at three in the morning, and whoever you ask for is always in. With this on,
+                everyone in a world can have a day of their own, a few lines of where they are and what they are at, hour by hour. The narrator is told who would be where at the story's hour, who
+                has somewhere else to be, and that a place is empty at night. It is habit, not fact: what the story shows always wins. A world gains a page, Their days, and a story a page, At this
+                hour. No AI is asked anything for this, and it adds a few lines to what the narrator is sent with a reply. You can write the days by hand. If you would rather have them written for
+                you, a button on Their days does it with one request to the note-taker's AI each time you press it.
+              </p>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={app.days}
+                  onChange={(e) => {
+                    api
+                      .setDays(e.target.checked)
+                      .then(() => refreshApp())
+                      .catch((err: unknown) => setError(messageOf(err)));
+                  }}
+                />
+                <span>Let people have a day of their own</span>
+              </label>
+            </section>
+          </Part>
+
+          <Part id="tellings">
+            <section className="section" id="settings-tellings" data-keep-tellings>
+              <h3>The telling you left</h3>
+              <p className="muted">
+                For trying a different turn from an earlier point without losing the story you have. With this on, take a few turns back with Undo and play on differently, and the turns you left are
+                kept: the words Other tellings appear under the line you write on. Press them to see what each holds, and go to one. The telling you were in is kept in its place, so you can go back
+                and forth. Only the telling you are in is the story: the notes, the tracker and the rest of the world follow it, and nothing is ever told twice. Tellings are kept until the scene ends,
+                five at most for a story. Going to one asks the narrator for nothing: the turns come back as they were written.
+              </p>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={app.keepTellings}
+                  onChange={(e) => {
+                    api
+                      .setKeepTellings(e.target.checked)
+                      .then(() => refreshApp())
+                      .catch((err: unknown) => setError(messageOf(err)));
+                  }}
+                />
+                <span>Keep the telling I leave</span>
+              </label>
+            </section>
+          </Part>
+
+          <Part id="leftoff">
+            <section className="section" id="settings-leftoff" data-left-off-switch>
+              <h3>Where you left off</h3>
+              <p className="muted">
+                For coming back to a story after days away. With this on, a story you open six hours or more after its last line shows a few quiet lines over the line you write on: how long ago you
+                were here, what the scene before this one came to, your own last line, and what is still open. Every one of them is something Cerberus already keeps and shows on a page of its own,
+                so no AI is asked for anything and nothing is said that you have not been shown. Hide puts them away until the story has moved on and been left again.
+              </p>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={app.leftOff}
+                  onChange={(e) => {
+                    api
+                      .setLeftOff(e.target.checked)
+                      .then(() => refreshApp())
+                      .catch((err: unknown) => setError(messageOf(err)));
+                  }}
+                />
+                <span>Say where I left off</span>
               </label>
             </section>
           </Part>
@@ -877,6 +1014,16 @@ function TrackerJobForm() {
           <span className="field-hint" style={{ display: "block" }}>
             Switched off, the time, the place and the weather move only when you change them, and people leave only when you say so. The tracker reads with the note-taker, so it also rests while
             the note-taker is switched off.
+          </span>
+        </span>
+      </label>
+      <label className="check">
+        <input type="checkbox" checked={job.history === true} onChange={(e) => save({ ...job, history: e.target.checked })} />
+        <span>
+          Show how it came to be so
+          <span className="field-hint" style={{ display: "block" }}>
+            Adds a section to "The world now": for each person and place of the story, every change the tracker wrote down, newest first, with the words that showed it and a way to that line.
+            It asks no AI anything, and holds only what the story you are playing has shown.
           </span>
         </span>
       </label>

@@ -5,17 +5,21 @@
 import { drawnLabel, parseBlocks, type Block } from "./blocks.ts";
 
 /**
+ * builtin: no service at all, and a real voice: a small model that Cerberus
+ *   runs itself, on this PC. No key, no cost, and nothing leaves the PC. Its
+ *   files are fetched once, when someone presses the button for it.
  * elevenlabs: ElevenLabs' own service.
  * google: the voices that come with Google's Gemini API.
  * openai: any address that answers the way OpenAI's speech address does. Voice
  *   programs that run on a PC (Kokoro, Chatterbox and others) answer that way.
  * pretend: no service at all. It hums in place of words, to try the screens with.
  */
-export type VoiceKind = "elevenlabs" | "google" | "openai" | "pretend";
+export type VoiceKind = "builtin" | "elevenlabs" | "google" | "openai" | "pretend";
 
-export const VOICE_KINDS: readonly VoiceKind[] = ["elevenlabs", "google", "openai", "pretend"];
+export const VOICE_KINDS: readonly VoiceKind[] = ["builtin", "elevenlabs", "google", "openai", "pretend"];
 
 export const VOICE_KIND_LABEL: Record<VoiceKind, string> = {
+  builtin: "Cerberus's own voice",
   elevenlabs: "ElevenLabs",
   google: "Google's Gemini voices",
   openai: "A voice program or service that answers the OpenAI way",
@@ -85,9 +89,38 @@ export const DEFAULT_VOICE_JOB: VoiceJob = { enabled: false, narrator: null, spe
 /** The speeds the screen offers. Sound is slowed or hurried by the browser, so every service takes them. */
 export const VOICE_SPEEDS: readonly number[] = [0.8, 0.9, 1, 1.1, 1.25, 1.5];
 
+/** How Cerberus's own voice stands on this PC. */
+export interface BuiltinVoiceStatus {
+  /** Whether the program that runs it came with this copy of Cerberus. */
+  installed: boolean;
+  /** Whether its files are on this PC. */
+  downloaded: boolean;
+  /** About how much is fetched, in megabytes. */
+  megabytes: number;
+  /** While its files are being fetched: how far that has got, in bytes. Null otherwise. */
+  fetching: { loaded: number; total: number } | null;
+  /** Why the last fetch did not work, in a sentence. Empty otherwise. */
+  error: string;
+}
+
+/** What having Cerberus's own voice read one sentence found. */
+export interface BuiltinTryResult {
+  ok: boolean;
+  /** How long the reading took to make, in thousandths of a second. */
+  ms: number;
+  /** How long what it made lasts when played. */
+  soundMs: number;
+  /** False when the voice had to be started first, which only the first reading pays for. */
+  warm: boolean;
+  /** Why it did not work, in a sentence. Empty when it did. */
+  error: string;
+}
+
 export interface VoicesView {
   job: VoiceJob;
   services: VoiceServiceInfo[];
+  /** Cerberus's own voice, whether or not anyone has asked for it. */
+  builtin: BuiltinVoiceStatus;
   /** True when a press of Listen would be read: voices are on and the Narrator has a voice on a service that is still there. */
   ready: boolean;
   /** When voices are on but nothing can be read yet: what is missing, in a sentence. Otherwise empty. */
@@ -164,8 +197,25 @@ export const PRETEND_VOICES: readonly VoiceOption[] = [
   { id: "high", name: "High hum", about: "Hums in place of words" },
 ];
 
+/**
+ * The voices of Cerberus's own voice, by the names its model gives them. Its
+ * makers describe none of them, so they are told apart by number.
+ */
+export const BUILTIN_VOICES: readonly VoiceOption[] = [
+  ...[1, 2, 3, 4, 5].map((n) => ({ id: `F${n}`, name: `Woman ${n}`, about: "" })),
+  ...[1, 2, 3, 4, 5].map((n) => ({ id: `M${n}`, name: `Man ${n}`, about: "" })),
+];
+
+/**
+ * The longest piece Cerberus's own voice is handed in one go, in letters. Far
+ * shorter than a service's: its model was made for a few sentences at a time,
+ * and a short piece is ready sooner on a PC with no graphics card to help.
+ */
+export const BUILTIN_PIECE_MAX = 300;
+
 /** The model each kind is asked for when the service's own box is left empty. */
 export const DEFAULT_VOICE_MODEL: Record<VoiceKind, string> = {
+  builtin: "",
   // ElevenLabs picks its own when none is named.
   elevenlabs: "",
   google: "gemini-3.8-flash-tts",

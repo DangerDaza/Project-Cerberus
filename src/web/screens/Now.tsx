@@ -17,6 +17,7 @@ import type { PlotState } from "../../shared/world.ts";
 import { api, messageOf } from "../api.ts";
 import { href, PageError } from "../App.tsx";
 import { Loading } from "../ui.tsx";
+import { Past } from "./Past.tsx";
 
 const PLOT_WORD: Record<PlotState, string> = {
   moving: "Moving",
@@ -73,11 +74,14 @@ export function Now({
   worldId,
   storyId,
   stamp,
+  onShow,
 }: {
   worldId: string;
   storyId: number;
   /** Changes whenever the story does, so the page is fetched again. */
   stamp: string;
+  /** Go to the story with this line in the window. */
+  onShow: (messageId: number, query: string) => void;
 }) {
   const [view, setView] = useState<WorldNow | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -253,6 +257,8 @@ export function Now({
           </ul>
         )}
       </section>
+
+      <Past worldId={worldId} storyId={storyId} stamp={stamp} onShow={onShow} />
     </main>
   );
 }

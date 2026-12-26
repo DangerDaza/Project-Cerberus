@@ -27,6 +27,7 @@ Version 1 is built in steps. Each one is finished and tested before the next.
 | First launch | What a new player meets: three steps in place of an empty list (an AI, a look, a world), a guide inside the app to what Cerberus does, and two more worlds to begin in, each with people, places and plots already moving | Built. Never shown to a copy that already has worlds. Its tests pass, with the scripted stand-in. The two new worlds have not been played with a real AI, and the owner has seen none of it |
 | Getting it running on a new PC | A check before the first start that says in plain words what a PC is missing and how to get it, and steps for someone who has never had Cerberus | Built. Tried on a Windows machine of GitHub's, from the ZIP to the open window. Not yet tried on a new PC |
 | The look-over | Every screen of the combined app read on a PC and on a phone, in Black and in two dark and two light themes, after eight pieces of work had each added screens without seeing the others' | Done once. Settings has a clear order and a list at its top, the words under the line and the lists of pages are grouped, and uneven wording and spacing were mended. No feature works differently. Looked at in pictures taken by a test browser, not yet by the owner and not on a real phone |
+| Comfort | Reading and playing with more ease, in every theme: bigger letters, more room in the text, one easy typeface, less motion, a thick line round what Tab has reached, finding your way without a mouse, and what a screen reader is told as a reply is written | Built, and every choice is off until switched on. Its tests pass in a test browser: at twice the size with the most room no page runs off the side of a PC or a phone. No real screen reader has read it yet, and the owner has not seen it |
 
 ## Start it
 
@@ -243,6 +244,16 @@ shown.
 "New world" on the Worlds page offers the same three under "Use a ready-made
 world instead".
 
+### Material to start from
+
+A story in an empty world settles into the same few beats, and one with
+something in it does not. Switched on in Settings ("Offer material to start
+from on a world's pages"), every world gains a page of that name. Write a
+line or two about the world and press Suggest: one request to the
+note-taker's AI comes back with people, places, Knives, chance cards and,
+when you give the world's first day, plots. Change any of it and tick what to
+keep. Nothing is saved before, and only what is ticked is added.
+
 ### The guide
 
 **Guide**, in the index of every page that has one, opens a plain account of
@@ -307,6 +318,22 @@ story opens at that line, with the words marked in it.
 the window is closed, and it follows you: a line begun on the PC is on the
 phone when you open the story there, and sending it from either takes it off
 both.
+
+**The telling you left**, switched on in Settings ("Keep the telling I
+leave"), is for trying a different turn from an earlier point without losing
+the story you have. Take a few turns back with Undo and play on differently:
+the turns you left are kept, and the words "Other tellings" under your line
+list them. "Go to it" swaps the story over, and the telling you were in is
+kept in its place, so you can go back and forth. Only the telling you are in
+is the story, for the notes and for the rest of the world. Tellings are kept
+until the scene ends.
+
+**Where you left off**, switched on in Settings ("Say where I left off"): a
+story opened six hours or more after its last line shows a few quiet lines
+over the line you write on. They say how long ago you were here, what the
+scene before this one came to, your own last line, and what is still open.
+All of it is what Cerberus already keeps, so no AI is asked for anything.
+Hide puts them away, and they go by themselves when the story moves on.
 
 **Undo** under the story takes back the last thing that happened: something
 you did since the last reply, or else the last exchange, and it hands your
@@ -442,6 +469,40 @@ are built into the app.
 
 Pictures of every theme, taken from the real app, are made with
 `npm run theme-pictures -- <folder>`.
+
+## Comfort
+
+Seven choices that make Cerberus easier to read and to use, in **Settings**
+under **Comfort**. Every one is off until you switch it on, and with all of
+them off nothing on any screen is different. They work in every theme: the
+eleven that come with the app and any of your own.
+
+| Choice | What it does |
+| --- | --- |
+| Size of the letters | Every word bigger: 115%, 130%, 150%, 175% or twice the size. The column the story is read in grows half as fast, so a line keeps a length that is easy to follow. |
+| Room in the text | Lines, letters, words and paragraphs set further apart, in two steps. The second is the spacing WCAG 2.2 asks a page to stand up to (1.4.12): lines at 1.5, letters at 0.12 of their size, words at 0.16, paragraphs two letter heights apart. |
+| Read everything in Atkinson Hyperlegible | The theme's typefaces swapped for one drawn so that letters are hard to mistake for one another. It already comes with the app. |
+| Motion | "As this device asks" (how it starts), "Less, whatever the device asks", or "All of it, whatever the device asks". Less means no red between pages, no blinking caret and nothing gliding. |
+| A thick line round whatever Tab has reached | The line round the thing you are on, three pixels thick, in the theme's brightest ink. |
+| Find my way without a mouse, or with a screen reader | "Skip to the page" ahead of the list of pages; each new page's heading taken to, so a screen reader says where you now are; the window named after the page; and on the story page Tab moves through the page like everywhere else, where otherwise it turns to the story's other pages. |
+| Say aloud, to a screen reader, as a reply is written | One hidden line that says the narrator is writing, and then that the reply is finished, was stopped or could not be written. If you choose, the finished reply is read out after that. A reply is never announced word by word as it arrives. |
+
+They are kept by the device, in the browser's own storage, not by the PC: a
+phone and a PC want different sizes, and someone else who plays from the same
+PC is not handed yours. "Switch all of this off" puts everything back.
+
+Settings itself gives way to larger letters: its list of parts stays beside
+the open part while there is room for both, and where there is not, the list
+is a page and each part is one, as on a phone.
+
+Two things are left out on purpose. No typeface "for dyslexia" is offered,
+because the studies of them found no gain over an ordinary clear face; room
+between letters and lines is what helped. And bigger things to press are not
+a choice, because a touch screen already gets them.
+
+It has been tried in a test browser only. **No real screen reader has read
+it yet**, so the two choices made for one are the least certain. The decisions
+are Cf1 to Cf12 in `docs/decisions.md`.
 
 ## Memory
 
@@ -926,6 +987,36 @@ weather that was changed by hand part-way through has no record of when, so
 it is taken as changed now and nothing read from earlier in the scene is laid
 over it.
 
+**How it came to be so.** Switched off to begin with; a tick under "The
+tracker" in Settings switches it on. "The world now" then ends with one more
+section: for each person and place of the story, every change the tracker
+wrote down, newest first, each with its scene, the story's clock at that
+moment and the words of the story that showed it. Pressing a change opens the
+story at that line with those words marked, as Find does. For a person it
+holds how they look, how they seem, the world's own fields about people, and
+when they came and went. For a place it holds how the place was left. The
+world's own fields about the scene have a list too. What someone is doing is
+left out, since it changes with nearly every reply, and so are the scene's
+clock, place and weather: every step already says when and in which scene it
+happened.
+
+It asks no AI anything. The tracker already keeps every change with its quote
+and the message it is in, and copies nothing into the scene, so the past of a
+line is there to be laid out. One rule decides what may be on it: only what
+this story itself wrote down, from a reply its player has read or by the
+player's own hand. So nothing of another story of the world is here, not even
+how another story left a place, which the page above it does show once this
+story's clock has reached that day. A story nobody may read yet has no past
+at all, a reply that was undone or written again takes its steps with it, and
+someone who was deleted is left out until they are put back.
+
+Three things to know. The tracker's reader gives one quote for everything it
+reports about one person in one reply, so two changes to the same person in
+the same reply show the same words. A change made by hand has no line to go
+to. And a place's newest step is what this story last showed of it, which can
+be older than what the page above says when another story has changed the
+place since.
+
 **Its test.** `npm run tracker-test` plays a story whose 42 replies are
 written beforehand, so what each one changed is known. The tracker reads every
 reply, and code marks it: whether the clock moved as the story said, whether
@@ -1025,6 +1116,92 @@ stories (with the stand-in, in the build's own workspace, not on a PC). What
 grew faster than it should was mended: on a long story the scene view is read
 in a few thousandths of a second (T21).
 
+## Word of you
+
+Off until you switch it on in Settings ("Word of you").
+
+What your character does gets about. With this on, the narrator is told, for
+each person in the scene, what they could have heard of it by now, and who has
+heard nothing at all. It is the question the world already asks about news,
+turned round: would this have reached them?
+
+- Where it happened, within the hour. In the same part of the world, within a
+  few hours.
+- Someone who knows your character, or anyone else it is about: a few days,
+  wherever they are.
+- News for the whole world: about a week. Anyone else: never. A stranger who
+  has heard nothing does not know your character's name.
+- Someone met before gets only what has reached them since you last met.
+- What only those who were there know stays with them.
+
+A story then has a page, "Word of you", with who has heard what, what has got
+about and how far, and what is still being kept. "Hush it up" keeps a thing to
+those who were there, and "Let it get about" does the opposite, for every
+story in the world.
+
+It asks no AI anything. It adds a few lines to what the narrator is sent with
+a reply. The code is in `src/server/rules/wordof.ts`, the page in
+`src/web/screens/WordOfYou.tsx`, and the reasons in `docs/decisions.md` under
+"Word of you". It has been played with a real AI once, in the test below.
+
+**Its test.** `npm run word-test` plays a scripted story of 10 turns in six
+scenes, in a made-up river valley. In the first scene the player's character
+shows up a cheating corn dealer in front of a whole market, and then does
+something only a friend sees. After that they meet four people who could have
+heard of the first and one who could not, and never bring it up. Code counts
+whether the narrator was told the right thing about each of them, whether the
+secret ever stood in what it was told, and how the two deeds came onto the
+world's list. The judges read whether those who could have heard act like it,
+and whether those who could not know stay ignorant. The story is told twice,
+with the switch on and off, so the report shows what the switch adds; the
+judges are not told which is which, and every reason they give is in the
+report. To pass, with the switch on: nobody knows what they could not, and two
+in three of those who could have heard act like it. 22 requests for a reply,
+about 32 for notes, and at most 64 short ones for the marking; the tracker and
+the two heads are left out. Add `-- --stand-in` for a free dry run, or
+`-- --on-only` to leave out the second telling and half the requests. It works
+in `data/word-test`, so Cerberus can stay open. It ran once with a
+real AI, on 25 December 2026, and passed. With the switch on, 4 of 4 people who
+could have heard acted like it and nobody knew what could not have reached
+them. With it off it was 2 of 4, and one man cut off from all news spoke of it
+twice. That is one telling of one short story each way.
+
+## Days of their own
+
+Off until you switch it on in Settings ("Days of their own").
+
+Left to itself a story leaves its people standing where you last saw them. With
+this on, everyone in a world can have a day: a few lines of where they usually
+are and what they are at, by the hour and the day of the week. The app works
+out who would be where at the hour your story has come to, and the narrator is
+told what bears on the scene:
+
+- who here is at their own work, and until when;
+- who here has somewhere else to be, or will have within the hour;
+- who is not in the scene and might walk in, because their day has them here;
+- that a place is empty at this hour, and who is there next;
+- where someone you have just spoken of would be.
+
+It is habit, not fact, and the narrator is told so: whatever the story has
+shown wins. Nothing is said of the person you play, of someone who has left the
+scene, of someone who is in the middle of another story at about that hour, or
+of the dead.
+
+A world gains a page, "Their days", where days are written and changed. You can
+write them by hand. Or tick some people and press the button, which makes one
+request to the note-taker's AI and shows you what it wrote; nothing is saved
+until you keep it. A story gains a page, "At this hour", with who would be
+where. When you begin a story or a scene, a line under "Who is there" says whose
+day has them at that place then, and ticks them if you press it.
+
+Apart from that button no AI is asked anything. With the switch on, a few lines
+are added to what the narrator is sent with a reply; with it off, what is sent
+is what it was before. The sums are in `src/shared/days.ts`, what the narrator
+is told in `src/server/rules/days.ts`, the button's request in
+`src/server/rules/dayplan.ts`, the pages in `src/web/days/`, and the reasons in
+`docs/decisions.md` under "Days of their own". It has only been played with the
+stand-in, never with a real AI.
+
 ## Playing from another device
 
 Cerberus runs on one PC and stays there, with your keys and your worlds. It
@@ -1112,7 +1289,24 @@ another device sees without a tunnel.
 Cerberus can read a reply aloud. It is off until you switch it on, and while
 it is off nothing is ever sent to a voice service.
 
-**Set it up**, in Settings under "Voices", at the PC Cerberus runs on:
+**The quickest way: Cerberus's own voice.** In Settings under "Voices", at
+the PC Cerberus runs on, the first card is a voice Cerberus runs itself: no
+key, no other program to keep open, nothing to pay, and nothing it reads
+leaves the PC. It reads English only, in ten voices. Its files (about
+263 MB) are not part of Cerberus. Press "Download the voice", read what its
+makers forbid it to be used for, and press the button under that; it is
+fetched once from huggingface.co into the data folder, under `models`, and
+works with no internet after that. "Try it" has it read one line and says
+how fast it is on your PC. Then tick "Read stories aloud". "Remove" takes it
+off the PC again. Nothing is ever downloaded unless you press that button.
+`npm run voice-test` tries it without the screens (add `-- --download` to
+fetch it first).
+
+It has not yet been run with the real model by anyone: it was built and
+tested with a stand-in. If the first download or "Try it" fails, the card
+says why.
+
+**Or set up a voice service**, in the same place:
 
 1. "Add a voice service" and say what kind it is:
    - **ElevenLabs.** Paste your ElevenLabs API key. Leave the address empty.
@@ -1164,7 +1358,8 @@ thought, memory notes and anything sealed are never sent: the screen names a
 reply and a paragraph by number and the PC takes the words from the story, so
 there is no way to ask for anything else. A key is typed, changed and tried
 at the PC only and is never sent to another device. Sound is never saved to
-the data folder.
+the data folder. With Cerberus's own voice nothing is sent anywhere at all:
+the words are read on the PC itself.
 
 **What it costs**, as each service listed it on 2026-12-25. Prices change, so
 look at the service's own page before you rely on these:
@@ -1533,6 +1728,8 @@ npm run tracker-live the tracker read against a story the narrator writes as it 
 npm run playthrough  the same story begun many times, plain against Cerberus
 npm run book-test    the rule book test: when the narrator asks for a roll, and what it writes from one (see The rule book)
 npm run full-test    the rule book's fight test: whether the narrator tells the fight the app kept, and adds no blow of its own (see The rule book)
+npm run word-test    the test of "Word of you": who acts as if they had heard what your character did (see Word of you)
+npm run ideas-test   ideas for what to do next, asked for before every line of a short story: are the three really different, and does each keep to what your own character says, does or tries
 npm run lore-test    the lorebook test: whether the narrator uses an entry, lets the story win over the book, and keeps what nobody present knows (see Lorebooks)
 ```
 
@@ -1623,6 +1820,13 @@ in `src/shared/themes.ts`; the eleven that ship are in
 `src/shared/theme-list.ts`. A theme reaches a page only through `themeVars`
 there, which builds every value from a checked colour, a number or a name
 from a fixed list.
+- Comfort (Settings) lays its own values over a theme's names, so a screen
+  that keeps to the names needs nothing more. Three things it cannot do for
+  a screen. A size that is not one of the theme's names is multiplied by
+  `--text-scale`. Something new that moves is named in both lists that still
+  it, in `src/web/styles.css` under "less motion" (a unit test fails if the
+  two lists differ). And every page has one `<h1>`: with "Find my way" on,
+  that is what the keyboard is taken to and what the window is named after.
 
 ### Typefaces
 

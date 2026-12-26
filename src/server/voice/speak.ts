@@ -4,15 +4,17 @@
 // against the format directly: ElevenLabs, the voices of Google's Gemini API,
 // and any address that answers the way OpenAI's speech address does (which is
 // how voice programs on a PC answer). A fourth kind is no service at all: it
-// hums, so the screens can be tried without one.
+// hums, so the screens can be tried without one. A fifth is Cerberus's own
+// voice, a model run on this PC: see builtin.ts.
 //
 // A key is added to a request here, on the PC, and goes nowhere else. What a
 // service answers is looked at before it is passed on: only sound is.
 
 import { createHash } from "node:crypto";
-import { DEFAULT_VOICE_MODEL, GOOGLE_VOICES, PRETEND_VOICES, type VoiceOption } from "../../shared/voice.ts";
+import { BUILTIN_VOICES, DEFAULT_VOICE_MODEL, GOOGLE_VOICES, PRETEND_VOICES, type VoiceOption } from "../../shared/voice.ts";
 import { normalizeOpenAiBaseUrl } from "../ai/openai.ts";
 import { UserError } from "../errors.ts";
+import type { BuiltinVoice } from "./builtin.ts";
 import type { VoiceService } from "./store.ts";
 
 const ELEVENLABS = "https://api.elevenlabs.io";
@@ -87,7 +89,7 @@ function fail(sentence: string): UserError {
 /** Where a service answers, or empty when its address cannot be one. */
 export function voiceAddress(service: Pick<VoiceService, "kind" | "baseUrl">): string {
   const typed = service.baseUrl.trim().replace(/\/+$/, "");
-  if (service.kind === "pretend") return "";
+  if (service.kind === "pretend" || service.kind === "builtin") return "";
   if (typed && !/^https?:\/\//i.test(typed)) return "";
   if (service.kind === "elevenlabs") return typed || ELEVENLABS;
   if (service.kind === "google") return typed || GOOGLE;
@@ -344,9 +346,15 @@ let asking = 0;
 /** A screen asks for one piece at a time, and the next while one plays. More than this at once is something gone wrong. */
 const AT_ONCE = 4;
 
-/** Has one piece of text said in one voice. Answers with sound a browser plays, or throws a sentence a person can read. */
-export async function speak(service: VoiceService, voice: string, text: string, signal?: AbortSignal): Promise<Spoken> {
+const NO_OWN_VOICE = "Cerberus's own voice is not part of this copy of Cerberus. Pick another voice in Settings, under Voices.";
+
+/**
+ * Has one piece of text said in one voice. Answers with sound a browser plays, or throws a sentence a person can read.
+ * `own` is Cerberus's own voice, for a service of that kind: the one kind that asks nobody.
+ */
+export async function speak(service: VoiceService, voice: string, text: string, signal?: AbortSignal, own?: BuiltinVoice): Promise<Spoken> {
   if (service.kind === "pretend") return hum(voice, text);
+  if (service.kind === "builtin" && !own) throw new UserError(NO_OWN_VOICE, 409);
   const key = createHash("sha256").update(JSON.stringify([service.id, service.kind, service.baseUrl, service.model, voice, text])).digest("base64");
   const before = held.get(key);
   if (before) return before;
@@ -354,7 +362,13 @@ export async function speak(service: VoiceService, voice: string, text: string, 
   asking++;
   try {
     const spoken =
-      service.kind === "elevenlabs" ? await elevenSpeak(service, voice, text, signal) : service.kind === "google" ? await googleSpeak(service, voice, text, signal) : await openAiSpeak(service, voice, text, signal);
+      service.kind === "builtin"
+        ? await own!.speak(voice, text, signal)
+        : service.kind === "elevenlabs"
+          ? await elevenSpeak(service, voice, text, signal)
+          : service.kind === "google"
+            ? await googleSpeak(service, voice, text, signal)
+            : await openAiSpeak(service, voice, text, signal);
     keep(key, spoken);
     return spoken;
   } finally {
@@ -365,6 +379,7 @@ export async function speak(service: VoiceService, voice: string, text: string, 
 /** The voices a service offers. Empty when it has no way of saying: its voice is then typed by name. */
 export async function listVoices(service: VoiceService, signal?: AbortSignal): Promise<VoiceOption[]> {
   if (service.kind === "pretend") return [...PRETEND_VOICES];
+  if (service.kind === "builtin") return [...BUILTIN_VOICES];
   if (service.kind === "google") return [...GOOGLE_VOICES];
   if (service.kind === "elevenlabs") return elevenVoices(service, signal);
   try {
@@ -381,6 +396,8 @@ export async function listVoices(service: VoiceService, signal?: AbortSignal): P
  */
 export async function tryService(service: VoiceService, signal?: AbortSignal): Promise<number> {
   if (service.kind === "pretend") return PRETEND_VOICES.length;
+  // Cerberus's own voice is tried with its own button, which has it read a line.
+  if (service.kind === "builtin") return BUILTIN_VOICES.length;
   if (service.kind === "elevenlabs") return (await elevenVoices(service, signal)).length;
   if (service.kind === "google") {
     await ask(service, `${needAddress(service)}/v1beta/models?pageSize=1`, { headers: { "x-goog-api-key": service.apiKey, accept: "application/json" } }, signal);

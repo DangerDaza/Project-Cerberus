@@ -1,6 +1,8 @@
 // Every request the screen makes to the Cerberus server, in one place.
 
+import type { DayLineInput, DaysIdeas, DaysView, HourView } from "../shared/days.ts";
 import type { WaysView } from "../shared/fresh.ts";
+import type { SeedAnswer, SeedKeep, SeedKept } from "../shared/seeds.ts";
 import type { AiOptions } from "../shared/aioptions.ts";
 import type { PresetInput } from "../shared/presets.ts";
 import type { DoorInfo, LoginResult, RemoteStatus } from "../shared/remote.ts";
@@ -38,7 +40,7 @@ import type {
   WorldSummary,
   StarterInfo,
 } from "../shared/types.ts";
-import type { LineInput, LockInput, OwnField, WorldNow } from "../shared/tracker.ts";
+import type { LineInput, LockInput, OwnField, TrackHistory, WorldNow } from "../shared/tracker.ts";
 import type {
   Arc,
   Condition,
@@ -60,7 +62,8 @@ import type {
   RumourInput,
 } from "../shared/rules.ts";
 import type { StoryUsage } from "../shared/usage.ts";
-import type { ChangeChoice, ChangesPage, HappeningInput, PlotInput, PretendJob, PretendKind, WorldMoves } from "../shared/world.ts";
+import type { WordView } from "../shared/wordof.ts";
+import type { ChangeChoice, ChangesPage, HappeningInput, HappeningSeen, PlotInput, PretendJob, PretendKind, WorldMoves } from "../shared/world.ts";
 import type { Theme } from "../shared/themes.ts";
 import type { RuleEntry, RuleEntryView, RuleHit, RuleKind, RuleSectionView, RulebookInfo } from "../shared/rulebook.ts";
 import type { CheckInput, RulebookSetting, RulebookWorldView, Sheet } from "../shared/rulebook-play.ts";
@@ -222,6 +225,8 @@ export const api = {
   memoryAlike: (worldId: string, text: string) => call<MemoryAlike>("POST", `/api/worlds/${worldId}/memory/alike`, { text }),
   setHead: (head: HeadName, job: HeadJob) => call<AppState>("PUT", `/api/heads/${head}`, job),
   setIdeas: (on: boolean) => call<AppState>("PUT", "/api/ideas", { on }),
+  setKeepTellings: (on: boolean) => call<AppState>("PUT", "/api/tellings", { on }),
+  setLeftOff: (on: boolean) => call<AppState>("PUT", "/api/leftoff", { on }),
   setPretend: (job: PretendJob) => call<AppState>("PUT", "/api/pretend", job),
   /** Only what is sent changes. */
   setTuning: (change: Partial<HeadsTuning>) => call<AppState>("PUT", "/api/heads", change),
@@ -237,7 +242,17 @@ export const api = {
   updateWorld: (id: string, input: WorldInput) => call<WorldDetail>("PUT", worldPath(id), input),
   createPerson: (worldId: string, input: PersonInput) =>
     call<{ person: Person; world: WorldDetail }>("POST", `${worldPath(worldId)}/people`, input),
+  setWord: (on: boolean) => call<AppState>("PUT", "/api/word", { on }),
   setNewcomers: (on: boolean) => call<AppState>("PUT", "/api/newcomers", { on }),
+  // Days of their own: the switch, a world's days, one person's, days written by the AI to be looked over, and one hour of a story.
+  setDays: (on: boolean) => call<AppState>("PUT", "/api/days", { on }),
+  days: (worldId: string) => call<DaysView>("GET", `${worldPath(worldId)}/days`),
+  setDay: (worldId: string, id: number, input: { lines?: DayLineInput[]; paused?: boolean }) => call<DaysView>("PUT", `${worldPath(worldId)}/days/${id}`, input),
+  writeDays: (worldId: string, people: number[]) => call<DaysIdeas>("POST", `${worldPath(worldId)}/days/write`, { people }),
+  hour: (worldId: string, storyId: number) => call<HourView>("GET", `${storyPath(worldId, storyId)}/hour`),
+  setSeeds: (on: boolean) => call<AppState>("PUT", "/api/seeds", { on }),
+  suggestSeeds: (worldId: string, line: string, starts: string) => call<SeedAnswer>("POST", `/api/worlds/${worldId}/seeds`, { line, starts }),
+  keepSeeds: (worldId: string, keep: SeedKeep) => call<{ kept: SeedKept; world: WorldDetail }>("POST", `/api/worlds/${worldId}/seeds/keep`, keep),
   // Fresh material: the two switches, and one person's own ways of showing a moment.
   setFresh: (input: { trim?: boolean; stock?: boolean }) => call<AppState>("PUT", "/api/fresh", input),
   ways: (worldId: string, id: number) => call<WaysView>("GET", `${worldPath(worldId)}/people/${id}/ways`),
@@ -318,6 +333,8 @@ export const api = {
     call<{ restored: { text: string; note: string }; state: PlayState }>("POST", `${storyPath(worldId, storyId)}/undo`, {}),
   redo: (worldId: string, storyId: number) =>
     call<{ line: { text: string; note: string }; state: PlayState }>("POST", `${storyPath(worldId, storyId)}/redo`, {}),
+  /** Swaps the story over to a telling that was left. Answers with the story as it then stands. */
+  goToTelling: (worldId: string, storyId: number, id: number) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/telling`, { id }),
   editMessage: (worldId: string, storyId: number, messageId: number, text: string) =>
     call<PlayState>("PUT", `${storyPath(worldId, storyId)}/messages/${messageId}`, { text }),
   chooseVersion: (worldId: string, storyId: number, messageId: number, index: number) =>
@@ -337,6 +354,7 @@ export const api = {
   readBehind: (worldId: string, storyId: number) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/track/behind`, {}),
   stopReadingBehind: (worldId: string, storyId: number) => call<PlayState>("DELETE", `${storyPath(worldId, storyId)}/track/behind`),
   worldNow: (worldId: string, storyId: number) => call<WorldNow>("GET", `${storyPath(worldId, storyId)}/now`),
+  trackHistory: (worldId: string, storyId: number) => call<TrackHistory>("GET", `${storyPath(worldId, storyId)}/track/history`),
   trackerFields: (worldId: string) => call<OwnField[]>("GET", `${worldPath(worldId)}/tracker-fields`),
   setTrackerFields: (worldId: string, fields: Partial<OwnField>[]) => call<OwnField[]>("PUT", `${worldPath(worldId)}/tracker-fields`, { fields }),
   ideas: (worldId: string, storyId: number) => call<{ ideas: string[] }>("POST", `${storyPath(worldId, storyId)}/ideas`, {}),
@@ -449,6 +467,8 @@ export const api = {
 
   heard: (worldId: string, storyId: number) => call<{ heard: HeardLine[] }>("GET", `${storyPath(worldId, storyId)}/heard`),
   /** How long this story's replies took and what was sent for them. */
+  word: (worldId: string, storyId: number) => call<WordView>("GET", `${storyPath(worldId, storyId)}/word`),
+  setWordSeen: (worldId: string, storyId: number, id: number, seen: HappeningSeen) => call<WordView>("PUT", `${storyPath(worldId, storyId)}/word/${id}`, { seen }),
   usage: (worldId: string, storyId: number) => call<{ usage: StoryUsage }>("GET", `${storyPath(worldId, storyId)}/usage`),
   insight: (worldId: string, storyId: number, factId: number) =>
     call<{ read: InsightRead; heard: HeardLine[] }>("POST", `${storyPath(worldId, storyId)}/heard/${factId}/insight`, {}),

@@ -1,7 +1,7 @@
 // What the screen asks the server about voices. Sound comes back as it is;
 // everything else is the usual questions and answers.
 
-import type { PersonVoices, VoiceJob, VoiceOption, VoicePick, VoiceServiceInput, VoiceTestResult, VoicesView } from "../../shared/voice.ts";
+import type { BuiltinTryResult, PersonVoices, VoiceJob, VoiceOption, VoicePick, VoiceServiceInput, VoiceTestResult, VoicesView } from "../../shared/voice.ts";
 import { ApiError, SIGN_IN_EVENT, call } from "../api.ts";
 
 const worldPath = (worldId: string): string => `/api/worlds/${encodeURIComponent(worldId)}`;
@@ -48,6 +48,12 @@ export const voiceApi = {
   deleteService: (id: number) => call<VoicesView>("DELETE", `/api/voices/services/${id}`),
   testService: (input: VoiceServiceInput & { id?: number }) => call<VoiceTestResult>("POST", "/api/voices/services/test", input),
   options: (serviceId: number) => call<{ voices: VoiceOption[] }>("GET", `/api/voices/services/${serviceId}/voices`),
+
+  /** Starts the download of Cerberus's own voice. Sent only by the button under what its makers forbid. */
+  fetchOwn: () => call<VoicesView>("POST", "/api/voices/builtin/fetch", { agreed: true }),
+  /** Has it read one fixed line, to see that it works and how fast. */
+  tryOwn: () => call<BuiltinTryResult>("POST", "/api/voices/builtin/try", {}),
+  removeOwn: () => call<VoicesView>("DELETE", "/api/voices/builtin"),
 
   personVoices: (worldId: string) => call<{ voices: PersonVoices }>("GET", `${worldPath(worldId)}/voices`),
   setPersonVoice: (worldId: string, personId: number, pick: VoicePick | null) =>

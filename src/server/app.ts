@@ -66,13 +66,20 @@ import { listRumours, toRumour } from "./rules/rumours.ts";
 import type { DoorInfo, DoorKind, LoginResult } from "../shared/remote.ts";
 import { PICTURE_MAX_BYTES, pictureKind } from "./picture.ts";
 import { getNewcomers, setNewcomers } from "./newcomers/keeping.ts";
+import { getWord, setWord } from "./rules/wordof.ts";
+import { getSeeds, keepSeeds, setSeeds, suggestSeeds } from "./seeds/seeding.ts";
 import { getSuggest, setSuggest, suggestMoves } from "./suggesting.ts";
+import { daysView, getDays, setDay, setDays } from "./rules/days.ts";
+import { suggestDays } from "./rules/dayplan.ts";
+import { getTellings, setTellings } from "./tellings.ts";
+import { getLeftOff, setLeftOff } from "./leftoff.ts";
 import { Look } from "./look.ts";
 import { themeFileName } from "../shared/themes.ts";
 import { getFresh, setFresh, setStock, setWays, waysView, writeStock } from "./fresh/freshening.ts";
 import { LONGEST_MS, type Remote } from "./remote/remote.ts";
 import { WINDOW_DEFAULTS, type ServicesView, type ShellKind, type WindowChoices } from "../shared/services.ts";
 import type { Services } from "./services.ts";
+import { BuiltinVoice } from "./voice/builtin.ts";
 import type { Updater } from "./update.ts";
 import type { UpdateView } from "../shared/update.ts";
 import { voiceRoutes } from "./voice/routes.ts";
@@ -106,6 +113,8 @@ export interface AppDeps {
   restart?: () => void;
   /** Whether the first launch is waiting. Left out, one is made that goes by the worlds folder alone. */
   welcome?: Welcome;
+  /** Cerberus's own voice: one for both doors. Left out in tests, where there is then none. */
+  builtinVoice?: BuiltinVoice;
 }
 
 /** What a browser may load and do on a Cerberus page: only Cerberus's own files, and no other site may frame it. */
@@ -490,12 +499,17 @@ export function createApp(deps: AppDeps): Hono {
     noteTaker: appDb.getNoteTaker(),
     tracker: appDb.getTracker(),
     newcomers: getNewcomers(appDb),
+    word: getWord(appDb),
+    days: getDays(appDb),
+    seeds: getSeeds(appDb),
     fresh: getFresh(appDb),
     evil: appDb.getHead("evil"),
     chaos: appDb.getHead("chaos"),
     pretend: appDb.getPretend(),
     pretendIsNarrator: play.second.sameAsNarrator(),
     ideas: getSuggest(appDb),
+    keepTellings: getTellings(appDb),
+    leftOff: getLeftOff(appDb),
     heads: appDb.getTuning(),
     lastPlayed: lastPlayedStillThere(worlds, appDb.getSetting<AppState["lastPlayed"]>("lastPlayed", null)),
     totalCostUsd: appDb.getSetting<number>("cost.total", 0),
@@ -962,10 +976,31 @@ export function createApp(deps: AppDeps): Hono {
     return c.json(state());
   });
 
+  /** Whether a world's page offers material to start from. Off until switched on. */
+  hono.put("/api/seeds", async (c) => {
+    const b = await body(c);
+    setSeeds(appDb, b.on === true);
+    return c.json(state());
+  });
+
   /** Whether people the narrator makes up are kept as people of the world. Off until switched on. */
   hono.put("/api/newcomers", async (c) => {
     const b = await body(c);
     setNewcomers(appDb, b.on === true);
+    return c.json(state());
+  });
+
+  /** Whether the narrator is told what people could have heard of the player's character. Off until switched on. No AI is asked for it. */
+  hono.put("/api/word", async (c) => {
+    const b = await body(c);
+    setWord(appDb, b.on === true);
+    return c.json(state());
+  });
+
+  /** Whether the people of a world can have a day of their own. Off until switched on. Nothing asks an AI but the button that writes days. */
+  hono.put("/api/days", async (c) => {
+    const b = await body(c);
+    setDays(appDb, b.on === true);
     return c.json(state());
   });
 
@@ -983,7 +1018,14 @@ export function createApp(deps: AppDeps): Hono {
     if (connectionId !== null && !appDb.getConnection(connectionId)) {
       throw new UserError("That connection doesn't exist.", 404);
     }
-    appDb.setTracker({ enabled: b.enabled !== false, connectionId, model: str(b, "model", 200).trim(), effort: oneOf(b, "effort", EFFORTS, "low") });
+    appDb.setTracker({
+      enabled: b.enabled !== false,
+      connectionId,
+      model: str(b, "model", 200).trim(),
+      effort: oneOf(b, "effort", EFFORTS, "low"),
+      // Left out, it stays as it was: an older page that knows nothing of it must not switch it off.
+      history: typeof b.history === "boolean" ? b.history : appDb.getTracker().history === true,
+    });
     return c.json(state());
   });
 
@@ -1042,6 +1084,20 @@ export function createApp(deps: AppDeps): Hono {
   hono.put("/api/ideas", async (c) => {
     const b = await body(c);
     setSuggest(appDb, b.on === true);
+    return c.json(state());
+  });
+
+  /** Whether a story keeps the turns you leave when you Undo and play on differently. Off until switched on. */
+  hono.put("/api/tellings", async (c) => {
+    const b = await body(c);
+    setTellings(appDb, b.on === true);
+    return c.json(state());
+  });
+
+  /** Whether a story opened after hours away says where it was left. Off until switched on. */
+  hono.put("/api/leftoff", async (c) => {
+    const b = await body(c);
+    setLeftOff(appDb, b.on === true);
     return c.json(state());
   });
 
@@ -1201,6 +1257,22 @@ export function createApp(deps: AppDeps): Hono {
     return c.json(fullWorld(w));
   });
 
+  // The days of a world's people: read, written by hand one person at a time, or written by the AI to be looked over.
+  hono.get("/api/worlds/:world/days", (c) => c.json(daysView(world(c), getDays(appDb))));
+
+  hono.put("/api/worlds/:world/days/:id", async (c) => {
+    const w = world(c);
+    const b = await body(c);
+    setDay(w, id(c, "id"), { lines: b.lines, paused: b.paused });
+    return c.json(daysView(w, getDays(appDb)));
+  });
+
+  /** One request to the note-taker's AI for everyone ticked. It saves nothing. */
+  hono.post("/api/worlds/:world/days/write", async (c) => {
+    const b = await body(c);
+    return c.json(await suggestDays(appDb, world(c), b.people, c.req.raw.signal));
+  });
+
   // A person's own ways of showing a moment: read, typed by hand, or written again by the AI.
   hono.get("/api/worlds/:world/people/:id/ways", (c) => {
     const w = world(c);
@@ -1254,6 +1326,19 @@ export function createApp(deps: AppDeps): Hono {
     const w = world(c);
     w.clearPicture(id(c, "id"));
     return c.json(fullWorld(w));
+  });
+
+  /** Material to start this world from: one request to an AI, and nothing is saved. */
+  hono.post("/api/worlds/:world/seeds", async (c) => {
+    const b = await body(c);
+    return c.json(await suggestSeeds(appDb, world(c), { line: b.line, starts: b.starts }, { signal: c.req.raw.signal }));
+  });
+
+  /** Adds what the player picked of it, and nothing else. */
+  hono.post("/api/worlds/:world/seeds/keep", async (c) => {
+    const w = world(c);
+    const kept = keepSeeds(appDb, w, await body(c));
+    return c.json({ kept, world: fullWorld(w) });
   });
 
   hono.post("/api/worlds/:world/places", async (c) => {
@@ -1784,6 +1869,16 @@ export function createApp(deps: AppDeps): Hono {
     return c.json({ restored, state: play.getState(w, id(c, "story")) });
   });
 
+  // Swaps the story over to a telling that was left. The one it is swapped from is kept in its place.
+  hono.post(`${base}/telling`, async (c) => {
+    const b = await body(c);
+    const telling = Number(b.id);
+    if (!Number.isInteger(telling) || telling < 0) throw new UserError("That telling doesn't exist.", 404);
+    const w = world(c);
+    play.swapTelling(w, id(c, "story"), telling);
+    return c.json(play.getState(w, id(c, "story")));
+  });
+
   // The way back from Undo. `line` is what Undo had handed to the line, so the screen can take it off again.
   hono.post(`${base}/redo`, (c) => {
     const w = world(c);
@@ -1851,7 +1946,12 @@ export function createApp(deps: AppDeps): Hono {
     return c.json(play.getState(w, id(c, "story")));
   });
 
+  /** Who would be where at the hour the story has come to. */
+  hono.get(`${base}/hour`, (c) => c.json(play.hour(world(c), id(c, "story"))));
+
   hono.get(`${base}/now`, (c) => c.json(play.worldNow(world(c), id(c, "story"))));
+  /** How each person and place of this story came to be as they are. Empty while it is switched off. */
+  hono.get(`${base}/track/history`, (c) => c.json(play.trackHistory(world(c), id(c, "story"))));
 
   hono.get("/api/worlds/:world/tracker-fields", (c) => c.json(play.trackerFields(world(c))));
 
@@ -2044,11 +2144,21 @@ export function createApp(deps: AppDeps): Hono {
     return c.json(view);
   });
 
+  /** What the people of a story could have heard of its player's character. */
+  hono.get(`${base}/word`, (c) => c.json(play.word(world(c), id(c, "story"))));
+
+  hono.put(`${base}/word/:id`, async (c) => {
+    const w = world(c);
+    const b = await body(c);
+    play.setWordSeen(w, id(c, "story"), id(c, "id"), b.seen);
+    return c.json(play.word(w, id(c, "story")));
+  });
+
   // The world's lorebooks have their addresses in a file of their own.
   loreRoutes(hono, { world, id, otherWorld: (worldId) => worlds.get(worldId), lore: play.lore });
   chatRoutes(hono, { world, id, notes: play.notes, fullWorld });
   // Voices: reading a story aloud. Everything about them is in src/server/voice.
-  voiceRoutes(hono, { app: appDb, play, outside, atPc, world, id });
+  voiceRoutes(hono, { app: appDb, play, builtin: deps.builtinVoice ?? new BuiltinVoice({ modelsDir: null }), outside, atPc, world, id });
 
   hono.all("/api/*", (c) => c.json({ error: "That address doesn't exist." }, 404));
 

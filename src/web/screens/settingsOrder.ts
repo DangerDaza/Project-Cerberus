@@ -24,6 +24,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
     parts: [
       ["connections", "AI connections"],
       ["look", "The look"],
+      ["comfort", "Comfort"],
     ],
   },
   {
@@ -44,6 +45,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
       ["notes", "The note-taker"],
       ["tracker", "The tracker"],
       ["newcomers", "Made-up people"],
+      ["seeds", "Material to start from"],
       ["meaning", "Search by meaning"],
     ],
   },
@@ -54,6 +56,10 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
       ["heads", "The two heads"],
       ["pretend", "The pretend player"],
       ["ideas", "Ideas"],
+      ["word", "Word of you"],
+      ["days", "Days of their own"],
+      ["tellings", "The telling you left"],
+      ["leftoff", "Where you left off"],
       ["voices", "Voices"],
     ],
   },
