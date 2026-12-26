@@ -1638,6 +1638,7 @@ npm run playthrough  the same story begun many times, plain against Cerberus
 npm run book-test    the rule book test: when the narrator asks for a roll, and what it writes from one (see The rule book)
 npm run full-test    the rule book's fight test: whether the narrator tells the fight the app kept, and adds no blow of its own (see The rule book)
 npm run word-test    the test of "Word of you": who acts as if they had heard what your character did (see Word of you)
+npm run ideas-test   ideas for what to do next, asked for before every line of a short story: are the three really different, and does each keep to what your own character says, does or tries
 npm run lore-test    the lorebook test: whether the narrator uses an entry, lets the story win over the book, and keeps what nobody present knows (see Lorebooks)
 ```
 

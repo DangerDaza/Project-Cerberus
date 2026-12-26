@@ -150,7 +150,7 @@ export const PROMPT_LIST: readonly Listed[] = [
     id: "suggest",
     name: "The rules for ideas of what to do next",
     about: "How the app writes three things your character could do, when you ask for ideas. Off until switched on in Settings.",
-    leansOn: "The answer must be one JSON object with a list called moves. Anything else is read as no ideas.",
+    leansOn: "The answer must be one JSON object with a list called moves, each a line of text or an object with the line under move. Anything else is read as no ideas.",
     theDefault: SUGGEST_RULES,
   },
   {
