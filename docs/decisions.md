@@ -4261,6 +4261,72 @@ no Listen anywhere" in V2): a press then sends nothing, says under the row
 what is missing and links to Voices in Settings. What is read is unchanged:
 from that row to the end of the reply, never the player's own lines.
 
+**V29. Custom voices are Google's, kept with the key, and Cerberus only asks.** 2026-12-26.
+The owner asked for "access to a custom-made voices and the ability to make
+custom voices for Google TTS". Read on 26 December 2026 in Google's own pages
+(ai.google.dev: `gemini-api/docs/voice-design`, `gemini-api/docs/voice-replication`,
+`api/voices`): a voice made from a description or from a recording is kept by
+the same Gemini API, under the same key, that a Google voice service here
+already uses (`/v1beta/voices`); up to 200 for a project, each for a year; and
+it is read by naming its id (`voice_…`) where a stock voice's name goes, which
+Cerberus already sent. So nothing is kept here: no list, no copy, no second
+key. Cerberus asks Google for the list each time voices are picked and puts
+the custom ones first, under a heading of their own. A voice made in another
+program with the same key is therefore here without being brought over. When
+Google will not give the list, the thirty stock voices are still offered. They
+are called "custom voices" throughout, because "Cerberus's own voice" (V20)
+already means something else.
+
+**V30. Making and deleting one is done at the PC, and deleting asks first.** 2026-12-26.
+The four addresses (`/api/voices/services/:id/custom…`) answer at the PC only,
+like everything else that uses the key; another device can pick a custom
+voice and nothing more. From a description: a name and how it should sound go
+to Google and nothing else does; Google's sample is played; "Not this one,
+delete it" removes the voice at Google at once, so tries do not pile up
+against the 200. Delete says the voice cannot be had back and is gone for
+every program that uses the key. It clears the Narrator's pick when that was
+the voice. People in worlds are not gone through: see V32. Of the fields
+Google offers beside the description (language, gender, pitch), none is sent:
+Google's two pages place them differently, and the description can say all
+three.
+
+**V31. A voice from a recording keeps Google's consent step whole.** 2026-12-26.
+Google makes such a voice only from two recordings: 10 to 30 seconds of the
+person, and the same person saying its consent sentence, and it checks that
+one person speaks in both. Cerberus shows that sentence word for word (the
+English one; Google lists others that were not read), takes both recordings
+by microphone or as files, and adds a step of its own: a tick box, "This is
+my own voice, or the voice of an adult who is here with me and agrees to it",
+without which the page sends nothing and the PC refuses. There is no way
+round the second recording. Both are turned into the form Google asks for in
+the browser (one channel, 24,000 samples a second), checked for length before
+Google is asked, sent once, and kept nowhere. Google's pages say its own
+studio does not offer this in some places (Illinois, Texas, the EEA, the UK,
+Switzerland, India); whether its API refuses there is not known, so the page
+only says Google may refuse and shows Google's words when it does.
+
+**V32. A voice that is gone is read in the Narrator's.** 2026-12-26.
+A custom voice runs out after a year, or is deleted here or elsewhere, while
+a person's page still names it. When Google answers that it does not know the
+voice (404) for a person's custom voice, that piece is read in the Narrator's
+voice instead of the reading stopping. Any other refusal (a limit, a bad key)
+is said as before, and nothing is asked twice. A Narrator whose own voice is
+gone has no fall-back and says so. The list shows the day each voice runs out,
+and says "Runs out on …, in N days" in its last 30.
+
+**V33. What was tested of it, and what was not.** 2026-12-26.
+Tested against a stand-in Google on the same machine, built from the pages
+named in V29: 30 unit tests (listing in both spellings and by pages, what is
+sent to make and delete a voice, every check made before Google is asked,
+the PC-only addresses, the fall-back, the page's sound file) and 6 browser tests (the list, both
+ways of making one with a pretend microphone, deleting). Not tested: Google
+itself. No key was used, no voice made, nothing spent. So it is unknown
+whether Google's answers are spelled as its pages say, whether it answers
+404 for a voice it no longer keeps, how a made voice sounds, and what, if
+anything, making one costs: the price list read that day
+(aistudio.google.com/docs/pricing) had lines for what is read and none for
+making or keeping a voice.
+
 ## SillyTavern characters, brought in as people
 
 **K1. A card becomes a person, in the browser, and nothing is saved until Save.** 2026-12-25.

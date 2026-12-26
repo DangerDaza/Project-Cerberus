@@ -133,6 +133,58 @@ export interface VoiceOption {
   name: string;
   /** A few words on how it sounds, when the service says. */
   about: string;
+  /** True for a voice the person made themselves and the service keeps for them. Such voices are listed first. */
+  custom?: boolean;
+}
+
+/**
+ * A custom voice: one the person made themselves, which Google keeps for them. It is made from a written
+ * description, or from a recording of someone who agreed to it. Google keeps
+ * each for a year and has room for a fixed number of them.
+ */
+export interface CustomVoice {
+  /** The voice as Google names it. */
+  id: string;
+  /** What the person called it. */
+  name: string;
+  /** How it was made. Empty when Google does not say. */
+  how: "described" | "recorded" | "";
+  /** When Google stops keeping it, as a date and time. Empty when Google does not say. */
+  expires: string;
+}
+
+/** The custom voices on one Google voice service. */
+export interface CustomVoicesView {
+  voices: CustomVoice[];
+  /** How many Google keeps at most. */
+  most: number;
+}
+
+/** A voice just made, with the sample Google sent along, when it sent one. */
+export interface MadeVoice {
+  voice: CustomVoice;
+  /** Sound to hear the voice by, as text a page can turn back into sound. Null when Google sent none. */
+  sample: { kind: string; data: string } | null;
+}
+
+/** How many custom voices Google keeps for one key's project. */
+export const CUSTOM_VOICES_MOST = 200;
+/** The longest description a voice is made from, in letters. Google asks for a sentence or two. */
+export const CUSTOM_VOICE_DESCRIPTION_MAX = 1000;
+/** The longest name a custom voice is given. */
+export const CUSTOM_VOICE_NAME_MAX = 80;
+/** A recording a voice is made from: no shorter and no longer than this, in seconds. Google's own bounds. */
+export const CUSTOM_VOICE_SAMPLE_SECONDS = { least: 10, most: 30 } as const;
+/**
+ * The sentence the person recorded says aloud, in their own voice, before
+ * Google makes a voice from a recording of them. The words are Google's and
+ * are said exactly: Google checks that the same person says both.
+ */
+export const CUSTOM_VOICE_CONSENT = "I am the owner of this voice and I consent to Google using this voice to create a synthetic voice model.";
+
+/** Whether a voice's name, as Google gives it, is a custom voice and not one that comes with the service. */
+export function isCustomVoiceId(id: string): boolean {
+  return /^voice_[^\s/?#]{1,190}$/.test(id);
 }
 
 /** What trying a voice service found. Trying costs nothing: no words are read. */

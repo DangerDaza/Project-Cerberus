@@ -291,12 +291,17 @@ describe("Google's Gemini voices", () => {
     expect(voice.spoken()[0]!.body.model).toBe("gemini-3.8-flash-lite-tts");
   });
 
-  it("offer thirty voices without asking, and are tried without a word being read", async () => {
+  it("offer thirty voices, ask Google only for the custom ones beside them, and are tried without a word being read", async () => {
     voice = await fakeVoice({ key: KEY });
     expect(await listVoices(service({ kind: "google" }))).toHaveLength(30);
     expect(GOOGLE_VOICES.map((v) => v.id)).toContain("Kore");
     expect(await tryService(service({ kind: "google" }))).toBe(30);
-    expect(voice.requests.map((r) => `${r.method} ${r.url}`)).toEqual(["GET /v1beta/models?pageSize=1"]);
+    // The thirty are known without asking. What is asked for is the list of voices the person made themselves.
+    expect(voice.requests.map((r) => `${r.method} ${r.url}`)).toEqual([
+      "GET /v1beta/voices?type=prompted&type=replicated&page_size=100",
+      "GET /v1beta/models?pageSize=1",
+      "GET /v1beta/voices?type=prompted&type=replicated&page_size=100",
+    ]);
     expect(voice.spoken()).toHaveLength(0);
   });
 

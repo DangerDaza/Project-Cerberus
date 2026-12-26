@@ -25,6 +25,7 @@ import {
   SAMPLE_LINE,
   VOICE_KINDS,
   VOICE_KIND_LABEL,
+  isCustomVoiceId,
   piecesOf,
   readAutoLimit,
   readPick,
@@ -44,7 +45,8 @@ import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import type { Play } from "../play.ts";
 import type { BuiltinVoice } from "./builtin.ts";
-import { forgetSpoken, listVoices, speak, tryService, voiceAddress, type Spoken } from "./speak.ts";
+import { customVoiceRoutes } from "./custom-routes.ts";
+import { ServiceRefused, forgetSpoken, listVoices, speak, tryService, voiceAddress, type Spoken } from "./speak.ts";
 import {
   createVoiceService,
   deleteVoiceService,
@@ -299,6 +301,9 @@ export function voiceRoutes(hono: Hono, deps: VoiceRouteDeps): void {
     }),
   );
 
+  // Custom voices that Google keeps: listed, made and deleted at the PC only.
+  customVoiceRoutes(hono, { app, atPc, id, view });
+
   // The voices one service offers, to pick from. Names only: nothing of the key or the address.
   hono.get("/api/voices/services/:id/voices", async (c) => {
     const service = getVoiceService(app, id(c, "id"));
@@ -364,16 +369,16 @@ export function voiceRoutes(hono: Hono, deps: VoiceRouteDeps): void {
     // Whoever speaks is read in their own voice when they have one on a service that is still there.
     // Narration, something written inside the story, and everyone else, is read in the Narrator's.
     let voice: { service: VoiceService; voice: string } | null = null;
+    const narratorService = serviceOf(job.narrator);
+    const narrator = job.narrator && narratorService ? { service: narratorService, voice: job.narrator.voice } : null;
     if (block.type === "speech") {
       const speaker = people.find((p) => p.name.toLowerCase() === block.speaker.toLowerCase());
       const own = speaker ? personVoices(w)[String(speaker.id)] : undefined;
       const service = serviceOf(own);
       if (own && service) voice = { service, voice: own.voice };
     }
-    if (!voice) {
-      const service = serviceOf(job.narrator);
-      if (job.narrator && service) voice = { service, voice: job.narrator.voice };
-    }
+    const theirs = voice !== null;
+    if (!voice) voice = narrator;
 
     // Cerberus's own voice is handed a few sentences at a time; a service takes a paragraph.
     const pieces = piecesOf(saidOf(block), voice?.service.kind === "builtin" ? BUILTIN_PIECE_MAX : PIECE_MAX);
@@ -381,6 +386,19 @@ export function voiceRoutes(hono: Hono, deps: VoiceRouteDeps): void {
     // Nothing to say: a line of marks alone, or a piece past the end.
     if (piece === undefined) return c.body(null, 204, { "x-cerberus-more": "0" });
     if (!voice) throw new UserError(NO_NARRATOR, 409);
-    return sound(c, await speak(voice.service, voice.voice, piece, c.req.raw.signal, builtin), part + 1 < pieces.length);
+    const more = part + 1 < pieces.length;
+    try {
+      return sound(c, await speak(voice.service, voice.voice, piece, c.req.raw.signal, builtin), more);
+    } catch (err) {
+      // A person was given a custom voice, and Google no
+      // longer keeps it: it ran out after its year, or was deleted somewhere
+      // else. Their lines are read in the Narrator's voice, as they are when a
+      // whole voice service is gone. Any other refusal is said as it is.
+      const gone = theirs && err instanceof ServiceRefused && err.answered === 404 && isCustomVoiceId(voice.voice);
+      const other = narrator && !(narrator.service.id === voice.service.id && narrator.voice === voice.voice) ? narrator : null;
+      // The piece was cut for a voice service. Cerberus's own voice is not handed one that long.
+      if (!gone || !other || (other.service.kind === "builtin" && piece.length > BUILTIN_PIECE_MAX)) throw err;
+      return sound(c, await speak(other.service, other.voice, piece, c.req.raw.signal, builtin), more);
+    }
   });
 }

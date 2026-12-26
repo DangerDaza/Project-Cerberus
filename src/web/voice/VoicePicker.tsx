@@ -7,7 +7,13 @@ import { messageOf } from "../api.ts";
 import { Button, Field, Notice } from "../ui.tsx";
 import { voiceApi } from "./api.ts";
 import { reader, sampleKey } from "./player.ts";
-import { useVoices, voicesOf } from "./store.ts";
+import { useVoices, useVoicesChanged, voicesOf } from "./store.ts";
+
+const optionOf = (o: VoiceOption) => (
+  <option key={o.id} value={o.id}>
+    {o.about ? `${o.name}, ${o.about.toLowerCase()}` : o.name}
+  </option>
+);
 
 export function VoicePicker({
   services,
@@ -38,6 +44,8 @@ export function VoicePicker({
   const service = services.find((s) => s.id === serviceId);
   const gone = serviceId !== null && !service;
   const serviceThere = service !== undefined;
+  // Goes up when a custom voice is made or deleted on this service, so the list is asked for again.
+  const changed = useVoicesChanged(serviceId);
   useEffect(() => {
     setOptions(null);
     setError(null);
@@ -55,7 +63,7 @@ export function VoicePicker({
     return () => {
       wanted = false;
     };
-  }, [serviceId, serviceThere]);
+  }, [serviceId, serviceThere, changed]);
 
   const hearing = useSyncExternalStore(reader.subscribe, () => {
     const r = reader.now();
@@ -97,11 +105,15 @@ export function VoicePicker({
             >
               <option value="">Choose a voice</option>
               {mine && !options.some((o) => o.id === mine.voice) && <option value={mine.voice}>{mine.label}</option>}
-              {options.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.about ? `${o.name}, ${o.about.toLowerCase()}` : o.name}
-                </option>
-              ))}
+              {options.some((o) => o.custom) ? (
+                <>
+                  {/* The voices the person made themselves come first, under a heading of their own. */}
+                  <optgroup label="Your custom voices">{options.filter((o) => o.custom).map(optionOf)}</optgroup>
+                  <optgroup label="The voices that come with it">{options.filter((o) => !o.custom).map(optionOf)}</optgroup>
+                </>
+              ) : (
+                options.map(optionOf)
+              )}
             </select>
           </Field>
         )}

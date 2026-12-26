@@ -46,6 +46,21 @@ export function useVoices(): VoicesView | null {
   return now;
 }
 
+/** How often each service's voices have changed in this visit, so a list on screen knows to ask again. */
+const changed = new Map<number, number>();
+
+/** A voice was made or deleted on this service: what it offers is asked for afresh by whoever shows it. */
+export function voicesChanged(serviceId: number): void {
+  offered.delete(serviceId);
+  changed.set(serviceId, (changed.get(serviceId) ?? 0) + 1);
+  for (const listener of listeners) listener();
+}
+
+/** A number that goes up each time a service's voices change. */
+export function useVoicesChanged(serviceId: number | null): number {
+  return useSyncExternalStore(subscribe, () => (serviceId === null ? 0 : (changed.get(serviceId) ?? 0)));
+}
+
 /** The voices one service offers. Asked for once a visit. */
 export function voicesOf(serviceId: number): Promise<VoiceOption[]> {
   let job = offered.get(serviceId);

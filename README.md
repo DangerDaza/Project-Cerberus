@@ -23,7 +23,7 @@ Version 1 is built in steps. Each one is finished and tested before the next.
 | 7 | A new look for every screen, on a PC and on a phone | Every screen is rebuilt in the look the owner picked, "Only the words", and every test passes on it. The owner looked at pictures of it and asked for two changes, which are built: the story in rows with each speaker's picture, and a red wipe between pages. The owner has not yet tried it running and signed it off |
 | The tracker | The scene kept up to date from what the story shows: the time, the place, the weather, who is here and what can be seen of each person. One more page for the whole world | Built. Its own test passed once with a real AI; not yet played in a story of the owner's |
 | One window | Cerberus as one window of its own, opened from a shortcut with no console. The story server, the door for other devices, the tunnel and search by meaning run hidden behind it, and start and stop with it | Built. Its tests pass on Linux, and on a Windows machine of GitHub's, where the installer was also made, installed and opened. Opened once on the owner's PC, as a separate copy with empty worlds. Not yet played there |
-| Voices | Reading a reply aloud from any line: a play button at the corner of each row, each person in a voice of their own, the rest in the Narrator's. ElevenLabs, Google's Gemini voices, or a voice program on your PC | Built, off until switched on. Tested with a stand-in voice service and a pretend voice only. No real voice service has been asked anything yet, so how it sounds is untried |
+| Voices | Reading a reply aloud from any line: a play button at the corner of each row, each person in a voice of their own, the rest in the Narrator's. ElevenLabs, Google's Gemini voices (the custom ones you made too, and making new ones), or a voice program on your PC | Built, off until switched on. Tested with a stand-in voice service and a pretend voice only. No real voice service has been asked anything yet, so how it sounds is untried |
 | Pictures | Portraits on a person's page and pictures under replies, drawn by ComfyUI on this PC or another computer, with Anima, Moss Image or a workflow of your own | Built, off until ComfyUI's address is saved. Its tests use a pretend ComfyUI; `npm run picture-test` drew four pictures with a real one. No real AI has described a moment for it yet |
 | First launch | What a new player meets: three steps in place of an empty list (an AI, a look, a world), a guide inside the app to what Cerberus does, and two more worlds to begin in, each with people, places and plots already moving | Built. Never shown to a copy that already has worlds. Its tests pass, with the scripted stand-in. The two new worlds have not been played with a real AI, and the owner has seen none of it |
 | Getting it running on a new PC | A check before the first start that says in plain words what a PC is missing and how to get it, and steps for someone who has never had Cerberus | Built. Tried on a Windows machine of GitHub's, from the ZIP to the open window. Not yet tried on a new PC |
@@ -1357,6 +1357,29 @@ says why.
 
 A person can be given a voice of their own on their page in the world, under
 "Voice when read aloud". Without one they are read in the Narrator's.
+
+**Custom voices, with Google.** Google keeps voices you made yourself with
+your Gemini key: up to 200 of them, each for a year. They belong to the key,
+not to a program, so a voice made elsewhere with the same key is offered here
+too, first in every list of voices, under "Your custom voices". On a Google
+voice service's card, at the PC, "Custom voices" lists them with the day each
+runs out, and makes and deletes them:
+
+- **From a description.** Give it a name and say how it should sound. Google
+  makes the voice and sends a short sample. Keep it, or press "Not this one,
+  delete it" and try other words.
+- **From a recording.** For your own voice, or that of an adult who is with
+  you and agrees: 10 to 30 seconds of them speaking, and a second recording
+  of them saying Google's agreement sentence, which the page shows. Record
+  both there or choose sound files. Google checks that one person speaks in
+  both, and makes no voice when it finds otherwise. Cerberus keeps neither
+  recording.
+- **Delete** asks first. The voice is then gone for every program that uses
+  the key. A person who was read in it is read in the Narrator's voice.
+
+None of this has been tried against Google itself yet, only against a
+stand-in built from Google's own pages, and Google's price list had no line
+for making or keeping a voice when it was read (26 December 2026).
 
 **Use it.** Every row of a reply has a play button at its corner. Press it
 and the reply is read from that row to its end: each person in their own

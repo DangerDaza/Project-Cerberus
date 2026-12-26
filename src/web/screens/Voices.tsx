@@ -23,6 +23,7 @@ import { limitInWords } from "../voice/byItself.ts";
 import { ReadingNotice } from "../voice/Listen.tsx";
 import { setVoices, useVoices } from "../voice/store.ts";
 import { VoicePicker } from "../voice/VoicePicker.tsx";
+import { CustomVoices } from "./CustomVoices.tsx";
 import { OwnVoice } from "./OwnVoice.tsx";
 
 /** What a test found, in a sentence. */
@@ -39,6 +40,8 @@ export function VoicesSection() {
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<VoiceServiceInfo | null>(null);
   const [removing, setRemoving] = useState<VoiceServiceInfo | null>(null);
+  // The Google voice service whose custom voices are being looked at.
+  const [custom, setCustom] = useState<VoiceServiceInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
   // True on a phone or any other device than the PC Cerberus runs on.
   const away = app.door === "outside";
@@ -87,7 +90,7 @@ export function VoicesSection() {
       ) : (
         <div className="card-list">
           {others.map((s) => (
-            <ServiceCard key={s.id} service={s} away={away} narrates={job.narrator?.service === s.id} onEdit={() => setEditing(s)} onRemove={() => setRemoving(s)} />
+            <ServiceCard key={s.id} service={s} away={away} narrates={job.narrator?.service === s.id} onEdit={() => setEditing(s)} onRemove={() => setRemoving(s)} onCustom={() => setCustom(s)} />
           ))}
         </div>
       )}
@@ -193,6 +196,7 @@ export function VoicesSection() {
           }}
         />
       )}
+      {custom && <CustomVoices service={custom} narrator={job.narrator} speed={job.speed} onClose={() => setCustom(null)} />}
       {removing && (
         <Modal
           title={`Delete ${removing.name}?`}
@@ -232,6 +236,7 @@ function ServiceCard({
   away,
   onEdit,
   onRemove,
+  onCustom,
 }: {
   service: VoiceServiceInfo;
   narrates: boolean;
@@ -239,6 +244,8 @@ function ServiceCard({
   away: boolean;
   onEdit: () => void;
   onRemove: () => void;
+  /** Opens the voices the person made themselves. Only Google's voice service keeps any. */
+  onCustom: () => void;
 }) {
   const [testing, setTesting] = useState(false);
   const [test, setTest] = useState<VoiceTestResult | null>(null);
@@ -275,6 +282,11 @@ function ServiceCard({
         </div>
         {!away && (
           <div className="row">
+            {s.kind === "google" && (
+              <Button small onClick={onCustom}>
+                Custom voices
+              </Button>
+            )}
             <Button small onClick={() => void run()} disabled={testing}>
               {testing ? "Testing…" : "Test"}
             </Button>
@@ -313,7 +325,7 @@ const ADDRESS_HINT: Record<VoiceKind, string> = {
 const KEY_HINT: Record<VoiceKind, string> = {
   builtin: "",
   elevenlabs: "Your ElevenLabs API key. It is saved on this PC only and sent nowhere except ElevenLabs.",
-  google: "Your Gemini API key. It is saved on this PC only and sent nowhere except Google.",
+  google: "Your Gemini API key. It is saved on this PC only and sent nowhere except Google. Custom voices you made with the same key, here or in another program, come with it.",
   openai: "Most voice programs on a PC need no key. It is saved on this PC only.",
   pretend: "",
 };
