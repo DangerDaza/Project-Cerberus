@@ -18,6 +18,7 @@ import { fightNow } from "./fight.ts";
 import { bookEvents, requireFull, sceneIds } from "./full.ts";
 import { spellEvents } from "./hold.ts";
 import { bookDice, countedConditions, getSetting, sheetOf } from "./light.ts";
+import { restBrings, useEvents } from "./used.ts";
 
 /** Every rest taken in a story as it stands, oldest first. */
 export function restEvents(world: WorldDb, storyId: number): RestRoll[] {
@@ -109,6 +110,7 @@ export function takeRest(world: WorldDb, storyId: number, raw: unknown, opts: { 
   const events = bookEvents(world, storyId);
   const spells = spellEvents(world, storyId);
   const rests = restEvents(world, storyId);
+  const used = useEvents(world, storyId);
   const results: RestResult[] = [];
   for (const [personId, ask] of asked) {
     const person = world.getPerson(personId);
@@ -124,7 +126,9 @@ export function takeRest(world: WorldDb, storyId: number, raw: unknown, opts: { 
     const left = hd ? Math.max(0, hd.count - hitDiceSpent(rests, personId)) : 0;
     const con = abilityModifier(sheet.scores.con);
     const casting = castingOf(spells, personId);
-    const base = { personId, name: person.name, die: hd?.die ?? 0, con, diceOf: hd?.count ?? 0 };
+    // What the rest brings back of their class's features, said on the player's screen. Reading it back from the story does the rest.
+    const back = restBrings(world, storyId, personId, kind, used);
+    const base = { personId, name: person.name, die: hd?.die ?? 0, con, diceOf: hd?.count ?? 0, ...(back.length > 0 ? { back } : {}) };
     let event: BookEvent | undefined;
 
     if (kind === "short") {

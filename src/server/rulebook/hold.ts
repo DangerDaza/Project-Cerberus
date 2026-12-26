@@ -32,6 +32,11 @@ export function spellEvents(world: WorldDb, storyId: number): SpellEvent[] {
     }
     if (d.held && !d.held.kept) events.push({ type: "lost", personId: d.held.personId });
     if (d.rest) for (const personId of d.rest.people) events.push({ type: "rest", personId, kind: d.rest.kind });
+    // A class feature that trades in spell slots, or hurt someone who was holding a spell.
+    if (d.use) {
+      for (const x of d.use.slots ?? []) events.push({ type: "slots", personId: d.use.personId, level: x.level, by: x.by, pact: x.pact === true });
+      for (const r of d.use.results ?? []) if (r.held && !r.held.kept) events.push({ type: "lost", personId: r.held.personId });
+    }
   }
   return events;
 }

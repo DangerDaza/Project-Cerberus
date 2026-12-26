@@ -1,0 +1,50 @@
+// Playing by the rule book, the Full way: what someone has left of their
+// class's features part way through a story.
+//
+// None of it is stored. It is read back from the story's own lines in order:
+// each use spends, each rest brings back, and a fight's end or a new scene
+// ends what was switched on. This file is kept small and apart from using a
+// feature itself, because a rest, an attack and a casting each need to know
+// how things stand.
+
+import { backWords, classStateOf, resourcesOf, usesOf, type ClassState, type Resource, type UseEvent, type UseState } from "../../shared/rulebook-classes.ts";
+import type { DiceRoll } from "../../shared/types.ts";
+import { parseJson, type WorldDb } from "../db/worlddb.ts";
+import { sheetOf } from "./light.ts";
+
+/** Everything that changed what anyone has left of their class's features in a story, in the order it happened. */
+export function useEvents(world: WorldDb, storyId: number): UseEvent[] {
+  const events: UseEvent[] = [];
+  for (const m of world.listMessages(storyId)) {
+    if (m.kind === "scene") {
+      events.push({ type: "scene" });
+      continue;
+    }
+    if (m.kind !== "dice") continue;
+    const d = parseJson<DiceRoll>(m.data);
+    if (!d) continue;
+    if (d.use) events.push({ type: "use", personId: d.use.personId, spent: d.use.spent, ...(d.use.on ? { on: d.use.on } : {}), ...(d.use.off ? { off: d.use.off } : {}) });
+    if (d.rest) for (const personId of d.rest.people) events.push({ type: "rest", personId, kind: d.rest.kind });
+    if (d.fight && (d.fight.type === "end" || (d.fight.type === "leave" && d.fight.over))) events.push({ type: "fight-end" });
+  }
+  return events;
+}
+
+/** What one person has spent and switched on, now. Nothing for someone whose sheet names no class. */
+export function usesNow(world: WorldDb, storyId: number, personId: number, events = useEvents(world, storyId)): { state: UseState; resources: Resource[]; cls: ClassState } | null {
+  const cls = classStateOf(sheetOf(world, personId));
+  if (!cls) return null;
+  const resources = resourcesOf(cls);
+  return { state: usesOf(events, personId, resources), resources, cls };
+}
+
+/** Whether something a feature switches on is on for someone now: "rage", "innate-sorcery", "sacred-weapon", "wild-shape". */
+export function isOn(world: WorldDb, storyId: number, personId: number, id: string, events?: UseEvent[]): boolean {
+  return usesNow(world, storyId, personId, events)?.state.on.includes(id) ?? false;
+}
+
+/** What a rest brings back of someone's class features, in words for the player's screen. */
+export function restBrings(world: WorldDb, storyId: number, personId: number, kind: "short" | "long", events?: UseEvent[]): string[] {
+  const now = usesNow(world, storyId, personId, events);
+  return now ? backWords(now.resources, now.state, kind) : [];
+}

@@ -20,6 +20,8 @@
 import type { Ability } from "./rulebook.ts";
 import { abilityModifier } from "./rulebook-play.ts";
 import type { BookEvent, DamageType, Stood } from "./rulebook-full.ts";
+import type { Sheet } from "./rulebook-play.ts";
+import type { Held } from "./rulebook-spells.ts";
 
 export const CLASS_KEYS = ["barbarian", "bard", "cleric", "druid", "fighter", "monk", "paladin", "ranger", "rogue", "sorcerer", "warlock", "wizard"] as const;
 export type ClassKey = (typeof CLASS_KEYS)[number];
@@ -425,6 +427,13 @@ export interface ClassState {
   metamagic?: readonly string[];
 }
 
+/** What a sheet says its character is, or nothing for a sheet that names no class of the book. */
+export function classStateOf(sheet: Pick<Sheet, "character" | "scores" | "proficiency">): ClassState | null {
+  const c = sheet.character;
+  if (!c || !classKeyOf(c.cls)) return null;
+  return { cls: c.cls, level: c.level, sub: c.choices?.champion === true, scores: sheet.scores, proficiency: sheet.proficiency };
+}
+
 const mod = (s: ClassState, a: Ability): number => abilityModifier(s.scores[a]);
 const hasSub = (s: ClassState): boolean => s.sub && s.level >= SUBCLASS_LEVEL;
 
@@ -561,8 +570,8 @@ export interface UseRoll {
   what?: string;
   /** Saving throws it asked for. */
   saves?: UseSave[];
-  /** What it did to Hit Points, person by person. */
-  results?: { book: BookEvent; stood: Stood }[];
+  /** What it did to Hit Points, person by person. `held`: what became of a spell they were concentrating on. */
+  results?: { book: BookEvent; stood: Stood; held?: Held }[];
   /** The numbers and what is left to do, for the player's screen only. */
   notes: string[];
 }
@@ -1470,3 +1479,32 @@ export function useAction(s: ClassState, now: UseNow, id: string, input: UseInpu
 
 /** The ids of everything that can be used by some class at some level. For tests and for reading what a screen sent. */
 export const ACTION_IDS: readonly string[] = ACTIONS.map((a) => a.id);
+
+// ---- what the play screen is told ------------------------------------------------------------
+
+/** One person's class features while playing: what is counted, what is on, and what can be used. */
+export interface UsesView {
+  personId: number;
+  name: string;
+  own: boolean;
+  /** "Level 3 Fighter". */
+  title: string;
+  counted: { id: string; name: string; left: number; max: number; unit: Resource["unit"]; back: string }[];
+  on: { id: string; name: string }[];
+  actions: ActionView[];
+}
+
+/** What the screen sends to use something. */
+export interface UseRequest extends UseInput {
+  personId: number;
+  action: string;
+}
+
+/** The numbers of a saving throw a feature asked for, as the narrator and the player read them. */
+export function useSaveLine(s: UseSave, abilityName: string): string {
+  if (s.dice.length === 0) return `Saving throw for ${s.target}, ${abilityName}: failed without a roll.`;
+  const used = s.mode === "advantage" ? Math.max(...s.dice) : s.mode === "disadvantage" ? Math.min(...s.dice) : (s.dice[0] ?? 0);
+  const two = s.dice.length === 2 ? ` (the ${s.mode === "advantage" ? "higher" : "lower"} of ${s.dice[0]} and ${s.dice[1]})` : "";
+  const bonus = s.bonus === 0 ? "" : s.bonus > 0 ? `, plus ${s.bonus}` : `, minus ${Math.abs(s.bonus)}`;
+  return `Saving throw for ${s.target}, ${abilityName}: d20 rolled ${used}${two}${bonus}, total ${used + s.bonus} against ${s.dc}. ${s.success ? "Succeeded" : "Failed"}.`;
+}

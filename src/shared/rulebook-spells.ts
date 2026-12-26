@@ -773,6 +773,11 @@ export type SpellEvent =
   | { type: "lost"; personId: number }
   /** A rest: a Long Rest brings back spell slots and the day's castings, a Short Rest only Pact Magic. */
   | { type: "rest"; personId: number; kind: "short" | "long" }
+  /**
+   * A class feature spent spell slots of a level (`by` above 0) or gave some back (below 0): Arcane Recovery,
+   * Font of Magic, Magical Cunning. Font of Magic can give more than the sheet has; they are gone with a Long Rest.
+   */
+  | { type: "slots"; personId: number; level: number; by: number; pact: boolean }
   /** A new scene: nobody is still concentrating. */
   | { type: "scene" };
 
@@ -800,7 +805,14 @@ export function castingOf(events: readonly SpellEvent[], personId: number): Cast
     }
     if (e.personId !== personId) continue;
     if (e.type === "lost") s = { ...s, holding: "" };
-    else if (e.type === "rest") {
+    else if (e.type === "slots") {
+      const spent = [...s.spent];
+      if (e.pact) s = { ...s, pactSpent: Math.max(0, s.pactSpent + e.by) };
+      else if (e.level >= 1 && e.level <= SLOT_LEVELS) {
+        spent[e.level - 1] = (spent[e.level - 1] ?? 0) + e.by;
+        s = { ...s, spent };
+      }
+    } else if (e.type === "rest") {
       // A Long Rest is slept through, and "During sleep, you have the Unconscious condition"
       // (rules-glossary/rules-definitions/long-rest), which ends Concentration.
       s = e.kind === "long" ? { spent: nine([]), pactSpent: 0, used: {}, holding: "" } : { ...s, pactSpent: 0 };
@@ -828,7 +840,9 @@ export interface SlotLeft {
 export function slotsLeft(c: Pick<Casting, "slots" | "pact">, s: CastingState): SlotLeft[] {
   const out: SlotLeft[] = [];
   c.slots.forEach((of, i) => {
-    if (of > 0) out.push({ level: i + 1, left: Math.max(0, of - (s.spent[i] ?? 0)), of, pact: false });
+    // A slot a feature made (Font of Magic) counts even at a level the sheet has none of.
+    const left = Math.max(0, of - (s.spent[i] ?? 0));
+    if (of > 0 || left > 0) out.push({ level: i + 1, left, of, pact: false });
   });
   if (c.pact) out.push({ level: c.pact.level, left: Math.max(0, c.pact.count - s.pactSpent), of: c.pact.count, pact: true });
   return out;

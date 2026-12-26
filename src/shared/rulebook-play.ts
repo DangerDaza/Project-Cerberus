@@ -14,6 +14,7 @@ import type { StandingView, Vitals } from "./rulebook-full.ts";
 import type { Challenge } from "./rulebook-encounter.ts";
 import type { Character, ExperienceView, OwnSpecies } from "./rulebook-levels.ts";
 import { hasFeature, withLuck, type FeatureId } from "./rulebook-features.ts";
+import type { UsesView } from "./rulebook-classes.ts";
 import type { RestView } from "./rulebook-rest.ts";
 import type { Casting, CastingView } from "./rulebook-spells.ts";
 
@@ -748,6 +749,8 @@ export interface RulebookPlay {
   rest?: RestView[];
   /** The player's own character's level and Experience Points, and what could be added to them now. */
   experience?: ExperienceView;
+  /** In a world played the Full way: the class features of those in the scene, with what each has left and what can be used. Left out when nobody has any. */
+  uses?: UsesView[];
 }
 
 /** A world's Rule book page. */

@@ -42,6 +42,7 @@ import { castSpell } from "./cast.ts";
 import { fightDo } from "./fight.ts";
 import { bringOpponents } from "./opponents.ts";
 import { takeRest } from "./rest.ts";
+import { useFeature } from "./uses.ts";
 import { changeHitPoints, rollCheckNow } from "./full.ts";
 import { clearSheet, setSetting, setSheet, skipAsk, worldView } from "./light.ts";
 import { addExperience } from "./levels.ts";
@@ -196,6 +197,14 @@ function addPlayRoutes(hono: Hono, { worlds, play }: RulebookDeps, book: () => R
     const w = world(c);
     const s = story(c, w);
     takeRest(w, s, await body(c), { writing: play.isWriting(w, s) });
+    play.nudge(w, s);
+    return c.json(play.getState(w, s));
+  });
+
+  hono.post(`${base}/book/use`, async (c) => {
+    const w = world(c);
+    const s = story(c, w);
+    useFeature(w, s, await body(c), { writing: play.isWriting(w, s) });
     play.nudge(w, s);
     return c.json(play.getState(w, s));
   });

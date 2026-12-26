@@ -49,6 +49,8 @@ export function bookEvents(world: WorldDb, storyId: number): BookEvent[] {
     for (const r of d?.cast?.results ?? []) if (r.book) events.push(r.book);
     // A rest mends each of the people who took it inside its one line.
     for (const r of d?.rest?.results ?? []) if (r.book) events.push(r.book);
+    // A class feature does its work on each person it touches inside its one line.
+    for (const r of d?.use?.results ?? []) events.push(r.book);
   }
   return events;
 }
