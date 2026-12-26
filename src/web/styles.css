@@ -108,6 +108,10 @@
   --caret-clip: none;
   --mark: "\203a ";
 
+  /* A code for a phone's camera. A camera wants dark on light, so these are the same in every theme. */
+  --qr-dark: #000000;
+  --qr-light: #ffffff;
+
   /* What is typed exactly as it stands: a prompt, a file's name, a key. The same in every theme. */
   --type-code: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
   --size-code: 13px;
@@ -2640,6 +2644,56 @@ select.tension-mark-fixed {
   padding-left: 20px;
 }
 
+/* The code to scan, and the address beside it. Under it on a narrow screen. */
+.remote-scan {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 14px var(--gap);
+}
+
+.remote-scan-words {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.qr {
+  flex: none;
+  display: block;
+  width: 176px;
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+}
+
+.qr-big {
+  width: 288px;
+}
+
+.qr-light {
+  fill: var(--qr-light);
+}
+
+.qr-dark {
+  fill: var(--qr-dark);
+}
+
+.remote-fetching {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.remote-fetching progress {
+  width: 100%;
+  max-width: 360px;
+  height: 6px;
+  accent-color: var(--k2);
+}
+
 /* ---- signing in ------------------------------------------------------------------------ */
 
 .login-form {
@@ -4527,12 +4581,12 @@ button.track-value:hover {
  * a box to type in or pick from is filled, a drop-down has a wedge at its end
  * as well, and a link inside a sentence is underlined. Anything with none of
  * these is only words. The dialogs Settings opens are inside it, so they
- * follow the same rule.
+ * follow the same rule. The Phone link page has the same class.
  *
  * The class is said three times over to come before the rules that keep the
  * words of a list quiet until the pointer is on their line.
  */
-.settings.settings.settings .btn {
+.pressable.pressable.pressable .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -4545,25 +4599,25 @@ button.track-value:hover {
   text-decoration: none;
 }
 
-.settings.settings.settings .btn-small {
+.pressable.pressable.pressable .btn-small {
   min-height: 30px;
   padding: 3px 11px;
 }
 
 /* The one main thing is filled. */
-.settings.settings.settings .btn-primary,
-.settings.settings.settings .btn:hover {
+.pressable.pressable.pressable .btn-primary,
+.pressable.pressable.pressable .btn:hover {
   background: var(--now);
   border-color: var(--now);
   color: var(--ground);
 }
 
-.settings.settings.settings .btn-primary:hover {
+.pressable.pressable.pressable .btn-primary:hover {
   background: var(--k1);
   border-color: var(--k1);
 }
 
-.settings.settings.settings .btn:disabled {
+.pressable.pressable.pressable .btn:disabled {
   background: none;
   border-style: dashed;
   border-color: var(--edge);
@@ -4571,21 +4625,21 @@ button.track-value:hover {
   cursor: not-allowed;
 }
 
-.settings :is(.row, .modal-foot, .update-row) {
+.pressable :is(.row, .modal-foot, .update-row) {
   align-items: center;
   gap: 10px;
 }
 
-.settings :is(.section-head, .modal-head, .remote-line, .remote-address-line, .conn) {
+.pressable :is(.section-head, .modal-head, .remote-line, .remote-address-line, .conn) {
   align-items: center;
 }
 
 /* A remark is never as bright as something to press. */
-.settings .badge {
+.pressable .badge {
   color: var(--k3);
 }
 
-.settings
+.pressable
   :is(
     input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]),
     select,
@@ -4597,11 +4651,11 @@ button.track-value:hover {
   border-bottom-color: var(--k3);
 }
 
-.settings ::placeholder {
+.pressable ::placeholder {
   color: var(--k3);
 }
 
-.settings.settings.settings select {
+.pressable.pressable.pressable select {
   padding-right: 34px;
   background-image: linear-gradient(45deg, transparent 50%, var(--now) 50%), linear-gradient(135deg, var(--now) 50%, transparent 50%);
   background-position:
@@ -4613,27 +4667,27 @@ button.track-value:hover {
   cursor: pointer;
 }
 
-.settings select:hover {
+.pressable select:hover {
   border-bottom-color: var(--now);
 }
 
-.settings :is(input, select, textarea):disabled {
+.pressable :is(input, select, textarea):disabled {
   border-bottom-color: var(--edge);
   cursor: not-allowed;
 }
 
-.settings.settings.settings select:disabled {
+.pressable.pressable.pressable select:disabled {
   background-image: linear-gradient(45deg, transparent 50%, var(--edge) 50%), linear-gradient(135deg, var(--edge) 50%, transparent 50%);
 }
 
 /* A switch is big enough to be seen as one, and says "on" with a tick. */
-.settings input[type="checkbox"] {
+.pressable input[type="checkbox"] {
   width: 18px;
   height: 18px;
   top: 4px;
 }
 
-.settings input[type="checkbox"]:checked::after {
+.pressable input[type="checkbox"]:checked::after {
   content: "";
   position: absolute;
   left: 5px;
@@ -4645,26 +4699,26 @@ button.track-value:hover {
   transform: rotate(45deg);
 }
 
-.settings .check:hover input[type="checkbox"]:not(:disabled) {
+.pressable .check:hover input[type="checkbox"]:not(:disabled) {
   border-color: var(--now);
 }
 
 /* Something that folds open says so with a sign at its start. */
-.settings details > summary {
+.pressable details > summary {
   color: var(--now);
 }
 
-.settings details > summary::before {
+.pressable details > summary::before {
   content: "+";
   display: inline-block;
   width: 18px;
 }
 
-.settings details[open] > summary::before {
+.pressable details[open] > summary::before {
   content: "\2212";
 }
 
-.settings details > summary:hover {
+.pressable details > summary:hover {
   text-decoration: underline;
   text-decoration-thickness: var(--underline);
   text-underline-offset: 4px;
@@ -4698,28 +4752,28 @@ button.track-value:hover {
 }
 
 /* The ways to connect an AI: each is a whole block to press. */
-.settings .choice-grid {
+.pressable .choice-grid {
   gap: 10px;
   border-bottom: 0;
 }
 
-.settings .choice {
+.pressable .choice {
   padding: 12px 16px;
   border: var(--rule) solid var(--k3);
   border-radius: 3px;
 }
 
-.settings .choice:hover {
+.pressable .choice:hover {
   border-color: var(--now);
   background: var(--field);
 }
 
 @media (pointer: coarse) {
-  .settings.settings.settings .btn {
+  .pressable.pressable.pressable .btn {
     min-height: 44px;
   }
 
-  .settings input[type="checkbox"] {
+  .pressable input[type="checkbox"] {
     top: 0;
   }
 }

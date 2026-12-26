@@ -18,6 +18,7 @@ import { AppDb } from "./db/appdb.ts";
 import { Worlds } from "./db/worlds.ts";
 import { Welcome } from "./welcome.ts";
 import { Play } from "./play.ts";
+import { Cloudflared } from "./remote/cloudflared.ts";
 import { OutsideDoor } from "./remote/door.ts";
 import { Remote } from "./remote/remote.ts";
 import { Tunnel } from "./remote/tunnel.ts";
@@ -169,13 +170,25 @@ export async function startCerberus(options: StartOptions = {}): Promise<Running
   // The same app again, as other devices get it: nothing without signing in,
   // and nothing that belongs to the PC alone.
   const outside = createApp({ app, worlds, play, version: version(projectRoot), webDir, remote, door: "outside", welcome });
+  // Cloudflare's tunnel program. Said where it is (CERBERUS_CLOUDFLARED), it
+  // is looked for there and nowhere else. Otherwise: beside Cerberus, then the
+  // copy Cerberus fetched itself, then wherever the PC keeps its programs.
+  const named = env.CERBERUS_CLOUDFLARED ?? "";
+  // A fetched copy lives with the worlds, so an update of Cerberus never takes
+  // it away. Named, it goes where it was said to be (unless that is a script,
+  // which stands in for the program in tests and is never written over).
+  const releases = env.CERBERUS_CLOUDFLARED_RELEASES ?? "";
+  const program = new Cloudflared({
+    path: named && !/\.m?js$/.test(named) ? named : join(dataDir, "programs", process.platform === "win32" ? "cloudflared.exe" : "cloudflared"),
+    // Where the newest release is asked for. Only tests say; left alone it is Cloudflare's own page on GitHub.
+    ...(releases ? { source: { latest: releases, files: new URL("/", releases).href } } : {}),
+  });
   const tunnel = new Tunnel({
     port: outsidePort,
-    // Where to look for Cloudflare's tunnel program: where it was said to be,
-    // then beside Cerberus, then wherever the PC keeps its programs.
-    candidates: [env.CERBERUS_CLOUDFLARED ?? "", join(projectRoot, "cloudflared.exe"), join(projectRoot, "cloudflared")],
+    candidates: named ? [named] : [join(projectRoot, "cloudflared.exe"), join(projectRoot, "cloudflared"), program.path],
+    fallback: named ? "" : "cloudflared",
   });
-  remote.attach(new OutsideDoor({ fetch: outside.fetch, port: outsidePort }), tunnel);
+  remote.attach(new OutsideDoor({ fetch: outside.fetch, port: outsidePort }), tunnel, program);
 
   let server: Server;
   try {

@@ -120,7 +120,7 @@ export function Settings() {
 
   return (
     <OpenPart.Provider value={open}>
-      <main className="settings" data-part={part ?? undefined}>
+      <main className="settings pressable" data-part={part ?? undefined}>
         <div className="settings-side" ref={side}>
           <div className="page-head">
             <h1>Settings</h1>
