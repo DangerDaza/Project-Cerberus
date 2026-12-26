@@ -73,7 +73,7 @@ test("a local service is offered every number, and what is set is saved and rest
     request,
     await connection(request, "Local test", "openai", "local-model"),
   );
-  await page.goto("/#/settings");
+  await page.goto("/#/settings/switches");
   await expect(section(page).locator("[data-ai-job]")).toHaveCount(0);
   await section(page)
     .getByRole("button", { name: "Show the switches" })
@@ -152,7 +152,7 @@ test("a newer Claude is not offered what it would refuse, and the page says why"
     request,
     await connection(request, "Claude test", "anthropic", "claude-opus-5-6"),
   );
-  await page.goto("/#/settings");
+  await page.goto("/#/settings/switches");
   await section(page)
     .getByRole("button", { name: "Show the switches" })
     .click();

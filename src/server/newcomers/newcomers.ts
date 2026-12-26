@@ -149,16 +149,18 @@ export const NEWCOMER_RULES = `A narrator has brought someone new into a story, 
 
 Write five things.
 
-"summary": one line on who they are, as the story has shown it: their work or their place here. At most twenty words.
+"summary": one line on who they are, as the story has shown it: their work or their place here. At most twenty words. Say only what a passage says. If no passage says what they do or why they are here, say only where they were met.
+"summaryFrom": the words of a passage that the summary rests on, copied exactly, a few words to a sentence.
 "look": how they look, only from what the story has already said of them. If the story has said nothing, write an empty string. Never make a look up.
+"lookFrom": the words of a passage that the look rests on, copied exactly. An empty string when the look is empty.
 "voice": how they talk, from the lines they have spoken: their habits of speech, not what they said. One or two sentences.
 "want": the line you were given, put as one or two plain sentences that fit this person as the story has shown them. It must name the same person the line names, and keep its meaning. Say what it is about in particular: the thing owed, the favour, the wrong. Choose something ordinary to this world that the passages allow, never something grand.
 "refuses": one thing they will not do, that follows from the want and from how they have behaved. One sentence.
 
-Use nothing the passages do not show, apart from the particulars of the want. Do not write what they hide from anyone, and do not decide what happens next.
+Use nothing the passages do not show, apart from the particulars of the want. Do not write what they hide from anyone, and do not decide what happens next. No age, trade, family, past or feeling that no passage states. The app looks for "summaryFrom" and "lookFrom" in the passages word for word, and throws away a summary or a look whose words are not there.
 
 Answer with one JSON object and nothing else:
-{"summary": "", "look": "", "voice": "", "want": "", "refuses": ""}`;
+{"summary": "", "summaryFrom": "", "look": "", "lookFrom": "", "voice": "", "want": "", "refuses": ""}`;
 
 export interface NewcomerAsk {
   name: string;
@@ -191,6 +193,21 @@ export interface NewcomerCard {
   refuses: string;
 }
 
+/** Letters and digits only, lower case, single spaces: how two wordings are held against each other. */
+const plain = (s: string): string =>
+  s
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+
+/** Whether these words, at least three of them, stand in one of the passages. */
+export function shownIn(passages: readonly string[], words: unknown): boolean {
+  if (typeof words !== "string") return false;
+  const want = plain(words);
+  if (want.split(" ").length < 3) return false;
+  return passages.some((p) => ` ${plain(p)} `.includes(` ${want} `));
+}
+
 const one = (v: unknown, max: number): string => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
 
 /**
@@ -198,8 +215,13 @@ const one = (v: unknown, max: number): string => (typeof v === "string" ? v.repl
  * does not name the person it was dealt on is thrown away, and what they
  * refuse goes with it: the app decided the want, and one that drifted is not
  * the one that was dealt.
+ *
+ * With the passages handed over, who they are and how they look must each
+ * come with words copied from a passage. A real run (25 December 2026) had
+ * two cards in three add things the story never showed, so the rule is kept
+ * by code: words that are not in a passage take their line with them.
  */
-export function readNewcomer(answer: string, dealt: Dealt | null): NewcomerCard | null {
+export function readNewcomer(answer: string, dealt: Dealt | null, passages?: readonly string[]): NewcomerCard | null {
   const start = answer.indexOf("{");
   const end = answer.lastIndexOf("}");
   let raw: Record<string, unknown>;
@@ -211,6 +233,10 @@ export function readNewcomer(answer: string, dealt: Dealt | null): NewcomerCard 
   if (!raw || typeof raw !== "object") return null;
   const card: NewcomerCard = { summary: one(raw.summary, 300), look: one(raw.look, 600), voice: one(raw.voice, 600), want: one(raw.want, 600), refuses: one(raw.refuses, 400) };
   if (!card.summary && !card.voice && !card.want) return null;
+  if (passages) {
+    if (!shownIn(passages, raw.summaryFrom)) card.summary = "";
+    if (!shownIn(passages, raw.lookFrom)) card.look = "";
+  }
   const named = dealt ? dealt.onName.toLowerCase().split(/\s+/) : [];
   const names = dealt !== null && named.some((w) => w.length > 2 && card.want.toLowerCase().includes(w));
   if (!names) {

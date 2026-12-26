@@ -213,17 +213,19 @@ test("a finished scene gets an account, which can be rewritten by hand", async (
 
 test("settings: the note-taker can be switched off, and the number of scenes sent in full chosen", async ({ page, request }) => {
   await openStory(page, request);
-  await page.goto("/#/settings");
+  await page.goto("/#/settings/notes");
   const takeNotes = page.getByRole("checkbox", { name: /Take notes/ });
   await expect(takeNotes).toBeChecked();
   await takeNotes.uncheck();
+  await page.getByRole("link", { name: "The narrator", exact: true }).click();
   await page.getByLabel("Scenes sent word for word").selectOption("current");
   await expect.poll(async () => (await json<AppState>(await request.get("/api/state"))).noteTaker.enabled).toBe(false);
   await expect.poll(async () => (await json<AppState>(await request.get("/api/state"))).narrator.fullScenes).toBe("current");
 
   await page.reload();
-  await expect(page.getByRole("checkbox", { name: /Take notes/ })).not.toBeChecked();
   await expect(page.getByLabel("Scenes sent word for word")).toHaveValue("current");
+  await page.getByRole("link", { name: "The note-taker", exact: true }).click();
+  await expect(page.getByRole("checkbox", { name: /Take notes/ })).not.toBeChecked();
   await expect(page.getByLabel("Which AI takes the notes")).toBeDisabled();
 
   // With it off, a reply is not read for notes, and the Memory page says why.
@@ -245,8 +247,8 @@ test("save a world as one file and restore it as a new world, memory included", 
   const downloading = page.waitForEvent("download");
   await page.getByRole("link", { name: "Save a backup" }).click();
   const download = await downloading;
-  expect(download.suggestedFilename()).toMatch(/^tallow-row-[0-9a-f]+-\d{4}-\d{2}-\d{2}\.cerberus\.db$/);
-  const file = testInfo.outputPath("backup.cerberus.db");
+  expect(download.suggestedFilename()).toMatch(/^tallow-row-[0-9a-f]+-\d{4}-\d{2}-\d{2}\.cerberus$/);
+  const file = testInfo.outputPath("backup.cerberus");
   await download.saveAs(file);
 
   await page.goto("/#/");

@@ -8,7 +8,7 @@
 
 import { expect, test, type Page } from "@playwright/test";
 import type { AppState } from "../../src/shared/types.ts";
-import { backToStory, composer, json, openElse, openStory, say } from "./helpers.ts";
+import { backToStory, composer, finished, json, openElse, openStory, say } from "./helpers.ts";
 
 const past = (page: Page) => page.locator('[data-now="past"]');
 const tick = (page: Page) => page.getByRole("checkbox", { name: /^Show how it came to be so/ });
@@ -23,7 +23,8 @@ test("the past of each person and place shows on the world's page once it is tic
   const app = await json<AppState>(await request.get("/api/state"));
   expect(app.tracker.history).not.toBe(true);
   try {
-    await openStory(page, request);
+    const story = await openStory(page, request);
+    const storyUrl = `/#/world/${story.worldId}/story/${story.storyId}`;
     await say(page, "Walter Brask walks in. Walter now wears a wet oilskin. This place is now front window broken.");
     await say(page, "An hour passes. Walter now wears a dry jersey.");
 
@@ -34,13 +35,15 @@ test("the past of each person and place shows on the world's page once it is tic
     await expect(past(page)).toHaveCount(0);
 
     // Ticked in Settings, in the tracker's own part.
-    await openElse(page, "Settings");
+    await page.goto("/#/settings/tracker");
     await expect(tick(page)).not.toBeChecked();
     const saved = page.waitForResponse((r) => r.url().endsWith("/api/tracker") && r.request().method() === "PUT");
     await tick(page).check();
     await saved;
     expect((await json<AppState>(await request.get("/api/state"))).tracker.history).toBe(true);
 
+    await page.goto(storyUrl);
+    await finished(page);
     await openElse(page, "The world now");
     await expect(past(page).getByRole("heading", { name: "How it came to be so" })).toBeVisible();
     // Each person and place is folded until it is opened.
@@ -68,10 +71,12 @@ test("the past of each person and place shows on the world's page once it is tic
     await expect.poll(() => marked(page)).toContain("Walter now wears a wet oilskin.");
 
     // Unticked, the section is gone again.
-    await openElse(page, "Settings");
+    await page.goto("/#/settings/tracker");
     const cleared = page.waitForResponse((r) => r.url().endsWith("/api/tracker") && r.request().method() === "PUT");
     await tick(page).uncheck();
     await cleared;
+    await page.goto(storyUrl);
+    await finished(page);
     await openElse(page, "The world now");
     await expect(page.locator('[data-now="here"]')).toContainText("The kitchen at home");
     await expect(past(page)).toHaveCount(0);

@@ -74,7 +74,7 @@ test("a card's JSON file comes in without a picture, a second of the same name i
   await page.goto(`/#/world/${worldId}/people`);
 
   await chooser(page).setInputFiles({ name: "notes.json", mimeType: "application/json", buffer: Buffer.from('{"entries":{}}') });
-  await expect(page.getByRole("alert")).toContainText("not a character card");
+  await expect(page.getByRole("alert")).toContainText("That file is a lorebook");
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
   await chooser(page).setInputFiles({ name: "plain.png", mimeType: "image/png", buffer: PICTURE });
@@ -87,4 +87,18 @@ test("a card's JSON file comes in without a picture, a second of the same name i
   await expect(form.locator("[data-card-said]")).toContainText("already has someone called Nine Coins");
   await form.getByRole("button", { name: "Cancel" }).click();
   await expect(form).toBeHidden();
+});
+
+test("a card SillyTavern exported says what of it stays behind, and a kind of card that can't be read says what to do", async ({ page, request }) => {
+  const { worldId } = await newStory(request);
+  await page.goto(`/#/world/${worldId}/people`);
+  await chooser(page).setInputFiles({ name: "Mira Holt.charx", mimeType: "application/octet-stream", buffer: Buffer.from([0x50, 0x4b, 3, 4, 20, 0, 0, 0]) });
+  await expect(page.getByRole("alert")).toContainText("export the character from there as PNG or JSON");
+
+  await chooser(page).setInputFiles("tests/fixtures/sillytavern/Mira Holt.json");
+  const form = page.getByRole("dialog", { name: "A new person" });
+  await expect(form.getByLabel("A few lines in their voice")).toHaveValue('"Eleven, and the lamp oil."\n"Sit down first."');
+  const said = form.locator("[data-card-said]");
+  await expect(said).toContainText('tied to a lorebook called "Salt Inn"');
+  await expect(said).toContainText("1 regex script");
 });

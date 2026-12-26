@@ -27,6 +27,7 @@ import {
   TOOLS,
   abilityFrom,
   abilityModifier,
+  signed,
   skillFrom,
   skillOf,
   toolFrom,
@@ -67,6 +68,11 @@ export const STANDARD_ARRAY_BY_CLASS: Record<string, readonly [number, number, n
   wizard: [8, 12, 13, 15, 14, 10],
 };
 
+/** The die of a Monk's Unarmed Strike by level, the Martial Arts column of the Monk Features table. */
+export function martialArtsDie(level: number): number {
+  return level >= 17 ? 12 : level >= 11 ? 10 : level >= 5 ? 8 : 6;
+}
+
 /** What a class gives a sheet beyond its core traits, as the book says it inside a feature. */
 export interface ClassExtras {
   /** Expertise: at this level, in this many more skills. `among` when the book names the skills it may be. */
@@ -77,6 +83,8 @@ export interface ClassExtras {
   skills: { level: number; count: number; section: string }[];
   /** The levels of Ability Score Improvement ("You gain this feature again at ... levels"). */
   improvements: number[];
+  /** Two scores a class's last feature raises by 4, "to a maximum of 25". Said in a line, like the improvements. */
+  raises?: { level: number; name: string; abilities: Ability[]; section: string };
   /** Something a subclass of the book's adds, said as a sentence and left to the player. */
   also: { level: number; text: string; section: string }[];
 }
@@ -85,7 +93,11 @@ const USUAL_IMPROVEMENTS = [4, 8, 12, 16];
 const none = (improvements: number[] = USUAL_IMPROVEMENTS): ClassExtras => ({ expertise: [], saves: [], skills: [], improvements, also: [] });
 
 export const CLASS_EXTRAS: Record<string, ClassExtras> = {
-  barbarian: { ...none(), skills: [{ level: 3, count: 1, section: "classes/barbarian/barbarian-class-features/level-3-primal-knowledge" }] },
+  barbarian: {
+    ...none(),
+    skills: [{ level: 3, count: 1, section: "classes/barbarian/barbarian-class-features/level-3-primal-knowledge" }],
+    raises: { level: 20, name: "Primal Champion", abilities: ["str", "con"], section: "classes/barbarian/barbarian-class-features/level-20-primal-champion" },
+  },
   bard: {
     ...none(),
     expertise: [
@@ -103,7 +115,11 @@ export const CLASS_EXTRAS: Record<string, ClassExtras> = {
   cleric: none(),
   druid: none(),
   fighter: none([4, 6, 8, 12, 14, 16]),
-  monk: { ...none(), saves: [{ level: 14, abilities: [...ABILITIES], section: "classes/monk/monk-class-features/level-14-disciplined-survivor" }] },
+  monk: {
+    ...none(),
+    saves: [{ level: 14, abilities: [...ABILITIES], section: "classes/monk/monk-class-features/level-14-disciplined-survivor" }],
+    raises: { level: 20, name: "Body and Mind", abilities: ["dex", "wis"], section: "classes/monk/monk-class-features/level-20-body-and-mind" },
+  },
   paladin: none(),
   ranger: {
     ...none(),
@@ -304,6 +320,11 @@ export function sheetFromClass(
     left.push(`By level ${lvl} ${an(cls.name)} has had ${times(improved, "Ability Score Improvement", "Ability Score Improvements")}. Each raises one score by 2 or two scores by 1, or is traded for another feat. They are not added here.`);
   }
 
+  const raises = extras.raises;
+  if (raises && lvl >= raises.level) {
+    left.push(`At level ${raises.level} ${raises.name} raises ${listed(raises.abilities.map((x) => ABILITY_NAME[x]), "and")} by 4 each, to 25 at most. That is not added here.`);
+  }
+
   const choice = readSkillChoice(cls.coreTraits["Skill Proficiencies"] ?? "");
   if (choice) {
     const more = extras.skills.filter((s) => lvl >= s.level).reduce((n, s) => n + s.count, 0);
@@ -373,11 +394,14 @@ export function sheetFromClass(
   // character-origins/character-species/species-descriptions/dwarf: "Your Hit Point maximum increases by 1, and it
   // increases by 1 again whenever you gain a level", and "You have Resistance to Poison damage".
   const dwarf = speciesId === "dwarf";
+  // feats/feat-descriptions/origin-feats/alert, "Initiative Proficiency": "When you roll Initiative, you can add your Proficiency Bonus to the roll."
+  const feat = background ? plain(background.feat) : "";
+  const alert = feat === "Alert" ? sheet.proficiency : 0;
   sheet.vitals = {
     hpMax: hitPointsAt(die, lvl, scores.con) + (dwarf ? lvl : 0),
     ac,
     speed: speedOf(species),
-    initiative: dex,
+    initiative: dex + alert,
     resist: dwarf ? ["Poison"] : [],
     immune: [],
     vulnerable: [],
@@ -390,9 +414,20 @@ export function sheetFromClass(
   );
   left.push(
     bare
-      ? `Armor Class is ${ac} with no armour on: 10 plus the Dexterity and ${ABILITY_NAME[bare.with]} modifiers, which is ${a(cls.name)}'s Unarmored Defense${bare.shield ? ", and a Shield still adds to it" : ", and it does not count while a Shield is carried"}.`
+      ? `Armor Class is ${ac} with no armour on: 10 plus the Dexterity and ${ABILITY_NAME[bare.with]} modifiers, which is ${an(cls.name)}'s Unarmored Defense${bare.shield ? ", and a Shield still adds to it" : ", and it does not count while a Shield is carried"}.`
       : `Armor Class is ${ac} with no armour on: 10 plus the Dexterity modifier. Choose what they wear beside the Armor Class box.`,
   );
+  if (alert > 0 && background) {
+    left.push(`Initiative is ${signed(dex + alert)}: the Dexterity modifier, and the Proficiency Bonus from ${an(background.name)}'s feat, Alert.`);
+  } else if (feat && background) {
+    left.push(`${a(background.name)} also has the feat ${feat}. What it does is not on the sheet.`);
+  }
+  if (key === "monk") {
+    const best = Math.max(0, dex, abilityModifier(scores.str));
+    left.push(
+      `A Monk's Unarmed Strike may use Dexterity and rolls a d${martialArtsDie(lvl)} (Martial Arts), which the Unarmed Strike everyone has does not know. Add it by hand under Attacks: ${signed(best + sheet.proficiency)} to hit, 1d${martialArtsDie(lvl)} + ${best} Bludgeoning.`,
+    );
+  }
   // A class that casts spells: its spellcasting ability and its spell slots at this level. Which spells is the player's choice.
   const spellcasting = slotsFor(key, lvl);
   if (spellcasting) {
