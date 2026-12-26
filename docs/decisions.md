@@ -5528,6 +5528,79 @@ current set-up, and the answer had to be dug out of a world's file by hand.
   the rest of the writing, the notes. No colour, since colour means a head
   changed the story.
 
+## The tracker's past ("How it came to be so")
+
+**T26. The tracker can show how each person and place came to be as they
+are, switched off to begin with.** 2026-12-25. My choice, not asked for: the
+owner said that with time left over they would rather have research and
+things that may not be needed than hours of play, and the note that passed it
+on asked for one extra on top of the tracker, off by default, that asks no AI
+and never shows a player what their character has no way of knowing. (T25 is
+the weather mend, on a branch of its own.)
+
+What was looked up first, 25 Dec 2026. The SillyTavern tracker that was read
+closely (zTracker) keeps a snapshot of the scene on each message, and has no
+view of how one person changed over a story and no way back to the line where
+it happened; a second one could not be read that night. The world-building
+tools go further: World Anvil ties a timeline to its maps and gives each
+place a history of its own, and its users asked for markers that move through
+time; Kanka has timelines, and map pins that can be hidden from players. A writing tool's users asked for a timeline
+kept for them so a long story stays consistent with itself. And Dwarf
+Fortress keeps the page that reveals everything about its world shut while a
+game is being played, which is the caution this needed.
+
+Two candidates were weighed: this, and a map of the world's places with who
+was last seen where. The map was set aside because "The world now" already
+lists every place with who was last seen there, and another extra of the same
+night ("Days of their own") places people by the hour. The history was built
+because the tracker already holds all of it: T5 means nothing is copied into
+the scene, so every change is still there with its quote and its message.
+
+Picks made while building:
+- One rule for what may be shown: only what this story itself wrote down.
+  Every step comes from a reply of this story, with words of that reply, or
+  from the player's own hand. Nothing is taken from another story, not even
+  how it left a place this story is standing in. "The world now" shows that
+  state once this story's clock has reached the day, which is T17's rule and
+  is not changed here, but the line that showed it belongs to a story this
+  player may never have read, so it gets no step and no quote. A story nobody
+  may read yet has no past at all. The reader takes entries through the same
+  door as the rest of the tracker, so a sealed entry cannot reach it.
+- It is laid out by the tracker's own rules, so it never disagrees with the
+  scene: a reading that was set aside because the line was fixed by hand is
+  no step, words that only say again what stood (a look carried into the next
+  scene) are no step, and a line fixed by hand stays fixed into the next
+  scene only where it was carried there.
+- Left out: what someone is doing, which is over as soon as it is read, and
+  the scene's clock, place and weather. Each step says its scene and the
+  story's clock at that moment instead.
+- People are listed by who changed most recently. The player's own character
+  is not listed, as on the rest of the page. Someone deleted, a place taken
+  off the list and a field of the world's own that was removed are left out,
+  and are back when they are put back.
+- Pressing a step uses what Find already has: the story opens with that line
+  in the window and the quoted words marked. A change by hand has no line.
+- Each person and place is folded until opened, and what is inside is drawn
+  only while it is open, so a long story's page stays short and light.
+  Measured with the stand-in: one scene of 400 replies with 1,199 steps is
+  laid out by the app in about 25 thousandths of a second, and is 163 KB to
+  send.
+- No new table and nothing new stored: one more way of reading what is
+  there, one address, and one tick kept with the tracker's other settings. A
+  page that knows nothing of the tick leaves it as it is.
+- It is a section of "The world now" and not a page of its own, so the list
+  of a story's pages does not grow by a line for something switched off.
+
+Known limits. The reader gives one quote for everything it reports about one
+person in one reply, so two changes to one person in one reply show the same
+words. A place's newest step is what this story last showed, which can be
+older than the state shown above it when another story has changed the place
+since. Not built: the same for things (the tracker keeps none), a search
+inside it, and a way to take one step back by itself.
+
+Tested with the stand-in only. Nothing in it asks an AI, so there is no real
+run to owe; what a real model's quotes look like in it has not been seen.
+
 ## Settings a part at a time, and what can be pressed
 
 **Se1. A second column, and one part at a time.** 2026-12-26. The owner asked

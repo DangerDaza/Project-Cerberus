@@ -40,7 +40,7 @@ import type {
   WorldSummary,
   StarterInfo,
 } from "../shared/types.ts";
-import type { LineInput, LockInput, OwnField, WorldNow } from "../shared/tracker.ts";
+import type { LineInput, LockInput, OwnField, TrackHistory, WorldNow } from "../shared/tracker.ts";
 import type {
   Arc,
   Condition,
@@ -350,6 +350,7 @@ export const api = {
   readBehind: (worldId: string, storyId: number) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/track/behind`, {}),
   stopReadingBehind: (worldId: string, storyId: number) => call<PlayState>("DELETE", `${storyPath(worldId, storyId)}/track/behind`),
   worldNow: (worldId: string, storyId: number) => call<WorldNow>("GET", `${storyPath(worldId, storyId)}/now`),
+  trackHistory: (worldId: string, storyId: number) => call<TrackHistory>("GET", `${storyPath(worldId, storyId)}/track/history`),
   trackerFields: (worldId: string) => call<OwnField[]>("GET", `${worldPath(worldId)}/tracker-fields`),
   setTrackerFields: (worldId: string, fields: Partial<OwnField>[]) => call<OwnField[]>("PUT", `${worldPath(worldId)}/tracker-fields`, { fields }),
   ideas: (worldId: string, storyId: number) => call<{ ideas: string[] }>("POST", `${storyPath(worldId, storyId)}/ideas`, {}),

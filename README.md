@@ -961,6 +961,36 @@ weather that was changed by hand part-way through has no record of when, so
 it is taken as changed now and nothing read from earlier in the scene is laid
 over it.
 
+**How it came to be so.** Switched off to begin with; a tick under "The
+tracker" in Settings switches it on. "The world now" then ends with one more
+section: for each person and place of the story, every change the tracker
+wrote down, newest first, each with its scene, the story's clock at that
+moment and the words of the story that showed it. Pressing a change opens the
+story at that line with those words marked, as Find does. For a person it
+holds how they look, how they seem, the world's own fields about people, and
+when they came and went. For a place it holds how the place was left. The
+world's own fields about the scene have a list too. What someone is doing is
+left out, since it changes with nearly every reply, and so are the scene's
+clock, place and weather: every step already says when and in which scene it
+happened.
+
+It asks no AI anything. The tracker already keeps every change with its quote
+and the message it is in, and copies nothing into the scene, so the past of a
+line is there to be laid out. One rule decides what may be on it: only what
+this story itself wrote down, from a reply its player has read or by the
+player's own hand. So nothing of another story of the world is here, not even
+how another story left a place, which the page above it does show once this
+story's clock has reached that day. A story nobody may read yet has no past
+at all, a reply that was undone or written again takes its steps with it, and
+someone who was deleted is left out until they are put back.
+
+Three things to know. The tracker's reader gives one quote for everything it
+reports about one person in one reply, so two changes to the same person in
+the same reply show the same words. A change made by hand has no line to go
+to. And a place's newest step is what this story last showed of it, which can
+be older than what the page above says when another story has changed the
+place since.
+
 **Its test.** `npm run tracker-test` plays a story whose 42 replies are
 written beforehand, so what each one changed is known. The tracker reads every
 reply, and code marks it: whether the clock moved as the story said, whether

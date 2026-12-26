@@ -537,6 +537,22 @@ export class TrackDb {
     return out;
   }
 
+  /**
+   * Every line this story wrote down about its people and its scenes, and
+   * every coming and going the tracker read in it, in the story's order. For
+   * the page of how things came to be. A story nobody may read yet gives
+   * nothing: its tracker is sealed with it.
+   */
+  past(storyId: number): { lines: Entry<TrackBody>[]; here: Entry<HereBody>[] } {
+    if (this.sealedStory(storyId)) return { lines: [], here: [] };
+    const t = this.load(storyId);
+    const lines: Entry<TrackBody>[] = [];
+    for (const list of t.changes.values()) for (const e of list) if (!isFact(e.body.field) && e.body.field !== PLACE_STATE) lines.push(e);
+    lines.sort((a, b) => inOrder(a, b, rank(a.body.origin), rank(b.body.origin)));
+    const here = [...t.here.values()].flat().sort((a, b) => inOrder(a, b));
+    return { lines, here };
+  }
+
   /** The facts of a scene that there is a record of having been set by hand. */
   byHand(storyId: number, sceneId: number): Set<SceneFact> {
     const out = new Set<SceneFact>();

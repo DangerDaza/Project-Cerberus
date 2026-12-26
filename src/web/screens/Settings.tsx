@@ -968,6 +968,16 @@ function TrackerJobForm() {
           </span>
         </span>
       </label>
+      <label className="check">
+        <input type="checkbox" checked={job.history === true} onChange={(e) => save({ ...job, history: e.target.checked })} />
+        <span>
+          Show how it came to be so
+          <span className="field-hint" style={{ display: "block" }}>
+            Adds a section to "The world now": for each person and place of the story, every change the tracker wrote down, newest first, with the words that showed it and a way to that line.
+            It asks no AI anything, and holds only what the story you are playing has shown.
+          </span>
+        </span>
+      </label>
       <div className="form-two">
         <Field label="Which AI keeps track">
           <select

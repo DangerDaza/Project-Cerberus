@@ -213,3 +213,40 @@ export interface LockInput {
   personId?: number;
   locked: boolean;
 }
+
+/** One change the tracker wrote down, as the page of how things came to be shows it. */
+export interface PastStep {
+  /** The message of the story the change belongs to, to go to. Null where no line shows it. */
+  messageId: number | null;
+  /** The number of the scene it happened in. */
+  scene: number;
+  /** The story time it happened at, or empty. */
+  when: string;
+  /** What it became. Empty when the line was cleared. */
+  text: string;
+  /** The words of the story that showed it. Empty for a change made by hand. */
+  quote: string;
+  by: TrackOrigin;
+}
+
+/** One line that was kept, and every change of it, newest first. */
+export interface PastLine {
+  /** "look", "seems", the key of a field of your own, or "here" for comings and goings. */
+  key: string;
+  label: string;
+  steps: PastStep[];
+}
+
+/**
+ * How each person and place of a story came to be as they are. Only what
+ * this story's own replies showed and what was set by hand in it: every step
+ * is something the player has already read on the story's own page.
+ */
+export interface TrackHistory {
+  /** False when the page is switched off: nothing else is filled in then. */
+  on: boolean;
+  people: { personId: number; name: string; lines: PastLine[] }[];
+  places: { name: string; steps: PastStep[] }[];
+  /** Fields of your own that are kept for the scene. */
+  scene: PastLine[];
+}

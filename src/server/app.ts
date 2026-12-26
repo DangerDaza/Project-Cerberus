@@ -1014,7 +1014,14 @@ export function createApp(deps: AppDeps): Hono {
     if (connectionId !== null && !appDb.getConnection(connectionId)) {
       throw new UserError("That connection doesn't exist.", 404);
     }
-    appDb.setTracker({ enabled: b.enabled !== false, connectionId, model: str(b, "model", 200).trim(), effort: oneOf(b, "effort", EFFORTS, "low") });
+    appDb.setTracker({
+      enabled: b.enabled !== false,
+      connectionId,
+      model: str(b, "model", 200).trim(),
+      effort: oneOf(b, "effort", EFFORTS, "low"),
+      // Left out, it stays as it was: an older page that knows nothing of it must not switch it off.
+      history: typeof b.history === "boolean" ? b.history : appDb.getTracker().history === true,
+    });
     return c.json(state());
   });
 
@@ -1915,6 +1922,8 @@ export function createApp(deps: AppDeps): Hono {
   hono.get(`${base}/hour`, (c) => c.json(play.hour(world(c), id(c, "story"))));
 
   hono.get(`${base}/now`, (c) => c.json(play.worldNow(world(c), id(c, "story"))));
+  /** How each person and place of this story came to be as they are. Empty while it is switched off. */
+  hono.get(`${base}/track/history`, (c) => c.json(play.trackHistory(world(c), id(c, "story"))));
 
   hono.get("/api/worlds/:world/tracker-fields", (c) => c.json(play.trackerFields(world(c))));
 
