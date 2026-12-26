@@ -3523,15 +3523,126 @@ select.tension-mark-fixed {
   width: 100%;
 }
 
-.preset-map {
+/* A preset as a list of panels, top to bottom in the order the narrator reads them. */
+.preset-words {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
   margin: 0;
-  padding-left: 1.4rem;
-  display: grid;
-  gap: 0.25rem;
+  color: var(--k2);
 }
 
-.preset-map-yours {
-  font-weight: var(--strong);
+.preset-panels,
+.preset-panels-in {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+
+.preset-panel {
+  border-top: var(--rule) solid var(--hair);
+  min-width: 0;
+}
+
+.preset-panel[data-on="false"] .preset-panel-name {
+  color: var(--k4);
+}
+
+.preset-panel[data-dragging] {
+  opacity: 0.4;
+}
+
+.preset-panel[data-drop="before"] {
+  border-top-color: var(--now);
+}
+
+.preset-panel[data-drop="after"],
+.preset-slot-head[data-drop="after"] {
+  box-shadow: 0 var(--rule) 0 var(--now);
+}
+
+.preset-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.75rem;
+}
+
+/* The handle: three short lines, drawn so they take the theme's colour. */
+.preset-panel-handle,
+.preset-panel-fixed {
+  flex: none;
+  width: 1rem;
+  height: 0.7rem;
+}
+
+.preset-panel-handle {
+  cursor: grab;
+  background: linear-gradient(var(--k3), var(--k3)) top / 100% var(--rule) no-repeat, linear-gradient(var(--k3), var(--k3)) center / 100% var(--rule) no-repeat, linear-gradient(var(--k3), var(--k3)) bottom / 100% var(--rule) no-repeat;
+}
+
+.preset-panel-toggle {
+  flex: none;
+  align-items: center;
+}
+
+.preset-panel-name {
+  flex: 1;
+  min-width: 0;
+  padding: 0.5rem 0;
+  border: 0;
+  background: none;
+  color: var(--k1);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.preset-panel-app .preset-panel-name {
+  color: var(--k3);
+}
+
+.preset-panel-says {
+  display: block;
+  font-size: var(--small);
+  color: var(--k3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preset-panel-moves {
+  flex: none;
+  display: flex;
+}
+
+.preset-panel-body {
+  padding: 0.25rem 0 1rem 1.6rem;
+}
+
+p.preset-panel-body {
+  margin: 0;
+}
+
+.preset-slot {
+  border-top: var(--rule) solid var(--edge);
+  border-bottom: var(--rule) solid var(--edge);
+  margin: 0.5rem 0;
+}
+
+.preset-slot + .preset-panel {
+  border-top: 0;
+}
+
+.preset-slot-head {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.6rem 0;
+}
+
+.preset-slot-head .field-hint {
+  margin-top: 0;
 }
 
 /* ---- the rule book ------------------------------------------------------------- */

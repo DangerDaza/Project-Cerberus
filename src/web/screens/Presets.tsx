@@ -10,20 +10,17 @@ import {
   PRESET_LIMITS,
   presetFileName,
   presetFromFile,
+  presetPeople,
   presetReminder,
   presetText,
   presetToFile,
   SAMPLING_LIMITS,
-  SWITCH_GROUPS,
-  SWITCHES,
   withoutPanel,
-  type Patch,
   type Preset,
   type PresetInput,
   type Sampling,
 } from "../../shared/presets.ts";
 import {
-  clashOf,
   openPresetFile,
   PRESET_FILE_BYTES,
   presetFromSt,
@@ -34,6 +31,7 @@ import {
 import { api, messageOf } from "../api.ts";
 import { useApp } from "../App.tsx";
 import { Button, Field, Modal, Notice } from "../ui.tsx";
+import { PanelList } from "./PresetPanels.tsx";
 
 /** What is open over the list. */
 type Open =
@@ -317,54 +315,8 @@ function PresetForm({
   const [error, setError] = useState<string | null>(null);
   const set = (change: Partial<PresetInput>): void =>
     setP((was) => ({ ...was, ...change }));
-  const flip = (id: string, on: boolean): void =>
-    setP((was) => ({
-      ...was,
-      switches: on
-        ? [...was.switches, id]
-        : was.switches.filter((x) => x !== id),
-    }));
-  const setOwn = (id: string, words: string | undefined): void =>
-    setP((was) => {
-      const own = { ...was.own };
-      if (words === undefined) delete own[id];
-      else own[id] = words;
-      // Writing your own wording for a switch switches it on: that is what it is for.
-      return {
-        ...was,
-        own,
-        switches:
-          words !== undefined && !was.switches.includes(id)
-            ? [...was.switches, id]
-            : was.switches,
-      };
-    });
-  const setPatch = (id: string, change: Partial<Patch>): void =>
-    setP((was) => ({
-      ...was,
-      patches: was.patches.map((x) => (x.id === id ? { ...x, ...change } : x)),
-    }));
-  const addPatch = (): void =>
-    setP((was) => {
-      let n = was.patches.length + 1;
-      while (was.patches.some((x) => x.id === `patch${n}`)) n++;
-      return {
-        ...was,
-        patches: [
-          ...was.patches,
-          { id: `patch${n}`, name: "", text: "", on: true, where: "style" },
-        ],
-      };
-    });
-  const move = (at: number, by: number): void =>
-    setP((was) => {
-      const patches = [...was.patches];
-      const to = at + by;
-      if (to < 0 || to >= patches.length) return was;
-      [patches[at], patches[to]] = [patches[to]!, patches[at]!];
-      return { ...was, patches };
-    });
   const told = presetText(p);
+  const toldPeople = presetPeople(p).join("\n");
   const toldLast = presetReminder(p);
 
   async function save(e: FormEvent): Promise<void> {
@@ -462,234 +414,7 @@ function PresetForm({
             </>
           )}
         </div>
-        {p.panel === "standard" && (
-          <>
-            <div className="row">
-              <Field label="Who is the player's character">
-                <select
-                  value={p.pov}
-                  onChange={(e) =>
-                    set({ pov: e.target.value as PresetInput["pov"] })
-                  }
-                >
-                  <option value="">"You" (as usual)</option>
-                  <option value="third">By name: he, she, they</option>
-                </select>
-              </Field>
-              <Field label="Tense">
-                <select
-                  value={p.tense}
-                  onChange={(e) =>
-                    set({ tense: e.target.value as PresetInput["tense"] })
-                  }
-                >
-                  <option value="">Present (as usual)</option>
-                  <option value="past">Past</option>
-                </select>
-              </Field>
-              <Field label="How much people talk">
-                <select
-                  value={p.speech}
-                  onChange={(e) =>
-                    set({ speech: e.target.value as PresetInput["speech"] })
-                  }
-                >
-                  <option value="">As the moment asks</option>
-                  <option value="much">A lot</option>
-                  <option value="little">Little</option>
-                </select>
-              </Field>
-            </div>
-            {SWITCH_GROUPS.map((group) => (
-              <fieldset className="preset-group" key={group}>
-                <legend>{group}</legend>
-                {SWITCHES.filter((sw) => sw.group === group).map((sw) => (
-                  <div
-                    className="preset-switch"
-                    key={sw.id}
-                    data-switch={sw.id}
-                  >
-                    <label className="check">
-                      <input
-                        type="checkbox"
-                        checked={p.switches.includes(sw.id)}
-                        onChange={(e) => flip(sw.id, e.target.checked)}
-                      />
-                      <span>
-                        {sw.label}{" "}
-                        {p.own[sw.id] !== undefined && (
-                          <span className="badge">Your wording</span>
-                        )}
-                        <span
-                          className="field-hint"
-                          style={{ display: "block" }}
-                        >
-                          {sw.hint}
-                        </span>
-                      </span>
-                    </label>
-                    {p.own[sw.id] === undefined ? (
-                      <Button
-                        small
-                        look="quiet"
-                        onClick={() => setOwn(sw.id, sw.tells)}
-                      >
-                        Use my own wording
-                      </Button>
-                    ) : (
-                      <>
-                        <textarea
-                          aria-label={`My wording for: ${sw.label}`}
-                          value={p.own[sw.id]}
-                          onChange={(e) => setOwn(sw.id, e.target.value)}
-                          rows={3}
-                          maxLength={PRESET_LIMITS.own}
-                        />
-                        <Warning text={p.own[sw.id] ?? ""} />
-                        <Button
-                          small
-                          look="quiet"
-                          onClick={() => setOwn(sw.id, undefined)}
-                        >
-                          Back to the standard wording
-                        </Button>
-                      </>
-                    )}
-                  </div>
-                ))}
-              </fieldset>
-            ))}
-          </>
-        )}
-        {p.panel === "direct" && <PromptMap />}
-        <fieldset className="preset-group" data-patches>
-          <legend>
-            {p.panel === "direct"
-              ? "What this preset sends"
-              : "Patches of your own"}
-          </legend>
-          <p className="muted">
-            {p.panel === "direct"
-              ? "Each entry is read by the narrator as you wrote it, in this order, while it is switched on."
-              : "For anything no switch covers. Each is read by the narrator as you wrote it, while it is switched on."}
-          </p>
-          {p.patches.map((patch, at) => (
-            <div className="card form" key={patch.id} data-patch={patch.name}>
-              <div className="row">
-                <Field label="Patch name">
-                  <input
-                    type="text"
-                    value={patch.name}
-                    onChange={(e) =>
-                      setPatch(patch.id, { name: e.target.value })
-                    }
-                    maxLength={PRESET_LIMITS.name}
-                  />
-                </Field>
-                <Field label="Where the narrator reads it">
-                  <select
-                    value={patch.where}
-                    onChange={(e) =>
-                      setPatch(patch.id, {
-                        where: e.target.value as Patch["where"],
-                      })
-                    }
-                  >
-                    <option value="style">
-                      With the lasting notes on how to write
-                    </option>
-                    <option value="people">
-                      With the rules for the people here
-                    </option>
-                    <option value="last">Last, right before each reply</option>
-                  </select>
-                </Field>
-              </div>
-              <Field label="What it says">
-                <textarea
-                  value={patch.text}
-                  onChange={(e) => setPatch(patch.id, { text: e.target.value })}
-                  rows={4}
-                  maxLength={PRESET_LIMITS.patch}
-                />
-              </Field>
-              <Warning text={patch.text} />
-              <div className="row">
-                <label className="check">
-                  <input
-                    type="checkbox"
-                    checked={patch.on}
-                    onChange={(e) =>
-                      setPatch(patch.id, { on: e.target.checked })
-                    }
-                  />
-                  <span>Switched on</span>
-                </label>
-                <Button
-                  small
-                  look="quiet"
-                  disabled={at === 0}
-                  onClick={() => move(at, -1)}
-                >
-                  Move up
-                </Button>
-                <Button
-                  small
-                  look="quiet"
-                  disabled={at === p.patches.length - 1}
-                  onClick={() => move(at, 1)}
-                >
-                  Move down
-                </Button>
-                <Button
-                  small
-                  look="quiet"
-                  onClick={() =>
-                    setP((was) => ({
-                      ...was,
-                      patches: was.patches.filter((x) => x.id !== patch.id),
-                    }))
-                  }
-                >
-                  Remove this patch
-                </Button>
-              </div>
-            </div>
-          ))}
-          {p.patches.length < PRESET_LIMITS.patches && (
-            <div className="row">
-              <Button onClick={addPatch}>
-                {p.panel === "direct" ? "Add an entry" : "Add a patch"}
-              </Button>
-            </div>
-          )}
-        </fieldset>
-        {p.panel === "standard" && (
-          <>
-            <Field
-              label="The prose, in your own words"
-              hint="Say what you want to see. A list of things to avoid tends to bring the next thing like them."
-            >
-              <textarea
-                value={p.prose}
-                onChange={(e) => set({ prose: e.target.value })}
-                rows={7}
-                maxLength={PRESET_LIMITS.prose}
-              />
-            </Field>
-            <Field
-              label="Sex and violence, in your own words"
-              hint="How openly each is written. Empty leaves it to the world and the moment."
-            >
-              <textarea
-                value={p.tone}
-                onChange={(e) => set({ tone: e.target.value })}
-                rows={3}
-                maxLength={PRESET_LIMITS.tone}
-              />
-            </Field>
-          </>
-        )}
+        <PanelList p={p} change={setP} />
 
         <h4>Numbers for other AIs</h4>
         <p className="muted">
@@ -725,6 +450,14 @@ function PresetForm({
             Nothing yet. The narrator writes as it does with no preset.
           </p>
         )}
+        {toldPeople && (
+          <>
+            <h4>With the rules for the people here</h4>
+            <pre className="preset-told" data-told-people>
+              {toldPeople}
+            </pre>
+          </>
+        )}
         {toldLast && (
           <>
             <h4>And last, right before each reply</h4>
@@ -736,69 +469,6 @@ function PresetForm({
         {error && <Notice>{error}</Notice>}
       </form>
     </Modal>
-  );
-}
-
-/**
- * Where a preset's entries land among everything the narrator is sent. The
- * app's own parts are named and never shown: some of them hold what is sealed.
- */
-function PromptMap() {
-  const rows: [string, string, boolean][] = [
-    [
-      "The narrator's rules",
-      "The same for every world. Not part of a preset.",
-      false,
-    ],
-    ["The world", "What this world is, and its places.", false],
-    [
-      "Your entries set to go with the lasting notes",
-      "Sent with the world, and re-read at the cheaper price.",
-      true,
-    ],
-    [
-      'The world\'s own "How it should be written" box',
-      "Wins where it differs from your entries.",
-      false,
-    ],
-    ["The cast, everyone else in the world, and the story so far", "", false],
-    [
-      "What Cerberus adds for this reply",
-      "Memory, where people stand, what a head has chosen. Some of it is sealed: it is sent, and its text is shown nowhere.",
-      false,
-    ],
-    [
-      "The conditions of the people here, and your entries set to go with them",
-      "Read in one place. A person's own condition wins where the two differ.",
-      true,
-    ],
-    [
-      "Your entries set to be read last",
-      "In the line for this one reply.",
-      true,
-    ],
-    ["Reply length, and your private note", "", false],
-  ];
-  return (
-    <ol className="preset-map" data-prompt-map>
-      {rows.map(([name, note, yours]) => (
-        <li key={name} className={yours ? "preset-map-yours" : undefined}>
-          {name}
-          {note && <span className="field-hint"> {note}</span>}
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-/** A plain word of caution under text that looks like it would pull against the app. It stops nothing. */
-function Warning({ text }: { text: string }) {
-  const why = clashOf(text);
-  if (!why) return null;
-  return (
-    <Notice kind="info">
-      This may pull against Cerberus. {why} You can still use it.
-    </Notice>
   );
 }
 

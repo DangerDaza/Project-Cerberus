@@ -93,7 +93,17 @@ function standardPanels(p: Laid): Panel[] {
   const off = new Set(p.off);
   const on = new Set(p.switches);
   const out: Panel[] = [
-    { id: "pov", kind: "pov", name: "Point of view and tense", hint: 'Who the player\'s character is on the page, "you" or their name, and whether it is told as it happens or afterwards.', on: !off.has("pov"), text: povLine(p), place: "style", home: "style", own: false },
+    {
+      id: "pov",
+      kind: "pov",
+      name: "Point of view and tense",
+      hint: 'Who the player\'s character is on the page, "you" or their name, and whether it is told as it happens or afterwards.',
+      on: !off.has("pov"),
+      text: povLine(p),
+      place: "style",
+      home: "style",
+      own: false,
+    },
     { id: "speech", kind: "speech", name: "How much people talk", hint: "How much of a reply is speech.", on: !off.has("speech"), text: speechLine(p), place: "style", home: "style", own: false },
   ];
   for (const s of SWITCHES) {
@@ -101,8 +111,28 @@ function standardPanels(p: Laid): Panel[] {
     out.push({ id: switchPanelId(s.id), kind: "switch", name: s.label, hint: s.hint, on: on.has(s.id), text: own || s.tells, place: s.place ?? "style", home: s.place ?? "style", own: own !== "" });
   }
   out.push(...p.patches.map(patch));
-  out.push({ id: "prose", kind: "prose", name: "The prose, in your own words", hint: "Anything else about how it should be written.", on: !off.has("prose"), text: p.prose.trim(), place: "style", home: "style", own: true });
-  out.push({ id: "tone", kind: "tone", name: "Sex and violence", hint: "How openly each is written.", on: !off.has("tone"), text: p.tone.trim() ? `Sex and violence: ${p.tone.trim()}` : "", place: "style", home: "style", own: true });
+  out.push({
+    id: "prose",
+    kind: "prose",
+    name: "The prose, in your own words",
+    hint: "Anything else about how it should be written.",
+    on: !off.has("prose"),
+    text: p.prose.trim(),
+    place: "style",
+    home: "style",
+    own: true,
+  });
+  out.push({
+    id: "tone",
+    kind: "tone",
+    name: "Sex and violence",
+    hint: "How openly each is written.",
+    on: !off.has("tone"),
+    text: p.tone.trim() ? `Sex and violence: ${p.tone.trim()}` : "",
+    place: "style",
+    home: "style",
+    own: true,
+  });
   return out;
 }
 
@@ -139,7 +169,9 @@ export function allPanels(p: Laid): Panel[] {
 
 /** The lines a preset has the narrator read in one place, in order. Panels that are off or say nothing give none. */
 export function presetLines(p: Laid, where: Place): string[] {
-  return panelsOf(p)[where].filter((x) => x.on && x.text).map((x) => x.text);
+  return panelsOf(p)
+    [where].filter((x) => x.on && x.text)
+    .map((x) => x.text);
 }
 
 /** True when nobody has rearranged this preset: every panel is where the standard puts it. */
@@ -155,7 +187,9 @@ type Movable<T> = T & Laid;
 function withLayout<T extends Laid>(p: Movable<T>, by: Record<Place, Panel[]>): T {
   const layout = Object.fromEntries(PLACES.map((place) => [place, by[place].map((x) => x.id)])) as Record<Place, string[]>;
   const placeOf = new Map(PLACES.flatMap((place) => by[place].map((x) => [x.id, place] as const)));
-  const patches = p.patches.map((x) => ({ ...x, where: placeOf.get(patchPanelId(x.id)) ?? x.where }));
+  // The patches themselves are kept in reading order too, so anything that reads them alone sees them as the narrator does.
+  const at = new Map(PLACES.flatMap((place) => by[place]).map((x, i) => [x.id, i] as const));
+  const patches = p.patches.map((x) => ({ ...x, where: placeOf.get(patchPanelId(x.id)) ?? x.where })).sort((x, y) => (at.get(patchPanelId(x.id)) ?? 0) - (at.get(patchPanelId(y.id)) ?? 0));
   return { ...p, layout, patches };
 }
 
