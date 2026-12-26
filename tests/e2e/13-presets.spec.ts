@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import type { AppState, PromptView, PlayState, WorldDetail } from "../../src/shared/types.ts";
 import { ensureConnected, json, newStory } from "./helpers.ts";
 
@@ -8,6 +8,14 @@ import { ensureConnected, json, newStory } from "./helpers.ts";
 
 const section = (page: Page) => page.locator("[data-presets]");
 const dialog = (page: Page) => page.getByRole("dialog");
+/** One panel of the preset being edited, by its id. */
+const panel = (page: Page, id: string) => dialog(page).locator(`[data-panel-id="${id}"]`);
+/** Opens a panel to show what is inside, if it is shut. */
+async function open(row: Locator): Promise<Locator> {
+  const name = row.locator(".preset-panel-name");
+  if ((await name.getAttribute("aria-expanded")) !== "true") await name.click();
+  return row;
+}
 
 test.afterEach(async ({ request }) => {
   const app = await json<AppState>(await request.get("/api/state"));
@@ -21,12 +29,12 @@ test("switches are flipped, saved under a name, and reach the narrator of a worl
 
   await section(page).getByRole("button", { name: "New preset" }).click();
   await dialog(page).getByLabel("Name", { exact: true }).fill("Night shift");
-  await dialog(page).getByLabel("How much people talk").selectOption("much");
+  await (await open(panel(page, "speech"))).getByRole("combobox", { name: "How much people talk" }).selectOption("much");
   await dialog(page).getByRole("checkbox", { name: /Never retell what I just wrote/ }).check();
   await dialog(page).getByRole("checkbox", { name: /Say it as it is/ }).check();
-  await dialog(page).getByLabel("The prose, in your own words").fill("The radiators are always ticking.");
+  await (await open(panel(page, "prose"))).getByRole("textbox", { name: "The prose, in your own words" }).fill("The radiators are always ticking.");
   // A standard switch can have your own wording slotted in instead.
-  const literal = dialog(page).locator('[data-switch="literal"]');
+  const literal = await open(dialog(page).locator('[data-switch="literal"]'));
   await literal.getByRole("button", { name: "Use my own wording" }).click();
   await expect(literal.getByRole("textbox")).toHaveValue(/^Say a thing as it is\./);
   await literal.getByRole("textbox").fill("Give the measurement.");
@@ -39,9 +47,10 @@ test("switches are flipped, saved under a name, and reach the narrator of a worl
   await expect(dialog(page).locator("[data-told-last]")).toHaveText("End on a sound.");
   // Text that would fight the app gets a word of caution, and is still allowed.
   await dialog(page).getByRole("button", { name: "Add a patch" }).click();
-  await dialog(page).locator("[data-patch]").nth(1).getByLabel("What it says").fill("Now and then a random event interrupts.");
-  await expect(dialog(page).locator("[data-patch]").nth(1).getByRole("status")).toContainText("This may pull against Cerberus.");
-  await dialog(page).locator("[data-patch]").nth(1).getByRole("button", { name: "Remove this patch" }).click();
+  const second = panel(page, "patch:patch2");
+  await second.getByLabel("What it says").fill("Now and then a random event interrupts.");
+  await expect(second.getByRole("status")).toContainText("This may pull against Cerberus.");
+  await second.getByRole("button", { name: "Remove this patch" }).click();
   await expect(dialog(page).locator("[data-patch]")).toHaveCount(1);
   await dialog(page).getByLabel(/^Temperature/).fill("0.8");
   // What the narrator will be told is shown as it is built.
@@ -119,7 +128,7 @@ test("a SillyTavern preset file is shown block by block, and what is ticked beco
 
   // It opens as a preset to look over. Nothing is kept until it is saved.
   await expect(dialog(page).getByLabel("Name", { exact: true })).toHaveValue("From elsewhere");
-  const patch = dialog(page).locator('[data-patch="Prose notes"]');
+  const patch = await open(dialog(page).locator('[data-patch="Prose notes"]'));
   await expect(patch.getByLabel("What it says")).toHaveValue("Rooms smell of something. Never parrot the player's character.");
   await expect(dialog(page).locator("[data-patch]")).toHaveCount(1);
   await expect(dialog(page).getByRole("checkbox", { name: /Never retell what I just wrote/ })).toBeChecked();
@@ -160,18 +169,21 @@ test("the whole panel can be taken out, and what is sent is then worked on direc
   // The switches are gone, and everything that was on is an entry with its words.
   await expect(dialog(page).locator("[data-switch]")).toHaveCount(0);
   await expect(dialog(page).locator("[data-prompt-map]")).toContainText("The narrator's rules");
-  await expect(dialog(page).locator("[data-prompt-map]")).toContainText("its text is shown nowhere");
+  // The app's own parts stand in the same list, and open to a description, never to what was sent.
+  const story = dialog(page).locator('[data-app-panel="What Cerberus adds for this reply"]');
+  await story.getByRole("button").click();
+  await expect(story).toContainText("put together anew for every reply");
   await expect(dialog(page).locator("[data-patch]")).toHaveCount(8);
-  await expect(dialog(page).locator('[data-patch="Take it slowly"]').getByLabel("What it says")).toHaveValue(/^Take your time\./);
+  await expect((await open(dialog(page).locator('[data-patch="Take it slowly"]'))).getByLabel("What it says")).toHaveValue(/^Take your time\./);
   // The narrator is told the same as before.
   expect(await dialog(page).locator(".preset-told").first().innerText()).toBe(before);
 
   // An entry is changed and moved.
   const first = dialog(page).locator("[data-patch]").first();
-  await expect(first.getByLabel("Patch name")).toHaveValue("Point of view and tense");
+  await expect(first).toHaveAttribute("data-patch", "Point of view and tense");
   await first.getByRole("button", { name: "Move down" }).click();
-  await expect(dialog(page).locator("[data-patch]").first().getByLabel("Patch name")).toHaveValue("How much people talk");
-  await dialog(page).locator("[data-patch]").first().getByLabel("What it says").fill("People say little, and mean it.");
+  await expect(dialog(page).locator("[data-patch]").first()).toHaveAttribute("data-patch", "How much people talk");
+  await (await open(dialog(page).locator("[data-patch]").first())).getByLabel("What it says").fill("People say little, and mean it.");
   await dialog(page).getByLabel(/^What it is for/).fill("");
   await dialog(page).getByRole("button", { name: "Save preset" }).click();
 

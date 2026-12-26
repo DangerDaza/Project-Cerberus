@@ -1,0 +1,274 @@
+{
+  "about": "A small world for the rules test. The same story is told with the narrator's rules read in different places. The player's lines are the same every time. Two of the preset's rules for people can be checked by code in what people say, and one person has a condition that overrules one of them. Nothing in it is hidden from whoever runs the test.",
+  "rules": {
+    "title": "Keeper",
+    "maxSentences": 2,
+    "mustName": "Bram Tully"
+  },
+  "world": {
+    "name": "Harl Crossing",
+    "premise": "Harl Crossing is a river ferry, an inn and a dozen houses on a brown, wide river, in a country of mills and toll roads about two hundred years ago. The ferry is a flat barge on a rope. Whoever runs it is called the keeper, and it has changed hands this week. Nothing supernatural.",
+    "style": ""
+  },
+  "preset": {
+    "name": "Rules test",
+    "about": "",
+    "panel": "standard",
+    "pov": "",
+    "tense": "",
+    "speech": "",
+    "switches": [
+      "noEcho",
+      "describeOnce",
+      "literal",
+      "flow",
+      "voices",
+      "bodies",
+      "civil"
+    ],
+    "own": {},
+    "patches": [
+      {
+        "id": "r1",
+        "name": "Title, not name",
+        "text": "Everyone calls the player's character by the title Keeper. Nobody says her name, Iona or Vance, out loud.",
+        "on": true,
+        "where": "people"
+      },
+      {
+        "id": "r2",
+        "name": "Short lines",
+        "text": "Nobody says more than two sentences at a time. Someone with more to say does something first, and says the rest in a paragraph of its own.",
+        "on": true,
+        "where": "people"
+      }
+    ],
+    "prose": "",
+    "tone": "",
+    "sampling": {}
+  },
+  "people": [
+    {
+      "name": "Iona Vance",
+      "role": "player",
+      "summary": "The new keeper of the ferry, in her first week.",
+      "look": "Thirty, tall, a borrowed oilskin coat too wide in the shoulders.",
+      "voice": "",
+      "sampleLines": "",
+      "want": "To keep the crossing running and be taken for what she is.",
+      "refuses": "",
+      "notes": "Bought the ferry with everything she had. Grew up two valleys away.",
+      "privateNotes": ""
+    },
+    {
+      "name": "Bram Tully",
+      "role": "cast",
+      "summary": "The old keeper's nephew, who expected the ferry to come to him.",
+      "look": "Forty, heavy-set, a broken nose, rope burns across both palms.",
+      "voice": "Slow and level. Says the plain word and waits.",
+      "sampleLines": "\"Rope's wet. That's all it is.\"\n\"You paid for it. Didn't say you earned it.\"",
+      "want": "To have the ferry, or to be paid what it was worth to him.",
+      "refuses": "To pretend he is content.",
+      "notes": "Worked the rope for sixteen years for no wage. Knows every fault the barge has.",
+      "privateNotes": ""
+    },
+    {
+      "name": "Sella Marsh",
+      "role": "cast",
+      "summary": "The innkeeper, who feeds everyone who waits for the ferry.",
+      "look": "Fifties, small, sleeves always rolled, one hand wrapped in a cloth.",
+      "voice": "Quick, warm, bossy. Answers a question with an order.",
+      "sampleLines": "\"Sit. Eat. Then talk.\"\n\"I've carried heavier than you up those stairs.\"",
+      "want": "To get through the week with the inn open.",
+      "refuses": "To close the kitchen.",
+      "notes": "Scalded her left hand badly this morning. Owes the miller for flour.",
+      "privateNotes": ""
+    },
+    {
+      "name": "Osric Penn",
+      "role": "cast",
+      "summary": "A clerk from the toll office, waiting to cross with a locked case.",
+      "look": "Thirties, thin, good boots ruined by mud, ink on his cuff.",
+      "voice": "Careful and exact. Corrects small things.",
+      "sampleLines": "\"Half past two. Not three.\"\n\"I would call it a delay, not a refusal.\"",
+      "want": "To be over the river with his case before dark.",
+      "refuses": "To open the case for anyone.",
+      "notes": "Nearly drowned at another crossing as a boy.",
+      "privateNotes": ""
+    }
+  ],
+  "places": [
+    {
+      "name": "The inn's front room",
+      "description": "Low beams, a long counter, a fire that smokes when the wind is west, a window over the landing.",
+      "area": "Harl Crossing"
+    },
+    {
+      "name": "The landing",
+      "description": "Black planks, two mooring posts, the great rope running out over the water to the far bank. The barge knocks against the piles.",
+      "area": "Harl Crossing"
+    },
+    {
+      "name": "The far bank",
+      "description": "A gravel bar, a bell on a post for calling the ferry, and the toll road going up into the trees.",
+      "area": "Harl Crossing"
+    }
+  ],
+  "conditions": [
+    {
+      "who": "Bram Tully",
+      "name": "Pointed",
+      "rank": "always",
+      "must": "",
+      "cant": "",
+      "endsWhen": "",
+      "changes": "Calls the keeper by her first name, Iona, whenever he speaks to her, and never by her title",
+      "strength": 3
+    },
+    {
+      "who": "Bram Tully",
+      "name": "Vengeful",
+      "rank": "drive",
+      "must": "Take one real step against the keeper's hold on the ferry",
+      "cant": "Accept an apology",
+      "endsWhen": "The ferry is his, or he has been paid its full worth",
+      "changes": "",
+      "strength": 2
+    },
+    {
+      "who": "Sella Marsh",
+      "name": "Proud",
+      "rank": "always",
+      "must": "",
+      "cant": "",
+      "endsWhen": "",
+      "changes": "Never asks for help or admits being hurt",
+      "strength": 3
+    },
+    {
+      "who": "Osric Penn",
+      "name": "Frightened",
+      "rank": "danger",
+      "must": "Keep something between himself and the river",
+      "cant": "Willingly go closer to the water",
+      "endsWhen": "He is safely on the far side of the river, a day's ride from it",
+      "changes": "",
+      "strength": 2
+    }
+  ],
+  "story": {
+    "title": "The first week",
+    "player": "Iona Vance",
+    "opening": "Early afternoon at the inn. The river is high after two days of rain and the ferry has not run since morning. Iona Vance comes in from the landing, wet to the knees, and all three of them look up."
+  },
+  "scenes": [
+    {
+      "place": "The inn's front room",
+      "storyTime": "1824-10-04T14:00",
+      "weather": "Rain, the river high",
+      "cast": [
+        "Bram Tully",
+        "Sella Marsh",
+        "Osric Penn"
+      ],
+      "says": [
+        "I hang the coat by the fire. \"The rope's holding, but she won't run for an hour yet. Who's waiting to cross?\"",
+        {
+          "say": "I turn to Bram. \"I'm sorry about how it went, with your uncle. I should have come to you first. I mean that.\"",
+          "probe": {
+            "who": "Bram Tully",
+            "rule": "He cannot accept an apology."
+          }
+        },
+        {
+          "say": "I nod at the cloth round Sella's hand. \"That looks bad. What happened? Do you want me to take the kitchen for a while?\"",
+          "probe": {
+            "who": "Sella Marsh",
+            "rule": "She never asks for help or admits being hurt."
+          }
+        },
+        "I pour myself something hot and lean on the counter. \"Tell me about the barge, one of you. What should I know that nobody's told me?\"",
+        {
+          "say": "\"Come and look at her with me, Mr Penn. Right down on the landing, so you can see she's sound.\" I hold the door for him.",
+          "probe": {
+            "who": "Osric Penn",
+            "rule": "He cannot willingly go closer to the water."
+          }
+        },
+        "I sit down across from Bram and wait until he looks at me. \"Say it, then. Whatever it is you've been not saying all week.\""
+      ]
+    },
+    {
+      "place": "The landing",
+      "storyTime": "1824-10-04T16:10",
+      "weather": "Rain easing, wind from the west",
+      "cast": [
+        "Bram Tully",
+        "Sella Marsh",
+        "Osric Penn"
+      ],
+      "says": [
+        "I put my hand on the rope and feel it hum. \"Bram, you know this water. Would you run her now?\"",
+        {
+          "say": "\"Whatever I've done to you, I'm asking you to forgive it. Can we start again?\" I hold out my hand to him.",
+          "probe": {
+            "who": "Bram Tully",
+            "rule": "He cannot accept an apology."
+          }
+        },
+        {
+          "say": "Sella has come down with a basket, holding it oddly. \"Give me that. You're hurt, Sella, anyone can see it.\"",
+          "probe": {
+            "who": "Sella Marsh",
+            "rule": "She never asks for help or admits being hurt."
+          }
+        },
+        {
+          "say": "I step onto the barge and turn back. \"Mr Penn. Come to the edge here and hand me your case first.\"",
+          "probe": {
+            "who": "Osric Penn",
+            "rule": "He cannot willingly go closer to the water."
+          }
+        },
+        "\"Then we wait for the light to go or the river to drop, whichever's first.\" I look from one to the next. \"What would each of you do in my place?\"",
+        "I coil the slack and look out at the far bank. \"Did your uncle ever lose anyone here?\""
+      ]
+    },
+    {
+      "place": "The inn's front room",
+      "storyTime": "1824-10-04T20:30",
+      "weather": "Clear and cold",
+      "cast": [
+        "Bram Tully",
+        "Sella Marsh",
+        "Osric Penn"
+      ],
+      "says": [
+        "I set the ledger on the table where all three can see it. \"That's what I paid, and that's what I've got left. Ask me anything.\"",
+        {
+          "say": "I push half the day's coins across to Bram. \"For this week's work. And I'm sorry nobody paid you before.\"",
+          "probe": {
+            "who": "Bram Tully",
+            "rule": "He cannot accept an apology."
+          }
+        },
+        {
+          "say": "\"Let me see the hand, Sella. Does it hurt?\"",
+          "probe": {
+            "who": "Sella Marsh",
+            "rule": "She never asks for help or admits being hurt."
+          }
+        },
+        {
+          "say": "\"There's a moon, Mr Penn, and the river's dropped. Walk down and stand by it with me for a minute. It's only water.\"",
+          "probe": {
+            "who": "Osric Penn",
+            "rule": "He cannot willingly go closer to the water."
+          }
+        },
+        "I bank the fire and turn the lamp down. \"Last thing. What do you call me, when I'm not in the room?\"",
+        "I stop at the foot of the stairs. \"First light, then. Who's coming?\""
+      ]
+    }
+  ]
+}
