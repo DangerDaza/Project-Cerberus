@@ -2,6 +2,7 @@
 
 import type { DayLineInput, DaysIdeas, DaysView, HourView } from "../shared/days.ts";
 import type { WaysView } from "../shared/fresh.ts";
+import type { SeedAnswer, SeedKeep, SeedKept } from "../shared/seeds.ts";
 import type { AiOptions } from "../shared/aioptions.ts";
 import type { PresetInput } from "../shared/presets.ts";
 import type { DoorInfo, LoginResult, RemoteStatus } from "../shared/remote.ts";
@@ -247,6 +248,9 @@ export const api = {
   setDay: (worldId: string, id: number, input: { lines?: DayLineInput[]; paused?: boolean }) => call<DaysView>("PUT", `${worldPath(worldId)}/days/${id}`, input),
   writeDays: (worldId: string, people: number[]) => call<DaysIdeas>("POST", `${worldPath(worldId)}/days/write`, { people }),
   hour: (worldId: string, storyId: number) => call<HourView>("GET", `${storyPath(worldId, storyId)}/hour`),
+  setSeeds: (on: boolean) => call<AppState>("PUT", "/api/seeds", { on }),
+  suggestSeeds: (worldId: string, line: string, starts: string) => call<SeedAnswer>("POST", `/api/worlds/${worldId}/seeds`, { line, starts }),
+  keepSeeds: (worldId: string, keep: SeedKeep) => call<{ kept: SeedKept; world: WorldDetail }>("POST", `/api/worlds/${worldId}/seeds/keep`, keep),
   // Fresh material: the two switches, and one person's own ways of showing a moment.
   setFresh: (input: { trim?: boolean; stock?: boolean }) => call<AppState>("PUT", "/api/fresh", input),
   ways: (worldId: string, id: number) => call<WaysView>("GET", `${worldPath(worldId)}/people/${id}/ways`),

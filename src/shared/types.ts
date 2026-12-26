@@ -141,6 +141,8 @@ export interface AppState {
   word: boolean;
   /** Whether the people of a world can have a day of their own. Off until switched on in Settings. */
   days: boolean;
+  /** Whether a world's page offers material to start from. Off until switched on in Settings. */
+  seeds: boolean;
   /** Fresh material: whether worn phrases are cut from what the narrator rereads, and whether each person's own ways are dealt out. Both off until switched on. */
   fresh: { trim: boolean; stock: boolean };
   evil: HeadJob;
