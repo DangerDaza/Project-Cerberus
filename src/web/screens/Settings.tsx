@@ -41,9 +41,9 @@ const EFFORTS: [Effort, string][] = [
 ];
 
 const LENGTHS: [ReplyLength, string][] = [
-  ["short", "Short: a paragraph or two"],
-  ["medium", "Medium: two to four paragraphs"],
-  ["long", "Long: four to seven paragraphs"],
+  ["short", "Short: 1 or 2 paragraphs"],
+  ["medium", "Medium: 2 to 4 paragraphs"],
+  ["long", "Long: 4 to 7 paragraphs"],
 ];
 
 /** The part of Settings that is open. Every part stays loaded, so what is half typed in one is still there when you come back to it. */

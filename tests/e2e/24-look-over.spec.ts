@@ -52,14 +52,17 @@ test("Settings has a column that lists its parts in five groups, and every word 
   }
 });
 
-test("what is half typed in one part of Settings is still there after a look at another, and Back goes back a part", async ({ page, request }) => {
+test("a part of Settings is as you left it after a look at another, and Back goes back a part", async ({ page, request }) => {
   await ensureConnected(request);
-  await page.goto("/#/settings/devices");
-  await page.getByLabel("Password for other devices").fill("half a pass");
+  await page.goto("/#/settings/look");
+  await page.getByRole("button", { name: /^Show all \d+ themes$/ }).click();
+  const themes = page.getByRole("list", { name: "Themes" }).locator(".look-item");
+  await expect(themes).toHaveCount(11);
   await parts(page).getByRole("link", { name: "Voices" }).click();
-  await expect(page.getByLabel("Password for other devices")).toBeHidden();
+  await expect(themes.first()).toBeHidden();
   await page.goBack();
-  await expect(page.getByLabel("Password for other devices")).toHaveValue("half a pass");
+  await expect(themes.first()).toBeVisible();
+  await expect(themes).toHaveCount(11);
 });
 
 test("going Back from under an open dialog closes it, so the page can still be used", async ({ page, request }) => {
