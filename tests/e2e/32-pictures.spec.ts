@@ -41,10 +41,10 @@ test("nothing about drawing shows until ComfyUI is set up, and Settings sets it 
   await expect(page.getByRole("button", { name: "Picture this moment" })).toHaveCount(0);
 
   await page.goto("/#/settings/pictures");
-  await section(page).getByLabel("Address").fill("http://127.0.0.1:1");
+  await section(page).getByLabel("ComfyUI answers at").fill("http://127.0.0.1:1");
   await section(page).getByRole("button", { name: "Test it" }).click();
   await expect(section(page).getByRole("alert")).toContainText("isn't answering");
-  await section(page).getByLabel("Address").fill(comfy.url);
+  await section(page).getByLabel("ComfyUI answers at").fill(comfy.url);
   await section(page).getByRole("button", { name: "Save", exact: true }).click();
   await expect(section(page).getByRole("status")).toContainText("ComfyUI answers, version 0.42.1");
   // The Anima file goes by another name in this ComfyUI, and was found.

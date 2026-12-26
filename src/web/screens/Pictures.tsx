@@ -178,7 +178,7 @@ function AddressForm({ view }: { view: PicturesView }) {
         void run("save");
       }}
     >
-      <Field label="Address" hint="On this PC it is usually http://127.0.0.1:8188. On another computer, that computer's name or number in place of 127.0.0.1. ComfyUI there has to let other computers in.">
+      <Field label="ComfyUI answers at" hint="On this PC it is usually http://127.0.0.1:8188. On another computer, put that computer in place of 127.0.0.1, as in http://studio-pc:8188. ComfyUI there has to let other computers in.">
         <input type="text" inputMode="url" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="http://127.0.0.1:8188" spellCheck={false} autoComplete="off" maxLength={500} />
       </Field>
       <div className="row">
