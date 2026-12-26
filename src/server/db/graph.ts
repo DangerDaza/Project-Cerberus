@@ -1,0 +1,307 @@
+// The one place that touches the graph database. Everything else goes through
+// `Graph`, so the database can be swapped without touching the rest of the app.
+//
+// It is LadybugDB, which runs inside Cerberus and keeps a world in one file:
+// things (people, scenes, messages, notes), and links between them. See
+// docs/decisions.md for why, and graphschema.ts for what is kept.
+//
+// What it does not do by itself, and this file does:
+//
+//   - Numbers. A new thing gets the next number of its kind.
+//   - One transaction at a time, joined by anything that asks again inside it.
+//   - A stamp for each kind of thing that changes whenever one was written, so
+//     something worked out from the database can be kept until then.
+//   - Whole numbers come back as numbers, never as BigInt.
+
+import { createRequire } from "node:module";
+import type * as Ladybug from "@ladybugdb/core";
+import { LINKS, NODES, type Column, type Label, type LinkLabel } from "./graphschema.ts";
+
+export type Value = string | number | null;
+export type Params = Record<string, Value | readonly Value[] | readonly Record<string, Value>[]>;
+
+/** Room for the pages in use. Taken only as it is needed; too little and a long story cannot be saved. */
+const POOL_BYTES = 512 * 1024 * 1024;
+/** The most one world may grow to. Without a limit every open world lays claim to 8 TB of address space, and the tenth fails. */
+const MOST_BYTES = 64 * 1024 * 1024 * 1024;
+
+let engine: typeof Ladybug | undefined;
+/** Loaded the first time a world is opened, and not by looking at this file. */
+const ladybug = (): typeof Ladybug => (engine ??= createRequire(import.meta.url)("@ladybugdb/core") as typeof Ladybug);
+
+function plain(v: unknown): unknown {
+  if (typeof v === "bigint") return Number(v);
+  if (Array.isArray(v)) return v.map(plain);
+  return v;
+}
+
+const columnsOf = (label: Label): Record<string, Column> => NODES[label];
+const betweenOf = (kind: LinkLabel): readonly [Label, Label] => LINKS[kind].between;
+
+/** Every property of a kind of thing under its own name, for the end of a query. */
+export function all(name: string, label: Label): string {
+  return Object.keys(columnsOf(label))
+    .map((c) => `${name}.${c} AS ${c}`)
+    .join(", ");
+}
+
+/** These hold long texts or pictures, and are read one at a time: keeping them would only fill memory. */
+const NOT_KEPT: ReadonlySet<Label> = new Set<Label>(["Variant", "ScenePicture", "PersonPicture", "FactMeaning", "LoreMeaning"]);
+/** How many answers are kept for each kind of thing. */
+const MOST_KEPT = 64;
+
+const setters = (name: string, props: Params): string =>
+  Object.keys(props)
+    .map((k) => `${name}.${k} = $${k}`)
+    .join(", ");
+
+export class Graph {
+  private readonly db: Ladybug.Database;
+  private readonly connection: Ladybug.Connection;
+  private readonly statements = new Map<string, Ladybug.PreparedStatement>();
+  private readonly last = new Map<Label | LinkLabel, number>();
+  private readonly stamps = new Map<Label | LinkLabel, number>();
+  private readonly answers = new Map<Label, { at: number; rows: Map<string, Record<string, unknown>[]> }>();
+  private writes = 0;
+  private taken = 0;
+  private depth = 0;
+  private closed = false;
+
+  constructor(path: string) {
+    const lb = ladybug();
+    this.db = new lb.Database(path, POOL_BYTES, true, false, MOST_BYTES);
+    this.db.initSync();
+    this.connection = new lb.Connection(this.db, 2);
+    this.connection.initSync();
+  }
+
+  private ask(cypher: string, params: Params): Record<string, unknown>[] {
+    let statement = this.statements.get(cypher);
+    if (!statement) {
+      statement = this.connection.prepareSync(cypher);
+      if (!statement.isSuccess()) throw new Error(`${statement.getErrorMessage()}\n${cypher}`);
+      this.statements.set(cypher, statement);
+    }
+    const answer = this.connection.executeSync(statement, params as Record<string, Ladybug.LbugValue>);
+    const results = Array.isArray(answer) ? answer : [answer];
+    try {
+      return results.at(-1)!.getAllSync() as Record<string, unknown>[];
+    } finally {
+      for (const r of results) r.close();
+    }
+  }
+
+  private wrote(what?: Label | LinkLabel): void {
+    this.writes++;
+    if (what !== undefined) this.stamps.set(what, (this.stamps.get(what) ?? 0) + 1);
+  }
+
+  /** Changes something. `touches` names what is written, for whoever keeps what they worked out from it. */
+  run(touches: readonly (Label | LinkLabel)[], cypher: string, params: Params = {}): void {
+    this.wrote();
+    for (const t of touches) this.wrote(t);
+    this.ask(cypher, params);
+  }
+
+  /** Changes something and says how many things it changed: the query must end by returning one line for each. */
+  change(touches: readonly (Label | LinkLabel)[], cypher: string, params: Params = {}): number {
+    for (const t of touches) this.wrote(t);
+    return this.ask(cypher, params).length;
+  }
+
+  all<T>(cypher: string, params: Params = {}): T[] {
+    const rows = this.ask(cypher, params);
+    for (const r of rows) for (const k of Object.keys(r)) if (typeof r[k] === "bigint" || Array.isArray(r[k])) r[k] = plain(r[k]);
+    return rows as T[];
+  }
+
+  get<T>(cypher: string, params: Params = {}): T | undefined {
+    return this.all<T>(cypher, params)[0];
+  }
+
+  // ---- things ------------------------------------------------------------------
+
+  /**
+   * Things of one kind, whole. In `where` the thing is `n`. The same question
+   * is asked many times over while a reply is made, so an answer is kept until
+   * a thing of that kind is written.
+   */
+  things<T>(label: Label, where = "", params: Params = {}, order = "n.id"): T[] {
+    const read = (): T[] => this.read<T>(label, where, params, order);
+    if (NOT_KEPT.has(label)) return read();
+    const at = this.version(label);
+    let kept = this.answers.get(label);
+    if (!kept || kept.at !== at) this.answers.set(label, (kept = { at, rows: new Map() }));
+    const question = `${where}\n${order}\n${JSON.stringify(params)}`;
+    let rows = kept.rows.get(question);
+    if (!rows) {
+      rows = read() as Record<string, unknown>[];
+      if (kept.rows.size >= MOST_KEPT) kept.rows.delete(kept.rows.keys().next().value!);
+      kept.rows.set(question, rows);
+    }
+    // Everyone is given rows of their own, to do with as they like.
+    return rows.map((r) => ({ ...r })) as T[];
+  }
+
+  private read<T>(label: Label, where: string, params: Params, order: string): T[] {
+    return this.all<T>(`MATCH (n:${label}) ${where && `WHERE ${where}`} RETURN ${all("n", label)} ORDER BY ${order}`, params);
+  }
+
+  /** One thing by its number, whole. */
+  thing<T>(label: Label, id: number): T | undefined {
+    return this.things<T>(label, "n.id = $id", { id })[0];
+  }
+
+  has(label: Label, id: number): boolean {
+    return this.get(`MATCH (n:${label} {id: $id}) RETURN n.id AS id`, { id }) !== undefined;
+  }
+
+  private nextId(label: Label): number {
+    const last = this.last.get(label) ?? this.get<{ m: number | null }>(`MATCH (n:${label}) RETURN max(n.id) AS m`)?.m ?? 0;
+    this.last.set(label, last + 1);
+    return last + 1;
+  }
+
+  /** The next place in the order in which links of a kind that keeps one were made. */
+  nextOrd(kind: LinkLabel): number {
+    const last = this.last.get(kind) ?? this.get<{ m: number | null }>(`MATCH ()-[r:${kind}]->() RETURN max(r.ord) AS m`)?.m ?? 0;
+    this.last.set(kind, last + 1);
+    return last + 1;
+  }
+
+  /** Makes a thing and gives back its number. What is not given takes what graphschema.ts says it starts as. */
+  create(label: Label, props: Record<string, Value>): number {
+    const id = this.nextId(label);
+    this.make(label, id, props);
+    return id;
+  }
+
+  /** Makes a thing that is known by the number of another: a person's picture, a scene's account. Takes the place of the one there was. */
+  put(label: Label, id: number, props: Record<string, Value>): void {
+    if (this.has(label, id)) this.remove(label, id);
+    this.make(label, id, props);
+  }
+
+  private make(label: Label, id: number, props: Record<string, Value>): void {
+    this.insert(label, { ...props, id });
+  }
+
+  /** Puts a thing in exactly as it is given, number and all. For a whole world coming in. */
+  insert(label: Label, props: Record<string, Value>): void {
+    const row: Record<string, Value> = {};
+    for (const [name, column] of Object.entries(columnsOf(label))) row[name] = props[name] ?? column.start;
+    for (const name of Object.keys(props)) if (!(name in row)) throw new Error(`${label} has no ${name}`);
+    this.wrote(label);
+    this.ask(`CREATE (:${label} {${Object.keys(row).map((k) => `${k}: $${k}`).join(", ")}})`, row);
+  }
+
+  /** Changes some of a thing's properties. */
+  set(label: Label, id: number, props: Record<string, Value>): void {
+    this.wrote(label);
+    this.ask(`MATCH (n:${label} {id: $id}) SET ${setters("n", props)}`, { ...props, id });
+  }
+
+  /** Changes some properties of every thing that fits. In `where` the thing is `n`; its parameters may not share a name with a property set. */
+  setWhere(label: Label, props: Record<string, Value>, where: string, params: Params = {}): number {
+    return this.change([label], `MATCH (n:${label}) WHERE ${where} SET ${setters("n", props)} RETURN n.id AS id`, { ...props, ...params });
+  }
+
+  /** Takes a thing away for good, and every link it had. */
+  remove(label: Label, id: number): void {
+    this.removeWhere(label, "n.id = $id", { id });
+  }
+
+  removeWhere(label: Label, where: string, params: Params = {}): void {
+    this.wrote(label);
+    this.ask(`MATCH (n:${label}) WHERE ${where} DETACH DELETE n`, params);
+  }
+
+  // ---- links -------------------------------------------------------------------
+
+  /** Links two things, or changes the link there already is. Whether both were there to be linked. */
+  link(kind: LinkLabel, from: number, to: number, props: Record<string, Value> = {}): boolean {
+    const [a, b] = betweenOf(kind);
+    return (
+      this.change(
+        [kind],
+        `MATCH (a:${a} {id: $from_id}), (b:${b} {id: $to_id}) MERGE (a)-[r:${kind}]->(b) ${Object.keys(props).length > 0 ? `SET ${setters("r", props)}` : ""} RETURN 1 AS made`,
+        { ...props, from_id: from, to_id: to },
+      ) > 0
+    );
+  }
+
+  /** Links two things once more, beside any link there already is. */
+  linkAgain(kind: LinkLabel, from: number, to: number, props: Record<string, Value> = {}): boolean {
+    const [a, b] = betweenOf(kind);
+    const all = Object.keys(props);
+    return (
+      this.change(
+        [kind],
+        `MATCH (a:${a} {id: $from_id}), (b:${b} {id: $to_id}) CREATE (a)-[r:${kind}${all.length > 0 ? ` {${all.map((k) => `${k}: $${k}`).join(", ")}}` : ""}]->(b) RETURN 1 AS made`,
+        { ...props, from_id: from, to_id: to },
+      ) > 0
+    );
+  }
+
+  /** Takes away the links of one kind from a thing, to a thing, or between the two. */
+  unlink(kind: LinkLabel, from: number | null, to: number | null): void {
+    const [a, b] = betweenOf(kind);
+    const params: Params = {};
+    if (from !== null) params.from_id = from;
+    if (to !== null) params.to_id = to;
+    this.wrote(kind);
+    this.ask(`MATCH (a:${a}${from === null ? "" : " {id: $from_id}"})-[r:${kind}]->(b:${b}${to === null ? "" : " {id: $to_id}"}) DELETE r`, params);
+  }
+
+  // ---- all or nothing -----------------------------------------------------------
+
+  /** Runs `fn` so that either all of its writes happen or none do. */
+  transaction<T>(fn: () => T): T {
+    // Already inside one: join it.
+    if (this.depth > 0) return fn();
+    this.ask("BEGIN TRANSACTION", {});
+    this.depth++;
+    try {
+      const result = fn();
+      this.ask("COMMIT", {});
+      return result;
+    } catch (err) {
+      try {
+        this.ask("ROLLBACK", {});
+      } catch {
+        // Some errors take the transaction back by themselves, and then there is none left to take back.
+      }
+      // What was written is gone again: so are its numbers, and anything worked out meanwhile is stale.
+      this.taken++;
+      this.last.clear();
+      this.wrote();
+      for (const label of [...Object.keys(NODES), ...Object.keys(LINKS)]) this.wrote(label as Label | LinkLabel);
+      throw err;
+    } finally {
+      this.depth--;
+    }
+  }
+
+  /** A number that is different after anything was written or taken back: anything at all, or only these kinds. */
+  version(...of: (Label | LinkLabel)[]): number {
+    return of.length === 0 ? this.writes : of.reduce((sum, l) => sum + (this.stamps.get(l) ?? 0), 0);
+  }
+
+  /** How often something written was taken back again. Whoever keeps a copy of what is written must read it anew when this changes. */
+  takenBack(): number {
+    return this.taken;
+  }
+
+  /** Everything saved is in the one file, with nothing left beside it. */
+  settle(): void {
+    this.ask("CHECKPOINT", {});
+  }
+
+  close(): void {
+    if (this.closed) return;
+    this.closed = true;
+    this.statements.clear();
+    this.connection.closeSync();
+    this.db.closeSync();
+  }
+}

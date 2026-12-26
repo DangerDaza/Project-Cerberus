@@ -26,7 +26,8 @@ import { PLACE_STATE, SCENE_FACTS, type SceneFact, type TrackOrigin, type Tracke
 import type { CastEventData } from "../../shared/events.ts";
 import type { CastMember } from "../../shared/types.ts";
 import type { Entry, Ledger, RulesDb } from "./rulesdb.ts";
-import type { Db } from "./sqlite.ts";
+import type { Graph } from "./graph.ts";
+import { liveRuns } from "./live.ts";
 
 /** A fact of a scene or a line about a person, changed. */
 export const TRACK = "track";
@@ -200,19 +201,19 @@ function holds(events: Map<number, CastEvent> | undefined, k: Entry<HereBody>): 
 }
 
 export class TrackDb {
-  private readonly db: Db;
+  private readonly db: Graph;
   private readonly rules: RulesDb;
   private readonly cache = new Map<number, StoryTrack>();
   /** What the tracker holds about every story that may be read, by story, as one pass over the world found it. */
   private open: { version: number; byStory: Map<number, AnyEntry[]> } | null = null;
 
-  constructor(db: Db, rules: RulesDb) {
+  constructor(db: Graph, rules: RulesDb) {
     this.db = db;
     this.rules = rules;
   }
 
   private sealedStory(storyId: number): boolean {
-    return this.db.get<{ sealed: number }>("SELECT sealed FROM stories WHERE id = ?", storyId)?.sealed === 1;
+    return this.db.get<{ sealed: number }>("MATCH (n:Story {id: $storyId}) RETURN n.sealed AS sealed", { storyId })?.sealed === 1;
   }
 
   /** A story nobody may read yet keeps its tracker sealed too. Every other story's is open. */
@@ -267,8 +268,8 @@ export class TrackDb {
     if (t.castEvents) return t.castEvents;
     const castEvents = new Map<number, Map<number, CastEvent>>();
     for (const m of this.db.all<{ id: number; scene_id: number; turn_id: number | null; data: string | null }>(
-      "SELECT id, scene_id, turn_id, data FROM messages WHERE story_id = ? AND kind = 'cast' AND undone_at IS NULL ORDER BY id",
-      t.storyId,
+      "MATCH (n:Message) WHERE n.story_id = $storyId AND n.kind = 'cast' AND n.undone_at IS NULL RETURN n.id AS id, n.scene_id AS scene_id, n.turn_id AS turn_id, n.data AS data ORDER BY id",
+      { storyId: t.storyId },
     )) {
       let data: CastEventData | null = null;
       try {
@@ -290,12 +291,12 @@ export class TrackDb {
 
   /** The newest reply of a story that still stands, without reading the story to find it. */
   newestReply(storyId: number): number | null {
-    return this.db.get<{ id: number }>("SELECT id FROM messages WHERE story_id = ? AND role = 'narrator' AND undone_at IS NULL ORDER BY id DESC LIMIT 1", storyId)?.id ?? null;
+    return this.db.get<{ id: number }>("MATCH (n:Message) WHERE n.story_id = $storyId AND n.role = 'narrator' AND n.undone_at IS NULL RETURN n.id AS id ORDER BY id DESC LIMIT 1", { storyId })?.id ?? null;
   }
 
   /** Where a change made now belongs: after everything the story holds so far. */
   private nowAt(storyId: number): number {
-    return this.db.get<{ m: number | null }>("SELECT MAX(id) AS m FROM messages WHERE story_id = ?", storyId)?.m ?? 0;
+    return this.db.get<{ m: number | null }>("MATCH (n:Message) WHERE n.story_id = $storyId RETURN max(n.id) AS m", { storyId })?.m ?? 0;
   }
 
   // ---- how things stand ---------------------------------------------------------------
@@ -521,17 +522,14 @@ export class TrackDb {
     const have = t.unread.get(sceneId);
     if (have) return have;
     const read = new Set(t.reads.map((r) => r.body.at));
+    const live = liveRuns(this.db);
     const out = this.db
       .all<UnreadReply>(
-        `SELECT r.id AS runId, r.turn_id AS turnId, r.message_id AS messageId, r.variant_id AS variantId
-         FROM note_runs r JOIN turns t ON t.id = r.turn_id JOIN messages m ON m.id = r.message_id
-         WHERE r.kind = 'reply' AND r.story_id = ? AND t.scene_id = ?
-           AND r.status = 'done' AND r.superseded_at IS NULL
-           AND t.undone_at IS NULL AND m.undone_at IS NULL AND m.active_variant_id IS r.variant_id
-         ORDER BY r.message_id`,
-        storyId,
-        sceneId,
+        `MATCH (r:NoteRun), (t:Turn) WHERE t.id = r.turn_id AND r.kind = 'reply' AND r.story_id = $storyId AND t.scene_id = $sceneId AND r.message_id IS NOT NULL
+         RETURN r.id AS runId, r.turn_id AS turnId, r.message_id AS messageId, r.variant_id AS variantId ORDER BY messageId`,
+        { storyId, sceneId },
       )
+      .filter((r) => live.has(r.runId))
       .filter((r) => !read.has(r.messageId));
     t.unread.set(sceneId, out);
     return out;

@@ -130,7 +130,7 @@ the PC to ask.
 Your worlds are not git's and an update does not touch them. Because a newer
 version may save them in a way an older one cannot read, every start looks
 which version last had them open, and when it was another one it first copies
-`app.db` and the `worlds` folder to `kept-before-update` inside the data
+`app.db` and the folders of worlds to `kept-before-update` inside the data
 folder. The last three copies are kept. To go back: close Cerberus, switch the
 code back, and put the files of the copy in the place of the ones in the data
 folder.
@@ -1478,9 +1478,13 @@ saved in Settings, under "Pictures".
 Everything is saved in the `data` folder next to this file, on this PC only:
 
 - `data/app.db` holds the settings and the AI connections, including any keys.
-- `data/worlds/` holds one file per world, with every story in it.
-- `data/worlds/deleted/` holds the worlds you deleted, whole, until you put
+- `data/graph/` holds one file per world, with every story in it.
+- `data/graph/deleted/` holds the worlds you deleted, whole, until you put
   them back or delete them for good.
+- `data/worlds/`, if you have it, holds your worlds as an earlier Cerberus kept
+  them. They were copied over the first time this version started, and are
+  never changed. An earlier Cerberus still opens them, and finds them as it
+  left them.
 - `data/window/` and `data/logs/` belong to the app window: where the window
   was and how big, what its page engine keeps for itself, and the log. Neither
   holds any of your story, and both can be removed while Cerberus is closed.

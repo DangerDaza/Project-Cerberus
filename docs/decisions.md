@@ -12,7 +12,8 @@ add the new one.
 
 **C1. The parts it is built from.** 2026-12-24.
 TypeScript throughout. A Node server (Hono) that also serves the screen. The
-screen is React, built with Vite. Saving is SQLite. Tests are Vitest for the
+screen is React, built with Vite. Saving is SQLite for the settings and a graph
+database for the worlds (G1). Tests are Vitest for the
 server and Playwright for the screens. Versions were checked online on the day:
 TypeScript 7.1, Hono 5.0, React 19.3, Vite 8.4, Vitest 5.1, Playwright 1.63.
 Why: one language on both sides, nothing to compile on Windows, and one process
@@ -6619,6 +6620,47 @@ goes into full screen and out by the word, on the sign-in page, the worlds and
 a story; the story makes room when it is told of a keyboard; and the browser
 finds nothing missing for installing. Not tried: a real phone, its real
 keyboard, and installing on one.
+
+## The graph a world is kept in
+
+**G1. Worlds are kept in a graph database.** 2026-12-26.
+Decided by the owner. A world is things and the links between them: who knows
+what, who is where, who is whose sister, who carries the mace. A graph database
+keeps exactly that, and a question that follows several links ("who would hear
+of this, and who would mind") is one question. Everything of a world is in it:
+people, places, stories, every message, memory, lorebooks and pictures.
+
+**G2. It is LadybugDB, inside Cerberus.** 2026-12-26.
+`@ladybugdb/core` (MIT licence) runs in the story server itself: nothing to
+install, no second program, no window. One world is still one file (C3), in
+`data/graph`. Only `src/server/db/graph.ts` touches it. Its version is pinned,
+because the project is young. Tried before anything was moved: ended by force
+in the middle of saving time after time, half files, twenty worlds open at
+once. The same tests stay in `tests/unit/graph.test.ts` and are run on Windows
+by `.github/workflows/graph.yml`.
+
+**G3. Worlds from before are copied over, and their files are never touched.**
+2026-12-26. On its first start this version reads each file in `data/worlds`
+from a copy, fills a new file in `data/graph` from it, reads that back and
+compares every line with the old one. The old file is never opened, so an
+earlier Cerberus can be started on the same data at any time and finds its
+worlds as it left them. What was played since on one side is not on the other:
+an old file that has changed comes in beside, as "NAME (played on since)", and
+is never laid over the one here. A world that cannot come is left where it is
+and said so; a table or column this version does not know is a reason to
+refuse, not to drop it.
+
+**G4. What counts is worked out in the app.** 2026-12-26.
+Undo and "Another version" work as before (a note counts while the reply it was
+read from stands). SQLite did this in its views. Here it is one file,
+`src/server/db/live.ts`, and answers are kept until something of their kind is
+written, so a long story does not ask the same thing hundreds of times.
+
+**G5. A backup is plain lines, not the database's own file.** 2026-12-26.
+A backup is one line for each thing and each link, wrapped as before. It can be
+brought back by a later version of the database whatever happens to its own
+file layout, and it is read back in the same way as an old world. Backups made
+before the graph can still be restored.
 
 ## Another AI behind a head
 

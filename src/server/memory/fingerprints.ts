@@ -13,20 +13,17 @@
 //      the reply starts without it.
 //   3. Nothing here is the record. Fingerprints are worked out from the notes
 //      and can be thrown away and made again at any time, so they are kept in
-//      a table of their own that is made when first needed, and a world file
-//      from before this, or from a Cerberus without it, opens as it always
-//      did.
+//      a place of their own (kept.ts).
 //   4. Fingerprints by different engines or models are never compared. Each
 //      one is saved with the name of what made it, and with a mark of the
 //      words it was made from, so a note that was changed by hand, and every
 //      note after a change of model, is fingerprinted again.
 
-import { createHash } from "node:crypto";
 import type { Fact, MeaningJob, MeaningModelInfo, MeaningState, MeaningStatus } from "../../shared/types.ts";
 import type { AppDb } from "../db/appdb.ts";
-import type { Db } from "../db/sqlite.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { BUILTIN_MODELS, BuiltinEmbedder, builtinInstalled, builtinModel, ConnectionEmbedder, MeaningError, StandInEmbedder, type DownloadProgress, type Embedder } from "./embedder.ts";
+import { mark, readKept, saveKept, type Kept } from "./kept.ts";
 import { alike } from "./meaning.ts";
 
 /** The longest a reply waits for the newest message to be fingerprinted, in milliseconds. */
@@ -38,34 +35,6 @@ const QUESTIONS_KEPT = 24;
 /** The words of a note that its fingerprint is made from. */
 export function noteWords(fact: Pick<Fact, "text">): string {
   return fact.text;
-}
-
-function mark(text: string): string {
-  return createHash("sha1").update(text).digest("hex").slice(0, 16);
-}
-
-const TABLE = `
-  CREATE TABLE IF NOT EXISTS fact_meaning (
-    fact_id INTEGER PRIMARY KEY,
-    made_by TEXT NOT NULL,
-    of_text TEXT NOT NULL,
-    numbers BLOB NOT NULL
-  )`;
-
-function toBytes(v: Float32Array): Uint8Array {
-  return new Uint8Array(v.buffer, v.byteOffset, v.byteLength).slice();
-}
-
-function fromBytes(bytes: Uint8Array): Float32Array | null {
-  if (bytes.byteLength === 0 || bytes.byteLength % 4 !== 0) return null;
-  // Copied, so the numbers start where a number may start.
-  return new Float32Array(bytes.slice().buffer);
-}
-
-interface Kept {
-  madeBy: string;
-  vectors: Map<number, Float32Array>;
-  marks: Map<number, string>;
 }
 
 export interface MeaningOptions {
@@ -152,31 +121,9 @@ export class Meaning {
   private load(world: WorldDb, madeBy: string): Kept {
     const have = this.kept.get(world.id);
     if (have && have.madeBy === madeBy) return have;
-    const kept: Kept = { madeBy, vectors: new Map(), marks: new Map() };
-    world.db.exec(TABLE);
-    for (const row of world.db.all<{ fact_id: number; of_text: string; numbers: Uint8Array }>("SELECT fact_id, of_text, numbers FROM fact_meaning WHERE made_by = ?", madeBy)) {
-      const v = fromBytes(row.numbers);
-      if (!v) continue;
-      kept.vectors.set(row.fact_id, v);
-      kept.marks.set(row.fact_id, row.of_text);
-    }
+    const kept = readKept(world.db, "FactMeaning", madeBy);
     this.kept.set(world.id, kept);
     return kept;
-  }
-
-  private static save(db: Db, madeBy: string, rows: { id: number; mark: string; vector: Float32Array }[]): void {
-    db.transaction(() => {
-      for (const r of rows) {
-        db.run(
-          `INSERT INTO fact_meaning (fact_id, made_by, of_text, numbers) VALUES (?, ?, ?, ?)
-           ON CONFLICT (fact_id) DO UPDATE SET made_by = excluded.made_by, of_text = excluded.of_text, numbers = excluded.numbers`,
-          r.id,
-          madeBy,
-          r.mark,
-          toBytes(r.vector),
-        );
-      }
-    });
   }
 
   /**
@@ -209,7 +156,7 @@ export class Meaning {
             const vectors = await engine.notes(batch.map((f) => f.words));
             this.awake = true;
             const rows = batch.map((f, i) => ({ id: f.id, mark: mark(f.words), vector: vectors[i]! }));
-            Meaning.save(world.db, engine.id, rows);
+            saveKept(world.db, "FactMeaning", engine.id, rows);
             for (const r of rows) {
               kept.vectors.set(r.id, r.vector);
               kept.marks.set(r.id, r.mark);

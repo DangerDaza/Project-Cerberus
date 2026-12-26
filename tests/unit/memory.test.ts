@@ -12,7 +12,7 @@ import type { Fact } from "../../src/shared/types.ts";
 import { unwrapBackup } from "../../src/server/db/backupfile.ts";
 import { containsQuote } from "../../src/server/memory/words.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
-import { asWrittenBy } from "../helpers/older.ts";
+import { asWrittenBy, writeOldFile } from "../helpers/older.ts";
 
 let t: TestApp;
 beforeEach(() => {
@@ -339,7 +339,7 @@ describe("what you do by hand", () => {
     expect(after).toMatchObject({ text: "The hall clock runs ten minutes fast.", edited: true, pinned: true, about: ["The hall"] });
     // Where it came from is untouched: the quote is still the words in the message.
     expect(after.source?.quote).toBe("The clock in the hall runs ten minutes fast.");
-    const original = t.world.db.get<{ original_text: string }>("SELECT original_text FROM facts WHERE id = ?", f.id);
+    const original = t.world.db.thing<{ original_text: string }>("Fact", f.id);
     expect(original?.original_text).toBe("The clock in the hall runs ten minutes fast.");
   });
 
@@ -613,11 +613,10 @@ describe("a world as one file", () => {
   it("opens a world saved by the first memory build, and plays on in it", async () => {
     const storyId = await startStory(t);
     await say(storyId, "The well in the yard is forty feet deep.");
-    const backup = t.worlds.backup(t.world.id)!;
 
     // That build knew the first two upgrades. Worlds it saved are on a real disk.
     const file = join(t.dir, "older.db");
-    writeFileSync(file, unwrapBackup(backup.bytes));
+    writeOldFile(t.world, file);
     asWrittenBy(file, 2);
     const look = new DatabaseSync(file);
     const noteColumns = (look.prepare('PRAGMA table_info("facts")').all() as unknown as { name: string }[]).map((c) => c.name);

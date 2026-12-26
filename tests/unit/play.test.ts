@@ -113,7 +113,7 @@ describe("playing a story", () => {
     await t.play.settled(t.world, storyId);
     t.play.undo(t.world, storyId);
 
-    const saved = t.world.db.all<{ prompt: string | null }>("SELECT prompt FROM variants");
+    const saved = t.world.db.things<{ prompt: string | null }>("Variant");
     expect(saved.filter((v) => (v.prompt ?? "").length > 1000).length).toBeGreaterThanOrEqual(3);
     const one = vi.spyOn(t.world, "listVariants");
     const narrated = narratorMessages(storyId);

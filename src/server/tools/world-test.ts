@@ -148,7 +148,7 @@ function loadSaved(path: string): { sheet: AnswerSheet; run: WorldRun; findings?
   const saved = unseal<{ sheet: AnswerSheet; asks: AskLog[]; steps: Step[]; findings?: Finding[]; ties?: Ties; judges?: string[] }>(body);
   const from = join(dataDir, "worlds");
   const copies = new Worlds(join(dataDir, `recheck-${bench.stamp}`));
-  for (const name of existsSync(from) ? readdirSync(from).filter((f) => f.endsWith(".db")) : []) {
+  for (const name of existsSync(from) ? readdirSync(from).filter((f) => /\.(db|graph)$/.test(f)) : []) {
     let world;
     try {
       world = copies.restore(readFileSync(join(from, name)));

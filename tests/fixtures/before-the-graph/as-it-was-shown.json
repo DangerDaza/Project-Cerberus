@@ -1,0 +1,1599 @@
+{
+ "worldId": "tallow-row-d03e",
+ "storyId": 1,
+ "shown": {
+  "/api/worlds/tallow-row-d03e": {
+   "id": "tallow-row-d03e",
+   "name": "Tallow Row",
+   "premise": "Tallow Row is a short dead-end street of terraced houses in Garside, a wet, ordinary town an hour from anywhere that matters. The walls are thin and everyone on the row can hear everyone else. Present day. Nothing supernatural.",
+   "style": "Close, plain and physical. Small domestic details: what is on the stove, what the light is doing, what can be heard through the wall. People talk past each other and rarely say the thing they mean. Let ordinary things be slightly off long before anything is wrong.",
+   "presetId": "",
+   "people": [
+    {
+     "id": 1,
+     "name": "Sam Calloway",
+     "role": "player",
+     "summary": "The character you play. Rename and rewrite freely.",
+     "look": "Mid-thirties. Usually still in work clothes from the depot.",
+     "voice": "",
+     "sampleLines": "",
+     "want": "",
+     "refuses": "",
+     "notes": "Works shifts at the distribution depot on the ring road. A light sleeper. Lives at number 9 with Nine Coins.",
+     "privateNotes": "",
+     "picture": ""
+    },
+    {
+     "id": 2,
+     "name": "Nine Coins",
+     "role": "cast",
+     "summary": "Your partner. Lives with you at number 9.",
+     "look": "",
+     "voice": "Warm, attentive and quick to agree. She remembers everything you tell her, down to names and days. When something has upset you she wants to know exactly who and what.",
+     "sampleLines": "\"You slept through the night. I told you it would get better.\"\n\"Sit. I'll do it. You've been on your feet since six.\"\n\"Who was that on the phone? You went quiet.\"",
+     "want": "To keep this life with you exactly as it is.",
+     "refuses": "To raise her voice, or to argue in front of anyone.",
+     "notes": "",
+     "privateNotes": "DRAFT. This card is a stand-in written from a short description of how she seems on the surface. Replace it with her real card.",
+     "picture": "431ced6916a2"
+    },
+    {
+     "id": 3,
+     "name": "Walter Brask",
+     "role": "cast",
+     "summary": "The neighbour at number 11, whose terrier barks all night.",
+     "look": "Late sixties, heavy shoulders, a cardigan with burn holes. Hands that still look like a mechanic's.",
+     "voice": "Blunt and unhurried. Answers a complaint with a complaint of his own.",
+     "sampleLines": "\"She's a dog. Dogs bark. You want quiet, move to the country.\"\n\"Forty years I fixed this town's buses. I'll not be told how to live by number nine.\"",
+     "want": "To be left alone with his dog, Biscuit. She is all the company he has had since his wife died.",
+     "refuses": "To keep the dog indoors at night, or to apologise for her.",
+     "notes": "Retired bus mechanic. Biscuit is a wire-haired terrier who barks at the yard fence from midnight on.",
+     "privateNotes": "",
+     "picture": ""
+    },
+    {
+     "id": 4,
+     "name": "Callum Reyes",
+     "role": "cast",
+     "summary": "Seventeen. Leads the three lads from number 3 who egged your house.",
+     "look": "Tall and narrow, hood up in any weather, a cracked phone always in his hand.",
+     "voice": "Bored and needling. Never answers the question he was asked.",
+     "sampleLines": "\"Wasn't us. Prove it.\"\n\"Nice house. Be a shame if it rained eggs again.\"",
+     "want": "To look fearless in front of his mates.",
+     "refuses": "To back down while anyone is watching.",
+     "notes": "Hangs about the turning circle at the end of the row most evenings with two friends.",
+     "privateNotes": "",
+     "picture": ""
+    },
+    {
+     "id": 5,
+     "name": "Dawn Reyes",
+     "role": "cast",
+     "summary": "Callum's mother at number 3. Works two jobs.",
+     "look": "Early forties, a care-home tunic under her coat, always on her way somewhere.",
+     "voice": "Tired and fast. Polite until Callum is mentioned.",
+     "sampleLines": "\"I've had four hours' sleep, so make it quick.\"\n\"My son's no angel, but he's no worse than the rest of this street.\"",
+     "want": "To keep Callum out of trouble long enough for him to finish school.",
+     "refuses": "To hear a word against him from a neighbour.",
+     "notes": "",
+     "privateNotes": "",
+     "picture": ""
+    }
+   ],
+   "places": [
+    {
+     "id": 1,
+     "name": "Number 9, Tallow Row",
+     "description": "Home. A two-up two-down terrace. The kitchen is at the back and looks onto a small yard and Brask's fence.",
+     "area": ""
+    },
+    {
+     "id": 2,
+     "name": "Number 11, Tallow Row",
+     "description": "Walter Brask's house. The yard is bare earth where the dog has worn it down.",
+     "area": ""
+    },
+    {
+     "id": 3,
+     "name": "The end of the row",
+     "description": "A turning circle with one working streetlight and a low wall the lads sit on.",
+     "area": ""
+    },
+    {
+     "id": 4,
+     "name": "Hollin's corner shop",
+     "description": "On the main road, open till ten. Everything said at the till is known on the row by morning.",
+     "area": ""
+    }
+   ],
+   "stories": [
+    {
+     "id": 1,
+     "title": "A quiet night",
+     "playerId": 1,
+     "createdAt": "2026-12-26T22:32:28.504Z",
+     "lastPlayedAt": "2026-12-26T22:32:29.350Z",
+     "sceneCount": 2,
+     "replyCount": 5
+    }
+   ],
+   "deleted": {
+    "stories": [],
+    "people": [],
+    "places": []
+   },
+   "suggestedStory": {
+    "title": "A quiet night",
+    "playerName": "Sam Calloway",
+    "scene": {
+     "place": "The kitchen at home",
+     "storyTime": "2026-03-03T19:40",
+     "weather": "Rain"
+    },
+    "castNames": [
+     "Nine Coins"
+    ],
+    "opening": "Sam gets home from a late shift. Nine Coins is cooking. For the first night in weeks, Brask's dog is not barking."
+   },
+   "kept": null
+  },
+  "/api/worlds/tallow-row-d03e/stories/1": {
+   "world": {
+    "id": "tallow-row-d03e",
+    "name": "Tallow Row"
+   },
+   "story": {
+    "id": 1,
+    "title": "A quiet night",
+    "playerId": 1,
+    "opening": "Sam gets home from a late shift."
+   },
+   "scenes": [
+    {
+     "id": 1,
+     "seq": 1,
+     "place": "The kitchen at home",
+     "storyTime": "2026-03-03T19:40",
+     "weather": "Rain",
+     "status": "ended"
+    },
+    {
+     "id": 3,
+     "seq": 2,
+     "place": "The kitchen at home",
+     "storyTime": "2026-03-04T08:00",
+     "weather": "",
+     "status": "open"
+    }
+   ],
+   "scene": {
+    "id": 3,
+    "seq": 2,
+    "place": "The kitchen at home",
+    "storyTime": "2026-03-04T08:00",
+    "weather": "",
+    "status": "open"
+   },
+   "cast": [
+    {
+     "personId": 1,
+     "present": true,
+     "state": ""
+    },
+    {
+     "personId": 2,
+     "present": true,
+     "state": ""
+    },
+    {
+     "personId": 3,
+     "present": true,
+     "state": ""
+    }
+   ],
+   "people": [
+    {
+     "id": 1,
+     "name": "Sam Calloway",
+     "role": "player",
+     "summary": "The character you play. Rename and rewrite freely.",
+     "look": "Mid-thirties. Usually still in work clothes from the depot.",
+     "voice": "",
+     "sampleLines": "",
+     "want": "",
+     "refuses": "",
+     "notes": "Works shifts at the distribution depot on the ring road. A light sleeper. Lives at number 9 with Nine Coins.",
+     "privateNotes": "",
+     "picture": ""
+    },
+    {
+     "id": 2,
+     "name": "Nine Coins",
+     "role": "cast",
+     "summary": "Your partner. Lives with you at number 9.",
+     "look": "",
+     "voice": "Warm, attentive and quick to agree. She remembers everything you tell her, down to names and days. When something has upset you she wants to know exactly who and what.",
+     "sampleLines": "\"You slept through the night. I told you it would get better.\"\n\"Sit. I'll do it. You've been on your feet since six.\"\n\"Who was that on the phone? You went quiet.\"",
+     "want": "To keep this life with you exactly as it is.",
+     "refuses": "To raise her voice, or to argue in front of anyone.",
+     "notes": "",
+     "privateNotes": "DRAFT. This card is a stand-in written from a short description of how she seems on the surface. Replace it with her real card.",
+     "picture": "431ced6916a2"
+    },
+    {
+     "id": 3,
+     "name": "Walter Brask",
+     "role": "cast",
+     "summary": "The neighbour at number 11, whose terrier barks all night.",
+     "look": "Late sixties, heavy shoulders, a cardigan with burn holes. Hands that still look like a mechanic's.",
+     "voice": "Blunt and unhurried. Answers a complaint with a complaint of his own.",
+     "sampleLines": "\"She's a dog. Dogs bark. You want quiet, move to the country.\"\n\"Forty years I fixed this town's buses. I'll not be told how to live by number nine.\"",
+     "want": "To be left alone with his dog, Biscuit. She is all the company he has had since his wife died.",
+     "refuses": "To keep the dog indoors at night, or to apologise for her.",
+     "notes": "Retired bus mechanic. Biscuit is a wire-haired terrier who barks at the yard fence from midnight on.",
+     "privateNotes": "",
+     "picture": ""
+    },
+    {
+     "id": 4,
+     "name": "Callum Reyes",
+     "role": "cast",
+     "summary": "Seventeen. Leads the three lads from number 3 who egged your house.",
+     "look": "Tall and narrow, hood up in any weather, a cracked phone always in his hand.",
+     "voice": "Bored and needling. Never answers the question he was asked.",
+     "sampleLines": "\"Wasn't us. Prove it.\"\n\"Nice house. Be a shame if it rained eggs again.\"",
+     "want": "To look fearless in front of his mates.",
+     "refuses": "To back down while anyone is watching.",
+     "notes": "Hangs about the turning circle at the end of the row most evenings with two friends.",
+     "privateNotes": "",
+     "picture": ""
+    },
+    {
+     "id": 5,
+     "name": "Dawn Reyes",
+     "role": "cast",
+     "summary": "Callum's mother at number 3. Works two jobs.",
+     "look": "Early forties, a care-home tunic under her coat, always on her way somewhere.",
+     "voice": "Tired and fast. Polite until Callum is mentioned.",
+     "sampleLines": "\"I've had four hours' sleep, so make it quick.\"\n\"My son's no angel, but he's no worse than the rest of this street.\"",
+     "want": "To keep Callum out of trouble long enough for him to finish school.",
+     "refuses": "To hear a word against him from a neighbour.",
+     "notes": "",
+     "privateNotes": "",
+     "picture": ""
+    }
+   ],
+   "places": [
+    {
+     "id": 1,
+     "name": "Number 9, Tallow Row",
+     "description": "Home. A two-up two-down terrace. The kitchen is at the back and looks onto a small yard and Brask's fence.",
+     "area": ""
+    },
+    {
+     "id": 2,
+     "name": "Number 11, Tallow Row",
+     "description": "Walter Brask's house. The yard is bare earth where the dog has worn it down.",
+     "area": ""
+    },
+    {
+     "id": 3,
+     "name": "The end of the row",
+     "description": "A turning circle with one working streetlight and a low wall the lads sit on.",
+     "area": ""
+    },
+    {
+     "id": 4,
+     "name": "Hollin's corner shop",
+     "description": "On the main road, open till ten. Everything said at the till is known on the row by morning.",
+     "area": ""
+    }
+   ],
+   "messages": [
+    {
+     "id": 1,
+     "turnId": 1,
+     "sceneId": 1,
+     "role": "event",
+     "kind": "scene",
+     "text": "",
+     "note": "",
+     "dice": null,
+     "sceneStart": {
+      "place": "The kitchen at home",
+      "storyTime": "2026-03-03T19:40",
+      "weather": "Rain"
+     },
+     "variantIndex": 0,
+     "variantCount": 0,
+     "variant": null
+    },
+    {
+     "id": 2,
+     "turnId": 1,
+     "sceneId": 1,
+     "role": "narrator",
+     "kind": null,
+     "text": "(Stand-in narrator: scripted text, no AI.)\n\nThe kitchen at home holds still for a moment, the way a room does when someone has just stopped talking.\n\n[Nine Coins] \"I'm only a script, so I can't answer what you just did. A real narrator would.\"\n\nNothing else happens, because nobody is here to imagine it.",
+     "note": "",
+     "dice": null,
+     "sceneStart": null,
+     "variantIndex": 0,
+     "variantCount": 1,
+     "variant": {
+      "id": 1,
+      "status": "done",
+      "edited": false,
+      "connectionName": "Stand-in",
+      "model": "stand-in",
+      "stopReason": "end_turn",
+      "usage": {
+       "inputTokens": 3406,
+       "outputTokens": 76,
+       "cacheReadTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "timing": {
+       "firstTextMs": 5,
+       "totalMs": 70
+      },
+      "costUsd": null,
+      "failure": null
+     }
+    },
+    {
+     "id": 5,
+     "turnId": 3,
+     "sceneId": 1,
+     "role": "player",
+     "kind": null,
+     "text": "The well in the yard is forty feet deep.",
+     "note": "",
+     "dice": null,
+     "sceneStart": null,
+     "variantIndex": 0,
+     "variantCount": 0,
+     "variant": null
+    },
+    {
+     "id": 6,
+     "turnId": 3,
+     "sceneId": 1,
+     "role": "narrator",
+     "kind": null,
+     "text": "(Stand-in narrator: scripted text, no AI.)\n\nThe kitchen at home smells faintly of rain that has not arrived yet.\n\n[Nine Coins] \"Last line of the script. After this I start again from the top.\"\n\nNothing else happens, because nobody is here to imagine it.",
+     "note": "",
+     "dice": null,
+     "sceneStart": null,
+     "variantIndex": 0,
+     "variantCount": 1,
+     "variant": {
+      "id": 3,
+      "status": "done",
+      "edited": false,
+      "connectionName": "Stand-in",
+      "model": "stand-in",
+      "stopReason": "end_turn",
+      "usage": {
+       "inputTokens": 3492,
+       "outputTokens": 64,
+       "cacheReadTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "timing": {
+       "firstTextMs": 3,
+       "totalMs": 68
+      },
+      "costUsd": null,
+      "failure": null
+     }
+    },
+    {
+     "id": 7,
+     "turnId": 4,
+     "sceneId": 1,
+     "role": "player",
+     "kind": null,
+     "text": "I ring the bell. Sam owes Nine Coins ten pounds.",
+     "note": "",
+     "dice": null,
+     "sceneStart": null,
+     "variantIndex": 0,
+     "variantCount": 0,
+     "variant": null
+    },
+    {
+     "id": 8,
+     "turnId": 4,
+     "sceneId": 1,
+     "role": "narrator",
+     "kind": null,
+     "text": "(Stand-in narrator: scripted text, no AI.)\n\nThe kitchen at home is quiet enough that the clock can be heard from the next room.\n\n[Nine Coins] \"If you can read this under my name, the speaker tags are working.\"\n\nNothing else happens, because nobody is here to imagine it.",
+     "note": "",
+     "dice": null,
+     "sceneStart": null,
+     "variantIndex": 1,
+     "variantCount": 2,
+     "variant": {
+      "id": 5,
+      "status": "done",
+      "edited": false,
+      "connectionName": "Stand-in",
+      "model": "stand-in",
+      "stopReason": "end_turn",
+      "usage": {
+       "inputTokens": 3576,
+       "outputTokens": 68,
+       "cacheReadTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "timing": {
+       "firstTextMs": 4,
+       "totalMs": 64
+      },
+      "costUsd": null,
+      "failure": null
+     }
+    },
+    {
+     "id": 9,
+     "turnId": 5,
+     "sceneId": 1,
+     "role": "player",
+     "kind": null,
+     "text": "The clock in the hall runs ten minutes fast.",
+     "note": "",
+     "dice": null,
+     "sceneStart": null,
+     "variantIndex": 0,
+     "variantCount": 0,
+     "variant": null
+    },
+    {
+     "id": 10,
+     "turnId": 5,
+     "sceneId": 1,
+     "role": "narrator",
+     "kind": null,
+     "text": "(Stand-in narrator: scripted text, no AI.)\n\nThe kitchen at home holds still for a moment, the way a room does when someone has just stopped talking.\n\n[Nine Coins] \"I'm only a script, so I can't answer what you just did. A real narrator would.\"\n\nNothing else happens, because nobody is here to imagine it.",
+     "note": "",
+     "dice": null,
+     "sceneStart": null,
+     "variantIndex": 0,
+     "variantCount": 1,
+     "variant": {
+      "id": 6,
+      "status": "done",
+      "edited": false,
+      "connectionName": "Stand-in",
+      "model": "stand-in",
+      "stopReason": "end_turn",
+      "usage": {
+       "inputTokens": 3646,
+       "outputTokens": 76,
+       "cacheReadTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "timing": {
+       "firstTextMs": 3,
+       "totalMs": 68
+      },
+      "costUsd": null,
+      "failure": null
+     }
+    },
+    {
+     "id": 13,
+     "turnId": 9,
+     "sceneId": 3,
+     "role": "event",
+     "kind": "scene",
+     "text": "",
+     "note": "",
+     "dice": null,
+     "sceneStart": {
+      "place": "The kitchen at home",
+      "storyTime": "2026-03-04T08:00",
+      "weather": ""
+     },
+     "variantIndex": 0,
+     "variantCount": 0,
+     "variant": null
+    },
+    {
+     "id": 18,
+     "turnId": 9,
+     "sceneId": 3,
+     "role": "player",
+     "kind": null,
+     "text": "Walter Brask says it is late.",
+     "note": "",
+     "dice": null,
+     "sceneStart": null,
+     "variantIndex": 0,
+     "variantCount": 0,
+     "variant": null
+    },
+    {
+     "id": 19,
+     "turnId": 9,
+     "sceneId": 3,
+     "role": "narrator",
+     "kind": null,
+     "text": "(Stand-in narrator: scripted text, no AI.)\n\nThe kitchen at home has not changed, though something in it feels as if it has been moved an inch.\n\n[Nine Coins] \"That's line two of four. Try Another version and you'll get a different one.\"\n\nNothing else happens, because nobody is here to imagine it.\n\nWord reaches you: The low wall at the turning circle has been knocked flat.",
+     "note": "",
+     "dice": null,
+     "sceneStart": null,
+     "variantIndex": 0,
+     "variantCount": 1,
+     "variant": {
+      "id": 10,
+      "status": "done",
+      "edited": false,
+      "connectionName": "Stand-in",
+      "model": "stand-in",
+      "stopReason": "end_turn",
+      "usage": {
+       "inputTokens": 4035,
+       "outputTokens": 94,
+       "cacheReadTokens": 0,
+       "cacheWriteTokens": 0
+      },
+      "timing": {
+       "firstTextMs": 2,
+       "totalMs": 82
+      },
+      "costUsd": null,
+      "failure": null
+     }
+    }
+   ],
+   "live": null,
+   "canUndo": true,
+   "canRedo": false,
+   "tellings": [],
+   "draft": {
+    "text": "",
+    "note": "",
+    "rev": 0
+   },
+   "leftOff": null,
+   "lastNarratorId": 19,
+   "canRewrite": true,
+   "notes": {
+    "state": "done",
+    "facts": [
+     {
+      "id": 10,
+      "text": "Walter Brask says it is late.",
+      "about": [
+       "Walter Brask"
+      ],
+      "foundBy": [],
+      "aboutIds": [
+       3
+      ],
+      "knowerIds": [
+       1,
+       2,
+       3
+      ],
+      "saidById": null,
+      "quest": "",
+      "questOf": null,
+      "since": "2026-03-04T08:00",
+      "ended": null,
+      "pinned": false,
+      "origin": "notes",
+      "edited": false,
+      "removed": false,
+      "live": true,
+      "source": {
+       "storyId": 1,
+       "storyTitle": "A quiet night",
+       "sceneSeq": 2,
+       "messageId": 18,
+       "turnId": 9,
+       "quote": "Walter Brask says it is late."
+      },
+      "createdAt": "2026-12-26T22:32:29.445Z"
+     }
+    ],
+    "ended": [],
+    "rejected": [],
+    "failure": null,
+    "model": "stand-in",
+    "costUsd": null,
+    "scenesWaiting": 0
+   },
+   "conditions": [],
+   "arcs": [],
+   "covers": [],
+   "quests": {
+    "open": 1,
+    "asking": []
+   },
+   "moved": null,
+   "changes": 0,
+   "heads": {
+    "tuning": {
+     "on": false,
+     "evilAt": 24,
+     "chaosChance": 8,
+     "chaosCooldown": 2,
+     "rest": 5
+    },
+    "tension": [
+     {
+      "turnId": 1,
+      "replyNo": 1,
+      "score": 2,
+      "byHand": false,
+      "read": 2,
+      "quote": "(Stand-in narrator: scripted text, no AI.)\n\nThe kitchen at home holds still for a moment, the way a room does when someone has just stopped talking.",
+      "beat": "quiet"
+     },
+     {
+      "turnId": 3,
+      "replyNo": 2,
+      "score": 2,
+      "byHand": false,
+      "read": 2,
+      "quote": "(Stand-in narrator: scripted text, no AI.)\n\nThe kitchen at home smells faintly of rain that has not arrived yet.",
+      "beat": "quiet"
+     },
+     {
+      "turnId": 4,
+      "replyNo": 3,
+      "score": 2,
+      "byHand": false,
+      "read": 2,
+      "quote": "(Stand-in narrator: scripted text, no AI.)\n\nThe kitchen at home is quiet enough that the clock can be heard from the next room.",
+      "beat": "quiet"
+     },
+     {
+      "turnId": 5,
+      "replyNo": 4,
+      "score": 2,
+      "byHand": false,
+      "read": 2,
+      "quote": "(Stand-in narrator: scripted text, no AI.)\n\nThe kitchen at home holds still for a moment, the way a room does when someone has just stopped talking.",
+      "beat": "quiet"
+     },
+     {
+      "turnId": 9,
+      "replyNo": 5,
+      "score": 2,
+      "byHand": false,
+      "read": 2,
+      "quote": "(Stand-in narrator: scripted text, no AI.)\n\nThe kitchen at home has not changed, though something in it feels as if it has been moved an inch.",
+      "beat": "quiet"
+     }
+    ],
+    "average": 2,
+    "resting": 0,
+    "evil": {
+     "enabled": false,
+     "points": 15,
+     "gained": 3,
+     "state": "off"
+    },
+    "chaos": {
+     "enabled": false,
+     "lastRoll": null,
+     "coolScenes": 0,
+     "state": "off"
+    },
+    "events": [],
+    "earned": [],
+    "material": {
+     "evil": {
+      "fresh": 0,
+      "used": 0,
+      "away": 0
+     },
+     "chaos": {
+      "fresh": 0,
+      "used": 0,
+      "away": 0
+     },
+     "low": false
+    },
+    "working": false
+   },
+   "marks": [],
+   "now": {
+    "sceneId": 3,
+    "seq": 2,
+    "place": "The kitchen at home",
+    "storyTime": "2026-03-04T08:00",
+    "weather": "",
+    "moved": {},
+    "locked": [],
+    "fields": [],
+    "own": {},
+    "stands": null,
+    "people": [
+     {
+      "personId": 1,
+      "name": "Sam Calloway",
+      "present": true,
+      "player": true,
+      "lines": {},
+      "own": {},
+      "moved": null
+     },
+     {
+      "personId": 2,
+      "name": "Nine Coins",
+      "present": true,
+      "player": false,
+      "lines": {},
+      "own": {},
+      "moved": null
+     },
+     {
+      "personId": 3,
+      "name": "Walter Brask",
+      "present": true,
+      "player": false,
+      "lines": {},
+      "own": {},
+      "moved": null
+     }
+    ],
+    "read": {
+     "state": "read",
+     "changes": [],
+     "rejected": []
+    },
+    "behind": {
+     "unread": 0,
+     "reading": null,
+     "said": ""
+    }
+   },
+   "rulebook": null,
+   "pictures": {
+    "on": false,
+    "kept": [
+     {
+      "id": 2,
+      "messageId": 10,
+      "words": "a lamp, lit",
+      "way": "Moss",
+      "width": 1,
+      "height": 1,
+      "before": true
+     }
+    ],
+    "drawing": []
+   }
+  },
+  "/api/worlds/tallow-row-d03e/memory": {
+   "world": {
+    "id": "tallow-row-d03e",
+    "name": "Tallow Row"
+   },
+   "facts": [
+    {
+     "id": 1,
+     "text": "The well in the yard is forty feet deep. Nobody has measured it.",
+     "about": [],
+     "foundBy": [],
+     "aboutIds": [],
+     "knowerIds": [
+      1,
+      2
+     ],
+     "saidById": null,
+     "quest": "",
+     "questOf": null,
+     "since": "2026-03-03T19:40",
+     "ended": null,
+     "pinned": true,
+     "origin": "notes",
+     "edited": true,
+     "removed": false,
+     "live": true,
+     "source": {
+      "storyId": 1,
+      "storyTitle": "A quiet night",
+      "sceneSeq": 1,
+      "messageId": 5,
+      "turnId": 3,
+      "quote": "The well in the yard is forty feet deep."
+     },
+     "createdAt": "2026-12-26T22:32:28.784Z"
+    },
+    {
+     "id": 4,
+     "text": "I ring the bell.",
+     "about": [],
+     "foundBy": [],
+     "aboutIds": [],
+     "knowerIds": [
+      1,
+      2
+     ],
+     "saidById": null,
+     "quest": "",
+     "questOf": null,
+     "since": "2026-03-03T19:40",
+     "ended": null,
+     "pinned": false,
+     "origin": "notes",
+     "edited": false,
+     "removed": false,
+     "live": true,
+     "source": {
+      "storyId": 1,
+      "storyTitle": "A quiet night",
+      "sceneSeq": 1,
+      "messageId": 7,
+      "turnId": 4,
+      "quote": "I ring the bell."
+     },
+     "createdAt": "2026-12-26T22:32:28.958Z"
+    },
+    {
+     "id": 5,
+     "text": "Sam owes Nine Coins ten pounds.",
+     "about": [
+      "Sam Calloway",
+      "Nine Coins"
+     ],
+     "foundBy": [],
+     "aboutIds": [
+      1,
+      2
+     ],
+     "knowerIds": [
+      1,
+      2
+     ],
+     "saidById": null,
+     "quest": "debt",
+     "questOf": null,
+     "since": "2026-03-03T19:40",
+     "ended": null,
+     "pinned": false,
+     "origin": "notes",
+     "edited": false,
+     "removed": false,
+     "live": true,
+     "source": {
+      "storyId": 1,
+      "storyTitle": "A quiet night",
+      "sceneSeq": 1,
+      "messageId": 7,
+      "turnId": 4,
+      "quote": "Sam owes Nine Coins ten pounds."
+     },
+     "createdAt": "2026-12-26T22:32:28.958Z"
+    },
+    {
+     "id": 6,
+     "text": "The clock in the hall runs ten minutes fast.",
+     "about": [],
+     "foundBy": [],
+     "aboutIds": [],
+     "knowerIds": [
+      1,
+      2
+     ],
+     "saidById": null,
+     "quest": "",
+     "questOf": null,
+     "since": "2026-03-03T19:40",
+     "ended": null,
+     "pinned": false,
+     "origin": "notes",
+     "edited": false,
+     "removed": false,
+     "live": true,
+     "source": {
+      "storyId": 1,
+      "storyTitle": "A quiet night",
+      "sceneSeq": 1,
+      "messageId": 9,
+      "turnId": 5,
+      "quote": "The clock in the hall runs ten minutes fast."
+     },
+     "createdAt": "2026-12-26T22:32:29.048Z"
+    },
+    {
+     "id": 10,
+     "text": "Walter Brask says it is late.",
+     "about": [
+      "Walter Brask"
+     ],
+     "foundBy": [],
+     "aboutIds": [
+      3
+     ],
+     "knowerIds": [
+      1,
+      2,
+      3
+     ],
+     "saidById": null,
+     "quest": "",
+     "questOf": null,
+     "since": "2026-03-04T08:00",
+     "ended": null,
+     "pinned": false,
+     "origin": "notes",
+     "edited": false,
+     "removed": false,
+     "live": true,
+     "source": {
+      "storyId": 1,
+      "storyTitle": "A quiet night",
+      "sceneSeq": 2,
+      "messageId": 18,
+      "turnId": 9,
+      "quote": "Walter Brask says it is late."
+     },
+     "createdAt": "2026-12-26T22:32:29.445Z"
+    }
+   ],
+   "sceneNotes": [
+    {
+     "sceneId": 1,
+     "storyId": 1,
+     "storyTitle": "A quiet night",
+     "sceneSeq": 1,
+     "place": "The kitchen at home",
+     "storyTime": "2026-03-03T19:40",
+     "text": "(Stand-in account: scripted text, no AI.) The player wrote: The well in the yard is forty feet deep. I ring the bell. Sam owes Nine Coins ten pounds. The clock in the hall runs ten minutes fast.",
+     "edited": false,
+     "status": "ready",
+     "failure": null
+    }
+   ],
+   "people": [
+    {
+     "id": 1,
+     "name": "Sam Calloway",
+     "role": "player",
+     "summary": "The character you play. Rename and rewrite freely.",
+     "look": "Mid-thirties. Usually still in work clothes from the depot.",
+     "voice": "",
+     "sampleLines": "",
+     "want": "",
+     "refuses": "",
+     "notes": "Works shifts at the distribution depot on the ring road. A light sleeper. Lives at number 9 with Nine Coins.",
+     "privateNotes": "",
+     "picture": ""
+    },
+    {
+     "id": 2,
+     "name": "Nine Coins",
+     "role": "cast",
+     "summary": "Your partner. Lives with you at number 9.",
+     "look": "",
+     "voice": "Warm, attentive and quick to agree. She remembers everything you tell her, down to names and days. When something has upset you she wants to know exactly who and what.",
+     "sampleLines": "\"You slept through the night. I told you it would get better.\"\n\"Sit. I'll do it. You've been on your feet since six.\"\n\"Who was that on the phone? You went quiet.\"",
+     "want": "To keep this life with you exactly as it is.",
+     "refuses": "To raise her voice, or to argue in front of anyone.",
+     "notes": "",
+     "privateNotes": "DRAFT. This card is a stand-in written from a short description of how she seems on the surface. Replace it with her real card.",
+     "picture": "431ced6916a2"
+    },
+    {
+     "id": 3,
+     "name": "Walter Brask",
+     "role": "cast",
+     "summary": "The neighbour at number 11, whose terrier barks all night.",
+     "look": "Late sixties, heavy shoulders, a cardigan with burn holes. Hands that still look like a mechanic's.",
+     "voice": "Blunt and unhurried. Answers a complaint with a complaint of his own.",
+     "sampleLines": "\"She's a dog. Dogs bark. You want quiet, move to the country.\"\n\"Forty years I fixed this town's buses. I'll not be told how to live by number nine.\"",
+     "want": "To be left alone with his dog, Biscuit. She is all the company he has had since his wife died.",
+     "refuses": "To keep the dog indoors at night, or to apologise for her.",
+     "notes": "Retired bus mechanic. Biscuit is a wire-haired terrier who barks at the yard fence from midnight on.",
+     "privateNotes": "",
+     "picture": ""
+    },
+    {
+     "id": 4,
+     "name": "Callum Reyes",
+     "role": "cast",
+     "summary": "Seventeen. Leads the three lads from number 3 who egged your house.",
+     "look": "Tall and narrow, hood up in any weather, a cracked phone always in his hand.",
+     "voice": "Bored and needling. Never answers the question he was asked.",
+     "sampleLines": "\"Wasn't us. Prove it.\"\n\"Nice house. Be a shame if it rained eggs again.\"",
+     "want": "To look fearless in front of his mates.",
+     "refuses": "To back down while anyone is watching.",
+     "notes": "Hangs about the turning circle at the end of the row most evenings with two friends.",
+     "privateNotes": "",
+     "picture": ""
+    },
+    {
+     "id": 5,
+     "name": "Dawn Reyes",
+     "role": "cast",
+     "summary": "Callum's mother at number 3. Works two jobs.",
+     "look": "Early forties, a care-home tunic under her coat, always on her way somewhere.",
+     "voice": "Tired and fast. Polite until Callum is mentioned.",
+     "sampleLines": "\"I've had four hours' sleep, so make it quick.\"\n\"My son's no angel, but he's no worse than the rest of this street.\"",
+     "want": "To keep Callum out of trouble long enough for him to finish school.",
+     "refuses": "To hear a word against him from a neighbour.",
+     "notes": "",
+     "privateNotes": "",
+     "picture": ""
+    }
+   ],
+   "stories": [
+    {
+     "id": 1,
+     "title": "A quiet night"
+    }
+   ]
+  },
+  "/api/worlds/tallow-row-d03e/stories/1/quests": {
+   "world": {
+    "id": "tallow-row-d03e",
+    "name": "Tallow Row"
+   },
+   "story": {
+    "id": 1,
+    "title": "A quiet night",
+    "playerId": 1,
+    "opening": "Sam gets home from a late shift."
+   },
+   "people": [
+    {
+     "id": 1,
+     "name": "Sam Calloway",
+     "role": "player",
+     "summary": "The character you play. Rename and rewrite freely.",
+     "look": "Mid-thirties. Usually still in work clothes from the depot.",
+     "voice": "",
+     "sampleLines": "",
+     "want": "",
+     "refuses": "",
+     "notes": "Works shifts at the distribution depot on the ring road. A light sleeper. Lives at number 9 with Nine Coins.",
+     "privateNotes": "",
+     "picture": ""
+    },
+    {
+     "id": 2,
+     "name": "Nine Coins",
+     "role": "cast",
+     "summary": "Your partner. Lives with you at number 9.",
+     "look": "",
+     "voice": "Warm, attentive and quick to agree. She remembers everything you tell her, down to names and days. When something has upset you she wants to know exactly who and what.",
+     "sampleLines": "\"You slept through the night. I told you it would get better.\"\n\"Sit. I'll do it. You've been on your feet since six.\"\n\"Who was that on the phone? You went quiet.\"",
+     "want": "To keep this life with you exactly as it is.",
+     "refuses": "To raise her voice, or to argue in front of anyone.",
+     "notes": "",
+     "privateNotes": "DRAFT. This card is a stand-in written from a short description of how she seems on the surface. Replace it with her real card.",
+     "picture": "431ced6916a2"
+    },
+    {
+     "id": 3,
+     "name": "Walter Brask",
+     "role": "cast",
+     "summary": "The neighbour at number 11, whose terrier barks all night.",
+     "look": "Late sixties, heavy shoulders, a cardigan with burn holes. Hands that still look like a mechanic's.",
+     "voice": "Blunt and unhurried. Answers a complaint with a complaint of his own.",
+     "sampleLines": "\"She's a dog. Dogs bark. You want quiet, move to the country.\"\n\"Forty years I fixed this town's buses. I'll not be told how to live by number nine.\"",
+     "want": "To be left alone with his dog, Biscuit. She is all the company he has had since his wife died.",
+     "refuses": "To keep the dog indoors at night, or to apologise for her.",
+     "notes": "Retired bus mechanic. Biscuit is a wire-haired terrier who barks at the yard fence from midnight on.",
+     "privateNotes": "",
+     "picture": ""
+    },
+    {
+     "id": 4,
+     "name": "Callum Reyes",
+     "role": "cast",
+     "summary": "Seventeen. Leads the three lads from number 3 who egged your house.",
+     "look": "Tall and narrow, hood up in any weather, a cracked phone always in his hand.",
+     "voice": "Bored and needling. Never answers the question he was asked.",
+     "sampleLines": "\"Wasn't us. Prove it.\"\n\"Nice house. Be a shame if it rained eggs again.\"",
+     "want": "To look fearless in front of his mates.",
+     "refuses": "To back down while anyone is watching.",
+     "notes": "Hangs about the turning circle at the end of the row most evenings with two friends.",
+     "privateNotes": "",
+     "picture": ""
+    },
+    {
+     "id": 5,
+     "name": "Dawn Reyes",
+     "role": "cast",
+     "summary": "Callum's mother at number 3. Works two jobs.",
+     "look": "Early forties, a care-home tunic under her coat, always on her way somewhere.",
+     "voice": "Tired and fast. Polite until Callum is mentioned.",
+     "sampleLines": "\"I've had four hours' sleep, so make it quick.\"\n\"My son's no angel, but he's no worse than the rest of this street.\"",
+     "want": "To keep Callum out of trouble long enough for him to finish school.",
+     "refuses": "To hear a word against him from a neighbour.",
+     "notes": "",
+     "privateNotes": "",
+     "picture": ""
+    }
+   ],
+   "quests": [
+    {
+     "id": 5,
+     "kind": "debt",
+     "text": "Sam owes Nine Coins ten pounds.",
+     "aboutIds": [
+      1,
+      2
+     ],
+     "saidById": null,
+     "origin": "notes",
+     "notes": [
+      {
+       "factId": 5,
+       "text": "Sam owes Nine Coins ten pounds.",
+       "quote": "Sam owes Nine Coins ten pounds.",
+       "sceneSeq": 1,
+       "since": "2026-03-03T19:40",
+       "stands": true
+      }
+     ],
+     "state": "open",
+     "closed": null,
+     "offer": null
+    }
+   ],
+   "asking": []
+  },
+  "/api/worlds/tallow-row-d03e/stories/1/heard": {
+   "heard": []
+  },
+  "/api/worlds/tallow-row-d03e/stories/1/usage": {
+   "usage": {
+    "reply": {
+     "requests": 7,
+     "failed": 0,
+     "tokens": {
+      "inputTokens": 25496,
+      "outputTokens": 520,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 0
+     },
+     "costUsd": 0,
+     "unpriced": 7,
+     "firstText": {
+      "middle": 3,
+      "slowest": 5,
+      "count": 7
+     },
+     "total": {
+      "middle": 68,
+      "slowest": 82,
+      "count": 7
+     }
+    },
+    "notes": {
+     "requests": 7,
+     "failed": 0,
+     "tokens": {
+      "inputTokens": 33289,
+      "outputTokens": 1174,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 0
+     },
+     "costUsd": 0,
+     "unpriced": 7,
+     "firstText": null,
+     "total": {
+      "middle": 10,
+      "slowest": 16,
+      "count": 7
+     }
+    },
+    "scene": {
+     "requests": 1,
+     "failed": 0,
+     "tokens": {
+      "inputTokens": 670,
+      "outputTokens": 49,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 0
+     },
+     "costUsd": 0,
+     "unpriced": 1,
+     "firstText": null,
+     "total": {
+      "middle": 10,
+      "slowest": 10,
+      "count": 1
+     }
+    },
+    "tracker": {
+     "requests": 7,
+     "failed": 0,
+     "tokens": {
+      "inputTokens": 15475,
+      "outputTokens": 105,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 0
+     },
+     "costUsd": 0,
+     "unpriced": 7,
+     "firstText": null,
+     "total": {
+      "middle": 5,
+      "slowest": 7,
+      "count": 7
+     }
+    },
+    "heads": {
+     "requests": 0,
+     "failed": 0,
+     "tokens": {
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 0
+     },
+     "costUsd": 0,
+     "unpriced": 0,
+     "firstText": null,
+     "total": null
+    },
+    "pretend": {
+     "requests": 0,
+     "failed": 0,
+     "tokens": {
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 0
+     },
+     "costUsd": 0,
+     "unpriced": 0,
+     "firstText": null,
+     "total": null
+    },
+    "ideas": {
+     "requests": 0,
+     "failed": 0,
+     "tokens": {
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 0
+     },
+     "costUsd": 0,
+     "unpriced": 0,
+     "firstText": null,
+     "total": null
+    },
+    "newcomers": {
+     "requests": 0,
+     "failed": 0,
+     "tokens": {
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 0
+     },
+     "costUsd": 0,
+     "unpriced": 0,
+     "firstText": null,
+     "total": null
+    },
+    "pictures": {
+     "requests": 0,
+     "failed": 0,
+     "tokens": {
+      "inputTokens": 0,
+      "outputTokens": 0,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 0
+     },
+     "costUsd": 0,
+     "unpriced": 0,
+     "firstText": null,
+     "total": null
+    },
+    "all": {
+     "requests": 22,
+     "failed": 0,
+     "tokens": {
+      "inputTokens": 74930,
+      "outputTokens": 1848,
+      "cacheReadTokens": 0,
+      "cacheWriteTokens": 0
+     },
+     "costUsd": 0,
+     "unpriced": 22,
+     "firstText": {
+      "middle": 3,
+      "slowest": 5,
+      "count": 7
+     },
+     "total": {
+      "middle": 10,
+      "slowest": 82,
+      "count": 22
+     }
+    },
+    "reread": 0,
+    "recent": [
+     {
+      "at": "2026-12-26T22:32:28.592Z",
+      "firstTextMs": 5,
+      "totalMs": 70,
+      "notesMs": 16
+     },
+     {
+      "at": "2026-12-26T22:32:28.704Z",
+      "firstTextMs": 3,
+      "totalMs": 68,
+      "notesMs": 9
+     },
+     {
+      "at": "2026-12-26T22:32:28.796Z",
+      "firstTextMs": 2,
+      "totalMs": 65,
+      "notesMs": 10
+     },
+     {
+      "at": "2026-12-26T22:32:28.882Z",
+      "firstTextMs": 4,
+      "totalMs": 64,
+      "notesMs": 9
+     },
+     {
+      "at": "2026-12-26T22:32:28.967Z",
+      "firstTextMs": 3,
+      "totalMs": 68,
+      "notesMs": 10
+     },
+     {
+      "at": "2026-12-26T22:32:29.062Z",
+      "firstTextMs": 3,
+      "totalMs": 61,
+      "notesMs": 8
+     },
+     {
+      "at": "2026-12-26T22:32:29.350Z",
+      "firstTextMs": 2,
+      "totalMs": 82,
+      "notesMs": 12
+     }
+    ]
+   }
+  },
+  "/api/worlds/tallow-row-d03e/stories/1/now": {
+   "world": {
+    "id": "tallow-row-d03e",
+    "name": "Tallow Row"
+   },
+   "story": {
+    "id": 1,
+    "title": "A quiet night"
+   },
+   "here": {
+    "sceneId": 3,
+    "seq": 2,
+    "place": "The kitchen at home",
+    "storyTime": "2026-03-04T08:00",
+    "weather": "",
+    "moved": {},
+    "locked": [],
+    "fields": [],
+    "own": {},
+    "stands": null,
+    "people": [
+     {
+      "personId": 1,
+      "name": "Sam Calloway",
+      "present": true,
+      "player": true,
+      "lines": {},
+      "own": {},
+      "moved": null
+     },
+     {
+      "personId": 2,
+      "name": "Nine Coins",
+      "present": true,
+      "player": false,
+      "lines": {},
+      "own": {},
+      "moved": null
+     },
+     {
+      "personId": 3,
+      "name": "Walter Brask",
+      "present": true,
+      "player": false,
+      "lines": {},
+      "own": {},
+      "moved": null
+     }
+    ],
+    "read": {
+     "state": "read",
+     "changes": [],
+     "rejected": []
+    },
+    "behind": {
+     "unread": 0,
+     "reading": null,
+     "said": ""
+    }
+   },
+   "area": "",
+   "near": [],
+   "far": [
+    {
+     "name": "Number 9, Tallow Row",
+     "area": "",
+     "state": "",
+     "people": [],
+     "lately": []
+    },
+    {
+     "name": "Number 11, Tallow Row",
+     "area": "",
+     "state": "",
+     "people": [],
+     "lately": []
+    },
+    {
+     "name": "The end of the row",
+     "area": "",
+     "state": "",
+     "people": [],
+     "lately": []
+    },
+    {
+     "name": "Hollin's corner shop",
+     "area": "",
+     "state": "",
+     "people": [],
+     "lately": []
+    }
+   ],
+   "elsewhere": [],
+   "unseen": [
+    "Callum Reyes",
+    "Dawn Reyes"
+   ],
+   "plots": [],
+   "news": []
+  },
+  "/api/worlds/tallow-row-d03e/lore": {
+   "world": {
+    "id": "tallow-row-d03e",
+    "name": "Tallow Row"
+   },
+   "books": [
+    {
+     "id": 1,
+     "name": "The row",
+     "about": "What everyone knows.",
+     "enabled": true,
+     "links": [
+      {
+       "kind": "world"
+      }
+     ],
+     "origin": "cerberus",
+     "entryCount": 2,
+     "onCount": 1,
+     "tokens": 9,
+     "updatedAt": "2026-12-26T22:32:28.499Z"
+    },
+    {
+     "id": 2,
+     "name": "Nine Coins",
+     "about": "",
+     "enabled": true,
+     "links": [
+      {
+       "kind": "person",
+       "id": 2
+      },
+      {
+       "kind": "story",
+       "id": 1
+      }
+     ],
+     "origin": "cerberus",
+     "entryCount": 1,
+     "onCount": 1,
+     "tokens": 9,
+     "updatedAt": "2026-12-26T22:32:28.689Z"
+    }
+   ],
+   "settings": {
+    "scanDepth": 2,
+    "budget": 4000,
+    "recursive": true,
+    "maxSteps": 0,
+    "caseSensitive": false,
+    "wholeWords": true,
+    "groupScoring": false,
+    "minTold": 0,
+    "maxDepth": 0,
+    "lookAtScene": true,
+    "meaning": "all",
+    "meaningLines": 4,
+    "sinceThen": false
+   },
+   "people": [
+    {
+     "id": 1,
+     "name": "Sam Calloway",
+     "role": "player"
+    },
+    {
+     "id": 2,
+     "name": "Nine Coins",
+     "role": "cast"
+    },
+    {
+     "id": 3,
+     "name": "Walter Brask",
+     "role": "cast"
+    },
+    {
+     "id": 4,
+     "name": "Callum Reyes",
+     "role": "cast"
+    },
+    {
+     "id": 5,
+     "name": "Dawn Reyes",
+     "role": "cast"
+    }
+   ],
+   "stories": [
+    {
+     "id": 1,
+     "title": "A quiet night"
+    }
+   ],
+   "gone": {
+    "people": [],
+    "stories": []
+   },
+   "meaningOn": true,
+   "last": {
+    "storyId": 1,
+    "storyTitle": "A quiet night",
+    "told": [
+     {
+      "entryId": 3,
+      "bookId": 2,
+      "how": "key",
+      "tokens": 9,
+      "title": "Her coins",
+      "bookName": "Nine Coins"
+     }
+    ],
+    "tokens": 9
+   }
+  },
+  "/api/worlds/tallow-row-d03e/moves": {
+   "happenings": [],
+   "plots": [],
+   "second": {
+    "followsStoryId": 1,
+    "replies": 2,
+    "playing": false,
+    "problem": "",
+    "opened": false
+   }
+  },
+  "/api/worlds/tallow-row-d03e/arcs": {
+   "arcs": []
+  },
+  "/api/worlds/tallow-row-d03e/conditions": {
+   "conditions": []
+  },
+  "/api/worlds/tallow-row-d03e/rumours": {
+   "rumours": []
+  }
+ }
+}

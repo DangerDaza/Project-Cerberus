@@ -188,8 +188,8 @@ describe("deleting a whole world", () => {
     expect(asked.json.error).toMatch(/was deleted.*put back/);
     expect(await deleted()).toMatchObject([{ id, name: "Tallow Row" }]);
     // The file is not destroyed: it waits in a folder beside the others.
-    expect(existsSync(join(t.dir, "worlds", `${id}.db`))).toBe(false);
-    expect(readdirSync(join(t.dir, "worlds", "deleted"))).toEqual([`${id}.db`]);
+    expect(existsSync(join(t.dir, "graph", `${id}.graph`))).toBe(false);
+    expect(readdirSync(join(t.dir, "graph", "deleted"))).toEqual([`${id}.graph`]);
     expect((await call<AppState>("GET", "/api/state")).json.lastPlayed).toBeNull();
 
     const back = await call<WorldDetail>("POST", `/api/deleted-worlds/${id}/restore`);
@@ -223,7 +223,7 @@ describe("deleting a whole world", () => {
 
     expect((await call("DELETE", `/api/deleted-worlds/${id}`)).status).toBe(200);
     expect(await deleted()).toHaveLength(0);
-    expect(readdirSync(join(t.dir, "worlds", "deleted"))).toEqual([]);
+    expect(readdirSync(join(t.dir, "graph", "deleted"))).toEqual([]);
     expect((await call("POST", `/api/deleted-worlds/${id}/restore`)).status).toBe(404);
   });
 

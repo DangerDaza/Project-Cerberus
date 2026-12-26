@@ -10,6 +10,7 @@ import { standinHeard } from "../../src/server/ai/standin.ts";
 import { coverOut, listCovers, setCovers } from "../../src/server/rules/covers.ts";
 import { addRumour } from "../../src/server/rules/rumours.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
+import { everythingIn } from "../helpers/held.ts";
 
 const ALIBI = "Walter says that he was at the allotment all evening.";
 const PLAIN = "Walter says that the bus was late again.";
@@ -193,7 +194,7 @@ describe("Insight", () => {
     expect(read(ALIBI, 20)).toBe("hiding");
     const heard = JSON.stringify(t.play.heard(t.world, storyId));
     const state = JSON.stringify(t.play.getState(t.world, storyId));
-    const file = readFileSync(join(t.dir, "worlds", `${t.world.id}.db`)).toString("latin1");
+    const file = everythingIn(t.world);
     for (const text of [heard, state, file]) expect(text).not.toContain("TRUTH-I");
     // No number is kept anywhere: not the throw, and not what it had to reach.
     expect(t.world.rules.open.list("insight").map((e) => e.body)).toEqual([{ factId: line(ALIBI).factId, read: "hiding", at: "2026-03-03T19:40" }]);

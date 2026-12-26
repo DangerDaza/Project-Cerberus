@@ -29,7 +29,7 @@ export function makeTestApp(meaning: MeaningOptions = {}): TestApp {
   process.env.CERBERUS_HEADS = "off";
   const dir = mkdtempSync(join(tmpdir(), "cerberus-test-"));
   const app = new AppDb(join(dir, "app.db"));
-  const worlds = new Worlds(join(dir, "worlds"));
+  const worlds = new Worlds(join(dir, "graph"));
   const play = new Play(app, meaning);
   const world = worlds.create(STARTER_WORLD, { starter: true });
   return {

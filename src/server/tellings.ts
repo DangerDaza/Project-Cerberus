@@ -92,7 +92,7 @@ function keepTellings(world: WorldDb, storyId: number, tellings: LeftTelling[]):
 
 /** The newest line that is part of the story, or 0 for a story with none. */
 export function newestLine(world: WorldDb, storyId: number): number {
-  return world.db.get<{ last: number | null }>("SELECT MAX(id) AS last FROM messages WHERE story_id = ? AND undone_at IS NULL", storyId)?.last ?? 0;
+  return world.db.get<{ last: number | null }>("MATCH (n:Message) WHERE n.story_id = $storyId AND n.undone_at IS NULL RETURN max(n.id) AS last", { storyId })?.last ?? 0;
 }
 
 /** The scene an undone turn or event was played in. */
@@ -140,7 +140,7 @@ export function reachable(world: WorldDb, storyId: number, t: LeftTelling): bool
   const fork = world.getMessage(t.forkId);
   if (!fork || fork.story_id !== storyId || fork.undone_at !== null) return false;
   if (fork.turn_id !== null) {
-    const end = world.db.get<{ last: number | null }>("SELECT MAX(id) AS last FROM messages WHERE turn_id = ? AND undone_at IS NULL", fork.turn_id)?.last;
+    const end = world.db.get<{ last: number | null }>("MATCH (n:Message) WHERE n.turn_id = $turnId AND n.undone_at IS NULL RETURN max(n.id) AS last", { turnId: fork.turn_id })?.last;
     if (end !== fork.id) return false;
   }
   if (t.forkVersion !== null && !world.listVariants(fork.id).some((v) => v.id === t.forkVersion)) return false;
@@ -225,9 +225,8 @@ export function describeTelling(world: WorldDb, t: LeftTelling): OtherTelling {
     if (!leftAt) leftAt = turn.undone_at;
     if (begins) continue;
     const lines = world.db.all<{ role: string; text: string }>(
-      "SELECT role, text FROM messages WHERE turn_id = ? AND undone_at = ? AND role != 'event' ORDER BY id",
-      u.id,
-      turn.undone_at,
+      "MATCH (n:Message) WHERE n.turn_id = $turnId AND n.undone_at = $at AND n.role <> 'event' RETURN n.id AS id, n.role AS role, n.text AS text ORDER BY id",
+      { turnId: u.id, at: turn.undone_at },
     );
     const first = lines.find((l) => l.role === "player" && l.text.trim()) ?? lines.find((l) => l.text.trim());
     if (first) begins = cut(first.text);

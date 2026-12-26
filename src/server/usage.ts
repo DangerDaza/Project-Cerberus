@@ -45,19 +45,11 @@ export function between(from: string, to: string | null): number | null {
 export function usageRows(world: WorldDb, storyId: number): UsageRow[] {
   // A version nothing was sent for (written or changed by hand) has neither a time nor a count, and is no request.
   const variants = world.db.all<VariantUse>(
-    `SELECT v.id, v.status, v.usage, v.timing, v.cost_usd, v.created_at
-       FROM variants v JOIN messages m ON m.id = v.message_id
-      WHERE m.story_id = ? AND v.status <> 'writing' AND (v.usage IS NOT NULL OR v.timing IS NOT NULL)
-      ORDER BY v.id`,
-    storyId,
+    `MATCH (v:Variant), (m:Message) WHERE m.id = v.message_id AND m.story_id = $storyId AND v.status <> 'writing' AND (v.usage IS NOT NULL OR v.timing IS NOT NULL)
+     RETURN v.id AS id, v.status AS status, v.usage AS usage, v.timing AS timing, v.cost_usd AS cost_usd, v.created_at AS created_at ORDER BY id`,
+    { storyId },
   );
-  const notes = world.db.all<NoteUse>(
-    `SELECT kind, status, usage, cost_usd, created_at, finished_at, variant_id
-       FROM note_runs
-      WHERE story_id = ? AND status <> 'writing'
-      ORDER BY id`,
-    storyId,
-  );
+  const notes = world.db.things<NoteUse>("NoteRun", "n.story_id = $storyId AND n.status <> 'writing'", { storyId });
   const rows: UsageRow[] = [];
   for (const v of variants) {
     const timing = parseJson<Timing>(v.timing);

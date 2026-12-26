@@ -2,7 +2,7 @@
 // into a backup comes out of it again, whichever version made the file.
 
 import { createHash, randomBytes } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -12,34 +12,10 @@ import { backupKind, unwrapBackup, wrapBackup } from "../../src/server/db/backup
 import type { WorldDb } from "../../src/server/db/worlddb.ts";
 import { Worlds } from "../../src/server/db/worlds.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
+import { recordsIn } from "../helpers/held.ts";
+import { writeOldFile } from "../helpers/older.ts";
 
 const text = (bytes: Uint8Array): string => Buffer.from(bytes).toString("latin1");
-
-/** Everything a database file holds: how it is laid out, and every row of every table. */
-function everything(db: DatabaseSync): Record<string, unknown> {
-  const out: Record<string, unknown> = {
-    version: db.prepare("PRAGMA user_version").get(),
-    layout: db.prepare("SELECT type, name, sql FROM sqlite_master ORDER BY type, name").all(),
-  };
-  for (const { name } of db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all() as unknown as { name: string }[]) {
-    out[name] = db.prepare(`SELECT * FROM "${name}"`).all().map((row) => JSON.stringify(row, (_, v: unknown) => (v instanceof Uint8Array ? Buffer.from(v).toString("base64") : v)));
-  }
-  return out;
-}
-
-/** The same, for a world, without the two lines that say which copy it is. */
-function held(world: WorldDb, dir: string): Record<string, unknown> {
-  const file = join(dir, `look-${randomBytes(4).toString("hex")}.db`);
-  world.db.exec(`VACUUM INTO '${file.replace(/'/g, "''")}'`);
-  const db = new DatabaseSync(file);
-  try {
-    db.exec("DELETE FROM meta WHERE key IN ('id', 'restored_at')");
-    return everything(db);
-  } finally {
-    db.close();
-    rmSync(file, { force: true });
-  }
-}
 
 describe("the wrapping by itself", () => {
   it("gives back exactly what was put in, whatever its length", () => {
@@ -117,7 +93,7 @@ describe("a world's backup", () => {
     // All of this is in the world's own file in so many words, or the test would prove nothing.
     const plain = text(unwrapBackup(bytes));
     const wrapped = text(bytes);
-    for (const words of ["SQLite format 3", WALL, "What Callum did", "forty feet deep", "Nine Coins", "CREATE TABLE", t.world.getMeta("seal_key")]) {
+    for (const words of ["cerberus-world", WALL, "What Callum did", "forty feet deep", "Nine Coins", t.world.getMeta("seal_key")]) {
       expect(plain, words).toContain(words);
       expect(wrapped, words).not.toContain(words);
     }
@@ -140,14 +116,12 @@ describe("a world's backup", () => {
   });
 
   it("comes back on another PC with every row of every table as it was", () => {
-    const before = held(t.world, elsewhere);
-    expect((before.messages as string[]).join()).toContain("low wall");
-    const other = new Worlds(join(elsewhere, "worlds"));
+    const before = recordsIn(t.world);
+    expect(before.join()).toContain("low wall");
+    const other = new Worlds(join(elsewhere, "graph"));
     try {
       const back = other.restore(t.worlds.backup(t.world.id)!.bytes);
-      expect(held(back, elsewhere)).toEqual(before);
-      expect(back.db.get("PRAGMA integrity_check")).toEqual({ integrity_check: "ok" });
-      expect(back.db.all("PRAGMA foreign_key_check")).toEqual([]);
+      expect(recordsIn(back)).toEqual(before);
       // What was kept from the player is kept from them still, and the app can read it as before.
       expect(back.listStories().map((s) => s.id)).toEqual([a]);
       expect(back.getStory(b)!.sealed).toBe(1);
@@ -155,7 +129,7 @@ describe("a world's backup", () => {
       expect(sealed(back).length).toBeGreaterThan(0);
       expect(sealed(back)).toEqual(sealed(t.world));
       // A backup of what came back is as good as the first.
-      expect(held(other.restore(other.backup(back.id)!.bytes), elsewhere)).toEqual(before);
+      expect(recordsIn(other.restore(other.backup(back.id)!.bytes))).toEqual(before);
     } finally {
       other.closeAll();
     }
@@ -173,22 +147,25 @@ describe("a world's backup", () => {
     expect(t.play.moves(back).second!.replies).toBeGreaterThan(replies);
     expect(await t.play.second.open(back)).toBe(b);
     expect(back.listStories().map((s) => s.id).sort()).toEqual([a, b].sort());
-    expect(back.db.all("SELECT id FROM entries WHERE sealed = 1 AND story_id = ? AND removed_at IS NULL", b)).toEqual([]);
+    expect(back.db.things("Entry", "n.sealed = 1 AND n.story_id = $b AND n.removed_at IS NULL", { b })).toEqual([]);
   });
 
-  it("is restored just as well from the plain file, as backups were before and as a world's own file is", () => {
-    const before = held(t.world, elsewhere);
-    const older = unwrapBackup(t.worlds.backup(t.world.id)!.bytes);
-    expect(text(older.subarray(0, 15))).toBe("SQLite format 3");
-    expect(held(t.worlds.restore(older), elsewhere)).toEqual(before);
-    expect(held(t.worlds.restore(readFileSync(join(t.dir, "worlds", `${t.world.id}.db`))), elsewhere)).toEqual(before);
+  it("is restored just as well from a plain copy of the world's own file, or of the file it had before the graph", () => {
+    const before = recordsIn(t.world);
+    t.world.db.settle();
+    expect(recordsIn(t.worlds.restore(readFileSync(join(t.dir, "graph", `${t.world.id}.graph`))))).toEqual(before);
+    const older = join(elsewhere, "older.db");
+    writeOldFile(t.world, older);
+    expect(text(readFileSync(older).subarray(0, 15))).toBe("SQLite format 3");
+    expect(recordsIn(t.worlds.restore(readFileSync(older)))).toEqual(before);
+    expect(recordsIn(t.worlds.restore(wrapBackup(readFileSync(older))))).toEqual(before);
   });
 
   it("carries a world an older Cerberus wrote", () => {
     const old = gunzipSync(readFileSync(join(import.meta.dirname, "../fixtures/older-world/world-at-data-version-3.db.gz")));
     const plain = t.worlds.restore(old);
     const wrapped = t.worlds.restore(wrapBackup(old));
-    expect(held(wrapped, elsewhere)).toEqual(held(plain, elsewhere));
+    expect(recordsIn(wrapped)).toEqual(recordsIn(plain));
     expect(wrapped.listStories().length).toBeGreaterThan(0);
   });
 
@@ -198,7 +175,8 @@ describe("a world's backup", () => {
     const damaged = Buffer.from(whole);
     damaged.fill(0x5a, 16 + 4096, 16 + 4096 * 6);
     for (const [bytes, words] of [
-      [whole.subarray(0, 60), /not a Cerberus world backup/],
+      [whole.subarray(0, 30), /not a Cerberus world backup/],
+      [whole.subarray(0, 60), /damaged/],
       [whole.subarray(0, Math.floor(whole.length / 2)), /damaged|couldn't be read/],
       [damaged, /damaged|couldn't be read/],
       [wrapBackup(Buffer.from("not a world at all, only wrapped like one. ".repeat(9))), /not a Cerberus world backup/],
@@ -207,6 +185,7 @@ describe("a world's backup", () => {
       expect(() => t.worlds.restore(bytes)).toThrow(words);
     }
     expect(t.worlds.ids()).toEqual(ids);
+    expect(readdirSync(join(t.dir, "graph")).filter((f) => f.includes("incoming"))).toEqual([]);
     // The world it was made from was never touched.
     expect(t.play.getState(t.world, a).messages.length).toBeGreaterThan(1);
   });
@@ -216,9 +195,8 @@ describe("a backup left in the worlds folder by hand", () => {
   it("is not taken for a world, and does not keep the others from being listed", () => {
     const t = makeTestApp();
     try {
-      mkdirSync(join(t.dir, "worlds"), { recursive: true });
       const { name, bytes } = t.worlds.backup(t.world.id)!;
-      writeFileSync(join(t.dir, "worlds", name), bytes);
+      writeFileSync(join(t.dir, "graph", name), bytes);
       expect(t.worlds.summaries().map((w) => w.id)).toEqual([t.world.id]);
     } finally {
       t.cleanup();

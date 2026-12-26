@@ -366,8 +366,7 @@ async function storyWithOldNotes(): Promise<number> {
 }
 
 function rowsSaved(): number {
-  const has = t.world.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM sqlite_master WHERE name = 'fact_meaning'")!.n;
-  return has === 0 ? -1 : t.world.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM fact_meaning")!.n;
+  return t.world.db.things("FactMeaning").length;
 }
 
 describe("search by meaning while playing", () => {
@@ -376,7 +375,7 @@ describe("search by meaning while playing", () => {
     const storyId = await storyWithOldNotes();
     await say(storyId, "Where did that hound go?");
     expect(memoryBlock(storyId)).not.toContain("terrier");
-    expect(rowsSaved()).toBe(-1);
+    expect(rowsSaved()).toBe(0);
     expect(t.play.meaning.service()).toEqual({ state: "off", detail: "Search by meaning is switched off." });
   });
 
@@ -425,10 +424,10 @@ describe("search by meaning while playing", () => {
     switchOn();
     const storyId = await storyWithOldNotes();
     const kettle = t.world.memory.listFacts().find((f) => f.text.includes("kettle"))!;
-    const before = t.world.db.get<{ of_text: string }>("SELECT of_text FROM fact_meaning WHERE fact_id = ?", kettle.id)!.of_text;
+    const before = t.world.db.thing<{ of_text: string }>("FactMeaning", kettle.id)!.of_text;
     t.world.memory.updateFact(kettle.id, { text: "The old spaniel sleeps by the stove.", about: kettle.about, aboutIds: kettle.aboutIds, knowerIds: kettle.knowerIds, since: kettle.since, pinned: kettle.pinned });
     await t.play.meaning.catchUp(t.world);
-    const after = t.world.db.get<{ of_text: string }>("SELECT of_text FROM fact_meaning WHERE fact_id = ?", kettle.id)!.of_text;
+    const after = t.world.db.thing<{ of_text: string }>("FactMeaning", kettle.id)!.of_text;
     expect(after).not.toBe(before);
     await say(storyId, "Where did that hound go?");
     expect(memoryBlock(storyId)).toContain("spaniel");
@@ -440,7 +439,7 @@ describe("search by meaning while playing", () => {
     t.app.setMeaning({ enabled: true, engine: "connection", builtinModel: "", connectionId: connection.id, connectionModel: "" });
     const storyId = await storyWithOldNotes();
     const notes = t.world.memory.listFacts().length;
-    expect(t.world.db.all<{ made_by: string }>("SELECT DISTINCT made_by FROM fact_meaning").map((r) => r.made_by)).toEqual(["standin:1"]);
+    expect([...new Set(t.world.db.things<{ made_by: string }>("FactMeaning").map((r) => r.made_by))]).toEqual(["standin:1"]);
 
     // Another engine: one that is not there. What the first one made is of no use to it.
     t.app.setMeaning({ ...t.app.getMeaning(), engine: "builtin" });
@@ -616,7 +615,7 @@ describe("search by meaning in Settings", () => {
     const ask = (text: string) => call<{ on: boolean; ids: number[] }>("POST", `/api/worlds/${t.world.id}/memory/alike`, { text });
 
     expect((await ask("Where did that hound go?")).json).toEqual({ on: false, ids: [] });
-    expect(rowsSaved()).toBe(-1);
+    expect(rowsSaved()).toBe(0);
 
     switchOn();
     const terrier = t.world.memory.listFacts().find((f) => f.text.includes("terrier"))!;

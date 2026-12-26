@@ -136,7 +136,7 @@ export async function startCerberus(options: StartOptions = {}): Promise<Running
   keepBeforeNewVersion(dataDir, codeVersion(projectRoot, version(projectRoot)));
 
   const app = new AppDb(join(dataDir, "app.db"));
-  const worlds = new Worlds(join(dataDir, "worlds"));
+  const worlds = new Worlds(join(dataDir, "graph"), join(dataDir, "worlds"));
   const play = new Play(app, { modelsDir: join(dataDir, "models") });
   // Cerberus's own voice keeps its files beside the model for search by meaning. Nothing is fetched until someone asks.
   const builtinVoice = new BuiltinVoice({ modelsDir: join(dataDir, "models"), ...(await engineFrom(env.CERBERUS_VOICE_ENGINE)) });

@@ -281,8 +281,8 @@ describe("staying and resting, counted in messages of the story", () => {
     t.play.regenerate(t.world, storyId);
     await t.play.settled(t.world, storyId);
     expect(part(storyId, "From the lorebooks")).toContain("cracked");
-    const rows = t.world.db.all<{ how: string }>("SELECT how FROM lore_told WHERE story_id = ?", storyId);
-    expect(rows).toEqual([{ how: "key" }]);
+    const rows = t.world.db.things<{ how: string }>("LoreTold", "n.story_id = $storyId", { storyId });
+    expect(rows.map((r) => ({ how: r.how }))).toEqual([{ how: "key" }]);
     expect(loreOf(t.world).toldLast(storyId)).toHaveLength(1);
   });
 });
@@ -307,7 +307,7 @@ describe("found by meaning", () => {
     const lore = part(storyId, "From the lorebooks");
     expect(lore).toContain("terrier that bites strangers");
     expect(lore).not.toContain("squeaks");
-    expect(t.world.db.all("SELECT entry_id FROM lore_meaning")).toHaveLength(6);
+    expect(t.world.db.things("LoreMeaning")).toHaveLength(6);
   });
 
   it("stays out of it when the world says keywords only, or when search by meaning is off", async () => {
@@ -334,13 +334,13 @@ describe("found by meaning", () => {
     const id = book("Street", entries);
     await t.play.lore.meaning.catchUp(t.world);
     const first = loreOf(t.world).listEntries(id)[0]!;
-    const before = t.world.db.get<{ of_text: string }>("SELECT of_text FROM lore_meaning WHERE entry_id = ?", first.id)?.of_text;
+    const before = t.world.db.thing<{ of_text: string }>("LoreMeaning", first.id)?.of_text;
     loreOf(t.world).updateEntry(first.id, { content: "The neighbour keeps a goose." });
     await t.play.lore.meaning.catchUp(t.world);
-    expect(t.world.db.get<{ of_text: string }>("SELECT of_text FROM lore_meaning WHERE entry_id = ?", first.id)?.of_text).not.toBe(before);
+    expect(t.world.db.thing<{ of_text: string }>("LoreMeaning", first.id)?.of_text).not.toBe(before);
     loreOf(t.world).deleteEntry(first.id);
     await t.play.lore.meaning.catchUp(t.world);
-    expect(t.world.db.all("SELECT entry_id FROM lore_meaning")).toHaveLength(5);
+    expect(t.world.db.things("LoreMeaning")).toHaveLength(5);
   });
 });
 
@@ -399,8 +399,8 @@ describe("a book brought in before SillyTavern's list of who an entry is for was
   const saltInn = (): Uint8Array => new Uint8Array(readFileSync(new URL("../fixtures/sillytavern/Salt Inn.json", import.meta.url)));
   const person = (name: string): number => t.world.createPerson({ name, role: "cast", summary: "", look: "", voice: "", sampleLines: "", want: "", refuses: "", notes: "", privateNotes: "" }).id;
   const setBody = (entryId: number, change: Record<string, unknown>): void => {
-    const row = t.world.db.get<{ body: string }>("SELECT body FROM lore_entries WHERE id = ?", entryId)!;
-    t.world.db.run("UPDATE lore_entries SET body = ? WHERE id = ?", JSON.stringify({ ...(JSON.parse(row.body) as Record<string, unknown>), ...change }), entryId);
+    const row = t.world.db.thing<{ body: string }>("LoreEntry", entryId)!;
+    t.world.db.set("LoreEntry", entryId, { body: JSON.stringify({ ...(JSON.parse(row.body) as Record<string, unknown>), ...change }) });
   };
   /** The book as that version kept it: both entries down as for anyone, and the world not yet marked as read again. */
   const asItWasKept = (): number => {
@@ -662,7 +662,7 @@ describe("an entry that keeps up with the story", () => {
     lore.addSince(entry.id, { factId, text: "Words of my own.", since: "1900-01-01" });
     // With a note, the line is the note: nothing else can be written in its place.
     expect(lore.sinceOf(entry.id)[0]).toMatchObject({ text: "The footbrige is gone.", since: "2026-03-03T19:40" });
-    t.world.db.run("UPDATE facts SET text = ?, since = ? WHERE id = ?", "The footbridge is gone.", "2026-03-05T08:00", factId);
+    t.world.db.set("Fact", factId, { text: "The footbridge is gone.", since: "2026-03-05T08:00" });
     expect(lore.sinceOf(entry.id)[0]).toMatchObject({ text: "The footbridge is gone.", since: "2026-03-05T08:00" });
     // Its date is the note's too, so it is held back from a story set before it.
     expect(lore.sinceInForce("2026-03-04T12:00").size).toBe(0);
@@ -701,7 +701,7 @@ describe("an entry that keeps up with the story", () => {
 
     // What a sealed story holds is nobody's to read, so none of its notes can be put under an entry,
     // and a line taken before the story was sealed is neither shown nor told from then on.
-    t.world.db.run("UPDATE stories SET sealed = 1 WHERE id = ?", storyId);
+    t.world.setStorySealed(storyId, true);
     const hidden = note("The miller is dead.", "", storyId);
     expect(() => lore.addSince(entry.id, { factId: hidden })).toThrow("not in this world's memory");
     expect(() => lore.addSince(entry.id, { factId: 99_999 })).toThrow("not in this world's memory");
@@ -725,7 +725,7 @@ describe("an entry that keeps up with the story", () => {
     expect(() => lore.deleteSince(long.id)).toThrow();
     expect(lore.sinceOf(entry.id)).toHaveLength(LORE_SINCE_LIMITS.lines - 1);
 
-    const count = (): number => t.world.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM lore_since")!.n;
+    const count = (): number => t.world.db.things("LoreSince").length;
     lore.deleteEntry(entry.id);
     expect(count()).toBe(0);
     const again = bridgeBook();
@@ -893,7 +893,7 @@ describe("the addresses the page talks to", () => {
     expect(res.json.held.map((l) => [l.title, l.why])).toEqual([["Fog", "It came up, and the story is not yet 400 messages long."]]);
     expect(res.json.meaning).toBe(false);
     // Nothing was played and nothing written down.
-    expect(t.world.db.all("SELECT id FROM lore_told")).toHaveLength(0);
+    expect(t.world.db.things("LoreTold")).toHaveLength(0);
     const nowhere = await call<LoreTry>("POST", "/try", { text: "A lantern.", storyId: null });
     expect(nowhere.json.told).toHaveLength(1);
   });

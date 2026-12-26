@@ -49,11 +49,11 @@ const keyOf = (storyId: number): string => `undone:${storyId}`;
  */
 export function standing(world: WorldDb, storyId: number): string {
   const row = world.db.get<{ n: number; last: number | null }>(
-    "SELECT COUNT(*) AS n, MAX(id) AS last FROM messages WHERE story_id = ? AND undone_at IS NULL",
-    storyId,
+    "MATCH (n:Message) WHERE n.story_id = $storyId AND n.undone_at IS NULL RETURN count(*) AS n, max(n.id) AS last",
+    { storyId },
   );
   const last = row?.last ?? null;
-  const version = last === null ? null : (world.db.get<{ v: number | null }>("SELECT active_variant_id AS v FROM messages WHERE id = ?", last)?.v ?? null);
+  const version = last === null ? null : (world.getMessage(last)?.active_variant_id ?? null);
   return `${row?.n ?? 0}:${last ?? 0}:${version ?? 0}`;
 }
 

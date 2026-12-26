@@ -59,7 +59,7 @@ export function fightEvents(world: WorldDb, storyId: number): FightEvent[] {
 /** The side each person of the world was last on in any fight, for the panel that begins the next one. */
 function sidesBefore(world: WorldDb): Record<number, Side> {
   const events: FightEvent[] = [];
-  for (const m of world.db.all<{ data: string | null }>("SELECT data FROM messages WHERE kind = 'dice' AND undone_at IS NULL AND instr(data, '\"fight\"') > 0 ORDER BY id")) {
+  for (const m of world.db.things<{ data: string | null }>("Message", "n.kind = 'dice' AND n.undone_at IS NULL AND n.data CONTAINS '\"fight\"'")) {
     const fight = parseJson<DiceRoll>(m.data)?.fight;
     if (fight) events.push(fight);
   }

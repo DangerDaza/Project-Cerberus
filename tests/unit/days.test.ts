@@ -391,7 +391,7 @@ describe("when the app holds its tongue", () => {
   it("about a story nobody may read yet: neither its people nor its title is given away", async () => {
     const b = t.play.createStory(t.world, { title: "SEALED TITLE", playerId: id(NINE), scene: { place: "The end of the row", storyTime: `${TUESDAY}10:30`, weather: "" }, castIds: [id("Old Ferris")], opening: "" });
     await t.play.settled(t.world, b);
-    t.world.db.run("UPDATE stories SET sealed = 1 WHERE id = ?", b);
+    t.world.setStorySealed(b, true);
     const view = hourView(t.world, a, true);
     expect(JSON.stringify(view)).not.toContain("SEALED TITLE");
     expect(view.people.find((p) => p.name === "Old Ferris")!.busyIn).toBe("");

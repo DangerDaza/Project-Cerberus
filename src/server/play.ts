@@ -299,11 +299,9 @@ export class Play {
     const rows = world
       .listMessages(storyId)
       .filter((m) => !(m.kind === "cast" && parseJson<CastEventData>(m.data)?.auto === true));
-    const turnNotes = new Map<number, string>();
-    const noteOf = (turnId: number): string => {
-      if (!turnNotes.has(turnId)) turnNotes.set(turnId, world.getTurn(turnId)?.note ?? "");
-      return turnNotes.get(turnId) ?? "";
-    };
+    // Asked for once for the whole story, not once for each line of it.
+    const turnNotes = world.turnNotes(storyId);
+    const noteOf = (turnId: number): string => turnNotes.get(turnId) ?? "";
     const turnsWithPlayerText = new Set(rows.filter((m) => m.role === "player" && m.turn_id !== null).map((m) => m.turn_id));
     // Asked for once for the whole story, and without the prompts saved with each version.
     const variantsOf = world.storyVariants(storyId);

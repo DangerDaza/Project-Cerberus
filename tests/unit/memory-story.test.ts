@@ -254,7 +254,7 @@ describe("what the runner does so that the story cannot spoil the test", () => {
         const reply = world.listMessages(story.id).filter((m) => m.role === "narrator").at(-1)!;
         // The fact's own note was read out of the player's line.
         expect(fact.source?.messageId).toBe(line.id);
-        const row = world.db.get<{ run_id: number; scene_id: number }>("SELECT run_id, scene_id FROM facts WHERE id = ?", fact.id)!;
+        const row = world.db.thing<{ run_id: number; scene_id: number }>("Fact", fact.id)!;
         added = world.memory.addFact({
           storyId: story.id,
           sceneId: row.scene_id,

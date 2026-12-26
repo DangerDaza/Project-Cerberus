@@ -1,0 +1,43 @@
+# Tries what worlds are kept in on a real Windows machine of GitHub's: ended by
+# force in the middle of saving, damaged files, many worlds at once, and worlds
+# from before the graph coming over whole with their old files left alone.
+
+name: The graph on Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - Graph-Database
+    paths:
+      - "src/server/db/**"
+      - "tests/unit/graph.test.ts"
+      - "tests/unit/moveover.test.ts"
+      - "tests/unit/backupfile.test.ts"
+      - "tests/unit/older-world.test.ts"
+      - "tests/unit/deleting.test.ts"
+      - "tests/helpers/**"
+      - "package-lock.json"
+      - ".github/workflows/graph.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: graph-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Fetch the packages
+        run: npm ci --no-audit --no-fund
+      - name: What worlds are kept in
+        run: npx vitest run tests/unit/graph.test.ts tests/unit/moveover.test.ts tests/unit/backupfile.test.ts tests/unit/older-world.test.ts tests/unit/deleting.test.ts tests/unit/world.test.ts tests/unit/memory.test.ts

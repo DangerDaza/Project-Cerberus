@@ -82,7 +82,7 @@ export function startingGoods(world: WorldDb, personId: number, book: Rulebook =
 /** Every change to what people carry in any story of the world that still stands. */
 function changes(world: WorldDb): GoodsChange[] {
   const out: GoodsChange[] = [];
-  for (const m of world.db.all<{ data: string | null }>("SELECT data FROM messages WHERE kind = 'dice' AND undone_at IS NULL AND instr(data, '\"goods\"') > 0 ORDER BY id")) {
+  for (const m of world.db.things<{ data: string | null }>("Message", "n.kind = 'dice' AND n.undone_at IS NULL AND n.data CONTAINS '\"goods\"'")) {
     const change = parseJson<DiceRoll>(m.data)?.goods;
     if (change) out.push(change);
   }

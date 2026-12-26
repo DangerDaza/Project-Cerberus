@@ -10,6 +10,7 @@ import { standinHeard } from "../../src/server/ai/standin.ts";
 import { setCovers } from "../../src/server/rules/covers.ts";
 import { acceptBend, addRumour, listRumours, passOn, removeRumour, toRumour, updateRumour, type BendAsk, type RumourState } from "../../src/server/rules/rumours.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
+import { everythingIn } from "../helpers/held.ts";
 
 const ABOUT = "ABOUT-R what happened to the hives on the green";
 const TEXT = "TEXT-R the hives on the green were poisoned in the night";
@@ -346,7 +347,7 @@ describe("what is going round, in a world", () => {
 
     expect(listRumours(t.world.rules.open)).toEqual([]);
     const state = JSON.stringify(t.play.getState(t.world, storyId));
-    const file = readFileSync(join(t.dir, "worlds", `${t.world.id}.db`)).toString("latin1");
+    const file = everythingIn(t.world);
     for (const word of ["ABOUT-R", "TEXT-R", "TRUTH-R"]) {
       expect(state).not.toContain(word);
       expect(shown(storyId)).not.toContain(word);

@@ -16,11 +16,11 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Fact, Quest } from "../../src/shared/types.ts";
 import { standinHeard } from "../../src/server/ai/standin.ts";
 import { unwrapBackup } from "../../src/server/db/backupfile.ts";
-import { WORLD_MIGRATIONS } from "../../src/server/db/worlddb.ts";
+import { WORLD_MIGRATIONS } from "../../src/server/db/oldworld.ts";
 import { NOTE_RULES, NOTE_RULES_LABEL, buildNotesPrompt, checkNotes, type NotesInput, type RawNotes } from "../../src/server/memory/notetaker.ts";
 import { nameWords, questKindFromWords, sameMatter, type OpenQuest } from "../../src/server/rules/quests.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
-import { asWrittenBy } from "../helpers/older.ts";
+import { asWrittenBy, writeOldFile } from "../helpers/older.ts";
 
 // ---- what the reader of a reply may and may not decide ---------------------------
 
@@ -728,9 +728,8 @@ describe("quests in a story", () => {
 
   it("opens a world saved before quests, and makes quests from then on", async () => {
     await say("The well in the yard is forty feet deep.");
-    const backup = t.worlds.backup(t.world.id)!;
     const file = join(t.dir, "older.db");
-    writeFileSync(file, unwrapBackup(backup.bytes));
+    writeOldFile(t.world, file);
     asWrittenBy(file, WORLD_MIGRATIONS.length - 1);
 
     const restored = t.worlds.restore(readFileSync(file));
