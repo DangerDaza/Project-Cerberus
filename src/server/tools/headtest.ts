@@ -363,9 +363,10 @@ export async function playSide(
   app: AppDb,
   script: HeadsScript,
   heads: boolean,
-  opts: { standIn: boolean; onTurn?: (done: number) => void },
+  opts: { standIn: boolean; onTurn?: (done: number) => void; tuning?: HeadsTuning },
 ): Promise<ReplaySide> {
-  app.setTuning(heads ? REPLAY_TUNING : { ...REPLAY_TUNING, on: false });
+  const tuning = opts.tuning ?? REPLAY_TUNING;
+  app.setTuning(heads ? tuning : { ...tuning, on: false });
   const { world, storyId, person } = await beginScript(play, worlds, script);
   layMaterial(world, storyId, script, person);
   const sender = scriptSender(play, world, storyId, opts.standIn);
@@ -452,25 +453,12 @@ export function openKey(sealed: string): { awake: "A" | "B"; events: ReplayEvent
 }
 
 /** JSON that can sit inside a script tag whatever the story wrote. */
-function embed(value: unknown): string {
+export function embed(value: unknown): string {
   return JSON.stringify(value).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
 }
 
-/**
- * One page, with nothing fetched from anywhere, that shows both tellings and
- * asks which was better. Every word of the story is put on the page as text,
- * never as markup.
- */
-export function blindPage(pair: BlindPair): string {
-  const stories = pair.sides.map((s) => ({ opening: s.opening, turns: s.turns.map((t) => ({ say: t.say, reply: t.failed ? "" : t.reply })) }));
-  return `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Blind replay</title>
-<style>
-  :root { color-scheme: dark; }
+/** How a blind page looks: dark, one column, the two tellings behind two tabs and the choice fixed at the foot. */
+export const BLIND_STYLE = `  :root { color-scheme: dark; }
   * { box-sizing: border-box; }
   body { margin: 0; background: #0b0b0c; color: #d9d9d6; font: 17px/1.65 Georgia, "Times New Roman", serif; }
   main { max-width: 44rem; margin: 0 auto; padding: 2.5rem 1.25rem 9rem; }
@@ -492,7 +480,23 @@ export function blindPage(pair: BlindPair): string {
   #answer h2 { font-size: 1.1rem; font-weight: normal; color: #fff; margin: 0 0 1rem; }
   #answer li { margin-bottom: 1rem; }
   #answer .dim { color: #8d8d89; font-size: .95rem; }
-</style>
+`;
+
+/**
+ * One page, with nothing fetched from anywhere, that shows both tellings and
+ * asks which was better. Every word of the story is put on the page as text,
+ * never as markup.
+ */
+export function blindPage(pair: BlindPair): string {
+  const stories = pair.sides.map((s) => ({ opening: s.opening, turns: s.turns.map((t) => ({ say: t.say, reply: t.failed ? "" : t.reply })) }));
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blind replay</title>
+<style>
+${BLIND_STYLE}</style>
 </head>
 <body>
 <main>

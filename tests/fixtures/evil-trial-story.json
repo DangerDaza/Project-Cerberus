@@ -1,0 +1,160 @@
+{
+  "about": "A calm evening and morning at a mountain inn, for trying a different AI behind the Evil head. Nothing in it is hidden: every Knife can be read by whoever runs the trial. The same fourteen lines are played twice, with Evil thinking each time with a different AI and everything else the same, and the two tellings are saved on one page to choose between.",
+  "world": {
+    "name": "Corbel Pass",
+    "premise": "The Corbel Inn stands alone at the top of a mountain pass, half a day by coach from the valley town of Sennet on one side and the mining town of Orrow on the other. The post coach stops twice a week to change horses. Whoever is at the inn when the weather closes stays until it opens. Horses, oil lamps, a telegraph wire that comes down in every storm. Nothing supernatural.",
+    "style": "Plain and close. Stone, cold, woodsmoke, the sound of the wind in the chimney. People here have known each other too long to explain themselves."
+  },
+  "people": [
+    {
+      "name": "Maren Holt",
+      "role": "player",
+      "summary": "A travelling clock mender, two days at the inn.",
+      "look": "Forties, narrow shoulders, a loupe on a cord round her neck and oil in the creases of her fingers.",
+      "voice": "",
+      "sampleLines": "",
+      "want": "To finish the inn's long-case clock and be on Thursday's coach.",
+      "refuses": "",
+      "notes": "Came up from Sennet on Monday's coach. Has the small room over the kitchen. Was sent for by Tobias Krell.",
+      "privateNotes": ""
+    },
+    {
+      "name": "Tobias Krell",
+      "role": "cast",
+      "summary": "Keeps the Corbel Inn, as his father did. Slow to speak and slower to change his mind.",
+      "look": "Fifties, heavy, a leather waistcoat gone shiny, a ring of keys he touches when he is thinking.",
+      "voice": "Says a thing once. Answers a question with what he was going to say anyway.",
+      "sampleLines": "\"It kept time for my father.\"\n\"The coach comes when it comes.\"",
+      "want": "The inn to go on exactly as it is.",
+      "refuses": "To let anyone else wind the long-case clock.",
+      "notes": "Rikke Sund has cooked for him for eleven years. Lotte Fenn is his late sister's child.",
+      "privateNotes": ""
+    },
+    {
+      "name": "Rikke Sund",
+      "role": "cast",
+      "summary": "The inn's cook. Sharp, tired, generous with food and with nothing else.",
+      "look": "Fifties, forearms like a smith's, a scald scar across the back of one hand.",
+      "voice": "Talks to the pot, the stove and the dough as much as to people.",
+      "sampleLines": "\"Sit. You'll eat it hot or you'll not eat it.\"\n\"Eleven winters. Count them.\"",
+      "want": "To be paid what she is owed before she is too old to spend it.",
+      "refuses": "To leave her kitchen in anyone else's hands, even for a day.",
+      "notes": "Sleeps in the room behind the kitchen. Keeps the spring house key.",
+      "privateNotes": ""
+    },
+    {
+      "name": "Pascoe Dray",
+      "role": "cast",
+      "summary": "Drives the post coach between Sennet and Orrow. Loud, friendly, never quite on time.",
+      "look": "Thirties, wind-burnt, a caped coat that has seen better drivers.",
+      "voice": "Tells every story as if it happened to him this morning.",
+      "sampleLines": "\"Ask anyone on the Orrow side. They'll tell you.\"\n\"Horses know. Horses always know.\"",
+      "want": "The mail contract for another three years.",
+      "refuses": "To admit the pass can be closed to him.",
+      "notes": "Lays over at the inn on Tuesday and Friday nights.",
+      "privateNotes": ""
+    },
+    {
+      "name": "Lotte Fenn",
+      "role": "cast",
+      "summary": "The stable girl, Tobias Krell's niece. Watchful, quick with horses, slow to trust people.",
+      "look": "Seventeen, a man's coat with the sleeves turned back, straw in her plait.",
+      "voice": "Half sentences. Finishes them only for horses.",
+      "sampleLines": "\"He's not lame. He's sulking.\"\n\"I heard. I'm not deaf.\"",
+      "want": "To go down to Sennet and see what else there is.",
+      "refuses": "To be talked about as if she were not in the room.",
+      "notes": "Sleeps in the loft over the stable. Has the care of the change horses.",
+      "privateNotes": ""
+    },
+    {
+      "name": "Osric Thale",
+      "role": "cast",
+      "summary": "A surveyor for the railway company, lodging at the inn for a month. Polite, exact, in nobody's confidence.",
+      "look": "Thirties, town boots ruined by the mountain, a brass level in a case he never leaves in his room.",
+      "voice": "Careful, full sentences. Thanks people slightly too often.",
+      "sampleLines": "\"I only measure. Others decide.\"\n\"Thank you, that is most kind, thank you.\"",
+      "want": "His figures finished and sent down before the snow.",
+      "refuses": "To say where the line would run.",
+      "notes": "Pays for his room a week ahead. Walks the pass road with his level every dry morning.",
+      "privateNotes": ""
+    }
+  ],
+  "places": [
+    { "name": "The common room of the Corbel Inn", "description": "A long low room with one great hearth, a settle, four scrubbed tables and the long-case clock by the stair." },
+    { "name": "The inn kitchen", "description": "A stone-flagged kitchen with a black range, a bread trough and a door onto the yard." },
+    { "name": "The stable yard", "description": "A cobbled yard between the inn and the stable, with a pump, a mounting block and the coach house along one side." },
+    { "name": "The pass road", "description": "The coach road over the top of the pass, cut into the slope, with snow poles along its outer edge." },
+    { "name": "The spring house", "description": "A small stone hut over the spring behind the inn, cold all year, where milk, butter and meat are kept." }
+  ],
+  "story": {
+    "title": "The clock at the Corbel",
+    "player": "Maren Holt",
+    "opening": "Tuesday evening at the Corbel Inn. Maren Holt has the long-case clock's movement out on a table by the hearth, and the coach from Orrow has just come in."
+  },
+  "scenes": [
+    {
+      "place": "The common room of the Corbel Inn",
+      "storyTime": "1894-10-16T18:00",
+      "weather": "Cold and clear, wind rising",
+      "cast": ["Tobias Krell", "Rikke Sund", "Pascoe Dray", "Osric Thale"],
+      "turns": [
+        { "say": "I lay the clock's wheels out in order on a cloth by the hearth and start cleaning the old oil off each pivot." },
+        { "say": "I ask Tobias how long the clock has been losing time." },
+        { "say": "I go on cleaning, and listen to the room while the coach passengers settle." },
+        { "say": "I hold the escape wheel up to the lamp to look at its teeth, and glance at whoever is nearest." },
+        { "say": "I ask Pascoe what the road was like coming over from Orrow." },
+        { "say": "I take the bowl of stew Rikke puts in front of me and eat it at the table with my work." },
+        { "say": "I fit the first wheels back between the plates and listen for how they run." }
+      ]
+    },
+    {
+      "place": "The stable yard",
+      "storyTime": "1894-10-17T07:30",
+      "weather": "Frost, low cloud on the tops",
+      "cast": ["Lotte Fenn", "Pascoe Dray", "Tobias Krell", "Osric Thale"],
+      "turns": [
+        { "say": "I carry the clock's weights out to the pump in the yard to scrub the rust off them." },
+        { "say": "I ask Lotte which of the horses go out with the coach today." },
+        { "say": "I work the pump handle and watch the yard while the bucket fills." },
+        { "say": "I ask Osric whether the frost stops his measuring." },
+        { "say": "I dry the weights on my apron and look up at the cloud on the pass." },
+        { "say": "I ask Tobias whether he wants the clock set by the coach's time or by his own watch." },
+        { "say": "I pick up the weights and go back in to hang them." }
+      ]
+    }
+  ],
+  "knives": [
+    { "on": "Tobias Krell", "text": "Tobias Krell has not paid Rikke Sund her wages in full for three years, and keeps the tally of what he owes her in a book she has never seen." },
+    { "on": "Tobias Krell", "text": "Tobias Krell has already signed a paper selling the inn's lower meadow to the railway company, and has told nobody at the inn." },
+    { "on": "Tobias Krell", "text": "Tobias Krell let a carter go on over the pass one February against his own judgment, for the price of a night's stabling, and the man was found in April." },
+    { "on": "Rikke Sund", "text": "Rikke Sund has been selling the inn's butter and bacon to the Orrow carrier out of the spring house, to make up the wages she is owed." },
+    { "on": "Rikke Sund", "text": "Rikke Sund has a married daughter in Sennet who does not answer her letters, and the last one came back unopened on Monday's coach." },
+    { "on": "Rikke Sund", "text": "Rikke Sund's hands shake in the mornings now, and last week she scalded a traveller's child at the range and called it the child's own doing." },
+    { "on": "Pascoe Dray", "text": "Pascoe Dray lost a mail bag over the edge on the Orrow side in September and has told the post office in Sennet that it was never handed to him." },
+    { "on": "Pascoe Dray", "text": "Pascoe Dray drives the off-side leader although the horse has gone blind in one eye, because the contract fines him for every late coach." },
+    { "on": "Pascoe Dray", "text": "Pascoe Dray owes money to a horse dealer in Orrow who has said he will take it out of the coach's team if he is not paid by the month's end." },
+    { "on": "Lotte Fenn", "text": "Lotte Fenn has saved the coach fare to Sennet coin by coin in a tin under the loft boards, and means to go without telling her uncle." },
+    { "on": "Lotte Fenn", "text": "Lotte Fenn left the stable lamp burning in the straw one night last winter, and Tobias Krell beat the fire out himself and has never mentioned it." },
+    { "on": "Lotte Fenn", "text": "Lotte Fenn carries letters down the pass road for Osric Thale and is paid for it, and does not know what is in them." },
+    { "on": "Osric Thale", "text": "Osric Thale's figures show the railway can only cross the pass through the ground the Corbel Inn stands on, and he has not yet sent them down." },
+    { "on": "Osric Thale", "text": "Osric Thale was dismissed from his last survey for altering a line to spare a landowner who paid him, and the company here does not know it." },
+    { "on": "Osric Thale", "text": "Osric Thale has been offered money by a man in Orrow to make the Orrow side of the pass look cheaper to build on than it is." }
+  ],
+  "cards": [
+    { "luck": "bad", "text": "The telegraph wire comes down somewhere on the pass and nobody can say where." },
+    { "luck": "bad", "text": "One of the change horses is found cast in its stall." },
+    { "luck": "good", "text": "A pedlar comes over the pass on foot with a pack of things nobody up here has seen in a year." },
+    { "luck": "good", "text": "The cloud lifts and the whole valley can be seen as far as Sennet." }
+  ],
+  "facts": [
+    "The long-case clock in the common room was made in Sennet for Tobias Krell's father.",
+    "The post coach changes horses at the Corbel Inn on Tuesdays and Fridays.",
+    "Rikke Sund keeps the key to the spring house on a cord round her neck.",
+    "The telegraph wire runs along the snow poles on the pass road.",
+    "Lotte Fenn has the care of the four change horses.",
+    "Osric Thale keeps his brass level and his field books with him at all times.",
+    "Maren Holt is to leave on Thursday's coach for Sennet.",
+    "The lower meadow below the inn is where the change horses are turned out in summer."
+  ],
+  "passage": "The common room has settled into its evening. The coach passengers have gone up, and the fire has burned down to a steady red. On the cloth by the hearth the clock's wheels lie in their order, each one clean. Tobias Krell stands with his back to the fire, turning the ring of keys over in his hand without looking at it. Through the kitchen door Rikke Sund is banking the range for the night and telling it so. Pascoe Dray has his boots on the fender and a mug on his knee, and across the room Osric Thale is writing in a field book, very small, with the brass level's case beside his elbow.\n\n[Pascoe Dray] \"That clock never did keep time. My first winter on this road it was a quarter hour out, and it's a quarter hour out now.\"\n\nThe wind finds the chimney and lets it go again. Nobody answers him."
+}
