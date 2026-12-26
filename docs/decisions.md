@@ -5240,6 +5240,42 @@ anything opened to anyone after the mark. Found by reading pull request 80
 with the importer's own history in mind; a made-up book in the newer form,
 kept the way the earlier version kept it, is the test.
 
+## A preset's rules for people, beside the conditions
+
+**PC1. Rules for people are read in one place.** 2026-12-26.
+The owner: a preset holds "rules for characters and the way they speak", and
+the conditions of whoever is in the scene should sit with them, so the AI is
+"not seeing the initial set of rules and then seeing a bunch of context and
+then also seeing new rules later". Until now a preset's rules stood with the
+world, near the start, and conditions near the end, with the cast, the story
+and memory between them. A preset's rules for how people act and talk (five of
+the switches, and any patch set to go there) now stand in the `<conditions>`
+part, under the lines for each person.
+
+**PC2. They moved down, and conditions did not move up.** 2026-12-26.
+Who is here and what they are under changes often. Near the start, each change
+would make everything after it be paid for in full. Near the end, only the
+rules themselves are, a few hundred tokens a reply. Notes on how to write stay
+with the world, because they do not change with who is here.
+
+**PC3. A person's own line comes first and is said to win.** 2026-12-26.
+"Calm until given cause" and someone out for revenge pull apart, and nothing
+said which counts. In a [study of clashing instructions](https://arxiv.org/abs/2610.33201)
+the first of two in one message usually won (open models only). So the own
+lines stand first, and the heading over the general ones says they win.
+
+**PC4. What is sealed leaves no mark.** 2026-12-26.
+The part is written twice, once from every condition and once from those that
+may be seen. The heading over the general rules speaks of lines above it only
+when the version being read has some.
+
+**PC5. The three places are compared by `npm run rules-test`.** 2026-12-26.
+The same story with rules beside the conditions, at the start as before, and
+all after the story, the narrator's own included. Most of what it counts is
+checked by code: rules that can be seen kept or broken in the words.
+It has only been run with the stand-in so far, which shows that every part
+runs and nothing about which place is best.
+
 ## What the first real preset comparison showed
 
 One run of `npm run preset-test` with a real AI, 25 December: one short story
@@ -6806,6 +6842,62 @@ out until someone walks to the PC. Marked, it fetches them on Windows, where
 it can do that alone, and opens the version from before elsewhere. Asked for
 at the PC, the question is still asked.
 
+## A preset as a list of panels
+
+**PP1. Every part of a preset is a panel.** 2026-12-26.
+The owner, by voice: the preset should look like SillyTavern's, "a bunch of
+panels and you can open each panel and see what's inside and move which panel
+is in which position", and "each one to have a toggle as well ... so you can
+have a preset that has multiple functions and then select which function you
+want". The form for a preset is now one list, top to bottom in the order the
+narrator reads. Each panel shows its name and the start of what it says,
+opens to show and change all of it, has a switch, a handle to drag it by, and
+an up and a down arrow, which is how it is moved on a phone and from a
+keyboard. The panels are: point of view and tense, how much people talk, each
+standard switch, each patch of the person's own, their notes on the prose,
+and sex and violence. Written fresh: no code of SillyTavern's was read for it.
+
+**PP2. Order and place are kept on the preset, and an untouched preset is
+sent as before.** A preset gains `layout` (the panel ids of each place, in
+order) and `off` (which of the four panels that had no switch are switched
+off). `src/shared/presetpanels.ts` turns a preset into its panels and is the
+one thing that says what is read where: `presetText`, `presetPeople` and
+`presetReminder` are each one line over it. A panel the layout does not name
+stands in its standard place, so a preset saved before there were panels, and
+every preset that ships, is sent word for word as it was. A unit test holds
+that. A patch still remembers its own place, and the patches are kept in
+reading order, for anything that reads them alone.
+
+**PP3. Any panel can go to any of the three places; the app's own parts do
+not move.** The places are the three a preset already had: with the world's
+lasting notes, with the rules for the people here (PC1), and last, right
+before each reply. A standard switch can now be moved to be read last, which
+it could not before. The app's own parts (the narrator's rules, the world,
+the cast, the story so far, what is added for this reply, the conditions,
+reply length) stand in the same list so it is plain where a panel lands, and
+they stay where they are. Their order is what lets a long story be re-read at
+the cached price, and several of them are put together by code that counts on
+it. Letting them move is a larger step and is not built; it is on the list
+below.
+
+**PP4. The app's own parts describe themselves and show nothing that was
+sent.** Each opens to a few fixed sentences saying what it is. The words are
+the same for every world and every story, and the form is not given a story
+to read from. A browser test holds that none of them can be moved or switched.
+
+**PP5. Moving is warned about in a line, never refused.** Each place says
+what standing there costs. A panel off its standard place is marked "Moved"
+and says where it came from. Once anything has moved, a line under the list
+says that later weighs more and costs more, and "Standard order" puts every
+panel back without changing a switch or a word. Restoring the standard
+wording of a switch, and taking the whole panel out, are as they were; taking
+it out keeps each panel's place and order.
+
+**PP6. Not tried.** No real AI has read a rearranged preset, so whether a
+given order writes better is not known. Dragging was tried with a mouse in a
+browser test; on a phone the arrows are the way, and were tried at phone
+size.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from
@@ -6972,6 +7064,9 @@ at the PC, the question is still asked.
 - Fetching packages from inside the window (W13). It hands that one job to a
   console.
 - Spell checking in the message box (W7).
+- Moving the app's own parts of what the narrator is sent (the story, the
+  cast, memory) from the preset's panel list (PP3). Only a preset's own
+  panels move.
 - An installed Cerberus that brings itself up to date, and a signed installer
   that Windows does not warn about (W9).
 - Making or copying a voice from inside Cerberus. A voice is made on the

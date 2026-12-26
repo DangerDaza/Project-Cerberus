@@ -15,6 +15,8 @@
 //
 // Pure: no server, no screen. Both use it.
 
+import { allPanels, cleanLayout, cleanOff, presetLines } from "./presetpanels.ts";
+
 /** Numbers some AI services take with a request. null leaves it to the service. */
 export interface Sampling {
   temperature: number | null;
@@ -61,6 +63,15 @@ export interface Preset {
   /** How sex and violence are written, in the person's own words. */
   tone: string;
   sampling: Sampling;
+  /**
+   * Where each panel stands, for a preset whose panels have been moved: the
+   * panel ids of each place, in the order the narrator reads them (see
+   * presetpanels.ts). A panel that is not named stands in its standard place,
+   * so an empty layout is the standard order.
+   */
+  layout: Partial<Record<PatchWhere, string[]>>;
+  /** The panels that are neither a switch nor a patch ("pov", "speech", "prose", "tone") and are switched off. Their words are kept. */
+  off: string[];
   /** True for the ones that ship with the app. They can be copied, not changed. */
   builtin?: boolean;
 }
@@ -68,7 +79,9 @@ export interface Preset {
 /**
  * A patch of the person's own: a name, their words, and where the narrator
  * reads them. "style" is with the world's lasting notes on how to write.
- * "last" is in the line for this one reply, the last thing read before it
+ * "people" is for how people act and talk: it is read near the end, in one
+ * place with the conditions of whoever is in the scene, and a person's own
+ * condition wins where the two differ. "last" is in the line for this one reply, the last thing read before it
  * writes, which costs a little more on every reply and weighs the most.
  */
 export interface Patch {
@@ -79,7 +92,9 @@ export interface Patch {
   where: PatchWhere;
 }
 
-export type PatchWhere = "style" | "last";
+export type PatchWhere = "style" | "people" | "last";
+
+export const PATCH_PLACES: readonly PatchWhere[] = ["style", "people", "last"];
 
 export type PresetInput = Omit<Preset, "id" | "builtin">;
 
@@ -99,6 +114,11 @@ export interface Switch {
   /** What it does, for the person choosing. */
   hint: string;
   tells: string;
+  /**
+   * "people" for a rule about how people act and talk: it is read beside the
+   * conditions of the people in the scene. Left out, it is with the notes on style.
+   */
+  place?: "people";
 }
 
 export const SWITCH_GROUPS = ["Pace", "Description", "Talk", "People"] as const;
@@ -159,6 +179,7 @@ export const SWITCHES: readonly Switch[] = [
   {
     id: "bodies",
     group: "Description",
+    place: "people",
     label: "Feelings show in what people do",
     hint: "What someone feels is shown by what anyone in the room could see or hear, in large movements more than small tells.",
     tells: "Show what people feel through what anyone in the room could see or hear them do: where they go, what they pick up or put down, how their voice changes. Choose the large, plain movement over the small tell.",
@@ -173,6 +194,7 @@ export const SWITCHES: readonly Switch[] = [
   {
     id: "voices",
     group: "Talk",
+    place: "people",
     label: "Everyone has their own way of talking",
     hint: "Someone whose card gives no voice is given one habit of speech, and keeps it.",
     tells: "Every person talks in their own way. Where a card gives no voice, settle on one habit of speech for them the first time they speak, and keep to it.",
@@ -180,6 +202,7 @@ export const SWITCHES: readonly Switch[] = [
   {
     id: "actionBreaks",
     group: "Talk",
+    place: "people",
     label: "Break up long speeches",
     hint: "Someone who talks at length does something every few lines.",
     tells: "When someone speaks at length, break it up every few lines with what they are doing while they talk.",
@@ -187,6 +210,7 @@ export const SWITCHES: readonly Switch[] = [
   {
     id: "sounds",
     group: "Talk",
+    place: "people",
     label: "Write the sounds people make",
     hint: "A laugh, a groan, a slurred or unfinished word is written into the line as it would sound.",
     tells: "The sounds people make are part of their speech and are written as they would sound: a laugh, a groan, a slurred word from someone drunk, a word left unfinished by someone hurt or tired.",
@@ -194,6 +218,7 @@ export const SWITCHES: readonly Switch[] = [
   {
     id: "civil",
     group: "People",
+    place: "people",
     label: "Calm until given cause",
     hint: "People are civil by default. Anger and threat have to be earned, and stay in proportion.",
     tells: "People are as calm and civil as their card and the moment allow. Anger and threat come when someone has been given cause, and in proportion to it.",
@@ -235,6 +260,8 @@ export const EMPTY_PRESET: PresetInput = {
   prose: "",
   tone: "",
   sampling: NO_SAMPLING,
+  layout: {},
+  off: [],
 };
 
 /**
@@ -257,6 +284,8 @@ export const BUILTIN_PRESETS: Preset[] = [
     prose: "Write what a person standing in the room could see, hear, smell and touch, and let that carry the scene.",
     tone: "",
     sampling: NO_SAMPLING,
+    layout: {},
+    off: [],
   },
   {
     id: "builtin:teller",
@@ -274,6 +303,8 @@ export const BUILTIN_PRESETS: Preset[] = [
       "Tell it the way someone tells a story they know well: unhurried, sure of where things stand, with room for the weather, the hour and the small business of the place. One well-chosen detail does more than three. Keep the storyteller out of people's heads; what they feel shows in what they do.",
     tone: "",
     sampling: NO_SAMPLING,
+    layout: {},
+    off: [],
   },
 ];
 
@@ -312,7 +343,7 @@ export function cleanPatches(raw: unknown): Patch[] {
     let id = typeof from.id === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(from.id) && !used.has(from.id) ? from.id : "";
     for (let n = out.length + 1; !id; n++) if (!used.has(`patch${n}`)) id = `patch${n}`;
     used.add(id);
-    out.push({ id, name: name || "My patch", text: words, on: from.on !== false, where: pick(from.where, ["style", "last"] as const, "style") });
+    out.push({ id, name: name || "My patch", text: words, on: from.on !== false, where: pick(from.where, PATCH_PLACES, "style") });
   }
   return out;
 }
@@ -348,6 +379,8 @@ export function cleanPreset(raw: unknown): PresetInput {
     prose: text(from.prose, PRESET_LIMITS.prose).trim(),
     tone: text(from.tone, PRESET_LIMITS.tone).trim(),
     sampling: cleanSampling(from.sampling),
+    layout: cleanLayout(from.layout),
+    off: cleanOff(from.off),
   };
 }
 
@@ -362,8 +395,8 @@ export function hasSampling(s: Sampling | null | undefined): boolean {
 export const PRESET_FILE_KIND = "cerberus-preset";
 
 export function presetToFile(p: PresetInput): string {
-  const { name, about, panel, pov, tense, speech, switches, own, patches, prose, tone, sampling } = p;
-  return JSON.stringify({ kind: PRESET_FILE_KIND, version: 1, preset: { name, about, panel, pov, tense, speech, switches, own, patches, prose, tone, sampling } }, null, 2);
+  const { name, about, panel, pov, tense, speech, switches, own, patches, prose, tone, sampling, layout, off } = p;
+  return JSON.stringify({ kind: PRESET_FILE_KIND, version: 1, preset: { name, about, panel, pov, tense, speech, switches, own, patches, prose, tone, sampling, layout, off } }, null, 2);
 }
 
 /** A preset read from one of our own files, or null when the file is something else. */
@@ -383,75 +416,50 @@ export function presetFileName(name: string): string {
 
 // ---- as the narrator reads it -----------------------------------------------------
 
-type Told = Pick<Preset, "panel" | "pov" | "tense" | "speech" | "switches" | "own" | "patches" | "prose" | "tone">;
+type Told = Pick<Preset, "panel" | "pov" | "tense" | "speech" | "switches" | "own" | "patches" | "prose" | "tone" | "layout" | "off">;
 
-function povLine(p: Pick<Preset, "pov" | "tense">): string {
-  if (p.pov === "third" && p.tense === "past") return 'Write in the third person and the past tense. Call the player\'s character by name and by the pronouns their card gives, not "you".';
-  if (p.pov === "third") return 'Write in the third person, in the present tense. Call the player\'s character by name and by the pronouns their card gives, not "you".';
-  if (p.tense === "past") return 'Write in the past tense, and call the player\'s character "you".';
-  if (p.pov === "second" || p.tense === "present") return 'Write in the present tense, and call the player\'s character "you".';
-  return "";
-}
-
-function speechLine(p: Pick<Preset, "speech">): string {
-  if (p.speech === "much") return "Let people talk. Where the moment allows it, between a third and a half of a reply is speech, in whole sentences.";
-  if (p.speech === "little") return "Let narration carry most of a reply. People speak when they have something to say, and a line or two is usually enough.";
-  return "";
+/**
+ * What a preset tells the narrator with the world, or "" when it says
+ * nothing there. Sentences, one for each panel that stands with the lasting
+ * notes and is switched on, in the panels' order. Nobody having moved a
+ * panel, that order is: who is "you", how much people talk, each switch
+ * about the writing in the list's own order, the person's own patches, and
+ * then their notes. What it says of people is in presetPeople. With
+ * the panel taken out it is the patches alone.
+ */
+export function presetText(p: Told): string {
+  return presetLines(p, "style").join("\n");
 }
 
 /**
- * What a preset tells the narrator, or "" when it says nothing. Sentences, in
- * a fixed order: who is "you", how much people talk, each switch that is on
- * in the list's own order, the person's own patches, and then their notes.
- * With the panel taken out it is the patches alone, in their order.
+ * What a preset says about how people act and talk, a rule to a line, or
+ * nothing: the panels that stand with the rules for the people here. The
+ * narrator reads these in one place with the conditions of the people in the
+ * scene (narrator/prompt.ts).
  */
-export function presetText(p: Told): string {
-  const patches = p.patches.filter((patch) => patch.on && patch.where === "style" && patch.text.trim()).map((patch) => patch.text.trim());
-  if (p.panel === "direct") return patches.join("\n");
-  const lines: string[] = [];
-  const pov = povLine(p);
-  if (pov) lines.push(pov);
-  const speech = speechLine(p);
-  if (speech) lines.push(speech);
-  const on = new Set(p.switches);
-  // A switch says its standard sentence, unless the person has put their own in its place.
-  for (const s of SWITCHES) if (on.has(s.id)) lines.push(p.own[s.id]?.trim() || s.tells);
-  lines.push(...patches);
-  if (p.prose.trim()) lines.push(p.prose.trim());
-  if (p.tone.trim()) lines.push(`Sex and violence: ${p.tone.trim()}`);
-  return lines.join("\n");
+export function presetPeople(p: Told): string[] {
+  return presetLines(p, "people");
 }
 
 /**
  * What a preset has the narrator read last, in the line for this one reply:
- * the person's own patches that are set to go there. "" when there are none.
+ * the panels that stand there. "" when there are none.
  */
-export function presetReminder(p: Pick<Preset, "patches">): string {
-  return p.patches
-    .filter((patch) => patch.on && patch.where === "last" && patch.text.trim())
-    .map((patch) => patch.text.trim())
-    .join("\n");
+export function presetReminder(p: Told): string {
+  return presetLines(p, "last").join("\n");
 }
 
 /**
  * The same preset with the panel taken out. Everything the panel was sending
- * becomes a patch that can be read and changed, in the order it was sent, so
- * the narrator is told exactly what it was told before.
+ * becomes a patch that can be read and changed, in the order and the place it
+ * was sent, so the narrator is told exactly what it was told before.
  */
 export function withoutPanel(p: PresetInput): PresetInput {
   if (p.panel === "direct") return p;
-  const made: { name: string; text: string }[] = [];
-  const pov = povLine(p);
-  if (pov) made.push({ name: "Point of view and tense", text: pov });
-  const speech = speechLine(p);
-  if (speech) made.push({ name: "How much people talk", text: speech });
-  const on = new Set(p.switches);
-  for (const s of SWITCHES) if (on.has(s.id)) made.push({ name: s.label, text: p.own[s.id]?.trim() || s.tells });
-  const before = made.map((m) => ({ ...m, on: true, where: "style" as const }));
-  const after: { name: string; text: string; on: boolean; where: PatchWhere }[] = [];
-  if (p.prose.trim()) after.push({ name: "My notes on the prose", text: p.prose.trim(), on: true, where: "style" });
-  if (p.tone.trim()) after.push({ name: "Sex and violence", text: `Sex and violence: ${p.tone.trim()}`, on: true, where: "style" });
+  // A panel that says nothing as it stands leaves nothing behind. A patch that is off is kept, off.
+  const all = allPanels(p)
+    .filter((x) => x.text && (x.on || x.kind === "patch"))
+    .map((x) => ({ name: x.kind === "prose" ? "My notes on the prose" : x.name, text: x.text, on: x.on, where: x.place }));
   // Ids are given afresh, so the ones made here can never meet one already in use.
-  const all = [...before, ...p.patches.map(({ name, text, on, where }) => ({ name, text, on, where })), ...after];
-  return { ...p, panel: "direct", pov: "", tense: "", speech: "", switches: [], own: {}, prose: "", tone: "", patches: cleanPatches(all) };
+  return { ...p, panel: "direct", pov: "", tense: "", speech: "", switches: [], own: {}, prose: "", tone: "", layout: {}, off: [], patches: cleanPatches(all) };
 }
