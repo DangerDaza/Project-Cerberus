@@ -5239,6 +5239,40 @@ anything opened to anyone after the mark. Found by reading pull request 80
 with the importer's own history in mind; a made-up book in the newer form,
 kept the way the earlier version kept it, is the test.
 
+## A preset's rules for people, beside the conditions
+
+**PC1. Rules for people are read in one place.** 2026-12-26.
+The owner: a preset holds "rules for characters and the way they speak", and
+the conditions of whoever is in the scene should sit with them, so the AI is
+"not seeing the initial set of rules and then seeing a bunch of context and
+then also seeing new rules later". Until now a preset's rules stood with the
+world, near the start, and conditions near the end, with the cast, the story
+and memory between them. A preset's rules for how people act and talk (five of
+the switches, and any patch set to go there) now stand in the `<conditions>`
+part, under the lines for each person.
+
+**PC2. They moved down, and conditions did not move up.** 2026-12-26.
+Who is here and what they are under changes often. Near the start, each change
+would make everything after it be paid for in full. Near the end, only the
+rules themselves are, a few hundred tokens a reply. Notes on how to write stay
+with the world, because they do not change with who is here.
+
+**PC3. A person's own line comes first and is said to win.** 2026-12-26.
+"Calm until given cause" and someone out for revenge pull apart, and nothing
+said which counts. In a [study of clashing instructions](https://arxiv.org/abs/2610.33201)
+the first of two in one message usually won (open models only). So the own
+lines stand first, and the heading over the general ones says they win.
+
+**PC4. What is sealed leaves no mark.** 2026-12-26.
+The part is written twice, once from every condition and once from those that
+may be seen. The heading over the general rules speaks of lines above it only
+when the version being read has some.
+
+**PC5. The three places are compared by `npm run rules-test`.** 2026-12-26.
+The same story with rules beside the conditions, at the start as before, and
+all after the story, the narrator's own included. Most of what it counts is
+checked by code: rules that can be seen kept or broken in the words.
+
 ## What the first real preset comparison showed
 
 One run of `npm run preset-test` with a real AI, 25 December: one short story

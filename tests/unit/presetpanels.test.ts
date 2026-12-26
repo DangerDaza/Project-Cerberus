@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BUILTIN_PRESETS, cleanPreset, EMPTY_PRESET, presetFromFile, presetReminder, presetText, presetToFile, SWITCHES, withoutPanel, type PresetInput } from "../../src/shared/presets.ts";
+import { BUILTIN_PRESETS, cleanPreset, EMPTY_PRESET, presetFromFile, presetPeople, presetReminder, presetText, presetToFile, SWITCHES, withoutPanel, type PresetInput } from "../../src/shared/presets.ts";
 import { allPanels, canNudge, isStandardOrder, movePanel, nudgePanel, panelsOf, presetLines, standardOrder, togglePanel } from "../../src/shared/presetpanels.ts";
 
 const base: PresetInput = {
@@ -16,14 +16,18 @@ const base: PresetInput = {
   tone: "Openly.",
 };
 
-const ids = (p: PresetInput, place: "style" | "last"): string[] => panelsOf(p)[place].map((x) => x.id);
+const ids = (p: PresetInput, place: "style" | "people" | "last"): string[] => panelsOf(p)[place].map((x) => x.id);
 
 describe("a preset as panels", () => {
   it("has a panel for every part, in the order the narrator has always read them", () => {
     const style = ids(base, "style");
     expect(style.slice(0, 2)).toEqual(["pov", "speech"]);
-    expect(style.slice(2, 2 + SWITCHES.length)).toEqual(SWITCHES.map((s) => `sw:${s.id}`));
+    const about = (people: boolean): string[] => SWITCHES.filter((s) => (s.place === "people") === people).map((s) => `sw:${s.id}`);
+    expect(style.slice(2, -3)).toEqual(about(false));
     expect(style.slice(-3)).toEqual(["patch:a", "prose", "tone"]);
+    // The switches about how people act and talk stand with the rules for the people here.
+    expect(ids(base, "people")).toEqual(about(true));
+    expect(about(true).length).toBeGreaterThan(0);
     expect(ids(base, "last")).toEqual(["patch:b"]);
     expect(isStandardOrder(base)).toBe(true);
   });
@@ -73,8 +77,9 @@ describe("a preset as panels", () => {
     expect(ids(down, "style").slice(0, 2)).toEqual(["speech", "pov"]);
     // The last panel of the first place steps into the top of the next.
     const over = nudgePanel(base, "tone", 1);
-    expect(ids(over, "last")).toEqual(["tone", "patch:b"]);
+    expect(ids(over, "people")[0]).toBe("tone");
     expect(ids(over, "style")).not.toContain("tone");
+    expect(presetPeople(togglePanel(over, "sw:civil", true))).toEqual(["Sex and violence: Openly.", SWITCHES.find((s) => s.id === "civil")!.tells]);
     // And back: from the top of a place into the bottom of the one before.
     const back = nudgePanel(over, "tone", -1);
     expect(ids(back, "style").at(-1)).toBe("tone");
@@ -109,6 +114,7 @@ describe("a preset as panels", () => {
 
   it("a panel the layout does not name stands at the end of its standard place", () => {
     const p: PresetInput = { ...base, layout: { style: ["tone", "pov"], last: [] } };
+    expect(ids(p, "people")).toContain("sw:voices");
     const style = ids(p, "style");
     expect(style.slice(0, 2)).toEqual(["tone", "pov"]);
     expect(style).toContain("speech");
@@ -143,6 +149,9 @@ describe("a preset as panels", () => {
     expect(direct.panel).toBe("direct");
     expect(presetText(direct)).toBe(presetText(moved));
     expect(presetReminder(direct)).toBe(presetReminder(moved));
+    const people = togglePanel(movePanel(base, "prose", "people", 0), "sw:voices", true);
+    expect(presetPeople(withoutPanel(people))).toEqual(presetPeople(people));
+    expect(presetPeople(people)[0]).toBe("Plain words.");
     expect(allPanels(direct).every((x) => x.kind === "patch")).toBe(true);
   });
 });

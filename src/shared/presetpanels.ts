@@ -22,13 +22,19 @@ import { SWITCHES, type Patch, type PatchWhere, type Preset } from "./presets.ts
 export type Place = PatchWhere;
 
 /** The places, in the order the narrator comes to them. */
-export const PLACES: readonly Place[] = ["style", "last"];
+// Written out here, not taken from presets.ts: the two files use each other, and this list is needed while they load.
+export const PLACES: readonly Place[] = ["style", "people", "last"];
 
 export const PLACE_WORDS: Record<Place, { name: string; about: string; cost: string }> = {
   style: {
     name: "With the world, as lasting notes on how to write",
     about: "Read early, with the world. It reads the same from reply to reply, so it is re-read at the cheaper price.",
     cost: "",
+  },
+  people: {
+    name: "With the rules for the people here",
+    about: "Read near the end, in one place with what each person in the scene must and cannot do for now. A person's own condition wins where the two differ.",
+    cost: "Read at the full price with every reply. It suits rules about how people act and talk.",
   },
   last: {
     name: "Last, right before each reply",
@@ -92,7 +98,7 @@ function standardPanels(p: Laid): Panel[] {
   ];
   for (const s of SWITCHES) {
     const own = p.own[s.id]?.trim() ?? "";
-    out.push({ id: switchPanelId(s.id), kind: "switch", name: s.label, hint: s.hint, on: on.has(s.id), text: own || s.tells, place: "style", home: "style", own: own !== "" });
+    out.push({ id: switchPanelId(s.id), kind: "switch", name: s.label, hint: s.hint, on: on.has(s.id), text: own || s.tells, place: s.place ?? "style", home: s.place ?? "style", own: own !== "" });
   }
   out.push(...p.patches.map(patch));
   out.push({ id: "prose", kind: "prose", name: "The prose, in your own words", hint: "Anything else about how it should be written.", on: !off.has("prose"), text: p.prose.trim(), place: "style", home: "style", own: true });

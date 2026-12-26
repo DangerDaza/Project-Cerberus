@@ -79,7 +79,9 @@ export interface Preset {
 /**
  * A patch of the person's own: a name, their words, and where the narrator
  * reads them. "style" is with the world's lasting notes on how to write.
- * "last" is in the line for this one reply, the last thing read before it
+ * "people" is for how people act and talk: it is read near the end, in one
+ * place with the conditions of whoever is in the scene, and a person's own
+ * condition wins where the two differ. "last" is in the line for this one reply, the last thing read before it
  * writes, which costs a little more on every reply and weighs the most.
  */
 export interface Patch {
@@ -90,7 +92,9 @@ export interface Patch {
   where: PatchWhere;
 }
 
-export type PatchWhere = "style" | "last";
+export type PatchWhere = "style" | "people" | "last";
+
+export const PATCH_PLACES: readonly PatchWhere[] = ["style", "people", "last"];
 
 export type PresetInput = Omit<Preset, "id" | "builtin">;
 
@@ -110,6 +114,11 @@ export interface Switch {
   /** What it does, for the person choosing. */
   hint: string;
   tells: string;
+  /**
+   * "people" for a rule about how people act and talk: it is read beside the
+   * conditions of the people in the scene. Left out, it is with the notes on style.
+   */
+  place?: "people";
 }
 
 export const SWITCH_GROUPS = ["Pace", "Description", "Talk", "People"] as const;
@@ -170,6 +179,7 @@ export const SWITCHES: readonly Switch[] = [
   {
     id: "bodies",
     group: "Description",
+    place: "people",
     label: "Feelings show in what people do",
     hint: "What someone feels is shown by what anyone in the room could see or hear, in large movements more than small tells.",
     tells: "Show what people feel through what anyone in the room could see or hear them do: where they go, what they pick up or put down, how their voice changes. Choose the large, plain movement over the small tell.",
@@ -184,6 +194,7 @@ export const SWITCHES: readonly Switch[] = [
   {
     id: "voices",
     group: "Talk",
+    place: "people",
     label: "Everyone has their own way of talking",
     hint: "Someone whose card gives no voice is given one habit of speech, and keeps it.",
     tells: "Every person talks in their own way. Where a card gives no voice, settle on one habit of speech for them the first time they speak, and keep to it.",
@@ -191,6 +202,7 @@ export const SWITCHES: readonly Switch[] = [
   {
     id: "actionBreaks",
     group: "Talk",
+    place: "people",
     label: "Break up long speeches",
     hint: "Someone who talks at length does something every few lines.",
     tells: "When someone speaks at length, break it up every few lines with what they are doing while they talk.",
@@ -198,6 +210,7 @@ export const SWITCHES: readonly Switch[] = [
   {
     id: "sounds",
     group: "Talk",
+    place: "people",
     label: "Write the sounds people make",
     hint: "A laugh, a groan, a slurred or unfinished word is written into the line as it would sound.",
     tells: "The sounds people make are part of their speech and are written as they would sound: a laugh, a groan, a slurred word from someone drunk, a word left unfinished by someone hurt or tired.",
@@ -205,6 +218,7 @@ export const SWITCHES: readonly Switch[] = [
   {
     id: "civil",
     group: "People",
+    place: "people",
     label: "Calm until given cause",
     hint: "People are civil by default. Anger and threat have to be earned, and stay in proportion.",
     tells: "People are as calm and civil as their card and the moment allow. Anger and threat come when someone has been given cause, and in proportion to it.",
@@ -329,7 +343,7 @@ export function cleanPatches(raw: unknown): Patch[] {
     let id = typeof from.id === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(from.id) && !used.has(from.id) ? from.id : "";
     for (let n = out.length + 1; !id; n++) if (!used.has(`patch${n}`)) id = `patch${n}`;
     used.add(id);
-    out.push({ id, name: name || "My patch", text: words, on: from.on !== false, where: pick(from.where, ["style", "last"] as const, "style") });
+    out.push({ id, name: name || "My patch", text: words, on: from.on !== false, where: pick(from.where, PATCH_PLACES, "style") });
   }
   return out;
 }
@@ -408,12 +422,23 @@ type Told = Pick<Preset, "panel" | "pov" | "tense" | "speech" | "switches" | "ow
  * What a preset tells the narrator with the world, or "" when it says
  * nothing there. Sentences, one for each panel that stands with the lasting
  * notes and is switched on, in the panels' order. Nobody having moved a
- * panel, that order is: who is "you", how much people talk, each switch in
- * the list's own order, the person's own patches, and then their notes. With
+ * panel, that order is: who is "you", how much people talk, each switch
+ * about the writing in the list's own order, the person's own patches, and
+ * then their notes. What it says of people is in presetPeople. With
  * the panel taken out it is the patches alone.
  */
 export function presetText(p: Told): string {
   return presetLines(p, "style").join("\n");
+}
+
+/**
+ * What a preset says about how people act and talk, a rule to a line, or
+ * nothing: the panels that stand with the rules for the people here. The
+ * narrator reads these in one place with the conditions of the people in the
+ * scene (narrator/prompt.ts).
+ */
+export function presetPeople(p: Told): string[] {
+  return presetLines(p, "people");
 }
 
 /**

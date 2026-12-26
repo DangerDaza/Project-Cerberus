@@ -598,6 +598,9 @@ function PresetForm({
                     <option value="style">
                       With the lasting notes on how to write
                     </option>
+                    <option value="people">
+                      With the rules for the people here
+                    </option>
                     <option value="last">Last, right before each reply</option>
                   </select>
                 </Field>
@@ -763,6 +766,11 @@ function PromptMap() {
       "What Cerberus adds for this reply",
       "Memory, where people stand, what a head has chosen. Some of it is sealed: it is sent, and its text is shown nowhere.",
       false,
+    ],
+    [
+      "The conditions of the people here, and your entries set to go with them",
+      "Read in one place. A person's own condition wins where the two differ.",
+      true,
     ],
     [
       "Your entries set to be read last",
