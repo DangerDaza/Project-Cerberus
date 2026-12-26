@@ -71,6 +71,7 @@ import { getSeeds, keepSeeds, setSeeds, suggestSeeds } from "./seeds/seeding.ts"
 import { getSuggest, setSuggest, suggestMoves } from "./suggesting.ts";
 import { daysView, getDays, setDay, setDays } from "./rules/days.ts";
 import { suggestDays } from "./rules/dayplan.ts";
+import { getTellings, setTellings } from "./tellings.ts";
 import { Look } from "./look.ts";
 import { themeFileName } from "../shared/themes.ts";
 import { getFresh, setFresh, setStock, setWays, waysView, writeStock } from "./fresh/freshening.ts";
@@ -506,6 +507,7 @@ export function createApp(deps: AppDeps): Hono {
     pretend: appDb.getPretend(),
     pretendIsNarrator: play.second.sameAsNarrator(),
     ideas: getSuggest(appDb),
+    keepTellings: getTellings(appDb),
     heads: appDb.getTuning(),
     lastPlayed: lastPlayedStillThere(worlds, appDb.getSetting<AppState["lastPlayed"]>("lastPlayed", null)),
     totalCostUsd: appDb.getSetting<number>("cost.total", 0),
@@ -1080,6 +1082,13 @@ export function createApp(deps: AppDeps): Hono {
   hono.put("/api/ideas", async (c) => {
     const b = await body(c);
     setSuggest(appDb, b.on === true);
+    return c.json(state());
+  });
+
+  /** Whether a story keeps the turns you leave when you Undo and play on differently. Off until switched on. */
+  hono.put("/api/tellings", async (c) => {
+    const b = await body(c);
+    setTellings(appDb, b.on === true);
     return c.json(state());
   });
 
@@ -1849,6 +1858,16 @@ export function createApp(deps: AppDeps): Hono {
     const w = world(c);
     const restored = play.undo(w, id(c, "story"));
     return c.json({ restored, state: play.getState(w, id(c, "story")) });
+  });
+
+  // Swaps the story over to a telling that was left. The one it is swapped from is kept in its place.
+  hono.post(`${base}/telling`, async (c) => {
+    const b = await body(c);
+    const telling = Number(b.id);
+    if (!Number.isInteger(telling) || telling < 0) throw new UserError("That telling doesn't exist.", 404);
+    const w = world(c);
+    play.swapTelling(w, id(c, "story"), telling);
+    return c.json(play.getState(w, id(c, "story")));
   });
 
   // The way back from Undo. `line` is what Undo had handed to the line, so the screen can take it off again.

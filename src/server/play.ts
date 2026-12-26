@@ -72,6 +72,7 @@ import { sheetLines } from "./rulebook/told.ts";
 import { takeAsk } from "./rulebook/light.ts";
 import { draftOf, dropDraft, keepDraft } from "./drafts.ts";
 import { canPutBack, keepStack, standing, undoneStack, type CastBefore, type Undone } from "./putback.ts";
+import { describeTelling, getTellings, keepLeft, keepStaleStack, MOST_TURNS, newestLine, tellingsInReach } from "./tellings.ts";
 
 export { UserError };
 
@@ -333,6 +334,7 @@ export class Play {
       live: live ? { messageId: live.messageId, variantId: live.variantId, text: live.text } : null,
       canUndo: pending || (lastTurn !== undefined && lastTurn.kind !== "opening"),
       canRedo: !live && canPutBack(world, storyId),
+      tellings: !live && getTellings(this.app) ? tellingsInReach(world, storyId).map((t) => describeTelling(world, t)) : [],
       draft: draftOf(world, storyId),
       lastNarratorId: lastNarrator?.id ?? null,
       canRewrite: lastNarrator !== undefined && lastNarrator.scene_id === scene.id,
@@ -1073,33 +1075,104 @@ export class Play {
     return world.db.transaction(() => {
       // Only Undos made one straight after another can be put back, newest first.
       const earlier = undoneStack(world, storyId);
-      const stack = earlier.at(-1)?.mark === standing(world, storyId) ? earlier : [];
-      const remember = (kind: Undone["kind"], id: number, cast: CastBefore[] | null, line: { text: string; note: string }): void => {
-        keepStack(world, storyId, cast === null ? [] : [...stack, { kind, id, cast, line, mark: standing(world, storyId) }]);
-      };
-      // Things done since the last reply (a roll, someone joining, a new scene) come
-      // off one at a time, newest first.
-      const latest = world.pendingEvents(storyId).at(-1);
-      if (latest) {
-        const cast = this.castBefore(world, [latest]);
-        this.revertEvent(world, latest);
-        world.markMessageUndone(latest.id);
-        const line = { text: "", note: "" };
-        remember("event", latest.id, cast, line);
-        return line;
-      }
-      const turn = world.lastTurn(storyId);
-      if (!turn || turn.kind === "opening") throw new UserError("There is nothing to undo. The opening of a story stays.");
-      const messages = world.turnMessages(turn.id);
-      const cast = this.castBefore(world, messages);
-      for (const m of [...messages].reverse()) {
-        if (m.role === "event") this.revertEvent(world, m);
-      }
-      world.markTurnUndone(turn.id);
-      const line = { text: messages.find((m) => m.role === "player")?.text ?? "", note: turn.note };
-      remember("turn", turn.id, cast, line);
-      return line;
+      const fresh = earlier.at(-1)?.mark === standing(world, storyId);
+      // The story moved on from what an earlier Undo took off. Where tellings are kept, that is one.
+      if (!fresh && getTellings(this.app)) keepStaleStack(world, storyId, earlier);
+      const stack = fresh ? earlier : [];
+      const took = this.takeOff(world, storyId);
+      keepStack(world, storyId, took.cast === null ? [] : [...stack, { kind: took.kind, id: took.id, cast: took.cast, line: took.line, mark: standing(world, storyId) }]);
+      return took.line;
     });
+  }
+
+  /**
+   * Takes the newest thing off a story. Things done since the last reply (a
+   * roll, someone joining, a new scene) come off one at a time, newest first;
+   * with none of those, the last exchange comes off whole. `cast` is null when
+   * what came off began a new scene, which cannot be put back.
+   */
+  private takeOff(world: WorldDb, storyId: number): { kind: Undone["kind"]; id: number; cast: CastBefore[] | null; line: { text: string; note: string } } {
+    const latest = world.pendingEvents(storyId).at(-1);
+    if (latest) {
+      const cast = this.castBefore(world, [latest]);
+      this.revertEvent(world, latest);
+      world.markMessageUndone(latest.id);
+      return { kind: "event", id: latest.id, cast, line: { text: "", note: "" } };
+    }
+    const turn = world.lastTurn(storyId);
+    if (!turn || turn.kind === "opening") throw new UserError("There is nothing to undo. The opening of a story stays.");
+    const messages = world.turnMessages(turn.id);
+    const cast = this.castBefore(world, messages);
+    for (const m of [...messages].reverse()) {
+      if (m.role === "event") this.revertEvent(world, m);
+    }
+    world.markTurnUndone(turn.id);
+    return { kind: "turn", id: turn.id, cast, line: { text: messages.find((m) => m.role === "player")?.text ?? "", note: turn.note } };
+  }
+
+  /** Puts one thing Undo took off back on the story, and sets the people it moved as they stood. False when it is no longer there. */
+  private putOn(world: WorldDb, u: Undone): boolean {
+    const back = u.kind === "turn" ? world.restoreTurn(u.id) : world.restoreMessage(u.id);
+    if (!back) return false;
+    for (const c of u.cast) {
+      if (c.here) world.setCastMember(c.sceneId, c.personId, c.here.present, c.here.state);
+      else world.removeCastMember(c.sceneId, c.personId);
+    }
+    return true;
+  }
+
+  /**
+   * Swaps the story over to a telling that was left: everything played since
+   * the place the two part comes off, and the turns that were waiting go back
+   * on. What comes off is kept as a telling in its turn, so the same swap
+   * leads back. Either all of it happens or none of it.
+   */
+  swapTelling(world: WorldDb, storyId: number, tellingId: number): void {
+    this.requireStory(world, storyId);
+    this.requireIdle(world, storyId);
+    if (!getTellings(this.app)) throw new UserError("Keeping the telling you leave is switched off. Switch it on in Settings.", 409);
+    const gone = "That telling can no longer be gone back to. Something else has happened in the story since.";
+    const back = world.db.transaction(() => {
+      const other = tellingsInReach(world, storyId).find((t) => t.id === tellingId);
+      if (!other) throw new UserError(gone, 409);
+      const stack = undoneStack(world, storyId);
+      const fresh = stack.at(-1)?.mark === standing(world, storyId);
+      // The telling left most recently is still the Put-it-back stack, which this swap
+      // empties. When it is not the one being gone to, it goes on waiting as a kept one.
+      if (!fresh && other.id !== 0) keepStaleStack(world, storyId, stack);
+      // What is being left: anything Undo has already taken off this telling and could
+      // still put back, and then everything since the place the two part.
+      const leaving: Undone[] = fresh ? [...stack] : [];
+      while (newestLine(world, storyId) > other.forkId) {
+        if (leaving.length >= MOST_TURNS) {
+          throw new UserError(`More than ${MOST_TURNS} turns have been played since the two tellings parted. That is more than can be kept, so the swap was not made.`, 409);
+        }
+        const took = this.takeOff(world, storyId);
+        if (took.cast === null) throw new UserError("A new scene has begun since that telling was left, so it can no longer be gone back to.", 409);
+        leaving.push({ kind: took.kind, id: took.id, cast: took.cast, line: took.line, mark: standing(world, storyId) });
+      }
+      const fork = world.getMessage(other.forkId);
+      if (!fork || newestLine(world, storyId) !== other.forkId) throw new UserError(gone, 409);
+      // Each telling was written from its own version of the line the two share.
+      const leftVersion = fork.active_variant_id;
+      if (other.forkVersion !== null && other.forkVersion !== leftVersion) {
+        const variant = world.listVariants(fork.id).find((v) => v.id === other.forkVersion);
+        if (!variant) throw new UserError(gone, 409);
+        if (fork.turn_id !== null) this.revertAutoCast(world, fork.turn_id);
+        world.activateVariant(fork.id, variant.id);
+        if (fork.turn_id !== null) this.applyAutoCast(world, storyId, fork.turn_id, variant.text);
+      }
+      // The last thing Undo took off was the earliest in the story, so it goes back first.
+      for (const u of [...other.undone].reverse()) {
+        if (!this.putOn(world, u)) throw new UserError(gone, 409);
+      }
+      keepStack(world, storyId, []);
+      keepLeft(world, storyId, { sceneId: other.sceneId, forkId: other.forkId, forkVersion: leftVersion, undone: leaving }, other.id);
+      return { fork, turns: other.undone.filter((u) => u.kind === "turn").map((u) => u.id) };
+    });
+    // Each version keeps its own notes, and notes that were still waiting when a reply was undone were dropped. They are taken now.
+    if (back.fork.turn_id !== null) this.notes.afterReply(world, storyId, back.fork.turn_id, { onlyIfMissing: true });
+    for (const turnId of back.turns) this.notes.afterReply(world, storyId, turnId, { onlyIfMissing: true });
   }
 
   /**
@@ -1140,12 +1213,7 @@ export class Play {
       if (!top || top.mark !== standing(world, storyId)) {
         throw new UserError("There is nothing to put back. Something else has happened in the story since Undo.", 409);
       }
-      const back = top.kind === "turn" ? world.restoreTurn(top.id) : world.restoreMessage(top.id);
-      if (!back) throw new UserError("There is nothing to put back. What Undo took off is no longer there.", 409);
-      for (const c of top.cast) {
-        if (c.here) world.setCastMember(c.sceneId, c.personId, c.here.present, c.here.state);
-        else world.removeCastMember(c.sceneId, c.personId);
-      }
+      if (!this.putOn(world, top)) throw new UserError("There is nothing to put back. What Undo took off is no longer there.", 409);
       keepStack(world, storyId, stack.slice(0, -1));
       return top;
     });

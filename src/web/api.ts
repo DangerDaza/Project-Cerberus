@@ -225,6 +225,7 @@ export const api = {
   memoryAlike: (worldId: string, text: string) => call<MemoryAlike>("POST", `/api/worlds/${worldId}/memory/alike`, { text }),
   setHead: (head: HeadName, job: HeadJob) => call<AppState>("PUT", `/api/heads/${head}`, job),
   setIdeas: (on: boolean) => call<AppState>("PUT", "/api/ideas", { on }),
+  setKeepTellings: (on: boolean) => call<AppState>("PUT", "/api/tellings", { on }),
   setPretend: (job: PretendJob) => call<AppState>("PUT", "/api/pretend", job),
   /** Only what is sent changes. */
   setTuning: (change: Partial<HeadsTuning>) => call<AppState>("PUT", "/api/heads", change),
@@ -331,6 +332,8 @@ export const api = {
     call<{ restored: { text: string; note: string }; state: PlayState }>("POST", `${storyPath(worldId, storyId)}/undo`, {}),
   redo: (worldId: string, storyId: number) =>
     call<{ line: { text: string; note: string }; state: PlayState }>("POST", `${storyPath(worldId, storyId)}/redo`, {}),
+  /** Swaps the story over to a telling that was left. Answers with the story as it then stands. */
+  goToTelling: (worldId: string, storyId: number, id: number) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/telling`, { id }),
   editMessage: (worldId: string, storyId: number, messageId: number, text: string) =>
     call<PlayState>("PUT", `${storyPath(worldId, storyId)}/messages/${messageId}`, { text }),
   chooseVersion: (worldId: string, storyId: number, messageId: number, index: number) =>

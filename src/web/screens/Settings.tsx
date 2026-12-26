@@ -440,6 +440,31 @@ export function Settings() {
             </section>
           </Part>
 
+          <Part id="tellings">
+            <section className="section" id="settings-tellings" data-keep-tellings>
+              <h3>The telling you left</h3>
+              <p className="muted">
+                For trying a different turn from an earlier point without losing the story you have. With this on, take a few turns back with Undo and play on differently, and the turns you left are
+                kept: the words Other tellings appear under the line you write on. Press them to see what each holds, and go to one. The telling you were in is kept in its place, so you can go back
+                and forth. Only the telling you are in is the story: the notes, the tracker and the rest of the world follow it, and nothing is ever told twice. Tellings are kept until the scene ends,
+                five at most for a story. Going to one asks the narrator for nothing: the turns come back as they were written.
+              </p>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={app.keepTellings}
+                  onChange={(e) => {
+                    api
+                      .setKeepTellings(e.target.checked)
+                      .then(() => refreshApp())
+                      .catch((err: unknown) => setError(messageOf(err)));
+                  }}
+                />
+                <span>Keep the telling I leave</span>
+              </label>
+            </section>
+          </Part>
+
           <Part id="voices">
             <section className="section" id="settings-voices">
               <h3>Voices</h3>

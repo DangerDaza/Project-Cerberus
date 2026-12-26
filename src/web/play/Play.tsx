@@ -30,6 +30,7 @@ import { Composer, type Draft } from "./Composer.tsx";
 import { HeadsPanel } from "./HeadsPanel.tsx";
 import { NotesSection, ReplyFacts } from "./ReplyPanel.tsx";
 import { ScenePanel, type SceneActions } from "./ScenePanel.tsx";
+import { TellingsList } from "./Tellings.tsx";
 import { NowLine } from "./Tracker.tsx";
 import { Now } from "../screens/Now.tsx";
 import { Time } from "../screens/Time.tsx";
@@ -84,6 +85,8 @@ export function Play({
   useEffect(() => {
     if (checking || hurting || attacking || fighting || casting || resting || gaining) setUsing(false);
   }, [checking, hurting, attacking, fighting, casting, resting, gaining]);
+  /** Whether the list of tellings that were left is open under the line. */
+  const [telling, setTelling] = useState(false);
   const atStory = section === null;
 
   // Stay at the newest words unless the player has scrolled up to read.
@@ -242,6 +245,13 @@ export function Play({
     // `play.undo` and `act` keep their identity, so this object does too.
     [act, play.undo, worldId, storyId, setDraft],
   );
+
+  const closeTellings = useCallback(() => setTelling(false), []);
+  // With nothing left to list, the list is shut, so that it does not open by itself the next time there is.
+  const noTellings = (state?.tellings.length ?? 0) === 0;
+  useEffect(() => {
+    if (noTellings) setTelling(false);
+  }, [noTellings]);
 
   // The way back from Undo. Undo handed what you wrote to the line; it is in the story again, so it comes off the line, unless you have changed it since.
   const redo = play.redo;
@@ -579,7 +589,22 @@ export function Play({
                 Put it back
               </Button>
             )}
+            {canAct && state.tellings.length > 0 && (
+              <Button look="quiet" small aria-pressed={telling} onClick={() => setTelling(!telling)}>
+                Other tellings
+              </Button>
+            )}
           </Composer>
+          {telling && canAct && state.tellings.length > 0 && (
+            <TellingsList
+              tellings={state.tellings}
+              onClose={closeTellings}
+              onGo={(id) => {
+                stick.current = true;
+                return act(() => api.goToTelling(worldId, storyId, id));
+              }}
+            />
+          )}
           {book?.fight && <FightNow fight={book.fight} />}
           {book?.standing && fighting && !busy && (
             <FightForm
