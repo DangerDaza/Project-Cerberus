@@ -327,6 +327,51 @@ code as it stood before tools (R20) and a sheet from a class (R21) were
 brought into this branch, so a roll with a tool has not been asked for by a
 real narrator; the test now tells the judges which tool a roll was made with.
 
+**A second question for the same story: one sentence, with and without.**
+The narrator's rules, which every world shares, read a roll by its die: "On a
+twenty-sided die 10 is ordinary, 15 is good, 5 is poor." A world played by the
+rule book reads a roll by its result and by nothing else. The two part when a
+strong hand succeeds on a 4, or a weak one fails on a 16. The test above could
+never show whether that does harm, because it only throws a 1 or a 20, where
+they agree. `npm run dice-test` plays the story twice with the same narrator,
+once as the rules are and once without the sentence, with sheets and dice that
+make the two part on every roll the stand-in asks for (14 of 14; how many it
+will be with a real narrator depends on how hard it rates things, and fewer
+than six in either run gives no verdict). The judges mark only whether each
+reply wrote the outcome the dice gave. Leaving the sentence out does no harm
+when no more results are missed without it than with it, counting every mark
+the judges were split on against it. The run changes nobody's rules: the
+shortened ones are in force in the test's own process, and only for the second
+story. What would follow from "no harm" is to leave the sentence out in worlds
+played by the rule book, and only there: a plain roll in any other world still
+needs it. That is not done, and waits on the owner. The code is
+`src/server/tools/dice-line.ts`.
+
+**It has been played once with a real AI** (25 December 2026, after its dry
+run), with the narrator the app is set up with and four judges:
+
+| What | With the sentence | Without it |
+| --- | --- | --- |
+| Requests to the narrator that held the sentence | 35 of 35 | 0 of 35 |
+| Rolls made and answered | 13 | 13 |
+| Of those, a success below 10 or a failure above it (at least 6) | 13 | 12 |
+| Of those, a success on 5 or less, a failure on 15 or more | 8 | 8 |
+| Rolls written as the dice gave them | 13 of 13 | 13 of 13 |
+| Uncertain attempts where it asked for a roll | 10 of 11 | 10 of 11 |
+| Plain moments where it asked for one | 0 | 0 |
+| Turns where words of the game were in the story | 0 | 0 |
+
+The four judges gave the same mark on all 26 rolls. The two stories took nine
+minutes and $1.19, the marking not counted, and every reply was written.
+
+What this does and does not show. Leaving the sentence out did no harm here,
+and neither did keeping it: even where it says the opposite of the result, the
+narrator followed the result. So there is little to gain either way. Leaving
+it out would take away a contradiction and about 15 tokens, and would mend
+nothing that was seen to go wrong. It is one story each way with one narrator,
+where a difference of one or two rolls could have been chance, and a weaker
+narrator might not do as well.
+
 ## R19. A sheet from one of the book's stat blocks, and Expertise
 
 Typing six scores and a list of skills for everyone in a world is slow, and

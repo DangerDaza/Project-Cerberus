@@ -44,6 +44,8 @@ export interface Arm {
   presetId: string;
   /** For the fresh material comparison: which of its two switches this way of telling has on. Left out, both are off. */
   fresh?: { trim: boolean; stock: boolean };
+  /** For the heads comparison: whether the two heads are awake in this way of telling. */
+  heads?: boolean;
 }
 
 export interface Telling {
@@ -57,8 +59,18 @@ export interface Telling {
 // ---- telling it ------------------------------------------------------------------------
 
 /** One telling, in a world of its own that is set to the arm's preset. */
-export async function tell(play: Play, worlds: Worlds, script: PresetScript, arm: Arm, run: number, onTurn?: () => void): Promise<{ telling: Telling; world: WorldDb; storyId: number }> {
+export async function tell(
+  play: Play,
+  worlds: Worlds,
+  script: PresetScript,
+  arm: Arm,
+  run: number,
+  onTurn?: () => void,
+  /** Run once the story has begun and before the player's first line: for a test that lays something into the world first. */
+  prepare?: (world: WorldDb, storyId: number, person: (name: string) => number) => void,
+): Promise<{ telling: Telling; world: WorldDb; storyId: number }> {
   const { world, storyId, person } = await beginScript(play, worlds, { ...script, world: { ...script.world, presetId: arm.presetId } });
+  prepare?.(world, storyId, person);
   const replies = (): { text: string; failed: boolean; why: string }[] =>
     play
       .getState(world, storyId)

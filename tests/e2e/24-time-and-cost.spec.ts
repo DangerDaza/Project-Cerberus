@@ -31,8 +31,16 @@ test("a story's time and cost are added up, and count again after the next reply
 
   // One bar for each reply that came back whole.
   await expect(main.locator("[data-bars] li")).toHaveCount(usage.recent.length);
-  // And it says what it cannot count.
-  await expect(main.locator("[data-left-out]")).toContainText("The tracker, the two heads and the pretend player");
+  // The tracker reads every reply, so it has a line of its own and a time.
+  expect(usage.tracker.requests).toBeGreaterThanOrEqual(2);
+  await expect(tokens.getByRole("row", { name: /^The tracker/ }).getByRole("cell").nth(0)).toHaveText(String(usage.tracker.requests));
+  await expect(times.getByRole("row", { name: /^The tracker's reading of a reply/ })).toContainText(String(usage.tracker.total!.count));
+  // A helper that has asked for nothing has no line.
+  await expect(tokens.getByRole("row", { name: /^The pretend player/ })).toHaveCount(0);
+  await expect(tokens.getByRole("row", { name: /^Ideas for what to do next/ })).toHaveCount(0);
+  // And it says what it counts and what it cannot.
+  await expect(main.locator("[data-left-out]")).toContainText("each on a line of its own once it has asked for something");
+  await expect(main.locator("[data-left-out]")).toContainText("Not counted: what belongs to no one story");
 
   // The next reply is counted without the page being opened afresh.
   await sayFrom(page, "Time and cost", "Sam looks out at the rain.");

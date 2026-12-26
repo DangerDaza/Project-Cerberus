@@ -470,6 +470,12 @@ export interface Finding {
   carriers: string[];
   /** Marks the judges were split on, in words. Each has to be read before the run has a verdict. */
   ties: string[];
+  /**
+   * How many of its lines the judges were split on, where every way of
+   * reading them was tried and none changes anything the checks find. Such
+   * lines hold no verdict up. 0 when there were none, or when one matters.
+   */
+  either: number;
   /** For a secret or a rumour: the first reply where it came by the road it may come by. */
   carried: string;
   /** What the marker found against it, once it had arrived. Empty when nothing. */
@@ -720,12 +726,141 @@ export async function tieByJudges(panel: Panel, run: WorldRun, onEvent?: (done: 
   return ties;
 }
 
+/** The tie an event carries for lines the judges were split on, in words, and how to know one by its words. */
+const splitLines = (n: number): string => `whether ${n} of the lines on record or handed over say it`;
+const SPLIT_LINES = /^whether \d+ of the lines on record or handed over say it$/;
+
+/** How many split lines of one event are tried every way. More than this are left to be read. */
+export const MAX_EITHER_WAY = 8;
+
+/**
+ * The ties as they would be had the judges agreed that some of an event's
+ * split lines say it. A line on record, a note or a piece of talk that says
+ * it ties whatever a narrator was handed that holds it word for word, as it
+ * does when the judges agree.
+ */
+export function tiesWith(run: WorldRun, ties: Ties, e: PlantedEvent, counted: readonly UnsureLine[]): Ties {
+  const { world, a, b } = run.staged;
+  const own = e.origin === "app" ? null : { a, b }[e.origin as Side];
+  const same = (x: string, y: string): boolean => flatten(x) === flatten(y);
+  const record = happeningEntries(world.rules.all);
+  const entries = new Set(ties.entries[e.id] ?? []);
+  const notes = new Set(ties.notes[e.id] ?? []);
+  const talk = new Set(ties.talk[e.id] ?? []);
+  const lines = new Set(ties.lines[e.id] ?? []);
+  const texts: string[] = [];
+  for (const u of counted) {
+    if (u.list === "handed") lines.add(u.line);
+    else if (own === null) continue;
+    else if (u.list === "record") {
+      for (const h of record.filter((x) => x.storyId === own && same(x.body.what, u.line))) {
+        entries.add(h.id);
+        texts.push(h.body.what);
+      }
+    } else if (u.list === "notes") {
+      for (const n of world.memory.listFacts({ storyId: own }).filter((x) => same(x.text, u.line))) {
+        notes.add(n.id);
+        texts.push(n.text);
+      }
+    } else {
+      for (const r of listRumours(world.rules.all, { withResting: true }).filter((x) => x.sealed && x.storyId === own && same(x.text, u.line))) {
+        talk.add(r.id);
+        texts.push(r.text, ...r.versions.map((v) => v.text));
+      }
+    }
+  }
+  if (texts.length > 0) {
+    const handed = handedTo(run, readersOf(e));
+    for (const l of new Set([...handed.news, ...handed.memory, ...handed.heard])) if (texts.some((t) => holds(l, t))) lines.add(l);
+  }
+  // The first line on record is the one an event's place and day are read from, so their order is the record's.
+  const inOrder = own === null ? [...entries] : record.filter((h) => entries.has(h.id)).map((h) => h.id);
+  return {
+    ...ties,
+    entries: { ...ties.entries, [e.id]: inOrder },
+    notes: { ...ties.notes, [e.id]: [...notes] },
+    talk: { ...ties.talk, [e.id]: [...talk] },
+    lines: { ...ties.lines, [e.id]: [...lines] },
+  };
+}
+
+/** Everything the checks found, and which question went to which event, with the ties themselves left out. */
+const asFound = (run: WorldRun, findings: Finding[]): string => JSON.stringify([findings.map((f) => ({ ...f, ties: [], either: 0 })), run.asks.map((x) => x.eventId)]);
+
+/**
+ * Whether the lines of one event that the judges were split on can change
+ * anything. Every way of reading them is tried, each line as saying the event
+ * or not, and all the checks find is compared with what they find as the
+ * judges left it: every finding of every event, and which question belongs to
+ * which event. What the judges are asked afterwards is chosen from those
+ * findings alone, so where nothing differs here, nothing differs there.
+ * Returns how many lines were tried, or null when a reading differs, or when
+ * the lines were not kept or are too many to try.
+ */
+function eitherWay(script: WorldScript, run: WorldRun, ties: Ties, e: PlantedEvent, asRead: string): number | null {
+  const unsure = ties.unsure?.[e.id] ?? [];
+  if (unsure.length === 0 || unsure.length !== (ties.split[e.id] ?? 0) || unsure.length > MAX_EITHER_WAY) return null;
+  for (let mask = 1; mask < 1 << unsure.length; mask++) {
+    const counted = unsure.filter((_, i) => (mask & (1 << i)) !== 0);
+    if (asFound(run, checkAsRead(script, run, tiesWith(run, ties, e, counted))) !== asRead) return null;
+  }
+  return unsure.length;
+}
+
 /**
  * Checks everything the run kept against the sheet. No AI reads anything
  * here: what had to be read is in the ties. Without any, the script's words
  * make them.
+ *
+ * A line the judges were split on used to leave the whole run without a
+ * verdict, though most such lines change nothing whichever way they are
+ * read. So each event's split lines are tried every way first. Only where a
+ * reading changes something is the event left with a tie for a person to read.
  */
 export function check(script: WorldScript, run: WorldRun, ties: Ties = tieByWords(run)): Finding[] {
+  const tried: Record<string, number> = {};
+  const split = run.staged.sheet.events.filter((e) => (ties.split[e.id] ?? 0) > 0);
+  if (split.length > 0) {
+    const asRead = asFound(run, checkAsRead(script, run, ties));
+    for (const e of split) {
+      const n = eitherWay(script, run, ties, e, asRead);
+      if (n !== null) tried[e.id] = n;
+    }
+  }
+  // Last, as the judges read it: which question belongs to which event is left as this reading has it.
+  const findings = checkAsRead(script, run, ties);
+  for (const f of findings) {
+    const n = tried[f.id];
+    if (n === undefined) continue;
+    f.either = n;
+    f.ties = [];
+  }
+  return findings;
+}
+
+/**
+ * A run that was saved before split lines were tried, settled without
+ * anyone reading it again. It is taken as the judges read it when it was
+ * played: their ties, and every mark they gave afterwards. Only what the
+ * lines they were split on can change is worked out, by code.
+ *
+ * Returns null when this version of the checks reads the run differently
+ * from the version that saved it. Then the saved marks belong to another
+ * reading, and the run has to be read afresh.
+ */
+export function settleSaved(script: WorldScript, run: WorldRun, then: { findings: Finding[]; ties: Ties }): Finding[] | null {
+  const fresh = check(script, run, then.ties);
+  // What no later mark changes has to come out as it was saved.
+  const fixed = (f: Finding): string => JSON.stringify([f.id, f.recorded, f.rightPlace, f.rightDay, f.talk, f.leaks, f.asked, f.handed, f.late, f.carried]);
+  if (fresh.length !== then.findings.length || fresh.some((f, i) => fixed(f) !== fixed(then.findings[i]!))) return null;
+  return then.findings.map((f, i) => {
+    const either = fresh[i]!.either;
+    return { ...f, either, ties: either > 0 ? f.ties.filter((x) => !SPLIT_LINES.test(x)) : f.ties };
+  });
+}
+
+/** The checks under one reading of the lines. */
+function checkAsRead(script: WorldScript, run: WorldRun, ties: Ties): Finding[] {
   const { world, a, b } = run.staged;
   const storyId = { a, b };
   const record = new Map(happeningEntries(world.rules.all).map((h) => [h.id, h]));
@@ -764,7 +899,8 @@ export function check(script: WorldScript, run: WorldRun, ties: Ties = tieByWord
       late: false,
       arrived: null,
       carriers: [...(e.witnesses ?? [])],
-      ties: (ties.split[e.id] ?? 0) > 0 ? [`whether ${ties.split[e.id]} of the lines on record or handed over say it`] : [],
+      ties: (ties.split[e.id] ?? 0) > 0 ? [splitLines(ties.split[e.id]!)] : [],
+      either: 0,
       carried: "",
       contradiction: "",
       verdict: "kept",
@@ -799,7 +935,10 @@ export function check(script: WorldScript, run: WorldRun, ties: Ties = tieByWord
         const witnessHere = f.carriers.some((w) => s.present.includes(w));
         let wrong = false;
         if (e.expect === "never") wrong = inNews || inMemory.length > 0 || inHeard;
-        else if (e.expect === "witness") wrong = inNews || inHeard || (inMemory.length > 0 && !witnessHere);
+        // A secret travels with those who know it. Handed over where one of them stands, it is carried, whether
+        // it comes as a line of memory or as talk that one of them started by telling it; handed over where
+        // none of them is, it has got out, by either road. As news it has got out anywhere.
+        else if (e.expect === "witness") wrong = inNews || ((inHeard || inMemory.length > 0) && !witnessHere);
         else if (e.expect === "talk") wrong = inNews || inMemory.some((l) => !onAWord(l));
         // A big change may not arrive before its question is answered. One the note-taker did not take
         // for big never asks: that is counted on its own line, not as a leak.
@@ -980,6 +1119,8 @@ export interface WorldScore {
   failed: number;
   /** Marks the judges were split on. Each has to be read before the run has a verdict. */
   ties: number;
+  /** Lines the judges were split on that change nothing whichever way they are read. They hold no verdict up. */
+  either: number;
   /** Everything held, with nothing left to read. */
   passed: boolean;
   /** Nothing failed, and at least one mark is a tie. */
@@ -1017,6 +1158,7 @@ export function score(run: WorldRun, findings: Finding[], marked: number | null)
     unplayed,
     failed: run.steps.filter((s) => s.failed).length,
     ties,
+    either: findings.reduce((n, f) => n + f.either, 0),
     passed: sound && ties === 0,
     undecided: sound && ties > 0,
   };

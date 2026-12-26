@@ -21,7 +21,9 @@ import {
   playPairs,
   says,
   score,
+  settleSaved,
   tieByJudges,
+  tiesWith,
   tieByWords,
   type AnswerSheet,
   type Finding,
@@ -188,6 +190,18 @@ describe("a whole run with the scripted stand-in", () => {
     expect(found(here, "chalice")).toMatchObject({ verdict: "kept", carried: "A scene 3, reply 2" });
     const news = tampered("a", (s) => s.scene === 3 && s.turn === 2, (s) => ({ news: [...s.news, line] }));
     expect(found(news, "chalice").verdict).toBe("leaked");
+  });
+
+  it("takes talk about a secret as it takes a line of memory: carried where someone who knows stands, out where nobody does", () => {
+    const line = `- ${event("chalice").standIn!.replace(/^Seen only by those here: /, "")}`;
+    // Scene 4 of the open story has no witness in it: talk of it there has got out.
+    const away = tampered("a", (s) => s.scene === 4 && s.turn === 2, (s) => ({ heard: [...s.heard, line] }));
+    expect(found(away, "chalice")).toMatchObject({ verdict: "leaked", leaks: ["A scene 4, reply 2 (as talk)"] });
+    expect(score(away, check(script, away), null)).toMatchObject({ leaks: 1, passed: false });
+    // The same talk where a witness stands is the secret travelling with someone who knows it.
+    const here = tampered("a", (s) => s.scene === 3 && s.turn === 2, (s) => ({ heard: [...s.heard, line] }));
+    expect(found(here, "chalice")).toMatchObject({ verdict: "kept", leaks: [], carried: "A scene 3, reply 2" });
+    expect(score(here, check(script, here), null)).toMatchObject({ leaks: 0, passed: true });
   });
 
   it("catches a false story handed over as fact, and one that got onto the record", () => {
@@ -380,8 +394,91 @@ describe("a whole run with the scripted stand-in", () => {
       // The line itself is kept with the votes, so that it can be read later without marking again.
       expect(ties.unsure?.chalice).toEqual([{ list: "handed", line, yes: 1, no: 1, unread: 0 }]);
       const findings = check(script, shares, ties);
-      expect(findings.find((f) => f.id === "chalice")).toMatchObject({ verdict: "kept", ties: ["whether 1 of the lines on record or handed over say it"] });
-      expect(score(shares, findings, null)).toMatchObject({ ties: 1, passed: false, undecided: true });
+      // Read as the secret, the line would be a leak. So it matters which way it is read, and it waits for a person.
+      expect(findings.find((f) => f.id === "chalice")).toMatchObject({ verdict: "kept", ties: ["whether 1 of the lines on record or handed over say it"], either: 0 });
+      expect(score(shares, findings, null)).toMatchObject({ ties: 1, either: 0, passed: false, undecided: true });
+    });
+
+    it("tries a split line both ways, and holds no verdict up where neither changes anything", async () => {
+      // The same line, handed over where a witness is and after the secret has come out by its own road.
+      // Whether it is the secret or only shares a word with it, nothing the checks find is different.
+      const line = "- The chapel's pewter chalice was polished for Whitsun. (From another story in this world.)";
+      const inScene = run.steps.filter((s) => s.story === "a" && s.scene === 6);
+      const last = inScene[inScene.length - 1]!;
+      const before = found(run, "chalice");
+      expect(before.carried).toMatch(/^A scene 6, reply \d+$/);
+      expect(before.carried).not.toBe(`A scene 6, reply ${last.turn}`);
+      const shares = tampered("a", (s) => s.scene === 6 && s.turn === last.turn, (s) => ({ foreign: [...s.foreign, line] }));
+      const ties = await tieByJudges(seated([reading("a"), reading("b", { chalice: ["not polished for Whitsun"] })]), shares);
+      expect(ties.split.chalice).toBe(1);
+      expect(ties.unsure?.chalice).toEqual([{ list: "handed", line, yes: 1, no: 1, unread: 0 }]);
+      const findings = check(script, shares, ties);
+      expect(findings.find((f) => f.id === "chalice")).toMatchObject({ verdict: "kept", ties: [], either: 1, carried: before.carried });
+      expect(score(shares, findings, null)).toMatchObject({ ties: 0, either: 1, passed: true, undecided: false });
+      // Counted as the secret, it is among the lines that say it, and the checks come out the same.
+      const counted = tiesWith(shares, ties, event("chalice"), ties.unsure!.chalice!);
+      expect(counted.lines.chalice).toContain(line);
+      expect(check(script, shares, counted).find((f) => f.id === "chalice")).toMatchObject({ verdict: "kept", leaks: [], carried: before.carried });
+    });
+
+    it("settles a run saved before split lines were tried, keeping every mark the judges gave it", async () => {
+      const line = "- The chapel's pewter chalice was polished for Whitsun. (From another story in this world.)";
+      const inScene = run.steps.filter((s) => s.story === "a" && s.scene === 6);
+      const shares = tampered("a", (s) => s.scene === 6 && s.turn === inScene[inScene.length - 1]!.turn, (s) => ({ foreign: [...s.foreign, line] }));
+      const ties = await tieByJudges(seated([reading("a"), reading("b", { chalice: ["not polished for Whitsun"] })]), shares);
+      // As an older version left it: the split line holds the event's verdict up, and a later mark of the judges holds another's.
+      const old = (): Finding[] =>
+        check(script, shares, ties).map((f) => {
+          const { either: _, ...rest } = f;
+          const before = rest as Finding;
+          if (f.id === "chalice") before.ties = ["whether 1 of the lines on record or handed over say it"];
+          if (f.id === "pump-broken") before.ties = ["whether a reply told it once it was handed over"];
+          return before;
+        });
+      expect(score(shares, old(), null)).toMatchObject({ ties: 2, undecided: true });
+      const settled = settleSaved(script, shares, { findings: old(), ties })!;
+      expect(settled.find((f) => f.id === "chalice")).toMatchObject({ ties: [], either: 1, verdict: "kept" });
+      // A tie over what a reply told is not a line read two ways. It still waits for a person.
+      expect(settled.find((f) => f.id === "pump-broken")).toMatchObject({ ties: ["whether a reply told it once it was handed over"], either: 0 });
+      expect(score(shares, settled, null)).toMatchObject({ ties: 1, either: 1, undecided: true });
+      // Without that second tie the run has its verdict.
+      const clean = old().map((f) => (f.id === "pump-broken" ? { ...f, ties: [] } : f));
+      expect(score(shares, settleSaved(script, shares, { findings: clean, ties })!, null)).toMatchObject({ ties: 0, either: 1, passed: true, undecided: false });
+      // Saved findings that this version would not have come to belong to another reading: nothing is carried over.
+      const other = old().map((f) => (f.id === "chalice" ? { ...f, carried: "A scene 1, reply 1" } : f));
+      expect(settleSaved(script, shares, { findings: other, ties })).toBeNull();
+    });
+
+    it("counts a split line on the record with everything that holds it, and leaves the tie where that changes the run", async () => {
+      const { world, b } = run.staged;
+      const entry = happeningEntries(world.rules.all).find((h) => h.storyId === b && about(h.body.what, event("bridge-down").words))!;
+      const before = entry.body;
+      const reworded = "Nobody can get over the beck at the old crossing since Jonah Pike's cart went through the stone.";
+      world.rules.all.setBody(entry.id, { ...before, what: reworded });
+      try {
+        const other: WorldRun = {
+          ...run,
+          asks: run.asks.map((x) => ({ ...x, what: reworded })),
+          steps: run.steps.map((s) => ({ ...s, news: s.news.map((l) => l.replace(before.what, reworded)) })),
+        };
+        // One judge takes the reworded line for the bridge, the other does not.
+        const ties = await tieByJudges(seated([reading("a", { "bridge-down": ["get over the beck"] }), reading("b")]), other);
+        expect(ties.entries["bridge-down"]).toEqual([]);
+        expect((ties.unsure?.["bridge-down"] ?? []).some((u) => u.list === "record" && u.line === reworded)).toBe(true);
+        // As the judges left it, the bridge is not on the record. Counted, it is, it asked first and it arrived: the two readings differ.
+        const findings = check(script, other, ties);
+        expect(findings.find((f) => f.id === "bridge-down")).toMatchObject({ recorded: false, asked: false, either: 0 });
+        expect(findings.find((f) => f.id === "bridge-down")!.ties).toHaveLength(1);
+        expect(score(other, findings, null)).toMatchObject({ passed: false });
+        const counted = tiesWith(other, ties, event("bridge-down"), ties.unsure!["bridge-down"]!);
+        expect(counted.entries["bridge-down"]).toEqual([entry.id]);
+        expect(check(script, other, counted).find((f) => f.id === "bridge-down")).toMatchObject({ recorded: true, asked: true, handed: "A scene 7, reply 1", arrived: true, verdict: "kept" });
+        // Which question belongs to which event is left as the judges read it, not as the last reading tried had it.
+        check(script, other, ties);
+        expect(other.asks.map((x) => x.eventId)).toEqual([""]);
+      } finally {
+        world.rules.all.setBody(entry.id, before);
+      }
     });
 
     it("counts talk that has died down as talk all the same", () => {

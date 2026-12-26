@@ -10,6 +10,7 @@ import { standinHeard } from "../../src/server/ai/standin.ts";
 import { createApp } from "../../src/server/app.ts";
 import { FOR_THIS_REPLY } from "../../src/server/narrator/prompt.ts";
 import { addHappening } from "../../src/server/rules/happenings.ts";
+import { usageRows } from "../../src/server/usage.ts";
 import type { AppState } from "../../src/shared/types.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
 
@@ -51,6 +52,13 @@ const say = async (storyId: number, text: string): Promise<void> => {
 };
 /** The last request the narrator was sent, from the newest line on. */
 const handed = (): string => standinHeard.filter((h) => h.job === "The narrator's rules").at(-1)!.last;
+
+/** How many requests "Time and cost" counts for each job. */
+const asked = (storyId: number): Record<string, number> => {
+  const many: Record<string, number> = {};
+  for (const { job } of usageRows(t.world, storyId)) many[job] = (many[job] ?? 0) + 1;
+  return many;
+};
 
 describe("the extras, all of them together", () => {
   it("are every one of them off in a new Cerberus, and each switch turns on its own part alone", async () => {
@@ -97,6 +105,9 @@ describe("the extras, all of them together", () => {
     await say(storyId, "Walter now wears a dry jersey.");
     expect(looks()).toEqual(["Wears a dry jersey."]);
     expect(state(storyId).tellings).toHaveLength(1);
+    const spent = asked(storyId);
+    expect(spent.reply).toBe(3); // the opening, and one reply in each telling
+    expect(spent.tracker).toBeGreaterThanOrEqual(2);
 
     await call("POST", `/api/worlds/${t.world.id}/stories/${storyId}/telling`, { id: state(storyId).tellings[0]!.id });
     await t.play.settled(t.world, storyId);
@@ -106,5 +117,7 @@ describe("the extras, all of them together", () => {
     expect(state(storyId).leftOff!.at).toBe(leftAt);
     // And the way back is still there.
     expect(state(storyId).tellings).toHaveLength(1);
+    // What either telling used was used, whichever of them the story is in.
+    expect(asked(storyId)).toEqual(spent);
   });
 });
