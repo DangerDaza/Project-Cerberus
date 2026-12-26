@@ -694,16 +694,18 @@ function People({ world, onChange, onWorld }: { world: WorldDetail; onChange: ()
                 </div>
               </button>
             );
-            // Played by the rule book, each person has a second button: their class and sheet.
+            // Played by the rule book, each person has two more buttons: their class and sheet, and what they carry.
             return played ? (
               <div key={p.id} className="person-row" data-person-row={p.name}>
                 {row}
-                <Button small onClick={() => setSheetOf(p)} data-sheet-of={p.name}>
-                  Class and sheet
-                </Button>
-                <Button small onClick={() => setGoodsOf(p)} data-goods-of={p.name}>
-                  Belongings
-                </Button>
+                <div className="person-row-words">
+                  <Button small onClick={() => setSheetOf(p)} data-sheet-of={p.name}>
+                    Class and sheet
+                  </Button>
+                  <Button small onClick={() => setGoodsOf(p)} data-goods-of={p.name}>
+                    Belongings
+                  </Button>
+                </div>
               </div>
             ) : (
               row

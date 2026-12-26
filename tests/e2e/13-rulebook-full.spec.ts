@@ -357,7 +357,7 @@ test("a fight: Initiative sets the order, the turn passes round by round, and th
   // The narrator is told the round, the order and whose turn it is, and no roll or Hit Point.
   await say(page, "I back toward the door.");
   const sent = await lastPrompt(request, worldId, storyId);
-  expect(sent).toContain("<fight>\nA fight is on, round 2. They act in this order, one turn each in a round: Nine Coins, then Sam Calloway. It is Nine Coins's turn now.\n</fight>");
+  expect(sent).toContain("<fight>\nA fight is on, round 2. They act in this order, one turn each in a round: Nine Coins, then Sam Calloway. It is Nine Coins's turn now. Sam Calloway fights alone against Nine Coins.\n</fight>");
   expect(sent).toContain("A fight\nWhen a fight is on, a block named <fight> before your reply gives the round");
   expect(sent).toContain("<dice>Round 2 begins. It is Nine Coins's turn.</dice>");
   expect(sent).not.toMatch(/\d+ of \d+|\d+ Hit Points|Hit Points \d+|Initiative/);

@@ -805,7 +805,7 @@ chosen without them and is one small place in the code:
     choice is left to the player: the sheet then gets no armour and no
     attack, and says so. Of what is carried, the sheet keeps the armour, the
     Shield and the weapons, because those are numbers a fight uses. The rest
-    is named once in the notes. A sheet has no list of belongings.
+    is named once in the notes, and starts their belongings (R45).
 52. Armour is taken as worn whether or not the class is trained with it. No
     class's own starting equipment hands it armour it lacks training for, so
     the question only comes up for armour typed in later by hand.
@@ -1026,8 +1026,8 @@ Fully playable classes (R38 to R42):
 108. The part stands right under the cast, with what is read again at the
     cached price. It changes only when a sheet or the cast does. The
     request keeps its three marks, and a test reads them.
-109. Only what a sheet holds is told. There is no list of belongings yet,
-    so armour is "what they set out in", read from the steps' kept answer,
+109. Only what a sheet holds is told. What someone carries is told apart
+    from this (R45). Armour is "what they set out in", read from the steps' kept answer,
     and a sheet filled in one press names none. A world played Light keeps
     no attacks or spells, and is told class, level, species and background
     only. A world that is not played by the rule book is told nothing.
@@ -1035,6 +1035,28 @@ Fully playable classes (R38 to R42):
     casting time, range, duration) and "What it does", which opens the
     book's own words under it with the credit the book asks for. The
     words are asked for when wanted, one spell at a time.
+
+What people carry, fights with company, and ending a scene (R45, R46):
+
+111. Belongings are kept in worlds played by the rule book, Light and Full,
+    and in no other. They are the person's, as experience is, and not a
+    story's: every story of the world adds to the same pack.
+112. What the narrator writes that changed hands is asked about and counts
+    only on a yes. A no is not asked again for that reply.
+113. Money is one sum, shown as GP, SP and CP. PP and EP are read and
+    changed into it by the book's table.
+114. Weight, containers, what is worn and what an item does are not kept.
+    Something carried is a name and a count. Giving an attack or armour to
+    a sheet is still done on the sheet.
+115. Before the player says, someone is set on the side they last fought
+    on; else against, with a Challenge Rating; else with you, with a class;
+    else against.
+116. The turn the app plays: a healing spell for a dying friend first; else
+    an attack as many times as the class attacks, or a spell where one does
+    more; a spell slot only where what is free would not be expected to
+    bring the target down. It uses no Bonus Action and no class feature.
+117. The end of a scene is offered at another place, or six story hours on,
+    once a reply was written in it. Nothing ends by itself.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): what a weapon's mastery property does after a
@@ -2130,3 +2152,44 @@ Where it is: `src/web/rulebook/WorldRulebook.tsx` (what waits, and Save),
 and `src/server/rulebook/told.ts` (the narrator's lines), `spellFacts` in
 `src/shared/rulebook-spells.ts`. In a browser:
 `tests/e2e/13-rulebook-trial.spec.ts`.
+
+## R45. What people carry
+
+In a world played by the rule book, each person has belongings: things with
+a count, and coins. A pack is always a sum of three (`src/server/rulebook/goods.ts`):
+
+- what was written on the person's own page ("Belongings" on People), or,
+  until something is, the starting equipment their steps took;
+- what changed hands in a story by the player's word, from the Belongings
+  panel: a line of the story, which Undo takes back;
+- what the narrator wrote that changed hands and the player said yes to. It
+  goes with that reply and that version of it.
+
+A change is kept as a change, never as a new total, so undoing one gives
+back what it took and nothing else. "2 torches" and "a Torch" are the same
+thing (`thingKey` in `src/shared/rulebook-goods.ts`).
+
+**What the narrator is told.** Before each reply a block says what those here
+carry; someone nothing was ever written down for is not named in it:
+
+    <carried>
+    Sam Calloway: Rope, 2 torches and 7 gold coins.
+    </carried>
+
+The standing part says nobody uses or pays with what they do not have. Where
+the narrator may ask for rolls it may also end a reply with
+`<gets who="Name">a silver key; 12 GP</gets>` or `<gives ...>`. The app takes
+the line out before it is read and asks the player. No request is added.
+No real narrator has been asked yet: only the stand-in.
+
+## R46. Company in a fight
+
+Someone can be put on the other side while a fight is on, and the choice is
+remembered for the next one (pick 115). The narrator is now told who fights
+beside the player's character and against whom. "Play their turn" casts
+spells, heals the dying and makes every attack the class has (pick 116); a
+turn was one attack, the first on the sheet, so a Wizard threw a punch.
+
+The play screen also says your own Hit Points under the line, and "Who is
+here" says who is hurt, down or dead. A Long Rest does not move the story's
+clock by itself: the narrator writes the hours, and the tracker reads them.

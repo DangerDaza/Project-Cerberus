@@ -405,7 +405,7 @@ export function Play({
               onAnswer={(yes) => act(() => api.answerGoods(worldId, storyId, book.goodsOffers![0]!.id, yes))}
             />
           )}
-          {state.moved && canAct && <SceneMoved key={`${state.scene.id} ${state.moved.to}`} moved={state.moved} sceneId={state.scene.id} onEnd={() => setEnding(true)} />}
+          {state.moved && canAct && <SceneMoved key={`${state.scene.id} ${state.moved.by} ${state.moved.to}`} moved={state.moved} sceneId={state.scene.id} onEnd={() => setEnding(true)} />}
           {state.changes > 0 && (
             <p className="waiting-line">
               <a href={href.changes(worldId, storyId)} data-changes-link>
@@ -729,7 +729,8 @@ const wavedAway = new Set<string>();
  * one it began as. The wider world waits for a scene to end, so it is offered.
  */
 function SceneMoved({ moved, sceneId, onEnd }: { moved: NonNullable<PlayState["moved"]>; sceneId: number; onEnd: () => void }) {
-  const offer = `${sceneId} ${moved.to}`;
+  // Asked once for each place, and once for a scene that has gone on long.
+  const offer = `${sceneId} ${moved.by === "place" ? moved.to : "long"}`;
   const [gone, setGone] = useState(wavedAway.has(offer));
   if (gone) return null;
   return (

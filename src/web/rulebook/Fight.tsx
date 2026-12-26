@@ -227,7 +227,7 @@ function FightOn({
                 {SIDE_NAME[f.side]}. Initiative {f.total}. {s ? `${s.words[0]?.toUpperCase() ?? ""}${s.words.slice(1)}.` : "No longer here."}
               </span>
               {!f.own && (
-                <Button look="quiet" small disabled={working} aria-label={`${f.name} changes sides`} onClick={() => send({ do: "side", personId: f.personId, side: f.side === "with" ? "against" : "with" })}>
+                <Button look="quiet" small disabled={working} aria-label={`${f.name}: ${f.side === "with" ? "Now against you" : "Now with you"}`} onClick={() => send({ do: "side", personId: f.personId, side: f.side === "with" ? "against" : "with" })}>
                   {f.side === "with" ? "Now against you" : "Now with you"}
                 </Button>
               )}

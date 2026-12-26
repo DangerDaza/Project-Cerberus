@@ -742,7 +742,7 @@ export interface PlayState {
    * Set when the story has gone somewhere else, or hours on, since this scene
    * began: how it was then, in words. The screen offers to end the scene.
    */
-  moved: { from: string; to: string } | null;
+  moved: { by: "place" | "time"; from: string; to: string } | null;
   /** How many big changes in the world are waiting for your answer before they reach this story. */
   changes: number;
   /** Where the two heads stand in this story. */

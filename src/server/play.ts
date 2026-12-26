@@ -142,9 +142,9 @@ function movedOn(messages: readonly StoryMessage[], scene: Scene): PlayState["mo
   const plain = (place: string): string => place.toLowerCase().replace(/^the\s+/, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   const [was, now] = [plain(start.place), plain(scene.place)];
   // "The inn" and "The inn, upstairs" are one place told more closely.
-  if (was && now && !was.includes(now) && !now.includes(was)) return { from: start.place, to: scene.place };
+  if (was && now && !was.includes(now) && !now.includes(was)) return { by: "place", from: start.place, to: scene.place };
   const hours = hoursBetween(start.storyTime, scene.storyTime);
-  if (hours !== null && hours >= LONG_SCENE_HOURS) return { from: formatStoryTime(start.storyTime), to: formatStoryTime(scene.storyTime) };
+  if (hours !== null && hours >= LONG_SCENE_HOURS) return { by: "time", from: formatStoryTime(start.storyTime), to: formatStoryTime(scene.storyTime) };
   return null;
 }
 

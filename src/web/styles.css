@@ -3815,9 +3815,15 @@ select.tension-mark-fixed {
   align-items: start;
   gap: 4px 12px;
 }
-.person-row > .btn {
+.person-row > .list-row {
+  border-top: 0;
+}
+.person-row-words {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
   margin-top: 10px;
-  min-height: 44px;
 }
 .person-class .row {
   align-items: baseline;
@@ -3866,9 +3872,8 @@ select.tension-mark-fixed {
   .person-row {
     grid-template-columns: 1fr;
   }
-  .person-row > .btn {
+  .person-row-words {
     margin-top: 0;
-    justify-self: start;
   }
 }
 
@@ -5576,13 +5581,19 @@ button.track-value:hover {
   border-color: var(--edge);
   color: var(--floor);
 }
+.composer .next {
+  gap: 8px 24px;
+}
 .next .next-group {
   align-items: center;
   gap: 8px;
 }
+.own-hp {
+  margin: 10px 0 0;
+}
 @media (pointer: coarse) {
   .pressable.pressable.pressable .next .btn {
-    min-height: 40px;
+    min-height: 44px;
   }
 }
 
