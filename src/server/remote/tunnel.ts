@@ -15,8 +15,8 @@ const ADDRESS = /https:\/\/[a-z0-9-]+\.trycloudflare\.com/i;
 /** How long to wait for an address before calling it a failure. */
 const GIVE_UP_MS = 45_000;
 
-export const HOW_TO_GET_IT =
-  "The cloudflared program is not on this PC yet. Get the Windows installer from Cloudflare's downloads page, install it, then press Try the tunnel again.";
+/** Said when the program is nowhere to be found. The screen offers the ways to get it. */
+export const HOW_TO_GET_IT = "Cloudflare's tunnel program (cloudflared) is not on this PC yet.";
 
 export class Tunnel implements TunnelControl {
   private readonly port: number;
@@ -32,7 +32,8 @@ export class Tunnel implements TunnelControl {
   /**
    * `candidates` are files to look for, best first. If none of them exists,
    * the PC is asked to find a program called `fallback` wherever it keeps its
-   * programs.
+   * programs. An empty `fallback` means the PC is not asked: the program is
+   * one of the candidates or it is missing.
    */
   constructor(opts: { port: number; candidates?: string[]; fallback?: string; giveUpMs?: number }) {
     this.port = opts.port;
@@ -45,10 +46,17 @@ export class Tunnel implements TunnelControl {
     return { ...this.state };
   }
 
-  private program(): { command: string; args: string[]; env?: NodeJS.ProcessEnv } {
-    const args = ["tunnel", "--url", `http://127.0.0.1:${this.port}`];
+  private program(): { command: string; args: string[]; env?: NodeJS.ProcessEnv } | null {
+    // The program is told not to replace itself with a newer one while it
+    // runs. Cloudflare's own program can do that where it runs by itself in
+    // the background, and restarts when it has: a quick tunnel would come back
+    // with a new address nobody at the phone could see, and the file on the PC
+    // would no longer be the one that was checked. A newer one is fetched on a
+    // press instead. (On Windows the program never replaces itself, and the
+    // word changes nothing there.)
+    const args = ["tunnel", "--no-autoupdate", "--url", `http://127.0.0.1:${this.port}`];
     const found = this.candidates.find((c) => existsSync(c));
-    if (!found) return { command: this.fallback, args };
+    if (!found) return this.fallback ? { command: this.fallback, args } : null;
     // A script stands in for the real program in tests. Inside the app window
     // "the program running this" is the app itself, which only runs a script
     // when it is told to behave as plain Node.
@@ -60,7 +68,12 @@ export class Tunnel implements TunnelControl {
 
   start(): void {
     if (this.child) return;
-    const { command, args, env } = this.program();
+    const program = this.program();
+    if (!program) {
+      this.state = { state: "missing", address: "", problem: HOW_TO_GET_IT };
+      return;
+    }
+    const { command, args, env } = program;
     this.state = { state: "starting", address: "", problem: "" };
     this.lastLine = "";
     this.sawConfig = false;

@@ -21,6 +21,9 @@ on:
       - "src/server/running.ts"
       - "src/server/services.ts"
       - "src/server/remote/tunnel.ts"
+      - "src/server/remote/cloudflared.ts"
+      - "tests/unit/cloudflared.test.ts"
+      - "tests/helpers/fake-releases.ts"
       - "scripts/**"
       - "tests/app/**"
       - "tests/unit/one-window.test.ts"
@@ -43,6 +46,9 @@ on:
       - "src/server/running.ts"
       - "src/server/services.ts"
       - "src/server/remote/tunnel.ts"
+      - "src/server/remote/cloudflared.ts"
+      - "tests/unit/cloudflared.test.ts"
+      - "tests/helpers/fake-releases.ts"
       - "scripts/**"
       - "tests/app/**"
       - "tests/unit/one-window.test.ts"
@@ -80,6 +86,11 @@ jobs:
         run: npm run build
       - name: The parts that need no window
         run: npx vitest run tests/unit/one-window.test.ts tests/unit/no-console.test.ts tests/unit/setup-check.test.ts
+      # Putting a fetched program in the place of one that was running a moment
+      # ago is the part Windows does differently. A pretend releases page on
+      # this machine is asked; nothing is fetched from Cloudflare.
+      - name: Fetching the tunnel program, as Windows keeps files
+        run: npx vitest run tests/unit/cloudflared.test.ts -t "fetching the program"
       - name: Fetch the window's own program
         run: node node_modules/electron/install.js
       - name: The app window itself
