@@ -137,8 +137,8 @@ describe("a preset's patches", () => {
       { id: "c", name: "Late", text: "End on a sound.", on: true, where: "last" as const },
       { id: "d", name: "Late, off", text: "Never read.", on: false, where: "last" as const },
     ];
-    expect(presetReminder({ patches })).toBe("End on a sound.");
-    expect(presetReminder({ patches: [] })).toBe("");
+    expect(presetReminder({ ...EMPTY_PRESET, patches })).toBe("End on a sound.");
+    expect(presetReminder({ ...EMPTY_PRESET, patches: [] })).toBe("");
   });
 
   it("are cleaned on the way in: wording only for real switches, and every patch with an id of its own", () => {
@@ -190,10 +190,11 @@ describe("a preset with the panel taken out", () => {
       "Never retell what I just wrote",
       "Say it as it is",
       "Smells",
-      "Late",
       "Asleep",
       "My notes on the prose",
       "Sex and violence",
+      // What is read last comes last in the list, as on the screen.
+      "Late",
     ]);
     expect(out.patches.find((x) => x.name === "Say it as it is")!.text).toBe("Give the measurement.");
     expect(new Set(out.patches.map((x) => x.id)).size).toBe(out.patches.length);
