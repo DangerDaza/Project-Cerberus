@@ -64,7 +64,7 @@ test("Settings lists what runs in the background, and offers to stay for other d
   const { app, win } = await open(42302);
   apps.push(app);
 
-  await win.goto("http://127.0.0.1:42302/#/settings");
+  await win.goto("http://127.0.0.1:42302/#/settings/services");
   const section = win.locator("section", { has: win.getByRole("heading", { name: "Running in the background" }) });
   await expect(section).toContainText("Cerberus is this one window.");
   await expect(section.locator('[data-service="server"]')).toContainText("running");
@@ -106,7 +106,7 @@ test("a story server that dies is started again, and the window comes back to th
   apps.push(app);
   const first = note(data)!;
   await win.getByRole("link", { name: "Settings" }).first().click();
-  await win.getByRole("heading", { name: "Running in the background" }).waitFor();
+  await win.getByRole("heading", { name: "AI connections" }).waitFor();
   const page = win.url().slice(`http://127.0.0.1:${port}`.length);
   expect(page).toBe("/#/settings");
 
@@ -114,7 +114,7 @@ test("a story server that dies is started again, and the window comes back to th
 
   expect(await until(() => (note(data)?.instance ?? first.instance) !== first.instance), "a new story server took over").toBe(true);
   await win.waitForURL(`http://127.0.0.1:${note(data)!.port}${page}`);
-  await win.getByRole("heading", { name: "Running in the background" }).waitFor();
+  await win.getByRole("heading", { name: "AI connections" }).waitFor();
   expect(note(data)!.port).toBe(port);
   expect(app.windows()).toHaveLength(1);
 });

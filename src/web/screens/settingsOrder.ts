@@ -1,16 +1,17 @@
-// The order of the Settings page, and the list at its top that leads to each part.
+// The order of Settings, and the column that leads to each part of it.
 //
 // Settings grew a part at a time, each added where its work happened to end.
 // This is the order a player meets them in: what a new copy needs first, how
 // the story is written, what the app keeps by itself, what a story can have
-// besides, and the PC it all runs on. A new part is a line here, and a
-// <section id="settings-<id>"> in Settings.tsx inside the group it belongs to.
+// besides, and the PC it all runs on. A new part is a line here, and in
+// Settings.tsx a <Part id="<id>"> round a <section id="settings-<id>">, in the
+// same place in the order. One part is shown at a time.
 
 export interface SettingsGroup {
   id: string;
-  /** The heading the group stands under. */
+  /** What the group is called in the column. */
   name: string;
-  /** Each part's id and the word the list at the top shows for it. */
+  /** Each part's id and the word the column shows for it. */
   parts: [id: string, word: string][];
 }
 
@@ -42,7 +43,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
     parts: [
       ["notes", "The note-taker"],
       ["tracker", "The tracker"],
-      ["newcomers", "People the narrator makes up"],
+      ["newcomers", "Made-up people"],
       ["meaning", "Search by meaning"],
     ],
   },
@@ -61,7 +62,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
     name: "This PC",
     parts: [
       ["devices", "Other devices"],
-      ["services", "Running in the background"],
+      ["services", "In the background"],
       ["update", "Update"],
       ["spent", "Spent so far"],
     ],

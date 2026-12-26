@@ -242,6 +242,7 @@ export function Frame({
   atIndex = false,
   back,
   wide = false,
+  split = false,
   children,
 }: {
   /** What the list of words is a list of: "Everything else", or a world's name. */
@@ -261,6 +262,8 @@ export function Frame({
    * page of its own at every width, as it is on a narrow screen.
    */
   wide?: boolean;
+  /** The page has a column of its own beside the list of words, so it is given more room. Settings is one. */
+  split?: boolean;
   children: ReactNode;
 }) {
   // Esc goes back to the story, unless it is busy closing something else.
@@ -278,7 +281,7 @@ export function Frame({
   }, [back]);
 
   return (
-    <div className="frame" data-at={atIndex ? "index" : "page"} data-index={indexAt ? "apart" : "above"} data-wide={wide && indexAt && !atIndex ? "" : undefined}>
+    <div className="frame" data-at={atIndex ? "index" : "page"} data-index={indexAt ? "apart" : "above"} data-wide={wide && indexAt && !atIndex ? "" : undefined} data-split={split || undefined}>
       {(indexAt || back) && (
         <div className="frame-top">
           {indexAt && !atIndex ? <a href={indexAt}>{indexWord ?? name}</a> : <span className="frame-name">{indexAt ? name : ""}</span>}
@@ -414,7 +417,7 @@ export function App() {
       )}
       {route.screen === "guide" && <Guide chapter={route.chapter} />}
       {route.screen === "settings" && (
-        <Frame name="Cerberus" words={rootWords("settings")}>
+        <Frame name="Cerberus" words={rootWords("settings")} split>
           <Settings />
         </Frame>
       )}

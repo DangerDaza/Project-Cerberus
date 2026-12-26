@@ -344,12 +344,17 @@ A world's pages are grouped the same way: what the world is made of
 happened, plots, what people are saying, memory), and how it is run (Knives
 and chance, the rule book, about this world).
 
-Settings is one long page in five groups, with a list at its top that leads
-to each part: to begin with (the AI and the look); how the story is written; what the app
-keeps; more in a story; this PC. Each group's heading has a way back to the
-list. Every part has an address of its own (`#/settings/voices`,
-`#/settings/presets`), so a page that tells you to change something in
-Settings can take you to the part it means.
+Settings has a column of its own beside the main one. It lists every part in
+five groups (to begin with; how the story is written; what the app keeps; more
+in a story; this PC), and the part you pick is the only one shown. On a phone
+or in a narrow window the column is a page, each part is a page, and "All
+settings" leads back. Every part has an address of its own
+(`#/settings/voices`, `#/settings/presets`), so a page that tells you to change
+something in Settings can take you to the part it means.
+
+In Settings, what can be pressed looks it: a button has a line all round it, a
+box to type in or pick from is filled, a drop-down has a wedge at its end, and
+a link inside a sentence is underlined. Anything else is only words.
 
 Whatever theme is on, the app is one ground and a few greys of ink. Colour
 means one thing: a head changed the story. Words Evil caused are red and words
@@ -1468,8 +1473,8 @@ So that a new screen sits with the rest:
 - A list of pages comes in groups, with a gap between one group and the next
   (`words` of `Frame` in `src/web/App.tsx` is a list of groups).
 - A new part of Settings is a line in `src/web/screens/settingsOrder.ts`,
-  inside the group it belongs to, and a `<section id="settings-<id>">` in the
-  same place on the page. A unit test fails if the list and the page differ.
+  inside the group it belongs to, and in `Settings.tsx`, at the same place in
+  the order, a `<Part id="<id>">` round a `<section id="settings-<id>">`. A unit test fails if the list and the page differ.
   A link that sends someone to Settings names the part:
   `href.settings("voices")`, or the story's own Settings address with
   `/voices` after it.
