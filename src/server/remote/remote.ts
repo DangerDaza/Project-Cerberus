@@ -20,6 +20,7 @@ import type {
   RemoteEvent,
   RemoteEventKind,
   RemoteStatus,
+  TunnelProgram,
   TunnelStatus,
 } from "../../shared/remote.ts";
 import type { AppDb } from "../db/appdb.ts";
@@ -95,7 +96,15 @@ export interface TunnelControl {
   status(): TunnelStatus;
 }
 
+/** What fetches Cloudflare's tunnel program for a PC that has none. */
+export interface ProgramControl {
+  status(): TunnelProgram;
+  /** Fetches it. `beforeSwap` runs just before the new program takes the old one's place. */
+  get(beforeSwap?: () => void): Promise<void>;
+}
+
 const NO_GUARD: Guard = { wrong: 0, lockedUntil: 0, shut: false };
+const NO_PROGRAM: TunnelProgram = { canFetch: false, file: "", state: "idle", received: 0, total: 0, problem: "", have: null };
 
 function hashOf(token: string): string {
   return createHash("sha256").update(token).digest("hex");
@@ -133,6 +142,7 @@ export class Remote {
   private readonly cost: ScryptCost;
   private door: Door | null = null;
   private tunnel: TunnelControl | null = null;
+  private program: ProgramControl | null = null;
   private doorProblem = "";
   /** Password checks happen one after another, never side by side. */
   private line: Promise<unknown> = Promise.resolve();
@@ -144,10 +154,15 @@ export class Remote {
     this.cost = opts.cost ?? SCRYPT_COST;
   }
 
-  /** Give the door its port and its tunnel. Without them it only keeps the books. */
-  attach(door: Door, tunnel: TunnelControl): void {
+  /**
+   * Give the door its port and its tunnel. Without them it only keeps the
+   * books. `program` is what can fetch the tunnel's program; without it the
+   * program has to be on the PC already.
+   */
+  attach(door: Door, tunnel: TunnelControl, program?: ProgramControl): void {
     this.door = door;
     this.tunnel = tunnel;
+    this.program = program ?? null;
   }
 
   // ---- what is saved ---------------------------------------------------------
@@ -206,6 +221,7 @@ export class Remote {
         .getSetting<EventRow[]>("remote.events", [])
         .map((e): RemoteEvent => ({ at: iso(e.at), kind: e.kind, device: e.device })),
       tunnel: this.tunnel?.status() ?? { state: "off", address: "", problem: "" },
+      program: this.program?.status() ?? NO_PROGRAM,
       passwordMin: PASSWORD_MIN,
       freeTries: FREE_TRIES,
       shutAt: SHUT_AT,
@@ -262,6 +278,24 @@ export class Remote {
     if (this.doorProblem) throw new UserError(this.doorProblem);
     this.tunnel?.stop();
     this.tunnel?.start();
+  }
+
+  /**
+   * Fetch Cloudflare's tunnel program, because the player pressed for it.
+   * This answers at once; `status().program` says how far it has got. When
+   * it is done, the tunnel starts with what is on the PC then, if the door
+   * is open: the new program, or the old one when the fetching failed.
+   */
+  fetchProgram(): void {
+    const program = this.program;
+    if (!program) throw new UserError("This copy of Cerberus cannot fetch Cloudflare's tunnel program. Get it by hand from Cloudflare's downloads page.");
+    // A running tunnel holds the old program open, so it lets go just before the new one takes its place.
+    void program
+      .get(() => this.tunnel?.stop())
+      .then(() => {
+        const running = this.tunnel?.status().state;
+        if (this.isOn() && !this.doorProblem && running !== "on" && running !== "starting") this.tunnel?.start();
+      });
   }
 
   /** Forget the wrong guesses and end any wait. Only the PC may do this. */
