@@ -3305,6 +3305,58 @@ words count. And a quest was tied to a planted debt one turn before the
 script planted it, by a shared word: a planted one is now held by nobody
 until its turn has been played.
 
+**C148. A line the judges are split on is tried both ways before it holds a
+verdict up.** 2026-12-25. Two real runs of the world test in a row printed
+"undecided" with every count at its bar. Seven lines in all had split the
+judges two against two on whether they say a planted event, and reading each
+one by hand showed that it made no difference: counted as the event or not,
+no count moved. A person had to do that reading each time, with the sealed
+file open. The test now does it itself, by code. For each event it takes the
+lines the judges were split on and tries every way of reading them, each line
+as saying the event or not (`tiesWith`, up to 8 lines an event). A line on
+record, a note or a piece of talk that is counted ties whatever a narrator
+was handed that holds it word for word, as it does when the judges agree.
+Everything the checks find is compared with what they find as the judges left
+it: every finding of every event, and which question belongs to which event.
+What the judges are asked afterwards (whether it happened, whether it was
+told, whether a later reply contradicts it) is chosen from those findings
+alone, so where nothing differs here, nothing differs there either. Only
+where some reading changes something does the event keep its tie, and the
+run stays "undecided" for a person to read. The report counts the others on a
+line of their own: "Lines they were split on that change nothing, read either
+way". Trying one event at a time is enough: an event's finding rests on its
+own lines only, and a question goes to the last event whose line it carries,
+which adding lines to one event cannot change unless it changes for that
+event alone. No pass bar moves, and a tie over anything else (whether it
+happened, was told, or was contradicted) still waits for a person, because
+each of those is a count. `npm run world-test -- --settle <file>` does the
+same for a run saved before this: it asks no AI, takes the run as the judges
+read it then with every mark they gave, and refuses when this version of the
+checks would read the saved run differently.
+
+**C149. The memory test can try another model for the notes, and says where
+the cost went.** 2026-12-25. In the real memory run of 25 December the notes
+taken after each reply cost more than the replies themselves: 4.03 dollars
+of 7.28, against 3.25 for the narrator, at the public prices. The note-taker
+already works at low effort, so what is left to try is a cheaper model, and
+whether one keeps as much is exactly what this test measures. `npm run
+memory-test -- --notes-model NAME` has that model take the notes for one run.
+Only the run's own copy of the settings is changed; the narrator and the
+judges stay as they are, and the tracker follows the note-taker where it has
+no model of its own, as it does in play. Under its cost line the report now
+says how the cost and the waiting split between the narrator's replies, the
+notes after them and the scene accounts, from the same sums the story's
+"Time and cost" page shows. No default changes here: which model takes the
+notes is the owner's choice in Settings, and the trial is there to inform it.
+
+**C150. The memory test's undo checks could not fail.** 2026-12-25. After an
+undo the test asked whether the reply's notes were gone and whether what they
+had ended was given back, and asked both by the reply's message. Undo takes
+the message away, so the test found no exchange for it, looked at no notes,
+and answered yes whatever had happened. It now notes the exchange before the
+undo and asks by that. The dry run still says yes to all three, now for a
+reason.
+
 **C151. What is read out of the player's own line, the player's character
 knows.** 2026-12-25. A real memory run lost an answer to a note that the
 narrator was handed as known to nobody present. The note came from the
@@ -3333,6 +3385,95 @@ out. The rest was kept." Where not one item can be read the reading fails
 as it did, so that it can be tried again. The keeper reads its answer the
 same way and stays silent about it. (C148 to C150, C152 to C155 and C157 are
 in pull requests that are still open.)
+
+**C152. The memory test brings people back before each line.** 2026-12-25.
+A real run fell from 49 answers right to 44, and the reading of it found no
+fault of memory: the narrator had sent someone out of the scene, the tracker
+had read it, and the script went on putting its questions to a person who was
+no longer there. Five answers were lost that way, each of them right in the
+run before, where the same person had happened to stay. The liar test met
+the same thing and was mended in C144; this is that mend for the memory
+test. Before each scripted line, everyone the script puts in the scene is
+brought back with the app's own action, as a player would go and find them,
+and the report says how often that was needed. It is done before every line
+and not only before a question, because a fact planted while the others are
+out is known to the player's character alone, and the person asked about it
+later rightly would not know it. What it leaves untested is how a story
+reads when the player speaks to someone who has left. That is right by the
+rules as built, and whether a line addressed to someone by name should bring
+them back is a question for the owner, not for this test.
+
+**C153. A scripted finish that the reply undid is no test.** 2026-12-25. The
+script has a promise fall through on one turn and expects the question
+"is this over?" on that turn. In one real run the narrator's reply had
+someone else in the scene overrule it, and the passage ended with the promise
+back on: there was nothing to ask about, the reader rightly reported no
+finish, and the run read "QUESTS: not passed". For each scripted finish that
+raised no question, the four judges are now shown the player's line and the
+reply, and say whether the finish stands at the end of the reply or the reply
+undid it. More than half saying "undone" makes it no test, printed by name
+with the votes; a tie or no verdict leaves the miss a miss. At most one may
+be undone in a run that passes, so a narrator that reverses the player's
+lines as a habit still fails.
+
+**C154. Talk about a secret is carried where someone who knows stands.**
+2026-12-25. A real world run read "not passed" with both secrets marked as
+leaked, and the reading of it found nothing that had got out by a forbidden
+road. Each mark rested on a line of talk handed to a narrator while one of
+the secret's own carriers stood in the scene: someone who knew had told it,
+the telling had become talk, and the talk was handed over where that person
+was. The test counted any line of talk about a secret as a leak, where it
+counted a line of memory in the very same position as rightly carried. The
+two roads now have one rule: handed over where someone who knows stands, the
+secret is carried; handed over where nobody who knows is, it has got out;
+as news it has got out anywhere. Talk that reaches a room with nobody in it
+who knows is still caught, which is the case that matters. Left for the
+owner: talk can start from someone's word about a thing only named people
+know, and the grapevine then gives it to people no note lists. In this run
+every handing was by a carrier. Whether talk about a secret should spread at
+all is a question about the world, not about this test.
+
+Also: --settle on a file saved before the split lines were kept now says so,
+and says to read the run again with --recheck, instead of printing
+"undecided" as if a reading had differed.
+
+**C155. The memory test knows its own quest when the story restates it.**
+2026-12-25. A real memory run read 50 of 50 and "QUESTS: not passed": one
+planted debt was "not listed" and its finish "never asked". Read with no AI,
+the app had done both. On the planting turn the narrator stated the debt with
+another figure, the note took the story's figure, and the script, which told
+its quests by the planted fact's telling word, no longer knew its own. When
+the app asked on the finishing turn, with a line from that turn and the right
+"done", the script took the question for one of the narrator's own and
+answered no. The same root made "Replaced fact marked as ended" read NO: the
+only note with the telling word was a person's claim about how the matter
+once stood, which rightly stays. Two mends, both in the test. Where no quest
+states a planted fact by its words, the quest of the planted kind that the
+planting exchange left and that is the same matter by the app's own measure
+(`sameMatter`, which keeps a debt said again with a new sum as one) is that
+quest. And a planted debt, promise or goal counts as off the record when the
+quest that holds it is no longer open; the words rule stays for plain facts.
+
+**C157. A replaced fact is read by the note from the player's own line.**
+2026-12-25. The fresh memory run with C155 passed on both counts and still
+printed the second "Replaced fact marked as ended" as NO, with the undo
+check "not checked, the old fact was never ended". Read with no AI, the app
+had done its part: the fact's note was ended on the replacing line, the undo
+took that ending back, and the line sent again ended it again. The test
+wanted more. Since C147 it takes the notes of the planting exchange that
+hold the fact's telling words as the fact, and in this run that exchange
+left three: the fact, read out of the player's own line, and two read out
+of the narrator's reply, which had taken the matter up (a question someone
+asked about it, and an aim it gave someone). Those two rightly stand when
+the fact is replaced, so "every one ended" was false. In the run before,
+the reply had left no such note and the same line read yes: the line went
+by the luck of what the reply said. The mend, in the test: among the
+planting exchange's notes with the fact's words, the ones read out of the
+player's own line are the old fact; where there is none, the exchange's
+notes count as before, and where it left none, every note with the words.
+A unit test plays the story to the replacing line with such a note added
+from the reply; it fails without the mend and passes with it. (C156 is on
+the notes salvage branch.)
 
 ## The tracker
 

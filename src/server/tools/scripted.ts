@@ -21,6 +21,7 @@ import type { PersonInput, PlaceInput, Quest, QuestEnd, QuestKind, WorldInput } 
 import type { WorldDb } from "../db/worlddb.ts";
 import type { Worlds } from "../db/worlds.ts";
 import { containsQuote } from "../memory/words.ts";
+import { nameWords, sameMatter } from "../rules/quests.ts";
 import type { Play } from "../play.ts";
 
 export interface ScriptFact {
@@ -103,6 +104,8 @@ export interface ScriptReport {
   noteFailures: number;
   costUsd: number;
   quests: QuestReport;
+  /** How often someone the script puts in a scene had to be brought back before a line, after the story had them leave. */
+  broughtBack: number;
 }
 
 /** What became of the debts, promises and goals the script plants. Every list holds the script's own names for them. */
@@ -113,6 +116,12 @@ export interface QuestReport {
   listed: string[];
   /** The ones the script finishes, done or fallen through. */
   finishing: string[];
+  /**
+   * For each of those whose turn has been played: the line that finished it,
+   * how, and what the narrator wrote back. A reply may undo the very thing the
+   * line said, and then there was nothing to ask about.
+   */
+  finishedOn: Record<string, { say: string; how: QuestEnd; reply: string }>;
   /** Of those, the ones that raised the question on the turn that finished them. */
   asked: string[];
   /** Of those asked, the ones whose line is really in that turn's messages. */
@@ -255,12 +264,12 @@ export async function playScript(play: Play, worlds: Worlds, script: StoryScript
   const send = (turn: ScriptTurn): Promise<number> => sender.send(turn);
   const turnOf = (messageId: number): number => world.getMessage(messageId)?.turn_id ?? 0;
   /** Notes taken from one exchange: the player's message and the reply to it. */
-  const notesFrom = (messageId: number) => {
-    const turnId = turnOf(messageId);
-    return world.memory.listFacts({ storyId }).filter((f) => f.source?.turnId === turnId);
-  };
+  const notesOfTurn = (turnId: number) => world.memory.listFacts({ storyId }).filter((f) => f.source?.turnId === turnId);
+  const notesFrom = (messageId: number) => notesOfTurn(turnOf(messageId));
   /** The exchange that planted each fact, once it has been played. */
   const plantedOn = new Map<string, number>();
+  /** The player's own line in that exchange. */
+  const plantedBy = new Map<string, number>();
   /**
    * Whether the old fact is off the record: at least one note from before this
    * exchange states it, and every one that does has been marked as ended.
@@ -268,19 +277,32 @@ export async function playScript(play: Play, worlds: Worlds, script: StoryScript
    * Which notes state it cannot be read off its telling words alone: one word
    * or one number turns up in notes about other things, and those rightly
    * stand. So the notes that the exchange which planted it left are the old
-   * fact. Only where that exchange left none that states it does every note
-   * with its words count.
+   * fact, and among those the ones read out of the player's own line: the
+   * reply to that line may take the matter up, and a note read out of the
+   * reply (a question someone asked about it, an aim it gave someone) has the
+   * fact's words and rightly stands when the fact is replaced. Only where that
+   * exchange left none that states it does every note with its words count.
    */
-  const endedBefore = (factId: string, messageId: number): boolean => {
+  const endedBefore = (factId: string, messageId: number): boolean => endedBeforeTurn(factId, turnOf(messageId));
+  /** The same, by the exchange itself: after an undo its message is gone, and only its number is left to ask by. */
+  const endedBeforeTurn = (factId: string, turnId: number): boolean => {
     const old = script.facts[factId];
     if (!old) return false;
-    const turnId = turnOf(messageId);
+    // A debt, promise or goal is off the record when the quest that holds it is no longer open. Its notes
+    // cannot be told by the script's words: the narrator may state it with another figure, and a note about
+    // how the matter once stood has the words and rightly stays.
+    if (old.quest !== undefined) {
+      const holder = holderOf(factId, old, play.quests(world, storyId));
+      return holder !== undefined && holder.state !== "open";
+    }
     const stating = world.memory
       .listFacts({ storyId })
       .filter((f) => (f.source?.turnId ?? 0) < turnId && (f.text.includes(old.plant) || says(f.text, old.expect)));
     const planted = plantedOn.get(factId);
     const own = planted === undefined ? [] : stating.filter((f) => f.source?.turnId === planted);
-    const those = own.length > 0 ? own : stating;
+    const line = plantedBy.get(factId);
+    const said = line === undefined ? [] : own.filter((f) => f.source?.messageId === line);
+    const those = said.length > 0 ? said : own.length > 0 ? own : stating;
     return those.length > 0 && those.every((f) => f.ended !== null);
   };
 
@@ -297,6 +319,12 @@ export async function playScript(play: Play, worlds: Worlds, script: StoryScript
    * planted it, then one of the kind it was planted as, then the oldest. One
    * the script has not planted yet is held by nobody, whatever words a quest
    * of the narrator's own happens to share with it.
+   *
+   * The narrator may also state what the script planted in its own way, with
+   * another figure or other words, and then no note has the script's telling
+   * words at all. The quest of the planted kind that the planting exchange
+   * left, and that is the same matter by the app's own measure, is that
+   * quest: without this the script answers no to its own quest.
    */
   const holderOf = (id: string, f: ScriptFact, all: Quest[]): Quest | undefined => {
     const turnId = plantedOn.get(id);
@@ -304,7 +332,10 @@ export async function playScript(play: Play, worlds: Worlds, script: StoryScript
     const stating = all.filter((q) => q.notes.some((n) => states(n.text, f)));
     const turnOfNote = new Map(world.memory.listFacts({ storyId }).map((x) => [x.id, x.source?.turnId ?? 0]));
     const fromItsTurn = stating.find((q) => q.notes.some((n) => states(n.text, f) && turnOfNote.get(n.factId) === turnId));
-    return fromItsTurn ?? stating.find((q) => q.kind === f.quest) ?? stating[0];
+    if (fromItsTurn) return fromItsTurn;
+    const names = nameWords(world.listPeople());
+    const restated = all.find((q) => q.kind === f.quest && q.notes.some((n) => turnOfNote.get(n.factId) === turnId && sameMatter(n.text, f.plant, names)));
+    return restated ?? stating.find((q) => q.kind === f.quest) ?? stating[0];
   };
   /** The planted debts, promises and goals that a quest holds, among all the quests there are now. */
   const plantedIn = (q: Quest, all: Quest[] = play.quests(world, storyId)): string[] => plantedQuests.filter(([id, f]) => holderOf(id, f, all)?.id === q.id).map(([id]) => id);
@@ -312,6 +343,7 @@ export async function playScript(play: Play, worlds: Worlds, script: StoryScript
     planted: plantedQuests.map(([id]) => id),
     listed: [],
     finishing: script.scenes.flatMap((sc) => sc.turns).flatMap((t) => [...(t.finishes ?? []), ...(t.fails ?? [])]),
+    finishedOn: {},
     asked: [],
     realQuote: [],
     rightHow: [],
@@ -343,11 +375,17 @@ export async function playScript(play: Play, worlds: Worlds, script: StoryScript
       ...(turn.finishes ?? []).map((id): [string, QuestEnd] => [id, "done"]),
       ...(turn.fails ?? []).map((id): [string, QuestEnd] => [id, "failed"]),
     ]);
-    const asking = play.getState(world, storyId).quests.asking;
+    const state = play.getState(world, storyId);
+    const asking = state.quests.asking;
+    const written = state.messages.filter((m) => m.role === "narrator").at(-1)?.text ?? "";
+    for (const [id, how] of expected) questLog.finishedOn[id] = { say: turn.say, how, reply: written };
     const plainChange = (turn.replaces ?? []).length > 0 && (turn.replaces ?? []).every((id) => script.facts[id]?.quest === undefined);
     if (plainChange && expected.size === 0 && asking.length > 0) questLog.plainChangesThatAsked += 1;
     const turnId = turnOf(messageId);
-    for (const id of turn.plants ?? []) plantedOn.set(id, turnId);
+    for (const id of turn.plants ?? []) {
+      plantedOn.set(id, turnId);
+      plantedBy.set(id, messageId);
+    }
     // Who holds what is settled once, before any answer changes the list.
     const all = play.quests(world, storyId);
     for (const { quest, offer } of asking) {
@@ -375,6 +413,28 @@ export async function playScript(play: Play, worlds: Worlds, script: StoryScript
     }
   };
 
+  /**
+   * The story may send someone out of a scene the script puts them in, and
+   * the tracker reads it. A scripted line said to someone who is not there
+   * tests nothing of memory: nobody who knows is left to answer a question,
+   * and a fact planted then is known to the player alone. A real run lost
+   * five answers that way. So before each line, everyone the script puts in
+   * this scene is brought back with the app's own action, as a player would
+   * go and find them. How often that was needed is on the report.
+   */
+  let broughtBack = 0;
+  const keepHere = (names: readonly string[]): void => {
+    const now = world.currentScene(storyId);
+    if (!now) return;
+    for (const name of names) {
+      const id = person(name);
+      const member = world.getCastMember(now.id, id);
+      if (member?.present) continue;
+      play.setCast(world, storyId, { personId: id, present: true, state: member?.state ?? "" });
+      broughtBack += 1;
+    }
+  };
+
   for (const [index, scene] of script.scenes.entries()) {
     if (index > 0) {
       play.endScene(world, storyId, {
@@ -384,6 +444,7 @@ export async function playScript(play: Play, worlds: Worlds, script: StoryScript
       await play.settled(world, storyId);
     }
     for (const turn of scene.turns) {
+      keepHere(scene.cast);
       let messageId = await send(turn);
 
       if (turn === lastReplacing) {
@@ -392,9 +453,13 @@ export async function playScript(play: Play, worlds: Worlds, script: StoryScript
         const first = messageId;
         const before = notesFrom(first).length;
         const wasEnded = replaced.every((id) => endedBefore(id, first));
+        // Undo takes the message away, and with it the way from the message to its exchange. Both checks
+        // below once asked by the message, found no exchange, and so could not fail. The exchange is noted first.
+        const firstTurn = turnOf(first);
         play.undo(world, storyId);
-        const notesGone = before > 0 && notesFrom(first).length === 0;
-        const endingBack = wasEnded ? !replaced.some((id) => endedBefore(id, first)) : null;
+        const notesGone = before > 0 && firstTurn > 0 && notesOfTurn(firstTurn).length === 0;
+        const endingBack = wasEnded ? firstTurn > 0 && !replaced.some((id) => endedBeforeTurn(id, firstTurn)) : null;
+        keepHere(scene.cast);
         messageId = await send(turn);
         const again = messageId;
         const restored = notesFrom(again).length > 0 && (!wasEnded || replaced.every((id) => endedBefore(id, again)));
@@ -459,5 +524,6 @@ export async function playScript(play: Play, worlds: Worlds, script: StoryScript
     noteFailures: sender.noteFailures,
     costUsd: world.totalCostUsd() + world.memory.totalCostUsd(),
     quests: questLog,
+    broughtBack,
   };
 }

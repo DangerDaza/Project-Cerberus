@@ -131,3 +131,156 @@ describe("a long story with 50 planted facts", () => {
     expect(toMark("A fact.", { question: "A question?", reply: "A reply." })).not.toContain("record");
   });
 });
+
+describe("what the runner does so that the story cannot spoil the test", () => {
+  it("keeps, for each finish the script plays, the line that finished it and what was written back", () => {
+    expect(Object.keys(report.quests.finishedOn).sort()).toEqual([...report.quests.finishing].sort());
+    for (const on of Object.values(report.quests.finishedOn)) {
+      expect(on.say.trim()).not.toBe("");
+      expect(on.reply.trim()).not.toBe("");
+      expect(["done", "failed"]).toContain(on.how);
+    }
+  });
+
+  it("brings nobody back in a story where nobody was sent away", () => {
+    expect(report.broughtBack).toBe(0);
+  });
+
+  it("brings back, before each line, someone the story sent out of a scene the script puts them in", async () => {
+    const first = script.scenes[0]!;
+    const short: StoryScript = { ...script, scenes: [{ ...first, turns: first.turns.slice(0, 3) }] };
+    const there: boolean[] = [];
+    const own = makeTestApp();
+    own.connect({});
+    try {
+      const sendOut = (): void => {
+        const world = own.worlds
+          .ids()
+          .map((id) => own.worlds.get(id)!)
+          .find((w) => w.getWorldInput().name === script.world.name)!;
+        const story = world.listStories().at(-1)!;
+        const scene = world.currentScene(story.id)!;
+        for (const name of first.cast) {
+          const id = world.listPeople().find((x) => x.name === name)!.id;
+          // Whether they were there for the line just played.
+          there.push(world.getCastMember(scene.id, id)?.present === true);
+          own.play.setCast(world, story.id, { personId: id, present: false, state: "" });
+        }
+      };
+      const played = await playScript(own.play, own.worlds, short, { standIn: true, onTurn: sendOut });
+      // Sent out after each of three lines, and fetched back before the second and the third.
+      expect(played.broughtBack).toBe(2 * first.cast.length);
+      expect(there).toEqual(new Array(3 * first.cast.length).fill(true));
+    } finally {
+      own.cleanup();
+    }
+  }, 60_000);
+
+  it("knows its own quest when the story states it with another figure, and reads it as off the record once it is closed", async () => {
+    // The story up to the line that finishes and replaces the debt f19.
+    const scenes: StoryScript["scenes"] = [];
+    let taken = 0;
+    for (const scene of script.scenes) {
+      const turns = scene.turns.slice(0, Math.max(0, 32 - taken));
+      if (turns.length === 0) break;
+      taken += turns.length;
+      scenes.push({ ...scene, turns });
+    }
+    const planting = script.scenes.flatMap((x) => x.turns).find((x) => x.plants?.includes("f19"))!;
+    const last = scenes.at(-1)!;
+    const finishing = last.turns.at(-1)!;
+    expect(finishing.finishes).toEqual(["f19"]);
+    expect(finishing.replaces).toEqual(["f19"]);
+    // A real narrator restated the debt with another sum on the turn that planted it. The note then has none of
+    // the script's telling words, and the script once answered no to its own quest.
+    const plant = script.facts.f19!.plant;
+    const restated = plant.replace("sixty", "forty");
+    expect(restated).not.toBe(plant);
+    scenes[scenes.length - 1] = { ...last, turns: [...last.turns.slice(0, -1), { ...finishing, standInAlso: `It is no longer true that ${restated}` }] };
+    const own = makeTestApp();
+    own.connect({});
+    try {
+      const restate = (_done: number, _total: number, said: string): void => {
+        if (said !== planting.say) return;
+        const world = own.worlds
+          .ids()
+          .map((id) => own.worlds.get(id)!)
+          .find((w) => w.getWorldInput().name === script.world.name)!;
+        const story = world.listStories().at(-1)!;
+        const note = world.memory.listFacts({ storyId: story.id }).find((f) => f.text.includes(plant))!;
+        world.memory.updateFact(note.id, { text: note.text.replace(plant, restated), about: note.about, aboutIds: note.aboutIds, knowerIds: note.knowerIds, since: note.since, pinned: note.pinned });
+      };
+      const played = await playScript(own.play, own.worlds, { ...script, scenes }, { standIn: true, onTurn: restate });
+      expect(played.quests.listed).toContain("f19");
+      expect(played.quests.asked).toContain("f19");
+      expect(played.quests.rightHow).toContain("f19");
+      expect(played.quests.closedOnYes).toContain("f19");
+      expect(played.quests.extraAsked).toBe(0);
+      expect(played.replacedEnded.f19).toBe(true);
+    } finally {
+      own.cleanup();
+    }
+  }, 120_000);
+
+  it("reads a replaced fact by the note from the player's own line, not by a note the reply to that line left", async () => {
+    // The story up to the line that replaces the plain fact f51a.
+    const scenes: StoryScript["scenes"] = [];
+    let taken = 0;
+    for (const scene of script.scenes) {
+      const turns = scene.turns.slice(0, Math.max(0, 45 - taken));
+      if (turns.length === 0) break;
+      taken += turns.length;
+      scenes.push({ ...scene, turns });
+    }
+    const planting = script.scenes.flatMap((x) => x.turns).find((x) => x.plants?.includes("f51a"))!;
+    expect(scenes.at(-1)!.turns.at(-1)!.replaces).toEqual(["f51a"]);
+    expect(script.facts.f51a!.quest).toBeUndefined();
+    const words = script.facts.f51a!.expect[0]![0]!;
+    const own = makeTestApp();
+    own.connect({});
+    try {
+      let added = 0;
+      // A real narrator's reply to the planting line took the matter up, and the notes read out of that reply
+      // hold the fact's telling words too. They are not the fact: they stay true when the fact is replaced.
+      const takeUp = (_done: number, _total: number, said: string): void => {
+        if (said !== planting.say) return;
+        const world = own.worlds
+          .ids()
+          .map((id) => own.worlds.get(id)!)
+          .find((w) => w.getWorldInput().name === script.world.name)!;
+        const story = world.listStories().at(-1)!;
+        const fact = world.memory.listFacts({ storyId: story.id }).find((f) => f.text.includes(planting.say))!;
+        const line = world.listMessages(story.id).filter((m) => m.role === "player").at(-1)!;
+        const reply = world.listMessages(story.id).filter((m) => m.role === "narrator").at(-1)!;
+        // The fact's own note was read out of the player's line.
+        expect(fact.source?.messageId).toBe(line.id);
+        const row = world.db.get<{ run_id: number; scene_id: number }>("SELECT run_id, scene_id FROM facts WHERE id = ?", fact.id)!;
+        added = world.memory.addFact({
+          storyId: story.id,
+          sceneId: row.scene_id,
+          runId: row.run_id,
+          messageId: reply.id,
+          text: `Someone asked whether the van on ${words} was locked.`,
+          about: [],
+          aboutIds: [],
+          knowerIds: fact.knowerIds,
+          quote: "",
+          since: "",
+          origin: "notes",
+        });
+      };
+      const played = await playScript(own.play, own.worlds, { ...script, scenes }, { standIn: true, onTurn: takeUp });
+      const world = own.worlds
+        .ids()
+        .map((id) => own.worlds.get(id)!)
+        .find((w) => w.getWorldInput().name === script.world.name)!;
+      const kept = world.memory.listFacts({ storyId: world.listStories().at(-1)!.id }).find((f) => f.id === added)!;
+      // The note from the reply still stands, as it should, and the fact still reads as off the record.
+      expect(kept.ended).toBeNull();
+      expect(played.replacedEnded.f51a).toBe(true);
+      expect(played.undo).toEqual({ notesGone: true, endingBack: true, restored: true });
+    } finally {
+      own.cleanup();
+    }
+  }, 120_000);
+});

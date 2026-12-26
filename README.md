@@ -1491,11 +1491,18 @@ means that only ties stand between it and a pass.
 | `-- --detail` | Saves every reply in full beside the report, which gives away what the story hides |
 | `-- --remark <file>` | Plays nothing. Has the judges mark again the replies a finished run of the liar, Knife or rule book test saved |
 | `-- --recheck <file>` | Plays nothing. Checks a finished run of the world test again from the sealed file it left, on a copy of the world it played in |
+| `-- --settle <file>` | Plays nothing and asks no AI. Takes a finished run of the world test as the judges read it, tries every line they were split on both ways, and says whether the run has a verdict after all |
 
 A real run of the liar, Knife or world test also leaves a file ending in
 `.sealed` beside its report. It holds every reply and every judge's vote,
 encoded so that opening it gives nothing away by accident. It is what
-`--remark` and `--recheck` read, and what a tie is settled from.
+`--remark`, `--recheck` and `--settle` read, and what a tie is settled from.
+
+The world test settles one kind of tie by itself. When the judges are split
+on whether a line says a planted event, it tries the line both ways. If
+nothing the checks find is different either way, the line holds no verdict
+up, and the report counts it under "Lines they were split on that change
+nothing, read either way".
 
 ## The rule book
 
