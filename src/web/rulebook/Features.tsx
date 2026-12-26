@@ -1,0 +1,320 @@
+// Playing by the rule book, the Full way: the features of a class. The panel
+// on the play screen that shows what someone has left of each and uses one,
+// and the line a use leaves in the story. The app counts and rolls; this only
+// asks for it, and says what pressing will do beforehand.
+
+import { useEffect, useRef, useState } from "react";
+import { countWords, type ActionView, type Ask, type UseRequest, type UsesView } from "../../shared/rulebook-classes.ts";
+import { eventNumbers } from "../../shared/rulebook-full.ts";
+import type { RulebookPlay } from "../../shared/rulebook-play.ts";
+import { heldNumbers } from "../../shared/rulebook-spells.ts";
+import type { DiceRoll } from "../../shared/types.ts";
+import { Button, Field } from "../ui.tsx";
+
+interface Answers {
+  target: string;
+  targets: number[];
+  amount: string;
+  share: Record<number, string>;
+  choice: string;
+  slots: number[];
+  text: string;
+}
+
+const startOf = (a: ActionView): Answers => {
+  const amount = a.asks.find((x) => x.kind === "amount");
+  const choice = a.asks.find((x) => x.kind === "choice");
+  return {
+    target: "",
+    targets: [],
+    amount: amount?.kind === "amount" ? String(amount.start) : "",
+    share: {},
+    choice: choice?.kind === "choice" ? (choice.options[0]?.id ?? "") : "",
+    slots: [],
+    text: "",
+  };
+};
+
+const number = (v: string): number => Math.floor(Number(v)) || 0;
+
+export function FeaturesForm({ book, onUse, onClose }: { book: RulebookPlay; onUse: (input: UseRequest) => Promise<boolean>; onClose: () => void }) {
+  const people = book.uses ?? [];
+  const [whoId, setWhoId] = useState<number>((people.find((p) => p.own) ?? people[0])?.personId ?? 0);
+  const who: UsesView | undefined = people.find((p) => p.personId === whoId) ?? people[0];
+  const [open, setOpen] = useState("");
+  const [answers, setAnswers] = useState<Answers | null>(null);
+  const [working, setWorking] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    ref.current?.scrollIntoView({ block: "nearest" });
+    const onKey = (e: globalThis.KeyboardEvent): void => {
+      if (e.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const scene = (book.standing ?? []).map((s) => ({ personId: s.personId, name: s.name }));
+  const action = who?.actions.find((a) => a.id === open);
+  const now = answers ?? (action ? startOf(action) : null);
+
+  const pick = (a: ActionView): void => {
+    setOpen(open === a.id ? "" : a.id);
+    setAnswers(startOf(a));
+  };
+
+  /** What is still to be said before it can be used, or nothing. */
+  const missing = (a: ActionView, v: Answers): string => {
+    for (const ask of a.asks) {
+      if (ask.kind === "target" && v.target === "" && !ask.self) return "Say who.";
+      if (ask.kind === "targets" && v.targets.length === 0) return "Tick at least one person.";
+      if (ask.kind === "amount" && !(number(v.amount) >= ask.min && number(v.amount) <= ask.max)) return `A number from ${ask.min} to ${ask.max}.`;
+      if (ask.kind === "share") {
+        const sum = Object.values(v.share).reduce((n, x) => n + Math.max(0, number(x)), 0);
+        if (sum < 1) return "Give at least one person some.";
+        if (sum > ask.total) return `That is ${sum}, and there are ${ask.total} to give.`;
+      }
+      if (ask.kind === "choice" && v.choice === "") return ask.options.length === 0 ? "There is nothing to choose from now." : "Choose one.";
+      if (ask.kind === "slots") {
+        const sum = v.slots.reduce((n, x) => n + x, 0);
+        if (sum < 1) return "Tick at least one spell slot.";
+        if (sum > ask.budget) return `Those are ${sum} levels of spell slots, and ${ask.budget} can come back.`;
+      }
+      if (ask.kind === "text" && v.text.trim() === "") return "Say which.";
+    }
+    return "";
+  };
+
+  const use = (a: ActionView, v: Answers): void => {
+    if (!who || working || a.why !== "" || missing(a, v) !== "") return;
+    const input: UseRequest = { personId: who.personId, action: a.id };
+    for (const ask of a.asks) {
+      if (ask.kind === "target") input.target = v.target === "" ? who.personId : Number(v.target);
+      if (ask.kind === "targets") input.targets = v.targets;
+      if (ask.kind === "amount") input.amount = number(v.amount);
+      if (ask.kind === "share") input.share = Object.entries(v.share).map(([id, x]) => ({ personId: Number(id), amount: Math.max(0, number(x)) })).filter((x) => x.amount > 0);
+      if (ask.kind === "choice") input.choice = v.choice;
+      if (ask.kind === "slots") input.slots = v.slots;
+      if (ask.kind === "text") input.text = v.text.trim();
+    }
+    setWorking(true);
+    void onUse(input).then((ok) => {
+      setWorking(false);
+      if (ok) {
+        setOpen("");
+        setAnswers(null);
+      }
+    });
+  };
+
+  const askBox = (ask: Ask, v: Answers, i: number) => {
+    const set = (patch: Partial<Answers>): void => setAnswers({ ...v, ...patch });
+    if (ask.kind === "target") {
+      // Left as it is, it is the one who uses it, where that is allowed.
+      const options = ask.others ? scene.filter((p) => p.personId !== who?.personId) : [];
+      return (
+        <Field label={ask.label} key={i}>
+          <select value={v.target} onChange={(e) => set({ target: e.target.value })} data-use-target>
+            <option value="">{ask.self ? who?.name : "Choose"}</option>
+            {options.map((p) => (
+              <option key={p.personId} value={p.personId}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+      );
+    }
+    if (ask.kind === "targets") {
+      return (
+        <div className="use-ticks" role="group" aria-label={ask.label} key={i}>
+          <span className="field-label">{ask.label}</span>
+          {scene
+            .filter((p) => p.personId !== who?.personId)
+            .map((p) => (
+              <label className="check" key={p.personId}>
+                <input type="checkbox" checked={v.targets.includes(p.personId)} onChange={(e) => set({ targets: e.target.checked ? [...v.targets, p.personId] : v.targets.filter((id) => id !== p.personId) })} />
+                <span>{p.name}</span>
+              </label>
+            ))}
+        </div>
+      );
+    }
+    if (ask.kind === "amount") {
+      return (
+        <Field label={ask.label} key={i}>
+          <input type="number" className="use-number" value={v.amount} min={ask.min} max={ask.max} step={1} onChange={(e) => set({ amount: e.target.value })} data-use-amount />
+        </Field>
+      );
+    }
+    if (ask.kind === "share") {
+      return (
+        <div className="use-ticks" role="group" aria-label={ask.label} key={i}>
+          <span className="field-label">
+            {ask.label} ({ask.total} to give)
+          </span>
+          {scene.map((p) => (
+            <label className="use-share" key={p.personId}>
+              <span>{p.name}</span>
+              <input type="number" className="use-number" value={v.share[p.personId] ?? ""} min={0} max={ask.total} step={1} aria-label={`${ask.label}: ${p.name}`} onChange={(e) => set({ share: { ...v.share, [p.personId]: e.target.value } })} />
+            </label>
+          ))}
+        </div>
+      );
+    }
+    if (ask.kind === "choice") {
+      return (
+        <Field label={ask.label} key={i}>
+          <select value={v.choice} onChange={(e) => set({ choice: e.target.value })} data-use-choice>
+            {ask.options.length === 0 && <option value="">Nothing to choose from</option>}
+            {ask.options.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+      );
+    }
+    if (ask.kind === "slots") {
+      // One tick box for each spent slot, so two of one level can come back.
+      const boxes = ask.levels.flatMap((l) => Array.from({ length: l.spent }, (_, n) => ({ level: l.level, n })));
+      const ticked = (level: number, n: number): boolean => v.slots.filter((x) => x === level).length > n;
+      return (
+        <div className="use-ticks" role="group" aria-label={ask.label} key={i}>
+          <span className="field-label">
+            {ask.label} (up to {ask.budget} levels in all)
+          </span>
+          {boxes.length === 0 && <span className="fine">No spell slot of theirs is spent.</span>}
+          {boxes.map((b) => (
+            <label className="check" key={`${b.level}-${b.n}`}>
+              <input
+                type="checkbox"
+                checked={ticked(b.level, b.n)}
+                onChange={(e) => {
+                  const others = v.slots.filter((x) => x !== b.level);
+                  const count = v.slots.filter((x) => x === b.level).length + (e.target.checked ? 1 : -1);
+                  set({ slots: [...others, ...Array.from({ length: Math.max(0, count) }, () => b.level)] });
+                }}
+              />
+              <span>A level {b.level} slot</span>
+            </label>
+          ))}
+        </div>
+      );
+    }
+    return (
+      <Field label={ask.label} key={i}>
+        <input type="text" value={v.text} maxLength={60} onChange={(e) => set({ text: e.target.value })} data-use-text />
+      </Field>
+    );
+  };
+
+  if (!who) {
+    return (
+      <div ref={ref} className="popover form use-form" role="group" aria-label="Class features">
+        <p className="fine">Nobody in this scene has a class on their sheet. Give your character a class on their own page, under People.</p>
+        <div className="row">
+          <Button onClick={onClose}>Close</Button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div ref={ref} className="popover form use-form" role="group" aria-label="Class features" data-uses-of={who.name}>
+      {people.length > 1 && (
+        <Field label="Whose">
+          <select
+            value={who.personId}
+            onChange={(e) => {
+              setWhoId(Number(e.target.value));
+              setOpen("");
+              setAnswers(null);
+            }}
+          >
+            {people.map((p) => (
+              <option key={p.personId} value={p.personId}>
+                {p.name}, {p.title}
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
+      <p className="use-title">
+        <b>
+          {who.name}, {who.title}
+        </b>
+        {who.on.length > 0 && <span data-use-on> On now: {who.on.map((o) => o.name).join(", ")}.</span>}
+      </p>
+      {who.counted.length > 0 && (
+        <ul className="use-counted" aria-label="What is left">
+          {who.counted.map((c) => (
+            <li key={c.id} data-counted={c.id}>
+              <span>{c.name}</span>
+              <b>
+                {c.left} of {countWords(c, c.max)}
+              </b>
+              <span className="fine">{c.back}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <ul className="use-actions" aria-label="What can be used">
+        {who.actions.map((a) => {
+          const isOpen = open === a.id;
+          const v = isOpen && now ? now : null;
+          const lacks = v ? missing(a, v) : "";
+          return (
+            <li key={a.id} className="use-action" data-action={a.id} data-blocked={a.why !== "" ? "" : undefined}>
+              <button type="button" className="use-name" aria-expanded={isOpen} onClick={() => pick(a)}>
+                <span>{a.name}</span>
+                <span className="fine">{a.why !== "" ? a.why : a.costs}</span>
+              </button>
+              {isOpen && v && (
+                <div className="use-body">
+                  <p className="check-plan" data-use-says>
+                    {a.says}
+                  </p>
+                  {a.why === "" && a.asks.map((ask, i) => askBox(ask, v, i))}
+                  {a.why === "" && (
+                    <div className="row">
+                      <Button look="primary" onClick={() => use(a, v)} disabled={working || lacks !== ""} data-use-go>
+                        Use {a.name}
+                      </Button>
+                      {lacks !== "" && <span className="fine">{lacks}</span>}
+                    </div>
+                  )}
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {who.actions.length === 0 && <p className="fine">Nothing of their class is used by pressing a button at this level. What it gives is on their sheet.</p>}
+      <div className="row">
+        <Button onClick={onClose}>Close</Button>
+      </div>
+    </div>
+  );
+}
+
+/** The line a use left in the story: the words the narrator read, and the numbers for the player. */
+export function UseLine({ roll, text }: { roll: DiceRoll; text: string }) {
+  const use = roll.use;
+  if (!use) return <>{text}</>;
+  const numbers: string[] = [...use.notes];
+  for (const r of use.results ?? []) {
+    numbers.push(`${r.book.who}: ${eventNumbers(r.book, r.stood)}.`);
+    if (r.held && r.held.dice.length > 0) numbers.push(heldNumbers(r.held));
+  }
+  const because = (use.saves ?? []).flatMap((s) => s.because.map((line) => `${s.target}: ${line}`));
+  return (
+    <>
+      {text}
+      {numbers.length > 0 && <span className="fine book-numbers"> {numbers.join(" ")}</span>}
+      {because.length > 0 && <span className="fine book-because"> {because.join(" ")}</span>}
+    </>
+  );
+}

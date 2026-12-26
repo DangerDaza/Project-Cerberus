@@ -3351,6 +3351,87 @@ select.tension-mark-fixed {
   text-align: center;
 }
 
+/* Class features while playing: what is left of each, and what can be used. */
+.use-title {
+  margin: 0;
+}
+.use-counted,
+.use-actions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.use-counted li {
+  display: grid;
+  grid-template-columns: minmax(9em, auto) auto 1fr;
+  align-items: baseline;
+  gap: 4px 16px;
+  padding-bottom: 6px;
+  border-bottom: var(--rule) solid var(--hair);
+}
+.use-counted .fine {
+  min-width: 0;
+}
+.use-action {
+  border-bottom: var(--rule) solid var(--hair);
+}
+.use-name {
+  display: grid;
+  grid-template-columns: minmax(9em, auto) 1fr;
+  align-items: baseline;
+  gap: 4px 16px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.use-name[aria-expanded="true"] > span:first-child {
+  font-weight: 600;
+}
+.use-action[data-blocked] .use-name > span:first-child {
+  color: var(--k2);
+}
+.use-body {
+  display: grid;
+  gap: 8px;
+  padding: 0 0 10px;
+}
+.use-body .check-plan {
+  margin: 0;
+}
+.use-ticks {
+  display: grid;
+  gap: 4px;
+}
+.use-share {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.use-number {
+  width: 5em;
+  text-align: center;
+}
+@media (max-width: 560px) {
+  .use-counted li,
+  .use-name {
+    grid-template-columns: 1fr auto;
+  }
+  .use-counted li .fine,
+  .use-name .fine {
+    grid-column: 1 / -1;
+  }
+}
+
 /* Experience: the part of the play screen that adds it, and the level part of a sheet. */
 .experience-part {
   display: grid;
