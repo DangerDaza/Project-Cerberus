@@ -44,6 +44,8 @@ const LEFT_OUT: Record<string, string> = {
   "/api/worlds/:world/backup": "the world's whole file",
   // Asks the voice service itself, over the network.
   "/api/voices/services/:id/voices": "asks a service",
+  // Asks ComfyUI itself, over the network.
+  "/api/pictures/files": "asks a service",
   // Asks the connection itself, over the network.
   "/api/connections/:id/models": "asks a service",
 };

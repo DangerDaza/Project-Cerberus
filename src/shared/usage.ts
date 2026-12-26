@@ -23,10 +23,10 @@ import type { Usage } from "./types.ts";
  * Who asked the AI: the narrator for a reply, the note-taker after a reply,
  * the note-taker for a scene's account, or one of the helpers around a story.
  */
-export type UsageJob = "reply" | "notes" | "scene" | "tracker" | "heads" | "pretend" | "ideas" | "newcomers";
+export type UsageJob = "reply" | "notes" | "scene" | "tracker" | "heads" | "pretend" | "ideas" | "newcomers" | "pictures";
 
 /** The helpers, in the order a page lists them. Each has a line only once it has asked for something. */
-export const HELPER_JOBS = ["tracker", "heads", "pretend", "ideas", "newcomers"] as const satisfies readonly UsageJob[];
+export const HELPER_JOBS = ["tracker", "heads", "pretend", "ideas", "newcomers", "pictures"] as const satisfies readonly UsageJob[];
 export type HelperJob = (typeof HELPER_JOBS)[number];
 
 /** One request to an AI, as it was saved. */
@@ -90,6 +90,7 @@ export interface StoryUsage {
   pretend: UsageLine;
   ideas: UsageLine;
   newcomers: UsageLine;
+  pictures: UsageLine;
   all: UsageLine;
   /** Of everything sent, the share that was re-read at the cheap rate, from 0 to 1. Null when nothing was sent. */
   reread: number | null;
@@ -204,6 +205,7 @@ export function summariseUsage(given: readonly UsageRow[]): StoryUsage {
     pretend: lineOf(of("pretend")),
     ideas: lineOf(of("ideas")),
     newcomers: lineOf(of("newcomers")),
+    pictures: lineOf(of("pictures")),
     all,
     reread: everything === 0 ? null : whole(all.tokens.cacheReadTokens) / everything,
     recent,
