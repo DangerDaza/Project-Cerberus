@@ -1,8 +1,7 @@
 // Where the reader is in a story, measured from its newest words.
 //
 // The page follows the newest words while the reader is at them, and leaves the reader
-// alone once they have scrolled up. From further up than a screen, getting back is a long
-// way by hand in a long story, so a word that jumps there is offered.
+// alone once they have scrolled up. From there on, a button at the bottom right goes back.
 //
 // Pure: three numbers in, an answer out.
 
@@ -14,23 +13,9 @@ export function below(scrollHeight: number, scrollTop: number, clientHeight: num
   return Math.max(0, scrollHeight - scrollTop - clientHeight);
 }
 
-export interface Place {
-  /** Not at the newest words: the page stops following them. */
-  away: boolean;
-  /** More than a whole screen above the newest words. */
-  far: boolean;
-}
-
-export function placeOf(scrollHeight: number, scrollTop: number, clientHeight: number): Place {
-  const under = below(scrollHeight, scrollTop, clientHeight);
-  return { away: under >= NEAR, far: clientHeight > 0 && under > clientHeight };
-}
-
-/** Whether the word that jumps to the newest words is offered. */
-export function offersJump(place: Place, writing: boolean): boolean {
-  // While a reply is being written, a line or two is enough to lose it. Otherwise only
-  // from far enough up that the newest words are out of sight.
-  return place.away && (writing || place.far);
+/** Not at the newest words: the page stops following them, and the button that goes back to them is there. */
+export function isAway(scrollHeight: number, scrollTop: number, clientHeight: number): boolean {
+  return below(scrollHeight, scrollTop, clientHeight) >= NEAR;
 }
 
 /**

@@ -26,7 +26,7 @@ import { FeaturesForm } from "../rulebook/Features.tsx";
 import { ExperienceForm } from "../rulebook/Experience.tsx";
 import { HitPointsForm } from "../rulebook/Full.tsx";
 import { ReadingNotice, ReadingScope } from "../voice/Listen.tsx";
-import { below, glides, offersJump, placeOf } from "./away.ts";
+import { below, glides, isAway } from "./away.ts";
 import { Composer, type Draft } from "./Composer.tsx";
 import { HeadsPanel } from "./HeadsPanel.tsx";
 import { LeftOffLines } from "./LeftOff.tsx";
@@ -96,8 +96,6 @@ export function Play({
   const line = useRef<HTMLTextAreaElement>(null);
   const stick = useRef(true);
   const [away, setAway] = useState(false);
-  /** More than a screen above the newest words. */
-  const [far, setFar] = useState(false);
   /** A line that was looked for on "Find in the story", and the words it was found by. The story opens at it. */
   const [sought, setSought] = useState<{ id: number; query: string } | null>(null);
   const soughtRef = useRef(sought);
@@ -154,14 +152,12 @@ export function Play({
     if (section === null && soughtRef.current) {
       // The story has opened at a line that was looked for. Where that leaves the reader is read off the page.
       const el = scroller.current;
-      const place = el ? placeOf(el.scrollHeight, el.scrollTop, el.clientHeight) : { away: true, far: true };
-      stick.current = !place.away;
-      setAway(place.away);
-      setFar(place.far);
+      const up = el ? isAway(el.scrollHeight, el.scrollTop, el.clientHeight) : true;
+      stick.current = !up;
+      setAway(up);
     } else if (section === null) {
       stick.current = true;
       setAway(false);
-      setFar(false);
     } else if (section !== "find") {
       // Anywhere but the list it was found from, the line looked for is let go: the story opens at its newest words again.
       setSought(null);
@@ -351,10 +347,9 @@ export function Play({
         data-reading={away ? "" : undefined}
         onScroll={(e) => {
           const el = e.currentTarget;
-          const place = placeOf(el.scrollHeight, el.scrollTop, el.clientHeight);
-          stick.current = !place.away;
-          setAway(place.away);
-          setFar(place.far);
+          const up = isAway(el.scrollHeight, el.scrollTop, el.clientHeight);
+          stick.current = !up;
+          setAway(up);
         }}
       >
         <div className="story-top">
@@ -700,10 +695,12 @@ export function Play({
             />
           )}
         </main>
-        {offersJump({ away, far }, busy) && (
-          <Button
-            small
+        {away && (
+          <button
+            type="button"
             className="jump"
+            aria-label="Jump to the newest words"
+            title="Jump to the newest words"
             onClick={() => {
               const el = scroller.current;
               stick.current = true;
@@ -711,8 +708,10 @@ export function Play({
               toBottom(el ? glides(below(el.scrollHeight, el.scrollTop, el.clientHeight), el.clientHeight, busy) : false);
             }}
           >
-            Jump to the newest words
-          </Button>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 5v13M6 12.5l6 6 6-6" />
+            </svg>
+          </button>
         )}
         <a className="hint" href={href.story(worldId, storyId, lastSection.current)}>
           {/* With "find my way by keyboard" on, Tab is not the key for this any more: the words alone are the way there. */}

@@ -587,7 +587,7 @@ describe("reading new replies by themselves, and reading on into the next reply"
       "About 3 hours (150,000 letters)",
       "No limit",
     ]);
-    expect(limitSentence(5_000)).toMatch(/has stopped for this visit.*about 5 minutes \(5,000 letters\).*Listen still reads any line/);
+    expect(limitSentence(5_000)).toMatch(/has stopped for this visit.*about 5 minutes \(5,000 letters\).*The play button still reads any line/);
 
     expect(allowance.spent()).toBe(0);
     expect(allowance.room(5_000, 5_000)).toBe(true);

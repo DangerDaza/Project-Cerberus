@@ -1,6 +1,6 @@
 // From further up a story than a screen, the newest words are a long way down by hand.
 // "Jump to the newest words" used to be offered only while a reply was being written.
-// It is now offered whenever the reader is more than a screen above them.
+// It is now a round button at the bottom right, there whenever the reader has scrolled up from them.
 
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { NEAR } from "../../src/web/play/away.ts";
@@ -34,7 +34,7 @@ for (const size of [
   { name: "PC", width: 1280, height: 720 },
   { name: "phone", width: 390, height: 780 },
 ]) {
-  test(`${size.name}: far up a story, a word jumps back to the newest words`, async ({ page, request }) => {
+  test(`${size.name}: far up a story, a button at the bottom right jumps back to the newest words`, async ({ page, request }) => {
     await page.setViewportSize({ width: size.width, height: size.height });
     const { url } = await someStory(request, 8);
     await page.goto(url);
@@ -45,17 +45,18 @@ for (const size of [
     expect(await under(page)).toBeLessThan(NEAR);
     await expect(jump(page)).toHaveCount(0);
 
-    // A little way up, with nothing being written, the newest words are still in sight: no word.
-    await lift(page, Math.round(size.height * 0.6));
-    await expect.poll(() => under(page)).toBeGreaterThan(NEAR);
-    await expect(jump(page)).toHaveCount(0);
+    // A little way up, with nothing being written, it is there already.
+    await lift(page, NEAR + 40);
+    await expect(jump(page)).toBeVisible();
 
-    // More than a screen up, it is offered, in the window and clear of both edges.
+    // Further up it stays, in the window's bottom right corner, big enough for a finger.
     await lift(page, size.height * 2);
     await expect(jump(page)).toBeVisible();
     const box = (await jump(page).boundingBox())!;
-    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+    expect(box.x).toBeGreaterThan(size.width - 100);
     expect(box.x + box.width).toBeLessThanOrEqual(size.width);
+    expect(box.y).toBeGreaterThan(size.height - 100);
     expect(box.y + box.height).toBeLessThanOrEqual(size.height);
 
     // Pressed, the page is at the newest words again, the word is gone and the line can be typed in.

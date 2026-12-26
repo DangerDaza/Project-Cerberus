@@ -2785,6 +2785,13 @@ small place, `src/web/play/away.ts`. This is the first of the larger ideas
 built on its own branch because the owner would rather have extras built than
 waited for; it can be dropped by taking that one branch out.
 
+**P25. The way back down is a round arrow at the bottom right.** 2026-12-26.
+Asked for by the owner. "Jump to the newest words" (P18) was words in the
+middle of the window's foot, and only from more than a screen up. It is now a
+round button with an arrow at the bottom right, there as soon as the page has
+stopped following the newest words (80 pixels up). How it moves is as P18 has
+it.
+
 **P19. A typed letter does not pay for the length of the story.** 2026-12-25.
 Found while timing a story of a thousand replies with "Show all" pressed, so
 that all of its two thousand lines were on the page: a typed letter still took
@@ -4241,6 +4248,18 @@ way and adds the same sentence, kept in one place for the two
 service where search by meaning offers a connection. A press on "Download the
 voice" on such a PC shows this on the card and asks nothing of anyone. Tried
 with a made-up failure only: no PC without that part was at hand.
+
+**V28. A play button on every row, always in sight.** 2026-12-26.
+The owner asked for "a button on each chat bubble" that plays from that
+message. The word "Listen" (V12) did that, but only once voices were set up
+and only while the pointer was on the row, so nobody who did not know of it
+would find it. It is now a small round play button at the same corner, always
+showing, and a stop button on the row being read. The look has no icons
+otherwise; this one and the round arrow (P25) are there because the owner
+asked for buttons. It shows while voices are off too (this replaces "there is
+no Listen anywhere" in V2): a press then sends nothing, says under the row
+what is missing and links to Voices in Settings. What is read is unchanged:
+from that row to the end of the reply, never the player's own lines.
 
 ## SillyTavern characters, brought in as people
 
@@ -6593,7 +6612,8 @@ tried yet.
   it every day and are picks made while building (P10 to P22): how many lines
   a long story opens with (a hundred), the words "Show earlier", "Show all"
   and "Put it back", that the start of a new scene cannot be put back, and
-  that "Jump to the newest words" is offered from more than a screen up, and
+  that a way back to the newest words is offered at all (its place and form
+  are the owner's: P25), and
   the whole of "Find in the story": that it lists the newest first, reads
   only what the screen shows, and never a private note; and that a
   half-written line follows you between devices, with the last device to

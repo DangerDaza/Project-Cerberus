@@ -1,19 +1,20 @@
-// "Listen", at the corner of every line of a reply.
+// The play button, at the corner of every line of a reply.
 //
 // A press reads the reply aloud from that line to its end. The line being
-// read says "Stop" instead, and stays bright while the rest of the story
-// dims. The word is only there while voices are switched on and the Narrator
-// has a voice.
+// read has a stop button instead, and stays bright while the rest of the
+// story dims. The button is there before voices are set up too: a press then
+// says what is missing and leads to where it is put right.
 //
 // Two things more, each off until it is switched on in Settings. A new reply
 // is read by itself once it is written, on the screen that asked for it and
-// on no other. And Listen reads on past the end of a reply, through the
+// on no other. And a press reads on past the end of a reply, through the
 // replies after it, to the story's newest words.
 
-import { createContext, useContext, useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { parseBlocks, type Block } from "../../shared/blocks.ts";
 import { lettersOf, readFrom, readsByItself, replyAfter, type AskedReply, type ReadableMessage } from "../../shared/voice.ts";
-import { Notice, WordButton } from "../ui.tsx";
+import { useSettingsHref } from "../App.tsx";
+import { Notice } from "../ui.tsx";
 import { allowance, asked as replies, limitSentence } from "./byItself.ts";
 import { reader, type ReplyPart } from "./player.ts";
 import { useVoices } from "./store.ts";
@@ -23,11 +24,13 @@ interface Scope {
   worldId: string;
   storyId: number;
   speed: number;
+  /** Why nothing can be read yet, in a sentence. Null when a press would be read. */
+  missing: string | null;
   /** With reading on switched on: the reply read after the one given. */
   next: ((after: number) => ReplyPart | null) | undefined;
 }
 
-/** Null wherever nothing can be read aloud: voices are off, not set up, or this is not a story. */
+/** Null where there is nothing to press: this is not a story, or it is not known yet how voices stand. */
 const ReadingContext = createContext<Scope | null>(null);
 
 /**
@@ -66,9 +69,11 @@ export function ReadingScope({
   // as it stands then.
   const story = useRef({ messages, names });
   story.current = { messages, names };
+  const known = voices !== null;
+  const missing = ready ? null : voices?.job.enabled ? voices.missing : "Reading aloud is not switched on yet.";
   const scope = useMemo<Scope | null>(
-    () => (ready ? { worldId, storyId, speed, next: readOn ? (after) => replyAfter(story.current.messages, after, story.current.names) : undefined } : null),
-    [ready, readOn, worldId, storyId, speed],
+    () => (known ? { worldId, storyId, speed, missing, next: readOn ? (after) => replyAfter(story.current.messages, after, story.current.names) : undefined } : null),
+    [known, missing, readOn, worldId, storyId, speed],
   );
 
   // A browser lets a page make sound by itself only once a press has made
@@ -87,7 +92,6 @@ export function ReadingScope({
 
   // A reply this screen asked for is settled once: read, or left alone for
   // good. Switching reading by itself on later never reads one from before.
-  const known = voices !== null;
   useEffect(() => {
     // Until it is known how voices stand, nothing is settled either way.
     if (!asked || !known) return;
@@ -173,7 +177,7 @@ export function useReadingAloud(): boolean {
 
 /**
  * One row of a reply: narration, or one person speaking. With `listen` set to
- * the reply's number, the row carries the word that reads from it.
+ * the reply's number, the row carries the button that reads from it.
  */
 export function Beat({
   className,
@@ -197,27 +201,45 @@ export function Beat({
   children: ReactNode;
 }) {
   const scope = useContext(ReadingContext);
+  const setUp = `${useSettingsHref()}/voices`;
   const can = scope !== null && listen !== undefined;
   const speaking = useSyncExternalStore(reader.subscribe, () => {
     const r = reader.now();
     return can && r.what === "story" && r.messageId === listen && r.block !== null && blocks.includes(r.block);
   });
   const first = blocks[0] ?? 0;
+  // Pressed before voices are set up: what is missing is said under the row, until it is pressed again or put right.
+  const [told, setTold] = useState(false);
+  const label = speaking ? "Stop reading aloud" : "Listen from here";
 
   return (
     <div className={className} data-speaker={speaker} data-drawn={drawn} data-speaking={speaking ? "" : undefined}>
       {children}
       {can && (
-        <WordButton
+        <button
+          type="button"
           className="listen"
-          word={speaking ? "Stop" : "Listen"}
-          label={speaking ? "Stop reading aloud" : "Listen from here"}
+          aria-label={label}
+          title={label}
           data-on={speaking ? "" : undefined}
+          // A finger or a mouse does not move the focus here. On a phone that would bring out the reply's own
+          // words under it, which pushes the story up from under the finger before the press has landed.
+          onMouseDown={(e) => e.preventDefault()}
           onClick={() => {
-            if (speaking) reader.stop();
+            if (scope.missing !== null) setTold(!told);
+            else if (speaking) reader.stop();
             else reader.listen({ worldId: scope.worldId, storyId: scope.storyId, messageId: listen, blocks: readFrom(all, first), speed: scope.speed, next: scope.next });
           }}
-        />
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d={speaking ? "M8 8h8v8H8z" : "M9.5 7.2v9.6L17 12z"} />
+          </svg>
+        </button>
+      )}
+      {can && told && scope.missing !== null && (
+        <p className="listen-missing" role="status">
+          {scope.missing} <a href={setUp}>Set up a voice</a>
+        </p>
       )}
     </div>
   );

@@ -132,8 +132,8 @@ function begin(pressed = true): Session {
   return s;
 }
 
-const REFUSED = "This browser would not play sound yet. Press Listen once more.";
-const REFUSED_BY_ITSELF = "This browser would not read the new reply by itself yet. Press Listen on it once, and from then on it will.";
+const REFUSED = "This browser would not play sound yet. Press play once more.";
+const REFUSED_BY_ITSELF = "This browser would not read the new reply by itself yet. Press play on it once, and from then on it will.";
 
 /** Plays one piece to its end. Ends at once, without complaint, when the reading is stopped. */
 function play(s: Session, sound: Blob, speed: number, refused = REFUSED): Promise<void> {
