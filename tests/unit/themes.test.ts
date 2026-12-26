@@ -591,6 +591,7 @@ describe("the look over the wire", () => {
   beforeEach(() => {
     t = makeTestApp();
     web = mkdtempSync(join(tmpdir(), "cerberus-web-"));
+    writeFileSync(join(web, "manifest.webmanifest"), readFileSync(fileURLToPath(new URL("../../src/web/public/manifest.webmanifest", import.meta.url)), "utf8"));
     writeFileSync(
       join(web, "index.html"),
       '<!doctype html><html lang="en"><head><meta name="color-scheme" content="dark" /><meta name="theme-color" content="#000000" /><title>Cerberus</title></head><body><div id="root"></div></body></html>',
@@ -635,6 +636,15 @@ describe("the look over the wire", () => {
     const after = (await res.json()) as AppState;
     expect(after.look.chosen).toBe("black");
     expect(after.look.own.map((o) => o.name)).toEqual(["Harbour 2"]);
+  });
+
+  it("tells a phone that installs it about itself, in the theme that is on", async () => {
+    await call("PUT", "/api/look", { chosen: "bone" });
+    const res = await call("GET", "/manifest.webmanifest");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toContain("application/manifest+json");
+    const { ground } = shipped("bone")!;
+    expect(await res.json()).toMatchObject({ name: "Cerberus", display: "standalone", background_color: ground, theme_color: ground });
   });
 
   it("answers in words when it can't", async () => {

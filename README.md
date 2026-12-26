@@ -1274,6 +1274,12 @@ The code is drawn by Cerberus itself, on the PC. The address is never sent to
 anything outside to be made into a picture. It holds the address and nothing
 else: whoever scans it is still asked for the password.
 
+On an Android phone, press **Full screen** at the top of any page to take the
+browser's own bars away; **Leave full screen** or the phone's Back brings them
+back. Cerberus can also be installed as an app from an address that stays the
+same. The tunnel's address does not, and Chrome refuses to install from an
+address it has marked as dangerous.
+
 What keeps it safe:
 
 - Nothing is answered without the password. Five wrong ones in a row start a

@@ -6481,6 +6481,46 @@ of a program that was running a moment before. Not tried: the real download,
 "Get it for me" pressed on a real Windows PC, what Windows says about the
 fetched program, and a real phone scanning the code.
 
+## The whole screen on a phone
+
+**Fs1. Why Chrome would not install Cerberus.** 2026-12-26. The owner opened
+the phone link in Chrome on Android, asked it to install Cerberus, and was
+told "This app cannot be installed". Two things were found. The address bar
+carried Chrome's red mark for a dangerous site. In Chromium's own code a page
+its safety checks have marked is given the level "dangerous"
+([security_state.cc](https://chromium.googlesource.com/chromium/src/+/3fcb948181d8d4f461b55388660e180e4abf5629/components/security_state/core/security_state.cc)),
+and a page of that level does not count as secure, which is asked of anything
+that is installed
+([installable_evaluator.cc](https://chromium.googlesource.com/chromium/src/+/main/components/webapps/browser/installable/installable_evaluator.cc)).
+So nothing Cerberus says about itself can get past that mark. Why the address
+was marked is not known. Cerberus also had no manifest, which
+[Chrome asks for before it offers to install](https://web.dev/articles/install-criteria).
+
+**Fs2. A word that takes the browser's bars away.** 2026-12-26. "Full screen"
+stands at the top of every page on a narrow touch screen, the sign-in page and
+the story included, and becomes "Leave full screen". It needs no installing,
+so it works on an address Chrome has marked. It is a word to press because a
+browser only allows it as the answer to a press. It is not shown to a mouse,
+in a browser that cannot do it (Safari on an iPhone), or in an installed
+Cerberus, which has no bars. Android is
+[reported to lay the keyboard over a full screen page](https://coderapp.vercel.app/answer/73797159)
+without the page being made shorter, so while the whole screen is used the
+page asks the browser how tall the keyboard is and ends above it.
+
+**Fs3. Cerberus can be installed as an app.** 2026-12-26. It has a manifest,
+in the colours of the theme that is on, and icons made from its own drawing by
+`scripts/make-icons.mjs`. It opens as "standalone": no browser bars, with the
+phone's own clock and battery left in place. "fullscreen" would hide those
+too, at the price of the keyboard trouble above. An app belongs to the address
+it was installed from, and the phone link's address is new at every start
+(C88), so installing is only worth it from an address that stays.
+
+**Fs4. What the tests have and have not shown.** 2026-12-26. A test browser
+goes into full screen and out by the word, on the sign-in page, the worlds and
+a story; the story makes room when it is told of a keyboard; and the browser
+finds nothing missing for installing. Not tried: a real phone, its real
+keyboard, and installing on one.
+
 ## Another AI behind a head
 
 **C123. A trial for another AI behind Evil, and nothing in the app changes

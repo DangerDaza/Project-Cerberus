@@ -1267,7 +1267,7 @@ details[open] > summary {
 /* ---- the story ----------------------------------------------------------------- */
 
 .story {
-  height: 100dvh;
+  height: calc(100dvh - var(--keyboard, 0px));
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -1279,9 +1279,37 @@ details[open] > summary {
   scrollbar-width: thin;
 }
 
-/* The one word a narrow screen has for everything else. */
-.story-else {
+/* The one line a narrow screen has at the top, with the word for everything else. */
+.story-top {
   display: none;
+}
+
+/* The whole screen, on a phone (full.tsx). Android lays the keyboard over a page that has it, so the page ends where the keyboard starts. */
+:root[data-full] {
+  --keyboard: env(keyboard-inset-height, 0px);
+}
+
+:root[data-full] body {
+  padding-bottom: var(--keyboard);
+}
+
+:root[data-full] body:has(.story) {
+  padding-bottom: 0;
+}
+
+.full-word {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--k3);
+  font: inherit;
+  font-size: var(--small);
+  cursor: pointer;
+}
+
+.login .full-word {
+  align-self: flex-start;
 }
 
 .story-col {
@@ -2864,7 +2892,7 @@ select.tension-mark-fixed {
     padding-top: 0;
   }
 
-  .story-else {
+  .story-top {
     position: sticky;
     top: 0;
     z-index: 2;
@@ -2872,11 +2900,18 @@ select.tension-mark-fixed {
     align-self: stretch;
     display: flex;
     align-items: center;
-    justify-content: flex-end;
+    justify-content: space-between;
     min-height: 52px;
     padding-bottom: 8px;
     /* The story fades out under it; nothing is boxed. */
     background: linear-gradient(var(--ground) 62%, transparent);
+  }
+
+  .story-else {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    min-height: 44px;
     font-size: var(--small);
     color: var(--k3);
     text-decoration: none;
@@ -2918,6 +2953,15 @@ select.tension-mark-fixed {
     min-height: 44px;
     margin-bottom: 20px;
     font-size: var(--small);
+  }
+
+  /* The app's own pages have their words above every page, so this line holds the full screen word or is not there. */
+  .frame-top[data-bare] {
+    margin-bottom: 0;
+  }
+
+  .frame-top[data-bare]:empty {
+    display: none;
   }
 
   .frame-top a {
@@ -3264,7 +3308,7 @@ select.tension-mark-fixed {
 }
 
 /* On a narrow screen the way to everything else stands over the story: behind larger letters it is solid, and the story fades out just under it. */
-:root[data-letters="roomy"] .story-else {
+:root[data-letters="roomy"] .story-top {
   background: linear-gradient(var(--ground) calc(100% - 10px), transparent);
 }
 

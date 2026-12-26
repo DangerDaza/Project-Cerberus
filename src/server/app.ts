@@ -2174,6 +2174,11 @@ export function createApp(deps: AppDeps): Hono {
     };
     hono.get("/", page);
     hono.get("/index.html", page);
+    // What a phone is told when it installs Cerberus as an app. In the theme that is on, like the page.
+    hono.get("/manifest.webmanifest", (c) => {
+      c.header("Cache-Control", "no-store");
+      return c.body(look.manifest(readFileSync(join(webDir, "manifest.webmanifest"), "utf8")), 200, { "content-type": "application/manifest+json; charset=utf-8" });
+    });
     hono.use("/*", serveStatic({ root: relative(process.cwd(), webDir) || "." }));
     // Any other address is a page inside the app, which the screen works out itself.
     hono.get("/*", page);

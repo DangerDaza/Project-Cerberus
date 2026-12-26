@@ -118,6 +118,12 @@ export class Look {
   page(html: string): string {
     return themedPage(html, this.theme());
   }
+
+  /** What a phone is told about Cerberus as an app, with the ground of the theme that is on behind its bar and its first moment. */
+  manifest(text: string): string {
+    const { ground } = this.theme();
+    return JSON.stringify({ ...(JSON.parse(text) as object), background_color: ground, theme_color: ground });
+  }
 }
 
 /**
