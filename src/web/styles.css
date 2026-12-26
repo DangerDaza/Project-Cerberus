@@ -1264,6 +1264,10 @@ details[open] > summary {
   min-width: 0;
 }
 
+.pictures > .section-head {
+  margin-top: 14px;
+}
+
 /* Drawing their picture. What is drawn is shown whole, in its own colours. */
 .maker {
   display: flex;
@@ -4791,6 +4795,7 @@ button.track-value:hover {
   margin-top: 17px;
 }
 
+.pictures,
 .voices,
 .voice-pick {
   display: flex;
