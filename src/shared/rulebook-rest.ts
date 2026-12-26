@@ -50,6 +50,8 @@ export interface RestResult {
   slots?: boolean;
   /** A Long Rest: the level of Exhaustion a card of theirs carries. The rest takes one off, and the card is changed by hand. */
   exhaustion?: number;
+  /** What came back of their class's features, each in a few words: "Second Wind: 1 use back". Left out when nothing was spent. */
+  back?: string[];
 }
 
 /** A rest, kept with the dice line it made. */
@@ -147,6 +149,7 @@ export function restNumbers(kind: RestKind, r: RestResult): string {
   if (r.book && r.stood) parts.push(eventNumbers(r.book, r.stood));
   if (r.diceOf > 0) parts.push(kind === "long" ? `all ${r.diceOf} Hit Point Dice are back` : `${r.diceLeft} of ${r.diceOf} Hit Point Dice left`);
   if (r.slots) parts.push(kind === "long" ? "spell slots and the day's spells are back" : "Pact Magic slots are back");
+  for (const line of r.back ?? []) parts.push(line);
   if (r.exhaustion) parts.push(`Exhaustion ${r.exhaustion} is on their card, and a Long Rest takes one level off: change the card`);
   const text = parts
     .filter(Boolean)

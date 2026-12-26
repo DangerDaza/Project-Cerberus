@@ -31,6 +31,7 @@ import { UserError } from "../errors.ts";
 import { heldLine } from "../../shared/rulebook-spells.ts";
 import { holdCheck } from "./hold.ts";
 import { bookDice, bookPart, countedConditions, getSetting, playView, rollCheck, sheetOf } from "./light.ts";
+import { isOn, vitalsNow } from "./used.ts";
 
 export function requireFull(world: WorldDb): void {
   if (getSetting(world).mode !== "full") {
@@ -49,6 +50,8 @@ export function bookEvents(world: WorldDb, storyId: number): BookEvent[] {
     for (const r of d?.cast?.results ?? []) if (r.book) events.push(r.book);
     // A rest mends each of the people who took it inside its one line.
     for (const r of d?.rest?.results ?? []) if (r.book) events.push(r.book);
+    // A class feature does its work on each person it touches inside its one line.
+    for (const r of d?.use?.results ?? []) events.push(r.book);
   }
   return events;
 }
@@ -103,15 +106,26 @@ export function standingView(world: WorldDb, storyId: number): StandingView[] {
  * off the roll. It is tied to no ability score, so nothing else counts.
  */
 export function rollDeathSave(world: WorldDb, storyId: number, person: { id: number; name: string }): Extract<BookEvent, { type: "death-save" }> {
-  let rolled = bookDice.d20();
-  const lucky = rolled === 1 && hasFeature(sheetOf(world, person.id).features, "luck");
-  if (lucky) rolled = bookDice.d20();
+  const features = sheetOf(world, person.id).features;
+  let lucky = false;
+  const die = (): number => {
+    const first = bookDice.d20();
+    if (first !== 1 || !hasFeature(features, "luck")) return first;
+    lucky = true;
+    return bookDice.d20();
+  };
+  // classes/fighter/fighter-subclass-champion/level-18-survivor, "Defy Death": "You have Advantage on Death Saving
+  // Throws. Moreover, when you roll 18-20 on a Death Saving Throw, you gain the benefit of rolling a 20 on it."
+  const defy = hasFeature(features, "defy-death");
+  const dice = defy ? [die(), die()] : [die()];
+  const high = Math.max(...dice);
+  const rolled = defy && high >= 18 ? 20 : high;
   let off = 0;
   for (const c of countedConditions(world, storyId, person.id)) {
     const found = bookCondition(c.name);
     off += found ? (BOOK_EFFECTS[found.key]?.offPerLevel ?? 0) * found.level : 0;
   }
-  return { type: "death-save", personId: person.id, who: person.name, rolled, fate: fateOf(world, storyId, person.id), ...(lucky ? { lucky } : {}), ...(off > 0 ? { off } : {}) };
+  return { type: "death-save", personId: person.id, who: person.name, rolled, fate: fateOf(world, storyId, person.id), ...(lucky ? { lucky } : {}), ...(off > 0 ? { off } : {}), ...(defy ? { dice } : {}) };
 }
 
 /**
@@ -122,7 +136,16 @@ export function rollDeathSave(world: WorldDb, storyId: number, person: { id: num
  */
 export function rollCheckNow(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean }): DiceRoll {
   const full = getSetting(world).mode === "full";
-  return rollCheck(world, storyId, raw, { ...opts, ...(full ? { counting: (personId, names) => conditionsFor(names, standingIn(world, storyId, personId).standing) } : {}) });
+  return rollCheck(world, storyId, raw, {
+    ...opts,
+    ...(full
+      ? {
+          counting: (personId, names) => conditionsFor(names, standingIn(world, storyId, personId).standing),
+          // A Barbarian's Rage: Advantage on Strength checks and Strength saving throws.
+          raging: (personId) => isOn(world, storyId, personId, "rage"),
+        }
+      : {}),
+  });
 }
 
 // ---- changing Hit Points -------------------------------------------------------------
@@ -146,7 +169,8 @@ export function changeHitPoints(world: WorldDb, storyId: number, raw: unknown, o
   if (!scene || !person) throw new UserError("That person isn't in this world.", 404);
   if (!sceneIds(world, storyId).includes(person.id)) throw new UserError(`${person.name} is not in the scene.`);
 
-  const vitals = vitalsOf(sheetOf(world, person.id));
+  // A raging Barbarian takes half of Bludgeoning, Piercing and Slashing damage.
+  const vitals = vitalsNow(world, storyId, person.id);
   const max = vitals.hpMax;
   const before = standingOf(bookEvents(world, storyId), person.id, max);
   const who = person.name;

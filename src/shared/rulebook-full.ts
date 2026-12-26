@@ -386,6 +386,12 @@ export type BookEvent =
       lucky?: boolean;
       /** What Exhaustion takes off the roll. Left out when it takes nothing. */
       off?: number;
+      /**
+       * A Champion's Defy Death: both dice of the Advantage as they fell. `rolled` is then the one that counts, and
+       * is 20 when the higher was 18 or 19 ("when you roll 18-20 on a Death Saving Throw, you gain the benefit of
+       * rolling a 20 on it").
+       */
+      dice?: number[];
     }
   /**
    * First aid worked. With `rested`, it was the end of a Short Rest that
@@ -637,7 +643,9 @@ export function eventLine(e: BookEvent, stood: Stood): string {
       return `Set by the player: ${e.who} is now ${now}.`;
     case "death-save": {
       const off = e.off ? `, minus ${e.off} for Exhaustion, total ${deathSaveTotal(e)}` : "";
-      const head = `Death Saving Throw for ${e.who}: d20 rolled ${e.rolled}${e.lucky ? " (Luck: a 1 was rolled again)" : ""}${off}.`;
+      const high = e.dice && e.dice.length > 1 ? Math.max(...e.dice) : 0;
+      const fell = high > 0 ? `${e.dice!.join(" and ")} with Advantage (Defy Death)${high >= 18 && high < 20 ? `, and ${high} counts as a 20` : ""}` : `${e.rolled}`;
+      const head = `Death Saving Throw for ${e.who}: d20 rolled ${fell}${e.lucky ? " (Luck: a 1 was rolled again)" : ""}${off}.`;
       if (after.state === "up") return `${head} ${e.who} comes round, on their feet again but only just.`;
       if (after.state === "dead") return `${head} Failed. ${e.who} dies.`;
       if (after.state === "stable") {
