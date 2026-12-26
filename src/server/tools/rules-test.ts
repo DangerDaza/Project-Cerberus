@@ -3,6 +3,7 @@
 //   npm run rules-test                  tells one story 2 times with the rules for people in each of three places in
 //                                       the narrator's request, and counts how often they are kept
 //   ... -- --runs 3                     that many tellings of each
+//   ... -- --model claude-opus-5-5     another model for the narrator, through the same connection; the notes keep theirs
 //   ... -- --two                        leaves out the third place (every rule after the story)
 //   ... -- --stand-in                   a free dry run with no AI, in a throwaway folder
 //   ... -- --yes                        without asking first
@@ -35,10 +36,17 @@ const runs = args.has("--runs") && asked > 0 ? Math.min(10, asked) : 2;
 
 const source = JSON.parse(readFileSync(join(projectRoot, "tests", "fixtures", "rules-story.json"), "utf8")) as RulesScript;
 const { script, probes } = flatten(source);
+const model = args.has("--model") ? (argv[argv.indexOf("--model") + 1] ?? "") : "";
+if (args.has("--model") && (model === "" || model.startsWith("--"))) {
+  console.error("\n  --model needs the name of a model after it, such as claude-opus-5-5.\n");
+  process.exit(1);
+}
 const each = probes.length + 1;
 
 const bench = openBench("rules-test", { standIn, heads: false });
 const { app, play, worlds, dataDir } = bench;
+if (model) app.setNarrator({ ...app.getNarrator(), model });
+const narratorModel = model || bench.narratorModel;
 const presetId = app.savePreset(null, cleanPreset(source.preset))!.id;
 const places = args.has("--two") ? PLACES.filter((p) => p.id !== "end") : PLACES;
 const arms: Arm[] = places.map((p) => ({ id: p.id, label: p.label, presetId }));
@@ -51,7 +59,7 @@ if (!standIn) {
   const replies = arms.length * runs * each;
   const marking = 4 * (arms.length * runs * probes.filter(Boolean).length + runs * 3);
   console.log(
-    `\n  The rules test\n\n  It tells the same story ${runs} times with the rules in each of ${arms.length} places, with "${bench.narrator!.name}" (${bench.narratorModel}).\n` +
+    `\n  The rules test\n\n  It tells the same story ${runs} times with the rules in each of ${arms.length} places, with "${bench.narrator!.name}" (${narratorModel}).\n` +
       `  ${replies} replies, their notes, and about ${marking} short requests for the marking.\n  It works in its own folder:\n  ${dataDir}\n  Cerberus can stay open.\n`,
   );
   if (!(await confirm(args))) bench.close(0);
@@ -59,7 +67,8 @@ if (!standIn) {
 
 const tellings: Telling[] = [];
 const used = new Map<string, Usage>(arms.map((a) => [a.id, { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 }]));
-const saved = join(dataDir, `rules-test-${bench.stamp}.tellings.json`);
+const file = `rules-test-${bench.stamp}${model ? `-${model.replace(/[^\w-]+/g, "-")}` : ""}`;
+const saved = join(dataDir, `${file}.tellings.json`);
 let turn = 0;
 // One telling from each place in turn, so that a run cut short still has the same number of each.
 for (let run = 1; run <= runs; run++) {
@@ -113,7 +122,7 @@ const verdicts = (a: Arm, v: string): number => marks.filter((m) => m.arm === a.
 const lines = [
   "The rules test",
   "",
-  ...(standIn ? ["Dry run with the scripted stand-in. No AI answered, so the counts below only show that every part runs.", ""] : []),
+  ...(standIn ? ["Dry run with the scripted stand-in. No AI answered, so the counts below only show that every part runs.", ""] : [`Told by ${narratorModel}.`, ""]),
   ...per("Tellings, replies written, replies that could not be written:", (a) => `${of(a).length}, ${code.get(a.id)!.replies}, ${code.get(a.id)!.failed}`),
   "",
   "COUNTED BY CODE",
@@ -141,9 +150,9 @@ const lines = [
   ...(standIn ? [] : ["", `Cost, where the AI reports one: ${bench.cost()}. Time: ${bench.minutes()} min.`, "", "This test gives no pass or fail. With so few tellings, look for the large differences."]),
 ];
 show(lines);
-const page = join(dataDir, `rules-test-${bench.stamp}.html`);
+const page = join(dataDir, `${file}.html`);
 writeFileSync(page, blindPage(`${script.story.title} (${script.world.name})`, all, arms));
-if (!standIn) writeFileSync(join(dataDir, `rules-test-${bench.stamp}.txt`), `${lines.join("\n")}\n`);
+if (!standIn) writeFileSync(join(dataDir, `${file}.txt`), `${lines.join("\n")}\n`);
 show(["The blind page is saved in:", page, ...(standIn ? [] : ["Every telling in full is in:", saved])]);
 
 const whole = tellings.length === arms.length * runs && tellings.every((t) => t.turns.length === each - 1 && t.turns.every((x) => !x.failed));
