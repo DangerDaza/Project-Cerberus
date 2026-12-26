@@ -293,10 +293,10 @@ describe("in a story", () => {
   });
 
   const sam = (): number => personId(t.world, "Sam Calloway");
-  const nine = (): number => personId(t.world, "Nine Coins");
+  const sarah = (): number => personId(t.world, "Sarah");
   const vitals = (hpMax: number, more: Record<string, unknown> = {}) => ({ hpMax, ac: 13, speed: 30, initiative: 0, resist: [], immune: [], vulnerable: [], deathSaves: true, ...more });
   const SPELLS = ["Acid Arrow", "Bestow Curse", "Bless", "Delayed Blast Fireball", "Flaming Sphere", "Hold Person", "Power Word Stun", "Sanctuary", "Scorching Ray", "Shatter", "Black Tentacles"];
-  /** Sam casts with Wisdom 16 at Proficiency Bonus 3: spell save DC 14, +6 to hit. Nine Coins has 40 Hit Points and Armor Class 13. */
+  /** Sam casts with Wisdom 16 at Proficiency Bonus 3: spell save DC 14, +6 to hit. Sarah has 40 Hit Points and Armor Class 13. */
   const ready = async (features: FeatureId[] = []): Promise<number> => {
     setSetting(t.world, { mode: "full" });
     setSheet(t.world, sam(), {
@@ -305,8 +305,8 @@ describe("in a story", () => {
       vitals: vitals(60),
       casting: { ability: "wis", level: 15, slots: [4, 3, 3, 3, 2, 1, 1, 1, 0], spells: SPELLS.map((name) => ({ name })) },
     });
-    setSheet(t.world, nine(), { vitals: vitals(40), features });
-    return startStory(t, ["Nine Coins", "Walter Brask"]);
+    setSheet(t.world, sarah(), { vitals: vitals(40), features });
+    return startStory(t, ["Sarah", "Walter Brask"]);
   };
   const cast = (storyId: number, body: Record<string, unknown>): DiceRoll => castSpell(t.world, storyId, { personId: sam(), ...body }, { writing: false });
   const hurt = (storyId: number, who: number, amount: number, more: Record<string, unknown> = {}): DiceRoll =>
@@ -323,10 +323,10 @@ describe("in a story", () => {
   it("a casting whose saving throw comes later rolls none, and rolls it when it does", async () => {
     const storyId = await ready();
     // Sanctuary protects the one it is cast at. Whoever strikes at them saves, and that is later.
-    const kept = cast(storyId, { spell: "Sanctuary", targets: [nine()] });
-    expect(kept.cast).toMatchObject({ how: "slot", slot: 1, rolled: [], results: [{ target: "Nine Coins", damage: [] }] });
+    const kept = cast(storyId, { spell: "Sanctuary", targets: [sarah()] });
+    expect(kept.cast).toMatchObject({ how: "slot", slot: 1, rolled: [], results: [{ target: "Sarah", damage: [] }] });
     expect(kept.cast!.results[0]).not.toHaveProperty("save");
-    expect(last(storyId)).toBe("Spell. Sam Calloway casts Sanctuary at Nine Coins.");
+    expect(last(storyId)).toBe("Spell. Sam Calloway casts Sanctuary at Sarah.");
     const walter = personId(t.world, "Walter Brask");
     const struck = cast(storyId, { spell: "Sanctuary", targets: [walter], again: true });
     expect(struck.cast).toMatchObject({ how: "again", results: [{ target: "Walter Brask", save: { ability: "wis", dc: 14 } }] });
@@ -337,19 +337,19 @@ describe("in a story", () => {
 
   it("rolls nothing more for a spell that ended with its Concentration, save one that acts as it ends", async () => {
     const storyId = await ready();
-    cast(storyId, { spell: "Flaming Sphere", targets: [nine()] });
+    cast(storyId, { spell: "Flaming Sphere", targets: [sarah()] });
     // Held: its next round may be rolled.
-    expect(cast(storyId, { spell: "Flaming Sphere", targets: [nine()], again: true }).cast).toMatchObject({ how: "again", slot: 2 });
+    expect(cast(storyId, { spell: "Flaming Sphere", targets: [sarah()], again: true }).cast).toMatchObject({ how: "again", slot: 2 });
     cast(storyId, { spell: "Bless" });
-    expect(() => cast(storyId, { spell: "Flaming Sphere", targets: [nine()], again: true })).toThrow("Sam Calloway is no longer concentrating on Flaming Sphere, so it has ended. It has to be cast again.");
+    expect(() => cast(storyId, { spell: "Flaming Sphere", targets: [sarah()], again: true })).toThrow("Sam Calloway is no longer concentrating on Flaming Sphere, so it has ended. It has to be cast again.");
     // A spell that needs no Concentration can still be rolled again.
-    cast(storyId, { spell: "Scorching Ray", targets: [nine()] });
-    expect(cast(storyId, { spell: "Scorching Ray", targets: [nine()], again: true }).cast!.how).toBe("again");
+    cast(storyId, { spell: "Scorching Ray", targets: [sarah()] });
+    expect(cast(storyId, { spell: "Scorching Ray", targets: [sarah()], again: true }).cast!.how).toBe("again");
     // "When the spell ends, the bead explodes": its saving throw is made then.
     cast(storyId, { spell: "Delayed Blast Fireball" });
     cast(storyId, { stop: true });
     expect(holding(storyId)).toBe("");
-    expect(cast(storyId, { spell: "Delayed Blast Fireball", targets: [nine()], again: true }).cast!.results[0]!.save).toMatchObject({ ability: "dex" });
+    expect(cast(storyId, { spell: "Delayed Blast Fireball", targets: [sarah()], again: true }).cast!.results[0]!.save).toMatchObject({ ability: "dex" });
   });
 
   it("a caster hurt by their own new spell saves to keep that one, not the one it ended", async () => {
@@ -378,13 +378,13 @@ describe("in a story", () => {
   it("Bestow Curse from a level 5 slot needs no Concentration, and leaves the spell they hold", async () => {
     const storyId = await ready();
     cast(storyId, { spell: "Bless" });
-    expect(cast(storyId, { spell: "Bestow Curse", targets: [nine()], slot: 5 }).cast).toMatchObject({ slot: 5, concentration: false, dropped: "" });
+    expect(cast(storyId, { spell: "Bestow Curse", targets: [sarah()], slot: 5 }).cast).toMatchObject({ slot: 5, concentration: false, dropped: "" });
     expect(holding(storyId)).toBe("Bless");
     // The narrator is told how long it lasts now, and not that it hangs on anyone's Concentration.
     expect(spellLines(t.world, storyId)).toContain("What Bestow Curse does, in the rule book's words. Range: Touch. It lasts: 8 hours. You touch a creature");
     // It lasts without being held, so it can be rolled again.
-    expect(cast(storyId, { spell: "Bestow Curse", targets: [nine()], again: true }).cast!.how).toBe("again");
-    expect(cast(storyId, { spell: "Bestow Curse", targets: [nine()], slot: 4 }).cast).toMatchObject({ concentration: true, dropped: "Bless" });
+    expect(cast(storyId, { spell: "Bestow Curse", targets: [sarah()], again: true }).cast!.how).toBe("again");
+    expect(cast(storyId, { spell: "Bestow Curse", targets: [sarah()], slot: 4 }).cast).toMatchObject({ concentration: true, dropped: "Bless" });
     expect(holding(storyId)).toBe("Bestow Curse");
     const tenMinutes = "Range: Touch. It lasts: for as long as its caster concentrates, up to 10 minutes. You touch a creature";
     expect(spellLines(t.world, storyId)).toContain(tenMinutes);
@@ -398,40 +398,40 @@ describe("in a story", () => {
     const storyId = await ready();
     bookDice.d20 = falls(2);
     // 2 + 6 = 8 misses Armor Class 13. 4d4 with every die a 4 is 16, and half of it 8.
-    const roll = cast(storyId, { spell: "Acid Arrow", targets: [nine()] });
+    const roll = cast(storyId, { spell: "Acid Arrow", targets: [sarah()] });
     expect(roll.cast!.results[0]).toMatchObject({ attack: { hit: false }, book: { type: "damage", taken: 8 } });
     expect(roll.cast!.results[0]!.attack!.because).toContain("Half the damage on a miss: 4d4 Acid: 4 + 4 + 4 + 4 = 16, halved.");
-    expect(how(storyId, nine()).hp).toBe(32);
-    expect(last(storyId)).toContain("It misses. Even so, some of it reaches them: half the damage. Nine Coins takes Acid damage");
+    expect(how(storyId, sarah()).hp).toBe(32);
+    expect(last(storyId)).toContain("It misses. Even so, some of it reaches them: half the damage. Sarah takes Acid damage");
   });
 
   it("a Death Saving Throw counts Luck and Exhaustion the same from Hit Points and at the start of a turn in a fight", async () => {
     const storyId = await ready(["luck"]);
-    give(nine(), "Exhaustion", "Exhaustion 2");
-    hurt(storyId, nine(), 40);
-    expect(how(storyId, nine()).state).toBe("dying");
+    give(sarah(), "Exhaustion", "Exhaustion 2");
+    hurt(storyId, sarah(), 40);
+    expect(how(storyId, sarah()).state).toBe("dying");
     // A 1 is rolled again and comes up 13; Exhaustion 2 takes 4 off, so 9 fails, and it is one failure and not two.
     bookDice.d20 = falls(1, 13);
-    const byHand = changeHitPoints(t.world, storyId, { action: "death-save", personId: nine() }, { writing: false });
+    const byHand = changeHitPoints(t.world, storyId, { action: "death-save", personId: sarah() }, { writing: false });
     expect(byHand).toMatchObject({ rolled: 13, bonus: -4, total: 9, book: { type: "death-save", rolled: 13, lucky: true, off: 4 } });
-    expect(how(storyId, nine())).toMatchObject({ successes: 0, failures: 1 });
-    // Sam goes first (20 against the 1 and its second roll), and the turn passes to Nine Coins.
+    expect(how(storyId, sarah())).toMatchObject({ successes: 0, failures: 1 });
+    // Sam goes first (20 against the 1 and its second roll), and the turn passes to Sarah.
     bookDice.d20 = falls(20, 5, 4);
-    fightDo(t.world, storyId, { do: "start", fighters: [{ personId: sam(), side: "with", surprised: false }, { personId: nine(), side: "against", surprised: false }] }, { writing: false });
+    fightDo(t.world, storyId, { do: "start", fighters: [{ personId: sam(), side: "with", surprised: false }, { personId: sarah(), side: "against", surprised: false }] }, { writing: false });
     bookDice.d20 = falls(1, 15);
     fightDo(t.world, storyId, { do: "next" }, { writing: false });
     const inFight = t.play.getState(t.world, storyId).messages.filter((m) => m.kind === "dice").at(-1)!.dice!;
     expect(inFight).toMatchObject({ rolled: 15, bonus: -4, total: 11, book: { type: "death-save", rolled: 15, lucky: true, off: 4 } });
-    expect(how(storyId, nine())).toMatchObject({ successes: 1, failures: 1 });
-    expect(last(storyId)).toContain("Death Saving Throw for Nine Coins: d20 rolled 15 (Luck: a 1 was rolled again), minus 4 for Exhaustion, total 11. Succeeded.");
+    expect(how(storyId, sarah())).toMatchObject({ successes: 1, failures: 1 });
+    expect(last(storyId)).toContain("Death Saving Throw for Sarah: d20 rolled 15 (Luck: a 1 was rolled again), minus 4 for Exhaustion, total 11. Succeeded.");
   });
 
   it("someone who is down fails a Dexterity saving throw asked for from Check, and no feature of theirs helps", async () => {
     expect(words("rules-glossary/rules-definitions/unconscious-condition")).toContain("You automatically fail Strength and Dexterity saving throws");
     const storyId = await ready(["aura-of-protection", "danger-sense"]);
-    const save = (ability: string): DiceRoll => rollCheckNow(t.world, storyId, { personId: nine(), kind: "save", ability, dc: 5 }, { writing: false });
+    const save = (ability: string): DiceRoll => rollCheckNow(t.world, storyId, { personId: sarah(), kind: "save", ability, dc: 5 }, { writing: false });
     expect(save("dex").check).toMatchObject({ mode: "advantage", success: true });
-    hurt(storyId, nine(), 40);
+    hurt(storyId, sarah(), 40);
     expect(save("dex").check).toMatchObject({ dice: [], success: false });
     expect(save("dex").check!.because).toContain("Unconscious: this saving throw fails without a roll.");
     // A Wisdom saving throw is still rolled, without the Aura, which is "inactive while you have the Incapacitated condition".
@@ -443,13 +443,13 @@ describe("in a story", () => {
 
   it("a Short Rest brings round someone knocked out who spends no Hit Point Die", async () => {
     const storyId = await ready();
-    hurt(storyId, nine(), 40, { knockOut: true });
-    expect(how(storyId, nine())).toMatchObject({ hp: 1, state: "out" });
-    const rest = takeRest(t.world, storyId, { kind: "short", people: [{ personId: nine() }, { personId: sam() }] }, { writing: false }).rest!;
+    hurt(storyId, sarah(), 40, { knockOut: true });
+    expect(how(storyId, sarah())).toMatchObject({ hp: 1, state: "out" });
+    const rest = takeRest(t.world, storyId, { kind: "short", people: [{ personId: sarah() }, { personId: sam() }] }, { writing: false }).rest!;
     expect(rest.results.map((r) => r.book?.type ?? "")).toEqual(["aid", ""]);
-    expect(how(storyId, nine())).toMatchObject({ hp: 1, state: "up" });
-    expect(last(storyId)).toBe("Short Rest. Nine Coins and Sam Calloway rest for an hour, doing nothing strenuous, and nothing breaks it. Nine Coins comes round. Nine Coins is now Bloodied: badly hurt.");
+    expect(how(storyId, sarah())).toMatchObject({ hp: 1, state: "up" });
+    expect(last(storyId)).toBe("Short Rest. Sarah and Sam Calloway rest for an hour, doing nothing strenuous, and nothing breaks it. Sarah comes round. Sarah is now Bloodied: badly hurt.");
     t.play.undo(t.world, storyId);
-    expect(how(storyId, nine()).state).toBe("out");
+    expect(how(storyId, sarah()).state).toBe("out");
   });
 });

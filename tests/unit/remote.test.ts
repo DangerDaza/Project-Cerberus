@@ -653,10 +653,10 @@ describe("the two doors", () => {
     });
 
     it("leaves a picture and a world's backup alone: they are not text", async () => {
-      const nine = t.world.listPeople().find((p) => p.name === "Nine Coins")!;
+      const sarah = t.world.listPeople().find((p) => p.name === "Sarah")!;
       const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...new Array<number>(4000).fill(7)]);
-      t.world.setPicture(nine.id, "image/png", png);
-      const picture = await packed(outside, `/api/worlds/${t.world.id}/people/${nine.id}/picture`, asPhone());
+      t.world.setPicture(sarah.id, "image/png", png);
+      const picture = await packed(outside, `/api/worlds/${t.world.id}/people/${sarah.id}/picture`, asPhone());
       expect(picture.status).toBe(200);
       expect(picture.headers.get("content-encoding")).toBeNull();
       expect(new Uint8Array(await picture.arrayBuffer())).toEqual(png);

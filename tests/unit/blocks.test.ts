@@ -4,17 +4,17 @@ import { countsFromItsDay, formatStoryTime, sameStoryDay } from "../../src/share
 
 describe("reading the narrator's text", () => {
   it("splits narration from speech by the name tag", () => {
-    const blocks = parseBlocks('Rain ticks on the glass.\n\n[Nine Coins] "You\'re late."\n\nShe does not turn round.');
+    const blocks = parseBlocks('Rain ticks on the glass.\n\n[Sarah] "You\'re late."\n\nShe does not turn round.');
     expect(blocks).toEqual([
       { type: "narration", text: "Rain ticks on the glass." },
-      { type: "speech", speaker: "Nine Coins", text: '"You\'re late."' },
+      { type: "speech", speaker: "Sarah", text: '"You\'re late."' },
       { type: "narration", text: "She does not turn round." },
     ]);
   });
 
   it("uses the saved spelling of a known name", () => {
-    const blocks = parseBlocks('[nine coins] "Hello."', { knownNames: ["Nine Coins"] });
-    expect(blocks[0]).toMatchObject({ type: "speech", speaker: "Nine Coins" });
+    const blocks = parseBlocks('[sarah] "Hello."', { knownNames: ["Sarah"] });
+    expect(blocks[0]).toMatchObject({ type: "speech", speaker: "Sarah" });
   });
 
   it('accepts Name: "..." only for people it knows', () => {
@@ -25,11 +25,11 @@ describe("reading the narrator's text", () => {
   });
 
   it("holds back a half-written name tag while the reply is still arriving", () => {
-    expect(parseBlocks("The door opens.\n\n[Nine Co", { streaming: true })).toEqual([
+    expect(parseBlocks("The door opens.\n\n[Sar", { streaming: true })).toEqual([
       { type: "narration", text: "The door opens." },
     ]);
     // Once it is finished, the same text is shown as written.
-    expect(parseBlocks("The door opens.\n\n[Nine Co")).toHaveLength(2);
+    expect(parseBlocks("The door opens.\n\n[Sar")).toHaveLength(2);
   });
 
   it("keeps a bracket in the middle of a paragraph as ordinary text", () => {

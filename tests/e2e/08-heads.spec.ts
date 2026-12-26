@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { MaterialView } from "../../src/shared/rules.ts";
 import type { PlayState, WorldDetail } from "../../src/shared/types.ts";
-import { backToStory, ensureConnected, finished, json, openElse, replies, say, sayFrom } from "./helpers.ts";
+import { backToStory, ensureConnected, finished, json, newStreet, openElse, replies, say, sayFrom } from "./helpers.ts";
 
 // The two heads. The test server starts with them asleep and with dice that
 // always come up lowest, so a roll always strikes, the first piece is always
@@ -24,7 +24,7 @@ async function tune(request: APIRequestContext, change: object): Promise<void> {
 
 async function open(page: Page, request: APIRequestContext, before?: (world: WorldDetail) => Promise<void>): Promise<{ worldId: string; storyId: number; base: string }> {
   await ensureConnected(request);
-  const world = await json<WorldDetail>(await request.post("/api/worlds", { data: { starter: true } }));
+  const world = await newStreet(request);
   await before?.(world);
   const id = (name: string): number => world.people.find((p) => p.name === name)!.id;
   const { storyId } = await json<{ storyId: number }>(

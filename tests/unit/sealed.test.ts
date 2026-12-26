@@ -28,7 +28,7 @@ describe("the two doors", () => {
 
   it("the open door cannot write, read, change or remove a sealed entry", () => {
     const { open, all } = t.world.rules;
-    const who = personId(t.world, "Nine Coins");
+    const who = personId(t.world, "Sarah");
     expect(() => open.add({ kind: "test", personId: who, sealed: true, body: { secret: "x" } })).toThrow(/open door/);
     const id = all.add({ kind: "test", personId: who, sealed: true, body: { secret: "CANARY" } });
     open.add({ kind: "test", personId: who, body: { plain: "seen" } });

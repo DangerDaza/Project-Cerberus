@@ -350,7 +350,7 @@ describe("a preset in the narrator's prompt", () => {
         if (req.prompt.system[0]?.label === "The narrator's rules") sentParts.splice(0, sentParts.length, ...req.prompt.messages.flatMap((m) => m.parts));
       });
       t.world.setMeta("preset", t.app.savePreset(null, preset)!.id);
-      if (seen) giveCondition(t.world, { name: "Vengeful", rank: "drive", must: "Take one real step", cant: "Accept an apology", endsWhen: "They are even", changes: "", cause: "", target: "", how: "", strength: 2, seen, storyId: null }, { personId: personId(t.world, "Nine Coins"), origin: seen === "sealed" ? "knife" : "player", since: "" });
+      if (seen) giveCondition(t.world, { name: "Vengeful", rank: "drive", must: "Take one real step", cant: "Accept an apology", endsWhen: "They are even", changes: "", cause: "", target: "", how: "", strength: 2, seen, storyId: null }, { personId: personId(t.world, "Sarah"), origin: seen === "sealed" ? "knife" : "player", since: "" });
       const storyId = await startStory(t);
       const view = viewOf(storyId);
       return { sent: sentParts.find((p) => p.label === "Conditions")!.text, shown: view.messages.at(-1)!.parts.find((p) => p.label === "Conditions")!.text, world: view.system.find((p) => p.label === "The world")!.text };

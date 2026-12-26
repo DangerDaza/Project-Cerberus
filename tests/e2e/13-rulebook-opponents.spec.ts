@@ -35,8 +35,8 @@ test("opponents come into a fight from the rule book, and the panel says how har
 
   await page.getByRole("button", { name: "Fight", exact: true }).click();
   const form = page.getByRole("form", { name: "Fight" });
-  // Nine Coins is in the scene with no Challenge Rating. She stays out of this fight.
-  await form.locator('[data-fight-setup="Nine Coins"]').getByRole("checkbox").first().uncheck();
+  // Sarah is in the scene with no Challenge Rating. She stays out of this fight.
+  await form.locator('[data-fight-setup="Sarah"]').getByRole("checkbox").first().uncheck();
   await expect(form.locator("[data-how-hard]")).toHaveCount(0);
 
   // Look a stat block up by name, and say how many.

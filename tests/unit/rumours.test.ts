@@ -235,7 +235,7 @@ describe("what is going round, in a world", () => {
   });
 
   it("bends on the way only as the dice say, and a telling never gets truer", async () => {
-    const storyId = await startStory(t, ["Nine Coins", "Walter Brask", "Callum Reyes", "Dawn Reyes"]);
+    const storyId = await startStory(t, ["Sarah", "Walter Brask", "Callum Reyes", "Dawn Reyes"]);
     addRumour(t.world, rumourBy({ truth: "" }), { byHand: true });
     const sceneId = t.world.currentScene(storyId)!.id;
     const asks: BendAsk[] = [];
@@ -252,20 +252,20 @@ describe("what is going round, in a world", () => {
       stillStands: () => true,
     });
     expect(passed).toBe(1);
-    expect(asks).toEqual([{ about: ABOUT, text: TEXT, bend: "blame", blame: "Nine Coins" }]);
+    expect(asks).toEqual([{ about: ABOUT, text: TEXT, bend: "blame", blame: "Sarah" }]);
     const r = only();
     expect(r.versions).toMatchObject([
       { standing: "true", bend: null },
-      { text: `${TEXT}, and they say Nine Coins was behind it.`, bend: "blame", standing: "bent", fromVersionId: r.versions[0]!.id },
+      { text: `${TEXT}, and they say Sarah was behind it.`, bend: "blame", standing: "bent", fromVersionId: r.versions[0]!.id },
     ]);
     expect(r.versions[1]!.holders).toEqual([{ personId: id("Dawn Reyes"), fromId: id("Callum Reyes"), passed: true }]);
     expect(r.versions[0]!.holders.map((h) => h.passed)).toEqual([false, false]);
   });
 
   it("never lays blame on someone the app keeps a secret for", async () => {
-    const storyId = await startStory(t, ["Nine Coins", "Walter Brask", "Callum Reyes", "Dawn Reyes"]);
+    const storyId = await startStory(t, ["Sarah", "Walter Brask", "Callum Reyes", "Dawn Reyes"]);
     addRumour(t.world, rumourBy(), { byHand: true });
-    setCovers(t.world, id("Nine Coins"), [{ matter: "where she goes at night", truth: "she follows people", because: "", story: "she walks", admits: "" }], "skilled", { byHand: false });
+    setCovers(t.world, id("Sarah"), [{ matter: "where she goes at night", truth: "she follows people", because: "", story: "she walks", admits: "" }], "skilled", { byHand: false });
     const asks: BendAsk[] = [];
     await passOn(t.world, {
       storyId,
@@ -302,8 +302,8 @@ describe("what is going round, in a world", () => {
   });
 
   it("stops bending after two turns along one chain", async () => {
-    const storyId = await startStory(t, ["Nine Coins", "Walter Brask", "Callum Reyes", "Dawn Reyes"]);
-    addRumour(t.world, rumourBy({ sourceId: null, holderIds: [id("Nine Coins")] }), { byHand: true });
+    const storyId = await startStory(t, ["Sarah", "Walter Brask", "Callum Reyes", "Dawn Reyes"]);
+    addRumour(t.world, rumourBy({ sourceId: null, holderIds: [id("Sarah")] }), { byHand: true });
     const sceneId = t.world.currentScene(storyId)!.id;
     const reword = async (ask: BendAsk): Promise<string> => `${ask.text.replace(/\.$/, "")}, and worse.`;
     // Each time the newest hearer tells it on, and the dice say bend.

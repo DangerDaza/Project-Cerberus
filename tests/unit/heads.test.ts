@@ -224,7 +224,7 @@ describe("what a head is told", () => {
   });
 
   it("uses nobody from a world that ships, or from a test story, as an example", () => {
-    const taken = ["Sam Calloway", "Nine Coins", "Walter Brask", "Callum Reyes", "Dawn Reyes", "Tallow Row", "Mara", "Biscuit", "Ines Varga", "Rhys Pell", "Tom Arden", "Kasper", "Odette Crane", "Leo Hart", "Dinah Voss", "Abel Finch", "Samir Okoro"];
+    const taken = ["Sam Calloway", "Sarah", "Walter Brask", "Callum Reyes", "Dawn Reyes", "Tallow Row", "Mara", "Biscuit", "Ines Varga", "Rhys Pell", "Tom Arden", "Kasper", "Odette Crane", "Leo Hart", "Dinah Voss", "Abel Finch", "Samir Okoro"];
     for (const rules of [EVIL_RULES, CHAOS_RULES, BLANK_RULES, NARRATOR_RULES]) {
       for (const name of taken) expect(rules).not.toContain(name);
     }

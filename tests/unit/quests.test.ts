@@ -364,7 +364,7 @@ describe("checking what the reader of a reply says about debts, promises and goa
   });
 
   it("uses nobody from a shipped world or a test story as an example in its rules", () => {
-    for (const name of ["Sam Calloway", "Mara", "Walter", "Callum", "Dawn", "Biscuit", "Nine Coins", "Ines Varga", "Odette"]) expect(NOTE_RULES).not.toContain(name);
+    for (const name of ["Sam Calloway", "Mara", "Walter", "Callum", "Dawn", "Biscuit", "Sarah", "Ines Varga", "Odette"]) expect(NOTE_RULES).not.toContain(name);
   });
 });
 

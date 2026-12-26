@@ -430,10 +430,10 @@ describe("features in a story", () => {
   });
 
   const sam = (): number => personId(t.world, "Sam Calloway");
-  const nine = (): number => personId(t.world, "Nine Coins");
+  const sarah = (): number => personId(t.world, "Sarah");
   const vitals = (hpMax: number, more: Record<string, unknown> = {}) => ({ hpMax, ac: 13, speed: 30, initiative: 0, resist: [], immune: [], vulnerable: [], deathSaves: true, ...more });
   const longsword = { name: "Longsword", reach: "melee", span: "reach 5 ft.", bonus: 5, damage: [{ count: 1, sides: 8, plus: 3, kind: "Slashing" }], rider: "" };
-  /** Sam casts with Wisdom 16 at Proficiency Bonus 3 (spell save DC 14); Nine Coins has 40 Hit Points. Each is given the features asked for. */
+  /** Sam casts with Wisdom 16 at Proficiency Bonus 3 (spell save DC 14); Sarah has 40 Hit Points. Each is given the features asked for. */
   const ready = async (mine: FeatureId[], theirs: FeatureId[] = [], more: Record<string, unknown> = {}): Promise<number> => {
     setSetting(t.world, { mode: "full" });
     setSheet(t.world, sam(), {
@@ -446,19 +446,19 @@ describe("features in a story", () => {
       features: mine,
       ...more,
     });
-    setSheet(t.world, nine(), { vitals: vitals(40), features: theirs });
-    return startStory(t, ["Nine Coins", "Walter Brask"]);
+    setSheet(t.world, sarah(), { vitals: vitals(40), features: theirs });
+    return startStory(t, ["Sarah", "Walter Brask"]);
   };
   const hp = (storyId: number, who: number): number => standingIn(t.world, storyId, who).standing.hp;
   const last = (storyId: number): string => t.play.getState(t.world, storyId).messages.filter((m) => m.kind === "dice").at(-1)!.text;
-  const burn = (storyId: number): DiceRoll => castSpell(t.world, storyId, { personId: sam(), spell: "Burning Hands", targets: [nine()] }, { writing: false });
+  const burn = (storyId: number): DiceRoll => castSpell(t.world, storyId, { personId: sam(), spell: "Burning Hands", targets: [sarah()] }, { writing: false });
 
   it("keeps a sheet's features, and refuses one the app does not know", async () => {
     await ready(["luck", "danger-sense"]);
     expect(sheetOf(t.world, sam()).features).toEqual(["danger-sense", "luck"]);
-    expect(sheetOf(t.world, nine()).features).toBeUndefined();
-    expect(() => setSheet(t.world, nine(), { features: ["second-wind"] })).toThrow('"second-wind" is not a feature the app knows.');
-    expect(() => setSheet(t.world, nine(), { features: "luck" })).toThrow();
+    expect(sheetOf(t.world, sarah()).features).toBeUndefined();
+    expect(() => setSheet(t.world, sarah(), { features: ["second-wind"] })).toThrow('"second-wind" is not a feature the app knows.');
+    expect(() => setSheet(t.world, sarah(), { features: "luck" })).toThrow();
   });
 
   it("a check with Reliable Talent says what the feature did, in the story's line", async () => {
@@ -485,25 +485,25 @@ describe("features in a story", () => {
   it("an attack with Improved Critical scores a Critical Hit on a 19", async () => {
     const storyId = await ready(["improved-critical"]);
     bookDice.d20 = falls(19);
-    const roll = attackWith(t.world, storyId, { personId: sam(), targetId: nine(), attack: "Longsword" }, { writing: false });
+    const roll = attackWith(t.world, storyId, { personId: sam(), targetId: sarah(), attack: "Longsword" }, { writing: false });
     expect(roll.attack).toMatchObject({ dice: [19], hit: true, crit: true });
     // A Critical Hit rolls the damage dice twice: two d8 of 4, plus 3.
     expect(roll.attack!.damage).toEqual([{ kind: "Slashing", dice: [4, 4], sides: 8, plus: 3, total: 11 }]);
     expect(roll.attack!.because).toContain("Improved Critical: a 19 or 20 on the die that hits is a Critical Hit.");
-    expect(hp(storyId, nine())).toBe(29);
+    expect(hp(storyId, sarah())).toBe(29);
     // Without the feature the same 19 is a plain hit.
     setSheet(t.world, sam(), { ...sheetOf(t.world, sam()), features: [] });
-    expect(attackWith(t.world, storyId, { personId: sam(), targetId: nine(), attack: "Longsword" }, { writing: false }).attack).toMatchObject({ hit: true, crit: false });
+    expect(attackWith(t.world, storyId, { personId: sam(), targetId: sarah(), attack: "Longsword" }, { writing: false }).attack).toMatchObject({ hit: true, crit: false });
   });
 
   it("Evasion: no damage on a successful Dexterity save for half, half on a failed one", async () => {
     const storyId = await ready([], ["evasion"]);
-    // Burning Hands: 3d6, every die a 4, is 12. Nine Coins rolls 10 + 0 against 14 and fails: half, 6.
+    // Burning Hands: 3d6, every die a 4, is 12. Sarah rolls 10 + 0 against 14 and fails: half, 6.
     const failed = burn(storyId).cast!.results[0]!;
     expect(failed.save).toMatchObject({ ability: "dex", success: false });
     expect(failed.save!.because).toContain("Evasion: half the damage on a failure.");
     expect(failed.book).toMatchObject({ type: "damage", taken: 6 });
-    expect(hp(storyId, nine())).toBe(34);
+    expect(hp(storyId, sarah())).toBe(34);
     // A 15 succeeds: nothing at all.
     bookDice.d20 = falls(15);
     const kept = burn(storyId).cast!.results[0]!;
@@ -511,9 +511,9 @@ describe("features in a story", () => {
     expect(kept.save!.because).toContain("Evasion: no damage on a success.");
     expect(kept.damage).toEqual([]);
     expect(kept.book).toBeUndefined();
-    expect(hp(storyId, nine())).toBe(34);
+    expect(hp(storyId, sarah())).toBe(34);
     // Without Evasion the same two rolls take all of it, then half.
-    setSheet(t.world, nine(), { vitals: vitals(40) });
+    setSheet(t.world, sarah(), { vitals: vitals(40) });
     bookDice.d20 = falls(10);
     expect(burn(storyId).cast!.results[0]!.book).toMatchObject({ taken: 12 });
     bookDice.d20 = falls(15);
@@ -526,21 +526,21 @@ describe("features in a story", () => {
     const result = burn(storyId).cast!.results[0]!;
     expect(result.save).toMatchObject({ mode: "advantage", dice: [5, 16], success: true });
     expect(result.save!.because).toContain("Magic Resistance: Advantage against a spell.");
-    expect(last(storyId)).toContain("Saving throw for Nine Coins, Dexterity, against Burning Hands");
+    expect(last(storyId)).toContain("Saving throw for Sarah, Dexterity, against Burning Hands");
     // A saving throw asked for from the Check panel is against no spell the app knows of.
-    const plain = rollCheck(t.world, storyId, { personId: nine(), kind: "save", ability: "dex", dc: 14 }, { writing: false });
+    const plain = rollCheck(t.world, storyId, { personId: sarah(), kind: "save", ability: "dex", dc: 14 }, { writing: false });
     expect(plain.check!.mode).toBe("normal");
   });
 
   it("Feral Instinct gives Advantage on Initiative when a fight starts", async () => {
     const storyId = await ready(["feral-instinct"]);
     bookDice.d20 = falls(4, 17, 9);
-    fightDo(t.world, storyId, { do: "start", fighters: [{ personId: sam(), side: "with", surprised: false }, { personId: nine(), side: "against", surprised: false }] }, { writing: false });
+    fightDo(t.world, storyId, { do: "start", fighters: [{ personId: sam(), side: "with", surprised: false }, { personId: sarah(), side: "against", surprised: false }] }, { writing: false });
     const fighters = fightNow(t.world, storyId)!.fighters;
     const mine = fighters.find((f) => f.personId === sam())!;
     expect(mine).toMatchObject({ mode: "advantage", dice: [4, 17], total: 17 });
     expect(mine.because).toContain("Feral Instinct: Advantage on Initiative.");
-    expect(fighters.find((f) => f.personId === nine())).toMatchObject({ mode: "normal", dice: [9] });
+    expect(fighters.find((f) => f.personId === sarah())).toMatchObject({ mode: "normal", dice: [9] });
   });
 
   it("Luck rolls a 1 on a Death Saving Throw again", async () => {

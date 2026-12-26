@@ -80,7 +80,7 @@ function TrackRow({
   shown?: string;
   /** What an empty line says. */
   ask: string;
-  /** What the line is about, for a screen reader: "Nine Coins, doing". */
+  /** What the line is about, for a screen reader: "Sarah, doing". */
   what: string;
   busy: boolean;
   /** Left out for a line that is changed somewhere else. */

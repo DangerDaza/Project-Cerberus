@@ -12,7 +12,7 @@
 // do, so that the story can surprise whoever plays it. Knives and chance
 // cards are always in the open, because the app has no sealed kind of them.
 
-import type { KeptCount, StarterInfo, WorldInput } from "../../shared/types.ts";
+import type { KeptCount, StarterInfo } from "../../shared/types.ts";
 import { addBlade, addCard } from "../rules/heads.ts";
 import { addByHand } from "../rules/happenings.ts";
 import { addPlot } from "../rules/plots.ts";
@@ -20,21 +20,16 @@ import { addRumour } from "../rules/rumours.ts";
 import { setCovers } from "../rules/covers.ts";
 import { GREYWETHER } from "./starters/greywether.ts";
 import { HALFWAY } from "./starters/halfway.ts";
-import { TALLOW_ROW } from "./starters/tallow-row.ts";
 import type { StarterWorld } from "./starters/types.ts";
 import type { WorldDb } from "./worlddb.ts";
 
 export type { StarterWorld } from "./starters/types.ts";
 
-/** Every world Cerberus comes with. The first is the small one a fresh install has always been given. */
-export const STARTERS: readonly StarterWorld[] = [TALLOW_ROW, GREYWETHER, HALFWAY];
+/** Every world Cerberus comes with. */
+export const STARTERS: readonly StarterWorld[] = [GREYWETHER, HALFWAY];
 
-/** Tallow Row's own description, for the callers that knew only the one starter world. */
-export const STARTER_WORLD: WorldInput = TALLOW_ROW.world;
-
-/** The starter world a screen asked for. `true` is how the first one was always asked for. */
+/** The starter world a screen asked for, by its id. */
 export function starterOf(asked: unknown): StarterWorld | undefined {
-  if (asked === true) return TALLOW_ROW;
   return typeof asked === "string" ? STARTERS.find((s) => s.id === asked) : undefined;
 }
 
@@ -102,11 +97,6 @@ export function seedStarter(world: WorldDb, starter: StarterWorld, opts: { kept?
 
   const secrets = secretsOf(starter);
   if (kept && secrets.plots + secrets.hidden + secrets.talk > 0) world.setMeta(KEPT_META, JSON.stringify(secrets));
-}
-
-/** Tallow Row, as it was always put in. */
-export function seedStarterWorld(world: WorldDb): void {
-  seedStarter(world, TALLOW_ROW);
 }
 
 /** What a world made from a starter keeps from its player, or null when it keeps nothing. */

@@ -51,7 +51,7 @@ test("a Paladin is given their class on their own page, makes the class's choice
   const id = await people(request, worldId);
   const sam = id("Sam Calloway");
   await json(await request.put(`/api/worlds/${worldId}/rulebook`, { data: { mode: "full" } }));
-  await json(await request.put(`/api/worlds/${worldId}/people/${id("Nine Coins")}/sheet`, { data: { vitals: { hpMax: 60, ac: 13, speed: 30, initiative: 0, resist: [], immune: [], vulnerable: [], deathSaves: false } } }));
+  await json(await request.put(`/api/worlds/${worldId}/people/${id("Sarah")}/sheet`, { data: { vitals: { hpMax: 60, ac: 13, speed: 30, initiative: 0, resist: [], immune: [], vulnerable: [], deathSaves: false } } }));
 
   // The character's own page says they have no class yet, and leads to it.
   await page.goto(`/#/world/${worldId}/people`);
@@ -213,7 +213,7 @@ test("a Rogue's Sneak Attack is a tick on the attack, and the app rolls the dice
   const { worldId, storyId } = await openStory(page, request);
   const id = await people(request, worldId);
   await json(await request.put(`/api/worlds/${worldId}/rulebook`, { data: { mode: "full" } }));
-  await json(await request.put(`/api/worlds/${worldId}/people/${id("Nine Coins")}/sheet`, { data: { vitals: { hpMax: 60, ac: 13, speed: 30, initiative: 0, resist: [], immune: [], vulnerable: [], deathSaves: false } } }));
+  await json(await request.put(`/api/worlds/${worldId}/people/${id("Sarah")}/sheet`, { data: { vitals: { hpMax: 60, ac: 13, speed: 30, initiative: 0, resist: [], immune: [], vulnerable: [], deathSaves: false } } }));
   // The quick way: class and level, and the app fills the sheet.
   const sheet = await classFromOwnPage(page, worldId, "Sam Calloway");
   const start = sheet.locator("[data-sheet-from-class]");

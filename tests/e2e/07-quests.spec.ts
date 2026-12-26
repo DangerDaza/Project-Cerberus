@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
-import type { PlayState, QuestsView, WorldDetail } from "../../src/shared/types.ts";
-import { backToStory, composer, elseWord, ensureConnected, finished, json, openElse, say } from "./helpers.ts";
+import type { PlayState, QuestsView } from "../../src/shared/types.ts";
+import { backToStory, composer, elseWord, ensureConnected, finished, json, newStreet, openElse, say } from "./helpers.ts";
 
 // Quests: what is owed, promised and aimed for. The stand-in note-taker marks
 // a sentence that says someone owes, promised or means to do something, and
@@ -28,7 +28,7 @@ const column = (page: Page, kind: "debt" | "promise" | "goal" | "closed") => pag
 
 async function open(page: Page, request: APIRequestContext): Promise<{ worldId: string; storyId: number; base: string }> {
   await ensureConnected(request);
-  const world = await json<WorldDetail>(await request.post("/api/worlds", { data: { starter: true } }));
+  const world = await newStreet(request);
   const id = (name: string): number => world.people.find((p) => p.name === name)!.id;
   const { storyId } = await json<{ storyId: number }>(
     await request.post(`/api/worlds/${world.id}/stories`, {

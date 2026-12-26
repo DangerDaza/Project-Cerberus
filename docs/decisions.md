@@ -5746,7 +5746,8 @@ The rule is in `src/server/welcome.ts`, asked once as Cerberus starts. There
 are worlds: this is not a new player, that is written down in the settings
 (`welcome.done`), and the first launch is never offered on this PC again, even
 if every world is later taken away. There are none, and it has been finished,
-skipped or switched off: the small starter world is made, as it always was.
+skipped or switched off: the small starter world is made, as it always was
+(since 2026-12-26 nothing is made: F4b).
 There are none and nobody has been through it: it waits, and nothing is made.
 It stops waiting the moment a world exists, however that came about (a starter
 picked, an empty one made, a backup restored). Only worlds are looked at, not
@@ -5783,6 +5784,15 @@ mystery with a clock on it and a strike. Each has eight people with a page
 filled in, places in three parts of the world (so that near and far mean
 something), and one person to play. They are in `src/server/db/starters/`, one
 file each, as data: `StarterWorld` in `types.ts`.
+
+**F4b. The first starter world is gone.** 2026-12-26.
+The owner asked for Tallow Row to be taken out. Cerberus comes with two
+worlds, Greywether and Halfway, and no world is made by itself any more: a
+copy that skipped the first launch, or whose worlds are all gone, shows an
+empty list with "New world" on it. Neither of the two is made in its place,
+because each asks first whether to keep its secrets. A world already made
+from Tallow Row is a world like any other and is not touched. The street
+lives on only as the tests' made-up world, in `tests/fixtures/street.json`.
 
 **F5. A starter world is material, not scenery.** 2026-12-25.
 The owner's rule for the whole app is to take away the AI's room to be lazy by
@@ -5852,7 +5862,8 @@ worlds waiting to be put back count the same as worlds on the list (F1).
 Nearly every test begins from a fresh copy and expects the small starter
 world to be there. Changing them all would have changed what they test. So
 the shared test servers set `CERBERUS_WELCOME=off`, which makes a fresh copy
-start as it did before, and the first launch is tested on copies of its own:
+start as it did before (since 2026-12-26 the shared test server puts the
+tests' own street in first, F4b), and the first launch is tested on copies of its own:
 each of its browser tests starts a Cerberus in a new folder and stops it
 afterwards, and one app-window test opens the window on it.
 

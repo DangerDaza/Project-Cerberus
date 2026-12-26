@@ -320,7 +320,7 @@ export function fightLine(e: FightEvent): string {
   }
 }
 
-/** One person's Initiative roll with its numbers: "Nine Coins: d20 12 + 3 = 15". */
+/** One person's Initiative roll with its numbers: "Sarah: d20 12 + 3 = 15". */
 export function initiativeNumbers(f: Fighter): string {
   const used = f.mode === "advantage" ? Math.max(...f.dice) : f.mode === "disadvantage" ? Math.min(...f.dice) : (f.dice[0] ?? 0);
   const two = f.dice.length === 2 ? ` (the ${f.mode === "advantage" ? "higher" : "lower"} of ${f.dice[0]} and ${f.dice[1]})` : "";

@@ -1,7 +1,7 @@
 // Starts a throwaway Cerberus for the browser tests: its own port, an empty
 // data folder made fresh for every run, and a quick stand-in narrator.
 
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -24,9 +24,14 @@ process.env.CERBERUS_PRETEND_VOICE_MS ??= "300";
 // it hums and writes a few small files, so no test ever downloads the real model.
 process.env.CERBERUS_VOICE_ENGINE ??= fileURLToPath(new URL("../tests/fixtures/standin-voice-engine.mjs", import.meta.url));
 process.env.CERBERUS_CLOUDFLARED = fileURLToPath(new URL("../tests/fixtures/standin-cloudflared.mjs", import.meta.url));
-// A fresh copy starts as it did before there was a first launch: with the small
-// starter world already there. The first launch has a server of its own to be tested on.
+// The first launch has a server of its own to be tested on. Here the tests' own street is already there.
 process.env.CERBERUS_WELCOME ??= "off";
+const { Worlds } = await import("../dist/server/db/worlds.js");
+const { seedStarter } = await import("../dist/server/db/starter.js");
+const street = JSON.parse(readFileSync(new URL("../tests/fixtures/street.json", import.meta.url), "utf8"));
+const worlds = new Worlds(join(process.env.CERBERUS_DATA, "worlds"));
+worlds.create(street.world, { seed: (world) => seedStarter(world, street) });
+worlds.closeAll();
 
 // The Update button works on two throwaway git folders, never on the code these tests run from.
 const { makeUpdateRepos } = await import("../tests/fixtures/update-repos.mjs");

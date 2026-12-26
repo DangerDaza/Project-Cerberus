@@ -70,7 +70,7 @@ test("Full is a third position on a world's switch, and a sheet then says what a
   await expect(page.locator('[data-vitals-of="Sam Calloway"]')).toHaveText("Hit Points 24, Armor Class 17, speed 30 feet, Initiative +3.");
 
   // A stat block fills them too, with what it shrugs off.
-  const hers = await openSheet(page, worldId, "Nine Coins");
+  const hers = await openSheet(page, worldId, "Sarah");
   await field(hers, "Take the numbers from the rule book").fill("Skeleton");
   await hers.getByRole("button", { name: /^Skeleton/ }).first().click();
   await expect(field(hers, "Hit Points")).toHaveValue("13");
@@ -79,7 +79,7 @@ test("Full is a third position on a world's switch, and a sheet then says what a
   await expect(hers.locator("[data-death-saves]")).not.toBeChecked();
   await hers.getByRole("button", { name: "Save" }).click();
   await expect(hers).toBeHidden();
-  await expect(page.locator('[data-vitals-of="Nine Coins"]')).toHaveText(
+  await expect(page.locator('[data-vitals-of="Sarah"]')).toHaveText(
     "Hit Points 13, Armor Class 14, speed 30 feet, Initiative +3. Immune to Poison. Vulnerable to Bludgeoning. Hit Point Dice: 2d8.",
   );
 
@@ -96,7 +96,7 @@ test("Full is a third position on a world's switch, and a sheet then says what a
   const id = await people(request, worldId);
   expect(view.setting).toEqual({ mode: "full", narratorAsks: true, ownMayDie: false });
   expect(view.sheets[id("Sam Calloway")]!.vitals).toEqual({ hpMax: 24, ac: 17, speed: 30, initiative: 3, resist: [], immune: [], vulnerable: [], deathSaves: false });
-  expect(view.sheets[id("Nine Coins")]!.vitals).toMatchObject({ hpMax: 13, ac: 14, immune: ["Poison"], vulnerable: ["Bludgeoning"] });
+  expect(view.sheets[id("Sarah")]!.vitals).toMatchObject({ hpMax: 13, ac: 14, immune: ["Poison"], vulnerable: ["Bludgeoning"] });
 });
 
 test("the app keeps Hit Points through a story: hurt, down, dying, dead, and your own character spared", async ({ page, request }) => {
@@ -105,7 +105,7 @@ test("the app keeps Hit Points through a story: hurt, down, dying, dead, and you
   await json(await request.put(`/api/worlds/${worldId}/rulebook`, { data: { mode: "full" } }));
   const vitals = { ac: 12, speed: 30, initiative: 1, resist: [], immune: [], vulnerable: [], deathSaves: false };
   await json(await request.put(`/api/worlds/${worldId}/people/${id("Sam Calloway")}/sheet`, { data: { vitals: { ...vitals, hpMax: 24 } } }));
-  await json(await request.put(`/api/worlds/${worldId}/people/${id("Nine Coins")}/sheet`, { data: { vitals: { ...vitals, hpMax: 13, vulnerable: ["Bludgeoning"] } } }));
+  await json(await request.put(`/api/worlds/${worldId}/people/${id("Sarah")}/sheet`, { data: { vitals: { ...vitals, hpMax: 13, vulnerable: ["Bludgeoning"] } } }));
   await page.reload();
   await finished(page);
 
@@ -113,7 +113,7 @@ test("the app keeps Hit Points through a story: hurt, down, dying, dead, and you
   const form = page.getByRole("form", { name: "Hit Points" });
   await expect(standing(page, "Sam Calloway")).toContainText("24 of 24");
   await expect(standing(page, "Sam Calloway")).toContainText("unhurt");
-  await expect(standing(page, "Nine Coins")).toContainText("13 of 13");
+  await expect(standing(page, "Sarah")).toContainText("13 of 13");
 
   // A blow. The line in the story says it in words; the numbers are beside it for the player.
   await field(form, "How many").fill("13");
@@ -125,12 +125,12 @@ test("the app keeps Hit Points through a story: hurt, down, dying, dead, and you
   await expect(bookLines(page).last().locator(".book-numbers")).toHaveText("13 damage. 11 of 24 Hit Points.");
 
   // She is vulnerable to it: doubled. A monster dies at 0.
-  await field(form, "Who").selectOption({ label: "Nine Coins" });
+  await field(form, "Who").selectOption({ label: "Sarah" });
   await field(form, "How many").fill("7");
   await field(form, "Type of damage").selectOption("Bludgeoning");
   await form.getByRole("button", { name: "Deal it" }).click();
-  await expect(standing(page, "Nine Coins")).toHaveAttribute("data-state", "dead");
-  await expect(bookLines(page).last()).toContainText("Vulnerable to Bludgeoning damage: doubled. Nine Coins dies.");
+  await expect(standing(page, "Sarah")).toHaveAttribute("data-state", "dead");
+  await expect(bookLines(page).last()).toContainText("Vulnerable to Bludgeoning damage: doubled. Sarah dies.");
   await expect(bookLines(page).last().locator(".book-numbers")).toHaveText("7 dealt, 14 taken.");
   // Nothing more is offered for the dead but bringing them back.
   await expect(field(form, "What happens").locator("option")).toHaveText(["Bring them back to life"]);
@@ -161,7 +161,7 @@ test("the app keeps Hit Points through a story: hurt, down, dying, dead, and you
   await say(page, "Everything goes dark.");
   const sent = await lastPrompt(request, worldId, storyId);
   expect(sent).toContain("Hurt, falling and dying");
-  expect(sent).toContain("<hurt>\nHow the people here stand now. It is settled: write it as it is.\n- Sam Calloway: down: unconscious, no longer dying.\n- Nine Coins: dead.\n</hurt>");
+  expect(sent).toContain("<hurt>\nHow the people here stand now. It is settled: write it as it is.\n- Sam Calloway: down: unconscious, no longer dying.\n- Sarah: dead.\n</hurt>");
   expect(sent).not.toMatch(/\d+ of \d+|\d+ Hit Points|Hit Points \d+/);
 
   // Healing brings them round. Undo takes the newest thing back.
@@ -185,14 +185,14 @@ test("an attack is rolled against Armor Class, and a hit takes its damage off th
   // A sheet's attacks: from a stat block, from the book's weapons, and by hand.
   await page.goto(`/#/world/${worldId}/people`);
   await expect(page.locator('[data-attacks-of="Sam Calloway"]')).toHaveText("Attacks: Unarmed Strike.");
-  const hers = await openSheet(page, worldId, "Nine Coins");
+  const hers = await openSheet(page, worldId, "Sarah");
   await field(hers, "Take the numbers from the rule book").fill("Skeleton");
   await hers.getByRole("button", { name: /^Skeleton/ }).first().click();
   await expect(hers.locator('[data-attack-of="Shortsword"]')).toContainText("Shortsword: +5 to hit, reach 5 ft. 1d6 + 3 Piercing.");
   await expect(hers.locator('[data-attack-of="Shortbow"]')).toContainText("Shortbow: +5 to hit, range 80/320 ft. 1d6 + 3 Piercing.");
   await hers.getByRole("button", { name: "Save" }).click();
   await expect(hers).toBeHidden();
-  await expect(page.locator('[data-attacks-of="Nine Coins"]')).toHaveText("Attacks: Shortsword, Shortbow, Unarmed Strike.");
+  await expect(page.locator('[data-attacks-of="Sarah"]')).toHaveText("Attacks: Shortsword, Shortbow, Unarmed Strike.");
 
   const sheet = await openSheet(page, worldId, "Sam Calloway");
   await field(sheet, "Strength").fill("16");
@@ -227,7 +227,7 @@ test("an attack is rolled against Armor Class, and a hit takes its damage off th
   await expect(page.locator('[data-attacks-of="Sam Calloway"]')).toHaveText("Attacks: Longsword, Unarmed Strike.");
   const view = await json<RulebookWorldView>(await request.get(`/api/worlds/${worldId}/rulebook`));
   expect(view.sheets[id("Sam Calloway")]!.attacks).toEqual([{ name: "Longsword", reach: "melee", span: "reach 5 ft.", bonus: 5, damage: [{ count: 1, sides: 8, plus: 3, kind: "Slashing" }], rider: "Versatile (1d10). In two hands it deals 1d10." }]);
-  expect(view.sheets[id("Nine Coins")]!.attacks!.map((a) => a.name)).toEqual(["Shortsword", "Shortbow"]);
+  expect(view.sheets[id("Sarah")]!.attacks!.map((a) => a.name)).toEqual(["Shortsword", "Shortbow"]);
 
   // In the story: the panel says what the roll will be before it is made. The d20 falls 12 and every damage die 3.
   await page.goto(`/#/world/${worldId}/story/${storyId}`);
@@ -235,13 +235,13 @@ test("an attack is rolled against Armor Class, and a hit takes its damage off th
   await page.getByRole("button", { name: "Attack", exact: true }).click();
   const form = page.getByRole("form", { name: "Attack" });
   await expect(field(form, "Who attacks")).toHaveValue(String(id("Sam Calloway")));
-  await expect(field(form, "Whom")).toHaveValue(String(id("Nine Coins")));
+  await expect(field(form, "Whom")).toHaveValue(String(id("Sarah")));
   await expect(form.locator("[data-attack-plan]")).toContainText("d20 +5 against Armor Class 14. A hit deals 1d8 + 3 Slashing.");
   await form.getByRole("button", { name: "Roll the attack" }).click();
   const line = bookLines(page).last();
   await expect(line).toHaveAttribute("data-attack", "hit");
   await expect(line).toContainText(
-    "Attack roll for Sam Calloway against Nine Coins, with Longsword: d20 rolled 12, plus 5, total 17 against Armor Class 14. It hits. Nine Coins takes Slashing damage: a hard hurt. Nine Coins is now hurt.",
+    "Attack roll for Sam Calloway against Sarah, with Longsword: d20 rolled 12, plus 5, total 17 against Armor Class 14. It hits. Sarah takes Slashing damage: a hard hurt. Sarah is now hurt.",
   );
   await expect(line.locator(".book-numbers")).toHaveText("Damage: 1d8 + 3 Slashing: 3 + 3 = 6. 6 damage. 7 of 13 Hit Points.");
 
@@ -256,7 +256,7 @@ test("an attack is rolled against Armor Class, and a hit takes its damage off th
   await field(form, "Cover the target has").selectOption("none");
 
   // She shoots back from beside him: two dice, the lower.
-  await field(form, "Who attacks").selectOption({ label: "Nine Coins" });
+  await field(form, "Who attacks").selectOption({ label: "Sarah" });
   await field(form, "With").selectOption({ label: "Shortbow (+5, 1d6 + 3 Piercing)" });
   await expect(form.locator("[data-attack-plan]")).toContainText("d20 +5 against Armor Class 15");
   await form.getByLabel("Within 5 feet of the target").check();
@@ -264,7 +264,7 @@ test("an attack is rolled against Armor Class, and a hit takes its damage off th
   await expect(form.locator("[data-attack-plan]")).toContainText("A ranged attack with an enemy within 5 feet: Disadvantage.");
   await form.getByRole("button", { name: "Roll the attack" }).click();
   await expect(bookLines(page).last()).toContainText(
-    "Attack roll for Nine Coins against Sam Calloway, with Shortbow: d20 rolled 12 (the lower of 12 and 12), plus 5, total 17 against Armor Class 15. It hits. Sam Calloway takes Piercing damage: a hard hurt. Sam Calloway is now hurt.",
+    "Attack roll for Sarah against Sam Calloway, with Shortbow: d20 rolled 12 (the lower of 12 and 12), plus 5, total 17 against Armor Class 15. It hits. Sam Calloway takes Piercing damage: a hard hurt. Sam Calloway is now hurt.",
   );
   await expect(bookLines(page).last().locator(".book-numbers")).toHaveText("Damage: 1d6 + 3 Piercing: 3 + 3 = 6. 6 damage. 18 of 24 Hit Points.");
   await expect(bookLines(page).last().locator(".book-because")).toHaveText("A ranged attack with an enemy within 5 feet: Disadvantage.");
@@ -274,13 +274,13 @@ test("an attack is rolled against Armor Class, and a hit takes its damage off th
   // Hit Points follow from the attacks, and from nothing else.
   await hpButton(page).click();
   await expect(standing(page, "Sam Calloway")).toContainText("18 of 24");
-  await expect(standing(page, "Nine Coins")).toContainText("7 of 13");
+  await expect(standing(page, "Sarah")).toContainText("7 of 13");
   await page.getByRole("form", { name: "Hit Points" }).getByRole("button", { name: "Close" }).click();
 
   // The narrator is sent every attack as it fell, and no number of Hit Points.
   await say(page, "I circle to her left.");
   const sent = await lastPrompt(request, worldId, storyId);
-  expect(sent).toContain("<dice>Attack roll for Sam Calloway against Nine Coins, with Longsword: d20 rolled 12, plus 5, total 17 against Armor Class 14. It hits.");
+  expect(sent).toContain("<dice>Attack roll for Sam Calloway against Sarah, with Longsword: d20 rolled 12, plus 5, total 17 against Armor Class 14. It hits.");
   expect(sent).toContain("total 17 against Armor Class 19. It misses.</dice>");
   expect(sent).toContain('A dice line that begins "Attack roll" says who struck at whom');
   expect(sent).not.toMatch(/\d+ of \d+|\d+ Hit Points|Hit Points \d+/);
@@ -297,7 +297,7 @@ test("a fight: Initiative sets the order, the turn passes round by round, and th
     }),
   );
   await json(
-    await request.put(`/api/worlds/${worldId}/people/${id("Nine Coins")}/sheet`, {
+    await request.put(`/api/worlds/${worldId}/people/${id("Sarah")}/sheet`, {
       data: { vitals: { ...vitals, hpMax: 13, ac: 14, initiative: 3 }, attacks: [{ name: "Shortsword", reach: "melee", span: "reach 5 ft.", bonus: 5, damage: [{ count: 1, sides: 6, plus: 3, kind: "Piercing" }], rider: "" }] },
     }),
   );
@@ -310,30 +310,30 @@ test("a fight: Initiative sets the order, the turn passes round by round, and th
   await fightButton.click();
   const form = page.getByRole("form", { name: "Fight" });
   await expect(form.getByLabel("Side of Sam Calloway")).toHaveValue("with");
-  await expect(form.getByLabel("Side of Nine Coins")).toHaveValue("against");
-  await form.locator('[data-fight-setup="Nine Coins"]').getByRole("checkbox").first().uncheck();
+  await expect(form.getByLabel("Side of Sarah")).toHaveValue("against");
+  await form.locator('[data-fight-setup="Sarah"]').getByRole("checkbox").first().uncheck();
   await expect(form.getByRole("button", { name: "Roll Initiative" })).toBeDisabled();
-  await form.locator('[data-fight-setup="Nine Coins"]').getByRole("checkbox").first().check();
-  await form.getByLabel("Nine Coins is surprised").check();
+  await form.locator('[data-fight-setup="Sarah"]').getByRole("checkbox").first().check();
+  await form.getByLabel("Sarah is surprised").check();
   await form.getByRole("button", { name: "Roll Initiative" }).click();
 
   // The d20 falls 12 for everyone: she has 15 even with the lower of two dice, he has 13.
   const start = bookLines(page).last();
   await expect(start).toHaveAttribute("data-fight", "start");
-  await expect(start).toContainText("A fight begins. They act in this order: Nine Coins, then Sam Calloway. Round 1. It is Nine Coins's turn.");
-  await expect(start.locator(".book-numbers")).toHaveText("Initiative. Nine Coins: d20 12 (the lower of 12 and 12) + 3 = 15; Sam Calloway: d20 12 + 1 = 13.");
-  await expect(start.locator(".book-because")).toHaveText("Nine Coins: Surprised: Disadvantage.");
-  await expect(page.locator("[data-fight-now]")).toHaveText("Fight, round 1. Nine Coins's turn.");
+  await expect(start).toContainText("A fight begins. They act in this order: Sarah, then Sam Calloway. Round 1. It is Sarah's turn.");
+  await expect(start.locator(".book-numbers")).toHaveText("Initiative. Sarah: d20 12 (the lower of 12 and 12) + 3 = 15; Sam Calloway: d20 12 + 1 = 13.");
+  await expect(start.locator(".book-because")).toHaveText("Sarah: Surprised: Disadvantage.");
+  await expect(page.locator("[data-fight-now]")).toHaveText("Fight, round 1. Sarah's turn.");
   await expect(form.locator("[data-fight-round]")).toHaveText("Round 1");
-  await expect(form.locator('[data-fighter="Nine Coins"]')).toHaveAttribute("data-turn", "true");
-  await expect(form.locator('[data-fighter="Nine Coins"]')).toContainText("Against you. Initiative 15. Unhurt.");
+  await expect(form.locator('[data-fighter="Sarah"]')).toHaveAttribute("data-turn", "true");
+  await expect(form.locator('[data-fighter="Sarah"]')).toContainText("Against you. Initiative 15. Unhurt.");
   await expect(form.locator('[data-fighter="Sam Calloway"]')).not.toHaveAttribute("data-turn", "true");
 
   // The app plays her turn: her first attack at him, and the turn passes.
   await form.getByRole("button", { name: "Play their turn" }).click();
   await expect(bookLines(page).last()).toHaveText("It is Sam Calloway's turn.");
   await expect(bookLines(page).nth(-2)).toContainText(
-    "Attack roll for Nine Coins against Sam Calloway, with Shortsword: d20 rolled 12, plus 5, total 17 against Armor Class 15. It hits. Sam Calloway takes Piercing damage: a hard hurt. Sam Calloway is now hurt.",
+    "Attack roll for Sarah against Sam Calloway, with Shortsword: d20 rolled 12, plus 5, total 17 against Armor Class 15. It hits. Sam Calloway takes Piercing damage: a hard hurt. Sam Calloway is now hurt.",
   );
   await expect(page.locator("[data-fight-now]")).toHaveText("Fight, round 1. Sam Calloway's turn.");
   await expect(form.locator('[data-fighter="Sam Calloway"]')).toHaveAttribute("data-turn", "true");
@@ -345,26 +345,26 @@ test("a fight: Initiative sets the order, the turn passes round by round, and th
   await page.getByRole("button", { name: "Attack", exact: true }).click();
   const attack = page.getByRole("form", { name: "Attack" });
   await expect(field(attack, "Who attacks")).toHaveValue(String(id("Sam Calloway")));
-  await expect(field(attack, "Whom")).toHaveValue(String(id("Nine Coins")));
+  await expect(field(attack, "Whom")).toHaveValue(String(id("Sarah")));
   await attack.getByRole("button", { name: "Roll the attack" }).click();
-  await expect(bookLines(page).last()).toContainText("It hits. Nine Coins takes Slashing damage: a hard hurt. Nine Coins is now hurt.");
+  await expect(bookLines(page).last()).toContainText("It hits. Sarah takes Slashing damage: a hard hurt. Sarah is now hurt.");
   await fightButton.click();
-  await expect(form.locator('[data-fighter="Nine Coins"]')).toContainText("Against you. Initiative 15. Hurt.");
+  await expect(form.locator('[data-fighter="Sarah"]')).toContainText("Against you. Initiative 15. Hurt.");
   await form.getByRole("button", { name: "End your turn" }).click();
-  await expect(bookLines(page).last()).toHaveText("Round 2 begins. It is Nine Coins's turn.");
+  await expect(bookLines(page).last()).toHaveText("Round 2 begins. It is Sarah's turn.");
   await expect(form.locator("[data-fight-round]")).toHaveText("Round 2");
 
   // The narrator is told the round, the order and whose turn it is, and no roll or Hit Point.
   await say(page, "I back toward the door.");
   const sent = await lastPrompt(request, worldId, storyId);
-  expect(sent).toContain("<fight>\nA fight is on, round 2. They act in this order, one turn each in a round: Nine Coins, then Sam Calloway. It is Nine Coins's turn now. Sam Calloway fights alone against Nine Coins.\n</fight>");
+  expect(sent).toContain("<fight>\nA fight is on, round 2. They act in this order, one turn each in a round: Sarah, then Sam Calloway. It is Sarah's turn now. Sam Calloway fights alone against Sarah.\n</fight>");
   expect(sent).toContain("A fight\nWhen a fight is on, a block named <fight> before your reply gives the round");
-  expect(sent).toContain("<dice>Round 2 begins. It is Nine Coins's turn.</dice>");
+  expect(sent).toContain("<dice>Round 2 begins. It is Sarah's turn.</dice>");
   expect(sent).not.toMatch(/\d+ of \d+|\d+ Hit Points|Hit Points \d+|Initiative/);
 
   // She yields. With two in it, that ends the fight, and another can begin.
-  await form.getByRole("button", { name: "Nine Coins is out of the fight" }).click();
-  await expect(bookLines(page).last()).toHaveText("Nine Coins is out of the fight. The fight is over.");
+  await form.getByRole("button", { name: "Sarah is out of the fight" }).click();
+  await expect(bookLines(page).last()).toHaveText("Sarah is out of the fight. The fight is over.");
   await expect(page.locator("[data-fight-now]")).toHaveCount(0);
   await expect(form.getByRole("button", { name: "Roll Initiative" })).toBeVisible();
   const state = await json<PlayState>(await request.get(`/api/worlds/${worldId}/stories/${storyId}`));
@@ -386,7 +386,7 @@ test("a spell is cast from a sheet: the slot is spent, the app rolls for each ta
       },
     }),
   );
-  await json(await request.put(`/api/worlds/${worldId}/people/${id("Nine Coins")}/sheet`, { data: { vitals: { ...vitals, hpMax: 40, ac: 13 } } }));
+  await json(await request.put(`/api/worlds/${worldId}/people/${id("Sarah")}/sheet`, { data: { vitals: { ...vitals, hpMax: 40, ac: 13 } } }));
   await page.reload();
   await finished(page);
 
@@ -402,19 +402,19 @@ test("a spell is cast from a sheet: the slot is spent, the app rolls for each ta
   const at = form.getByRole("group", { name: "Cast at" });
   // Nobody aims a spell attack at themselves.
   await expect(at.getByLabel("Sam Calloway")).toBeDisabled();
-  await at.getByLabel("Nine Coins").check();
+  await at.getByLabel("Sarah").check();
   await form.getByRole("button", { name: "Cast it" }).click();
 
   // The d20 falls 12 and every other die 3: 12 + 6 against Armor Class 13 hits, for 2d10 at caster level 5.
   const bolt = bookLines(page).last();
   await expect(bolt).toHaveAttribute("data-cast", "cantrip");
   await expect(bolt).toContainText(
-    "Spell. Sam Calloway casts Fire Bolt at Nine Coins. Attack roll for Sam Calloway against Nine Coins, with Fire Bolt: d20 rolled 12, plus 6, total 18 against Armor Class 13. It hits. Nine Coins takes Fire damage",
+    "Spell. Sam Calloway casts Fire Bolt at Sarah. Attack roll for Sam Calloway against Sarah, with Fire Bolt: d20 rolled 12, plus 6, total 18 against Armor Class 13. It hits. Sarah takes Fire damage",
   );
-  await expect(bolt.locator(".book-numbers")).toContainText("A cantrip: no spell slot. Damage to Nine Coins: 2d10 Fire: 3 + 3 = 6.");
+  await expect(bolt.locator(".book-numbers")).toContainText("A cantrip: no spell slot. Damage to Sarah: 2d10 Fire: 3 + 3 = 6.");
   const hpOf = async (name: string): Promise<number> =>
     (await json<PlayState>(await request.get(`/api/worlds/${worldId}/stories/${storyId}`))).rulebook!.standing!.find((x) => x.name === name)!.standing.hp;
-  expect(await hpOf("Nine Coins")).toBe(34);
+  expect(await hpOf("Sarah")).toBe(34);
 
   // A spell with a saving throw: a slot of its level, the damage rolled once, half on a success.
   await field(form, "Which spell").selectOption("Fireball");
@@ -423,9 +423,9 @@ test("a spell is cast from a sheet: the slot is spent, the app rolls for each ta
   await form.getByRole("button", { name: "Cast it" }).click();
   const ball = bookLines(page).last();
   await expect(ball).toHaveAttribute("data-cast", "slot");
-  await expect(ball).toContainText("Spell. Sam Calloway casts Fireball at Nine Coins. Saving throw for Nine Coins, Dexterity, against Fireball: d20 rolled 12, total 12 against 14. Failed.");
+  await expect(ball).toContainText("Spell. Sam Calloway casts Fireball at Sarah. Saving throw for Sarah, Dexterity, against Fireball: d20 rolled 12, total 12 against 14. Failed.");
   await expect(ball.locator(".book-numbers")).toContainText("A level 3 spell slot. Damage, rolled once: 8d6 Fire: 3 + 3 + 3 + 3 + 3 + 3 + 3 + 3 = 24.");
-  expect(await hpOf("Nine Coins")).toBe(10);
+  expect(await hpOf("Sarah")).toBe(10);
   await expect(form.locator("[data-cast-slots]")).toContainText("1 of 2 at level 3");
 
   // A spell that needs Concentration: the app rolls the saving throw and keeps track of who holds what.
@@ -433,7 +433,7 @@ test("a spell is cast from a sheet: the slot is spent, the app rolls for each ta
   await expect(form.locator("[data-cast-plan]")).toContainText("Each target makes a Wisdom saving throw against 14. The app rolls the saving throw only.");
   await expect(form.locator("[data-cast-plan]")).toContainText("It needs Concentration.");
   await form.getByRole("button", { name: "Cast it" }).click();
-  await expect(bookLines(page).last()).toContainText("Saving throw for Nine Coins, Wisdom, against Hold Person: d20 rolled 12, total 12 against 14. Failed. Sam Calloway is concentrating on Hold Person now.");
+  await expect(bookLines(page).last()).toContainText("Saving throw for Sarah, Wisdom, against Hold Person: d20 rolled 12, total 12 against 14. Failed. Sam Calloway is concentrating on Hold Person now.");
   await expect(form.locator("[data-cast-holding]")).toHaveText("Concentrating on Hold Person.");
   await expect(form.locator("[data-cast-slots]")).toContainText("2 of 3 at level 2");
   // Another spell that needs it would end the first, and the panel says so beforehand.
@@ -469,7 +469,7 @@ test("a spell is cast from a sheet: the slot is spent, the app rolls for each ta
   await expect(page.locator('[data-casting-of="Sam Calloway"]')).toHaveText(
     "Casts spells with Wisdom. Spell slots: 4 of level 1, 3 of level 2, 2 of level 3. Spells: Fire Bolt, Fireball, Cure Wounds, Hold Person, Bless.",
   );
-  await expect(page.locator('[data-casting-of="Nine Coins"]')).toHaveCount(0);
+  await expect(page.locator('[data-casting-of="Sarah"]')).toHaveCount(0);
   const sheet = await openSheet(page, worldId, "Sam Calloway");
   const casting = sheet.locator("[data-sheet-casting]");
   await expect(casting.locator('[data-spell="Fireball"]')).toContainText("Level 3. With a spell slot.");
@@ -506,10 +506,10 @@ test("a rest: a Short Rest spends Hit Point Dice, a Long Rest brings everything 
       },
     }),
   );
-  await json(await request.put(`/api/worlds/${worldId}/people/${id("Nine Coins")}/sheet`, { data: { vitals: { ...vitals, hpMax: 40 } } }));
+  await json(await request.put(`/api/worlds/${worldId}/people/${id("Sarah")}/sheet`, { data: { vitals: { ...vitals, hpMax: 40 } } }));
   const path = `/api/worlds/${worldId}/stories/${storyId}`;
   await json(await request.post(`${path}/book/hp`, { data: { action: "damage", personId: id("Sam Calloway"), amount: 20 } }));
-  await json(await request.post(`${path}/book/hp`, { data: { action: "damage", personId: id("Nine Coins"), amount: 10 } }));
+  await json(await request.post(`${path}/book/hp`, { data: { action: "damage", personId: id("Sarah"), amount: 10 } }));
   await page.reload();
   await finished(page);
 
@@ -519,23 +519,23 @@ test("a rest: a Short Rest spends Hit Point Dice, a Long Rest brings everything 
   const form = page.getByRole("form", { name: "Rest" });
   const stands = (name: string) => form.locator(`[data-rest-of="${name}"] [data-rest-stands]`);
   await expect(stands("Sam Calloway")).toHaveText("10 of 30 Hit Points. 5 of 5 Hit Point Dice left, d8+2 each.");
-  await expect(stands("Nine Coins")).toHaveText("30 of 40 Hit Points. No Hit Point Dice on their sheet.");
+  await expect(stands("Sarah")).toHaveText("30 of 40 Hit Points. No Hit Point Dice on their sheet.");
   await expect(form.locator("[data-rest-plan]")).toContainText("An hour of quiet. Each Hit Point Die spent gives back its roll plus their Constitution modifier, at least 1");
-  await expect(form.getByLabel("Hit Point Dice for Nine Coins")).toHaveCount(0);
+  await expect(form.getByLabel("Hit Point Dice for Sarah")).toHaveCount(0);
 
   // A Short Rest: two dice of d8, each 3 on the fixed die, plus 2 for Constitution. 10 becomes 20.
   await form.getByLabel("Hit Point Dice for Sam Calloway").fill("2");
   await form.getByRole("button", { name: "Take a Short Rest" }).click();
   const short = bookLines(page).last();
   await expect(short).toHaveAttribute("data-rest", "short");
-  await expect(short).toContainText("Short Rest. Sam Calloway and Nine Coins rest for an hour, doing nothing strenuous, and nothing breaks it. Sam Calloway is healed. Sam Calloway is now hurt.");
+  await expect(short).toContainText("Short Rest. Sam Calloway and Sarah rest for an hour, doing nothing strenuous, and nothing breaks it. Sam Calloway is healed. Sam Calloway is now hurt.");
   await expect(short.locator(".book-numbers")).toHaveText(
-    "Sam Calloway: 2 Hit Point Dice (d8+2): 3 + 2, 3 + 2. 10 healed. 20 of 30 Hit Points. 3 of 5 Hit Point Dice left. Nine Coins: No Hit Point Die spent.",
+    "Sam Calloway: 2 Hit Point Dice (d8+2): 3 + 2, 3 + 2. 10 healed. 20 of 30 Hit Points. 3 of 5 Hit Point Dice left. Sarah: No Hit Point Die spent.",
   );
   await expect(stands("Sam Calloway")).toHaveText("20 of 30 Hit Points. 3 of 5 Hit Point Dice left, d8+2 each.");
 
   // A spell slot spent and a spell held, then a Long Rest: Hit Points, dice and slots are back, and nobody is concentrating.
-  await json(await request.post(`${path}/book/cast`, { data: { personId: id("Sam Calloway"), spell: "Hold Person", targets: [id("Nine Coins")] } }));
+  await json(await request.post(`${path}/book/cast`, { data: { personId: id("Sam Calloway"), spell: "Hold Person", targets: [id("Sarah")] } }));
   await page.reload();
   await finished(page);
   await restButton.click();
@@ -545,10 +545,10 @@ test("a rest: a Short Rest spends Hit Point Dice, a Long Rest brings everything 
   await form.getByRole("button", { name: "Take a Long Rest" }).click();
   const long = bookLines(page).last();
   await expect(long).toHaveAttribute("data-rest", "long");
-  await expect(long).toContainText("Long Rest. Sam Calloway and Nine Coins rest for at least eight hours, most of them asleep, and nothing breaks it.");
+  await expect(long).toContainText("Long Rest. Sam Calloway and Sarah rest for at least eight hours, most of them asleep, and nothing breaks it.");
   await expect(long).toContainText("Sam Calloway is rested and whole again. Sam Calloway is now unhurt. Sam Calloway is no longer concentrating on Hold Person.");
   await expect(long.locator(".book-numbers")).toHaveText(
-    "Sam Calloway: 30 of 30 Hit Points. All 5 Hit Point Dice are back. Spell slots and the day's spells are back. Nine Coins: 40 of 40 Hit Points.",
+    "Sam Calloway: 30 of 30 Hit Points. All 5 Hit Point Dice are back. Spell slots and the day's spells are back. Sarah: 40 of 40 Hit Points.",
   );
   await expect(stands("Sam Calloway")).toHaveText("30 of 30 Hit Points. 5 of 5 Hit Point Dice left, d8+2 each.");
   const now = async () => (await json<PlayState>(await request.get(path))).rulebook!;
@@ -558,13 +558,13 @@ test("a rest: a Short Rest spends Hit Point Dice, a Long Rest brings everything 
   await say(page, "I wake, and put the kettle on.");
   const prompt = await lastPrompt(request, worldId, storyId);
   expect(prompt).toContain('Resting\nA dice line that begins "Short Rest" or "Long Rest" says who rested');
-  expect(prompt).toContain("<dice>Long Rest. Sam Calloway and Nine Coins rest for at least eight hours");
+  expect(prompt).toContain("<dice>Long Rest. Sam Calloway and Sarah rest for at least eight hours");
   expect(prompt).not.toMatch(/\d+ of \d+|Hit Point Di/);
 
   // Rolling Initiative breaks a rest, so none is taken while a fight is on.
   await json(
     await request.post(`${path}/book/fight`, {
-      data: { do: "start", fighters: [{ personId: id("Sam Calloway"), side: "with", surprised: false }, { personId: id("Nine Coins"), side: "against", surprised: false }] },
+      data: { do: "start", fighters: [{ personId: id("Sam Calloway"), side: "with", surprised: false }, { personId: id("Sarah"), side: "against", surprised: false }] },
     }),
   );
   await page.reload();
@@ -599,14 +599,14 @@ test("features that change a roll are ticked on a sheet, named before the roll, 
     }),
   );
   // A feature the app does not know is refused in words; Evasion is one it does.
-  const refused = await request.put(`/api/worlds/${worldId}/people/${id("Nine Coins")}/sheet`, { data: { vitals: { ...vitals, hpMax: 40 }, features: ["second-wind"] } });
+  const refused = await request.put(`/api/worlds/${worldId}/people/${id("Sarah")}/sheet`, { data: { vitals: { ...vitals, hpMax: 40 }, features: ["second-wind"] } });
   expect(refused.status()).toBe(400);
   expect(((await refused.json()) as { error: string }).error).toBe('"second-wind" is not a feature the app knows.');
-  await json(await request.put(`/api/worlds/${worldId}/people/${id("Nine Coins")}/sheet`, { data: { vitals: { ...vitals, hpMax: 40 }, features: ["evasion"] } }));
+  await json(await request.put(`/api/worlds/${worldId}/people/${id("Sarah")}/sheet`, { data: { vitals: { ...vitals, hpMax: 40 }, features: ["evasion"] } }));
 
   // On a person's sheet the features are a list of tick boxes, each with where it is from and what it does.
   await page.goto(`/#/world/${worldId}/people`);
-  await expect(page.locator('[data-features-of="Nine Coins"]')).toHaveText("Features: Evasion.");
+  await expect(page.locator('[data-features-of="Sarah"]')).toHaveText("Features: Evasion.");
   await expect(page.locator('[data-features-of="Sam Calloway"]')).toHaveCount(0);
   const sheet = await openSheet(page, worldId, "Sam Calloway");
   const features = sheet.locator("[data-sheet-features]");
@@ -655,14 +655,14 @@ test("features that change a roll are ticked on a sheet, named before the roll, 
   await expect(attack.locator("[data-attack-plan]")).toContainText("Improved Critical: a 19 or 20 on the die that hits is a Critical Hit.");
   await attack.getByRole("button", { name: "Close" }).click();
 
-  // Evasion: Burning Hands asks a Dexterity saving throw for half. Nine Coins rolls 12 against 15 and fails, and takes half of 9.
+  // Evasion: Burning Hands asks a Dexterity saving throw for half. Sarah rolls 12 against 15 and fails, and takes half of 9.
   const path = `/api/worlds/${worldId}/stories/${storyId}`;
-  await json(await request.post(`${path}/book/cast`, { data: { personId: id("Sam Calloway"), spell: "Burning Hands", targets: [id("Nine Coins")] } }));
+  await json(await request.post(`${path}/book/cast`, { data: { personId: id("Sam Calloway"), spell: "Burning Hands", targets: [id("Sarah")] } }));
   await page.reload();
   await finished(page);
   const cast = bookLines(page).last();
-  await expect(cast).toContainText("Sam Calloway casts Burning Hands at Nine Coins.");
-  await expect(cast).toContainText("Nine Coins: Evasion: half the damage on a failure.");
+  await expect(cast).toContainText("Sam Calloway casts Burning Hands at Sarah.");
+  await expect(cast).toContainText("Sarah: Evasion: half the damage on a failure.");
   const now = (await json<PlayState>(await request.get(path))).rulebook!;
-  expect(now.standing!.find((x) => x.name === "Nine Coins")!.standing.hp).toBe(36);
+  expect(now.standing!.find((x) => x.name === "Sarah")!.standing.hp).toBe(36);
 });

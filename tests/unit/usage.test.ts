@@ -247,7 +247,7 @@ describe("a story's time and cost, played", () => {
     // Now someone hides something, so the keeper reads the next reply beside the note-taker.
     t.play.setCovers(
       t.world,
-      personId(t.world, "Nine Coins"),
+      personId(t.world, "Sarah"),
       [{ matter: "MATTER-ONE where she was on Monday night", truth: "TRUTH-ONE she was somewhere she will not name", because: "", story: "STORY-ONE she worked late and came straight home", admits: "" }],
       "ordinary",
     );

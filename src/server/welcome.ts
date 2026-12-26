@@ -11,15 +11,14 @@
 //   - There are none, but some were deleted and can still be put back: those
 //     are somebody's worlds too, so this is not a new player either.
 //   - There are none, and the first launch has been finished, skipped or
-//     switched off: the small starter world is made, as it always was, so
-//     there is something to play at once.
+//     switched off: the list of worlds is empty, with "New world" on it.
 //   - There are none, and nobody has been through it: the first launch is
-//     waiting. Nothing is made; the world the player picks will be the first.
+//     waiting.
 //
-// It stops waiting the moment a world exists, however that came about.
+// It stops waiting the moment a world exists, however that came about. No
+// world is ever made here: the first one is the one the player picks.
 
 import type { AppDb } from "./db/appdb.ts";
-import { STARTER_WORLD } from "./db/starter.ts";
 import type { Worlds } from "./db/worlds.ts";
 
 const DONE = "welcome.done";
@@ -29,7 +28,7 @@ export class Welcome {
   private readonly worlds: Worlds;
   private readonly on: boolean;
 
-  /** `on` false is for tests and tools that want a fresh copy to start as it used to. */
+  /** `on` false is for tests and tools that want a fresh copy to open on the list of worlds. */
   constructor(app: AppDb, worlds: Worlds, on = true) {
     this.app = app;
     this.worlds = worlds;
@@ -42,12 +41,7 @@ export class Welcome {
 
   /** Once, as Cerberus starts. */
   atStart(): void {
-    if (this.worlds.ids().length > 0) {
-      this.finish();
-      return;
-    }
-    if (this.worlds.deleted().length > 0) this.finish();
-    if (this.done() || !this.on) this.worlds.create(STARTER_WORLD, { starter: true });
+    if (this.worlds.ids().length > 0 || this.worlds.deleted().length > 0) this.finish();
   }
 
   /** Whether the first launch should be on the screen now. */
@@ -60,9 +54,8 @@ export class Welcome {
     if (!this.done()) this.app.setSetting(DONE, true);
   }
 
-  /** "Skip all of this": the PC is left as a fresh copy always was, with the small starter world. */
+  /** "Skip all of this": the player goes straight to the list of worlds, with nothing in it yet. */
   skip(): void {
-    if (this.worlds.ids().length === 0) this.worlds.create(STARTER_WORLD, { starter: true });
     this.finish();
   }
 }

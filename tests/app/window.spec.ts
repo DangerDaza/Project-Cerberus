@@ -414,8 +414,8 @@ test("on a PC that has never had a world, the window opens on the first launch",
   const worlds = async (): Promise<string[]> => ((await (await fetch(`http://127.0.0.1:${port}/api/worlds`)).json()) as { worlds: { name: string }[] }).worlds.map((w) => w.name);
   expect(await worlds()).toEqual([]);
 
-  // Skipped, the window is where a fresh copy always opened: the list of worlds, with the small starter world in it.
+  // Skipped, the window goes to the list of worlds, and still nothing was made.
   await win.getByRole("button", { name: "Skip all of this" }).click();
   await expect(win.getByRole("heading", { name: "Worlds" })).toBeVisible();
-  expect(await worlds()).toEqual(["Tallow Row"]);
+  expect(await worlds()).toEqual([]);
 });

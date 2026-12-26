@@ -11,7 +11,6 @@ import type { DeletedWorld, WorldInput, WorldSummary } from "../../shared/types.
 import { failures } from "../ai/failures.ts";
 import { backupKind, unwrapBackup, wrapBackup } from "./backupfile.ts";
 import { now, openAsIs } from "./sqlite.ts";
-import { seedStarterWorld } from "./starter.ts";
 import { WorldDb } from "./worlddb.ts";
 
 /** A backup that can't be used, said in plain words. */
@@ -89,11 +88,10 @@ export class Worlds {
   }
 
   /**
-   * Make a world. `starter` puts Tallow Row in it, as it always did; `seed`
-   * puts in whatever it is handed, inside the same save, so a world whose
-   * seeding fails is not left behind half made.
+   * Make a world. `seed` puts in whatever it is handed, inside the same save,
+   * so a world whose seeding fails is not left behind half made.
    */
-  create(input: WorldInput, opts: { starter?: boolean; seed?: (world: WorldDb) => void } = {}): WorldDb {
+  create(input: WorldInput, opts: { seed?: (world: WorldDb) => void } = {}): WorldDb {
     let id = `${slug(input.name)}-${randomBytes(2).toString("hex")}`;
     while (existsSync(this.path(id))) id = `${slug(input.name)}-${randomBytes(3).toString("hex")}`;
     const world = new WorldDb(id, this.path(id));
@@ -102,7 +100,6 @@ export class Worlds {
         world.setMeta("id", id);
         world.setMeta("created_at", now());
         world.setWorldInput(input);
-        if (opts.starter) seedStarterWorld(world);
         opts.seed?.(world);
       });
     } catch (err) {

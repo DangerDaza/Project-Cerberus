@@ -235,7 +235,7 @@ export const api = {
   worlds: () => call<{ worlds: WorldSummary[] }>("GET", "/api/worlds"),
   world: (id: string) => call<WorldDetail>("GET", worldPath(id)),
   /** An empty world with a name, or one Cerberus comes with: `starter` is its id. `kept` puts its secrets in sealed. */
-  createWorld: (input: WorldInput | { starter: true | string; kept?: boolean }) => call<WorldDetail>("POST", "/api/worlds", input),
+  createWorld: (input: WorldInput | { starter: string; kept?: boolean }) => call<WorldDetail>("POST", "/api/worlds", input),
   /** The worlds Cerberus comes with, to choose from. */
   starters: () => call<{ starters: StarterInfo[] }>("GET", "/api/starters"),
   /** "Skip all of this" on the first launch. */
