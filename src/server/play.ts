@@ -25,7 +25,7 @@ import type {
   Usage,
   VariantInfo,
 } from "../shared/types.ts";
-import { hasSampling, presetReminder, presetText } from "../shared/presets.ts";
+import { hasSampling, presetPeople, presetReminder, presetText } from "../shared/presets.ts";
 import { makeConnector, resolveModel } from "./ai/connect.ts";
 import { failures } from "./ai/failures.ts";
 import { estimateCostUsd } from "./ai/pricing.ts";
@@ -38,7 +38,7 @@ import { Lore, type LoreForReply } from "./lore/lore.ts";
 import { Notes } from "./memory/notes.ts";
 import { MEMORY_LINES, recall } from "./memory/recall.ts";
 import { words } from "./memory/words.ts";
-import { buildPrompt, diceLine, FOR_THIS_REPLY, type MemoryLine } from "./narrator/prompt.ts";
+import { buildPrompt, diceLine, FOR_THIS_REPLY, type MemoryLine, type RulesAt } from "./narrator/prompt.ts";
 import { conditionLines, countsAt, listConditions } from "./rules/conditions.ts";
 import { listArcs, movePhase, phaseLines, removeArc, setArc, takeBackMove, toArc } from "./rules/phases.ts";
 import { coverBackIn, coverLines, coverOut, hereLines, listCovers, recordOffers, removeCover, setCovers, strainFrom, toCover, touches, unplant } from "./rules/covers.ts";
@@ -166,6 +166,9 @@ export class Play {
   readonly meaning: Meaning;
   /** What the world's lorebooks say for a reply. */
   readonly lore: Lore;
+
+  /** Where the narrator reads its rules. Changed only by the comparison in tools/rules-test.ts. */
+  rulesAt: RulesAt = "beside";
 
   /** Newcomers being kept in the background, so a test can wait for them. */
   newcomerWork: Promise<unknown> = Promise.resolve();
@@ -645,15 +648,17 @@ export class Play {
     const preset = this.app.getPreset(world.getMeta("preset"));
     const presetWords = preset ? presetText(preset) : "";
     const presetLast = preset ? presetReminder(preset) : "";
+    const presetRules = preset ? presetPeople(preset) : [];
     // Fresh material, when switched on: worn phrases cut from the copy that is read back, and each person's own ways dealt out.
     const fresh = getFresh(this.app);
     const readBack = fresh.trim ? trimmedHistory(world, storyId, history, people) : history;
     const freshWays = fresh.stock ? dealFor(world, storyId, people.filter((p) => presentIds.includes(p.id) && p.id !== story.player_id), { remember: !opts.forScreen }) : "";
     const prompt = buildPrompt({
       world: world.getWorldInput(),
-      ...(preset && (presetWords || presetLast) ? { preset: { name: preset.name, text: presetWords, last: presetLast } } : {}),
+      ...(preset && (presetWords || presetLast || presetRules.length > 0) ? { preset: { name: preset.name, text: presetWords, people: presetRules, last: presetLast } } : {}),
       people,
       places: world.listPlaces(),
+      rulesAt: this.rulesAt,
       storyCastIds: world.storyCastIds(storyId),
       playerId: story.player_id,
       opening: story.opening,

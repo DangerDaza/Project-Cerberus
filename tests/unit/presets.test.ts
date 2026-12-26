@@ -2,8 +2,10 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Hono } from "hono";
 import { AnthropicConnector } from "../../src/server/ai/anthropic.ts";
 import { OpenAiConnector, samplingFields } from "../../src/server/ai/openai.ts";
-import type { AiRequest } from "../../src/server/ai/types.ts";
+import { watchRequests } from "../../src/server/ai/connect.ts";
+import type { AiRequest, PromptPart } from "../../src/server/ai/types.ts";
 import { createApp } from "../../src/server/app.ts";
+import { giveCondition } from "../../src/server/rules/conditions.ts";
 import { NARRATOR_RULES } from "../../src/server/narrator/rules.ts";
 import {
   BUILTIN_PRESETS,
@@ -12,6 +14,7 @@ import {
   NO_SAMPLING,
   presetFromFile,
   presetReminder,
+  presetPeople,
   presetText,
   presetToFile,
   SWITCH_GROUPS,
@@ -22,7 +25,7 @@ import {
 import { clashOf, plainMacros, presetFromSt, readStPreset } from "../../src/shared/stpreset.ts";
 import type { AppState, WorldDetail } from "../../src/shared/types.ts";
 import { fakeAnthropic, fakeOpenAi, type FakeServer } from "../helpers/fake-ai.ts";
-import { makeTestApp, startStory, type TestApp } from "../helpers/app.ts";
+import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
 
 let t: TestApp;
 let api: Hono;
@@ -330,6 +333,55 @@ describe("a preset in the narrator's prompt", () => {
     expect(world).not.toContain(SWITCHES.find((s) => s.id === "literal")!.tells);
     expect(world).toContain("Every room smells of something.");
     expect(world).not.toContain("End on a sound.");
+  });
+
+  describe("its rules for people", () => {
+    const rules = { ...EMPTY_PRESET, name: "R", switches: ["literal", "civil"], patches: [{ id: "a", name: "Short", text: "Nobody makes speeches.", on: true, where: "people" as const }, { id: "b", name: "Off", text: "Never read.", on: false, where: "people" as const }] };
+    const tells = (id: string): string => SWITCHES.find((s) => s.id === id)!.tells;
+    const viewOf = (storyId: number) => {
+      const last = t.play.getState(t.world, storyId).messages.filter((m) => m.role === "narrator").at(-1)!;
+      return t.play.promptView(t.world, storyId, last.id, last.variant!.id);
+    };
+    const sentParts: PromptPart[] = [];
+    afterEach(() => watchRequests(null));
+    const start = async (preset: PresetInput, seen: "open" | "sealed" | null): Promise<{ sent: string; shown: string; world: string }> => {
+      watchRequests((req) => {
+        if (req.prompt.system[0]?.label === "The narrator's rules") sentParts.splice(0, sentParts.length, ...req.prompt.messages.flatMap((m) => m.parts));
+      });
+      t.world.setMeta("preset", t.app.savePreset(null, preset)!.id);
+      if (seen) giveCondition(t.world, { name: "Vengeful", rank: "drive", must: "Take one real step", cant: "Accept an apology", endsWhen: "They are even", changes: "", cause: "", target: "", how: "", strength: 2, seen, storyId: null }, { personId: personId(t.world, "Nine Coins"), origin: seen === "sealed" ? "knife" : "player", since: "" });
+      const storyId = await startStory(t);
+      const view = viewOf(storyId);
+      return { sent: sentParts.find((p) => p.label === "Conditions")!.text, shown: view.messages.at(-1)!.parts.find((p) => p.label === "Conditions")!.text, world: view.system.find((p) => p.label === "The world")!.text };
+    };
+
+    it("are apart from its notes on style", () => {
+      expect(presetPeople(rules)).toEqual([tells("civil"), "Nobody makes speeches."]);
+      expect(presetText(rules)).toBe(tells("literal"));
+      const direct = withoutPanel(rules);
+      expect([presetPeople(direct), presetText(direct)]).toEqual([presetPeople(rules), presetText(rules)]);
+    });
+
+    it("stand under the lines for each person, whose own win", async () => {
+      const { sent, shown, world } = await start(rules, "open");
+      expect(sent.match(/<conditions>/g)).toHaveLength(1);
+      expect(sent.indexOf("Cannot: Accept an apology")).toBeGreaterThan(0);
+      expect(sent.indexOf("Everyone here but the player's character. Where a line above about one person")).toBeGreaterThan(sent.indexOf("Cannot: Accept"));
+      expect(sent.endsWith(`- ${tells("civil")}\n- Nobody makes speeches.\n</conditions>`)).toBe(true);
+      expect(shown).toBe(sent);
+      expect(world).toContain(tells("literal"));
+      expect(world).not.toContain(tells("civil"));
+    });
+
+    it("stand alone when nobody is under anything, and give no hint of what is sealed", async () => {
+      const { sent, shown } = await start(rules, "sealed");
+      expect(sent).toContain("Accept an apology");
+      expect(shown).not.toContain("Accept an apology");
+      expect(shown).not.toContain("a line above about one person");
+      t.world.rules.all.list("condition").forEach((c) => t.world.rules.all.remove(c.id));
+      const other = await startStory(t);
+      expect(viewOf(other).messages.at(-1)!.parts.find((p) => p.label === "Conditions")!.text).toBe(shown);
+    });
   });
 
   it("puts a patch that is to be read last in the line for this one reply, before the player's private note", async () => {

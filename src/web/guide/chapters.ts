@@ -416,6 +416,7 @@ export const GUIDE: GuideGroup[] = [
           { p: "A preset is a way of writing, saved under a name. Each world picks one on its *About this world* page. What the narrator's job is stays the same whichever is picked: memory, what is sealed and the two heads do not depend on it." },
           { h: "The standard panel" },
           { p: "A preset starts as a panel of switches. Each switch is one thing you would notice in a reply, and when it is on the narrator reads one plain sentence that says what to do. Any switch can carry your own wording in place of the standard sentence, and you can add patches of your own beside them." },
+          { p: "Rules about how people act and talk are read near the end, in one place with the conditions of whoever is in the scene. Where the two differ, a person's own condition wins. A patch of your own goes there too when you set it to be read *With the rules for the people here*." },
           { h: "Taking the panel out" },
           { p: "*Take the panel out* removes the switches and leaves you working directly on what is sent: a list of entries with their text, their order and their place. Everything that was switched on becomes an entry, so the narrator is told the same as before until you change something." },
           { h: "SillyTavern presets" },

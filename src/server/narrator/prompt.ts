@@ -13,7 +13,7 @@
 // of them walks in, both lists change, and nothing above them does. Part 5 holds
 // what was recalled from memory for this moment, the phase each person is in,
 // what some of them answer about one matter, what the people present must
-// and cannot do for now, and the director's
+// and cannot do for now together with the preset's rules for everyone, and the director's
 // lines; later steps add to it (a note from the heads) without touching the
 // order.
 //
@@ -33,7 +33,7 @@ import { NARRATOR_RULES } from "./rules.ts";
 export interface PromptInput {
   world: { name: string; premise: string; style: string };
   /** The way of writing this world is set to, if any. */
-  preset?: { name: string; text: string; /** What it has the narrator read last, before this one reply. */ last?: string };
+  preset?: { name: string; text: string; /** Its rules for how people act and talk, read in one place with the conditions of those present. */ people?: readonly string[]; /** What it has the narrator read last, before this one reply. */ last?: string };
   people: Person[];
   places: Place[];
   /** Ids of everyone who has appeared in this story, in order of first appearance. */
@@ -73,6 +73,8 @@ export interface PromptInput {
   insight?: { text: string; shown: string };
   /** What the people present must and cannot do for now, already decided by the app. */
   conditions?: { text: string; shown: string };
+  /** Where the rules are read. Left out: "beside". The other two are only ever asked for by a comparison (npm run rules-test). */
+  rulesAt?: RulesAt;
   /** In a world played by the rule book the Full way: who here is hurt, down or dead. */
   hurt?: string;
   /** In a world played by the rule book: what the people here have with them. */
@@ -106,6 +108,16 @@ export interface PromptInput {
    */
   sheets?: string;
 }
+
+/**
+ * Where the narrator reads its rules.
+ *
+ *   beside  a preset's rules for people stand with the conditions of those present, near the end
+ *   start   a preset's rules for people stand with its notes on style, near the start
+ *   end     the whole story comes first, and every rule after it: the narrator's own, the notes on
+ *           style, the rules for people and the conditions. None of it is re-read at the cached price
+ */
+export type RulesAt = "beside" | "start" | "end";
 
 /** One line from memory, as the narrator is told it. */
 export interface MemoryLine {
@@ -154,6 +166,9 @@ export const FOR_THIS_REPLY = [
   "What has changed",
   "Word of you",
   "Insight",
+  // The next two are read here only when a comparison puts every rule after the story (RulesAt).
+  "The narrator's rules",
+  "Notes on style",
   "Conditions",
   "How they stand",
   "What they carry",
@@ -195,13 +210,21 @@ function personCard(p: Person, isPlayer: boolean): string {
   return out.trimEnd();
 }
 
-function worldPart(input: PromptInput): string {
-  let out = `# The world: ${input.world.name}\n\n${input.world.premise.trim()}\n`;
-  const preset = input.preset?.text.trim() ?? "";
+/** The notes on how to write: a preset's, then the world's own, which win. Empty when there are none. */
+function stylePart(input: PromptInput): string {
+  const people = input.rulesAt === "start" ? (input.preset?.people ?? []) : [];
+  const preset = [input.preset?.text.trim() ?? "", ...people].filter(Boolean).join("\n");
   const style = input.world.style.trim();
+  let out = "";
   // Named so the narrator's rules, which speak of "the notes on this world's style", point here.
   if (preset) out += `\n# Notes on this world's style\n${preset}\n`;
   if (style) out += preset ? `\nFor this world in particular, which wins where the two differ: ${style}\n` : `\nHow to write this world: ${style}\n`;
+  return out;
+}
+
+function worldPart(input: PromptInput): string {
+  let out = `# The world: ${input.world.name}\n\n${input.world.premise.trim()}\n`;
+  if (input.rulesAt !== "end") out += stylePart(input);
   if (input.places.length > 0) {
     out += "\n# Places\n";
     for (const p of input.places) out += `- ${p.name}${p.description.trim() ? `: ${p.description.trim()}` : ""}\n`;
@@ -358,6 +381,35 @@ function memoryPart(input: PromptInput): PromptPart | null {
   return part;
 }
 
+/**
+ * How the people here act: what each of them must and cannot do for now, and
+ * under it the preset's rules for everyone. They are read in one place, near
+ * the end, so a general rule and the condition that overrules it never stand
+ * a whole story apart. A person's own lines come first and are said to win,
+ * because of two rules in one message that pull apart, an AI that is not told
+ * which counts tends to keep to the one it read first.
+ */
+function peoplePart(input: PromptInput): PromptPart | null {
+  const rules = input.rulesAt === "start" ? [] : (input.preset?.people ?? []);
+  const own = input.conditions;
+  if (rules.length === 0) {
+    if (!own?.text) return null;
+    return { label: "Conditions", text: own.text, ...(own.shown !== own.text ? { shown: own.shown } : {}) };
+  }
+  // Made once for what is sent and once for what may be seen, each from its own
+  // conditions, so that the heading cannot give away that something was left out.
+  const render = (conditions: string): string => {
+    const wins = [conditions ? "a line above about one person" : "", input.world.style.trim() ? "this world's own line on how to write it" : ""].filter(Boolean);
+    const head = `Everyone here but the player's character${wins.length > 0 ? `. Where ${wins.join(" or ")} says otherwise, that wins` : ""}:`;
+    const everyone = [head, ...rules.map((r) => `- ${r}`)].join("\n");
+    const inner = conditions.replace(/^<conditions>\n/, "").replace(/\n<\/conditions>$/, "");
+    return `<conditions>\n${inner ? `${inner}\n\n` : ""}${everyone}\n</conditions>`;
+  };
+  const text = render(own?.text ?? "");
+  const shown = render(own?.shown ?? "");
+  return { label: "Conditions", text, ...(shown !== text ? { shown } : {}) };
+}
+
 function directorPart(input: PromptInput): PromptPart {
   const lines = [`Present now: ${names(input.presentIds, input)}.`];
   const now = sceneNow(input);
@@ -379,8 +431,10 @@ export const SHEETS_LABEL = "Their sheets";
 export const NARRATOR_RULES_LABEL = "The narrator's rules";
 
 export function buildPrompt(input: PromptInput): Prompt {
+  const rules: PromptPart = { label: NARRATOR_RULES_LABEL, text: edited("narrator", NARRATOR_RULES) };
+  const rulesLast = input.rulesAt === "end";
   const system: PromptPart[] = [
-    { label: NARRATOR_RULES_LABEL, text: edited("narrator", NARRATOR_RULES) },
+    ...(rulesLast ? [] : [rules]),
     { label: "The world", text: worldPart(input), cache: true },
     { label: "The cast", text: castPart(input) },
   ];
@@ -394,10 +448,10 @@ export function buildPrompt(input: PromptInput): Prompt {
   // cast. It carries no mark of its own: while it reads the same, the next
   // mark after it covers it, and when a book is changed the world above it is
   // still re-read at the cached price.
-  if (input.lore?.world.trim()) system.splice(2, 0, { label: "The lorebooks", text: input.lore.world.trim() });
+  if (input.lore?.world.trim()) system.splice(system.findIndex((p) => p.label === "The world") + 1, 0, { label: "The lorebooks", text: input.lore.world.trim() });
   // A world played by the rule book says so before the world itself: it changes
   // as rarely as the world does, and so is read again at the cached price.
-  if (input.rulebook?.trim()) system.splice(1, 0, { label: RULEBOOK_LABEL, text: input.rulebook.trim() });
+  if (input.rulebook?.trim()) system.splice(system.findIndex((p) => p.label === "The world"), 0, { label: RULEBOOK_LABEL, text: input.rulebook.trim() });
 
   // The story so far. Neighbouring pieces from the same side are joined into one turn.
   const messages: PromptMessage[] = [];
@@ -503,12 +557,13 @@ export function buildPrompt(input: PromptInput): Prompt {
     if (insight.shown !== insight.text) part.shown = insight.shown;
     push("user", part);
   }
-  const conditions = input.conditions;
-  if (conditions?.text) {
-    const part: PromptPart = { label: "Conditions", text: conditions.text };
-    if (conditions.shown !== conditions.text) part.shown = conditions.shown;
-    push("user", part);
+  if (rulesLast) {
+    push("user", rules);
+    const style = stylePart(input).trim();
+    if (style) push("user", { label: "Notes on style", text: style });
   }
+  const acts = peoplePart(input);
+  if (acts) push("user", acts);
   if (input.hurt?.trim()) push("user", { label: "How they stand", text: input.hurt.trim() });
   if (input.carried?.trim()) push("user", { label: "What they carry", text: input.carried.trim() });
   if (input.fresh?.trim()) push("user", { label: "Fresh material", text: input.fresh.trim() });
