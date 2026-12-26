@@ -16,10 +16,13 @@
 // saving throws at level 14) are written out below, each with the section it
 // comes from, and the unit tests hold every one of them against the book.
 
-import type { Ability, BackgroundEntry, ClassEntry, SpeciesEntry } from "./rulebook.ts";
-import { featureOf, featuresFor } from "./rulebook-features.ts";
-import { UNARMORED_DEFENSE, hitDieOf, hitPointsAt, speedOf } from "./rulebook-full.ts";
-import { slotWords, slotsFor } from "./rulebook-spells.ts";
+import type { Ability, ArmorEntry, BackgroundEntry, ClassEntry, SpeciesEntry } from "./rulebook.ts";
+import type { Attack } from "./rulebook-attack.ts";
+import { featureOf, featuresFor, type FeatureId } from "./rulebook-features.ts";
+import { UNARMORED_DEFENSE, armorClassWith, hitDieOf, hitPointsAt, readArmorClass, speedOf } from "./rulebook-full.ts";
+import { slotWords, slotsFor, type SheetSpell } from "./rulebook-spells.ts";
+import { SUBCLASS_LEVEL, speedBonus, subclassOf } from "./rulebook-classes.ts";
+import { alwaysPrepared, classPicks, type AlwaysSpell, type Gifts, type Picks } from "./rulebook-picks.ts";
 import {
   ABILITIES,
   ABILITY_NAME,
@@ -156,6 +159,16 @@ export function classKey(cls: Pick<ClassEntry, "id">): string {
   return cls.id.replace(/^class:/, "");
 }
 
+/**
+ * The species whose traits count, as the tables here name it: "species:elf"
+ * gives "elf". A species a world made for itself plays by the traits of one
+ * of the book's (src/shared/rulebook-levels.ts), and gives that one's name;
+ * one that plays by none gives a name no table knows.
+ */
+export function speciesKey(species: Pick<SpeciesEntry, "id" | "like">): string {
+  return (species.like ?? species.id).replace(/^species:/, "");
+}
+
 // ---- reading what the book prints --------------------------------------------------------
 
 const plain = (text: string): string =>
@@ -262,6 +275,40 @@ export interface StartedSheet {
   left: string[];
 }
 
+/**
+ * Choices already made, by the step-by-step maker (src/shared/rulebook-maker.ts).
+ * Each one given here is put on the sheet, and the sentence that would have
+ * left it to the player is not written. One left out is still left to them.
+ */
+export interface Made {
+  /** The six scores as they end up (a class's raise at level 20 included), and a line saying how they were made. */
+  scores?: { final: Record<Ability, number>; words: string };
+  /** Skills chosen from the class's list. */
+  classSkills?: SkillId[];
+  /** The one skill a species gives a choice of. */
+  speciesSkill?: SkillId | null;
+  /** Where Expertise goes. */
+  expertise?: SkillId[];
+  /** Tools chosen where the class or the background leaves a choice. */
+  tools?: ToolId[];
+  /** What they wear and carry. Armor Class is worked out from it (equipment/armor). */
+  worn?: { armor: (Pick<ArmorEntry, "name" | "armorClass"> & { category?: string }) | null; shield: Pick<ArmorEntry, "name" | "armorClass"> | null };
+  /** What they attack with, worked out from their weapons. */
+  attacks?: Attack[];
+  /** The spells they have. */
+  spells?: SheetSpell[];
+  /** Their subclass is the one the rule book prints for the class. Left out: not said, and the sheet says where it is chosen. */
+  subclass?: boolean;
+  /** The class's own choices as answered in the steps, and what they give. Left out: not asked, and the sheet says what the steps ask. */
+  picks?: Picks;
+  gifts?: Gifts;
+  /** The spells they always have prepared, as the steps worked them out with the rule book at hand. Left out: worked out here, without the ones a choice names. */
+  always?: AlwaysSpell[];
+}
+
+/** The name the maker gives a Monk's own Unarmed Strike among the attacks. */
+export const UNARMED_STRIKE = "Unarmed Strike";
+
 const GROUP_WORDS: Record<ToolGroup, string> = { artisan: "artisan's tools", instrument: "musical instruments", game: "gaming sets", other: "kits and tools" };
 
 const listed = (items: string[], last: "or" | "and"): string => (items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")} ${last} ${items.at(-1)}`);
@@ -282,17 +329,20 @@ export function sheetFromClass(
   level: number,
   background?: BackgroundEntry | null,
   species?: SpeciesEntry | null,
-  opts: { full?: boolean } = {},
+  opts: { full?: boolean; made?: Made } = {},
 ): StartedSheet {
   const key = classKey(cls);
   const lvl = Math.min(LEVEL_MAX, Math.max(LEVEL_MIN, Math.round(level)));
   const extras = CLASS_EXTRAS[key] ?? none();
   const left: string[] = [];
   const who = `${a(cls.name)} of level ${lvl}`;
+  const made = opts.made ?? {};
 
   // Step 3: the scores. The book's suggestion for the class, before the background raises any.
   const array = STANDARD_ARRAY_BY_CLASS[key];
-  const scores = Object.fromEntries(ABILITIES.map((ability, i) => [ability, array?.[i] ?? 10])) as Record<Ability, number>;
+  const scores = made.scores
+    ? { ...made.scores.final }
+    : (Object.fromEntries(ABILITIES.map((ability, i) => [ability, array?.[i] ?? 10])) as Record<Ability, number>);
 
   // Step 1: what the class gives.
   const saves = new Set<Ability>(readSaves(cls.coreTraits["Saving Throw Proficiencies"] ?? ""));
@@ -306,9 +356,16 @@ export function sheetFromClass(
   const skills = new Set<SkillId>(background ? readSkills(background.skillProficiencies) : []);
   const backgroundTools = background ? readToolGift(background.toolProficiency) : undefined;
   for (const id of backgroundTools?.given ?? []) tools.add(id);
+  for (const id of made.classSkills ?? []) skills.add(id);
+  if (made.speciesSkill) skills.add(made.speciesSkill);
+  for (const id of made.tools ?? []) tools.add(id);
+  // classes/bard/bard-subclass-college-of-lore/level-3-bonus-proficiencies: three more skills, chosen in the steps.
+  for (const id of made.gifts?.skills ?? []) if (SKILLS.some((s) => s.id === id)) skills.add(id as SkillId);
 
   // What is left to choose, in the order the sheet's boxes come.
-  if (array) {
+  if (made.scores) {
+    left.push(made.scores.words);
+  } else if (array) {
     left.push(
       background
         ? `The scores are the book's suggested Standard Array for ${an(cls.name)}. ${a(background.name)} then raises ${listed(background.abilityScores, "and")}: one of them by 2 and another by 1, or all three by 1, none above 20.`
@@ -316,35 +373,42 @@ export function sheetFromClass(
     );
   }
   const improved = extras.improvements.filter((l) => l <= lvl).length;
-  if (improved > 0) {
+  if (improved > 0 && !made.scores) {
     left.push(`By level ${lvl} ${an(cls.name)} has had ${times(improved, "Ability Score Improvement", "Ability Score Improvements")}. Each raises one score by 2 or two scores by 1, or is traded for another feat. They are not added here.`);
   }
 
   const raises = extras.raises;
-  if (raises && lvl >= raises.level) {
+  if (raises && lvl >= raises.level && !made.scores) {
     left.push(`At level ${raises.level} ${raises.name} raises ${listed(raises.abilities.map((x) => ABILITY_NAME[x]), "and")} by 4 each, to 25 at most. That is not added here.`);
   }
 
   const choice = readSkillChoice(cls.coreTraits["Skill Proficiencies"] ?? "");
-  if (choice) {
+  if (choice && made.classSkills === undefined) {
     const more = extras.skills.filter((s) => lvl >= s.level).reduce((n, s) => n + s.count, 0);
     const count = choice.count + (choice.any ? 0 : more);
     left.push(choice.any ? `${who} chooses any ${times(choice.count, "skill", "skills")}.` : `${who} chooses ${times(count, "skill", "skills")} from ${listed(skillNames(choice.from), "and")}.`);
   }
-  const fromSpecies = species ? SPECIES_SKILLS[species.id.replace(/^species:/, "")] : undefined;
-  if (species && fromSpecies) {
+  const fromSpecies = species ? SPECIES_SKILLS[speciesKey(species)] : undefined;
+  if (species && fromSpecies && made.speciesSkill === undefined) {
     left.push(
       fromSpecies.among
         ? `${a(species.name)} is also proficient in one of ${listed(skillNames(fromSpecies.among), "or")}.`
         : `${a(species.name)} is also proficient in one more skill of their choice.`,
     );
   }
-  if (species?.name === "Human") left.push("A Human also has one more Origin feat. The book recommends Skilled, which gives three more skills or tools.");
-  for (const more of extras.also) if (lvl >= more.level) left.push(more.text);
+  if (species && speciesKey(species) === "human") left.push(`${a(species.name)} also has one more Origin feat. The book recommends Skilled, which gives three more skills or tools.`);
+  // A species the world made for itself: which of the book's it plays as, and its traits in the world's own words.
+  if (species?.like && species.likeName) {
+    left.push(`${a(species.name)} plays by the rule book's traits of ${an(species.likeName)}${species.traits.length > 0 ? `: ${listed(species.traits, "and")}` : ""}.`);
+  }
+  if (species?.ownTraits && species.ownTraits.length > 0) {
+    left.push(`${a(species.name)} of this world also has: ${species.ownTraits.join("; ")}. What these do is not on the sheet.`);
+  }
+  for (const more of extras.also) if (lvl >= more.level && made.picks === undefined) left.push(more.text);
 
   const expertise = extras.expertise.filter((e) => lvl >= e.level);
   const expert = expertise.reduce((n, e) => n + e.count, 0);
-  if (expert > 0) {
+  if (expert > 0 && made.expertise === undefined) {
     const among = expertise.find((e) => e.among)?.among;
     left.push(
       among
@@ -357,29 +421,46 @@ export function sheetFromClass(
     [classTools, a(cls.name)],
     [backgroundTools, background ? a(background.name) : ""],
   ] as const) {
-    if (!gift?.choose) continue;
+    if (!gift?.choose || made.tools !== undefined) continue;
     left.push(`${giver} chooses ${gift.choose.count} of the ${listed(gift.choose.groups.map((g) => GROUP_WORDS[g]), "or")}, under Tools.`);
   }
   const sheet: Sheet = {
     scores,
     proficiency: proficiencyAtLevel(lvl),
     skills: SKILLS.map((s) => s.id).filter((id) => skills.has(id)),
-    expertise: [],
+    expertise: SKILLS.map((s) => s.id).filter((id) => skills.has(id) && (made.expertise ?? []).includes(id)),
     saves: ABILITIES.filter((ability) => saves.has(ability)),
     tools: TOOLS.map((tool) => tool.id).filter((id) => tools.has(id)),
   };
   // The always-on features that change a roll, which this class at this level and this species give for certain.
   // Light plays checks and saving throws only, so a feature of a fight is left for a world played the Full way.
-  const speciesId = species ? species.id.replace(/^species:/, "") : null;
-  const features = featuresFor(key, lvl, speciesId).filter((id) => opts.full || !featureOf(id)?.full);
+  const speciesId = species ? speciesKey(species) : null;
+  // A subclass is the player's choice. The Champion is the one the rule book prints for a Fighter.
+  const sub = lvl >= SUBCLASS_LEVEL && made.subclass === true;
+  const champion: FeatureId[] = key === "fighter" && sub ? ["remarkable-athlete", "improved-critical", ...(lvl >= 15 ? (["superior-critical"] as const) : []), ...(lvl >= 18 ? (["defy-death"] as const) : [])] : [];
+  // What a choice of the steps switches on: a Thaumaturge's or a Magician's bonus to a check.
+  const chosen = (made.gifts?.features ?? []).filter((id): id is FeatureId => featureOf(id) !== undefined);
+  const features = [...featuresFor(key, lvl, speciesId), ...champion, ...chosen].filter((id) => opts.full || !featureOf(id)?.full);
   if (features.length > 0) {
     sheet.features = features;
     left.push(`Ticked under Features, because they are always on and change a roll: ${listed(features.map((id) => featureOf(id)?.name ?? id), "and")}.`);
   }
-  // A subclass is the player's choice. The Champion is the one the rule book prints for a Fighter.
-  if (key === "fighter" && lvl >= 3) {
-    const theirs = ["Remarkable Athlete", ...(opts.full ? ["Improved Critical", ...(lvl >= 15 ? ["Superior Critical"] : [])] : [])];
-    left.push(`A Fighter chooses a subclass at level 3. If theirs is the Champion, tick ${listed(theirs, "and")} under Features.`);
+  const printed = subclassOf(key);
+  if (lvl >= SUBCLASS_LEVEL && printed && made.subclass === undefined) {
+    left.push(`${a(cls.name)} chooses a subclass at level 3. The rule book prints one, the ${printed.name}: "Make the choices step by step" takes it, and its features come with each level.`);
+  }
+  // The class's own choices: said as they were answered, or named for the steps to ask.
+  if (made.gifts) left.push(...made.gifts.lines);
+  else {
+    // A world played Light keeps no attacks and no spells: only a choice that touches a check is named there.
+    const asks = [
+      ...new Set(
+        classPicks({ cls: key, level: lvl, sub: false, picks: {}, proficient: () => true, skills: [] }, { weapons: [], spells: [] })
+          .filter((p) => opts.full || p.id === "order" || p.id === "lore-skills")
+          .map((p) => p.feature),
+      ),
+    ];
+    if (asks.length > 0) left.push(`${who} also chooses: ${listed(asks, "and")}. "Make the choices step by step" asks ${asks.length === 1 ? "it" : "them"}.`);
   }
   if (!opts.full) {
     left.push("Light keeps scores, proficiencies and the features that change a check or a saving throw. Whatever else a class gives, such as Hit Points and spells, is not here.");
@@ -389,8 +470,29 @@ export function sheetFromClass(
   // What a fight needs, for a world played the Full way.
   const die = hitDieOf(cls);
   const dex = abilityModifier(scores.dex);
-  const bare = UNARMORED_DEFENSE[key];
-  const ac = 10 + dex + (bare ? abilityModifier(scores[bare.with]) : 0);
+  // classes/sorcerer/sorcerer-subclass-draconic-sorcery/level-3-draconic-resilience: "Your Hit Point maximum increases
+  // by 3, and it increases by 1 whenever you gain another Sorcerer level", and "While you aren't wearing armor, your base
+  // Armor Class equals 10 plus your Dexterity and Charisma modifiers".
+  const draconic = key === "sorcerer" && sub;
+  const bare: { with: "con" | "wis" | "cha"; shield: boolean } | undefined = draconic ? { with: "cha", shield: true } : UNARMORED_DEFENSE[key];
+  const bareName = draconic ? "a Draconic Sorcerer's Draconic Resilience" : `${an(cls.name)}'s Unarmored Defense`;
+  // With armour on, the armour's own line. With none, 10 and Dexterity, or a class's Unarmored Defense, which a
+  // Monk's Shield takes away and a Barbarian's Shield adds to.
+  const worn = made.worn;
+  const shieldPlus = worn?.shield ? (readArmorClass(worn.shield.armorClass)?.base ?? 0) : 0;
+  const unarmored = bare && !(worn?.shield && !bare.shield);
+  // feats/feat-descriptions/fighting-style-feats/defense: "While you're wearing Light, Medium, or Heavy armor, you gain a +1 bonus to Armor Class."
+  const defense = worn?.armor ? (made.gifts?.acInArmor ?? 0) : 0;
+  const ac = worn?.armor
+    ? armorClassWith(worn.armor, worn.shield, scores.dex) + defense
+    : 10 + dex + (unarmored ? abilityModifier(scores[bare.with]) : 0) + shieldPlus;
+  // A Barbarian's Fast Movement ("while you aren't wearing Heavy armor") and a Monk's Unarmored Movement ("while you
+  // aren't wearing armor or wielding a Shield").
+  // A Ranger's Roving, from level 6: "Your Speed increases by 10 feet while you aren't wearing Heavy armor."
+  const fast =
+    key === "barbarian" || key === "ranger" ? (/^Heavy/i.test(worn?.armor?.category ?? "") ? 0 : speedBonus(key, lvl)) : key === "monk" ? (worn?.armor || worn?.shield ? 0 : speedBonus(key, lvl)) : 0;
+  // Resistance a choice of the steps gives: a Land Druid's Nature's Ward, a Draconic Sorcerer's Elemental Affinity.
+  const resist = [...new Set([...(speciesId === "dwarf" ? (["Poison"] as const) : []), ...(made.gifts?.resist ?? [])])];
   // character-origins/character-species/species-descriptions/dwarf: "Your Hit Point maximum increases by 1, and it
   // increases by 1 again whenever you gain a level", and "You have Resistance to Poison damage".
   const dwarf = speciesId === "dwarf";
@@ -398,11 +500,11 @@ export function sheetFromClass(
   const feat = background ? plain(background.feat) : "";
   const alert = feat === "Alert" ? sheet.proficiency : 0;
   sheet.vitals = {
-    hpMax: hitPointsAt(die, lvl, scores.con) + (dwarf ? lvl : 0),
+    hpMax: hitPointsAt(die, lvl, scores.con) + (dwarf ? lvl : 0) + (draconic ? lvl : 0),
     ac,
-    speed: speedOf(species),
+    speed: speedOf(species) + fast,
     initiative: dex + alert,
-    resist: dwarf ? ["Poison"] : [],
+    resist,
     immune: [],
     vulnerable: [],
     deathSaves: true,
@@ -410,31 +512,68 @@ export function sheetFromClass(
     hitDice: { count: lvl, die },
   };
   left.push(
-    `Hit Points are ${sheet.vitals.hpMax}: a d${die} Hit Point Die at each level, counted the fixed way, with Constitution ${scores.con}${dwarf ? `, and ${lvl} more for a Dwarf's Dwarven Toughness` : ""}. If Constitution is raised, they rise by ${lvl} for each step its modifier gains.`,
+    `Hit Points are ${sheet.vitals.hpMax}: a d${die} Hit Point Die at each level, counted the fixed way, with Constitution ${scores.con}${dwarf ? `, and ${lvl} more for a Dwarf's Dwarven Toughness` : ""}${draconic ? `, and ${lvl} more for Draconic Resilience` : ""}. If Constitution is raised, they rise by ${lvl} for each step its modifier gains.`,
   );
-  left.push(
-    bare
-      ? `Armor Class is ${ac} with no armour on: 10 plus the Dexterity and ${ABILITY_NAME[bare.with]} modifiers, which is ${an(cls.name)}'s Unarmored Defense${bare.shield ? ", and a Shield still adds to it" : ", and it does not count while a Shield is carried"}.`
-      : `Armor Class is ${ac} with no armour on: 10 plus the Dexterity modifier. Choose what they wear beside the Armor Class box.`,
-  );
+  if (worn?.armor || worn?.shield) {
+    const on = [worn.armor?.name, worn.shield ? "a Shield" : ""].filter(Boolean) as string[];
+    left.push(
+      `Armor Class is ${ac} in ${listed(on, "and")}${!worn.armor && unarmored ? `, with ${bareName} under it` : ""}${defense > 0 ? `, with ${defense} more for the Defense style` : ""}. If their Dexterity changes, work it out again beside the Armor Class box.`,
+    );
+  } else {
+    left.push(
+      bare
+        ? `Armor Class is ${ac} with no armour on: 10 plus the Dexterity and ${ABILITY_NAME[bare.with]} modifiers, which is ${bareName}${bare.shield ? ", and a Shield still adds to it" : ", and it does not count while a Shield is carried"}.`
+        : `Armor Class is ${ac} with no armour on: 10 plus the Dexterity modifier. Choose what they wear beside the Armor Class box.`,
+    );
+  }
+  if (fast > 0) {
+    left.push(
+      `Speed is ${sheet.vitals.speed} feet: ${fast} more for ${key === "monk" ? "a Monk's Unarmored Movement, with no armour and no Shield" : key === "ranger" ? "a Ranger's Roving, with no Heavy armor" : "a Barbarian's Fast Movement, with no Heavy armor"}.`,
+    );
+  }
+  for (const line of made.gifts?.resistWhy ?? []) left.push(line);
   if (alert > 0 && background) {
     left.push(`Initiative is ${signed(dex + alert)}: the Dexterity modifier, and the Proficiency Bonus from ${an(background.name)}'s feat, Alert.`);
   } else if (feat && background) {
     left.push(`${a(background.name)} also has the feat ${feat}. What it does is not on the sheet.`);
   }
-  if (key === "monk") {
+  // The maker adds a Monk's Unarmed Strike among the attacks itself, and then there is nothing to add by hand.
+  if (key === "monk" && !(made.attacks ?? []).some((x) => x.name === UNARMED_STRIKE)) {
     const best = Math.max(0, dex, abilityModifier(scores.str));
     left.push(
       `A Monk's Unarmed Strike may use Dexterity and rolls a d${martialArtsDie(lvl)} (Martial Arts), which the Unarmed Strike everyone has does not know. Add it by hand under Attacks: ${signed(best + sheet.proficiency)} to hit, 1d${martialArtsDie(lvl)} + ${best} Bludgeoning.`,
     );
   }
+  if (made.attacks && made.attacks.length > 0) {
+    sheet.attacks = made.attacks;
+    left.push(`Their attacks are worked out from the book's weapon table and their scores: ${listed(made.attacks.map((x) => x.name), "and")}.`);
+  }
   // A class that casts spells: its spellcasting ability and its spell slots at this level. Which spells is the player's choice.
   const spellcasting = slotsFor(key, lvl);
   if (spellcasting) {
-    sheet.casting = { ...spellcasting, dc: null, attack: null, spells: [] };
-    left.push(`They cast spells with ${ABILITY_NAME[spellcasting.ability]}. ${slotWords(spellcasting)} Which spells they have is theirs to choose: add them under Spellcasting.`);
+    // "You always have the ... spell prepared": theirs whatever they choose, and counted against nothing.
+    // The steps hand the list over with the spells chosen for a feature named in it (a Warlock's Mystic Arcanum).
+    const always = made.always ?? alwaysPrepared({ cls: key, level: lvl, sub, picks: made.picks ?? {} });
+    const spells: SheetSpell[] = [
+      ...(made.spells ?? []).filter((x) => !always.some((y) => y.name.toLowerCase() === x.name.toLowerCase())),
+      ...always.map((x): SheetSpell => ({ name: x.name, per: x.per, asLevel: 0, ...(x.free > 0 ? { free: x.free } : {}) })),
+    ];
+    sheet.casting = { ...spellcasting, dc: null, attack: null, spells };
+    left.push(
+      made.spells
+        ? `They cast spells with ${ABILITY_NAME[spellcasting.ability]}. ${slotWords(spellcasting)} The spells chosen are under Spellcasting.`
+        : `They cast spells with ${ABILITY_NAME[spellcasting.ability]}. ${slotWords(spellcasting)} Which spells they have is theirs to choose: add them under Spellcasting.`,
+    );
+    if (always.length > 0) {
+      const free = always.filter((x) => x.free > 0);
+      left.push(
+        `Always prepared, beyond the ones they choose: ${listed(always.map((x) => `${x.name} (${x.from})`), "and")}.${
+          free.length > 0 ? ` Without a spell slot before a Long Rest: ${listed(free.map((x) => `${x.name} ${x.free === 1 ? "once" : `${x.free} times`}`), "and")}.` : ""
+        }`,
+      );
+    }
   }
-  left.push("The features of a class that are spent or switched on are not here yet.");
+  left.push("What their class lets them use while playing, such as the features that are spent or switched on, is under Features on the play screen, and the app counts it.");
   return { sheet, left };
 }
 

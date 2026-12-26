@@ -93,6 +93,12 @@ export interface PromptInput {
   fresh?: string;
   /** How a world played by the rule book has its rolls made. Empty or left out in every other world, which then adds nothing. */
   rulebook?: string;
+  /**
+   * In such a world: what the people of this story are by their sheets, a
+   * line each for those who have a class (class, level, weapons, spells).
+   * Empty or left out when nobody has one, which then adds nothing.
+   */
+  sheets?: string;
 }
 
 /** One line from memory, as the narrator is told it. */
@@ -357,6 +363,9 @@ function directorPart(input: PromptInput): PromptPart {
 /** The label of the part that tells the narrator a world is played by the rule book. */
 export const RULEBOOK_LABEL = "The rule book";
 
+/** The label of the part that says what the people of the story are by their sheets. */
+export const SHEETS_LABEL = "Their sheets";
+
 /** The label of the narrator's rules, which says a request is for a reply in the story. */
 export const NARRATOR_RULES_LABEL = "The narrator's rules";
 
@@ -366,6 +375,10 @@ export function buildPrompt(input: PromptInput): Prompt {
     { label: "The world", text: worldPart(input), cache: true },
     { label: "The cast", text: castPart(input) },
   ];
+  // What the cast are by the rule book stands right under the cast: it changes
+  // when someone goes up a level or takes up another weapon, about as rarely
+  // as the cast itself, and so is read again at the cached price.
+  if (input.sheets?.trim()) system.push({ label: SHEETS_LABEL, text: input.sheets.trim() });
   const others = othersPart(input);
   if (others) system.push({ label: "Other people", text: others });
   // Lore that is told with every reply stands between the world and the

@@ -54,6 +54,8 @@ import {
 import type { Ability } from "../../shared/rulebook.ts";
 import { readAttacks } from "../../shared/rulebook-attack.ts";
 import { readVitals } from "../../shared/rulebook-full.ts";
+import { readChallenge } from "../../shared/rulebook-encounter.ts";
+import { readCharacter, readExperience } from "../../shared/rulebook-levels.ts";
 import { readFeatures } from "../../shared/rulebook-features.ts";
 import { readCasting } from "../../shared/rulebook-spells.ts";
 import type { DiceRoll } from "../../shared/types.ts";
@@ -61,6 +63,7 @@ import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { countsAt, listConditions } from "../rules/conditions.ts";
 import { spellNamed } from "./library.ts";
+import { ownSpecies } from "./species.ts";
 import { linked } from "../rules/happenings.ts";
 
 const MODE_KEY = "rulebook";
@@ -173,7 +176,23 @@ export function checkSheet(raw: unknown): Sheet {
     if ("problem" in read) throw new UserError(read.problem);
     if (read.features.length > 0) sheet.features = read.features;
   }
+  // What they are worth as an opponent. A character's sheet has none.
+  const challenge = readChallenge(r.challenge);
+  if (challenge.error) throw new UserError(challenge.error);
+  if (challenge.challenge) sheet.challenge = challenge.challenge;
+  // What the sheet was made from, and their Experience Points: what going up a level needs. A sheet may leave both out.
+  const character = readCharacter(r.character);
+  if (character.error) throw new UserError(character.error);
+  if (character.character) sheet.character = character.character;
+  const experience = readExperience(r.experience);
+  if (experience.error) throw new UserError(experience.error);
+  if (experience.experience !== null && experience.experience > 0) sheet.experience = experience.experience;
   return sheet;
+}
+
+/** Whether someone has a sheet of their own. Someone with none still rolls, as someone average. */
+export function hasSheet(world: WorldDb, personId: number): boolean {
+  return world.rules.open.list<Sheet>(SHEET, { personId }).length > 0;
 }
 
 /** The sheet of everyone who has one. */
@@ -209,7 +228,7 @@ export function clearSheet(world: WorldDb, personId: number): void {
 }
 
 export function worldView(world: WorldDb): RulebookWorldView {
-  return { setting: getSetting(world), sheets: listSheets(world) };
+  return { setting: getSetting(world), sheets: listSheets(world), species: ownSpecies(world) };
 }
 
 // ---- the die ----------------------------------------------------------------------
@@ -332,6 +351,8 @@ export function rollCheck(
     writing: boolean;
     /** What else counts as a condition for someone, in a world that keeps Hit Points (rollCheckNow in full.ts). */
     counting?: (personId: number, names: string[]) => string[];
+    /** Whether someone's Rage is on, which only a world played the Full way knows. */
+    raging?: (personId: number) => boolean;
   },
 ): DiceRoll {
   const story = world.getStory(storyId);
@@ -357,7 +378,7 @@ export function rollCheck(
 
   const sheet = sheetOf(world, person.id);
   const names = countedConditions(world, storyId, person.id).map((c) => c.name);
-  const plan = planCheck(sheet, opts.counting?.(person.id, names) ?? names, input);
+  const plan = planCheck(sheet, opts.counting?.(person.id, names) ?? names, { ...input, raging: opts.raging?.(person.id) ?? false });
   // The app rolls, never the AI and never the browser.
   const thrown = throwCheck(plan, input.dc, () => bookDice.d20());
   const check: CheckRoll = {
