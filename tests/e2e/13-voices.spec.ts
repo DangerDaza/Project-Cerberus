@@ -223,13 +223,15 @@ test("when a voice service lets a line down, the reading ends and says why in th
     } else await route.continue();
   });
   await press(rows(page).first(), "Listen from here");
-  const notice = page.locator(".listen-notice");
+  // It is said in the line the reading had got to, beside the button that was pressed, and only there.
+  const notice = rows(page).first().getByRole("alert");
   await expect(notice).toContainText("Hum refused the key. It said: “This request exceeds your quota.”");
+  await expect(page.locator(".listen-notice")).toHaveCount(0);
   await expect(lit(page)).toHaveCount(0);
   // It is not asked again by itself, and the third paragraph is never asked for.
   await page.waitForTimeout(700);
   expect(asked).toBe(2);
-  await notice.getByRole("button").click();
+  await notice.getByRole("button", { name: "Dismiss" }).click();
   await expect(notice).toHaveCount(0);
 });
 

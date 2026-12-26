@@ -4327,6 +4327,57 @@ anything, making one costs: the price list read that day
 (aistudio.google.com/docs/pricing) had lines for what is read and none for
 making or keeping a voice.
 
+**V34. A press on play is always answered at the button.** 2026-12-26.
+The owner, playing on a phone: "I need some kind of reaction when I press the
+play button for the TTS it literally does nothing like there's not even a
+click animation on the button I can't tell if it worked or not". Tried as a
+phone that came in by the phone link, with a reply longer than the screen, it
+was so in three ways. The button had no pressed look at all: its only change
+was for a pointer resting on it, which a touch screen has not got. What a
+press came to with voices off was written under the row's words (V28), and
+why a reading ended was written at the foot of the story: both off the screen
+when play is pressed at the top of a long row. And between the press and the
+first sound nothing changed but the row's brightness. Reading itself did
+reach the PC from the phone. Now: the button fills and gives under the
+finger, for at least a fifth of a second so that a quick tap is seen; while
+the voice is on its way a ring turns round the stop button (it stands still
+and dotted with less motion, Cf7); and what the press came to is said at the
+top of the row, beside the button. Which looks and words these are is
+Claude's pick; the owner asked only that a press be seen.
+
+**V35. Why a reading ended is said where play was pressed.** 2026-12-26.
+A reading begun by a press that ends early says why in the row it had got to,
+with "Dismiss" under the sentence. If that row has left the screen (a long
+reading, or the page scrolled on), it is said at the foot of the story as
+before, so it is never out of sight in both places. A reading that began by
+itself (V15) still says it at the foot: nobody pressed anything, and the
+newest words are there. With voices off the sentence about what is missing
+stands at the top of the row, and a second press takes it away. Two new
+sentences: "There is nothing to read aloud from this line on." for a row
+with no words a voice would say, and "Nothing came back to read aloud from
+here." when the PC answered and gave no sound. Nothing in a note takes the
+focus on a press: on a phone, focus inside a reply shows that reply's own
+words and moves the page (found with V28).
+
+**V36. Another device is not told where a voice program is.** 2026-12-26.
+Found while trying the above. Another device is not told where a voice
+service answers (V7), and a reply's own failures go out without an address
+(F7), yet the sentence for a voice program that is not running named it:
+"nothing answered at" and the address. From another device it now says
+"nothing answered at its address" and to check at the PC Cerberus runs on.
+At the PC the sentence is as it was. This covers a line read in a story, the
+Narrator's fall-back and a sample.
+
+**V37. What was tested of it, and what was not.** 2026-12-26.
+Nine browser tests on a phone-sized touch screen (`13-voices-press.spec.ts`),
+two of them through the phone link: the pressed look and how long it lasts,
+the ring and its still form, each sentence in sight on a row taller than the
+screen, the fall-back to the story's foot, Dismiss without the page moving,
+and that play reads on a phone that came in by the link. One unit test for
+V36. Not tested: a real phone (a test browser with touch stood in for it), a
+real voice service, and the copy the owner plays, so which of the three
+causes the owner met is not known.
+
 ## SillyTavern characters, brought in as people
 
 **K1. A card becomes a person, in the browser, and nothing is saved until Save.** 2026-12-25.

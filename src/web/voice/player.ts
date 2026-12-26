@@ -25,11 +25,24 @@ export interface Reading {
   block: number | null;
   /** The voice being tried, as "service:voice". */
   sample: string | null;
+  /**
+   * True from a press until the first sound of it is heard, and again whenever
+   * the next piece has not come by the time the one before is over. A voice
+   * service can take seconds, and the press has to show for all of them.
+   */
+  waiting: boolean;
   /** Why the last reading ended early, in a sentence. It stays until dismissed or until the next reading starts. */
   error: string | null;
+  /**
+   * Where a reading that a press began ended early: the paragraph it had got
+   * to. The sentence is then said there, beside the button that was pressed,
+   * and not at the foot of the story, which may be a long way off. Null for a
+   * reading that began by itself and for a voice being tried.
+   */
+  errorAt: { messageId: number; block: number } | null;
 }
 
-const IDLE: Reading = { what: null, messageId: null, block: null, sample: null, error: null };
+const IDLE: Reading = { what: null, messageId: null, block: null, sample: null, waiting: false, error: null, errorAt: null };
 
 let now: Reading = IDLE;
 const listeners = new Set<() => void>();
@@ -43,6 +56,8 @@ interface Session {
   alive: boolean;
   abort: AbortController;
   urls: string[];
+  /** True when a press began it. */
+  pressed: boolean;
 }
 
 let session: Session | null = null;
@@ -126,7 +141,7 @@ function quiet(): void {
 /** `pressed` is false for a reading that starts by itself: there is no press to borrow, so nothing is played ahead of the sound. */
 function begin(pressed = true): Session {
   quiet();
-  const s: Session = { alive: true, abort: new AbortController(), urls: [] };
+  const s: Session = { alive: true, abort: new AbortController(), urls: [], pressed };
   session = s;
   if (pressed) prime();
   return s;
@@ -175,10 +190,12 @@ function play(s: Session, sound: Blob, speed: number, refused = REFUSED): Promis
   });
 }
 
+/** Ends a reading with a sentence. One that a press began says it where the reading had got to. */
 function fail(s: Session, err: unknown): void {
   if (!s.alive) return;
+  const at = s.pressed && now.what === "story" && now.messageId !== null && now.block !== null ? { messageId: now.messageId, block: now.block } : null;
   quiet();
-  set({ ...IDLE, error: messageOf(err) });
+  set({ ...IDLE, error: messageOf(err), errorAt: at });
 }
 
 function finish(s: Session): void {
@@ -230,21 +247,34 @@ async function fetchAt(s: Session, target: StoryTarget, cursor: Cursor | null): 
   return { heard, at: cursor, next: after(target, cursor, heard.more) };
 }
 
+/** Said when a press was answered with no sound at all, so that it is never answered with nothing. */
+const NOTHING_CAME = "Nothing came back to read aloud from here. Press play once more, or on another line.";
+
 async function readStory(s: Session, target: StoryTarget): Promise<void> {
   let pending = fetchAt(s, target, { reply: target, at: 0, part: 0 });
+  let sounded = false;
   for (;;) {
     const got = await pending;
     if (!s.alive) return;
     if (!got) break;
     // The next piece is asked for now, and listened to when this one is over.
-    pending = fetchAt(s, target, got.next);
-    pending.catch(() => {});
+    let here = false;
+    const next = fetchAt(s, target, got.next);
+    pending = next;
+    next.then(
+      () => (here = true),
+      () => (here = true),
+    );
     if (got.heard.sound) {
-      set({ ...now, messageId: got.at.reply.messageId, block: got.at.reply.blocks[got.at.at]! });
+      sounded = true;
+      set({ ...now, messageId: got.at.reply.messageId, block: got.at.reply.blocks[got.at.at]!, waiting: false });
       await play(s, got.heard.sound, target.speed, target.byItself ? REFUSED_BY_ITSELF : REFUSED);
       if (!s.alive) return;
+      // This piece is over and the next has not come: the wait shows again.
+      if (!here) set({ ...now, waiting: true });
     }
   }
+  if (!sounded && s.pressed) throw new Error(NOTHING_CAME);
   finish(s);
 }
 
@@ -266,19 +296,22 @@ export const reader = {
   listen(target: StoryTarget): void {
     if (target.blocks.length === 0) return;
     const s = begin(target.byItself !== true);
-    set({ what: "story", messageId: target.messageId, block: target.blocks[0]!, sample: null, error: null });
+    set({ what: "story", messageId: target.messageId, block: target.blocks[0]!, sample: null, waiting: true, error: null, errorAt: null });
     readStory(s, target).catch((err: unknown) => fail(s, err));
   },
 
   /** Has one voice say the sentence that is the same for every voice. Call it from a press. */
   hear(pick: VoicePick, speed: number): void {
     const s = begin();
-    set({ what: "sample", messageId: null, block: null, sample: sampleKey(pick), error: null });
+    set({ what: "sample", messageId: null, block: null, sample: sampleKey(pick), waiting: true, error: null, errorAt: null });
     voiceApi
       .sample(pick, s.abort.signal)
       .then(async (heard) => {
         if (!s.alive) return;
-        if (heard.sound) await play(s, heard.sound, speed);
+        if (heard.sound) {
+          set({ ...now, waiting: false });
+          await play(s, heard.sound, speed);
+        }
         finish(s);
       })
       .catch((err: unknown) => fail(s, err));
@@ -287,7 +320,7 @@ export const reader = {
   /** Stops whatever is being read, at once. */
   stop(): void {
     quiet();
-    if (now.what !== null) set({ ...IDLE, error: now.error });
+    if (now.what !== null) set({ ...IDLE, error: now.error, errorAt: now.errorAt });
   },
 
   /**
@@ -307,7 +340,15 @@ export const reader = {
 
   /** Takes away the sentence about why the last reading ended. */
   dismiss(): void {
-    if (now.error !== null) set({ ...now, error: null });
+    if (now.error !== null) set({ ...now, error: null, errorAt: null });
+  },
+
+  /**
+   * The line a reading ended at is not on the screen, so the sentence about
+   * it is said at the foot of the story instead, where it always was.
+   */
+  sayAtFoot(): void {
+    if (now.error !== null && now.errorAt !== null) set({ ...now, errorAt: null });
   },
 };
 

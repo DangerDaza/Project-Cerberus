@@ -1394,7 +1394,9 @@ and the reply is read from that row to its end: each person in their own
 voice, everything else in the Narrator's. The row being read stays bright and
 has a stop button. Play on another row moves the reading there. It ends by itself
 at the end of the reply, when you leave the story, and when a new reply starts
-being written.
+being written. A press always shows at the button: it fills under your finger,
+a ring turns round it while the voice is on its way, and if nothing can be
+read, the reason is written at the top of that row.
 
 Two more things are in the same part of Settings, each off until you tick it:
 
