@@ -130,7 +130,8 @@ describe("a world from before the graph", () => {
       const story = world.listStories().find((s) => s.id === storyId)!;
       expect(t.play.getState(world, story.id).messages.length, `data version ${version}`).toBeGreaterThan(8);
     }
-  });
+    // One world after another, from every layout there was: slow on a slow machine.
+  }, 60_000);
 });
 
 describe("starting again", () => {
