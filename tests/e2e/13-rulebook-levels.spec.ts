@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import type { PlayState, WorldDetail } from "../../src/shared/types.ts";
-import { finished, json, openStory } from "./helpers.ts";
+import { byHand, finished, json, openSheet, openStory } from "./helpers.ts";
 
 // The rule book: a world lists species of its own beside the book's nine, a
 // character made as one keeps what it was made from, experience is added
@@ -56,12 +56,10 @@ test("a world's own species, a character made as one, experience from jobs, and 
   await expect(row.locator("[data-own-species-rules]")).toHaveText("Plays by the rule book's traits of an Elf. Of their own: Skin that greens in the sun; A tail.");
 
   // It is offered beside the book's nine where a character is made, under a heading of its own.
-  await page.locator('[data-sheet-of="Sam Calloway"]').click();
-  const sheet = page.getByRole("dialog", { name: "Sam Calloway's sheet" });
-  // A sheet that says nothing of a class cannot go up a level, and says so.
+  // A person's class and sheet are on the People page. Class and level are the first thing on a sheet.
+  const sheet = await openSheet(page, worldId, "Sam Calloway", { folded: true });
   await expect(sheet.locator("[data-sheet-level-words]")).toHaveText("No level kept");
   const start = sheet.locator("[data-sheet-from-class]");
-  await start.getByText("Or start from a class, the way the rule book makes a character").click();
   await field(start, "Class").selectOption({ label: "Fighter" });
   await field(start, "Level").fill("1");
   await field(start, "Background").selectOption({ label: "Soldier" });
@@ -129,6 +127,7 @@ test("a world's own species, a character made as one, experience from jobs, and 
   await expect(sheet).toBeVisible();
   await expect(sheet.locator("[data-sheet-level-words]")).toHaveText("Level 1 Fighter, 300 Experience Points");
   // Something changed by hand since the sheet was made: it has to survive the level.
+  await byHand(sheet);
   await field(sheet, "Hit Points").fill("14");
   await sheet.locator("[data-level-open]").click();
   const rise = sheet.locator("[data-level-up]");
@@ -161,7 +160,7 @@ test("a world's own species, a character made as one, experience from jobs, and 
   expect(saved.vitals).toMatchObject({ hpMax: 22, hitDice: { count: 2, die: 10 }, ac: 16 });
 
   // Level 3 by milestone: the number typed into the box, and a Fighter's subclass is asked for.
-  await page.locator('[data-sheet-of="Sam Calloway"]').click();
+  await openSheet(page, worldId, "Sam Calloway", { folded: true });
   await field(sheet, "Experience Points").fill("900");
   await sheet.locator("[data-level-open]").click();
   await expect(rise.locator("[data-level-news]")).toContainText("Level 3 gives a Fighter: Fighter Subclass.");
@@ -175,7 +174,8 @@ test("a world's own species, a character made as one, experience from jobs, and 
   expect(saved.vitals).toMatchObject({ hpMax: 30, hitDice: { count: 3, die: 10 } });
   expect(saved.experience).toBe(900);
 
-  // The species can be changed and taken away again. A sheet made as it keeps its numbers.
+  // The species can be changed and taken away again, on the world's Rule book page. A sheet made as it keeps its numbers.
+  await page.goto(`/#/world/${worldId}/rulebook`);
   await own.locator('[data-own-species-of="Mossling"]').click();
   const again = page.getByRole("dialog", { name: "Mossling" });
   await again.locator("[data-own-species-remove]").click();
@@ -411,7 +411,8 @@ test.describe("on a small touch screen", () => {
     expect(saved.character).toMatchObject({ level: 4, choices: { improvements: [["int", "int"]] } });
     expect(saved.scores.int).toBe(18);
 
-    // The world's species: the list, and the form that writes one.
+    // The world's species, on its Rule book page: the list, and the form that writes one.
+    await page.goto(`/#/world/${worldId}/rulebook`);
     const own = page.locator("[data-own-species]");
     await own.scrollIntoViewIfNeeded();
     const listed = await measure(own);

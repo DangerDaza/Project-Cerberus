@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { finished, json, openStory } from "./helpers.ts";
+import { finished, json, openSheet, openStory } from "./helpers.ts";
 
 // The rule book, the Full way: opponents are brought into a fight straight
 // from the book's stat blocks, and the Fight panel says how hard the fight is
@@ -94,9 +94,7 @@ test("opponents come into a fight from the rule book, and the panel says how har
   const view = await json<RulebookWorldView>(await request.get(`/api/worlds/${worldId}/rulebook`));
   const ogre = (await world(request, worldId)).people.find((p) => p.name === "Ogre")!;
   expect(view.sheets[ogre.id]).toMatchObject({ challenge: { rating: "2", xp: 450 }, vitals: { hpMax: 68, ac: 11 } });
-  await page.goto(`/#/world/${worldId}/rulebook`);
-  await page.locator('[data-sheet-of="Ogre"]').click();
-  const sheet = page.getByRole("dialog", { name: "Ogre's sheet" });
+  const sheet = await openSheet(page, worldId, "Ogre");
   await expect(field(sheet, "Challenge Rating")).toHaveValue("2");
   await expect(field(sheet, "XP they are worth")).toHaveValue("450");
   // A rating picked by hand brings the XP the book's table gives it; none takes the box away.

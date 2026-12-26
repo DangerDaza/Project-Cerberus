@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { json, openStory } from "./helpers.ts";
+import { byHand, json, openSheet, openStory } from "./helpers.ts";
 
 // The rule book: a character is made step by step under "start from a class",
 // each of the book's choices by picking, and what comes out is a sheet whose
@@ -19,11 +19,8 @@ async function samOf(request: APIRequestContext, worldId: string): Promise<numbe
 
 /** Opens Sam's sheet, picks the four boxes of "start from a class", and opens the steps. */
 async function openSteps(page: Page, worldId: string, from: { cls: string; level: string; background: string; species: string }): Promise<{ sheet: Locator; maker: Locator }> {
-  await page.goto(`/#/world/${worldId}/rulebook`);
-  await page.locator('[data-sheet-of="Sam Calloway"]').click();
-  const sheet = page.getByRole("dialog", { name: "Sam Calloway's sheet" });
+  const sheet = await openSheet(page, worldId, "Sam Calloway", { folded: true });
   const start = sheet.locator("[data-sheet-from-class]");
-  await start.getByText("Or start from a class, the way the rule book makes a character").click();
   const steps = start.getByRole("button", { name: "Make the choices step by step" });
   await expect(steps).toBeDisabled();
   await field(start, "Class").selectOption({ label: from.cls });
@@ -110,7 +107,8 @@ test("a character is made step by step from the rule book, and the sheet can sti
   await expect(taken).toContainText("The scores are the Standard Array, placed as the book suggests for a Fighter. Soldier raised Strength by 2 and Constitution by 1.");
   await expect(taken).toContainText("Armor Class is 16 in Chain Mail.");
   await expect(taken).not.toContainText("chooses 2 skills");
-  // The sheet's own boxes, further down the page than the steps.
+  // The sheet's own boxes, behind the fold for changes by hand.
+  await byHand(sheet);
   const scores = sheet.getByRole("group", { name: "Ability scores" });
   await expect(field(scores, "Strength")).toHaveValue("17");
   await expect(field(sheet, "Armor Class")).toHaveValue("16");

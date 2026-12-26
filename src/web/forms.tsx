@@ -1,6 +1,6 @@
 // The forms used on more than one screen: an AI connection, and a person.
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { Arc, Cover } from "../shared/rules.ts";
 import type {
   AppState,
@@ -316,12 +316,15 @@ export function PersonForm({
   preset,
   presetPicture,
   said,
+  classPart,
   onSaved,
   onClose,
   onDelete,
 }: {
   worldId: string;
   existing?: Person;
+  /** In a world played by the rule book: their class and level, and the way to their sheet. Shown under their name. */
+  classPart?: ReactNode;
   preset?: Partial<PersonInput>;
   /** A picture that came with the preset, already made small. It is saved with the rest unless another is chosen. */
   presetPicture?: Blob;
@@ -500,6 +503,7 @@ export function PersonForm({
             </select>
           </Field>
         </div>
+        {classPart}
         <Field label="In one line" hint="Shown in lists, and all the narrator knows about them until they join a story.">
           <input type="text" value={p.summary} onChange={(e) => set("summary", e.target.value)} maxLength={300} />
         </Field>

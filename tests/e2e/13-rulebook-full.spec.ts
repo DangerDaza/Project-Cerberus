@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import type { PlayState, PromptView, WorldDetail } from "../../src/shared/types.ts";
-import { finished, json, openStory, say } from "./helpers.ts";
+import { finished, json, openSheet, openStory, say } from "./helpers.ts";
 
 // The rule book, the Full way: a world's switch has a third position, a sheet
 // says what a fight needs, and the app keeps Hit Points through a story.
@@ -38,22 +38,23 @@ test("Full is a third position on a world's switch, and a sheet then says what a
   // Light keeps no Hit Points: nothing of a fight is on the page or on a sheet.
   await expect(page.locator("[data-full-words]")).toHaveCount(0);
   await expect(page.locator("[data-own-may-die]")).toHaveCount(0);
-  const row = page.locator('[data-sheet-of="Sam Calloway"]');
-  await row.click();
-  const sheet = page.getByRole("dialog", { name: "Sam Calloway's sheet" });
+  await expect(page.getByLabel("The narrator may ask for a roll")).toBeChecked();
+  const sheet = await openSheet(page, worldId, "Sam Calloway");
   await expect(sheet.locator("[data-sheet-fight]")).toHaveCount(0);
   await sheet.getByRole("button", { name: "Cancel" }).click();
 
+  await page.goto(`/#/world/${worldId}/rulebook`);
   await field(page, "How this world is played").selectOption("full");
   await expect(page.locator("[data-full-words]")).toContainText("Hit Points");
   // Your own character is not killed by the dice unless you say so.
   await expect(page.locator("[data-own-may-die]")).not.toBeChecked();
   await expect(page.getByLabel("The narrator may ask for a roll")).toBeChecked();
   // Someone with no sheet is the book's ordinary person.
+  await page.goto(`/#/world/${worldId}/people`);
   await expect(page.locator('[data-vitals-of="Sam Calloway"]')).toHaveText("Hit Points 4, Armor Class 10, speed 30 feet, Initiative +0.");
 
   // The numbers of a fight, with Armor Class worked out from the book's armour table.
-  await row.click();
+  await openSheet(page, worldId, "Sam Calloway");
   await expect(sheet.locator("[data-sheet-fight]")).toBeVisible();
   await field(sheet, "Dexterity").fill("16");
   await field(sheet, "Hit Points").fill("24");
@@ -69,8 +70,7 @@ test("Full is a third position on a world's switch, and a sheet then says what a
   await expect(page.locator('[data-vitals-of="Sam Calloway"]')).toHaveText("Hit Points 24, Armor Class 17, speed 30 feet, Initiative +3.");
 
   // A stat block fills them too, with what it shrugs off.
-  await page.locator('[data-sheet-of="Nine Coins"]').click();
-  const hers = page.getByRole("dialog", { name: "Nine Coins's sheet" });
+  const hers = await openSheet(page, worldId, "Nine Coins");
   await field(hers, "Take the numbers from the rule book").fill("Skeleton");
   await hers.getByRole("button", { name: /^Skeleton/ }).first().click();
   await expect(field(hers, "Hit Points")).toHaveValue("13");
@@ -84,7 +84,7 @@ test("Full is a third position on a world's switch, and a sheet then says what a
   );
 
   // A number outside what a sheet holds is refused in words.
-  await row.click();
+  await openSheet(page, worldId, "Sam Calloway");
   await field(sheet, "Hit Points").fill("0");
   await sheet.locator("form").evaluate((f: HTMLFormElement) => (f.noValidate = true));
   await sheet.getByRole("button", { name: "Save" }).click();
@@ -183,10 +183,9 @@ test("an attack is rolled against Armor Class, and a hit takes its damage off th
   await json(await request.put(`/api/worlds/${worldId}/rulebook`, { data: { mode: "full" } }));
 
   // A sheet's attacks: from a stat block, from the book's weapons, and by hand.
-  await page.goto(`/#/world/${worldId}/rulebook`);
+  await page.goto(`/#/world/${worldId}/people`);
   await expect(page.locator('[data-attacks-of="Sam Calloway"]')).toHaveText("Attacks: Unarmed Strike.");
-  await page.locator('[data-sheet-of="Nine Coins"]').click();
-  const hers = page.getByRole("dialog", { name: "Nine Coins's sheet" });
+  const hers = await openSheet(page, worldId, "Nine Coins");
   await field(hers, "Take the numbers from the rule book").fill("Skeleton");
   await hers.getByRole("button", { name: /^Skeleton/ }).first().click();
   await expect(hers.locator('[data-attack-of="Shortsword"]')).toContainText("Shortsword: +5 to hit, reach 5 ft. 1d6 + 3 Piercing.");
@@ -195,8 +194,7 @@ test("an attack is rolled against Armor Class, and a hit takes its damage off th
   await expect(hers).toBeHidden();
   await expect(page.locator('[data-attacks-of="Nine Coins"]')).toHaveText("Attacks: Shortsword, Shortbow, Unarmed Strike.");
 
-  await page.locator('[data-sheet-of="Sam Calloway"]').click();
-  const sheet = page.getByRole("dialog", { name: "Sam Calloway's sheet" });
+  const sheet = await openSheet(page, worldId, "Sam Calloway");
   await field(sheet, "Strength").fill("16");
   await field(sheet, "Hit Points").fill("24");
   await field(sheet, "Armor Class").fill("15");
@@ -466,14 +464,13 @@ test("a spell is cast from a sheet: the slot is spent, the app rolls for each ta
   await expect(stop).toHaveText("Sam Calloway stops concentrating on Hold Person. It ends.");
   await expect(form.getByRole("button", { name: "Stop concentrating" })).toHaveCount(0);
 
-  // On the world's Rule book page the sheet lists the spellcasting, and a spell is added by its name in the book.
-  await page.goto(`/#/world/${worldId}/rulebook`);
+  // On the People page the sheet lists the spellcasting, and a spell is added by its name in the book.
+  await page.goto(`/#/world/${worldId}/people`);
   await expect(page.locator('[data-casting-of="Sam Calloway"]')).toHaveText(
     "Casts spells with Wisdom. Spell slots: 4 of level 1, 3 of level 2, 2 of level 3. Spells: Fire Bolt, Fireball, Cure Wounds, Hold Person, Bless.",
   );
   await expect(page.locator('[data-casting-of="Nine Coins"]')).toHaveCount(0);
-  await page.locator('[data-sheet-of="Sam Calloway"]').click();
-  const sheet = page.getByRole("dialog", { name: "Sam Calloway's sheet" });
+  const sheet = await openSheet(page, worldId, "Sam Calloway");
   const casting = sheet.locator("[data-sheet-casting]");
   await expect(casting.locator('[data-spell="Fireball"]')).toContainText("Level 3. With a spell slot.");
   await expect(casting.locator('[data-spell="Fire Bolt"]')).toContainText("Cantrip.");
@@ -577,9 +574,8 @@ test("a rest: a Short Rest spends Hit Point Dice, a Long Rest brings everything 
   await expect(form.getByRole("button", { name: "Take a Short Rest" })).toBeDisabled();
 
   // The sheet holds the Hit Point Dice, and a class fills them in: one for each level.
-  await page.goto(`/#/world/${worldId}/rulebook`);
-  await page.locator('[data-sheet-of="Sam Calloway"]').click();
-  const sheet = page.getByRole("dialog", { name: "Sam Calloway's sheet" });
+  await page.goto(`/#/world/${worldId}/people`);
+  const sheet = await openSheet(page, worldId, "Sam Calloway");
   const diceBox = sheet.locator("[data-sheet-hit-dice]");
   await expect(field(diceBox, "Hit Point Dice")).toHaveValue("5");
   await expect(field(diceBox, "Size of the die")).toHaveValue("8");
@@ -608,12 +604,11 @@ test("features that change a roll are ticked on a sheet, named before the roll, 
   expect(((await refused.json()) as { error: string }).error).toBe('"second-wind" is not a feature the app knows.');
   await json(await request.put(`/api/worlds/${worldId}/people/${id("Nine Coins")}/sheet`, { data: { vitals: { ...vitals, hpMax: 40 }, features: ["evasion"] } }));
 
-  // On the world's Rule book page a sheet's features are a list of tick boxes, each with where it is from and what it does.
-  await page.goto(`/#/world/${worldId}/rulebook`);
+  // On a person's sheet the features are a list of tick boxes, each with where it is from and what it does.
+  await page.goto(`/#/world/${worldId}/people`);
   await expect(page.locator('[data-features-of="Nine Coins"]')).toHaveText("Features: Evasion.");
   await expect(page.locator('[data-features-of="Sam Calloway"]')).toHaveCount(0);
-  await page.locator('[data-sheet-of="Sam Calloway"]').click();
-  const sheet = page.getByRole("dialog", { name: "Sam Calloway's sheet" });
+  const sheet = await openSheet(page, worldId, "Sam Calloway");
   const features = sheet.locator("[data-sheet-features]");
   const ticked = features.locator("[data-sheet-features-ticked]");
   await expect(ticked).toHaveText("None");

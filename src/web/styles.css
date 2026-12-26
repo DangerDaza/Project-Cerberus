@@ -3351,6 +3351,70 @@ select.tension-mark-fixed {
   text-align: center;
 }
 
+/* A person's class and sheet, reached from their own page. */
+.person-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: start;
+  gap: 4px 12px;
+}
+.person-row > .btn {
+  margin-top: 10px;
+  min-height: 44px;
+}
+.person-class .row {
+  align-items: baseline;
+}
+.sheet-class-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+}
+.sheet-class {
+  display: grid;
+  gap: 10px;
+}
+.sheet-gives > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  cursor: pointer;
+  min-height: 44px;
+}
+.sheet-gives ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.sheet-gives li {
+  padding-bottom: 8px;
+  border-bottom: var(--rule) solid var(--hair);
+}
+.sheet-gives .gives-does {
+  display: block;
+  color: var(--k1);
+}
+.sheet-by-hand[open] > summary {
+  margin-bottom: 12px;
+}
+.sheet-by-hand[open] {
+  display: grid;
+  gap: 16px;
+}
+@media (max-width: 560px) {
+  .person-row {
+    grid-template-columns: 1fr;
+  }
+  .person-row > .btn {
+    margin-top: 0;
+    justify-self: start;
+  }
+}
+
 /* Class features while playing: what is left of each, and what can be used. */
 .use-title {
   margin: 0;

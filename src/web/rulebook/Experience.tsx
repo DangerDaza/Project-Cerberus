@@ -61,7 +61,7 @@ export function ExperienceForm({
   const rated = view.foes.filter((f) => f.xp !== null);
   const share = Number.isNaN(sharers) ? Number.NaN : fightShare(view.foes, sharers);
   const sheetLink = (words: string) => (
-    <a href={href.world(worldId, "rulebook")} onClick={() => window.sessionStorage.setItem(SHEET_TO_OPEN, String(view.personId))} data-experience-sheet>
+    <a href={href.world(worldId, "people")} onClick={() => window.sessionStorage.setItem(SHEET_TO_OPEN, String(view.personId))} data-experience-sheet>
       {words}
     </a>
   );
