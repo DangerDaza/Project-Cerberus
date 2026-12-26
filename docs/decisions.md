@@ -6752,6 +6752,62 @@ out until someone walks to the PC. Marked, it fetches them on Windows, where
 it can do that alone, and opens the version from before elsewhere. Asked for
 at the PC, the question is still asked.
 
+## A preset as a list of panels
+
+**PP1. Every part of a preset is a panel.** 2026-12-26.
+The owner, by voice: the preset should look like SillyTavern's, "a bunch of
+panels and you can open each panel and see what's inside and move which panel
+is in which position", and "each one to have a toggle as well ... so you can
+have a preset that has multiple functions and then select which function you
+want". The form for a preset is now one list, top to bottom in the order the
+narrator reads. Each panel shows its name and the start of what it says,
+opens to show and change all of it, has a switch, a handle to drag it by, and
+an up and a down arrow, which is how it is moved on a phone and from a
+keyboard. The panels are: point of view and tense, how much people talk, each
+standard switch, each patch of the person's own, their notes on the prose,
+and sex and violence. Written fresh: no code of SillyTavern's was read for it.
+
+**PP2. Order and place are kept on the preset, and an untouched preset is
+sent as before.** A preset gains `layout` (the panel ids of each place, in
+order) and `off` (which of the four panels that had no switch are switched
+off). `src/shared/presetpanels.ts` turns a preset into its panels and is the
+one thing that says what is read where: `presetText`, `presetPeople` and
+`presetReminder` are each one line over it. A panel the layout does not name
+stands in its standard place, so a preset saved before there were panels, and
+every preset that ships, is sent word for word as it was. A unit test holds
+that. A patch still remembers its own place, and the patches are kept in
+reading order, for anything that reads them alone.
+
+**PP3. Any panel can go to any of the three places; the app's own parts do
+not move.** The places are the three a preset already had: with the world's
+lasting notes, with the rules for the people here (PC1), and last, right
+before each reply. A standard switch can now be moved to be read last, which
+it could not before. The app's own parts (the narrator's rules, the world,
+the cast, the story so far, what is added for this reply, the conditions,
+reply length) stand in the same list so it is plain where a panel lands, and
+they stay where they are. Their order is what lets a long story be re-read at
+the cached price, and several of them are put together by code that counts on
+it. Letting them move is a larger step and is not built; it is on the list
+below.
+
+**PP4. The app's own parts describe themselves and show nothing that was
+sent.** Each opens to a few fixed sentences saying what it is. The words are
+the same for every world and every story, and the form is not given a story
+to read from. A browser test holds that none of them can be moved or switched.
+
+**PP5. Moving is warned about in a line, never refused.** Each place says
+what standing there costs. A panel off its standard place is marked "Moved"
+and says where it came from. Once anything has moved, a line under the list
+says that later weighs more and costs more, and "Standard order" puts every
+panel back without changing a switch or a word. Restoring the standard
+wording of a switch, and taking the whole panel out, are as they were; taking
+it out keeps each panel's place and order.
+
+**PP6. Not tried.** No real AI has read a rearranged preset, so whether a
+given order writes better is not known. Dragging was tried with a mouse in a
+browser test; on a phone the arrows are the way, and were tried at phone
+size.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from
@@ -6918,6 +6974,9 @@ at the PC, the question is still asked.
 - Fetching packages from inside the window (W13). It hands that one job to a
   console.
 - Spell checking in the message box (W7).
+- Moving the app's own parts of what the narrator is sent (the story, the
+  cast, memory) from the preset's panel list (PP3). Only a preset's own
+  panels move.
 - An installed Cerberus that brings itself up to date, and a signed installer
   that Windows does not warn about (W9).
 - Making or copying a voice from inside Cerberus. A voice is made on the
