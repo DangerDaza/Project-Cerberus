@@ -165,7 +165,8 @@ function StatBlock({ block: b, titled }: { block: RuleStatBlock; titled?: string
   );
 }
 
-function Blocks({ blocks, titled }: { blocks: RuleBlock[]; titled?: string }) {
+/** The book's own blocks, as the Rule book page draws them. Whoever shows them shows the credit with them. */
+export function Blocks({ blocks, titled }: { blocks: RuleBlock[]; titled?: string }) {
   return (
     <>
       {blocks.map((b, i) => {

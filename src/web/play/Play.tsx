@@ -21,19 +21,27 @@ import { AttackForm } from "../rulebook/Attack.tsx";
 import { CastForm } from "../rulebook/Cast.tsx";
 import { FightForm, FightNow } from "../rulebook/Fight.tsx";
 import { RestForm } from "../rulebook/Rest.tsx";
+import { FeaturesForm } from "../rulebook/Features.tsx";
+import { ExperienceForm } from "../rulebook/Experience.tsx";
 import { HitPointsForm } from "../rulebook/Full.tsx";
 import { ReadingNotice, ReadingScope } from "../voice/Listen.tsx";
 import { below, glides, offersJump, placeOf } from "./away.ts";
 import { Composer, type Draft } from "./Composer.tsx";
 import { HeadsPanel } from "./HeadsPanel.tsx";
+import { LeftOffLines } from "./LeftOff.tsx";
 import { NotesSection, ReplyFacts } from "./ReplyPanel.tsx";
 import { ScenePanel, type SceneActions } from "./ScenePanel.tsx";
+import { TellingsList } from "./Tellings.tsx";
 import { NowLine } from "./Tracker.tsx";
 import { Now } from "../screens/Now.tsx";
 import { Time } from "../screens/Time.tsx";
+import { WordOfYou } from "../screens/WordOfYou.tsx";
+import { Hour } from "../days/Hour.tsx";
 import { Transcript, type TranscriptActions } from "./Transcript.tsx";
 import { useDraft } from "./useDraft.ts";
 import { usePlay } from "./usePlay.ts";
+import { comfortNow, lessMotionNow, useComfort } from "../comfort.ts";
+import { Said } from "./Said.tsx";
 
 const EMPTY: Draft = { text: "", note: "" };
 
@@ -55,6 +63,7 @@ export function Play({
   const { refreshApp, app } = useApp();
   const play = usePlay(worldId, storyId);
   const { state, live, busy, act } = play;
+  const comfort = useComfort();
   // The names the story's rows are split by. Reading aloud splits a reply the same way.
   const people = state?.people;
   const names = useMemo(() => (people ?? []).map((p) => p.name), [people]);
@@ -70,6 +79,15 @@ export function Play({
   const [fighting, setFighting] = useState(false);
   const [casting, setCasting] = useState(false);
   const [resting, setResting] = useState(false);
+  const [using, setUsing] = useState(false);
+  /** The Experience part is open. In a world played by the rule book, Light or Full. */
+  const [gaining, setGaining] = useState(false);
+  // One part at a time: any other part opening puts the class features away.
+  useEffect(() => {
+    if (checking || hurting || attacking || fighting || casting || resting || gaining) setUsing(false);
+  }, [checking, hurting, attacking, fighting, casting, resting, gaining]);
+  /** Whether the list of tellings that were left is open under the line. */
+  const [telling, setTelling] = useState(false);
   const atStory = section === null;
 
   // Stay at the newest words unless the player has scrolled up to read.
@@ -98,7 +116,7 @@ export function Play({
   );
   const toBottom = useCallback((smooth: boolean): void => {
     const el = scroller.current;
-    if (el) el.scrollTo({ top: el.scrollHeight, behavior: smooth ? "smooth" : "instant" });
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: smooth && !lessMotionNow() ? "smooth" : "instant" });
   }, []);
   // Coming back to the story from one of its other pages, it opens at its newest words, however far up
   // it was left. Said here, before the page is painted: the story is fetched afresh on the way back, but
@@ -168,7 +186,8 @@ export function Play({
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
       const at = e.target instanceof HTMLElement ? e.target : null;
       const nowhere = !at || at === document.body || at === scroller.current;
-      const toElse = e.key === "Tab" && !e.shiftKey && (nowhere || at === line.current);
+      // With "find your way by keyboard" on (Settings, Comfort), Tab is left to move through the page as it does everywhere.
+      const toElse = e.key === "Tab" && !e.shiftKey && (nowhere || at === line.current) && !comfortNow().way;
       const toLine = nowhere && e.key.length === 1;
       // Asked last, and only for a key that would do something: looking for an open dialog reads
       // the whole page, and a letter typed on the line of a long story should not pay for that.
@@ -227,6 +246,13 @@ export function Play({
     // `play.undo` and `act` keep their identity, so this object does too.
     [act, play.undo, worldId, storyId, setDraft],
   );
+
+  const closeTellings = useCallback(() => setTelling(false), []);
+  // With nothing left to list, the list is shut, so that it does not open by itself the next time there is.
+  const noTellings = (state?.tellings.length ?? 0) === 0;
+  useEffect(() => {
+    if (noTellings) setTelling(false);
+  }, [noTellings]);
 
   // The way back from Undo. Undo handed what you wrote to the line; it is in the story again, so it comes off the line, unless you have changed it since.
   const redo = play.redo;
@@ -334,6 +360,9 @@ export function Play({
           Everything else
         </a>
         <main className="story-col">
+          {/* For whoever has the page read out (Settings, Comfort): the story's name to arrive at, and a line that says when a reply starts and ends. */}
+          {comfort.way && <h1 className="sr-only">{state.story.title}</h1>}
+          {comfort.say !== "nothing" && <Said say={comfort.say} messages={state.messages} live={live} names={names} />}
           <ReadingScope worldId={worldId} storyId={storyId} busy={busy} messages={state.messages} names={names} asked={play.asked}>
             <Transcript worldId={worldId} state={state} live={live} busy={busy} editing={editing} setEditing={setEditing} actions={transcriptActions} show={show} />
           </ReadingScope>
@@ -363,6 +392,16 @@ export function Play({
               </a>
             </p>
           )}
+          {state.leftOff && (
+            <LeftOffLines
+              leftOff={state.leftOff}
+              messages={state.messages}
+              worldId={worldId}
+              storyId={storyId}
+              memoryTo={href.story(worldId, storyId, "memory")}
+              questsTo={href.quests(worldId, storyId)}
+            />
+          )}
           {state.now && <NowLine now={state.now} to={href.story(worldId, storyId, "who")} />}
           <Composer
             ref={line}
@@ -386,6 +425,7 @@ export function Play({
                     aria-pressed={checking}
                     onClick={() => {
                       setChecking(!checking);
+                      setGaining(false);
                       setHurting(false);
                       setAttacking(false);
                       setFighting(false);
@@ -403,6 +443,7 @@ export function Play({
                       aria-pressed={attacking}
                       onClick={() => {
                         setAttacking(!attacking);
+                        setGaining(false);
                         setChecking(false);
                         setHurting(false);
                         setFighting(false);
@@ -421,6 +462,7 @@ export function Play({
                       aria-pressed={casting}
                       onClick={() => {
                         setCasting(!casting);
+                        setGaining(false);
                         setResting(false);
                         setChecking(false);
                         setAttacking(false);
@@ -439,6 +481,7 @@ export function Play({
                       aria-pressed={hurting}
                       onClick={() => {
                         setHurting(!hurting);
+                        setGaining(false);
                         setChecking(false);
                         setAttacking(false);
                         setFighting(false);
@@ -457,6 +500,7 @@ export function Play({
                       aria-pressed={fighting}
                       onClick={() => {
                         setFighting(!fighting);
+                        setGaining(false);
                         setChecking(false);
                         setAttacking(false);
                         setHurting(false);
@@ -475,6 +519,7 @@ export function Play({
                       aria-pressed={resting}
                       onClick={() => {
                         setResting(!resting);
+                        setGaining(false);
                         setChecking(false);
                         setAttacking(false);
                         setHurting(false);
@@ -484,6 +529,46 @@ export function Play({
                       disabled={busy}
                     >
                       Rest
+                    </Button>
+                  )}
+                  {book?.uses && (
+                    <Button
+                      look="quiet"
+                      small
+                      aria-pressed={using}
+                      onClick={() => {
+                        setUsing(!using);
+                        setGaining(false);
+                        setChecking(false);
+                        setAttacking(false);
+                        setHurting(false);
+                        setFighting(false);
+                        setCasting(false);
+                        setResting(false);
+                      }}
+                      disabled={busy}
+                      data-features-open
+                    >
+                      Features
+                    </Button>
+                  )}
+                  {book?.experience && (
+                    <Button
+                      look="quiet"
+                      small
+                      aria-pressed={gaining}
+                      onClick={() => {
+                        setGaining(!gaining);
+                        setChecking(false);
+                        setAttacking(false);
+                        setHurting(false);
+                        setFighting(false);
+                        setCasting(false);
+                        setResting(false);
+                      }}
+                      data-experience-open
+                    >
+                      Experience
                     </Button>
                   )}
                 </>
@@ -515,7 +600,22 @@ export function Play({
                 Put it back
               </Button>
             )}
+            {canAct && state.tellings.length > 0 && (
+              <Button look="quiet" small aria-pressed={telling} onClick={() => setTelling(!telling)}>
+                Other tellings
+              </Button>
+            )}
           </Composer>
+          {telling && canAct && state.tellings.length > 0 && (
+            <TellingsList
+              tellings={state.tellings}
+              onClose={closeTellings}
+              onGo={(id) => {
+                stick.current = true;
+                return act(() => api.goToTelling(worldId, storyId, id));
+              }}
+            />
+          )}
           {book?.fight && <FightNow fight={book.fight} />}
           {book?.standing && fighting && !busy && (
             <FightForm
@@ -524,6 +624,23 @@ export function Play({
               onDo={(input) => {
                 stick.current = true;
                 return act(() => api.bookFight(worldId, storyId, input));
+              }}
+              onOpponents={(input) => {
+                stick.current = true;
+                return act(() => api.bookOpponents(worldId, storyId, input));
+              }}
+            />
+          )}
+          {book?.experience && gaining && (
+            <ExperienceForm worldId={worldId} view={book.experience} onClose={() => setGaining(false)} onAdd={(input) => act(() => api.addExperience(worldId, storyId, input))} />
+          )}
+          {book?.uses && using && !busy && (
+            <FeaturesForm
+              book={book}
+              onClose={() => setUsing(false)}
+              onUse={(input) => {
+                stick.current = true;
+                return act(() => api.bookUse(worldId, storyId, input));
               }}
             />
           )}
@@ -594,7 +711,8 @@ export function Play({
           </Button>
         )}
         <a className="hint" href={href.story(worldId, storyId, lastSection.current)}>
-          <span className="key">Tab</span>
+          {/* With "find my way by keyboard" on, Tab is not the key for this any more: the words alone are the way there. */}
+          {!comfort.way && <span className="key">Tab</span>}
           <span>everything else</span>
         </a>
         {toasts}
@@ -617,8 +735,21 @@ export function Play({
   // In four groups: where the story stands, what has been kept from it, what
   // works behind it, and the ways out.
   const words: IndexWord[][] = [
-    [word("who", "Who is here"), word("now", "The world now"), word("changes", "Big changes", changeNote)],
-    [word("memory", "Memory"), word("quests", "Owed and promised", questNote), word("heard", "What you have heard"), word("find", "Find in the story")],
+    [
+      word("who", "Who is here"),
+      word("now", "The world now"),
+      // Listed only when it is switched on, so that nobody who never asked for it meets it.
+      ...(app.days ? [word("hour", "At this hour")] : []),
+      word("changes", "Big changes", changeNote),
+    ],
+    [
+      word("memory", "Memory"),
+      word("quests", "Owed and promised", questNote),
+      word("heard", "What you have heard"),
+      // Listed only when it is switched on, so that nobody who never asked for it meets it.
+      ...(app.word ? [word("word", "Word of you")] : []),
+      word("find", "Find in the story"),
+    ],
     [word("heads", "The two heads"), word("reply", "The last reply"), word("time", "Time and cost")],
     [
       word("settings", "Settings"),
@@ -631,7 +762,7 @@ export function Play({
 
   return (
     <RulebookContext.Provider value={book}>
-    <Frame name="Everything else" words={words} indexAt={href.storyElse(worldId, storyId)} atIndex={atIndex} back={href.story(worldId, storyId)}>
+    <Frame name="Everything else" words={words} indexAt={href.storyElse(worldId, storyId)} atIndex={atIndex} back={href.story(worldId, storyId)} split={section === "settings"}>
       {section === "who" && (
         <main className="page" aria-labelledby="page-title">
           <div className="page-head">
@@ -675,8 +806,10 @@ export function Play({
           <HeadsPanel worldId={worldId} storyId={storyId} heads={state.heads} act={act} />
         </main>
       )}
-      {section === "now" && <Now worldId={worldId} storyId={storyId} stamp={`${state.messages.length} ${state.notes.state} ${state.scene.id} ${state.scene.storyTime} ${state.scene.place}`} />}
+      {section === "now" && <Now worldId={worldId} storyId={storyId} stamp={`${state.messages.length} ${state.notes.state} ${state.scene.id} ${state.scene.storyTime} ${state.scene.place}`} onShow={showFound} />}
+      {section === "hour" && <Hour worldId={worldId} storyId={storyId} stamp={`${state.messages.length} ${state.notes.state} ${state.scene.id} ${state.scene.storyTime} ${state.scene.place} ${state.cast.length}`} />}
       {section === "changes" && <Changes worldId={worldId} storyId={storyId} onChanged={() => void play.reload()} />}
+      {section === "word" && <WordOfYou worldId={worldId} storyId={storyId} stamp={`${state.messages.length} ${state.notes.state} ${state.scene.id} ${state.scene.storyTime} ${state.scene.place} ${state.cast.length}`} />}
       {section === "find" && <Find worldId={worldId} storyId={storyId} state={state} onShow={showFound} />}
       {section === "time" && <Time worldId={worldId} storyId={storyId} stamp={`${state.messages.length} ${state.notes.state}`} />}
       {section === "settings" && <Settings />}

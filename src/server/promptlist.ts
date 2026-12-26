@@ -15,10 +15,14 @@ import { SUGGEST_RULES } from "./suggest.ts";
 import { CHAOS_RULES, EVIL_RULES } from "./rules/heads.ts";
 import { KEEPER_RULES } from "./rules/keeper.ts";
 import { NEWCOMER_RULES } from "./newcomers/newcomers.ts";
+import { SEED_RULES } from "./seeds/seeds.ts";
 import { STOCK_RULES } from "./fresh/stock.ts";
 import { TRACKER_RULES } from "./rules/tracker-reader.ts";
 import { HAND_RULES } from "./rules/knife.ts";
 import { GRAPEVINE_RULES } from "./rules/rumours.ts";
+import { WORD_RULES } from "./rules/wordof.ts";
+import { DAY_RULES } from "./rules/days.ts";
+import { DAY_PLAN_RULES } from "./rules/dayplan.ts";
 
 const JSON_SHAPE =
   "It ends by asking for one JSON object, and the app reads the answer by the names in it. Keep that part as it is, or the answer can't be read and is thrown away.";
@@ -74,6 +78,13 @@ export const PROMPT_LIST: readonly Listed[] = [
       "How a reply is read for what it changed in the scene: the time, the place, the weather, who came and went, and what can be seen of each person.",
     leansOn: `${JSON_SHAPE} Every change has to quote the story, and the quotes are checked word for word. Time is asked for as minutes gone by or a jump of days to a time of day, never as a date: the app does the sums, and it never turns the clock back.`,
     theDefault: TRACKER_RULES,
+  },
+  {
+    id: "seed",
+    name: "The rules for a world's starting material",
+    about: "How people, places, Knives, chance cards and plots are suggested for a new world from a line or two about it. Only used when starting material is switched on in Settings, and only when you press the button.",
+    leansOn: `${JSON_SHAPE} The first letter of each person's name is dealt by the app. Anything that names someone the world already has is thrown away, and nothing is added until you pick it.`,
+    theDefault: SEED_RULES,
   },
   {
     id: "newcomer",
@@ -139,8 +150,31 @@ export const PROMPT_LIST: readonly Listed[] = [
     id: "suggest",
     name: "The rules for ideas of what to do next",
     about: "How the app writes three things your character could do, when you ask for ideas. Off until switched on in Settings.",
-    leansOn: "The answer must be one JSON object with a list called moves. Anything else is read as no ideas.",
+    leansOn: "The answer must be one JSON object with a list called moves, each a line of text or an object with the line under move. Anything else is read as no ideas.",
     theDefault: SUGGEST_RULES,
+  },
+  {
+    id: "word",
+    name: "What people have heard of you",
+    about:
+      "What the narrator is told, for one reply, about how to use what the people in the scene could have heard of your character. Off until switched on in Settings.",
+    leansOn:
+      "It stands above a list the app makes by itself, of who has heard what. The list is sent as it is whatever you write here.",
+    theDefault: WORD_RULES,
+  },
+  {
+    id: "days",
+    name: "What people would be at, at this hour",
+    about: "What the narrator is told, for one reply, about how to use where people usually are at the story's hour. Off until switched on in Settings.",
+    leansOn: "It stands above a list the app makes by itself from the days on a world's page. The sentence that says the story wins is what stops a habit from overruling what has happened.",
+    theDefault: DAY_RULES,
+  },
+  {
+    id: "dayplan",
+    name: "The rules for writing someone's day",
+    about: "How the app writes days for the people you tick, when you ask for that on a world's page Their days. Only there when days are switched on in Settings.",
+    leansOn: `${JSON_SHAPE} A line with no day, no hour or no place is left out.`,
+    theDefault: DAY_PLAN_RULES,
   },
 ];
 

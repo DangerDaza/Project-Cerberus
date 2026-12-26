@@ -1,7 +1,7 @@
 // Story time is kept as plain text, "YYYY-MM-DDTHH:MM", with no time zone:
 // it is a date inside the story, not a moment in the real world.
 
-const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+export const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const MONTHS = [
   "January",
   "February",
@@ -33,7 +33,8 @@ function parse(storyTime: string): Parts | null {
   return { year, month, day, hour: m[4] === undefined ? null : Number(m[4]), minute: m[5] === undefined ? 0 : Number(m[5]) };
 }
 
-function clock(hour: number, minute: number): string {
+/** "7:40 pm". */
+export function clock(hour: number, minute: number): string {
   const h = hour % 12 === 0 ? 12 : hour % 12;
   const mm = minute.toString().padStart(2, "0");
   return `${h}:${mm} ${hour < 12 ? "am" : "pm"}`;
@@ -79,6 +80,18 @@ export function isLater(a: string, b: string): boolean {
   // The format sorts as text, once both are cut to the same length.
   const n = Math.min(a.trim().length, b.trim().length);
   return a.trim().slice(0, n) > b.trim().slice(0, n);
+}
+
+/** Which day of the week a story time falls on, 0 for Sunday. Null when it is words, not a date. */
+export function weekdayOf(storyTime: string): number | null {
+  const p = parse(storyTime);
+  return p ? new Date(Date.UTC(p.year, p.month - 1, p.day)).getUTCDay() : null;
+}
+
+/** How many minutes into its day a story time is. Null when it is words, or a date with no time of day. */
+export function minuteOfDay(storyTime: string): number | null {
+  const p = parse(storyTime);
+  return !p || p.hour === null || p.hour > 23 || p.minute > 59 ? null : p.hour * 60 + p.minute;
 }
 
 /** Whether the text is a story date this app can count with. */

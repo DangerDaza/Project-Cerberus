@@ -25,6 +25,7 @@ import { existsSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { normalizeOpenAiBaseUrl } from "../ai/openai.ts";
+import { shutUnlessDownloading, whileDownloading } from "../engine-internet.ts";
 import { unit } from "./meaning.ts";
 import { words } from "./words.ts";
 
@@ -129,7 +130,7 @@ interface LoadOptions {
   cache_dir: string;
   progress_callback?: (info: { status: string; file?: string; loaded?: number; total?: number }) => void;
 }
-interface Runtime {
+export interface MeaningRuntime {
   env: { allowRemoteModels: boolean; allowLocalModels: boolean; localModelPath: string; cacheDir: string | null };
   AutoTokenizer: { from_pretrained(id: string, options: LoadOptions): Promise<(texts: string[], options: { padding: boolean; truncation: boolean }) => Record<string, Tensor>> };
   AutoModel: {
@@ -137,14 +138,14 @@ interface Runtime {
   };
 }
 
-let runtime: Promise<Runtime> | null = null;
+let runtime: Promise<MeaningRuntime> | null = null;
 
 /** The package that runs models. Fails with words for the player when it cannot be used here. */
-function loadRuntime(): Promise<Runtime> {
+function loadRuntime(): Promise<MeaningRuntime> {
   // A name the bundler and the type checker cannot follow, on purpose: the package is optional.
   const name = RUNTIME;
   runtime ??= import(name).then(
-    (lib: unknown) => lib as Runtime,
+    (lib: unknown) => lib as MeaningRuntime,
     (err: unknown) => {
       throw noRuntime(err);
     },
@@ -153,23 +154,37 @@ function loadRuntime(): Promise<Runtime> {
 }
 
 /**
+ * Whether the package that runs models is there but this PC would not load
+ * the program inside it. That is what a PC without Microsoft's Visual C++
+ * Redistributable does, and fetching the packages again does not help it.
+ */
+export function runtimeRefused(err: unknown): boolean {
+  return err instanceof Error && (err as Error & { code?: string }).code === "ERR_DLOPEN_FAILED";
+}
+
+/** What such a PC most likely needs, as a sentence to add. Nothing where no remedy is known. */
+export function runtimeFix(on: { platform: string; arch: string } = process): string {
+  return on.platform === "win32"
+    ? ` It most likely needs the Microsoft Visual C++ Redistributable: get it from https://aka.ms/vc14/vc_redist.${on.arch === "arm64" ? "arm64" : "x64"}.exe, open it, then close Cerberus and start it again.`
+    : "";
+}
+
+/**
  * Why the package that runs models could not be loaded. It is either not
- * there, or it is there and Windows would not load the program inside it. The
- * second is what a PC without Microsoft's Visual C++ Redistributable does, and
- * fetching the packages again does not help it.
+ * there, or it is there and Windows would not load the program inside it.
+ * Cerberus's own voice is run by the same package and tells the two apart in
+ * the same way (voice/builtin.ts).
  */
 export function noRuntime(err: unknown, on: { platform: string; arch: string } = process): MeaningError {
-  const { code, message } = (err instanceof Error ? err : new Error(String(err))) as Error & { code?: string };
-  if (code !== "ERR_DLOPEN_FAILED") {
+  if (!runtimeRefused(err)) {
     return new MeaningError(
       "The part of Cerberus that runs the built-in model is not installed. Run \"npm install\" in the Cerberus folder, or choose a connection for search by meaning instead.",
     );
   }
-  const fix =
-    on.platform === "win32"
-      ? ` It most likely needs the Microsoft Visual C++ Redistributable: get it from https://aka.ms/vc14/vc_redist.${on.arch === "arm64" ? "arm64" : "x64"}.exe, open it, then close Cerberus and start it again.`
-      : "";
-  return new MeaningError(`This PC would not start the part of Cerberus that runs the built-in model.${fix} You can also choose a connection for search by meaning instead. (${message.trim().slice(0, 300)})`);
+  const message = (err as Error).message;
+  return new MeaningError(
+    `This PC would not start the part of Cerberus that runs the built-in model.${runtimeFix(on)} You can also choose a connection for search by meaning instead. (${message.trim().slice(0, 300)})`,
+  );
 }
 
 /**
@@ -200,9 +215,13 @@ export class BuiltinEmbedder implements Embedder {
   // One piece of work at a time: the model is small and the PC has other things to do.
   private queue: Promise<unknown> = Promise.resolve();
 
-  constructor(opts: { model: BuiltinModel; modelsDir: string }) {
+  private readonly getRuntime: () => Promise<MeaningRuntime>;
+
+  /** `runtime` stands in for the package that runs models. For tests. */
+  constructor(opts: { model: BuiltinModel; modelsDir: string; runtime?: () => Promise<MeaningRuntime> }) {
     this.model = opts.model;
     this.dir = opts.modelsDir;
+    this.getRuntime = opts.runtime ?? loadRuntime;
   }
 
   get id(): string {
@@ -233,13 +252,14 @@ export class BuiltinEmbedder implements Embedder {
 
   private load(download: ((p: DownloadProgress) => void) | null): NonNullable<BuiltinEmbedder["loaded"]> {
     return (async () => {
-      const lib = await loadRuntime();
+      const lib = await this.getRuntime();
       // Models are looked for in Cerberus's own folder and nowhere else. The
       // internet is asked only while a download you started is running.
+      // The switch for the internet is shared with Cerberus's own voice, so it
+      // is counted and not set: see engine-internet.ts.
       lib.env.allowLocalModels = true;
       lib.env.localModelPath = this.dir;
       lib.env.cacheDir = this.dir;
-      lib.env.allowRemoteModels = download !== null;
       const sizes = new Map<string, { loaded: number; total: number }>();
       const options: LoadOptions = {
         // The version matters only to a download: a folder holds one version.
@@ -268,7 +288,7 @@ export class BuiltinEmbedder implements Embedder {
       if (from === null) {
         throw new MeaningError(`The built-in model "${this.model.label}" is not on this PC yet. Download it in Settings, under Search by meaning.`);
       }
-      try {
+      const start = async (): Promise<Awaited<NonNullable<BuiltinEmbedder["loaded"]>>> => {
         const tokenizer = await lib.AutoTokenizer.from_pretrained(from, options);
         const model = await lib.AutoModel.from_pretrained(from, { ...options, dtype: this.model.dtype });
         if (download !== null && this.folder() === null) {
@@ -278,6 +298,11 @@ export class BuiltinEmbedder implements Embedder {
           tokenize: (texts: string[]) => tokenizer(texts, { padding: true, truncation: true }),
           run: (inputs: Record<string, Tensor>) => model(inputs),
         };
+      };
+      try {
+        if (download !== null) return await whileDownloading(lib.env, start);
+        shutUnlessDownloading(lib.env);
+        return await start();
       } catch (err) {
         if (err instanceof MeaningError) throw err;
         const raw = err instanceof Error ? err.message : String(err);
@@ -289,8 +314,6 @@ export class BuiltinEmbedder implements Embedder {
           throw new MeaningError("The model could not be downloaded: the place its files come from did not answer. Close Cerberus, start it again, and try once more.");
         }
         throw new MeaningError(`The model could not be downloaded: ${raw.slice(0, 300)}`);
-      } finally {
-        lib.env.allowRemoteModels = false;
       }
     })();
   }

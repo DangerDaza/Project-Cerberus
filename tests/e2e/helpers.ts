@@ -1,7 +1,7 @@
 // What the browser tests share: making a story without the screen, and the
 // handful of things every test looks for.
 
-import { expect, type APIRequestContext, type Page } from "@playwright/test";
+import { expect, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { AppState, WorldDetail } from "../../src/shared/types.ts";
 
 export async function json<T>(res: { ok(): boolean; status(): number; json(): Promise<unknown> }): Promise<T> {
@@ -58,7 +58,7 @@ export async function openStory(page: Page, request: APIRequestContext): Promise
 // one key away, listed under "Everything else".
 
 /** The words that name a story's other pages, as the list of everything else reads. */
-export type ElseWord = "Who is here" | "The world now" | "The last reply" | "Memory" | "Owed and promised" | "What you have heard" | "The two heads" | "Big changes" | "Time and cost" | "Settings";
+export type ElseWord = "Who is here" | "The world now" | "At this hour" | "The last reply" | "Memory" | "Owed and promised" | "What you have heard" | "The two heads" | "Big changes" | "Word of you" | "Time and cost" | "Settings";
 
 /** The list of everything a story has besides its words. */
 export const elseList = (page: Page) => page.getByRole("navigation", { name: "Everything else" });
@@ -111,3 +111,28 @@ export async function undoFrom(page: Page, word: ElseWord): Promise<void> {
   await page.getByRole("button", { name: "Undo" }).click();
   await openElse(page, word);
 }
+
+// ---- a person's sheet ---------------------------------------------------------------------
+// In a world played by the rule book, a person's class, level and sheet are on the People
+// page: a button beside each person. The sheet opens on class and level; its loose numbers
+// are behind a fold.
+
+/** The fold of a sheet that holds its loose numbers, opened if it is shut. */
+export async function byHand(sheet: Locator): Promise<void> {
+  const fold = sheet.locator("[data-sheet-by-hand]");
+  if (!(await fold.evaluate((el) => (el as HTMLDetailsElement).open))) await fold.locator(":scope > summary").click();
+}
+
+/** Opens someone's sheet from the People page, with its loose numbers showing. */
+export async function openSheet(page: Page, worldId: string, name: string, opts: { folded?: boolean } = {}): Promise<Locator> {
+  if (!page.url().endsWith(`#/world/${worldId}/people`)) await page.goto(`/#/world/${worldId}/people`);
+  await page.locator(`[data-sheet-of="${name}"]`).click();
+  const sheet = page.getByRole("dialog", { name: `${name}'s sheet` });
+  await expect(sheet).toBeVisible();
+  if (!opts.folded) await byHand(sheet);
+  return sheet;
+}
+
+/** Someone's row in the list of people, with what their sheet says under their name. */
+export const personRow = (page: Page, name: string): Locator => page.locator(`[data-person-row="${name}"]`);
+

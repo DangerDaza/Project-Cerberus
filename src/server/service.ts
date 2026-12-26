@@ -50,7 +50,7 @@ process.on("SIGINT", () => void end());
 process.on("SIGTERM", () => void end());
 
 try {
-  const running = await startCerberus({ shell: "window" });
+  const running = await startCerberus({ shell: "window", restart: () => tell({ type: "restart" }) });
   stop = running.stop;
   console.log(`Cerberus is answering on port ${running.port}. Worlds are saved in ${running.dataDir}`);
   tell({ type: "ready", port: running.port, instance: running.instance, dataDir: running.dataDir });

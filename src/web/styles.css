@@ -52,6 +52,9 @@
   --hair: #262626;
   --edge: #5c5c5c;
 
+  /* What is behind something to fill in, where a page fills it: a shade off the ground. */
+  --field: color-mix(in srgb, var(--now) 9%, var(--ground));
+
   /* What a head caused: full while it is the newest thing said, half drained after. */
   --evil: #ff4a36;
   --chaos: #5fc8ff;
@@ -105,9 +108,22 @@
   --caret-clip: none;
   --mark: "\203a ";
 
+  /* A code for a phone's camera. A camera wants dark on light, so these are the same in every theme. */
+  --qr-dark: #000000;
+  --qr-light: #ffffff;
+
   /* What is typed exactly as it stands: a prompt, a file's name, a key. The same in every theme. */
   --type-code: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
   --size-code: 13px;
+
+  /*
+   * Comfort (Settings, Comfort) lays its own values over these and over the
+   * theme's sizes, on one device. As they stand here they change nothing.
+   */
+  --text-scale: 1;
+  --word-gap: normal;
+  --focus-line: var(--rule);
+  --focus-field: 1px;
 
   color-scheme: dark;
 }
@@ -137,6 +153,7 @@ body {
   line-height: var(--lead);
   font-weight: var(--weight);
   letter-spacing: var(--track);
+  word-spacing: var(--word-gap);
   font-synthesis: none;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -228,7 +245,7 @@ code {
 }
 
 :focus-visible {
-  outline: var(--rule) solid var(--now);
+  outline: var(--focus-line) solid var(--now);
   outline-offset: 3px;
   border-radius: 2px;
 }
@@ -364,6 +381,7 @@ input[type="url"],
 input[type="search"],
 input[type="date"],
 input[type="datetime-local"],
+input[type="time"],
 input:not([type]),
 select,
 textarea {
@@ -390,7 +408,7 @@ input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]):focu
 select:focus-visible,
 textarea:focus-visible {
   outline: 0;
-  box-shadow: 0 1px 0 var(--now);
+  box-shadow: 0 var(--focus-field) 0 var(--now);
 }
 
 input:disabled,
@@ -723,7 +741,8 @@ dialog.modal::backdrop {
 }
 
 .frame-index {
-  flex: 0 0 240px;
+  /* Wider as comfort makes the letters larger, but never more than three tenths of the screen. */
+  flex: 0 0 min(calc(240px * var(--text-scale)), 30vw);
   position: sticky;
   top: 96px;
   display: flex;
@@ -752,7 +771,7 @@ dialog.modal::backdrop {
  */
 @media (min-width: 761px) {
   .frame-index {
-    flex-basis: 252px;
+    flex-basis: min(calc(252px * var(--text-scale)), 30vw);
     /* 6px higher than the list stood, for the 6px of room above its first word: the word stays level with the page's heading. */
     top: 90px;
     max-height: calc(100dvh - 90px - 14px);
@@ -813,7 +832,7 @@ dialog.modal::backdrop {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 13px;
+  font-size: calc(13px * var(--text-scale));
   color: var(--k3);
   text-decoration: none;
 }
@@ -826,8 +845,8 @@ dialog.modal::backdrop {
   border: var(--rule) solid var(--edge);
   border-radius: 4px;
   padding: 0 7px;
-  font-size: 12px;
-  line-height: 20px;
+  font-size: calc(12px * var(--text-scale));
+  line-height: calc(20px * var(--text-scale));
 }
 
 .page {
@@ -1094,6 +1113,88 @@ dialog.modal::backdrop {
 
 .fact-actions .btn {
   font-size: var(--small);
+}
+
+/* On "Word of you": what has reached one person, under their name. */
+.word-heard {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (pointer: coarse) {
+  .word-more > summary,
+  .past-fold > summary {
+    padding-block: 9px;
+  }
+}
+
+/* On "Their days": one person's lines, and in the form one line to a block. */
+.day-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* When it is goes to the next line whole, never in the middle of an hour. */
+.day-lines .fine {
+  display: inline-block;
+}
+
+.day-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 18px;
+  border: 0;
+  border-bottom: var(--rule) solid var(--hair);
+}
+
+.day-row > .form-two {
+  width: 100%;
+}
+
+.day-when {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 32px;
+}
+
+/* The two hours of a line stay side by side, on a phone too. */
+.day-hours {
+  display: flex;
+  gap: 32px;
+}
+
+.day-picks {
+  flex-flow: row wrap;
+  gap: 0 18px;
+  border-bottom: 0;
+}
+
+.day-picks > .pick {
+  border-top: 0;
+}
+
+.day-drafts,
+.day-write {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.day-drafts {
+  margin-bottom: 26px;
+}
+
+.day-drafts > *,
+.day-write > .section-head,
+.day-write > .pick-list {
+  width: 100%;
 }
 
 .fact-ended .fact-text,
@@ -1405,6 +1506,16 @@ details[open] > summary {
 .idea:focus-visible {
   color: var(--now);
   text-decoration-color: var(--now);
+}
+
+@media (pointer: coarse) {
+  .ideas {
+    gap: 0;
+  }
+
+  .idea {
+    min-height: 44px;
+  }
 }
 
 /*
@@ -1758,6 +1869,26 @@ details[open] > summary {
   line-height: var(--lead);
 }
 
+/* The tellings that were left, listed under the line when their word is pressed. */
+.tellings-say {
+  font-size: var(--small);
+  color: var(--k3);
+}
+
+.tellings-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+
+.tellings-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 14px;
+  padding: 6px 0;
+}
+
 .die-row {
   display: flex;
   flex-wrap: wrap;
@@ -1806,6 +1937,31 @@ details[open] > summary {
   padding-bottom: 14px;
   font-size: var(--small);
   color: var(--k3);
+}
+
+/* Where you left off: a few quiet lines over the line you write on, after hours away. */
+.leftoff {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 12px 0 14px;
+  font-size: var(--small);
+  color: var(--k2);
+  overflow-wrap: anywhere;
+}
+
+.leftoff-when {
+  color: var(--k1);
+}
+
+.leftoff-word {
+  color: var(--k3);
+}
+
+.leftoff-list {
+  margin: 0;
+  padding-left: 18px;
 }
 
 .jump {
@@ -2637,6 +2793,56 @@ select.tension-mark-fixed {
   padding-left: 20px;
 }
 
+/* The code to scan, and the address beside it. Under it on a narrow screen. */
+.remote-scan {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 14px var(--gap);
+}
+
+.remote-scan-words {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.qr {
+  flex: none;
+  display: block;
+  width: 176px;
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+}
+
+.qr-big {
+  width: 288px;
+}
+
+.qr-light {
+  fill: var(--qr-light);
+}
+
+.qr-dark {
+  fill: var(--qr-dark);
+}
+
+.remote-fetching {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.remote-fetching progress {
+  width: 100%;
+  max-width: 360px;
+  height: 6px;
+  accent-color: var(--k2);
+}
+
 /* ---- signing in ------------------------------------------------------------------------ */
 
 .login-form {
@@ -2767,7 +2973,9 @@ select.tension-mark-fixed {
 
   .frame[data-index="above"] .frame-words {
     flex-direction: row;
-    gap: var(--words);
+    /* The words fit one row as a theme sizes them; with larger letters (Settings, Comfort) they go on to a second. */
+    flex-wrap: wrap;
+    gap: 0 var(--words);
   }
 
   .frame .hint {
@@ -2976,22 +3184,183 @@ select.tension-mark-fixed {
   }
 }
 
+/*
+ * Less motion. The device asks for it, unless its owner chose all of it for
+ * Cerberus (Settings, Comfort); or its owner chose less for Cerberus whatever
+ * the device asks. The two lists are the same list: what stops in one stops
+ * in the other.
+ */
 @media (prefers-reduced-motion: reduce) {
-  .wipe {
+  :root:not([data-motion="full"]) .wipe {
     display: none;
   }
 
-  .caret,
-  .arrive {
+  :root:not([data-motion="full"]) .caret,
+  :root:not([data-motion="full"]) .arrive {
     animation: none;
   }
 
-  .msg,
-  .scene-mark,
-  .event-line,
-  .face {
+  :root:not([data-motion="full"]) .msg,
+  :root:not([data-motion="full"]) .scene-mark,
+  :root:not([data-motion="full"]) .event-line,
+  :root:not([data-motion="full"]) .face {
     transition: none;
   }
+}
+
+:root[data-motion="less"] .wipe {
+  display: none;
+}
+
+:root[data-motion="less"] .caret,
+:root[data-motion="less"] .arrive {
+  animation: none;
+}
+
+:root[data-motion="less"] .msg,
+:root[data-motion="less"] .scene-mark,
+:root[data-motion="less"] .event-line,
+:root[data-motion="less"] .face {
+  transition: none;
+}
+
+/*
+ * Larger letters, or more room between them (Settings, Comfort). A few things
+ * that hold to one line at a theme's own sizes give way, so nothing runs off
+ * the side of the screen, and the words on things that are pressed or typed
+ * in are spaced like the words round them.
+ */
+:root[data-letters="roomy"] :is(button, input, select, textarea) {
+  letter-spacing: inherit;
+  word-spacing: inherit;
+}
+
+:root[data-letters="roomy"] .badge {
+  white-space: normal;
+}
+
+/* The page and its list of pages are given the width the larger letters and the wider column ask for. */
+:root[data-letters="roomy"] .frame-in {
+  max-width: calc(980px + (var(--text-scale) - 1) * 550px);
+}
+
+/* Beside one of a story's pages the list stops short of the words "Esc back to the story" at the foot of the screen, which larger letters make it long enough to reach. */
+@media (min-width: 761px) {
+  :root[data-letters="roomy"] .frame:has(.hint) .frame-index {
+    max-height: calc(100dvh - 90px - 14px - 50px * var(--text-scale));
+  }
+}
+
+/* On a narrow screen a name and what it holds no longer fit side by side: the name goes above. */
+@media (max-width: 760px) {
+  :root[data-letters="roomy"] .track-row,
+  :root[data-letters="roomy"] .rest-person {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :root[data-letters="roomy"] .track-fix {
+    grid-column: 1;
+  }
+}
+
+/* On a narrow screen the way to everything else stands over the story: behind larger letters it is solid, and the story fades out just under it. */
+:root[data-letters="roomy"] .story-else {
+  background: linear-gradient(var(--ground) calc(100% - 10px), transparent);
+}
+
+:root[data-letters="roomy"] .deleted-row > .row,
+:root[data-letters="roomy"] .story-row > .btn {
+  flex: 0 1 auto;
+}
+
+/*
+ * Settings is a column that picks a part, beside the part (its own rules are
+ * further down this sheet). Its widths are given as they suit a theme's own
+ * letters, so larger letters take them along. And where three things side by
+ * side would leave the part too narrow to read in, the column is a page and
+ * each part is one, as on a narrow screen: the measure is the room Settings
+ * has, counted in its own letters, which is why it is named here, and only
+ * with larger letters or more room, as something whose width can be asked.
+ */
+@media (min-width: 761px) {
+  :root[data-letters="roomy"] .frame[data-split] .frame-index {
+    flex-basis: min(calc(192px * var(--text-scale)), 30vw);
+  }
+}
+
+:root[data-letters="roomy"] .frame[data-split] .frame-in {
+  max-width: calc(1160px + (var(--text-scale) - 1) * 760px);
+}
+
+:root[data-letters="roomy"] .settings {
+  container: settings / inline-size;
+  grid-template-columns: calc(220px * var(--text-scale)) minmax(0, 1fr);
+}
+
+@container settings (max-width: 40em) {
+  :root[data-letters="roomy"] .settings-side,
+  :root[data-letters="roomy"] .settings-page {
+    grid-column: 1 / -1;
+  }
+
+  :root[data-letters="roomy"] .settings-side {
+    position: static;
+    max-height: none;
+    overflow: visible;
+  }
+
+  :root[data-letters="roomy"] .settings:not([data-part]) .settings-page,
+  :root[data-letters="roomy"] .settings[data-part] .settings-side {
+    display: none;
+  }
+
+  /* No part is open beside the column, so none of its words is marked. */
+  :root[data-letters="roomy"] .settings-list a[aria-current="page"] {
+    color: var(--k2);
+    border-left-color: var(--hair);
+    font-weight: var(--weight);
+  }
+
+  :root[data-letters="roomy"] .settings-back {
+    align-self: flex-start;
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--k2);
+  }
+
+  :root[data-letters="roomy"] .settings-back::before {
+    content: "\2190";
+    margin-right: 8px;
+  }
+}
+
+/*
+ * The way past the list of pages, for whoever finds their way by keyboard
+ * (Settings, Comfort). It is the first thing Tab reaches, and is out of sight
+ * until then.
+ */
+.skip {
+  position: fixed;
+  top: 10px;
+  left: 10px;
+  z-index: 60;
+  padding: 8px 14px;
+  border: var(--focus-line) solid var(--now);
+  background: var(--ground);
+  color: var(--now);
+  font: inherit;
+  cursor: pointer;
+}
+
+.skip:not(:focus) {
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* ---- presets ---------------------------------------------------------------------- */
@@ -3109,6 +3478,77 @@ select.tension-mark-fixed {
 }
 .sheet-tool-group {
   margin-top: 0.75rem;
+}
+
+/* Making a character step by step, under "start from a class": layout only, the colours are the page's. */
+.maker {
+  display: grid;
+  gap: 1.25rem;
+  margin-top: 1rem;
+}
+.maker-step {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.maker-head {
+  margin: 0;
+  font: inherit;
+  font-weight: 600;
+}
+.maker-sum,
+.maker-list {
+  margin: 0;
+}
+.maker-list {
+  padding-left: 1.1rem;
+}
+.maker-improve {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin-top: 0.5rem;
+}
+.maker-option {
+  padding-block: 0.25rem;
+}
+.maker-spells > summary {
+  cursor: pointer;
+  padding-block: 0.35rem;
+}
+/* A spell to choose: its name to tick, then its heading in a line and the way to its own words. */
+.spell-pick {
+  min-width: 0;
+}
+.spell-more {
+  padding-inline-start: 24px;
+}
+.spell-words {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.5rem 0 0.75rem;
+  border-block: var(--rule) solid var(--hair);
+  min-width: 0;
+}
+.spell-words > * {
+  margin: 0;
+}
+.maker .form-two,
+.maker .btn {
+  margin-top: 0;
+}
+@media (pointer: coarse) {
+  .maker-spells > summary,
+  .maker .pick {
+    padding-block: 9px;
+  }
+}
+@media (max-width: 640px) {
+  .maker-scores {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 .sheet-tool-group > .fine {
   display: block;
@@ -3298,6 +3738,183 @@ select.tension-mark-fixed {
   text-align: center;
 }
 
+/* A person's class and sheet, reached from their own page. */
+.person-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: start;
+  gap: 4px 12px;
+}
+.person-row > .btn {
+  margin-top: 10px;
+  min-height: 44px;
+}
+.person-class .row {
+  align-items: baseline;
+}
+.sheet-class-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+}
+.sheet-class {
+  display: grid;
+  gap: 10px;
+}
+.sheet-gives > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  cursor: pointer;
+  min-height: 44px;
+}
+.sheet-gives ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.sheet-gives li {
+  padding-bottom: 8px;
+  border-bottom: var(--rule) solid var(--hair);
+}
+.sheet-gives .gives-does {
+  display: block;
+  color: var(--k1);
+}
+.sheet-by-hand[open] > summary {
+  margin-bottom: 12px;
+}
+.sheet-by-hand[open] {
+  display: grid;
+  gap: 16px;
+}
+@media (max-width: 560px) {
+  .person-row {
+    grid-template-columns: 1fr;
+  }
+  .person-row > .btn {
+    margin-top: 0;
+    justify-self: start;
+  }
+}
+
+/* Class features while playing: what is left of each, and what can be used. */
+.use-title {
+  margin: 0;
+}
+.use-counted,
+.use-actions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.use-counted li {
+  display: grid;
+  grid-template-columns: minmax(9em, auto) auto 1fr;
+  align-items: baseline;
+  gap: 4px 16px;
+  padding-bottom: 6px;
+  border-bottom: var(--rule) solid var(--hair);
+}
+.use-counted .fine {
+  min-width: 0;
+}
+.use-action {
+  border-bottom: var(--rule) solid var(--hair);
+}
+.use-name {
+  display: grid;
+  grid-template-columns: minmax(9em, auto) 1fr;
+  align-items: baseline;
+  gap: 4px 16px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+/* A name that is pressed reads as the app's other words to press do: underlined. What only counts above has none. */
+.use-name > span:first-child {
+  color: var(--now);
+  text-decoration: underline;
+  text-decoration-thickness: var(--underline);
+  text-underline-offset: 4px;
+}
+.use-name[aria-expanded="true"] > span:first-child {
+  font-weight: 600;
+}
+.use-action[data-blocked] .use-name > span:first-child {
+  color: var(--k2);
+}
+.use-head {
+  margin: 0;
+}
+.use-body {
+  display: grid;
+  gap: 8px;
+  padding: 0 0 10px;
+}
+.use-body .check-plan {
+  margin: 0;
+}
+.use-ticks {
+  display: grid;
+  gap: 4px;
+}
+.use-share {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.use-number {
+  width: 5em;
+  text-align: center;
+}
+@media (max-width: 560px) {
+  .use-counted li,
+  .use-name {
+    grid-template-columns: 1fr auto;
+  }
+  .use-counted li .fine,
+  .use-name .fine {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Experience: the part of the play screen that adds it, and the level part of a sheet. */
+.experience-part {
+  display: grid;
+  gap: 4px;
+}
+.experience-shared {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.experience-shared input {
+  width: 4em;
+  text-align: center;
+}
+.sheet-what {
+  display: grid;
+  gap: 8px;
+}
+.sheet-level .row {
+  align-items: baseline;
+}
+
 /* A fight: who is in it before it begins, then the order with whose turn it is. */
 .fight-now {
   margin: 6px 0 0;
@@ -3358,6 +3975,38 @@ select.tension-mark-fixed {
 .fight-join > .form-two,
 .fight-join > .row {
   margin-top: 10px;
+}
+/* How hard the fight is by the book, and the opponents about to be brought in from it. */
+.encounter {
+  display: grid;
+  gap: 4px;
+}
+.encounter > p {
+  margin: 0;
+}
+.opponents > .field,
+.opponents > .chip-row,
+.opponents > .opponents-list,
+.fight-join > .encounter {
+  margin-top: 10px;
+}
+@media (pointer: coarse) {
+  .fight-join > summary {
+    padding-block: 9px;
+  }
+  .opponents-row input {
+    min-height: 44px;
+  }
+}
+.opponents-list {
+  display: grid;
+  gap: 8px;
+}
+.opponents-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 5rem auto;
+  align-items: center;
+  gap: 4px 20px;
 }
 @media (max-width: 560px) {
   .fight-setup-row {
@@ -3584,6 +4233,49 @@ ol.rule-list {
 .services-bad {
   color: var(--now);
   font-weight: var(--strong);
+}
+
+/* ---- settings: update ---------------------------------------------------------- */
+
+.update {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.update p {
+  margin: 0;
+}
+
+.update-line {
+  display: block;
+}
+
+.update-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--words);
+}
+
+.update-pick {
+  display: flex;
+  align-items: center;
+  gap: var(--words);
+  min-width: 0;
+}
+
+.update-pick span {
+  white-space: nowrap;
+}
+
+.update-pick select {
+  max-width: min(100%, 26em);
+}
+
+.update-news {
+  margin: 0;
+  padding-left: 1.2em;
 }
 
 /* ---- settings: the look ------------------------------------------------------- */
@@ -4320,110 +5012,397 @@ button.track-value:hover {
   }
 }
 
-/* ---- Settings in order: the list at its top, and the heading over each group ----- */
+/* ---- material to start a world from ---- */
 
-.contents {
+.seed-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  margin-block: calc(var(--gap) * 2);
+}
+
+.seed-list {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+}
+
+.seed {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 16px 0;
+  padding-block: var(--gap);
   border-top: var(--rule) solid var(--hair);
-  border-bottom: var(--rule) solid var(--hair);
 }
 
-.contents-row {
+.seed-body {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 8px;
+  padding-left: 26px;
 }
 
-.contents-row + .contents-row {
-  margin-top: 6px;
+/* ---- Settings: the column that picks a part, and the part beside it --------------- */
+
+/* A page with a column of its own beside the list of words. */
+.frame[data-split] .frame-in {
+  max-width: 1160px;
+  gap: 56px 60px;
 }
 
-.contents-name {
-  font-size: var(--small);
-  color: var(--k3);
+.frame[data-split] .frame-main {
+  max-width: none;
 }
 
-.contents-words {
+@media (min-width: 761px) {
+  .frame[data-split] .frame-index {
+    flex-basis: 192px;
+  }
+}
+
+.settings {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 60px;
+  align-items: start;
+}
+
+.settings-side {
+  position: sticky;
+  top: 90px;
   display: flex;
-  flex-wrap: wrap;
-  gap: 2px var(--words);
+  flex-direction: column;
+  gap: 20px;
+  max-height: calc(100dvh - 90px - 14px);
+  /* The room round it is for the line drawn round a word the keyboard is on. */
+  margin: -6px;
+  padding: 6px;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 
-.contents-words a {
-  text-decoration: none;
-}
-
-.contents-words a:hover,
-.contents-words a:focus-visible {
-  text-decoration: underline;
-  text-decoration-thickness: var(--underline);
+.settings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
 .settings-group {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px var(--words);
-  margin-top: 40px;
-  padding-top: 26px;
-  border-top: var(--rule) solid var(--hair);
-  scroll-margin-top: 20px;
+  flex-direction: column;
 }
 
-.contents + .settings-group {
-  margin-top: 14px;
-  padding-top: 0;
-  border-top: 0;
-}
-
-/* The first group is at the top already. */
-.contents + .settings-group a {
-  display: none;
-}
-
-.settings-group h2 {
-  font-weight: var(--weight);
-  color: var(--k2);
-}
-
-.settings-group a {
+.settings-group-name {
+  padding-bottom: 2px;
   font-size: var(--small);
-  color: var(--floor);
+  color: var(--k4);
+}
+
+/* A word of the column is as wide as the column, so all of its line takes the press. */
+.settings-list a {
+  padding: 1px 0 1px 12px;
+  border-left: calc(var(--rule) * 2) solid var(--hair);
+  color: var(--k2);
   text-decoration: none;
 }
 
-.settings-group a:hover {
+.settings-list a:hover {
   color: var(--now);
+  border-left-color: var(--k3);
 }
 
-.page > .settings-group + .section {
-  margin-top: 0;
+.settings-list a[aria-current="page"] {
+  color: var(--now);
+  border-left-color: var(--now);
+  font-weight: var(--strong);
 }
 
-.page > [id^="settings-"] {
-  scroll-margin-top: 28px;
-}
-
-@media (max-width: 760px) {
-  .contents-row + .contents-row {
-    margin-top: 0;
+/* In a window that is not very tall the column draws closer together, so that all of it is seen without scrolling. */
+@media (min-width: 1041px) and (max-height: 880px) {
+  .settings-side {
+    gap: 12px;
   }
 
-  .contents-words a,
-  .settings-group a {
+  .settings-list {
+    gap: 8px;
+  }
+
+  .settings-list a {
+    font-size: var(--small);
+    line-height: 1.45;
+  }
+}
+
+.settings-page {
+  max-width: var(--column);
+  outline: 0;
+}
+
+.settings-back {
+  display: none;
+}
+
+.settings-page .section h3 {
+  font-family: var(--type-head);
+  font-size: var(--size-head);
+  line-height: 1.3;
+  font-weight: var(--weight-head);
+  font-stretch: var(--stretch-head);
+  letter-spacing: var(--track-head);
+  text-transform: var(--case-head);
+}
+
+/* Not enough room for three things side by side: the column is a page, and each part is one. */
+@media (max-width: 1040px) {
+  .settings {
+    display: block;
+  }
+
+  .settings-side {
+    position: static;
+    max-height: none;
+    overflow: visible;
+  }
+
+  .settings:not([data-part]) .settings-page,
+  .settings[data-part] .settings-side {
+    display: none;
+  }
+
+  .settings-list a {
     display: flex;
     align-items: center;
     min-height: 44px;
   }
 
-  .contents-words {
-    gap: 0 var(--words);
+  /* No part is open beside the column, so none of its words is marked. */
+  .settings-list a[aria-current="page"] {
+    color: var(--k2);
+    border-left-color: var(--hair);
+    font-weight: var(--weight);
   }
 
+  .settings-back {
+    align-self: flex-start;
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--k2);
+  }
+
+  .settings-back::before {
+    content: "\2190";
+    margin-right: 8px;
+  }
+}
+
+/* ---- Settings: what can be pressed looks it, and nothing else does ----------------- */
+
+/*
+ * Four things, each told apart at a glance: a button has a line all round it,
+ * a box to type in or pick from is filled, a drop-down has a wedge at its end
+ * as well, and a link inside a sentence is underlined. Anything with none of
+ * these is only words. The dialogs Settings opens are inside it, so they
+ * follow the same rule. The Phone link page has the same class.
+ *
+ * The class is said three times over to come before the rules that keep the
+ * words of a list quiet until the pointer is on their line.
+ */
+.pressable.pressable.pressable .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  padding: 4px 14px;
+  border: var(--rule) solid var(--k3);
+  border-radius: 3px;
+  color: var(--now);
+  text-align: center;
+  text-decoration: none;
+}
+
+.pressable.pressable.pressable .btn-small {
+  min-height: 30px;
+  padding: 3px 11px;
+}
+
+/* The one main thing is filled. */
+.pressable.pressable.pressable .btn-primary,
+.pressable.pressable.pressable .btn:hover {
+  background: var(--now);
+  border-color: var(--now);
+  color: var(--ground);
+}
+
+.pressable.pressable.pressable .btn-primary:hover {
+  background: var(--k1);
+  border-color: var(--k1);
+}
+
+.pressable.pressable.pressable .btn:disabled {
+  background: none;
+  border-style: dashed;
+  border-color: var(--edge);
+  color: var(--floor);
+  cursor: not-allowed;
+}
+
+.pressable :is(.row, .modal-foot, .update-row) {
+  align-items: center;
+  gap: 10px;
+}
+
+.pressable :is(.section-head, .modal-head, .remote-line, .remote-address-line, .conn) {
+  align-items: center;
+}
+
+/* A remark is never as bright as something to press. */
+.pressable .badge {
+  color: var(--k3);
+}
+
+.pressable
+  :is(
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]),
+    select,
+    textarea
+  ) {
+  margin-top: 4px;
+  padding: 8px 12px;
+  background-color: var(--field);
+  border-bottom-color: var(--k3);
+}
+
+.pressable ::placeholder {
+  color: var(--k3);
+}
+
+.pressable.pressable.pressable select {
+  padding-right: 34px;
+  background-image: linear-gradient(45deg, transparent 50%, var(--now) 50%), linear-gradient(135deg, var(--now) 50%, transparent 50%);
+  background-position:
+    right 17px top 50%,
+    right 11px top 50%;
+  background-size:
+    6px 6px,
+    6px 6px;
+  cursor: pointer;
+}
+
+.pressable select:hover {
+  border-bottom-color: var(--now);
+}
+
+.pressable :is(input, select, textarea):disabled {
+  border-bottom-color: var(--edge);
+  cursor: not-allowed;
+}
+
+.pressable.pressable.pressable select:disabled {
+  background-image: linear-gradient(45deg, transparent 50%, var(--edge) 50%), linear-gradient(135deg, var(--edge) 50%, transparent 50%);
+}
+
+/* A switch is big enough to be seen as one, and says "on" with a tick. */
+.pressable input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  top: 4px;
+}
+
+.pressable input[type="checkbox"]:checked::after {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 1px;
+  width: 5px;
+  height: 10px;
+  border: solid var(--ground);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.pressable .check:hover input[type="checkbox"]:not(:disabled) {
+  border-color: var(--now);
+}
+
+/* Something that folds open says so with a sign at its start. */
+.pressable details > summary {
+  color: var(--now);
+}
+
+.pressable details > summary::before {
+  content: "+";
+  display: inline-block;
+  width: 18px;
+}
+
+.pressable details[open] > summary::before {
+  content: "\2212";
+}
+
+.pressable details > summary:hover {
+  text-decoration: underline;
+  text-decoration-thickness: var(--underline);
+  text-underline-offset: 4px;
+}
+
+/* A theme that isn't on says what pressing it does. The one that is on does nothing, so it doesn't look as if it would. */
+.look-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--words);
+}
+
+.look-use {
+  flex: none;
+  padding: 2px 11px;
+  border: var(--rule) solid var(--k3);
+  border-radius: 3px;
+  font-size: var(--small);
+  color: var(--now);
+}
+
+.look-pick:hover .look-use {
+  background: var(--now);
+  border-color: var(--now);
+  color: var(--ground);
+}
+
+.look-pick[aria-pressed="true"] {
+  cursor: default;
+}
+
+/* The ways to connect an AI: each is a whole block to press. */
+.pressable .choice-grid {
+  gap: 10px;
+  border-bottom: 0;
+}
+
+.pressable .choice {
+  padding: 12px 16px;
+  border: var(--rule) solid var(--k3);
+  border-radius: 3px;
+}
+
+.pressable .choice:hover {
+  border-color: var(--now);
+  background: var(--field);
+}
+
+@media (pointer: coarse) {
+  .pressable.pressable.pressable .btn {
+    min-height: 44px;
+  }
+
+  .pressable input[type="checkbox"] {
+    top: 0;
+  }
+}
+
+@media (max-width: 760px) {
   /* On a narrow screen the words under the line stand a little closer, so that the first group keeps to one row. */
   .next {
     column-gap: 28px;
@@ -4433,14 +5412,41 @@ button.track-value:hover {
     column-gap: 14px;
   }
 
-  .page > [id^="settings-"] {
-    scroll-margin-top: 12px;
-  }
-
   /* Nine spell slot levels stand three to a row on a narrow screen, not four, four and one left over. */
   .sheet-slots > .row {
     display: grid;
     grid-template-columns: repeat(3, max-content);
     justify-content: start;
+  }
+}
+
+/* What a class adds to an attack: a tick each, with a line on when the book allows it. */
+.attack-extras {
+  display: grid;
+  gap: 6px;
+  margin-block: 8px;
+}
+.attack-extras .field-hint,
+.class-pick .field-hint {
+  display: block;
+}
+/* A tick that deals a damage type of their choosing: the list sits under its line, as wide as its words. */
+.attack-extras select {
+  width: auto;
+  min-width: 9rem;
+  margin-top: 2px;
+}
+@media (pointer: coarse) {
+  .attack-extras select {
+    min-height: 44px;
+  }
+}
+/* The class's own choices in the steps: an option that says what it gives takes a whole row. */
+.class-picks .sheet-picks {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-width: 640px) {
+  .class-picks .sheet-picks {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

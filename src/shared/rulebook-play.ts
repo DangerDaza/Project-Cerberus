@@ -11,7 +11,10 @@ import type { Ability } from "./rulebook.ts";
 import type { Attack } from "./rulebook-attack.ts";
 import type { FightState } from "./rulebook-fight.ts";
 import type { StandingView, Vitals } from "./rulebook-full.ts";
+import type { Challenge } from "./rulebook-encounter.ts";
+import type { Character, ExperienceView, OwnSpecies } from "./rulebook-levels.ts";
 import { hasFeature, withLuck, type FeatureId } from "./rulebook-features.ts";
+import type { UsesView } from "./rulebook-classes.ts";
 import type { RestView } from "./rulebook-rest.ts";
 import type { Casting, CastingView } from "./rulebook-spells.ts";
 
@@ -213,6 +216,20 @@ export interface Sheet {
    * sheet that has none.
    */
   features?: FeatureId[];
+  /**
+   * What they are worth as an opponent: the Challenge Rating and XP of the
+   * stat block the sheet was taken from, or ones given by hand
+   * (src/shared/rulebook-encounter.ts). Left out of a character's sheet.
+   */
+  challenge?: Challenge;
+  /**
+   * What the sheet was made from by the rule book's steps: class, level,
+   * background, species and each choice, kept so that they can go up a level
+   * (src/shared/rulebook-levels.ts). Left out of any other sheet.
+   */
+  character?: Character;
+  /** character-creation/level-advancement: their Experience Points. Left out of a sheet that has none. */
+  experience?: number;
 }
 
 export const SCORE_MIN = 1;
@@ -500,6 +517,8 @@ export function planCheck(
   input: Pick<CheckInput, "kind" | "ability" | "skill" | "tool" | "advantage" | "disadvantage" | "needsSight" | "needsHearing" | "fearOutOfSight"> & {
     /** A saving throw against a spell, which Magic Resistance has Advantage on. */
     againstSpell?: boolean;
+    /** Their Rage is on: "You have Advantage on Strength checks and Strength saving throws" (classes/barbarian/barbarian-class-features/level-1-rage). */
+    raging?: boolean;
   },
 ): CheckPlan {
   const because: string[] = [];
@@ -563,6 +582,14 @@ export function planCheck(
       better = true;
       because.push("Remarkable Athlete: Advantage.");
     }
+    // A Cleric's Thaumaturge and a Druid's Magician: "a bonus to your Intelligence (Arcana or Religion) checks. The
+    // bonus equals your Wisdom modifier (minimum of +1)", and the same for Arcana or Nature.
+    for (const [id, name, other] of [["thaumaturge", "Thaumaturge", "religion"], ["magician", "Magician", "nature"]] as const) {
+      if (has(id) && input.ability === "int" && (input.skill === "arcana" || input.skill === other)) {
+        extra = Math.max(1, abilityModifier(sheet.scores.wis));
+        because.push(`${name}: ${signed(extra)}.`);
+      }
+    }
   } else {
     // "Advantage on Dexterity saving throws unless you have the Incapacitated condition"
     if (has("danger-sense") && input.ability === "dex" && !helpless) {
@@ -582,6 +609,10 @@ export function planCheck(
       extra = Math.max(1, abilityModifier(sheet.scores.cha));
       because.push(`Aura of Protection: ${signed(extra)}.`);
     }
+  }
+  if (input.raging && input.ability === "str") {
+    better = true;
+    because.push("Rage: Advantage.");
   }
   // "If your total for a Strength check or Strength saving throw is less than your Strength score"
   if (has("indomitable-might") && input.ability === "str") {
@@ -730,10 +761,16 @@ export interface RulebookPlay {
   casting?: CastingView[];
   /** In a world played the Full way: what a rest could do for each person in the scene, the player's own character first. */
   rest?: RestView[];
+  /** The player's own character's level and Experience Points, and what could be added to them now. */
+  experience?: ExperienceView;
+  /** In a world played the Full way: the class features of those in the scene, with what each has left and what can be used. Left out when nobody has any. */
+  uses?: UsesView[];
 }
 
 /** A world's Rule book page. */
 export interface RulebookWorldView {
   setting: RulebookSetting;
   sheets: Record<number, Sheet>;
+  /** The species this world made for itself, beside the rule book's. */
+  species: OwnSpecies[];
 }

@@ -9,3 +9,6 @@ __pycache__/
 release/
 # The shortcut the starter makes on Windows. It holds this PC's own paths.
 /Cerberus.lnk
+# Cloudflare's tunnel program, when a copy is kept beside Cerberus (see Playing from another device).
+/cloudflared.exe
+/cloudflared

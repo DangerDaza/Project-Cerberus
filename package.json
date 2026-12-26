@@ -23,6 +23,7 @@
     "test:app": "playwright test -c playwright.app.config.ts",
     "memory-test": "tsc -p tsconfig.server.json && node dist/server/tools/memory-test.js",
     "meaning-test": "tsc -p tsconfig.server.json && node dist/server/tools/meaning-test.js",
+    "voice-test": "tsc -p tsconfig.server.json && node dist/server/tools/voice-test.js",
     "knife": "tsc -p tsconfig.server.json && node dist/server/tools/knife.js",
     "liar-test": "tsc -p tsconfig.server.json && node dist/server/tools/people-test.js liar",
     "knife-test": "tsc -p tsconfig.server.json && node dist/server/tools/people-test.js knife",
@@ -38,6 +39,8 @@
     "book-test": "tsc -p tsconfig.server.json && node dist/server/tools/book-test.js",
     "full-test": "tsc -p tsconfig.server.json && node dist/server/tools/full-test.js",
     "lore-test": "tsc -p tsconfig.server.json && node dist/server/tools/lore-test.js",
+    "word-test": "tsc -p tsconfig.server.json && node dist/server/tools/word-test.js",
+    "ideas-test": "tsc -p tsconfig.server.json && node dist/server/tools/ideas-test.js",
     "check": "npm run typecheck && npm run test && npm run build && npm run test:e2e"
   },
   "dependencies": {
@@ -68,6 +71,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
     "electron": "^45.8.2",
+    "jsqr": "^1.4.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
     "vitest": "^5.1.2"

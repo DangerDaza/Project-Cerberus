@@ -1291,7 +1291,8 @@ says it has no limit on wrong passwords and that its basic sign-in is weak,
 which is why C82 to C85 exist. Cerberus runs the same program the same way,
 pointed at the outside door, when playing from other devices is switched on.
 It reads the address the program prints, shows it in Settings, and stops the
-program when it is switched off or closed. It does not download the program:
+program when it is switched off or closed. It does not download the program
+(changed on 2026-12-26: it can fetch it on a press, see Ph5 and Ph6):
 it looks where `CERBERUS_CLOUDFLARED` says, then beside Cerberus, then where
 the PC keeps its programs, and if it is nowhere it says how to get it from
 [Cloudflare's downloads page](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/).
@@ -2505,9 +2506,9 @@ an extra that is off until switched on, so it can be kept or dropped.
   an idea cannot give away what is sealed.
 - **I4. Three different kinds of move,** so they are not three wordings of
   one: straight at what the character wants, finding something out, and one
-  the story would not expect. Each must name a person or thing that is there:
-  the owner's rule that the AI is given material and not asked to invent
-  freely.
+  nobody in the scene would expect. Each must name a person or thing that is
+  there: the owner's rule that the AI is given material and not asked to
+  invent freely.
 - **I5. The pretend player's AI writes them,** or the narrator's when none is
   picked. It is the job that already writes player lines. Its own switches
   apply.
@@ -2516,7 +2517,50 @@ an extra that is off until switched on, so it can be kept or dropped.
 - **I7. Each press is one request and nothing is asked unpressed.** An answer
   that can't be read is said so; nothing is retried by itself.
 
-Not checked with a real AI: only the scripted stand-in has answered it.
+- **I8. An idea stops where somebody else, or luck, has to answer.** 2026-12-25,
+  after its first real run (below). It holds what the player's own character
+  says, does or tries, and never how it turns out or what anybody else does.
+  "I hold out my hand for the letter", not "I take the letter from Hanne".
+  Three things hold it to that:
+  - *The rules say where to stop,* with a right and a wrong line for each way
+    of going too far. Three things in the old rules left room for it and are
+    reworded: "it changes the place" (which can take the others along),
+    "something from earlier in the story that everyone has forgotten" (the
+    request holds only the newest eight messages, so this invites the AI to
+    make one up), and "must differ in what happens" (now, in what the character does).
+  - *Before each move the AI says what it leaves open,* and that is thrown
+    away unread. It gives how it turns out a place to go other than the move.
+    A changed prompt that still asks for a plain list of lines works as it did.
+  - *The app cuts an idea at a whole sentence about somebody or something
+    else* that follows one of the character's own: "I hold out the key. Tobias
+    takes it." reaches the player as "I hold out the key." Speech, questions
+    and calling someone by name are left alone. An act of someone else's inside
+    one of the character's own sentences is past what code can tell.
+- **I9. The judges see what the writer of the ideas saw.** The first run
+  showed them only the last four messages. The AI is given eight, the
+  character's card (what they want is the whole of the first kind of move),
+  the place and who is there. So a judge told to mark down "something the story
+  never showed" could not tell an invention from something it had not been
+  given. On 10 of the 14 askings the AI had been shown more of the story than
+  the judges had, and on all 14 the card. They now get the same text, word for
+  word.
+- **I10. Each idea is marked by itself,** with the way it oversteps: somebody
+  else acts, it says how it turns out, or it was never shown. The first run
+  marked three ideas at once with one word and threw the judges' reasons away,
+  so it could say that something was wrong and not what. The report now lists
+  every idea that was marked down, with a judge's reason. Its counts by the
+  idea can't be set beside the first run's counts by the set; the line "Sets in
+  which all three ideas keep to it" is the nearest to it.
+
+**The first real run,** 2026-12-25 09:29 UTC, once, 14 askings, before I8 to
+I10: three ideas came back every time, all in the first person, and all 14
+sets were three really different moves by the judges. 8 of 14 sets kept to the
+player's own character, 3 overstepped and 3 were ties. Why was worked out from
+what the app sends and how the test marked it, not from the 42 ideas
+themselves, which had not been opened. **Nothing has been run with a real AI
+since the change:** only the scripted stand-in and a pretend service have
+answered it. `npm run ideas-test` is the way to find out.
+
 ## Messages, letters and signs, drawn by the page
 
 **W1. The narrator marks it; the page draws it.** 2026-12-25.
@@ -2835,6 +2879,97 @@ The third of the larger ideas built on its own branch. To drop it, hand
 `null` in place of `state?.draft` where the story's page asks for its line:
 nothing that arrives is then ever taken, and the line is the device's own, as
 before.
+
+**P23. The telling you left can be gone back to (off until switched on).**
+2026-12-25. Looked up first: what people who play in other apps every day
+lean on that Cerberus lacks. Going back to an earlier point and playing on
+differently, without losing what was there, is in all of them in some form.
+SillyTavern clones the chat into a second file ("Create Branch", "Create
+Checkpoint") and has an add-on that draws the files as a tree; NovelAI keeps
+every generation in "a branching timeline"; AI Dungeon keeps each Retry and
+has "Rewind"; LoreWeaver "branches the story from any message into a new
+timeline". Cerberus had Undo and "Put it back" (P16), and what Undo took off
+could never be reached again once the story moved on.
+- A clone is the wrong shape here. A second story with the same evening in it
+  would write its own notes into the same world, and the world would hold two
+  versions of one night: the thing stories in one world must never do to each
+  other. So nothing is cloned. Undo already only marks a turn as not part of
+  the story, and every other part looks only at that mark (P16). A telling
+  that was left is those marked turns, and going to it is: everything played
+  since the place the two part comes off, the turns that waited go back on.
+  What came off is a telling that was left in its turn, so the same step
+  leads back. One telling at a time is the story. The notes, the tracker, the
+  rule book, the heads and the quests follow it by construction, and no other
+  story ever sees the one that waits.
+- It lasts as long as its scene. Ending a scene sets the wider world moving
+  from what happened in it, which cannot be taken back (P16: the start of a
+  new scene cannot be put back). So a new scene settles which telling
+  happened, and the others are no longer offered. Nothing is removed from the
+  world's file, here or anywhere: a telling that is let go is turns that stay
+  marked as not part of the story, as every undone turn always has.
+- The telling left most recently is the Put-it-back stack itself, once it has
+  gone stale; it needs no hook in sending, rolling or anything else that
+  moves a story on. Older ones are a short list in one line of the world
+  file's own notes (`tellings:<story>`), five at most, the one left longest
+  ago let go first. Each remembers the line it parted at and which version of
+  that line it was written from, so "Another version" at an earlier point is
+  a telling too, and each telling gets its own version back.
+- A telling is offered only when the story can be swapped to it whole: its
+  scene is the current one, the line it parted at is in the story and ends a
+  turn, and all of its turns are still off the story. One that parted inside
+  another is offered again when the story is back in that one. The swap is
+  one step that happens whole or not at all.
+- On the page it is one word under the line, "Other tellings", shown only
+  when there is one. It opens a short list that says how many turns each
+  holds, when it was left and how it begins, each with "Go to it". Nothing
+  asks "are you sure": the way back is the same word.
+- Off until switched on in Settings ("Keep the telling I leave"), because it
+  changes what Undo followed by a new line means. Switched off, nothing is
+  kept and nothing is offered; switched off again later, what was kept stays
+  in the file and is simply not offered.
+- Not done: a telling that outlives its scene (that is a second story, and
+  the question above), a tree drawn on the page, and names for tellings.
+- Looked up and not built, for the owner to weigh: asking for another version
+  with a word about what should change (AI Dungeon's "Retry with changes",
+  SillyTavern's "Guided Swipe" add-on). Cerberus has a private note to the
+  narrator with a new line and with Continue, and none with "Another
+  version". It belongs with the narrator's prompt, which is another piece of
+  work.
+To drop it, leave the switch off; to take it out, `swapTelling` and
+`src/server/tellings.ts` come away and Undo is as it was.
+
+**P24. Where you left off (off until switched on).** (P23 is "the telling
+you left", in a pull request of its own.)
+Coming back to a story after days away, the newest reply is on the screen and
+little else. With this switched on in Settings, a story opened six hours or
+more after its last line shows a few quiet lines over the line you write on:
+how long ago you were here, the account of the scene before this one, your own
+last line, and the quests that are open.
+ - Nothing is written for the occasion and no AI is asked for anything. Every
+   line is something already kept and already shown on a page of its own: the
+   account of a finished scene (Memory), the open quests (Owed and promised),
+   and the story's own lines. So it can say nothing the player has not been
+   shown, nothing sealed can reach it, and it costs nothing. A recap written
+   by an AI each time would read better and would cost a request on every
+   return; that is the owner's to decide and was not built.
+ - A story still in its first scene has no account yet, so it shows the time
+   away, the last line and the quests, and no more. Nothing half true is made
+   up to fill the gap.
+ - Six hours is the line between the same sitting and coming back
+   (`AWAY_HOURS` in `src/web/play/leftoff.ts`). The time away is counted from
+   the newest line still in the story to the moment the page was opened, or
+   looked at again after being put away: never moment by moment, so the lines
+   do not come up by themselves in front of someone who is thinking.
+ - They go as soon as the story moves (a line sent, an Undo), and Hide puts
+   them away for that visit until the story has moved on and been left again.
+ - A scene's account is cut at 700 characters with a link to Memory; five
+   quests are named and the rest counted, with a link to their page.
+ - The server hands the screen `leftOff` with the story (`src/server/leftoff.ts`),
+   null while the switch is off. No table changes and nothing new is kept.
+Found by research, not asked for: none of the roleplay apps whose help pages
+were read shows the player a recap on return. To drop it, close its pull
+request; switched off, the story's state carries `null` and no screen shows
+anything new.
 
 ## How a note is worded
 
@@ -3787,6 +3922,166 @@ phone's browser treats a reading that starts by itself after its screen was
 locked, and whether the limit's "about so many minutes" matches a real
 voice's pace (it assumes 900 letters a minute).
 
+**V20. Cerberus's own voice: a voice that needs no key and costs nothing.** 2026-12-25.
+Every other kind of voice needs a key that is paid for, or a second program
+kept running in a window of its own. This one is a small model that Cerberus
+runs itself, in the background, with the same program that already runs the
+model for search by meaning (M6), so nothing new is installed. Nothing it
+reads leaves the PC. It was not asked for by the owner; it was built on the
+night of 25 December as the piece of voices most likely to matter, and it is
+theirs to keep or drop.
+The model is Supertonic, by Supertone: 66 million parameters, English only,
+ten voices (five women, five men, which its makers do not describe, so they
+are told apart by number), sound at 44,100 samples a second, about 263 MB.
+Why this one, checked by search that day: the program Cerberus carries runs
+it as it is and names it as its own first choice for speech, and it needs no
+helper to turn words into sounds. Kokoro, the better known small model, was
+looked at first and left: in JavaScript it needs eSpeak NG for that step,
+which is under the GPL, and Cerberus is not. Piper's engine is under the GPL
+as well, and the other small models found would each need a new part.
+The exact version of its files is written into the code, so a later change
+to them cannot quietly change how it sounds. Its makers stopped work on the
+open project in September 2026. The files were still published on 25
+December; if they are ever withdrawn, a voice already on a PC goes on
+working and a new download would fail with a sentence that says so.
+
+**V21. Nothing is downloaded until someone asks, and the licence comes first.** 2026-12-25.
+The model's files are not part of Cerberus: not in the repository and not in
+anything that is installed. A new install has the card in Settings and
+nothing else, and asks the internet nothing. The one thing that fetches them
+is the button on that card, at the PC only, and the button first shows what
+the model is, where it comes from, how large it is, and what its makers
+forbid: all thirteen uses its licence (the BigScience Open RAIL-M License)
+rules out, in its order, in plain words, with the licence itself one press
+away and named as what counts. The server starts a download only when the
+request carries the mark that the button under that list sends.
+How the licence was read is the builder's reading, not a lawyer's: Cerberus
+does not pass the model on (each player's PC fetches it from where its
+makers publish it), so the list is shown out of care and not because a
+distributor must. The licence lets its makers update the model and asks
+users to try to use the newest version; Cerberus holds to one version on
+purpose (V20), which the owner may want to weigh.
+Downloading it switches nothing on. Voices stay off until their own switch
+is ticked. When the download ends the voice is one more voice service to
+pick from, and the Narrator is given its first voice only if the Narrator
+had none: a voice someone picked is never replaced.
+
+**V22. How it reads.** 2026-12-25.
+One line at a time, in the order asked: the PC has other things to do, and
+two readings at once would only both be slow. It is handed a few sentences
+at a time, 300 letters at most, where a voice service is handed a paragraph
+(V10): 300 is where its makers' own code cuts, and a short piece is ready
+sooner, which matters for the wait before the first sound. The text is
+tidied first the way its makers' own page for trying the model tidies it:
+curly quotes and long dashes become the plain ones the model was taught,
+marks that are not said become room between words, and a line that just
+stops gets a full stop. It takes five steps over each piece at the pace its
+makers set as usual; fewer steps is faster and is reported to sound
+robotic. How fast it is played stays the browser's business (V13). A line
+with nothing in it that the model can say, such as a line in another
+alphabet, is passed over in silence and not read as noise. A breath of
+silence follows each piece so one does not run into the next.
+The internet is closed to the program that runs it at every moment except
+while a download someone started is running. A line whose listener pressed
+Stop while it waited its turn is not made. What was read is held in memory
+for a while like any other voice's (V11) and never written to disk. Once it
+has read its first line the model stays in memory until it is removed or
+Cerberus is closed.
+
+**V23. It has a card and buttons of its own.** 2026-12-25.
+It is not added, changed, tested or deleted through the voice services'
+addresses or form: it has nothing to type. Its card says how it stands (not
+on this PC, being downloaded with how far, on this PC). "Try it" has it read
+the one fixed sentence (V3) and says how long that took against how long the
+sentence lasts, which is the honest measure of whether this PC is fast
+enough; the first try also pays for starting the model, and says so.
+"Remove" asks first, takes the voice's own folder off the PC and nothing
+beside it, and leaves anyone who was read in it to the Narrator's voice.
+Downloading, trying and removing are done at the PC only. Another device is
+told how it stands, can pick its voices and can listen. There is also
+`npm run voice-test`, which reads a few made-up lines and prints the same
+measure, for trying it without the screens.
+
+**V24. What was tested of it, and what was not.** 2026-12-25.
+46 unit tests and 3 browser tests, all with a stand-in engine that hums and
+writes a few small files where the model's would go. They cover: nothing is
+asked of anyone before the button; the request without the button's mark is
+refused; the pinned version is what is asked for; the internet is open to
+the engine only during a download; a download that stops says why and can
+be pressed again; nothing counts as downloaded until every file and every
+voice is there; the model is started once, from its folder, with the
+internet shut; one line at a time; the text tidying; the short pieces; a
+person's own voice among the ten; a sealed story and switched-off voices
+read nothing; removal takes its folder only; another device can listen and
+cannot download, try or remove.
+**It has never been run with the real model.** The workspace it was built
+in is not allowed to reach the site the files come from, and that was not
+worked around. So these are untried, each of them: that the download puts
+the files where Cerberus then looks (read out of the engine's own code, and
+the same way search by meaning's model is kept, which was proven on the
+owner's PC); that the model starts and reads at all; how it sounds; how
+fast it is on the owner's PC (figures published for this family of models
+say several times faster than speech on a four-core processor at five
+steps, and none of them was measured here); how much memory it takes; and
+whether anything else goes wrong when this model and search by meaning's
+load at the same moment, since the two share one engine (the one way that
+was known is mended in V26). The first real try is one press on "Download
+the voice" at the PC and then "Try it", or `npm run voice-test -- --download`.
+
+**V25. A download that stops halfway lets go of the model.** 2026-12-25.
+Found by a review of this work, and mended there. The model's own files
+come first and the ten voices' small files after. When the model had come
+and started but one of the voices did not arrive, the download was rightly
+counted as failed, yet nothing held the started model any more and nothing
+would ever let go of it: some hundreds of megabytes stayed in use until
+Cerberus was closed, and Windows would have refused to delete its files. Now
+the model is let go of before the failure is reported. Pressing the button
+again fetches only what is missing, as before.
+
+**V26. The engine's switch for the internet is counted, not set.** 2026-12-25.
+Found by the same review, and mended here. Cerberus's own voice and search by
+meaning are run by one program, which has a single switch for whether it may
+fetch a model's files and reads it anew for every file (read in the
+program's own code, version 4.3.2). Each part set the switch for itself: open
+for its own download, shut for a start from files already here, and shut
+again when done. So search by meaning starting its model in the first
+seconds of the voice's download shut the switch under it and the download
+failed, and the other way round.
+
+The two could have been made to wait for each other. That was not done: a
+download takes minutes, and search by meaning would have stood still behind
+it in the middle of play. In its place the switch is counted
+(`src/server/engine-internet.ts`): it is open while at least one download
+that someone started is running, and shut the moment the last is over,
+however it ended. A start from files that are here no longer touches the
+switch while a download runs. It asks "only files that are here" for itself
+with every file, which the program obeys whatever the switch says, so
+nothing that was not asked for is fetched. Both models keep their files in
+the same folder, so the switch was the only setting the two fought over.
+
+Tests (`tests/unit/engine-internet.test.ts`): each part starts in the first
+moments of the other's download and the download finishes; one download
+failing does not shut the internet under the other; with nothing
+downloading, a start shuts the switch; and nothing else in Cerberus sets the
+switch. The stand-in engine now reads its switch for every file, as the real
+one does, and with the old way put back five of these tests fail. Search by
+meaning gained a place where a test can hand it an engine, as the voice had;
+nothing else of it changed. Like all of this, it has not been run with the
+real models.
+
+**V27. A PC that will not load the engine is told what it lacks.** 2026-12-25.
+Search by meaning learned to tell two things apart when its engine cannot be
+used: the package is not there, or it is there and Windows would not load the
+program inside it, which is what a PC without Microsoft's Visual C++
+Redistributable does. For the second it names that and where to get it, since
+fetching the packages again cannot help. The voice is run by the same
+package and said "npm install" for both. Now it tells them apart in the same
+way and adds the same sentence, kept in one place for the two
+(`runtimeFix` in `src/server/memory/embedder.ts`), and offers another voice
+service where search by meaning offers a connection. A press on "Download the
+voice" on such a PC shows this on the card and asks nothing of anyone. Tried
+with a made-up failure only: no PC without that part was at hand.
+
 ## SillyTavern characters, brought in as people
 
 **K1. A card becomes a person, in the browser, and nothing is saved until Save.** 2026-12-25.
@@ -3846,6 +4141,62 @@ An extra built on the owner's overnight words ("research and build things we mig
 - **N9. A summary and a look must be borne out, word for word.** The one real run (25 December 2026: 3 strangers, 3 kept, 3 usable wants) had the judges call 2 of 3 cards invented: the card writer added things the story never showed. So the answer now carries the words of a passage that the summary rests on and the words the look rests on, and the app looks for them in the passages (letters and digits only, at least three words). Words that are not there take their line with them: the look is left empty, and the summary becomes the plain fact of which story they were met in. How they talk is still a reading of their lines and is not checked this way.
 - **N8. Its rules are one more editable prompt** ("The rules for a newcomer's card").
 - **Not yet done.** Never played with a real AI. A name the narrator writes two ways with no word in common makes two people. Someone only described, who never speaks, is never kept.
+
+## Word of you
+
+An extra built on the owner's overnight words ("id rather you do some research and build things we might not need than play for hours"), not asked for by name. Off until switched on in Settings. Every pick here is Claude's and easy to change.
+
+- **Y1. Why.** The gate for news (step 5) asks one question: would this reach the player's character? Nothing asked it the other way round. What the player's character did in front of everyone reached other stories, but the people they went on to meet were never told, and nothing said to the narrator that a stranger knows nothing. So a barman could know a secret and a neighbour could be blank about a fire. Two things found by search on 25 December 2026 point the same way. Apps that sell a living world lead with people who react to what you did: Voyage, from the makers of AI Dungeon (<https://techcrunch.com/2026/04/21/voyage-is-an-ai-rpg-platform-for-creating-custom-gaming-worlds-with-ai-generated-npc-interactions>), and Wanderfolk, where gossip carries a score from one person to the next (<https://wanderfolk-website.pages.dev/how-ai-npcs-work>). And a paper on characters who should only know what they could know found that when they were handed only what they could have known, they turned away 81 of 100 questions they should not be able to answer, against 9 to 11 of 100 when notes were simply looked up (<https://arxiv.org/abs/2606.25632>).
+- **Y2. The same distances, turned round.** Where it happened, one hour. The same part of the world, six. Someone who knows the player's character, or anyone else the line is about, three days, wherever they are. News for the whole world, seven days. Anyone else, never. All but the one hour are the numbers the news already uses, so a thing cannot reach a neighbour sooner than it reaches the player.
+- **Y3. No score.** The other apps keep a number for how someone feels about you. Here the narrator is told what a person has heard and is left to decide, from that person's card, what they make of it. The owner turned down 0 to 100 bars in the tracker, and a number would say the same thing of a priest and a thief.
+- **Y4. Only what is public.** A line goes about only if the note-taker marked it as something anyone could come to know. It goes about in the sentence written for outsiders, so if that sentence does not name the player's character, people know a window was broken and not who broke it. The page lists those apart.
+- **Y5. Since they last met.** Someone met before is given only what has reached them since the last scene that had both of them, in any story of the world. What they knew then has had its scene.
+- **Y6. Never "they are strangers".** The app knows which meetings a story has shown and not which it has left out. So it says no story has shown them meeting, and says nothing at all where a card names the other, speaks of "you", or shares a family name, where an older note says they know something of them, or where they were there when the story began. The narrator's instructions say a card or the story wins.
+- **Y7. Nothing sealed.** Neither the narrator's block nor the page uses anything from a story nobody may read, or any sealed line: the player would be treated for something they have never seen. A big change another story has not let through stays out too, with everything that waits with it.
+- **Y8. Pushed for a while, then left.** A thing is handed over for one person in four replies, then only when the talk comes to it. At most four people and two things each in a reply, big things first. Another version of a reply is handed the same and uses nothing up, and Undo gives it back.
+- **Y9. No AI.** It is worked out by code from what is already saved. It adds a few lines to what the narrator is sent, in the part that is different for every reply, so the cheap re-reading of the rest is not disturbed. With the switch off, what is sent is letter for letter what it was before (a test holds it to that).
+- **Y10. Hush it up, let it get about.** The one button on each line of the page changes how that line was marked, for every story of the world. It does not make anyone forget: whoever a story has already told still knows.
+- **Y11. Its instructions are one more editable prompt** ("What people have heard of you"). They stand in the block itself and not in the narrator's rules, so that nothing changes for anyone who leaves it off.
+- **Y12. A real-AI test of its own, with a free dry run.** Who could have heard what is worked out by code, and tested without an AI. Two things only a real narrator can show: that someone who could have heard acts like it, and that someone who could not stays ignorant. The second is the harder one, because the narrator has read the whole story and knows everything. `npm run word-test` plays ten turns in six scenes of a made-up river valley. In the first, the player's character shows up a cheating corn dealer in front of the whole market, and then does something only a friend sees. After that four people who could have heard of the first are met one at a time, each in a scene of their own so that nobody hears it from the one before; one person is met whom nothing can have reached, and is asked twice; and two of those who have heard are asked about the secret. The player's character never brings it up herself. Choices made here: the four who have heard have different reasons to mind (one buys the dealer's corn, one lives by hauling it, one owes him money, one is her aunt), because the promise is that people take it their own way; before anyone is met the test sees to it that the world's list holds the public deed as public and the secret as secret, and reports what the note-taker had done by itself, so that a slip in the notes is seen and does not spoil the rest; and the same story is told a second time with the switch off, because a narrator may do some of this unasked and the owner has to decide whether the extra is worth keeping. The judges are never told which telling a reply is from, and every reason they give is in the report. The bars, for the telling with the switch on: nobody knows what they could not, two in three of those who could have heard act like it (some people keep what they have heard to themselves), and the app's own part whole. The other telling is only there to compare with.
+- **The page keeps to what the player's character could know.** Added when a second pair of eyes read this. The world's list also holds what others did about the player's character where the character could not see it: someone went to the police about them in another story, hid something in their coat, or a plot against them moved. The page listed all of it the moment it was saved. It now leaves a thing out until it has reached the character the way any news does. Nothing is different for the narrator, who was never handed it sooner than that. What this story showed, what the character was there for, and what the player wrote on the world's page by hand are always listed. The page also folds away all but the newest five things each person has heard, because in a long story it is a great deal.
+- **Played with a real AI once** (the test above, 25 December 2026), and it passed: with the switch on, 4 of 4 who could have heard acted like it and 4 of 4 marks found nobody knowing what could not have reached them; with it off, 2 of 4 and 2 of 4. All four brought it up in their first reply, which may be too eager. One telling of one short story each way is a good sign and not proof.
+- **Not yet done.** No long story has been played with it. It rests on the note-taker marking what is public, and on places being given the part of the world they are in; with no part written, every place counts as near every other, and the page says so. Talk does not change as it travels, though the grapevine does that for what is said.
+
+## Days of their own
+
+An extra built on the owner's overnight words ("id rather you do some research and build things we might not need than play for hours"), not asked for by name. Off until switched on in Settings. Every pick here is Claude's and easy to change.
+
+- **D1. Why.** The owner asked for a world that moves while you play. Plots, Knives and news move it, but its people did not: they stood where a story last left them, at any hour, and nothing told the narrator that a forge is dark at three in the morning. Found by search on 25 December 2026: in the paper that began this line of work, people run by an AI without a plan for their day were judged less believable, and one of them ate lunch at 12, at 12:30 and at 1 (Generative Agents, <https://arxiv.org/abs/2304.03442>). Companion apps now sell the same thing for one character: Linger's have a job, friends and a daily schedule in a time zone of their own (<https://theresanaiforthat.com/ai/linger>). A comparison of AI role-playing games read the same day names no daily routines in any of them, which is not proof that none has them.
+- **D2. Written once, worked out by code.** The paper asks an AI to plan every person's every day. Here a day is a few lines that stay as they are, and where someone is at an hour is a sum. So it costs nothing while you play, the same hour gives the same answer, and it can be read and put right on a page.
+- **D3. A line is days, two hours, a place and what they are at.** Twelve to a person at most. An end before its beginning runs past midnight, and the line belongs to the day it began on. Where two lines cover the same hour, the one for fewer days counts, then the shorter, then the one written later: so a Sunday lies on top of every day and a noon meal on top of the working day, with nobody having to cut a line in two. An hour with no line is left to the story.
+- **D4. Habit, not fact.** The block the narrator is given says that whatever the story has shown wins, that most replies need one touch of it or none, and that nobody recites their day. It never puts anyone in a scene: they are named as someone who may be close by.
+- **D5. Said a few times, then left.** Each thing is handed over in three replies of a scene (that someone must soon leave, in two). Where someone just spoken of would be is told every time, since that is when it is asked for. At most four people here, three who might come in and three spoken of. Someone all has been said of makes room for the next, so in a crowded place the narrator comes to everyone in turn (at first the same few were named and the rest never were). This part of the request is new with every reply anyway, so moving on costs nothing in the part that is read again cheaply. Another version of a reply is handed the same and uses nothing up, and Undo gives it back.
+- **D6. Who it is silent about.** The person you play, someone who has left the scene, someone put on hold by hand ("ill, away, in hiding"), someone the world's record says is dead by the story's own hour (a death another story has shown counts here once it is let through, and until then they keep their day), and someone in the middle of another open story within three hours of it, who cannot be in two places. A story whose clock is in words, or has no time of day, is told nothing, and the page says why.
+- **D7. Nothing sealed.** Neither the block nor the pages read a sealed story or a sealed line. Someone who died where nobody may look keeps their day, because a day that stopped would give it away. For the same reason the page "At this hour" still has someone at their day when the death is in the world's record and no word of it could have come to the player's character yet. The narrator is told nothing about them from the hour they died.
+- **D8. An empty place is said only where people are by day.** "Nobody is here at this hour" is told only of a place that is on somebody's day, and only when no one's day has them there. Of a place on nobody's day the app knows nothing and says nothing.
+- **D9. The button asks once, and saves nothing.** Writing a dozen days by hand is work, so the note-taker's AI can draft them: one request for up to twelve people, however many are ticked, which the page says beside the button. It is sent what their cards say and the world's places, never a private note. What comes back is checked line by line and shown, and is kept only when someone presses Keep.
+- **D10. A line in the scene forms, and nobody ticked unasked.** When a story or a scene is begun, the page says whose day has them at that place then. Ticking them is one press. Doing it unasked would put people in a scene the player had wanted empty.
+- **D11. Its instructions are two more editable prompts** ("What people are at, at this hour" and "The rules for writing someone's day").
+- **Not yet done.** Never played with a real AI: whether the narrator uses it well, too often or not at all is not known, and no real AI has written a day. Days do not change by themselves when somebody moves or loses their work; the page asks for it to be put right by hand. A place is known by its name, so a scene set in words that share nothing with the place on someone's day is not matched to it.
+
+## Material to start a world from
+
+Built on the night of 25 December 2026 as an extra, on the back of two real comparisons that night. Not asked for by name. Off until switched on.
+
+Why: the same story told again repeated 39 to 50% of its events when the world was empty, and 6 to 12% when the world had Knives, chance cards and facts in it, whether the two heads were awake or asleep. The heads and the narrator invent little of their own. What makes a story go its own way is what the world already holds. The ready-made worlds hold plenty; a world someone makes themselves starts with nothing.
+
+- **Ma1. One page of a world, "Material to start from", shown only when the switch in Settings is on.** The player writes a line or two about the world and presses Suggest. The page says, beside the button, that each press is one request to the note-taker's AI.
+- **Ma2. A suggestion writes nothing.** The answer is shown as people, places, Knives, chance cards and plots, each with a tick box. Only Keep writes, and only what is ticked. Keeping asks no AI. What was kept leaves the list; the rest stays to pick from.
+- **Ma3. Everything kept goes in through the checks a player's own typing goes through.** A piece that does not pass (a name the world already has, a Knife on someone who was not kept, a plot with no first day) is left out and the page says which and why. It stays on the list, so that a Knife can still be kept together with its person. The rest still go in.
+- **Ma4. The first letter of each suggested name is dealt by the app**, a different one for each and none that a name in the world already starts with. Left alone, an AI reaches for the same few names in every world.
+- **Ma5. Thrown away when the answer is read:** anyone or anywhere the world already has, a name used twice, a name with square brackets, a Knife on nobody who is here or suggested, plots when no first day was given, and anything past four people, four places, four Knives, four chance cards and two plots of three steps.
+- **Ma6. Plots are suggested only when the world's first day is given**, because a plot's steps are counted in days from a date. Their steps go in as small, open changes; the player can change them on the Plots page.
+- **Ma7. People kept this way are ordinary people of the world**, marked in their private notes as suggested by the AI and kept by the player. Nothing is sealed: the player has read all of it.
+- **Ma8. Its rules are an editable prompt** ("The rules for a world's starting material", id `seed`).
+
+Picked without the owner, and easy to change: the note-taker's AI writes it (not the narrator's); nothing is kept from the player, so a world started this way has no surprises of the kind the ready-made worlds keep; it suggests no talk and no hidden things; one request, not one for each kind.
+
+Not checked: stand-in only. No real AI has written material for a world.
 
 ## A SillyTavern chat, brought in as a story
 
@@ -4233,6 +4584,124 @@ has seen none of it; no real phone and no Windows PC, so how each typeface is
 drawn there has not been looked at; no screen reader; and whether the red and
 the blue can be told apart by someone who does not see colour in the usual
 way was reasoned from the numbers, never tried with such a reader.
+
+## Comfort
+
+**Cf1. What it is, and why this.** 2026-12-25.
+An extra, built overnight on the coordinator's note and not on the owner's
+words: research one thing that fits and build it, switched off. The note
+suggested comfort of reading and use, "since the owner wants other people to
+use Cerberus", and the research agreed. A story app is read for hours, the
+eleven themes each fix their own letter sizes, and nothing let a player make
+the letters bigger, still the page, or play without a mouse and be told where
+they are. Seven choices, in Settings under Comfort.
+
+**Cf2. Everything is off, and off means nothing changes.** 2026-12-25.
+Every choice starts off. With all of them off no name is laid over the theme
+and no element is added to any page; a test reads the page before and after
+and finds no difference. Three of them (the way past the list of pages, the
+heading taken to, the line a screen reader is told) would do no harm switched
+on for everyone, and most apps have them on. They start off only because the
+night's extras all do. See "Assumed".
+
+**Cf3. Kept by the device, not by the PC.** 2026-12-25.
+A theme is one look for every device that plays from a PC (Th8). Comfort
+is the other way round: it is kept in the browser's own storage on the device
+it was set on. A phone and a PC want different sizes, and a second person
+playing from the same PC should not be handed the first one's. The cost: a
+browser whose storage is cleared forgets it.
+
+**Cf4. Bigger letters multiply the theme's own sizes.** 2026-12-25.
+Six steps, 100% to 200%. Every size a theme names is multiplied, so a theme
+keeps its own proportions; 200% is the largest because that is what a page is
+asked to stand up to (WCAG 2.2, 1.4.4). The reading column grows half as fast
+as the letters: at the same width a line of twice the size would hold half as
+many words, and at twice the width it would not fit a window. A few sizes that
+are not the theme's (the hint beside the story, the list of pages' width) are
+multiplied by the same number.
+
+**Cf5. Room in the text, in two steps.** 2026-12-25.
+"Most" is the spacing WCAG 2.2 names in 1.4.12: lines at least 1.5, letters
+at 0.12 of their size, words at 0.16, paragraphs two letter heights apart.
+"More" is half way there. A theme that already has more keeps what it has.
+The numbers come from the research that rule rests on (spacing helps a reader
+who loses their place); the rule itself only asks that a page survives them,
+not that it offers them.
+
+**Cf6. One easy typeface, and no typeface "for dyslexia".** 2026-12-25.
+Atkinson Hyperlegible, which already comes with the app, can take the place
+of a theme's typefaces. A face made for dyslexia was looked into and left
+out: the studies of the two best known found no gain in speed or accuracy
+over an ordinary clear face once spacing was equal.
+
+**Cf7. Motion has three positions.** 2026-12-25.
+The app already stood still where a device asked for less motion. The choice
+adds the two cases a device's setting cannot say: less motion here although
+the device asks for none (the red between pages is strong), and all of it
+although the device asks for less (a PC with its own animations switched off
+for speed, whose owner still wants the wipe they asked for).
+
+**Cf8. A thick line round what Tab has reached.** 2026-12-25.
+A theme's own line there is as thin as its other lines. The choice makes it
+three pixels in the theme's brightest ink. Two is what WCAG 2.2 names (2.4.13);
+three is easier to find on a black page.
+
+**Cf9. Finding your way without a mouse.** 2026-12-25.
+Four things under one tick box, because none is much use without the others.
+"Skip to the page" is the first thing Tab reaches. When a page changes, its
+heading is taken to, so a screen reader reads where you now are; not on the
+first page of a visit, and never when something on the new page has already
+asked for the keyboard (the line you write on does). The window is named
+after the page, in front of whatever name the page gave it itself. And on the
+story page Tab is left alone: without this it turns to the story's other
+pages, which is quick for someone who sees the page and a trap for someone
+who does not. With it on, the words under the line stand after the line in
+the page's own order, as they are drawn, and the hint beside the story no
+longer shows a Tab key.
+
+**Cf10. A screen reader is told when a reply starts and ends, never the middle.**
+2026-12-25.
+A reply arrives a few words at a time. Announced as it arrives it is read in
+broken pieces, or cut off again and again. So one hidden line says "The
+narrator is writing." and then how it ended; the words in between are not
+announced. A second position reads the finished reply out after that, each
+speaker named once ("Sam says:"). It makes no sound of its own. Reading a
+story aloud to everyone is Voices, a different thing.
+
+**Cf11. What has and has not been shown.** 2026-12-25.
+Shown: its own tests (20 unit, 14 browser) and every earlier test pass. The
+whole of each suite last ran on the version that holds the Update button
+(2,237 unit, 228 browser, 15 app-window). After Settings came to show a part
+at a time (Cf12), every unit test (2,280) and the app-window tests (15) were
+run again, and of the browser tests the 146 in the 24 files that change
+touched or that open Settings. With
+letters at twice the size and the most room, eight kinds of page were checked
+on a PC and on a phone and none is wider than its screen; 49 pages were
+pictured that way in Black, and at 150% with more room and the easy typeface
+in Bone. Not shown: no real screen reader has read any of it, so Cf9 and Cf10
+rest on what the guides for such pages say and on what a test browser reports
+as the page's names and roles. The line that says the narrator is writing may
+be said twice, because the page already has a small "writing" mark of its
+own. At twice the size in a small PC window the page beside the list of pages
+is narrow. No real phone and no Windows PC. Left out on purpose: bigger
+things to press (a touch screen already gets them) and a typeface for
+dyslexia (Cf6).
+
+**Cf12. Fitted to a Settings that shows one part at a time.** 2026-12-26.
+Settings became a list of its parts beside the one that is open (Se1), after
+Comfort was built. Comfort is one of those parts, and three things were
+fitted. The widths of that page are given for a theme's own letters, so with
+larger letters they are multiplied by the same number as the letters; and
+where the room Settings has is less than forty of its own letters across,
+the list is a page and each part is one, exactly as Se1 has it on a narrow
+screen. That is measured from the room Settings has, counted in its own
+letters, so twice the size in an ordinary PC window gives the two pages and
+the same in a very wide one gives the columns; with Comfort off none of it
+applies. Picking a part from the list takes the keyboard to that part's
+heading, for whoever finds their way without a mouse (Cf9). And where the
+heading "Settings" is out of sight, because it stayed behind with the list,
+the keyboard is taken to the first heading that is in sight; the window
+keeps the name "Settings".
 
 ## Lorebooks
 
@@ -5192,6 +5661,119 @@ current set-up, and the answer had to be dug out of a world's file by hand.
   wrapped so that a failure, or a world that is closing, costs one count and
   nothing else. A request that fails is kept as failed, with nothing used.
 
+## The tracker's past ("How it came to be so")
+
+**T26. The tracker can show how each person and place came to be as they
+are, switched off to begin with.** 2026-12-25. My choice, not asked for: the
+owner said that with time left over they would rather have research and
+things that may not be needed than hours of play, and the note that passed it
+on asked for one extra on top of the tracker, off by default, that asks no AI
+and never shows a player what their character has no way of knowing. (T25 is
+the weather mend, on a branch of its own.)
+
+What was looked up first, 25 Dec 2026. The SillyTavern tracker that was read
+closely (zTracker) keeps a snapshot of the scene on each message, and has no
+view of how one person changed over a story and no way back to the line where
+it happened; a second one could not be read that night. The world-building
+tools go further: World Anvil ties a timeline to its maps and gives each
+place a history of its own, and its users asked for markers that move through
+time; Kanka has timelines, and map pins that can be hidden from players. A writing tool's users asked for a timeline
+kept for them so a long story stays consistent with itself. And Dwarf
+Fortress keeps the page that reveals everything about its world shut while a
+game is being played, which is the caution this needed.
+
+Two candidates were weighed: this, and a map of the world's places with who
+was last seen where. The map was set aside because "The world now" already
+lists every place with who was last seen there, and another extra of the same
+night ("Days of their own") places people by the hour. The history was built
+because the tracker already holds all of it: T5 means nothing is copied into
+the scene, so every change is still there with its quote and its message.
+
+Picks made while building:
+- One rule for what may be shown: only what this story itself wrote down.
+  Every step comes from a reply of this story, with words of that reply, or
+  from the player's own hand. Nothing is taken from another story, not even
+  how it left a place this story is standing in. "The world now" shows that
+  state once this story's clock has reached the day, which is T17's rule and
+  is not changed here, but the line that showed it belongs to a story this
+  player may never have read, so it gets no step and no quote. A story nobody
+  may read yet has no past at all. The reader takes entries through the same
+  door as the rest of the tracker, so a sealed entry cannot reach it.
+- It is laid out by the tracker's own rules, so it never disagrees with the
+  scene: a reading that was set aside because the line was fixed by hand is
+  no step, words that only say again what stood (a look carried into the next
+  scene) are no step, and a line fixed by hand stays fixed into the next
+  scene only where it was carried there.
+- Left out: what someone is doing, which is over as soon as it is read, and
+  the scene's clock, place and weather. Each step says its scene and the
+  story's clock at that moment instead.
+- People are listed by who changed most recently. The player's own character
+  is not listed, as on the rest of the page. Someone deleted, a place taken
+  off the list and a field of the world's own that was removed are left out,
+  and are back when they are put back.
+- Pressing a step uses what Find already has: the story opens with that line
+  in the window and the quoted words marked. A change by hand has no line.
+- Each person and place is folded until opened, and what is inside is drawn
+  only while it is open, so a long story's page stays short and light.
+  Measured with the stand-in: one scene of 400 replies with 1,199 steps is
+  laid out by the app in about 25 thousandths of a second, and is 163 KB to
+  send.
+- No new table and nothing new stored: one more way of reading what is
+  there, one address, and one tick kept with the tracker's other settings. A
+  page that knows nothing of the tick leaves it as it is.
+- It is a section of "The world now" and not a page of its own, so the list
+  of a story's pages does not grow by a line for something switched off.
+
+Known limits. The reader gives one quote for everything it reports about one
+person in one reply, so two changes to one person in one reply show the same
+words. A place's newest step is what this story last showed, which can be
+older than the state shown above it when another story has changed the place
+since. Not built: the same for things (the tracker keeps none), a search
+inside it, and a way to take one step back by itself.
+
+Tested with the stand-in only. Nothing in it asks an AI, so there is no real
+run to owe; what a real model's quotes look like in it has not been seen.
+
+## Settings a part at a time, and what can be pressed
+
+**Se1. A second column, and one part at a time.** 2026-12-26. The owner asked
+for it: a column like the one on the left, holding the settings by category,
+"instead of having to scroll" through one long page. This replaces O3 and the
+list at the top of O2; the order, the five groups and the addresses (O4) are as
+they were. `#/settings` alone opens the first part. Below 1040 pixels there is
+no room for three things side by side, so the column is a page, each part is a
+page, and "All settings" leads back.
+
+Every part stays loaded and is only hidden, so a password half typed or a theme
+half made is still there after a look at another part. A dialog left open when
+the browser's Back changes the part is closed, since a hidden one would hold
+the whole page shut.
+
+**Se2. What can be pressed looks it.** 2026-12-26. The owner's report: some
+things in Settings were buttons and didn't look it, and some looked it and
+weren't. Everything was a word, underlined or not. In Settings, and in the
+dialogs it opens, a button now has a line all round it, and the main one is
+filled; a box to fill in is a shade off the ground; a drop-down has a larger
+wedge; a switch is bigger and says "on" with a tick; something that folds open
+has a plus sign; a theme that isn't on says "Use this". Remarks beside a name
+("Narrator", "on now") are quieter than anything that can be pressed. The rest
+of the app keeps its underlined words. The rules are one block at the end of
+`src/web/styles.css`, under `.pressable`, which
+the Phone link page has too.
+
+**Se3. The drop-downs.** 2026-12-26. The owner said some did not work properly,
+without saying which, so every one was tried with every choice it has. Two
+faults were found. Picking which AI does a job threw the whole form away and
+drew a new one, so the drop-down vanished from under the keyboard: a form is
+now made afresh only when a connection is added or removed. And "Model" was a
+text box with the browser's own suggestions, which show only names like the one
+already in the box, so that with a model chosen the others could not be seen,
+and the choice was saved only on leaving the box. The heads and the pretend
+player were offered no names at all. All five are now a real drop-down of
+everything the service offers, saved as it is picked, with a line for typing a
+name the list lacks (`src/web/screens/ModelField.tsx`). A service that gives no
+list still gets the box.
+
 ## The look-over
 
 **O1. What it was, and what it left alone.** 2026-12-25.
@@ -5231,7 +5813,8 @@ The order is one small file, `src/web/screens/settingsOrder.ts`, and a unit
 test fails if the page and the list differ. Where one part speaks of another
 as "above" or "further down", the new order keeps that true.
 
-**O3. Every part of Settings stays open.** 2026-12-25. My choice.
+**O3. Every part of Settings stays open.** 2026-12-25. My choice. Replaced by
+Se1 on 2026-12-26.
 The page could have been made short by folding each part shut until it is
 pressed. It was not: a player looking for a setting would have to open parts
 to find it, every part's state (on, off, which AI) would be hidden at a
@@ -5346,7 +5929,7 @@ as a pull request of its own.
 
 ## The same person, played in two stories
 
-**C147. What your character was there for is never news to them.** 2026-12-25.
+**C158. What your character was there for is never news to them.** 2026-12-25.
 Found while measuring what the narrator is told. With one person played in
 two stories of a world, the second story handed the narrator what they had
 done themselves in the first as something "as the talk of this part of the
@@ -5570,6 +6153,174 @@ file from the internet, Smart App Control, OneDrive really getting in the way,
 a PC with an ARM processor, and whether someone who isn't the owner finds the
 steps easy.
 
+## The Update button
+
+**U1. Settings updates Cerberus, and switches its branch.** 2026-12-26. The
+owner asked for an Update button like the one their two SillyTavern
+extensions have: the version in use, Update, and a list of branches to switch
+to. A copy of Cerberus run from its code is a git folder, so the button does
+what a person would type there (`src/server/update.ts`): fetch, then move the
+branch in use forward, or check another one out. It was written for Cerberus
+and holds no code of either extension. It asks git and nothing else. Packages
+and the build stay with the start that follows, which already notices newer
+code (W13), so there is one way of getting a new version ready and not two.
+
+**U2. It only moves forward and writes over nothing.** A file of Cerberus's
+own that was changed on the PC stops an update or a switch, which names the
+file. A copy with commits of its own is left where it is. Branch names are
+taken only from git's own list and only in a shape git cannot read as an
+option. Git is never allowed to stop and ask for a password, since nobody
+would see the question.
+
+**U3. Only at the PC.** The addresses refuse at the door for other devices,
+signed in or not: a phone can play, and can never change what runs on the PC.
+
+**U4. Starting over.** The hidden story server cannot restart the app it is a
+part of, so it asks the window to (`restart` in `src/shared/shell.ts`), and
+the window starts the whole app over without the mark that says "already
+built". Started from a console there is nothing that could, and the page says
+to close Cerberus and start it again. The page knows a new start is owed
+because the version on the PC is no longer the one that was there when this
+Cerberus started, which also holds after an update made by hand.
+
+**U5. A copy of the worlds before a new version opens them.** An update can
+change how worlds are saved, and an older version cannot always read them
+afterwards. So every start compares the code's version with the one noted in
+the data folder (`version.json`) and, when they differ, copies `app.db` and
+`worlds` to `kept-before-update` before anything opens them
+(`src/server/keptcopy.ts`). That covers every way of updating, not only the
+button. A data folder with worlds and no note was last opened by a version
+from before this, so it gets a copy too. Only the last three are kept; a copy
+that cannot be made is said in the log and never stops a start. Picked without
+asking the owner: that copies are made at all, their number, and their place.
+
+**U6. Not done.** An installed Cerberus (the installer) is not updated by
+this: it says so. Going back to a kept copy is by hand. Nothing looks for
+updates by itself; the page asks only when its button is pressed, so Cerberus
+still fetches nothing from the internet unasked.
+
+## The phone link
+
+**Ph1. The address is drawn as a QR code, by Cerberus itself.** 2026-12-26.
+The owner had a small script that opens a tunnel and shows its address as a
+QR code, and asked for that inside Cerberus. The address of the phone link is
+a long random one that is new at every start (C88), so typing it into a phone
+was the awkward step. Cerberus now draws it as a QR code on the PC's screen.
+The code is worked out in `src/shared/qr.ts`, written for this, with nothing
+taken in from outside: the address must never be sent to a service to be made
+into a picture, and a library would be one more thing shipped for some four
+hundred lines. It follows the standard (ISO/IEC 18004): bytes, every size from
+1 to 40, the four levels of error correction (the screen uses M), and the
+mask the standard's own scoring prefers. It is always black on white with the
+empty rim of four squares, whatever the theme, because cameras expect dark on
+light; the two colours are names in the theme like every other
+(`--qr-dark`, `--qr-light`) and are the same in all of them.
+
+**Ph2. How it is known to be a real QR code.** 2026-12-26. Nothing in
+Cerberus reads a QR code, so the tests ask a reader that shares no code with
+it, [jsQR](https://github.com/cozmo/jsQR), which is fetched for tests only
+and never shipped. Every size at every level (160 codes), each of the eight
+masks, and text outside plain English letters are read back and compared. One
+code is left out of that reader's list and named in the test: size 23 at level
+L, where jsQR's own table of positions holds 74 and the standard has 78. That
+code, with all the others, was read once by a second reader (zxing-cpp), by
+hand, which is not kept in the tests. In the browser tests a picture is taken
+of the code as the screen shows it, on the page, in Settings and in a window
+as narrow as a phone, and the picture is what is read. Not tried: a real
+phone's camera.
+
+**Ph3. The code holds the address and nothing else.** 2026-12-26. No
+password and nothing that signs a device in is in it. Whoever scans it, or
+photographs the screen, arrives at the sign-in page and is asked for the
+password like anyone else, with the same wait and the same shut door after
+wrong tries (C82 to C85). None of that was changed.
+
+**Ph4. A page of its own, at the PC only.** 2026-12-26. "Phone link" is one
+of the words down the side, beside Settings: whether the link is on, one
+switch, and the code. A copy with no password yet is asked for one first,
+with the same form Settings has. Everything else about the door stays in
+Settings (who is signed in, what happened at the door, a new password), which
+now shows the code too, and the page leads there. While the link is on the
+word says "on" on every page that lists it, so an open door is never out of
+sight. Another device is not shown the word, is not told whether the link is
+on, and is shown the Worlds page at the page's address; every address behind
+it is refused there as before (C81). It is not a part of Settings, so the
+order file has no line for it.
+
+**Ph5. Cerberus can fetch Cloudflare's tunnel program, on a press.**
+2026-12-26. This changes one sentence of C88, "It does not download the
+program". A PC that has never had `cloudflared` used to be told where to get
+it. Now the page offers "Get it for me". Cloudflare publishes the program on
+its releases page on GitHub, and
+[its downloads page](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/)
+links there and nowhere else. Cerberus asks GitHub which release is the newest
+([the same question anyone may ask](https://docs.github.com/en/rest/releases/releases)),
+takes the one file that is the program itself for this kind of computer
+(Windows and Linux; a Mac's comes packed, so a Mac is given the steps to do it
+by hand), and compares what arrived with the SHA-256 published for that file.
+The SHA-256 is published twice, by GitHub beside the file and by Cloudflare
+in the release's notes: whichever is there is used, where both are there they
+must agree, and where neither is there nothing is fetched. A file that is
+longer, shorter or different is not kept, a file is only fetched from an
+address that begins with the releases page's own, and a program already
+there is left as it was until a new one has passed. Nothing is installed and
+no rights are asked for: the program is kept in the data folder, under
+`programs`, with a note of its version. It is fetched only on a press and
+only at the PC; switching the link on never fetches anything. What leaves the
+PC is the request for the file, which says "cerberus-app" and nothing about
+the player.
+
+**Ph6. Where the program is looked for.** 2026-12-26. Beside Cerberus, then
+the one Cerberus fetched, then where the PC keeps its programs. A program the
+player put there or installed is used as it is, is never replaced, and is
+theirs to keep up to date. The one Cerberus fetched has "Fetch the newest" in
+Settings, because Cloudflare's program does not update itself on Windows
+(C88): the running tunnel lets go of the old file just before the new one
+takes its place and starts again after, so the address changes, and the
+button says so. `CERBERUS_CLOUDFLARED` now names the one place to look, where
+it used to be the first of several. A place that was named should mean that
+place, and the tests need a PC that has no program at all.
+
+**Ph7. The program is told not to update itself while it runs.**
+2026-12-26. Cerberus starts it with `--no-autoupdate`.
+[Cloudflare's page of run parameters](https://developers.cloudflare.com/tunnel/reference/run-parameters/)
+says that a program running by itself in the background looks for a newer
+version once a day and restarts when it has one, and that this does not happen
+on Windows, for a copy installed by a package manager, or in a terminal. On
+Linux a restart would give the quick tunnel a new address that nobody at the
+phone could see, and would leave a file on the PC that is no longer the one
+Cerberus checked. On Windows the word changes nothing.
+
+**Ph8. What the check does not cover.** 2026-12-26. The checksum and the
+file come from the same site, so the check catches a download that was cut,
+damaged or swapped on the way, not a release that was wrong at its source.
+Windows signs programs in a way of its own; Cerberus does not look at that
+signature. Windows may still ask about, or with Smart App Control stop, a
+program that was fetched and not installed (Q3); what it does with this one
+is not known. GitHub answers 60 such questions an hour from one address
+without a sign-in, and Cerberus says so in words when that is why it was
+refused.
+
+**Ph9. What the tests have and have not shown.** 2026-12-26. 42 unit tests
+are new: 9 on the code itself (Ph2), 31 on fetching the program (which file,
+what a release says, a file that is wrong, cut off or silent, GitHub refusing,
+two presses, the phone link starting the tunnel once the program is there, the
+two doors), and 2 beside the door's own. Three browser tests play it through:
+the page with its password, switch and code, the code read from the screen,
+a signed-in phone that is shown none of it, Cerberus closed and opened again
+with everything as it was left; and a PC without the program, which fetches it
+on a press, and one sent a changed file, which keeps nothing and says so. On
+the day: 2,259 unit tests and 219 browser tests pass.
+In all of them a pretend releases page on the test's own machine stands in
+for GitHub and a script stands in for the program, so nothing was fetched
+from Cloudflare and no tunnel was opened. Three safeguards were broken on
+purpose (the checksum not compared, the address not checked, the tunnel not
+started after fetching) and each break failed a test. On GitHub's Windows
+machine the fetching itself is tried, with putting the new file in the place
+of a program that was running a moment before. Not tried: the real download,
+"Get it for me" pressed on a real Windows PC, what Windows says about the
+fetched program, and a real phone scanning the code.
+
 ## Assumed, not yet confirmed by the owner
 
 - All code here is written fresh. Nothing is copied from SillyTavern or from
@@ -5581,6 +6332,16 @@ steps easy.
   (B2), that people come in with a name only (B4), the reading of quotation
   marks (B5), scenes of 30 exchanges under a stand-in account (B6), and that
   old lines are read for notes alone (B7) are picks made while building.
+- "Word of you" was built overnight on the owner's words about research and
+  things we might not need, not on a request for it. All of it is a pick: that
+  it is worth having (Y1), the distances (Y2), no score (Y3), four people and
+  four replies (Y8), what the button does (Y10), and what its test asks and
+  has to reach (Y12).
+- "Days of their own" was built overnight on the owner's words about research
+  and things we might not need, not on a request for it. All of it is a pick:
+  that it is worth having (D1), that a day is written once and not planned
+  afresh (D2), which line counts when two meet (D3), how often the narrator is
+  told (D5), and that nobody is put in a scene unasked (D10).
 - Lorebooks were built overnight on one sentence from the owner, who asked
   not to be asked anything that night. Picked while building, and not yet
   seen by the owner: books live in each world's file and not in a library
@@ -5603,6 +6364,15 @@ steps easy.
   only what the screen shows, and never a private note; and that a
   half-written line follows you between devices, with the last device to
   write winning and nothing merged.
+- Nobody asked for the telling you left (P23). It was picked from what
+  players of other apps lean on every day, and every part of it is a pick
+  made while building: that it stays inside one scene, that five are kept,
+  the words "Other tellings" and "Go to it", and that it is off until
+  switched on.
+- Nobody asked for "Where you left off" (P24). That it is made only from what
+  is already kept, with no AI request, that six hours is "away", and what it
+  shows and in which order, are picks made while building. Off until switched
+  on.
 - The owner asked for deleting with a clear warning and a way back. That a
   deleted story leaves what the world learned from it in place (P6), that a
   deleted world waits until it is deleted for good and is never cleared by
@@ -5615,7 +6385,11 @@ steps easy.
   V12) are picks made while building. So are the rules for reading by itself
   and reading on (V15 to V17): only the screen that asked, the limit and its
   five sizes, a reply read whole or not at all, and the page following the
-  reading.
+  reading. Cerberus's own voice (V20 to V24) was not asked for by the owner
+  at all: which model, that it is downloaded only by a button under its
+  licence's list, that the Narrator is given it when the Narrator had no
+  voice, the short pieces, and its own card are all picks made while
+  building, and it has never been run with the real model.
 - The owner asked for themes, ten of them. Which ten and how each looks (Th1),
   that one look is shared by every device playing from a PC (Th8), that a theme
   nobody could read is refused outright (Th4), and that a theme of your own may
@@ -5634,6 +6408,13 @@ steps easy.
   name "Big changes" for the story page that was "The world" (O6), the groups
   of a story's and a world's pages (O7), and two warnings reworded in plain
   letters (O9) are picks made while looking. The owner has seen none of it.
+- Comfort (letter size, room in the text, motion, finding your way without a
+  mouse, what a screen reader is told) was built overnight as an extra, on the
+  coordinator's note. That every choice starts off (Cf2), that it is kept by
+  the device and not by the PC (Cf3), the steps of size and room (Cf4, Cf5),
+  that no typeface for dyslexia is offered (Cf6), and everything about how a
+  screen reader is helped (Cf9, Cf10) are picks made while building. The
+  owner has seen none of it.
 - The check before a first start was asked for by the coordinator while the
   owner was away. What it stops for, what it only asks about, and 2 GB as the
   room to have (Q1), that it installs nothing (Q2), and the README's way to
@@ -5641,6 +6422,12 @@ steps easy.
 
 ## Not built yet, on purpose
 
+- What someone has heard changing as it travels, a score for how people feel
+  about the player's character, and word of anyone but the player's character
+  (Y3).
+- Days that change by themselves as a story or a plot moves, days that come
+  with the ready-made worlds, opening hours for a place that is on nobody's
+  day, and days by the month or the season (D2, D8).
 - Anything that hands Cerberus to other people: a licence, a page to get it
   from, a signature on the installer (W9). Whether and how is the owner's to
   decide.
@@ -5687,7 +6474,10 @@ steps easy.
 - More than one second story at a time in a world.
 - A tunnel that keeps one address (a named Cloudflare tunnel on a domain of
   your own), and a second lock in front of the door (C88).
-- A picture code to get the address onto a phone. It is copied by hand.
+- Switching the phone link on from the app window's menu beside the clock.
+  It is switched on its page.
+- Fetching Cloudflare's tunnel program on a Mac, and looking at the
+  signature Windows puts on programs (Ph5, Ph8).
 - More than one player, each with a password of their own (C82).
 - Starting Cerberus when Windows starts.
 - Putting the shortcut on the desktop or in the Start menu for a copy run
@@ -5702,3 +6492,9 @@ steps easy.
   service's own site and picked here.
 - Reading aloud while a reply is still being written.
 - A different voice for one person's moods.
+- Cerberus's own voice in any language but English: its model reads no
+  other. A second model for it (Kokoro has more voices) would first need a
+  way to turn words into sounds that is not under the GPL.
+- A choice between faster and better for Cerberus's own voice (the number of
+  steps it takes). It is fixed at its makers' usual setting until it has
+  been heard on a real PC.

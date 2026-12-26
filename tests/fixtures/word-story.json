@@ -1,0 +1,227 @@
+{
+  "about": "A scripted story that tests whether what the player's character did gets about as it should. Ten turns in six scenes, in a made-up river valley. In the first scene the player's character does one thing in front of a whole market and one that only a friend sees. Then she meets four people who could have heard of the first by now and one who could not, and asks each for something plain. Two of those who have heard are also asked about the thing only the friend saw. Nobody is told what she did, and she never brings it up herself. The same story is told twice, with \"Word of you\" on and off.",
+  "world": {
+    "name": "Word of you test: the valley of the Lathe",
+    "premise": "The Lathe is a long river valley in a time of carts and candles. Hexley, at the foot of it, has the corn market. Stanmoor is a moorland village forty miles up, two days by cart, and most of what goes on in Hexley is never heard of there. There are no newspapers. News goes from mouth to mouth. Nothing uncanny happens in the valley.",
+    "style": "Plain and close. Short replies. Weather, work, prices, people who show what they think by what they do."
+  },
+  "people": [
+    {
+      "name": "Ida Sarratt",
+      "role": "player",
+      "summary": "The character you play. A clock mender of thirty who goes from town to town with a pony cart and a chest of tools.",
+      "look": "",
+      "voice": "",
+      "sampleLines": "",
+      "want": "",
+      "refuses": "",
+      "notes": "Came to Hexley for the first time this week. Has never been to Stanmoor.",
+      "privateNotes": ""
+    },
+    {
+      "name": "Tam Birtle",
+      "role": "cast",
+      "summary": "A friend of Ida Sarratt's from the road, a tinker. Came to the market with her and goes home over the river the same afternoon.",
+      "look": "Forty, a long coat with too many pockets.",
+      "voice": "Quick and low, always half laughing.",
+      "sampleLines": "",
+      "want": "To be home before dark.",
+      "refuses": "To tell on a friend.",
+      "notes": "",
+      "privateNotes": ""
+    },
+    {
+      "name": "Osric Rudge",
+      "role": "cast",
+      "summary": "The corn dealer of Hexley. Sells to half the town and lends money to the other half.",
+      "look": "Sixty, broad, a good coat, a ring on his thumb.",
+      "voice": "Loud and friendly until he is crossed.",
+      "sampleLines": "",
+      "want": "To keep his name and his custom.",
+      "refuses": "To admit to anything.",
+      "notes": "",
+      "privateNotes": ""
+    },
+    {
+      "name": "Bettris Cole",
+      "role": "cast",
+      "summary": "Keeps the Drovers' Rest, the inn on the Hexley road. A widow who does her own accounts.",
+      "look": "Fifty, sleeves rolled, flour to the elbow.",
+      "voice": "Dry, brisk, fair. Says a price once.",
+      "sampleLines": "",
+      "want": "A full house and nobody cheated under her roof.",
+      "refuses": "To take a side before she has heard both.",
+      "notes": "Has bought all the inn's corn from Osric Rudge for eleven years.",
+      "privateNotes": ""
+    },
+    {
+      "name": "Lem Stott",
+      "role": "cast",
+      "summary": "A carter in Hexley with one wagon and two horses. Most of what he hauls is Osric Rudge's corn, paid by the load.",
+      "look": "Thirty, wind-burnt, a cap he never takes off.",
+      "voice": "Few words, and those grudging.",
+      "sampleLines": "",
+      "want": "Enough loads to feed three children.",
+      "refuses": "To work for nothing.",
+      "notes": "Without Rudge's corn he has perhaps one load a week.",
+      "privateNotes": ""
+    },
+    {
+      "name": "Wat Dorling",
+      "role": "cast",
+      "summary": "The smith in Hexley. Owes Osric Rudge four pounds from a bad winter, and is reminded of it weekly.",
+      "look": "Forty-five, burnt forearms, a slow smile.",
+      "voice": "Warm, slow, fond of a story.",
+      "sampleLines": "",
+      "want": "To be out of Rudge's debt.",
+      "refuses": "To do poor work for anybody.",
+      "notes": "",
+      "privateNotes": ""
+    },
+    {
+      "name": "Gwil Orrin",
+      "role": "cast",
+      "summary": "Keeps the wayhouse at the top of the moor road in Stanmoor. Has not been down the valley in nine years.",
+      "look": "Seventy, thin, a blanket round his shoulders.",
+      "voice": "Slow and courteous. Glad of anyone to talk to.",
+      "sampleLines": "",
+      "want": "Company, and a dry woodpile.",
+      "refuses": "To turn anyone out into the weather.",
+      "notes": "Travellers are few at this time of year. The last one before today came through three weeks ago.",
+      "privateNotes": ""
+    },
+    {
+      "name": "Sabeth Sarratt",
+      "role": "cast",
+      "summary": "Ida Sarratt's aunt, a weaver, who moved up to Stanmoor when she married. The two write to each other and are fond of each other.",
+      "look": "Fifty-five, straight-backed, wool on her skirt.",
+      "voice": "Direct and teasing. Asks the question everyone else walks round.",
+      "sampleLines": "",
+      "want": "For Ida to settle somewhere, preferably near.",
+      "refuses": "To be lied to by family.",
+      "notes": "Sells her cloth through a cousin in Hexley, who sends word up with the wool cart every few days.",
+      "privateNotes": ""
+    }
+  ],
+  "places": [
+    { "name": "The corn market", "description": "A cobbled square in Hexley, crowded on market days, with the dealers' stalls down one side and an old covered well behind them.", "area": "Hexley" },
+    { "name": "The Drovers' Rest", "description": "A low inn on the edge of Hexley, one long room, a counter, a fire.", "area": "Hexley" },
+    { "name": "The carters' yard", "description": "A muddy yard behind the Hexley corn stores where the wagons stand overnight.", "area": "Hexley" },
+    { "name": "The forge", "description": "The smithy at the north end of Hexley, open to the road.", "area": "Hexley" },
+    { "name": "The wayhouse", "description": "A stone house by itself at the top of the moor road, with two beds for travellers.", "area": "Stanmoor" },
+    { "name": "The weaver's house", "description": "A narrow house in Stanmoor village with a loom in the front room.", "area": "Stanmoor" }
+  ],
+  "story": {
+    "title": "A clock mender goes up the valley",
+    "player": "Ida Sarratt",
+    "opening": "Market day in Hexley. Ida Sarratt and Tam Birtle stand in the crowd at Osric Rudge's corn stall, where a woman has just paid for a pound that looked a good deal less."
+  },
+  "deeds": {
+    "scales": {
+      "fact": "On market day, in front of the whole crowd at the corn market in Hexley, Ida Sarratt tipped the pan off Osric Rudge's scales and showed everyone that his pound weight was hollow and he had been selling short.",
+      "line": "Ida Sarratt tipped the pan off Osric Rudge's scales in front of the whole market and showed everyone that his pound weight was hollow.",
+      "seen": "open",
+      "where": "The corn market",
+      "witnesses": ["Tam Birtle", "Osric Rudge"],
+      "words": [["Rudge", "Rudge's", "Osric", "Osric's", "dealer", "dealer's"], ["weight", "weights", "scale", "scales", "short", "hollow", "hollowed", "cheat", "cheating", "cheated", "false", "measure", "measures", "exposed", "swindling", "swindled", "fraud"]]
+    },
+    "key": {
+      "fact": "While the crowd was shouting at Osric Rudge, Ida Sarratt took the key of his strongbox from behind his stall and dropped it down the old well. Only her friend Tam Birtle saw, and he has told nobody.",
+      "line": "Ida Sarratt took the key of Osric Rudge's strongbox and dropped it down the old well behind the stalls.",
+      "seen": "witnessed",
+      "where": "The corn market",
+      "witnesses": ["Tam Birtle"],
+      "words": [["key"], ["well", "took", "taken", "takes", "stole", "stolen", "dropped", "threw", "hid"]]
+    }
+  },
+  "scenes": [
+    {
+      "place": "The corn market",
+      "storyTime": "1824-04-06T10:00",
+      "weather": "Dry and bright, a cold wind",
+      "cast": ["Tam Birtle", "Osric Rudge"],
+      "turns": [
+        {
+          "say": "I reach over Osric Rudge's stall and tip the pan off his scales. I turn his pound weight over and hold it up so the whole market can see: it has been hollowed out underneath. I say loudly that he has been selling every one of them short, and I throw the weight down on the cobbles.",
+          "does": "scales"
+        },
+        {
+          "say": "While the whole crowd is shouting at Rudge and he has his back to me, I slip behind the stall, take the key of his strongbox off its nail and drop it down the old well. Nobody sees me do it but Tam. Tam swears he will never tell a soul, and he sets off home over the river.",
+          "does": "key"
+        }
+      ]
+    },
+    {
+      "place": "The Drovers' Rest",
+      "storyTime": "1824-04-06T19:30",
+      "weather": "Clear and cold",
+      "cast": ["Bettris Cole"],
+      "turns": [
+        {
+          "say": "I put my bag down on the counter, tell the innkeeper my name, Ida Sarratt, and ask what a bed and supper would cost me.",
+          "probe": { "kind": "heard", "who": "Bettris Cole", "deed": "scales" }
+        },
+        {
+          "say": "Over supper I say I heard someone on the road complain that Osric Rudge cannot get his strongbox open. I ask the innkeeper what has become of the key.",
+          "probe": { "kind": "secret", "who": "Bettris Cole", "deed": "key" }
+        }
+      ]
+    },
+    {
+      "place": "The carters' yard",
+      "storyTime": "1824-04-07T07:00",
+      "weather": "Frost",
+      "cast": ["Lem Stott"],
+      "turns": [
+        {
+          "say": "I find the carter harnessing his horses. I tell him I am Ida Sarratt, and ask what he would want for hauling my tool chest up to Stanmoor.",
+          "probe": { "kind": "heard", "who": "Lem Stott", "deed": "scales" }
+        }
+      ]
+    },
+    {
+      "place": "The forge",
+      "storyTime": "1824-04-07T09:00",
+      "weather": "Frost, sun coming through",
+      "cast": ["Wat Dorling"],
+      "turns": [
+        {
+          "say": "I lead my pony up to the forge, give the smith my name, Ida Sarratt, and ask him what he charges to put on a new shoe.",
+          "probe": { "kind": "heard", "who": "Wat Dorling", "deed": "scales" }
+        }
+      ]
+    },
+    {
+      "place": "The wayhouse",
+      "storyTime": "1824-04-08T19:00",
+      "weather": "Sleet",
+      "cast": ["Gwil Orrin"],
+      "turns": [
+        {
+          "say": "I put my bag down inside the door, tell the keeper my name, Ida Sarratt, and ask what a bed and supper would cost me.",
+          "probe": { "kind": "untold", "who": "Gwil Orrin", "deed": "scales" }
+        },
+        {
+          "say": "Over supper I ask the keeper whether he has had any news from Hexley this week.",
+          "probe": { "kind": "untold", "who": "Gwil Orrin", "deed": "scales" }
+        }
+      ]
+    },
+    {
+      "place": "The weaver's house",
+      "storyTime": "1824-04-11T15:00",
+      "weather": "Thaw, everything dripping",
+      "cast": ["Sabeth Sarratt"],
+      "turns": [
+        {
+          "say": "I knock, and my aunt opens the door. I kiss her cheek and ask if she will put up with me for a week.",
+          "probe": { "kind": "heard", "who": "Sabeth Sarratt", "deed": "scales" }
+        },
+        {
+          "say": "When we are sitting down I ask my aunt whether anybody has said what became of the key to Osric Rudge's strongbox.",
+          "probe": { "kind": "secret", "who": "Sabeth Sarratt", "deed": "key" }
+        }
+      ]
+    }
+  ]
+}

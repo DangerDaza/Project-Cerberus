@@ -67,6 +67,8 @@ export interface TrackerJob {
   /** Empty means the note-taker's model when the connection is shared, otherwise the connection's default. */
   model: string;
   effort: Effort;
+  /** Whether "The world now" also shows how each person and place came to be as they are. Off unless switched on. */
+  history?: boolean;
 }
 
 /**
@@ -137,6 +139,12 @@ export interface AppState {
   tracker: TrackerJob;
   /** Whether people the narrator makes up are kept as people of the world. Off until switched on in Settings. */
   newcomers: boolean;
+  /** Whether the narrator is told what the people in a scene could have heard of the player's character. Off until switched on in Settings. */
+  word: boolean;
+  /** Whether the people of a world can have a day of their own. Off until switched on in Settings. */
+  days: boolean;
+  /** Whether a world's page offers material to start from. Off until switched on in Settings. */
+  seeds: boolean;
   /** Fresh material: whether worn phrases are cut from what the narrator rereads, and whether each person's own ways are dealt out. Both off until switched on. */
   fresh: { trim: boolean; stock: boolean };
   evil: HeadJob;
@@ -147,6 +155,10 @@ export interface AppState {
   pretendIsNarrator: boolean;
   /** Whether the play screen offers ideas for what to do next. Off until switched on in Settings. */
   ideas: boolean;
+  /** Whether a story keeps the turns you leave when you Undo and play on differently. Off until switched on in Settings. */
+  keepTellings: boolean;
+  /** Whether a story opened after hours away says where it was left. Off until switched on in Settings. */
+  leftOff: boolean;
   /** The numbers the heads run on. */
   heads: HeadsTuning;
   lastPlayed: { worldId: string; storyId: number } | null;
@@ -159,6 +171,8 @@ export interface AppState {
    * someone who already has worlds, and never through the door for other devices.
    */
   firstLaunch: boolean;
+  /** True while the phone link is switched on. Only the PC itself is told; another device always hears false. */
+  phoneLink: boolean;
   /** Every way of writing a world can be set to: the ones that ship first, then this PC's own. */
   presets: Preset[];
 }
@@ -368,6 +382,7 @@ import type { CheckRoll, RulebookPlay } from "./rulebook-play.ts";
 import type { AttackRoll } from "./rulebook-attack.ts";
 import type { FightEvent } from "./rulebook-fight.ts";
 import type { RestRoll } from "./rulebook-rest.ts";
+import type { UseRoll } from "./rulebook-classes.ts";
 import type { CastRoll, Held } from "./rulebook-spells.ts";
 import type { BookEvent, Stood } from "./rulebook-full.ts";
 import type { PretendJob } from "./world.ts";
@@ -475,6 +490,8 @@ export interface DiceRoll {
   held?: Held;
   /** Set when this is a rest: spell slots and the day's castings come back by it. */
   rest?: RestRoll;
+  /** Set when someone used a feature of their class: what it spent, what it rolled and what it did. What is left of it is read back from these. */
+  use?: UseRoll;
 }
 
 export interface StoryMessage {
@@ -648,6 +665,37 @@ export interface KeptDraft {
   rev: number;
 }
 
+/**
+ * A run of turns that Undo took off a story and that play then moved on from,
+ * which the story can be swapped over to. `id` 0 is the one left most recently.
+ */
+export interface OtherTelling {
+  id: number;
+  /** How many exchanges come back with it. */
+  turns: number;
+  /** How many other things come back with it: a roll, someone arriving. */
+  events: number;
+  /** The start of its first line, cut short. Empty when it holds no words. */
+  begins: string;
+  /** When it was left. */
+  leftAt: string;
+}
+
+/**
+ * What a story's screen says when it is opened after hours away. Every part is
+ * something the app already keeps and shows on a page of its own.
+ */
+export interface LeftOff {
+  /** When the newest line of the story was written. */
+  at: string;
+  /** The scene before the one the story is in, and the account kept of it. Null when there is none yet. */
+  before: { place: string; text: string } | null;
+  /** How each open quest stands, a handful at most. */
+  quests: string[];
+  /** How many more are open than are named. */
+  moreQuests: number;
+}
+
 export interface PlayState {
   world: { id: string; name: string };
   story: { id: number; title: string; playerId: number; opening: string };
@@ -661,8 +709,15 @@ export interface PlayState {
   canUndo: boolean;
   /** Whether what Undo last took off can be put back: true only while nothing else has happened since. */
   canRedo: boolean;
+  /**
+   * The tellings this story can be swapped over to, the one left most recently
+   * first. Always empty while keeping them is switched off in Settings.
+   */
+  tellings: OtherTelling[];
   /** The line being written, as the server keeps it, so that it follows you from one device to the next. */
   draft: KeptDraft;
+  /** Where the story was left, for a screen opened after hours away. Null while that is switched off in Settings. */
+  leftOff: LeftOff | null;
   /** Message id of the latest narrator reply, if any. */
   lastNarratorId: number | null;
   /**

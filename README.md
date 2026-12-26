@@ -27,6 +27,7 @@ Version 1 is built in steps. Each one is finished and tested before the next.
 | First launch | What a new player meets: three steps in place of an empty list (an AI, a look, a world), a guide inside the app to what Cerberus does, and two more worlds to begin in, each with people, places and plots already moving | Built. Never shown to a copy that already has worlds. Its tests pass, with the scripted stand-in. The two new worlds have not been played with a real AI, and the owner has seen none of it |
 | Getting it running on a new PC | A check before the first start that says in plain words what a PC is missing and how to get it, and steps for someone who has never had Cerberus | Built. Tried on a Windows machine of GitHub's, from the ZIP to the open window. Not yet tried on a new PC |
 | The look-over | Every screen of the combined app read on a PC and on a phone, in Black and in two dark and two light themes, after eight pieces of work had each added screens without seeing the others' | Done once. Settings has a clear order and a list at its top, the words under the line and the lists of pages are grouped, and uneven wording and spacing were mended. No feature works differently. Looked at in pictures taken by a test browser, not yet by the owner and not on a real phone |
+| Comfort | Reading and playing with more ease, in every theme: bigger letters, more room in the text, one easy typeface, less motion, a thick line round what Tab has reached, finding your way without a mouse, and what a screen reader is told as a reply is written | Built, and every choice is off until switched on. Its tests pass in a test browser: at twice the size with the most room no page runs off the side of a PC or a phone. No real screen reader has read it yet, and the owner has not seen it |
 
 ## Start it
 
@@ -101,6 +102,29 @@ version ready", builds out of sight, and starts over. If the update needs new
 packages, the window says so and offers to fetch them. That one job is done in
 a console, because it replaces the window's own program, which cannot be done
 while the window is open.
+
+### The Update button
+
+Settings has a part called **Update**, at the PC only. It shows the branch and
+version in use. **Look for updates** asks git whether the branch has anything
+newer and lists it, and changes nothing. **Update** moves the branch forward.
+**Another branch** lists every branch, and **Switch** asks first and then
+moves to that branch at its newest version. Afterwards Cerberus has to start
+over: as one window it does that by itself and rebuilds as described above;
+started from a console, close it and start it again.
+
+It needs Git on the PC and a copy that was fetched with `git clone`. It only
+ever moves forward, and it refuses, naming the file, when a file of Cerberus's
+own was changed on the PC. A copy that stands on one fixed version and follows
+no branch has nothing to update to until a branch is picked.
+
+Your worlds are not git's and an update does not touch them. Because a newer
+version may save them in a way an older one cannot read, every start looks
+which version last had them open, and when it was another one it first copies
+`app.db` and the `worlds` folder to `kept-before-update` inside the data
+folder. The last three copies are kept. To go back: close Cerberus, switch the
+code back, and put the files of the copy in the place of the ones in the data
+folder.
 
 ## One window
 
@@ -220,6 +244,16 @@ shown.
 "New world" on the Worlds page offers the same three under "Use a ready-made
 world instead".
 
+### Material to start from
+
+A story in an empty world settles into the same few beats, and one with
+something in it does not. Switched on in Settings ("Offer material to start
+from on a world's pages"), every world gains a page of that name. Write a
+line or two about the world and press Suggest: one request to the
+note-taker's AI comes back with people, places, Knives, chance cards and,
+when you give the world's first day, plots. Change any of it and tick what to
+keep. Nothing is saved before, and only what is ticked is added.
+
 ### The guide
 
 **Guide**, in the index of every page that has one, opens a plain account of
@@ -285,6 +319,22 @@ the window is closed, and it follows you: a line begun on the PC is on the
 phone when you open the story there, and sending it from either takes it off
 both.
 
+**The telling you left**, switched on in Settings ("Keep the telling I
+leave"), is for trying a different turn from an earlier point without losing
+the story you have. Take a few turns back with Undo and play on differently:
+the turns you left are kept, and the words "Other tellings" under your line
+list them. "Go to it" swaps the story over, and the telling you were in is
+kept in its place, so you can go back and forth. Only the telling you are in
+is the story, for the notes and for the rest of the world. Tellings are kept
+until the scene ends.
+
+**Where you left off**, switched on in Settings ("Say where I left off"): a
+story opened six hours or more after its last line shows a few quiet lines
+over the line you write on. They say how long ago you were here, what the
+scene before this one came to, your own last line, and what is still open.
+All of it is what Cerberus already keeps, so no AI is asked for anything.
+Hide puts them away, and they go by themselves when the story moves on.
+
 **Undo** under the story takes back the last thing that happened: something
 you did since the last reply, or else the last exchange, and it hands your
 words back to the line. **Put it back** beside it is the way back from a slip
@@ -321,12 +371,17 @@ A world's pages are grouped the same way: what the world is made of
 happened, plots, what people are saying, memory), and how it is run (Knives
 and chance, the rule book, about this world).
 
-Settings is one long page in five groups, with a list at its top that leads
-to each part: to begin with (the AI and the look); how the story is written; what the app
-keeps; more in a story; this PC. Each group's heading has a way back to the
-list. Every part has an address of its own (`#/settings/voices`,
-`#/settings/presets`), so a page that tells you to change something in
-Settings can take you to the part it means.
+Settings has a column of its own beside the main one. It lists every part in
+five groups (to begin with; how the story is written; what the app keeps; more
+in a story; this PC), and the part you pick is the only one shown. On a phone
+or in a narrow window the column is a page, each part is a page, and "All
+settings" leads back. Every part has an address of its own
+(`#/settings/voices`, `#/settings/presets`), so a page that tells you to change
+something in Settings can take you to the part it means.
+
+In Settings, what can be pressed looks it: a button has a line all round it, a
+box to type in or pick from is filled, a drop-down has a wedge at its end, and
+a link inside a sentence is underlined. Anything else is only words.
 
 Whatever theme is on, the app is one ground and a few greys of ink. Colour
 means one thing: a head changed the story. Words Evil caused are red and words
@@ -420,6 +475,40 @@ are built into the app.
 
 Pictures of every theme, taken from the real app, are made with
 `npm run theme-pictures -- <folder>`.
+
+## Comfort
+
+Seven choices that make Cerberus easier to read and to use, in **Settings**
+under **Comfort**. Every one is off until you switch it on, and with all of
+them off nothing on any screen is different. They work in every theme: the
+eleven that come with the app and any of your own.
+
+| Choice | What it does |
+| --- | --- |
+| Size of the letters | Every word bigger: 115%, 130%, 150%, 175% or twice the size. The column the story is read in grows half as fast, so a line keeps a length that is easy to follow. |
+| Room in the text | Lines, letters, words and paragraphs set further apart, in two steps. The second is the spacing WCAG 2.2 asks a page to stand up to (1.4.12): lines at 1.5, letters at 0.12 of their size, words at 0.16, paragraphs two letter heights apart. |
+| Read everything in Atkinson Hyperlegible | The theme's typefaces swapped for one drawn so that letters are hard to mistake for one another. It already comes with the app. |
+| Motion | "As this device asks" (how it starts), "Less, whatever the device asks", or "All of it, whatever the device asks". Less means no red between pages, no blinking caret and nothing gliding. |
+| A thick line round whatever Tab has reached | The line round the thing you are on, three pixels thick, in the theme's brightest ink. |
+| Find my way without a mouse, or with a screen reader | "Skip to the page" ahead of the list of pages; each new page's heading taken to, so a screen reader says where you now are; the window named after the page; and on the story page Tab moves through the page like everywhere else, where otherwise it turns to the story's other pages. |
+| Say aloud, to a screen reader, as a reply is written | One hidden line that says the narrator is writing, and then that the reply is finished, was stopped or could not be written. If you choose, the finished reply is read out after that. A reply is never announced word by word as it arrives. |
+
+They are kept by the device, in the browser's own storage, not by the PC: a
+phone and a PC want different sizes, and someone else who plays from the same
+PC is not handed yours. "Switch all of this off" puts everything back.
+
+Settings itself gives way to larger letters: its list of parts stays beside
+the open part while there is room for both, and where there is not, the list
+is a page and each part is one, as on a phone.
+
+Two things are left out on purpose. No typeface "for dyslexia" is offered,
+because the studies of them found no gain over an ordinary clear face; room
+between letters and lines is what helped. And bigger things to press are not
+a choice, because a touch screen already gets them.
+
+It has been tried in a test browser only. **No real screen reader has read
+it yet**, so the two choices made for one are the least certain. The decisions
+are Cf1 to Cf12 in `docs/decisions.md`.
 
 ## Memory
 
@@ -904,6 +993,36 @@ weather that was changed by hand part-way through has no record of when, so
 it is taken as changed now and nothing read from earlier in the scene is laid
 over it.
 
+**How it came to be so.** Switched off to begin with; a tick under "The
+tracker" in Settings switches it on. "The world now" then ends with one more
+section: for each person and place of the story, every change the tracker
+wrote down, newest first, each with its scene, the story's clock at that
+moment and the words of the story that showed it. Pressing a change opens the
+story at that line with those words marked, as Find does. For a person it
+holds how they look, how they seem, the world's own fields about people, and
+when they came and went. For a place it holds how the place was left. The
+world's own fields about the scene have a list too. What someone is doing is
+left out, since it changes with nearly every reply, and so are the scene's
+clock, place and weather: every step already says when and in which scene it
+happened.
+
+It asks no AI anything. The tracker already keeps every change with its quote
+and the message it is in, and copies nothing into the scene, so the past of a
+line is there to be laid out. One rule decides what may be on it: only what
+this story itself wrote down, from a reply its player has read or by the
+player's own hand. So nothing of another story of the world is here, not even
+how another story left a place, which the page above it does show once this
+story's clock has reached that day. A story nobody may read yet has no past
+at all, a reply that was undone or written again takes its steps with it, and
+someone who was deleted is left out until they are put back.
+
+Three things to know. The tracker's reader gives one quote for everything it
+reports about one person in one reply, so two changes to the same person in
+the same reply show the same words. A change made by hand has no line to go
+to. And a place's newest step is what this story last showed of it, which can
+be older than what the page above says when another story has changed the
+place since.
+
 **Its test.** `npm run tracker-test` plays a story whose 42 replies are
 written beforehand, so what each one changed is known. The tracker reads every
 reply, and code marks it: whether the clock moved as the story said, whether
@@ -1003,21 +1122,140 @@ stories (with the stand-in, in the build's own workspace, not on a PC). What
 grew faster than it should was mended: on a long story the scene view is read
 in a few thousandths of a second (T21).
 
+## Word of you
+
+Off until you switch it on in Settings ("Word of you").
+
+What your character does gets about. With this on, the narrator is told, for
+each person in the scene, what they could have heard of it by now, and who has
+heard nothing at all. It is the question the world already asks about news,
+turned round: would this have reached them?
+
+- Where it happened, within the hour. In the same part of the world, within a
+  few hours.
+- Someone who knows your character, or anyone else it is about: a few days,
+  wherever they are.
+- News for the whole world: about a week. Anyone else: never. A stranger who
+  has heard nothing does not know your character's name.
+- Someone met before gets only what has reached them since you last met.
+- What only those who were there know stays with them.
+
+A story then has a page, "Word of you", with who has heard what, what has got
+about and how far, and what is still being kept. "Hush it up" keeps a thing to
+those who were there, and "Let it get about" does the opposite, for every
+story in the world.
+
+It asks no AI anything. It adds a few lines to what the narrator is sent with
+a reply. The code is in `src/server/rules/wordof.ts`, the page in
+`src/web/screens/WordOfYou.tsx`, and the reasons in `docs/decisions.md` under
+"Word of you". It has been played with a real AI once, in the test below.
+
+**Its test.** `npm run word-test` plays a scripted story of 10 turns in six
+scenes, in a made-up river valley. In the first scene the player's character
+shows up a cheating corn dealer in front of a whole market, and then does
+something only a friend sees. After that they meet four people who could have
+heard of the first and one who could not, and never bring it up. Code counts
+whether the narrator was told the right thing about each of them, whether the
+secret ever stood in what it was told, and how the two deeds came onto the
+world's list. The judges read whether those who could have heard act like it,
+and whether those who could not know stay ignorant. The story is told twice,
+with the switch on and off, so the report shows what the switch adds; the
+judges are not told which is which, and every reason they give is in the
+report. To pass, with the switch on: nobody knows what they could not, and two
+in three of those who could have heard act like it. 22 requests for a reply,
+about 32 for notes, and at most 64 short ones for the marking; the tracker and
+the two heads are left out. Add `-- --stand-in` for a free dry run, or
+`-- --on-only` to leave out the second telling and half the requests. It works
+in `data/word-test`, so Cerberus can stay open. It ran once with a
+real AI, on 25 December 2026, and passed. With the switch on, 4 of 4 people who
+could have heard acted like it and nobody knew what could not have reached
+them. With it off it was 2 of 4, and one man cut off from all news spoke of it
+twice. That is one telling of one short story each way.
+
+## Days of their own
+
+Off until you switch it on in Settings ("Days of their own").
+
+Left to itself a story leaves its people standing where you last saw them. With
+this on, everyone in a world can have a day: a few lines of where they usually
+are and what they are at, by the hour and the day of the week. The app works
+out who would be where at the hour your story has come to, and the narrator is
+told what bears on the scene:
+
+- who here is at their own work, and until when;
+- who here has somewhere else to be, or will have within the hour;
+- who is not in the scene and might walk in, because their day has them here;
+- that a place is empty at this hour, and who is there next;
+- where someone you have just spoken of would be.
+
+It is habit, not fact, and the narrator is told so: whatever the story has
+shown wins. Nothing is said of the person you play, of someone who has left the
+scene, of someone who is in the middle of another story at about that hour, or
+of the dead.
+
+A world gains a page, "Their days", where days are written and changed. You can
+write them by hand. Or tick some people and press the button, which makes one
+request to the note-taker's AI and shows you what it wrote; nothing is saved
+until you keep it. A story gains a page, "At this hour", with who would be
+where. When you begin a story or a scene, a line under "Who is there" says whose
+day has them at that place then, and ticks them if you press it.
+
+Apart from that button no AI is asked anything. With the switch on, a few lines
+are added to what the narrator is sent with a reply; with it off, what is sent
+is what it was before. The sums are in `src/shared/days.ts`, what the narrator
+is told in `src/server/rules/days.ts`, the button's request in
+`src/server/rules/dayplan.ts`, the pages in `src/web/days/`, and the reasons in
+`docs/decisions.md` under "Days of their own". It has only been played with the
+stand-in, never with a real AI.
+
 ## Playing from another device
 
 Cerberus runs on one PC and stays there, with your keys and your worlds. It
 can also be opened from a phone or another computer, through a free tunnel
-from Cloudflare. All of it is set up in **Settings**, under **Playing from
-other devices**, and only on the PC itself.
+from Cloudflare. The quick way is the **Phone link** page, among the words
+down the side: one switch, and a code for the phone's camera. Everything else
+about it is in **Settings**, under **Playing from other devices**. Both are
+only on the PC itself; another device is shown neither.
 
-1. Get Cloudflare's tunnel program, `cloudflared`. On Windows, download the
-   64-bit installer (the `.msi` file) from
-   [Cloudflare's downloads page](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/)
-   and run it. Cerberus does not download it for you.
-2. In Settings, set a password of at least 15 characters, or press **Make one
-   for me**. Keep it somewhere safe: Cerberus cannot show it again.
-3. Press **Switch on**. After a few seconds an address ending in
-   `trycloudflare.com` appears. Open it on the other device and sign in.
+1. At the PC, open **Phone link**.
+2. Set a password of at least 15 characters, or press **Make one for me**.
+   Keep it somewhere safe: Cerberus cannot show it again.
+3. Press **Switch on**. The tunnel needs Cloudflare's tunnel program,
+   `cloudflared`. If the PC does not have it, the page says so and offers
+   **Get it for me** (see below).
+4. After a few seconds a QR code appears, with an address ending in
+   `trycloudflare.com` under it. Point the phone's camera at the code, or
+   open the address on the other device, and sign in.
+
+While the link is on, the word **Phone link** says "on" on every page that
+lists it. **Switch off** closes the door at once.
+
+Cloudflare's tunnel program:
+
+- **Get it for me** fetches it only when it is pressed, and only at the PC.
+  Cerberus asks GitHub which release of `cloudflared` is the newest, takes the
+  one file for this kind of computer from
+  [Cloudflare's own releases page](https://github.com/cloudflare/cloudflared/releases/latest)
+  (about 60 MB; it is where
+  [Cloudflare's downloads page](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/)
+  links to), and compares what arrived with the SHA-256 published for that
+  file. A file that differs is not kept. Nothing is installed: the program is
+  kept in the data folder, under `programs`, and nothing but the request for
+  the file leaves the PC.
+- It works on Windows and Linux. On a Mac, and for anyone who would rather do
+  it by hand, the page lists the steps: get the installer from Cloudflare's
+  downloads page and run it.
+- Cerberus looks for the program beside itself first (`cloudflared.exe`), then
+  for the one it fetched, then where the PC keeps its programs. A program you
+  installed yourself is used as it is and is yours to keep up to date. The one
+  Cerberus fetched has a **Fetch the newest** button in Settings; Cloudflare's
+  program does not update itself on Windows.
+- Setting `CERBERUS_CLOUDFLARED` names the one place to look, and nowhere else
+  is looked at.
+
+The code is drawn by Cerberus itself, on the PC. The address is never sent to
+anything outside to be made into a picture. It holds the address and nothing
+else: whoever scans it is still asked for the password.
 
 What keeps it safe:
 
@@ -1037,8 +1275,8 @@ What keeps it safe:
 What to know about the tunnel, all from
 [Cloudflare's own page](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/):
 
-- The address is a new random one every time the tunnel starts. Send it to
-  your phone before you leave the PC. If the PC restarts while you are out,
+- The address is a new random one every time the tunnel starts. Scan the
+  code before you leave the PC. If the PC restarts while you are out,
   the new address is on a screen you cannot see.
 - Cloudflare makes no promise that a free tunnel stays up, and means it for
   trying things out, not for a public site.
@@ -1057,7 +1295,24 @@ another device sees without a tunnel.
 Cerberus can read a reply aloud. It is off until you switch it on, and while
 it is off nothing is ever sent to a voice service.
 
-**Set it up**, in Settings under "Voices", at the PC Cerberus runs on:
+**The quickest way: Cerberus's own voice.** In Settings under "Voices", at
+the PC Cerberus runs on, the first card is a voice Cerberus runs itself: no
+key, no other program to keep open, nothing to pay, and nothing it reads
+leaves the PC. It reads English only, in ten voices. Its files (about
+263 MB) are not part of Cerberus. Press "Download the voice", read what its
+makers forbid it to be used for, and press the button under that; it is
+fetched once from huggingface.co into the data folder, under `models`, and
+works with no internet after that. "Try it" has it read one line and says
+how fast it is on your PC. Then tick "Read stories aloud". "Remove" takes it
+off the PC again. Nothing is ever downloaded unless you press that button.
+`npm run voice-test` tries it without the screens (add `-- --download` to
+fetch it first).
+
+It has not yet been run with the real model by anyone: it was built and
+tested with a stand-in. If the first download or "Try it" fails, the card
+says why.
+
+**Or set up a voice service**, in the same place:
 
 1. "Add a voice service" and say what kind it is:
    - **ElevenLabs.** Paste your ElevenLabs API key. Leave the address empty.
@@ -1109,7 +1364,8 @@ thought, memory notes and anything sealed are never sent: the screen names a
 reply and a paragraph by number and the PC takes the words from the story, so
 there is no way to ask for anything else. A key is typed, changed and tried
 at the PC only and is never sent to another device. Sound is never saved to
-the data folder.
+the data folder. With Cerberus's own voice nothing is sent anywhere at all:
+the words are read on the PC itself.
 
 **What it costs**, as each service listed it on 2026-12-25. Prices change, so
 look at the service's own page before you rely on these:
@@ -1287,9 +1543,107 @@ a Long Rest brings back Hit Points, Hit Point Dice and spell slots, and
 neither is taken while a fight is on. A sheet can also list the features of a
 class, a species or a stat block that are always on and change a roll, such
 as Reliable Talent, Danger Sense, Evasion, Improved Critical or a Halfling's
-Luck. There are thirteen, each applied by the app wherever the book says it
+Luck. There are seventeen, each applied by the app wherever the book says it
 applies and named in the roll's own line; a sheet started from a class or a
 stat block ticks its own.
+
+The Fight panel can also bring opponents in straight from the rule book.
+Under "Opponents from the rule book" you look a stat block up by name, say
+how many, and press: each becomes a person of the world with the stat block's
+sheet, comes into the scene, and joins the fight against you if one is on.
+Folded away in the same panel, "How hard this fight is by the rule book" does
+the book's own sums (the XP of everyone against you, held against the book's
+budget for the levels of everyone with you), with the book's warnings when there are many opponents or
+one far above your level. That is for you to read, if you want to know.
+None of it is sent to the narrator, and it changes nothing by itself.
+
+A character's class is given on their own page. In a world played by the
+rule book, a person's page under People has "Class and level" with "Give them
+a class", and the sheet it opens begins with the class and the level: choose
+them, and everything a character of that class and level has comes with it.
+The sheet then lists what the class gives, feature by feature, with how the
+app plays each. The loose numbers wait under "Change the numbers by hand".
+
+A character can be made step by step. "Make the choices step by step" asks
+the book's own questions in the book's order: how the six scores are made
+(the Standard Array, Point Cost, or typed in) and what raises them, which
+skills and tools, what the class itself chooses (a Fighting Style, the
+weapons whose mastery they use, a Cleric's or a Druid's order, a Sorcerer's
+Metamagic, a Warlock's invocations, and from level 3 the subclass the rule
+book prints for the class), the class's and background's starting equipment,
+and for a spellcaster which spells. Only the class's own spells are offered,
+only of a level they have spell slots for, and only as many as the class's
+table gives; the spells a class always has prepared are put on the sheet
+beside them. Armor Class, Hit Points and the attacks are worked out as you
+pick. "Put it on the sheet" fills the sheet's boxes, where everything can
+still be changed by hand, and nothing is saved until Save. No AI is asked
+anything.
+
+A class is played, not only written down. "Features" under the line you
+write on holds what the class lets them use at their level, with what is
+left of each: a Barbarian's Rage, a Bard's Bardic Inspiration, a Cleric's and
+a Paladin's Channel Divinity, a Druid's Wild Shape, a Fighter's Second Wind
+and Action Surge, a Monk's Focus Points, a Paladin's Lay on Hands, a
+Sorcerer's Sorcery Points and Metamagic, a Warlock's Magical Cunning, a
+Wizard's Arcane Recovery. Using one is a line in the story, the app counts
+it, a Short or a Long Rest brings back what the book says it brings back,
+and Undo takes a use back. What a class adds to a hit is a tick on "Attack"
+(Rage Damage, a Berserker's Frenzy, a Rogue's Sneak Attack, a Hunter's
+Colossus Slayer, a Devotion Paladin's Sacred Weapon), and the app rolls the
+dice. A raging Barbarian takes half damage from weapons and has Advantage on
+Strength; a Sorcerer's Innate Sorcery raises their spell save DC and gives
+Advantage on their spell attacks; a Life Cleric's healing spells restore
+more; a spell a class may cast without a spell slot (a Paladin's Divine
+Smite, a Ranger's Hunter's Mark) is counted for that.
+
+This is built for all twenty levels of all twelve classes and the one
+subclass the rule book prints for each. The later levels bring more of the
+same: a Fighter's Indomitable makes a failed saving throw again with their
+level added, a Barbarian's Relentless Rage is used at 0 Hit Points, a Cleric's
+Divine Intervention and a Wizard's Signature Spells give a spell slot to cast
+with, a Monk's Superior Defense and a Fiend Warlock's chosen damage type
+halve what they take. An attack gains ticks for a Brutal Strike, the later
+Cunning Strike effects, Hunter's Mark, Radiant Strikes, and a Divine or
+Primal Strike of a damage type you choose. A spell gains an Evoker's
+Overchannel as a tick on "Cast", and a Life Cleric's, an Evoker's and a
+Draconic Sorcerer's extra healing and damage are added by the app. The steps
+ask what those levels choose: Blessed Strikes, Elemental Fury, a Hunter's
+Defensive Tactics, a Draconic Sorcerer's damage type, a Lore Bard's two
+spells from other lists, a Warlock's Mystic Arcanum, a Wizard's Spell Mastery
+and Signature Spells. What still waits on you at the table is said on the
+sheet beside each feature.
+
+A character gains experience and goes up in level. While you play,
+"Experience" under the line you write on adds Experience Points to the
+person you play: for a job done (an easy job, a job or a hard job, counted as
+one fight of the book's budget for their level), for opponents who are down
+(each worth the XP of their Challenge Rating, once, shared with those who
+fought beside you), or a number you type. With enough for the next level by
+the book's table, "Go up to level N" on their sheet asks only what the new
+level leaves to choose and lists every change before it makes one. It is
+laid over the sheet as it stands, so whatever you changed by hand stays
+changed, and nothing is saved until Save. Experience is kept on the sheet
+and the narrator is told nothing of it.
+
+Save never loses a class without a word. A class chosen on a sheet, the
+answers of the steps and a level being gone up to are not in the sheet's
+boxes until their own button is pressed, so Save presses it first and then
+saves, and a line above Save says beforehand what it will do. When that
+button would be refused (a choice against the book, a level that is no
+number), Save keeps nothing and says why.
+
+The narrator is told what each person is, in one line of words: their class
+and level, their subclass, species and background, what they are armed
+with, the armour they set out in, and a caster's spells. It is told so that
+it writes a Fighter as a Fighter and hands nobody a spell they do not have.
+It is told no number of the sheet but the level, and is told never to write
+that number or a word of the game. Only the stand-in narrator has been
+asked with it so far.
+
+A world can have species of its own beside the rule book's nine. On the
+world's Rule book page, "Species of this world" gives each a name, your own
+words, and one of the book's species to play as for the rules, or none. They
+are offered wherever a character is made. The app ships none.
 
 **Its test.** `npm run book-test` plays a scripted story of 24 turns in a
 world played by the rule book. Eleven of the things the player does are
@@ -1380,6 +1734,8 @@ npm run tracker-live the tracker read against a story the narrator writes as it 
 npm run playthrough  the same story begun many times, plain against Cerberus
 npm run book-test    the rule book test: when the narrator asks for a roll, and what it writes from one (see The rule book)
 npm run full-test    the rule book's fight test: whether the narrator tells the fight the app kept, and adds no blow of its own (see The rule book)
+npm run word-test    the test of "Word of you": who acts as if they had heard what your character did (see Word of you)
+npm run ideas-test   ideas for what to do next, asked for before every line of a short story: are the three really different, and does each keep to what your own character says, does or tries
 npm run lore-test    the lorebook test: whether the narrator uses an entry, lets the story win over the book, and keeps what nobody present knows (see Lorebooks)
 ```
 
@@ -1404,10 +1760,12 @@ Settings you can pass when starting, as environment variables:
 | --- | --- | --- |
 | `CERBERUS_PORT` | The port it answers on | `42070` |
 | `CERBERUS_OUTSIDE_PORT` | The port of the door for other devices, which the tunnel points at | `42071` |
-| `CERBERUS_CLOUDFLARED` | Where Cloudflare's tunnel program is, if it is not installed the usual way | not set |
+| `CERBERUS_CLOUDFLARED` | The one place Cloudflare's tunnel program is, or is to be kept once fetched. Nowhere else is looked at | not set |
+| `CERBERUS_CLOUDFLARED_RELEASES` | Where the newest release of the tunnel program is asked for. For tests, which put a pretend releases page here | GitHub's answer for `cloudflare/cloudflared` |
 | `CERBERUS_DATA` | Where it saves | `data`, next to this file. For an installed Cerberus, `%APPDATA%\Cerberus` |
 | `CERBERUS_NO_OPEN` | Set to anything to leave the browser alone | not set |
 | `CERBERUS_WHEN_PACKAGES` | What the app window does when an update needs new packages, instead of asking: `fetch` them, or open the `old` version | not set, so it asks |
+| `CERBERUS_UPDATE_ROOT` | The folder the Update button works on, instead of the code Cerberus runs from. The tests use it | not set |
 | `CERBERUS_NO_UPDATE` | Set to `1` to stop the app window rebuilding itself when the code is newer than the build. The tests use it | not set |
 | `CERBERUS_HEADS` | Set to `off` to start a fresh install with the two heads asleep. The tests use it | not set |
 | `CERBERUS_JUDGES` | The models that mark the tests, separated by commas (see How the tests are marked) | the four named there |
@@ -1450,8 +1808,8 @@ So that a new screen sits with the rest:
 - A list of pages comes in groups, with a gap between one group and the next
   (`words` of `Frame` in `src/web/App.tsx` is a list of groups).
 - A new part of Settings is a line in `src/web/screens/settingsOrder.ts`,
-  inside the group it belongs to, and a `<section id="settings-<id>">` in the
-  same place on the page. A unit test fails if the list and the page differ.
+  inside the group it belongs to, and in `Settings.tsx`, at the same place in
+  the order, a `<Part id="<id>">` round a `<section id="settings-<id>">`. A unit test fails if the list and the page differ.
   A link that sends someone to Settings names the part:
   `href.settings("voices")`, or the story's own Settings address with
   `/voices` after it.
@@ -1468,6 +1826,13 @@ in `src/shared/themes.ts`; the eleven that ship are in
 `src/shared/theme-list.ts`. A theme reaches a page only through `themeVars`
 there, which builds every value from a checked colour, a number or a name
 from a fixed list.
+- Comfort (Settings) lays its own values over a theme's names, so a screen
+  that keeps to the names needs nothing more. Three things it cannot do for
+  a screen. A size that is not one of the theme's names is multiplied by
+  `--text-scale`. Something new that moves is named in both lists that still
+  it, in `src/web/styles.css` under "less motion" (a unit test fails if the
+  two lists differ). And every page has one `<h1>`: with "Find my way" on,
+  that is what the keyboard is taken to and what the window is named after.
 
 ### Typefaces
 

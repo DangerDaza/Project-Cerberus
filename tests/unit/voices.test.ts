@@ -36,6 +36,7 @@ import { createApp } from "../../src/server/app.ts";
 import { UserError } from "../../src/server/errors.ts";
 import type { Play } from "../../src/server/play.ts";
 import { Remote } from "../../src/server/remote/remote.ts";
+import { BuiltinVoice } from "../../src/server/voice/builtin.ts";
 import { forgetSpoken, listVoices, pcmToWav, soundKind, speak, tryService, voiceAddress } from "../../src/server/voice/speak.ts";
 import { voiceRoutes } from "../../src/server/voice/routes.ts";
 import { getVoiceJob, listVoiceServices, personVoices, type VoiceService } from "../../src/server/voice/store.ts";
@@ -423,7 +424,13 @@ describe("voices are off until someone switches them on", () => {
   it("start off, with no service and no voice", async () => {
     expect(DEFAULT_VOICE_JOB.enabled).toBe(false);
     const view = (await call<VoicesView>("GET", "/api/voices")).json;
-    expect(view).toEqual({ job: { enabled: false, narrator: null, speed: 1, auto: false, autoLimit: 20_000, readOn: false }, services: [], ready: false, missing: "" });
+    expect(view).toEqual({
+      job: { enabled: false, narrator: null, speed: 1, auto: false, autoLimit: 20_000, readOn: false },
+      services: [],
+      ready: false,
+      missing: "",
+      builtin: { installed: false, downloaded: false, megabytes: 263, fetching: null, error: "" },
+    });
   });
 
   it("read nothing while off, even with a service and a voice ready", async () => {
@@ -719,7 +726,7 @@ describe("only the words a narrator's reply shows are sent to a voice service", 
     // The voice addresses alone, with none of the app's own guards in front of them.
     const bare = new Hono();
     bare.onError((err, c) => c.json({ error: err.message }, err instanceof UserError ? (err.status as 400) : 500));
-    voiceRoutes(bare, { app: t.app, play: t.play, outside: false, atPc: (handler) => handler, world: () => t.world, id: (c, name) => Number(c.req.param(name)) });
+    voiceRoutes(bare, { app: t.app, play: t.play, builtin: new BuiltinVoice({ modelsDir: null }), outside: false, atPc: (handler) => handler, world: () => t.world, id: (c, name) => Number(c.req.param(name)) });
     const res = await ask<{ error: string }>(bare, "POST", `${s.base}/speak`, { message: s.reply.id, block: 0 });
     expect(res.status).toBe(404);
     expect(res.json.error).toBe("That story doesn't exist in this world.");
@@ -738,7 +745,7 @@ describe("only the words a narrator's reply shows are sent to a voice service", 
     const writing = Object.create(t.play, { isWriting: { value: () => true } }) as Play;
     const bare = new Hono();
     bare.onError((err, c) => c.json({ error: err.message }, err instanceof UserError ? (err.status as 400) : 500));
-    voiceRoutes(bare, { app: t.app, play: writing, outside: false, atPc: (handler) => handler, world: () => t.world, id: (c, name) => Number(c.req.param(name)) });
+    voiceRoutes(bare, { app: t.app, play: writing, builtin: new BuiltinVoice({ modelsDir: null }), outside: false, atPc: (handler) => handler, world: () => t.world, id: (c, name) => Number(c.req.param(name)) });
     const newest = await ask<{ error: string }>(bare, "POST", `${s.base}/speak`, { message: replies[1]!.id, block: 0 });
     expect(newest.status).toBe(409);
     expect(newest.json.error).toMatch(/still being written/);

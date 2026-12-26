@@ -20,9 +20,16 @@ process.env.CERBERUS_BOOK_DIE ??= "3";
 process.env.CERBERUS_OUTSIDE_PORT ??= "42172";
 // The pretend voice hums each paragraph for a third of a second, so reading a reply aloud is over quickly.
 process.env.CERBERUS_PRETEND_VOICE_MS ??= "300";
+// A stand-in for the engine behind Cerberus's own voice, and for the place its files come from:
+// it hums and writes a few small files, so no test ever downloads the real model.
+process.env.CERBERUS_VOICE_ENGINE ??= fileURLToPath(new URL("../tests/fixtures/standin-voice-engine.mjs", import.meta.url));
 process.env.CERBERUS_CLOUDFLARED = fileURLToPath(new URL("../tests/fixtures/standin-cloudflared.mjs", import.meta.url));
 // A fresh copy starts as it did before there was a first launch: with the small
 // starter world already there. The first launch has a server of its own to be tested on.
 process.env.CERBERUS_WELCOME ??= "off";
+
+// The Update button works on two throwaway git folders, never on the code these tests run from.
+const { makeUpdateRepos } = await import("../tests/fixtures/update-repos.mjs");
+process.env.CERBERUS_UPDATE_ROOT ??= makeUpdateRepos() || join(process.env.CERBERUS_DATA, "no-git");
 
 await import("../dist/server/main.js");

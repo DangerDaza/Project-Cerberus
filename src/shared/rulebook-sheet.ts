@@ -12,6 +12,7 @@
 import type { Ability, CreatureEntry, RuleStatBlock } from "./rulebook.ts";
 import { attacksFromStatBlock } from "./rulebook-attack.ts";
 import { castingFromStatBlock } from "./rulebook-spells.ts";
+import { CHALLENGE_RATINGS } from "./rulebook-encounter.ts";
 import { featureOf, featuresFromStatBlock } from "./rulebook-features.ts";
 import { vitalsFromStatBlock } from "./rulebook-full.ts";
 import {
@@ -143,6 +144,9 @@ export function sheetFromStatBlock(block: StatBlockNumbers, asPrinted?: Pick<Rul
   const cast = asPrinted ? castingFromStatBlock(asPrinted) : { notes: [] };
   // And the traits of its that are always on and change a roll: Magic Resistance and Evasion are the two the app plays.
   const features = featuresFromStatBlock(asPrinted);
+  // What it is worth as an opponent: the Challenge Rating and XP of its own Challenge line. Its XP in a lair is not taken.
+  const rating = block.challenge.rating;
+  const challenge = rating !== undefined && CHALLENGE_RATINGS.includes(rating) && block.challenge.xp !== undefined ? { rating, xp: block.challenge.xp } : undefined;
   return {
     sheet: {
       scores,
@@ -155,6 +159,7 @@ export function sheetFromStatBlock(block: StatBlockNumbers, asPrinted?: Pick<Rul
       ...(struck.attacks.length > 0 ? { attacks: struck.attacks } : {}),
       ...(cast.casting ? { casting: cast.casting } : {}),
       ...(features.length > 0 ? { features } : {}),
+      ...(challenge ? { challenge } : {}),
     },
     notes,
     fightNotes: [

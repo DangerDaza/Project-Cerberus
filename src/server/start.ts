@@ -18,11 +18,15 @@ import { AppDb } from "./db/appdb.ts";
 import { Worlds } from "./db/worlds.ts";
 import { Welcome } from "./welcome.ts";
 import { Play } from "./play.ts";
+import { Cloudflared } from "./remote/cloudflared.ts";
 import { OutsideDoor } from "./remote/door.ts";
 import { Remote } from "./remote/remote.ts";
 import { Tunnel } from "./remote/tunnel.ts";
 import { alreadyRunning, clearRunning, writeRunning } from "./running.ts";
 import { Services } from "./services.ts";
+import { BuiltinVoice, engineFrom } from "./voice/builtin.ts";
+import { codeVersion, keepBeforeNewVersion } from "./keptcopy.ts";
+import { Updater } from "./update.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 // From src/server (run directly) or dist/server (built), the project is two folders up.
@@ -50,6 +54,12 @@ export interface StartOptions {
    * start as it used to, with the small starter world already there.
    */
   welcome?: boolean;
+  /**
+   * Starts the whole app over, so a version that was just fetched runs. Only
+   * the app window can; left out, the Update part of Settings says to close
+   * Cerberus and start it again.
+   */
+  restart?: () => void;
 }
 
 /** Why Cerberus could not start. `message` is a sentence for the player. */
@@ -122,9 +132,14 @@ export async function startCerberus(options: StartOptions = {}): Promise<Running
     );
   }
 
+  // A newer version than the one that last had these worlds open: keep them as they were first.
+  keepBeforeNewVersion(dataDir, codeVersion(projectRoot, version(projectRoot)));
+
   const app = new AppDb(join(dataDir, "app.db"));
   const worlds = new Worlds(join(dataDir, "worlds"));
   const play = new Play(app, { modelsDir: join(dataDir, "models") });
+  // Cerberus's own voice keeps its files beside the model for search by meaning. Nothing is fetched until someone asks.
+  const builtinVoice = new BuiltinVoice({ modelsDir: join(dataDir, "models"), ...(await engineFrom(env.CERBERUS_VOICE_ENGINE)) });
 
   // Someone new is met by the first launch, which makes their first world.
   // Someone who already has worlds never sees it. See welcome.ts.
@@ -150,18 +165,34 @@ export async function startCerberus(options: StartOptions = {}): Promise<Running
     shell,
     instance,
     welcome,
+    builtinVoice,
+    // CERBERUS_UPDATE_ROOT points the Update button at another folder. The tests use it, so none ever updates the code it runs from.
+    update: new Updater({ root: resolve(env.CERBERUS_UPDATE_ROOT ?? projectRoot), canRestart: options.restart !== undefined }),
+    restart: options.restart,
   });
 
   // The same app again, as other devices get it: nothing without signing in,
   // and nothing that belongs to the PC alone.
-  const outside = createApp({ app, worlds, play, version: version(projectRoot), webDir, remote, door: "outside", welcome });
+  const outside = createApp({ app, worlds, play, version: version(projectRoot), webDir, remote, door: "outside", welcome, builtinVoice });
+  // Cloudflare's tunnel program. Said where it is (CERBERUS_CLOUDFLARED), it
+  // is looked for there and nowhere else. Otherwise: beside Cerberus, then the
+  // copy Cerberus fetched itself, then wherever the PC keeps its programs.
+  const named = env.CERBERUS_CLOUDFLARED ?? "";
+  // A fetched copy lives with the worlds, so an update of Cerberus never takes
+  // it away. Named, it goes where it was said to be (unless that is a script,
+  // which stands in for the program in tests and is never written over).
+  const releases = env.CERBERUS_CLOUDFLARED_RELEASES ?? "";
+  const program = new Cloudflared({
+    path: named && !/\.m?js$/.test(named) ? named : join(dataDir, "programs", process.platform === "win32" ? "cloudflared.exe" : "cloudflared"),
+    // Where the newest release is asked for. Only tests say; left alone it is Cloudflare's own page on GitHub.
+    ...(releases ? { source: { latest: releases, files: new URL("/", releases).href } } : {}),
+  });
   const tunnel = new Tunnel({
     port: outsidePort,
-    // Where to look for Cloudflare's tunnel program: where it was said to be,
-    // then beside Cerberus, then wherever the PC keeps its programs.
-    candidates: [env.CERBERUS_CLOUDFLARED ?? "", join(projectRoot, "cloudflared.exe"), join(projectRoot, "cloudflared")],
+    candidates: named ? [named] : [join(projectRoot, "cloudflared.exe"), join(projectRoot, "cloudflared"), program.path],
+    fallback: named ? "" : "cloudflared",
   });
-  remote.attach(new OutsideDoor({ fetch: outside.fetch, port: outsidePort }), tunnel);
+  remote.attach(new OutsideDoor({ fetch: outside.fetch, port: outsidePort }), tunnel, program);
 
   let server: Server;
   try {

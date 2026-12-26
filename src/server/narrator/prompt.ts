@@ -67,6 +67,8 @@ export interface PromptInput {
   here?: { text: string; shown: string };
   /** Talk that someone present has heard and the player's character has not. Never whether it is so. */
   heard?: { text: string; shown: string };
+  /** What the people here could know of the player's character from before this scene. Empty or left out when that is off, which then adds nothing. Nothing sealed. */
+  word?: string;
   /** What the player's character has judged about someone present, from a roll the app made. */
   insight?: { text: string; shown: string };
   /** What the people present must and cannot do for now, already decided by the app. */
@@ -89,10 +91,18 @@ export interface PromptInput {
   lore?: { world: string; reply: string; last: string };
   /** What the tracker holds about the people here: what each is doing and how they look. Nothing sealed. */
   standing?: string;
+  /** Where the people of this world would usually be at this hour, from the days written for them. Empty or left out when that is off, which then adds nothing. Nothing sealed. */
+  hour?: string;
   /** Each person's own way of showing a moment, dealt for this reply. Empty or left out when fresh material is off, which then adds nothing. */
   fresh?: string;
   /** How a world played by the rule book has its rolls made. Empty or left out in every other world, which then adds nothing. */
   rulebook?: string;
+  /**
+   * In such a world: what the people of this story are by their sheets, a
+   * line each for those who have a class (class, level, weapons, spells).
+   * Empty or left out when nobody has one, which then adds nothing.
+   */
+  sheets?: string;
 }
 
 /** One line from memory, as the narrator is told it. */
@@ -135,10 +145,12 @@ export const FOR_THIS_REPLY = [
   "From memory",
   "Right now",
   "As things stand",
+  "At this hour",
   "What they say",
   "What is here",
   "What is going round",
   "What has changed",
+  "Word of you",
   "Insight",
   "Conditions",
   "How they stand",
@@ -357,6 +369,9 @@ function directorPart(input: PromptInput): PromptPart {
 /** The label of the part that tells the narrator a world is played by the rule book. */
 export const RULEBOOK_LABEL = "The rule book";
 
+/** The label of the part that says what the people of the story are by their sheets. */
+export const SHEETS_LABEL = "Their sheets";
+
 /** The label of the narrator's rules, which says a request is for a reply in the story. */
 export const NARRATOR_RULES_LABEL = "The narrator's rules";
 
@@ -366,6 +381,10 @@ export function buildPrompt(input: PromptInput): Prompt {
     { label: "The world", text: worldPart(input), cache: true },
     { label: "The cast", text: castPart(input) },
   ];
+  // What the cast are by the rule book stands right under the cast: it changes
+  // when someone goes up a level or takes up another weapon, about as rarely
+  // as the cast itself, and so is read again at the cached price.
+  if (input.sheets?.trim()) system.push({ label: SHEETS_LABEL, text: input.sheets.trim() });
   const others = othersPart(input);
   if (others) system.push({ label: "Other people", text: others });
   // Lore that is told with every reply stands between the world and the
@@ -449,6 +468,7 @@ export function buildPrompt(input: PromptInput): Prompt {
       text: `<standing>\nHow this place and the people here are at this moment, kept from what the story has shown so far. Carry on from it. The story may change any of it, and then it changes here too.\n${input.standing.trim()}\n</standing>`,
     });
   }
+  if (input.hour?.trim()) push("user", { label: "At this hour", text: input.hour.trim() });
   const says = input.says;
   if (says?.text) {
     const part: PromptPart = { label: "What they say", text: says.text };
@@ -473,6 +493,7 @@ export function buildPrompt(input: PromptInput): Prompt {
     if (news.shown !== news.text) part.shown = news.shown;
     push("user", part);
   }
+  if (input.word?.trim()) push("user", { label: "Word of you", text: input.word.trim() });
   const insight = input.insight;
   if (insight?.text) {
     const part: PromptPart = { label: "Insight", text: insight.text };

@@ -71,6 +71,27 @@ export interface TunnelStatus {
   problem: string;
 }
 
+/**
+ * Cloudflare's tunnel program, when Cerberus fetches it itself. It only ever
+ * does on a press at the PC, from Cloudflare's own releases, and keeps the
+ * file only when it is the one Cloudflare published.
+ */
+export interface TunnelProgram {
+  /** False on a kind of computer Cloudflare publishes no ready program for. It is then got by hand. */
+  canFetch: boolean;
+  /** The name of the file on Cloudflare's releases page that fits this PC, or "". */
+  file: string;
+  /** fetching: on its way. failed: the last try did not end with a program; `problem` says why. */
+  state: "idle" | "fetching" | "failed";
+  /** How much has arrived and how much there will be, in bytes. 0 while not known. */
+  received: number;
+  total: number;
+  /** What went wrong, in a sentence. */
+  problem: string;
+  /** The copy Cerberus fetched, if it ever did: which version, and when. */
+  have: { version: string; fetched: string } | null;
+}
+
 /** Everything the PC's Settings page shows about playing from other devices. */
 export interface RemoteStatus {
   hasPassword: boolean;
@@ -89,6 +110,7 @@ export interface RemoteStatus {
   /** The newest first. */
   events: RemoteEvent[];
   tunnel: TunnelStatus;
+  program: TunnelProgram;
   passwordMin: number;
   /** How many wrong guesses in a row start the first wait, and how many shut the door. */
   freeTries: number;

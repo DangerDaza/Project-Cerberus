@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookInfo } from "../../src/shared/rulebook.ts";
 import type { PlayState, PromptView } from "../../src/shared/types.ts";
-import { backToStory, composer, finished, json, openElse, openStory, replies, say } from "./helpers.ts";
+import { backToStory, byHand, composer, finished, json, openElse, openSheet, openStory, personRow, replies, say } from "./helpers.ts";
 
 // The rule book. A world is played without it unless it is turned on for that
 // world. Turned on ("Light"), people have sheets, a check is rolled by the app,
@@ -46,11 +46,16 @@ test("a world is played without the rule book until you turn it on, then a sheet
   const info = await json<RulebookInfo>(await request.get("/api/rulebook"));
   await expect(page.locator("[data-rule-credit]")).toHaveText(info.attribution);
 
-  // A sheet for the character you play.
-  const row = page.locator('[data-sheet-of="Sam Calloway"]');
+  // The sheets are not on this page any more: it says where they are.
+  await expect(page.locator("[data-sheets-moved]")).toContainText("A person's class, level and sheet are on their own page now.");
+  await page.locator("[data-sheets-moved]").getByRole("link", { name: "People" }).click();
+
+  // A sheet for the character you play, from the People page. Its loose numbers are behind a fold.
+  const row = personRow(page, "Sam Calloway");
   await expect(row).toContainText("No sheet");
-  await row.click();
-  const sheet = page.getByRole("dialog", { name: "Sam Calloway's sheet" });
+  const sheet = await openSheet(page, worldId, "Sam Calloway", { folded: true });
+  await expect(field(sheet, "Dexterity")).toBeHidden();
+  await byHand(sheet);
   await field(sheet, "Dexterity").fill("16");
   await expect(sheet.locator(".field").filter({ hasText: "Dexterity" }).first()).toContainText("(+3)");
   await sheet.getByRole("group", { name: "Skills they are proficient in" }).getByLabel("Stealth").check();
@@ -60,7 +65,7 @@ test("a world is played without the rule book until you turn it on, then a sheet
   await expect(row).toContainText("Proficient in Stealth.");
 
   // A number outside the book's range is refused in words.
-  await row.click();
+  await openSheet(page, worldId, "Sam Calloway");
   await field(sheet, "Strength").fill("31");
   await sheet.locator("form").evaluate((f: HTMLFormElement) => f.noValidate = true);
   await sheet.getByRole("button", { name: "Save" }).click();
@@ -99,10 +104,8 @@ test("a world is played without the rule book until you turn it on, then a sheet
 test("a sheet is filled from one of the book's stat blocks, Expertise and all, and rolls the book's numbers", async ({ page, request }) => {
   const { worldId, storyId } = await openStory(page, request);
   await turnOn(request, worldId);
-  await page.goto(`/#/world/${worldId}/rulebook`);
-  const row = page.locator('[data-sheet-of="Sam Calloway"]');
-  await row.click();
-  const sheet = page.getByRole("dialog", { name: "Sam Calloway's sheet" });
+  const row = personRow(page, "Sam Calloway");
+  const sheet = await openSheet(page, worldId, "Sam Calloway");
   const proficient = sheet.getByRole("group", { name: "Skills they are proficient in" });
   const expert = sheet.getByRole("group", { name: "Skills they have Expertise in" });
   const tools = sheet.locator("[data-sheet-tools]");
@@ -192,16 +195,14 @@ test("a sheet is filled from one of the book's stat blocks, Expertise and all, a
 test("a sheet is started from a class, a level, a background and a species, and says what the book leaves to choose", async ({ page, request }) => {
   const { worldId } = await openStory(page, request);
   await turnOn(request, worldId);
-  await page.goto(`/#/world/${worldId}/rulebook`);
-  const row = page.locator('[data-sheet-of="Sam Calloway"]');
-  await row.click();
-  const sheet = page.getByRole("dialog", { name: "Sam Calloway's sheet" });
+  const row = personRow(page, "Sam Calloway");
+  const sheet = await openSheet(page, worldId, "Sam Calloway", { folded: true });
   const from = sheet.locator("[data-sheet-from-class]");
 
-  // Folded away until asked for. Nothing can be filled without a class, or with a level the book does not have.
-  await expect(from.getByRole("button", { name: "Fill the sheet" })).toBeHidden();
-  await from.getByText("Or start from a class, the way the rule book makes a character").click();
+  // Class and level are the first thing on a sheet. Nothing can be filled without a class, or with a level the book does not have.
+  await expect(sheet.locator("[data-sheet-level-words]")).toHaveText("No level kept");
   const fillIt = from.getByRole("button", { name: "Fill the sheet" });
+  await expect(fillIt).toBeVisible();
   await expect(fillIt).toBeDisabled();
   await expect(field(from, "Class").locator("option")).toHaveCount(13);
   await expect(field(from, "Background").locator("option")).toHaveText(["No background", "Acolyte", "Criminal", "Sage", "Soldier"]);
@@ -213,6 +214,12 @@ test("a sheet is started from a class, a level, a background and a species, and 
   await field(from, "Background").selectOption({ label: "Criminal" });
   await field(from, "Species").selectOption({ label: "Human" });
   await fillIt.click();
+  // The sheet now says what they are, and lists what a Rogue of that level has.
+  await expect(sheet.locator("[data-sheet-level-words]")).toHaveText("Level 6 Rogue");
+  await expect(sheet.locator('[data-sheet-gives] [data-gives="Sneak Attack"]')).toContainText("Level 1.");
+  // The loose numbers are behind the fold for changes by hand.
+  await expect(field(sheet, "Strength")).toBeHidden();
+  await byHand(sheet);
 
   // What the book gives for certain is in the boxes: the Rogue's suggested scores and saving throws,
   // the bonus of level 6, the Criminal's two skills, and the Thieves' Tools both of them give.
