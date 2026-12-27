@@ -158,6 +158,8 @@ export const SPARED = "own-spared";
 export const BEGUN = "own-begun-";
 /** Before the id of something of the class itself that was pressed this turn. */
 export const DID = "own-did-";
+/** After the id of a use that made a blow miss. */
+export const TURNED = "-turned";
 export const RAGE_DAMAGE = "rage-damage";
 
 /** A line of the story, as far as this reads it. */
@@ -166,7 +168,7 @@ export interface HitLine {
   attack?: Pick<AttackRoll, "personId"> & { extras?: readonly string[]; feats?: readonly string[] };
   own?: readonly { personId: number; spared?: true }[];
   cast?: { personId: number; spell: string; how: string };
-  use?: { personId: number; action?: string; on?: string; spared?: true };
+  use?: { personId: number; action?: string; on?: string; spared?: true; turned?: true; what?: string; saves?: readonly { success: boolean }[] };
 }
 
 export interface HitsNow {
@@ -212,6 +214,12 @@ export function hitsNow(lines: readonly (HitLine | null | undefined)[]): HitsNow
     const pressed = line?.use;
     if (fighting && pressed?.action?.startsWith("own-")) used.set(pressed.personId, [...(used.get(pressed.personId) ?? []), pressed.action]);
     else if (fighting && pressed?.action) used.set(pressed.personId, [...(used.get(pressed.personId) ?? []), `${DID}${pressed.action}`]);
+    if (fighting && pressed?.action && pressed.turned) used.set(pressed.personId, [...used.get(pressed.personId)!, `${pressed.action}${TURNED}`]);
+    // Which of several it was, and whether somebody failed the saving throw it asked for.
+    if (fighting && pressed?.action && pressed.what && !pressed.action.startsWith("own-")) {
+      const which = `${DID}${pressed.action}-${pressed.what.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+      used.set(pressed.personId, [...used.get(pressed.personId)!, which, ...(pressed.saves?.some((x) => !x.success) ? [`${which}-failed`] : [])]);
+    }
     if (fighting && pressed?.on) used.set(pressed.personId, [...(used.get(pressed.personId) ?? []), `${BEGUN}${pressed.on}`]);
     const a = line?.attack;
     if (!a || !fighting) continue;

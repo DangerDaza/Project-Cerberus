@@ -1055,6 +1055,8 @@ export interface UseNow {
   spared?: boolean;
   /** What of a subclass of the world's own they used since this turn began. */
   used?: readonly string[];
+  /** What they have done to others that still lasts. */
+  did?: readonly { personId: number; what: string }[];
   /** The spells they have cast since this turn began. */
   casts?: readonly { spell: string; school: string; slot: boolean }[];
   /** The last roll of theirs was an ability check that failed with a die thrown: how far short of its DC it fell, and what it was, as "the Strength (Athletics) check". */
@@ -1127,7 +1129,7 @@ export interface SaveAsk {
 }
 
 /** "turn": the last blow is another one now. A miss, held against more Armor Class, rolled with Disadvantage, or half of it. */
-export type UseEffect = { type: "turn"; target: number; amount: number; how: "miss" | "armor" | "again" | "half" } | { type: "heal" | "temp" | "back" | "less" | "stand"; target: number; amount: number } | { type: "harm"; target: number; amount: number; kind: DamageType | "" };
+export type UseEffect = { type: "turn"; target: number; amount: number; how: "miss" | "armor" | "again" | "half" } | { type: "heal" | "temp" | "back" | "less" | "stand"; target: number; amount: number } | { type: "harm"; target: number; amount: number; /** Resistance does nothing against it. */ pierces?: true; kind: DamageType | "" };
 
 /** What using something comes to, before the server gives it to the story. */
 export interface UseOutcome {
@@ -1160,7 +1162,7 @@ export interface UseOutcome {
   /** The free die of the turn was the one rolled. */
   spared?: true;
   /** What it does to the turn besides what it costs. */
-  turn?: { dash?: true; feet?: number; gives?: { action?: number; attacks?: number; strikes?: number } };
+  turn?: { dash?: true; feet?: number; gives?: { action?: number; attacks?: number; strikes?: number; quick?: boolean } };
   /** Somebody else makes one attack at once, with these dice on its damage. */
   orders?: { ally: number; target: number; dice: { count: number; sides: number; plus: number }; source: string };
   /** What it leaves on someone with no roll to avoid it, while a fight is on. */

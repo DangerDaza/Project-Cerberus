@@ -49,7 +49,7 @@ import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { bookEvents, endureOf, fateOf, requireFull, sceneIds } from "./full.ts";
-import { OWN, ownAnswers, ownAttacks, ownAuto, ownStates } from "../../shared/rulebook-subplay.ts";
+import { OWN, ownAnswers, ownAttacks, ownAuto, ownStates, ownSteady } from "../../shared/rulebook-subplay.ts";
 import { SPARED } from "../../shared/rulebook-hits.ts";
 import { attackWith, strongestAttack } from "./attack.ts";
 import { hitsOf } from "./hits.ts";
@@ -60,7 +60,7 @@ import { playViewLevels } from "./levels.ts";
 import { countedConditions, getSetting, sheetOf } from "./light.ts";
 import { bookPartRest } from "./rest.ts";
 import { feetLeft, missing, useCost, useGives, type Cost, type TurnLeft } from "../../shared/rulebook-turn.ts";
-import { charge, linesNow, stanceNow, turnLeftNow } from "./stance.ts";
+import { charge, lastingNow, linesNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { useEvents, usesNow, vitalsNow } from "./used.ts";
 
 // ---- what the play screen is told ----------------------------------------------------
@@ -101,6 +101,7 @@ function nowOf(world: WorldDb, storyId: number, person: { id: number; name: stri
     on: uses.state.on,
     slots: casting ? slotsLeft(casting, castingOf(spellEvents(world, storyId), person.id)) : [],
     people: peopleOf(world, storyId, events, lines),
+    did: lastingNow(world, storyId).flatMap((g) => (g.by === person.id ? [{ personId: g.personId, what: g.what }] : [])),
     lastHit: blow?.event.taken ?? lastHitOf(events, person.id),
     ...(blow ? { blow: { by: blow.by, byName: blow.by === null ? "" : (world.getPerson(blow.by)?.name ?? ""), ...(blow.how ? { how: blow.how } : {}) } } : {}),
     ...(turn && hitsOf(world, storyId).used(person.id).includes(SPARED) ? { spared: true } : {}),
@@ -246,7 +247,7 @@ export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: 
     const costs = late ? [] : costsOf(uses.cls, out.action, out.says, left, out.what);
     const feet = out.turn?.feet ?? 0;
     const problem = (out.action === "action-surge" || feet > 0) && !mine ? "It is not their turn yet." : feet > 0 && feetLeft(left, vitalsNow(world, storyId, person.id).speed) < feet ? `That takes ${feet} feet of movement, and they have less left.` : turnLacks(world, storyId, person.id, out.action, { left, mine }, costs);
-    return problem ? { problem } : { costs, ...(costs.includes("attack") ? { attacks: Math.max(attacksATurn(uses.cls.cls, uses.cls.level), ownAttacks(uses.cls)) } : {}), ...useGives(out.action, uses.cls.level, out.what ?? ""), ...(out.turn ?? {}) };
+    return problem ? { problem } : { costs, ...(costs.includes("attack") ? { attacks: Math.max(attacksATurn(uses.cls.cls, uses.cls.level), ownAttacks(uses.cls)) } : {}), ...useGives(out.action, uses.cls.level, out.what ?? "", ownSteady(uses.cls)), ...(out.turn ?? {}) };
   });
 
   const said: string[] = [out.line];
@@ -361,11 +362,13 @@ export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: 
     for (const c of cards) if (endCondition(world.rules.open, c.id!, { reason: `${out.name}.`, quote: "", until: scene.storyTime ?? "", origin: "player" })) notes.push(`The ${c.name.trim()} card is taken off ${target.name}.`);
   }
 
+  let missed = false;
   /** How much of a blow is gone once it is another one: all of it when it misses now. */
   const turned = (blow: Blow, effect: { how: "miss" | "armor" | "again" | "half"; amount: number }): number => {
     const { roll, event } = blow;
     if (effect.how === "half") return event.taken - Math.floor(event.taken / 2);
     if (effect.how === "miss") {
+      missed = true;
       said.push("The attack misses.");
       return event.taken;
     }
@@ -386,6 +389,7 @@ export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: 
       said.push("The attack hits all the same.");
       return 0;
     }
+    missed = true;
     said.push("The attack misses.");
     return event.taken;
   };
@@ -407,7 +411,7 @@ export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: 
       touch(target, { type: "heal", personId: target.id, who: target.name, amount: effect.amount, max: maxOf(target.id) });
     } else if (effect.type === "harm") {
       // Damage with no roll to avoid it, taken through their defences like any other.
-      const { taken, because } = damageAgainst(vitalsNow(world, storyId, target.id), effect.amount, effect.kind);
+      const { taken, because } = damageAgainst(effect.pierces ? { ...vitalsNow(world, storyId, target.id), resist: [] } : vitalsNow(world, storyId, target.id), effect.amount, effect.kind);
       touch(target, { type: "damage", personId: target.id, who: target.name, amount: effect.amount, kind: effect.kind, taken, crit: false, knockOut: false, max: maxOf(target.id), fate: fateOf(world, storyId, target.id), because, ...endureOf(world, storyId, target.id) });
     } else if (effect.type === "stand") {
       // The blow leaves them standing with that much, and not down at 0: it is as if they never fell.
@@ -462,6 +466,7 @@ export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: 
     ...(saves.length > 0 ? { saves } : {}),
     ...(results.length > 0 ? { results } : {}),
     ...(out.spared ? { spared: out.spared } : {}),
+    ...(missed ? { turned: true as const } : {}),
     ...(out.answered ? { answered: out.answered } : {}),
     ...(out.answeredFor ? { answeredFor: out.answeredFor } : {}),
     notes,

@@ -75,6 +75,10 @@ export interface Given {
   spell?: string;
   /** It ends when whoever did it goes down or is kept from acting. */
   bound?: true;
+  /** Only one at a time: given to someone else by the same person, the last one ends. */
+  alone?: true;
+  /** It is the last one passed on, and has only as long as that had left. */
+  passed?: true;
 }
 
 /** What a line takes off someone: everything given that fits every part named. */
@@ -180,7 +184,12 @@ export function lastingOf(lines: readonly (LastingLine | null)[]): Given[] {
       on = on.filter((g) => !(g.hurt && hurt.includes(g.personId)) && !(g.spell !== undefined && letGo.includes(g.by)) && !(g.bound && down.includes(g.by)) && !(l.lifts ?? []).some((x) => lifted(g, x)));
     }
     // The same thing given again by the same person takes the place of the first.
-    if (fighting) for (const g of l.gives ?? []) on = [...on.filter((x) => !(x.what === g.what && x.personId === g.personId && x.by === g.by)), { ...g, begun: false, round }];
+    if (fighting) {
+      for (const g of l.gives ?? []) {
+        const last = on.filter((x) => x.what === g.what && x.by === g.by && (x.personId === g.personId || (g.alone === true && x.alone === true)));
+        on = [...on.filter((x) => !last.includes(x)), { ...g, begun: false, round: (g.passed ? last.at(-1)?.round : undefined) ?? round }];
+      }
+    }
   }
   return on.map(({ begun: _begun, round: _round, ...g }) => g);
 }
@@ -230,7 +239,7 @@ export const lastingAmount = (on: readonly Given[], personId: number, what: "ac"
 
 const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => string>> = {
   ac: (g) => `${g.who} has ${g.amount} more Armor Class`,
-  speed: (g) => ((g.amount ?? 0) < 0 ? `${g.who} has ${-(g.amount ?? 0)} feet less Speed` : `${g.who} has ${g.amount} feet more Speed`),
+  speed: (g) => ((g.amount ?? 0) <= -200 ? `${g.who} cannot move` : (g.amount ?? 0) < 0 ? `${g.who} has ${-(g.amount ?? 0)} feet less Speed` : `${g.who} has ${g.amount} feet more Speed`),
   goaded: (g) => `${g.who} has Disadvantage on attacks against anyone but whoever goaded them`,
   open: (g) => `the next attack by somebody else against ${g.who} has Advantage`,
   feinted: (g) => `the next attack against ${g.who} by whoever feinted has Advantage`,

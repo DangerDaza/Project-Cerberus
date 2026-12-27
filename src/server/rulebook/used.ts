@@ -17,7 +17,7 @@ import { hitsOf } from "./hits.ts";
 import { ownGiven, ownStates, type Purse } from "../../shared/rulebook-subplay.ts";
 import { INCAPACITATING } from "../../shared/rulebook-play.ts";
 import { sheetOf } from "./light.ts";
-import { lastingNow } from "./stance.ts";
+import { lastingNow, openingNow } from "./stance.ts";
 
 /** Everything that changed what anyone has left of their class's features in a story, in the order it happened. */
 export function useEvents(world: WorldDb, storyId: number): UseEvent[] {
@@ -93,7 +93,7 @@ export function vitalsNow(world: WorldDb, storyId: number, personId: number, eve
   const now = usesNow(world, storyId, personId, events);
   const on = now?.state.on ?? [];
   const given = lastingNow(world, storyId);
-  const own = ownGiven(now?.cls, on);
+  const own = ownGiven(now?.cls, openingNow(world, storyId) ? [...on, "opening"] : on);
   const ac = Math.max(vitals.ac, own.acLeast) + own.ac + lastingAmount(given, personId, "ac");
   const more = new Set<DamageType>(own.resist);
   if (on.includes("rage")) for (const kind of ["Bludgeoning", "Piercing", "Slashing"] as const) more.add(kind);

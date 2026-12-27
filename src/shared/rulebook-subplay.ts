@@ -5,7 +5,7 @@
 // in for something the book has: a count called "rage" in a file is "own-rage" here.
 
 import { AFTER_REROLL, rerollAsks, rerollOf, type ActionDef, type Ask, type ClassState, type Resource, type SaveAsk, type UseEffect, type UseInput, type UseNow, type UsePerson, type UsesView } from "./rulebook-classes.ts";
-import { BEGUN, DID, SPARED } from "./rulebook-hits.ts";
+import { BEGUN, DID, SPARED, TURNED } from "./rulebook-hits.ts";
 import type { Ability } from "./rulebook.ts";
 import { abilityModifier, SKILLS, type RollLean, type SkillId } from "./rulebook-play.ts";
 import type { DamagePart } from "./rulebook-attack.ts";
@@ -96,8 +96,8 @@ export interface LeanAt {
 }
 
 /** Why others have Disadvantage on a saving throw against what someone does, one that deals these. */
-export const ownBurdens = (s: Of | null | undefined, on: readonly string[], kinds: readonly string[]): string[] =>
-  s && ownOf(s) ? gather(s, (f) => f.whiles).flatMap(({ x, feature }) => (x.burdens && there(s, on, x) && (x.burdens === "all" || x.burdens.some((k) => kinds.includes(k))) ? [`${feature}: Disadvantage.`] : [])) : [];
+export const ownBurdens = (s: Of | null | undefined, on: readonly string[], kinds: readonly string[], spell = false): string[] =>
+  s && ownOf(s) ? gather(s, (f) => f.whiles).flatMap(({ x, feature }) => (x.burdens && there(s, on, x) && (x.burdens === "all" || (x.burdens === "spells" ? spell : x.burdens.some((k) => kinds.includes(k)))) ? [`${feature}: Disadvantage.`] : [])) : [];
 
 /** What the subclass does for one roll, each with the name of its feature. */
 export function ownLeans(s: Of | null | undefined, on: readonly string[], at: LeanAt): RollLean {
@@ -144,6 +144,11 @@ export function ownBeside(s: Of | null | undefined, on: readonly string[]): { be
 
 /** Whether the subclass lets a cantrip take the place of one attack. */
 export const ownCantrip = (s: Of | null | undefined): boolean => !!s && !!ownOf(s) && ownFeatures(s).some((f) => f.gives?.cantrip);
+
+/** How many attacks a spell can take the place of, and of which level at most, or nothing. */
+export const ownWarcast = (s: Of | null | undefined): { attacks: number; most: number } | undefined => (s && ownOf(s) ? ownFeatures(s).flatMap((f) => (f.gives?.warcast ? [f.gives.warcast] : [])).at(-1) : undefined);
+/** Whether Steady Aim leaves them their movement. */
+export const ownSteady = (s: Of | null | undefined): boolean => !!s && !!ownOf(s) && ownFeatures(s).some((f) => f.gives?.steady);
 
 /** How many attacks the subclass gives with one Attack action, when it says. */
 export const ownAttacks = (s: Of | null | undefined): number => (s && ownOf(s) ? Math.max(1, ...ownFeatures(s).map((f) => numOf(f.gives?.attacks, numbersOf(s)))) : 1);
@@ -225,7 +230,7 @@ export const dcOf = (s: Of, save: SubSave): number => 8 + s.proficiency + Math.m
 export function givenBy(s: Of, by: number, from: string, g: SubGives, to: { personId: number; name: string }, rolled: number, dice?: { count: number; sides: number; plus: number }, save?: SubSave): Given {
   const amount = g.amount === undefined ? undefined : g.amount === "roll" ? rolled : numOf(g.amount, numbersOf(s));
   // Read by the same rules as a class's own: a saving throw each turn, and what ends it early.
-  const early = { ...(g.repeats && save ? { save: { ability: save.ability, dc: dcOf(s, save) } } : {}), ...(g.hurt ? { hurt: true as const } : {}), ...(g.bound ? { bound: true as const } : {}) };
+  const early = { ...(g.repeats && save ? { save: { ability: save.ability, dc: dcOf(s, save) } } : {}), ...(g.hurt ? { hurt: true as const } : {}), ...(g.bound ? { bound: true as const } : {}), ...(g.alone ? { alone: true as const } : {}) };
   return { what: g.what, personId: to.personId, who: to.name, by, source: from, until: g.until, ...early, ...(amount === undefined ? {} : { amount }), ...(g.dice && dice ? { dice } : {}) };
 }
 
@@ -259,7 +264,7 @@ export function ownActions(s: ClassState, now: UseNow, auto = false): ActionDef[
       has: () => true,
       ...(paid.cost ? { cost: paid.cost } : {}),
       says: () => `${TAKES_WORDS[x.takes]}: ${x.says}${paid.spared ? ` ${spareOf(s)!.name}: a d${paid.sides}, and nothing is spent.` : slot ? ` It takes a level ${slot.level} spell slot now.` : x.cost?.or && paid.cost && paid.cost.id !== countId(own, x.cost.id) ? ` It takes ${paid.cost.by} ${countName(s, paid.cost.id)} now.` : ""}`,
-      asks: () => [...asksOf(x, now), ...(x.cost?.most !== undefined && paid.cost ? [{ kind: "amount" as const, label: "How many are spent", min: paid.cost.by, max: mostOf(s, now, x.cost, paid.cost), start: paid.cost.by }] : []), ...(x.again === undefined ? [] : rerollAsks())],
+      asks: () => [...asksOf(s, x, now), ...(x.cost?.most !== undefined && paid.cost ? [{ kind: "amount" as const, label: "How many are spent", min: paid.cost.by, max: mostOf(s, now, x.cost, paid.cost), start: paid.cost.by }] : []), ...(x.again === undefined ? [] : rerollAsks())],
       blocked: () => (paid.slot !== undefined && !slot ? `Nothing is left to pay for it, and no spell slot of level ${paid.slot} or higher.` : blockedBy(s, own, x, now)),
       run: ({ input, roll }) => runUse(s, own, x, now, paid, input, roll),
     });
@@ -293,10 +298,19 @@ export function ownActions(s: ClassState, now: UseNow, auto = false): ActionDef[
   return out;
 }
 
-function asksOf(x: SubUse, now: UseNow): Ask[] {
+/** What a use divides when no die decides it, so that the player can say who gets how much. */
+const fixedShare = (s: Of, x: SubUse): number => {
+  if (!x.share || !x.roll) return 0;
+  const p = partOf(s, x.roll);
+  return p.count === 0 ? p.plus * (x.roll.times ?? 1) : 0;
+};
+
+function asksOf(s: Of, x: SubUse, now: UseNow): Ask[] {
+  const fixed = fixedShare(s, x);
   const asks: Ask[] = [];
   const who = x.who ?? "self";
-  if (who === "many") asks.push({ kind: "targets", label: "Who it is used on" });
+  if (x.share && fixed) asks.push({ kind: "share", label: x.does === "heal" ? "Hit Points for each" : "Temporary Hit Points for each", total: fixed });
+  else if (who === "many") asks.push({ kind: "targets", label: "Who it is used on" });
   else if (x.answers && who !== "self") {
     // Only whoever that blow hurt.
     const hurt = now.people.filter((p) => answered(x, p, now)).map((p) => p.personId);
@@ -327,6 +341,13 @@ const mendable = (x: SubUse, p: UsePerson, now: UseNow): boolean => {
 /** Who is elsewhere after something, as the line keeps it. */
 export const awayOf = (a: Away, by: number, target: number): Apart[] => (a === "self" ? [{ personId: by }] : [{ personId: target, ...(a === "drawn" ? { near: by } : {}) }]);
 
+/** Whether what something follows was used once more this turn than the thing itself. */
+function followed(own: OwnSubclass, x: { id: string; follows: string }, used: readonly string[] = [], turned = false): boolean {
+  const first = own.features.some((f) => [...(f.uses ?? []), ...(f.hits ?? [])].some((u) => u.id === x.follows)) ? `${OWN}${x.follows}${turned ? TURNED : ""}` : `${DID}${x.follows}`;
+  const times = (id: string): number => used.filter((u) => u === id).length;
+  return times(first) > times(`${OWN}${x.id}`);
+}
+
 function blockedBy(s: ClassState, own: OwnSubclass, x: SubUse, now: UseNow): string {
   if (x.answers && !now.people.some((p) => answered(x, p, now))) {
     if ((x.who ?? "self") !== "self") return "Nobody it could be used on has just been hurt that way.";
@@ -338,11 +359,10 @@ function blockedBy(s: ClassState, own: OwnSubclass, x: SubUse, now: UseNow): str
   if (x.mine && now.fight && !now.fight.mine) return "It is only for their own turn.";
   if (x.fresh && now.fight && !now.used?.includes(`${BEGUN}${stateId(own, x.on!)}`)) return "It goes with the turn that began it, and that is over.";
   if (x.follows && now.fight) {
-    const first = own.features.some((f) => f.uses?.some((u) => u.id === x.follows)) ? `${OWN}${x.follows}` : `${DID}${x.follows}`;
-    const times = (id: string): number => (now.used ?? []).filter((u) => u === id).length;
-    if (times(first) <= times(`${OWN}${x.id}`)) return "It goes with something else they use in the same turn, and that has not been used.";
+    if (!followed(own, { id: x.id, follows: x.follows }, now.used)) return "It goes with something else they use in the same turn, and that has not been used.";
   }
   if (x.after && now.fight && !now.casts?.some((c) => (!x.after!.slot || c.slot) && (!x.after!.schools || x.after!.schools.includes(c.school)) && (!x.after!.spells || x.after!.spells.some((n) => n.toLowerCase() === c.spell.toLowerCase())))) return "It follows a spell of theirs in the same turn, and none that will do has been cast.";
+  if (x.passes && !now.did?.some((d) => d.what === x.passes && now.people.some((p) => p.personId === d.personId && p.down))) return "It goes on to someone else only when whoever has it is down.";
   if (x.once && now.used?.includes(`${OWN}${x.id}`)) return "It is once a turn, and this turn has had it.";
   if (x.starts && now.on.includes(stateId(own, x.starts))) return "It is on already.";
   if (x.stops && !now.on.includes(stateId(own, x.stops))) return "It is not on.";
@@ -367,7 +387,10 @@ function runUse(s: ClassState, own: OwnSubclass, x: SubUse, now: UseNow, paid: P
   const find = (id: number | undefined): UsePerson | undefined => now.people.find((p) => p.personId === id);
   const self = find(now.personId)!;
   const who = x.who ?? "self";
-  const targets = who === "self" ? [self] : who === "many" ? (input.targets ?? []).map(find).filter((p): p is UsePerson => !!p && p.personId !== now.personId && !p.dead) : [find(input.target)].filter((p): p is UsePerson => !!p);
+  const fixed = fixedShare(s, x);
+  const parts = fixed ? (input.share ?? []).filter((y) => y.amount > 0) : [];
+  if (parts.reduce((t, y) => t + y.amount, 0) > fixed) return { problem: `There are ${fixed} Hit Points to divide, and more were given.` };
+  const targets = who === "self" ? [self] : who === "many" ? (fixed ? parts.map((y) => y.personId) : (input.targets ?? [])).map(find).filter((p): p is UsePerson => !!p && (p.personId !== now.personId || x.share === true) && !p.dead) : [find(input.target)].filter((p): p is UsePerson => !!p);
   if (targets.length === 0) return { problem: "Say who it is used on." };
   if (x.answers && !targets.every((t) => answered(x, t, now))) return { problem: `Nothing of that kind has just hurt ${targets[0]!.name}.` };
   if ((x.does === "raise") !== targets[0]!.dead && (x.does === "raise" || !x.answers)) return { problem: x.does === "raise" ? `${targets[0]!.name} is not dead.` : `${targets[0]!.name} is dead.` };
@@ -388,14 +411,19 @@ function runUse(s: ClassState, own: OwnSubclass, x: SubUse, now: UseNow, paid: P
   const saves: SaveAsk[] = [];
   const gives: Given[] = [];
   const away: Apart[] = [];
-  const given = (g: SubGives, t: UsePerson): Given => givenBy(s, now.personId, x.name, g, g.to === "self" ? self : t, total, part, x.save);
+  const given = (g: SubGives, t: UsePerson): Given => ({ ...givenBy(s, now.personId, x.name, g, g.to === "self" ? self : t, total, part, x.save), ...(x.passes === g.what ? { passed: true as const } : {}) });
   for (const t of targets) {
-    if (x.does === "heal" || x.does === "temp") effects.push({ type: x.does, target: t.personId, amount: total });
+    if (x.does === "heal" || x.does === "temp") {
+      // Divided: as the player says when nothing is rolled, and evenly when dice decide, what is left over going to the first.
+      const at = targets.indexOf(t);
+      const amount = !x.share ? total : fixed ? parts[at]!.amount : Math.floor(total / targets.length) + (at < total % targets.length ? 1 : 0);
+      effects.push({ type: x.does, target: t.personId, amount });
+    }
     if (x.does === "stand") effects.push({ type: "stand", target: t.personId, amount: Math.max(1, total) });
     if (x.does === "raise") effects.push({ type: "stand", target: t.personId, amount: Math.max(1, total) });
     if (x.does === "less") effects.push({ type: "less", target: t.personId, amount: total });
     if (x.does === "miss" || x.does === "armor" || x.does === "again" || x.does === "half") effects.push({ type: "turn", target: t.personId, how: x.does, amount: total });
-    if (x.does === "harm" && !x.save) effects.push({ type: "harm", target: t.personId, amount: total, kind });
+    if (x.does === "harm" && !x.save) effects.push({ type: "harm", target: t.personId, amount: total, kind, ...(x.pierces ? { pierces: true as const } : {}) });
     if (x.away && !x.save) away.push(...awayOf(x.away, now.personId, t.personId));
     if (x.save) {
       const failing = (x.gives ?? []).filter((g) => !g.always).map((g) => given(g, t));
@@ -460,7 +488,7 @@ function runUse(s: ClassState, own: OwnSubclass, x: SubUse, now: UseNow, paid: P
     ...(x.stops ? { off: stateId(own, x.stops) } : {}),
     ...(dice.length > 0 ? { dice, sides: part!.sides, plus: part!.plus, total } : {}),
     ...(x.turn?.disengage ? { what: "Disengage" } : {}),
-    ...(x.turn ? { turn: { ...(x.turn.dash ? { dash: true } : {}), ...(x.turn.feet ? { feet: x.turn.feet } : {}), ...(x.turn.action || x.turn.attacks || x.turn.strikes ? { gives: { ...(x.turn.action ? { action: x.turn.action } : {}), ...(x.turn.attacks ? { attacks: x.turn.attacks } : {}), ...(x.turn.strikes ? { strikes: x.turn.strikes } : {}) } } : {}) } } : {}),
+    ...(x.turn ? { turn: { ...(x.turn.dash ? { dash: true } : {}), ...(x.turn.feet ? { feet: x.turn.feet } : {}), ...(x.turn.action || x.turn.attacks || x.turn.strikes || x.turn.quick ? { gives: { ...(x.turn.quick ? { quick: true } : {}), ...(x.turn.action ? { action: x.turn.action } : {}), ...(x.turn.attacks ? { attacks: x.turn.attacks } : {}), ...(x.turn.strikes ? { strikes: x.turn.strikes } : {}) } } : {}) } } : {}),
     ...(gives.length > 0 ? { given: gives } : {}),
     ...(away.length > 0 ? { away: [...new Map(away.map((a) => [a.personId, a])).values()] } : {}),
     ...(orders ? { orders } : {}),
@@ -483,6 +511,8 @@ export interface OwnTick {
   when: SubHit["when"];
   /** It strikes somebody else besides, who has to be named. */
   second?: true;
+  /** It is part of something else they used, and takes no Reaction. */
+  free?: true;
 }
 
 export interface OwnScene {
@@ -497,10 +527,32 @@ export interface OwnScene {
   used?: readonly string[];
   /** The first round of a fight is on. */
   opening?: boolean;
+  /** The attack's own name. */
+  name?: string;
+  /** The class's own ticks that go with it. Left out: it is not known yet. */
+  ticked?: readonly string[];
+  /** What they have done to the target that still lasts. */
+  marks?: readonly string[];
+  /** It is an Opportunity Attack. */
+  flees?: boolean;
 }
 
+/** What of a subclass goes with an Opportunity Attack by itself. */
+export const ownFlees = (s: ClassState | null, on: readonly string[]): string[] => (s && ownOf(s) ? gather(s, (f) => f.hits).flatMap(({ x }) => (x.flees && there(s, on, x) ? [`${OWN}${x.id}`] : [])) : []);
+
+const goesWith = (s: Of, x: SubHit, scene: OwnScene): boolean =>
+  (!x.ticks || !scene.ticked || x.ticks.some((t) => scene.ticked!.some((y) => y.split(":")[0] === t))) &&
+  (!x.names || x.names.some((n) => n.toLowerCase() === scene.name?.toLowerCase())) &&
+  (!x.marks || !scene.marks || scene.marks.includes(x.marks)) &&
+  (!x.flees || scene.flees === true) &&
+  (!x.follows || followed(ownOf(s)!, { id: x.id, follows: x.follows }, scene.used, true));
+
+/** Whether something that is once a turn has been had this turn: itself, or another of its group that is once a turn too. */
+const had = (s: Of, x: SubHit, used?: readonly string[]): boolean =>
+  x.once === true && gather(s, (f) => f.hits).some(({ x: y }) => (y.id === x.id || (y.once === true && y.group !== undefined && y.group === x.group)) && used?.includes(`${OWN}${y.id}`) === true);
+
 const fits = (s: Of, purse: Purse, x: SubHit, scene: OwnScene): boolean =>
-  there(s, purse.on, x) && (!x.reach || x.reach === scene.how) && (!x.with || (x.with === "unarmed") === scene.bare) && (!x.props || x.props.some((p) => scene.props?.includes(p))) && (!x.opening || scene.opening === true) && !(x.mine && scene.mine === false) && !(x.once && scene.used?.includes(`${OWN}${x.id}`));
+  there(s, purse.on, x) && goesWith(s, x, scene) && (!x.reach || x.reach === scene.how) && (!x.with || (x.with === "unarmed") === scene.bare) && (!x.props || x.props.some((p) => scene.props?.includes(p))) && (!x.opening || scene.opening === true) && !(x.mine && scene.mine === false) && !had(s, x, scene.used);
 
 /** Whether something can be paid for now. */
 const pays = (purse: Purse, paid: Paid): boolean => !paid.cost || (purse.left[paid.cost.id] ?? 0) >= paid.cost.by;
@@ -522,6 +574,7 @@ export function ownTicks(s: ClassState | null, purse: Purse, scene: OwnScene): O
       when: x.when,
       ...(x.kinds && x.kinds.length > 1 ? { kinds: x.kinds } : {}),
       ...(x.second ? { second: true as const } : {}),
+      ...(x.follows ? { free: true as const } : {}),
     });
   }
   return out;
@@ -561,7 +614,7 @@ export function ridersOf(s: ClassState | null, purse: Purse, scene: OwnScene, ti
     const tick = ticked.find((t) => t.split(":")[0] === id);
     if (!tick || !when.includes(x.when)) continue;
     if (!fits(s, purse, x, scene)) {
-      why.push(`${x.name} was left out: ${x.once && scene.used?.includes(id) ? "it is once a turn, and this turn has had it" : "it does not go with this attack"}.`);
+      why.push(`${x.name} was left out: ${had(s, x, scene.used) ? "it is once a turn, and this turn has had it" : "it does not go with this attack"}.`);
       continue;
     }
     if (x.group && taken.has(x.group)) {
@@ -587,6 +640,8 @@ export function ridersOf(s: ClassState | null, purse: Purse, scene: OwnScene, ti
 export const riderDamage = (r: Rider, own: DamageType | ""): DamagePart[] => (r.dice && !r.x.second ? [{ ...r.dice, kind: r.kind || own }] : []);
 export const diceShape = shape;
 
+/** Whether a tick is a blow made at once, outside their own attacks. */
+export const isAnswer = (when: SubHit["when"]): boolean => when === "riposte" || when === "answer";
 /** Whether someone can strike back at whoever just missed them, and has what it takes. */
 export const strikesBack = (s: ClassState | null, purse: Purse): boolean => ownTicks(s, purse, { how: "melee", bare: false }).some((t) => t.when === "riposte");
 

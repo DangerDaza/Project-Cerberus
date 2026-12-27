@@ -7,7 +7,7 @@
 import { readOwnSubclasses, readSubclassFile, type OwnSubclass } from "../../shared/rulebook-subclass.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
-import { srd, type Rulebook } from "./library.ts";
+import { spellKey, srd, type Rulebook } from "./library.ts";
 
 const KEY = "rulebook_subclasses";
 
@@ -20,12 +20,22 @@ export function ownSubclasses(world: WorldDb): OwnSubclass[] {
   return (Array.isArray(list) ? list : []).flatMap((x) => readOwnSubclasses([x]).subclasses);
 }
 
-/** Every spell one names has to be one of the rule book's: a sheet can hold no other. */
-function checkSpells(s: OwnSubclass, book: Rulebook): void {
-  const names = new Set(book.ofKind("spell").map((e) => e.name.toLowerCase()));
-  const all = [...(s.casting?.with ?? []), ...s.features.flatMap((f) => (f.gives?.spells ?? []).flatMap(([, list]) => list))];
-  const missing = all.find((n) => !names.has(n.toLowerCase()));
-  if (missing) throw new UserError(`${s.name}: "${missing}" is not a spell of the rule book, and a sheet holds only those.`);
+/** Every spell one names has to be one of the rule book's: a sheet can hold no other. Each is kept as the book spells it, so it is the same spell as one the sheet has already. */
+function withSpells(s: OwnSubclass, book: Rulebook): OwnSubclass {
+  const names = new Map(book.ofKind("spell").map((e) => [spellKey(e.name), e.name]));
+  const known = (n: string): string => {
+    const name = names.get(spellKey(n));
+    if (!name) throw new UserError(`${s.name}: "${n}" is not a spell of the rule book, and a sheet holds only those.`);
+    return name;
+  };
+  return {
+    ...s,
+    ...(s.casting?.with ? { casting: { ...s.casting, with: s.casting.with.map(known) } } : {}),
+    features: s.features.map((f) => ({
+      ...f,
+      ...(f.gives ? { gives: { ...f.gives, ...(f.gives.spells ? { spells: f.gives.spells.map(([level, list]): [number, string[]] => [level, list.map(known)]) } : {}), ...(f.gives.free ? { free: f.gives.free.map((x) => ({ ...x, spell: known(x.spell) })) } : {}) } } : {}),
+    })),
+  };
 }
 
 function write(world: WorldDb, list: OwnSubclass[]): OwnSubclass[] {
@@ -49,9 +59,9 @@ export function importSubclasses(world: WorldDb, raw: unknown, book: Rulebook = 
     const name = typeof file.name === "string" ? file.name.slice(0, 120) : "A file";
     const read = readSubclassFile(typeof file.text === "string" ? file.text : "");
     if (!read.subclass) throw new UserError(`${name}: ${read.error ?? "it could not be read."}`);
-    checkSpells(read.subclass, book);
-    if (coming.some((s) => s.id === read.subclass!.id)) throw new UserError(`${name}: another of these files holds the same subclass.`);
-    coming.push(read.subclass);
+    const subclass = withSpells(read.subclass, book);
+    if (coming.some((s) => s.id === subclass.id)) throw new UserError(`${name}: another of these files holds the same subclass.`);
+    coming.push(subclass);
   }
   const have = ownSubclasses(world);
   const replaced = coming.filter((s) => have.some((x) => x.id === s.id)).map((s) => s.name);

@@ -6,6 +6,7 @@ import { ATTACKS_MOST, type Attack } from "./rulebook-attack.ts";
 import { INITIATIVE_HIGH, HP_HIGH, SPEED_HIGH, vitalsOf } from "./rulebook-full.ts";
 import { ABILITIES, SKILLS, TOOLS, abilityModifier, type Sheet, type SkillId } from "./rulebook-play.ts";
 import { FEATURES, type FeatureId } from "./rulebook-features.ts";
+import { MASTERY_WORDS } from "./rulebook-picks.ts";
 import { slotsFor, type Casting, type SheetSpell } from "./rulebook-spells.ts";
 import { numOf, type NumState, type OwnSubclass } from "./rulebook-subclass.ts";
 
@@ -102,7 +103,7 @@ export function withPath(sheet: Sheet, full: boolean): Sheet {
 
   const strikes = gives.flatMap((g) => g.strikes ?? []).map((x): Attack => {
     const mod = Math.max(...x.mod.map((a) => abilityModifier(sheet.scores[a])));
-    return { name: x.name, reach: x.reach, span: x.span, bonus: mod + sheet.proficiency, damage: [{ count: numOf(x.dice.count, n), sides: numOf(x.dice.sides, n), plus: numOf(x.dice.plus, n) + (x.bare ? 0 : mod), kind: x.kind }], rider: x.says ?? "" };
+    return { name: x.name, reach: x.reach, span: x.span, bonus: mod + sheet.proficiency, damage: [{ count: numOf(x.dice.count, n), sides: numOf(x.dice.sides, n), plus: numOf(x.dice.plus, n) + (x.bare ? 0 : mod), kind: x.kind }], rider: [x.says ?? "", x.mastery ? `Mastery, ${x.mastery}: ${MASTERY_WORDS[x.mastery] ?? ""}`.trim() : ""].filter(Boolean).join(" ") };
   });
   if (strikes.length > 0) out.attacks = [...(sheet.attacks ?? []).filter((a) => !strikes.some((s) => s.name.toLowerCase() === a.name.toLowerCase())), ...strikes].slice(-ATTACKS_MOST);
 

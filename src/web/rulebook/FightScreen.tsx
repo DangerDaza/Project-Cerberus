@@ -12,11 +12,11 @@ import type { OpponentsRequest } from "../../shared/rulebook-encounter.ts";
 import { OUTCOMES, TALK_MOST, type FightRequest, type FightState, type Fighter, type Outcome, type Side } from "../../shared/rulebook-fight.ts";
 import { slowedBy, stanceOf, TELL_MOST } from "../../shared/rulebook-tell.ts";
 import { SWAPS, canSwap, masteryOf, propertiesOf } from "../../shared/rulebook-mastery.ts";
-import { attackCost, feetLeft, isLong, missing, spellCost, turnsLeft } from "../../shared/rulebook-turn.ts";
+import { attackCost, feetLeft, isLong, lastStriker, missing, spellCost, strikeAtBlow, turnsLeft } from "../../shared/rulebook-turn.ts";
 import { vitalsOf, type StandingView } from "../../shared/rulebook-full.ts";
 import { plainSheet, signed, type RulebookPlay } from "../../shared/rulebook-play.ts";
 import type { CastRequest, CastingView, SpellView } from "../../shared/rulebook-spells.ts";
-import { OWN, SPARE, ownAnswers, ownGiven, ownTicks, purseOf } from "../../shared/rulebook-subplay.ts";
+import { OWN, SPARE, isAnswer, ownAnswers, ownGiven, ownTicks, purseOf } from "../../shared/rulebook-subplay.ts";
 import { givenWords, lastingAmount, lastingOf, type Given } from "../../shared/rulebook-lasting.ts";
 import { giftTick, giftsLeft, strikeTicks } from "../../shared/rulebook-strikes.ts";
 import type { UseRequest } from "../../shared/rulebook-classes.ts";
@@ -249,7 +249,25 @@ export function FightScreen({
           const missed = leftOf(f.personId).missedBy.filter(up);
           return blow && tick ? missed.map((at) => ({ by: f, blow, at: fight.fighters.find((x) => x.personId === at)!, words: "", tick })).filter((x) => x.at) : [];
         });
-  const openings = [...chances, ...answers, ...ripostes];
+  /** And those that answer any attack, whomever it was made at. */
+  const striker = over ? null : lastStriker(lines.map((m) => m.dice));
+  const replies =
+    striker && up(striker.by)
+      ? fight.fighters
+          .filter((f) => f.side === "with" && f.personId !== striker.by && up(f.personId))
+          .flatMap((f) => {
+            const sheet = book.sheets[f.personId] ?? plainSheet();
+            const view = (book.uses ?? []).find((u) => u.personId === f.personId);
+            const marks = lasting.filter((g) => g.by === f.personId && g.personId === striker.by).map((g) => g.what as string);
+            const at = fight.fighters.find((x) => x.personId === striker.by);
+            return attacksOf(sheet).flatMap((blow) => {
+              const far = blow.reach === "ranged";
+              const tick = ownTicks(classStateOf(sheet), purseOf(view), { how: far ? "ranged" : "melee", name: blow.name, bare: blow.name === UNARMED, used: view?.used ?? [], marks }).find((t) => t.when === "answer");
+              return tick && at && !("problem" in strikeAtBlow(leftOf(f.personId), striker, f.personId, striker.by, tick.free === true)) ? [{ by: f, blow, at, words: "", tick }] : [];
+            }).slice(0, 1);
+          })
+      : [];
+  const openings = [...chances, ...answers, ...ripostes, ...replies];
   const cannot = (a: (typeof attacks)[number]): string => {
     const cost = attackCost(left, true, sheet, a);
     return "problem" in cost ? cost.problem : "";
@@ -263,7 +281,7 @@ export function FightScreen({
   const how = howOf(attack, thrown ? "ranged" : "melee");
   const caster: CastingView | undefined = (book.casting ?? []).find((c) => c.personId === fight.turn);
   const usesOfTurn = (book.uses ?? []).find((u) => u.personId === fight.turn);
-  const ofOwn = ownTicks(classStateOf(sheet), purseOf(usesOfTurn), { how, bare: attack.name === UNARMED, props: propertiesOf(attack), used: usesOfTurn?.used ?? [], opening: fight.round === 1 }).filter((t) => t.when !== "riposte");
+  const ofOwn = ownTicks(classStateOf(sheet), purseOf(usesOfTurn), { how, name: attack.name, bare: attack.name === UNARMED, props: propertiesOf(attack), used: usesOfTurn?.used ?? [], opening: fight.round === 1 }).filter((t) => !isAnswer(t.when));
   const ticks = [...strikeTicks(classStateOf(sheet), usesOfTurn?.on.map((o) => o.id) ?? [], how, { attack: attack.name, holding: caster?.holding ?? "", gifts: giftsLeft(usesOfTurn) }), ...ofOwn];
   const ticked = ticks.filter((t) => extras[t.id] ?? t.start);
   const kindOf = (t: { id: string; kinds?: readonly string[] }): string => kinds[t.id] ?? t.kinds?.[0] ?? "";

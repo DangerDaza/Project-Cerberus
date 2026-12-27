@@ -2,9 +2,10 @@
 // fight left on them, and what a subclass of the world's own says is always so.
 
 import { lastingSaves } from "../../shared/rulebook-lasting.ts";
-import type { RollLean } from "../../shared/rulebook-play.ts";
+import { bookCondition, type RollLean } from "../../shared/rulebook-play.ts";
 import { ownBurdens, ownLeans, type LeanAt } from "../../shared/rulebook-subplay.ts";
 import type { WorldDb } from "../db/worlddb.ts";
+import { countedConditions } from "./light.ts";
 import { lastingNow } from "./stance.ts";
 import { usesNow } from "./used.ts";
 
@@ -13,6 +14,6 @@ export function rollLean(world: WorldDb, storyId: number, personId: number, at: 
   const own = uses ? ownLeans(uses.cls, uses.state.on, at) : { better: [], worse: [], extra: [] };
   const given = at.kind === "save" ? lastingSaves(lastingNow(world, storyId), personId, at.spell ? at.by : undefined) : { better: [], worse: [] };
   const doer = at.kind === "save" && at.by !== undefined && at.by !== personId ? usesNow(world, storyId, at.by) : null;
-  const burdens = doer ? ownBurdens(doer.cls, doer.state.on, at.kinds ?? []) : [];
+  const burdens = doer ? ownBurdens(doer.cls, [...doer.state.on, ...(countedConditions(world, storyId, at.by!).some((c) => bookCondition(c.name)?.key === "invisible") ? ["invisible"] : [])], at.kinds ?? [], at.spell === true) : [];
   return { ...own, better: [...own.better, ...given.better], worse: [...given.worse, ...burdens] };
 }

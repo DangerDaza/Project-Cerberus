@@ -55,7 +55,7 @@ import { spellNamed, spellText } from "./library.ts";
 import { countedConditions, getSetting, sheetOf } from "./light.ts";
 import { SUBCLASS_LEVEL, classKeyOf, classStateOf, type ClassState, type UseRoll } from "../../shared/rulebook-classes.ts";
 import { AFFINITIES } from "../../shared/rulebook-picks.ts";
-import { againCost, isLong, missing, cantripCost, spellCost } from "../../shared/rulebook-turn.ts";
+import { againCost, isLong, missing, cantripCost, spellCost, warcastCost } from "../../shared/rulebook-turn.ts";
 import { charge, leanNow, stanceNow } from "./stance.ts";
 import { pressedBy } from "./attack.ts";
 import { hitsOf } from "./hits.ts";
@@ -275,6 +275,9 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
     // A cantrip can be one of the attacks, for a subclass of the world's own that says so.
     const swap = how === "cantrip" && !left.quick && mine ? cantripCost(left, sheet, entry.castingTime, reckless.casts(caster.id).some((c) => spellNamed(c.spell)?.level === 0)) : null;
     if (swap) return swap;
+    const war = !left.quick && mine && how !== "again" ? warcastCost(left, sheet, entry.castingTime, entry.level, how === "slot" || how === "pact") : null;
+    // Only when no action is there for it alone, or the Attack action has begun: a spell that takes the action leaves no attack.
+    if (war) return war;
     const costs = how === "again" ? againCost(spellText(entry)) : spellCost(left, entry.castingTime, how === "slot" || how === "pact");
     const problem = missing(left, mine, costs);
     return problem ? { problem } : { costs, ...(left.quick && how !== "again" ? { gives: { quick: false } } : {}) };

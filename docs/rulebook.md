@@ -3252,3 +3252,34 @@ Held by `tests/unit/rulebook-subclass-blows.test.ts`, on a made-up subclass.
   against all their owner does, or only what deals one kind of damage.
 
 Held by `tests/unit/rulebook-subclass-blows.test.ts`, on a made-up subclass.
+
+## R67. Sneak Attacks, answers to any attack, and vows
+
+- **Only with one of the class's own ticks** (`ticks`), **only with some
+  attacks** (`names`), or **only against someone they have done something to**
+  (`marks`).
+- **A failed saving throw doubles the damage of the attack** (`double`): dice and
+  what is added to them, before Resistance.
+- **A miss that hits** (`sure`), whatever was rolled, and **further attacks this
+  turn with a hit** (`attacks`).
+- **An answer to any attack** (`when: "answer"`): one attack at once against
+  whoever has just attacked, hit or miss, for a Reaction. After another use of the
+  subclass (`follows`) it is part of that Reaction, and only when the blow missed
+  for it.
+- **What goes by itself with an Opportunity Attack that hits** (`flees`).
+- **Ticks of one group that are once a turn** share that one time.
+- **One at a time** (`alone` in what a file `gives`): given to someone else, the
+  last one ends. A use that `passes` it on is there only when whoever has it is
+  down, and it lasts only for what was left of it.
+- **While they are Invisible, or in the first round of a fight** (`invisible` and
+  `opening` for `whiles`): the app sees both by itself.
+- **Hit Points divided among several** (`share`): as the player says when the
+  number is fixed, evenly when it is rolled.
+- **Damage that passes Resistance by** (`pierces`), **a spell that takes a Bonus
+  Action** (`turn.quick`), **spells in place of attacks** (`gives.warcast`) and
+  **Steady Aim that keeps the Speed** (`gives.steady`).
+- **A mastery property on an attack of its own** (`strikes` with `mastery`).
+- The spells a file names are kept as the rule book spells them.
+
+Held by `tests/unit/rulebook-subclass-answers.test.ts`, on two made-up
+subclasses.

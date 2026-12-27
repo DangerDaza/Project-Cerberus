@@ -173,3 +173,59 @@ export const bellRinger: OwnSubclass = {
     },
   ],
 };
+
+/** A Rogue who does more to someone with a Sneak Attack, and most of all in the first round. */
+export const alleyFox: OwnSubclass = {
+  id: "alley-fox",
+  name: "Alley Fox",
+  cls: "rogue",
+  about: "",
+  features: [
+    {
+      level: 3,
+      name: "Teeth",
+      does: "Quick and unkind.",
+      counts: [{ id: "tricks", name: "Tricks", max: 3, unit: "use", back: "long" }],
+      whiles: [{ on: "opening", speed: 15 }, { on: "invisible", burdens: "spells" }],
+      gives: { steady: true, strikes: [{ name: "Fox Tooth", reach: "melee", span: "reach 5 ft.", mod: ["dex"], dice: { count: 1, sides: 6 }, kind: "Piercing", mastery: "Vex" }] },
+      hits: [
+        { id: "pounce", name: "Pounce", when: "hit", opening: true, ticks: ["sneak-attack"], start: true, double: true, save: { ability: "con", dc: ["dex"], fail: "takes it badly", pass: "rolls with it" }, says: "Twice the damage in the first round." },
+        { id: "nip", name: "Nip", when: "hit", names: ["Fox Tooth"], once: true, group: "bite", roll: { count: 1, sides: 6 }, says: "Only with the tooth." },
+        { id: "bite", name: "Bite", when: "hit", once: true, group: "bite", attacks: 1, roll: { count: 1, sides: 6 }, says: "And another attack." },
+      ],
+      uses: [
+        { id: "sting", name: "Sting", takes: "free", follows: "cunning-strike-save-trip", who: "other", roll: { count: 1, sides: 6 }, does: "harm", kinds: ["Poison"], pierces: true, says: "It gets through.", line: "It stings {target}." },
+      ],
+    },
+  ],
+};
+
+/** A Paladin who swears against one at a time, and answers whoever strikes. */
+export const gateWarden: OwnSubclass = {
+  id: "gate-warden",
+  name: "Gate Warden",
+  cls: "paladin",
+  about: "",
+  features: [
+    {
+      level: 3,
+      name: "The Gate",
+      does: "Nobody passes.",
+      gives: { warcast: { attacks: 1, most: 1 }, spells: [[3, ["Hunter's Mark"]]] },
+      uses: [
+        { id: "name", name: "Name", takes: "free", who: "other", gives: [{ what: "sworn", to: "target", until: "minute", alone: true }], says: "One at a time.", line: "{who} names {target}." },
+        { id: "name-on", name: "Name the Next", takes: "free", who: "other", passes: "sworn", gives: [{ what: "sworn", to: "target", until: "minute", alone: true }], says: "It goes on.", line: "{who} names {target} next." },
+        { id: "bread", name: "Bread", takes: "free", who: "many", share: true, roll: { count: 0, sides: 6, plus: 10 }, does: "heal", says: "Ten Hit Points between them.", line: "{who} breaks bread with {target}." },
+        { id: "wine", name: "Wine", takes: "free", who: "many", share: true, roll: { count: 1, sides: 6, plus: 3 }, does: "temp", says: "Shared evenly.", line: "{who} pours for {target}." },
+        { id: "haste", name: "Quick Word", takes: "free", turn: { quick: true }, says: "The next spell is quick.", line: "{who} speaks fast." },
+        { id: "bar", name: "Bar the Way", takes: "reaction", who: "any", answers: "any", roll: { count: 0, sides: 6, plus: 5 }, does: "armor", says: "Five more Armor Class.", line: "{who} bars the way." },
+      ],
+      hits: [
+        { id: "bar-back", name: "Bar and Strike", when: "answer", follows: "bar", says: "After a blow that missed for it." },
+        { id: "grudge", name: "Grudge", when: "answer", reach: "melee", marks: "sworn", says: "Whoever was named has just attacked." },
+        { id: "surely", name: "Surely", when: "miss", sure: true, once: true, says: "It hits." },
+        { id: "stay", name: "Stay", when: "hit", flees: true, start: true, gives: [{ what: "speed", to: "target", until: "turn", amount: -200 }], says: "They get no farther." },
+      ],
+    },
+  ],
+};
