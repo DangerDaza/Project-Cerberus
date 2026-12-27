@@ -1852,7 +1852,15 @@ answers change at any time. Pact of the Tome asks for the three cantrips
 and the two level 1 rituals of the Book of Shadows, from any class's list:
 they are always prepared, and are chosen again after a Short or a Long
 Rest. Eldritch Mind's Advantage is given to the saving throw the app rolls
-to keep Concentration. A sheet keeps the
+to keep Concentration. From level 5 Eldritch Smite is a tick beside an
+attack with the pact weapon while a Pact Magic slot is left: on a hit the
+app rolls 1d8 and one more for each level of the slot, spends the slot and
+holds it to once a turn, and with a second tick a target that is Huge or
+smaller is knocked down. Repelling Blast drives a Large or smaller
+creature that its cantrip hits 10 feet back by itself. A feature that a
+fight's turn plays (Extra Attack, Action Surge, the Unarmed Strike of
+Martial Arts, Fast Hands) is marked "In a fight's turn" on the sheet. A
+sheet keeps the
 armour and Shield someone wears, and the app counts what they cost: armour
 whose line in the table says so gives Disadvantage on Dexterity (Stealth)
 checks, armour worn without training gives Disadvantage on every roll made

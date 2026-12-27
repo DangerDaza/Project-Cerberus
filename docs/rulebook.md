@@ -2041,6 +2041,50 @@ What people carry, fights with company, and ending a scene (R45, R46):
     Lifedrinker (each a choice on a hit with the pact weapon), Lessons of
     the First Ones (an Origin feat), the special forms of Pact of the
     Chain's familiar, and Gift of the Protectors.
+456. Eldritch Smite is two ticks beside an attack with the pact weapon,
+    the smite and the fall, because the book has the Warlock choose both
+    ("you can expend", "you can give the target the Prone condition").
+    They are offered only while a Pact Magic slot is left. Asked for
+    without one, the attack is made without it and no word is said, as
+    with any tick nobody is offered.
+457. The slot is spent by a hit and by nothing else, and it is read back
+    from the hit's own line, where the tick that counted is kept. No new
+    kind of line. A hit that a Reaction undoes is made again, and spends
+    a slot only if it still hits.
+458. It is once a turn in a fight, as the app holds a Sneak Attack to it.
+    Outside a fight there are no turns, and only the slots limit it.
+459. The fall: in a fight the target has the Prone condition until it gets
+    up on its own turn, as when a stat block's attack lays someone down.
+    Outside a fight the line says they are knocked to the ground and the
+    narrator tells it. A target larger than Huge stays up, and the
+    smite's damage counts all the same.
+460. Repelling Blast pushes by itself, as a weapon's Push mastery does.
+    The book says "you can push": leaving someone where they stand is not
+    offered. Whoever is pushed stands beside nobody after it. Nobody the
+    beam brought down is pushed, and one casting pushes one creature once
+    however many of its beams hit them.
+461. The sheet keeps the invocation and not the cantrip chosen with it:
+    Repelling Blast goes with Eldritch Blast when they have it, otherwise
+    with their first cantrip that deals damage with an attack roll, by
+    the reading of pick 263. Taking it a second time for another cantrip
+    ("Repeatable") is not offered.
+462. A feature that a fight's turn plays is marked "In a fight's turn" on
+    the sheet: Extra Attack and its two later forms, Action Surge, the
+    Bonus Action Unarmed Strike of Martial Arts, and Fast Hands. Each
+    said "Yours to call" though R53 and R56 had the app count it.
+463. The note on a Warlock's Eldritch Invocations keeps "Yours to call",
+    and names what of levels 1 to 5 is still the player's: the familiar
+    of Pact of the Chain, and the feat of Lessons of the First Ones.
+    Devil's Sight, Eldritch Spear and Gaze of Two Minds change no number
+    the app keeps: it has no light and no distances.
+464. Not in this piece: a familiar played by the app (Find Familiar, Pact
+    of the Chain, Investment of the Chain Master); Lifedrinker, which is
+    for level 9; and a way on the Cast panel to leave someone where they
+    stand.
+465. The words R87 writes on a pact weapon's attack ("Pact weapon, made
+    with their Charisma.") came back after every hit under "The book
+    adds, for you to see to". They are in the attack's numbers already,
+    so a hit's line leaves them out. They stay on the sheet.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): damage a stat
@@ -4520,7 +4564,8 @@ Cast panel, True Strike beside an attack).
 
 Still the player's: Shield as a Reaction to Magic Missile (pick 262);
 Hunter's Mark's Advantage "to find it" (pick 266); Repelling Blast's push
-and anything else that needs a map; Pact of the Blade (R87 since); Divine Favor and
+(R89 since) and anything else that needs a map; Pact of the Blade (R87
+since); Divine Favor and
 Shillelagh outside a fight (pick 270); and the spells of these levels that
 change the story and not a roll, which the narrator is given in their own
 words as before.
@@ -5287,7 +5332,84 @@ any time, and the pact weapon changed freely) and
 both pacts, the book's spells and the weapon's attack on the saved sheet,
 and the fold between levels).
 
-Still the player's: Eldritch Smite, Lifedrinker, Lessons of the First
-Ones, the special forms of Pact of the Chain's familiar and Gift of the
-Protectors (pick 439); and conjuring the weapon as a Bonus Action in a
-fight (pick 433).
+Still the player's: Eldritch Smite (R89 since), Lifedrinker, Lessons of
+the First Ones, the special forms of Pact of the Chain's familiar and Gift
+of the Protectors (pick 439); and conjuring the weapon as a Bonus Action
+in a fight (pick 433).
+
+## R89. Eldritch Smite, Repelling Blast, and what a fight's turn already plays
+
+Of the class features a character of levels 1 to 5 can have, five were
+still marked "Yours to call" on the sheet. Four of them the app had played
+for some time, in a fight's turn. The fifth, a Warlock's invocations, left
+two things of those levels to the player that change a roll: Eldritch
+Smite and Repelling Blast. The owner: "literally anything like that in the
+rule set needs to be fixed". Picks 456 to 465. Full worlds only; no new
+table and no new kind of line.
+
+**Eldritch Smite** (`strikeTicks` and `strikeOf` in
+`src/shared/rulebook-strikes.ts`, `attackWith` in
+`src/server/rulebook/attack.ts`, `spellEvents` in
+`src/server/rulebook/hold.ts`). "Once per turn when you hit a creature
+with your pact weapon, you can expend a Pact Magic spell slot to deal an
+extra 1d8 Force damage to the target, plus another 1d8 per level of the
+spell slot, and you can give the target the Prone condition if it is Huge
+or smaller." A Warlock of level 5 who has the invocation and Pact of the
+Blade is offered two ticks beside an attack with their pact weapon (R87
+says which weapon that is) while a Pact Magic slot is left: "Eldritch
+Smite", which says how many dice the slot they have rolls, and "Eldritch
+Smite: knock them down". On a hit the app rolls the dice as Force damage
+with the weapon's own, doubled on a Critical Hit like any dice of a hit,
+and the slot is spent: it is read back from the hit's line, and comes back
+with a Short or a Long Rest like the others. A miss spends nothing. In a
+fight a second smite in the same turn is left out with the reason
+("Eldritch Smite was left out: it is once a turn, and this turn has
+had it."). With the second tick a target that is Huge or smaller is laid
+down ("Walter Brask is knocked to the ground."), and in a fight the app
+keeps them Prone until they get up on their own turn. The ticks are data,
+so the Attack panel and the fight's screen show them with no change of
+their own; what tells them a slot is left is `casterScene` in
+`src/shared/rulebook-spell-weapons.ts`.
+
+**Repelling Blast** (`castSpell` and `repelled` in
+`src/server/rulebook/cast.ts`). "Choose one of your known Warlock cantrips
+that requires an attack roll. When you hit a Large or smaller creature
+with that cantrip, you can push the creature up to 10 feet straight away
+from you." When that cantrip hits somebody who is Large or smaller and
+still standing, the line says so ("Repelling Blast: Walter Brask is driven
+10 feet back.") and keeps who was moved, so in a fight they stand beside
+nobody after it: an ally's Sneak Attack no longer has them within reach,
+and nobody who was beside them gets an opening as they go, since they did
+not move by themselves.
+
+**Nothing to see to** (`riderOpen` in `src/shared/rulebook-mastery.ts`).
+What an attack's own words leave to the player is shown after a hit as
+"The book adds, for you to see to". The words that say an attack is the
+pact weapon's were shown there too, though the app had already used
+Charisma and the damage type they name. A hit's line leaves them out now,
+as it leaves out a mastery the app plays (pick 465).
+
+**The marks** (`WAY_WORDS` in `src/shared/rulebook-classes.ts`). A sheet
+says of each feature how the app plays it. Extra Attack, Two and Three
+Extra Attacks, Action Surge, Martial Arts and a Thief's Fast Hands said
+"Yours to call". R53 counts the attacks of an Attack action and refuses one
+more, gives the turn the action of an Action Surge ("On your turn, you can
+take one additional action, except the Magic action", and no second action
+goes on magic), and offers a Monk's Unarmed Strike for the Bonus Action;
+R56 has Fast Hands take the Bonus Action. They are marked "In a fight's
+turn" now. One feature of levels 1 to 5 is still marked as the player's,
+the Eldritch Invocations, and its note names what is left (pick 463).
+
+Held against the book by `tests/unit/rulebook-smite.test.ts` (each
+sentence quoted here; the marks of every class up to level 5; when the
+ticks are offered and what they come to; and in a story the smite's dice
+and the slot spent on a hit, nothing spent on a miss or with another
+weapon, once a turn in a fight, no tick with no slot left until a Short
+Rest, the fall for a target that is Huge or smaller and for nobody bigger,
+and Repelling Blast's push once for a casting, for nobody bigger than
+Large, on no miss and for no other cantrip) and
+`tests/e2e/13-rulebook-smite.spec.ts`.
+
+Still the player's: a familiar, Lessons of the First Ones, and leaving
+someone where they stand when a Repelling Blast hits them (picks 460, 463
+and 464).

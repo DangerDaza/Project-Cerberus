@@ -106,6 +106,14 @@ export function masteryOf(sheet: Sheet, attack: Pick<Attack, "name" | "rider">):
 
 /** The attack's rider without the mastery, which the app sees to. */
 export const riderLeft = (rider: string): string => rider.replace(/\s*\bMastery, (?:Cleave|Graze|Nick|Push|Sap|Slow|Topple|Vex): .*$/, "").trim();
+/**
+ * What of an attack's rider is left for the player to see to after a hit: not the mastery, and not the words that say
+ * it is a Warlock's pact weapon (`pactAttack` in src/shared/rulebook-attack.ts), which are in the attack's numbers already.
+ */
+export const riderOpen = (rider: string): string =>
+  riderLeft(rider)
+    .replace(/\s*\bPact weapon(?:, made with their Charisma)?(?:, dealing (?:Necrotic|Psychic|Radiant) damage)?\./, "")
+    .trim();
 
 type Pacted = Pick<Sheet, "character" | "scores" | "proficiency" | "worn">;
 
@@ -115,11 +123,13 @@ type Pacted = Pick<Sheet, "character" | "scores" | "proficiency" | "worn">;
  * The weapon chosen in the steps is the one. A sheet that names none, as one saved before the steps asked, has it be
  * any Melee weapon, as it was. Whether they have a pact weapon at all is the caller's to ask.
  */
-export function pactWeaponIs(sheet: Pacted, attack: Pick<Attack, "name">): boolean {
+export const pactWeaponIs = (sheet: Pacted, attack: Pick<Attack, "name">): boolean => pactWeaponOf(classStateOf(sheet)?.picks, attack);
+/** The same, asked of a class's choices as the steps kept them. */
+export function pactWeaponOf(picks: Readonly<Record<string, readonly string[] | undefined>> | undefined, attack: Pick<Attack, "name">): boolean {
   const weapon = weaponOf(attack);
   // A weapon attacked with Dexterity alone is a Ranged one.
   if (!weapon || weapon.with === "dex") return false;
-  const chosen = classStateOf(sheet)?.picks?.["pact-weapon"]?.[0];
+  const chosen = picks?.["pact-weapon"]?.[0];
   return chosen === undefined || chosen.replace(/^weapon:/, "").replace(/-/g, " ") === weapon.name.toLowerCase();
 }
 /** Whether an attack is made with the pact weapon of a Warlock who has Pact of the Blade. */
