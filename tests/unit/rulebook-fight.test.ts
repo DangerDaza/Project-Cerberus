@@ -179,6 +179,19 @@ describe("rounds and turns, by the book", () => {
     expect(nextUp([], -1, 1, everyone)).toBeUndefined();
   });
 
+  it("comes twice in the first round to a Thief quick enough, the second at 10 less", () => {
+    const at = (personId: number, total: number, twice = false): Fighter => ({ ...a, personId, name: String(personId), total, ...(twice ? { twice: true as const } : {}) });
+    const order = [at(1, 20, true), at(2, 15), at(3, 10), at(4, 4)];
+    const turns: string[] = [];
+    let now = { turn: 1, round: 1, again: undefined as true | undefined };
+    for (let i = 0; i < 9; i++) {
+      turns.push(`${now.round}:${now.turn}`);
+      const next = nextUp(order, order.findIndex((f) => f.personId === now.turn), now.round, everyone, now.again)!;
+      now = { turn: next.turn, round: next.round, again: next.again };
+    }
+    expect(turns).toEqual(["1:1", "1:2", "1:3", "1:1", "1:4", "2:1", "2:2", "2:3", "2:4"]);
+  });
+
   it("is read back from what happened, in order", () => {
     const start: FightEvent = { type: "start", fighters: [a, b], turn: 1, skipped: [] };
     const toB: FightEvent = { type: "turn", turn: 2, who: "B", round: 1, fresh: false, skipped: [], note: "" };

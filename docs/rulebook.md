@@ -1166,6 +1166,13 @@ What people carry, fights with company, and ending a scene (R45, R46):
     set to play as.
 148. Large Form and Draconic Flight last 10 minutes: the app ends them with
     the scene or a rest, and has a line to end them sooner.
+149. Retaliation can still be pressed once the Barbarian's own turn has begun,
+    until they do anything else, because the enemies' turns pass quickly. It
+    costs nothing of the new turn. Only a melee attack is taken to come from
+    within 5 feet, and the answer is the first melee attack on their sheet.
+150. Three-quarters cover is what lets someone hide. Darkness and fog count
+    only when the narrator gives them as that.
+151. These uses are for a fight. Outside one a check is rolled as any other.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): damage a stat
@@ -1923,7 +1930,7 @@ level N Class has", newest level last:
 - **a choice**: asked in the steps;
 - **spells**: spells the class has by itself;
 - **yours**: the player says or ticks it (Reckless Attack's Advantage,
-  Cunning Action);
+  a Beast's numbers);
 - **for the story**: nothing to roll (a Druid's secret language).
 
 **The numbers.** What a class's Features table gives level by level (Rages,
@@ -2630,3 +2637,29 @@ and a Gnome's or Halfling's size, which need to know what can be seen and who
 stands where; Naturally Stealthy and Trance, which the narrator is told as
 part of what the person is; and Draconic Flight ending when they are
 Incapacitated.
+
+## R56. What a class makes of its turn
+
+The features that change what a turn holds, played by the app and no longer a
+note on the sheet. Those that are pressed are under "Features", and what the
+turn has no room for says so there before it is pressed.
+
+- A Rogue's Cunning Action: Dash, Disengage or Hide for the Bonus Action. To
+  hide they have to be behind three-quarters cover, where the narrator puts
+  them when told. It is a Dexterity (Stealth) check against 15. While hidden
+  their attack has Advantage and attacks against them have Disadvantage, until
+  they attack, cast, are pushed or come out.
+- Steady Aim: Advantage on their next attack this turn. Only for someone who
+  has not moved, and then they stay where they are.
+- A Thief's Fast Hands: the narrator is told that using an object or a Sleight
+  of Hand check takes only the Bonus Action. Thief's Reflexes (level 17): two
+  turns in the first round, the second at 10 less than their Initiative.
+- A Monk's Dash or Disengage without a Focus Point; Step of the Wind doubles
+  how far they move; Patient Defense puts Disadvantage on attacks against them
+  by itself; and an Open Hand's Fleet Step (level 11) makes Step of the Wind
+  free right after another Bonus Action.
+- A Fighter's Tactical Shift: Second Wind gives half their Speed to move.
+- A Berserker's Retaliation (level 10): after a melee blow that hurt them, the
+  screen offers to strike back at whoever dealt it.
+- A feature that takes "One attack of the Attack action" takes one of the
+  turn's attacks, and Adrenaline Rush is a Dash.

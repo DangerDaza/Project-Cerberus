@@ -6,7 +6,7 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { attacksOf, damageWords, howOf, type AttackRequest } from "../../shared/rulebook-attack.ts";
-import { classStateOf } from "../../shared/rulebook-classes.ts";
+import { classStateOf, retaliates } from "../../shared/rulebook-classes.ts";
 import type { OpponentsRequest } from "../../shared/rulebook-encounter.ts";
 import { OUTCOMES, TALK_MOST, type FightRequest, type FightState, type Fighter, type Outcome, type Side } from "../../shared/rulebook-fight.ts";
 import { stanceOf, TELL_MOST } from "../../shared/rulebook-tell.ts";
@@ -115,7 +115,7 @@ export function FightScreen({
   const canMove = mine && up(fight.turn);
   const fallen = (side: Side): boolean => !fight.fighters.some((f) => f.side === side && up(f.personId));
   const over: Outcome | null = fallen("against") ? "won" : fallen("with") ? "lost" : null;
-  const turnKey = `${fight.round}/${fight.turn}`;
+  const turnKey = `${fight.round}/${fight.turn}${fight.again ? "/again" : ""}`;
   const lines = linesOf(state.messages);
   const shown = lines.filter((m) => !onlyPasses(m));
   const stance = stanceOf(lines.map((m) => m.dice));
@@ -186,7 +186,17 @@ export function FightScreen({
   const sheet = book.sheets[fight.turn] ?? plainSheet();
   const attacks = attacksOf(sheet);
   // What is left of the turn, and what of it an attack would take.
-  const left = turnsLeft(lines.map((m) => m.dice))(fight.turn);
+  const leftOf = turnsLeft(lines.map((m) => m.dice));
+  const left = leftOf(fight.turn);
+  /** Blows that a Barbarian's Retaliation can still answer, whoever's turn it is. */
+  const answers = over
+    ? []
+    : fight.fighters
+        .filter((f) => f.side === "with" && up(f.personId) && retaliates(classStateOf(book.sheets[f.personId] ?? plainSheet())))
+        .flatMap((f) => {
+          const blow = attacksOf(book.sheets[f.personId] ?? plainSheet()).find((a) => a.reach !== "ranged");
+          return blow ? leftOf(f.personId).hurtBy.filter(up).map((at) => ({ by: f, blow, at: fight.fighters.find((x) => x.personId === at)! })).filter((x) => x.at) : [];
+        });
   const cannot = (a: (typeof attacks)[number]): string => {
     const cost = attackCost(left, true, sheet, a);
     return "problem" in cost ? cost.problem : "";
@@ -277,6 +287,7 @@ export function FightScreen({
             {cardWords(s)}
             {place && `, ${place}`}
             {stance.prone.has(f.personId) && ", on the ground"}
+            {stance.hidden.has(f.personId) && ", hidden"}
             {s && f.side === "with" && (
               <span className="fighter-hp">
                 {" "}
@@ -314,7 +325,7 @@ export function FightScreen({
   );
 
   // ---- the words over the buttons --------------------------------------------------------
-  const whose = !now ? "" : now.own ? "Your turn" : `${now.name}'s turn`;
+  const whose = !now ? "" : now.own ? (fight.again ? "Your second turn" : "Your turn") : `${now.name}'s ${fight.again ? "second " : ""}turn`;
   const hint = ((): string => {
     if (busy) return "The narrator is still writing.";
     if (working === "finish") return "The fight is being told in short.";
@@ -555,6 +566,15 @@ export function FightScreen({
           </ul>
         )}
         {choices}
+        {move !== "end" && answers.length > 0 && (
+          <div className="fight-moves" data-strike-back>
+            {answers.map(({ by, blow, at }) => (
+              <Button key={`${by.personId}/${at.personId}`} disabled={held} onClick={() => void act("move", () => actions.attack({ personId: by.personId, targetId: at.personId, attack: blow.name, how: "melee", back: true }))}>
+                {by.own ? "Strike back" : `${by.name} strikes back`} at {at.name}
+              </Button>
+            ))}
+          </div>
+        )}
         {move !== "end" && moves}
         <form
           className="fight-talk"
