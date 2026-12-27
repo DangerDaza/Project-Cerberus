@@ -218,6 +218,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
       holding: state.holding,
       ...(heldOn ? { on: [...heldOn.on] } : {}),
       ...(lasting.some((g) => g.what === "cudgel" && g.personId === personId) ? { cudgel: true as const } : {}),
+      ...(lasting.some((g) => g.what === "favored" && g.personId === personId) ? { favored: true as const } : {}),
       spells,
       ...(ownTurns(cls) ? { turns: ownTurns(cls)!.kind } : {}),
       ...(mayOverchannel(classStateOf(sheet)) ? { overchannel: usesNow(world, storyId, personId)?.state.spent.overchannel ?? 0 } : {}),

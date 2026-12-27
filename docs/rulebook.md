@@ -704,7 +704,8 @@ chosen without them and is one small place in the code:
 21. One casting, one line. A spell that makes several attacks (Scorching
     Ray's three rays, Eldritch Blast's beams at higher levels) rolls one for
     each target ticked; "It is already cast: only roll it again" rolls the
-    others without spending anything.
+    others without spending anything. (Since R73 every ray and beam is
+    rolled in the one casting, shared out among those named: pick 259.)
 22. The narrator is given a spell's text from the rule book, with the lines
     about spell slots left out, for the reply after the casting and for as
     long as someone concentrates on it. It is told never to quote it.
@@ -993,6 +994,9 @@ Fully playable classes (R38 to R42):
 98. Hunter's Mark's damage is a tick offered only while the Ranger is
     concentrating on Hunter's Mark. Which creature is marked is the
     player's to know: the tick says "against the creature they marked".
+    (Since R73 the app knows whom the mark is on and adds the damage by
+    itself; the tick is left only in a story whose casting was made before
+    that.)
 99. Overchannel is a tick on the Cast panel, never on by itself, and comes
     off after each casting. What it costs from the second time is rolled
     and dealt in the casting's own line, and ignores Resistance and
@@ -1486,6 +1490,60 @@ What people carry, fights with company, and ending a scene (R45, R46):
     Death Saving Throw and Initiative; and anyone without a sheet, who
     rolls nothing. A world's own subclass that adds to a failed check or
     makes a saving throw again does so by its card, as before (R63).
+259. Darts, rays and beams go to whoever is named, once for each time they
+    are named, and what is left over goes round those named in their order.
+    More names than there are darts is refused. On the Cast panel each
+    creature ticked gets one and a pair of buttons moves the rest; on the
+    fight's screen a press on one creature sends them all there.
+260. Each dart of Magic Missile is rolled by itself: the book has damage for
+    several targets rolled once only where a saving throw is made. The
+    darts that strike one creature are one blow to its Hit Points and one
+    saving throw for its Concentration.
+261. A ray or beam meant for somebody an earlier one of the same casting
+    killed is not thrown, and the line says so.
+262. Shield lets no dart through while its +5 is up. The Reaction is not
+    offered at the moment someone is aimed at with Magic Missile: R70 offers
+    it for a hit, and a dart is no hit.
+263. A Warlock's Agonizing Blast goes to Eldritch Blast when they have it,
+    and otherwise to the first of their cantrips that deals damage. The
+    sheet keeps the invocation and not the cantrip chosen with it.
+264. A spell held with Concentration is kept by the app with whom it was
+    cast on and what was chosen with it, read back from the story's lines,
+    outside a fight as well as in one. It ends when the Concentration does.
+    Its minute or hour is not counted outside a fight: there it ends with
+    the scene, as all Concentration does (pick 20).
+265. A Hex or a Hunter's Mark moves to a new creature as "It is already
+    cast", for a Bonus Action and nothing else, only once the creature it
+    is on is at 0 Hit Points. A Hex waits for a later turn than the one
+    that creature dropped in, as its words say; a Hunter's Mark does not.
+    Outside a fight nothing is a turn, and either moves at once.
+266. "To find it": the Advantage Hunter's Mark gives on Wisdom (Perception
+    or Survival) checks stays the player's choice on the check, since only
+    the player knows what a check is looking for.
+267. Temporary Hit Points: the book lets whoever gets more choose which to
+    keep. The app keeps the higher number, and the line says so when the
+    new ones were fewer. The Hit Points panel still sets any number.
+268. Heroism outside a fight gives its Temporary Hit Points with the
+    casting, since nobody waits there for a turn to begin. In a fight the
+    line that hands someone the turn gives them, and nothing when they
+    have as many already.
+269. Resistance's d4 comes off what the damage came to behind Resistance,
+    Vulnerability and Immunity. In a fight it is once a turn, whoever's
+    turn it is; outside one every blow is eased. Damage dealt from "Hit
+    Points" is eased only when its type is said.
+270. Divine Favor and Shillelagh last a minute without Concentration, so
+    the app keeps them as it keeps Bless: while a fight is on (R64).
+    Outside a fight neither changes an attack. Letting go of the weapon is
+    not played.
+271. Shillelagh takes the spellcasting ability only when it is the better
+    one ("you can use"), and True Strike always ("the attack uses"). The
+    swap takes the modifier the weapon's numbers on the sheet were worked
+    out with to be the one the book gives that weapon.
+272. True Strike is a tick beside an attack with a weapon, for whoever has
+    the cantrip. It costs what a cantrip costs: the Magic action, or one of
+    the attacks for whoever may put a cantrip there. It is not offered for
+    an Opportunity Attack, and not in a Rage. A second tick makes its
+    damage Radiant.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): damage a stat
@@ -1507,7 +1565,9 @@ turn, a spell's lasting conditions (give them from the cast panel as any
 condition is given), counterspelling, Temporary Hit Points a spell gives,
 and a second saving throw at the end of a turn. Magic Missile, and any other
 spell that harms without an attack roll or a saving throw, is cast and its
-damage dealt from "Hit Points". Which spells a class may prepare, and how
+damage dealt from "Hit Points". (Since R73 the app deals Magic Missile's
+darts itself, and gives the Temporary Hit Points of False Life and
+Heroism.) Which spells a class may prepare, and how
 many, is checked in the steps and when going up a level (R41); the sheet's
 own boxes, for changes by hand, hold whichever spells they are given.
 
@@ -3662,7 +3722,8 @@ Reaction changing nothing) and `tests/e2e/13-rulebook-answers.spec.ts`
 
 Still the player's: an Opportunity Attack against them (pick 233); enemies'
 own Reactions (pick 231); Shield against Magic Missile ("you take no damage
-from Magic Missile"); Cutting Words against a damage roll or a check (pick
+from Magic Missile": since R73 a Shield that is up stops the darts, pick
+262); Cutting Words against a damage roll or a check (pick
 237); a Monk's Redirect (pick 239); a die added to one's own roll that
 failed (Bardic Inspiration, Tactical Mind in a fight, Indomitable knowing
 its saving throw), which is R72; and anything outside a fight.
@@ -3838,3 +3899,113 @@ Still the player's: a roll the app settles inside a move told to the
 narrator, a Death Saving Throw and Initiative (pick 258); a second mending
 of one roll (pick 251); and a world's own subclass that adds to a failed
 check or makes a saving throw again, which still does so by its card.
+
+## R73. The spells of the first levels the app left to the player
+
+More of the owner's rule in R60. A dozen spells a character of level 1 to 5
+is likely to have were cast as a line of words, with their numbers left to
+the player: Magic Missile's damage was dealt from "Hit Points", Scorching
+Ray threw one ray at each creature ticked, Eldritch Blast never got its
+second beam, Hunter's Mark was a tick the player had to remember, and Hex,
+Guidance, Resistance, Heroism, False Life, Divine Favor, Shillelagh and
+True Strike did nothing the app knew of. Each is now played by the app
+(picks 259 to 272). Full worlds only; no new table and no new kind of line.
+
+**Darts, rays and beams** (`src/shared/rulebook-shots.ts`).
+
+- Magic Missile: "You create three glowing darts of magical force. Each dart
+  strikes a creature of your choice that you can see within range. A dart
+  deals 1d4 + 1 Force damage to its target." "The spell creates one more
+  dart for each spell slot level above 1." No roll is made: each dart
+  strikes. Shield: "you take no damage from Magic Missile".
+- Scorching Ray: "You hurl three fiery rays. You can hurl them at one target
+  within range or at several. Make a ranged spell attack for each ray."
+  "You create one additional ray for each spell slot level above 2."
+- Eldritch Blast: "The spell creates two beams at level 5, three beams at
+  level 11, and four beams at level 17. You can direct the beams at the
+  same target or at different ones. Make a separate attack roll for each
+  beam."
+- Agonizing Blast: "Choose one of your known Warlock cantrips that deals
+  damage. You can add your Charisma modifier to that spell's damage rolls."
+  The app adds it to each beam (pick 263).
+
+No other spell of the book makes an attack roll for each of several or
+strikes with darts; a test reads every spell to hold that.
+
+**Spells kept while they are held** (`src/shared/rulebook-held.ts`). The
+app reads back from the story's lines which spell someone holds, whom its
+casting named and what was chosen with it (pick 264).
+
+- Hex: "Until the spell ends, you deal an extra 1d6 Necrotic damage to the
+  target whenever you hit it with an attack roll. Also, choose one ability
+  when you cast the spell. The target has Disadvantage on ability checks
+  made with the chosen ability." The damage goes on every hit of an attack
+  roll, a spell attack's too, and the Disadvantage on the checks.
+- Hunter's Mark: "Until the spell ends, you deal an extra 1d6 Force damage
+  to the target whenever you hit it with an attack roll." The app knows
+  whom it is on, so the tick of pick 98 is gone; a Ranger's d10 at level 20
+  and Advantage from level 17 come with it.
+- Both: "If the target drops to 0 Hit Points before this spell ends, you
+  can take a Bonus Action" to put it on a new creature (pick 265).
+- Guidance: "You touch a willing creature and choose a skill. Until the
+  spell ends, the creature adds 1d4 to any ability check using the chosen
+  skill."
+- Resistance: "When the creature takes damage of the chosen type before the
+  spell ends, the creature reduces the total damage taken by 1d4. A
+  creature can benefit from this spell only once per turn." (pick 269)
+- Heroism: "Until the spell ends, the creature is immune to the Frightened
+  condition and gains Temporary Hit Points equal to your spellcasting
+  ability modifier at the start of each of its turns." A Frightened card
+  does not count for them while it lasts (pick 268).
+
+What a spell has its caster choose is asked for at the casting, on the Cast
+panel and on the fight's screen, and a casting without it is refused. A
+spell of touch on "a willing creature" with nobody named is on its caster;
+a Hex and a Hunter's Mark need another creature named.
+
+**Temporary Hit Points a spell gives.** False Life: "You gain 2d4 + 4
+Temporary Hit Points." "You gain 5 additional Temporary Hit Points for each
+spell slot level above 1." A Warlock's Fiendish Vigor: "you don't roll the
+die for the Temporary Hit Points; you automatically get the highest number
+on the die." "Temporary Hit Points can't be added together" (pick 267).
+
+**Spells that change a blow with a weapon**
+(`src/shared/rulebook-spell-weapons.ts`).
+
+- Divine Favor: "Until the spell ends, your attacks with weapons deal an
+  extra 1d4 Radiant damage on a hit."
+- Shillelagh: "A Club or Quarterstaff you are holding is imbued with
+  nature's power. For the duration, you can use your spellcasting ability
+  instead of Strength for the attack and damage rolls of melee attacks
+  using that weapon, and the weapon's damage die becomes a d8. If the
+  attack deals damage, it can be Force damage or the weapon's normal damage
+  type (your choice)." "The damage die changes when you reach levels 5
+  (d10), 11 (d12), and 17 (2d6)." Force is a tick (picks 270, 271).
+- True Strike: "you make one attack with the weapon used in the spell's
+  casting. The attack uses your spellcasting ability for the attack and
+  damage rolls instead of using Strength or Dexterity." And "the attack
+  deals extra Radiant damage when you reach levels 5 (1d6), 11 (2d6), and
+  17 (3d6)". A tick beside the attack (pick 272).
+
+The Attack panel says what any of these comes to before the roll, and the
+line says why afterwards.
+
+**What the lines keep.** A casting keeps what was chosen with it
+(`choice`) and whether it only moved a spell cast before (`moves`); a
+result says how many darts struck (`sure`); damage a Resistance eased says
+by how much (`eased`); and the line that hands on a turn can give Heroism's
+Temporary Hit Points. All optional fields on lines that exist.
+
+Held against the book by `tests/unit/rulebook-shots.test.ts` and
+`tests/unit/rulebook-held.test.ts` (every sentence quoted here, and each
+spell played in a story, in a fight and out of one) and
+`tests/e2e/13-rulebook-first-spells.spec.ts` (a Hex on the fight's screen
+from its casting to its move, darts shared out and a skill chosen on the
+Cast panel, True Strike beside an attack).
+
+Still the player's: Shield as a Reaction to Magic Missile (pick 262);
+Hunter's Mark's Advantage "to find it" (pick 266); Repelling Blast's push
+and anything else that needs a map; Pact of the Blade; Divine Favor and
+Shillelagh outside a fight (pick 270); and the spells of these levels that
+change the story and not a roll, which the narrator is given in their own
+words as before.

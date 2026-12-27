@@ -5,7 +5,8 @@
 
 import type { Attack, DamagePart } from "./rulebook-attack.ts";
 import { isMark } from "./rulebook-held.ts";
-import { weaponOf } from "./rulebook-mastery.ts";
+import { modifierWith, weaponOf } from "./rulebook-mastery.ts";
+import { ABILITY_NAME, abilityModifier, type Sheet } from "./rulebook-play.ts";
 import type { CastingView } from "./rulebook-spells.ts";
 
 /** spells/spell-descriptions/shillelagh: "A Club or Quarterstaff you are holding is imbued with nature's power." */
@@ -29,6 +30,36 @@ export const DIVINE_FAVOR: DamagePart = { count: 1, sides: 4, plus: 0, kind: "Ra
 export function swungWith(attack: Pick<Attack, "bonus" | "damage">, used: number, now: number, die?: { count: number; sides: number }): { bonus: number; damage: DamagePart[] } {
   const by = now - used;
   return { bonus: attack.bonus + by, damage: attack.damage.map((d, i) => (i === 0 ? { ...d, ...(die ?? {}), plus: d.plus + by } : d)) };
+}
+
+/** An attack as a spell has it made, and why. */
+export interface Spelled {
+  bonus: number;
+  damage: DamagePart[];
+  /** The modifier it is made with in place of the weapon's own, when a spell says so. */
+  swung: number | null;
+  /** Shillelagh is on the weapon it is made with. */
+  shillelagh: boolean;
+  why: string[];
+}
+
+/**
+ * One attack as True Strike or Shillelagh has it made. True Strike: "The attack uses your spellcasting ability for the
+ * attack and damage rolls instead of using Strength or Dexterity." Shillelagh: "you can use your spellcasting ability
+ * instead of Strength", so the better of the two, "and the weapon's damage die becomes a d8".
+ */
+export function spelledAttack(sheet: Pick<Sheet, "scores" | "casting" | "character">, attack: Pick<Attack, "name" | "bonus" | "damage">, how: "melee" | "ranged", by: { trueStrike: boolean; cudgel: boolean }): Spelled {
+  const casting = sheet.casting;
+  const modifier = modifierWith(sheet as Sheet, attack);
+  const spellMod = casting ? abilityModifier(sheet.scores[casting.ability]) : null;
+  const shillelagh = spellMod !== null && by.cudgel && how === "melee" && isCudgel(attack);
+  const swung = spellMod === null ? null : by.trueStrike ? spellMod : shillelagh && spellMod > modifier ? spellMod : null;
+  const die = shillelagh ? shillelaghDie(casting!.level) : undefined;
+  const made = swung !== null || die ? swungWith(attack, modifier, swung ?? modifier, die) : { bonus: attack.bonus, damage: attack.damage };
+  const why: string[] = [];
+  if (casting && swung !== null) why.push(`${by.trueStrike ? "True Strike" : "Shillelagh"}: made with their ${ABILITY_NAME[casting.ability]}, ${swung} in place of ${modifier}.`);
+  if (die) why.push(`Shillelagh: the weapon's damage die is ${die.count}d${die.sides}.`);
+  return { ...made, swung, shillelagh, why };
 }
 
 /**

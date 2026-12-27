@@ -1047,6 +1047,8 @@ export interface CastingView {
   on?: number[];
   /** Shillelagh is on the Club or Quarterstaff they hold. */
   cudgel?: true;
+  /** Divine Favor is on them: their hits with weapons deal 1d4 Radiant damage more. */
+  favored?: true;
   spells: SpellView[];
   /** The type the damage of their spells can be instead, by a subclass of the world's own. */
   turns?: string;

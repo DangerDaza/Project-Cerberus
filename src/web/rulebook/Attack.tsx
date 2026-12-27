@@ -37,8 +37,9 @@ import { ABILITY_NAME, bookCondition, plainSheet, signed, type RulebookPlay, typ
 import type { Ability, WeaponEntry } from "../../shared/rulebook.ts";
 import { classStateOf } from "../../shared/rulebook-classes.ts";
 import { giftsLeft, strikeOf, strikeTicks } from "../../shared/rulebook-strikes.ts";
-import { casterScene } from "../../shared/rulebook-spell-weapons.ts";
-import { propertiesOf } from "../../shared/rulebook-mastery.ts";
+import { DIVINE_FAVOR, casterScene, spelledAttack } from "../../shared/rulebook-spell-weapons.ts";
+import { markStrike } from "../../shared/rulebook-held.ts";
+import { propertiesOf, weaponOf } from "../../shared/rulebook-mastery.ts";
 import { isAnswer, ownTicks, purseOf } from "../../shared/rulebook-subplay.ts";
 import { hitWords } from "../../shared/rulebook-hits.ts";
 import { afterWords, didWords, strikeWords } from "../../shared/rulebook-short.ts";
@@ -91,7 +92,8 @@ export function AttackForm({ book, onAttack, onClose }: { book: RulebookPlay; on
   const klass = attacker ? classStateOf(sheetOf(attacker.personId)) : null;
   const switchedOn = (book.uses ?? []).find((u) => u.personId === attacker?.personId)?.on.map((o) => o.id) ?? [];
   const usesOf = (book.uses ?? []).find((u) => u.personId === attacker?.personId);
-  const strikeScene = { gifts: giftsLeft(usesOf), attack: attack.name, ...casterScene((book.casting ?? []).find((c) => c.personId === attacker?.personId)) };
+  const caster = (book.casting ?? []).find((c) => c.personId === attacker?.personId);
+  const strikeScene = { gifts: giftsLeft(usesOf), attack: attack.name, ...casterScene(caster) };
   // What a subclass of the world's own lets go with it, but for what answers a miss, which is not an attack of their turn.
   const ofOwn = ownTicks(klass, purseOf(usesOf), { how, name: attack.name, bare: attack.name === UNARMED, props: propertiesOf(attack), ...(book.fight ? { mine: book.fight.turn === attacker?.personId, opening: book.fight.round === 1 } : {}), used: usesOf?.used ?? [] }).filter((t) => !isAnswer(t.when));
   const ticks = [...strikeTicks(klass, switchedOn, how, strikeScene), ...ofOwn];
@@ -105,8 +107,16 @@ export function AttackForm({ book, onAttack, onClose }: { book: RulebookPlay; on
   const second = besides.find((s) => s.personId === secondId) ?? besides[0];
   const hurt = !!target && target.standing.hp < target.max;
   const strike = strikeOf(klass, switchedOn, ticked, { how, kind: attack.damage[0]?.kind ?? "", targetHurt: hurt, ...strikeScene });
+  // What a spell does to this attack, said before the roll as the app will make it: True Strike and Shillelagh have
+  // it made with the spellcasting ability, a mark and Divine Favor add to a hit (src/shared/rulebook-spell-weapons.ts).
+  const spelled = attacker ? spelledAttack(sheetOf(attacker.personId), attack, how, { trueStrike: strikeScene.trueStrike && ticked.includes("true-strike"), cudgel: strikeScene.shillelagh }) : null;
+  const made = spelled ? { ...attack, bonus: spelled.bonus, damage: spelled.damage } : attack;
+  const marked = caster && target ? markStrike([{ by: caster.personId, spell: caster.holding, on: caster.on ?? [], choice: "", slot: 0 }], caster.personId, target.personId, klass) : null;
+  const favored = caster?.favored === true && weaponOf(attack) !== undefined;
+  const spellDamage = [...(marked ? [marked.damage] : []), ...(favored ? [DIVINE_FAVOR] : [])];
+  const spellWhy = [...(spelled?.why ?? []), ...(marked ? [marked.why] : []), ...(favored ? ["Divine Favor: 1d4 Radiant damage more."] : [])];
   // A Monk's Empowered Strikes change the type of the attack's own damage; everything else only adds to it.
-  const ownDamage = strike.kind ? attack.damage.map((d) => ({ ...d, kind: strike.kind! })) : attack.damage;
+  const ownDamage = strike.kind ? made.damage.map((d) => ({ ...d, kind: strike.kind! })) : made.damage;
 
   useEffect(() => {
     ref.current?.scrollIntoView({ block: "nearest" });
@@ -134,7 +144,7 @@ export function AttackForm({ book, onAttack, onClose }: { book: RulebookPlay; on
     knockOut: how === "melee" && knockOut,
   };
   const plan = target
-    ? planAttack(attack, own, theirs, vitalsOf(sheetOf(target.personId)).ac, input, {
+    ? planAttack(made, own, theirs, vitalsOf(sheetOf(target.personId)).ac, input, {
         features: attacker ? sheetOf(attacker.personId).features : undefined,
         targetFeatures: sheetOf(target.personId).features,
         untrained: attacker ? hindersOf(sheetOf(attacker.personId)).untrained : "",
@@ -326,10 +336,10 @@ export function AttackForm({ book, onAttack, onClose }: { book: RulebookPlay; on
             <b>No attack. </b>
           ) : (
             <>
-              <b>{dice}</b> {signed(plan.bonus + strike.toHit - plan.penalty)} against Armor Class {plan.ac}. A hit deals {damageWords([...ownDamage, ...strike.damage])}.{" "}
+              <b>{dice}</b> {signed(plan.bonus + strike.toHit - plan.penalty)} against Armor Class {plan.ac}. A hit deals {damageWords([...ownDamage, ...strike.damage, ...spellDamage])}.{" "}
             </>
           )}
-          {[...plan.because, ...strike.hitWhy, ...strike.damageWhy, ...(attacker ? hitWords(sheetOf(attacker.personId), attack, how) : [])].map((line) => (
+          {[...plan.because, ...spellWhy, ...strike.hitWhy, ...strike.damageWhy, ...(attacker ? hitWords(sheetOf(attacker.personId), attack, how) : [])].map((line) => (
             <span key={line} className="fine">
               {line}{" "}
             </span>

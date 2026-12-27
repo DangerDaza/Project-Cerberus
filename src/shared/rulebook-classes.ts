@@ -239,7 +239,7 @@ const NOTES_LOW: Readonly<Record<ClassKey, ClassNotes>> = {
   ranger: {
     own: [
       casting("Ranger", "Wisdom", "The spells of the day can be changed on the sheet after a Long Rest."),
-      n(1, "Favored Enemy", ["spells", "counted", "roll"], "Hunter's Mark is always prepared, and twice before a Long Rest it is cast without a spell slot (more often at higher levels). The steps put it on the sheet, and the app counts the free castings when it is cast. Its extra damage on a hit is a tick on the attack."),
+      n(1, "Favored Enemy", ["spells", "counted", "roll"], "Hunter's Mark is always prepared, and twice before a Long Rest it is cast without a spell slot (more often at higher levels). The steps put it on the sheet, and the app counts the free castings when it is cast. The app knows whom it is on, and adds its extra damage to every hit against that creature by itself."),
       mastery("two"),
       n(2, "Deft Explorer", ["choice", "sheet", "story"], "Expertise in one of their skills, chosen in the steps. The two languages are for the story."),
       n(2, "Fighting Style", ["choice", "sheet"], "One of the book's four, or Druidic Warrior for two Druid cantrips, chosen in the steps. Archery adds 2 to their attacks with Ranged weapons and Defense adds 1 to their Armor Class in armour: both are put on the sheet. The app plays the other two in an attack's damage."),

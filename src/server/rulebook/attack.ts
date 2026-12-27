@@ -45,8 +45,8 @@ import { askedOf, lessWhy, lessened, type Drawn, type HitAnswer } from "../../sh
 import { againWords } from "../../shared/rulebook-inspire.ts";
 import { heldLine } from "../../shared/rulebook-spells.ts";
 import { strikeOf } from "../../shared/rulebook-strikes.ts";
-import { ABILITY_NAME, abilityModifier, bookCondition, largeOrSmaller, planCheck } from "../../shared/rulebook-play.ts";
-import { DIVINE_FAVOR, isCudgel, shillelaghDie, swungWith } from "../../shared/rulebook-spell-weapons.ts";
+import { bookCondition, largeOrSmaller, planCheck } from "../../shared/rulebook-play.ts";
+import { DIVINE_FAVOR, spelledAttack } from "../../shared/rulebook-spell-weapons.ts";
 import { SWAPS, canSwap, masteryOf, modifierWith, riderLeft, type Mastery, type MasteryDone } from "../../shared/rulebook-mastery.ts";
 import type { Stance } from "../../shared/rulebook-tell.ts";
 import type { GiftDone } from "../../shared/rulebook-born.ts";
@@ -172,8 +172,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   if ((opts.chance || (back && runs)) && lastingNow(world, storyId).some((g) => g.what === "addled" && g.personId === attacker.id)) throw new UserError(`${attacker.name} can make no Opportunity Attack until their next turn begins.`, 409);
   // The spells that change a blow with a weapon (src/shared/rulebook-spell-weapons.ts). True Strike is a cantrip cast
   // with the attack: "you make one attack with the weapon used in the spell's casting".
-  const spellMod = sheet.casting ? abilityModifier(sheet.scores[sheet.casting.ability]) : null;
-  const knowsTrue = !back && spellMod !== null && weaponOf(onSheet) !== undefined && sheet.casting!.spells.some((s) => s.name.trim().toLowerCase() === "true strike");
+  const knowsTrue = !back && weaponOf(onSheet) !== undefined && !!sheet.casting?.spells.some((s) => s.name.trim().toLowerCase() === "true strike");
   const trueStrike = knowsTrue && ticks.some((t) => t === "true-strike");
   if (trueStrike && isOn(world, storyId, attacker.id, "rage")) throw new UserError(`${attacker.name} is raging, and no spell is cast in a Rage. End the Rage under Features first.`, 409);
   // A blow that came of someone moving goes with that move, and is not made again by itself.
@@ -197,10 +196,11 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   // Shillelagh, while it lasts: "you can use your spellcasting ability instead of Strength for the attack and damage
   // rolls of melee attacks using that weapon, and the weapon's damage die becomes a d8".
   const favors = lastingNow(world, storyId).filter((g) => g.personId === attacker.id);
-  const shillelagh = spellMod !== null && how === "melee" && isCudgel(onSheet) && favors.some((g) => g.what === "cudgel");
   const favored = weaponOf(onSheet) !== undefined && favors.some((g) => g.what === "favored");
-  /** The modifier the attack is made with in place of the weapon's own, when a spell says so. */
-  const swung = trueStrike ? spellMod! : shillelagh && spellMod! > modifier ? spellMod! : null;
+  // The attack as the spell has it made: another ability's modifier, and for Shillelagh a bigger die.
+  const spelled = spelledAttack(sheet, onSheet, how, { trueStrike, cudgel: favors.some((g) => g.what === "cudgel") });
+  const { swung, shillelagh } = spelled;
+  const spellWhy = spelled.why;
   const strength = swung === null && withStrength(sheet, onSheet, how);
   const wild: string[] = [];
   if (turn && hits.reckless.has(attacker.id) && strength) wild.push("Reckless Attack: Advantage on their attacks made with Strength until their next turn begins.");
@@ -230,11 +230,6 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   // A Monk's Empowered Strikes change the type of the attack's own damage; everything else only adds to it.
   // equipment/weapons/properties/light and mastery-properties/cleave: "don't add your ability modifier to that damage unless that modifier is negative".
   const barely = paid.spends ? barelyWhy(paid.spends, JSON.stringify(sheet.character ?? {}).includes('"two-weapon-fighting"')) : "";
-  // The attack as the spell has it made: another ability's modifier, and for Shillelagh a bigger die.
-  const spelled = swung !== null || shillelagh ? swungWith(onSheet, modifier, swung ?? modifier, shillelagh ? shillelaghDie(sheet.casting?.level ?? 1) : undefined) : onSheet;
-  const spellWhy: string[] = [];
-  if (sheet.casting && swung !== null) spellWhy.push(`${trueStrike ? "True Strike" : "Shillelagh"}: made with their ${ABILITY_NAME[sheet.casting.ability]}, ${swung} in place of ${modifier}.`);
-  if (shillelagh) spellWhy.push(`Shillelagh: the weapon's damage die is ${diceShape({ ...shillelaghDie(sheet.casting?.level ?? 1), plus: 0 })}.`);
   // A blow that adds no ability modifier to its damage adds none of the spell's either.
   const dealtBy = barely ? spelled.damage.map((d, i) => (i === 0 ? { ...d, plus: d.plus - Math.max(0, Math.min(d.plus, swung ?? modifier)) } : d)) : spelled.damage;
   const withTicks = (ticks: readonly string[]) => {
