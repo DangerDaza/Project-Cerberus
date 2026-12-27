@@ -83,14 +83,18 @@ const SENTENCES: Record<FeatureId, string> = {
   magician: "your mystical connection to nature gives you a bonus to your Intelligence (Arcana or Nature) checks. The bonus equals your Wisdom modifier (minimum bonus of +1).",
   "gnomish-cunning": "***Gnomish Cunning.*** You have Advantage on Intelligence, Wisdom, and Charisma saving throws.",
   luck: "***Luck.*** When you roll a 1 on the d20 of a D20 Test, you can reroll the die, and you must use the new roll.",
+  brave: "***Brave.*** You have Advantage on saving throws you make to avoid or end the Frightened condition.",
+  "fey-ancestry": "***Fey Ancestry.*** You have Advantage on saving throws you make to avoid or end the Charmed condition.",
+  "dwarven-resilience": "You also have Advantage on saving throws you make to avoid or end the Poisoned condition.",
+  "powerful-build": "***Powerful Build.*** You have Advantage on any ability check you make to end the Grappled condition.",
   "magic-resistance": "",
 };
 
 describe("what the book says of each feature", () => {
   it("has the sentence the code follows, in the section the feature names", () => {
-    expect(all).toHaveLength(17);
-    expect(FEATURES_MOST).toBe(17);
-    expect(new Set(all.map((f) => f.id)).size).toBe(17);
+    expect(all).toHaveLength(21);
+    expect(FEATURES_MOST).toBe(21);
+    expect(new Set(all.map((f) => f.id)).size).toBe(21);
     for (const f of all) {
       if (f.id === "magic-resistance") continue;
       expect(words(f.section), f.name).toContain(SENTENCES[f.id as FeatureId]);
@@ -178,18 +182,21 @@ describe("features on a sheet", () => {
     // A subclass is a choice, so a Fighter is given none of the Champion's.
     expect(featuresFor("fighter", 20, null)).toEqual([]);
     expect(featuresFor("wizard", 20, "gnome")).toEqual(["gnomish-cunning"]);
-    expect(featuresFor("wizard", 1, "halfling")).toEqual(["luck"]);
+    expect(featuresFor("wizard", 1, "halfling")).toEqual(["luck", "brave"]);
+    expect(featuresFor("wizard", 1, "elf")).toEqual(["fey-ancestry"]);
+    expect(featuresFor("wizard", 1, "dwarf")).toEqual(["dwarven-resilience"]);
+    expect(featuresFor("wizard", 1, "goliath")).toEqual(["powerful-build"]);
     expect(featuresFor("wizard", 20, "human")).toEqual([]);
   });
 
   it("starts a sheet from a class with them, and says so", () => {
     const acolyte = backgrounds[0]!;
     const rogue = sheetFromClass(cls("Rogue"), 7, acolyte, kin("Halfling"), { full: true });
-    expect(rogue.sheet.features).toEqual(["reliable-talent", "evasion", "luck"]);
-    expect(rogue.left).toContain("Ticked under Features, because they are always on and change a roll: Reliable Talent, Evasion and Luck.");
+    expect(rogue.sheet.features).toEqual(["reliable-talent", "evasion", "luck", "brave"]);
+    expect(rogue.left).toContain("Ticked under Features, because they are always on and change a roll: Reliable Talent, Evasion, Luck and Brave.");
     // Light plays checks and saving throws, so what belongs to a fight is left for Full.
     const light = sheetFromClass(cls("Rogue"), 7, acolyte, kin("Halfling"));
-    expect(light.sheet.features).toEqual(["reliable-talent", "luck"]);
+    expect(light.sheet.features).toEqual(["reliable-talent", "luck", "brave"]);
     expect(sheetFromClass(cls("Barbarian"), 7, acolyte, null).sheet.features).toEqual(["danger-sense"]);
     expect(sheetFromClass(cls("Barbarian"), 7, acolyte, null, { full: true }).sheet.features).toEqual(["danger-sense", "feral-instinct"]);
     // Nobody is given an empty list.

@@ -185,13 +185,15 @@ export function standinReply(req: AiRequest, salt = 0): string {
       const more = `${blows[2] ? ` beside="${blows[2]}"` : ""}${blows[3] ? ` surprised="${blows[3]}"` : ""}`;
       parts.push(`<fight against="${blows[1]}"${more}>${blows[4] ?? "a fight"}</fight>`);
     }
-    const ask = /This needs (only )?a (roll|saving throw): ([A-Za-z]+)(?: \(([^)]+)\))?(?: with ([A-Za-z' -]+?))?, ([a-z ]+?)(?:, for ([^.]+))?\./.exec(said);
+    const ask = /This needs (only )?a (roll|saving throw): ([A-Za-z]+)(?: \(([^)]+)\))?(?: with ([A-Za-z' -]+?))?, ([a-z ]+?)(?:, against ([A-Z][a-z]+))?(?:, for ([^.]+))?\./.exec(said);
     if (ask && book.text.includes("Asking for a roll")) {
       const save = ask[2] === "saving throw" ? ' save="yes"' : "";
       const skill = ask[4] ? ` skill="${ask[4]}"` : "";
       const tool = ask[5] ? ` tool="${ask[5]}"` : "";
-      const who = ask[7] ? ` who="${ask[7]}"` : "";
-      const tag = `<check ability="${ask[3]}"${skill}${tool} difficulty="${ask[6]}"${save}${who}>what was just tried</check>`;
+      // "..., against Frightened" has it say which condition the roll is made to avoid or end.
+      const against = ask[7] ? ` against="${ask[7]}"` : "";
+      const who = ask[8] ? ` who="${ask[8]}"` : "";
+      const tag = `<check ability="${ask[3]}"${skill}${tool} difficulty="${ask[6]}"${save}${against}${who}>what was just tried</check>`;
       // "This needs only a roll: ..." has it write the request and not a word more, as a real narrator sometimes does.
       if (ask[1]) return tag;
       parts.push(tag);

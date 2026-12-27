@@ -5,11 +5,13 @@
 // options and hands back the answers.
 
 import type { ClassPick, PickId, Picks } from "../../shared/rulebook-picks.ts";
+import type { WeaponEntry } from "../../shared/rulebook.ts";
+import { WeaponPicks } from "./WeaponList.tsx";
 
 /** A question with more options than this is folded once it is answered. */
 const LONG = 8;
 
-export function ClassPicks({ picks, answers, onChange }: { picks: readonly ClassPick[]; answers: Picks; onChange: (next: Picks) => void }) {
+export function ClassPicks({ picks, answers, weapons, onChange }: { picks: readonly ClassPick[]; answers: Picks; weapons: readonly WeaponEntry[]; onChange: (next: Picks) => void }) {
   const set = (id: PickId, list: string[]): void => {
     const next: Picks = { ...answers };
     if (list.length > 0) next[id] = list;
@@ -20,6 +22,8 @@ export function ClassPicks({ picks, answers, onChange }: { picks: readonly Class
     <>
       {picks.map((pick) => {
         const mine = answers[pick.id] ?? [];
+        // Weapons have a list of their own, with what each is and does.
+        if (pick.id === "masteries") return <WeaponPicks key={pick.id} pick={pick} mine={mine} weapons={weapons} onChange={(list) => set(pick.id, list)} />;
         const full = mine.length >= pick.count;
         const options = pick.options.map((o) => {
           const on = mine.includes(o.id);

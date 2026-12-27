@@ -3795,6 +3795,7 @@ p.preset-panel-body {
 /* A sheet's spells chosen on a page of their own: what is shown, then the book's spells by level, each with what it does. */
 .spell-chooser {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
   min-width: 0;
 }
@@ -3808,6 +3809,7 @@ p.preset-panel-body {
 }
 .spell-level {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
   min-width: 0;
 }
@@ -3845,6 +3847,27 @@ p.preset-panel-body {
 }
 .spell-row > .spell-words {
   border-bottom: 0;
+}
+/* What a weapon is, a word and its answer at a time. */
+.weapon-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 20px;
+  margin: 0;
+}
+.weapon-facts > div {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+}
+.weapon-facts dt {
+  color: var(--k3);
+}
+.weapon-facts dd {
+  margin: 0;
+}
+.weapon-facts + .spell-about {
+  margin: 0;
 }
 /* On a wide screen what is shown stays in reach while the list goes by under it. */
 @media (min-width: 761px) and (min-height: 620px) {
