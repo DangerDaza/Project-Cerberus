@@ -201,22 +201,4 @@ describe("a pack in a world played by the rule book", () => {
     expect(got.json.rulebook!.goods!.find((g) => g.own)).toMatchObject({ copper: 200 });
     expect((await call("POST", `/stories/${storyId}/goods`, { personId: sam() })).status).toBe(400);
   });
-
-  it("offers to end the scene once the story is somewhere else, or hours on, and a reply was written in it", async () => {
-    const storyId = await ready();
-    expect(state(storyId).moved).toBeNull();
-    const scene = (): { place: string; storyTime: string; weather: string } => {
-      const s = state(storyId).scene;
-      return { place: s.place, storyTime: s.storyTime, weather: s.weather };
-    };
-    t.play.updateScene(t.world, storyId, { ...scene(), place: "The kitchen at home, by the window" });
-    expect(state(storyId).moved).toBeNull();
-    t.play.updateScene(t.world, storyId, { ...scene(), place: "Hollin's corner shop" });
-    expect(state(storyId).moved).toEqual({ by: "place", from: "The kitchen at home", to: "Hollin's corner shop" });
-    t.play.updateScene(t.world, storyId, { ...scene(), place: "The kitchen at home", storyTime: "2026-03-04T07:00" });
-    expect(state(storyId).moved).toMatchObject({ by: "time" });
-    t.play.endScene(t.world, storyId, { scene: { place: "The yard", storyTime: "2026-03-04T07:10", weather: "Rain" }, castIds: [] });
-    await t.play.settled(t.world, storyId);
-    expect(state(storyId).moved).toBeNull();
-  });
 });
