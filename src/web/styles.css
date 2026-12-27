@@ -4036,10 +4036,34 @@ p.preset-panel-body {
   padding-left: 1.2rem;
 }
 
-/* Hit Points on the play screen: a line for each person here, then what to do to one of them. */
+/* Hit Points on the play screen: a line for each person here, pressed to say who, then what to do to them. */
 .standing-list {
   display: grid;
-  gap: 8px;
+}
+.standing-pick {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 0;
+  background: none;
+  border: 0;
+  border-bottom: var(--rule) solid var(--hair);
+  color: inherit;
+  text-align: left;
+}
+.standing-pick .standing-name {
+  color: var(--k2);
+}
+.standing-pick:hover .standing-name,
+.standing-pick[aria-pressed="true"] .standing-name {
+  color: var(--now);
+}
+.standing-pick[aria-pressed="true"] {
+  text-decoration: none;
+  border-bottom-color: var(--now);
+}
+.standing-pick[aria-pressed="true"] .standing-name {
+  font-weight: var(--strong);
 }
 .standing-row {
   display: grid;
@@ -4261,8 +4285,25 @@ p.preset-panel-body {
   min-width: 0;
 }
 .rest-dice {
-  width: 4em;
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.rest-dice button {
+  min-width: 44px;
+  min-height: 44px;
+  background: none;
+  border: 0;
+  color: var(--now);
+}
+.rest-dice button:disabled {
+  color: var(--k4);
+}
+.rest-dice output {
+  min-width: 2ch;
   text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 
 /* A person's class and sheet, reached from their own page. */

@@ -117,44 +117,57 @@ test("the app keeps Hit Points through a story: hurt, down, dying, dead, and you
 
   // A blow. The line in the story says it in words; the numbers are beside it for the player.
   await field(form, "How many").fill("13");
+  await form.locator("[data-hp-blow] > summary").click();
   await field(form, "Type of damage").selectOption("Slashing");
   await form.getByRole("button", { name: "Deal it" }).click();
+  await expect(form).toBeHidden();
+  await hpButton(page).click();
   await expect(standing(page, "Sam Calloway")).toContainText("11 of 24");
   await expect(standing(page, "Sam Calloway")).toContainText("Bloodied: badly hurt");
   await expect(bookLines(page).last()).toContainText("Sam Calloway takes Slashing damage: a grave hurt. Sam Calloway is now Bloodied: badly hurt.");
   await expect(bookLines(page).last().locator(".book-numbers")).toHaveText("13 damage. 11 of 24 Hit Points.");
 
   // She is vulnerable to it: doubled. A monster dies at 0.
-  await field(form, "Who").selectOption({ label: "Sarah" });
+  await standing(page, "Sarah").click();
   await field(form, "How many").fill("7");
+  await form.locator("[data-hp-blow] > summary").click();
   await field(form, "Type of damage").selectOption("Bludgeoning");
   await form.getByRole("button", { name: "Deal it" }).click();
+  await expect(form).toBeHidden();
+  await hpButton(page).click();
   await expect(standing(page, "Sarah")).toHaveAttribute("data-state", "dead");
   await expect(bookLines(page).last()).toContainText("Vulnerable to Bludgeoning damage: doubled. Sarah dies.");
   await expect(bookLines(page).last().locator(".book-numbers")).toHaveText("7 dealt, 14 taken.");
   // Nothing more is offered for the dead but bringing them back.
-  await expect(field(form, "What happens").locator("option")).toHaveText(["Bring them back to life"]);
+  await standing(page, "Sarah").click();
+  await expect(form.getByRole("group", { name: "What happens" }).locator("button")).toHaveText(["Bring them back to life"]);
 
   // Your own character falls, and makes a Death Saving Throw with the app's die.
-  await field(form, "Who").selectOption({ label: "Sam Calloway" });
+  await standing(page, "Sam Calloway").click();
   await field(form, "How many").fill("11");
   await form.getByRole("button", { name: "Deal it" }).click();
-  await expect(standing(page, "Sam Calloway")).toHaveAttribute("data-state", "dying");
   await expect(bookLines(page).last()).toContainText("Sam Calloway falls: unconscious and dying.");
-  await field(form, "What happens").selectOption({ label: "Death Saving Throw" });
+  // Opened again, the screen is already on the throw that is due.
+  await hpButton(page).click();
+  await expect(standing(page, "Sam Calloway")).toHaveAttribute("data-state", "dying");
+  await expect(form.locator("[data-hp-why]")).toHaveText("Sam Calloway is dying: a Death Saving Throw is next.");
+  await expect(chosen(form, "What happens")).toHaveText("Death Saving Throw");
   await form.getByRole("button", { name: "Roll it" }).click();
   await expect(bookLines(page).last()).toContainText("Death Saving Throw for Sam Calloway: d20 rolled 12. Succeeded. Sam Calloway is still unconscious and dying.");
+  await hpButton(page).click();
   await expect(standing(page, "Sam Calloway")).toContainText("Death Saving Throws: 1 succeeded, 0 failed");
 
   // A blow that the book says kills: they are left at death's door, and the story goes on.
-  await field(form, "What happens").selectOption({ label: "Damage" });
+  await choose(form, "What happens", "Damage");
   await field(form, "How many").fill("40");
   await expect(form).toContainText("Sam Calloway is your own character");
   await form.getByRole("button", { name: "Deal it" }).click();
+  await expect(form).toBeHidden();
+  await hpButton(page).click();
   await expect(standing(page, "Sam Calloway")).toHaveAttribute("data-state", "stable");
   await expect(standing(page, "Sam Calloway")).toContainText("The dice would have killed them");
   await expect(bookLines(page).last()).toContainText("is left unconscious at death's door and does not die");
-  await form.getByRole("button", { name: "Close" }).click();
+  await closeOver(page);
   await expect(form).toBeHidden();
 
   // The narrator is told who is down and who is dead, and never a number.
@@ -166,12 +179,14 @@ test("the app keeps Hit Points through a story: hurt, down, dying, dead, and you
 
   // Healing brings them round. Undo takes the newest thing back.
   await hpButton(page).click();
-  await field(form, "What happens").selectOption({ label: "Healing" });
+  await expect(chosen(form, "What happens")).toHaveText("Healing");
   await field(form, "How many").fill("5");
-  await form.getByRole("button", { name: "Heal" }).click();
+  await form.getByRole("button", { name: "Heal", exact: true }).click();
+  await expect(form).toBeHidden();
+  await hpButton(page).click();
   await expect(standing(page, "Sam Calloway")).toContainText("5 of 24");
   await expect(bookLines(page).last()).toContainText("Sam Calloway is healed and comes round.");
-  await form.getByRole("button", { name: "Close" }).click();
+  await closeOver(page);
   await page.getByRole("button", { name: "Undo" }).click();
   await hpButton(page).click();
   await expect(standing(page, "Sam Calloway")).toHaveAttribute("data-state", "stable");
@@ -279,7 +294,7 @@ test("an attack is rolled against Armor Class, and a hit takes its damage off th
   await hpButton(page).click();
   await expect(standing(page, "Sam Calloway")).toContainText("18 of 24");
   await expect(standing(page, "Sarah")).toContainText("7 of 13");
-  await page.getByRole("form", { name: "Hit Points" }).getByRole("button", { name: "Close" }).click();
+  await closeOver(page);
 
   // The narrator is sent every attack as it fell, and no number of Hit Points.
   await say(page, "I circle to her left.");
@@ -542,10 +557,14 @@ test("a rest: a Short Rest spends Hit Point Dice, a Long Rest brings everything 
   await expect(stands("Sam Calloway")).toHaveText("10 of 30 Hit Points. 5 of 5 Hit Point Dice left, d8+2 each.");
   await expect(stands("Sarah")).toHaveText("30 of 40 Hit Points. No Hit Point Dice on their sheet.");
   await expect(form.locator("[data-rest-plan]")).toContainText("An hour of quiet. Each Hit Point Die spent gives back its roll plus their Constitution modifier, at least 1");
-  await expect(form.getByLabel("Hit Point Dice for Sarah")).toHaveCount(0);
+  await expect(form.getByRole("group", { name: "Hit Point Dice for Sarah" })).toHaveCount(0);
 
   // A Short Rest: two dice of d8, each 3 on the fixed die, plus 2 for Constitution. 10 becomes 20.
-  await form.getByLabel("Hit Point Dice for Sam Calloway").fill("2");
+  // Twenty short, at 6.5 a die: the screen opens with four.
+  const spends = form.getByRole("group", { name: "Hit Point Dice for Sam Calloway" });
+  await expect(spends.locator("[data-rest-dice]")).toHaveText("4");
+  await spends.getByRole("button", { name: "One less" }).click();
+  await spends.getByRole("button", { name: "One less" }).click();
   await form.getByRole("button", { name: "Take a Short Rest" }).click();
   const short = bookLines(page).last();
   await expect(short).toHaveAttribute("data-rest", "short");
@@ -553,6 +572,8 @@ test("a rest: a Short Rest spends Hit Point Dice, a Long Rest brings everything 
   await expect(short.locator(".book-numbers")).toHaveText(
     "Sam Calloway: 2 Hit Point Dice (d8+2): 3 + 2, 3 + 2. 10 healed. 20 of 30 Hit Points. 3 of 5 Hit Point Dice left. Sarah: No Hit Point Die spent.",
   );
+  await expect(form).toBeHidden();
+  await restButton.click();
   await expect(stands("Sam Calloway")).toHaveText("20 of 30 Hit Points. 3 of 5 Hit Point Dice left, d8+2 each.");
 
   // A spell slot spent and a spell held, then a Long Rest: Hit Points, dice and slots are back, and nobody is concentrating.
@@ -560,9 +581,9 @@ test("a rest: a Short Rest spends Hit Point Dice, a Long Rest brings everything 
   await page.reload();
   await finished(page);
   await restButton.click();
-  await field(form, "Which rest").selectOption("long");
+  await choose(form, "Which rest", "Long Rest");
   await expect(form.locator("[data-rest-plan]")).toContainText("At least eight hours, six of them asleep. All lost Hit Points and all spent Hit Point Dice come back");
-  await expect(form.getByLabel("Hit Point Dice for Sam Calloway")).toHaveCount(0);
+  await expect(spends).toHaveCount(0);
   await form.getByRole("button", { name: "Take a Long Rest" }).click();
   const long = bookLines(page).last();
   await expect(long).toHaveAttribute("data-rest", "long");
@@ -571,7 +592,9 @@ test("a rest: a Short Rest spends Hit Point Dice, a Long Rest brings everything 
   await expect(long.locator(".book-numbers")).toHaveText(
     "Sam Calloway: 30 of 30 Hit Points. All 5 Hit Point Dice are back. Spell slots and the day's spells are back. Sarah: 40 of 40 Hit Points.",
   );
+  await restButton.click();
   await expect(stands("Sam Calloway")).toHaveText("30 of 30 Hit Points. 5 of 5 Hit Point Dice left, d8+2 each.");
+  await closeOver(page);
   const now = async () => (await json<PlayState>(await request.get(path))).rulebook!;
   expect((await now()).casting![0]).toMatchObject({ holding: "", slots: [{ level: 1, left: 4 }, { level: 2, left: 3 }] });
 

@@ -587,7 +587,7 @@ healing; healing never goes above the maximum; Resistance halves rounding
 down, then Vulnerability doubles, in that order; Immunity takes none.
 "Bloodied" is half or fewer.
 
-"Hit Points" under the line you write on opens the panel: a line for each
+"Hit Points" under the line you write on opens a screen (R90): a line for each
 person in the scene with their number, then what happens to one of them.
 This is doing it by hand. Attacks that roll and deal the damage themselves
 are the next piece.
@@ -1902,7 +1902,8 @@ What people carry, fights with company, and ending a scene (R45, R46):
     the Tome and one more with Lessons of the First Ones, since those are
     written on the sheet by hand as spells cast with a spell slot. (Since
     R87 the Tome's two are asked for in the steps, and the room for them
-    ends once they are answered there: pick 438.)
+    ends once they are answered there: pick 438. Since R88 the feats' spells
+    are asked for too and take no room: pick 404.)
 389. Cantrips are not counted. A feat's and a Book of Shadows' cantrips
     stand beside the class's own, and a cantrip cannot be written as cast
     at will, so a count could refuse what the book gives with no way out.
@@ -1945,6 +1946,23 @@ What people carry, fights with company, and ending a scene (R45, R46):
 400. A sheet that names another species is another person to the book, and
     all of it is chosen afresh. Another class with the same species keeps
     what was chosen.
+401. The feat of Lessons of the First Ones is chosen once and stays for as
+    long as the Warlock has the invocation. The invocation itself can be
+    replaced with a new level (R85), and its feat goes with it. Taken again
+    later, it is chosen afresh.
+402. Alert and Savage Attacker are not offered to someone who has them from
+    another place, and Magic Initiate offers only the spell lists no other
+    of theirs has: "you must choose a different spell list each time".
+403. The app takes the invocation once. The book lets a Warlock take it
+    again for a different feat, and that second one is still by hand.
+404. The spells of a feat take no room among a class's prepared spells, so
+    the room pick 388 kept for them is gone. A sheet that holds more than
+    its number already, as one does that had such a spell written by hand,
+    keeps what it holds and grows by what each level adds.
+405. An Acolyte's and a Sage's feat is asked in Full worlds only, as a world
+    played Light keeps no spells. A sheet made before the app asked shows
+    the question open, and has none of the feat's spells until it is
+    answered.
 411. A choice of the class is "taken off" when an answer saved on the sheet
     is no longer among the answers sent. Filling a place that is still
     open replaces nothing and is free at any time: the first answer, and a
@@ -2064,7 +2082,7 @@ What people carry, fights with company, and ending a scene (R45, R46):
 439. Eldritch Mind's Advantage goes on the throw the app rolls when they
     are hurt while they concentrate. Not in this piece: Eldritch Smite and
     Lifedrinker (each a choice on a hit with the pact weapon), Lessons of
-    the First Ones (an Origin feat), the special forms of Pact of the
+    the First Ones (an Origin feat, played since R88), the special forms of Pact of the
     Chain's familiar, and Gift of the Protectors.
 440. The button is called "Roll", and "Check" and "Dice" are gone from the
     row: one word for every roll that is not an attack, a spell or a rest.
@@ -2129,7 +2147,8 @@ What people carry, fights with company, and ending a scene (R45, R46):
     said "Yours to call" though R53 and R56 had the app count it.
 463. The note on a Warlock's Eldritch Invocations keeps "Yours to call",
     and names what of levels 1 to 5 is still the player's: the familiar
-    of Pact of the Chain, and the feat of Lessons of the First Ones.
+    of Pact of the Chain (and, until R88, the feat of Lessons of the
+    First Ones).
     Devil's Sight, Eldritch Spear and Gaze of Two Minds change no number
     the app keeps: it has no light and no distances.
 464. Not in this piece: a familiar played by the app (Find Familiar, Pact
@@ -2140,6 +2159,22 @@ What people carry, fights with company, and ending a scene (R45, R46):
     with their Charisma.") came back after every hit under "The book
     adds, for you to see to". They are in the attack's numbers already,
     so a hit's line leaves them out. They stay on the sheet.
+471. Hit Points and Rest open on screens of their own too, and no AI is
+    asked for either: the app fills them in from what it already keeps and
+    from the line the player has begun.
+472. Hit Points opens on an amount written in that line ("7 fire damage");
+    else on a dying person's Death Saving Throw, the player's own character
+    first, or on healing them while a fight is on, where the app rolls that
+    throw itself; else on healing whoever is down; else on damage to the
+    player's own character. With two people in the line it does not guess
+    which of them is hurt.
+473. Rest opens on a Long Rest when the line speaks of sleep or a camp, when
+    it is from 8 in the evening to 5 in the morning in the story, or when
+    nobody who is hurt has a Hit Point Die left. Otherwise it is a Short Rest.
+474. A Short Rest opens with the Hit Point Dice that would make each person
+    whole on an average roll, never more than are left. The app still stops
+    as soon as they are whole, and nothing is asked of someone who is.
+475. Both screens are gone once something has been done.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): damage a stat
@@ -3751,8 +3786,8 @@ size.
 
 Not played by the app: Heroic Inspiration on a check made inside a line told
 to the narrator and on a potion's dice, and giving a second one to another
-player; Alert's swap of Initiative; Magic Initiate from a background (a
-Human's own is played). What follows from who can be seen and who stands where
+player; Alert's swap of Initiative. (Magic Initiate from a background is
+played since R88.) What follows from who can be seen and who stands where
 (Darkvision, Trance, Halfling Nimbleness, Naturally Stealthy) is told to the
 narrator in words.
 
@@ -5446,10 +5481,39 @@ any time, and the pact weapon changed freely) and
 both pacts, the book's spells and the weapon's attack on the saved sheet,
 and the fold between levels).
 
-Still the player's: Eldritch Smite (R89 since), Lifedrinker, Lessons of
-the First Ones, the special forms of Pact of the Chain's familiar and Gift
-of the Protectors (pick 439); and conjuring the weapon as a Bonus Action
-in a fight (pick 433).
+Still the player's: Eldritch Smite (R89 since), Lifedrinker, the special
+forms of Pact of the Chain's familiar and Gift of the Protectors (pick
+439); and conjuring the weapon as a Bonus Action in a fight (pick 433).
+
+## R88. The feats of a background and of an invocation
+
+R78 played the Origin feat a Human chooses. Two others were still a line that
+said to do it by hand: an Acolyte's and a Sage's Magic Initiate, and what a
+Warlock gains from Lessons of the First Ones, "one Origin feat of your choice".
+Both are now asked and played the same way (picks 401 to 405).
+
+**What is asked** (`src/shared/rulebook-feats.ts`). A background's Magic
+Initiate has its list settled, the Cleric's for an Acolyte and the Wizard's for
+a Sage, so its two cantrips, its level 1 spell and its ability are asked.
+Lessons of the First Ones asks for the feat first, and then what that feat asks.
+The questions are a step when a character is made, and a fold under "Class and
+level" on a saved sheet, open while something waits.
+
+**What it does.** The spells are on the played sheet with their own ability and,
+for the level 1 spell, one casting before each Long Rest without a spell slot.
+Skilled adds its skills and tools, Alert the Proficiency Bonus to Initiative,
+and Savage Attacker the second roll of a weapon's dice. A Druid in a Beast's
+form keeps them, as a form keeps feats.
+
+**When it changes.** By R84: once, and one spell of Magic Initiate with each new
+level.
+
+**Where it is kept.** `character.feats` on the sheet, an optional field with one
+set of answers for `background` and one for `lessons`. No new table and no new
+kind of line.
+
+Held against the book by `tests/unit/rulebook-feats.test.ts` and on the screen
+by `tests/e2e/40-feats-asked.spec.ts`.
 
 ## R89. Eldritch Smite, Repelling Blast, and what a fight's turn already plays
 
@@ -5524,7 +5588,8 @@ and Repelling Blast's push once for a casting, for nobody bigger than
 Large, on no miss and for no other cantrip) and
 `tests/e2e/13-rulebook-smite.spec.ts`.
 
-Still the player's: a familiar, Lessons of the First Ones, and leaving
+Still the player's: a familiar (the feat of Lessons of the First Ones is
+played since R88), and leaving
 someone where they stand when a Repelling Blast hits them (picks 460, 463
 and 464).
 
@@ -5590,5 +5655,19 @@ in and made with one press, nothing to fill in, nothing readable, a late
 answer left out, and both on a phone). With the stand-in only: a real AI has
 not been asked for either.
 
-Still under the line, and next to move to screens of their own: Hit Points,
-Fight (before one begins), Rest, Features, Belongings and Experience.
+**Hit Points and Rest** (picks 471 to 475; Full worlds only). The same kind
+of screen (`src/web/rulebook/Full.tsx`, `Rest.tsx`), filled in with no AI
+request (`src/shared/rulebook-openings.ts`): how everyone stands, the dice
+left on their sheets, the story's clock and the line the player has begun say
+enough. A person is picked by pressing the line that shows how they stand.
+What a blow was besides its number is folded away. Hit Point Dice go up and
+down one press at a time, and the foot says who rests or what is about to
+happen.
+
+Tested by `tests/unit/rulebook-openings.test.ts` (what is filled in, and
+where nothing is guessed) and `tests/e2e/42-hit-points-rest-screens.spec.ts`
+(both filled in and done with one press, changed by hand, no request counted,
+and both on a phone).
+
+Still under the line, and next to move to screens of their own: Fight (before
+one begins), Features, Belongings and Experience.

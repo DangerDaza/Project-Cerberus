@@ -74,8 +74,11 @@ test("an Orc's Adrenaline Rush is under Features, and Relentless Endurance holds
   const form = page.getByRole("form", { name: "Hit Points" });
   await expect(standing(page, "Sam Calloway")).toContainText("20 of 20");
   await field(form, "How many").fill("25");
+  await form.locator("[data-hp-blow] > summary").click();
   await field(form, "Type of damage").selectOption("Slashing");
   await form.getByRole("button", { name: "Deal it" }).click();
+  await expect(form).toBeHidden();
+  await page.getByRole("button", { name: "Hit Points", exact: true }).click();
   await expect(standing(page, "Sam Calloway")).toContainText("1 of 20");
   await expect(standing(page, "Sam Calloway")).not.toHaveAttribute("data-state", "dying");
   await expect(bookLines(page).last()).toContainText(
@@ -86,9 +89,8 @@ test("an Orc's Adrenaline Rush is under Features, and Relentless Endurance holds
   // It is spent: the next such blow brings them down.
   await field(form, "How many").fill("5");
   await form.getByRole("button", { name: "Deal it" }).click();
-  await expect(standing(page, "Sam Calloway")).toHaveAttribute("data-state", "dying");
   await expect(bookLines(page).last()).toContainText("Sam Calloway falls: unconscious and dying.");
-  await form.getByRole("button", { name: "Close" }).click();
+  await expect(form).toBeHidden();
   await page.getByRole("button", { name: "Features", exact: true }).click();
   await expect(uses.locator('[data-counted="relentless-endurance"] b')).toHaveText(/^0 of 1/);
 });
