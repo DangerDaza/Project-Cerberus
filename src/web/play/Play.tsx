@@ -58,18 +58,16 @@ const EMPTY: Draft = { text: "", note: "" };
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
 /** What opens on a screen of its own over the story. */
-type Over = "roll" | "attack" | "cast";
+type Over = "roll" | "attack" | "cast" | "hp" | "rest";
 
 /** The parts of the rule book that open under the line. */
-type BookPart = "hp" | "fight" | "rest" | "features" | "goods" | "experience";
+type BookPart = "fight" | "features" | "goods" | "experience";
 
-/** Which of them a world has: Hit Points and all that goes with them only when it is played the Full way. */
+/** Which of them a world has: a fight only when it is played the Full way. */
 function partsOf(book: RulebookPlay): { id: BookPart; word: string }[] {
   const full = book.standing !== undefined;
   const all: [BookPart, string, boolean][] = [
-    ["hp", "Hit Points", full],
     ["fight", "Fight", full],
-    ["rest", "Rest", full],
     ["features", "Features", book.uses !== undefined],
     ["goods", "Belongings", book.goods !== undefined],
     ["experience", "Experience", book.experience !== undefined],
@@ -608,6 +606,12 @@ export function Play({
                     <Button look="quiet" small aria-haspopup="dialog" onClick={() => setOver("cast")} disabled={busy}>
                       Cast
                     </Button>
+                    <Button look="quiet" small aria-haspopup="dialog" onClick={() => setOver("hp")} disabled={busy}>
+                      Hit Points
+                    </Button>
+                    <Button look="quiet" small aria-haspopup="dialog" onClick={() => setOver("rest")} disabled={busy}>
+                      Rest
+                    </Button>
                   </>
                 )}
                 {book && partsOf(book).map(({ id, word }) => (
@@ -718,26 +722,6 @@ export function Play({
               }}
             />
           )}
-          {book?.standing && part === "rest" && !busy && (
-            <RestForm
-              book={book}
-              onClose={closePart}
-              onRest={(input) => {
-                stick.current = true;
-                return act(() => api.bookRest(worldId, storyId, input));
-              }}
-            />
-          )}
-          {book?.standing && part === "hp" && !busy && (
-            <HitPointsForm
-              book={book}
-              onClose={closePart}
-              onChange={(input) => {
-                stick.current = true;
-                return act(() => api.bookHp(worldId, storyId, input));
-              }}
-            />
-          )}
         </main>
         {away && (
           <button
@@ -803,6 +787,33 @@ export function Play({
               onCast={(input) => {
                 stick.current = true;
                 return act(() => api.bookCast(worldId, storyId, input));
+              }}
+            />
+          </OverStory>
+        )}
+        {book?.standing && over === "hp" && !busy && (
+          <OverStory title="Hit Points" onClose={closeOver} notices={toasts}>
+            <HitPointsForm
+              book={book}
+              line={draft.text}
+              onClose={closeOver}
+              onChange={(input) => {
+                stick.current = true;
+                return act(() => api.bookHp(worldId, storyId, input));
+              }}
+            />
+          </OverStory>
+        )}
+        {book?.standing && over === "rest" && !busy && (
+          <OverStory title="Rest" onClose={closeOver} notices={toasts}>
+            <RestForm
+              book={book}
+              line={draft.text}
+              storyTime={state.scene.storyTime}
+              onClose={closeOver}
+              onRest={(input) => {
+                stick.current = true;
+                return act(() => api.bookRest(worldId, storyId, input));
               }}
             />
           </OverStory>
