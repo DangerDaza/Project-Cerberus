@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { byHand, json, openSheet, openStory } from "./helpers.ts";
+import { chooseMasteries, byHand, json, openSheet, openStory } from "./helpers.ts";
 
 // The rule book: a character is made step by step under "start from a class",
 // each of the book's choices by picking, and what comes out is a sheet whose
@@ -101,7 +101,7 @@ test("a character is made step by step from the rule book, and the sheet can sti
   ]);
   // What a Fighter chooses for themselves: a Fighting Style, and the three kinds of weapon whose mastery they use.
   await maker.locator('[data-pick="style"] [data-pick-option="great-weapon-fighting"] input').check();
-  for (const weapon of ["greatsword", "flail", "javelin"]) await maker.locator(`[data-pick="masteries"] [data-pick-option="weapon:${weapon}"] input`).check();
+  await chooseMasteries(maker, ["Greatsword", "Flail", "Javelin"]);
   await expect(maker.locator("[data-maker-open]")).toHaveCount(0);
   await expect(maker.locator("[data-maker-done]")).toBeVisible();
 

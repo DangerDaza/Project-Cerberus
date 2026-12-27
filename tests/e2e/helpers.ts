@@ -145,3 +145,12 @@ export async function openSheet(page: Page, worldId: string, name: string, opts:
 /** Someone's row in the list of people, with what their sheet says under their name. */
 export const personRow = (page: Page, name: string): Locator => page.locator(`[data-person-row="${name}"]`);
 
+
+/** Chooses weapons on the list of masteries, from wherever its question is asked, and closes the list. */
+export async function chooseMasteries(scope: Locator, weapons: readonly string[]): Promise<void> {
+  await scope.locator("[data-weapon-choose]").click();
+  const chooser = scope.page().getByRole("dialog", { name: "Choose weapon masteries" });
+  for (const weapon of weapons) await chooser.locator(`[data-weapon-add="${weapon}"]`).click();
+  await chooser.getByRole("button", { name: "Done" }).click();
+  await expect(chooser).toHaveCount(0);
+}
