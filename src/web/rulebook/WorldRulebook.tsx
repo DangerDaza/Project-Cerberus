@@ -74,6 +74,8 @@ import { BornOnSheet } from "./BornPicks.tsx";
 import { SheetMasteries } from "./WeaponList.tsx";
 import { Maker, type Waiting } from "./Maker.tsx";
 import { OwnSpeciesSection } from "./Species.tsx";
+import { SubclassOnSheet, SubclassesSection } from "./Subclasses.tsx";
+import type { OwnSubclass } from "../../shared/rulebook-subclass.ts";
 import { Credit } from "./RulebookPage.tsx";
 
 /** Every feature the app knows, as one plain list. */
@@ -227,6 +229,8 @@ export function WorldRulebook({ world }: { world: WorldDetail }) {
       </section>
 
       <OwnSpeciesSection worldId={world.id} species={view.species} onChanged={setView} />
+
+      <SubclassesSection worldId={world.id} subclasses={view.subclasses} onChanged={setView} />
 
       <section className="section">
         <p className="muted">
@@ -387,10 +391,13 @@ function FromClass({
   full,
   origins,
   error,
+  subclasses,
   onTaken,
   onWaiting,
 }: {
   full: boolean;
+  /** The subclasses this world has of its own. */
+  subclasses: OwnSubclass[];
   /** The book's classes, backgrounds and species, with the world's own species after the book's. Null until they are asked for. */
   origins: Origins | null;
   error: string | null;
@@ -497,6 +504,7 @@ function FromClass({
               background={origins.backgrounds.find((b) => b.id === backgroundId) ?? null}
               species={origins.species.find((x) => x.id === speciesId) ?? null}
               full={full}
+              subclasses={subclasses}
               onTaken={onTaken}
               onClose={() => setMaking(false)}
               onWaiting={onWaiting}
@@ -626,6 +634,7 @@ export function SheetForm({
   person,
   existing,
   own,
+  subclasses,
   full,
   onSaved,
   onClose,
@@ -635,6 +644,8 @@ export function SheetForm({
   existing: Sheet | undefined;
   /** The species this world made for itself. */
   own: OwnSpecies[];
+  /** And its subclasses. */
+  subclasses: OwnSubclass[];
   /** The world is played the Full way: the sheet also says what a fight needs. */
   full: boolean;
   onSaved: (view: RulebookWorldView) => void;
@@ -732,7 +743,7 @@ export function SheetForm({
   // The world's own species come after the book's, each playing by the book's species it names.
   const origins = useMemo<Origins | null>(() => (bookOrigins ? { ...bookOrigins, species: speciesIn(bookOrigins.species, own) } : null), [bookOrigins, own]);
 
-  function fill({ sheet, notes, fightNotes }: SheetFromBook, from: { name: string; page: number }): void {
+  function fill({ sheet, notes, fightNotes }: SheetFromBook, from: { name: string; page: number } | null): void {
     // A stat block or a class says what a fight needs too. Without either, the numbers follow the new scores.
     const v = sheet.vitals ?? plainVitals(sheet);
     setKept(sheet.vitals);
@@ -770,7 +781,7 @@ export function SheetForm({
     // A stat block is numbers and no class: they are shown.
     if (!sheet.character) setHandOpen(true);
     setRising(false);
-    setTaken({ words: `Filled from ${from.name}, page ${from.page} of the rule book.`, notes: full ? [...notes, ...(fightNotes ?? [])] : notes });
+    if (from) setTaken({ words: `Filled from ${from.name}, page ${from.page} of the rule book.`, notes: full ? [...notes, ...(fightNotes ?? [])] : notes });
     setError(null);
   }
 
@@ -958,6 +969,19 @@ export function SheetForm({
                   }}
                 />
               )}
+              {madeFrom.cls && !rising && (
+                <SubclassOnSheet
+                  key={madeFrom.cls.id}
+                  subclasses={subclasses}
+                  sheet={typedSheet() ? sheetNow() : null}
+                  cls={madeFrom.cls}
+                  background={madeFrom.background}
+                  species={madeFrom.species}
+                  full={full}
+                  onChange={(next) => fill({ sheet: next, notes: [] }, null)}
+                  onPicks={setCharacter}
+                />
+              )}
               {full && madeFrom.cls && (
                 <SheetMasteries
                   character={character}
@@ -973,7 +997,7 @@ export function SheetForm({
             </>
           ) : (
             <>
-              <FromClass full={full} origins={origins} error={originsError} onTaken={fill} onWaiting={waitClass} />
+              <FromClass full={full} subclasses={subclasses} origins={origins} error={originsError} onTaken={fill} onWaiting={waitClass} />
               {existing && (
                 <>
                   <p className="muted" data-sheet-no-character>
@@ -1030,7 +1054,7 @@ export function SheetForm({
               {madeFrom.lostSpecies && (
                 <p className="muted">The species this sheet was made as is no longer among this world's own. The level is worked out without it.</p>
               )}
-              <LevelUp mine={raising} cls={madeFrom.cls} background={madeFrom.background} species={madeFrom.species} full={full} onLeveled={leveled} onClose={() => setRising(false)} onWaiting={waitLevel} />
+              <LevelUp mine={raising} cls={madeFrom.cls} background={madeFrom.background} species={madeFrom.species} full={full} subclasses={subclasses} onLeveled={leveled} onClose={() => setRising(false)} onWaiting={waitLevel} />
             </>
           )}
         </div>
@@ -1337,7 +1361,7 @@ export function SheetForm({
  */
 function ClassGives({ character, name, numbers, full }: { character: Character; name: string; numbers: Pick<Sheet, "scores" | "proficiency"> | null; full: boolean }) {
   const sub = character.choices?.subclass === true;
-  const notes = featuresAt(character.cls, character.level, sub);
+  const notes = featuresAt(character.cls, character.level, sub, character.own);
   if (notes.length === 0) return null;
   const state = numbers ? classStateOf({ character, ...numbers }) : null;
   // A count that only grows with each use (Relentless Rage's DC, Overchannel's cost) is the app's to keep, and is not listed.

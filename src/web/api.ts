@@ -388,6 +388,9 @@ export const api = {
   clearSheet: (worldId: string, personId: number) => call<RulebookWorldView>("DELETE", `${worldPath(worldId)}/people/${personId}/sheet`),
   /** The species a world made for itself, written as a whole list. */
   setOwnSpecies: (worldId: string, species: OwnSpeciesInput[]) => call<RulebookWorldView>("PUT", `${worldPath(worldId)}/rulebook/species`, { species }),
+  /** Brings files of subclasses into the world: all of them, or none when one cannot be read. */
+  importSubclasses: (worldId: string, files: { name: string; text: string }[]) => call<RulebookWorldView>("POST", `${worldPath(worldId)}/rulebook/subclasses`, { files }),
+  removeSubclass: (worldId: string, id: string) => call<RulebookWorldView>("DELETE", `${worldPath(worldId)}/rulebook/subclasses/${encodeURIComponent(id)}`),
   /** Adds to the Experience Points of the player's own character: a number, or what the opponents who are down are worth. */
   addExperience: (worldId: string, storyId: number, input: ExperienceRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/experience`, input),
   /** Roll a check. With `askId` it answers the narrator's request, whose own terms are used. */

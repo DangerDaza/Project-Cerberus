@@ -604,6 +604,47 @@ export function levelUp(mine: Sheet, origin: Origin, choices: MakerChoices | nul
   };
 }
 
+// ---- a subclass of the world's own ------------------------------------------------------------
+
+/** Which subclass someone has: the one the book prints, one of the world's own with its choices, or none yet. */
+export interface Taken {
+  printed: boolean;
+  path?: Path;
+  own?: OwnSubclass;
+}
+export const takenOf = (c: Pick<Character, "choices" | "path" | "own"> | null | undefined): Taken =>
+  c?.path ? { printed: false, path: c.path, ...(c.own ? { own: c.own } : {}) } : { printed: c?.choices?.subclass === true };
+
+const withTaken = (c: Character, t: Taken): Character => {
+  const { path: _path, own: _own, ...rest } = c;
+  return { ...rest, ...(t.path ? { path: t.path } : {}), ...(t.own ? { own: t.own } : {}) };
+};
+
+/** What was still to choose, without the line that asks for a subclass once one of the world's own is taken, and with what that one asks. */
+export const openWith = (open: readonly string[], t: Taken, asks: readonly string[]): string[] =>
+  t.path ? [...open.filter((line) => !line.startsWith("Subclass:")), ...asks.map((line) => `${t.own?.name ?? "Subclass"}, ${line}.`)] : [...open];
+
+/**
+ * The sheet with another subclass. What the book's subclass put into the sheet comes off with it, worked out as going
+ * up a level is; one of the world's own is kept beside the sheet's numbers and never put into them.
+ */
+export function takeSubclass(mine: Sheet, origin: Origin, t: Taken, full: boolean): Sheet {
+  const c = mine.character;
+  if (!c) return mine;
+  if (!c.choices || c.choices.subclass === t.printed) return { ...mine, character: withTaken(c, t) };
+  const { cls, background, species, book } = origin;
+  const from = grownChoices(c.choices, makerPlan(cls, c.level, background, species, book));
+  const to = { ...from, subclass: t.printed };
+  const make = (choices: MakerChoices): Sheet => makeCharacter(cls, c.level, background, species, choices, book, { full }).sheet;
+  return { ...sheetAfterLevel(mine, make(from), make(to)).sheet, character: withTaken({ ...c, choices: to }, t) };
+}
+
+/** A level gone up with a subclass of the world's own taken, or kept from before. */
+export function levelWith(up: LevelUp, t: Taken, asks: readonly string[]): LevelUp {
+  if (!up.sheet.character) return up;
+  return { ...up, sheet: { ...up.sheet, character: withTaken(up.sheet.character, t) }, open: openWith(up.open, t, asks), left: t.path ? up.left.filter((line) => !line.startsWith("Level 3 is where")) : up.left };
+}
+
 // ---- species a world makes for itself ---------------------------------------------------------
 
 /** The prefix of the id of a species a world made for itself: "own:mossling". */
