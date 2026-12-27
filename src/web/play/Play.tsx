@@ -58,15 +58,12 @@ const EMPTY: Draft = { text: "", note: "" };
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
 /** What opens on a screen of its own over the story. */
-type Over = "roll" | "attack" | "cast" | "hp" | "rest";
+type Over = "roll" | "attack" | "cast" | "hp" | "rest" | "fight" | "features" | "goods" | "experience";
 
-/** The parts of the rule book that open under the line. */
-type BookPart = "fight" | "features" | "goods" | "experience";
-
-/** Which of them a world has: a fight only when it is played the Full way. */
-function partsOf(book: RulebookPlay): { id: BookPart; word: string }[] {
+/** Which of the last four a world has: a fight only when it is played the Full way. */
+function partsOf(book: RulebookPlay): { id: Over; word: string }[] {
   const full = book.standing !== undefined;
-  const all: [BookPart, string, boolean][] = [
+  const all: [Over, string, boolean][] = [
     ["fight", "Fight", full],
     ["features", "Features", book.uses !== undefined],
     ["goods", "Belongings", book.goods !== undefined],
@@ -100,10 +97,7 @@ export function Play({
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [editing, setEditing] = useState<number | null>(null);
   const [newFace, setNewFace] = useState<string | null>(null);
-  /** Which part of the rule book is open under the line. One at a time, and only ever in a world played by it. */
-  const [part, setPart] = useState<BookPart | null>(null);
-  const closePart = useCallback(() => setPart(null), []);
-  /** Which screen lies over the story: the one a roll, an attack or a spell is made on. */
+  /** Which screen of the rule book lies over the story. One at a time. */
   const [over, setOver] = useState<Over | null>(null);
   const closeOver = useCallback(() => setOver(null), []);
   const [ending, setEnding] = useState(false);
@@ -201,7 +195,6 @@ export function Play({
     const was = wasFighting.current;
     wasFighting.current = fighting;
     if (fighting && was === false && section === null) {
-      setPart(null);
       setOver(null);
       go(href.story(worldId, storyId, "fight"));
     }
@@ -239,7 +232,8 @@ export function Play({
   useEffect(() => {
     if (busy) setSought(null);
     if (busy) setOwed(0);
-    if (busy) setOver(null);
+    // Experience is kept on the sheet, so its screen can stay while the narrator writes.
+    if (busy) setOver((was) => (was === "experience" ? was : null));
   }, [busy]);
 
   /**
@@ -619,8 +613,8 @@ export function Play({
                   key={id}
                   look="quiet"
                   small
-                  aria-pressed={part === id}
-                  onClick={() => setPart(part === id ? null : id)}
+                  aria-haspopup="dialog"
+                  onClick={() => setOver(id)}
                   // Experience is kept on the sheet, so it can be added while the narrator writes.
                   disabled={busy && id !== "experience"}
                   data-features-open={id === "features" ? "" : undefined}
@@ -680,48 +674,6 @@ export function Play({
           )}
           {book?.standing && <OwnHitPoints standing={book.standing} />}
           {book?.fight && <FightNow fight={book.fight} to={href.story(worldId, storyId, "fight")} />}
-          {book?.standing && part === "fight" && !busy && (
-            <FightForm
-              book={book}
-              onClose={closePart}
-              onDo={(input) => {
-                stick.current = true;
-                return act(() => api.bookFight(worldId, storyId, input));
-              }}
-              onOpponents={(input) => {
-                stick.current = true;
-                return act(() => api.bookOpponents(worldId, storyId, input));
-              }}
-              onFillOpponents={() => api.bookOpponentsFill(worldId, storyId)}
-            />
-          )}
-          {book?.goods && part === "goods" && !busy && (
-            <GoodsForm
-              goods={book.goods}
-              onClose={closePart}
-              onChange={(input) => {
-                stick.current = true;
-                return act(() => api.changeGoods(worldId, storyId, input));
-              }}
-              onGather={(personId) => {
-                stick.current = true;
-                return act(() => api.gatherShots(worldId, storyId, personId));
-              }}
-            />
-          )}
-          {book?.experience && part === "experience" && (
-            <ExperienceForm worldId={worldId} view={book.experience} onClose={closePart} onAdd={(input) => act(() => api.addExperience(worldId, storyId, input))} />
-          )}
-          {book?.uses && part === "features" && !busy && (
-            <FeaturesForm
-              book={book}
-              onClose={closePart}
-              onUse={(input) => {
-                stick.current = true;
-                return act(() => api.bookUse(worldId, storyId, input));
-              }}
-            />
-          )}
         </main>
         {away && (
           <button
@@ -816,6 +768,59 @@ export function Play({
                 return act(() => api.bookRest(worldId, storyId, input));
               }}
             />
+          </OverStory>
+        )}
+        {book?.standing && over === "fight" && !busy && (
+          <OverStory title="Fight" onClose={closeOver} notices={toasts}>
+            <FightForm
+              book={book}
+              over={{ line: draft.text }}
+              onClose={closeOver}
+              onDo={(input) => {
+                stick.current = true;
+                return act(() => api.bookFight(worldId, storyId, input));
+              }}
+              onOpponents={(input) => {
+                stick.current = true;
+                return act(() => api.bookOpponents(worldId, storyId, input));
+              }}
+              onFillOpponents={() => api.bookOpponentsFill(worldId, storyId)}
+            />
+          </OverStory>
+        )}
+        {book?.uses && over === "features" && !busy && (
+          <OverStory title="Features" onClose={closeOver} notices={toasts}>
+            <FeaturesForm
+              book={book}
+              over={{ line: draft.text }}
+              onClose={closeOver}
+              onUse={(input) => {
+                stick.current = true;
+                return act(() => api.bookUse(worldId, storyId, input));
+              }}
+            />
+          </OverStory>
+        )}
+        {book?.goods && over === "goods" && !busy && (
+          <OverStory title="Belongings" onClose={closeOver} notices={toasts}>
+            <GoodsForm
+              goods={book.goods}
+              line={draft.text}
+              onClose={closeOver}
+              onChange={(input) => {
+                stick.current = true;
+                return act(() => api.changeGoods(worldId, storyId, input));
+              }}
+              onGather={(personId) => {
+                stick.current = true;
+                return act(() => api.gatherShots(worldId, storyId, personId));
+              }}
+            />
+          </OverStory>
+        )}
+        {book?.experience && over === "experience" && (
+          <OverStory title="Experience" onClose={closeOver} notices={toasts}>
+            <ExperienceForm worldId={worldId} view={book.experience} onAdd={(input) => act(() => api.addExperience(worldId, storyId, input))} />
           </OverStory>
         )}
         {ending && <EndScene state={state} onClose={() => setEnding(false)} onEnd={sceneActions.endScene} />}

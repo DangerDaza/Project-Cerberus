@@ -2200,6 +2200,28 @@ What people carry, fights with company, and ending a scene (R45, R46):
     whole on an average roll, never more than are left. The app still stops
     as soon as they are whole, and nothing is asked of someone who is.
 475. Both screens are gone once something has been done.
+476. Features, Belongings, Experience and Fight open on screens of their own
+    as well, and nothing of the rule book opens under the line any more. No
+    AI is asked as they open. "Fill in from the story", which asks one for
+    opponents, is still a button of its own on Fight.
+477. Features opens on the feature the line names, else on the only one that
+    can be used now, else on none. Who it is for is whoever the line names,
+    else the only one it could be. Spell slots that can come back are ticked
+    already, the highest first, as many as the levels allow. What cannot be
+    used now stands after what can, with why.
+478. Belongings opens with a sum of money the line pays or takes, or one
+    thing the player carries that the line gives up, and only where the line
+    says "I" do it. Anything else is not guessed at. Which of the two
+    buttons Enter presses follows the line. After a fight it opens on whoever
+    has shots to gather, the player's own character first.
+479. A fight opens with everyone alive in it, on the side they were on last
+    or that their sheet speaks for, and whoever the line has the player
+    striking at against them.
+480. Features, Belongings and Fight are gone once their button has been
+    pressed; taking things off the list one at a time, putting someone on
+    the other side and bringing someone in are not that. Experience stays,
+    because nothing of it is told in the story: the screen is where the new
+    count is read. It may also stay open while the narrator writes.
 481. "When the familiar drops to 0 Hit Points, it disappears": nothing
     new is saved for that. A familiar at 0 Hit Points is in no scene as
     the app reads one, and the narrator is told it is gone and stays gone
@@ -3875,8 +3897,8 @@ one whose turn it is can do: press a move, then press whom it is for. Pressing
 an enemy with nothing chosen is an attack with the first weapon. The team's
 turns are yours to choose or left to them; the enemies' play themselves (pick
 131). "Take it back" takes the player's last move and whatever the enemies did
-after it. The panels under the line in the story still work, and open from the
-screen for cover, range, Rituals and who is in it.
+after it. The screens the story has still work, and their forms open from
+the fight's for cover, range, Rituals and who is in it.
 
 **Talk.** One short line, and one or two of the team answer
 (`src/server/rulebook/fightask.ts`, `fightwords.ts`; picks 132 and 133). When
@@ -6092,8 +6114,21 @@ where nothing is guessed) and `tests/e2e/42-hit-points-rest-screens.spec.ts`
 (both filled in and done with one press, changed by hand, no request counted,
 and both on a phone).
 
-Still under the line, and next to move to screens of their own: Fight (before
-one begins), Features, Belongings and Experience.
+**Features, Belongings, Experience and Fight** (picks 476 to 480). The last
+four, and nothing opens under the line any more
+(`src/web/rulebook/Features.tsx`, `Goods.tsx`, `Experience.tsx`,
+`Fight.tsx`). They are filled in by the same module with no AI request, from
+who can use what, what is carried and the line the player has begun. A
+fight's own screen has Features and the list of who is in it where it had
+them. While a fight is on, Fight in the story opens that list on a screen
+too. Enter in the search for a stat block no longer begins the fight.
+
+The Attack screen's "for you to see to" leaves out what the app sees to
+itself in a weapon's added words, as the line of a hit already did (R89).
+
+Tested by `tests/unit/rulebook-openings.test.ts` and
+`tests/e2e/43-last-panels-screens.spec.ts` (each filled in and done with one
+press, no request counted, and all four on a phone).
 
 ## R91. A familiar, played by the app
 

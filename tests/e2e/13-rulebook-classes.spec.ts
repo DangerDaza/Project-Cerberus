@@ -153,8 +153,12 @@ test("a Paladin is given their class on their own page, makes the class's choice
   await expect(uses.locator("[data-use-says]")).toBeVisible();
   await uses.locator("[data-use-go]").click();
   await expect(bookLines(page).last()).toContainText("Class feature. Sam Calloway imbues their weapon with holy power (Sacred Weapon)");
+  // The screen is gone once it is used, and opened again it says what is on.
+  await expect(uses).toHaveCount(0);
+  await page.getByRole("button", { name: "Features", exact: true }).click();
   await expect(uses.locator("[data-use-on]")).toHaveText("On now: Sacred Weapon.");
   await expect(uses.locator('[data-counted="channel-divinity"] b')).toHaveText(/^1 of 2/);
+  await closeOver(page);
 
   // The attack has a tick for it, ticked already: Charisma 14 is 2 more on the roll. Strength 17 and the Proficiency Bonus are 5.
   await page.getByRole("button", { name: "Attack", exact: true }).click();
@@ -201,9 +205,10 @@ test("a Paladin is given their class on their own page, makes the class's choice
   await choose(rest, "Which rest", "Long Rest");
   await rest.getByRole("button", { name: "Take a Long Rest" }).click();
   await expect(bookLines(page).last()).toHaveAttribute("data-rest", "long");
-  // The Features panel is still open behind the screen.
+  await page.getByRole("button", { name: "Features", exact: true }).click();
   await expect(uses.locator('[data-counted="channel-divinity"] b')).toHaveText(/^2 of 2/);
   await expect(uses.locator("[data-use-on]")).toHaveCount(0);
+  await closeOver(page);
   await page.getByRole("button", { name: "Cast", exact: true }).click();
   await expect(cast.locator("[data-cast-slots]")).toContainText("Spell slots left: 3 of 3 at level 1.");
   await choose(cast, "Which spell", "Divine Smite");
@@ -367,8 +372,11 @@ test.describe("on a small touch screen", () => {
     expect(panel.over).toEqual([]);
     expect(panel.wide).toBeLessThanOrEqual(0);
     await uses.locator("[data-use-go]").click();
+    await expect(uses).toHaveCount(0);
+    await page.getByRole("button", { name: "Features", exact: true }).click();
     await expect(uses.locator("[data-use-on]")).toHaveText("On now: Rage.");
     await expect(uses.locator('[data-counted="rage"] b')).toHaveText(/^2 of 3/);
+    await closeOver(page);
 
     await page.getByRole("button", { name: "Attack", exact: true }).click();
     const attack = page.getByRole("form", { name: "Attack" });
