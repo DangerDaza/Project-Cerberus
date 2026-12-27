@@ -323,6 +323,8 @@ function blockedBy(s: ClassState, own: OwnSubclass, x: SubUse, now: UseNow): str
     if ((x.who ?? "self") !== "self") return "Nobody it could be used on has just been hurt that way.";
     return now.blow ? "What hurt them was no melee attack." : "Nothing has just hurt them.";
   }
+  if (x.mends && !now.failed) return "It answers an ability check of theirs that has just failed, and the last thing they rolled was no such check.";
+  if (x.foe && now.blow?.by === null) return "Nobody is named who dealt that blow.";
   if (x.mine && now.fight && !now.fight.mine) return "It is only for their own turn.";
   if (x.fresh && now.fight && !now.used?.includes(`${BEGUN}${stateId(own, x.on!)}`)) return "It goes with the turn that began it, and that is over.";
   if (x.follows && now.fight) {
@@ -414,6 +416,22 @@ function runUse(s: ClassState, own: OwnSubclass, x: SubUse, now: UseNow, paid: P
     line = line.replaceAll("{enemy}", at.name);
   }
   const slot = paid.slot === undefined ? undefined : slotFrom(now.slots, paid.slot);
+  if (x.mends) {
+    const failed = now.failed!;
+    const made = total >= failed.short;
+    const pays = made || x.mends === "spent";
+    return {
+      line: `${line} ${made ? `So ${failed.what} that failed succeeds after all.` : `Still, ${failed.what} fails.`}`,
+      spent: pays && paid.cost ? [paid.cost] : [],
+      ...(slot && pays ? { slots: [{ level: slot.level, by: 1, ...(slot.pact ? { pact: true as const } : {}) }] } : {}),
+      dice,
+      sides: part!.sides,
+      plus: part!.plus,
+      total,
+      notes: [`${x.name}: ${shape(part!)} = ${total}, and the check was ${failed.short} short.${pays ? "" : " Nothing is spent."}`],
+    };
+  }
+  const foe = x.foe && now.blow && now.blow.by !== null ? { target: now.blow.by, name: now.blow.byName } : null;
   const spent = [...(paid.cost ? [{ ...paid.cost, by: x.cost?.most === undefined ? paid.cost.by : times }] : []), ...(x.back ? [{ id: countId(own, x.back.id), by: -numOf(x.back.by, n) }] : [])];
   return {
     line,
@@ -429,6 +447,7 @@ function runUse(s: ClassState, own: OwnSubclass, x: SubUse, now: UseNow, paid: P
     ...(gives.length > 0 ? { given: gives } : {}),
     ...(away.length > 0 ? { away: [...new Map(away.map((a) => [a.personId, a])).values()] } : {}),
     ...(orders ? { orders } : {}),
+    ...(foe ? { foe: { target: foe.target, ...(x.foe!.back ? { back: x.foe!.back } : {}), ...(x.foe!.save ? { save: { target: foe.target, ability: x.foe!.save.ability, dc: dcOf(s, x.foe!.save), fail: x.foe!.save.fail, pass: x.foe!.save.pass } } : {}), ...(x.foe!.save && !x.foe!.back ? { guards: true as const } : {}) } } : {}),
     effects,
     saves,
     notes: again ? [AFTER_REROLL] : x.tells ? targets.map(defenceWords) : dice.length > 0 ? [`${x.name}: ${shape(part!)}, ${dice.join(" + ")}${part!.plus ? ` ${part!.plus < 0 ? "\u2212" : "+"} ${Math.abs(part!.plus)}` : ""}${x.roll!.times ? `, ${x.roll!.times} times over` : ""} = ${total}.`] : [],

@@ -8,7 +8,7 @@ import type { DiceRoll, PlayState } from "../../src/shared/types.ts";
 import { attackWith } from "../../src/server/rulebook/attack.ts";
 import { castSpell, castingView } from "../../src/server/rulebook/cast.ts";
 import { fightDo, fightNow } from "../../src/server/rulebook/fight.ts";
-import { standingIn } from "../../src/server/rulebook/full.ts";
+import { rollCheckNow, standingIn } from "../../src/server/rulebook/full.ts";
 import { bookDice, setSetting, setSheet, sheetOf } from "../../src/server/rulebook/light.ts";
 import { importSubclasses } from "../../src/server/rulebook/subclasses.ts";
 import { lastingNow } from "../../src/server/rulebook/stance.ts";
@@ -261,6 +261,37 @@ describe("in a story", () => {
     expect(lasts()).toEqual(["frightened"]);
     next(storyId, 2);
     expect(lasts()).toEqual([]);
+  });
+
+  it("asks a saving throw of whoever dealt the blow, and gives as much back", async () => {
+    let storyId = await struck(sam);
+    const at = standing(storyId, sam()).hp;
+    bookDice.d20 = () => 19;
+    use(storyId, "own-stare");
+    expect(standing(storyId, sam()).hp).toBe(at);
+    storyId = await struck(sam);
+    bookDice.d20 = () => 2;
+    use(storyId, "own-stare");
+    expect(standing(storyId, sam()).hp).toBe(40);
+    storyId = await struck(sam);
+    const foe = standing(storyId, walter()).hp;
+    const hurt = 40 - standing(storyId, sam()).hp;
+    use(storyId, "own-return");
+    expect(foe - standing(storyId, walter()).hp).toBe(Math.floor(hurt / 2));
+  });
+
+  it("adds a roll to a check that has just failed, and spends nothing when it is not enough", async () => {
+    ringer();
+    const storyId = await brawl();
+    expect(() => use(storyId, "own-recall")).toThrow("just failed");
+    const check = (dc: number) => rollCheckNow(t.world, storyId, { personId: sam(), kind: "check", ability: "str", skill: "", dc }, { writing: false });
+    bookDice.d20 = () => 5;
+    check(25);
+    use(storyId, "own-recall");
+    expect(spent(storyId, "own-echo")).toBe(0);
+    check(10);
+    expect(use(storyId, "own-recall").use!.spent).toHaveLength(1);
+    expect(spent(storyId, "own-echo")).toBe(1);
   });
 
   it("lets one cantrip take the place of an attack", async () => {

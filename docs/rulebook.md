@@ -3237,6 +3237,10 @@ Held by `tests/unit/rulebook-subclass-blows.test.ts`, on a made-up subclass.
 - **A minute, and what ends it early** (`repeats`, `hurt`, `bound` in what a
   file `gives`): as R62 has it for the classes, with the same code. Besides, a
   creature against whom every attack roll has Advantage (`exposed`).
+- **Whoever dealt a blow** (`foe`): a saving throw of theirs decides whether what
+  answers the blow works, or they take as much as the blow still does.
+- **A check that has just failed** (`mends`): a roll is added to it, and when a
+  file says so nothing is spent unless it succeeds by that.
 - **While something is on, others save worse** (`whiles` with `burdens`):
   against all their owner does, or only what deals one kind of damage.
 

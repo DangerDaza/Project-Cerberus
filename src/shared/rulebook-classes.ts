@@ -1145,6 +1145,8 @@ export interface UseOutcome {
   saves: SaveAsk[];
   /** What it leaves on anyone until a turn comes round. */
   given?: Given[];
+  /** What becomes of whoever dealt the blow it answers: a saving throw first, when there is one. `guards`: their success keeps the blow as it was. `back`: they take what the blow still does. */
+  foe?: { target: number; save?: SaveAsk; guards?: true; back?: DamageType };
   /** It answered the last blow they took, and nothing else does. */
   answered?: true;
   /** Whose blow it answered, when it was somebody else's. */

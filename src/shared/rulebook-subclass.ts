@@ -249,6 +249,10 @@ export interface SubUse extends Needs {
   /** What the roll does to whom it is used on. "less" takes it off the blow that has just hurt them, and "stand" leaves someone it brought down with that many Hit Points. Of an attack roll that hit them, "miss" makes it a miss, "armor" holds it against that much more Armor Class, "again" has it rolled with Disadvantage, and "half" halves the damage of any blow. */
   does?: "heal" | "temp" | "harm" | "less" | "stand" | "miss" | "armor" | "again" | "half";
   kinds?: DamageType[];
+  /** Of the last ability check of theirs, one that failed: the roll is added to it. "kept": what it costs is only spent when the check succeeds by it. */
+  mends?: "spent" | "kept";
+  /** What becomes of whoever dealt the blow it answers. With a saving throw, a success keeps the blow as it was, or keeps the damage from them. */
+  foe?: { save?: SubSave; /** They take as much damage as the blow still does, of this type. */ back?: DamageType };
   save?: SubSave;
   gives?: SubGives[];
   /** Something of the subclass's own that begins or ends with it. */
@@ -551,7 +555,7 @@ const pickAt = (raw: unknown, where: string): SubPick => {
   return options.length > 0 ? { id: idAt(r.id, where), says: words(r.says, where, 300), count: numAt(r.count, where), options } : bad(where, "a choice needs something to choose from.");
 };
 const useAt = (raw: unknown, where: string): SubUse => {
-  const r = known(objectAt(raw, where), where, [...NEEDS, "id", "name", "takes", "says", "line", "once", "auto", "again", "cost", "follows", "after", "answers", "who", "roll", "does", "kinds", "save", "gives", "starts", "stops", "turn", "orders", "away", "tells", "back"]);
+  const r = known(objectAt(raw, where), where, [...NEEDS, "id", "name", "takes", "says", "line", "once", "auto", "again", "cost", "follows", "after", "answers", "who", "roll", "does", "kinds", "mends", "foe", "save", "gives", "starts", "stops", "turn", "orders", "away", "tells", "back"]);
   const out: SubUse = {
     id: idAt(r.id, where),
     name: words(r.name, where, 60),
@@ -570,6 +574,8 @@ const useAt = (raw: unknown, where: string): SubUse => {
         return maybe<SubAfter>(a, w, { schools: (y, v) => several(y, SCHOOLS, v), spells: (y, v) => listAt(y, v, 12, (z, u) => words(z, u, 60)), slot: yes });
       },
       answers: (x, w) => oneOf(x, ["melee", "any"], w),
+      mends: (x, w) => oneOf(x, ["spent", "kept"], w),
+      foe: (x, w) => maybe(known(objectAt(x, w), w, ["save", "back"]), w, { save: saveAt, back: (y, v) => oneOf(y, DAMAGE_TYPES, v) }),
       who: (x, w) => oneOf(x, ["self", "other", "any", "many"], w),
       roll: diceAt,
       does: (x, w) => oneOf(x, ["heal", "temp", "harm", "less", "stand", "miss", "armor", "again", "half"], w),
@@ -590,6 +596,8 @@ const useAt = (raw: unknown, where: string): SubUse => {
   };
   const turns = out.does === "miss" || out.does === "again" || out.does === "half";
   if (out.does && !out.roll && !turns) return bad(where, "it does something with a roll, and has none.");
+  if (out.foe && (!out.answers || (out.who ?? "self") !== "self" || (!out.foe.save && !out.foe.back))) return bad(where, "what becomes of whoever dealt a blow goes with a blow against themselves.");
+  if (out.mends && (!out.roll || out.does || out.save || (out.who ?? "self") !== "self" || out.cost?.most !== undefined)) return bad(where, "it adds a roll to a check of their own, and does nothing else.");
   if (turns && out.roll) return bad(where, "it changes the blow itself, and rolls nothing.");
   if (out.does === "harm" && !out.kinds) return bad(where, "damage needs a type.");
   if (out.auto && ((out.who ?? "self") !== "self" || out.again !== undefined || (out.kinds?.length ?? 0) > 1 || out.cost?.most !== undefined)) return bad(where, "what happens by itself has nothing to ask, and is their own.");

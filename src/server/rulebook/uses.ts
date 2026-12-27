@@ -287,7 +287,7 @@ export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: 
     if (held) said.push(heldLine(held));
   };
 
-  for (const ask of out.saves) {
+  for (const ask of [...out.saves, ...(out.foe?.save ? [out.foe.save] : [])]) {
     const target = world.getPerson(ask.target);
     if (!target || !inScene.includes(target.id)) throw new UserError("Everyone it is used on has to be in the scene.");
     const before = stands(target.id);
@@ -388,7 +388,12 @@ export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: 
     said.push("The attack misses.");
     return event.taken;
   };
+  // Whoever dealt the blow may have held against what answers it.
+  const foeHeld = out.foe?.save ? saves.at(-1)!.success : false;
+  const answeredBlow = out.foe ? blowOn(world, storyId, person.id) : null;
+  let still = answeredBlow?.event.taken ?? 0;
   for (const effect of out.effects) {
+    if (effect.type === "turn" && out.foe?.guards && foeHeld) continue;
     const target = world.getPerson(effect.target);
     if (!target || !inScene.includes(target.id)) throw new UserError("Everyone it is used on has to be in the scene.");
     const before = stands(target.id);
@@ -415,6 +420,7 @@ export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: 
       const { endure: _endure, ...plain } = blow.event;
       const off = effect.type === "turn" ? turned(blow, effect) : effect.amount;
       const less = Math.max(0, blow.event.taken - off);
+      if (target.id === person.id) still = less;
       const should = applyEvent(blow.stood.before, { ...(endures(blow.stood.before, blow.event) ? blow.event : plain), taken: less });
       const max = maxOf(target.id);
       const said_ = (after: Standing, most: number): string => `${target.name} is now ${standingWords(after, most)}.`;
@@ -433,6 +439,12 @@ export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: 
       // Part of a hit given back. It is told as a hit that did less, never as healing.
       touch(target, { type: "heal", personId: target.id, who: target.name, amount: effect.amount, max: maxOf(target.id) }, (after, max) => `${target.name} is now ${standingWords(after, max)}.`);
     }
+  }
+
+  const dealer = out.foe?.back && !foeHeld && still > 0 ? world.getPerson(out.foe.target) : null;
+  if (dealer && inScene.includes(dealer.id) && stands(dealer.id).state !== "dead") {
+    const { taken, because } = damageAgainst(vitalsNow(world, storyId, dealer.id), still, out.foe!.back!);
+    touch(dealer, { type: "damage", personId: dealer.id, who: dealer.name, amount: still, kind: out.foe!.back!, taken, crit: false, knockOut: false, max: maxOf(dealer.id), fate: fateOf(world, storyId, dealer.id), because, ...endureOf(world, storyId, dealer.id) });
   }
 
   const use: UseRoll = {
