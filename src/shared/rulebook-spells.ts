@@ -11,6 +11,7 @@
 // Every table and number below is held against the book's data by the unit
 // tests, section by section.
 
+import type { Shots } from "./rulebook-shots.ts";
 import type { Cost } from "./rulebook-turn.ts";
 import type { Ability, RuleStatBlock, SpellEntry } from "./rulebook.ts";
 import type { DamagePart, DamageRolled } from "./rulebook-attack.ts";
@@ -348,6 +349,8 @@ export interface SpellEffect {
   perSlot: { count: number; sides: number; plus: number; kind: DamageType | ""; all: boolean } | null;
   /** A cantrip's damage grows by this many dice at caster levels 5, 11 and 17. */
   cantrip: { count: number; sides: number } | null;
+  /** It strikes with no roll at all: Magic Missile's darts (src/shared/rulebook-shots.ts). */
+  sure?: true;
 }
 
 const TYPE = DAMAGE_TYPES.join("|");
@@ -634,6 +637,7 @@ export function effectWords(effect: SpellEffect | null, dice: { damage: DamagePa
     const head = `A ${effect.attack} spell attack, ${signed(numbers.bonus)} to hit, against each target.`;
     return damage ? `${head} On a hit: ${damage} damage${effect.half ? ", half on a miss" : ""}.` : `${head} The app rolls the attack only.`;
   }
+  if (effect.sure) return `No roll: each one strikes for ${damage} damage.`;
   if (effect.save) {
     const head = `Each target makes a ${ABILITY_NAME[effect.save]} saving throw against ${numbers.dc}.`;
     if (!damage) return `${head} The app rolls the saving throw only.`;
@@ -713,6 +717,8 @@ export interface CastResult {
   held?: Held;
   /** What the caster's class added, in words for the player: a Life Domain Cleric's Disciple of Life. */
   more?: string;
+  /** How many darts struck them with no roll, by the book's word for one; `stopped` when something of theirs let none through. */
+  sure?: { one: string; count: number; stopped?: string };
 }
 
 /** One casting, kept with the dice line it made. */
@@ -736,6 +742,8 @@ export interface CastRoll {
   results: CastResult[];
   /** What the caster's class did to the casting, a line each, for the player's screen: Empowered Evocation, Blessed Healer, Overchannel. */
   own?: string[];
+  /** What was chosen with the casting, where the spell's words ask for a choice: Guidance's skill, Resistance's damage type, Hex's ability. */
+  choice?: string;
 }
 
 /** What the screen sends to cast a spell. */
@@ -764,6 +772,8 @@ export interface CastRequest {
   points?: boolean;
   /** Its damage is of the other type a subclass of the world's own lets it be. */
   turned?: boolean;
+  /** What the spell's words have its caster choose: a skill, a damage type, an ability. */
+  choice?: string;
   /** Not a casting: they stop concentrating. */
   stop?: boolean;
 }
@@ -775,7 +785,8 @@ const list = (names: readonly string[]): string => (names.length <= 1 ? (names[0
 
 /** The first sentence of a casting's line: "Spell. Mara casts Fireball at Sam Calloway and Sarah." */
 export function castHead(c: Pick<CastRoll, "who" | "spell" | "results" | "how">): string {
-  const at = c.results.length > 0 ? ` at ${list(c.results.map((r) => r.target))}` : "";
+  // Someone several rays were thrown at is named once.
+  const at = c.results.length > 0 ? ` at ${list([...new Set(c.results.map((r) => r.target))])}` : "";
   if (c.how === "again") return `Spell. ${c.who}'s ${c.spell}, cast before, works again${at}.`;
   return `Spell. ${c.who} casts ${c.spell}${at}${c.how === "ritual" ? ", as a ritual" : ""}.`;
 }
@@ -797,6 +808,11 @@ export function castRollLine(c: Pick<CastRoll, "who" | "spell">, r: CastResult):
     const used = usedOf(s);
     const net = s.bonus - s.penalty;
     return `Saving throw for ${r.target}, ${ABILITY_NAME[s.ability]}, against ${c.spell}: d20 rolled ${used}${twoOf(s)}${netWords(net)}, total ${used + net} against ${s.dc}. ${s.success ? "Succeeded" : "Failed"}.`;
+  }
+  if (r.sure) {
+    const many = `${r.sure.count === 1 ? "One" : r.sure.count} ${r.sure.one}${r.sure.count === 1 ? "" : "s"}`;
+    if (r.sure.stopped) return `${many} of ${c.spell} ${r.sure.count === 1 ? "flies" : "fly"} at ${r.target}, and ${r.sure.stopped} lets ${r.sure.count === 1 ? "it" : "none of them"} through.`;
+    return `${many} of ${c.spell} ${r.sure.count === 1 ? "strikes" : "strike"} ${r.target}. No roll is needed.`;
   }
   return "";
 }
@@ -968,6 +984,10 @@ export interface SpellView {
   more?: boolean;
   /** It must be cast on somebody named: with nobody named it is not its caster's. */
   named?: boolean;
+  /** It throws several darts, rays or beams, to share out among those it is cast at (src/shared/rulebook-shots.ts). */
+  shots?: Shots;
+  /** What its words have the caster choose with the casting, and what there is to choose from. */
+  choice?: { what: string; options: string[] };
   /** Another way a subclass of the world's own lets them cast it now, which the app takes by itself. `free`: it costs no spell slot. */
   way?: { free: boolean; says: string; /** What it takes of the turn. Left out: what the spell always does. */ costs?: Cost[]; /** It answers what has just hurt them, whoever's turn it is. */ answers?: true };
   /** What it can be cast for in place of a spell slot: how many, of what, and how many are left. */

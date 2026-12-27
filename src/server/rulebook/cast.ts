@@ -37,6 +37,7 @@ import {
   type CastHow,
   type CastResult,
   type CastRoll,
+  type Casting,
   type CastingView,
   type Held,
   type SpellEffect,
@@ -60,6 +61,7 @@ import { againCost, isLong, missing, cantripCost, spellCost, warcastCost, type C
 import { charge, d4sNow, lastingNow, leanNow, linesNow, plainNow, stanceNow, turnLeftNow } from "./stance.ts";
 import type { Given, Lift } from "../../shared/rulebook-lasting.ts";
 import { givenFrom, turnDone } from "../../shared/rulebook-leaves.ts";
+import { shareShots, shotCount, shotsWords, spellShots } from "../../shared/rulebook-shots.ts";
 import { spellKeeps, spellLeaves, spellMost } from "../../shared/rulebook-spell-leaves.ts";
 import { pressedBy } from "./attack.ts";
 import { hitsOf } from "./hits.ts";
@@ -89,7 +91,11 @@ const effects = new Map<string, SpellEffect | null>();
 
 /** What the app rolls for one of the book's spells. Read once from its text and kept. */
 export function effectOf(entry: SpellEntry): SpellEffect | null {
-  if (!effects.has(entry.id)) effects.set(entry.id, spellEffect(entry, spellText(entry)));
+  if (!effects.has(entry.id)) {
+    // Darts that strike with no roll are no attack and no saving throw, so the spell's words name neither.
+    const sure = spellShots(entry.name)?.sure;
+    effects.set(entry.id, sure ? { attack: null, save: null, half: false, when: "cast", damage: [{ ...sure, mod: false }], heal: null, perSlot: null, cantrip: null, sure: true } : spellEffect(entry, spellText(entry)));
+  }
   return effects.get(entry.id) ?? null;
 }
 
@@ -105,6 +111,19 @@ function keepsOf(entry: SpellEntry, caster: string): Pick<SpellView, "keeps" | "
   const kept = spellLeaves(entry.name);
   if (!kept) return {};
   return { keeps: spellKeeps(entry.name, caster, entry.concentration), ...(kept.most ? { most: kept.most } : {}), ...(kept.more ? { more: true } : {}), ...(kept.named ? { named: true } : {}) };
+}
+const shotsView = (entry: SpellEntry): Pick<SpellView, "shots"> => (spellShots(entry.name) ? { shots: spellShots(entry.name)! } : {});
+
+/**
+ * The cantrip a Warlock's Agonizing Blast is for. The sheet keeps the invocation and not the cantrip chosen with it:
+ * Eldritch Blast when they have it, otherwise the first of their cantrips that deals damage.
+ */
+export function agonized(casting: Pick<Casting, "spells">): string {
+  const cantrips = casting.spells.filter((s) => s.born !== true).flatMap((s) => {
+    const entry = spellNamed(s.name);
+    return entry && entry.level === 0 && (effectOf(entry)?.damage.length ?? 0) > 0 ? [entry.name] : [];
+  });
+  return cantrips.find((name) => name === "Eldritch Blast") ?? cantrips[0] ?? "";
 }
 
 const metaOf = (e: SpellEntry): string =>
@@ -167,6 +186,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
         effect: effectOf(entry),
         ...(s.ability ? { own: ownNumbers(sheet, s.ability) } : {}),
         ...keepsOf(entry, person.name),
+        ...shotsView(entry),
         ...wayView(cls?.own ? wayNow(world, storyId, person, entry) : null),
         ...(purse && how === "slot" ? pointsView(purse, entry) : {}),
       });
@@ -358,7 +378,8 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
   });
 
   // Who it is cast at.
-  const targetIds = [...new Set(Array.isArray(r.targets) ? r.targets.map(id) : [])];
+  const namedIds = Array.isArray(r.targets) ? r.targets.map(id) : [];
+  const targetIds = [...new Set(namedIds)];
   if (targetIds.length > CAST_TARGETS_MOST) throw new UserError(`A casting takes at most ${CAST_TARGETS_MOST} targets at once.`);
   const targets = targetIds.map((t) => {
     const person = world.getPerson(t);
@@ -405,7 +426,9 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
   const potent = classKey === "wizard" && hasSub && entry.level === 0 && how !== "again";
   const dc = spellSaveDc(sheet, by) + (innate ? 1 : 0);
   const bonus = spellAttackBonus(sheet, by);
-  let dice = effect ? effectDice(effect, { above: entry.level > 0 ? slot - entry.level : 0, casterLevel: casting.level, modifier }) : { damage: [], heal: null };
+  // A dart, ray or beam is its own roll, and its dice never grow: what a higher spell slot or level brings is one more of them.
+  const shots = effect ? spellShots(entry.name) : undefined;
+  let dice = effect ? effectDice(effect, { above: entry.level > 0 && !shots ? slot - entry.level : 0, casterLevel: casting.level, modifier }) : { damage: [], heal: null };
   const turns = r.turned === true && ofClass ? ownTurns(theirs) : undefined;
   if (r.turned === true && !turns) throw new UserError(`The damage of ${caster.name}'s spells is of their own types.`);
   if (turns) dice = { ...dice, damage: dice.damage.map((p) => ({ ...p, kind: turns.kind })) };
@@ -414,6 +437,22 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
   const chose = (pick: string, option: string): boolean => (theirs?.picks?.[pick] ?? []).includes(option);
   /** What the caster's class did to this casting, a line each, for the player's screen. */
   const ownWhy: string[] = [];
+  // Who gets how many of its darts, rays or beams: someone named more than once gets one for each time, and what is
+  // left over goes round those named (src/shared/rulebook-shots.ts).
+  let each = targets;
+  const struck = new Map<number, number>();
+  if (shots && targets.length > 0) {
+    const count = shotCount(shots, { level: entry.level, slot, casterLevel: casting.level });
+    const shared = shareShots(count, namedIds);
+    if ("problem" in shared) throw new UserError(`${entry.name} has ${shotsWords(shots, count)}${entry.level > 0 && shots.perSlot ? ` with a level ${slot} spell slot` : ""}, and more than that were asked for.`);
+    for (const x of shared.to) struck.set(x.id, x.count);
+    const whose = (personId: number) => targets.find((t) => t.id === personId)!;
+    if (!shots.sure) each = shared.to.flatMap((x) => Array.from({ length: x.count }, () => whose(x.id)));
+    if (count > 1) {
+      const said = shotsWords(shots, count);
+      ownWhy.push(`${said[0]!.toUpperCase()}${said.slice(1)}: ${shared.to.map((x) => `${x.count} at ${whose(x.id).name}`).join(", ")}.`);
+    }
+  }
   if (way?.answers) owns.done.push({ id: SPELL_ANSWER, name: entry.name, says: way.says });
   else if (way) ownWhy.push(way.says);
   if (turns) ownWhy.push(`${turns.feature}: the damage is ${turns.kind}.`);
@@ -450,7 +489,11 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
   // "when you cast a spell that deals damage of that type, you can add your Charisma modifier to one damage roll of that spell").
   const kin = classKey === "sorcerer" && hasSub && level >= 6 && how !== "again" ? AFFINITIES.find((kind) => chose("affinity", kind.toLowerCase())) : undefined;
   const affinity = kin && dice.damage.some((p) => p.kind === kin) ? Math.max(0, abilityModifier(sheet.scores.cha)) : 0;
-  const everyRoll = plusOn(dice.damage, everyTime);
+  // classes/warlock/eldritch-invocation-options/agonizing-blast: "Choose one of your known Warlock cantrips that deals
+  // damage. You can add your Charisma modifier to that spell's damage rolls."
+  const agonizing =
+    classKey === "warlock" && ofClass && entry.level === 0 && how !== "again" && level >= 2 && chose("invocations", "agonizing-blast") && agonized(casting) === entry.name ? Math.max(0, abilityModifier(sheet.scores.cha)) : 0;
+  const everyRoll = plusOn(dice.damage, everyTime + agonizing);
   const firstRoll = plusOn(plusOn(everyRoll, empowered), affinity, kin);
   let first = true;
   /** The damage to roll now: the first roll of the casting carries what a class adds once. */
@@ -458,6 +501,7 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
     if (!first) return everyRoll;
     first = false;
     if (everyTime > 0) ownWhy.push(`Potent Spellcasting: ${everyTime} more damage, their Wisdom modifier.`);
+    if (agonizing > 0) ownWhy.push(`Agonizing Blast: ${agonizing} more on each damage roll, their Charisma modifier.`);
     if (empowered > 0) ownWhy.push(`Empowered Evocation: ${empowered} more on one damage roll, their Intelligence modifier.`);
     if (affinity > 0) ownWhy.push(`Elemental Affinity: ${affinity} more on one roll of ${kin} damage, their Charisma modifier.`);
     return firstRoll;
@@ -484,7 +528,7 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
   let gift: GiftDone | undefined;
 
   const results: CastResult[] = [];
-  for (const target of targets) {
+  for (const target of each) {
     const targetSheet = sheetOf(world, target.id);
     // A raging Barbarian takes half of Bludgeoning, Piercing and Slashing damage.
     const plainVitals = vitalsNow(world, storyId, target.id);
@@ -493,7 +537,14 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
     const vitals = proof ? { ...plainVitals, resist: [...DAMAGE_TYPES] } : plainVitals;
     const max = vitals.hpMax;
     const before = standingOf(events, target.id, max);
-    if (effect && before.state === "dead") throw new UserError(`${target.name} is dead. Leave them out of it.`, 409);
+    if (effect && before.state === "dead") {
+      // One meant for somebody whom an earlier one of the same casting killed is not thrown.
+      if (shots && results.some((x) => x.targetId === target.id)) {
+        ownWhy.push(`A ${shots.one} meant for ${target.name} was not thrown: they were dead before it left.`);
+        continue;
+      }
+      throw new UserError(`${target.name} is dead. Leave them out of it.`, 409);
+    }
     const result: CastResult = { targetId: target.id, target: target.name, damage: [] };
     let crit = false;
     if (effect?.attack) {
@@ -538,6 +589,12 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
         result.damage = whole.map((d) => ({ ...d, total: Math.floor(d.total / 2) }));
         result.attack.because.push(`${effect.half ? "Half the damage on a miss" : "Potent Cantrip: half the damage on a miss"}: ${damageNumbers(whole)}, halved.`);
       }
+    } else if (effect?.sure && shots) {
+      const count = struck.get(target.id) ?? 1;
+      // spells/spell-descriptions/shield: "you take no damage from Magic Missile", until their next turn begins.
+      const shield = entry.name === "Magic Missile" && lastingNow(world, storyId).some((g) => g.personId === target.id && g.what === "ac" && g.source === "Shield");
+      result.sure = { one: shots.one, count, ...(shield ? { stopped: "their Shield" } : {}) };
+      if (!shield) result.damage = Array.from({ length: count }, () => rollDamage(damageNow(), false, damageDie)).flat();
     } else if (effect?.save) {
       const theirs = conditionsFor(names(target.id), before);
       const plan = planCheck(targetSheet, theirs, {

@@ -9,6 +9,7 @@ import { mendWords } from "../../shared/rulebook-mend.ts";
 import { damageNumbers } from "../../shared/rulebook-attack.ts";
 import { eventNumbers } from "../../shared/rulebook-full.ts";
 import { givenWords } from "../../shared/rulebook-lasting.ts";
+import { shareShots, shotCount, shotsWords } from "../../shared/rulebook-shots.ts";
 import { afterWords, castResultWords, didWords, givenShort } from "../../shared/rulebook-short.ts";
 import { classStateOf } from "../../shared/rulebook-classes.ts";
 import { ABILITIES, ABILITY_NAME, plainSheet, signed, type RulebookPlay } from "../../shared/rulebook-play.ts";
@@ -56,6 +57,8 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
   const spell = caster?.spells.find((s) => s.name === picked) ?? caster?.spells[0];
   const [slot, setSlot] = useState(0);
   const [targets, setTargets] = useState<number[]>([]);
+  // For darts, rays and beams: how many more than one of them somebody is to get.
+  const [extra, setExtra] = useState<Record<number, number>>({});
   const [ritual, setRitual] = useState(false);
   // A spell a feature lets them cast without a spell slot is cast that way first, unless they would rather spend one.
   const [withSlot, setWithSlot] = useState(false);
@@ -112,7 +115,15 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
   const noneLeft = !!spell && spell.how === "day" && spell.left <= 0 && !again;
   // The number of creatures the spell's own words give it, with one more for each spell slot level above its own.
   const most = spell?.most && !again && !plain ? spell.most + (spell.more && spell.level > 0 ? Math.max(0, slotLevel - spell.level) : 0) : 0;
-  const tooMany = most > 0 && aimed.length > most;
+  // Darts, rays and beams: one for each creature ticked, the rest where the player puts them; what they leave goes
+  // round those ticked in their order, as the app shares them out (src/shared/rulebook-shots.ts).
+  const shots = spell?.shots && effect ? spell.shots : undefined;
+  const shotTotal = shots && spell ? shotCount(shots, { level: spell.level, slot: slotLevel, casterLevel: caster.level }) : 0;
+  const named: number[] = [...aimed];
+  if (shots) for (const t of aimed) for (let i = 0; i < (extra[t] ?? 0) && named.length < shotTotal; i++) named.push(t);
+  const shared = shots && aimed.length > 0 ? shareShots(shotTotal, named) : null;
+  const sharedOut = shared && "to" in shared ? shared.to : null;
+  const tooMany = (most > 0 && aimed.length > most) || (!!shots && aimed.length > shotTotal);
   const ready = !!spell && !spent && !noneLeft && (!effect || aimed.length > 0) && !tooMany;
   // An Evoker's Overchannel, from Wizard level 14: for a spell that deals damage, cast with a spell slot of level 1 to 5.
   const mayOver = caster.overchannel !== undefined && bySlot && slotLevel >= 1 && slotLevel <= 5 && dice.damage.length > 0;
@@ -128,7 +139,7 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
       personId: caster.personId,
       spell: spell.name,
       slot: bySlot ? slotLevel : 0,
-      targets: aimed,
+      targets: sharedOut ? sharedOut.flatMap((x) => Array.from({ length: x.count }, () => x.id)) : aimed,
       ritual: ritual && spell.ritual && spell.how === "slot" && !again,
       free,
       plain,
@@ -229,8 +240,8 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
                       : payWords(spell)}
               </p>
             )}
-            {effect && (
-              <Field label="How the moment leans" hint={effect.attack ? "For the spell attack." : "For the saving throws."}>
+            {effect && !effect.sure && (
+              <Field label="How the moment leans" hint={effect.attack ? (shots ? `For each ${shots.one}'s attack roll.` : "For the spell attack.") : "For the saving throws."}>
                 <select value={edge} onChange={(e) => setEdge(e.target.value as typeof edge)}>
                   <option value="none">Neither way</option>
                   <option value="advantage">Advantage</option>
@@ -248,6 +259,12 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
                   {most === 1 ? "One creature." : `At most ${most} creatures.`}
                 </span>
               )}
+              {shots && (
+                <span className="field-hint" data-cast-shots-most data-over={tooMany ? "" : undefined}>
+                  {" "}
+                  {shotTotal === 1 ? `One ${shots.one}: one creature.` : `${shotsWords(shots, shotTotal)[0]!.toUpperCase()}${shotsWords(shots, shotTotal).slice(1)}, at one creature or shared out.`}
+                </span>
+              )}
             </span>
             <div className="row hp-ticks">
               {people.map((p) => (
@@ -263,6 +280,26 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
               ))}
             </div>
           </div>
+          {shots && sharedOut && shotTotal > 1 && (
+            <div className="row hp-ticks" role="group" aria-label={`How many ${shots.one}s each`} data-cast-shots>
+              {sharedOut.map((x) => {
+                const name = people.find((p) => p.personId === x.id)?.name ?? "";
+                return (
+                  <span className="check" key={x.id} data-cast-shot={x.id}>
+                    <Button small disabled={(extra[x.id] ?? 0) === 0} aria-label={`One ${shots.one} less at ${name}`} onClick={() => setExtra({ ...extra, [x.id]: Math.max(0, (extra[x.id] ?? 0) - 1) })}>
+                      −
+                    </Button>
+                    <span data-cast-shot-count>
+                      {name}: {x.count}
+                    </span>
+                    <Button small disabled={named.length >= shotTotal} aria-label={`One ${shots.one} more at ${name}`} onClick={() => setExtra({ ...extra, [x.id]: (extra[x.id] ?? 0) + 1 })}>
+                      +
+                    </Button>
+                  </span>
+                );
+              })}
+            </div>
+          )}
           {way && (
             <p className="fine" data-cast-way>
               {way.says}
@@ -391,7 +428,7 @@ export function CastLine({ roll, text }: { roll: DiceRoll; text: string }) {
   const numbers: string[] = [castCost(c)];
   if (c.rolled.length > 0) numbers.push(`${c.results.some((r) => r.book?.type === "heal") ? "Healing" : "Damage, rolled once"}: ${damageNumbers(c.rolled)}.`);
   for (const r of c.results) {
-    if (r.attack?.hit && r.damage.length > 0) numbers.push(`Damage to ${r.target}: ${damageNumbers(r.damage)}.`);
+    if ((r.attack?.hit || r.sure) && r.damage.length > 0) numbers.push(`Damage to ${r.target}: ${damageNumbers(r.damage)}.`);
     if (r.book && r.stood) numbers.push(`${eventNumbers(r.book, r.stood)}.`);
     if (r.held && r.held.dice.length > 0) numbers.push(heldNumbers(r.held));
   }
@@ -430,8 +467,9 @@ export function CastLine({ roll, text }: { roll: DiceRoll; text: string }) {
       {head.slice(c.who.length)}
       {listed && (
         <ul className="told-each">
-          {settled.map(({ r, words }) => (
-            <li key={r.targetId}>
+          {settled.map(({ r, words }, i) => (
+            // Several rays at one creature are a line each.
+            <li key={i}>
               <b>{r.target}</b>: {words || "nothing for the app to settle"}.{r.held && ` ${heldLine(r.held)}`}
             </li>
           ))}
