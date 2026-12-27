@@ -2510,7 +2510,7 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Large Form",
     has: kin("goliath", 5),
     cost: { id: "large-form", by: 1 },
-    says: () => "A Bonus Action, in a big enough space: they are Large for 10 minutes or until they end it. Advantage on Strength checks, which the app gives, and 10 feet more Speed.",
+    says: () => "A Bonus Action, in a big enough space: they are Large for 10 minutes or until they end it. Advantage on Strength checks and 10 feet more Speed, both of which the app gives.",
     blocked: (_s, now) => (now.on.includes("large-form") ? "They are Large already." : ""),
     run: ({ now }) => ({
       on: "large-form",

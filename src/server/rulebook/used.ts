@@ -70,7 +70,9 @@ export function vitalsNow(world: WorldDb, storyId: number, personId: number, eve
     if (kind) more.add(kind);
   }
   const added = [...more].filter((kind) => !vitals.resist.includes(kind));
-  return added.length > 0 ? { ...vitals, resist: [...vitals.resist, ...added] } : vitals;
+  // character-origins/character-species/species-descriptions/goliath, Large Form: "your Speed increases by 10 feet".
+  const speed = vitals.speed + (on.includes("large-form") ? 10 : 0);
+  return added.length > 0 || speed !== vitals.speed ? { ...vitals, speed, resist: [...vitals.resist, ...added] } : vitals;
 }
 
 /** What a rest brings back of someone's class features, in words for the player's screen. */

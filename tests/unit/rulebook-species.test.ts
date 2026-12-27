@@ -18,6 +18,7 @@ import { spellNamed, spellText, srd } from "../../src/server/rulebook/library.ts
 import { bookDice, bookPart, heldSheet, listSheets, openAsk, setSetting, setSheet, sheetOf } from "../../src/server/rulebook/light.ts";
 import { takeRest } from "../../src/server/rulebook/rest.ts";
 import { setOwnSpecies } from "../../src/server/rulebook/species.ts";
+import { vitalsNow } from "../../src/server/rulebook/used.ts";
 import { useFeature, usesView } from "../../src/server/rulebook/uses.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
 
@@ -493,7 +494,7 @@ describe("a species in a story", () => {
     expect(() => useFeature(t.world, storyId, { personId: sam(), action: "adrenaline-rush" }, { writing: false })).toThrow(/not something their class and level give them/);
   });
 
-  it("gives a Goliath in Large Form Advantage on Strength checks until it ends", async () => {
+  it("gives a Goliath in Large Form Advantage on Strength checks and 10 feet of Speed until it ends", async () => {
     const storyId = await ready("species:goliath", 5);
     const lift = (): DiceRoll => rollCheckNow(t.world, storyId, { personId: sam(), kind: "check", ability: "str", skill: "athletics", dc: 15 }, { writing: false });
     expect(lift().check).toMatchObject({ mode: "normal" });
@@ -501,9 +502,13 @@ describe("a species in a story", () => {
     expect(view(storyId).on.map((o) => o.name)).toEqual(["Large Form"]);
     expect(lift().check).toMatchObject({ mode: "advantage" });
     expect(lift().check!.because).toContain("Large Form: Advantage on a Strength check.");
+    // "For that duration, you have Advantage on Strength checks, and your Speed increases by 10 feet."
+    const speed = sheetOf(t.world, sam()).vitals!.speed;
+    expect(vitalsNow(t.world, storyId, sam()).speed).toBe(speed + 10);
     // A check to end a grapple has Advantage from Powerful Build whatever their size.
     useFeature(t.world, storyId, { personId: sam(), action: "large-form-end" }, { writing: false });
     expect(lift().check).toMatchObject({ mode: "normal" });
+    expect(vitalsNow(t.world, storyId, sam()).speed).toBe(speed);
     expect(rollCheckNow(t.world, storyId, { personId: sam(), kind: "check", ability: "str", skill: "athletics", dc: 15, against: ["grappled"] }, { writing: false }).check).toMatchObject({ mode: "advantage" });
     // Once before a Long Rest.
     expect(() => useFeature(t.world, storyId, { personId: sam(), action: "large-form" }, { writing: false })).toThrow(/No use of Large Form left/);
