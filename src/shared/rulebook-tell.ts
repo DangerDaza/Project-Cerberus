@@ -4,8 +4,9 @@
 
 import type { AttackRoll, Cover } from "./rulebook-attack.ts";
 import type { GiftDone } from "./rulebook-born.ts";
-import type { FightEvent } from "./rulebook-fight.ts";
+import { turnTakers, type FightEvent } from "./rulebook-fight.ts";
 import { BLINKS, lastingOf, pinned, type LastingLine } from "./rulebook-lasting.ts";
+import type { Order } from "./rulebook-subclass.ts";
 
 /** The most letters one telling may have. Longer than a call to the team, still a move and not a chapter. */
 export const TELL_MOST = 400;
@@ -92,6 +93,15 @@ export interface Stance {
 
 const none = (): Stance => ({ places: new Map(), next: new Map(), guard: new Set(), vex: new Map(), sapped: new Map(), slowed: new Map(), chilled: new Map(), prone: new Set(), hidden: new Set(), aim: new Set(), near: new Map(), slips: new Set(), numb: new Set(), ran: new Map() });
 
+/** What a companion was told to do in its holder's turn. `helps`: whom it helps. `own`: with its own Bonus Action. */
+export interface CompanionOrder {
+  personId: number;
+  who: string;
+  act: Order;
+  helps?: number;
+  own?: true;
+}
+
 /** What one line of a fight says that this is read from. */
 export interface StanceLine {
   fight?: FightEvent;
@@ -99,7 +109,7 @@ export interface StanceLine {
   cast?: { personId: number; spell?: string; results: readonly { targetId: number; attack?: unknown }[] };
   tell?: FightTell;
   gift?: Pick<GiftDone, "personId" | "targetId" | "id">;
-  use?: { personId: number; action: string; what?: string; saves?: readonly { targetId?: number; success: boolean }[] };
+  use?: { personId: number; action: string; what?: string; order?: CompanionOrder; saves?: readonly { targetId?: number; success: boolean }[] };
   away?: readonly Apart[];
 }
 
@@ -130,6 +140,7 @@ export function leanOf(s: Stance, by: number, target: number, targetName: string
 
 export function stanceOf(lines: readonly (StanceLine | null)[]): Stance {
   let s = none();
+  const takers = turnTakers();
   const until = (map: Map<number, number>, turn: number): void => {
     for (const [who, by] of map) if (by === turn) map.delete(who);
   };
@@ -145,20 +156,24 @@ export function stanceOf(lines: readonly (StanceLine | null)[]): Stance {
   for (const [at, roll] of lines.entries()) {
     if (!roll) continue;
     if (roll.fight?.type === "start" || roll.fight?.type === "end") s = none();
+    // A companion's turn is that of whoever it belongs to: what ends with a turn ends for both.
+    const begins = takers(roll.fight);
     if (roll.fight?.type === "turn" || (roll.fight?.type === "leave" && roll.fight.next !== "")) {
-      const turn = roll.fight.turn;
-      s.guard.delete(turn);
       s.aim.clear();
       s.slips.clear();
       s.ran.clear();
-      s.numb.delete(turn);
-      // Someone held stays on the ground: "If your Speed is 0, you can't right yourself."
-      if (s.prone.has(turn) && !pinned(lastingOf(lines.slice(0, at + 1) as (LastingLine | null)[]), turn)) s.prone.delete(turn);
-      until(s.sapped, turn);
-      until(s.slowed, turn);
-      until(s.chilled, turn);
+      for (const turn of begins) {
+        s.guard.delete(turn);
+        s.numb.delete(turn);
+        // Someone held stays on the ground: "If your Speed is 0, you can't right yourself."
+        if (s.prone.has(turn) && !pinned(lastingOf(lines.slice(0, at + 1) as (LastingLine | null)[]), turn)) s.prone.delete(turn);
+        until(s.sapped, turn);
+        until(s.slowed, turn);
+        until(s.chilled, turn);
+      }
+      for (const g of (roll.fight.type === "turn" && roll.fight.guards) || []) s.guard.add(g.personId);
       for (const [who, v] of s.vex) {
-        if (who === turn) v.turn = true;
+        if (begins.includes(who)) v.turn = true;
         else if (v.turn) s.vex.delete(who);
       }
     }
@@ -207,6 +222,10 @@ export function stanceOf(lines: readonly (StanceLine | null)[]): Stance {
       part(a.personId);
       if (a.near !== undefined) link(a.near, a.personId);
     }
+    const told = roll.use?.order;
+    if (told?.act === "dodge") s.guard.add(told.personId);
+    if (told?.act === "disengage") s.slips.add(told.personId);
+    if (told?.act === "help" && told.helps !== undefined) s.next.set(told.helps, "advantage");
     // Nobody is grabbed or shoved from farther than an arm's length, whatever came of it. A push parts them again below.
     const grabbed = roll.use && (GRAB_ACTIONS as readonly string[]).includes(roll.use.action) ? roll.use.saves?.[0] : undefined;
     if (grabbed?.targetId !== undefined && !(roll.use!.action === "push" && !grabbed.success)) link(roll.use!.personId, grabbed.targetId);
