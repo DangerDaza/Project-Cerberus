@@ -68,9 +68,9 @@ import type { OwnDone } from "../../shared/rulebook-subplay.ts";
 import { heldPicks } from "../../shared/rulebook-subpath.ts";
 import type { OwnSubclass } from "../../shared/rulebook-subclass.ts";
 import { ownSubclasses } from "./subclasses.ts";
-import { lastingConditions, type Lift } from "../../shared/rulebook-lasting.ts";
+import { lastingConditions, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
 import type { SpellEntry } from "../../shared/rulebook.ts";
-import { lastingNow } from "./stance.ts";
+import { d4sNow, lastingNow } from "./stance.ts";
 import { srd } from "./library.ts";
 import { readCasting } from "../../shared/rulebook-spells.ts";
 import type { DiceRoll } from "../../shared/types.ts";
@@ -80,7 +80,7 @@ import { countsAt, listConditions } from "../rules/conditions.ts";
 import { spellNamed } from "./library.ts";
 import { ownSpecies } from "./species.ts";
 import { linked } from "../rules/happenings.ts";
-import { beginRoll, d20Of, noTape, writeRoll } from "./dice.ts";
+import { beginRoll, d20Of, dieOf, noTape, writeRoll } from "./dice.ts";
 
 const MODE_KEY = "rulebook";
 const ASKS_KEY = "rulebook_asks";
@@ -440,6 +440,8 @@ export function rollCheck(
     settles?: boolean;
     /** What the roll takes off anyone of what a line of the fight left on them: a saving throw made again that succeeds (lasting.ts). */
     lifts?: (success: boolean) => Lift[];
+    /** What the roll's line leaves on someone in a fight, by how it came out: what a failed second saving throw brings. */
+    gives?: (success: boolean) => Given[];
   },
 ): DiceRoll {
   const story = world.getStory(storyId);
@@ -470,6 +472,12 @@ export function rollCheck(
   const { plan, ability } = planCheckBest(sheet, opts.counting?.(person.id, names) ?? names, { ...input, raging: opts.raging?.(person.id) ?? false, large: opts.large?.(person.id) ?? false, ...(opts.leaning ? { lean: opts.leaning(input) } : {}) }, input.dc);
   if (opts.settles) noTape();
   else beginRoll("check", raw);
+  // Bless and Bane: a d4 on a saving throw, or off it. Full worlds only, where a fight's lines can leave them.
+  if (input.kind === "save" && !plan.fails && getSetting(world).mode === "full") {
+    const d4 = d4sNow(world, storyId, person.id, (sides) => dieOf(person.id, sides));
+    plan.extra += d4.plus;
+    plan.because.push(...d4.because);
+  }
   // The app rolls, never the AI and never the browser.
   const added = typeof r.adds === "string" && r.adds !== "" && opts.adding ? opts.adding(person, input.kind === "check" ? input.skill : "", r.adds) : undefined;
   if (added) {
@@ -506,6 +514,8 @@ export function rollCheck(
   };
   const lifts = opts.lifts?.(thrown.success) ?? [];
   if (lifts.length > 0) roll.lifts = lifts;
+  const gives = opts.gives?.(thrown.success) ?? [];
+  if (gives.length > 0) roll.gives = gives;
   writeRoll(world, { storyId, sceneId: scene.id, text: checkLine(roll), data: roll });
   return roll;
 }

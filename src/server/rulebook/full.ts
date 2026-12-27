@@ -36,7 +36,7 @@ import { isOn, purseNow, usesNow, vitalsNow } from "./used.ts";
 import { diceShape, ownCheck, type OwnDone } from "../../shared/rulebook-subplay.ts";
 import { ENDURE } from "../../shared/rulebook-classes.ts";
 import { beginRoll, d20Of, dieOf, writeRoll } from "./dice.ts";
-import type { Lift } from "../../shared/rulebook-lasting.ts";
+import type { Given, Lift } from "../../shared/rulebook-lasting.ts";
 
 export function requireFull(world: WorldDb): void {
   if (getSetting(world).mode !== "full") {
@@ -151,7 +151,7 @@ export function rollDeathSave(world: WorldDb, storyId: number, person: { id: num
  * on them and a spell cast at them already do: a Strength or Dexterity saving
  * throw then fails without a roll.
  */
-export function rollCheckNow(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean; settles?: boolean; lifts?: (success: boolean) => Lift[] }): DiceRoll {
+export function rollCheckNow(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean; settles?: boolean; lifts?: (success: boolean) => Lift[]; gives?: (success: boolean) => Given[] }): DiceRoll {
   const full = getSetting(world).mode === "full";
   return rollCheck(world, storyId, raw, {
     ...opts,

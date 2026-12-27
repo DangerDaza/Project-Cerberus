@@ -1,0 +1,591 @@
+// What a spell leaves on whom it takes hold of (docs/rulebook.md R64): a
+// condition, Armor Class, Speed, a d4 on their rolls, an opening for an
+// attack; how long it lasts and what ends it. Each entry of the list is held
+// against the spell's own sentence in the book.
+
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { givenWords, lastingAmount, lastingDice, lastingLean, lastingOf, savesDue, type Given, type LastingLine } from "../../src/shared/rulebook-lasting.ts";
+import { givenFrom } from "../../src/shared/rulebook-leaves.ts";
+import { givenShort } from "../../src/shared/rulebook-short.ts";
+import { SPELL_LEAVES, spellKeeps, spellLeaves, spellMost } from "../../src/shared/rulebook-spell-leaves.ts";
+import type { SpellEntry } from "../../src/shared/rulebook.ts";
+import type { DiceRoll, PlayState } from "../../src/shared/types.ts";
+import { attackWith } from "../../src/server/rulebook/attack.ts";
+import { castSpell, castingView, effectOf } from "../../src/server/rulebook/cast.ts";
+import { fightDo, fightNow } from "../../src/server/rulebook/fight.ts";
+import { changeHitPoints, rollCheckNow } from "../../src/server/rulebook/full.ts";
+import { srd } from "../../src/server/rulebook/library.ts";
+import { bookDice, countedConditions, setSetting, setSheet } from "../../src/server/rulebook/light.ts";
+import { vitalsNow } from "../../src/server/rulebook/used.ts";
+import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
+
+const book = srd();
+const fail = (what: string): never => {
+  throw new Error(what);
+};
+const spells = book.ofKind("spell") as SpellEntry[];
+const entryOf = (name: string): SpellEntry => spells.find((s) => s.name === name) ?? fail(`no spell ${name}`);
+const words = (name: string): string =>
+  JSON.stringify(book.section(entryOf(name).section)?.section.blocks ?? fail(`no section for ${name}`))
+    .replace(/\u2019/g, "'")
+    .replace(/\u2212/g, "-");
+
+describe("what the book says of each spell on the list", () => {
+  /** The sentence of each spell that says what it leaves, and for how long. */
+  const SAID: Record<string, string[]> = {
+    "Ray of Frost": ["On a hit, it takes 1d8 Cold damage, and its Speed is reduced by 10 feet until the start of your next turn."],
+    "Shocking Grasp": ["On a hit, the target takes 1d8 Lightning damage, and it can't make Opportunity Attacks until the start of its next turn."],
+    "Vicious Mockery": ["The target must succeed on a Wisdom saving throw or take 1d6 Psychic damage and have Disadvantage on the next attack roll it makes before the end of its next turn."],
+    Bane: ["Up to three creatures of your choice", "Whenever a target that fails this save makes an attack roll or a saving throw before the spell ends, the target must subtract 1d4 from the attack roll or save."],
+    Bless: ["You bless up to three creatures within range. Whenever a target makes an attack roll or a saving throw before the spell ends, the target adds 1d4 to the attack roll or save."],
+    "Color Spray": ["must succeed on a Constitution saving throw or have the Blinded condition until the end of your next turn."],
+    "Ensnaring Strike": ["On a failed save, the target has the Restrained condition until the spell ends."],
+    Entangle: ["must succeed on a Strength saving throw or have the Restrained condition until the spell ends."],
+    "Faerie Fire": ["Each creature in the Cube is also outlined if it fails a Dexterity saving throw.", "Attack rolls against an affected creature or object have Advantage if the attacker can see it."],
+    Grease: ["each creature standing in its area must succeed on a Dexterity saving throw or have the Prone condition."],
+    "Guiding Bolt": ["On a hit, it takes 4d6 Radiant damage, and the next attack roll made against it before the end of your next turn has Advantage."],
+    "Hideous Laughter": [
+      "One creature of your choice that you can see within range makes a Wisdom saving throw. On a failed save, it has the Prone and Incapacitated conditions for the duration.",
+      "it can't end the Prone condition on itself",
+      "At the end of each of its turns and each time it takes damage, it makes another Wisdom saving throw.",
+      "On a successful save, the spell ends.",
+    ],
+    Longstrider: ["You touch a creature. The target's Speed increases by 10 feet until the spell ends."],
+    "Ray of Sickness": ["On a hit, the target takes 2d8 Poison damage and has the Poisoned condition until the end of your next turn."],
+    Shield: ["Until the start of your next turn, you have a +5 bonus to AC"],
+    "Shield of Faith": ["A shimmering field surrounds a creature of your choice within range, granting it a +2 bonus to AC for the duration."],
+    Sleep: [
+      "must succeed on a Wisdom saving throw or have the Incapacitated condition until the end of its next turn, at which point it must repeat the save.",
+      "If the target fails the second save, the target has the Unconscious condition for the duration.",
+      "The spell ends on a target if it takes damage",
+    ],
+    "Blindness/Deafness": [
+      "One creature that you can see within range must succeed on a Constitution saving throw, or it has the Blinded or Deafened condition (your choice) for the duration.",
+      "At the end of each of its turns, the target repeats the save, ending the spell on itself on a success.",
+    ],
+    Blur: ["For the duration, any creature has Disadvantage on attack rolls against you."],
+    "Hold Person": [
+      "Choose a Humanoid that you can see within range. The target must succeed on a Wisdom saving throw or have the Paralyzed condition for the duration.",
+      "At the end of each of its turns, the target repeats the save, ending the spell on itself on a success.",
+    ],
+    "Shining Smite": ["The target hit by the strike", "Until the spell ends, the target sheds Bright Light in a 5-foot radius, attack rolls against it have Advantage"],
+    Fear: ["must succeed on a Wisdom saving throw or drop whatever it is holding and have the Frightened condition for the duration."],
+    "Hypnotic Pattern": [
+      "must succeed on a Wisdom saving throw or have the Charmed condition for the duration. While Charmed, the creature has the Incapacitated condition and a Speed of 0.",
+      "The spell ends for an affected creature if it takes any damage",
+    ],
+    Slow: [
+      "up to six creatures of your choice",
+      "An affected target's Speed is halved, it takes a -2 penalty to AC and Dexterity saving throws, and it can't take Reactions.",
+      "An affected target repeats the save at the end of each of its turns, ending the spell on itself on a success.",
+    ],
+    "Hold Monster": [
+      "Choose a creature that you can see within range. The target must succeed on a Wisdom saving throw or have the Paralyzed condition for the duration.",
+      "At the end of each of its turns, the target repeats the save, ending the spell on itself on a success.",
+    ],
+  };
+
+  it("has a sentence for every spell on the list, and every sentence is in the book", () => {
+    expect(Object.keys(SAID).sort()).toEqual(Object.keys(SPELL_LEAVES).sort());
+    for (const [name, said] of Object.entries(SAID)) for (const s of said) expect(words(name), `${name}: ${s}`).toContain(s);
+  });
+
+  it("lasts as long as the spell's Duration: a minute for a spell of up to a minute, the fight for a longer one", () => {
+    for (const [name, l] of Object.entries(SPELL_LEAVES)) {
+      const duration = entryOf(name).duration;
+      for (const leave of [...l.leaves, ...l.leaves.flatMap((x) => x.then ?? [])]) {
+        if (leave.until === "minute") expect(duration, name).toMatch(/^(Concentration, up to )?1 minute$/);
+        if (leave.until === "fight") expect(duration, name).toMatch(/(10 minutes|1 hour)$/);
+      }
+      // What ends with a turn is said in the spell's own sentence, read above; such a spell is over at once or in a round.
+      if (l.leaves.every((x) => x.until !== "minute" && x.until !== "fight") && name !== "Sleep" && name !== "Grease") expect(duration, name).toMatch(/^(Instantaneous|1 round)$/);
+    }
+  });
+
+  it("is for as many creatures as the spell says, with one more for each spell slot level above its own where it says so", () => {
+    for (const [name, l] of Object.entries(SPELL_LEAVES)) {
+      const more = /one additional (creature|Humanoid) for each spell slot level above/.test(words(name));
+      expect(!!l.more, name).toBe(more);
+    }
+    expect(spellMost("Bless", 1, 1)).toBe(3);
+    expect(spellMost("Bless", 1, 3)).toBe(5);
+    expect(spellMost("Hold Person", 2, 2)).toBe(1);
+    expect(spellMost("Hold Person", 2, 4)).toBe(3);
+    expect(spellMost("Slow", 3, 5)).toBe(6);
+    expect(spellMost("Entangle", 1, 1)).toBe(0);
+    expect(spellMost("Fireball", 3, 3)).toBe(0);
+  });
+
+  it("takes hold the way the app rolls the spell: a saving throw for one that fails, a spell attack for one that hits, no roll for the rest", () => {
+    for (const [name, l] of Object.entries(SPELL_LEAVES)) {
+      const effect = effectOf(entryOf(name));
+      if (l.on === "fail") expect(effect?.save, name).toBeTruthy();
+      if (l.on === "fail") expect(effect?.when, name).toBe("cast");
+      if (l.on === "hit") expect(effect?.attack, name).toBeTruthy();
+      if (l.on === "target" || l.on === "self") expect(effect, name).toBeNull();
+      // What is made again is the spell's own saving throw.
+      if (l.leaves.some((x) => x.again)) expect(effect?.save, name).toBeTruthy();
+    }
+    expect(spellLeaves("hold person")).toBe(SPELL_LEAVES["Hold Person"]);
+    expect(spellLeaves("Fireball")).toBeUndefined();
+  });
+
+  it("the same spell cast twice does not add up", () => {
+    expect(JSON.stringify(book.section("spells/casting-spells/effects/combining-spell-effects")?.section.blocks).replace(/\u2019/g, "'")).toContain(
+      "The effects of different spells add together while their durations overlap. In contrast, the effects of the same spell cast multiple times don't combine. Instead, the most potent effect",
+    );
+  });
+});
+
+describe("what a line keeps of a spell", () => {
+  const ann = 1;
+  const bo = 2;
+  const cy = 3;
+  const to = { personId: bo, who: "Bo", speed: 30 };
+  const start: LastingLine = { fight: { type: "start", turn: ann } };
+  const turn = (who: number, round: number): LastingLine => ({ fight: { type: "turn", turn: who, round } });
+
+  it("what a casting gives is marked as a spell's, and lasts with the spell while it is held", () => {
+    const held = givenFrom(SPELL_LEAVES["Hold Person"]!.leaves, to, ann, "Hold Person", { ability: "wis", dc: 14 }, { held: true });
+    expect(held).toEqual([{ what: "paralyzed", personId: bo, who: "Bo", by: ann, source: "Hold Person", until: "minute", save: { ability: "wis", dc: 14 }, cast: true, spell: "Hold Person" }]);
+    expect(givenWords(held[0]!)).toBe("Bo is Paralyzed for a minute, while Hold Person is held, with a saving throw to end it as each of their turns ends.");
+    // Not held: Blindness/Deafness lasts its minute whatever its caster does.
+    expect(givenFrom(SPELL_LEAVES["Blindness/Deafness"]!.leaves, to, ann, "Blindness/Deafness", { ability: "con", dc: 14 }, { held: false })[0]).not.toHaveProperty("spell");
+    // Letting the spell go ends it; casting another spell that needs Concentration does too.
+    const on = (after: LastingLine[]): Given[] => lastingOf([start, { gives: held }, ...after]);
+    expect(on([])).toHaveLength(1);
+    expect(on([{ held: { personId: ann, kept: false } }])).toEqual([]);
+    expect(on([{ cast: { personId: ann, concentration: true, how: "slot", results: [] } }])).toEqual([]);
+    expect(on([{ cast: { personId: ann, concentration: true, how: "again", results: [] } }])).toHaveLength(1);
+    expect(on([{ cast: { personId: cy, concentration: true, how: "slot", results: [] } }])).toHaveLength(1);
+  });
+
+  it("Speed halved and Speed of 0 are worked out from the Speed they have", () => {
+    const slowed = givenFrom(SPELL_LEAVES.Slow!.leaves, to, ann, "Slow", { ability: "wis", dc: 14 }, { held: true });
+    expect(slowed.map((g) => [g.what, g.amount])).toEqual([["speed", -15], ["ac", -2], ["no-reaction", undefined]]);
+    const stilled = givenFrom(SPELL_LEAVES["Hypnotic Pattern"]!.leaves, to, ann, "Hypnotic Pattern", { ability: "wis", dc: 14 }, { held: true });
+    expect(stilled.map((g) => [g.what, g.amount, g.hurt])).toEqual([["charmed", undefined, true], ["incapacitated", undefined, true], ["speed", -30, true]]);
+  });
+
+  it("Sleep's second saving throw brings Unconscious in its place when it fails", () => {
+    const [drowsy] = givenFrom(SPELL_LEAVES.Sleep!.leaves, to, ann, "Sleep", { ability: "wis", dc: 14 }, { held: true });
+    expect(drowsy).toMatchObject({ what: "incapacitated", until: "their-end", hurt: true, save: { ability: "wis", dc: 14 } });
+    expect(drowsy!.then).toEqual([{ what: "unconscious", personId: bo, who: "Bo", by: ann, source: "Sleep", until: "minute", hurt: true, cast: true, spell: "Sleep" }]);
+    const due = savesDue([drowsy!], bo);
+    expect(due).toEqual([{ ability: "wis", dc: 14, by: ann, source: "Sleep", what: ["incapacitated"], then: drowsy!.then }]);
+    // The line of the failed saving throw takes the first off and gives the second.
+    const after = lastingOf([start, { gives: [drowsy!] }, turn(bo, 1), { lifts: [{ personId: bo, by: ann, source: "Sleep", what: "incapacitated" }], gives: [...drowsy!.then!] }]);
+    expect(after.map((g) => g.what)).toEqual(["unconscious"]);
+    // And damage wakes them.
+    expect(lastingOf([start, { gives: [...drowsy!.then!] }, { book: { type: "damage", personId: bo, taken: 1 } }])).toEqual([]);
+  });
+
+  it("someone a spell holds on the ground does not get up as their turn begins", () => {
+    const laughing = givenFrom(SPELL_LEAVES["Hideous Laughter"]!.leaves, to, ann, "Hideous Laughter", { ability: "wis", dc: 14 }, { held: true });
+    expect(lastingOf([start, { gives: laughing }, turn(bo, 1)]).map((g) => g.what)).toEqual(["prone", "incapacitated"]);
+    // Grease only puts them there.
+    const slipped = givenFrom(SPELL_LEAVES.Grease!.leaves, to, ann, "Grease", { ability: "dex", dc: 14 }, { held: false });
+    expect(lastingOf([start, { gives: slipped }]).map((g) => g.what)).toEqual(["prone"]);
+    expect(lastingOf([start, { gives: slipped }, turn(bo, 1)])).toEqual([]);
+  });
+
+  it("different spells add up, the same spell twice does not, and two things of one giver stand side by side", () => {
+    const faith = (by: number): Given => ({ what: "ac", personId: bo, who: "Bo", by, source: "Shield of Faith", until: "fight", amount: 2, cast: true, spell: "Shield of Faith" });
+    const shield: Given = { what: "ac", personId: bo, who: "Bo", by: bo, source: "Shield", until: "start", amount: 5, cast: true };
+    const stance: Given = { what: "ac", personId: bo, who: "Bo", by: bo, source: "A fighting stance", until: "fight", amount: 1 };
+    expect(lastingAmount([faith(ann), faith(cy)], bo, "ac")).toBe(2);
+    expect(lastingAmount([faith(ann), shield, stance], bo, "ac")).toBe(8);
+    // Given by one person with two means, neither takes the other's place.
+    const own = lastingOf([start, { gives: [{ ...faith(bo) }] }, { gives: [shield] }]);
+    expect(own.map((g) => g.source)).toEqual(["Shield of Faith", "Shield"]);
+    // The same again by the same means still takes the place of the first.
+    expect(lastingOf([start, { gives: [shield] }, { gives: [shield] }])).toHaveLength(1);
+  });
+
+  it("Bless and Bane are a d4 each, once however many cast them", () => {
+    const bless = (by: number): Given => ({ what: "blessed", personId: bo, who: "Bo", by, source: "Bless", until: "minute", cast: true, spell: "Bless" });
+    const bane: Given = { what: "baned", personId: bo, who: "Bo", by: cy, source: "Bane", until: "minute", cast: true, spell: "Bane" };
+    expect(lastingDice([bless(ann), bless(cy), bane], bo)).toEqual({ adds: ["Bless"], takes: ["Bane"] });
+    expect(lastingDice([bless(ann)], ann)).toEqual({ adds: [], takes: [] });
+    expect(givenWords(bless(ann))).toBe("Bo adds 1d4 to their attack rolls and saving throws for a minute, while Bless is held.");
+    expect(givenWords(bane)).toBe("Bo takes 1d4 off their attack rolls and saving throws for a minute, while Bane is held.");
+  });
+
+  it("Faerie Fire gives every attack against them Advantage for as long as it lasts, and Blur Disadvantage", () => {
+    const lit: Given = { what: "lit", personId: bo, who: "Bo", by: ann, source: "Faerie Fire", until: "minute", cast: true, spell: "Faerie Fire" };
+    const blurred: Given = { what: "blurred", personId: ann, who: "Ann", by: ann, source: "Blur", until: "minute", cast: true, spell: "Blur" };
+    expect(lastingLean([lit, blurred], cy, bo, "Bo")).toEqual({ better: ["Faerie Fire: Advantage against Bo."], worse: [] });
+    expect(lastingLean([lit, blurred], bo, ann, "Ann")).toEqual({ better: [], worse: ["Blur: Disadvantage against Ann."] });
+    // An attack does not use it up.
+    expect(lastingOf([start, { gives: [lit] }, { attack: { personId: cy, targetId: bo, how: "melee", hit: true } }])).toHaveLength(1);
+    expect(givenWords(lit)).toBe("Attack rolls against Bo have Advantage for a minute, while Faerie Fire is held.");
+  });
+
+  it("the form is told in words what the app will keep", () => {
+    expect(spellKeeps("Hold Person", "Ann", true)).toBe("On a failed saving throw: The target is Paralyzed for a minute, while Hold Person is held, with a saving throw to end it as each of their turns ends.");
+    expect(spellKeeps("Shield", "Ann", false)).toBe("Ann has 5 more Armor Class until the next turn of whoever did it begins.");
+    expect(spellKeeps("Guiding Bolt", "Ann", false)).toBe("On a hit: The next attack against the target has Advantage until the next turn of whoever did it ends.");
+    expect(spellKeeps("Slow", "Ann", true)).toContain("The target has 2 less Armor Class for a minute");
+    expect(spellKeeps("Slow", "Ann", true)).toContain("The target's Speed is halved for a minute, while Slow is held");
+    expect(spellKeeps("Hypnotic Pattern", "Ann", true)).toContain("The target's Speed is 0 for a minute, until they take damage, while Hypnotic Pattern is held.");
+    expect(spellKeeps("Sleep", "Ann", true)).toContain("If that saving throw fails: The target is Unconscious for a minute, until they take damage, while Sleep is held.");
+    expect(spellKeeps("Fireball", "Ann", false)).toBe("");
+  });
+
+  it("a card and a short line say what lasts in a word or two", () => {
+    const of = (name: string, at: number): string[] => givenFrom(spellLeaves(name)!.leaves, { personId: 2, who: "Bo", speed: 30 }, at, name, { ability: "wis", dc: 13 }, { held: true }).map(givenShort);
+    expect(of("Hold Person", 1)).toEqual(["paralyzed"]);
+    expect(of("Bless", 1)).toEqual(["blessed, +1d4"]);
+    expect(of("Bane", 1)).toEqual(["baned, -1d4"]);
+    expect(of("Faerie Fire", 1)).toEqual(["outlined, easier to hit"]);
+    expect(of("Shield of Faith", 1)).toEqual(["Armor Class +2"]);
+    expect(of("Slow", 1)).toEqual(["Speed \u221215", "Armor Class \u22122", "no Reaction"]);
+  });
+});
+
+describe("in a story", () => {
+  let t: TestApp;
+  let d20: () => number;
+  let die: (sides: number) => number;
+  beforeEach(() => {
+    t = makeTestApp();
+    t.connect({});
+    d20 = bookDice.d20;
+    die = bookDice.die;
+    bookDice.d20 = () => 10;
+    bookDice.die = () => 2;
+    setSetting(t.world, { mode: "full" });
+  });
+  afterEach(() => {
+    bookDice.d20 = d20;
+    bookDice.die = die;
+    t.cleanup();
+  });
+
+  const sam = (): number => personId(t.world, "Sam Calloway");
+  const sarah = (): number => personId(t.world, "Sarah");
+  const walter = (): number => personId(t.world, "Walter Brask");
+  const say = async (storyId: number, text: string): Promise<void> => {
+    t.play.send(t.world, storyId, { text, note: "" });
+    await t.play.settled(t.world, storyId);
+  };
+  const state = (storyId: number): PlayState => t.play.getState(t.world, storyId);
+  const dice = (storyId: number): { text: string; dice: DiceRoll }[] =>
+    state(storyId)
+      .messages.filter((m) => m.kind === "dice" && m.dice)
+      .map((m) => ({ text: m.text, dice: m.dice! }));
+  const last = (storyId: number) => dice(storyId).at(-1)!;
+  // Wisdom 16 and a Proficiency Bonus of 3: a spell save DC of 14 and +6 on a spell attack.
+  const scores = { str: 10, dex: 10, con: 12, int: 10, wis: 16, cha: 10 };
+  const plain = { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 };
+  const vitals = (hpMax: number, initiative: number) => ({ hpMax, ac: 10, speed: 30, initiative, resist: [], immune: [], vulnerable: [], deathSaves: false });
+  const fists = { name: "Fists", reach: "melee" as const, span: "reach 5 ft.", bonus: 5, damage: [{ count: 1, sides: 4, plus: 2, kind: "Bludgeoning" as const }], rider: "" };
+  const KNOWN = Object.keys(SPELL_LEAVES);
+  /** Sam casts everything on the list, with slots to spare; Sarah and Walter have their fists. Walter has Hit Points to spare. */
+  const people = (): void => {
+    setSheet(t.world, sam(), {
+      scores,
+      proficiency: 3,
+      vitals: vitals(60, 9),
+      attacks: [fists],
+      casting: { ability: "wis", level: 9, slots: [4, 4, 4, 4, 4], pact: null, dc: null, attack: null, spells: [...KNOWN, "Fireball"].map((name) => ({ name, per: 0, asLevel: 0 })) },
+    } as never);
+    setSheet(t.world, sarah(), { scores: plain, vitals: vitals(40, 5), attacks: [fists] } as never);
+    setSheet(t.world, walter(), { scores: plain, vitals: vitals(200, 1), attacks: [fists] } as never);
+  };
+  /** Sam and Sarah against Walter, with Sam's turn first. */
+  const brawl = async (): Promise<number> => {
+    const storyId = await startStory(t, ["Sarah", "Walter Brask"]);
+    await say(storyId, "This comes to blows: against Walter Brask; beside Sarah; for a brawl in the kitchen.");
+    expect(fightNow(t.world, storyId)!.fighters.map((f) => f.name)).toEqual(["Sam Calloway", "Sarah", "Walter Brask"]);
+    return storyId;
+  };
+  const next = (storyId: number): void => fightDo(t.world, storyId, { do: "next" }, { writing: false });
+  const cast = (storyId: number, spell: string, targets: number[] = [], more: Record<string, unknown> = {}): DiceRoll => castSpell(t.world, storyId, { personId: sam(), spell, targets, ...more }, { writing: false });
+  const refusal = (storyId: number, spell: string, targets: number[], more: Record<string, unknown> = {}): string => {
+    try {
+      cast(storyId, spell, targets, more);
+    } catch (err) {
+      return (err as Error).message;
+    }
+    return "";
+  };
+  const strike = (storyId: number, by: number, at: number): DiceRoll => attackWith(t.world, storyId, { personId: by, targetId: at, attack: "Fists" }, { writing: false });
+  const has = (storyId: number, who: number): string[] => countedConditions(t.world, storyId, who).map((c) => c.name);
+  /** Sam's turn comes round again from Sarah's: hers and Walter's pass. */
+  const round2 = (storyId: number): void => {
+    next(storyId);
+    next(storyId);
+    expect(fightNow(t.world, storyId)!.turn).toBe(sam());
+  };
+  /** Sam's turn comes round again: Sarah's and Walter's pass. */
+  const round = (storyId: number): void => {
+    next(storyId);
+    next(storyId);
+    next(storyId);
+    expect(fightNow(t.world, storyId)!.turn).toBe(sam());
+  };
+
+  it("Hold Person: Paralyzed on a failed saving throw, the saving throw again as each of their turns ends, and over when it succeeds", async () => {
+    people();
+    const storyId = await brawl();
+    // Walter rolls 10 against DC 14.
+    const made = cast(storyId, "Hold Person", [walter()]);
+    expect(made.cast!.results[0]!.save).toMatchObject({ success: false, dc: 14 });
+    expect(made.gives).toEqual([{ what: "paralyzed", personId: walter(), who: "Walter Brask", by: sam(), source: "Hold Person", until: "minute", save: { ability: "wis", dc: 14 }, cast: true, spell: "Hold Person" }]);
+    expect(made.gives!.map(givenWords)).toEqual(["Walter Brask is Paralyzed for a minute, while Hold Person is held, with a saving throw to end it as each of their turns ends."]);
+    expect(has(storyId, walter())).toEqual(["Paralyzed"]);
+    // An attack on someone Paralyzed has Advantage.
+    next(storyId);
+    expect(strike(storyId, sarah(), walter()).attack!.mode).toBe("advantage");
+    // His turn ends with the saving throw again: a 10 fails, and he stays held.
+    next(storyId);
+    next(storyId);
+    const again = dice(storyId).filter((d) => d.dice.check?.personId === walter());
+    expect(again).toHaveLength(1);
+    expect(again[0]!.text).toContain("Saving throw for Walter Brask, Wisdom, against: Hold Person. Difficulty: 14.");
+    expect(again[0]!.dice.lifts).toBeUndefined();
+    expect(has(storyId, walter())).toEqual(["Paralyzed"]);
+    // A round on he rolls 15, and it is over.
+    next(storyId);
+    next(storyId);
+    bookDice.d20 = () => 15;
+    next(storyId);
+    expect(last(storyId).text).not.toBe("");
+    expect(dice(storyId).filter((d) => d.dice.check?.personId === walter()).at(-1)!.dice.lifts).toEqual([{ personId: walter(), by: sam(), source: "Hold Person" }]);
+    expect(has(storyId, walter())).toEqual([]);
+  });
+
+  it("Hold Person ends when the caster lets it go, and is for one creature unless a higher spell slot is spent", async () => {
+    people();
+    const storyId = await brawl();
+    expect(refusal(storyId, "Hold Person", [walter(), sarah()])).toBe("Hold Person is for one creature with a level 2 spell slot.");
+    cast(storyId, "Hold Person", [walter(), sarah()], { slot: 3 });
+    expect(has(storyId, walter())).toEqual(["Paralyzed"]);
+    expect(has(storyId, sarah())).toEqual(["Paralyzed"]);
+    castSpell(t.world, storyId, { personId: sam(), stop: true }, { writing: false });
+    expect(has(storyId, walter())).toEqual([]);
+    expect(has(storyId, sarah())).toEqual([]);
+  });
+
+  it("Sleep: Incapacitated until their next turn ends, then Unconscious when the second saving throw fails, until damage", async () => {
+    people();
+    const storyId = await brawl();
+    const made = cast(storyId, "Sleep", [walter()]);
+    expect(made.gives![0]).toMatchObject({ what: "incapacitated", until: "their-end", hurt: true });
+    expect(has(storyId, walter())).toEqual(["Incapacitated"]);
+    // His turn comes and ends: the second saving throw is a 10 against 14.
+    next(storyId);
+    next(storyId);
+    next(storyId);
+    const second = dice(storyId).filter((d) => d.dice.check?.personId === walter()).at(-1)!;
+    expect(second.dice.check!.success).toBe(false);
+    expect(second.dice.lifts).toEqual([{ personId: walter(), by: sam(), source: "Sleep", what: "incapacitated" }]);
+    expect(second.dice.gives).toEqual([{ what: "unconscious", personId: walter(), who: "Walter Brask", by: sam(), source: "Sleep", until: "minute", hurt: true, cast: true, spell: "Sleep" }]);
+    expect(has(storyId, walter())).toEqual(["Unconscious"]);
+    // No more saving throws; a blow wakes him.
+    round(storyId);
+    expect(dice(storyId).filter((d) => d.dice.check?.personId === walter())).toHaveLength(1);
+    expect(has(storyId, walter())).toEqual(["Unconscious"]);
+    strike(storyId, sam(), walter());
+    expect(has(storyId, walter())).toEqual([]);
+  });
+
+  it("Sleep: a second saving throw that succeeds ends it", async () => {
+    people();
+    const storyId = await brawl();
+    cast(storyId, "Sleep", [walter()]);
+    next(storyId);
+    next(storyId);
+    bookDice.d20 = () => 15;
+    next(storyId);
+    expect(dice(storyId).filter((d) => d.dice.check?.personId === walter()).at(-1)!.dice.lifts).toEqual([{ personId: walter(), by: sam(), source: "Sleep" }]);
+    expect(has(storyId, walter())).toEqual([]);
+  });
+
+  it("Bless: a d4 on the attack rolls and saving throws of up to three, and one more for each spell slot level above the first", async () => {
+    people();
+    const storyId = await startStory(t, ["Sarah", "Walter Brask", "Callum Reyes", "Dawn Reyes"]);
+    await say(storyId, "This comes to blows: against Walter Brask; beside Sarah, Callum Reyes, Dawn Reyes; for a brawl in the kitchen.");
+    const callum = personId(t.world, "Callum Reyes");
+    const dawn = personId(t.world, "Dawn Reyes");
+    expect(fightNow(t.world, storyId)!.turn).toBe(sam());
+    expect(refusal(storyId, "Bless", [sam(), sarah(), callum, dawn])).toBe("Bless is for at most 3 creatures with a level 1 spell slot.");
+    const made = cast(storyId, "Bless", [sam(), sarah(), callum]);
+    expect(made.gives!.map((g) => [g.what, g.personId, g.spell])).toEqual([["blessed", sam(), "Bless"], ["blessed", sarah(), "Bless"], ["blessed", callum, "Bless"]]);
+    // Sarah's attack: a 10 on the d20, +5, and the d4 comes up 2.
+    const turnOf = (who: number): void => {
+      for (let i = 0; i < 6 && fightNow(t.world, storyId)!.turn !== who; i++) next(storyId);
+      expect(fightNow(t.world, storyId)!.turn).toBe(who);
+    };
+    turnOf(sarah());
+    const blow = strike(storyId, sarah(), walter());
+    expect(blow.attack!.bonus).toBe(7);
+    expect(blow.attack!.because).toContain("Bless: 1d4 more on the roll, a 2.");
+    // Her saving throw as well; Dawn's is as it was.
+    const saved = rollCheckNow(t.world, storyId, { personId: sarah(), kind: "save", ability: "dex", dc: 12 }, { writing: false });
+    expect(saved.total).toBe(12);
+    expect(saved.check!.because).toContain("Bless: 1d4 more on the roll, a 2.");
+    expect(rollCheckNow(t.world, storyId, { personId: dawn, kind: "save", ability: "dex", dc: 12 }, { writing: false }).total).toBe(10);
+    // An ability check is neither.
+    expect(rollCheckNow(t.world, storyId, { personId: sarah(), kind: "check", ability: "dex", skill: "", dc: 12 }, { writing: false }).total).toBe(10);
+    // Let go, it is over.
+    castSpell(t.world, storyId, { personId: sam(), stop: true }, { writing: false });
+    next(storyId);
+    turnOf(sarah());
+    expect(strike(storyId, sarah(), walter()).attack!.bonus).toBe(5);
+  });
+
+  it("Bane: a d4 off the attack rolls and saving throws of whoever fails", async () => {
+    people();
+    const storyId = await brawl();
+    const made = cast(storyId, "Bane", [walter()]);
+    expect(made.gives!.map((g) => g.what)).toEqual(["baned"]);
+    next(storyId);
+    next(storyId);
+    const blow = strike(storyId, walter(), sam());
+    expect(blow.attack!.bonus).toBe(3);
+    expect(blow.attack!.because).toContain("Bane: 1d4 less on the roll, a 2.");
+    // His saving throw against the next spell: 10 less 2.
+    next(storyId);
+    const burned = cast(storyId, "Faerie Fire", [walter()]);
+    expect(burned.cast!.results[0]!.save!.because).toContain("Bane: 1d4 less on the roll, a 2.");
+    expect(burned.cast!.results[0]!.save!.bonus).toBe(-2);
+  });
+
+  it("Guiding Bolt: the next attack roll against whoever it hit has Advantage, once", async () => {
+    people();
+    const storyId = await brawl();
+    expect(refusal(storyId, "Guiding Bolt", [walter(), sarah()])).toBe("Guiding Bolt is for one creature.");
+    const made = cast(storyId, "Guiding Bolt", [walter()]);
+    expect(made.cast!.results[0]!.attack!.hit).toBe(true);
+    expect(made.gives).toEqual([{ what: "marked", personId: walter(), who: "Walter Brask", by: sam(), source: "Guiding Bolt", until: "end", cast: true }]);
+    next(storyId);
+    const first = strike(storyId, sarah(), walter());
+    expect(first.attack!.mode).toBe("advantage");
+    expect(first.attack!.because).toContain("Guiding Bolt: Advantage on the next attack against Walter Brask.");
+    // It was for that one attack: Sam's own, when their turn comes round, has none.
+    round2(storyId);
+    expect(strike(storyId, sam(), walter()).attack!.mode).toBe("normal");
+  });
+
+  it("Guiding Bolt that misses leaves nothing", async () => {
+    people();
+    const storyId = await brawl();
+    bookDice.d20 = () => 2;
+    const made = cast(storyId, "Guiding Bolt", [walter()]);
+    expect(made.cast!.results[0]!.attack!.hit).toBe(false);
+    expect(made.gives).toBeUndefined();
+  });
+
+  it("Faerie Fire: every attack against whoever failed has Advantage while it is held", async () => {
+    people();
+    const storyId = await brawl();
+    cast(storyId, "Faerie Fire", [walter()]);
+    next(storyId);
+    const lit = strike(storyId, sarah(), walter());
+    expect(lit.attack!.because).toContain("Faerie Fire: Advantage against Walter Brask.");
+    expect(lit.attack!.mode).toBe("advantage");
+    // It is not used up: Sam's attack has it too. Then another spell that needs Concentration ends it.
+    round2(storyId);
+    expect(strike(storyId, sam(), walter()).attack!.mode).toBe("advantage");
+    cast(storyId, "Shield of Faith", [sarah()]);
+    next(storyId);
+    expect(strike(storyId, sarah(), walter()).attack!.mode).toBe("normal");
+  });
+
+  it("Shield and Shield of Faith: Armor Class, the one until the caster's next turn begins, the other while it is held", async () => {
+    people();
+    const storyId = await brawl();
+    const ac = (who: number): number => vitalsNow(t.world, storyId, who).ac;
+    expect(refusal(storyId, "Shield of Faith", [sarah(), walter()])).toBe("Shield of Faith is for one creature.");
+    cast(storyId, "Shield of Faith", [sarah()]);
+    expect(ac(sarah())).toBe(12);
+    // A turn holds one spell slot: the Shield is for the next.
+    round(storyId);
+    cast(storyId, "Shield");
+    expect(ac(sam())).toBe(15);
+    expect(last(storyId).dice.gives!.map(givenWords)).toEqual(["Sam Calloway has 5 more Armor Class until the next turn of whoever did it begins."]);
+    // An attack on them is against 15: a 10 on the d20 and +5 only just hits.
+    next(storyId);
+    next(storyId);
+    expect(strike(storyId, walter(), sam()).attack!.ac).toBe(15);
+    next(storyId);
+    expect(fightNow(t.world, storyId)!.turn).toBe(sam());
+    expect(ac(sam())).toBe(10);
+    expect(ac(sarah())).toBe(12);
+    // With nobody named it is for the caster, and the first casting has ended with its Concentration.
+    cast(storyId, "Shield of Faith", []);
+    expect(ac(sarah())).toBe(10);
+    expect(ac(sam())).toBe(12);
+  });
+
+  it("Ray of Frost takes 10 feet of Speed until the caster's next turn; Vicious Mockery spoils their next attack", async () => {
+    people();
+    const storyId = await brawl();
+    cast(storyId, "Ray of Frost", [walter()]);
+    expect(vitalsNow(t.world, storyId, walter()).speed).toBe(20);
+    round(storyId);
+    expect(vitalsNow(t.world, storyId, walter()).speed).toBe(30);
+    cast(storyId, "Vicious Mockery", [walter()]);
+    next(storyId);
+    next(storyId);
+    const spoiled = strike(storyId, walter(), sam());
+    expect(spoiled.attack!.mode).toBe("disadvantage");
+    expect(spoiled.attack!.because).toContain("Vicious Mockery: Disadvantage.");
+  });
+
+  it("Hideous Laughter keeps them on the ground through their own turn, and rolled again a saving throw that succeeds ends it", async () => {
+    people();
+    const storyId = await brawl();
+    cast(storyId, "Hideous Laughter", [walter()]);
+    expect(has(storyId, walter()).sort()).toEqual(["Incapacitated", "Prone"]);
+    next(storyId);
+    next(storyId);
+    expect(fightNow(t.world, storyId)!.turn).toBe(walter());
+    expect(has(storyId, walter()).sort()).toEqual(["Incapacitated", "Prone"]);
+    // He takes damage and the player rolls the saving throw again: a 15 ends it.
+    bookDice.d20 = () => 15;
+    const again = cast(storyId, "Hideous Laughter", [walter()], { again: true });
+    expect(again.lifts).toEqual([{ personId: walter(), by: sam(), source: "Hideous Laughter" }]);
+    expect(has(storyId, walter())).toEqual([]);
+  });
+
+  it("Hypnotic Pattern ends for whoever takes damage; Slow takes Armor Class, half their Speed and their Reaction", async () => {
+    people();
+    const storyId = await brawl();
+    cast(storyId, "Hypnotic Pattern", [walter()]);
+    expect(has(storyId, walter()).sort()).toEqual(["Charmed", "Incapacitated"]);
+    expect(vitalsNow(t.world, storyId, walter()).speed).toBe(0);
+    changeHitPoints(t.world, storyId, { action: "damage", personId: walter(), amount: 3 }, { writing: false });
+    expect(has(storyId, walter())).toEqual([]);
+    expect(vitalsNow(t.world, storyId, walter()).speed).toBe(30);
+    round(storyId);
+    const slowed = cast(storyId, "Slow", [walter()]);
+    expect(slowed.gives!.map((g) => [g.what, g.amount])).toEqual([["speed", -15], ["ac", -2], ["no-reaction", undefined]]);
+    expect(vitalsNow(t.world, storyId, walter())).toMatchObject({ speed: 15, ac: 8 });
+  });
+
+  it("outside a fight nothing is kept: there are no turns to end it with", async () => {
+    people();
+    const storyId = await startStory(t, ["Sarah", "Walter Brask"]);
+    const made = cast(storyId, "Hold Person", [walter()]);
+    expect(made.cast!.results[0]!.save!.success).toBe(false);
+    expect(made.gives).toBeUndefined();
+    expect(made.cast!.own).toBeUndefined();
+    expect(has(storyId, walter())).toEqual([]);
+  });
+
+  it("cast with nothing rolled, nothing is kept; and the form is told what will be", async () => {
+    people();
+    const storyId = await brawl();
+    expect(cast(storyId, "Hold Person", [walter()], { plain: true }).gives).toBeUndefined();
+    const view = castingView(t.world, storyId).find((c) => c.personId === sam())!;
+    const hold = view.spells.find((s) => s.name === "Hold Person")!;
+    expect(hold).toMatchObject({ most: 1, more: true });
+    expect(hold.named).toBeUndefined();
+    expect(hold.keeps).toBe("On a failed saving throw: The target is Paralyzed for a minute, while Hold Person is held, with a saving throw to end it as each of their turns ends.");
+    expect(view.spells.find((s) => s.name === "Fireball")!.keeps).toBeUndefined();
+    expect(view.spells.find((s) => s.name === "Entangle")!.most).toBeUndefined();
+  });
+});

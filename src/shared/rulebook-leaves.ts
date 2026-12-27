@@ -7,18 +7,25 @@ import type { Given, GivenId, Until } from "./rulebook-lasting.ts";
 export interface Leaves {
   what: GivenId;
   until: Until;
-  /** For Armor Class and Speed. "half" takes half of their Speed away. */
-  amount?: number | "half";
+  /** For Armor Class and Speed. "half" takes half of their Speed away, and "all" the whole of it. */
+  amount?: number | "half" | "all";
   /** They make the same saving throw again as each turn of theirs ends, and a success ends it. */
   again?: true;
   /** Damage to them ends it. */
   hurt?: true;
   /** It ends when whoever did it goes down or is kept from acting. */
   bound?: true;
+  /** When the saving throw made again fails, these take its place. */
+  then?: readonly Leaves[];
+}
+
+/** What a spell's casting adds to what it leaves: that it is a spell's, and the spell it lasts with while that is held. */
+export interface FromSpell {
+  held: boolean;
 }
 
 /** What is left on one person by one use, as the line keeps it. */
-export function givenFrom(leaves: readonly Leaves[], to: { personId: number; who: string; speed: number }, by: number, source: string, save?: { ability: string; dc: number }): Given[] {
+export function givenFrom(leaves: readonly Leaves[], to: { personId: number; who: string; speed: number }, by: number, source: string, save?: { ability: string; dc: number }, spell?: FromSpell): Given[] {
   return leaves.map((l) => ({
     what: l.what,
     personId: to.personId,
@@ -26,10 +33,12 @@ export function givenFrom(leaves: readonly Leaves[], to: { personId: number; who
     by,
     source,
     until: l.until,
-    ...(l.amount === "half" ? { amount: -Math.floor(to.speed / 2) } : l.amount !== undefined ? { amount: l.amount } : {}),
+    ...(l.amount === "half" ? { amount: -Math.floor(to.speed / 2) } : l.amount === "all" ? { amount: -to.speed } : l.amount !== undefined ? { amount: l.amount } : {}),
     ...(l.again && save ? { save } : {}),
     ...(l.hurt ? { hurt: true as const } : {}),
     ...(l.bound ? { bound: true as const } : {}),
+    ...(spell ? { cast: true as const, ...(spell.held ? { spell: source } : {}) } : {}),
+    ...(l.then && save ? { then: givenFrom(l.then, to, by, source, undefined, spell) } : {}),
   }));
 }
 

@@ -47,7 +47,7 @@ import type { Stance } from "../../shared/rulebook-tell.ts";
 import type { GiftDone } from "../../shared/rulebook-born.ts";
 import { GIANT, classKeyOf, classStateOf, retaliates } from "../../shared/rulebook-classes.ts";
 import { attackCost, barelyWhy, openingCost, lastStriker, strikeAtBlow, strikeAtMiss, strikeBack } from "../../shared/rulebook-turn.ts";
-import { charge, lastingNow, leanNow, linesNow, openingNow, stanceNow, turnLeftNow } from "./stance.ts";
+import { charge, d4sNow, lastingNow, leanNow, linesNow, openingNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { hitsOf } from "./hits.ts";
 import { GREAT, RECKLESS, SAVAGE, featsOf, greatWeapon, greatWhy, heldTicks, savage, strengthKnown, twoHands, wildAgainst, withStrength } from "../../shared/rulebook-hits.ts";
 import { strikeTicks } from "../../shared/rulebook-strikes.ts";
@@ -202,6 +202,10 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
     plan = planned();
   }
   if (plan.cannot) throw new UserError(plan.cannot, 409);
+  // Bless and Bane: a d4 on the attack roll, or off it (docs/rulebook.md R64).
+  const d4 = d4sNow(world, storyId, attacker.id, (sides) => dieOf(attacker.id, sides));
+  plan.bonus += d4.plus;
+  plan.because.push(...d4.because);
 
   const thrown = throwAttack(plan, () => d20Of(attacker.id));
   // What of a subclass of the world's own goes with it. Something for a miss is thrown only when it could still turn the miss into a hit.
@@ -413,6 +417,7 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
         needsHearing: false,
         fearOutOfSight: false,
       });
+      if (!check.fails) check.extra += d4sNow(world, storyId, target!.id, (sides) => dieOf(target!.id, sides)).plus;
       const fell = throwCheck(check, dc, () => d20Of(target!.id));
       const save = { dc, dice: fell.dice, bonus: check.modifier + check.proficiency + check.extra - check.penalty, success: fell.success };
       return { name, save, says: fell.success ? `Topple: ${target!.name} keeps their feet.` : `Topple: ${target!.name} is knocked to the ground.` };

@@ -60,7 +60,7 @@ import { playViewLevels } from "./levels.ts";
 import { countedConditions, getSetting, sheetOf } from "./light.ts";
 import { bookPartRest } from "./rest.ts";
 import { feetLeft, missing, useCost, useGives, type Cost, type TurnLeft } from "../../shared/rulebook-turn.ts";
-import { charge, lastingNow, linesNow, stanceNow, turnLeftNow } from "./stance.ts";
+import { charge, d4sNow, lastingNow, linesNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { useEvents, usesNow, vitalsNow } from "./used.ts";
 
 // ---- what the play screen is told ----------------------------------------------------
@@ -311,6 +311,11 @@ export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: 
     if (ask.plus && !plan.fails) {
       plan.extra += ask.plus.amount;
       plan.because.push(ask.plus.why);
+    }
+    if (!plan.fails) {
+      const d4 = d4sNow(world, storyId, target.id, (sides) => dieOf(target.id, sides));
+      plan.extra += d4.plus;
+      plan.because.push(...d4.because);
     }
     const thrown = throwCheck(plan, ask.dc, () => d20Of(target.id));
     const save: UseSave = {

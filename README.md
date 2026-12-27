@@ -1752,7 +1752,12 @@ fight is kept and ended by the app: Stunned from a Monk's Stunning Strike
 until the Monk's next turn begins, Poisoned from a Rogue's Cunning Strike
 until the saving throw the app rolls as each of the target's turns ends
 succeeds, Frightened and Incapacitated from Turn Undead until damage, and a
-Paladin's Lay On Hands takes Poisoned off. A Sorcerer's Innate Sorcery raises their spell save DC and gives
+Paladin's Lay On Hands takes Poisoned off. What a spell leaves is kept the
+same way for 25 spells: Hold Person's Paralyzed with its saving throw made
+again as each turn ends, Sleep, Entangle, Hideous Laughter, Faerie Fire and
+Guiding Bolt's Advantage, Shield and Shield of Faith in Armor Class, and the
+d4 of Bless and Bane on attack rolls and saving throws, each for as many
+creatures as the spell says. A Sorcerer's Innate Sorcery raises their spell save DC and gives
 Advantage on their spell attacks; a Life Cleric's healing spells restore
 more; a spell a class may cast without a spell slot (a Paladin's Divine
 Smite, a Ranger's Hunter's Mark) is counted for that.

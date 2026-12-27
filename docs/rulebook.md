@@ -1317,6 +1317,41 @@ What people carry, fights with company, and ending a scene (R45, R46):
      narrator's word.
 206. An ally told to strike uses the attack of theirs that does most damage on
      average.
+210. What a spell leaves on someone is kept only while a fight is on, as in
+    pick 195: outside one there are no turns to end it with, and the spell's
+    words are for the telling, as before.
+211. The app keeps it for the 25 spells of R64, those of spell levels 0 to 5
+    whose own words leave a condition, a d4, Advantage or Disadvantage on
+    attack rolls against someone, or a change to Armor Class or Speed. Every
+    other spell is cast and told as before.
+212. A spell that names its number of creatures is held to it: "one
+    creature", "up to three creatures", "up to six creatures", and one more
+    for each spell slot level above the spell's own where its words say so.
+    More than that is refused. A spell over an area takes whoever is named:
+    the app keeps no map.
+213. Bless, Longstrider and Shield of Faith cast with nobody named are for
+    their caster alone. Shining Smite must name whom the strike hit: the app
+    does not tie the spell to the attack it follows.
+214. Blindness/Deafness leaves Blinded. Deafened, the caster's other choice,
+    changes no roll the app makes and is left for the telling.
+215. "It is already cast: only roll it again" with a saving throw ends the
+    spell on whoever succeeds, and takes hold of whoever fails and was free
+    of it. That is how a saving throw the book asks for at another moment is
+    made: Hideous Laughter's "each time it takes damage", with Advantage
+    chosen by hand.
+216. The same spell cast twice on one creature does not add up: the app
+    counts one spell once, the highest number, for Armor Class, Speed and
+    the d4 of Bless and Bane. Different spells add together.
+217. A spell that lasts longer than a minute (Longstrider's hour, Shield of
+    Faith's ten minutes) lasts the fight. A minute is ten rounds (pick 197).
+218. The d4 of Bless and Bane goes on every attack roll and saving throw the
+    app rolls for them in a fight: weapon and spell attacks, saving throws
+    against spells and features, the one that keeps Concentration, and one
+    rolled from Check. A Death Saving Throw does not take it yet.
+219. Prone from a spell that says so (Hideous Laughter: "it can't end the
+    Prone condition on itself") or that a saving throw is still owed for is
+    not got up from as their turn begins. Grease leaves Prone until their
+    turn begins, when they get up as anyone does.
 220. A tick that is there from the start costs nothing and is what a player
      would always take. It can be taken away.
 221. Dying or down, nobody presses a Reaction for somebody else. For their own
@@ -3159,6 +3194,114 @@ Undo takes all of it back.
 
 Held by `tests/unit/rulebook-subclass.test.ts`, `rulebook-lasting.test.ts` and
 `tests/e2e/38-own-subclasses.spec.ts`, on subclasses made up for the tests.
+
+## R64. What a spell leaves on its target
+
+More of the owner's rule in R60, and the next piece after R62. Until now a
+spell that left something on whom it took hold of said so in its own words
+and no more: Hold Person rolled its saving throw, and the Paralyzed card, the
+saving throw at the end of each turn and the end of the spell were the
+player's to keep. In a fight the app now keeps and ends it, for the 25
+spells of levels 0 to 5 below (picks 210 and 211). Full worlds only; no new
+table and no new kind of line.
+
+**How it is kept.** The casting's own line carries what it left (`gives`)
+and what a saving throw made again took off (`lifts`), in the shape of R62,
+so Undo takes it back and the fight's screen shows it on each card. The list
+is `SPELL_LEAVES` in `src/shared/rulebook-spell-leaves.ts`. What ends it: a
+turn coming round, the minute (ten rounds), the spell being let go or its
+Concentration lost (for a spell that is held), damage where the spell says
+so, and the spell's saving throw made again as each of the target's turns
+ends, which the app rolls with no button pressed.
+
+**On a failed saving throw.**
+- Hold Person and Hold Monster: "The target must succeed on a Wisdom saving
+  throw or have the Paralyzed condition for the duration. At the end of each
+  of its turns, the target repeats the save, ending the spell on itself on a
+  success."
+- Sleep: "must succeed on a Wisdom saving throw or have the Incapacitated
+  condition until the end of its next turn, at which point it must repeat
+  the save. If the target fails the second save, the target has the
+  Unconscious condition for the duration." "The spell ends on a target if it
+  takes damage". The app rolls the second saving throw as that turn ends and
+  puts Unconscious in Incapacitated's place.
+- Hideous Laughter: "On a failed save, it has the Prone and Incapacitated
+  conditions for the duration." "At the end of each of its turns and each
+  time it takes damage, it makes another Wisdom saving throw." "On a
+  successful save, the spell ends." The one at the end of a turn is rolled by
+  the app; the one on damage by hand (pick 215).
+- Blindness/Deafness (pick 214), with the saving throw again as each turn
+  ends.
+- Entangle and Ensnaring Strike: "have the Restrained condition until the
+  spell ends."
+- Faerie Fire: "Attack rolls against an affected creature or object have
+  Advantage if the attacker can see it."
+- Fear: "have the Frightened condition for the duration."
+- Hypnotic Pattern: "have the Charmed condition for the duration. While
+  Charmed, the creature has the Incapacitated condition and a Speed of 0."
+  "The spell ends for an affected creature if it takes any damage".
+- Slow: "An affected target's Speed is halved, it takes a -2 penalty to AC
+  and Dexterity saving throws, and it can't take Reactions." "An affected
+  target repeats the save at the end of each of its turns, ending the spell
+  on itself on a success." Speed, Armor Class and Reactions are kept.
+- Bane: "Whenever a target that fails this save makes an attack roll or a
+  saving throw before the spell ends, the target must subtract 1d4 from the
+  attack roll or save."
+- Color Spray: "have the Blinded condition until the end of your next turn."
+- Grease: "have the Prone condition." Vicious Mockery: "have Disadvantage on
+  the next attack roll it makes before the end of its next turn."
+
+**On a hit.** Guiding Bolt: "the next attack roll made against it before the
+end of your next turn has Advantage", used up by that attack roll, whoever
+makes it. Ray of Frost: "its Speed is reduced by 10 feet until the start of
+your next turn." Ray of Sickness: "has the Poisoned condition until the end
+of your next turn." Shocking Grasp: "it can't make Opportunity Attacks until
+the start of its next turn."
+
+**On whom it is cast.** Bless: "Whenever a target makes an attack roll or a
+saving throw before the spell ends, the target adds 1d4 to the attack roll
+or save" (pick 218). Shield of Faith: "granting it a +2 bonus to AC for the
+duration." Longstrider: "The target's Speed increases by 10 feet until the
+spell ends." Shining Smite: "attack rolls against it have Advantage". On the
+caster: Shield, "Until the start of your next turn, you have a +5 bonus to
+AC", and Blur, "any creature has Disadvantage on attack rolls against you."
+
+**How many it is for** (pick 212). Bless "up to three creatures", Bane "Up
+to three creatures of your choice", Slow "up to six creatures of your
+choice", and one creature for Hold Person, Hold Monster, Hideous Laughter,
+Blindness/Deafness, Longstrider, Shield of Faith, a spell attack and Vicious
+Mockery. Where the spell says "one additional creature for each spell slot
+level above", a higher slot takes one more. The cast form says the number
+and will not cast past it, and on the fight's screen a spell for one
+creature moves to whoever is pressed.
+
+**The same spell twice** (pick 216). "The effects of different spells add
+together while their durations overlap. In contrast, the effects of the same
+spell cast multiple times don't combine. Instead, the most potent effect—such as the highest bonus—from those
+castings applies while their durations overlap."
+
+**Where it shows.** The cast form says under a spell what a fight would keep
+of it. The casting's short line says in a word what it left on each target
+("fails the save, now paralyzed"), the whole sentence is under Dice, and
+each card on the fight's screen carries it until it ends. An attack or a
+saving throw that took the d4 says so among its reasons.
+
+Held against the book by `tests/unit/rulebook-spell-leaves.test.ts` (every
+sentence quoted here against the spell's own text, the number of creatures,
+and each kind of ending in a fight) and
+`tests/e2e/13-rulebook-spells-held.spec.ts` (desk and phone).
+
+Still the player's: Shield against the very attack that set it off, which
+needs a roll changed after it was made and comes next; a Death Saving Throw
+with Bless (pick 218); the Strength (Athletics) check to break free of
+Entangle or Ensnaring Strike; what kind of creature a spell works on (Hold
+Person's Humanoid, Sleep and those that do not sleep); an area that stays
+(Web, Stinking Cloud, Spirit Guardians, Grease after its first moment);
+Slow's penalty to Dexterity saving throws and its one action a turn; Fear's
+Dash away and its saving throw out of sight; spells whose effect is a
+choice or a tale (Charm Person, Command, Haste, Invisibility, Mage Armor,
+Barkskin); and anything outside a fight (pick 210). An enemy the app plays
+never spends its action to break free.
 
 ## R65. Blows changed after the roll, and what follows a spell
 

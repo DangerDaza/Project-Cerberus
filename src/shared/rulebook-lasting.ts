@@ -38,6 +38,12 @@ export const GIVEN_IDS = [
   "marked",
   /** They can make no Opportunity Attack. */
   "addled",
+  /** They add a d4 to their attack rolls and saving throws, or take one off. */
+  "blessed",
+  "baned",
+  /** Attack rolls against them have Advantage, or Disadvantage. */
+  "lit",
+  "blurred",
 ] as const;
 export type GivenId = (typeof GIVEN_IDS)[number];
 export type GivenCondition = (typeof GIVEN_CONDITIONS)[number];
@@ -79,6 +85,10 @@ export interface Given {
   alone?: true;
   /** It is the last one passed on, and has only as long as that had left. */
   passed?: true;
+  /** When the saving throw it asks for fails, these take its place (Sleep: "If the target fails the second save"). */
+  then?: readonly Given[];
+  /** A spell's casting gave it: the same spell cast twice does not add up (spells/casting-spells/effects/combining-spell-effects). */
+  cast?: true;
 }
 
 /** What a line takes off someone: everything given that fits every part named. */
@@ -150,8 +160,8 @@ export function lastingOf(lines: readonly (LastingLine | null)[]): Given[] {
       round = f.type === "start" ? 1 : (f.round ?? round);
       on = on.filter((g) => {
         const whose = g.until === "their-start" || g.until === "their-end" ? g.personId : g.by;
-        // Whoever is Prone gets up as their own turn begins, as the app has everyone do.
-        if (g.what === "prone" && g.personId === turn) return false;
+        // Whoever is Prone gets up as their own turn begins, as the app has everyone do; unless a spell holds them down.
+        if (g.what === "prone" && g.personId === turn && !g.spell && !g.save) return false;
         if (g.until === "fight") return true;
         // Ten rounds on, as the turn of whoever did it comes round; a round later when they are no longer there to have one.
         if (g.until === "minute") return !(round > g.round + MINUTE_ROUNDS || (round === g.round + MINUTE_ROUNDS && whose === turn));
@@ -183,10 +193,10 @@ export function lastingOf(lines: readonly (LastingLine | null)[]): Given[] {
       const down = [...downIn(l), ...(l.gives ?? []).filter((g) => NO_ACTION.has(g.what)).map((g) => g.personId)];
       on = on.filter((g) => !(g.hurt && hurt.includes(g.personId)) && !(g.spell !== undefined && letGo.includes(g.by)) && !(g.bound && down.includes(g.by)) && !(l.lifts ?? []).some((x) => lifted(g, x)));
     }
-    // The same thing given again by the same person takes the place of the first.
+    // The same thing given again by the same person with the same means takes the place of the first.
     if (fighting) {
       for (const g of l.gives ?? []) {
-        const last = on.filter((x) => x.what === g.what && x.by === g.by && (x.personId === g.personId || (g.alone === true && x.alone === true)));
+        const last = on.filter((x) => x.what === g.what && x.by === g.by && ((x.personId === g.personId && x.source === g.source) || (g.alone === true && x.alone === true)));
         on = [...on.filter((x) => !last.includes(x)), { ...g, begun: false, round: (g.passed ? last.at(-1)?.round : undefined) ?? round }];
       }
     }
@@ -194,14 +204,26 @@ export function lastingOf(lines: readonly (LastingLine | null)[]): Given[] {
   return on.map(({ begun: _begun, round: _round, ...g }) => g);
 }
 
-/** What someone has to roll again as their turn ends, one for each thing that did it: the saving throw, and what a success lifts. */
-export function savesDue(on: readonly Given[], personId: number): { ability: string; dc: number; by: number; source: string; what: GivenId[] }[] {
-  const due: { ability: string; dc: number; by: number; source: string; what: GivenId[] }[] = [];
+/** A saving throw someone has to make again as their turn ends: what a success lifts, and what a failure puts in its place. */
+export interface SaveDue {
+  ability: string;
+  dc: number;
+  by: number;
+  source: string;
+  what: GivenId[];
+  then: Given[];
+}
+
+/** What someone has to roll again as their turn ends, one for each thing that did it. */
+export function savesDue(on: readonly Given[], personId: number): SaveDue[] {
+  const due: SaveDue[] = [];
   for (const g of on) {
     if (!g.save || g.personId !== personId) continue;
     const same = due.find((d) => d.by === g.by && d.source === g.source && d.ability === g.save!.ability && d.dc === g.save!.dc);
-    if (same) same.what.push(g.what);
-    else due.push({ ...g.save, by: g.by, source: g.source, what: [g.what] });
+    if (same) {
+      same.what.push(g.what);
+      same.then.push(...(g.then ?? []));
+    } else due.push({ ...g.save, by: g.by, source: g.source, what: [g.what], then: [...(g.then ?? [])] });
   }
   return due;
 }
@@ -218,6 +240,8 @@ export function lastingLean(on: readonly Given[], by: number, target: number, ta
     if (g.what === "sworn" && g.personId === target && g.by === by) better.push(`${g.source}: Advantage against ${targetName}.`);
     if (g.what === "marked" && g.personId === target) better.push(`${g.source}: Advantage on the next attack against ${targetName}.`);
     if (g.what === "feinted" && g.personId === target && g.by === by) better.push(`${g.source}: Advantage against ${targetName}.`);
+    if (g.what === "lit" && g.personId === target) better.push(`${g.source}: Advantage against ${targetName}.`);
+    if (g.what === "blurred" && g.personId === target) worse.push(`${g.source}: Disadvantage against ${targetName}.`);
     if (g.what === "hindered" && g.personId === by) worse.push(`${g.source}: Disadvantage.`);
     if (g.what === "goaded" && g.personId === by && g.by !== target) worse.push(`${g.source}: Disadvantage against anyone but whoever goaded them.`);
   }
@@ -229,16 +253,32 @@ export const lastingSaves = (on: readonly Given[], personId: number, caster?: nu
   better: on.filter((g) => g.what === "steeled" && g.personId === personId).map((g) => `${g.source}: Advantage.`),
   worse: on.filter((g) => g.what === "cursed" && g.personId === personId && g.by === caster).map((g) => `${g.source}: Disadvantage.`),
 });
+/** The d4s someone adds to an attack roll or a saving throw, and those they take off, each by the name of what gave it. */
+export function lastingDice(on: readonly Given[], personId: number): { adds: string[]; takes: string[] } {
+  const mine = on.filter((g) => g.personId === personId);
+  // "If two Clerics cast Bless on the same target, that target gains the spell's benefit only once" (spells/casting-spells/effects/combining-spell-effects).
+  const names = (what: GivenId): string[] => [...new Set(mine.filter((g) => g.what === what).map((g) => g.source))];
+  return { adds: names("blessed"), takes: names("baned") };
+}
 
 /** The conditions someone has from it. */
 export const lastingConditions = (on: readonly Given[], personId: number): GivenCondition[] => [
   ...new Set(on.filter((g) => g.personId === personId).flatMap((g) => GIVEN_CONDITIONS.filter((c) => c === g.what))),
 ];
 /** How much more, or less, Armor Class or Speed someone has from it. */
-export const lastingAmount = (on: readonly Given[], personId: number, what: "ac" | "speed"): number => on.filter((g) => g.what === what && g.personId === personId).reduce((n, g) => n + (g.amount ?? 0), 0);
+export function lastingAmount(on: readonly Given[], personId: number, what: "ac" | "speed"): number {
+  const mine = on.filter((g) => g.what === what && g.personId === personId);
+  // "The effects of the same spell cast multiple times don't combine. Instead, the most potent effect ... applies".
+  const spells = new Map<string, number>();
+  for (const g of mine.filter((x) => x.cast)) {
+    const amount = g.amount ?? 0;
+    if (Math.abs(amount) >= Math.abs(spells.get(g.source) ?? 0)) spells.set(g.source, amount);
+  }
+  return mine.filter((g) => !g.cast).reduce((n, g) => n + (g.amount ?? 0), 0) + [...spells.values()].reduce((n, x) => n + x, 0);
+}
 
 const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => string>> = {
-  ac: (g) => `${g.who} has ${g.amount} more Armor Class`,
+  ac: (g) => ((g.amount ?? 0) < 0 ? `${g.who} has ${-(g.amount ?? 0)} less Armor Class` : `${g.who} has ${g.amount} more Armor Class`),
   speed: (g) => ((g.amount ?? 0) <= -200 ? `${g.who} cannot move` : (g.amount ?? 0) < 0 ? `${g.who} has ${-(g.amount ?? 0)} feet less Speed` : `${g.who} has ${g.amount} feet more Speed`),
   goaded: (g) => `${g.who} has Disadvantage on attacks against anyone but whoever goaded them`,
   open: (g) => `the next attack by somebody else against ${g.who} has Advantage`,
@@ -254,6 +294,10 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   sworn: (g) => `whoever swore it has Advantage on attacks against ${g.who}`,
   marked: (g) => `the next attack against ${g.who} has Advantage`,
   addled: (g) => `${g.who} can make no Opportunity Attack`,
+  blessed: (g) => `${g.who} adds 1d4 to their attack rolls and saving throws`,
+  baned: (g) => `${g.who} takes 1d4 off their attack rolls and saving throws`,
+  lit: (g) => `attack rolls against ${g.who} have Advantage`,
+  blurred: (g) => `attack rolls against ${g.who} have Disadvantage`,
 };
 const UNTIL_WORDS: Readonly<Record<Until, string>> = {
   turn: "until this turn ends",
