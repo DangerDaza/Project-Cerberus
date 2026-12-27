@@ -4,6 +4,7 @@
 
 import { classKeyOf, leftOf } from "../../shared/rulebook-classes.ts";
 import { diceHeld, mendersOf, type DieHeld, type Mender } from "../../shared/rulebook-mend.ts";
+import { metaOptions } from "../../shared/rulebook-metamagic.ts";
 import { hoursBetween } from "../../shared/time.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
@@ -20,5 +21,5 @@ export function heldNow(world: WorldDb, storyId: number): DieHeld[] {
 export function mendersNow(world: WorldDb, storyId: number, personId: number): Mender[] {
   const uses = usesNow(world, storyId, personId);
   const die = heldNow(world, storyId).find((h) => h.personId === personId);
-  return mendersOf(uses ? { key: classKeyOf(uses.cls.cls), level: uses.cls.level, sub: uses.cls.sub } : null, uses ? leftOf(uses.resources, uses.state) : {}, die);
+  return mendersOf(uses ? { key: classKeyOf(uses.cls.cls), level: uses.cls.level, sub: uses.cls.sub, meta: metaOptions(uses.cls).map((m) => m.id) } : null, uses ? leftOf(uses.resources, uses.state) : {}, die);
 }

@@ -1730,7 +1730,7 @@ write on holds what the class lets them use at their level, with what is
 left of each: a Barbarian's Rage, a Bard's Bardic Inspiration, a Cleric's and
 a Paladin's Channel Divinity, a Druid's Wild Shape, a Fighter's Second Wind
 and Action Surge, a Monk's Focus Points, a Paladin's Lay on Hands, a
-Sorcerer's Sorcery Points and Metamagic, a Warlock's Magical Cunning, a
+Sorcerer's Sorcery Points, a Warlock's Magical Cunning, a
 Wizard's Arcane Recovery. Using one is a line in the story, the app counts
 it, a Short or a Long Rest brings back what the book says it brings back,
 and Undo takes a use back. What a class adds to a hit is a tick on "Attack"
@@ -1780,7 +1780,17 @@ with the skill chosen, Resistance takes its d4 off damage of the type
 chosen, Heroism and False Life give their Temporary Hit Points, Divine
 Favor adds to hits with a weapon, Shillelagh has a Club or Quarterstaff
 strike with the spellcasting ability for a bigger die, and True Strike is a
-tick beside an attack. A sheet keeps the
+tick beside an attack. A Sorcerer's Metamagic is asked for with the
+casting, a tick for each option they chose, and the app spends the Sorcery
+Points and does what the option says: a quickened spell takes the Bonus
+Action and keeps any other spell of level 1 or higher out of that turn, a
+twinned one reaches one creature more, Careful Spell lets those named
+succeed without a roll and take nothing, Heightened Spell gives one target
+Disadvantage on every saving throw against it, Transmuted Spell deals
+another type of damage, Empowered Spell rolls the low damage dice again and
+costs nothing when none is low, Extended Spell gives Advantage on keeping
+Concentration, and Seeking Spell is offered when a spell's attack roll
+misses. A sheet keeps the
 armour and Shield someone wears, and the app counts what they cost: armour
 whose line in the table says so gives Disadvantage on Dexterity (Stealth)
 checks, armour worn without training gives Disadvantage on every roll made

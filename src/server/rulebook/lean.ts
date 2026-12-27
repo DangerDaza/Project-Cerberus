@@ -2,6 +2,7 @@
 // fight left on them, and what a subclass of the world's own says is always so.
 
 import { hexedChecks } from "../../shared/rulebook-held.ts";
+import { META_WORDS } from "../../shared/rulebook-metamagic.ts";
 import { lastingSaves } from "../../shared/rulebook-lasting.ts";
 import { ABILITY_NAME, bookCondition, type RollLean } from "../../shared/rulebook-play.ts";
 import { ownBurdens, ownLeans, type LeanAt } from "../../shared/rulebook-subplay.ts";
@@ -19,5 +20,8 @@ export function rollLean(world: WorldDb, storyId: number, personId: number, at: 
   const burdens = doer ? ownBurdens(doer.cls, [...doer.state.on, ...(countedConditions(world, storyId, at.by!).some((c) => bookCondition(c.name)?.key === "invisible") ? ["invisible"] : [])], at.kinds ?? [], at.spell === true) : [];
   // spells/spell-descriptions/hex: "The target has Disadvantage on ability checks made with the chosen ability."
   const hexed = at.kind === "check" ? hexedChecks(heldNow(world, storyId), personId, ABILITY_NAME[at.ability]) : [];
-  return { ...own, better: [...own.better, ...given.better], worse: [...given.worse, ...burdens, ...hexed] };
+  // classes/sorcerer/metamagic-options/heightened-spell: "Disadvantage on saves against the spell", so on the ones
+  // it has its target make again as well. Such a saving throw is asked for by the spell's name.
+  const heightened = at.kind === "save" && at.label ? lastingNow(world, storyId).filter((g) => g.personId === personId && g.save?.worse && g.source === at.label).slice(0, 1).map((g) => META_WORDS.harder(g.source)) : [];
+  return { ...own, better: [...own.better, ...given.better], worse: [...given.worse, ...burdens, ...hexed, ...heightened] };
 }

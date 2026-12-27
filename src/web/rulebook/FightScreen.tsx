@@ -22,6 +22,7 @@ import { heldWords, type MendRequest } from "../../shared/rulebook-mend.ts";
 import { giftTick, giftsLeft, strikeTicks } from "../../shared/rulebook-strikes.ts";
 import { casterScene } from "../../shared/rulebook-spell-weapons.ts";
 import { droppedThisTurn, plainName } from "../../shared/rulebook-held.ts";
+import { NO_META, metaAsked } from "../../shared/rulebook-metamagic.ts";
 import { givenShort } from "../../shared/rulebook-short.ts";
 import type { UseRequest } from "../../shared/rulebook-classes.ts";
 import type { AnswerRequest } from "../../shared/rulebook-answers.ts";
@@ -39,6 +40,8 @@ import { mendRequest, mendRows } from "./Mend.tsx";
 import { FeaturesForm } from "./Features.tsx";
 import { FightForm } from "./Fight.tsx";
 
+/** The Metamagic options that ask something besides (who is kept safe, whose saving throw, which damage type): they are on the whole Cast form. */
+const SAID: readonly string[] = ["careful-spell", "heightened-spell", "transmuted-spell"];
 /** How long a turn the app plays waits, so that the one before it can be read. */
 const PLAY_AFTER_MS = 1000;
 /** The first one waits for the red to be off the screen as well. */
@@ -120,6 +123,8 @@ export function FightScreen({
   const [slot, setSlot] = useState(0);
   const [byPoints, setByPoints] = useState(false);
   const [turned, setTurned] = useState(false);
+  /** The Metamagic options pressed for the spell about to be cast. */
+  const [metaOn, setMetaOn] = useState<string[]>([]);
   const [picked, setPicked] = useState<number[]>([]);
   // What a spell's words have its caster choose: Guidance's skill, Resistance's damage type, Hex's ability.
   const [chosen, setChosen] = useState("");
@@ -183,6 +188,7 @@ export function FightScreen({
     setKinds({});
     setSecondId(0);
     setSlot(0);
+    setMetaOn([]);
   }, [turnKey]);
 
   // The enemies' turns. They wait while something is being said or written.
@@ -332,6 +338,9 @@ export function FightScreen({
   const takesSlot = (s: SpellView): boolean => s.how === "slot" && (s.free ?? 0) === 0 && !s.way?.free && !forPoints(s) && !movesNow(s);
   /** Their cantrips of this turn: one of the attacks can be one of them, for some. */
   const hadCantrip = lines.slice(lastTurn + 1).some((m) => m.dice?.cast?.personId === fight.turn && m.dice.cast.how === "cantrip");
+  /** A Sorcerer's Quickened Spell, pressed: a spell that takes an action is cast as a Bonus Action. */
+  const quickFor = (s: SpellView): boolean => !!caster?.meta && metaOn.includes("quickened-spell") && /^action\b/i.test(s.castingTime) && !s.unfit?.["quickened-spell"];
+  const castsNow = lines.slice(lastTurn + 1).flatMap((m) => (m.dice?.cast?.personId === fight.turn && m.dice.cast.how !== "again" ? [m.dice.cast] : []));
   /** A spell in place of attacks, for whoever a subclass of the world's own lets do that. */
   const instead = (s: SpellView): boolean => !left.quick && ((s.how === "cantrip" && cantripCost(left, sheet, s.castingTime, hadCantrip) !== null) || warcastCost(left, sheet, s.castingTime, s.level, takesSlot(s)) !== null);
   /** A spell the turn has no room for, by its casting time and its slot, or by the other way they have to cast it. */
@@ -339,6 +348,10 @@ export function FightScreen({
     if (isLong(s.castingTime)) return "It takes too long for a fight.";
     // spells/spell-descriptions/hex: "you can take a Bonus Action on a later turn to curse a new creature".
     if (movesNow(s) && plainName(s.name) === "Hex" && (caster?.on ?? []).some((id) => droppedThisTurn(lines.map((m) => m.dice), id))) return "Hex moves on a later turn than the one its creature dropped in.";
+    // classes/sorcerer/metamagic-options/quickened-spell: "You can't modify a spell in this way if you've already cast a
+    // level 1+ spell on the current turn, nor can you cast a level 1+ spell on this turn after modifying a spell in this way."
+    if (s.level >= 1 && castsNow.some((c) => c.meta?.some((x) => x.id === "quickened-spell"))) return "They quickened a spell this turn: no spell of level 1 or higher after that.";
+    if (quickFor(s)) return castsNow.some((c) => c.level >= 1) ? "They cast a spell of level 1 or higher this turn: Quickened Spell is not for a spell after that." : missing(left, true, takesSlot(s) ? ["bonus", "slot"] : ["bonus"]);
     if (s.way?.costs) return missing(left, true, s.way.costs.filter((c) => c !== "slot" || takesSlot(s)));
     return instead(s) ? "" : missing(left, true, spellCost(left, s.castingTime, takesSlot(s)));
   };
@@ -357,12 +370,33 @@ export function FightScreen({
   /** The most creatures the spell's own words let one casting take, with the slot chosen. 0 where they give no number. */
   /** The type the damage of their spells can be instead, where this one does damage. */
   const turns = rolls && rolls.damage.length > 0 && !spell?.own ? caster?.turns : undefined;
-  const most = spell?.most ? spell.most + (spell.more && spell.level > 0 ? Math.max(0, slotNow - spell.level) : 0) : 0;
+  // A Sorcerer's Metamagic: the options that need nothing said are pressed here, the others on the whole form.
+  const meta = caster?.meta && !moving ? metaAsked(caster.meta, { ...NO_META, ids: metaOn }, { ...(spell?.unfit ? { unfit: spell.unfit } : {}), rolls: !!rolls || !spell, aimed: [], kinds: [] }) : null;
+  const metaQuick = meta?.options.filter((o) => !SAID.includes(o.id)) ?? [];
+  const metaIds = meta?.ids.filter((i) => !SAID.includes(i)) ?? [];
+  const most = spell?.most ? spell.most + (spell.more && spell.level > 0 ? Math.max(0, slotNow - spell.level) + (metaIds.includes("twinned-spell") ? 1 : 0) : 0) : 0;
 
   const castAt = (targets: number[]): void => {
     if (!spell) return;
-    void act("move", () => actions.cast({ personId: fight.turn, spell: spell.name, slot: bySlot ? slotNow : 0, targets, free, ...(moving ? { again: true } : {}), ...(choiceNow ? { choice: choiceNow } : {}), ...(pointed ? { points: true } : {}), ...(turns && turned ? { turned: true } : {}), ...(atOnce && giftOn ? { gift: true } : {}) })).then((ok) => {
-      if (ok) setMove(null);
+    void act("move", () =>
+      actions.cast({
+        personId: fight.turn,
+        spell: spell.name,
+        slot: bySlot ? slotNow : 0,
+        targets,
+        free,
+        ...(moving ? { again: true } : {}),
+        ...(choiceNow ? { choice: choiceNow } : {}),
+        ...(pointed ? { points: true } : {}),
+        ...(turns && turned ? { turned: true } : {}),
+        ...(atOnce && giftOn ? { gift: true } : {}),
+        ...(metaIds.length > 0 ? { meta: metaIds } : {}),
+      }),
+    ).then((ok) => {
+      if (ok) {
+        setMove(null);
+        setMetaOn([]);
+      }
       setPicked([]);
       setByPoints(false);
     });
@@ -390,7 +424,7 @@ export function FightScreen({
     }
     if (move === "cast" && spell) {
       if (dead(f.personId)) return undefined;
-      if (atOnce) return f.personId === fight.turn ? undefined : () => castAt([f.personId]);
+      if (atOnce) return f.personId === fight.turn || meta?.problem ? undefined : () => castAt([f.personId]);
       // A spell for one creature moves to whoever is pressed; one for a few takes no more than its number.
       return () => setPicked((p) => (p.includes(f.personId) ? p.filter((x) => x !== f.personId) : most === 1 ? [f.personId] : most > 0 && p.length >= most ? p : [...p, f.personId]));
     }
@@ -702,6 +736,35 @@ export function FightScreen({
               <span>In place of its own</span>
             </button>
           )}
+          {metaQuick.map((o) => (
+            <button
+              key={o.id}
+              type="button"
+              className="fight-choice"
+              disabled={o.why !== ""}
+              title={o.why || o.does}
+              aria-pressed={metaIds.includes(o.id)}
+              onClick={() => setMetaOn(metaOn.includes(o.id) ? metaOn.filter((i) => i !== o.id) : [...metaOn, o.id])}
+              data-cast-metamagic={o.id}
+            >
+              <b>{o.name}</b>
+              <span>{meta?.free === o.id ? "For nothing this turn" : `${o.cost} Sorcery Point${o.cost === 1 ? "" : "s"} of ${caster?.meta?.points ?? 0}`}</span>
+            </button>
+          ))}
+          {meta && meta.options.some((o) => SAID.includes(o.id)) && (
+            <button type="button" className="fight-choice fight-choice-more" onClick={() => setMove("cast-form")} data-cast-metamagic-more>
+              {meta.options
+                .filter((o) => SAID.includes(o.id))
+                .map((o) => o.name.replace(/ Spell$/, ""))
+                .join(", ")}{" "}
+              Spell
+            </button>
+          )}
+          {meta?.problem && (
+            <p className="fine fight-keeps" data-cast-metamagic-problem>
+              {meta.problem}
+            </p>
+          )}
           {spell && (levels.length > 1 || !atOnce) && (
             <div className="fight-cast">
               {levels.length > 1 && (
@@ -724,7 +787,7 @@ export function FightScreen({
                 </select>
               )}
               {!atOnce && (
-                <Button look="primary" disabled={held || ((!!rolls || !!spell.named) && picked.length === 0) || (moving ? picked.length !== 1 : most > 0 && picked.length > most) || (needsChoice && !choiceNow)} onClick={() => castAt(picked)}>
+                <Button look="primary" disabled={held || ((!!rolls || !!spell.named) && picked.length === 0) || (moving ? picked.length !== 1 : most > 0 && picked.length > most) || (needsChoice && !choiceNow) || !!meta?.problem} onClick={() => castAt(picked)}>
                   {moving ? "Move" : "Cast"} {spell.name}
                 </Button>
               )}

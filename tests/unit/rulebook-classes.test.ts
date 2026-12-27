@@ -524,11 +524,8 @@ describe("using a feature", () => {
     // A level 4 slot needs Sorcerer level 7.
     expect(refused(s, "points-to-slot", { choice: "4" }, nowFor(s, { slots }))).toContain("one their level allows");
     expect(refused(s, "points-to-slot", { choice: "2" }, nowFor(s, { slots, left: { "sorcery-points": 2 } }))).toContain("costs 3 Sorcery Points");
-    // Metamagic: the option's own price, and only the options they chose.
-    const quick = used(s, "metamagic", { choice: "quickened-spell" });
-    expect(quick.spent).toEqual([{ id: "sorcery-points", by: 2 }]);
-    expect(quick.what).toBe("Quickened Spell");
-    expect(refused({ ...s, metamagic: ["subtle-spell", "careful-spell"] }, "metamagic", { choice: "quickened-spell" })).toContain("one of those they have");
+    // Metamagic is no card of its own: it is asked for with the casting (tests/unit/rulebook-metamagic.test.ts).
+    expect(refused(s, "metamagic", { choice: "quickened-spell" })).toBe("That is not something their class and level give them.");
     // Sorcerous Restoration: half the level, rounded down, and no more than was spent.
     expect(words("classes/sorcerer/sorcerer-class-features/level-5-sorcerous-restoration")).toContain("no more than a number equal to half your Sorcerer level (round down)");
     const rest = used(s, "sorcerous-restoration", {}, nowFor(s, { left: { "sorcery-points": 1, "sorcerous-restoration": 1 } }));

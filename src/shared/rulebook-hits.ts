@@ -167,8 +167,23 @@ export interface HitLine {
   fight?: FightEvent;
   attack?: Pick<AttackRoll, "personId"> & { extras?: readonly string[]; feats?: readonly string[] };
   own?: readonly { personId: number; spared?: true; done?: readonly { id: string }[] }[];
-  cast?: { personId: number; spell: string; how: string; slot?: number };
+  cast?: { personId: number; spell: string; how: string; slot?: number; level?: number; meta?: readonly { id: string; free?: true }[] };
   use?: { personId: number; action?: string; on?: string; spared?: true; turned?: true; what?: string; saves?: readonly { success: boolean }[] };
+}
+
+/** One casting of the turn that is on. */
+export interface TurnCast {
+  spell: string;
+  /** A spell slot paid for it. */
+  slot: boolean;
+  /** The level it was cast at. */
+  level: number;
+  /** The spell's own level: 0 for a cantrip. */
+  of: number;
+  /** Quickened Spell was used on it. */
+  quick?: true;
+  /** A Metamagic option on it cost no Sorcery Points (Arcane Apotheosis). */
+  free?: true;
 }
 
 export interface HitsNow {
@@ -177,7 +192,7 @@ export interface HitsNow {
   /** What someone has used since the turn that is on began. */
   used: (personId: number) => readonly string[];
   /** The spells someone has cast since then. */
-  casts: (personId: number) => readonly { spell: string; slot: boolean; level: number }[];
+  casts: (personId: number) => readonly TurnCast[];
   /** Who attacked recklessly, until their own next turn begins. */
   reckless: ReadonlySet<number>;
 }
@@ -187,7 +202,7 @@ export function hitsNow(lines: readonly (HitLine | null | undefined)[]): HitsNow
   let fighting = false;
   const used = new Map<number, string[]>();
   const reckless = new Set<number>();
-  const casts = new Map<number, { spell: string; slot: boolean; level: number }[]>();
+  const casts = new Map<number, TurnCast[]>();
   for (const line of lines) {
     const f = line?.fight;
     if (f?.type === "start") {
@@ -204,7 +219,14 @@ export function hitsNow(lines: readonly (HitLine | null | undefined)[]): HitsNow
       reckless.delete(f.turn);
     }
     if (f && f.type !== "join" && f.type !== "side" && !(f.type === "leave" && f.next === "" && !f.over)) casts.clear();
-    if (fighting && line?.cast && line.cast.how !== "again") casts.set(line.cast.personId, [...(casts.get(line.cast.personId) ?? []), { spell: line.cast.spell, slot: line.cast.how === "slot" || line.cast.how === "pact", level: line.cast.slot ?? 0 }]);
+    if (fighting && line?.cast && line.cast.how !== "again") casts.set(line.cast.personId, [...(casts.get(line.cast.personId) ?? []), {
+        spell: line.cast.spell,
+        slot: line.cast.how === "slot" || line.cast.how === "pact",
+        level: line.cast.slot ?? 0,
+        of: line.cast.level ?? line.cast.slot ?? 0,
+        ...(line.cast.meta?.some((m) => m.id === "quickened-spell") ? { quick: true as const } : {}),
+        ...(line.cast.meta?.some((m) => m.free) ? { free: true as const } : {}),
+      }]);
     // Whoever is out of the fight is nobody's easier mark any more.
     if (f?.type === "leave") reckless.delete(f.personId);
     // The free die a subclass of the world's own gives once a turn, whatever it was rolled for.

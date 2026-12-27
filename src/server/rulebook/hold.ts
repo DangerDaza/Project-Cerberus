@@ -10,7 +10,8 @@
 import { rollLean } from "./lean.ts";
 import { classKeyOf, classStateOf } from "../../shared/rulebook-classes.ts";
 import type { Standing } from "../../shared/rulebook-full.ts";
-import { planCheck } from "../../shared/rulebook-play.ts";
+import { META_WORDS } from "../../shared/rulebook-metamagic.ts";
+import { planCheck, type RollLean } from "../../shared/rulebook-play.ts";
 import { isMark } from "../../shared/rulebook-held.ts";
 import { castingOf, concentrationDc, heldSpells, type CastingState, type Held, type HeldSpell, type SpellEvent } from "../../shared/rulebook-spells.ts";
 import type { DiceRoll } from "../../shared/types.ts";
@@ -33,7 +34,19 @@ export function spellEvents(world: WorldDb, storyId: number): SpellEvent[] {
     if (!d) continue;
     if (d.cast) {
       const c = d.cast;
-      events.push({ type: "cast", personId: c.personId, spell: c.spell, how: c.how, slot: c.slot, concentration: c.concentration, on: [...new Set(c.results.map((r) => r.targetId))], ...(c.choice ? { choice: c.choice } : {}) });
+      const heightened = c.meta?.find((m) => m.id === "heightened-spell")?.on?.[0];
+      events.push({
+        type: "cast",
+        personId: c.personId,
+        spell: c.spell,
+        how: c.how,
+        slot: c.slot,
+        concentration: c.concentration,
+        on: [...new Set(c.results.map((r) => r.targetId))],
+        ...(c.choice ? { choice: c.choice } : {}),
+        ...(c.meta?.some((m) => m.id === "extended-spell") ? { extended: true as const } : {}),
+        ...(heightened !== undefined ? { heightened } : {}),
+      });
       for (const r of c.results) if (r.held && !r.held.kept) events.push({ type: "lost", personId: r.held.personId });
     }
     if (d.held && !d.held.kept) events.push({ type: "lost", personId: d.held.personId });
@@ -51,6 +64,9 @@ export function spellEvents(world: WorldDb, storyId: number): SpellEvent[] {
 export function heldNow(world: WorldDb, storyId: number, events = spellEvents(world, storyId)): HeldSpell[] {
   return heldSpells(events, isMark);
 }
+
+/** A lean with the Advantage Extended Spell gives on keeping the spell it was used on. */
+const steadied = (lean: RollLean, spell: string): RollLean => (spell ? { ...lean, better: [...lean.better, META_WORDS.steadier(spell)] } : lean);
 
 /** One person's spell slots spent, castings made today and Concentration, now. */
 export function castingNow(world: WorldDb, storyId: number, personId: number, events = spellEvents(world, storyId)): CastingState {
@@ -74,6 +90,9 @@ export function holdCheck(
 ): Held | undefined {
   const spell = castingOf(events, person.id).holding;
   if (!spell) return undefined;
+  // classes/sorcerer/metamagic-options/extended-spell: "If the affected spell requires Concentration, you have
+  // Advantage on any saving throw you make to maintain that Concentration."
+  const extended = heldSpells(events).some((h) => h.by === person.id && h.spell === spell && h.extended);
   const base = { personId: person.id, who: person.name, spell };
   if (after.state !== "up") return { ...base, why: "fell", mode: "normal", dice: [], bonus: 0, penalty: 0, dc: 0, kept: false, because: [] };
   if (taken <= 0) return undefined;
@@ -83,7 +102,7 @@ export function holdCheck(
   const plan = planCheck(
     sheetOf(world, person.id),
     countedConditions(world, storyId, person.id).map((c) => c.name),
-    { kind: "save", ability: "con", skill: "", lean: rollLean(world, storyId, person.id, { kind: "save", ability: "con", holds: true }), advantage: false, disadvantage: false, needsSight: false, needsHearing: false, fearOutOfSight: false },
+    { kind: "save", ability: "con", skill: "", lean: steadied(rollLean(world, storyId, person.id, { kind: "save", ability: "con", holds: true }), extended ? spell : ""), advantage: false, disadvantage: false, needsSight: false, needsHearing: false, fearOutOfSight: false },
   );
   const dc = concentrationDc(taken);
   // It is a saving throw: Bless adds its d4, and Bane takes one off.
