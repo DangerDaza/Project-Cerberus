@@ -725,6 +725,10 @@ export interface AttackRoll {
   rider: string;
   /** The weapon's mastery property, when it did something: Graze on a miss, the others on a hit. */
   mastery?: MasteryDone;
+  /** The class's ticks that counted in it, by id: what is once a turn is read back from here. */
+  extras?: string[];
+  /** The feats that changed its damage: "savage-attacker", "great-weapon-fighting". */
+  feats?: string[];
 }
 
 /** What an attack request looks like when it reaches the server. */

@@ -1,0 +1,232 @@
+// What happens in an attack's damage without anyone saying so, and what a class's ticks are held to
+// (docs/rulebook.md R60). The owner: "we start with the rules as rigid as possible then make them lose not the
+// other way around".
+//
+// - Great Weapon Fighting and Savage Attacker change the weapon's own dice by themselves.
+// - What the book gives "once a turn" is given once a turn while a fight is on.
+// - A Barbarian's Reckless Attack is decided with the first attack of their turn and lasts until their next.
+//
+// What was used is read back from the attacks' own lines, so Undo gives it back with the line.
+
+import type { Attack, AttackRoll, DamageRolled } from "./rulebook-attack.ts";
+import { classKeyOf, classStateOf } from "./rulebook-classes.ts";
+import type { FightEvent } from "./rulebook-fight.ts";
+import { weaponOf } from "./rulebook-mastery.ts";
+import { abilityModifier, type Sheet } from "./rulebook-play.ts";
+
+// ---- how a weapon is held ------------------------------------------------------------------
+
+/**
+ * equipment/weapons: the Melee weapons with the Two-Handed property, and the
+ * die a Versatile one deals in two hands. A test holds this against the
+ * book's Weapons table.
+ */
+export const GRIPS: readonly { name: string; two: boolean; versatile: number }[] = [
+  { name: "Greatclub", two: true, versatile: 0 },
+  { name: "Quarterstaff", two: false, versatile: 8 },
+  { name: "Spear", two: false, versatile: 8 },
+  { name: "Battleaxe", two: false, versatile: 10 },
+  { name: "Glaive", two: true, versatile: 0 },
+  { name: "Greataxe", two: true, versatile: 0 },
+  { name: "Greatsword", two: true, versatile: 0 },
+  { name: "Halberd", two: true, versatile: 0 },
+  { name: "Lance", two: true, versatile: 0 },
+  { name: "Longsword", two: false, versatile: 10 },
+  { name: "Maul", two: true, versatile: 0 },
+  { name: "Pike", two: true, versatile: 0 },
+  { name: "Trident", two: false, versatile: 10 },
+  { name: "Warhammer", two: false, versatile: 10 },
+  { name: "War Pick", two: false, versatile: 10 },
+];
+
+/**
+ * Whether an attack is made with a Melee weapon held in two hands. A
+ * Two-Handed weapon always is. A Versatile one is when the attack on the sheet
+ * deals the die in the weapon's brackets, which is how a sheet writes
+ * "Longsword (two hands)".
+ */
+export function twoHands(attack: Pick<Attack, "name" | "damage">, how: "melee" | "ranged"): boolean {
+  if (how !== "melee") return false;
+  const grip = GRIPS.find((g) => g.name === weaponOf(attack)?.name);
+  if (!grip) return false;
+  return grip.two || (grip.versatile > 0 && (attack.damage[0]?.sides === grip.versatile || /\(two hands\)/i.test(attack.name)));
+}
+
+/** Whether an attack is made with Strength, as far as a sheet can say: the weapon's own ability, and the better of the two where either may be used. */
+export function withStrength(sheet: Pick<Sheet, "scores" | "character">, attack: Pick<Attack, "name">, how: "melee" | "ranged"): boolean {
+  const weapon = weaponOf(attack);
+  if (weapon?.with === "str") return true;
+  if (weapon?.with === "dex") return false;
+  // classes/monk/monk-class-features/level-1-martial-arts: Dexterity in place of Strength, when it is the better.
+  const either = !!weapon || classKeyOf(sheet.character?.cls) === "monk";
+  if (either) return abilityModifier(sheet.scores.str) >= abilityModifier(sheet.scores.dex);
+  return how === "melee";
+}
+
+// ---- feats -----------------------------------------------------------------------------------
+
+/** character-origins/character-backgrounds: the Origin feat each background gives. A test holds this against the book. */
+export const BACKGROUND_FEATS: Readonly<Record<string, string>> = {
+  acolyte: "magic-initiate",
+  criminal: "alert",
+  sage: "magic-initiate",
+  soldier: "savage-attacker",
+};
+
+/**
+ * The feats a sheet has that the app plays in an attack: the Origin feat of
+ * their background, and the Fighting Style chosen for their class. Whatever
+ * else gives someone a feat is added here.
+ */
+export function featsOf(sheet: Pick<Sheet, "character">): string[] {
+  const c = sheet.character;
+  if (!c) return [];
+  const out: string[] = [];
+  const from = BACKGROUND_FEATS[(c.background ?? "").replace(/^background:/, "")];
+  if (from) out.push(from);
+  for (const style of c.choices?.picks?.style ?? []) out.push(style);
+  return out;
+}
+
+export const GREAT = "great-weapon-fighting";
+export const SAVAGE = "savage-attacker";
+
+/**
+ * feats/feat-descriptions/fighting-style-feats/great-weapon-fighting: "you can
+ * treat any 1 or 2 on a damage die as a 3". The book says "can", and there is
+ * no case in which a 1 is the better choice, so it is done.
+ */
+export function greatWeapon(r: DamageRolled): { rolled: DamageRolled; raised: number } {
+  const raised = r.dice.filter((d) => d < 3).length;
+  if (raised === 0) return { rolled: r, raised };
+  const dice = r.dice.map((d) => Math.max(3, d));
+  return { rolled: { ...r, dice, total: Math.max(0, dice.reduce((a, b) => a + b, 0) + r.plus) }, raised };
+}
+
+export const greatWhy = (raised: number): string => `Great Weapon Fighting: ${raised === 1 ? "a die of the weapon that fell under 3 counts" : `${raised} dice of the weapon that fell under 3 count`} as 3.`;
+
+/**
+ * feats/feat-descriptions/origin-feats/savage-attacker: "you can roll the
+ * weapon's damage dice twice and use either roll against the target". The
+ * better of the two stands.
+ */
+export function savage(first: DamageRolled, second: DamageRolled): { rolled: DamageRolled; why: string } {
+  const rolled = second.total > first.total ? second : first;
+  return { rolled, why: `Savage Attacker: the weapon's dice were rolled twice, for ${first.total} and for ${second.total}, and ${first.total === second.total ? "they came to the same" : "the better roll stands"}.` };
+}
+
+/** What the feats will do to a hit, said before the roll. */
+export function hitWords(sheet: Pick<Sheet, "character">, attack: Pick<Attack, "name" | "damage">, how: "melee" | "ranged"): string[] {
+  const feats = featsOf(sheet);
+  const out: string[] = [];
+  if (feats.includes(GREAT) && twoHands(attack, how) && (attack.damage[0]?.count ?? 0) > 0) out.push("Great Weapon Fighting: a 1 or a 2 on the weapon's dice counts as 3.");
+  if (feats.includes(SAVAGE) && weaponOf(attack) && (attack.damage[0]?.count ?? 0) > 0) out.push("Savage Attacker: once a turn the weapon's dice are rolled twice, and the better roll stands.");
+  return out;
+}
+
+// ---- once a turn -------------------------------------------------------------------------------
+
+/** What the book gives once a turn, by the tick's id; and the first hit of a turn, which is the same count. */
+export const ONCE_A_TURN: Readonly<Record<string, string>> = {
+  "sneak-attack": "Sneak Attack",
+  "colossus-slayer": "Colossus Slayer",
+  "divine-strike": "Divine Strike",
+  "primal-strike": "Primal Strike",
+  frenzy: "Frenzy",
+  "brutal-strike": "Brutal Strike",
+};
+
+export const RECKLESS = "reckless-attack";
+
+/** A line of the story, as far as this reads it. */
+export interface HitLine {
+  fight?: FightEvent;
+  attack?: Pick<AttackRoll, "personId"> & { extras?: readonly string[]; feats?: readonly string[] };
+}
+
+export interface HitsNow {
+  /** A fight is on. Outside one nothing is counted. */
+  fighting: boolean;
+  /** What someone has used since the turn that is on began. */
+  used: (personId: number) => readonly string[];
+  /** Who attacked recklessly, until their own next turn begins. */
+  reckless: ReadonlySet<number>;
+}
+
+/** What has been used this turn and who is reckless, read from the story's lines since the scene began. */
+export function hitsNow(lines: readonly (HitLine | null | undefined)[]): HitsNow {
+  let fighting = false;
+  const used = new Map<number, string[]>();
+  const reckless = new Set<number>();
+  for (const line of lines) {
+    const f = line?.fight;
+    if (f?.type === "start") {
+      fighting = true;
+      used.clear();
+      reckless.clear();
+    } else if (f?.type === "end" || (f?.type === "leave" && f.over)) {
+      fighting = false;
+      used.clear();
+      reckless.clear();
+    } else if (f?.type === "turn" || (f?.type === "leave" && f.next !== "")) {
+      // A turn begins: once a turn is there again for everyone, and whoever's turn it is stops being reckless.
+      used.clear();
+      reckless.delete(f.turn);
+    }
+    const a = line?.attack;
+    if (!a || !fighting) continue;
+    const mine = [...(a.extras ?? []), ...(a.feats ?? [])];
+    if (mine.length > 0) used.set(a.personId, [...(used.get(a.personId) ?? []), ...mine]);
+    if (a.extras?.includes(RECKLESS)) reckless.add(a.personId);
+  }
+  return { fighting, used: (personId) => used.get(personId) ?? [], reckless };
+}
+
+export interface TickScene {
+  /** A fight is on and the attacker is in it. */
+  fighting: boolean;
+  /** It is the attacker's own turn. */
+  mine: boolean;
+  /** They have attacked already this turn. */
+  attacked: boolean;
+  /** What they used since the turn began. */
+  used: readonly string[];
+  /** They attacked recklessly, and it still lasts. */
+  reckless: boolean;
+  /** This attack is made with Strength. */
+  strength: boolean;
+}
+
+/**
+ * The ticks of a request that the rules let stand, and a line for each that
+ * they do not. A tick is left out and the attack is still made: what was
+ * asked for one blow should not cost the blow.
+ */
+export function heldTicks(ticked: readonly string[], scene: TickScene): { ticks: string[]; why: string[] } {
+  const id = (t: string): string => t.split(":")[0] ?? "";
+  const why: string[] = [];
+  let ticks = [...ticked];
+  const drop = (name: string, because: string): void => {
+    ticks = ticks.filter((t) => id(t) !== name && !(name === "sneak-attack" && id(t).startsWith("cunning-")));
+    why.push(because);
+  };
+  const has = (name: string): boolean => ticks.some((t) => id(t) === name);
+
+  // classes/barbarian/barbarian-class-features/level-2-reckless-attack: "When you make your first attack roll on your turn, you can decide to attack recklessly."
+  if (has(RECKLESS)) {
+    if (scene.reckless) drop(RECKLESS, "");
+    else if (!scene.strength) drop(RECKLESS, "Reckless Attack was left out: it is for attacks made with Strength.");
+    else if (scene.fighting && (!scene.mine || scene.attacked)) drop(RECKLESS, "Reckless Attack was left out: it is decided with the first attack roll of their own turn.");
+  }
+  const reckless = scene.strength && (scene.reckless || has(RECKLESS));
+  // .../barbarian-subclass-path-of-the-berserker/level-3-frenzy: "If you use Reckless Attack while your Rage is active"; level-9-brutal-strike: "If you use Reckless Attack".
+  for (const name of ["frenzy", "brutal-strike"]) {
+    if (has(name) && !reckless) drop(name, `${ONCE_A_TURN[name]} was left out: it follows a Reckless Attack made with Strength.`);
+  }
+  if (scene.fighting) {
+    for (const [name, words] of Object.entries(ONCE_A_TURN)) {
+      if (has(name) && scene.used.includes(name)) drop(name, `${words} was left out: it is once a turn, and this turn has had it.`);
+    }
+  }
+  return { ticks, why: why.filter((line) => line !== "") };
+}

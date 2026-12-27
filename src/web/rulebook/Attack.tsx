@@ -33,6 +33,7 @@ import { bookCondition, plainSheet, signed, type RulebookPlay, type Sheet } from
 import type { WeaponEntry } from "../../shared/rulebook.ts";
 import { classStateOf } from "../../shared/rulebook-classes.ts";
 import { strikeOf, strikeTicks } from "../../shared/rulebook-strikes.ts";
+import { hitWords } from "../../shared/rulebook-hits.ts";
 import { afterWords, didWords, strikeWords } from "../../shared/rulebook-short.ts";
 import { heldLine } from "../../shared/rulebook-spells.ts";
 import type { DiceRoll } from "../../shared/types.ts";
@@ -298,7 +299,7 @@ export function AttackForm({ book, onAttack, onClose }: { book: RulebookPlay; on
               <b>{dice}</b> {signed(plan.bonus + strike.toHit - plan.penalty)} against Armor Class {plan.ac}. A hit deals {damageWords([...ownDamage, ...strike.damage])}.{" "}
             </>
           )}
-          {[...plan.because, ...strike.hitWhy, ...strike.damageWhy].map((line) => (
+          {[...plan.because, ...strike.hitWhy, ...strike.damageWhy, ...(attacker ? hitWords(sheetOf(attacker.personId), attack, how) : [])].map((line) => (
             <span key={line} className="fine">
               {line}{" "}
             </span>

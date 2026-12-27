@@ -93,7 +93,7 @@ const NOTES_LOW: Readonly<Record<ClassKey, ClassNotes>> = {
       n(1, "Unarmored Defense", ["sheet"], "With no armour, their Armor Class is 10 plus their Dexterity and Constitution modifiers. The steps work it out."),
       mastery("two"),
       n(2, "Danger Sense", ["roll"], "Advantage on Dexterity saving throws, in every roll the app makes for them."),
-      n(2, "Reckless Attack", ["yours"], "Tick Advantage on their attacks with Strength this turn, and on attacks made against them until their next turn."),
+      n(2, "Reckless Attack", ["roll"], "A tick on the first attack of their turn. In a fight the app then gives Advantage to their attacks made with Strength, and to every attack made against them, until their next turn begins."),
       subclassNote("Barbarian", "Path of the Berserker"),
       n(3, "Primal Knowledge", ["choice", "yours"], "One more skill from the Barbarian's list, chosen in the steps. While raging, an Acrobatics, Intimidation, Perception, Stealth or Survival check can be made with Strength: choose Strength when you roll it."),
       improvement,
@@ -166,7 +166,7 @@ const NOTES_LOW: Readonly<Record<ClassKey, ClassNotes>> = {
   },
   fighter: {
     own: [
-      n(1, "Fighting Style", ["choice", "sheet"], "One of the book's four, chosen in the steps. Archery adds 2 to their attacks with Ranged weapons and Defense adds 1 to their Armor Class in armour: both are put on the sheet. Great Weapon Fighting and Two-Weapon Fighting change damage dice as they fall, and those are yours to call."),
+      n(1, "Fighting Style", ["choice", "sheet"], "One of the book's four, chosen in the steps. Archery adds 2 to their attacks with Ranged weapons and Defense adds 1 to their Armor Class in armour: both are put on the sheet. Great Weapon Fighting counts a 1 or a 2 on the dice of a weapon held in two hands as 3, and Two-Weapon Fighting adds the ability modifier to the extra attack of a Light weapon: the app does both."),
       n(1, "Second Wind", ["counted"], "Under Features: they regain 1d10 plus their Fighter level in Hit Points. Two uses at first; one comes back with a Short Rest, all with a Long Rest."),
       mastery("three"),
       n(2, "Action Surge", ["counted", "yours"], "One more action on their turn: press it under Features, then act again. It comes back with a Short or a Long Rest."),
@@ -210,7 +210,7 @@ const NOTES_LOW: Readonly<Record<ClassKey, ClassNotes>> = {
       n(1, "Lay On Hands", ["counted"], "A pool of five Hit Points for each Paladin level, back with a Long Rest. Under Features, say who is touched and how many are given; 5 of them end the Poisoned condition instead."),
       casting("Paladin", "Charisma", "The spells of the day can be changed on the sheet after a Long Rest."),
       mastery("two"),
-      n(2, "Fighting Style", ["choice", "sheet"], "One of the book's four, or Blessed Warrior for two Cleric cantrips, chosen in the steps. Archery adds 2 to their attacks with Ranged weapons and Defense adds 1 to their Armor Class in armour: both are put on the sheet. The other two are yours to call."),
+      n(2, "Fighting Style", ["choice", "sheet"], "One of the book's four, or Blessed Warrior for two Cleric cantrips, chosen in the steps. Archery adds 2 to their attacks with Ranged weapons and Defense adds 1 to their Armor Class in armour: both are put on the sheet. The app plays the other two in an attack's damage."),
       n(2, "Paladin's Smite", ["spells", "counted"], "Divine Smite is always prepared, and once before a Long Rest it is cast without a spell slot. The steps put it on the sheet, and the app counts the free casting when it is cast."),
       n(3, "Channel Divinity", ["counted"], "Two uses. Under Features, Divine Sense tells the narrator they know where Celestials, Fiends and Undead are. One use comes back with a Short Rest, all with a Long Rest."),
       subclassNote("Paladin", "Oath of Devotion"),
@@ -233,7 +233,7 @@ const NOTES_LOW: Readonly<Record<ClassKey, ClassNotes>> = {
       n(1, "Favored Enemy", ["spells", "counted", "roll"], "Hunter's Mark is always prepared, and twice before a Long Rest it is cast without a spell slot (more often at higher levels). The steps put it on the sheet, and the app counts the free castings when it is cast. Its extra damage on a hit is a tick on the attack."),
       mastery("two"),
       n(2, "Deft Explorer", ["choice", "sheet", "story"], "Expertise in one of their skills, chosen in the steps. The two languages are for the story."),
-      n(2, "Fighting Style", ["choice", "sheet"], "One of the book's four, or Druidic Warrior for two Druid cantrips, chosen in the steps. Archery adds 2 to their attacks with Ranged weapons and Defense adds 1 to their Armor Class in armour: both are put on the sheet. The other two are yours to call."),
+      n(2, "Fighting Style", ["choice", "sheet"], "One of the book's four, or Druidic Warrior for two Druid cantrips, chosen in the steps. Archery adds 2 to their attacks with Ranged weapons and Defense adds 1 to their Armor Class in armour: both are put on the sheet. The app plays the other two in an attack's damage."),
       subclassNote("Ranger", "Hunter"),
       improvement,
       extraAttack,
@@ -250,7 +250,7 @@ const NOTES_LOW: Readonly<Record<ClassKey, ClassNotes>> = {
   rogue: {
     own: [
       n(1, "Expertise", ["choice", "sheet"], "The Proficiency Bonus counts twice in two of their skills, chosen in the steps."),
-      n(1, "Sneak Attack", ["roll"], "Once a turn, a hit with a Finesse or a Ranged weapon deals extra d6s when they have Advantage, or an ally stands next to the target. It is a tick on the attack, and the app rolls the dice their level gives."),
+      n(1, "Sneak Attack", ["roll"], "Once a turn, a hit with a Finesse or a Ranged weapon deals extra d6s when they have Advantage, or an ally stands next to the target. It is a tick on the attack, and the app rolls the dice their level gives. In a fight the app holds it to once a turn, leaves it out of an attack rolled with Disadvantage, and does not offer it with a weapon that is neither."),
       n(1, "Thieves' Cant", ["story"], "A secret mix of dialect, jargon and code, and one more language. For the story."),
       mastery("two"),
       n(2, "Cunning Action", ["yours"], "Dash, Disengage or Hide as a Bonus Action. Say it in what you write."),
