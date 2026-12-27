@@ -51,7 +51,7 @@ import { SWAPS, canSwap, masteryOf, modifierWith, riderLeft, type Mastery, type 
 import type { Stance } from "../../shared/rulebook-tell.ts";
 import type { GiftDone } from "../../shared/rulebook-born.ts";
 import { GIANT, classKeyOf, classStateOf, retaliates } from "../../shared/rulebook-classes.ts";
-import { attackCost, barelyWhy, cantripCost, missing, openingCost, lastStriker, spellCost, strikeAtBlow, strikeAtMiss, strikeBack } from "../../shared/rulebook-turn.ts";
+import { attackCost, barelyWhy, cantripCost, critStep, missing, openingCost, lastStriker, spellCost, strikeAtBlow, strikeAtMiss, strikeBack } from "../../shared/rulebook-turn.ts";
 import { charge, d4sNow, lastingNow, leanNow, linesNow, openingNow, plainNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { hitsOf } from "./hits.ts";
 import { GREAT, RECKLESS, SAVAGE, featsOf, greatWeapon, greatWhy, heldTicks, savage, strengthKnown, twoHands, wildAgainst, withStrength } from "../../shared/rulebook-hits.ts";
@@ -429,6 +429,9 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     ...(chance ? { chance } : {}),
   };
 
+  const step = critStep(paid.spends, thrown.crit, sheet.features);
+  if (step) made.step = `Remarkable Athlete: ${attacker.name} can move half their Speed at once, and nobody gets an opening.`;
+
   let event: BookEvent | undefined;
   let stood: Stood | undefined;
   // The weapon's mastery property, for whoever has it.
@@ -583,7 +586,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
 
   // Hurt while concentrating on a spell: a saving throw to keep it, in the same line.
   const held = event && stood ? holdCheck(world, storyId, target, event.type === "damage" ? event.taken : 0, stood.after) : undefined;
-  const text = `${chance ? `${chance} ` : ""}${attackLine(made)}${did?.name === "Graze" ? ` ${did.says}` : ""}${event && stood ? ` ${eventLine(event, stood)}` : thrown.hit ? " It does no damage of its own." : ""}${did?.says && did.name !== "Graze" ? ` ${did.says}` : ""}${gift ? ` ${gift.says}` : ""}${ownSays ? ` ${ownSays}` : ""}${held ? ` ${heldLine(held)}` : ""}`;
+  const text = `${chance ? `${chance} ` : ""}${attackLine(made)}${did?.name === "Graze" ? ` ${did.says}` : ""}${event && stood ? ` ${eventLine(event, stood)}` : thrown.hit ? " It does no damage of its own." : ""}${did?.says && did.name !== "Graze" ? ` ${did.says}` : ""}${gift ? ` ${gift.says}` : ""}${ownSays ? ` ${ownSays}` : ""}${made.step ? ` ${made.step}` : ""}${held ? ` ${heldLine(held)}` : ""}`;
   const roll: DiceRoll = {
     label: "",
     sides: 20,
@@ -592,6 +595,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     total: thrown.total,
     attack: made,
     ...paid,
+    ...(step ? { spends: { ...paid.spends!, gives: { ...paid.spends!.gives, step: true } } } : {}),
     ...(event && stood ? { book: event, stood } : {}),
     ...(gift ? { gift } : {}),
     ...(own_.length > 0 ? { own: own_ } : {}),

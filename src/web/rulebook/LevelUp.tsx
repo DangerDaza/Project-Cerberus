@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Ability, ArmorEntry, BackgroundEntry, ClassEntry, SpeciesEntry, SpellEntry, WeaponEntry } from "../../shared/rulebook.ts";
 import { grownChoices, levelNews, levelUp, levelWith, takenOf, type Taken, type LevelUp as Leveled } from "../../shared/rulebook-levels.ts";
+import type { SwapRule } from "../../shared/rulebook-mastery-swap.ts";
 import { makeCharacter, makerPlan, type MakerBook, type MakerChoices } from "../../shared/rulebook-maker.ts";
 import { ABILITIES, ABILITY_NAME, abilityModifier, signed, skillOf, type Sheet, type SkillId } from "../../shared/rulebook-play.ts";
 import { api, messageOf } from "../api.ts";
@@ -31,6 +32,8 @@ interface Props {
   full: boolean;
   /** The subclasses this world has of its own. */
   subclasses: OwnSubclass[];
+  /** What of the weapons already saved may be changed now. */
+  swap?: SwapRule;
   onLeveled: (up: Leveled) => void;
   onClose: () => void;
   /** Tells the sheet that a level is open here and not on it yet, so that Save does not lose it. */
@@ -78,7 +81,7 @@ export function LevelUp(props: Props) {
   return <Rise key={`${props.cls.id}/${props.mine.character.level}`} book={book} {...props} />;
 }
 
-function Rise({ mine, cls, background, species, full, subclasses, book, onLeveled, onClose, onWaiting }: Props & { book: MakerBook }) {
+function Rise({ mine, cls, background, species, full, subclasses, swap, book, onLeveled, onClose, onWaiting }: Props & { book: MakerBook }) {
   const character = mine.character!;
   const to = character.level + 1;
   const before = useMemo(() => makerPlan(cls, character.level, background, species, book), [cls, character.level, background, species, book]);
@@ -263,11 +266,11 @@ function Rise({ mine, cls, background, species, full, subclasses, book, onLevele
               mark="level"
             />
           )}
-          {choices && <ClassPicks picks={openAsks} answers={choices.picks} weapons={book.weapons} onChange={(picks) => set({ picks })} />}
+          {choices && <ClassPicks picks={openAsks} answers={choices.picks} weapons={book.weapons} swap={swap} onChange={(picks) => set({ picks })} />}
           {choices && doneAsks.length > 0 && (
             <details className="maker-spells" data-level-earlier>
               <summary>Choices of the class made earlier, which can be changed</summary>
-              <ClassPicks picks={doneAsks} answers={choices.picks} weapons={book.weapons} onChange={(picks) => set({ picks })} />
+              <ClassPicks picks={doneAsks} answers={choices.picks} weapons={book.weapons} swap={swap} onChange={(picks) => set({ picks })} />
             </details>
           )}
         </section>

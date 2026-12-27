@@ -1188,9 +1188,12 @@ What people carry, fights with company, and ending a scene (R45, R46):
     "Every weapon" shows the rest too, greyed, to read.
 153. A sheet filled without the steps keeps its weapons too (`masteries` on
     what the sheet was made from).
-154. The book lets one weapon be changed after a Long Rest. The sheet lets
-    them be changed at any time, as it does everything on it: a rest belongs to
-    a story and the sheet to the world, so the sheet does not know of it.
+154. The weapons someone has the mastery of change only after a Long Rest, in
+    any story of the world. The book lets a Barbarian and a Fighter change one,
+    and a Paladin, a Ranger and a Rogue all of them, and the app goes by that.
+    A place still open is filled freely, so a sheet that never chose has its
+    first choice whenever it likes. Making them anew from a class is a new
+    start, and is free too.
 155. What a species lets someone choose can be chosen or changed on the sheet
     at any time. The book has it chosen once, when the character is made; the
     app cannot tell a correction from a change of mind.
@@ -1328,6 +1331,9 @@ What people carry, fights with company, and ending a scene (R45, R46):
      narrator's word.
 206. An ally told to strike uses the attack of theirs that does most damage on
      average.
+207. The step a Champion takes after a Critical Hit is lost with the next thing
+    they do that is not a move. If they move farther than it, the step comes
+    first, so the whole move gives nobody an opening.
 210. What a spell leaves on someone is kept only while a fight is on, as in
     pick 195: outside one there are no turns to end it with, and the spell's
     words are for the telling, as before.
@@ -1723,10 +1729,10 @@ the story's clock, which the narrator is told to move.
 
 Not played by the app among features: what R43 lists as the player's at
 levels 6 to 20; a stat block's Pack Tactics (18 stat blocks) and Legendary
-Resistance (32), which turn on where allies stand and on a choice; and the
-half of Remarkable Athlete that moves someone after a Critical Hit. (The
-Halfling's Brave and the Elf's Fey Ancestry were on this list until R55, a
-Dragonborn's and a Tiefling's Resistance until R59.)
+Resistance (32), which turn on where allies stand and on a choice. (The
+Halfling's Brave and the Elf's Fey Ancestry were on this list until R55, the
+half of Remarkable Athlete that moves someone after a Critical Hit until R58,
+a Dragonborn's and a Tiefling's Resistance until R59.)
 
 Not played by the app among opponents: XP given for a fight won and gaining a
 level by it; the book's advice on a whole day of fights and on the ground a
@@ -3209,6 +3215,13 @@ A choice on the sheet is written on each attack made with the weapon and taken
 off the others (`withMasteries` in `src/shared/rulebook-weapon-list.ts`), so a
 fight goes by it as soon as the sheet is saved. Full worlds only.
 
+The owner: "we start with the rules as rigid as possible". So a weapon already
+saved is held until a Long Rest (`src/shared/rulebook-mastery-swap.ts`). The
+server keeps on the character when their weapons were last settled (`drilled`)
+and refuses a change unless a Long Rest that still stands came after it; a
+rest taken back does not count. The list shows the same: "Can be changed after
+a Long Rest" stands where "Take off" would.
+
 ## R58. Whole stat blocks, and leaving someone's reach
 
 **Multiattack.** The sentence of a stat block is kept on the sheet
@@ -3231,6 +3244,12 @@ button over the moves. The cards say who is within reach.
 It also settles two things that were ticks: a shot or a spell at range with an
 enemy beside the one who makes it has Disadvantage by itself, and Cunning
 Action's Disengage now does something.
+
+**Remarkable Athlete.** A Champion's Critical Hit with an attack of their own
+turn adds half their Speed to what they can move, at once and beside the
+turn's own feet, and a move told right after it gives nobody an Opportunity
+Attack. A Critical Hit on somebody else's turn, or with a spell, gives no step
+yet.
 
 ## R59. What a species lets them choose
 

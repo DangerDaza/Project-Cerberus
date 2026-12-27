@@ -191,7 +191,7 @@ const NOTES_LOW: Readonly<Record<ClassKey, ClassNotes>> = {
       name: "Champion",
       features: [
         n(3, "Improved Critical", ["roll"], "A 19 or a 20 on the d20 of their attack roll is a Critical Hit, in every attack the app rolls for them."),
-        n(3, "Remarkable Athlete", ["roll", "yours"], "Advantage on Initiative rolls and on Strength (Athletics) checks, in every roll the app makes for them. Moving half their Speed after a Critical Hit is yours."),
+        n(3, "Remarkable Athlete", ["roll"], "Advantage on Initiative rolls and on Strength (Athletics) checks, in every roll the app makes for them. In a fight, a Critical Hit with an attack of their own turn lets them move half their Speed at once, and nobody gets an Opportunity Attack for it: tell the narrator where they go."),
       ],
     },
   },

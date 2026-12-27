@@ -1,6 +1,7 @@
 // A fight the narrator calls: how its line is read, how the app makes it a
 // fight, what is said in it, and the short telling that stands for it after.
 
+import { feetLeft } from "../../src/shared/rulebook-turn.ts";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Hono } from "hono";
 import { readFightTag, withoutFightTag } from "../../src/shared/rulebook-call.ts";
@@ -17,7 +18,7 @@ import { changeGoods, goodsOf } from "../../src/server/rulebook/goods.ts";
 import { srd } from "../../src/server/rulebook/library.ts";
 import { bookDice, listSheets, setSetting, setSheet } from "../../src/server/rulebook/light.ts";
 import { useFeature } from "../../src/server/rulebook/uses.ts";
-import { stanceNow } from "../../src/server/rulebook/stance.ts";
+import { stanceNow, turnLeftNow } from "../../src/server/rulebook/stance.ts";
 import { readTell } from "../../src/server/rulebook/tellwords.ts";
 import { stanceOf } from "../../src/shared/rulebook-tell.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
@@ -471,6 +472,34 @@ describe("a called fight in a story", () => {
     const fell = await tell("I get behind the gate");
     expect(fell.at(-1)!.text).toContain("brought down before they get away");
     expect(stanceNow(t.world, storyId).places.get(sam())?.place).not.toBe("behind the gate");
+  });
+
+  it("lets a Champion move half their Speed after a Critical Hit, with no opening for anyone, and only at once", async () => {
+    const storyId = await brawl();
+    setSheet(t.world, sam(), { ...listSheets(t.world)[sam()]!, features: ["remarkable-athlete"] });
+    const swing = (d20: number): void => {
+      bookDice.d20 = () => d20;
+      attackWith(t.world, storyId, { personId: sam(), targetId: walter(), attack: "Fists" }, { writing: false });
+      bookDice.d20 = () => 10;
+    };
+    const feet = (): number => feetLeft(turnLeftNow(t.world, storyId, sam())!.left, 30);
+    const tell = async (text: string): Promise<StoryMessage[]> => (await post(storyId, "/tell", { text })).json.messages;
+    const blows = (list: StoryMessage[]): number => list.filter((m) => m.dice?.attack?.personId === walter()).length;
+
+    swing(20);
+    expect(state(storyId).messages.at(-1)!.text).toContain("Remarkable Athlete: Sam Calloway can move half their Speed at once");
+    expect(feet()).toBe(45);
+    // The stand-in's move is 15 feet: all of it is the step, and none of the turn's own.
+    expect(blows(await tell("I get behind the cart"))).toBe(0);
+    expect(feet()).toBe(30);
+    await post(storyId, "/back");
+    expect(feet()).toBe(45);
+
+    // An ordinary hit gives nothing, and the step is gone once something else was done.
+    await post(storyId, "/back");
+    swing(10);
+    expect(feet()).toBe(30);
+    expect(blows(await tell("I get behind the cart"))).toBe(1);
   });
 
   it("offers a blow at an enemy who runs, for the Reaction", async () => {

@@ -41,8 +41,9 @@ export interface Spends {
   dash?: boolean;
   /** Their Speed is 0 until the turn ends: Steady Aim. */
   still?: boolean;
-  /** What it gave: an action (Action Surge), Unarmed Strikes (Flurry of Blows), an action spell for a Bonus Action (Quickened Spell), half their Speed to move (Tactical Shift). */
-  gives?: { action?: number; attacks?: number; strikes?: number; quick?: boolean; half?: boolean };
+  /** What it gave: an action (Action Surge), Unarmed Strikes (Flurry of Blows), an action spell for a Bonus Action (Quickened Spell), half their Speed to move (Tactical Shift), and
+   * the same at once and with no opening for anyone (`step`: Remarkable Athlete). */
+  gives?: { action?: number; attacks?: number; strikes?: number; quick?: boolean; half?: boolean; step?: boolean };
 }
 
 export interface TurnLeft {
@@ -78,6 +79,8 @@ export interface TurnLeft {
   /** Times half their Speed was given on top of it, and whether their Speed is 0 for the rest of the turn. */
   halves: number;
   still: boolean;
+  /** The last thing they did was a Critical Hit that lets them move half their Speed at once. */
+  step: boolean;
   /** The last thing they did took their Bonus Action and was not Step of the Wind: what a Monk's Fleet Step follows. */
   justBonus: boolean;
   /** Who hurt them from close by while their Reaction was there, for a Barbarian's Retaliation. `late`: their own turn began since. */
@@ -89,10 +92,10 @@ export interface TurnLeft {
   kept: boolean;
 }
 
-const FRESH: TurnLeft = { actions: 1, attacks: 0, multi: [], bonus: true, reaction: true, magic: false, slot: false, strikes: 0, quick: false, light: "", attacked: false, last: null, nick: false, horde: false, cleave: null, cleaved: false, gotUp: false, hasted: false, haste: false, feet: 0, dashes: 0, halves: 0, still: false, justBonus: false, hurtBy: [], missedBy: [], late: false, kept: true };
+const FRESH: TurnLeft = { actions: 1, attacks: 0, multi: [], bonus: true, reaction: true, magic: false, slot: false, strikes: 0, quick: false, light: "", attacked: false, last: null, nick: false, horde: false, cleave: null, cleaved: false, gotUp: false, hasted: false, haste: false, feet: 0, dashes: 0, halves: 0, still: false, step: false, justBonus: false, hurtBy: [], missedBy: [], late: false, kept: true };
 
 function spend(left: TurnLeft, s: Spends): TurnLeft {
-  const now = { ...left, feet: left.feet + (s.feet ?? 0), dashes: left.dashes + (s.dash ? 1 : 0), still: left.still || s.still === true, justBonus: s.costs.includes("bonus") && !s.dash, hurtBy: [], missedBy: [], late: false };
+  const now = { ...left, feet: left.feet + (s.feet ?? 0), dashes: left.dashes + (s.dash ? 1 : 0), still: left.still || s.still === true, step: s.gives?.step === true, justBonus: s.costs.includes("bonus") && !s.dash, hurtBy: [], missedBy: [], late: false };
   for (const cost of s.costs) {
     if (cost === "action" || cost === "magic") now.actions -= 1;
     if (cost === "magic") now.magic = true;
@@ -347,9 +350,16 @@ export function strikeAtBlow(left: TurnLeft, last: { by: number; turn?: number }
   return left.reaction && last.turn !== me ? { costs: ["reaction"] } : { problem: "Their Reaction is used until their next turn begins." };
 }
 
+/** classes/fighter/fighter-subclass-champion/level-3-remarkable-athlete: "immediately after you score a Critical Hit". On one's own turn. */
+export const critStep = (spends: Spends | undefined, crit: boolean, features: readonly string[] | undefined): boolean =>
+  !!spends && crit && !spends.costs.includes("reaction") && features?.includes("remarkable-athlete") === true;
+
+/** The feet that step holds, which cost nothing of the turn's own moving. */
+export const stepFeet = (left: TurnLeft, speed: number): number => (left.step && !left.still ? Math.floor((left.hasted ? speed * 2 : speed) / 2) : 0);
+
 /** How many feet someone can still move this turn. */
 export function feetLeft(left: TurnLeft, speed: number): number {
   if (left.still) return 0;
   const now = left.hasted ? speed * 2 : speed;
-  return Math.max(0, now * (1 + left.dashes) + Math.floor(now / 2) * left.halves - (left.gotUp ? Math.floor(now / 2) : 0) - left.feet);
+  return stepFeet(left, speed) + Math.max(0, now * (1 + left.dashes) + Math.floor(now / 2) * left.halves - (left.gotUp ? Math.floor(now / 2) : 0) - left.feet);
 }
