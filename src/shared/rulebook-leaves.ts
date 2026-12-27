@@ -1,0 +1,123 @@
+// What a class feature leaves on somebody in a fight, before the server says who did it to whom, and what somebody has
+// done since the turn that is on began. What is left is kept by the line that did it (src/shared/rulebook-lasting.ts).
+
+import type { Given, GivenId, Until } from "./rulebook-lasting.ts";
+
+/** One thing a feature leaves on its target, as the feature's own rule has it. */
+export interface Leaves {
+  what: GivenId;
+  until: Until;
+  /** For Armor Class and Speed. "half" takes half of their Speed away. */
+  amount?: number | "half";
+  /** They make the same saving throw again as each turn of theirs ends, and a success ends it. */
+  again?: true;
+  /** Damage to them ends it. */
+  hurt?: true;
+  /** It ends when whoever did it goes down or is kept from acting. */
+  bound?: true;
+}
+
+/** What is left on one person by one use, as the line keeps it. */
+export function givenFrom(leaves: readonly Leaves[], to: { personId: number; who: string; speed: number }, by: number, source: string, save?: { ability: string; dc: number }): Given[] {
+  return leaves.map((l) => ({
+    what: l.what,
+    personId: to.personId,
+    who: to.who,
+    by,
+    source,
+    until: l.until,
+    ...(l.amount === "half" ? { amount: -Math.floor(to.speed / 2) } : l.amount !== undefined ? { amount: l.amount } : {}),
+    ...(l.again && save ? { save } : {}),
+    ...(l.hurt ? { hurt: true as const } : {}),
+    ...(l.bound ? { bound: true as const } : {}),
+  }));
+}
+
+/**
+ * The weapons a Monk's features follow a hit with (classes/monk/monk-class-features/level-1-martial-arts): "Simple
+ * Melee weapons" and "Martial Melee weapons that have the Light property", by the book's own weapon table
+ * (equipment/weapons). An Unarmed Strike is named beside them wherever they are.
+ */
+export const MONK_WEAPONS: readonly string[] = ["Club", "Dagger", "Greatclub", "Handaxe", "Javelin", "Light Hammer", "Mace", "Quarterstaff", "Sickle", "Spear", "Scimitar", "Shortsword"];
+/** The book's other weapons, which are none of a Monk's. */
+export const OTHER_WEAPONS: readonly string[] = [
+  "Dart",
+  "Light Crossbow",
+  "Shortbow",
+  "Sling",
+  "Battleaxe",
+  "Flail",
+  "Glaive",
+  "Greataxe",
+  "Greatsword",
+  "Halberd",
+  "Lance",
+  "Longsword",
+  "Maul",
+  "Morningstar",
+  "Pike",
+  "Rapier",
+  "Trident",
+  "War Pick",
+  "Warhammer",
+  "Whip",
+  "Blowgun",
+  "Hand Crossbow",
+  "Heavy Crossbow",
+  "Longbow",
+  "Musket",
+  "Pistol",
+];
+const named = (list: readonly string[], name: string): boolean => list.some((w) => w.toLowerCase() === name.trim().toLowerCase());
+/** Whether a hit with an attack of this name can be followed by what follows "a Monk weapon or an Unarmed Strike". An attack the book has no weapon for is the sheet's own, and counts. */
+export const monkHit = (name: string): boolean => !named(OTHER_WEAPONS, name);
+/** Whether a hit was a strike of a Flurry of Blows: one of the Unarmed Strikes the Flurry gave the turn (src/shared/rulebook-turn.ts). */
+export const flurryHit = (h: HitDone): boolean => h.strike;
+
+export interface DoneLine {
+  fight?: { type: string; turn?: number; next?: string; over?: boolean };
+  attack?: { personId: number; targetId: number; name: string; how: string; hit: boolean; extras?: readonly string[] };
+  use?: { personId: number; action: string; what?: string };
+  /** What the line cost of the turn: "strike" is one of the Unarmed Strikes a Flurry of Blows gave. */
+  spends?: { costs: readonly string[] };
+}
+
+/** A hit somebody landed since the turn that is on began. */
+export interface HitDone {
+  targetId: number;
+  /** The attack's name. */
+  name: string;
+  how: string;
+  /** The class's ticks that counted in it. */
+  extras: readonly string[];
+  /** It was one of the Unarmed Strikes a Flurry of Blows gave. */
+  strike: boolean;
+}
+
+/** What somebody has done since the turn that is on began, whoever's turn it is. */
+export interface TurnDone {
+  /** The hits they landed. */
+  hits: HitDone[];
+  /** The features they used, by the action's id, as often as they used each. */
+  used: string[];
+}
+
+/** Read from the lines of the scene. Null when no fight is on: then nothing is counted by turns. */
+export function turnDone(lines: readonly (DoneLine | null | undefined)[], personId: number): TurnDone | null {
+  let fighting = false;
+  let done: TurnDone = { hits: [], used: [] };
+  for (const l of lines) {
+    const f = l?.fight;
+    if (f?.type === "start") fighting = true;
+    if (f?.type === "end" || (f?.type === "leave" && f.over)) fighting = false;
+    if (f && (f.type === "start" || f.type === "end" || f.type === "turn" || f.type === "leave")) done = { hits: [], used: [] };
+    if (!fighting) continue;
+    const a = l?.attack;
+    if (a && a.personId === personId && a.hit) done.hits.push({ targetId: a.targetId, name: a.name, how: a.how, extras: a.extras ?? [], strike: l?.spends?.costs.includes("strike") === true });
+    if (l?.use && l.use.personId === personId) done.used.push(l.use.action);
+  }
+  return fighting ? done : null;
+}
+
+/** How often something was used this turn. */
+export const timesUsed = (done: TurnDone, action: string): number => done.used.filter((a) => a === action).length;

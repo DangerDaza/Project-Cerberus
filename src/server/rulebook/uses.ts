@@ -35,6 +35,9 @@ import { classWord } from "../../shared/rulebook-levels.ts";
 import { ABILITY_NAME, bookCondition, failedCheck, planCheck, throwCheck, type RulebookPlay, type Sheet } from "../../shared/rulebook-play.ts";
 import { applyFight, type FightState } from "../../shared/rulebook-fight.ts";
 import { rageAtTurnEnd } from "../../shared/rulebook-rage.ts";
+import { givenWords, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
+import { givenFrom, turnDone, type Leaves } from "../../shared/rulebook-leaves.ts";
+import { endCondition } from "../rules/conditions.ts";
 import { rageNow } from "./rage.ts";
 import { castingOf, heldLine, slotsLeft, type Held } from "../../shared/rulebook-spells.ts";
 import type { DiceRoll } from "../../shared/types.ts";
@@ -58,7 +61,8 @@ function peopleOf(world: WorldDb, storyId: number, events: readonly BookEvent[])
     if (!person) continue;
     const max = vitalsOf(sheetOf(world, personId)).hpMax;
     const standing = standingOf(events, personId, max);
-    out.push({ personId, name: person.name, hp: standing.hp, max, down: standing.state !== "up", dead: standing.state === "dead" });
+    const conditions = [...new Set(countedConditions(world, storyId, personId).flatMap((c) => bookCondition(c.name)?.key ?? []))];
+    out.push({ personId, name: person.name, hp: standing.hp, max, down: standing.state !== "up", dead: standing.state === "dead", conditions });
   }
   return out;
 }
@@ -83,7 +87,7 @@ function nowOf(world: WorldDb, storyId: number, person: { id: number; name: stri
     slots: casting ? slotsLeft(casting, castingOf(spellEvents(world, storyId), person.id)) : [],
     people: peopleOf(world, storyId, events),
     lastHit: lastHitOf(events, person.id),
-    ...(turn ? { fight: { moved: turn.left.feet > 0, covered: stanceNow(world, storyId).places.get(person.id)?.cover === "three-quarters" } } : {}),
+    ...(turn ? { fight: { moved: turn.left.feet > 0, covered: stanceNow(world, storyId).places.get(person.id)?.cover === "three-quarters", done: turnDone(lines, person.id) ?? { hits: [], used: [] } } } : {}),
   };
 }
 
@@ -207,6 +211,17 @@ export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: 
   const notes = [...out.notes];
   const results: NonNullable<UseRoll["results"]> = [];
   const saves: UseSave[] = [];
+  // What it leaves on anyone, kept by the line while a fight is on (src/shared/rulebook-lasting.ts). Outside a fight
+  // there are no turns to end it with, and the line itself has said what happened.
+  const fighting = turnDone(linesNow(world, storyId), person.id) !== null;
+  const source = out.what ? `${out.name.split(":")[0]} (${out.what})` : out.name;
+  const gives: Given[] = [];
+  let unkept = false;
+  const leave = (target: { id: number; name: string }, leaves: readonly Leaves[], save?: { ability: string; dc: number }): void => {
+    if (leaves.length === 0) return;
+    if (!fighting) unkept = true;
+    else gives.push(...givenFrom(leaves, { personId: target.id, who: target.name, speed: vitalsNow(world, storyId, target.id).speed }, person.id, source, save));
+  };
   const spellsNow = spellEvents(world, storyId);
   // Relentless Endurance answers once: a second blow inside this one line finds it spent.
   const endured = new Set<number>();
@@ -274,6 +289,24 @@ export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: 
     }
     // Hit Points a success brings: Relentless Rage sets a Barbarian at 0 to twice their level.
     if (ask.heal && ask.heal > 0 && save.success) touch(target, { type: "heal", personId: target.id, who: target.name, amount: ask.heal, max: maxOf(target.id) });
+    leave(target, (save.success ? ask.leaves?.pass : ask.leaves?.fail) ?? [], { ability: ask.ability, dc: ask.dc });
+  }
+
+  for (const g of out.gives ?? []) {
+    const target = world.getPerson(g.target);
+    if (!target || !inScene.includes(target.id)) throw new UserError("Everyone it is used on has to be in the scene.");
+    leave(target, g.leaves);
+  }
+  if (unkept) notes.push("No fight is on, so no turns count how long it lasts: give the card by hand if it should.");
+
+  // What it takes off someone: what a line of the fight left on them, and a card that says the same.
+  const lifts: Lift[] = [];
+  for (const l of out.lifts ?? []) {
+    const target = world.getPerson(l.target);
+    if (!target || !inScene.includes(target.id)) throw new UserError("Everyone it is used on has to be in the scene.");
+    for (const what of l.what) lifts.push({ personId: target.id, what });
+    const cards = countedConditions(world, storyId, target.id).filter((c) => c.id !== undefined && l.what.some((w) => w === bookCondition(c.name)?.key));
+    for (const c of cards) if (endCondition(world.rules.open, c.id!, { reason: `${out.name}.`, quote: "", until: scene.storyTime ?? "", origin: "player" })) notes.push(`The ${c.name.trim()} card is taken off ${target.name}.`);
   }
 
   for (const effect of out.effects) {
@@ -312,7 +345,9 @@ export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: 
     ...(results.length > 0 ? { results } : {}),
     notes,
   };
-  const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, use, ...paid };
+  const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, use, ...paid, ...(gives.length > 0 ? { gives } : {}), ...(lifts.length > 0 ? { lifts } : {}) };
+  // What the line keeps, in words, for the player's screen.
+  for (const g of gives) notes.push(givenWords(g));
   // classes/barbarian/barbarian-class-features/level-1-rage: "You can't maintain Concentration". Entering a Rage lets go
   // of the spell they held, in a line of its own before the Rage's, as letting go of one by choice is written.
   const holding = out.on === "rage" ? castingOf(spellsNow, person.id).holding : "";

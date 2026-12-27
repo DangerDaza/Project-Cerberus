@@ -55,7 +55,7 @@ const SIDE_HEAD: Record<Side, string> = { with: "With you", against: "Against yo
 const givenShort = (g: Given): string => {
   if (g.what === "ac") return `Armor Class ${signed(g.amount ?? 0)}`;
   if (g.what === "speed") return `Speed ${signed(g.amount ?? 0)}`;
-  const words: Partial<Record<Given["what"], string>> = { goaded: "goaded", open: "open to the next blow", feinted: "off guard", more: "next blow harder", hindered: "next attack worse", helped: "next attack better", "no-reaction": "no Reaction" };
+  const words: Partial<Record<Given["what"], string>> = { goaded: "goaded", open: "open to the next blow", feinted: "off guard", more: "next blow harder", hindered: "next attack worse", helped: "next attack better", "no-reaction": "no Reaction", marked: "open to the next attack", addled: "no Opportunity Attack" };
   return words[g.what] ?? g.what;
 };
 

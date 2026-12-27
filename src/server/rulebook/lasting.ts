@@ -1,0 +1,36 @@
+// What a line of a fight left on somebody, as a turn ends (src/shared/rulebook-lasting.ts).
+//
+// Before a turn passes, whoever's turn it was makes again each saving throw
+// that something left on them asks for: "At the end of each of its turns, the
+// Poisoned target repeats the save, ending the effect on itself on a success."
+// Each is a saving throw like any other, in a line of its own, so the narrator
+// is told and Undo takes it back. A success carries what it lifts.
+
+import type { FightState } from "../../shared/rulebook-fight.ts";
+import { GIVEN_CONDITIONS, savesDue } from "../../shared/rulebook-lasting.ts";
+import type { WorldDb } from "../db/worlddb.ts";
+import { UserError } from "../errors.ts";
+import { rollCheckNow, standingIn } from "./full.ts";
+import { lastingNow } from "./stance.ts";
+
+/** The saving throws the end of the turn that is on asks of whoever has it. Called before the turn passes. */
+export function savesAtTurnEnd(world: WorldDb, storyId: number, state: FightState): void {
+  const personId = state.turn;
+  const due = savesDue(lastingNow(world, storyId), personId);
+  if (due.length === 0 || standingIn(world, storyId, personId).standing.state === "dead") return;
+  for (const d of due) {
+    const against = d.what.filter((w) => (GIVEN_CONDITIONS as readonly string[]).includes(w));
+    try {
+      rollCheckNow(
+        world,
+        storyId,
+        { personId, kind: "save", ability: d.ability, dc: d.dc, label: d.source, against },
+        // What it ends on a success: everything that one use left on them.
+        { writing: false, lifts: (success) => (success ? [{ personId, by: d.by, source: d.source }] : []) },
+      );
+    } catch (err) {
+      // Whoever is no longer in the scene rolls nothing, and the turn passes all the same.
+      if (!(err instanceof UserError)) throw err;
+    }
+  }
+}

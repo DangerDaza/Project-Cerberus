@@ -9,6 +9,7 @@
 import { attackCost } from "../../shared/rulebook-turn.ts";
 import { stanceNow, turnLeftNow } from "./stance.ts";
 import { ragesAtTurnEnd } from "./rage.ts";
+import { savesAtTurnEnd } from "./lasting.ts";
 import { attacksOf, conditionsFor, type Attack, type AttackRoll, type DamagePart } from "../../shared/rulebook-attack.ts";
 import {
   FIGHTERS_MOST,
@@ -169,6 +170,8 @@ function passTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
   if (!next) throw new UserError("Nobody left in the fight can take a turn. End the fight.", 409);
   // A Rage that nothing kept up this turn takes the Bonus Action, or ends, before the next turn begins (rage.ts).
   ragesAtTurnEnd(world, storyId, sceneId, state);
+  // A saving throw that is made again as a turn ends is made now (lasting.ts).
+  savesAtTurnEnd(world, storyId, state);
   write(world, storyId, sceneId, { type: "turn", ...next, note }, next.turn);
 }
 
