@@ -17,6 +17,7 @@
 //      open: the switch is two lines of the world's meta, and sheets and the
 //      narrator's requests are entries in the rules store.
 
+import { MULTIATTACK_MOST } from "../../shared/rulebook-multiattack.ts";
 import { randomInt } from "node:crypto";
 import type { Condition } from "../../shared/rules.ts";
 import {
@@ -157,6 +158,7 @@ export function checkSheet(raw: unknown): Sheet {
     if ("problem" in read) throw new UserError(read.problem);
     if (read.attacks.length > 0) sheet.attacks = read.attacks;
   }
+  if (typeof r.multiattack === "string" && r.multiattack.trim() !== "") sheet.multiattack = r.multiattack.trim().slice(0, MULTIATTACK_MOST);
   // Their spellcasting. A sheet may leave it out. Every spell on it is one of the rule book's, kept under the book's own spelling.
   if (r.casting !== undefined && r.casting !== null) {
     const read = readCasting(r.casting);
