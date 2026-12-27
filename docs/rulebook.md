@@ -6913,5 +6913,5 @@ everything in R64 (pick 210), and outside a fight a slowed caster's spell
 is not rolled for, since nothing lasts there. Whether Slow's targets
 stand in its Cube is the player's to know.
 
-Tests: `tests/unit/rulebook-slow-haste.test.ts` (45),
+Tests: `tests/unit/rulebook-slow-haste.test.ts` (46),
 `tests/e2e/13-rulebook-slow-haste.spec.ts` (2).
