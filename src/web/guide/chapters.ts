@@ -114,7 +114,7 @@ export const GUIDE: GuideGroup[] = [
               "*Other tellings* stands there when you have taken turns back and played on differently, and goes back to the turns you left. The telling you were in is kept in its place, until the scene ends. It is off until you switch it on in *Settings*, under *The telling you left*.",
               "*Private note to narrator* adds a line that only the narrator reads, for this one message.",
               "*Ideas* offers three things the person you play could do now, when you are stuck. Press one to put it on your line; nothing is sent until you send it. It is written from what you have been shown and nothing else, so it cannot give anything away. It is off until you switch it on in *Settings*, under *Ideas for what to do next*.",
-              "*Roll* opens a screen where a die is thrown. The result goes into the story and the narrator has to write from it. In a world played by the rule book the screen fills itself in from the story, and *Attack*, *Cast*, *Hit Points*, *Fight*, *Rest* and *Belongings* stand beside it.",
+              "*Roll* opens a screen where a die is thrown. The result goes into the story and the narrator has to write from it. In a world played by the rule book the screen fills itself in from the story, *Attack* and *Cast* open screens that do the same, and *Hit Points*, *Fight*, *Rest* and *Belongings* stand beside it.",
             ],
           },
           { h: "Everything else" },

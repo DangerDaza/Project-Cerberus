@@ -172,3 +172,20 @@ export async function expectOnlyDice(page: Page): Promise<void> {
   await expect(page.getByRole("form", { name: "Roll a check" })).toHaveCount(0);
   await closeRoll(page);
 }
+
+const choices = (form: Locator, group: string): Locator => form.getByRole("group", { name: group, exact: true });
+
+/** Presses one of the buttons a choice is made with on the Attack and Cast screens. What stands beside its name is no part of it. */
+export async function choose(form: Locator, group: string, name: string): Promise<void> {
+  const one = choices(form, group).locator("button[aria-pressed]").filter({ hasText: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![a-z ])`) });
+  await one.first().click();
+  await expect(one.first()).toHaveAttribute("aria-pressed", "true");
+}
+
+export const chosen = (form: Locator, group: string): Locator => choices(form, group).locator('button[aria-pressed="true"]');
+
+/** Shuts whichever screen lies over the story. */
+export async function closeOver(page: Page): Promise<void> {
+  await page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+}

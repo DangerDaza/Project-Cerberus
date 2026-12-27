@@ -124,7 +124,7 @@ test.describe("on a phone", () => {
 
   test("a form left open under the line no longer pulls the story back to itself", async ({ page, request }) => {
     await bookStory(page, request);
-    await page.getByRole("button", { name: "Attack", exact: true }).click();
+    await page.getByRole("button", { name: "Hit Points", exact: true }).click();
     const story = page.locator(".story");
     await story.evaluate((el) => {
       el.scrollTop = 0;

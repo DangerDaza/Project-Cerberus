@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { finished, json, openSheet, openStory } from "./helpers.ts";
+import { choose, finished, json, openSheet, openStory } from "./helpers.ts";
 
 // The rule book: a Wizard's spellbook (docs/rulebook.md R77). The book is chosen in the steps before the prepared
 // spells, which are offered from it alone; a Ritual in the book is cast straight from it without being prepared; and
@@ -123,17 +123,18 @@ test("a Wizard chooses their spellbook in the steps, prepares from it, and casts
   await finished(page);
   await page.getByRole("button", { name: "Cast", exact: true }).click();
   const cast = page.getByRole("form", { name: "Cast" });
-  const which = field(cast, "Which spell");
-  await expect(which.locator("option", { hasText: "Detect Magic" })).toHaveText("Detect Magic (spellbook, as a Ritual)");
-  await expect(which.locator("option", { hasText: "Identify" })).toHaveText("Identify (spellbook, as a Ritual)");
+  const which = cast.getByRole("group", { name: "Which spell" }).locator("button");
+  await expect(which.filter({ hasText: "Detect Magic" })).toHaveText("Detect MagicRitual");
+  await expect(which.filter({ hasText: "Identify" })).toHaveText("IdentifyRitual");
   // Feather Fall is in the book, not prepared, and no Ritual: it is not offered.
-  await expect(which.locator("option", { hasText: "Feather Fall" })).toHaveCount(0);
-  await which.selectOption("Detect Magic");
+  await expect(which.filter({ hasText: "Feather Fall" })).toHaveCount(0);
+  await choose(cast, "Which spell", "Detect Magic");
   await expect(cast.locator("[data-cast-ritual]")).toBeChecked();
   await expect(cast.locator("[data-cast-ritual]")).toBeDisabled();
   await expect(cast.locator("[data-cast-pay]")).toHaveText("Cast as a Ritual: it takes 10 minutes longer and costs no spell slot. It is read from the spellbook, and needs no preparing: Ritual Adept.");
   await cast.getByRole("button", { name: "Cast it" }).click();
   await expect(bookLines(page).last()).toContainText("Spell. Sam Calloway casts Detect Magic, as a ritual.");
+  await page.getByRole("button", { name: "Cast", exact: true }).click();
   await expect(cast.locator("[data-cast-slots]")).toContainText("Spell slots left: 2 of 2 at level 1.");
 });
 
@@ -178,9 +179,9 @@ test("Memorize Spell waits for a Short Rest, swaps one prepared spell for anothe
   expect(saved.casting!.spells.map((s) => s.name)).toEqual(["Fire Bolt", "Magic Missile", "Mage Armor", "Fireball", "Misty Step"]);
   expect(saved.casting!.spellbook).toEqual(BOOK);
   await page.getByRole("button", { name: "Cast", exact: true }).click();
-  const which = field(page.getByRole("form", { name: "Cast" }), "Which spell");
-  await expect(which.locator("option", { hasText: "Fireball" })).toHaveText("Fireball");
-  await expect(which.locator("option", { hasText: "Shield" })).toHaveCount(0);
+  const which = page.getByRole("form", { name: "Cast" }).getByRole("group", { name: "Which spell" }).locator("button");
+  await expect(which.filter({ hasText: "Fireball" })).toHaveText("Fireball");
+  await expect(which.filter({ hasText: "Shield" })).toHaveCount(0);
 });
 
 test.describe("on a phone", () => {

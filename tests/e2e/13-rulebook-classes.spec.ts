@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { chooseMasteries, finished, json, openStory } from "./helpers.ts";
+import { choose, chooseMasteries, closeOver, finished, json, openStory } from "./helpers.ts";
 
 // The rule book: a class played whole. The class is given on the character's
 // own page; the steps ask what that class chooses and offer only its own
@@ -179,18 +179,21 @@ test("a Paladin is given their class on their own page, makes the class's choice
   await page.getByRole("button", { name: "Cast", exact: true }).click();
   const cast = page.getByRole("form", { name: "Cast" });
   await expect(cast.locator("[data-cast-slots]")).toContainText("Spell slots left: 3 of 3 at level 1.");
-  await field(cast, "Which spell").selectOption("Divine Smite");
+  await choose(cast, "Which spell", "Divine Smite");
   await expect(cast.locator("[data-cast-pay]")).toHaveText("Cast without a spell slot: once more before a Long Rest.");
   await expect(cast.locator("[data-cast-with-slot]")).not.toBeChecked();
   await cast.getByRole("button", { name: "Cast it" }).click();
   await expect(bookLines(page).last()).toContainText("Sam Calloway casts Divine Smite");
+  await page.getByRole("button", { name: "Cast", exact: true }).click();
   await expect(cast.locator("[data-cast-slots]")).toContainText("Spell slots left: 3 of 3 at level 1.");
-  await field(cast, "Which spell").selectOption("Divine Smite");
+  await choose(cast, "Which spell", "Divine Smite");
   await expect(cast.locator("[data-cast-with-slot]")).toHaveCount(0);
   // A spell slot is asked for in its place.
   await expect(cast.locator("[data-cast-pay]")).toHaveCount(0);
   await cast.getByRole("button", { name: "Cast it" }).click();
+  await page.getByRole("button", { name: "Cast", exact: true }).click();
   await expect(cast.locator("[data-cast-slots]")).toContainText("Spell slots left: 2 of 3 at level 1.");
+  await closeOver(page);
 
   // A Long Rest brings the Channel Divinity, the spell slot and the free casting back, and the Sacred Weapon is over.
   await page.getByRole("button", { name: "Rest", exact: true }).click();
@@ -203,8 +206,9 @@ test("a Paladin is given their class on their own page, makes the class's choice
   await expect(uses.locator("[data-use-on]")).toHaveCount(0);
   await page.getByRole("button", { name: "Cast", exact: true }).click();
   await expect(cast.locator("[data-cast-slots]")).toContainText("Spell slots left: 3 of 3 at level 1.");
-  await field(cast, "Which spell").selectOption("Divine Smite");
+  await choose(cast, "Which spell", "Divine Smite");
   await expect(cast.locator("[data-cast-pay]")).toHaveText("Cast without a spell slot: once more before a Long Rest.");
+  await closeOver(page);
   // With no weapon imbued the attack has no tick from their class.
   await page.getByRole("button", { name: "Attack", exact: true }).click();
   await expect(attack.locator("[data-attack-plan]")).toContainText("d20 +5 against Armor Class 13.");
@@ -252,6 +256,7 @@ test("a Rogue's Sneak Attack is a tick on the attack, and the app rolls the dice
   await expect(blow.locator(".book-numbers")).toContainText("14 damage. 46 of 60 Hit Points.");
   await expect(blow).toContainText("Sneak Attack: 3d6 more.");
   // Once a turn: the tick is off again for the next attack.
+  await page.getByRole("button", { name: "Attack", exact: true }).click();
   await expect(extras.locator('[data-attack-extra="sneak-attack"]')).not.toBeChecked();
 });
 

@@ -2084,6 +2084,18 @@ What people carry, fights with company, and ending a scene (R45, R46):
     to send.
 448. A die with nothing else to it is folded away at the foot of the screen.
     In a world without the rule book it is the whole screen.
+449. Attack and Cast open on screens of their own the same way, and each
+    reads the story once as it opens. On a fight's screen, and while a fight
+    is on, whose turn it is says who acts, and nothing is read.
+450. Once anything is chosen by hand, an answer that comes after it is left
+    out whole, and nothing can be rolled or cast while the story is being
+    read and nothing has been chosen. So nothing changes under a press.
+451. A weapon or a spell the story names that is not on the sheet is not
+    filled in, and the nearest thing is not put in its place.
+452. The screen is gone once the attack is rolled or the spell is cast. A
+    second attack opens it again.
+453. A higher spell slot is filled in only where the player's own line says
+    to spend one. Otherwise it is the lowest that will do, as before.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): damage a stat
@@ -5436,6 +5448,25 @@ a finger).
 Tried with the stand-in only. A real AI has not been asked yet, so how well
 it chooses the skill and the difficulty is not known.
 
-Still under the line, and next to move to screens of their own: Attack,
-Cast, Hit Points, Fight (before one begins), Rest, Features, Belongings and
-Experience.
+**Attack and Cast** (picks 449 to 453; Full worlds only). Both words under
+the line open a screen like it (`src/web/rulebook/Attack.tsx`, `Cast.tsx`,
+and what they share in `Filled.tsx`). Who acts, whom it is for and with what
+are each one press, a weapon with its numbers beside it. Cover, distance and
+what helps are folded on Attack, and the list of spells folds away on Cast
+once the story has said which it is. The reasons stand in the page and the
+foot keeps to who, what and the numbers, so it leaves a phone its screen. A
+fight's own screen has the same forms where it had them, with nothing read.
+
+The AI is handed who is there and what is on their sheets, both of which the
+player has on the same screen (`src/server/rulebook/whichblow.ts`), and
+answers with one `<attack>` or `<cast>` line. Code holds it to those lists.
+
+Tested by `tests/unit/rulebook-whichblow.test.ts` (how an answer is held to
+who is there and what they have, what is asked, that nothing is rolled or
+spent, the count) and `tests/e2e/41-attack-cast-screens.spec.ts` (both filled
+in and made with one press, nothing to fill in, nothing readable, a late
+answer left out, and both on a phone). With the stand-in only: a real AI has
+not been asked for either.
+
+Still under the line, and next to move to screens of their own: Hit Points,
+Fight (before one begins), Rest, Features, Belongings and Experience.

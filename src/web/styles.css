@@ -2062,12 +2062,29 @@ details[open] > summary {
   background: var(--ground);
 }
 
+/* On a fight's screen the form is one part among others, and its foot stays where it is. */
+.roll-now-still {
+  position: static;
+}
+
+.pick-one,
+.attack-choices,
+.cast-spells section {
+  display: grid;
+  gap: 4px;
+}
+
+.cast-spells section + section {
+  margin-top: 14px;
+}
+
 .roll-now-what {
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.roll-now > .btn {
+.roll-now > .btn,
+.roll-now > .row {
   flex: none;
 }
 

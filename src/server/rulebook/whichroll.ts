@@ -18,7 +18,7 @@
 // each time the screen is opened.
 
 import { readCheckTag } from "../../shared/rulebook-play.ts";
-import type { WhichRoll } from "../../shared/rulebook-whichroll.ts";
+import type { FilledRoll, WhichRoll } from "../../shared/rulebook-whichroll.ts";
 import { makeConnector } from "../ai/connect.ts";
 import { aiOptions } from "../ai/inforce.ts";
 import { estimateCostUsd } from "../ai/pricing.ts";
@@ -61,8 +61,12 @@ When there is nothing uncertain to roll for, answer instead with one line that s
 /** How much of the line the player has begun is sent, from its start. */
 export const WHICH_LINE = 2000;
 
+/** The story as the player has it, then the line they have begun. */
+export function storyAndLine(ask: FillAsk, line: string): string {
+  return `${fillStory(ask)}\n\n# The line the player has begun\n${line.trim().slice(0, WHICH_LINE) || "Nothing yet."}`;
+}
+
 export function buildWhichPrompt(ask: FillAsk, line: string): Prompt {
-  const begun = line.trim().slice(0, WHICH_LINE);
   return {
     system: [{ label: WHICH_RULES_LABEL, text: edited("whichRoll", WHICH_RULES), cache: true }],
     messages: [
@@ -71,7 +75,7 @@ export function buildWhichPrompt(ask: FillAsk, line: string): Prompt {
         parts: [
           {
             label: "The latest of the story",
-            text: `${fillStory(ask)}\n\n# The line the player has begun\n${begun || "Nothing yet."}\n\nSay which roll this calls for.`,
+            text: `${storyAndLine(ask, line)}\n\nSay which roll this calls for.`,
           },
         ],
       },
@@ -79,7 +83,7 @@ export function buildWhichPrompt(ask: FillAsk, line: string): Prompt {
   };
 }
 
-const few = (text: string): string => text.replace(/\s+/g, " ").trim().slice(0, 120);
+export const few = (text: string): string => text.replace(/\s+/g, " ").trim().slice(0, 120);
 
 /**
  * The roll out of an answer, for the people it may name. Null when nothing
@@ -89,30 +93,46 @@ const few = (text: string): string => text.replace(/\s+/g, " ").trim().slice(0, 
 export function readWhich(answer: string, people: readonly { id: number; name: string }[], playerId: number): WhichRoll | null {
   const asked = readCheckTag(answer);
   if (!asked) {
-    const none = /<none\s*(?:\/>|>([\s\S]*?)<\/none\s*>)/i.exec(answer);
-    return none ? { roll: null, why: few(none[1] ?? "") } : null;
+    const none = noneOf(answer);
+    return none === null ? null : { roll: null, why: none };
   }
   const { who, why, ...rest } = asked;
-  const named = who.trim().toLowerCase();
-  const person = named === "" ? undefined : (people.find((p) => p.name.toLowerCase() === named) ?? people.find((p) => p.name.toLowerCase().split(/\s+/)[0] === named));
-  const open = /<check\b[^>]*>/gi;
-  const tag = [...answer.matchAll(open)].at(-1)?.[0] ?? "";
-  const said = (name: string): string => new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, "i").exec(tag)?.slice(1).find((x) => x !== undefined) ?? "";
-  const leans = said("edge").trim().toLowerCase();
-  const edge = leans === "advantage" || leans === "disadvantage" ? leans : "none";
-  return { roll: { ...rest, personId: person?.id ?? playerId, why: few(why), edge, because: edge === "none" ? "" : few(said("because")) }, why: "" };
+  return { roll: { ...rest, personId: namedOf(people, who)?.id ?? playerId, why: few(why), ...leanOf(tagOf(answer, "check") ?? (() => "")) }, why: "" };
 }
 
-/** Asks which roll the latest of the story, and the line the player has begun, call for. Throws in plain words when it cannot. */
-export async function whichRoll(app: AppDb, play: Play, world: WorldDb, storyId: number, raw: { line?: unknown }, signal?: AbortSignal): Promise<WhichRoll> {
-  if (!world.getStory(storyId)) throw new UserError("That story doesn't exist in this world.", 404);
-  if (getSetting(world).mode === "off") throw new UserError("This world is not played by the rule book. It can be switched on on the world's Rule book page.", 409);
-  if (play.isWriting(world, storyId)) throw new UserError("The narrator is still writing. Wait for it to finish, or press Stop.", 409);
+/** A person an answer names, by their whole name or their first. */
+export function namedOf<T extends { name: string }>(people: readonly T[], said: string): T | undefined {
+  const name = said.trim().toLowerCase();
+  return name === "" ? undefined : (people.find((p) => p.name.toLowerCase() === name) ?? people.find((p) => p.name.toLowerCase().split(/\s+/)[0] === name));
+}
 
+/** The last tag of that name in an answer, and what each of its words is set to. Null when there is none. */
+export function tagOf(answer: string, tag: string): ((name: string) => string) | null {
+  const open = [...answer.matchAll(new RegExp(`<${tag}\\b(?:"[^"]*"|'[^']*'|[^>"'])*>`, "gi"))].at(-1)?.[0];
+  if (open === undefined) return null;
+  return (name) => new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, "i").exec(open)?.slice(1).find((x) => x !== undefined)?.trim() ?? "";
+}
+
+/** The reason an answer gives for there being nothing to fill in, or null when it does not say so. */
+export function noneOf(answer: string): string | null {
+  const none = /<none\s*(?:\/>|>([\s\S]*?)<\/none\s*>)/i.exec(answer);
+  return none ? few(none[1] ?? "") : null;
+}
+
+/** Which way an answer says the moment leans, and what in the story makes it. */
+export function leanOf(said: (name: string) => string): { edge: FilledRoll["edge"]; because: string } {
+  const leans = said("edge").toLowerCase();
+  const edge = leans === "advantage" || leans === "disadvantage" ? leans : "none";
+  return { edge, because: edge === "none" ? "" : few(said("because")) };
+}
+
+/**
+ * One request to the note-taker's AI about the story as it stands: what the
+ * Roll, Attack and Cast screens are filled in from. Counted as "rolls". Throws
+ * in plain words when it cannot.
+ */
+export async function askStory<T>(app: AppDb, play: Play, world: WorldDb, storyId: number, prompt: Prompt, read: (answer: string) => T | null, signal?: AbortSignal): Promise<T> {
   const { row, model, effort } = storyReader(app, "No AI is set up to read the story. Add a connection in Settings.");
-  const state = play.getState(world, storyId);
-  const here = new Set([state.story.playerId, ...state.cast.filter((c) => c.present).map((c) => c.personId)]);
-  const prompt = buildWhichPrompt(fillAsk(play, world, storyId), typeof raw.line === "string" ? raw.line : "");
   const used = useOf({ world, storyId, as: "rolls" });
   const result = await makeConnector(row)
     .stream({ prompt, model, effort, maxTokens: 2000, signal: signal ?? new AbortController().signal, options: aiOptions("noteTaker") }, () => {})
@@ -122,9 +142,24 @@ export async function whichRoll(app: AppDb, play: Play, world: WorldDb, storyId:
     });
   const costUsd = estimateCostUsd(result.model || model, result.usage);
   if (costUsd) app.addCost(costUsd);
-  const read = result.problem === "refusal" ? null : readWhich(result.text, state.people.filter((p) => here.has(p.id)), state.story.playerId);
-  used(read !== null, result.model || model, result.usage);
+  const out = result.problem === "refusal" ? null : read(result.text);
+  used(out !== null, result.model || model, result.usage);
   if (result.problem === "refusal") throw new UserError("The AI declined to read this part of the story.", 502);
-  if (!read) throw new UserError("The AI wrote nothing that could be read.", 502);
-  return read;
+  if (out === null) throw new UserError("The AI wrote nothing that could be read.", 502);
+  return out;
 }
+
+/** Asks which roll the latest of the story, and the line the player has begun, call for. */
+export async function whichRoll(app: AppDb, play: Play, world: WorldDb, storyId: number, raw: { line?: unknown }, signal?: AbortSignal): Promise<WhichRoll> {
+  if (!world.getStory(storyId)) throw new UserError("That story doesn't exist in this world.", 404);
+  if (getSetting(world).mode === "off") throw new UserError("This world is not played by the rule book. It can be switched on on the world's Rule book page.", 409);
+  if (play.isWriting(world, storyId)) throw new UserError("The narrator is still writing. Wait for it to finish, or press Stop.", 409);
+  const state = play.getState(world, storyId);
+  const here = new Set([state.story.playerId, ...state.cast.filter((c) => c.present).map((c) => c.personId)]);
+  const people = state.people.filter((p) => here.has(p.id));
+  const prompt = buildWhichPrompt(fillAsk(play, world, storyId), lineOf(raw));
+  return askStory(app, play, world, storyId, prompt, (answer) => readWhich(answer, people, state.story.playerId), signal);
+}
+
+/** The line the player has begun, out of a request. */
+export const lineOf = (raw: { line?: unknown }): string => (typeof raw.line === "string" ? raw.line : "");
