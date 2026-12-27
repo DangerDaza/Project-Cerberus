@@ -22,6 +22,8 @@ import { ABILITIES, ABILITY_NAME, SKILLS, abilityModifier } from "./rulebook-pla
 import { DAMAGE_TYPES, type BookEvent, type DamageType, type Stood } from "./rulebook-full.ts";
 import type { Sheet, SkillId } from "./rulebook-play.ts";
 import type { Held } from "./rulebook-spells.ts";
+import type { GivenId } from "./rulebook-lasting.ts";
+import { flurryHit, monkHit, timesUsed, type HitDone, type Leaves, type TurnDone } from "./rulebook-leaves.ts";
 
 export const CLASS_KEYS = ["barbarian", "bard", "cleric", "druid", "fighter", "monk", "paladin", "ranger", "rogue", "sorcerer", "warlock", "wizard"] as const;
 export type ClassKey = (typeof CLASS_KEYS)[number];
@@ -129,7 +131,7 @@ const NOTES_LOW: Readonly<Record<ClassKey, ClassNotes>> = {
     own: [
       casting("Cleric", "Wisdom", "The spells of the day can be changed on the sheet after a Long Rest."),
       n(1, "Divine Order", ["choice", "sheet"], "Protector or Thaumaturge, chosen in the steps. A Protector is trained with Martial weapons and Heavy armor. A Thaumaturge knows one more cantrip and adds their Wisdom modifier, at least 1, to Arcana and Religion checks: the app adds it."),
-      n(2, "Channel Divinity", ["counted"], "Two uses at first. Under Features, Divine Spark rolls d8s plus their Wisdom modifier and heals who you choose, or harms them after a Constitution saving throw the app rolls. Turn Undead rolls a Wisdom saving throw for each Undead you choose. One use comes back with a Short Rest, all with a Long Rest."),
+      n(2, "Channel Divinity", ["counted"], "Two uses at first. Under Features, Divine Spark rolls d8s plus their Wisdom modifier and heals who you choose, or harms them after a Constitution saving throw the app rolls. Turn Undead rolls a Wisdom saving throw for each Undead you choose, and in a fight the app keeps each one that failed Frightened and Incapacitated for a minute, until it takes damage or the Cleric goes down. One use comes back with a Short Rest, all with a Long Rest."),
       subclassNote("Cleric", "Life Domain"),
       improvement,
       n(5, "Sear Undead", ["counted"], "Turn Undead also rolls d8s, as many as their Wisdom modifier: each Undead that fails takes that much Radiant damage, and the app deals it."),
@@ -197,17 +199,17 @@ const NOTES_LOW: Readonly<Record<ClassKey, ClassNotes>> = {
       improvement,
       n(4, "Slow Fall", ["counted"], "After a fall, under Features: five times their Monk level of its damage is given back."),
       extraAttack,
-      n(5, "Stunning Strike", ["counted"], "After a hit with a Monk weapon or an Unarmed Strike, under Features: spends a Focus Point, and the app rolls the target's Constitution saving throw and says what follows. The Stunned card is yours to give."),
+      n(5, "Stunning Strike", ["counted", "roll"], "After a hit with a Monk weapon or an Unarmed Strike, under Features: spends a Focus Point, and the app rolls the target's Constitution saving throw. In a fight it is once a turn and only after such a hit, and the app keeps what follows: Stunned until their next turn begins, or half Speed and Advantage for the next attack against the target."),
     ],
     sub: {
       id: "subclass:warrior-of-the-open-hand",
       name: "Warrior of the Open Hand",
-      features: [n(3, "Open Hand Technique", ["yours"], "A hit of their Flurry of Blows can also Addle, Push or Topple. The saving throw the target makes for Push or Topple is rolled like any other, against 8 plus their Wisdom modifier and Proficiency Bonus.")],
+      features: [n(3, "Open Hand Technique", ["roll"], "A hit of their Flurry of Blows can also Addle, Push or Topple: under Features, after the hit. The app rolls the saving throw Push or Topple asks, against 8 plus their Wisdom modifier and Proficiency Bonus. In a fight it keeps the target from Opportunity Attacks after Addle and Prone after Topple; where a push leaves them is for the telling.")],
     },
   },
   paladin: {
     own: [
-      n(1, "Lay On Hands", ["counted"], "A pool of five Hit Points for each Paladin level, back with a Long Rest. Under Features, say who is touched and how many are given; 5 of them end the Poisoned condition instead."),
+      n(1, "Lay On Hands", ["counted"], "A pool of five Hit Points for each Paladin level, back with a Long Rest. Under Features, say who is touched and how many are given; 5 of them end the Poisoned condition instead, and the app takes it off them, card and all."),
       casting("Paladin", "Charisma", "The spells of the day can be changed on the sheet after a Long Rest."),
       mastery("two"),
       n(2, "Fighting Style", ["choice", "sheet"], "One of the book's four, or Blessed Warrior for two Cleric cantrips, chosen in the steps. Archery adds 2 to their attacks with Ranged weapons and Defense adds 1 to their Armor Class in armour: both are put on the sheet. The app plays the other two in an attack's damage."),
@@ -257,7 +259,7 @@ const NOTES_LOW: Readonly<Record<ClassKey, ClassNotes>> = {
       subclassNote("Rogue", "Thief"),
       n(3, "Steady Aim", ["counted"], "A Bonus Action for Advantage on their next attack this turn, if they have not moved, and they do not move after it. Press it under Features in a fight."),
       improvement,
-      n(5, "Cunning Strike", ["roll", "counted"], "Poison, Trip or Withdraw in place of one Sneak Attack die: a tick beside the Sneak Attack tick, and the app rolls one d6 fewer. The saving throw Poison or Trip asks of the target is rolled under Features, against 8 plus their Dexterity modifier and Proficiency Bonus."),
+      n(5, "Cunning Strike", ["roll", "counted"], "Poison, Trip or Withdraw in place of one Sneak Attack die: a tick beside the Sneak Attack tick, and the app rolls one d6 fewer. The saving throw Poison or Trip asks of the target is rolled under Features, against 8 plus their Dexterity modifier and Proficiency Bonus. In a fight the app keeps what a failure gives: Poisoned for a minute, with the saving throw made again as each of the target's turns ends, or Prone."),
       n(5, "Uncanny Dodge", ["counted"], "After a hit on them by an attacker they can see, under Features: half of the hit's damage is given back."),
     ],
     sub: {
@@ -429,7 +431,7 @@ const NOTES_HIGH: Readonly<Record<ClassKey, { own: FeatureNote[]; sub: FeatureNo
       n(9, "Abjure Foes", ["counted"], "Spends a use of Channel Divinity under Features: as many creatures as their Charisma modifier, at least one, each make a Wisdom saving throw against their spell save DC, rolled by the app. One that fails is Frightened for a minute or until it takes damage, and can only move, act or take a Bonus Action on its turn."),
       n(10, "Aura of Courage", ["yours"], "They and their allies in the aura cannot be Frightened. Leave that card off them while they are in it."),
       n(11, "Radiant Strikes", ["roll"], "A hit with a Melee weapon or an Unarmed Strike deals 1d8 more Radiant damage: a tick on the attack, ticked from the start for an attack made hand to hand."),
-      n(14, "Restoring Touch", ["counted"], "With Lay On Hands, 5 Hit Points of the pool for each also end Blinded, Charmed, Deafened, Frightened, Paralyzed or Stunned on the creature touched: under Features. Take the cards off them."),
+      n(14, "Restoring Touch", ["counted"], "With Lay On Hands, 5 Hit Points of the pool for each also end Blinded, Charmed, Deafened, Frightened, Paralyzed or Stunned on the creature touched: under Features. The app takes off those they have, in that order, as many as are asked for."),
       n(18, "Aura Expansion", ["story"], "The Aura of Protection reaches 30 feet. For the story, and for what you add to an ally's roll."),
       epicBoon,
     ],
@@ -462,7 +464,7 @@ const NOTES_HIGH: Readonly<Record<ClassKey, { own: FeatureNote[]; sub: FeatureNo
       n(7, "Evasion", ["roll"], "Where a spell's Dexterity saving throw halves its damage, they take none on a success and half on a failure, unless Incapacitated. The app does so when the spell is cast."),
       n(7, "Reliable Talent", ["roll"], "On a check with a skill or a tool they are proficient in, a 9 or lower on the d20 counts as 10, in every roll the app makes for them."),
       n(11, "Improved Cunning Strike", ["roll"], "Two Cunning Strike effects with one Sneak Attack, each paid for in dice: tick both on the attack."),
-      n(14, "Devious Strikes", ["roll", "counted"], "Daze for 2d6, Knock Out for 6d6 and Obscure for 3d6 join the Cunning Strike ticks on the attack. The saving throw each asks of the target is rolled under Features."),
+      n(14, "Devious Strikes", ["roll", "counted"], "Daze for 2d6, Knock Out for 6d6 and Obscure for 3d6 join the Cunning Strike ticks on the attack. The saving throw each asks of the target is rolled under Features. In a fight the app keeps Unconscious and Blinded for as long as the book has them; Daze is told in the line."),
       n(15, "Slippery Mind", ["sheet"], "Proficient in Wisdom and Charisma saving throws. The steps put it on the sheet."),
       n(18, "Elusive", ["roll"], "No attack roll has Advantage against them unless they are Incapacitated. The app takes the Advantage off an attack it rolls against them."),
       epicBoon,
@@ -967,6 +969,8 @@ export interface UsePerson {
   /** Dead, or down at 0 Hit Points. */
   down: boolean;
   dead: boolean;
+  /** The book's conditions they have, by key: what a card says and what a line of the fight left on them. */
+  conditions?: readonly string[];
 }
 
 /** How things stand when a feature is about to be used. */
@@ -986,13 +990,14 @@ export interface UseNow {
   failed?: { short: number; what: string };
   /** Their Rage ended with the blow that brought them down, and they have done nothing since. */
   fell?: boolean;
-  /** Set while they are in a fight: whether they have moved this turn, and whether they are behind enough to hide. */
-  fight?: { moved: boolean; covered: boolean };
+  /** Set while they are in a fight: whether they have moved this turn, whether they are behind enough to hide, and what they have done since the turn that is on began. */
+  fight?: { moved: boolean; covered: boolean; done?: TurnDone };
 }
 
 /** What the form of a use asks for. */
 export type Ask =
-  | { kind: "target"; label: string; self: boolean; others: boolean }
+  // `first` is who the app already knows it is about (the one just hit, in a fight): the form starts on them.
+  | { kind: "target"; label: string; self: boolean; others: boolean; first?: number }
   | { kind: "targets"; label: string }
   | { kind: "amount"; label: string; min: number; max: number; start: number }
   | { kind: "share"; label: string; total: number }
@@ -1042,6 +1047,8 @@ export interface SaveAsk {
   against?: readonly string[];
   /** It is a check with this skill, and no saving throw: Hide is a Dexterity (Stealth) check. */
   skill?: SkillId;
+  /** What a failure, and a success, leaves on them while a fight is on. The app keeps it and ends it (src/shared/rulebook-lasting.ts). */
+  leaves?: { fail?: readonly Leaves[]; pass?: readonly Leaves[] };
 }
 
 export type UseEffect = { type: "heal" | "temp" | "back"; target: number; amount: number } | { type: "harm"; target: number; amount: number; kind: DamageType | "" };
@@ -1064,6 +1071,10 @@ export interface UseOutcome {
   /** What it does to Hit Points. "back" gives back what a hit took, and is told as a hit that did less; "harm" is damage with no roll to avoid it. */
   effects: UseEffect[];
   saves: SaveAsk[];
+  /** What it leaves on someone with no roll to avoid it, while a fight is on. */
+  gives?: { target: number; leaves: readonly Leaves[] }[];
+  /** The conditions it takes off someone: what a line of the fight left, and a card that says the same. */
+  lifts?: { target: number; what: GivenId[] }[];
   /** The line as the narrator reads it. What it did to Hit Points and how saving throws came out follow it. */
   line: string;
   notes: string[];
@@ -1094,6 +1105,13 @@ const rollMany = (roll: (sides: number) => number, count: number, sides: number)
 const diceWords = (dice: readonly number[], sides: number, plus = 0): string =>
   `${dice.length}d${sides}${plus === 0 ? "" : ` ${signed(plus)}`}: ${dice.join(" + ")}${plus === 0 ? "" : ` ${signed(plus)}`}${dice.length > 1 || plus !== 0 ? ` = ${sumOf(dice) + plus}` : ""}`;
 const personOf = (now: UseNow, id: number | undefined): UsePerson | undefined => now.people.find((p) => p.personId === id);
+
+/** In a fight, the one their latest hit of this turn that fits landed on, if they still stand: who a feature that follows a hit starts on. */
+const firstHit = (now: UseNow, fits: (h: HitDone) => boolean): { first?: number } => {
+  const hit = (now.fight?.done?.hits ?? []).filter(fits).at(-1);
+  const p = hit ? personOf(now, hit.targetId) : undefined;
+  return p && !p.dead && p.personId !== now.personId ? { first: p.personId } : {};
+};
 const whom = (now: UseNow, p: UsePerson): string => (p.personId === now.personId ? "themself" : p.name);
 /** The spell save DC of a class's Spellcasting: 8 plus the ability's modifier plus the Proficiency Bonus. */
 const saveDc = (s: ClassState, a: Ability): number => 8 + mod(s, a) + s.proficiency;
@@ -1196,13 +1214,35 @@ const AFTER_REROLL = "If it holds now, what the failure did is yours to undo: gi
  * (classes/rogue/rogue-class-features/level-5-cunning-strike and level-14-devious-strikes):
  * "the DC equals 8 plus your Dexterity modifier and Proficiency Bonus".
  */
-const CUNNING: readonly { id: string; name: string; from: number; ability: Ability; fail: string; pass: string; after: string; gives?: string }[] = [
-  { id: "poison", name: "Poison", from: 5, ability: "con", gives: "poisoned", fail: "is Poisoned for a minute", pass: "shrugs the toxin off", after: "If it failed, give it the Poisoned card. It makes the saving throw again at the end of each of its turns: press this again, and take the card off on a success." },
-  { id: "trip", name: "Trip", from: 5, ability: "dex", gives: "prone", fail: "is knocked Prone", pass: "keeps its feet", after: "If it failed, give it the Prone card. Trip works on a Large or smaller creature." },
-  { id: "daze", name: "Daze", from: 14, ability: "con", fail: "is dazed: on its next turn it can only move, take an action or take a Bonus Action", pass: "keeps its wits", after: "If it failed, hold it to one of the three on its next turn." },
-  { id: "knock-out", name: "Knock Out", from: 14, ability: "con", gives: "unconscious", fail: "is Unconscious for a minute or until it takes damage", pass: "stays awake", after: "If it failed, give it the Unconscious card. It makes the saving throw again at the end of each of its turns, and damage wakes it." },
-  { id: "obscure", name: "Obscure", from: 14, ability: "dex", gives: "blinded", fail: "is Blinded until the end of its next turn", pass: "keeps its eyes clear", after: "If it failed, give it the Blinded card until the end of its next turn." },
+const CUNNING: readonly { id: string; name: string; from: number; ability: Ability; tick: string; fail: string; pass: string; after: string; gives?: string; leaves?: readonly Leaves[] }[] = [
+  // "On a failed save, the target has the Poisoned condition for 1 minute. At the end of each of its turns, the Poisoned target repeats the save, ending the effect on itself on a success."
+  { id: "poison", name: "Poison", from: 5, ability: "con", tick: "cunning-strike", gives: "poisoned", fail: "is Poisoned for a minute", pass: "shrugs the toxin off", after: "", leaves: [{ what: "poisoned", until: "minute", again: true }] },
+  // "If the target is Large or smaller, it must succeed on a Dexterity saving throw or have the Prone condition."
+  { id: "trip", name: "Trip", from: 5, ability: "dex", tick: "cunning-strike", gives: "prone", fail: "is knocked Prone", pass: "keeps its feet", after: "Trip works on a Large or smaller creature.", leaves: [{ what: "prone", until: "their-start" }] },
+  { id: "daze", name: "Daze", from: 14, ability: "con", tick: "cunning-daze", fail: "is dazed: on its next turn it can only move, take an action or take a Bonus Action", pass: "keeps its wits", after: "If it failed, hold it to one of the three on its next turn." },
+  // "it has the Unconscious condition for 1 minute or until it takes any damage. The Unconscious target repeats the save at the end of each of its turns, ending the effect on itself on a success."
+  { id: "knock-out", name: "Knock Out", from: 14, ability: "con", tick: "cunning-knock-out", gives: "unconscious", fail: "is Unconscious for a minute or until it takes damage", pass: "stays awake", after: "", leaves: [{ what: "unconscious", until: "minute", again: true, hurt: true }] },
+  // "it has the Blinded condition until the end of its next turn."
+  { id: "obscure", name: "Obscure", from: 14, ability: "dex", tick: "cunning-obscure", gives: "blinded", fail: "is Blinded until the end of its next turn", pass: "keeps its eyes clear", after: "", leaves: [{ what: "blinded", until: "their-end" }] },
 ];
+/** The ticks on an attack that are a Cunning Strike with a saving throw to it. */
+const CUNNING_TICKS: readonly string[] = ["cunning-strike", "cunning-strike-2", "cunning-daze", "cunning-knock-out", "cunning-obscure"];
+
+/**
+ * A Warrior of the Open Hand's three ways to follow a strike of their Flurry of Blows
+ * (classes/monk/monk-subclass-warrior-of-the-open-hand/level-3-open-hand-technique).
+ */
+const OPEN_HAND: readonly { id: string; name: string; ability?: Ability; fail: string; pass: string; leaves?: readonly Leaves[] }[] = [
+  // "The target can't make Opportunity Attacks until the start of its next turn."
+  { id: "addle", name: "Addle", fail: "", pass: "", leaves: [{ what: "addled", until: "their-start" }] },
+  // "The target must succeed on a Strength saving throw or be pushed up to 15 feet away from you."
+  { id: "push", name: "Push", ability: "str", fail: "is pushed up to 15 feet away", pass: "holds its ground" },
+  // "The target must succeed on a Dexterity saving throw or have the Prone condition."
+  { id: "topple", name: "Topple", ability: "dex", fail: "is knocked Prone", pass: "keeps its feet", leaves: [{ what: "prone", until: "their-start" }] },
+];
+/** The conditions a Paladin's Restoring Touch ends, in the book's order (classes/paladin/paladin-class-features/level-14-restoring-touch). */
+const RESTORED: readonly GivenId[] = ["blinded", "charmed", "deafened", "frightened", "paralyzed", "stunned"];
+const conditionName = (key: string): string => `${key[0]!.toUpperCase()}${key.slice(1)}`;
 
 const ACTIONS: readonly ActionDef[] = [
   // ---- Barbarian
@@ -1343,14 +1383,23 @@ const ACTIONS: readonly ActionDef[] = [
       const targets = (input.targets ?? []).map((id) => personOf(now, id)).filter((p): p is UsePerson => !!p && p.personId !== now.personId && !p.dead);
       const sear = L >= 5 ? rollMany(roll, Math.max(1, mod(s, "wis")), 8) : [];
       const fail = "is turned: Frightened and Incapacitated for a minute, fleeing as far as it can, until it takes damage";
+      if (targets.length === 0) return { problem: "Say which Undead are turned: each of them in the scene they choose." };
+      // "This effect ends early on the creature if it takes any damage, if you have the Incapacitated condition, or if you die."
+      const turned: Leaves[] = (["frightened", "incapacitated"] as const).map((what) => ({ what, until: "minute", hurt: true, bound: true }));
       return {
         ...(sear.length > 0 ? { dice: sear, sides: 8, total: sumOf(sear) } : {}),
-        saves: targets.map((p) => ({ target: p.personId, ability: "wis" as const, dc: saveDc(s, "wis"), fail, pass: "stands its ground", against: ["frightened", "incapacitated"], ...(sear.length > 0 ? { damage: { amount: sumOf(sear), kind: "Radiant" as const, onPass: "none" as const } } : {}) })),
+        saves: targets.map((p) => ({
+          target: p.personId,
+          ability: "wis" as const,
+          dc: saveDc(s, "wis"),
+          fail,
+          pass: "stands its ground",
+          against: ["frightened", "incapacitated"],
+          leaves: { fail: turned },
+          ...(sear.length > 0 ? { damage: { amount: sumOf(sear), kind: "Radiant" as const, onPass: "none" as const } } : {}),
+        })),
         line: `${now.who} presents their Holy Symbol and censures the Undead.`,
-        notes: [
-          ...(sear.length > 0 ? [`Sear Undead, ${diceWords(sear, 8)} Radiant damage to each that fails.`] : []),
-          targets.length === 0 ? `No one was named. Each Undead they choose makes a Wisdom saving throw against DC ${saveDc(s, "wis")}: roll it under Roll.` : "Give each one that failed the Frightened and Incapacitated cards. Damage ends it for that one.",
-        ],
+        notes: [...(sear.length > 0 ? [`Sear Undead, ${diceWords(sear, 8)} Radiant damage to each that fails. That damage does not end the turning.`] : []), "Which creatures are Undead is theirs to say: a sheet does not keep it."],
       };
     },
   },
@@ -1524,7 +1573,44 @@ const ACTIONS: readonly ActionDef[] = [
     has: is("monk", 2),
     cost: { id: "focus", by: 1 },
     says: (_s, L) => `A Bonus Action: ${L >= 10 ? "three" : "two"} Unarmed Strikes. Roll each under Attack.`,
-    run: ({ s, now, L }) => ({ line: `${now.who} spends their focus on a Flurry of Blows: ${L >= 10 ? "three" : "two"} Unarmed Strikes, one after the other.`, notes: [`Roll the ${L >= 10 ? "three" : "two"} Unarmed Strikes under Attack.`, ...(hasSub(s) ? [`Open Hand Technique: each one that hits can Addle, Push (Strength saving throw, DC ${saveDc(s, "wis")}) or Topple (Dexterity saving throw, DC ${saveDc(s, "wis")}).`] : [])] }),
+    run: ({ s, now, L }) => ({ line: `${now.who} spends their focus on a Flurry of Blows: ${L >= 10 ? "three" : "two"} Unarmed Strikes, one after the other.`, notes: [`Roll the ${L >= 10 ? "three" : "two"} Unarmed Strikes under Attack.`, ...(hasSub(s) ? ["Open Hand Technique: each one that hits can Addle, Push or Topple. Press it under Features after the hit."] : [])] }),
+  },
+  {
+    id: "open-hand-technique",
+    name: "Open Hand Technique",
+    feature: "Open Hand Technique",
+    has: subOf("monk"),
+    says: (s) =>
+      `After a hit with a strike of their Flurry of Blows: Addle (the target makes no Opportunity Attack until its next turn begins), Push (a Strength saving throw against DC ${saveDc(s, "wis")}, or it is pushed up to 15 feet away) or Topple (a Dexterity saving throw against DC ${saveDc(s, "wis")}, or it is Prone).`,
+    asks: (_s, now) => [
+      { kind: "target", label: "Who was hit", self: false, others: true, ...firstHit(now, flurryHit) },
+      { kind: "choice", label: "The effect", options: OPEN_HAND.map((o) => ({ id: o.id, name: o.ability ? `${o.name} (${ABILITY_NAME[o.ability]})` : o.name })) },
+    ],
+    // "Whenever you hit a creature with an attack granted by your Flurry of Blows". In a fight the app knows the Flurry and the hits after it.
+    blocked: (_s, now, L) => {
+      const done = now.fight?.done;
+      if (!done) return "";
+      if (!done.used.includes("flurry-of-blows")) return "It follows a hit with a strike of their Flurry of Blows, and they have made no Flurry this turn.";
+      const hits = Math.min(L >= 10 ? 3 : 2, done.hits.filter(flurryHit).length);
+      if (hits === 0) return "No strike of their Flurry of Blows has hit this turn.";
+      return timesUsed(done, "open-hand-technique") >= hits ? "Each strike of the Flurry that hit has had its effect." : "";
+    },
+    run: ({ s, now, input }) => {
+      const p = personOf(now, input.target);
+      if (!p || p.personId === now.personId || p.dead) return { problem: "Say who was hit: someone else in the scene." };
+      const o = OPEN_HAND.find((x) => x.id === input.choice);
+      if (!o) return { problem: "Say which effect: Addle, Push or Topple." };
+      const done = now.fight?.done;
+      if (done && !done.hits.some((h) => h.targetId === p.personId && flurryHit(h))) return { problem: `No strike of their Flurry of Blows has hit ${p.name} this turn.` };
+      const line = `${now.who}'s open hand follows the strike on ${p.name} (Open Hand Technique, ${o.name}).`;
+      if (!o.ability) return { what: o.name, gives: [{ target: p.personId, leaves: o.leaves ?? [] }], line: `${line} ${p.name} can make no Opportunity Attack until their next turn begins.`, notes: [] };
+      return {
+        what: o.name,
+        saves: [{ target: p.personId, ability: o.ability, dc: saveDc(s, "wis"), fail: o.fail, pass: o.pass, ...(o.id === "topple" ? { against: ["prone"] } : {}), ...(o.leaves ? { leaves: { fail: o.leaves } } : {}) }],
+        line,
+        notes: o.id === "push" ? ["The app keeps no map: where a push leaves them is for the telling."] : [],
+      };
+    },
   },
   {
     id: "patient-defense",
@@ -1683,14 +1769,33 @@ const ACTIONS: readonly ActionDef[] = [
     has: is("monk", 5),
     cost: { id: "focus", by: 1 },
     says: (s) => `Once a turn, after a hit with a Monk weapon or an Unarmed Strike: the target makes a Constitution saving throw against DC ${saveDc(s, "wis")}. Failed, it is Stunned until the start of their next turn. Succeeded, its Speed is halved and the next attack against it has Advantage.`,
-    asks: () => [{ kind: "target", label: "Who was hit", self: false, others: true }],
+    asks: (_s, now) => [{ kind: "target", label: "Who was hit", self: false, others: true, ...firstHit(now, (h) => monkHit(h.name)) }],
+    // "Once per turn when you hit a creature with a Monk weapon or an Unarmed Strike". In a fight the app knows both.
+    blocked: (_s, now) => {
+      const done = now.fight?.done;
+      if (!done) return "";
+      if (timesUsed(done, "stunning-strike") > 0) return "Once a turn, and it is used this turn.";
+      return done.hits.some((h) => monkHit(h.name)) ? "" : "It follows a hit with a Monk weapon or an Unarmed Strike, and they have landed none this turn.";
+    },
     run: ({ s, now, input }) => {
       const p = personOf(now, input.target);
       if (!p || p.personId === now.personId || p.dead) return { problem: "Say who was hit: someone else in the scene." };
+      const done = now.fight?.done;
+      if (done && !done.hits.some((h) => h.targetId === p.personId && monkHit(h.name))) return { problem: `${p.name} was not hit by them with a Monk weapon or an Unarmed Strike this turn.` };
       return {
-        saves: [{ target: p.personId, ability: "con", dc: saveDc(s, "wis"), fail: `is Stunned until the start of ${now.who}'s next turn`, pass: `keeps its feet, but its Speed is halved until the start of ${now.who}'s next turn, and the next attack against it before then has Advantage`, against: ["stunned"] }],
+        saves: [
+          {
+            target: p.personId,
+            ability: "con",
+            dc: saveDc(s, "wis"),
+            fail: `is Stunned until the start of ${now.who}'s next turn`,
+            pass: `keeps its feet, but its Speed is halved until the start of ${now.who}'s next turn, and the next attack against it before then has Advantage`,
+            against: ["stunned"],
+            leaves: { fail: [{ what: "stunned", until: "start" }], pass: [{ what: "speed", until: "start", amount: "half" }, { what: "marked", until: "start" }] },
+          },
+        ],
         line: `${now.who} follows the hit on ${p.name} with a Stunning Strike.`,
-        notes: ["If it failed, give it the Stunned card until the start of their next turn. If it succeeded, tick Advantage on the next attack against it."],
+        notes: [],
       };
     },
   },
@@ -1727,7 +1832,9 @@ const ACTIONS: readonly ActionDef[] = [
     run: ({ now, input }) => {
       const p = personOf(now, input.target);
       if (!p || p.dead) return { problem: "Say who is touched: someone in the scene who is alive." };
-      return { line: `${now.who} lays their hands on ${whom(now, p)} and draws the poison out: ${p.personId === now.personId ? "they are" : `${p.name} is`} no longer Poisoned.`, notes: ["Take the Poisoned card off them."] };
+      // The pool is not spent on someone who has nothing for it to end.
+      if (p.conditions && !p.conditions.includes("poisoned")) return { problem: `${p.name} is not Poisoned: no card and no line of the fight says so.` };
+      return { lifts: [{ target: p.personId, what: ["poisoned"] }], line: `${now.who} lays their hands on ${whom(now, p)} and draws the poison out: ${p.personId === now.personId ? "they are" : `${p.name} is`} no longer Poisoned.`, notes: [] };
     },
   },
   {
@@ -2305,10 +2412,16 @@ const ACTIONS: readonly ActionDef[] = [
       const pool = now.left["lay-on-hands"] ?? 0;
       if (!p || p.dead) return { problem: "Say who is touched: someone in the scene who is alive." };
       if (!(ended >= 1 && ended <= 6 && 5 * ended <= pool)) return { problem: `Each condition takes 5 from the pool, which holds ${pool}. End from 1 to ${Math.min(6, Math.floor(pool / 5))}.` };
+      // Those of the six they have, in the book's order, as many as were asked for: the pool pays only for what is ended.
+      const has = p.conditions ? RESTORED.filter((c) => p.conditions!.includes(c)) : RESTORED.slice(0, ended);
+      if (has.length === 0) return { problem: `${p.name} has none of Blinded, Charmed, Deafened, Frightened, Paralyzed and Stunned: no card and no line of the fight says so.` };
+      const what = has.slice(0, ended);
+      const names = what.map(conditionName).join(", ");
       return {
-        spent: [{ id: "lay-on-hands", by: 5 * ended }],
-        line: `${now.who} lays their hands on ${whom(now, p)} and lifts what afflicts them: ${ended === 1 ? "one condition ends" : `${ended} conditions end`}.`,
-        notes: [`${5 * ended} from the pool, ${pool - 5 * ended} left in it. Take the ${ended === 1 ? "card" : "cards"} off them: Blinded, Charmed, Deafened, Frightened, Paralyzed or Stunned.`],
+        spent: [{ id: "lay-on-hands", by: 5 * what.length }],
+        ...(p.conditions ? { lifts: [{ target: p.personId, what }] } : {}),
+        line: `${now.who} lays their hands on ${whom(now, p)} and lifts what afflicts them: ${p.conditions ? `${names} ${what.length === 1 ? "ends" : "end"}` : what.length === 1 ? "one condition ends" : `${what.length} conditions end`}.`,
+        notes: [`${5 * what.length} from the pool, ${pool - 5 * what.length} left in it.`],
       };
     },
   },
@@ -2412,8 +2525,8 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Cunning Strike",
     has: is("rogue", 5),
     says: (s) => `After a hit with a Cunning Strike effect that asks for one: the target makes its saving throw against DC ${8 + mod(s, "dex") + s.proficiency}.`,
-    asks: (_s, _now, L) => [
-      { kind: "target", label: "Who was hit", self: false, others: true },
+    asks: (_s, now, L) => [
+      { kind: "target", label: "Who was hit", self: false, others: true, ...firstHit(now, (h) => h.extras.some((x) => CUNNING_TICKS.includes(x))) },
       { kind: "choice", label: "The effect", options: CUNNING.filter((c) => c.from <= L).map((c) => ({ id: c.id, name: `${c.name} (${ABILITY_NAME[c.ability]})` })) },
     ],
     run: ({ s, now, input, L }) => {
@@ -2421,7 +2534,20 @@ const ACTIONS: readonly ActionDef[] = [
       if (!p || p.personId === now.personId || p.dead) return { problem: "Say who was hit: someone else in the scene." };
       const c = CUNNING.find((x) => x.id === input.choice && x.from <= L);
       if (!c) return { problem: "Say which effect: one their level gives." };
-      return { saves: [{ target: p.personId, ability: c.ability, dc: 8 + mod(s, "dex") + s.proficiency, fail: c.fail, pass: c.pass, ...(c.gives ? { against: [c.gives] } : {}) }], what: c.name, line: `${now.who}'s strike on ${p.name} had more than a blade's edge to it (Cunning Strike, ${c.name}).`, notes: [c.after] };
+      // "the effect occurs immediately after the attack's damage is dealt": in a fight it follows a hit of this turn that had its tick, once for each tick.
+      const done = now.fight?.done;
+      if (done) {
+        const ticked = done.hits.filter((h) => h.targetId === p.personId).flatMap((h) => h.extras.filter((x) => (c.tick === "cunning-strike" ? x === "cunning-strike" || x === "cunning-strike-2" : x === c.tick)));
+        if (ticked.length === 0) return { problem: `No hit of theirs on ${p.name} this turn had ${c.tick === "cunning-strike" ? "a Cunning Strike" : c.name} ticked: tick it on the attack first.` };
+        const all = done.hits.flatMap((h) => h.extras.filter((x) => CUNNING_TICKS.includes(x))).length;
+        if (timesUsed(done, "cunning-strike-save") >= all) return { problem: "Each Cunning Strike ticked this turn has had its saving throw." };
+      }
+      return {
+        saves: [{ target: p.personId, ability: c.ability, dc: 8 + mod(s, "dex") + s.proficiency, fail: c.fail, pass: c.pass, ...(c.gives ? { against: [c.gives] } : {}), ...(c.leaves ? { leaves: { fail: c.leaves } } : {}) }],
+        what: c.name,
+        line: `${now.who}'s strike on ${p.name} had more than a blade's edge to it (Cunning Strike, ${c.name}).`,
+        notes: c.after ? [c.after] : [],
+      };
     },
   },
   {

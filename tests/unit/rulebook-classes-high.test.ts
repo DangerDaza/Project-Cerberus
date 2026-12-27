@@ -505,7 +505,7 @@ describe("levels 6 to 20: using a feature", () => {
     expect(devious).toContain("Obscure (Cost: 3d6). The target must succeed on a Dexterity saving throw");
     // DC 8 + Dexterity 4 + Proficiency Bonus 5.
     // Each says which condition a failure gives, so that a Dwarf's resilience counts against the poison.
-    expect(used(s, "cunning-strike-save", { target: 3, choice: "poison" }).saves).toEqual([{ target: 3, ability: "con", dc: 17, fail: "is Poisoned for a minute", pass: "shrugs the toxin off", against: ["poisoned"] }]);
+    expect(used(s, "cunning-strike-save", { target: 3, choice: "poison" }).saves).toEqual([{ target: 3, ability: "con", dc: 17, fail: "is Poisoned for a minute", pass: "shrugs the toxin off", against: ["poisoned"], leaves: { fail: [{ what: "poisoned", until: "minute", again: true }] } }]);
     expect(used(s, "cunning-strike-save", { target: 3, choice: "obscure" }).saves[0]).toMatchObject({ ability: "dex", against: ["blinded"] });
     expect(refused(who("rogue", 13), "cunning-strike-save", { target: 3, choice: "daze" })).toBe("Say which effect: one their level gives.");
     const luck = words("classes/rogue/rogue-class-features/level-20-stroke-of-luck");

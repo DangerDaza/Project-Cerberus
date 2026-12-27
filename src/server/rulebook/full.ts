@@ -33,6 +33,7 @@ import { holdCheck } from "./hold.ts";
 import { bookDice, bookPart, countedConditions, getSetting, playView, rollCheck, sheetOf } from "./light.ts";
 import { isOn, usesNow, vitalsNow } from "./used.ts";
 import { ENDURE } from "../../shared/rulebook-classes.ts";
+import type { Lift } from "../../shared/rulebook-lasting.ts";
 
 export function requireFull(world: WorldDb): void {
   if (getSetting(world).mode !== "full") {
@@ -147,7 +148,7 @@ export function rollDeathSave(world: WorldDb, storyId: number, person: { id: num
  * on them and a spell cast at them already do: a Strength or Dexterity saving
  * throw then fails without a roll.
  */
-export function rollCheckNow(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean }): DiceRoll {
+export function rollCheckNow(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean; lifts?: (success: boolean) => Lift[] }): DiceRoll {
   const full = getSetting(world).mode === "full";
   return rollCheck(world, storyId, raw, {
     ...opts,

@@ -1739,7 +1739,12 @@ Action for it, and with that spent the Rage ends. It ends when they are
 knocked out, no spell is cast in it, and a spell they were concentrating on
 ends as it begins. A Fighter's Tactical Mind knows the check that just
 failed, and a raging Barbarian's Primal Knowledge makes a check with Strength
-when that is the better chance. A Sorcerer's Innate Sorcery raises their spell save DC and gives
+when that is the better chance. What a feature leaves on its target in a
+fight is kept and ended by the app: Stunned from a Monk's Stunning Strike
+until the Monk's next turn begins, Poisoned from a Rogue's Cunning Strike
+until the saving throw the app rolls as each of the target's turns ends
+succeeds, Frightened and Incapacitated from Turn Undead until damage, and a
+Paladin's Lay On Hands takes Poisoned off. A Sorcerer's Innate Sorcery raises their spell save DC and gives
 Advantage on their spell attacks; a Life Cleric's healing spells restore
 more; a spell a class may cast without a spell slot (a Paladin's Divine
 Smite, a Ranger's Hunter's Mark) is counted for that.

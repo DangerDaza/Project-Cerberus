@@ -36,7 +36,7 @@ import { SWAPS, canSwap, masteryOf, modifierWith, riderLeft, type Mastery, type 
 import type { Stance } from "../../shared/rulebook-tell.ts";
 import { classKeyOf, classStateOf, retaliates } from "../../shared/rulebook-classes.ts";
 import { attackCost, barelyWhy, openingCost, strikeBack } from "../../shared/rulebook-turn.ts";
-import { charge, leanNow, stanceNow, turnLeftNow } from "./stance.ts";
+import { charge, lastingNow, leanNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { hitsOf } from "./hits.ts";
 import { GREAT, RECKLESS, SAVAGE, featsOf, greatWeapon, greatWhy, heldTicks, savage, strengthKnown, twoHands, wildAgainst, withStrength } from "../../shared/rulebook-hits.ts";
 import { strikeTicks } from "../../shared/rulebook-strikes.ts";
@@ -98,6 +98,9 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
   const back = chance !== "";
   if (back && !opts.chance && !runs && !retaliates(classStateOf(sheet))) throw new UserError(`${attacker.name} has no Retaliation to strike back with.`, 409);
   if (back && onSheet.reach === "ranged") throw new UserError("That takes a melee attack.", 409);
+  // An Open Hand Monk's Addle (classes/monk/monk-subclass-warrior-of-the-open-hand/level-3-open-hand-technique):
+  // "The target can't make Opportunity Attacks until the start of its next turn."
+  if ((opts.chance || (back && runs)) && lastingNow(world, storyId).some((g) => g.what === "addled" && g.personId === attacker.id)) throw new UserError(`${attacker.name} can make no Opportunity Attack until their next turn begins.`, 409);
   const paid = charge(world, storyId, attacker, ({ left, mine }) => opts.chance || (back && runs) ? openingCost(left) : back ? strikeBack(left, target.id) : attackCost(left, mine, sheet, onSheet, target.id));
 
   const how = howOf(onSheet, r.how === "ranged" && !back ? "ranged" : "melee");

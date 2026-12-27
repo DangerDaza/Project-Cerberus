@@ -61,7 +61,7 @@ import { readChallenge } from "../../shared/rulebook-encounter.ts";
 import { readCharacter, readExperience, type OwnSpecies } from "../../shared/rulebook-levels.ts";
 import { FEATURES, featuresFor, readFeatures } from "../../shared/rulebook-features.ts";
 import { classKeyOf } from "../../shared/rulebook-classes.ts";
-import { lastingConditions } from "../../shared/rulebook-lasting.ts";
+import { lastingConditions, type Lift } from "../../shared/rulebook-lasting.ts";
 import { lastingNow } from "./stance.ts";
 import { readCasting } from "../../shared/rulebook-spells.ts";
 import type { DiceRoll } from "../../shared/types.ts";
@@ -399,6 +399,8 @@ export function rollCheck(
     raging?: (personId: number) => boolean;
     /** Whether a Goliath's Large Form is on, which only a world played the Full way knows. */
     large?: (personId: number) => boolean;
+    /** What the roll takes off anyone of what a line of the fight left on them: a saving throw made again that succeeds (lasting.ts). */
+    lifts?: (success: boolean) => Lift[];
   },
 ): DiceRoll {
   const story = world.getStory(storyId);
@@ -455,6 +457,8 @@ export function rollCheck(
     total: thrown.total,
     check,
   };
+  const lifts = opts.lifts?.(thrown.success) ?? [];
+  if (lifts.length > 0) roll.lifts = lifts;
   world.addMessage({ storyId, sceneId: scene.id, turnId: null, role: "event", kind: "dice", text: checkLine(roll), data: roll });
   return roll;
 }

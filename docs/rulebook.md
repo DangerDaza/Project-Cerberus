@@ -1255,6 +1255,29 @@ What people carry, fights with company, and ending a scene (R45, R46):
 194. Tactical Mind answers only the last thing its Fighter rolled, once for
     each check that failed, and never a check that failed without a roll or
     a saving throw.
+195. What a feature leaves on someone is kept only while a fight is on. The
+    book's durations are turns and rounds, and outside a fight the app has
+    neither: there the line says what happened and that no turns will end
+    it, and a card given by hand is the way to make it last.
+196. In a fight a feature that follows a hit is refused unless that hit was
+    landed this turn: a Stunning Strike after a Monk weapon or an Unarmed
+    Strike, a Cunning Strike's saving throw after a hit that had its tick,
+    an open hand after a strike of the Flurry. An attack by a name the
+    book's weapon table does not have is taken for the sheet's own and
+    counts as a Monk's. Outside a fight none of it is checked.
+197. A minute is ten rounds: what lasts "for 1 minute" ends as the turn of
+    whoever did it comes round in the tenth round after. Whoever has
+    something that asks a saving throw "at the end of each of its turns"
+    makes it with no button pressed, as their turn passes.
+198. Lay On Hands is refused for someone who has no Poisoned for it to end,
+    by card or by a line, so the pool is not spent for nothing. It ends the
+    card as well as what a line left; Undo brings the line back and not the
+    card. Restoring Touch takes its six conditions in the book's order, as
+    many as are asked for, and the pool pays only for those ended.
+199. Which creatures are Undead, how big a creature is (Trip) and whether a
+    Rogue carries a Poisoner's Kit (Poison) are not on a sheet, and stay the
+    player's to say. Where a push leaves someone is for the telling: the
+    app keeps no map.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): damage a stat
@@ -2914,3 +2937,72 @@ and `tests/e2e/13-rulebook-rage.spec.ts` (desk and phone).
 Still the player's: Heavy armour, which no sheet keeps, so a Rage is neither
 refused nor ended for it; the ten minutes of a Rage outside a fight; and a
 companion the app plays, who never chooses to end a Rage.
+
+## R62. Conditions the app gives and ends by itself
+
+More of the owner's rule in R60. Until now a feature that left a condition on
+its target said so in its line and then asked for a card ("give it the
+Stunned card until the start of their next turn"). In a fight the app now
+keeps it and ends it. Full worlds only; no new table and no new kind of line.
+
+**How it is kept.** The line that did it carries what it left
+(`gives`, `src/shared/rulebook-lasting.ts`, the one shape for this, shared
+with the subclasses), and everything is read back from the lines, so Undo
+takes it back. This piece adds to that file what ends such a thing besides a
+turn coming round: a minute of rounds (`until: "minute"`), damage to whoever
+has it (`hurt`), whoever did it going down or being kept from acting
+(`bound`), the spell it hangs on being let go (`spell`, for the spells that
+follow), and a line that lifts it (`lifts`). A condition kept this way counts
+like one on a card: for rolls, for who can act, and in what the narrator is
+told of how people are.
+
+**Stunning Strike** (pick 196). "Once per turn when you hit a creature with a
+Monk weapon or an Unarmed Strike". In a fight it is greyed until such a hit
+is landed this turn and after it is used, and its form starts on the one
+who was just hit (so do the forms of a Cunning Strike's saving throw and of
+an open hand). "On a failed save, the target has
+the Stunned condition until the start of your next turn. On a successful
+save, the target's Speed is halved until the start of your next turn, and the
+next attack roll made against the target before then has Advantage." Both are
+kept, and the Advantage is used up by the next attack roll against the
+target, whoever makes it.
+
+**Cunning Strike** (picks 196 and 197). "The effect occurs immediately after
+the attack's damage is dealt": the saving throw under Features follows a hit
+of this turn that had the tick, once for each tick. Poison: "the target has
+the Poisoned condition for 1 minute. At the end of each of its turns, the
+Poisoned target repeats the save, ending the effect on itself on a success."
+The app rolls that saving throw as each of the target's turns passes
+(`savesAtTurnEnd` in `src/server/rulebook/lasting.ts`), in a line like any
+other saving throw, and a success lifts it. Trip leaves the target Prone
+until its own turn begins, as the app has everyone get up. Of the Devious
+Strikes, Knock Out ("Unconscious ... for 1 minute or until it takes any
+damage", with the saving throw again) and Obscure ("Blinded ... until the end
+of its next turn") are kept the same way; Daze is told in the line.
+
+**Turn Undead.** "It has the Frightened and Incapacitated conditions for 1
+minute ... This effect ends early on the creature if it takes any damage, if
+you have the Incapacitated condition, or if you die." Kept for each one that
+failed, and ended by each of those. Sear Undead's damage is dealt in the same
+line and "doesn't end the turn effect". With nobody named it is refused.
+
+**Lay On Hands and Restoring Touch** (pick 198). "Expend 5 Hit Points from
+the pool of healing power to remove the Poisoned condition from the
+creature". The app takes it off: what a line left, and a card that says the
+same.
+
+**Open Hand Technique** (pick 196). New under Features for a Warrior of the
+Open Hand. "Whenever you hit a creature with an attack granted by your Flurry
+of Blows": in a fight, once for each strike of the Flurry that hit. Addle:
+"The target can't make Opportunity Attacks until the start of its next turn",
+and the attack is refused. Topple leaves the target Prone on a failed
+Dexterity saving throw. Push rolls its Strength saving throw and tells the
+rest (pick 199).
+
+Held against the book by `tests/unit/rulebook-conditions.test.ts` (each
+sentence quoted here, what ends a thing read from lines, and each feature in
+a fight) and `tests/e2e/13-rulebook-conditions.spec.ts` (desk and phone).
+
+Still the player's: everything in pick 199; a condition a spell or a stat
+block's attack gives, which come next; Daze; and anything outside a fight
+(pick 195).
