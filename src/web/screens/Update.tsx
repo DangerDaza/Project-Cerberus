@@ -5,10 +5,11 @@
 // start over: its own window does that by itself, a console has to be closed
 // and started again.
 //
-// A device that signed in from outside can look and update too. It is told
+// A device that signed in from outside can do all of it too. It is told
 // that starting over cuts it off for a moment, waits out of sight until
-// Cerberus answers again, and comes back by itself. Which branch Cerberus
-// follows is chosen at the PC only.
+// Cerberus answers again, and comes back by itself. Before it switches, it
+// asks whether the other branch could be left again from a device like it,
+// and says so plainly when it could not.
 
 import { useEffect, useState } from "react";
 import type { UpdateView } from "../../shared/update.ts";
@@ -28,6 +29,9 @@ export function UpdateSection({ away = false }: { away?: boolean }) {
   const [picked, setPicked] = useState("");
   /** The branch "Switch" was pressed for, while it asks whether that is meant. */
   const [asking, setAsking] = useState("");
+  /** Away from the PC: true when the branch asked about could not be left again from this device. */
+  const [noWayBack, setNoWayBack] = useState(false);
+  const [checking, setChecking] = useState(false);
   const [said, setSaid] = useState("");
   /** Away from the PC, Update asks first: it ends in a new start, which cuts this device off for a moment. */
   const [sure, setSure] = useState(false);
@@ -222,7 +226,7 @@ export function UpdateSection({ away = false }: { away?: boolean }) {
         </ul>
       )}
 
-      {!away && others.length > 0 && (
+      {others.length > 0 && (
         <div className="update-row">
           <label className="update-pick">
             <span>Another branch</span>
@@ -244,22 +248,46 @@ export function UpdateSection({ away = false }: { away?: boolean }) {
           {asking === choice ? (
             <span data-update="asking">
               Switch Cerberus to <b>{choice}</b>? {afterwards}{" "}
+              {noWayBack && (
+                <b data-update="no-way-back">
+                  The version on that branch cannot switch branches from another device: once there, the way back to {view.branch || "this version"} is at the PC only.{" "}
+                </b>
+              )}
               <Button
                 look="primary"
                 disabled={doing !== ""}
                 onClick={() => {
                   setAsking("");
-                  run("switch", () => api.updateSwitch(choice), (next) => `Switched to ${next.branch}.`);
+                  run("switch", () => api.updateSwitch(choice, noWayBack), (next) => `Switched to ${next.branch}.`);
                 }}
               >
-                Yes, switch
+                {noWayBack ? "Switch anyway" : "Yes, switch"}
               </Button>{" "}
               <Button look="quiet" onClick={() => setAsking("")}>
                 No
               </Button>
             </span>
           ) : (
-            <Button disabled={doing !== "" || !choice} onClick={() => setAsking(choice)}>
+            <Button
+              disabled={doing !== "" || !choice || checking}
+              onClick={() => {
+                if (!away) {
+                  setNoWayBack(false);
+                  setAsking(choice);
+                  return;
+                }
+                setChecking(true);
+                setError(null);
+                api
+                  .updateBranch(choice)
+                  .then((check) => {
+                    setNoWayBack(!check.back);
+                    setAsking(choice);
+                  })
+                  .catch((err: unknown) => setError(messageOf(err)))
+                  .finally(() => setChecking(false));
+              }}
+            >
               {doing === "switch" ? "Switching" : "Switch"}
             </Button>
           )}
@@ -269,7 +297,6 @@ export function UpdateSection({ away = false }: { away?: boolean }) {
       <p className="fine">
         Update fetches the newest version of the branch Cerberus is on. {afterwards} Your worlds are not part of this and are not changed by it. Before a new version opens them for the first time,
         a copy of them as they were is kept beside them, in the folder "kept-before-update" (the last three).
-        {away && " Switching to another branch is done at the PC."}
       </p>
     </div>
   );

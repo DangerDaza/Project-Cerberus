@@ -7,7 +7,7 @@ import type { AiOptions } from "../shared/aioptions.ts";
 import type { PresetInput } from "../shared/presets.ts";
 import type { DoorInfo, LoginResult, RemoteStatus } from "../shared/remote.ts";
 import type { ServicesView, WindowChoices } from "../shared/services.ts";
-import type { UpdateView } from "../shared/update.ts";
+import type { BranchCheck, UpdateView } from "../shared/update.ts";
 import type {
   AppState,
   CastMember,
@@ -188,7 +188,8 @@ export const api = {
   update: () => call<UpdateView>("GET", "/api/update"),
   updateLook: () => call<UpdateView>("POST", "/api/update/look", {}),
   updateNow: () => call<UpdateView>("POST", "/api/update", {}),
-  updateSwitch: (branch: string) => call<UpdateView>("POST", "/api/update/switch", { branch }),
+  updateBranch: (branch: string) => call<BranchCheck>("POST", "/api/update/branch", { branch }),
+  updateSwitch: (branch: string, anyway = false) => call<UpdateView>("POST", "/api/update/switch", anyway ? { branch, anyway } : { branch }),
   updateRestart: () => call<{ ok: true }>("POST", "/api/update/restart", {}),
 
   createConnection: (input: ConnectionInput) => call<AppState>("POST", "/api/connections", input),
