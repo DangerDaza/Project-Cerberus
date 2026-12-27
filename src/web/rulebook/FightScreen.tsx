@@ -15,7 +15,8 @@ import { attackCost, feetLeft, isLong, missing, spellCost, turnsLeft } from "../
 import { vitalsOf, type StandingView } from "../../shared/rulebook-full.ts";
 import { plainSheet, signed, type RulebookPlay } from "../../shared/rulebook-play.ts";
 import type { CastRequest, CastingView, SpellView } from "../../shared/rulebook-spells.ts";
-import { givenWords, lastingOf, type Given } from "../../shared/rulebook-lasting.ts";
+import { givenWords, lastingOf } from "../../shared/rulebook-lasting.ts";
+import { givenShort } from "../../shared/rulebook-short.ts";
 import { strikeTicks } from "../../shared/rulebook-strikes.ts";
 import type { UseRequest } from "../../shared/rulebook-classes.ts";
 import type { PlayState, StoryMessage } from "../../shared/types.ts";
@@ -50,14 +51,6 @@ export interface FightActions {
 type Move = "attack" | "cast" | "features" | "more" | "end" | "attack-form" | "cast-form" | null;
 
 const SIDE_HEAD: Record<Side, string> = { with: "With you", against: "Against you" };
-
-/** What lasts on somebody, in a word or two for their card. The whole sentence is its title. */
-const givenShort = (g: Given): string => {
-  if (g.what === "ac") return `Armor Class ${signed(g.amount ?? 0)}`;
-  if (g.what === "speed") return `Speed ${signed(g.amount ?? 0)}`;
-  const words: Partial<Record<Given["what"], string>> = { goaded: "goaded", open: "open to the next blow", feinted: "off guard", more: "next blow harder", hindered: "next attack worse", helped: "next attack better", "no-reaction": "no Reaction", marked: "open to the next attack", addled: "no Opportunity Attack" };
-  return words[g.what] ?? g.what;
-};
 
 /** "Bloodied: badly hurt" is "Badly hurt" on a card. */
 const cardWords = (s: StandingView | undefined): string => {
@@ -246,6 +239,8 @@ export function FightScreen({
   const rolls = spell?.effect && spell.effect.when === "cast" ? spell.effect : null;
   /** One press on somebody casts it: a spell attack goes at one person. Every other spell gathers whom it is for first. */
   const atOnce = !!rolls?.attack;
+  /** The most creatures the spell's own words let one casting take, with the slot chosen. 0 where they give no number. */
+  const most = spell?.most ? spell.most + (spell.more && spell.level > 0 ? Math.max(0, slotNow - spell.level) : 0) : 0;
 
   const castAt = (targets: number[]): void => {
     if (!spell) return;
@@ -272,7 +267,8 @@ export function FightScreen({
     if (move === "cast" && spell) {
       if (dead(f.personId)) return undefined;
       if (atOnce) return f.personId === fight.turn ? undefined : () => castAt([f.personId]);
-      return () => setPicked((p) => (p.includes(f.personId) ? p.filter((x) => x !== f.personId) : [...p, f.personId]));
+      // A spell for one creature moves to whoever is pressed; one for a few takes no more than its number.
+      return () => setPicked((p) => (p.includes(f.personId) ? p.filter((x) => x !== f.personId) : most === 1 ? [f.personId] : most > 0 && p.length >= most ? p : [...p, f.personId]));
     }
     return undefined;
   };
@@ -364,6 +360,10 @@ export function FightScreen({
     if (!mine) return typing ? "They wait until you have said it." : stuck === turnKey ? "The app could not play this turn." : "They make their move.";
     if (!canMove) return now?.own ? "You are down. End your turn." : "They are down.";
     if (move === "attack") return "Press whom to attack.";
+    if (move === "cast" && spell && !atOnce && most > 0) {
+      const many = most === 1 ? "the one it is for" : `whom it is for, ${most} at most`;
+      return rolls || spell.named ? `Press ${many}, then cast it.` : `Press ${many}, or nobody for the caster alone, then cast it.`;
+    }
     if (move === "cast" && spell) return atOnce ? "Press whom to cast it at." : rolls ? "Press everyone it is for, then cast it." : "Press whom it is for, if anyone, then cast it.";
     if (move === "cast") return "Which spell?";
     if (left.attacks > 0) return `${left.attacks === 1 ? "One more attack" : `${left.attacks} more attacks`} this turn. Press whom to attack.`;
@@ -505,11 +505,16 @@ export function FightScreen({
                 </select>
               )}
               {!atOnce && (
-                <Button look="primary" disabled={held || (!!rolls && picked.length === 0)} onClick={() => castAt(picked)}>
+                <Button look="primary" disabled={held || ((!!rolls || !!spell.named) && picked.length === 0) || (most > 0 && picked.length > most)} onClick={() => castAt(picked)}>
                   Cast {spell.name}
                 </Button>
               )}
             </div>
+          )}
+          {spell?.keeps && (
+            <p className="fine fight-keeps" data-cast-keeps>
+              {spell.keeps}
+            </p>
           )}
         </div>
       );

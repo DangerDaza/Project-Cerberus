@@ -25,8 +25,14 @@ export function savesAtTurnEnd(world: WorldDb, storyId: number, state: FightStat
         world,
         storyId,
         { personId, kind: "save", ability: d.ability, dc: d.dc, label: d.source, against },
-        // What it ends on a success: everything that one use left on them.
-        { writing: false, lifts: (success) => (success ? [{ personId, by: d.by, source: d.source }] : []) },
+        {
+          writing: false,
+          // What it ends on a success: everything that one use left on them. Where a failure brings something worse
+          // in its place (Sleep: "If the target fails the second save, the target has the Unconscious condition"),
+          // what waited on the saving throw goes and that comes.
+          lifts: (success) => (success ? [{ personId, by: d.by, source: d.source }] : d.then.length > 0 ? d.what.map((what) => ({ personId, by: d.by, source: d.source, what })) : []),
+          gives: (success) => (success ? [] : d.then),
+        },
       );
     } catch (err) {
       // Whoever is no longer in the scene rolls nothing, and the turn passes all the same.

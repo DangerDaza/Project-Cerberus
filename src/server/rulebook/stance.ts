@@ -4,7 +4,7 @@
 // because an attack and a spell ask it, and a fight is made of those.
 
 import { applyFight, type FightState } from "../../shared/rulebook-fight.ts";
-import { lastingLean, lastingOf, type Given } from "../../shared/rulebook-lasting.ts";
+import { lastingDice, lastingLean, lastingOf, type Given } from "../../shared/rulebook-lasting.ts";
 import { leanOf, stanceOf, type Stance } from "../../shared/rulebook-tell.ts";
 import { turnsLeft, type Spends, type TurnLeft } from "../../shared/rulebook-turn.ts";
 import type { DiceRoll } from "../../shared/types.ts";
@@ -24,6 +24,27 @@ export function linesNow(world: WorldDb, storyId: number): DiceRoll[] {
 
 /** What the lines of the fight left on people until a turn comes round. */
 export const lastingNow = (world: WorldDb, storyId: number): Given[] => lastingOf(linesNow(world, storyId));
+
+/**
+ * The d4s that something left on someone puts on an attack roll or a saving throw of theirs, rolled here: "the target
+ * adds 1d4 to the attack roll or save" (Bless), "must subtract 1d4 from the attack roll or save" (Bane).
+ */
+export function d4sNow(world: WorldDb, storyId: number, personId: number, die: (sides: number) => number): { plus: number; because: string[] } {
+  const { adds, takes } = lastingDice(lastingNow(world, storyId), personId);
+  let plus = 0;
+  const because: string[] = [];
+  for (const name of adds) {
+    const d = die(4);
+    plus += d;
+    because.push(`${name}: 1d4 more on the roll, a ${d}.`);
+  }
+  for (const name of takes) {
+    const d = die(4);
+    plus -= d;
+    because.push(`${name}: 1d4 less on the roll, a ${d}.`);
+  }
+  return { plus, because };
+}
 
 /** What the next attack by someone against someone gains or loses, and why: by what was told and done in the fight. */
 export function leanNow(world: WorldDb, storyId: number, by: number, target: number, targetName: string, stance: Stance = stanceNow(world, storyId)): { better: string[]; worse: string[] } {

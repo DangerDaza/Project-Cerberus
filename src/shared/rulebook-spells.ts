@@ -943,6 +943,14 @@ export interface SpellView {
   free?: number;
   /** What the app rolls for it; null when it only casts it. */
   effect: SpellEffect | null;
+  /** What the app keeps of it on people while a fight is on, in words. Left out for a spell it keeps nothing of. */
+  keeps?: string;
+  /** The most creatures one casting is for at the spell's own level, where its words give a number. */
+  most?: number;
+  /** One more creature for each spell slot level above its own. */
+  more?: boolean;
+  /** It must be cast on somebody named: with nobody named it is not its caster's. */
+  named?: boolean;
 }
 
 /** One person's spellcasting in play. */

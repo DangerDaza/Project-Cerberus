@@ -61,8 +61,8 @@ import { readChallenge } from "../../shared/rulebook-encounter.ts";
 import { readCharacter, readExperience, type OwnSpecies } from "../../shared/rulebook-levels.ts";
 import { FEATURES, featuresFor, readFeatures } from "../../shared/rulebook-features.ts";
 import { classKeyOf } from "../../shared/rulebook-classes.ts";
-import { lastingConditions, type Lift } from "../../shared/rulebook-lasting.ts";
-import { lastingNow } from "./stance.ts";
+import { lastingConditions, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
+import { d4sNow, lastingNow } from "./stance.ts";
 import { readCasting } from "../../shared/rulebook-spells.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
@@ -401,6 +401,8 @@ export function rollCheck(
     large?: (personId: number) => boolean;
     /** What the roll takes off anyone of what a line of the fight left on them: a saving throw made again that succeeds (lasting.ts). */
     lifts?: (success: boolean) => Lift[];
+    /** What the roll's line leaves on someone in a fight, by how it came out: what a failed second saving throw brings. */
+    gives?: (success: boolean) => Given[];
   },
 ): DiceRoll {
   const story = world.getStory(storyId);
@@ -429,6 +431,12 @@ export function rollCheck(
   const names = countedConditions(world, storyId, person.id).map((c) => c.name);
   // A raging Barbarian's Primal Knowledge makes some checks with Strength when that is the better chance.
   const { plan, ability } = planCheckBest(sheet, opts.counting?.(person.id, names) ?? names, { ...input, raging: opts.raging?.(person.id) ?? false, large: opts.large?.(person.id) ?? false }, input.dc);
+  // Bless and Bane: a d4 on a saving throw, or off it. Full worlds only, where a fight's lines can leave them.
+  if (input.kind === "save" && !plan.fails && getSetting(world).mode === "full") {
+    const d4 = d4sNow(world, storyId, person.id, (sides) => bookDice.die(sides));
+    plan.extra += d4.plus;
+    plan.because.push(...d4.because);
+  }
   // The app rolls, never the AI and never the browser.
   const thrown = throwCheck(plan, input.dc, () => bookDice.d20());
   const check: CheckRoll = {
@@ -459,6 +467,8 @@ export function rollCheck(
   };
   const lifts = opts.lifts?.(thrown.success) ?? [];
   if (lifts.length > 0) roll.lifts = lifts;
+  const gives = opts.gives?.(thrown.success) ?? [];
+  if (gives.length > 0) roll.gives = gives;
   world.addMessage({ storyId, sceneId: scene.id, turnId: null, role: "event", kind: "dice", text: checkLine(roll), data: roll });
   return roll;
 }

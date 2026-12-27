@@ -153,8 +153,8 @@ describe("what ends something a line left on someone", () => {
     const save = { ability: "con", dc: 13 };
     const on = [given({ save }), given({ what: "blinded", save }), given({ what: "frightened", by: cy, source: "Roar", save: { ability: "wis", dc: 11 } }), given({ what: "stunned" }), given({ personId: cy, save })];
     expect(savesDue(on, bo)).toEqual([
-      { ability: "con", dc: 13, by: ann, source: "Sting", what: ["poisoned", "blinded"] },
-      { ability: "wis", dc: 11, by: cy, source: "Roar", what: ["frightened"] },
+      { ability: "con", dc: 13, by: ann, source: "Sting", what: ["poisoned", "blinded"], then: [] },
+      { ability: "wis", dc: 11, by: cy, source: "Roar", what: ["frightened"], then: [] },
     ]);
     expect(savesDue(on, ann)).toEqual([]);
   });
