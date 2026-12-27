@@ -187,7 +187,7 @@ describe("a sheet started from a class, a level, a background and a species", ()
       "By level 6 a Rogue has had 1 Ability Score Improvement. Each raises one score by 2 or two scores by 1, or is traded for another feat. They are not added here.",
       "A Rogue of level 6 chooses 4 skills from Acrobatics, Athletics, Deception, Insight, Intimidation, Investigation, Perception, Persuasion, Sleight of Hand and Stealth.",
       "A Human is also proficient in one more skill of their choice.",
-      "A Human also has one more Origin feat. The book recommends Skilled, which gives three more skills or tools.",
+      `A Human also chooses their size and one more Origin feat. It is asked on this sheet, under "Class and level".`,
       "A Rogue of level 6 has Expertise in 4 of their skills.",
       'A Rogue chooses a subclass at level 3. The rule book prints one, the Thief: "Make the choices step by step" takes it, and its features come with each level.',
       "Light keeps scores, proficiencies and the features that change a check or a saving throw. Whatever else a class gives, such as Hit Points and spells, is not here.",

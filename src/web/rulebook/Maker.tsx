@@ -7,7 +7,8 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { Ability, ArmorEntry, BackgroundEntry, ClassEntry, SpeciesEntry, SpellEntry, WeaponEntry } from "../../shared/rulebook.ts";
 import { attackWords } from "../../shared/rulebook-attack.ts";
-import { STANDARD_ARRAY, startedFrom } from "../../shared/rulebook-character.ts";
+import { BORN_KIN, bornOpen, type Born } from "../../shared/rulebook-born.ts";
+import { STANDARD_ARRAY, speciesKey, startedFrom } from "../../shared/rulebook-character.ts";
 import {
   OWN_HIGH,
   OWN_LOW,
@@ -21,12 +22,16 @@ import {
   type MakerPlan,
   type ScoreMethod,
 } from "../../shared/rulebook-maker.ts";
-import { characterOf } from "../../shared/rulebook-levels.ts";
+import { characterOf, openWith, type Taken } from "../../shared/rulebook-levels.ts";
 import { ABILITIES, ABILITY_NAME, abilityModifier, signed, skillOf, toolOf, type SkillId, type ToolId } from "../../shared/rulebook-play.ts";
 import type { SheetFromBook } from "../../shared/rulebook-sheet.ts";
 import { spellFacts } from "../../shared/rulebook-spells.ts";
 import { api, messageOf } from "../api.ts";
 import { Button, Field, Notice } from "../ui.tsx";
+import type { OwnSubclass, Path } from "../../shared/rulebook-subclass.ts";
+import { pathOpen } from "../../shared/rulebook-subpath.ts";
+import { SubclassPicks } from "./Subclasses.tsx";
+import { BornPicks, bornQuestions } from "./BornPicks.tsx";
 import { ClassPicks } from "./ClassPicks.tsx";
 import { SpellWords } from "./SpellList.tsx";
 import type { AlwaysSpell } from "../../shared/rulebook-picks.ts";
@@ -63,6 +68,8 @@ interface Props {
   species: SpeciesEntry | null;
   /** The world is played the Full way: equipment, attacks and spells are part of it. */
   full: boolean;
+  /** The subclasses this world has of its own. */
+  subclasses: OwnSubclass[];
   onTaken: (taken: SheetFromBook, from: { name: string; page: number }) => void;
   onClose: () => void;
   /** Tells the sheet what the steps hold that is not on it yet, so that Save does not lose it. */
@@ -114,18 +121,29 @@ export function Maker(props: Props) {
   return <Steps key={`${props.cls.id}/${props.level}/${props.background?.id ?? ""}/${props.species?.id ?? ""}`} book={book} {...props} />;
 }
 
-function Steps({ cls, level, background, species, full, book, onTaken, onClose, onWaiting }: Props & { book: MakerBook }) {
+function Steps({ cls, level, background, species, full, subclasses, book, onTaken, onClose, onWaiting }: Props & { book: MakerBook }) {
   const plan = useMemo(() => makerPlan(cls, level, background, species, book), [cls, level, background, species, book]);
   const [choices, setChoices] = useState<MakerChoices>(() => startChoices(plan));
   // Scores are kept as typed, so a box can be emptied on the way to another number.
   const [typed, setTyped] = useState<Record<Ability, string>>(() => Object.fromEntries(ABILITIES.map((a) => [a, String(plan.suggested[a])])) as Record<Ability, string>);
-  const made = useMemo(() => makeCharacter(cls, level, background, species, choices, book, { full }), [cls, level, background, species, choices, book, full]);
+  /** One of the world's own subclasses, in place of the book's, with what it lets them choose. */
+  const [path, setPath] = useState<{ path: Path; own: OwnSubclass } | undefined>(undefined);
+  const own = path?.own;
+  const made = useMemo(() => makeCharacter(cls, level, background, species, choices, book, { full, ...(own ? { own } : {}) }), [cls, level, background, species, choices, book, full, own]);
+  /** What their species lets them choose is kept beside the choices of the steps, and can be changed on the sheet later. */
+  const [born, setBorn] = useState<Born | undefined>(undefined);
+  const kin = species ? speciesKey(species) : undefined;
+  const bornProps = { kin, background: background?.id ?? null, has: [...made.sheet.skills, ...made.sheet.tools], born };
+  const bornLeft = bornOpen(bornQuestions(bornProps, book.spells), born);
+  const taken: Taken = path ? { printed: false, ...path } : { printed: choices.subclass };
+  const character = { ...characterOf(cls, level, background, species, choices), ...(born ? { born } : {}), ...path };
+  const open = [...openWith(made.open, taken, path ? pathOpen(path.own, { ...made.sheet, character }) : []), ...bornLeft.map((label) => `Species: ${label}.`)];
   const set = (patch: Partial<MakerChoices>): void => setChoices((c) => ({ ...c, ...patch }));
 
   /** The sheet remembers what it was made from and each choice, so that they can go up a level by the same steps. */
   function put(): void {
     onTaken(
-      { sheet: { ...made.sheet, character: characterOf(cls, level, background, species, choices) }, notes: made.left },
+      { sheet: { ...made.sheet, character }, notes: made.left },
       { name: startedFrom(cls, level, background, species), page: cls.page },
     );
   }
@@ -411,19 +429,34 @@ function Steps({ cls, level, background, species, full, book, onTaken, onClose, 
         </section>
       )}
 
+      {species && kin && BORN_KIN.includes(kin) && (
+        <section className="maker-step" data-maker-step="species">
+          <h4 className="maker-head">
+            {++step}. What being {aOr(species.name)} lets them choose
+          </h4>
+          <BornPicks {...bornProps} spells={book.spells} onChange={setBorn} />
+        </section>
+      )}
+
       {(plan.subclass || classAsks.length > 0) && (
         <section className="maker-step" data-maker-step="class">
           <h4 className="maker-head">
             {++step}. What {aOr(cls.name)} chooses
           </h4>
           {plan.subclass && (
-            <label className="check">
-              <input type="checkbox" checked={choices.subclass} onChange={(e) => set({ subclass: e.target.checked })} data-maker-subclass />
-              <span>
-                Their subclass is the {plan.subclass.name}
-                <span className="field-hint">The one subclass the rule book prints for {aOr(cls.name)}. Its features come with each level, and what it lets them use is under Features while playing.</span>
-              </span>
-            </label>
+            <SubclassPicks
+              cls={cls}
+              printed={plan.subclass.name}
+              subclasses={subclasses}
+              taken={taken}
+              sheet={{ ...made.sheet, character }}
+              spells={book.spells}
+              onChange={(t) => {
+                set({ subclass: t.printed });
+                setPath(t.path && t.own ? { path: t.path, own: t.own } : undefined);
+              }}
+              mark="maker"
+            />
           )}
           <ClassPicks picks={classAsks} answers={choices.picks} weapons={book.weapons} onChange={(picks) => set({ picks })} />
         </section>
@@ -486,11 +519,11 @@ function Steps({ cls, level, background, species, full, book, onTaken, onClose, 
             ))}
           </ul>
         )}
-        {made.open.length > 0 ? (
+        {open.length > 0 ? (
           <div data-maker-open>
             <p className="muted">Still to choose. You can put it on the sheet as it is, and each of these stays a line to do by hand.</p>
             <ul className="maker-list">
-              {made.open.map((line) => (
+              {open.map((line) => (
                 <li key={line}>{line}</li>
               ))}
             </ul>

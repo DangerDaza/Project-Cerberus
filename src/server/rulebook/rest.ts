@@ -19,6 +19,7 @@ import { bookEvents, requireFull, sceneIds } from "./full.ts";
 import { spellEvents } from "./hold.ts";
 import { bookDice, countedConditions, getSetting, sheetOf } from "./light.ts";
 import { restBrings, useEvents } from "./used.ts";
+import { beginRoll, dieOf, writeRoll } from "./dice.ts";
 
 /** Every rest taken in a story as it stands, oldest first. */
 export function restEvents(world: WorldDb, storyId: number): RestRoll[] {
@@ -106,6 +107,7 @@ export function takeRest(world: WorldDb, storyId: number, raw: unknown, opts: { 
   }
   if (asked.size === 0) throw new UserError("Say who rests.");
 
+  beginRoll("rest", raw);
   const inScene = sceneIds(world, storyId);
   const events = bookEvents(world, storyId);
   const spells = spellEvents(world, storyId);
@@ -135,7 +137,7 @@ export function takeRest(world: WorldDb, storyId: number, raw: unknown, opts: { 
       if (ask > 0 && !hd) throw new UserError(`${person.name} has no Hit Point Dice on their sheet. A class brings them: their sheet opens from their own page under People.`);
       if (ask > left) throw new UserError(`${person.name} has ${left === 0 ? "no Hit Point Dice" : left === 1 ? "1 Hit Point Die" : `${left} Hit Point Dice`} left, not ${ask}. They come back with a Long Rest.`, 409);
       // The app rolls, never the AI and never the browser.
-      const spent = hd ? spendHitDice({ hp: before.hp, max, die: hd.die, con, ask, roll: (sides) => bookDice.die(sides) }) : { dice: [], healed: 0 };
+      const spent = hd ? spendHitDice({ hp: before.hp, max, die: hd.die, con, ask, roll: (sides) => dieOf(personId, sides) }) : { dice: [], healed: 0 };
       if (spent.dice.length > 0) event = { type: "heal", personId, who: person.name, amount: spent.healed, max };
       // Knocked out, and no die spent: the end of the Short Rest is what brings them round.
       else if (before.state === "out") event = { type: "aid", personId, who: person.name, rested: true };
@@ -174,7 +176,7 @@ export function takeRest(world: WorldDb, storyId: number, raw: unknown, opts: { 
     if (x.dropped) said.push(`${x.name} is no longer concentrating on ${x.dropped}.`);
   }
   const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, rest };
-  world.addMessage({ storyId, sceneId: scene.id, turnId: null, role: "event", kind: "dice", text: said.join(" "), data: roll });
+  writeRoll(world, { storyId, sceneId: scene.id, text: said.join(" "), data: roll });
   return roll;
 }
 

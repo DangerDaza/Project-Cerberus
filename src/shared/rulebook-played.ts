@@ -1,0 +1,80 @@
+// Playing by the rule book: a sheet as it is played, with what the character
+// chose of their species worked into it (src/shared/rulebook-born.ts).
+//
+// A sheet keeps its own numbers and the choice beside them, and the two are
+// put together here each time the sheet is read for a roll, a fight or a
+// spell. Nothing of it is saved: the page a sheet is changed on gets the sheet
+// as it is kept, so changing the choice changes what is played and leaves no
+// trace of the old one.
+
+import { bornResists, bornSpells, lineageOf, MIND, type Born } from "./rulebook-born.ts";
+import { withPath } from "./rulebook-subpath.ts";
+import { classKeyOf, kinOf, speedBonus } from "./rulebook-classes.ts";
+import { INITIATIVE_HIGH, vitalsOf } from "./rulebook-full.ts";
+import { SKILLS, TOOLS, abilityModifier, type Sheet } from "./rulebook-play.ts";
+import type { Ability } from "./rulebook.ts";
+import type { Casting, SheetSpell } from "./rulebook-spells.ts";
+
+/** Which of the book's species counts for someone, and what they chose of it. */
+export const bornOf = (sheet: Pick<Sheet, "character"> | undefined): { kin?: string; born?: Born } => {
+  const c = sheet?.character;
+  if (!c) return {};
+  const kin = kinOf(c);
+  return { ...(kin ? { kin } : {}), ...(c.born ? { born: c.born } : {}) };
+};
+
+/** The ability a species' spells are cast with: the one chosen, or while none is, the best of the three it can be. */
+export function bornAbility(sheet: Pick<Sheet, "scores">, born: Born | undefined): Ability {
+  return born?.ability ?? MIND.reduce((best, a) => (sheet.scores[a] > sheet.scores[best] ? a : best), MIND[0]!);
+}
+
+/** The Speed a Wood Elf has: "Your Speed increases to 35 feet." */
+const WOOD_SPEED = 35;
+const PLAIN_SPEED = 30;
+
+/** The sheet as it is played. `full`: the world keeps Hit Points, attacks and spells. */
+export function playedSheet(kept: Sheet, full: boolean): Sheet {
+  const sheet = withPath(kept, full);
+  const c = sheet.character;
+  const { kin, born } = bornOf(sheet);
+  if (!c || !kin) return sheet;
+  const out: Sheet = { ...sheet };
+
+  // feats/feat-descriptions/origin-feats/skilled: "proficiency in any combination of three skills or tools of your choice".
+  if (kin === "human" && born?.feat === "skilled" && born.trained) {
+    const more = born.trained;
+    out.skills = SKILLS.map((s) => s.id).filter((id) => sheet.skills.includes(id) || more.includes(id));
+    out.tools = TOOLS.map((t) => t.id).filter((id) => sheet.tools.includes(id) || more.includes(id));
+  }
+  if (!full) return out;
+
+  const v = vitalsOf(sheet);
+  const resist = bornResists(kin, born).filter((kind) => !v.resist.includes(kind));
+  // A Speed someone set by hand is left alone: only the plain one, with what the class adds, becomes a Wood Elf's.
+  const faster = lineageOf(kin, born)?.id === "wood" && [PLAIN_SPEED, PLAIN_SPEED + speedBonus(classKeyOf(c.cls) ?? "", c.level)].includes(v.speed) ? WOOD_SPEED - PLAIN_SPEED : 0;
+  // feats/feat-descriptions/origin-feats/alert: "When you roll Initiative, you can add your Proficiency Bonus to the roll."
+  const alert = kin === "human" && born?.feat === "alert" && v.initiative < abilityModifier(sheet.scores.dex) + sheet.proficiency ? sheet.proficiency : 0;
+  if (resist.length > 0 || faster > 0 || alert > 0) {
+    out.vitals = { ...v, resist: [...v.resist, ...resist], speed: v.speed + faster, initiative: Math.min(INITIATIVE_HIGH, v.initiative + alert) };
+  }
+
+  const gives = bornSpells(kin, born, c.level, sheet.proficiency);
+  if (gives.length > 0) {
+    const ability = bornAbility(sheet, born);
+    const casting: Casting = sheet.casting ?? { ability, level: c.level, slots: Array.from({ length: 9 }, () => 0), pact: null, dc: null, attack: null, spells: [] };
+    const better = abilityModifier(sheet.scores[ability]) > abilityModifier(sheet.scores[casting.ability]);
+    const spells: SheetSpell[] = [...casting.spells];
+    for (const g of gives) {
+      const at = spells.findIndex((s) => s.name.toLowerCase() === g.name.toLowerCase());
+      const has = spells[at];
+      // A spell their class gives them too is one spell with both ways to cast it, by whichever ability is better.
+      if (has) spells[at] = { ...has, ...(has.per === 0 && g.free > 0 ? { free: (has.free ?? 0) + g.free } : {}), ...(better ? { ability } : {}) };
+      else spells.push({ name: g.name, per: 0, asLevel: 0, ...(g.free > 0 ? { free: g.free } : {}), ability, born: true });
+    }
+    out.casting = { ...casting, spells };
+  }
+  return out;
+}
+
+/** elf, Trance: "You don't need to sleep, and magic can't put you to sleep." */
+export const sleepless = (sheet: Pick<Sheet, "character">): boolean => bornOf(sheet).kin === "elf";

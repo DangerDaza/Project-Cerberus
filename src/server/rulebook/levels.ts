@@ -26,7 +26,7 @@ import { UserError } from "../errors.ts";
 import { fightEvents } from "./fight.ts";
 import { bookEvents, sceneIds, standingIn } from "./full.ts";
 import { srd, type Rulebook } from "./library.ts";
-import { getSetting, hasSheet, setSheet, sheetOf } from "./light.ts";
+import { getSetting, hasSheet, keptSheet, setSheet, sheetOf } from "./light.ts";
 import { playViewRest } from "./rest.ts";
 
 const AWARD = "book_xp";
@@ -166,7 +166,7 @@ export function addExperience(world: WorldDb, storyId: number, raw: unknown): vo
     why = typeof r.why === "string" ? r.why.replace(/\s+/g, " ").trim().slice(0, WHY_MOST) : "";
   }
 
-  const sheet = sheetOf(world, person.id);
+  const sheet = keptSheet(world, person.id);
   const experience = Math.min(EXPERIENCE_MOST, Math.max(0, (sheet.experience ?? 0) + amount));
   world.db.transaction(() => {
     setSheet(world, person.id, { ...sheet, experience });

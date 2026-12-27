@@ -23,7 +23,7 @@ import {
   type SkillId,
   type ToolId,
 } from "../../shared/rulebook-play.ts";
-import type { Ability, ArmorEntry, BackgroundEntry, ClassEntry, RuleHit, SpeciesEntry } from "../../shared/rulebook.ts";
+import type { Ability, BackgroundEntry, ClassEntry, RuleHit, SpeciesEntry } from "../../shared/rulebook.ts";
 import {
   AC_HIGH,
   AC_LOW,
@@ -35,7 +35,7 @@ import {
   INITIATIVE_HIGH,
   INITIATIVE_LOW,
   SPEED_HIGH,
-  armorClassWith,
+  ownVitals,
   plainVitals,
   vitalsOf,
   vitalsWords,
@@ -43,7 +43,9 @@ import {
   type Vitals,
 } from "../../shared/rulebook-full.ts";
 import { attacksOf, type Attack } from "../../shared/rulebook-attack.ts";
-import { LEVEL_MAX, LEVEL_MIN, sheetFromClass, startedFrom } from "../../shared/rulebook-character.ts";
+import { ARMOR, SHIELD_BONUS, armorClassOf, columnWords, costWords, wornWords, type Wearer, type Worn } from "../../shared/rulebook-armor.ts";
+import { playedSheet } from "../../shared/rulebook-played.ts";
+import { LEVEL_MAX, LEVEL_MIN, sheetFromClass, speciesKey, startedFrom } from "../../shared/rulebook-character.ts";
 import { sheetFromStatBlock, type SheetFromBook } from "../../shared/rulebook-sheet.ts";
 import { CHALLENGE_RATINGS, XP_BY_RATING, XP_MOST, type Challenge } from "../../shared/rulebook-encounter.ts";
 import {
@@ -69,9 +71,12 @@ import { SheetCasting } from "./Cast.tsx";
 import { slotWords, type Casting } from "../../shared/rulebook-spells.ts";
 import { sheetWords } from "./Check.tsx";
 import { LevelUp } from "./LevelUp.tsx";
+import { BornOnSheet } from "./BornPicks.tsx";
 import { SheetMasteries } from "./WeaponList.tsx";
 import { Maker, type Waiting } from "./Maker.tsx";
 import { OwnSpeciesSection } from "./Species.tsx";
+import { SubclassOnSheet, SubclassesSection } from "./Subclasses.tsx";
+import type { OwnSubclass } from "../../shared/rulebook-subclass.ts";
 import { Credit } from "./RulebookPage.tsx";
 
 /** Every feature the app knows, as one plain list. */
@@ -226,6 +231,8 @@ export function WorldRulebook({ world }: { world: WorldDetail }) {
 
       <OwnSpeciesSection worldId={world.id} species={view.species} onChanged={setView} />
 
+      <SubclassesSection worldId={world.id} subclasses={view.subclasses} onChanged={setView} />
+
       <section className="section">
         <p className="muted">
           The rules themselves can be read and searched on <a href={href.rulebook()}>the Rule book page</a>.
@@ -241,7 +248,9 @@ export function WorldRulebook({ world }: { world: WorldDetail }) {
 export function SheetLines({ person, view }: { person: Person; view: RulebookWorldView }) {
   if (view.setting.mode === "off") return null;
   const full = view.setting.mode === "full";
-  const sheet = view.sheets[person.id];
+  // As it is played: with what they chose of their species worked in.
+  const kept = view.sheets[person.id];
+  const sheet = kept && playedSheet(kept, full);
   const p = person;
   return (
     <>
@@ -254,6 +263,11 @@ export function SheetLines({ person, view }: { person: Person; view: RulebookWor
       {full && (
         <div className="list-row-sub" data-vitals-of={p.name}>
           {vitalsWords(vitalsOf(sheet ?? plainSheet()))}
+        </div>
+      )}
+      {full && sheet?.worn && (
+        <div className="list-row-sub" data-worn-of={p.name}>
+          {[`Wears ${wornWords(sheet.worn)}.`, ...costWords(sheet)].join(" ")}
         </div>
       )}
       {full && (
@@ -383,10 +397,13 @@ function FromClass({
   full,
   origins,
   error,
+  subclasses,
   onTaken,
   onWaiting,
 }: {
   full: boolean;
+  /** The subclasses this world has of its own. */
+  subclasses: OwnSubclass[];
   /** The book's classes, backgrounds and species, with the world's own species after the book's. Null until they are asked for. */
   origins: Origins | null;
   error: string | null;
@@ -493,6 +510,7 @@ function FromClass({
               background={origins.backgrounds.find((b) => b.id === backgroundId) ?? null}
               species={origins.species.find((x) => x.id === speciesId) ?? null}
               full={full}
+              subclasses={subclasses}
               onTaken={onTaken}
               onClose={() => setMaking(false)}
               onWaiting={onWaiting}
@@ -622,6 +640,7 @@ export function SheetForm({
   person,
   existing,
   own,
+  subclasses,
   full,
   onSaved,
   onClose,
@@ -631,6 +650,8 @@ export function SheetForm({
   existing: Sheet | undefined;
   /** The species this world made for itself. */
   own: OwnSpecies[];
+  /** And its subclasses. */
+  subclasses: OwnSubclass[];
   /** The world is played the Full way: the sheet also says what a fight needs. */
   full: boolean;
   onSaved: (view: RulebookWorldView) => void;
@@ -652,7 +673,8 @@ export function SheetForm({
   const [features, setFeatures] = useState<FeatureId[]>(start.features ?? []);
   const [featuresOpen, setFeaturesOpen] = useState((start.features ?? []).length > 0);
   // What a fight needs. In Light it is neither shown nor changed, and what a sheet already holds is kept as it is.
-  const startVitals = vitalsOf(start);
+  // The sheet's own numbers, not as armour slows them: what is saved is what the boxes hold.
+  const startVitals = ownVitals(start);
   const [kept, setKept] = useState<Vitals | undefined>(start.vitals);
   const [hpMax, setHpMax] = useState(String(startVitals.hpMax));
   const [ac, setAc] = useState(String(startVitals.ac));
@@ -667,10 +689,14 @@ export function SheetForm({
   const [hitDie, setHitDie] = useState(startVitals.hitDice?.die ?? 8);
   // What they are worth as an opponent, for the book's sums on how hard a fight is. A character has none.
   const [challenge, setChallenge] = useState<Challenge | null>(start.challenge ?? null);
+  // How big they are, from their stat block: what a Goliath's blow or a push can move.
+  const [size, setSize] = useState(start.size);
   // What they attack with. Like the rest of what a fight needs, Light neither shows nor changes it.
   const [attacks, setAttacks] = useState<Attack[]>(start.attacks ?? []);
   // How many of them one Multiattack is, as a stat block says it.
   const [multiattack, setMultiattack] = useState(start.multiattack ?? "");
+  // The armour they wear and whether they carry a Shield, once it is said.
+  const [worn, setWorn] = useState<Worn | undefined>(start.worn);
   // Their spellcasting, the same way: kept as it is in a world played Light.
   const [casting, setCasting] = useState<Casting | null>(start.casting ?? null);
   // What the sheet was made from, and their Experience Points: what going up a level needs.
@@ -726,7 +752,7 @@ export function SheetForm({
   // The world's own species come after the book's, each playing by the book's species it names.
   const origins = useMemo<Origins | null>(() => (bookOrigins ? { ...bookOrigins, species: speciesIn(bookOrigins.species, own) } : null), [bookOrigins, own]);
 
-  function fill({ sheet, notes, fightNotes }: SheetFromBook, from: { name: string; page: number }): void {
+  function fill({ sheet, notes, fightNotes }: SheetFromBook, from: { name: string; page: number } | null): void {
     // A stat block or a class says what a fight needs too. Without either, the numbers follow the new scores.
     const v = sheet.vitals ?? plainVitals(sheet);
     setKept(sheet.vitals);
@@ -742,11 +768,15 @@ export function SheetForm({
     setHitDie(v.hitDice?.die ?? 8);
     // A stat block brings its Challenge Rating. A class brings a level, and takes the rating away.
     setChallenge(sheet.challenge ?? null);
+    setSize(sheet.size);
     // A stat block brings its attacks. A class brings none, and leaves the ones already here.
     if (sheet.attacks) {
       setAttacks(sheet.attacks);
       setMultiattack(sheet.multiattack ?? "");
     }
+    // A class's starting equipment says what they wear. A stat block's Armor Class is its own, and says nothing of it.
+    if (sheet.worn) setWorn(sheet.worn);
+    else if (sheet.challenge) setWorn(undefined);
     // A stat block or a spellcasting class brings its spellcasting; the spells already chosen stay when a class brings none.
     if (sheet.casting) setCasting({ ...sheet.casting, spells: sheet.casting.spells.length > 0 ? sheet.casting.spells : (casting?.spells ?? []) });
     setScores(Object.fromEntries(ABILITIES.map((a) => [a, String(sheet.scores[a])])) as Record<Ability, string>);
@@ -763,7 +793,7 @@ export function SheetForm({
     // A stat block is numbers and no class: they are shown.
     if (!sheet.character) setHandOpen(true);
     setRising(false);
-    setTaken({ words: `Filled from ${from.name}, page ${from.page} of the rule book.`, notes: full ? [...notes, ...(fightNotes ?? [])] : notes });
+    if (from) setTaken({ words: `Filled from ${from.name}, page ${from.page} of the rule book.`, notes: full ? [...notes, ...(fightNotes ?? [])] : notes });
     setError(null);
   }
 
@@ -809,9 +839,11 @@ export function SheetForm({
     }
     if (attacks.length > 0) sheet.attacks = attacks;
     if (multiattack) sheet.multiattack = multiattack;
+    if (worn) sheet.worn = worn;
     if (casting) sheet.casting = casting;
     if (features.length > 0) sheet.features = features;
     if (challenge) sheet.challenge = challenge;
+    if (size) sheet.size = size;
     if (character) sheet.character = character;
     if (numberOf(experience) > 0) sheet.experience = numberOf(experience);
     return sheet;
@@ -936,6 +968,33 @@ export function SheetForm({
                 {character.choices ? "The choices of the steps are kept with it." : "It was filled in without the steps, so no choices are kept with it."}
               </p>
               <ClassGives character={character} name={madeFrom.cls?.name ?? classWord(character.cls)} numbers={typedSheet()} full={full} />
+              {madeFrom.species && (
+                <BornOnSheet
+                  key={madeFrom.species.id}
+                  name={madeFrom.species.name}
+                  kin={speciesKey(madeFrom.species)}
+                  background={character.background}
+                  has={[...skills, ...tools]}
+                  born={character.born}
+                  onChange={(born) => {
+                    const { born: _was, ...rest } = character;
+                    setCharacter(born ? { ...rest, born } : rest);
+                  }}
+                />
+              )}
+              {madeFrom.cls && !rising && (
+                <SubclassOnSheet
+                  key={madeFrom.cls.id}
+                  subclasses={subclasses}
+                  sheet={typedSheet() ? sheetNow() : null}
+                  cls={madeFrom.cls}
+                  background={madeFrom.background}
+                  species={madeFrom.species}
+                  full={full}
+                  onChange={(next) => fill({ sheet: next, notes: [] }, null)}
+                  onPicks={setCharacter}
+                />
+              )}
               {full && madeFrom.cls && (
                 <SheetMasteries
                   character={character}
@@ -951,7 +1010,7 @@ export function SheetForm({
             </>
           ) : (
             <>
-              <FromClass full={full} origins={origins} error={originsError} onTaken={fill} onWaiting={waitClass} />
+              <FromClass full={full} subclasses={subclasses} origins={origins} error={originsError} onTaken={fill} onWaiting={waitClass} />
               {existing && (
                 <>
                   <p className="muted" data-sheet-no-character>
@@ -1008,7 +1067,7 @@ export function SheetForm({
               {madeFrom.lostSpecies && (
                 <p className="muted">The species this sheet was made as is no longer among this world's own. The level is worked out without it.</p>
               )}
-              <LevelUp mine={raising} cls={madeFrom.cls} background={madeFrom.background} species={madeFrom.species} full={full} onLeveled={leveled} onClose={() => setRising(false)} onWaiting={waitLevel} />
+              <LevelUp mine={raising} cls={madeFrom.cls} background={madeFrom.background} species={madeFrom.species} full={full} subclasses={subclasses} onLeveled={leveled} onClose={() => setRising(false)} onWaiting={waitLevel} />
             </>
           )}
         </div>
@@ -1236,7 +1295,19 @@ export function SheetForm({
                 </Field>
               )}
             </div>
-            <FromArmor dexterity={numberOf(scores.dex)} onUse={(n) => setAc(String(n))} />
+            <FromArmor
+              who={{ scores: { str: numberOf(scores.str), dex: numberOf(scores.dex), con: numberOf(scores.con), wis: numberOf(scores.wis), cha: numberOf(scores.cha) }, character }}
+              opts={{
+                defense: character?.choices?.picks.style?.includes("defense") === true,
+                draconic: character?.choices?.subclass === true && character.level >= 3,
+              }}
+              worn={worn}
+              onUse={(n, w) => {
+                setAc(String(n));
+                setWorn(w);
+              }}
+              onForget={() => setWorn(undefined)}
+            />
             <SheetAttacks attacks={attacks} onChange={setAttacks} sheet={typedSheet()} />
             {multiattack && (
               <p className="fine" data-sheet-multiattack>
@@ -1315,7 +1386,7 @@ export function SheetForm({
  */
 function ClassGives({ character, name, numbers, full }: { character: Character; name: string; numbers: Pick<Sheet, "scores" | "proficiency"> | null; full: boolean }) {
   const sub = character.choices?.subclass === true;
-  const notes = featuresAt(character.cls, character.level, sub);
+  const notes = featuresAt(character.cls, character.level, sub, character.own);
   if (notes.length === 0) return null;
   const state = numbers ? classStateOf({ character, ...numbers }) : null;
   // A count that only grows with each use (Relentless Rage's DC, Overchannel's cost) is the app's to keep, and is not listed.
@@ -1351,65 +1422,77 @@ function ClassGives({ character, name, numbers, full }: { character: Character; 
   );
 }
 
-/** Works an Armor Class out from the book's armour table and their Dexterity. Nothing is kept of what was picked: only the number goes on the sheet. */
-function FromArmor({ dexterity, onUse }: { dexterity: number; onUse: (ac: number) => void }) {
-  const [open, setOpen] = useState(false);
-  const [armor, setArmor] = useState<ArmorEntry[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [worn, setWorn] = useState("");
-  const [shield, setShield] = useState(false);
-
+/**
+ * What they wear, and the Armor Class it comes to (src/shared/rulebook-armor.ts). The button fills the Armor Class box
+ * and keeps the armour and the Shield on the sheet, from which the app works out by itself what they cost.
+ */
+function FromArmor({
+  who,
+  opts,
+  worn,
+  onUse,
+  onForget,
+}: {
+  who: Wearer;
+  opts: { defense: boolean; draconic: boolean };
+  worn: Worn | undefined;
+  onUse: (ac: number, worn: Worn) => void;
+  onForget: () => void;
+}) {
+  const [armor, setArmor] = useState(worn?.armor ?? "");
+  const [shield, setShield] = useState(worn?.shield ?? false);
   useEffect(() => {
-    if (!open || armor) return;
-    let gone = false;
-    api
-      .rulebookEntries("armor")
-      .then((found) => {
-        if (!gone) setArmor(found.filter((e): e is ArmorEntry => e.kind === "armor"));
-      })
-      .catch((err: unknown) => {
-        if (!gone) setError(messageOf(err));
-      });
-    return () => {
-      gone = true;
-    };
-  }, [open, armor]);
-
-  const shieldEntry = armor?.find((a) => a.category.startsWith("Shield")) ?? null;
-  const body = armor?.filter((a) => !a.category.startsWith("Shield")) ?? [];
-  const picked = body.find((a) => a.id === worn) ?? null;
-  const result = Number.isNaN(dexterity) ? Number.NaN : armorClassWith(picked, shield ? shieldEntry : null, dexterity);
+    setArmor(worn?.armor ?? "");
+    setShield(worn?.shield ?? false);
+  }, [worn]);
+  const picked: Worn = { armor, shield };
+  const known = Object.values(who.scores).every((n) => !Number.isNaN(n));
+  const result = known ? armorClassOf(who, picked, opts) : null;
+  const follows = known ? [...(result?.why ?? []), ...costWords({ ...who, worn: picked })] : [];
 
   return (
-    <details className="sheet-from-armor" open={open} onToggle={(e) => setOpen(e.currentTarget.open)} data-sheet-from-armor>
+    <details className="sheet-from-armor" data-sheet-from-armor>
       <summary>
-        <span className="field-label">Work Armor Class out from what they wear</span>
+        <span className="field-label" data-sheet-worn>
+          {worn ? `They wear ${wornWords(worn)}` : "Work Armor Class out from what they wear"}
+        </span>
       </summary>
-      {error && <Notice>{error}</Notice>}
-      {!armor && !error && <p className="muted">Opening the rule book...</p>}
-      {armor && (
-        <div className="form-two">
-          <Field label="Armour">
-            <select value={worn} onChange={(e) => setWorn(e.target.value)}>
-              <option value="">No armour</option>
-              {body.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name} ({a.armorClass})
-                </option>
-              ))}
-            </select>
-          </Field>
-          <div className="field">
-            <label className="check">
-              <input type="checkbox" checked={shield} onChange={(e) => setShield(e.target.checked)} />
-              <span>A Shield ({shieldEntry?.armorClass ?? "+2"})</span>
-            </label>
-            <div>
-              <Button small disabled={Number.isNaN(result)} onClick={() => onUse(result)} data-use-armor>
-                {Number.isNaN(result) ? "Fill in Dexterity first" : `Use Armor Class ${result}`}
-              </Button>
-            </div>
+      <div className="form-two">
+        <Field label="Armour">
+          <select value={armor} onChange={(e) => setArmor(e.target.value)}>
+            <option value="">No armour</option>
+            {ARMOR.map((a) => (
+              <option key={a.name} value={a.name}>
+                {a.name} ({columnWords(a)})
+              </option>
+            ))}
+          </select>
+        </Field>
+        <div className="field">
+          <label className="check">
+            <input type="checkbox" checked={shield} onChange={(e) => setShield(e.target.checked)} />
+            <span>A Shield (+{SHIELD_BONUS})</span>
+          </label>
+          <div>
+            <Button small disabled={!result} onClick={() => result && onUse(result.ac, picked)} data-use-armor>
+              {result ? `Use Armor Class ${result.ac}` : "Fill in the scores first"}
+            </Button>
           </div>
+        </div>
+      </div>
+      {follows.length > 0 && (
+        <ul className="fine" data-armor-follows>
+          {follows.map((words) => (
+            <li key={words}>{words}</li>
+          ))}
+        </ul>
+      )}
+      <p className="fine">The button also keeps on the sheet what they wear. The app then counts by itself what it costs them: Stealth, Speed, and what wearing it without training does.</p>
+      {worn && (
+        <div>
+          <Button small look="quiet" onClick={onForget} data-forget-armor>
+            Do not keep what they wear
+          </Button>
         </div>
       )}
     </details>

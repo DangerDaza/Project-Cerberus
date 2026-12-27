@@ -3927,6 +3927,11 @@ p.preset-panel-body {
 .sheet-from-armor .btn {
   margin-top: 0.5rem;
 }
+/* What follows from what they wear, a line each. */
+.sheet-from-armor ul {
+  margin: 0.5rem 0 0;
+  padding-left: 1.2rem;
+}
 
 /* Hit Points on the play screen: a line for each person here, then what to do to one of them. */
 .standing-list {
@@ -4648,6 +4653,16 @@ button.fighter[aria-pressed="true"] {
   font-size: var(--size);
   margin-right: 6px;
 }
+/* Heroic Inspiration: a die just thrown, offered again. */
+.inspire {
+  display: grid;
+  gap: 6px;
+  margin-block: 8px;
+}
+.inspire .row {
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
 .fight-moves {
   display: flex;
   flex-wrap: wrap;
@@ -4714,6 +4729,10 @@ button.fighter[aria-pressed="true"] {
 .fight-cast > select {
   width: auto;
   min-height: 44px;
+}
+.fight-keeps {
+  flex: 1 0 100%;
+  margin: 0;
 }
 .fight-end {
   display: grid;

@@ -67,6 +67,14 @@ export function weaponOf(attack: Pick<Attack, "name">): (typeof WEAPONS)[number]
   return WEAPONS.filter((w) => new RegExp(`\\b${w.name.toLowerCase()}s?\\b`).test(name)).sort((a, b) => b.name.length - a.name.length)[0];
 }
 
+const HEAVY = ["Glaive", "Greataxe", "Greatsword", "Halberd", "Lance", "Maul", "Pike", "Heavy Crossbow", "Longbow"];
+const VERSATILE = ["Quarterstaff", "Spear", "Battleaxe", "Longsword", "Trident", "Warhammer", "War Pick"];
+/** Which of the properties that something may ask for the weapon of an attack has. */
+export function propertiesOf(attack: Pick<Attack, "name">): string[] {
+  const name = weaponOf(attack)?.name ?? "";
+  return [...(HEAVY.includes(name) ? ["Heavy"] : []), ...(VERSATILE.includes(name) ? ["Versatile"] : [])];
+}
+
 const WRITTEN = /\bMastery, (Cleave|Graze|Nick|Push|Sap|Slow|Topple|Vex)\b/;
 
 /**

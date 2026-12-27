@@ -20,6 +20,7 @@ import {
   levelNews,
   levelReached,
   levelUp,
+  levelWith,
   ownSpeciesEntry,
   ownSpeciesWords,
   progressOf,
@@ -30,12 +31,14 @@ import {
   readOwnSpecies,
   sheetAfterLevel,
   speciesIn,
+  takeSubclass,
   type Origin,
   type OwnSpecies,
 } from "../../src/shared/rulebook-levels.ts";
 import { makeCharacter, makerPlan, startChoices, type MakerBook, type MakerChoices } from "../../src/shared/rulebook-maker.ts";
 import type { Sheet } from "../../src/shared/rulebook-play.ts";
 import type { PlayState } from "../../src/shared/types.ts";
+import { reedCaptain } from "../helpers/subclass.ts";
 import { createApp } from "../../src/server/app.ts";
 import { fightDo } from "../../src/server/rulebook/fight.ts";
 import { changeHitPoints } from "../../src/server/rulebook/full.ts";
@@ -259,10 +262,10 @@ describe("species a world makes for itself", () => {
     expect(stone.vitals!.resist).toEqual(["Poison"]);
     expect(stone.features).toEqual(dwarf.features);
 
-    // One that plays as a Human has a Human's second Origin feat, said under its own name.
+    // One that plays as a Human has a Human's choices, said under its own name.
     const asHuman = ownSpeciesEntry(roadfolk!, speciesAll);
     expect(sheetFromClass(cls("Fighter"), 1, null, asHuman).left).toContain(
-      "A Roadfolk also has one more Origin feat. The book recommends Skilled, which gives three more skills or tools.",
+      `A Roadfolk also chooses their size and one more Origin feat. It is asked on this sheet, under "Class and level".`,
     );
 
     // One that plays as none of the book's has a speed and nothing else the rules know.
@@ -327,6 +330,33 @@ describe("going up a level", () => {
     c.equipment = ["A", "A"];
   };
   const fighter = origin("Fighter", "Soldier", species("Human"));
+
+  it("one of the world's own subclasses takes the book's off the sheet, and giving it up puts the book's back", () => {
+    const { sheet } = madeBy(fighter, 3, (c) => {
+      soldier(c);
+      c.subclass = true;
+    });
+    const own = { printed: false, own: reedCaptain, path: { id: "reed-captain", picks: { knack: ["hook"] } } };
+    const taken = takeSubclass(sheet, fighter, own, true);
+    expect(sheet.features).toContain("improved-critical");
+    expect(taken.features ?? []).not.toContain("improved-critical");
+    expect(taken).toMatchObject({ character: { choices: { subclass: false }, path: own.path } });
+    // The numbers it gives are worked in when the sheet is played, and not here.
+    expect(taken.vitals).toEqual(sheet.vitals);
+    const back = takeSubclass(taken, fighter, { printed: true }, true);
+    expect(back.features).toEqual(sheet.features);
+    expect(back.character!.path).toBeUndefined();
+  });
+
+  it("reaching level 3 with one of the world's own asks for its choices and no longer for the book's", () => {
+    const { sheet } = madeBy(fighter, 2, soldier);
+    const up = levelUp(sheet, fighter, next(fighter, sheet), { full: true });
+    expect(up.open.some((line) => line.startsWith("Subclass:"))).toBe(true);
+    const with_ = levelWith(up, { printed: false, own: reedCaptain, path: { id: "reed-captain", picks: {} } }, ["Ferry Craft: 2 more"]);
+    expect(with_.open.some((line) => line.startsWith("Subclass:"))).toBe(false);
+    expect(with_.open).toContain("Reed Captain, Ferry Craft: 2 more.");
+    expect(with_.sheet.character).toMatchObject({ level: 3, path: { id: "reed-captain" } });
+  });
 
   it("a Fighter of level 1 reaches level 2: one more Hit Point Die and the fixed Hit Points, and the rest as it was", () => {
     const { sheet } = madeBy(fighter, 1, soldier);
