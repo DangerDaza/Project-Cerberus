@@ -8,7 +8,7 @@
 // between, so one tape is all that is ever open.
 
 import { INSPIRATION } from "../../shared/rulebook-classes.ts";
-import type { Rolled, Tape } from "../../shared/rulebook-inspire.ts";
+import { againWords, type Rolled, type Tape } from "../../shared/rulebook-inspire.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { MessageRow, WorldDb } from "../db/worlddb.ts";
 import { bookDice } from "./light.ts";
@@ -51,7 +51,7 @@ export function writeRoll(world: WorldDb, line: { storyId: number; sceneId: numb
     ...(by ? { inspired: by } : {}),
     ...(made && could ? { tape: { did: made.did, request: made.request, dice: made.dice } } : {}),
   };
-  const text = by ? `${line.text} Heroic Inspiration: ${by.who} threw one die again, a ${by.was} on the d${by.sides} that became a ${by.now}.` : line.text;
+  const text = by ? `${line.text} ${againWords(by)}` : line.text;
   return world.addMessage({ storyId: line.storyId, sceneId: line.sceneId, turnId: null, role: "event", kind: "dice", text, data });
 }
 

@@ -33,6 +33,7 @@ import {
   type SkillId,
   type ToolId,
 } from "../../shared/rulebook-play.ts";
+import { againWords } from "../../shared/rulebook-inspire.ts";
 import { conditionsFor } from "../../shared/rulebook-attack.ts";
 import type { Ability } from "../../shared/rulebook.ts";
 import type { DiceRoll, PlayState } from "../../shared/types.ts";
@@ -453,6 +454,7 @@ export function CheckLine({ roll }: { roll: DiceRoll }) {
           {line}
         </small>
       ))}
+      {roll.inspired && <small className="check-why">{againWords(roll.inspired)}</small>}
     </>
   );
 }

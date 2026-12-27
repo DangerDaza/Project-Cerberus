@@ -82,6 +82,8 @@ test("a world's own species, a character made as one, experience from jobs, and 
   // What a Fighter chooses for themselves: a Fighting Style, and the three kinds of weapon whose mastery they use.
   await maker.locator('[data-pick="style"] [data-pick-option="great-weapon-fighting"] input').check();
   for (const weapon of ["greatsword", "flail", "javelin"]) await maker.locator(`[data-pick="masteries"] [data-pick-option="weapon:${weapon}"] input`).check();
+  // Whoever plays as an Elf has an Elven Lineage to choose.
+  await maker.locator('[data-pick="lineage"] [data-pick-option="wood"] input').check();
   await expect(maker.locator("[data-maker-done]")).toBeVisible();
   await maker.locator("[data-maker-take]").click();
   const taken = sheet.locator("[data-sheet-taken]");

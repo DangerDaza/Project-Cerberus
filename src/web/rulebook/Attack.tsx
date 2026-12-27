@@ -28,6 +28,7 @@ import {
   type AttackRequest,
   type Cover,
 } from "../../shared/rulebook-attack.ts";
+import { againWords } from "../../shared/rulebook-inspire.ts";
 import { DAMAGE_TYPES, eventNumbers, vitalsOf, type DamageType } from "../../shared/rulebook-full.ts";
 import { bookCondition, plainSheet, signed, type RulebookPlay, type Sheet } from "../../shared/rulebook-play.ts";
 import type { WeaponEntry } from "../../shared/rulebook.ts";
@@ -339,6 +340,7 @@ export function AttackLine({ roll, text }: { roll: DiceRoll; text: string }) {
       {roll.book && roll.stood && ` ${a.target} ${afterWords(roll.stood)}.`}
       {a.mastery?.says && a.mastery.name !== "Graze" && ` ${a.mastery.says}`}
       {roll.held && ` ${heldLine(roll.held)}`}
+      {roll.inspired && ` ${againWords(roll.inspired)}`}
       {a.hit && a.rider && <span className="fine book-rider"> The book adds, for you to see to: {a.rider}</span>}
     </Told>
   );

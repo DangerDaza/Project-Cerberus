@@ -53,3 +53,7 @@ export function worthAgain(dice: readonly Rolled[], who: number): Again[] {
 
 /** "the 4 on the d20". */
 export const dieWords = (d: Rolled): string => `the ${d.n} on the d${d.sides}`;
+
+/** What a line says once one of its dice was thrown again. */
+export const againWords = (by: { who: string; was: number; sides: number; now: number }): string =>
+  `Heroic Inspiration: ${by.who} threw one die again, a ${by.was} on the d${by.sides} that became a ${by.now}.`;

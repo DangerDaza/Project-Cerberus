@@ -4,6 +4,7 @@
 // rolling; this only asks for it and says what will be rolled beforehand.
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { againWords } from "../../shared/rulebook-inspire.ts";
 import { damageNumbers } from "../../shared/rulebook-attack.ts";
 import { eventNumbers } from "../../shared/rulebook-full.ts";
 import { afterWords, castResultWords, didWords } from "../../shared/rulebook-short.ts";
@@ -379,6 +380,7 @@ export function CastLine({ roll, text }: { roll: DiceRoll; text: string }) {
       )}
       {roll.book && roll.stood && <p>{`${c.who}: ${didWords(roll.book)}, ${afterWords(roll.stood)}.${roll.held ? ` ${heldLine(roll.held)}` : ""}`}</p>}
       {holds && <p>{holds}</p>}
+      {roll.inspired && <p>{againWords(roll.inspired)}</p>}
     </Told>
   );
 }
