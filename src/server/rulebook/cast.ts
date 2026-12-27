@@ -48,6 +48,7 @@ import { bookEvents, endureOf, fateOf, requireFull, sceneIds } from "./full.ts";
 import { holdCheck, spellEvents } from "./hold.ts";
 import { spellNamed, spellText } from "./library.ts";
 import { bookDice, countedConditions, getSetting, sheetOf } from "./light.ts";
+import { armorNamed, hindersOf } from "../../shared/rulebook-armor.ts";
 import { SUBCLASS_LEVEL, classKeyOf, classStateOf, type ClassState, type UseRoll } from "../../shared/rulebook-classes.ts";
 import { AFFINITIES } from "../../shared/rulebook-picks.ts";
 import { againCost, isLong, missing, spellCost } from "../../shared/rulebook-turn.ts";
@@ -205,6 +206,10 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
   // classes/barbarian/barbarian-class-features/level-1-rage: "You can't maintain Concentration, and you can't cast spells."
   // Rolling again what a spell cast before the Rage still does is no casting.
   if (r.again !== true && isOn(world, storyId, caster.id, "rage")) throw new UserError(`${caster.name} is raging, and no spell is cast in a Rage. End the Rage under Features first.`, 409);
+  // equipment/armor/armor-training: "If you wear Light, Medium, or Heavy armor and lack training with it, you have
+  // Disadvantage on any D20 Test that involves Strength or Dexterity, and you can't cast spells."
+  const untrained = hindersOf(sheet).untrained;
+  if (r.again !== true && untrained) throw new UserError(`${caster.name} wears ${untrained}, and no spell is cast in it. Change what they wear on their sheet first.`, 409);
 
   const wanted = typeof r.spell === "string" ? r.spell : "";
   const entry = spellNamed(wanted);
@@ -284,6 +289,13 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
   });
   if (effect && targets.length === 0) throw new UserError(`Say who ${entry.name} is cast at.`);
   if (effect?.attack && targets.some((t) => t.id === caster.id)) throw new UserError("Nobody attacks themselves.");
+  // spells/spell-descriptions/mage-armor: "You touch a willing creature who isn't wearing armor."
+  if (entry.name === "Mage Armor" && how !== "again") {
+    for (const t of targets.length > 0 ? targets : [caster]) {
+      const on = armorNamed(sheetOf(world, t.id).worn?.armor ?? "");
+      if (on) throw new UserError(`${t.name} wears ${on.name}, and Mage Armor is for someone who wears no armor.`, 409);
+    }
+  }
   // What the spell leaves on whom it takes hold of, which a fight's lines keep (src/shared/rulebook-spell-leaves.ts),
   // and the number of creatures its own words give it.
   const kept = r.plain === true ? undefined : spellLeaves(entry.name);

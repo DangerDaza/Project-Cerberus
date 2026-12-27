@@ -18,6 +18,7 @@
 //      narrator's requests are entries in the rules store.
 
 import { MULTIATTACK_MOST } from "../../shared/rulebook-multiattack.ts";
+import { readWorn } from "../../shared/rulebook-armor.ts";
 import { randomInt } from "node:crypto";
 import type { Condition } from "../../shared/rules.ts";
 import {
@@ -165,6 +166,10 @@ export function checkSheet(raw: unknown): Sheet {
     if (read.attacks.length > 0) sheet.attacks = read.attacks;
   }
   if (typeof r.multiattack === "string" && r.multiattack.trim() !== "") sheet.multiattack = r.multiattack.trim().slice(0, MULTIATTACK_MOST);
+  // What they wear. A sheet may leave it out, and then nothing follows from it.
+  const worn = readWorn(r.worn);
+  if ("problem" in worn) throw new UserError(worn.problem);
+  if (worn.worn) sheet.worn = worn.worn;
   // Their spellcasting. A sheet may leave it out. Every spell on it is one of the rule book's, kept under the book's own spelling.
   if (r.casting !== undefined && r.casting !== null) {
     const read = readCasting(r.casting);
@@ -466,7 +471,7 @@ export function rollCheck(
   const sheet = sheetOf(world, person.id);
   const names = countedConditions(world, storyId, person.id).map((c) => c.name);
   // A raging Barbarian's Primal Knowledge makes some checks with Strength when that is the better chance.
-  const { plan, ability } = planCheckBest(sheet, opts.counting?.(person.id, names) ?? names, { ...input, raging: opts.raging?.(person.id) ?? false, large: opts.large?.(person.id) ?? false }, input.dc);
+  const { plan, ability } = planCheckBest(sheet, opts.counting?.(person.id, names) ?? names, { ...input, raging: opts.raging?.(person.id) ?? false, large: opts.large?.(person.id) ?? false, unworn: getSetting(world).mode !== "full" }, input.dc);
   // Bless and Bane: a d4 on a saving throw, or off it. Full worlds only, where a fight's lines can leave them.
   if (input.kind === "save" && !plan.fails && getSetting(world).mode === "full") {
     const d4 = d4sNow(world, storyId, person.id, (sides) => bookDice.die(sides));

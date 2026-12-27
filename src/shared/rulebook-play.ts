@@ -18,6 +18,7 @@ import { hasFeature, withLuck, type FeatureId } from "./rulebook-features.ts";
 import type { GoodsOffer, GoodsView } from "./rulebook-goods.ts";
 import { primalFits, primalWhy } from "./rulebook-rage.ts";
 import type { AnswerOffer } from "./rulebook-answers.ts";
+import { hindersOf, strOrDex, type Worn } from "./rulebook-armor.ts";
 import type { UsesView } from "./rulebook-classes.ts";
 import type { RestView } from "./rulebook-rest.ts";
 import type { Casting, CastingView } from "./rulebook-spells.ts";
@@ -210,6 +211,12 @@ export interface Sheet {
   attacks?: Attack[];
   /** A stat block's Multiattack, as the book prints it (src/shared/rulebook-multiattack.ts). */
   multiattack?: string;
+  /**
+   * The armour they wear and whether they carry a Shield
+   * (src/shared/rulebook-armor.ts). Used only in a world played the Full way,
+   * and left out of a sheet that does not say: nothing follows from it then.
+   */
+  worn?: Worn;
   /**
    * Their spellcasting: the ability they cast with, their spell slots and
    * their spells. Used only in a world played the Full way, and left out of a
@@ -630,6 +637,8 @@ export function planCheck(
     against?: readonly string[];
     /** A Goliath's Large Form is on: "you have Advantage on Strength checks" (character-origins/character-species/species-descriptions/goliath). */
     large?: boolean;
+    /** The world is played Light, which keeps nothing of what is worn: armour changes no roll there. */
+    unworn?: boolean;
   },
 ): CheckPlan {
   const because: string[] = [];
@@ -668,6 +677,18 @@ export function planCheck(
       penalty += e.offPerLevel * found.level;
       because.push(`${shown}: ${e.offPerLevel * found.level} off the roll.`);
     }
+  }
+  // What they wear (src/shared/rulebook-armor.ts): "If you wear Light, Medium, or Heavy armor and lack training with
+  // it, you have Disadvantage on any D20 Test that involves Strength or Dexterity", and "the wearer has Disadvantage
+  // on Dexterity (Stealth) checks" where the armour's line says so.
+  const armor = input.unworn ? null : hindersOf(sheet);
+  if (armor?.untrained && strOrDex(input.ability)) {
+    worse = true;
+    because.push(`${armor.untrained}: Disadvantage on every roll made with Strength or Dexterity.`);
+  }
+  if (armor?.stealth && input.kind === "check" && input.skill === "stealth" && input.ability === "dex") {
+    worse = true;
+    because.push(armor.stealth);
   }
   // The features on the sheet that are always on (src/shared/rulebook-features.ts). Each line is its sentence in the book.
   const has = (id: FeatureId): boolean => hasFeature(sheet.features, id);

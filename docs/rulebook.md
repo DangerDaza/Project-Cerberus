@@ -522,7 +522,8 @@ In Full a sheet has a second part, "In a fight":
 - **Hit Points**, the number they have when uninjured.
 - **Armor Class**. A helper works it out from the book's armour table and
   their Dexterity ("Chain Shirt: 13 + Dex modifier (max 2)", a Shield's +2),
-  and only the number is kept.
+  and only the number is kept. (Since R71 the sheet keeps what is worn as
+  well, and the app counts what it costs.)
 - **Speed** and the **Initiative** bonus.
 - The damage types they **resist**, are **immune** to, or are **vulnerable**
   to, out of the book's thirteen.
@@ -1343,6 +1344,38 @@ What people carry, fights with company, and ending a scene (R45, R46):
     hand, with the card Redirect the blow, as before. Outside a fight the
     three feature cards and Shield are used by hand as before, with the
     hit's damage typed in.
+240. What someone wears is said on their sheet: the armour by its name in the
+    Armor table, and whether they carry a Shield. A sheet that does not say
+    it is played as before: its Armor Class is the number in the box and
+    nothing is counted against them. Full worlds only; a world played Light
+    leaves armour to the telling.
+241. Armor training comes from the class the sheet names, with a Protector
+    Cleric's Heavy armor and a Warden Druid's Medium armor. Someone whose
+    sheet names no class of the book is trained with whatever they wear: a
+    stat block's armour is its own, and a sheet filled in by hand names no
+    class to ask. Training a world's own subclass gives is not known yet.
+242. Armor Class stays the number in the sheet's box. "Use Armor Class" works
+    it out from what is worn and fills the box, which can still be changed
+    by hand, for armour that is more than its line in the table.
+243. The 10 feet that armour costs someone too weak for it are counted when
+    the story is played and never written into the Speed box, so a Strength
+    raised later gives them back by itself.
+244. "Disadvantage on any D20 Test that involves Strength or Dexterity" is
+    counted for every ability check and saving throw made with either, for
+    Initiative, and for every attack on a sheet's list, the Unarmed Strike
+    among them: the app does not keep which of the two a listed attack was
+    worked out with, and a weapon is swung or loosed with one or the other.
+245. "and you can't cast spells" refuses every casting, a cantrip and a spell
+    a feature or a species gives among them. A spell already cast is still
+    rolled again.
+246. Mage Armor is refused on someone whose sheet says they wear armour. The
+    Armor Class it gives is still set by hand (R64).
+247. A Rage is not entered in Heavy armor. One ending early because Heavy
+    armor is put on is not played: that takes ten minutes, and a Rage lasts
+    ten at most.
+248. The Speed a Barbarian's Fast Movement, a Monk's Unarmored Movement and a
+    Ranger's Roving add is worked into the Speed box when the sheet is made
+    from the class. Armour changed afterwards does not change that box.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): damage a stat
@@ -3257,3 +3290,79 @@ from Magic Missile"); Cutting Words against a damage roll or a check (pick
 237); a Monk's Redirect (pick 239); a die added to one's own roll that
 failed (Bardic Inspiration, Tactical Mind in a fight, Indomitable knowing
 its saving throw), which comes next; and anything outside a fight.
+
+## R71. The armour and Shield a character wears
+
+More of the owner's rule in R60. Until now a sheet kept one number of all
+this, the Armor Class, and the helper that worked it out forgot what was
+picked. Everything else the Armor table says was left to the player. The
+sheet now keeps what is worn, and the app counts what it costs (picks 240 to
+248). Full worlds only; one optional field on a sheet (`worn`), no new
+table and no new kind of line.
+
+**By the book.** The Armor table's two columns: "If the table shows a
+Strength score in the Strength column for an armor type, that armor reduces
+the wearer's speed by 10 feet unless the wearer has a Strength score equal
+to or higher than the listed score." "If the table shows "Disadvantage" in
+the Stealth column for an armor type, the wearer has Disadvantage on
+Dexterity (Stealth) checks." Training: "A character's class and other
+features determine the character's armor training. A monster has training
+with any armor in its stat block." "If you wear Light, Medium, or Heavy
+armor and lack training with it, you have Disadvantage on any D20 Test that
+involves Strength or Dexterity, and you can't cast spells." "You gain the
+Armor Class benefit of a Shield only if you have training with it." And
+elsewhere: a Rage, "You can enter it as a Bonus Action if you aren't
+wearing Heavy armor"; Mage Armor, "You touch a willing creature who isn't
+wearing armor."
+
+**On the sheet.** "Work Armor Class out from what they wear" lists the
+table's twelve suits and a Shield. It says what the choice comes to before
+anything is kept: the Armor Class, line by line, and every cost in words.
+"Use Armor Class" fills the box and keeps what is worn on the sheet; "Do not
+keep what they wear" takes it off again. The person's line under People
+then says what they wear and what it costs. A sheet made step by step keeps
+the armour and Shield of the starting equipment chosen.
+
+**Armor Class.** In armour: its own line, with no more of the Dexterity
+modifier than the line allows, and 1 more with the Defense style ("While
+you're wearing Light, Medium, or Heavy armor, you gain a +1 bonus to Armor
+Class"). In none: 10 and the Dexterity modifier, or where it is higher a
+Barbarian's Unarmored Defense ("10 plus your Dexterity and Constitution
+modifiers. You can use a Shield and still gain this benefit"), a Monk's
+("While you aren't wearing armor or wielding a Shield, your base Armor
+Class equals 10 plus your Dexterity and Wisdom modifiers") or a Draconic
+Sorcerer's Draconic Resilience ("10 plus your Dexterity and Charisma
+modifiers"). A Shield adds 2 for those trained with it and nothing for the
+rest.
+
+**What the app then counts by itself.**
+
+- A Dexterity (Stealth) check in armour whose line says so is rolled with
+  Disadvantage, from Check and when the narrator asks for the roll.
+- In armour they lack training with, every ability check and saving throw
+  made with Strength or Dexterity, their Initiative and every attack from
+  their sheet's list is rolled with Disadvantage (pick 244), each line
+  saying why, and every spell they try to cast is refused (pick 245).
+- Too weak for the armour, their Speed is 10 feet less in a fight (pick 243).
+- A Rage is refused in Heavy armor, and Mage Armor on someone in armour.
+- The narrator is told what they wear now in place of what they set out in.
+
+**Training.** Each class's Armor Training line, a Protector Cleric's
+"training with Heavy armor" and a Warden Druid's "training with Medium
+armor" (pick 241).
+
+Held against the book by `tests/unit/rulebook-armor.test.ts` (every
+sentence quoted here; the table line for line against the book's own
+entries and each class's training against its Armor Training line; and in a
+story the Stealth check, each roll of an untrained wearer, the refused
+spell, Rage and Mage Armor, a world played Light, and a sheet that says
+nothing as before) and `tests/e2e/13-rulebook-armor.spec.ts` (desk and
+phone).
+
+Still the player's: training from a world's own subclass (pick 241), which
+until then is best left unsaid on such a sheet; the Speed a class adds when
+armour changes after the sheet was made (pick 248); a Monk's Martial Arts
+and Unarmored Movement, which the book ends in armour or with a Shield;
+Mage Armor's own Armor Class; armour that is more than its line in the
+table, by the Armor Class box; and the minutes it takes to put armour on or
+take it off, which are the telling's.

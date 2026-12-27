@@ -81,7 +81,7 @@ function PlanWords({
   const standing = (book.standing ?? []).find((s) => s.personId === personId)?.standing;
   // What is switched on for them counts as the server counts it: a Rage, a Goliath's Large Form.
   const on = (book.uses ?? []).find((u) => u.personId === personId)?.on.map((o) => o.id) ?? [];
-  const { plan, ability } = planCheckBest(sheet, conditionsFor(book.counted[personId] ?? [], standing), { ...input, raging: on.includes("rage"), large: on.includes("large-form") }, dc);
+  const { plan, ability } = planCheckBest(sheet, conditionsFor(book.counted[personId] ?? [], standing), { ...input, raging: on.includes("rage"), large: on.includes("large-form"), unworn: book.mode !== "full" }, dc);
   const dice = plan.fails ? "No roll" : plan.mode === "advantage" ? "The higher of two d20" : plan.mode === "disadvantage" ? "The lower of two d20" : "d20";
   return (
     <p className="check-plan" data-check-plan>

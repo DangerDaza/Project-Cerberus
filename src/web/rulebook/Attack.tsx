@@ -29,6 +29,7 @@ import {
   type Cover,
 } from "../../shared/rulebook-attack.ts";
 import { DAMAGE_TYPES, eventNumbers, vitalsOf, type DamageType } from "../../shared/rulebook-full.ts";
+import { hindersOf } from "../../shared/rulebook-armor.ts";
 import { bookCondition, plainSheet, signed, type RulebookPlay, type Sheet } from "../../shared/rulebook-play.ts";
 import type { WeaponEntry } from "../../shared/rulebook.ts";
 import { classStateOf } from "../../shared/rulebook-classes.ts";
@@ -122,6 +123,7 @@ export function AttackForm({ book, onAttack, onClose }: { book: RulebookPlay; on
     ? planAttack(attack, own, theirs, vitalsOf(sheetOf(target.personId)).ac, input, {
         features: attacker ? sheetOf(attacker.personId).features : undefined,
         targetFeatures: sheetOf(target.personId).features,
+        untrained: attacker ? hindersOf(sheetOf(attacker.personId)).untrained : "",
         ...(strike.advantage ? { advantage: strike.advantage } : {}),
         ...(strike.forgo ? { forgo: true } : {}),
       })

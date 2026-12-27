@@ -19,6 +19,7 @@
 import type { Ability, ArmorEntry, BackgroundEntry, ClassEntry, SpeciesEntry } from "./rulebook.ts";
 import type { Attack } from "./rulebook-attack.ts";
 import { featureOf, featuresFor, type FeatureId } from "./rulebook-features.ts";
+import { armorNamed, hindersOf } from "./rulebook-armor.ts";
 import { UNARMORED_DEFENSE, armorClassWith, hitDieOf, hitPointsAt, readArmorClass, speedOf } from "./rulebook-full.ts";
 import { slotWords, slotsFor, type SheetSpell } from "./rulebook-spells.ts";
 import { SUBCLASS_LEVEL, speedBonus, subclassOf } from "./rulebook-classes.ts";
@@ -531,6 +532,14 @@ export function sheetFromClass(
   left.push(
     `Hit Points are ${sheet.vitals.hpMax}: a d${die} Hit Point Die at each level, counted the fixed way, with Constitution ${scores.con}${dwarf ? `, and ${lvl} more for a Dwarf's Dwarven Toughness` : ""}${draconic ? `, and ${lvl} more for Draconic Resilience` : ""}. If Constitution is raised, they rise by ${lvl} for each step its modifier gains.`,
   );
+  // What they wear is kept on the sheet, for the rolls it changes and the Speed it costs (src/shared/rulebook-armor.ts).
+  if (worn) {
+    sheet.worn = { armor: armorNamed(worn.armor?.name ?? "")?.name ?? "", shield: !!worn.shield };
+    // The form names the class on the sheet only after this, so it is named here.
+    const costs = hindersOf({ ...sheet, character: { cls: cls.id, choices: { picks: made.picks ?? {} } } });
+    if (costs.slowerWhy) left.push(costs.slowerWhy);
+    if (costs.untrained) left.push(`They wear ${costs.untrained}: Disadvantage on every roll made with Strength or Dexterity, and no spells, until they take it off.`);
+  }
   if (worn?.armor || worn?.shield) {
     const on = [worn.armor?.name, worn.shield ? "a Shield" : ""].filter(Boolean) as string[];
     left.push(
