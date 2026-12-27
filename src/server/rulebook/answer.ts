@@ -1,5 +1,5 @@
 // A Reaction that answers a hit, the server half (src/shared/rulebook-answers.ts,
-// docs/rulebook.md R65).
+// docs/rulebook.md R70).
 //
 // The hit that can be answered is the newest line of the story, in a fight:
 // an attack that landed, made by an enemy on its turn, which nothing has
@@ -38,7 +38,7 @@ function newestHit(world: WorldDb, storyId: number): { id: number; roll: DiceRol
   const roll = parseJson<DiceRoll>(latest.data);
   const a = roll?.attack;
   // A blow struck at someone who turns to run is made in the middle of what the player told the narrator, and lines
-  // that depend on it follow at once: it is not answered (docs/rulebook.md, pick 222).
+  // that depend on it follow at once: it is not answered (docs/rulebook.md, pick 233).
   if (!roll || !a || !a.hit || a.chance || !roll.again || roll.answered) return null;
   return { id: latest.id, roll };
 }

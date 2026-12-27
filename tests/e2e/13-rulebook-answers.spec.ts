@@ -4,7 +4,7 @@ import { composer, finished, json, openStory } from "./helpers.ts";
 
 // The rule book: a Reaction that answers a hit is offered the moment an
 // enemy's attack lands, and the enemy's turn waits for it (docs/rulebook.md
-// R65). Shield on the fight's own screen, at a desk and on a phone, and a hit
+// R70). Shield on the fight's own screen, at a desk and on a phone, and a hit
 // that is taken.
 //
 // The test server's d20 always comes up 12 and every other die 3.

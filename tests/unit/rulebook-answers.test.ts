@@ -1,4 +1,4 @@
-// A Reaction that answers a hit (docs/rulebook.md R65): Shield, Uncanny Dodge,
+// A Reaction that answers a hit (docs/rulebook.md R70): Shield, Uncanny Dodge,
 // Deflect Attacks and Cutting Words, offered the moment an enemy's attack
 // lands, with the same attack made again and the answer in it.
 

@@ -1,4 +1,4 @@
-// A Reaction that answers a hit (docs/rulebook.md R65).
+// A Reaction that answers a hit (docs/rulebook.md R70).
 //
 // By the book such a Reaction is chosen the moment the attack roll lands, not
 // afterwards with every later roll in view:
