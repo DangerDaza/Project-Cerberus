@@ -148,6 +148,12 @@ export interface BornSpell {
   free: number;
 }
 
+/** The spells of Magic Initiate: two cantrips, and one of level 1 cast once before each Long Rest without a spell slot. */
+export function featSpells(born: Born): BornSpell[] {
+  if (born.feat !== "magic-initiate") return [];
+  return [...(born.spells ?? []).slice(0, INITIATE_CANTRIPS).map((name) => ({ name, free: 0 })), ...(born.spell ? [{ name: born.spell, free: 1 }] : [])];
+}
+
 /** The spells a species gives at a character level, in the order the book has them. A Human's come from Magic Initiate. */
 export function bornSpells(kin: string | undefined, born: Born | undefined, level: number, proficiency: number): BornSpell[] {
   const out: BornSpell[] = [];
@@ -161,10 +167,7 @@ export function bornSpells(kin: string | undefined, born: Born | undefined, leve
     if (level < g.from) continue;
     add(line?.id === "high" && g.from === 1 ? (born?.cantrip ?? g.spell) : g.spell, g.free === "pb" ? proficiency : g.free);
   }
-  if (kin === "human" && born?.feat === "magic-initiate") {
-    for (const name of (born.spells ?? []).slice(0, INITIATE_CANTRIPS)) add(name, 0);
-    add(born.spell, 1);
-  }
+  if (kin === "human" && born) for (const s of featSpells(born)) add(s.name, s.free);
   return out;
 }
 
@@ -260,45 +263,55 @@ export interface BornBook {
   has: readonly string[];
   /** The Origin feat of their background, which is not taken twice unless the book says it can be. */
   background?: string | null;
+  /** The feats and the spell lists other feats of theirs have taken (rulebook-feats.ts). */
+  taken?: { feats: readonly OriginFeat[]; lists: readonly SpellListName[] };
 }
 
 const ABILITY_WORD: Record<MindAbility & Ability, string> = { int: "Intelligence", wis: "Wisdom", cha: "Charisma" };
 
 /** backgrounds/background-descriptions: Criminal gives Alert, Soldier gives Savage Attacker. Magic Initiate and Skilled can be taken more than once. */
-const FEAT_OF_BACKGROUND: Readonly<Record<string, OriginFeat>> = { "background:criminal": "alert", "background:soldier": "savage-attacker" };
+export const FEAT_OF_BACKGROUND: Readonly<Record<string, OriginFeat>> = { "background:criminal": "alert", "background:soldier": "savage-attacker" };
 /** Acolyte and Sage give Magic Initiate: "You can take this feat more than once, but you must choose a different spell list each time." */
-const LIST_OF_BACKGROUND: Readonly<Record<string, SpellListName>> = { "background:acolyte": "cleric", "background:sage": "wizard" };
+export const LIST_OF_BACKGROUND: Readonly<Record<string, SpellListName>> = { "background:acolyte": "cleric", "background:sage": "wizard" };
+
+const askAbility = (): BornAsk => ({ id: "ability", label: "The ability these spells are cast with", hint: "Until one is chosen, the highest of the three counts.", count: 1, settled: true, options: MIND.map((a) => ({ id: a, name: ABILITY_WORD[a], does: "" })) });
+const spellsOf = (book: Pick<BornBook, "spells">, list: string, level: number): Option[] =>
+  book.spells
+    .filter((s) => s.level === level && s.classes.some((c) => c.toLowerCase() === list))
+    .map((s) => ({ id: s.name, name: s.name, does: s.school ?? "" }))
+    .sort((x, y) => x.name.localeCompare(y.name));
+
+/** What is asked of an Origin feat of someone's choice, a Human's or another's: which one, and then what that one asks. */
+export function featAsks(b: Born, book: Omit<BornBook, "background">): BornAsk[] {
+  const out: BornAsk[] = [{ id: "feat", label: "An Origin feat", hint: "The rule book recommends Skilled.", count: 1, options: ORIGIN_FEATS.filter((f) => !book.taken?.feats.includes(f.id)).map(({ id, name, does }) => ({ id, name, does })) }];
+  if (b.feat === "skilled") out.push({ id: "trained", label: "Three skills or tools", count: TRAINED_MOST, options: book.trades.filter((t) => !book.has.includes(t.id)).map((t) => ({ ...t, does: "" })) });
+  if (b.feat === "magic-initiate") {
+    out.push({ id: "list", label: "Whose spells", count: 1, options: SPELL_LISTS.filter((l) => !book.taken?.lists.includes(l)).map((l) => ({ id: l, name: `The ${l[0]!.toUpperCase()}${l.slice(1)} list`, does: "" })) });
+    if (b.list) {
+      out.push({ id: "spells", label: "Two cantrips", count: INITIATE_CANTRIPS, options: spellsOf(book, b.list, 0) });
+      out.push({ id: "spell", label: "A level 1 spell", hint: "Always prepared, and cast once before each Long Rest without a spell slot.", count: 1, options: spellsOf(book, b.list, 1) });
+      out.push(askAbility());
+    }
+  }
+  return out;
+}
 
 /** What is asked of someone of a species, with the answers so far: one answer can open the next question. */
 export function bornAsks(kin: string | undefined, born: Born | undefined, book: BornBook): BornAsk[] {
   const out: BornAsk[] = [];
   const b = born ?? {};
-  const ability = (label: string): BornAsk => ({ id: "ability", label, hint: "Until one is chosen, the highest of the three counts.", count: 1, settled: true, options: MIND.map((a) => ({ id: a, name: ABILITY_WORD[a], does: "" })) });
-  const spellsOf = (list: string, level: number): Option[] =>
-    book.spells
-      .filter((s) => s.level === level && s.classes.some((c) => c.toLowerCase() === list))
-      .map((s) => ({ id: s.name, name: s.name, does: s.school ?? "" }))
-      .sort((x, y) => x.name.localeCompare(y.name));
   if (kin === "human" || kin === "tiefling") out.push({ id: "size", label: "Size", count: 1, options: [{ id: "medium", name: "Medium", does: "" }, { id: "small", name: "Small", does: "" }] });
   if (kin === "goliath") out.push({ id: "gift", label: "Giant Ancestry", hint: "One gift, used as often as their Proficiency Bonus. All of it comes back with a Long Rest.", count: 1, options: GIANT_GIFTS.map(({ id, name, giant, does }) => ({ id, name: `${name} (${giant})`, does })) });
   if (kin === "dragonborn") out.push({ id: "ancestry", label: "Draconic Ancestry", hint: "The dragon gives the damage type of their Breath Weapon and of their Resistance.", count: 1, options: DRAGONS.map((d) => ({ id: d.id, name: `${d.name}: ${d.kind}`, does: `Breath Weapon and Resistance: ${d.kind}.` })) });
   if (kin === "elf" || kin === "gnome" || kin === "tiefling") {
     out.push({ id: "lineage", label: kin === "tiefling" ? "Fiendish Legacy" : kin === "elf" ? "Elven Lineage" : "Gnomish Lineage", count: 1, options: LINEAGES.filter((l) => l.kin === kin).map(({ id, name, does }) => ({ id, name, does })) });
-    if (lineageOf(kin, b)) out.push(ability("The ability these spells are cast with"));
-    if (lineageOf(kin, b)?.id === "high") out.push({ id: "cantrip", label: "Their Wizard cantrip", hint: "Prestidigitation, until another is chosen.", count: 1, settled: true, options: spellsOf("wizard", 0) });
+    if (lineageOf(kin, b)) out.push(askAbility());
+    if (lineageOf(kin, b)?.id === "high") out.push({ id: "cantrip", label: "Their Wizard cantrip", hint: "Prestidigitation, until another is chosen.", count: 1, settled: true, options: spellsOf(book, "wizard", 0) });
   }
   if (kin === "human") {
-    const taken = FEAT_OF_BACKGROUND[book.background ?? ""];
-    out.push({ id: "feat", label: "An Origin feat", hint: "The rule book recommends Skilled.", count: 1, options: ORIGIN_FEATS.filter((f) => f.id !== taken).map(({ id, name, does }) => ({ id, name, does })) });
-    if (b.feat === "skilled") out.push({ id: "trained", label: "Three skills or tools", count: TRAINED_MOST, options: book.trades.filter((t) => !book.has.includes(t.id)).map((t) => ({ ...t, does: "" })) });
-    if (b.feat === "magic-initiate") {
-      out.push({ id: "list", label: "Whose spells", count: 1, options: SPELL_LISTS.filter((l) => l !== LIST_OF_BACKGROUND[book.background ?? ""]).map((l) => ({ id: l, name: `The ${l[0]!.toUpperCase()}${l.slice(1)} list`, does: "" })) });
-      if (b.list) {
-        out.push({ id: "spells", label: "Two cantrips", count: INITIATE_CANTRIPS, options: spellsOf(b.list, 0) });
-        out.push({ id: "spell", label: "A level 1 spell", hint: "Always prepared, and cast once before each Long Rest without a spell slot.", count: 1, options: spellsOf(b.list, 1) });
-        out.push(ability("The ability these spells are cast with"));
-      }
-    }
+    const own = FEAT_OF_BACKGROUND[book.background ?? ""];
+    const list = LIST_OF_BACKGROUND[book.background ?? ""];
+    out.push(...featAsks(b, { ...book, taken: { feats: [...(own ? [own] : []), ...(book.taken?.feats ?? [])], lists: [...(list ? [list] : []), ...(book.taken?.lists ?? [])] } }));
   }
   return out;
 }

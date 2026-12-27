@@ -10,6 +10,7 @@
 
 import type { Attack, AttackRoll, DamageRolled } from "./rulebook-attack.ts";
 import { classKeyOf, classStateOf } from "./rulebook-classes.ts";
+import { featFrom } from "./rulebook-feats.ts";
 import type { FightEvent } from "./rulebook-fight.ts";
 import { weaponOf } from "./rulebook-mastery.ts";
 import { abilityModifier, type Sheet } from "./rulebook-play.ts";
@@ -87,8 +88,8 @@ export const BACKGROUND_FEATS: Readonly<Record<string, string>> = {
 /**
  * The feats a sheet has that the app plays in an attack: the Origin feat of
  * their background, the one a species lets them choose (a Human's
- * Versatile, kept as `born.feat`), and the Fighting Style chosen for their
- * class. Whatever else gives someone a feat is added here.
+ * Versatile, kept as `born.feat`), the one a Warlock's Lessons of the First
+ * Ones gives, and the Fighting Style chosen for their class. Whatever else gives someone a feat is added here.
  */
 export function featsOf(sheet: Pick<Sheet, "character">): string[] {
   const c = sheet.character;
@@ -98,6 +99,8 @@ export function featsOf(sheet: Pick<Sheet, "character">): string[] {
   if (from) out.push(from);
   const born = (c as { born?: { feat?: unknown } }).born?.feat;
   if (typeof born === "string" && born !== "" && !out.includes(born)) out.push(born);
+  const taught = featFrom(c, "lessons")?.feat;
+  if (taught && !out.includes(taught)) out.push(taught);
   for (const style of c.choices?.picks?.style ?? []) out.push(style);
   return out;
 }
@@ -148,6 +151,8 @@ export const ONCE_A_TURN: Readonly<Record<string, string>> = {
   "primal-strike": "Primal Strike",
   frenzy: "Frenzy",
   "brutal-strike": "Brutal Strike",
+  // classes/warlock/eldritch-invocation-options/eldritch-smite: "Once per turn when you hit a creature with your pact weapon".
+  "eldritch-smite": "Eldritch Smite",
 };
 
 export const RECKLESS = "reckless-attack";
@@ -285,7 +290,8 @@ export function heldTicks(ticked: readonly string[], scene: TickScene): { ticks:
   const why: string[] = [];
   let ticks = [...ticked];
   const drop = (name: string, because: string): void => {
-    ticks = ticks.filter((t) => id(t) !== name && !(name === "sneak-attack" && id(t).startsWith("cunning-")));
+    // What only goes with it goes with it: a Cunning Strike with its Sneak Attack, the fall an Eldritch Smite can bring with the smite.
+    ticks = ticks.filter((t) => id(t) !== name && !(name === "sneak-attack" && id(t).startsWith("cunning-")) && !(name === "eldritch-smite" && id(t).startsWith("eldritch-smite-")));
     why.push(because);
   };
   const has = (name: string): boolean => ticks.some((t) => id(t) === name);

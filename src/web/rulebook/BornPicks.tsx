@@ -8,6 +8,8 @@ import { useEffect, useMemo, useState } from "react";
 import { bornAnswer, bornAsks, bornOpen, bornWith, type Born, type BornAsk, type BornBook } from "../../shared/rulebook-born.ts";
 import { elfCantrip, type BornKeep } from "../../shared/rulebook-born-swap.ts";
 import { SKILLS, TOOLS } from "../../shared/rulebook-play.ts";
+import { askedOf, type FeatFrom } from "../../shared/rulebook-feats.ts";
+import type { Character } from "../../shared/rulebook-levels.ts";
 import type { SpellEntry } from "../../shared/rulebook.ts";
 import { api, messageOf } from "../api.ts";
 import { Notice } from "../ui.tsx";
@@ -22,14 +24,19 @@ interface Props {
   /** The skills and tools they have without this. */
   has: readonly string[];
   born: Born | undefined;
+  /** The questions are about a feat from this place, of this character, and not about the species. */
+  feat?: { from: FeatFrom; character: Character };
+  /** The feats and spell lists other feats of theirs have taken. */
+  taken?: BornBook["taken"];
   /** What of the answers saved cannot be changed now. Left out while someone is being made. */
   keeps?: Partial<Record<keyof Born, BornKeep>>;
   onChange: (born: Born | undefined) => void;
 }
 
 /** The questions of a species, and what is asked of them with the answers so far. */
-export function bornQuestions({ kin, background, has, born }: Omit<Props, "onChange" | "keeps">, spells: readonly SpellEntry[]): BornAsk[] {
-  return bornAsks(kin, born, { spells, trades: TRADES, has, background });
+export function bornQuestions({ kin, background, has, born, feat, taken }: Omit<Props, "onChange" | "keeps">, spells: readonly SpellEntry[]): BornAsk[] {
+  if (feat) return askedOf(feat.character, kin, feat.from, { spells, trades: TRADES, has });
+  return bornAsks(kin, born, { spells, trades: TRADES, has, background, ...(taken ? { taken } : {}) });
 }
 
 export function BornPicks({ spells, keeps, onChange, ...props }: Props & { spells: readonly SpellEntry[] }) {
@@ -52,7 +59,7 @@ export function BornPicks({ spells, keeps, onChange, ...props }: Props & { spell
 }
 
 /** The same on the sheet of someone who is made already: folded once everything is chosen. */
-export function BornOnSheet({ name, ...props }: Props & { name: string }) {
+export function BornOnSheet({ title, mark = "species", ...props }: Props & { title: string; mark?: string }) {
   const [spells, setSpells] = useState<SpellEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const asks = useMemo(() => bornQuestions(props, spells ?? []), [props, spells]);
@@ -78,9 +85,9 @@ export function BornOnSheet({ name, ...props }: Props & { name: string }) {
   const still = bornOpen(asks, props.born);
   const chosen = asks.flatMap((a) => a.options.filter((o) => bornAnswer(props.born, a.id).includes(o.id)).map((o) => o.name));
   return (
-    <details className="sheet-gives sheet-born" open={open} onToggle={(e) => setOpen(e.currentTarget.open)} data-sheet-born>
+    <details className="sheet-gives sheet-born" open={open} onToggle={(e) => setOpen(e.currentTarget.open)} {...(mark === "species" ? { "data-sheet-born": "" } : { "data-sheet-feat": mark })}>
       <summary>
-        <span className="field-label">What being {/^[aeiou]/i.test(name) ? "an" : "a"} {name} lets them choose</span>
+        <span className="field-label">{title}</span>
         <span className="fine" data-born-sum>
           {still.length > 0 ? `Still to choose: ${still.join(", ")}` : chosen.join(", ")}
         </span>

@@ -13,6 +13,7 @@ import type { Standing } from "../../shared/rulebook-full.ts";
 import { META_WORDS } from "../../shared/rulebook-metamagic.ts";
 import { planCheck, type RollLean } from "../../shared/rulebook-play.ts";
 import { isMark } from "../../shared/rulebook-held.ts";
+import { SMITE } from "../../shared/rulebook-strikes.ts";
 import { castingOf, concentrationDc, heldSpells, type CastingState, type Held, type HeldSpell, type SpellEvent } from "../../shared/rulebook-spells.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
@@ -51,6 +52,8 @@ export function spellEvents(world: WorldDb, storyId: number): SpellEvent[] {
       for (const r of c.results) if (r.held && !r.held.kept) events.push({ type: "lost", personId: r.held.personId });
     }
     if (d.held && !d.held.kept) events.push({ type: "lost", personId: d.held.personId });
+    // classes/warlock/eldritch-invocation-options/eldritch-smite: "you can expend a Pact Magic spell slot". The hit's own line keeps that it was.
+    if (d.attack?.hit && d.attack.extras?.includes(SMITE)) events.push({ type: "slots", personId: d.attack.personId, level: 0, by: 1, pact: true });
     if (d.rest) for (const personId of d.rest.people) events.push({ type: "rest", personId, kind: d.rest.kind });
     // A class feature that trades in spell slots, or hurt someone who was holding a spell.
     if (d.use) {

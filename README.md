@@ -1662,7 +1662,9 @@ Dragonborn their dragon, an Elf or a Gnome a lineage, a Tiefling a legacy, a
 Human their size and one more feat. It is asked in the steps that make a
 character, and on the sheet of anyone made earlier. Once saved it stays, as the
 book has it: only a High Elf's cantrip can be replaced, after a Long Rest, and
-one spell of Magic Initiate with each new level. The app then plays it: the
+one spell of Magic Initiate with each new level. An Acolyte's and a Sage's
+Magic Initiate and the feat of a Warlock's Lessons of the First Ones are asked
+and played the same way. The app then plays it: the
 gift's damage and its count, the breath's saving throws, the spells they are
 born with, and a Human's Heroic Inspiration, one die thrown again after each
 Long Rest. When a roll the narrator asked for fails, it waits for that choice.
@@ -1859,7 +1861,15 @@ answers change at any time. Pact of the Tome asks for the three cantrips
 and the two level 1 rituals of the Book of Shadows, from any class's list:
 they are always prepared, and are chosen again after a Short or a Long
 Rest. Eldritch Mind's Advantage is given to the saving throw the app rolls
-to keep Concentration. A sheet keeps the
+to keep Concentration. From level 5 Eldritch Smite is a tick beside an
+attack with the pact weapon while a Pact Magic slot is left: on a hit the
+app rolls 1d8 and one more for each level of the slot, spends the slot and
+holds it to once a turn, and with a second tick a target that is Huge or
+smaller is knocked down. Repelling Blast drives a Large or smaller
+creature that its cantrip hits 10 feet back by itself. A feature that a
+fight's turn plays (Extra Attack, Action Surge, the Unarmed Strike of
+Martial Arts, Fast Hands) is marked "In a fight's turn" on the sheet. A
+sheet keeps the
 armour and Shield someone wears, and the app counts what they cost: armour
 whose line in the table says so gives Disadvantage on Dexterity (Stealth)
 checks, armour worn without training gives Disadvantage on every roll made

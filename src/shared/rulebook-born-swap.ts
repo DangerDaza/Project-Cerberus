@@ -13,6 +13,7 @@
 // it what can be changed.
 
 import { bornAnswer, type Born } from "./rulebook-born.ts";
+import { FEATS_FROM, featFrom, type FeatFrom } from "./rulebook-feats.ts";
 import type { Character } from "./rulebook-levels.ts";
 
 /** What is chosen once, and how a refusal names it. */
@@ -30,6 +31,7 @@ const FOR_GOOD: readonly { id: keyof Born; name: string }[] = [
 const INITIATE = ["spells", "spell"] as const;
 
 type Of = Pick<Character, "species" | "level" | "born" | "bornAt">;
+type OfFeats = Pick<Character, "background" | "level" | "choices" | "feats">;
 
 const holds = (list: readonly string[], name: string): boolean => list.some((x) => x.toLowerCase() === name.toLowerCase());
 const gone = (saved: readonly string[], next: readonly string[]): string[] => saved.filter((x) => !holds(next, x));
@@ -41,13 +43,13 @@ const rests = (rested: string | undefined, at: string | undefined): boolean => r
 const swapped = (saved: Born, next: Born | undefined): string[] => INITIATE.flatMap((id) => gone(bornAnswer(saved, id), bornAnswer(next, id)));
 
 /** Why what was chosen cannot go from what is saved to what is asked, or nothing when it can. `rested`: when they last finished a Long Rest. */
-export function bornProblem(saved: Of, next: Of, rested: string | undefined): string {
+export function bornProblem(saved: Of, next: Of, rested: string | undefined, by = "their species"): string {
   const was = saved.born;
   // Another species is another person to the book: nothing chosen for the first one is asked about.
   if (!was || saved.species !== next.species) return "";
   const fixed = FOR_GOOD.filter((f) => gone(bornAnswer(was, f.id), bornAnswer(next.born, f.id)).length > 0);
   if (fixed.length > 0) {
-    return `Their ${listed(fixed.map((f) => f.name))} ${fixed.length === 1 && fixed[0]!.id !== "trained" ? "was" : "were"} chosen once, with their species, and the rule book does not let that change. Only a character made anew chooses again.`;
+    return `Their ${listed(fixed.map((f) => f.name))} ${fixed.length === 1 && fixed[0]!.id !== "trained" ? "was" : "were"} chosen once, with ${by}, and the rule book does not let that change. Only a character made anew chooses again.`;
   }
   const cantrip = elfCantrip(was);
   if (cantrip && cantrip.toLowerCase() !== elfCantrip(next.born)?.toLowerCase() && !rests(rested, saved.bornAt)) {
@@ -78,13 +80,13 @@ export interface BornKeep {
 }
 
 /** What of the answers saved cannot be changed now, by question, with the answers as they stand on the page. */
-export function bornKeeps(saved: Of, next: Of, rested: string | undefined): Partial<Record<keyof Born, BornKeep>> {
+export function bornKeeps(saved: Of, next: Of, rested: string | undefined, by = "the species"): Partial<Record<keyof Born, BornKeep>> {
   const out: Partial<Record<keyof Born, BornKeep>> = {};
   const was = saved.born;
   if (!was || saved.species !== next.species) return out;
   for (const { id } of FOR_GOOD) {
     const keep = [...bornAnswer(was, id)];
-    if (keep.length > 0) out[id] = { keep, says: "Chosen once, with the species, and it stays." };
+    if (keep.length > 0) out[id] = { keep, says: `Chosen once, with ${by}, and it stays.` };
   }
   const cantrip = elfCantrip(was);
   if (cantrip) {
@@ -99,4 +101,30 @@ export function bornKeeps(saved: Of, next: Of, rested: string | undefined): Part
     out[id] = { keep: left > 0 ? [] : mine.filter((x) => holds(bornAnswer(next.born, id), x)), says };
   }
   return out;
+}
+
+// ---- the feats of a background and of an invocation ------------------------------------------------
+
+/** One place's feat on both sheets, as a species' answers are asked about. Nothing when it is new, or another background's: then it is chosen afresh. */
+function bothOf(saved: OfFeats, next: OfFeats, from: FeatFrom): [Of, Of] | undefined {
+  const was = featFrom(saved, from);
+  const is = featFrom(next, from);
+  if (!was || !is || (from === "background" && saved.background !== next.background)) return undefined;
+  return [{ species: null, level: saved.level, born: was }, { species: null, level: next.level, born: is }];
+}
+
+/** Why what was chosen of these feats cannot go from what is saved to what is asked, or nothing when it can. */
+export function featProblem(saved: OfFeats, next: OfFeats): string {
+  for (const from of FEATS_FROM) {
+    const both = bothOf(saved, next, from);
+    const problem = both ? bornProblem(...both, undefined, "the feat") : "";
+    if (problem) return problem;
+  }
+  return "";
+}
+
+/** What of the answers saved for one of these feats cannot be changed now. */
+export function featKeeps(saved: OfFeats, next: OfFeats, from: FeatFrom): Partial<Record<keyof Born, BornKeep>> {
+  const both = bothOf(saved, next, from);
+  return both ? bornKeeps(...both, undefined, "the feat") : {};
 }

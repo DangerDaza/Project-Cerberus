@@ -11,7 +11,7 @@ import type { DamagePart } from "./rulebook-attack.ts";
 import { HIT_GIFTS, giftOf } from "./rulebook-born.ts";
 import { GIANT, SUBCLASS_LEVEL, classKeyOf, markDie, rageDamage, sneakDice, type ClassState } from "./rulebook-classes.ts";
 import type { DamageType } from "./rulebook-full.ts";
-import { weaponOf } from "./rulebook-mastery.ts";
+import { pactWeaponOf, weaponOf } from "./rulebook-mastery.ts";
 import { isCudgel, trueStrikeDice } from "./rulebook-spell-weapons.ts";
 import { abilityModifier, signed } from "./rulebook-play.ts";
 
@@ -37,6 +37,8 @@ export const STRIKE_IDS = [
   "true-strike",
   "true-strike-radiant",
   "shillelagh-force",
+  "eldritch-smite",
+  "eldritch-smite-prone",
   GIANT,
 ] as const;
 export type StrikeId = (typeof STRIKE_IDS)[number];
@@ -68,7 +70,14 @@ export interface StrikeScene {
   shillelagh?: boolean;
   /** Their level as a caster: what a cantrip grows by. Their class's level when it is not said. */
   casterLevel?: number;
+  /** The level of a Pact Magic slot they have left, which is what an Eldritch Smite is paid with. Left out with none left. */
+  pactSlot?: number;
 }
+
+/** An Eldritch Smite, as its tick and the hit's line name it. A Pact Magic slot is read back as spent from the line of a hit that kept it. */
+export const SMITE = "eldritch-smite";
+/** How many d8 an Eldritch Smite rolls for a Pact Magic slot of a level: "an extra 1d8 Force damage to the target, plus another 1d8 per level of the spell slot". */
+export const smiteDice = (slot: number): number => 1 + Math.max(1, Math.trunc(slot));
 
 const has = (s: ClassState, pick: string, option: string): boolean => (s.picks?.[pick] ?? []).includes(option);
 const plain = (text: string): string => text.replace(/\u2019/g, "'").trim().toLowerCase();
@@ -198,6 +207,18 @@ export function strikeTicks(s: ClassState | null, on: readonly string[], how: "m
   if (scene.shillelagh && how === "melee" && scene.attack !== undefined && isCudgel({ name: scene.attack })) {
     out.push({ id: "shillelagh-force", name: "Shillelagh: its damage is Force", says: "In place of the weapon's own type.", start: false });
   }
+  // classes/warlock/eldritch-invocation-options/eldritch-smite: "Prerequisite: Level 5+ Warlock, Pact of the Blade Invocation".
+  // "Once per turn when you hit a creature with your pact weapon, you can expend a Pact Magic spell slot": with none left it is not offered.
+  const smites = key === "warlock" && L >= 5 && has(s, "invocations", "eldritch-smite") && has(s, "invocations", "pact-of-the-blade");
+  if (smites && (scene.pactSlot ?? 0) > 0 && scene.attack !== undefined && pactWeaponOf(s.picks, { name: scene.attack })) {
+    out.push({
+      id: "eldritch-smite",
+      name: "Eldritch Smite",
+      says: `Once a turn, on a hit with the pact weapon: a Pact Magic slot is spent for ${smiteDice(scene.pactSlot!)}d8 Force damage more, 1d8 and another for each level of the slot. Nothing is spent on a miss.`,
+      start: false,
+    });
+    out.push({ id: "eldritch-smite-prone", name: "Eldritch Smite: knock them down", says: "With the smite, a target that is Huge or smaller has the Prone condition.", start: false });
+  }
   const gift = giftTick(s, scene.gifts ?? 0);
   if (gift) out.push(gift);
   return out;
@@ -218,6 +239,8 @@ export interface Strike {
   advantage?: string;
   /** Any Advantage is given up, and the attack cannot be made with Disadvantage: a Brutal Strike. */
   forgo?: true;
+  /** On a hit a Pact Magic slot is spent: an Eldritch Smite. `prone` when it also knocks down a target that is Huge or smaller. */
+  smite?: { slot: number; prone: boolean };
 }
 
 /** A tick as a request names it: "sneak-attack", or "primal-strike:Fire" for one with a damage type to choose. */
@@ -314,6 +337,12 @@ export function strikeOf(
   if (want("sacred-weapon")) {
     out.toHit = Math.max(1, abilityModifier(s.scores.cha));
     out.hitWhy.push(`Sacred Weapon: ${signed(out.toHit)}.`);
+  }
+  if (want("eldritch-smite") && (ctx.pactSlot ?? 0) > 0) {
+    const count = smiteDice(ctx.pactSlot!);
+    out.damage.push(dice(count, 8, "Force"));
+    out.damageWhy.push(`Eldritch Smite: ${count}d8 Force damage more, for a Pact Magic slot of level ${ctx.pactSlot}.`);
+    out.smite = { slot: ctx.pactSlot!, prone: want("eldritch-smite-prone") };
   }
   if (want("radiant-strikes")) {
     out.damage.push(dice(1, 8, "Radiant"));

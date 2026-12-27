@@ -580,7 +580,7 @@ export function sheetFromClass(
     left.push(
       feat === "Savage Attacker"
         ? `${a(background.name)} also has the feat Savage Attacker: once a turn, when they hit with a weapon, the app rolls the weapon's dice twice and the better roll stands.`
-        : `${a(background.name)} also has the feat ${feat}. What it does is not on the sheet.`,
+        : `${a(background.name)} also has the feat ${feat}. Its two cantrips and its level 1 spell are chosen in the steps, or on the sheet under Class and level.`,
     );
   }
   // The maker adds a Monk's Unarmed Strike among the attacks itself, and then there is nothing to add by hand.
