@@ -73,7 +73,8 @@ import { sheetWords } from "./Check.tsx";
 import { LevelUp } from "./LevelUp.tsx";
 import { BornOnSheet } from "./BornPicks.tsx";
 import { SheetMasteries } from "./WeaponList.tsx";
-import { bornKeeps } from "../../shared/rulebook-born-swap.ts";
+import { bornKeeps, featKeeps } from "../../shared/rulebook-born-swap.ts";
+import { FEATS_FROM, featFrom, featsWith, takenBeside } from "../../shared/rulebook-feats.ts";
 import { swapRule } from "../../shared/rulebook-mastery-swap.ts";
 import type { SpellHold } from "../../shared/rulebook-spell-swap.ts";
 import type { PickHold } from "../../shared/rulebook-pick-swap.ts";
@@ -820,11 +821,11 @@ export function SheetForm({
     fill(from, entry);
   }
 
-  /** What they are, only said: the weapons they had the mastery of stay theirs, and so does what they chose of the same species. */
+  /** What they are, only said: the weapons they had the mastery of stay theirs, and so does what they chose of the same species and of their feats. */
   function said(what: Character): void {
     const had = existing?.character?.cls === what.cls ? masteriesChosen(existing.character) : [];
     const born = existing?.character?.species === what.species ? existing.character.born : undefined;
-    setCharacter(remade ? what : { ...what, ...(had.length > 0 ? { masteries: had } : {}), ...(born ? { born } : {}) });
+    setCharacter(remade ? what : { ...what, ...(had.length > 0 ? { masteries: had } : {}), ...(born ? { born } : {}), ...(existing?.character?.feats ? { feats: existing.character.feats } : {}) });
   }
 
   /** One level more, worked out below, is put into the boxes. Nothing is saved until Save. */
@@ -1035,11 +1036,12 @@ export function SheetForm({
               {madeFrom.species && (
                 <BornOnSheet
                   key={madeFrom.species.id}
-                  name={madeFrom.species.name}
+                  title={`What being ${/^[aeiou]/i.test(madeFrom.species.name) ? "an" : "a"} ${madeFrom.species.name} lets them choose`}
                   kin={speciesKey(madeFrom.species)}
                   background={character.background}
                   has={[...skills, ...tools]}
                   born={character.born}
+                  taken={takenBeside(character, speciesKey(madeFrom.species), "species")}
                   keeps={bornHeld}
                   onChange={(born) => {
                     const { born: _was, ...rest } = character;
@@ -1047,6 +1049,25 @@ export function SheetForm({
                   }}
                 />
               )}
+              {full &&
+                FEATS_FROM.filter((from) => featFrom(character, from)).map((from) => (
+                  <BornOnSheet
+                    key={`${from}/${from === "background" ? character.background : ""}`}
+                    mark={from}
+                    title={from === "lessons" ? "The feat of Lessons of the First Ones" : `Magic Initiate, from being ${/^[aeiou]/i.test(madeFrom.background?.name ?? "") ? "an" : "a"} ${madeFrom.background?.name ?? "initiate"}`}
+                    kin={madeFrom.species ? speciesKey(madeFrom.species) : undefined}
+                    background={character.background}
+                    has={[...skills, ...tools]}
+                    feat={{ from, character }}
+                    born={featFrom(character, from)}
+                    keeps={!remade && existing?.character ? featKeeps(existing.character, character, from) : undefined}
+                    onChange={(born) => {
+                      const { feats: _was, ...rest } = character;
+                      const feats = featsWith(character.feats, from, born);
+                      setCharacter(feats ? { ...rest, feats } : rest);
+                    }}
+                  />
+                ))}
               {madeFrom.cls && !rising && (
                 <SubclassOnSheet
                   key={madeFrom.cls.id}

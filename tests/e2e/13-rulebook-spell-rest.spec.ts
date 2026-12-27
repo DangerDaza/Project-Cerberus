@@ -69,11 +69,10 @@ test("a Cleric's prepared spells stay as saved until a Long Rest ends, on the sh
   expect(((await refused.json()) as { error: string }).error).toBe(
     "A Cleric changes the spells they have prepared when they finish a Long Rest, and they have finished none since the list was last changed. Bless stays prepared until then.",
   );
-  // A fifth prepared spell is one more than a level 1 Cleric has, with the one an Acolyte's Magic Initiate adds by hand: a sixth is refused.
-  expect((await request.put(`/api/worlds/${worldId}/people/${sam}/sheet`, { data: cleric([...CANTRIPS, ...FOUR, "Bane"]) })).status()).toBe(200);
-  const sixth = await request.put(`/api/worlds/${worldId}/people/${sam}/sheet`, { data: cleric([...CANTRIPS, ...FOUR, "Bane", "Command"]) });
-  expect(sixth.status()).toBe(409);
-  expect(((await sixth.json()) as { error: string }).error).toContain("A Cleric of level 1 has room for 5 prepared spells, and 6 are on the sheet.");
+  // A fifth prepared spell is one more than a level 1 Cleric has. The spell of an Acolyte's Magic Initiate is chosen as a feat, and takes no room.
+  const fifth = await request.put(`/api/worlds/${worldId}/people/${sam}/sheet`, { data: cleric([...CANTRIPS, ...FOUR, "Bane"]) });
+  expect(fifth.status()).toBe(409);
+  expect(((await fifth.json()) as { error: string }).error).toContain("A Cleric of level 1 has room for 4 prepared spells, and 5 are on the sheet.");
 
   // After a Long Rest the whole list can change; the cantrips still wait for a level.
   await longRest(request, worldId, storyId, sam);
@@ -91,9 +90,9 @@ test("a Cleric's prepared spells stay as saved until a Long Rest ends, on the sh
   await rested.getByRole("button", { name: "Save" }).click();
   await expect(rested).toBeHidden();
   const saved = await savedOf(request, worldId, sam);
-  expect(saved.casting!.spells.map((s) => s.name)).toEqual([...CANTRIPS, "Guiding Bolt", "Healing Word", "Bane", "Command"]);
+  expect(saved.casting!.spells.map((s) => s.name)).toEqual([...CANTRIPS, "Guiding Bolt", "Healing Word", "Command"]);
   // The steps' choices follow the sheet, for the questions of the next level.
-  expect(saved.character!.choices!.spells).toEqual(["Guiding Bolt", "Healing Word", "Bane", "Command"]);
+  expect(saved.character!.choices!.spells).toEqual(["Guiding Bolt", "Healing Word", "Command"]);
 
   // That rest is used.
   const used = await openSheet(page, worldId, "Sam Calloway");

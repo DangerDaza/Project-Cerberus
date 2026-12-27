@@ -223,7 +223,7 @@ export const INVOCATIONS: readonly Invocation[] = [
   { id: "gift-of-the-depths", name: "Gift of the Depths", from: 5, does: "They breathe underwater and swim as fast as they walk. Water Breathing once before a Long Rest without a spell slot.", spell: { name: "Water Breathing", per: 1 } },
   { id: "gift-of-the-protectors", name: "Gift of the Protectors", from: 9, needs: "pact-of-the-tome", does: "A creature whose name is in their Book of Shadows drops to 1 Hit Point in place of 0, once before a Long Rest." },
   { id: "investment-of-the-chain-master", name: "Investment of the Chain Master", from: 5, needs: "pact-of-the-chain", does: "Their familiar flies or swims 40 feet, attacks on their Bonus Action, and uses their spell save DC." },
-  { id: "lessons-of-the-first-ones", name: "Lessons of the First Ones", from: 2, does: "One Origin feat of their choice. Add what it gives by hand." },
+  { id: "lessons-of-the-first-ones", name: "Lessons of the First Ones", from: 2, does: "One Origin feat of their choice, chosen beside the choices of the class and played by the app." },
   { id: "lifedrinker", name: "Lifedrinker", from: 9, needs: "pact-of-the-blade", does: "Once a turn on a hit with the pact weapon, 1d6 more Necrotic, Psychic or Radiant damage, and they can spend a Hit Point Die to heal." },
   { id: "mask-of-many-faces", name: "Mask of Many Faces", from: 2, does: "Disguise Self without a spell slot.", spell: { name: "Disguise Self", per: -1 } },
   { id: "master-of-myriad-forms", name: "Master of Myriad Forms", from: 5, does: "Alter Self without a spell slot.", spell: { name: "Alter Self", per: -1 } },

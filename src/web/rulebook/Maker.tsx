@@ -8,6 +8,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { Ability, ArmorEntry, BackgroundEntry, ClassEntry, SpeciesEntry, SpellEntry, WeaponEntry } from "../../shared/rulebook.ts";
 import { attackWords } from "../../shared/rulebook-attack.ts";
 import { BORN_KIN, bornOpen, type Born } from "../../shared/rulebook-born.ts";
+import { FEATS_FROM, featFrom, featsWith, takenBeside, type Feats } from "../../shared/rulebook-feats.ts";
 import { STANDARD_ARRAY, speciesKey, startedFrom } from "../../shared/rulebook-character.ts";
 import {
   OWN_HIGH,
@@ -134,11 +135,21 @@ function Steps({ cls, level, background, species, full, subclasses, book, onTake
   /** What their species lets them choose is kept beside the choices of the steps, and can be changed on the sheet later. */
   const [born, setBorn] = useState<Born | undefined>(undefined);
   const kin = species ? speciesKey(species) : undefined;
-  const bornProps = { kin, background: background?.id ?? null, has: [...made.sheet.skills, ...made.sheet.tools], born };
+  /** And what they choose of the feats their background and an invocation give. */
+  const [feats, setFeats] = useState<Feats | undefined>(undefined);
+  const plainCharacter = { ...characterOf(cls, level, background, species, choices), ...(born ? { born } : {}), ...(feats ? { feats } : {}) };
+  const bornProps = { kin, background: background?.id ?? null, has: [...made.sheet.skills, ...made.sheet.tools], born, taken: takenBeside(plainCharacter, kin, "species") };
+  const featAsked = (full ? FEATS_FROM : [])
+    .filter((from) => featFrom(plainCharacter, from))
+    .map((from) => {
+      const props = { kin, background: background?.id ?? null, has: bornProps.has, born: featFrom(plainCharacter, from), feat: { from, character: plainCharacter } };
+      const title = from === "lessons" ? "Lessons of the First Ones" : `Magic Initiate, from being ${aOr(background?.name ?? "initiate")}`;
+      return { from, props, title, left: bornOpen(bornQuestions(props, book.spells), props.born) };
+    });
   const bornLeft = bornOpen(bornQuestions(bornProps, book.spells), born);
   const taken: Taken = path ? { printed: false, ...path } : { printed: choices.subclass };
-  const character = { ...characterOf(cls, level, background, species, choices), ...(born ? { born } : {}), ...path };
-  const open = [...openWith(made.open, taken, path ? pathOpen(path.own, { ...made.sheet, character }) : []), ...bornLeft.map((label) => `Species: ${label}.`)];
+  const character = { ...plainCharacter, ...path };
+  const open = [...openWith(made.open, taken, path ? pathOpen(path.own, { ...made.sheet, character }) : []), ...bornLeft.map((label) => `Species: ${label}.`), ...featAsked.flatMap((f) => f.left.map((label) => `${f.title}: ${label}.`))];
   const set = (patch: Partial<MakerChoices>): void => setChoices((c) => ({ ...c, ...patch }));
 
   /** The sheet remembers what it was made from and each choice, so that they can go up a level by the same steps. */
@@ -460,6 +471,18 @@ function Steps({ cls, level, background, species, full, subclasses, book, onTake
             />
           )}
           <ClassPicks picks={classAsks} answers={choices.picks} weapons={book.weapons} onChange={(picks) => set({ picks })} />
+        </section>
+      )}
+
+      {featAsked.length > 0 && (
+        <section className="maker-step" data-maker-step="feats">
+          <h4 className="maker-head">{++step}. What their {featAsked.length === 1 ? "feat asks" : "feats ask"}</h4>
+          {featAsked.map((f) => (
+            <div key={f.from} data-maker-feat={f.from}>
+              <p className="muted">{f.title}</p>
+              <BornPicks {...f.props} spells={book.spells} onChange={(next) => setFeats(featsWith(feats, f.from, next))} />
+            </div>
+          ))}
         </section>
       )}
 

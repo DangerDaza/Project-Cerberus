@@ -114,7 +114,9 @@ export interface SwapAsk {
    * what else is theirs: a sheet that keeps the choices of the steps. Left out, nothing is counted. Cantrips are not
    * counted here: a feat's or a Book of Shadows' are written on the sheet beside the class's own.
    */
-  most?: number;
+  most?: number | undefined;
+  /** The same at the level saved. A sheet that held more than its number already keeps what it holds, and grows by what a level adds. */
+  mostSaved?: number | undefined;
 }
 
 function kindProblem(ask: SwapAsk, kind: SpellKind, key: string): string {
@@ -140,7 +142,7 @@ function kindProblem(ask: SwapAsk, kind: SpellKind, key: string): string {
     return `A Long Rest lets ${who} replace ${w.one}, and not more: ${listed(gone)} were taken off.`;
   }
   const n = ask.next.spells.length;
-  if (kind === "spells" && ask.most !== undefined && n > ask.most && n > ask.saved.spells.length) {
+  if (kind === "spells" && ask.most !== undefined && n > ask.most && n > ask.saved.spells.length && n - ask.saved.spells.length > ask.most - (ask.mostSaved ?? ask.most)) {
     return `${upper(who)} of level ${ask.to} has room for ${ask.most} prepared ${ask.most === 1 ? "spell" : "spells"}, and ${n} are on the sheet. A spell that something else gives them, such as a magic item, is put on the sheet as cast at will or so many times a day.`;
   }
   return "";

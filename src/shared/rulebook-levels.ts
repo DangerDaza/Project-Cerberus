@@ -14,6 +14,7 @@
 import type { Ability, BackgroundEntry, ClassEntry, SpeciesEntry } from "./rulebook.ts";
 import { LEVEL_MAX, LEVEL_MIN, sheetFromClass } from "./rulebook-character.ts";
 import { readBorn, type Born } from "./rulebook-born.ts";
+import { readFeats, type Feats } from "./rulebook-feats.ts";
 import { readPath, type OwnSubclass, type Path } from "./rulebook-subclass.ts";
 import { XP_BUDGET, type Budget } from "./rulebook-encounter.ts";
 import { AC_HIGH, AC_LOW, HIT_DICE_MOST, HP_HIGH, HP_LOW, INITIATIVE_HIGH, INITIATIVE_LOW, SPEED_HIGH, type Vitals } from "./rulebook-full.ts";
@@ -206,6 +207,8 @@ export interface Character {
    * of a character made at any time, and left out while nothing is chosen.
    */
   born?: Born;
+  /** What they chose of the Origin feats their background and a Warlock's invocation give (src/shared/rulebook-feats.ts). */
+  feats?: Feats;
   /** The subclass of the world's own they took, in place of the book's. */
   path?: Path;
   /** That subclass, as the world has it. The server puts it here each time it reads a sheet, and what is sent back is never kept. */
@@ -286,6 +289,7 @@ export function readCharacter(raw: unknown): { character: Character | null; erro
     return { character: null, error: `A level is a whole number from ${LEVEL_MIN} to ${LEVEL_MAX}.` };
   }
   const born = readBorn(r.born);
+  const feats = readFeats(r.feats);
   const path = readPath(r.path);
   const choices = readChoices(r.choices);
   const masteries = choices ? undefined : readPicks({ masteries: r.masteries }).masteries;
@@ -304,6 +308,7 @@ export function readCharacter(raw: unknown): { character: Character | null; erro
       ...pickedOf(r.pickedAt),
       ...(typeof r.kin === "string" && ID.test(r.kin) ? { kin: r.kin } : {}),
       ...(born ? { born } : {}),
+      ...(feats ? { feats } : {}),
       ...(path ? { path } : {}),
     },
   };
