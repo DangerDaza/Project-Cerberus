@@ -3325,6 +3325,17 @@ select.tension-mark-fixed {
     animation: none;
   }
 
+  /* The ring that waits for a voice stands still, dotted, so it still reads as waiting. */
+  :root:not([data-motion="full"]) .listen[data-wait]::after {
+    animation: none;
+    border-style: dotted;
+    border-color: var(--now);
+  }
+
+  :root:not([data-motion="full"]) .listen svg {
+    transition: none;
+  }
+
   :root:not([data-motion="full"]) .msg,
   :root:not([data-motion="full"]) .scene-mark,
   :root:not([data-motion="full"]) .event-line,
@@ -3340,6 +3351,16 @@ select.tension-mark-fixed {
 :root[data-motion="less"] .caret,
 :root[data-motion="less"] .arrive {
   animation: none;
+}
+
+:root[data-motion="less"] .listen[data-wait]::after {
+  animation: none;
+  border-style: dotted;
+  border-color: var(--now);
+}
+
+:root[data-motion="less"] .listen svg {
+  transition: none;
 }
 
 :root[data-motion="less"] .msg,
@@ -4916,6 +4937,8 @@ button.track-value:hover {
   background: none;
   color: var(--k2);
   cursor: pointer;
+  /* The button shows a press itself; the browser's own coloured square over it is not wanted as well. */
+  -webkit-tap-highlight-color: transparent;
 }
 
 .listen svg {
@@ -4931,6 +4954,43 @@ button.track-value:hover {
   background: var(--now);
   border-color: var(--now);
   color: var(--ground);
+}
+
+/* A press shows while it lasts, under a finger as under a mouse: the button
+   fills and gives a little. */
+.listen svg {
+  transition: transform 0.12s ease-out;
+}
+
+.listen:active svg,
+.listen[data-down] svg {
+  background: var(--now);
+  border-color: var(--now);
+  color: var(--ground);
+  transform: scale(0.86);
+}
+
+/* Pressed, and the voice is on its way: a ring turns round the button for as
+   long as that takes, which with a voice service can be seconds. */
+.listen[data-wait]::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 34px;
+  height: 34px;
+  margin: -17px 0 0 -17px;
+  border: 2px solid var(--hair);
+  border-top-color: var(--now);
+  border-radius: 50%;
+  animation: listen-wait 0.8s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes listen-wait {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /* Not on a touch screen, where the last button pressed would go on looking pointed at. */
@@ -4953,12 +5013,37 @@ button.track-value:hover {
     width: 30px;
     height: 30px;
   }
+
+  .listen[data-wait]::after {
+    width: 40px;
+    height: 40px;
+    margin: -20px 0 0 -20px;
+  }
+}
+
+/* What a press came to, said at the top of the line, beside the button: what
+   is missing before voices are set up, or why the reading ended. The foot of
+   a long line is off the screen of a phone. It keeps clear of the button. */
+.beat .listen-said {
+  margin-bottom: 10px;
+  padding-right: 44px;
+  font-size: var(--small);
 }
 
 .beat .listen-missing {
-  margin-top: 10px;
-  font-size: var(--small);
   color: var(--k2);
+}
+
+/* Why a reading ended: the sentence takes the line's width, and the word that takes it away stands under it. */
+.beat .listen-said.notice {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+/* While the story steps back for a reading, what is said about a reading does not. */
+.transcript-inner[data-speaking] .beat .listen-said {
+  color: var(--now);
 }
 
 /* While a reply is read aloud, the row being read is as bright as anything

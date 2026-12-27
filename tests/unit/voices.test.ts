@@ -968,6 +968,33 @@ describe("from another device than the PC", () => {
     expect(res.headers.get("content-type")).toBe("audio/mpeg");
     expect(voice!.texts()).toEqual([SAMPLE_LINE, "Rain ticks against the window."]);
   });
+
+  it("is told that a voice program did not answer, without being told where it is", async () => {
+    // A voice program on the PC that is not running: nothing listens at its address.
+    const gone = "http://127.0.0.1:9";
+    const made = await call<VoicesView>("POST", "/api/voices/services", { name: "Kitchen voice", kind: "openai", baseUrl: gone, apiKey: "", model: "" });
+    const id = made.json.services.at(-1)!.id;
+    await call("PUT", "/api/voices", { enabled: true, narrator: { service: id, voice: "alloy", label: "Alloy" } });
+    const s = await story();
+    await rewrite(s, "Rain ticks against the window.");
+    await signIn();
+
+    // At the PC the sentence says where nothing answered, so it can be put right there.
+    const here = await call<{ error: string }>("POST", `${s.base}/speak`, { message: s.reply.id, block: 0 });
+    expect(here.status).toBe(424);
+    expect(here.json.error).toBe(`Couldn't reach Kitchen voice: nothing answered at ${gone}. If it is a program on this PC, check that it is running.`);
+
+    // Another device hears the same, and not the address: from a story's line, and from a voice being tried.
+    for (const [path, body] of [
+      [`${s.base}/speak`, { message: s.reply.id, block: 0 }],
+      ["/api/voices/sample", { service: id, voice: "alloy", label: "Alloy" }],
+    ] as const) {
+      const there = await phone<{ error: string }>("POST", path, body);
+      expect(there.status, path).toBe(424);
+      expect(there.json.error, path).toBe("Couldn't reach Kitchen voice: nothing answered at its address. If it is a program on the PC Cerberus runs on, check there that it is running.");
+      expect(there.text, path).not.toContain("127.0.0.1");
+    }
+  });
 });
 
 // ---- each person's own voice ----------------------------------------------------------
