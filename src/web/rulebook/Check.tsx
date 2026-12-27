@@ -14,6 +14,9 @@ import {
   TOOLS,
   TOOL_GROUPS,
   abilityModifier,
+  againstFor,
+  againstRoll,
+  againstWords,
   bookCondition,
   checkName,
   difficultyWords,
@@ -68,7 +71,7 @@ function PlanWords({
 }: {
   book: RulebookPlay;
   personId: number;
-  input: Pick<CheckInput, "kind" | "ability" | "skill" | "tool" | "advantage" | "disadvantage" | "needsSight" | "needsHearing" | "fearOutOfSight">;
+  input: Pick<CheckInput, "kind" | "ability" | "skill" | "tool" | "advantage" | "disadvantage" | "needsSight" | "needsHearing" | "fearOutOfSight" | "against">;
 }) {
   const sheet = sheetFor(book, personId);
   // Someone who is down counts as Unconscious, as the server counts them.
@@ -126,6 +129,7 @@ export function CheckForm({
   const [needsSight, setNeedsSight] = useState(false);
   const [needsHearing, setNeedsHearing] = useState(false);
   const [fearOutOfSight, setFearOutOfSight] = useState(false);
+  const [against, setAgainst] = useState<string[]>([]);
   const [label, setLabel] = useState("");
   const [rolling, setRolling] = useState(false);
   const ref = useRef<HTMLFormElement>(null);
@@ -143,6 +147,8 @@ export function CheckForm({
   const asks = asksOf(book, personId);
   const dc = level === "own" ? Number.parseInt(own, 10) : Number(level);
   const dcOk = Number.isInteger(dc) && dc >= DC_MIN && dc <= DC_MAX;
+  // What their species makes them good at avoiding: asked only of someone it matters for.
+  const edges = againstFor(sheetFor(book, personId), kind);
   const input = {
     kind,
     ability,
@@ -153,6 +159,7 @@ export function CheckForm({
     needsSight: asks.sight && needsSight,
     needsHearing: asks.hearing && needsHearing,
     fearOutOfSight: asks.fear && fearOutOfSight,
+    against: edges.filter((f) => against.includes(f.key)).map((f) => f.key),
   };
 
   function submit(e: FormEvent): void {
@@ -277,6 +284,19 @@ export function CheckForm({
           <span>What {who?.name} fears is out of sight</span>
         </label>
       )}
+      {edges.map((f) => (
+        <label className="check" key={f.key}>
+          <input
+            type="checkbox"
+            checked={against.includes(f.key)}
+            onChange={(e) => setAgainst(e.target.checked ? [...against, f.key] : against.filter((k) => k !== f.key))}
+            data-check-against={f.key}
+          />
+          <span>
+            This is {againstRoll(f)} ({f.name})
+          </span>
+        </label>
+      ))}
       <Field label="What the roll is for" hint="Optional. The narrator sees this with the result.">
         <input type="text" value={label} onChange={(e) => setLabel(e.target.value)} maxLength={120} placeholder="Crossing the yard unseen" />
       </Field>
@@ -318,9 +338,14 @@ export function CheckAskCard({
 }) {
   const [edge, setEdge] = useState<Edge>("none");
   const [fearOutOfSight, setFearOutOfSight] = useState(false);
+  const [against, setAgainst] = useState<string[]>([]);
   const [sent, setSent] = useState(false);
   const who = state.people.find((p) => p.id === ask.personId)?.name ?? "Someone";
   const asks = asksOf(book, ask.personId);
+  // What the narrator said the roll is against stands. What it left unsaid can be ticked, for someone it matters for.
+  const said = ask.against ?? [];
+  const edges = againstFor(sheetFor(book, ask.personId), ask.kind).filter((f) => !said.includes(f.key));
+  const added = edges.filter((f) => against.includes(f.key)).map((f) => f.key);
   const input = {
     kind: ask.kind,
     ability: ask.ability,
@@ -331,6 +356,7 @@ export function CheckAskCard({
     needsSight: ask.needsSight,
     needsHearing: ask.needsHearing,
     fearOutOfSight: asks.fear && fearOutOfSight,
+    against: [...said, ...added],
   };
   /** One answer at a time. If it did not go through, the words come back. */
   const answer = (work: () => Promise<boolean>): void => {
@@ -340,7 +366,7 @@ export function CheckAskCard({
     });
   };
   const roll = (goOn: boolean): void =>
-    answer(() => onRoll({ askId: ask.id, advantage: input.advantage, disadvantage: input.disadvantage, fearOutOfSight: input.fearOutOfSight }, goOn));
+    answer(() => onRoll({ askId: ask.id, advantage: input.advantage, disadvantage: input.disadvantage, fearOutOfSight: input.fearOutOfSight, ...(added.length > 0 ? { against: added } : {}) }, goOn));
 
   return (
     <section className="quest-ask check-ask" aria-label="The narrator asks for a roll" data-check-ask={ask.id}>
@@ -351,7 +377,8 @@ export function CheckAskCard({
       <p className="quest-ask-text">
         {who}: {checkName(ask.ability, ask.skill, ask.tool ?? "")}
         {ask.kind === "save" ? " saving throw" : ""}, {difficultyWords(ask.dc)}
-        {ask.why && `, for ${ask.why}`}.
+        {ask.why && `, for ${ask.why}`}
+        {said.length > 0 && `, against ${againstWords(said)}`}.
       </p>
       <PlanWords book={book} personId={ask.personId} input={input} />
       <div className="row">
@@ -369,6 +396,20 @@ export function CheckAskCard({
             <span>What {who} fears is out of sight</span>
           </label>
         )}
+        {edges.map((f) => (
+          <label className="check" key={f.key}>
+            <input
+              type="checkbox"
+              checked={against.includes(f.key)}
+              onChange={(e) => setAgainst(e.target.checked ? [...against, f.key] : against.filter((k) => k !== f.key))}
+              disabled={sent}
+              data-check-against={f.key}
+            />
+            <span>
+              This is {againstRoll(f)} ({f.name})
+            </span>
+          </label>
+        ))}
       </div>
       <div className="row">
         <Button look="primary" disabled={sent} onClick={() => roll(true)} title="Rolls, and the narrator writes what happens.">

@@ -160,6 +160,20 @@ export function classKey(cls: Pick<ClassEntry, "id">): string {
 }
 
 /**
+ * What the app plays of a species' traits without being told, in a line for
+ * whoever fills the sheet (character-origins/character-species/species-descriptions).
+ * Only a world played the Full way has Hit Points and Features to play them with.
+ */
+export const SPECIES_PLAYED: Readonly<Record<string, string>> = {
+  dragonborn: "from level 5, Draconic Flight is under Features while playing.",
+  dwarf: "Stonecunning is under Features while playing, and Dwarven Resilience gives Advantage on a saving throw against the Poisoned condition.",
+  elf: "Fey Ancestry gives Advantage on a saving throw against the Charmed condition.",
+  goliath: "Powerful Build gives Advantage on a check to end the Grappled condition, and from level 5 Large Form is under Features while playing.",
+  halfling: "Brave gives Advantage on a saving throw against the Frightened condition.",
+  orc: "Adrenaline Rush is under Features while playing. Relentless Endurance happens by itself: once before each Long Rest, a blow that would bring them to 0 Hit Points leaves them at 1.",
+};
+
+/**
  * The species whose traits count, as the tables here name it: "species:elf"
  * gives "elf". A species a world made for itself plays by the traits of one
  * of the book's (src/shared/rulebook-levels.ts), and gives that one's name;
@@ -396,6 +410,9 @@ export function sheetFromClass(
         : `${a(species.name)} is also proficient in one more skill of their choice.`,
     );
   }
+  // What the app plays of a species by itself, so that nobody looks for a box to tick.
+  const plays = species && opts.full ? SPECIES_PLAYED[speciesKey(species)] : undefined;
+  if (species && plays) left.push(`${a(species.name)}: ${plays}`);
   if (species && speciesKey(species) === "human") left.push(`${a(species.name)} also has one more Origin feat. The book recommends Skilled, which gives three more skills or tools.`);
   // A species the world made for itself: which of the book's it plays as, and its traits in the world's own words.
   if (species?.like && species.likeName) {

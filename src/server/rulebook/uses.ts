@@ -30,14 +30,14 @@ import {
   attacksATurn,
   fleetSteps,
 } from "../../shared/rulebook-classes.ts";
-import { applyEvent, damageAgainst, eventLine, standingOf, standingWords, vitalsOf, type BookEvent, type Standing } from "../../shared/rulebook-full.ts";
+import { applyEvent, damageAgainst, endures, eventLine, standingOf, standingWords, vitalsOf, type BookEvent, type Standing } from "../../shared/rulebook-full.ts";
 import { classWord } from "../../shared/rulebook-levels.ts";
 import { ABILITY_NAME, bookCondition, planCheck, throwCheck, type RulebookPlay, type Sheet } from "../../shared/rulebook-play.ts";
 import { castingOf, heldLine, slotsLeft, type Held } from "../../shared/rulebook-spells.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
-import { bookEvents, fateOf, requireFull, sceneIds } from "./full.ts";
+import { bookEvents, endureOf, fateOf, requireFull, sceneIds } from "./full.ts";
 import { holdCheck, spellEvents } from "./hold.ts";
 import { playViewLevels } from "./levels.ts";
 import { bookDice, countedConditions, getSetting, sheetOf } from "./light.ts";
@@ -196,9 +196,18 @@ export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: 
   const results: NonNullable<UseRoll["results"]> = [];
   const saves: UseSave[] = [];
   const spellsNow = spellEvents(world, storyId);
-  const touch = (target: { id: number; name: string }, event: BookEvent, words?: (after: Standing, max: number) => string): void => {
+  // Relentless Endurance answers once: a second blow inside this one line finds it spent.
+  const endured = new Set<number>();
+  const touch = (target: { id: number; name: string }, made: BookEvent, words?: (after: Standing, max: number) => string): void => {
     const max = maxOf(target.id);
     const before = stands(target.id);
+    let event = made;
+    if (event.type === "damage" && event.endure) {
+      if (endured.has(target.id)) {
+        const { endure: _spent, ...plain } = event;
+        event = plain;
+      } else if (endures(before, event)) endured.add(target.id);
+    }
     const after = applyEvent(before, event);
     standing.set(target.id, after);
     const stood = { before, after, max };
@@ -217,6 +226,7 @@ export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: 
     const plan = planCheck(sheetOf(world, target.id), conditionsFor(names(target.id), before), {
       kind: ask.skill ? "check" : "save",
       raging: usesNow(world, storyId, target.id)?.state.on.includes("rage") ?? false,
+      ...(ask.against ? { against: ask.against } : {}),
       ability: ask.ability,
       skill: ask.skill ?? "",
       advantage: false,
@@ -248,7 +258,7 @@ export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: 
     const amount = ask.damage ? (save.success ? (ask.damage.onPass === "half" ? Math.floor(ask.damage.amount / 2) : 0) : ask.damage.amount) : 0;
     if (ask.damage && amount > 0) {
       const { taken, because } = damageAgainst(vitalsNow(world, storyId, target.id), amount, ask.damage.kind);
-      touch(target, { type: "damage", personId: target.id, who: target.name, amount, kind: ask.damage.kind, taken, crit: false, knockOut: false, max: maxOf(target.id), fate: fateOf(world, storyId, target.id), because });
+      touch(target, { type: "damage", personId: target.id, who: target.name, amount, kind: ask.damage.kind, taken, crit: false, knockOut: false, max: maxOf(target.id), fate: fateOf(world, storyId, target.id), because, ...endureOf(world, storyId, target.id) });
     }
     // Hit Points a success brings: Relentless Rage sets a Barbarian at 0 to twice their level.
     if (ask.heal && ask.heal > 0 && save.success) touch(target, { type: "heal", personId: target.id, who: target.name, amount: ask.heal, max: maxOf(target.id) });
@@ -268,7 +278,7 @@ export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: 
     } else if (effect.type === "harm") {
       // Damage with no roll to avoid it, taken through their defences like any other.
       const { taken, because } = damageAgainst(vitalsNow(world, storyId, target.id), effect.amount, effect.kind);
-      touch(target, { type: "damage", personId: target.id, who: target.name, amount: effect.amount, kind: effect.kind, taken, crit: false, knockOut: false, max: maxOf(target.id), fate: fateOf(world, storyId, target.id), because });
+      touch(target, { type: "damage", personId: target.id, who: target.name, amount: effect.amount, kind: effect.kind, taken, crit: false, knockOut: false, max: maxOf(target.id), fate: fateOf(world, storyId, target.id), because, ...endureOf(world, storyId, target.id) });
     } else {
       // Part of a hit given back. It is told as a hit that did less, never as healing.
       touch(target, { type: "heal", personId: target.id, who: target.name, amount: effect.amount, max: maxOf(target.id) }, (after, max) => `${target.name} is now ${standingWords(after, max)}.`);

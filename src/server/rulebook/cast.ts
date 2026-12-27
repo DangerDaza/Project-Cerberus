@@ -28,6 +28,7 @@ import {
   pickSlot,
   slotsLeft,
   spellAttackBonus,
+  spellConditions,
   spellEffect,
   spellSaveDc,
   type CastHow,
@@ -43,7 +44,7 @@ import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { bookPartFight, playViewFight } from "./fight.ts";
-import { bookEvents, fateOf, requireFull, sceneIds } from "./full.ts";
+import { bookEvents, endureOf, fateOf, requireFull, sceneIds } from "./full.ts";
 import { holdCheck, spellEvents } from "./hold.ts";
 import { spellNamed, spellText } from "./library.ts";
 import { bookDice, countedConditions, getSetting, sheetOf } from "./light.ts";
@@ -76,6 +77,13 @@ const effects = new Map<string, SpellEffect | null>();
 export function effectOf(entry: SpellEntry): SpellEffect | null {
   if (!effects.has(entry.id)) effects.set(entry.id, spellEffect(entry, spellText(entry)));
   return effects.get(entry.id) ?? null;
+}
+
+const againsts = new Map<string, string[]>();
+/** The conditions a spell's saving throw is made to avoid, read once from its text. */
+export function againstOf(entry: SpellEntry): string[] {
+  if (!againsts.has(entry.id)) againsts.set(entry.id, spellConditions(spellText(entry)));
+  return againsts.get(entry.id) ?? [];
 }
 
 const metaOf = (e: SpellEntry): string =>
@@ -394,6 +402,8 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
       const plan = planCheck(targetSheet, theirs, {
         kind: "save",
         againstSpell: true,
+        // The conditions the spell's own text says a failure gives: a Halfling is Brave against Fear.
+        against: againstOf(entry),
         raging: isOn(world, storyId, target.id, "rage"),
         ability: effect.save,
         skill: "",
@@ -444,6 +454,7 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
         max,
         fate: fateOf(world, storyId, target.id),
         because,
+        ...endureOf(world, storyId, target.id),
       };
     }
     if (event) {
@@ -484,7 +495,7 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
     if (before >= 1) {
       const burn = Array.from({ length: (before + 1) * slot }, () => die(12));
       const amount = burn.reduce((sum, d) => sum + d, 0);
-      ownEvent = { type: "damage", personId: caster.id, who: caster.name, amount, kind: "Necrotic", taken: amount, crit: false, knockOut: false, max: ownMax, fate: fateOf(world, storyId, caster.id), because: ["Overchannel: this damage ignores Resistance and Immunity."] };
+      ownEvent = { type: "damage", personId: caster.id, who: caster.name, amount, kind: "Necrotic", taken: amount, crit: false, knockOut: false, max: ownMax, fate: fateOf(world, storyId, caster.id), because: ["Overchannel: this damage ignores Resistance and Immunity."], ...endureOf(world, storyId, caster.id) };
       ownStood = { before: ownBefore, after: applyEvent(ownBefore, ownEvent), max: ownMax };
       ownHeld = holdCheck(world, storyId, caster, amount, ownStood.after, spellsNow);
       ownWhy.push(`Overchannel, used ${before + 1} times since a Long Rest: ${before + 1}d12 Necrotic damage for each level of the slot, ${burn.length}d12 (${burn.join(", ")}) = ${amount}.`);

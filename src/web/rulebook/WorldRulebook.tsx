@@ -69,6 +69,7 @@ import { SheetCasting } from "./Cast.tsx";
 import { slotWords, type Casting } from "../../shared/rulebook-spells.ts";
 import { sheetWords } from "./Check.tsx";
 import { LevelUp } from "./LevelUp.tsx";
+import { SheetMasteries } from "./WeaponList.tsx";
 import { Maker, type Waiting } from "./Maker.tsx";
 import { OwnSpeciesSection } from "./Species.tsx";
 import { Credit } from "./RulebookPage.tsx";
@@ -935,6 +936,18 @@ export function SheetForm({
                 {character.choices ? "The choices of the steps are kept with it." : "It was filled in without the steps, so no choices are kept with it."}
               </p>
               <ClassGives character={character} name={madeFrom.cls?.name ?? classWord(character.cls)} numbers={typedSheet()} full={full} />
+              {full && madeFrom.cls && (
+                <SheetMasteries
+                  character={character}
+                  cls={madeFrom.cls}
+                  attacks={attacks}
+                  rising={rising}
+                  onChange={(next) => {
+                    setCharacter(next.character);
+                    setAttacks(next.attacks);
+                  }}
+                />
+              )}
             </>
           ) : (
             <>

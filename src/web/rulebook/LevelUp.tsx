@@ -242,11 +242,11 @@ function Rise({ mine, cls, background, species, full, book, onLeveled, onClose, 
               </span>
             </label>
           )}
-          <ClassPicks picks={openAsks} answers={choices.picks} onChange={(picks) => set({ picks })} />
+          <ClassPicks picks={openAsks} answers={choices.picks} weapons={book.weapons} onChange={(picks) => set({ picks })} />
           {doneAsks.length > 0 && (
             <details className="maker-spells" data-level-earlier>
               <summary>Choices of the class made earlier, which can be changed</summary>
-              <ClassPicks picks={doneAsks} answers={choices.picks} onChange={(picks) => set({ picks })} />
+              <ClassPicks picks={doneAsks} answers={choices.picks} weapons={book.weapons} onChange={(picks) => set({ picks })} />
             </details>
           )}
         </section>
