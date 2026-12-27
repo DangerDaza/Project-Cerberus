@@ -1802,7 +1802,13 @@ cast in the form before level 18, and "Cast" says so before it is pressed;
 a spell cast before goes on, and Concentration is kept with the Beast's
 Constitution. The form ends after half their Druid level in hours, counted
 by the story's clock and by a Short Rest as an hour, at 0 Hit Points, with
-a Long Rest, or when they leave it. A sheet keeps the
+a Long Rest, or when they leave it. A Wizard's spellbook is on their sheet:
+six level 1 spells at first and two more with each level, chosen in the
+steps before the prepared spells, which are offered from the book alone. A
+spell of the book with the Ritual tag is listed on "Cast" without being
+prepared and is cast as a Ritual, and from level 5 Memorize Spell under
+"Features" swaps one prepared spell for another of the book once after each
+Short Rest. A sheet keeps the
 armour and Shield someone wears, and the app counts what they cost: armour
 whose line in the table says so gives Disadvantage on Dexterity (Stealth)
 checks, armour worn without training gives Disadvantage on every roll made

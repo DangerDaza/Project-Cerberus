@@ -146,20 +146,29 @@ test("on a phone, a spellcaster's steps fit the screen and their spells reach th
   await json(await request.put(`/api/worlds/${worldId}/rulebook`, { data: { mode: "full" } }));
   const { sheet, maker } = await openSteps(page, worldId, { cls: "Wizard", level: "3", background: "Sage", species: "Elf" });
 
-  // A Wizard of level 3: three cantrips and six prepared spells, of level 1 and 2, by the class's own table.
+  // A Wizard of level 3: three cantrips, a spellbook of ten spells, and six prepared spells of level 1 and 2 from it, by the class's own table.
   await expect(maker.locator("[data-maker-cantrips]")).toHaveText("0 of 3 chosen.");
-  await expect(maker.locator("[data-maker-prepared]")).toHaveText("0 of 6 chosen, of level 1 to 2.");
+  await expect(maker.locator("[data-maker-spellbook]")).toContainText("0 of 10 chosen.");
+  await expect(maker.locator("[data-maker-prepared]")).toHaveText("0 of 6 chosen, of level 1 to 2, from the spellbook. Choose the spellbook first: its spells are offered here.");
   for (const name of ["Fire Bolt", "Light", "Mage Hand"]) await maker.locator(`[data-maker-spell="${name}"]`).check();
   await expect(maker.locator('[data-maker-spell="Mending"]')).toBeDisabled();
-  for (const name of ["Magic Missile", "Shield"]) await maker.locator(`[data-maker-spell="${name}"]`).check();
+  // The spellbook first: a spell that is not in it is not offered to prepare.
+  await expect(maker.locator('[data-maker-spell="Magic Missile"]')).toHaveCount(0);
+  for (const name of ["Magic Missile", "Shield", "Detect Magic"]) await maker.locator(`[data-maker-book="${name}"]`).check();
   // The spells of level 2 are folded until asked for.
+  await expect(maker.locator('[data-maker-book="Misty Step"]')).toBeHidden();
+  await maker.locator('[data-maker-book-level="2"] > summary').click();
+  await maker.locator('[data-maker-book="Misty Step"]').check();
+  await expect(maker.locator("[data-maker-spellbook]")).toContainText("4 of 10 chosen.");
+  for (const name of ["Magic Missile", "Shield"]) await maker.locator(`[data-maker-spell="${name}"]`).check();
   await expect(maker.locator('[data-maker-spell="Misty Step"]')).toBeHidden();
   await maker.locator('[data-maker-spell-level="2"] > summary').click();
   await maker.locator('[data-maker-spell="Misty Step"]').check();
-  await expect(maker.locator("[data-maker-prepared]")).toHaveText("3 of 6 chosen, of level 1 to 2.");
+  await expect(maker.locator("[data-maker-prepared]")).toHaveText("3 of 6 chosen, of level 1 to 2, from the spellbook.");
   // An Elf's one skill is one of three, and a Sage's Arcana and History are given.
   await expect(maker.locator("[data-maker-species-skill] option")).toHaveText(["Not chosen yet", "Insight", "Perception", "Survival"]);
-  await expect(maker.locator("[data-maker-open]")).toContainText("Spells: 3 more spells of level 1 to 2.");
+  await expect(maker.locator("[data-maker-open]")).toContainText("Spellbook: 6 more spells of level 1 to 2.");
+  await expect(maker.locator("[data-maker-open]")).toContainText("Spells: 3 more spells of level 1 to 2 from the spellbook.");
 
   // Nothing runs off the side of the screen.
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -173,12 +182,13 @@ test("on a phone, a spellcaster's steps fit the screen and their spells reach th
   // With choices still open it goes onto the sheet all the same, and each open one is a line to do by hand.
   await maker.locator("[data-maker-take]").click();
   const taken = sheet.locator("[data-sheet-taken]");
-  await expect(taken).toContainText("Still to choose. Spells: 3 more spells of level 1 to 2.");
+  await expect(taken).toContainText("Still to choose. Spells: 3 more spells of level 1 to 2 from the spellbook.");
   await sheet.getByRole("button", { name: "Save" }).click();
   await expect(sheet).toBeHidden();
   const saved = (await json<RulebookWorldView>(await request.get(`/api/worlds/${worldId}/rulebook`))).sheets[sam]!;
   expect(saved.casting).toMatchObject({ ability: "int", level: 3 });
   expect(saved.casting!.spells.map((s) => s.name)).toEqual(["Fire Bolt", "Light", "Mage Hand", "Magic Missile", "Shield", "Misty Step"]);
+  expect(saved.casting!.spellbook).toEqual(["Magic Missile", "Shield", "Detect Magic", "Misty Step"]);
 });
 
 test("in a world played Light the steps ask for no equipment and no spells, and the rest reaches the sheet", async ({ page, request }) => {

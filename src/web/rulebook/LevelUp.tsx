@@ -284,7 +284,7 @@ function Rise({ mine, cls, background, species, full, subclasses, swap, book, on
               : ""}
             The ones they have are ticked. One can be swapped for another here as well.
           </p>
-          <SpellPicks spells={plan.spells} choices={choices} set={set} cantrips={made?.cantrips} always={made?.always} />
+          <SpellPicks spells={plan.spells} choices={choices} set={set} cantrips={made?.cantrips} always={made?.always} level={plan.level} evoker={plan.subclass !== null && choices.subclass} />
         </section>
       )}
 

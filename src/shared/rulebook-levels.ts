@@ -20,7 +20,7 @@ import { AC_HIGH, AC_LOW, HIT_DICE_MOST, HP_HIGH, HP_LOW, INITIATIVE_HIGH, INITI
 import { makeCharacter, makerPlan, type MakerBook, type MakerChoices, type MakerPlan, type Raise, type ScoreMethod } from "./rulebook-maker.ts";
 import { ABILITIES, ABILITY_NAME, PROFICIENCY_MAX, PROFICIENCY_MIN, SCORE_MAX, SCORE_MIN, SKILLS, TOOLS, abilityModifier, signed, skillOf, toolOf, type Sheet, type SkillId, type ToolId } from "./rulebook-play.ts";
 import { featureOf } from "./rulebook-features.ts";
-import { slotWords } from "./rulebook-spells.ts";
+import { SPELLBOOK_MOST, slotWords } from "./rulebook-spells.ts";
 import { masteryCount } from "./rulebook-classes.ts";
 import { readPicks } from "./rulebook-picks.ts";
 
@@ -248,6 +248,7 @@ export function readChoices(raw: unknown): MakerChoices | null {
     equipment: listOf(r.equipment, 4).map((key) => (typeof key === "string" && /^[A-Z]$/.test(key) ? key : null)),
     cantrips: namesOf(r.cantrips, 40),
     spells: namesOf(r.spells, 80),
+    ...(Array.isArray(r.spellbook) ? { spellbook: namesOf(r.spellbook, SPELLBOOK_MOST) } : {}),
     // A sheet saved before every class had its subclass kept it as a Fighter's "champion".
     subclass: r.subclass === true || r.champion === true,
     picks: readPicks(r.picks),
@@ -456,12 +457,17 @@ export function sheetAfterLevel(mine: Sheet, before: Sheet, after: Sheet): Level
         return was && now && sameThing(s, was) ? now : s;
       });
       const slots = m.slots.map((count, i) => Math.max(0, count + ((n.slots[i] ?? 0) - (b?.slots[i] ?? 0))));
-      sheet.casting = { ...m, level: n.level, slots, pact: n.pact ? { ...n.pact } : m.pact, spells: spells.list };
+      // A Wizard's spellbook: what the new level adds is added, and what was copied in by hand stays.
+      // A sheet from before the app kept one starts from what the choices made of it.
+      const inBook = n.spellbook || m.spellbook ? mergedList(m.spellbook ?? b?.spellbook ?? [], b?.spellbook ?? [], n.spellbook ?? []) : null;
+      sheet.casting = { ...m, level: n.level, slots, pact: n.pact ? { ...n.pact } : m.pact, spells: spells.list, ...(inBook ? { spellbook: inBook.list } : {}) };
       if (!sameThing(m.slots, slots) || !sameThing(m.pact, sheet.casting.pact)) changes.push(slotWords(sheet.casting));
+      if (inBook && inBook.added.length > 0) changes.push(`Into the spellbook: ${listed(inBook.added)}.`);
+      if (inBook && inBook.gone.length > 0) changes.push(`Out of the spellbook: ${listed(inBook.gone)}.`);
       told("Spells", spells, (s) => s.name);
     } else {
       // The sheet had no spellcasting on it: what the level comes to is put on whole.
-      sheet.casting = { ...n, spells: [...n.spells] };
+      sheet.casting = { ...n, spells: [...n.spells], ...(n.spellbook ? { spellbook: [...n.spellbook] } : {}) };
       changes.push(slotWords(sheet.casting));
       told("Spells", { added: n.spells, gone: [] }, (s) => s.name);
     }

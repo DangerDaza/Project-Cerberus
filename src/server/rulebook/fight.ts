@@ -256,7 +256,8 @@ function castable(world: WorldDb, storyId: number, personId: number, kind: "harm
   const out: Castable[] = [];
   for (const s of view.spells) {
     const effect = s.effect;
-    if (s.barred) continue;
+    // A Ritual read from a Wizard's spellbook takes ten minutes longer, which no turn has.
+    if (s.barred || s.bookOnly) continue;
     // Only what is rolled at the casting, and only what takes an action: no Reaction, and nothing that takes a minute.
     if (!effect || effect.when !== "cast" || spellNamed(s.name)?.castingTime !== "Action") continue;
     if (kind === "harm" ? effect.damage.length === 0 : !effect.heal) continue;

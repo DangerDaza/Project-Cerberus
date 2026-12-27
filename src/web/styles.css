@@ -4104,7 +4104,8 @@ p.preset-panel-body {
   display: grid;
   gap: 8px;
 }
-.sheet-slots {
+.sheet-slots,
+.sheet-book {
   display: grid;
   gap: 6px;
 }

@@ -189,7 +189,7 @@ test("the steps ask a Wizard of level 20 for their mastered and signature spells
   const step = maker.locator('[data-maker-step="class"]');
   // Spell Mastery: one level 1 and one level 2 spell that take an action. Shield is a Reaction, Misty Step a Bonus Action.
   const one = step.locator('[data-pick="mastery-1"]');
-  await expect(one).toContainText("One level 1 Wizard spell with a casting time of an action.");
+  await expect(one).toContainText("One level 1 spell of their spellbook with a casting time of an action.");
   await expect(one.locator('[data-pick-option="spell:magic-missile"]')).toHaveCount(1);
   await expect(one.locator('[data-pick-option="spell:shield"]')).toHaveCount(0);
   await expect(step.locator('[data-pick="mastery-2"] [data-pick-option="spell:misty-step"]')).toHaveCount(0);
@@ -207,6 +207,15 @@ test("the steps ask a Wizard of level 20 for their mastered and signature spells
   await expect(always).toContainText("Scorching Ray (Spell Mastery");
   await expect(always).toContainText("Fireball (Signature Spells");
   await expect(always).toContainText("Fly (Signature Spells");
+  // The rule book has all four chosen from the spellbook: until they are in it, the steps say so.
+  const result = maker.locator('[data-maker-step="result"]');
+  await expect(result).toContainText("Magic Missile, Scorching Ray, Fireball and Fly are chosen for Spell Mastery and Signature Spells and not in the spellbook.");
+  for (const [level, name] of [[1, "Magic Missile"], [2, "Scorching Ray"], [3, "Fireball"], [3, "Fly"]] as const) {
+    const fold = maker.locator(`[data-maker-book-level="${level}"]`);
+    if (!(await fold.evaluate((el) => (el as HTMLDetailsElement).open))) await fold.locator("> summary").click();
+    await maker.locator(`[data-maker-book="${name}"]`).check();
+  }
+  await expect(result).not.toContainText("not in the spellbook");
 });
 
 test.describe("on a small touch screen", () => {
