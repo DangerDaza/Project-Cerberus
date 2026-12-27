@@ -247,12 +247,13 @@ export const tideClerk: OwnSubclass = {
       ],
       states: [{ id: "raised", name: "Wall raised", ends: ["long"] }],
       gives: {
-        spells: [[3, ["Misty Step"]]],
+        spells: [[3, ["Misty Step", "See Invisibility"]]],
         ward: { count: "wall", state: "raised", school: "Abjuration", each: 2 },
         casts: [
           { spell: "Misty Step", takes: "reaction", hurt: true },
           { spell: "Misty Step", takes: "free", free: true, after: { schools: ["Enchantment"], slot: true, action: true } },
           { spell: "Minor Illusion", takes: "bonus" },
+          { spell: "See Invisibility", takes: "usual", free: true, on: "raised" },
         ],
       },
       uses: [

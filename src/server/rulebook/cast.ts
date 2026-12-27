@@ -112,7 +112,7 @@ const metaOf = (e: SpellEntry): string =>
 // ---- what the play screen is told ----------------------------------------------------
 
 /** The way a subclass of the world's own lets someone cast a spell now: one that costs nothing at once after another spell, one with a Bonus Action while they have it, or a Reaction when something has just hurt them. */
-function wayNow(world: WorldDb, storyId: number, person: { id: number }, entry: SpellEntry): { free: boolean; costs: Cost[]; says: string } | null {
+function wayNow(world: WorldDb, storyId: number, person: { id: number }, entry: SpellEntry): { free: boolean; costs?: Cost[]; says: string } | null {
   const uses = usesNow(world, storyId, person.id);
   if (!uses) return null;
   const lines = linesNow(world, storyId);
@@ -122,6 +122,8 @@ function wayNow(world: WorldDb, storyId: number, person: { id: number }, entry: 
   const found = (takes: string): (typeof ways)[number] | undefined => ways.find((w) => w.way.takes === takes);
   const free = found("free");
   if (free) return { free: free.way.free === true, costs: [], says: `${free.feature}: it takes no action${free.way.free ? " and no spell slot" : ""}.` };
+  const usual = found("usual");
+  if (usual) return { free: true, says: `${usual.feature}: no spell slot.` };
   const slot: Cost[] = entry.level > 0 ? ["slot"] : [];
   const bonus = found("bonus");
   if (bonus && turn?.mine && turn.left.bonus) return { free: bonus.way.free === true, costs: ["bonus", ...(bonus.way.free ? [] : slot)], says: `${bonus.feature}: a Bonus Action.` };
@@ -334,7 +336,7 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
   const paid = charge(world, storyId, caster, ({ left, mine }) => {
     if (how === "ritual" || (how !== "again" && isLong(entry.castingTime))) return { problem: `${entry.name} takes ${how === "ritual" ? "ten minutes longer as a Ritual" : entry.castingTime} to cast, and a turn is six seconds. End the fight first.` };
     // The other ways a subclass gives come first: they never cost more of a turn than the spell itself.
-    if (way) {
+    if (way?.costs) {
       const problem = missing(left, mine, way.costs);
       return problem ? { problem } : { costs: way.costs };
     }

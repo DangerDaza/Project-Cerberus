@@ -160,6 +160,15 @@ describe("in a story", () => {
     expect(standingIn(t.world, s, sam()).standing.temp).toBe(4);
   });
 
+  it("casts a spell with no slot while something lasts, in its usual time", async () => {
+    const s = await brawl("wizard", "tide-clerk", 5, ["Mage Armor"]);
+    cast(s, "Mage Armor", { targets: [sam()] });
+    expect(() => cast(s, "See Invisibility", { targets: [sam()] })).toThrow();
+    next(s, 3);
+    cast(s, "See Invisibility", { targets: [sam()] });
+    expect(slots(s)).toEqual([3, 2, 2]);
+  });
+
   it("ends what hides them with the first thing they do to anyone", async () => {
     const s = await brawl("wizard", "tide-clerk", 5, ["Hold Person", "Minor Illusion"]);
     cast(s, "Hold Person");

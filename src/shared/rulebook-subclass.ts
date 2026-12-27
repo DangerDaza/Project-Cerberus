@@ -180,8 +180,8 @@ export interface SubAfter {
 /** Another way they have to cast one spell. */
 export interface SubWay extends Needs {
   spell: string;
-  /** What it takes in place of its casting time. */
-  takes: "reaction" | "bonus" | "free";
+  /** What it takes in place of its casting time. "usual" leaves that as it is. */
+  takes: "reaction" | "bonus" | "free" | "usual";
   /** No spell slot is spent. */
   free?: boolean;
   /** Only at once after a spell of theirs. */
@@ -849,8 +849,8 @@ const giftAt = (raw: unknown, where: string): SubGift => {
     casts: (x, w) =>
       listAt(x, w, 6, (y, v) => {
         const c = known(objectAt(y, v), v, [...NEEDS, "spell", "takes", "free", "after", "hurt"]);
-        const way: SubWay = { spell: words(c.spell, v, 60), takes: oneOf(c.takes, ["reaction", "bonus", "free"], v), ...maybe<SubWay>(c, v, { ...needs, free: yes, after: afterAt, hurt: yes }) };
-        return way.takes === "reaction" && !way.hurt ? bad(v, "a Reaction answers something: what hurt them.") : way;
+        const way: SubWay = { spell: words(c.spell, v, 60), takes: oneOf(c.takes, ["reaction", "bonus", "free", "usual"], v), ...maybe<SubWay>(c, v, { ...needs, free: yes, after: afterAt, hurt: yes }) };
+        return way.takes === "reaction" && !way.hurt ? bad(v, "a Reaction answers something: what hurt them.") : way.takes === "usual" && !way.free ? bad(v, "it changes neither the casting time nor the spell slot.") : way;
       }),
     points: (x, w) => {
       const p = known(objectAt(x, w), w, ["id", "spells"]);
