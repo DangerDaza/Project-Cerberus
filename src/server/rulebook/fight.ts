@@ -435,10 +435,14 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
       // With no hand free for the weapon, or one that has to be loaded again, they go on with something else they have.
       const want = planned[n];
       const able = want && ((n === 0 && fits.length === 0) || fits.some((a) => a.name === want.name));
-      const weapon = able ? want : under ? fits.reduce<Attack | undefined>((best, a) => (!best || worth(a) > worth(best) ? a : best), undefined) : fits[0];
+      // A ward turned their last attack from somebody (docs/rulebook.md R102): the same attack goes to somebody else,
+      // which costs nothing more. With nobody else to strike it is lost, and what the turn still holds is tried again.
+      const kept = now?.left.turned?.kind === "attack" ? now.left.turned : undefined;
+      const turned = kept ? fits.find((a) => a.name === kept.name) : undefined;
+      const weapon = turned ?? (able ? want : under ? fits.reduce<Attack | undefined>((best, a) => (!best || worth(a) > worth(best) ? a : best), undefined) : fits[0]);
       if (!weapon) break;
       // Whoever is down is left alone: the next blow goes to the next of them.
-      const at = n === 0 ? target : pickTarget(state, id, foe, struckBy, told);
+      const at = kept ? (pickTarget(state, id, (x) => foe(x) && !kept.from.includes(x), struckBy, told) ?? pickTarget(state, id, foe, struckBy, told)) : n === 0 ? target : pickTarget(state, id, foe, struckBy, told);
       if (!at) break;
       try {
         attackWith(world, storyId, { personId: id, targetId: at.personId, attack: weapon.name, how: weapon.reach === "ranged" ? "ranged" : "melee" }, opts);
@@ -455,7 +459,18 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
   /** Casts one of theirs. False when the book says they cannot after all. */
   function cast(s: Castable, targetId: number): boolean {
     try {
-      castSpell(world, storyId, { personId: me!.personId, spell: s.spell, targets: [targetId], ...(s.free ? { free: true } : {}) }, opts);
+      const made = castSpell(world, storyId, { personId: me!.personId, spell: s.spell, targets: [targetId], ...(s.free ? { free: true } : {}) }, opts);
+      // A ward turned it from them (docs/rulebook.md R102): it goes to somebody else, or is lost.
+      const from = made.turned?.targetId;
+      const other = from === undefined ? undefined : pickTarget(state, me!.personId, (x) => foe(x) && x !== from, turnsOn(world, storyId, me!.personId), toldToStrike(world, storyId, me!.personId));
+      if (other) {
+        try {
+          castSpell(world, storyId, { personId: me!.personId, spell: s.spell, targets: [other.personId], ...(s.free ? { free: true } : {}) }, opts);
+        } catch (err) {
+          // It could not be cast at them after all: the spell is lost, and the turn has had it.
+          if (!(err instanceof UserError)) throw err;
+        }
+      }
       return true;
     } catch (err) {
       if (!(err instanceof UserError)) throw err;

@@ -55,6 +55,26 @@ export interface Spends {
   to?: { personId: number; strikes?: number; dash?: true; bonus?: true; reaction?: true };
 }
 
+/**
+ * A ward turned an attack or a spell from whoever it was aimed at (spells/spell-descriptions/sanctuary: "must succeed
+ * on a Wisdom saving throw or either choose a new target or lose the attack or spell"). The line that says so has
+ * cost what the attack or the spell costs; made at somebody else next, it is the same one and costs nothing more.
+ */
+export interface Turned {
+  personId: number;
+  who: string;
+  targetId: number;
+  target: string;
+  /** What warded them, and whose it is. */
+  source: string;
+  by: number;
+  kind: "attack" | "spell";
+  /** The attack's name on the sheet, or the spell's. */
+  name: string;
+  /** For a spell: the level it was cast at, which it still has at somebody else. */
+  slot?: number;
+}
+
 /** The three things a turn holds besides a Reaction. */
 export type TurnThing = "move" | "action" | "bonus";
 
@@ -116,6 +136,11 @@ export interface TurnLeft {
   late: boolean;
   /** Their Reaction was unused when their own turn began: it can still answer a blow from right before it. */
   kept: boolean;
+  /**
+   * A ward turned their last attack or spell, and it can still go to somebody else: which it was, and from whom it was
+   * turned. Gone with their next attack or casting, and with the turn.
+   */
+  turned?: { kind: Turned["kind"]; name: string; from: number[]; slot?: number };
 }
 
 const FRESH: TurnLeft = { acted: false, actions: 1, attacks: 0, multi: [], bonus: true, reaction: true, magic: false, slot: false, strikes: 0, quick: false, light: "", attacked: false, last: null, shot: [], nick: false, horde: false, cleave: null, cleaved: false, gotUp: false, hasted: false, haste: false, feet: 0, dashes: 0, halves: 0, still: false, step: false, justBonus: false, hurtBy: [], missedBy: [], late: false, kept: true };
@@ -262,7 +287,7 @@ function spend(left: TurnLeft, s: Spends): TurnLeft {
 }
 
 /** What everyone in the fight has left, by person. Someone not in it is who has done nothing yet. */
-export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends; attack?: Partial<AttackRoll>; cast?: Pick<CastRoll, "personId" | "spell" | "dropped"> & { results: readonly { targetId: number }[] }; held?: Pick<Held, "personId" | "spell" | "kept">; book?: { type: string; taken?: number }; gift?: { targetId: number; id: string }; mended?: { personId: number; by?: number; reaction?: true } } | null)[]): (personId: number) => TurnLeft {
+export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends; turned?: Turned; attack?: Partial<AttackRoll>; cast?: Pick<CastRoll, "personId" | "spell" | "dropped"> & { results: readonly { targetId: number }[] }; held?: Pick<Held, "personId" | "spell" | "kept">; book?: { type: string; taken?: number }; gift?: { targetId: number; id: string }; mended?: { personId: number; by?: number; reaction?: true } } | null)[]): (personId: number) => TurnLeft {
   const left = new Map<number, TurnLeft>();
   const down = new Set<number>();
   /** Whom each caster keeps Haste on, and whether the casting's own line keeps what it left (it was cast in a fight). */
@@ -287,6 +312,22 @@ export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends
     for (const g of (line as LastingLine | null)?.gives ?? []) if (g.what === "prone" && !g.spell && !g.save) down.add(g.personId);
     for (const x of (line as LastingLine | null)?.lifts ?? []) if (x.what === "prone") down.delete(x.personId);
     if (line?.spends) left.set(line.spends.personId, spend(left.get(line.spends.personId) ?? FRESH, line.spends));
+    // A ward turned their attack or spell: it can still go to somebody else, until they attack or cast again. One
+    // made for a Reaction was for whoever set it off, and is lost.
+    const t = line?.turned;
+    if (t && !line?.spends?.costs.includes("reaction")) {
+      const was = left.get(t.personId) ?? FRESH;
+      // Turned again at the new target, it is still the same one, and goes back to nobody it was turned from.
+      const same = was.turned?.kind === t.kind && was.turned.name === t.name && (line?.spends?.costs.length ?? 0) === 0;
+      left.set(t.personId, { ...was, turned: { kind: t.kind, name: t.name, from: [...(same ? was.turned!.from : []), t.targetId], ...(t.slot !== undefined ? { slot: t.slot } : {}) } });
+    } else {
+      const did = a?.personId !== undefined ? { who: a.personId, kind: "attack" } : c ? { who: c.personId, kind: "spell" } : null;
+      const was = did ? left.get(did.who) : undefined;
+      if (did && was?.turned?.kind === did.kind) {
+        const { turned: _turned, ...rest } = was;
+        left.set(did.who, rest);
+      }
+    }
     const to = line?.spends?.to;
     if (to) left.set(to.personId, spend(left.get(to.personId) ?? FRESH, { personId: to.personId, costs: [to.reaction ? "reaction" : to.bonus ? "bonus" : "action"], ...(to.dash ? { dash: true } : {}), ...(to.strikes ? { gives: { strikes: to.strikes } } : {}) }));
     // A Reaction that mended a roll of somebody's goes with the line of that roll (rulebook-mend.ts).
@@ -350,6 +391,10 @@ export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends
 
 // ---- an attack -----------------------------------------------------------------------------
 
+/** Whether this is the attack or the spell a ward just turned, now for nobody it was turned from. */
+export const reaimed = (left: TurnLeft, kind: Turned["kind"], name: string, at: readonly number[]): boolean =>
+  left.turned?.kind === kind && left.turned.name === name && !at.some((id) => left.turned!.from.includes(id));
+
 /** How many attacks one Attack action holds for them with this attack: their class's, or a Warlock's Thirsting Blade. */
 export function attacksWith(sheet: Sheet, attack: Pick<Attack, "name">): number {
   const own = Math.max(attacksATurn(sheet.character?.cls, sheet.character?.level ?? 0), ownAttacks(classStateOf(sheet)));
@@ -367,6 +412,9 @@ const picksOf = (sheet: Sheet): string[] => Object.values(classStateOf(sheet)?.p
  */
 export function attackCost(left: TurnLeft, mine: boolean, sheet: Sheet, attack: Pick<Attack, "name" | "rider">, targetId?: number): Omit<Spends, "personId"> | { problem: string } {
   if (!mine) return { problem: "It is not their turn. Until it is, they strike only at someone who leaves their reach, for their Reaction." };
+  // spells/spell-descriptions/sanctuary: "either choose a new target or lose the attack or spell". The attack a ward
+  // turned is the same attack at somebody else, and was paid for when it was turned.
+  if (reaimed(left, "attack", attack.name, targetId === undefined ? [] : [targetId])) return { costs: [] };
   const cls = classKeyOf(sheet.character?.cls);
   const bare = attack.name === UNARMED;
   const light = weaponOf(attack)?.light === true;

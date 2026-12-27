@@ -54,9 +54,10 @@ import { SWAPS, canSwap, masteryOf, modifierWith, riderOpen, type Mastery, type 
 import type { Stance } from "../../shared/rulebook-tell.ts";
 import type { GiftDone } from "../../shared/rulebook-born.ts";
 import { GIANT, classKeyOf, classStateOf, retaliates, type UseRoll } from "../../shared/rulebook-classes.ts";
-import { attackCost, attacksWith, ledCost, barelyWhy, cantripCost, critStep, loadingWhy, missing, openingCost, lastStriker, spellCost, strikeAtBlow, strikeAtMiss, strikeBack, type Spends } from "../../shared/rulebook-turn.ts";
+import { attackCost, attacksWith, ledCost, barelyWhy, cantripCost, critStep, loadingWhy, missing, openingCost, lastStriker, reaimed, spellCost, strikeAtBlow, strikeAtMiss, strikeBack, type Spends } from "../../shared/rulebook-turn.ts";
 import { charge, d4sNow, lastingNow, leanNow, linesNow, openingNow, plainNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { breaksSays, charmedWhy, charmersNow, showsSays } from "./charmed.ts";
+import { passedWhy, turnedAttack, wardOn, wardSave } from "./ward.ts";
 import { hitsOf } from "./hits.ts";
 import { GREAT, RECKLESS, SAVAGE, featsOf, greatWeapon, greatWhy, heldTicks, savage, strengthKnown, twoHands, wildAgainst, withStrength } from "../../shared/rulebook-hits.ts";
 import { strikeTicks } from "../../shared/rulebook-strikes.ts";
@@ -384,6 +385,20 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     plan = planned();
   }
   if (plan.cannot) throw new UserError(plan.cannot, 409);
+  // spells/spell-descriptions/sanctuary: "any creature who targets the warded creature with an attack roll or a
+  // damaging spell must succeed on a Wisdom saving throw or either choose a new target or lose the attack or spell".
+  // It is rolled before anything of the attack is: one that fails is the whole line, at what the attack costs, and
+  // the same attack at somebody else next costs nothing more (docs/rulebook.md R102).
+  const ward = wardOn(world, storyId, target.id);
+  if (ward) {
+    const saved = wardSave(world, storyId, attacker, ward);
+    if (!saved.check.success) {
+      const out = turnedAttack(saved, { personId: attacker.id, who: attacker.name, targetId: target.id, target: target.name, source: ward.source, by: ward.by, kind: "attack", name: onSheet.name }, paid);
+      return { roll: out.roll, text: `${chance ? `${chance} ` : ""}${out.text}`, sceneId: scene.id, drawn: diceSoFar().map((d): [number, number] => [d.sides, d.n]) };
+    }
+    plan.because.push(passedWhy(ward.source, saved, target.name));
+  }
+  if (paid.spends && paid.spends.costs.length === 0 && turn && reaimed(turn.left, "attack", onSheet.name, [target.id])) plan.because.push(`It is the attack that was turned from somebody else, made at ${target.name} instead: nothing more of the turn.`);
   // Bless and Bane: a d4 on the attack roll, or off it (docs/rulebook.md R64).
   const d4 = d4sNow(world, storyId, attacker.id, (sides) => dieOf(attacker.id, sides));
   plan.bonus += d4.plus;

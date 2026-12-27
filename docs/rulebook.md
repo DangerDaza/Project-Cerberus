@@ -2650,6 +2650,52 @@ What people carry, fights with company, and ending a scene (R45, R46):
     whole story) only while something a line's doings can end still
     lasts. As each scene begins with nothing lasting, nothing before it
     is opened again.
+569. Sanctuary's saving throw is rolled by the app, inside the line of
+    the attack or the spell that is aimed at the warded one and before
+    anything else of it. It is the attacker's own Wisdom saving throw
+    against a spell, with everything that counts in one. It is asked of
+    "any creature": the one who cast the ward saves like anyone.
+570. A saving throw that fails is the whole line: no attack roll is made
+    and nothing is rolled for the spell. So nothing an attack roll ends
+    or uses up is touched by a turned attack. Mended or thrown again,
+    the line is made again from the start, and the attack goes on.
+571. To "lose the attack" is to have spent it: the turned line costs
+    what the attack costs, whether or not it then goes to somebody else.
+572. To "choose a new target" is to make the same attack, by its name on
+    the sheet, next at somebody it was not turned from: that costs
+    nothing more. Another attack or the next turn lets it go. Turned
+    again at the new target, it can still go to a third.
+573. At the warded one again it is a new attack, at an attack's cost and
+    with a new saving throw. An attack made for a Reaction that is
+    turned is lost: it was for whoever set it off.
+574. What counts as "a damaging spell" is one the app rolls a spell
+    attack or damage for at this casting. A spell that only asks a saving throw against
+    a condition, heals or helps is cast at the warded one as at anyone.
+575. A turned spell was cast: what it took of the turn, its spell slot
+    and its Metamagic are spent, and Concentration on an earlier spell
+    is let go of where the new one would have been held. Cast next at
+    somebody it was not turned from it is the same casting, at the
+    level it was cast at, for no spell slot and nothing more of the
+    turn.
+576. A casting that names several targets is turned whole when the
+    saving throw fails for a warded one among them, and goes to the
+    others for nothing. One saving throw for each warded target, not
+    one for each ray or dart.
+577. What counts among "areas of effect": a spell with no attack roll
+    whose own words name one of the six shapes (with a capital, as the book writes them), a
+    wall, a square or a radius. Disintegrate names a Cube only for the
+    thing it can destroy and is aimed at one target. A spell attack is
+    always aimed, whatever light it sheds.
+578. The app's own turn sends a turned attack or spell to the next of
+    the other side it was not turned from. With nobody else, it is
+    lost, and attacks the turn still holds are tried again at the
+    warded one.
+579. A turned casting shows its caster to whatever ends when they cast a
+    spell; a turned attack shows nobody. Either is a saving throw of
+    theirs for whatever waits for their next one.
+580. A class feature that deals damage with no attack roll and no spell
+    is not turned by a ward: the book names an attack roll and a
+    damaging spell.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): damage a stat
@@ -7275,3 +7321,116 @@ nothing (Greater Invisibility, pick 560).
 Tests: `tests/unit/rulebook-hidden-charmed.test.ts` (58),
 `tests/unit/rulebook-fight-called.test.ts` (three more),
 `tests/e2e/13-rulebook-hidden-charmed.spec.ts` (2).
+
+## R102. Sanctuary: the ward, the saving throw before an attack, and the attack that goes elsewhere
+
+Sanctuary was a casting that rolled nothing, with its saving throw left
+for the player to roll by hand ("It is already cast") each time somebody
+struck at the warded one, and what a failure meant left to be told. The
+owner: "we start with the rules as rigid as possible then make them lose
+not the other way around". Picks 569 to 580. Full worlds only; no new
+table and no new kind of line.
+
+**The book.**
+
+- Sanctuary (Bonus Action, 1 minute): "You ward a creature within range.
+  Until the spell ends, any creature who targets the warded creature
+  with an attack roll or a damaging spell must succeed on a Wisdom
+  saving throw or either choose a new target or lose the attack or
+  spell. This spell doesn’t protect the warded creature from areas of
+  effect. The spell ends if the warded creature makes an attack roll,
+  casts a spell, or deals damage."
+- Area of Effect: "The descriptions of many spells and other features
+  specify that they have an area of effect, which typically has one of
+  six shapes." Cone, Cube, Cylinder, Emanation, Line, Sphere.
+
+**The ward** (`src/shared/rulebook-spell-leaves.ts`, 36 spells now; the
+new thing a line keeps is `warded` in `src/shared/rulebook-lasting.ts`).
+Sanctuary leaves `warded` on whoever it is cast on, or on its caster
+when nobody is named, for its minute, with `shows`: it ends when the
+warded one attacks, casts a spell or deals damage, as R101's Invisibility
+does, and the line that ends it says "Sanctuary ends for Sarah." The
+casting's line puts the caster's spell save DC in `amount`. On a card it
+reads "warded".
+
+**The saving throw comes first** (`src/server/rulebook/ward.ts`, picks
+569 and 570). `wardSave` rolls the Wisdom saving throw of whoever aims,
+with everything that counts in a saving throw of theirs against a spell:
+their modifier and proficiency, conditions, Bless and Bane, what a class
+or a species gives. It is rolled inside the line of the attack or the
+spell it is for (`checkFor`), before anything else of that line, so a
+failure can be mended like any roll: thrown again with Heroic
+Inspiration, the whole attack is made again from the start.
+
+- Succeeded, it is a reason on the line: "Sanctuary on Sarah: a Wisdom
+  saving throw of 15 against 14 succeeds, and it goes on."
+- Failed, it is the whole line (`turnedAttack`; `DiceRoll.turned`). For
+  an attack the line is a saving throw's (`check`), with no attack roll
+  in it: "Saving throw for Walter Brask, Wisdom, against: Sanctuary.
+  Difficulty: 14. d20 rolled 10, total 10. Failed. Sanctuary keeps
+  Walter Brask from striking at Sarah: nothing is done to Sarah." No
+  attack roll was made, so nothing an attack roll ends or uses up is
+  touched.
+
+**"either choose a new target or lose the attack"**
+(`src/shared/rulebook-turn.ts`, picks 571 to 573). The turned line costs
+what the attack costs (`spends`). `turnsLeft` keeps what was turned and
+from whom (`TurnLeft.turned`) until their next attack, their next spell
+or their next turn. `attackCost` gives the same attack, at somebody it
+was not turned from, for nothing (`reaimed`): it is made in full, with
+the reason "It is the attack that was turned from somebody else, made at
+Sam Calloway instead: nothing more of the turn." At the warded one again
+it is a new attack at an attack's cost, with a new saving throw. An
+attack made for a Reaction (an Opportunity Attack) that is turned is
+lost with the Reaction.
+
+**A spell** (`castOnce` in `src/server/rulebook/cast.ts`, picks 574 to
+577). A casting the app rolls a spell attack or damage for, aimed at
+someone warded, takes the caster's saving throw first, once for each
+warded target. Failed, the line is the casting with nothing rolled
+(`CastRoll.turned`, on the pattern of R99's spell that fails): "Sam
+Calloway casts Fire Bolt at Sarah, and Sanctuary keeps it from them:
+nothing is done to Sarah." What it took of the turn and its spell slot
+are spent, a spell that was held is let go of where this one would have
+been held, and nothing is held. Cast next at somebody it was not turned
+from, it is the same casting: no spell slot, nothing more of the turn,
+and the level it was cast at. A spell with no attack roll that fills an
+area is not turned (`fillsArea`: one of the six shapes, a wall, a square
+or a radius in the spell's own words), and neither is a spell that does
+no damage.
+
+**The app's own turns** (`playTurn` in `src/server/rulebook/fight.ts`,
+pick 578). A fighter the app plays whose attack is turned makes it at
+the next of the other side it was not turned from; with nobody else to
+strike it is lost, and whatever attacks the turn still holds are tried
+again. A spell of theirs that is turned is cast once more at somebody
+else.
+
+**The fight's screen** (`src/web/rulebook/FightScreen.tsx`). The line
+under "Your turn" says "The attack with Dagger was turned. Attack
+somebody else with it, or let it go." (or the spell's name, "Cast it at
+somebody else"). The attack is left to press with the action used, and
+the spell with no time and no spell slot left for another.
+
+**What counts as their saving throw** (`savedIn`, `rolledIn` in
+`src/shared/rulebook-lasting.ts`). A turned line is a saving throw of
+whoever aimed, for anything that waits for their next one. A turned
+casting still shows its caster (they cast a spell); a turned attack
+shows nobody, since no attack roll was made (pick 579).
+
+**Not done.** Outside a fight Sanctuary leaves nothing, as every spell
+of a minute (pick 210), and its saving throw can still be rolled by hand
+with "It is already cast". A class feature that deals damage with no
+attack roll and no spell is not turned (pick 580). A second creature a
+swing also catches, for a subclass of the world's own, takes no saving
+throw of the attacker's: no attack roll is made at them. A Chain
+Warlock's familiar whose attack is turned loses it (R92: it was one of
+the Warlock's attacks). The Attack screen outside the fight's screen
+does not say beforehand that a saving throw comes first. A spell whose
+rays or darts go to several is turned whole by one warded target, not
+ray by ray (pick 576). Mirror Image, Command, Ray of Enfeeblement and
+Web are next.
+
+Tests: `tests/unit/rulebook-warded.test.ts` (46),
+`tests/unit/rulebook-spell-leaves.test.ts` (Sanctuary's sentences),
+`tests/e2e/13-rulebook-warded.spec.ts` (2).
