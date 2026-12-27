@@ -129,7 +129,7 @@ function spend(left: TurnLeft, s: Spends): TurnLeft {
 }
 
 /** What everyone in the fight has left, by person. Someone not in it is who has done nothing yet. */
-export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends; attack?: Partial<AttackRoll>; cast?: Pick<CastRoll, "personId" | "spell" | "dropped"> & { results: readonly { targetId: number }[] }; held?: Pick<Held, "personId" | "spell" | "kept">; book?: { type: string; taken?: number }; gift?: { targetId: number; id: string } } | null)[]): (personId: number) => TurnLeft {
+export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends; attack?: Partial<AttackRoll>; cast?: Pick<CastRoll, "personId" | "spell" | "dropped"> & { results: readonly { targetId: number }[] }; held?: Pick<Held, "personId" | "spell" | "kept">; book?: { type: string; taken?: number }; gift?: { targetId: number; id: string }; mended?: { personId: number; by?: number; reaction?: true } } | null)[]): (personId: number) => TurnLeft {
   const left = new Map<number, TurnLeft>();
   const down = new Set<number>();
   /** Whom each caster keeps Haste on. */
@@ -151,6 +151,11 @@ export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends
     if (a?.mastery?.name === "Topple" && a.mastery.save?.success === false) down.add(a.targetId!);
     if (line?.gift?.id === "hill") down.add(line.gift.targetId);
     if (line?.spends) left.set(line.spends.personId, spend(left.get(line.spends.personId) ?? FRESH, line.spends));
+    // A Reaction that mended a roll of somebody's goes with the line of that roll (rulebook-mend.ts).
+    if (line?.mended?.reaction) {
+      const who = line.mended.by ?? line.mended.personId;
+      left.set(who, spend(left.get(who) ?? FRESH, { personId: who, costs: ["reaction"] }));
+    }
     if (a?.targetId !== undefined && a.name !== undefined && line?.spends) left.set(line.spends.personId, { ...left.get(line.spends.personId)!, last: { targetId: a.targetId, name: a.name } });
     if (a?.mastery?.name === "Cleave" && line?.spends) left.set(a.personId!, { ...left.get(a.personId!)!, cleave: { targetId: a.targetId!, name: a.name! } });
     // classes/barbarian: Retaliation answers "damage from a creature that is within 5 feet of you". A blow by hand is struck from there.

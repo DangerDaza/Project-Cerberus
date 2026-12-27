@@ -30,7 +30,8 @@
 import type { DamageRolled } from "./rulebook-attack.ts";
 
 export const ANSWER_IDS = ["shield", "uncanny-dodge", "deflect-attacks", "cutting-words"] as const;
-export type AnswerId = (typeof ANSWER_IDS)[number];
+/** One of the book's, or one of a subclass of the world's own, by "own-" and its id: that one turns the blow as it stands, and the attack is not made again. */
+export type AnswerId = (typeof ANSWER_IDS)[number] | `own-${string}`;
 
 /** What an answer does to the attack as it is made again. Shield does it through the Armor Class its casting leaves. */
 export interface HitAnswer {
@@ -53,6 +54,8 @@ export interface AnswerChoice {
   name: string;
   /** What it would come to, as far as that is known before it is chosen. */
   would: string;
+  /** How many of what it costs are spent, where they may say so. */
+  amount?: number;
 }
 
 /** A hit that can still be answered: the newest line of the story. */
@@ -60,6 +63,7 @@ export interface AnswerChoice {
 export interface AnswerRequest {
   answer: AnswerId;
   personId: number;
+  amount?: number;
 }
 
 export interface AnswerOffer {

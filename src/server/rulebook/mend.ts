@@ -29,8 +29,9 @@ export function mendView(world: WorldDb, storyId: number): MendOffer[] {
     for (const m of mendersNow(world, storyId, who)) {
       // Seeking Spell is for "an attack roll for a spell": a roll of the line of their own casting.
       if (m.spell && last.roll.cast?.personId !== who) continue;
+      if (m.skilled && !((last.roll.check?.proficiency ?? 0) > 0)) continue;
       const at = testFor(tests, who, m);
-      if (at >= 0) out.push({ messageId: last.line.id, personId: who, name, how: m.id, label: mendLabel(m), words: failedWords(name, tests[at]!) });
+      if (at >= 0) out.push({ messageId: last.line.id, personId: who, name, how: m.id, ...(m.by === undefined ? {} : { by: m.by }), label: mendLabel(m), words: failedWords(name, tests[at]!) });
     }
   }
   return out;
@@ -50,9 +51,9 @@ export function mendRoll(world: WorldDb, storyId: number, raw: unknown, opts: { 
   if (opts.writing) throw new UserError("The narrator is still writing. Wait for it to finish, or press Stop.", 409);
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const last = lastRoll(world, storyId);
-  const offer = mendView(world, storyId).find((o) => o.messageId === r.messageId && o.personId === r.personId && o.how === r.how);
+  const offer = mendView(world, storyId).find((o) => o.messageId === r.messageId && o.personId === r.personId && o.how === r.how && o.by === (typeof r.by === "number" ? r.by : undefined));
   if (!last || !offer) throw new UserError("That is for a roll of theirs that failed just now.", 409);
-  const m = mendersNow(world, storyId, offer.personId).find((x) => x.id === offer.how)!;
+  const m = mendersNow(world, storyId, offer.personId).find((x) => x.id === offer.how && x.by === offer.by)!;
   const { did, request, dice, tests = [] } = last.roll.tape;
   const test = testFor(tests, offer.personId, m);
   const t = tests[test]!;
@@ -75,6 +76,8 @@ export function mendRoll(world: WorldDb, storyId: number, raw: unknown, opts: { 
       ...(m.from ? { from: m.from } : {}),
       ...(m.anew ? { anew: true as const } : {}),
       ...(m.spent ? { spent: m.spent } : {}),
+      ...(m.by === undefined ? {} : { by: m.by }),
+      ...(m.reaction ? { reaction: true as const } : {}),
     };
     withMend(mended, { dice: changed, ...(last.roll.inspired ? { inspired: last.roll.inspired } : {}), ifMade: m.ifMade === true }, () => REMAKE[did](world, storyId, request, opts));
     // Should the line come out without that roll in it, nothing is changed at all: the transaction is taken back.

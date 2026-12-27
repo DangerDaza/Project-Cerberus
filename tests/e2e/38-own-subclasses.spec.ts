@@ -3,7 +3,7 @@ import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import { subclassFile, type OwnSubclass } from "../../src/shared/rulebook-subclass.ts";
 import type { WorldDetail } from "../../src/shared/types.ts";
 import { readFile } from "node:fs/promises";
-import { inkThief, reedCaptain, tideClerk, weatherVane } from "../helpers/subclass.ts";
+import { inkThief, inkWitness, reedCaptain, tideClerk, weatherVane } from "../helpers/subclass.ts";
 import { composer, finished, json, openSheet, openStory } from "./helpers.ts";
 
 // A world's own subclasses: brought in as files, saved as files, chosen on a
@@ -189,4 +189,14 @@ test("a blow just taken is answered with a spell on the fight screen, once", asy
   await expect(answer).toBeVisible({ timeout: 15_000 });
   await answer.click();
   await expect(answer).toHaveCount(0);
+});
+
+test("an enemy's turn stops at a hit a subclass can answer, and asks how much is spent on it", async ({ page, request }) => {
+  await casting(page, request, inkWitness, "cha", []);
+  await button(page, "End turn").click();
+  const offer = screen(page).locator("[data-fight-answer]");
+  await expect(offer.locator('[data-answer="own-blot"] b')).toHaveText(["Blot (1)", "Blot (2)", "Blot (3)"], { timeout: 15_000 });
+  await offer.getByRole("button", { name: "Blot (2)" }).click();
+  await expect(offer).toHaveCount(0);
+  await expect(screen(page)).toContainText("blots it out");
 });

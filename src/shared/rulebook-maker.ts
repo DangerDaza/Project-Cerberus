@@ -39,6 +39,7 @@ import {
 import { ABILITIES, ABILITY_NAME, SKILLS, TOOLS, abilityFrom, abilityModifier, skillOf, type SkillId, type ToolId } from "./rulebook-play.ts";
 import { slotsFor, type SheetSpell } from "./rulebook-spells.ts";
 import { SUBCLASS_LEVEL, subclassOf } from "./rulebook-classes.ts";
+import type { OwnSubclass } from "./rulebook-subclass.ts";
 import { MASTERY_WORDS, SECRET_LISTS, alwaysPrepared, classPicks, giftsOf, keptPicks, pickState, type AlwaysSpell, type ClassPick, type Picks } from "./rulebook-picks.ts";
 
 // ---- a Monk's Martial Arts --------------------------------------------------------------
@@ -452,7 +453,7 @@ export function makeCharacter(
   species: SpeciesEntry | null,
   choices: MakerChoices,
   book: MakerBook,
-  opts: { full?: boolean } = {},
+  opts: { full?: boolean; /** A subclass of their world, for what it changes of the class's own choices. */ own?: OwnSubclass } = {},
 ): MadeCharacter {
   const plan = makerPlan(cls, level, background, species, book);
   const open: string[] = [];
@@ -553,7 +554,7 @@ export function makeCharacter(
   }
   // The class's own choices. One that is not allowed is named and left out; the rest give what they give.
   const sub = plan.subclass !== null && choices.subclass;
-  const picks = classPicks({ cls: cls.id, level: plan.level, sub, picks: choices.picks, proficient: (w) => proficientWith(cls, w), skills: [...proficient] }, book);
+  const picks = classPicks({ cls: cls.id, level: plan.level, sub, picks: choices.picks, proficient: (w) => proficientWith(cls, w), skills: [...proficient], ...(opts.own ? { own: opts.own } : {}) }, book);
   const asked = pickState(picks, choices.picks);
   problems.push(...asked.problems);
   open.push(...asked.open);

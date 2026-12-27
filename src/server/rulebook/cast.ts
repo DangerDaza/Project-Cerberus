@@ -95,6 +95,7 @@ import { attackFor, checkFor, evenOut } from "./throw.ts";
 import { isOn, purseNow, useEvents, usesNow, vitalsNow } from "./used.ts";
 import { blowOn } from "./blow.ts";
 import { castsNow } from "./casts.ts";
+import { ownFormSpells } from "../../shared/rulebook-subclass.ts";
 import { SPELL_ANSWER, SPELL_PLUS, ownPoints, ownSpellPlus, ownSpellproof, ownTurns, ownWarded, ownWays, type OwnDone } from "../../shared/rulebook-subplay.ts";
 import { sheetIn } from "./shape.ts";
 
@@ -201,7 +202,8 @@ function noCasting(world: WorldDb, storyId: number, caster: { id: number; name: 
   if (isOn(world, storyId, caster.id, "rage", events)) return `${caster.name} is raging, and no spell is cast in a Rage. End the Rage under Features first.`;
   const untrained = hindersOf(sheet).untrained;
   if (untrained) return `${caster.name} wears ${untrained}, and no spell is cast in it. Change what they wear on their sheet first.`;
-  if ((sheet.character?.level ?? 0) < 18 && isOn(world, storyId, caster.id, "wild-shape", events)) return `${caster.name} is in a Beast's form, and casts no spell in it. Leave the form under Features first.`;
+  const level = sheet.character?.level ?? 0;
+  if (level < 18 && ownFormSpells(sheet.character?.own, level).length === 0 && isOn(world, storyId, caster.id, "wild-shape", events)) return `${caster.name} is in a Beast's form, and casts no spell in it. Leave the form under Features first.`;
   return "";
 }
 
@@ -210,8 +212,12 @@ function noCasting(world: WorldDb, storyId: number, caster: { id: number; name: 
  *
  * classes/druid/druid-class-features/level-18-beast-spells: "you can cast spells in Beast form, except for any spell
  * that has a Material component with a cost specified or that consumes its Material component."
+ * Before that level a subclass of a world's own can let the spells it prepares be cast in one, and only those.
  */
-function notInForm(entry: SpellEntry): string {
+function notInForm(entry: SpellEntry, caster: string, sheet: Sheet): string {
+  const level = sheet.character?.level ?? 0;
+  if (ownFormSpells(sheet.character?.own, level).some((n) => n.toLowerCase() === entry.name.toLowerCase())) return "";
+  if (level < 18) return `${caster} is in a Beast's form, and casts only the spells of their subclass in it. Leave the form under Features first.`;
   if (!entry.components.material || !/\b[GSC]P\b|consume/i.test(entry.components.materials ?? "")) return "";
   return `${entry.name} has a Material component with a price or one it uses up, and Beast Spells casts no such spell in a Beast's form. Leave the form under Features first.`;
 }
@@ -260,7 +266,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
         ...wayView(cls?.own ? wayNow(world, storyId, person, entry) : null),
         ...(purse && how === "slot" ? pointsView(purse, entry) : {}),
         ...unfitView(metaView, entry, casting.level),
-        ...(shaped && notInForm(entry) ? { barred: notInForm(entry) } : {}),
+        ...(shaped && notInForm(entry, person.name, sheet) ? { barred: notInForm(entry, person.name, sheet) } : {}),
       });
     }
     spells.sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
@@ -405,7 +411,7 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
   const entry = spellNamed(wanted);
   const known = entry ? casting.spells.find((s) => s.name.toLowerCase() === entry.name.toLowerCase()) : undefined;
   if (!entry || !known) throw new UserError(`${caster.name} does not have that spell. Their spells are on their sheet, which opens from their own page under People.`);
-  const notThis = r.again === true || !isOn(world, storyId, caster.id, "wild-shape") ? "" : notInForm(entry);
+  const notThis = r.again === true || !isOn(world, storyId, caster.id, "wild-shape") ? "" : notInForm(entry, caster.name, sheet);
   if (notThis) throw new UserError(notThis, 409);
 
   // How it is paid for.

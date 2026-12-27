@@ -17,6 +17,7 @@ import { CLASS_COLUMNS, METAMAGIC, SUBCLASS_LEVEL, classKeyOf, masteryCount, typ
 import type { DamageType } from "./rulebook-full.ts";
 import { SKILLS } from "./rulebook-play.ts";
 import { formsFor, shapesAt } from "./rulebook-shape.ts";
+import { ownForms, type OwnSubclass } from "./rulebook-subclass.ts";
 
 export const PICK_IDS = [
   "style",
@@ -256,6 +257,8 @@ export interface PickInput {
   proficient: (weapon: WeaponEntry) => boolean;
   /** Skills they are proficient in already, by id. */
   skills: readonly string[];
+  /** A subclass of their world, for what it changes of the class's own choices. */
+  own?: OwnSubclass;
 }
 
 const chosen = (picks: Picks, id: PickId): string[] => picks[id] ?? [];
@@ -314,14 +317,15 @@ export function classPicks(input: PickInput, book: PickBook): ClassPick[] {
   if (key === "cleric") out.push({ id: "order", feature: "Divine Order", says: "One sacred role.", count: 1, options: [...DIVINE_ORDERS] });
   if (key === "druid") out.push({ id: "order", feature: "Primal Order", says: "One sacred role.", count: 1, options: [...PRIMAL_ORDERS] });
   const shapes = key === "druid" ? shapesAt(L) : null;
+  const mostCr = key === "druid" ? ownForms(input.own, L) : 0;
   if (shapes) {
     // classes/druid/druid-class-features/level-2-wild-shape, Known Forms and the Beast Shapes table.
     out.push({
       id: "forms",
       feature: "Wild Shape",
-      says: `${times(shapes.forms, "Beast form", "Beast forms")} they know, of Challenge Rating ${shapes.cr} or lower${shapes.fly ? "" : " and without a Fly Speed"}. Until one is chosen they know the Rat, the Riding Horse, the Spider and the Wolf, which the book recommends. A Long Rest lets one be changed: change it here.`,
+      says: `${times(shapes.forms, "Beast form", "Beast forms")} they know, of Challenge Rating ${mostCr >= 1 ? mostCr : shapes.cr} or lower${shapes.fly ? "" : " and without a Fly Speed"}. Until one is chosen they know the Rat, the Riding Horse, the Spider and the Wolf, which the book recommends. A Long Rest lets one be changed: change it here.`,
       count: shapes.forms,
-      options: formsFor(L).map((b) => ({ id: b.id, name: `${b.name} (CR ${b.cr})`, does: `${b.size}. Speed ${b.speed}` })),
+      options: formsFor(L, mostCr).map((b) => ({ id: b.id, name: `${b.name} (CR ${b.cr})`, does: `${b.size}. Speed ${b.speed}` })),
     });
   }
 

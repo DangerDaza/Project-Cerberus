@@ -126,14 +126,15 @@ function Steps({ cls, level, background, species, full, subclasses, book, onTake
   const [choices, setChoices] = useState<MakerChoices>(() => startChoices(plan));
   // Scores are kept as typed, so a box can be emptied on the way to another number.
   const [typed, setTyped] = useState<Record<Ability, string>>(() => Object.fromEntries(ABILITIES.map((a) => [a, String(plan.suggested[a])])) as Record<Ability, string>);
-  const made = useMemo(() => makeCharacter(cls, level, background, species, choices, book, { full }), [cls, level, background, species, choices, book, full]);
+  /** One of the world's own subclasses, in place of the book's, with what it lets them choose. */
+  const [path, setPath] = useState<{ path: Path; own: OwnSubclass } | undefined>(undefined);
+  const own = path?.own;
+  const made = useMemo(() => makeCharacter(cls, level, background, species, choices, book, { full, ...(own ? { own } : {}) }), [cls, level, background, species, choices, book, full, own]);
   /** What their species lets them choose is kept beside the choices of the steps, and can be changed on the sheet later. */
   const [born, setBorn] = useState<Born | undefined>(undefined);
   const kin = species ? speciesKey(species) : undefined;
   const bornProps = { kin, background: background?.id ?? null, has: [...made.sheet.skills, ...made.sheet.tools], born };
   const bornLeft = bornOpen(bornQuestions(bornProps, book.spells), born);
-  /** One of the world's own subclasses, in place of the book's, with what it lets them choose. */
-  const [path, setPath] = useState<{ path: Path; own: OwnSubclass } | undefined>(undefined);
   const taken: Taken = path ? { printed: false, ...path } : { printed: choices.subclass };
   const character = { ...characterOf(cls, level, background, species, choices), ...(born ? { born } : {}), ...path };
   const open = [...openWith(made.open, taken, path ? pathOpen(path.own, { ...made.sheet, character }) : []), ...bornLeft.map((label) => `Species: ${label}.`)];

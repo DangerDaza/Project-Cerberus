@@ -79,8 +79,8 @@ describe("Wild Shape, by the book", () => {
     expect(shapesAt(20)).toEqual({ forms: 8, cr: "1", fly: true });
   });
 
-  it("lists every Beast of the book's bestiary of Challenge Rating 1 or lower, as its stat block prints it", () => {
-    const beasts = creatures.filter((c) => c.bestiary && /^Beast\b/.test(c.type) && (c.challenge.value ?? 99) <= 1);
+  it("lists every Beast of the book's bestiary , as its stat block prints it", () => {
+    const beasts = creatures.filter((c) => c.bestiary && /^Beast\b/.test(c.type));
     expect(BEASTS.map((b) => b.id).sort()).toEqual(beasts.map((c) => c.id).sort());
     for (const b of BEASTS) {
       const c = beasts.find((x) => x.id === b.id)!;
@@ -111,7 +111,12 @@ describe("Wild Shape, by the book", () => {
     expect(names(4)).toEqual(expect.arrayContaining(["Ape", "Black Bear", "Crocodile", "Warhorse"]));
     for (const no of ["Giant Wasp", "Brown Bear", "Eagle"]) expect(names(4), no).not.toContain(no);
     expect(names(8)).toEqual(expect.arrayContaining(["Brown Bear", "Dire Wolf", "Tiger", "Giant Wasp", "Eagle", "Owl"]));
-    expect(formsFor(8)).toHaveLength(BEASTS.length);
+    expect(formsFor(8)).toEqual(BEASTS.filter((b) => b.value <= 1));
+    // A subclass of a world's own can allow a higher Challenge Rating. What flies still waits for level 8.
+    expect(formsFor(3, 1).map((b) => b.name)).toEqual(expect.arrayContaining(["Brown Bear", "Dire Wolf"]));
+    expect(formsFor(3, 1).some((b) => b.fly || b.value > 1)).toBe(false);
+    expect(formsFor(18, 6).map((b) => b.name)).toEqual(expect.arrayContaining(["Mammoth", "Elephant", "Eagle"]));
+    expect(formsFor(18, 6).map((b) => b.name)).not.toContain("Tyrannosaurus Rex");
 
     const known = (level: number, chosen?: string[]): string[] => formsKnown(level, chosen).map((b) => b.name);
     expect(known(1)).toEqual([]);

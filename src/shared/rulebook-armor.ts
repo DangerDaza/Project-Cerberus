@@ -100,11 +100,15 @@ export interface Worn {
 export interface WearerClass {
   cls: string;
   choices?: { picks?: Readonly<Record<string, readonly string[] | undefined>> } | null;
+  level?: number;
+  /** The subclass of their world's own, for the armour training it gives and an Armor Class of its own with no armour on (rulebook-subclass.ts). */
+  own?: { cls: string; features: readonly { level: number; name: string; gives?: { armor?: readonly (keyof Training)[]; unarmored?: readonly Unarmored[] } }[] };
 }
+type Unarmored = "str" | "dex" | "con" | "int" | "wis" | "cha";
 
 /** The little of a sheet this needs. */
 export interface Wearer {
-  scores: { str: number; dex: number; con: number; wis: number; cha: number };
+  scores: { str: number; dex: number; con: number; int?: number; wis: number; cha: number };
   character?: WearerClass | null;
   worn?: Worn;
 }
@@ -137,10 +141,22 @@ export function trainingOf(who: Pick<Wearer, "character">): Training {
   const own = CLASS_TRAINING[key];
   if (!own) return ALL;
   const order = who.character?.choices?.picks?.order ?? [];
-  if (key === "cleric" && order.includes("protector")) return { ...own, heavy: true };
-  if (key === "druid" && order.includes("warden")) return { ...own, medium: true };
-  return own;
+  const out = { ...own };
+  if (key === "cleric" && order.includes("protector")) out.heavy = true;
+  if (key === "druid" && order.includes("warden")) out.medium = true;
+  for (const f of ownGifts(who)) for (const kind of f.gives?.armor ?? []) out[kind] = true;
+  return out;
 }
+
+/** The features a subclass of their world's own has brought them. */
+const ownGifts = (who: Pick<Wearer, "character">): NonNullable<WearerClass["own"]>["features"] => {
+  const c = who.character;
+  const key = (c?.cls ?? "").trim().toLowerCase().replace(/^class:/, "");
+  return c?.own?.cls === key && (c.level ?? 0) >= 3 ? c.own.features.filter((f) => f.level <= (c.level ?? 0)) : [];
+};
+
+/** Whether their sheet says they wear armour or carry a Shield. */
+export const clad = (who: Pick<Wearer, "worn">): boolean => !!who.worn && (who.worn.shield || armorNamed(who.worn.armor) !== undefined);
 
 /** What they wear, in words: "Chain Mail and a Shield", "a Shield", "no armor". */
 export function wornWords(worn: Worn): string {
@@ -209,6 +225,7 @@ export const columnWords = (a: ArmorLine): string => `${a.base}${a.dex ? ` + Dex
 export const strOrDex = (ability: string): boolean => ability === "str" || ability === "dex";
 
 const mod = (score: number): number => Math.floor((score - 10) / 2);
+const ABILITY: Readonly<Record<Unarmored, string>> = { str: "Strength", dex: "Dexterity", con: "Constitution", int: "Intelligence", wis: "Wisdom", cha: "Charisma" };
 
 export interface ArmorClassOf {
   ac: number;
@@ -245,6 +262,9 @@ export function armorClassOf(who: Wearer, worn: Worn, opts: { defense?: boolean;
       [key === "barbarian", 10 + dex + mod(who.scores.con), "Unarmored Defense: 10 and the Dexterity and Constitution modifiers."],
       [key === "monk" && !worn.shield, 10 + dex + mod(who.scores.wis), "Unarmored Defense: 10 and the Dexterity and Wisdom modifiers."],
       [key === "sorcerer" && opts.draconic === true, 10 + dex + mod(who.scores.cha), "Draconic Resilience: 10 and the Dexterity and Charisma modifiers."],
+      ...ownGifts(who).flatMap((f): [boolean, number, string][] =>
+        f.gives?.unarmored ? [[!worn.shield, 10 + f.gives.unarmored.reduce((t, a) => t + mod(who.scores[a] ?? 10), 0), `${f.name}: 10 and the ${f.gives.unarmored.map((a) => ABILITY[a]).join(" and ")} modifiers.`]] : [],
+      ),
     ];
     for (const [has, n, words] of ways) {
       if (has && n > ac) {

@@ -536,7 +536,7 @@ export interface LevelUp extends Leveled {
  * Die showed: "Roll that die, add your Constitution modifier to the roll, and
  * add the total (minimum of 1) to your Hit Point maximum."
  */
-export function levelUp(mine: Sheet, origin: Origin, choices: MakerChoices | null, opts: { full: boolean; rolled?: number | null }): LevelUp {
+export function levelUp(mine: Sheet, origin: Origin, choices: MakerChoices | null, opts: { full: boolean; rolled?: number | null; /** The subclass of their world's own they have at the new level. */ own?: OwnSubclass }): LevelUp {
   const { cls, background, species, book } = origin;
   const character = mine.character;
   const none = (problem: string): LevelUp => ({ sheet: mine, changes: [], level: character?.level ?? LEVEL_MIN, open: [], problems: [problem], left: [] });
@@ -553,8 +553,9 @@ export function levelUp(mine: Sheet, origin: Origin, choices: MakerChoices | nul
   let left: string[];
   let kept: MakerChoices | null = null;
   if (character.choices && choices) {
-    const b = makeCharacter(cls, from, background, species, grownChoices(character.choices, makerPlan(cls, from, background, species, book)), book, { full });
-    const a = makeCharacter(cls, to, background, species, choices, book, { full });
+    const b = makeCharacter(cls, from, background, species, grownChoices(character.choices, makerPlan(cls, from, background, species, book)), book, { full, ...(character.own ? { own: character.own } : {}) });
+    const own = opts.own ?? character.own;
+    const a = makeCharacter(cls, to, background, species, choices, book, { full, ...(own ? { own } : {}) });
     before = b.sheet;
     after = a.sheet;
     open = a.open.filter((line) => !b.open.includes(line));
@@ -635,8 +636,8 @@ export function takeSubclass(mine: Sheet, origin: Origin, t: Taken, full: boolea
   const { cls, background, species, book } = origin;
   const from = grownChoices(c.choices, makerPlan(cls, c.level, background, species, book));
   const to = { ...from, subclass: t.printed };
-  const make = (choices: MakerChoices): Sheet => makeCharacter(cls, c.level, background, species, choices, book, { full }).sheet;
-  return { ...sheetAfterLevel(mine, make(from), make(to)).sheet, character: withTaken({ ...c, choices: to }, t) };
+  const make = (choices: MakerChoices, own: OwnSubclass | undefined): Sheet => makeCharacter(cls, c.level, background, species, choices, book, { full, ...(own ? { own } : {}) }).sheet;
+  return { ...sheetAfterLevel(mine, make(from, c.own), make(to, t.own)).sheet, character: withTaken({ ...c, choices: to }, t) };
 }
 
 /** A level gone up with a subclass of the world's own taken, or kept from before. */
