@@ -11,6 +11,9 @@ on:
       - Graph-Database
     paths:
       - "src/server/db/**"
+      - "src/desktop/**"
+      - "tests/app/**"
+      - "tests/unit/no-engine.test.ts"
       - "tests/unit/graph.test.ts"
       - "tests/unit/moveover.test.ts"
       - "tests/unit/backupfile.test.ts"
@@ -43,7 +46,19 @@ jobs:
       - name: Fetch the packages
         run: npm ci --no-audit --no-fund
       - name: What worlds are kept in
-        run: npx vitest run tests/unit/graph.test.ts tests/unit/moveover.test.ts tests/unit/backupfile.test.ts tests/unit/older-world.test.ts tests/unit/deleting.test.ts tests/unit/world.test.ts tests/unit/memory.test.ts
+        run: npx vitest run tests/unit/graph.test.ts tests/unit/no-engine.test.ts tests/unit/moveover.test.ts tests/unit/backupfile.test.ts tests/unit/older-world.test.ts tests/unit/deleting.test.ts tests/unit/world.test.ts tests/unit/memory.test.ts
+      # GitHub's machine has OpenSSL and much else on its PATH that a player's PC
+      # has not, and a database that leans on it loads here and nowhere else.
+      # So it is loaded once with nothing on the PATH but Windows itself.
+      - name: The database loads on a PC with nothing but Windows
+        if: always()
+        shell: pwsh
+        run: |
+          $node = (Get-Command node).Source
+          (Get-Command libssl-3-x64.dll -All -ErrorAction SilentlyContinue).Source
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          & $node -e "const lb = require('@ladybugdb/core'); const db = new lb.Database(':memory:'); db.initSync(); console.log('It loads.');"
+          if ($LASTEXITCODE -ne 0) { throw "The database needs something Windows does not come with." }
       # The last version that kept worlds the old way, timed on the same machine.
       - name: Speed, now and before the graph
         if: always()
@@ -55,3 +70,24 @@ jobs:
           Copy-Item tests/speed/replies.mjs ../before/replies.mjs
           Set-Location ../before
           node replies.mjs
+      # What this machine lacked before: a way out of a version that does not start.
+      - name: The window of a version that cannot start
+        if: always()
+        run: |
+          npm run build
+          node node_modules/electron/install.js
+          npx playwright test -c playwright.app.config.ts -g "cannot start|does not load here"
+      # Once, to see that the check above finds what it is for.
+      - name: The version that failed, the same way
+        if: always()
+        shell: pwsh
+        run: |
+          $node = (Get-Command node).Source
+          New-Item -ItemType Directory ../failed | Out-Null
+          Set-Location ../failed
+          npm init -y | Out-Null
+          npm install @ladybugdb/core@0.24.1 --no-audit --no-fund
+          & $node -e "require('@ladybugdb/core'); console.log('0.24.1 loads with the PATH of this machine.')"
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          & $node -e "try { require('@ladybugdb/core'); console.log('0.24.1 LOADS with nothing but Windows') } catch (e) { console.log('0.24.1 does not load: ' + e.message) }"
+          exit 0

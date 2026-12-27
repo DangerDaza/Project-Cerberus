@@ -38,8 +38,26 @@ const MOST_BYTES = 64 * 1024 * 1024 * 1024;
 const KEY_INDEX = false;
 
 let engine: typeof Ladybug | undefined;
-/** Loaded the first time a world is opened, and not by looking at this file. */
-const ladybug = (): typeof Ladybug => (engine ??= createRequire(import.meta.url)("@ladybugdb/core") as typeof Ladybug);
+/**
+ * Loaded the first time a world is opened, and not by looking at this file.
+ * CERBERUS_GRAPH_ENGINE names another one; only the tests of a PC that cannot load it do.
+ */
+const ladybug = (): typeof Ladybug => (engine ??= createRequire(import.meta.url)(process.env.CERBERUS_GRAPH_ENGINE || "@ladybugdb/core") as typeof Ladybug);
+
+/** Where Microsoft hands out the one thing the database needs that a new Windows PC may not have. */
+export const RUNTIME_PAGE = "https://aka.ms/vs/17/release/vc_redist.x64.exe";
+
+/** Null when the database loads on this PC. Otherwise why not, in sentences for the player. */
+export function whyNoEngine(platform: NodeJS.Platform = process.platform): string | null {
+  try {
+    ladybug();
+    return null;
+  } catch (err) {
+    const said = (err as Error).message.split("\n")[0]!.trim();
+    const missing = platform === "win32" ? ` This PC may not have Microsoft's Visual C++ runtime, which it needs: ${RUNTIME_PAGE}` : "";
+    return `This version of Cerberus could not load the database it keeps worlds in.${missing} (${said})`;
+  }
+}
 
 function plain(v: unknown): unknown {
   if (typeof v === "bigint") return Number(v);

@@ -15,6 +15,7 @@ import { serve } from "@hono/node-server";
 import type { ServiceState, ShellKind } from "../shared/services.ts";
 import { createApp } from "./app.ts";
 import { AppDb } from "./db/appdb.ts";
+import { whyNoEngine } from "./db/graph.ts";
 import { Worlds } from "./db/worlds.ts";
 import { Welcome } from "./welcome.ts";
 import { Play } from "./play.ts";
@@ -64,8 +65,8 @@ export interface StartOptions {
 
 /** Why Cerberus could not start. `message` is a sentence for the player. */
 export class StartError extends Error {
-  /** "port": the port is taken. "running": another Cerberus already works on these worlds. */
-  readonly code: "port" | "running" | "other";
+  /** "port": the port is taken. "running": another Cerberus already works on these worlds. "engine": the database does not load on this PC. */
+  readonly code: "port" | "running" | "engine" | "other";
   /** The port that was taken, or the port the other Cerberus answers on. */
   readonly port: number;
 
@@ -131,6 +132,10 @@ export async function startCerberus(options: StartOptions = {}): Promise<Running
       `Cerberus is already running with these worlds, at http://localhost:${other}. Use that one, or stop it first.`,
     );
   }
+
+  // Asked before anything is read or written, so a PC that cannot load it is left as it was.
+  const noEngine = whyNoEngine();
+  if (noEngine) throw new StartError("engine", wanted, noEngine);
 
   // A newer version than the one that last had these worlds open: keep them as they were first.
   keepBeforeNewVersion(dataDir, codeVersion(projectRoot, version(projectRoot)));

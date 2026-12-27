@@ -15,14 +15,16 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { app, BrowserWindow, Menu, nativeImage, screen, session, shell, Tray, utilityProcess } from "electron";
 import type { MenuItemConstructorOptions } from "electron";
+import { Updater } from "../server/update.ts";
 import { cerberusAnswers, instanceAt } from "../server/running.ts";
 import type { ServicesView } from "../shared/services.ts";
+import { BRANCHES_IN_USE, branchLabel } from "../shared/update.ts";
 import { WINDOW_DEFAULTS } from "../shared/services.ts";
 import type { FromService } from "../shared/shell.ts";
 import { settingsFromArgs } from "./args.ts";
 import { onClose } from "./closing.ts";
 import { openLog } from "./log.ts";
-import { actionOf, asUrl, failedPage, needsPackagesPage, startingPage, type PageAction } from "./pages.ts";
+import { actionOf, asUrl, failedPage, needsPackagesPage, NO_WAY_OUT, startingPage, type PageAction, type WaysOut } from "./pages.ts";
 import { placesFor } from "./places.ts";
 import { ServiceFailure, Supervisor, type ServiceChild } from "./supervisor.ts";
 import { update, type Stale } from "./update.ts";
@@ -200,7 +202,7 @@ async function start(): Promise<void> {
   if (result.kind === "rebuilt") {
     startOver();
   } else if (result.kind === "failed") {
-    showFailed(result.message);
+    void showFailed(result.message);
   } else if (result.kind === "packages") {
     log.say("The code wants packages that are not fetched yet.");
     // Whoever starts Cerberus can say beforehand what to do, and is then not asked.
@@ -254,7 +256,7 @@ async function connect(): Promise<void> {
           pageBefore = "";
         },
         onRestart: (unattended) => startOver("Updated from Settings. Starting again to get the new version ready.", false, unattended),
-        onGone: (failure) => showFailed(failure.message),
+        onGone: (failure) => void showFailed(failure.message),
       });
       try {
         const ready = await supervisor.start();
@@ -274,7 +276,7 @@ async function connect(): Promise<void> {
     await win?.loadURL(appUrl());
     if (checking) await check();
   } catch (err) {
-    showFailed(err instanceof Error ? err.message : String(err));
+    void showFailed(err instanceof Error ? err.message : String(err), err instanceof ServiceFailure && err.code === "engine");
   }
 }
 
@@ -295,18 +297,66 @@ async function check(): Promise<void> {
   await quit(drawn ? 0 : 1);
 }
 
-function showFailed(message: string): void {
+// ---- a version that does not start -----------------------------------------------
+//
+// The Update page is inside Cerberus, so a version that cannot start could
+// never be left again without git. The window can do the two things that help
+// by itself: fetch a newer version, and go back to the main one.
+
+/** The branch that is played. */
+const MAIN = BRANCHES_IN_USE[0]!.name;
+/** How long the page of a version this PC cannot run waits for a press before it goes back by itself, in seconds. */
+const GOES_BACK_AFTER = Number(process.env.CERBERUS_GOES_BACK_AFTER ?? 60);
+let goingBack: NodeJS.Timeout | undefined;
+
+const updaterHere = (): Updater => new Updater({ root: resolve(process.env.CERBERUS_UPDATE_ROOT ?? root), canRestart: true });
+
+async function waysOut(alone: boolean): Promise<WaysOut> {
+  if (app.isPackaged) return NO_WAY_OUT;
+  try {
+    const at = await updaterHere().view();
+    if (!at.can) return NO_WAY_OUT;
+    const main = at.branch !== MAIN && at.branches.includes(MAIN) ? branchLabel(MAIN) : "";
+    return { newest: at.branch !== "", main, alone: main && alone ? GOES_BACK_AFTER : 0 };
+  } catch {
+    return NO_WAY_OUT;
+  }
+}
+
+async function leaveVersion(to: "newest" | "main"): Promise<void> {
+  await win?.loadURL(asUrl(startingPage(to === "main" ? `Going back to: ${branchLabel(MAIN)}` : "Looking for a newer version")));
+  try {
+    const updater = updaterHere();
+    const before = await updater.view();
+    const after = to === "main" ? await updater.switchTo(MAIN) : await updater.update();
+    if (after.commit === before.commit && after.branch === before.branch) {
+      await showFailed("This is already the newest version there is, and it does not start on this PC.");
+      return;
+    }
+    startOver(`Now on ${after.branch} at ${after.commit}. Starting again.`, false);
+  } catch (err) {
+    await showFailed(err instanceof Error ? err.message : String(err));
+  }
+}
+
+/** `alone`: nothing on this PC will make this version start, so it is left by itself when nobody is there to press. */
+async function showFailed(message: string, alone = false): Promise<void> {
   log.say(`Could not start: ${message}`);
   if (checking) {
     console.log(`Check failed: ${message}`);
     void quit(1);
     return;
   }
-  void win?.loadURL(asUrl(failedPage({ message, lines: log.tail(12), logFile: log.file })));
+  const ways = await waysOut(alone);
+  clearTimeout(goingBack);
+  if (ways.alone) goingBack = setTimeout(() => void leaveVersion("main"), ways.alone * 1000);
+  void win?.loadURL(asUrl(failedPage({ message, lines: log.tail(12), logFile: log.file, ways })));
 }
 
 function act(action: PageAction): void {
+  clearTimeout(goingBack);
   if (action === "again") void start();
+  else if (action === "newest" || action === "main") void leaveVersion(action);
   else if (action === "quit") void quit();
   else if (action === "fetch") handOver();
   // "Not now": what is built still fits the packages that are here.
@@ -428,7 +478,7 @@ function makeWindow(): BrowserWindow {
     // -3 is "stopped on purpose", which every change of page causes.
     if (!isMainFrame || code === -3 || !isOwn(url)) return;
     if (owned && supervisor?.running) return;
-    showFailed(
+    void showFailed(
       owned
         ? `The story server did not answer (${description}).`
         : "The Cerberus this window was showing has stopped. Try again starts it here.",
