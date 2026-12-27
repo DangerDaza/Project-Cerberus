@@ -2159,6 +2159,26 @@ What people carry, fights with company, and ending a scene (R45, R46):
     with their Charisma.") came back after every hit under "The book
     adds, for you to see to". They are in the attack's numbers already,
     so a hit's line leaves them out. They stay on the sheet.
+466. Find Familiar asks its form where a spell asks any choice it has, and
+    is not cast without one. The kind of spirit ("it is a Celestial, Fey,
+    or Fiend (your choice)") is not asked: nothing the app keeps reads it.
+467. The familiar is a person of the world, one of the cast, called after
+    its caster ("Sam Calloway's familiar") until the player gives it a
+    name. Its sheet is the whole stat block of its form. A new form keeps
+    the same person and changes the sheet and the line that says what it
+    looks like, so a name and notes written by hand stay.
+468. A casting brings the familiar at the full Hit Points of its form: in
+    a new form, back after it was gone, and in the same form again. The
+    book says it reappears and takes a new form, and nothing of wounds.
+469. "A familiar can't attack": an attack asked for a familiar is refused
+    with that reason, whoever asks. On its own turn in a fight the app
+    has it guard itself (the Dodge action). Its other actions, the Help
+    action among them, are not played.
+470. A familiar comes into a fight with whoever it serves, on their side,
+    whether it was named for the fight or not, and rolls its own
+    Initiative. The panel that starts a fight says so in a line and gives
+    it no row. It is no part of the sums that say how hard a fight is,
+    and takes no share of the Experience Points.
 471. Hit Points and Rest open on screens of their own too, and no AI is
     asked for either: the app fills them in from what it already keeps and
     from the line the player has begun.
@@ -2175,6 +2195,118 @@ What people carry, fights with company, and ending a scene (R45, R46):
     whole on an average roll, never more than are left. The app still stops
     as soon as they are whole, and nothing is asked of someone who is.
 475. Both screens are gone once something has been done.
+476. Features, Belongings, Experience and Fight open on screens of their own
+    as well, and nothing of the rule book opens under the line any more. No
+    AI is asked as they open. "Fill in from the story", which asks one for
+    opponents, is still a button of its own on Fight.
+477. Features opens on the feature the line names, else on the only one that
+    can be used now, else on none. Who it is for is whoever the line names,
+    else the only one it could be. Spell slots that can come back are ticked
+    already, the highest first, as many as the levels allow. What cannot be
+    used now stands after what can, with why.
+478. Belongings opens with a sum of money the line pays or takes, or one
+    thing the player carries that the line gives up, and only where the line
+    says "I" do it. Anything else is not guessed at. Which of the two
+    buttons Enter presses follows the line. After a fight it opens on whoever
+    has shots to gather, the player's own character first.
+479. A fight opens with everyone alive in it, on the side they were on last
+    or that their sheet speaks for, and whoever the line has the player
+    striking at against them.
+480. Features, Belongings and Fight are gone once their button has been
+    pressed; taking things off the list one at a time, putting someone on
+    the other side and bringing someone in are not that. Experience stays,
+    because nothing of it is told in the story: the screen is where the new
+    count is read. It may also stay open while the narrator writes.
+481. "When the familiar drops to 0 Hit Points, it disappears": nothing
+    new is saved for that. A familiar at 0 Hit Points is in no scene as
+    the app reads one, and the narrator is told it is gone and stays gone
+    until it is called again.
+482. Pact of the Chain's casting is a Magic action, so it can be cast in a
+    fight for the turn's action, where the spell's own hour cannot. Its
+    seven special forms are offered after the others, to a Warlock who
+    has the invocation and to nobody else.
+483. Wild Companion has a button for each way the book lets it be paid,
+    "a spell slot or a use of Wild Shape". Each asks the form, and the
+    second asks which slot. Its familiar leaves when its Druid finishes a
+    Long Rest. A familiar they already had by the spell becomes this one
+    and leaves with it, since a casting gives the one familiar a new form.
+484. Undo of the casting takes back its line, the coming into the scene
+    and the Hit Points it brought. The form's sheet stays as the casting
+    left it: a sheet is the world's and not the story's.
+485. Not in this piece: Pact of the Chain's attack in place of one of the
+    Warlock's and Investment of the Chain Master (R92); the Help action
+    and a touch spell delivered by the familiar; sending it away and
+    calling it back as a Magic action; and seeing through its eyes.
+486. A Chain Warlock's familiar attacks in the Warlock's turn and is paid
+    for there (R92): one attack of their Attack action, and the
+    familiar's own Reaction. When the action is not begun, the familiar's
+    attack begins it, and it holds as many attacks as the Warlock's best
+    attack gives them. It is never an Opportunity Attack or a blow struck
+    back. Outside a fight, or when the Warlock is in none, nothing is
+    counted, as for any attack. The Warlock must be in the scene, on
+    their feet and able to act.
+487. Giving up an attack or making a Quick Attack is the Warlock's to
+    choose, so it is a tick beside the familiar's attack, ticked from
+    the start when no attack is left to give up. "take the Attack
+    action" is one attack: a stat block's Multiattack is an action of its
+    own. Both ways can be used in one turn, since one takes the
+    familiar's Reaction and the other the Warlock's Bonus Action.
+488. What Investment of the Chain Master gives is held to a familiar
+    called with it: "When you cast *Find Familiar*, you infuse the
+    summoned familiar". The familiar's sheet says whether its casting did. One
+    called before the invocation was chosen is told to be cast again,
+    which for this Warlock is a Magic action with no spell slot. A
+    Warlock who no longer has the invocation gives none of it.
+489. Necrotic or Radiant is a tick with the type to choose. It turns each
+    Bludgeoning, Piercing or Slashing part of the attack and leaves the
+    rest (an Imp's Poison stays Poison). The fight's screen offers it.
+    The Attack screen outside a fight does not offer it yet, though the
+    request takes it there too.
+490. The Warlock's Reaction for their familiar is offered where a
+    Reaction that answers a hit is: an enemy's hit on the familiar in a
+    fight waits, and answered, the same attack is made again with the
+    same dice and Resistance against its damage. A Resistance the form
+    has already is not had twice, and an Immunity stands. For damage
+    from anything else, a button under Features asks the damage taken
+    and gives half of it back.
+491. "Your Save DC" changes no number the app rolls: no attack on the
+    sheet of any form asks for a saving throw, and a stat block's action
+    that is a saving throw and no attack (a Pseudodragon's Sting) is not
+    played by the app for a familiar. It is the player's to use when
+    they play such an action by hand.
+492. "Aerial or Aquatic" changes no number either: a sheet has one Speed,
+    the walking one, and the app has no flying or swimming. It stays a
+    line the player writes.
+493. The familiar's attack is one of the attacks its sheet lists, the
+    damage of an Unarmed Strike among them. A hold or a shove in place
+    of that damage is still refused for every familiar. A Warlock whose
+    turn the app plays for them does not give an attack up for their
+    familiar.
+494. Lifedrinker's die of damage is a tick that starts ticked, since it
+    costs nothing, and its Hit Point Die is a second tick that starts
+    unticked, since the book says "you can expend". The die is spent only
+    on a hit that had the damage, never on a miss, and not at their Hit
+    Point maximum, where it would heal nothing: the line says so and the
+    die is kept.
+495. The healing is on the attack's own line, as a use beside the attack,
+    so that taking the blow back takes the healing and the Hit Point Die
+    back with it. A Hit Point Die spent this way is counted with those a
+    Short Rest spends, and a Long Rest brings it back as it does theirs.
+496. A name is written under the Warlock's Features, by the Warlock or by
+    anyone in the scene who can act. "A creature can take an action" is
+    held to the writer: in a fight it is the action of the writer's own
+    turn, and the Warlock's turn is charged nothing. The Warlock's leave
+    is the pressing of the button.
+497. The page keeps its names through every rest, and when the Book of
+    Shadows is made anew after one: the book says the book "disappears"
+    only when another is conjured or the Warlock dies, and the app does
+    not empty the page for a new book. A name is taken off by erasing it.
+498. Where the page and someone's own Relentless Endurance could both
+    answer a blow, the page answers and their own is kept for a later
+    one. One line that hurts several people on a page (a Fireball) is
+    answered once, for the first of them it would bring down.
+499. A dead Warlock's page protects nobody: "The book disappears ... if
+    you die." The names are still there if the Warlock is brought back.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): damage a stat
@@ -3458,8 +3590,8 @@ one whose turn it is can do: press a move, then press whom it is for. Pressing
 an enemy with nothing chosen is an attack with the first weapon. The team's
 turns are yours to choose or left to them; the enemies' play themselves (pick
 131). "Take it back" takes the player's last move and whatever the enemies did
-after it. The panels under the line in the story still work, and open from the
-screen for cover, range, Rituals and who is in it.
+after it. The screens the story has still work, and their forms open from
+the fight's for cover, range, Rituals and who is in it.
 
 **Talk.** One short line, and one or two of the team answer
 (`src/server/rulebook/fightask.ts`, `fightwords.ts`; picks 132 and 133). When
@@ -5588,10 +5720,9 @@ and Repelling Blast's push once for a casting, for nobody bigger than
 Large, on no miss and for no other cantrip) and
 `tests/e2e/13-rulebook-smite.spec.ts`.
 
-Still the player's: a familiar (the feat of Lessons of the First Ones is
-played since R88), and leaving
-someone where they stand when a Repelling Blast hits them (picks 460, 463
-and 464).
+Still the player's: a familiar (R91 since; the feat of Lessons of the First
+Ones is played since R88), and leaving someone where they stand when a
+Repelling Blast hits them (picks 460, 463 and 464).
 
 ## R90. Rolling has a screen of its own, filled in from the story
 
@@ -5669,5 +5800,269 @@ where nothing is guessed) and `tests/e2e/42-hit-points-rest-screens.spec.ts`
 (both filled in and done with one press, changed by hand, no request counted,
 and both on a phone).
 
-Still under the line, and next to move to screens of their own: Fight (before
-one begins), Features, Belongings and Experience.
+**Features, Belongings, Experience and Fight** (picks 476 to 480). The last
+four, and nothing opens under the line any more
+(`src/web/rulebook/Features.tsx`, `Goods.tsx`, `Experience.tsx`,
+`Fight.tsx`). They are filled in by the same module with no AI request, from
+who can use what, what is carried and the line the player has begun. A
+fight's own screen has Features and the list of who is in it where it had
+them. While a fight is on, Fight in the story opens that list on a screen
+too. Enter in the search for a stat block no longer begins the fight.
+
+The Attack screen's "for you to see to" leaves out what the app sees to
+itself in a weapon's added words, as the line of a hit already did (R89).
+
+Tested by `tests/unit/rulebook-openings.test.ts` and
+`tests/e2e/43-last-panels-screens.spec.ts` (each filled in and done with one
+press, no request counted, and all four on a phone).
+
+## R91. A familiar, played by the app
+
+Find Familiar was a spell the app cast and did nothing more about: the
+casting made a line, and the familiar was the player's to write in by hand
+and to keep to the book. Pact of the Chain's note said so ("Still yours to
+play: the familiar of Pact of the Chain"), and a Druid's Wild Companion
+spent its use of Wild Shape and wrote one line. The owner: "literally
+anything like that in the rule set needs to be fixed". Picks 466 to 470 and
+481 to 485. Full worlds only; no new table and no new kind of line.
+
+**The form** (`FAMILIAR_FORMS`, `familiarForms` and `formAsked` in
+`src/shared/rulebook-familiar.ts`, `castingView` in
+`src/server/rulebook/cast.ts`). "You gain the service of a familiar, a
+spirit that takes an animal form you choose: Bat, Cat, Frog, Hawk, Lizard,
+Octopus, Owl, Rat, Raven, Spider, Weasel, or another Beast that has a
+Challenge Rating of 0." The spell asks which form at its casting, in the
+place a spell asks any choice it has: the eleven it names, in its order,
+then every other Beast of Challenge Rating 0 that the book has a stat block
+for, thirteen of them. It is not cast until a form is chosen ("Say which
+form Sam Calloway's familiar takes."). The choice is data, so the Cast
+screen and the fight's screen show it with no change of their own.
+
+**The familiar** (`makeFamiliar` and `familiarArrives` in
+`src/server/rulebook/familiar.ts`). "the familiar has the statistics of the
+chosen form". The app makes it a person of the world with that form's stat
+block as its sheet, and brings it into the scene; the casting's line says
+"A spirit answers Sam Calloway and takes the form of an owl: Sam Calloway's
+familiar." A sheet says whose familiar it is (`familiar` on a sheet, read
+by `familiarLinks` in `src/server/rulebook/light.ts`), and a save of its
+page keeps that. The narrator is told of it in plain words, "A familiar: a
+spirit in the shape of an owl, which serves Sam Calloway and does as they
+say.", for "Your familiar acts independently of you, but it obeys your
+commands."
+
+**One only.** "You can't have more than one familiar at a time. If you cast
+this spell while you have a familiar, you instead cause it to adopt a new
+eligible form." A second casting makes nobody new: the same person has the
+new form's sheet ("Sam Calloway's familiar takes a new form: a cat.").
+
+**In a fight** (`fightDo` and `playTurn` in `src/server/rulebook/fight.ts`,
+`attackWith` in `src/server/rulebook/attack.ts`). "The familiar is an ally
+to you and your allies. It rolls its own Initiative and acts on its own
+turn. A familiar can't attack, but it can take other actions as normal." It
+comes into a fight with whoever it serves, on their side, with an
+Initiative of its own, and joins one that is on when it is called during
+it. An attack asked for it is refused: "Sam Calloway's familiar makes no
+attack: a familiar can't attack, but it can take other actions as normal."
+The app plays its turn as it plays any ally's, and has it guard itself.
+
+**Gone at 0 Hit Points** (`sceneIds` and `hurtLines` in
+`src/server/rulebook/full.ts`). "When the familiar drops to 0 Hit Points,
+it disappears. It reappears after you cast this spell again." A familiar at
+0 Hit Points is in no scene, and the narrator is told it is gone. The next
+casting brings it back whole ("Sam Calloway's familiar is there again,
+whole, in the form of an owl.").
+
+**Pact of the Chain** (`CHAIN_FORMS`, `hasChain` and `familiarTime`). "You
+learn the Find Familiar spell and can cast it as a Magic action without
+expending a spell slot." "When you cast the spell, you choose one of the
+normal forms for your familiar or one of the following special forms: Imp,
+Pseudodragon, Quasit, Skeleton, Sphinx of Wonder, Sprite, or Venomous
+Snake". A Warlock who has the invocation is offered those seven after the
+others, and casts the spell in a fight for the turn's action. Anyone else
+needs the spell's hour, which no fight has.
+
+**Wild Companion** (the two actions of that name in
+`src/shared/rulebook-classes.ts`, `useFeature` in
+`src/server/rulebook/uses.ts`, `takeRest` in `src/server/rulebook/rest.ts`).
+"As a Magic action, you can expend a spell slot or a use of Wild Shape to
+cast the Find Familiar spell without Material components." "When you cast
+the spell in this way, the familiar is Fey and disappears when you finish a
+Long Rest." Under Features a Druid has it both ways, each asking the form.
+The familiar comes as with the spell, and when its Druid finishes a Long
+Rest the rest's line says "Sam Calloway's familiar fades as the rest ends:
+a spirit called that way stays no longer." and it leaves the scene. A
+familiar called by the spell itself stays through a rest.
+
+Held against the book by `tests/unit/rulebook-familiar.test.ts` (each
+sentence quoted here; the forms against the book's own Beasts of Challenge
+Rating 0, both ways; and in a story the form asked and offered, the
+familiar made with its form's stat block for one spell slot or as a Ritual
+for none, a new form on the same person, the attack refused, the casting
+times, coming into a fight and guarding on its turn, gone at 0 Hit Points
+and back with the next casting, Wild Companion both ways and its leaving
+with a Long Rest) and `tests/e2e/13-rulebook-familiar.spec.ts`.
+
+Still the player's: the familiar's attack for a Warlock with Pact of the
+Chain and Investment of the Chain Master (played since R92), its Help
+action, a touch spell cast through it, and sending it away for a while
+(pick 485).
+
+## R92. A Warlock's familiar that attacks
+
+R91 made a familiar a person of the scene that never attacks, and left the
+one familiar that can to the player: Pact of the Chain's note ended "Still
+yours to play: that familiar's attack in place of one of theirs." The
+owner: "we start with the rules as rigid as possible then make them lose
+not the other way around". Picks 486 to 493. Full worlds only; no new table
+and no new kind of line.
+
+**The attack** (`chainCost` in `src/shared/rulebook-familiar.ts`, `chainOf`
+and `makeAttack` in `src/server/rulebook/attack.ts`, `turnsLeft` in
+`src/shared/rulebook-turn.ts`). "Additionally, when you take the Attack
+action, you can forgo one of your own attacks to allow your familiar to
+make one attack of its own with its Reaction." A familiar still makes no
+attack for anyone else. For a Warlock with Pact of the Chain it attacks
+with what its form's stat block gives, in the Warlock's own turn, and the
+line is charged to the Warlock: its `spends` names them, costs one attack
+of their Attack action, and carries `to: { personId, reaction: true }`,
+which takes the familiar's Reaction and nothing else of its turn. The line
+says "Pact of the Chain: Sam Calloway's familiar attacks in place of one of
+Sam Calloway's attacks, with its Reaction." With no attack left, or with
+the familiar's Reaction used, it is refused in words ("There is no attack
+left in Sam Calloway's turn to give up for it."), and in any other turn
+("Sam Calloway's familiar attacks only in Sam Calloway's own turn, in place
+of one of their attacks."). What the Warlock attacked last, and what they
+have loaded, is not changed by an attack that was not theirs.
+
+**Investment of the Chain Master** (`hasInvestment`, `isInvested`,
+`chainTicks` and `chainKind` in `src/shared/rulebook-familiar.ts`). "When
+you cast *Find Familiar*, you infuse the summoned familiar with a measure of
+your eldritch power, granting the creature the following benefits." The
+casting writes `invested` on the familiar's sheet when its Warlock has the
+invocation then, and each benefit asks for both: the mark, and the
+invocation still chosen.
+
+- "As a Bonus Action, you can command the familiar to take the Attack
+  action." The tick "Quick Attack" beside the familiar's attack: the line
+  costs the Warlock's Bonus Action and none of their attacks, and says
+  "Quick Attack: Sam Calloway's familiar attacks on Sam Calloway's word, for
+  their Bonus Action."
+- "Whenever the familiar deals Bludgeoning, Piercing, or Slashing damage,
+  you can make it deal Necrotic or Radiant damage instead." The tick
+  "Necrotic or Radiant" with the type to choose; the line says "Investment
+  of the Chain Master: its damage is dealt as Radiant."
+- "When the familiar takes damage, you can take a Reaction to grant it
+  Resistance against that damage." The use `chain-resistance` in
+  `src/shared/rulebook-classes.ts`, offered by `answersNow` in
+  `src/server/rulebook/answer.ts` when an enemy's hit on the familiar waits
+  in a fight. Answered, the attack is made again with the same dice and
+  `resist` in its answer, which `struck` in `attack.ts` reads as Resistance
+  to each type of that damage. By hand under Features it asks the damage
+  taken and gives half back.
+- "If the familiar forces a creature to make a saving throw, it uses your
+  spell save DC." and "The familiar gains either a Fly Speed or a Swim Speed
+  (your choice) of 40 feet." change no number the app rolls (picks 491 and
+  492).
+
+**The fight's screen** (`src/web/rulebook/FightScreen.tsx`). In the turn of
+a Warlock with Pact of the Chain, the familiar's attacks are listed under
+"With what" after their own, as a companion's are, with the two ticks when
+the familiar has them. They are greyed with the reason when neither way of
+paying is open.
+
+Held against the book by `tests/unit/rulebook-chain.test.ts` (each sentence
+quoted here; what the attack costs and whom; the turn's count; the ticks;
+and in a story the attack outside a fight, charged in a fight and refused
+past it, refused when the Warlock is down, a Quick Attack and both ways in
+one turn, the damage turned, the benefits held to a familiar called with
+the invocation, the Reaction offered and the blow halved, and half given
+back by hand) and `tests/e2e/13-rulebook-chain.spec.ts`.
+
+Still the player's: "Your Save DC" and "Aerial or Aquatic" (picks 491 and
+492), the familiar's Help action, a touch spell cast through it, and
+sending it away for a while.
+
+## R93. Lifedrinker and Gift of the Protectors
+
+The Eldritch Invocations note ended "Still yours to play: Lifedrinker and
+Gift of the Protectors, which come at level 9." The owner: "we start with the
+rules as rigid as possible then make them lose not the other way around".
+Picks 494 to 499. Full worlds only; no new table and no new kind of line.
+
+**Lifedrinker** (`strikeTicks` and `strikeOf` in
+`src/shared/rulebook-strikes.ts`, `heldTicks` in
+`src/shared/rulebook-hits.ts`, `attackWith` in
+`src/server/rulebook/attack.ts`). "Once per turn when you hit a creature
+with your pact weapon, you can deal an extra 1d6 Necrotic, Psychic, or
+Radiant damage (your choice) to the creature, and you can expend one of
+your Hit Point Dice to roll it and regain a number of Hit Points equal to
+the roll plus your Constitution modifier (minimum of 1 Hit Point)." A
+Warlock of level 9 with Pact of the Blade and Lifedrinker has two ticks
+beside an attack with the pact weapon, and with no other attack:
+
+- "Lifedrinker", ticked to begin with, with the type to choose. On a hit
+  the app rolls 1d6 of that type with the blow, and the line says
+  "Lifedrinker: 1d6 Psychic damage more."
+- "Lifedrinker: spend a Hit Point Die", unticked to begin with, and not
+  offered when none is left. On a hit that had the damage, one of their
+  Hit Point Dice is rolled and they regain that and their Constitution
+  modifier, at least 1. The healing is kept on the attack's own line as a
+  use with `hitDice: 1`, and the line says "Lifedrinker: a Hit Point Die
+  is spent. 1d8: 4 + 2 = 6 Hit Points regained. 8 of 9 Hit Point Dice
+  left." At their Hit Point maximum nothing is spent (pick 494).
+
+In a fight both are held to once a turn: asked for again in the same
+turn, the line says "Lifedrinker was left out: it is once a turn, and this
+turn has had it." Hit Point Dice spent this way are counted by
+`hitDiceGone` in `src/shared/rulebook-rest.ts` with those a Short Rest
+spent, and the Rest screen and the next Short Rest see what is left.
+
+**Gift of the Protectors** (`src/shared/rulebook-page.ts`, the uses
+`page-write` and `page-erase` in `src/shared/rulebook-classes.ts`,
+`pagesNow` and `endureOf` in `src/server/rulebook/full.ts`). "With your
+permission, a creature can take an action to write its name on that page,
+which can contain a number of names equal to your Charisma modifier
+(minimum of one name)." A Warlock of level 9 with Pact of the Tome and
+Gift of the Protectors has two lines under Features. "Gift of the
+Protectors: a name is written" asks who writes it, the Warlock or someone
+else of the scene; it refuses a name that is on the page, a full page and
+anyone who is down, and in a fight it takes the action of the writer's own
+turn (pick 496). "As a Magic action, you can erase a name on the page by
+touching it." is "Gift of the Protectors: erase a name", which asks whose.
+The names are read back from those two uses, across the whole story.
+
+"When any creature whose name is on the page is reduced to 0 Hit Points
+but not killed outright, the creature magically drops to 1 Hit Point
+instead. Once this magic is triggered, no creature can benefit from it
+until you finish a Long Rest." Every blow against someone on a living
+Warlock's page, while its magic is unspent, carries `page: { by, who }`.
+`endures` in `src/shared/rulebook-full.ts` reads it as it reads an Orc's
+Relentless Endurance: the blow that would bring them to 0 Hit Points,
+with less left over than their Hit Point maximum and no knock-out, leaves
+them at 1. The use "Gift of the Protectors" is then spent on the Warlock,
+counted 1 of 1 under their Features, and only their own Long Rest brings
+it back. The line tells the narrator whose book held them, and the
+player's screen adds "Gift of the Protectors: 1 Hit Point instead of 0,
+and the page's magic is spent until Sam Calloway finishes a Long Rest".
+`onceEndured` holds a line that hurts several people to one answer from a
+page and one from each person's own Relentless Endurance (pick 498), in a
+spell as in a feature.
+
+Mended beside it: someone held at 1 Hit Point who was at 1 already was
+told the blow "does not get through to them"; the line now says what held
+them.
+
+Held against the book by `tests/unit/rulebook-nine.test.ts` (each sentence
+quoted here; the ticks and who has them; the type chosen; once a turn; the
+Hit Point Dice counted; the page's names read back, its room and its
+refusals; which blows it answers; once inside a line; and in a story the
+healing on the hit's own line, nothing spent on a miss or when whole, no
+die left after a Short Rest and all back after a Long Rest, names written
+and erased, the blow that leaves someone at 1 and the next that does not,
+the Warlock's Long Rest alone bringing it back, a blow that kills
+outright, an erased name, a dead Warlock, a Fireball over two names, an
+Orc's own endurance kept, and whose action a name takes in a fight) and
+`tests/e2e/13-rulebook-nine.spec.ts`.
+
+With these, no Warlock feature is marked "Yours to call" but the Epic Boon
+of level 19.

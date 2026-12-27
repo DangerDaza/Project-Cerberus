@@ -33,6 +33,8 @@ import { flurryHit, monkHit, timesUsed, type HitDone, type Leaves, type TurnDone
 import { ownForms, ownFormSpells, type OwnSubclass } from "./rulebook-subclass.ts";
 import { OWN, ownActions, ownResources, ownStates } from "./rulebook-subplay.ts";
 import { formsKnown, shapeHours } from "./rulebook-shape.ts";
+import { CHAIN_RESISTANCE, FAMILIAR_FORMS, castAgain, chainGuards, hasInvestment } from "./rulebook-familiar.ts";
+import { PAGE, PAGE_ERASE, PAGE_WRITE, cannotWrite, hasPage, pageErased, pageGuards, pageRoom, pageWrote, type PageChange } from "./rulebook-page.ts";
 
 export { CLASS_KEYS, type ClassKey };
 
@@ -162,7 +164,7 @@ const NOTES_LOW: Readonly<Record<ClassKey, ClassNotes>> = {
       n(1, "Druidic", ["spells", "story"], "The secret language of Druids is for the story. Speak with Animals is always prepared: the steps put it on the sheet."),
       n(1, "Primal Order", ["choice", "sheet"], "Magician or Warden, chosen in the steps. A Magician knows one more cantrip and adds their Wisdom modifier, at least 1, to Arcana and Nature checks: the app adds it. A Warden is trained with Martial weapons and Medium armor."),
       n(2, "Wild Shape", ["choice", "counted", "roll"], "Two uses at first. The Beast forms they know are chosen in the steps. Under Features, choose one of them: they gain Temporary Hit Points equal to their level, and for as long as the form lasts the app plays the Beast's stat block, with its Strength, Dexterity and Constitution, its Armor Class, Speed and attacks, and casts no spell for them. The form ends after half their level in hours, at 0 Hit Points, or when they leave it. One use comes back with a Short Rest, all with a Long Rest."),
-      n(2, "Wild Companion", ["counted"], "Spends a use of Wild Shape under Features to cast Find Familiar. Spending a spell slot for it instead is done by casting the spell."),
+      n(2, "Wild Companion", ["counted"], "Under Features, for a use of Wild Shape or a spell slot: Find Familiar is cast, in the form chosen there. The familiar joins the scene as someone of its own, makes no attack, and is gone when they finish a Long Rest."),
       subclassNote("Druid", "Circle of the Land"),
       improvement,
       n(5, "Wild Resurgence", ["counted"], "Under Features: with no use of Wild Shape left, a spell slot buys one. And once before a Long Rest, a use of Wild Shape buys a level 1 spell slot."),
@@ -302,7 +304,7 @@ const NOTES_LOW: Readonly<Record<ClassKey, ClassNotes>> = {
   },
   warlock: {
     own: [
-      n(1, "Eldritch Invocations", ["choice", "roll", "yours"], "One at first, three from level 2 and five from level 5, chosen in the steps from those their level allows. What each gives is written on the sheet; a spell it lets them cast without a slot is put among their spells. Pact of the Blade asks for the pact weapon and writes its attack, Pact of the Tome asks for the cantrips and rituals of the Book of Shadows, Lessons of the First Ones asks for its Origin feat, Eldritch Mind's Advantage is given by the app, Eldritch Smite is a tick beside an attack with the pact weapon, and Repelling Blast drives back whoever its cantrip hits. Still yours to play: the familiar of Pact of the Chain."),
+      n(1, "Eldritch Invocations", ["choice", "roll", "counted"], "One at first, three from level 2 and five from level 5, chosen in the steps from those their level allows. What each gives is written on the sheet; a spell it lets them cast without a slot is put among their spells. Pact of the Blade asks for the pact weapon and writes its attack, Pact of the Tome asks for the cantrips and rituals of the Book of Shadows, Lessons of the First Ones asks for its Origin feat, Eldritch Mind's Advantage is given by the app, Eldritch Smite is a tick beside an attack with the pact weapon, and Repelling Blast drives back whoever its cantrip hits. Pact of the Chain's familiar comes with the casting of Find Familiar, in the form chosen there, and its attack is offered in their turn in a fight, in place of one of theirs; Investment of the Chain Master's Quick Attack and its Necrotic or Radiant damage are ticks beside that attack, and its Resistance is offered when the familiar is hit. Lifedrinker is a tick beside an attack with the pact weapon, with a second tick that spends a Hit Point Die on its healing. Gift of the Protectors is under Features, where a name is written on the page or erased from it: a blow that would bring whoever is on it to 0 Hit Points leaves them at 1, once before a Long Rest."),
       n(1, "Pact Magic", ["spells", "choice"], "Cantrips, prepared spells and Pact Magic slots by the Warlock's table, chosen in the steps from the Warlock's own list. Charisma casts them, every slot is of one level, and they come back with a Short or a Long Rest. One prepared spell and one cantrip can be replaced when they gain a level."),
       n(2, "Magical Cunning", ["counted"], "Once before a Long Rest: under Features, half their Pact Magic slots, rounded up, come back."),
       subclassNote("Warlock", "Fiend Patron"),
@@ -866,6 +868,9 @@ export function resourcesOf(s: ClassState): Resource[] {
       if (L >= 2) add("magical-cunning", "Magical Cunning", "Magical Cunning", 1, "use", "long");
       if (sub && L >= 6) add("dark-ones-own-luck", "Dark One's Own Luck", "Dark One's Own Luck", Math.max(1, mod(s, "cha")), "use", "long");
       if (sub && L >= 14) add("hurl-through-hell", "Hurl Through Hell", "Hurl Through Hell", 1, "use", "long");
+      // classes/warlock/eldritch-invocation-options/gift-of-the-protectors: "Once this magic is triggered, no creature can
+      // benefit from it until you finish a Long Rest." Nothing presses it: the blow it answers spends it.
+      if (hasPage(s)) add(PAGE, "Gift of the Protectors", "Eldritch Invocations", 1, "use", "long");
       break;
     case "wizard":
       add("arcane-recovery", "Arcane Recovery", "Arcane Recovery", 1, "use", "long");
@@ -961,8 +966,12 @@ export interface UseRoll {
   saves?: UseSave[];
   /** What it did to Hit Points, person by person. `held`: what became of a spell they were concentrating on. */
   results?: { book: BookEvent; stood: Stood; held?: Held }[];
+  /** How many of their Hit Point Dice it spent outside a rest: Lifedrinker's one, on the line of the hit it went with. */
+  hitDice?: number;
+  /** A name written on the page of their Book of Shadows, or erased from it. Who is on the page is read back from these (rulebook-page.ts). */
+  page?: PageChange;
   /** What it did to the hit it answered, which the attack made again carries out. */
-  answer?: Pick<HitAnswer, "halve" | "less" | "off">;
+  answer?: Pick<HitAnswer, "halve" | "less" | "off" | "resist">;
   /** It answered the last blow they took: one Reaction for one blow. */
   answered?: true;
   /** Whose blow it answered, when it was somebody else's. */
@@ -1131,6 +1140,10 @@ export interface UseNow {
   fight?: { moved: boolean; covered: boolean; mine: boolean; done?: TurnDone };
   /** The companion of theirs that is in the scene: a subclass of the world's own gave it to them. */
   companion?: { personId: number; name: string; id: string; up: boolean; dead: boolean; /** What it did this turn already: what it was told to do, and what it did with its Bonus Action. */ told: boolean; quick: boolean; /** Whoever it is up against in the fight that is on: it helps none of them. */ foes: readonly number[] };
+  /** Their familiar, wherever it is: a Warlock's Investment of the Chain Master answers what hurts it. `here`: it is in the scene now. */
+  familiar?: { personId: number; name: string; here: boolean; invested: boolean };
+  /** The names on the page of their Book of Shadows, in the order they were written: a Warlock's Gift of the Protectors. */
+  page?: readonly { personId: number; name: string }[];
   /** The app holds the hit this answers, and makes the attack again with the answer in it (src/shared/rulebook-answers.ts): nothing is typed in and nothing is given back here. */
   answering?: true;
   /**
@@ -1251,18 +1264,24 @@ export interface UseOutcome {
   orders?: { ally: number; target: number; dice: { count: number; sides: number; plus: number }; source: string };
   /** The companion that comes to them with it, by its id in the subclass. */
   brings?: string;
+  /** The familiar that comes to them with it, by the stat block of the form chosen: a Druid's Wild Companion (rulebook-familiar.ts). */
+  familiar?: string;
   /** What their companion does on their word. */
   order?: CompanionOrder & { strikes?: number };
   /** Whose Bardic Inspiration die it threw, which is gone. */
   dieOf?: number;
   /** Whose Reaction it takes, when that is not the one who uses it. */
   reacts?: number;
+  /** Whose action it takes, in their own turn: whoever writes their name on a Warlock's page. */
+  acts?: number;
+  /** A name written on the page of their Book of Shadows, or erased from it. */
+  page?: PageChange;
   /** What it leaves on someone with no roll to avoid it, while a fight is on. */
   gives?: { target: number; leaves: readonly Leaves[] }[];
   /** The conditions it takes off someone: what a line of the fight left, and a card that says the same. */
   lifts?: { target: number; what: GivenId[] }[];
   /** What it does to the hit it answers, when the app holds that hit. */
-  answer?: Pick<HitAnswer, "halve" | "less" | "off">;
+  answer?: Pick<HitAnswer, "halve" | "less" | "off" | "resist">;
   /** The line as the narrator reads it. What it did to Hit Points and how saving throws came out follow it. */
   line: string;
   notes: string[];
@@ -1638,10 +1657,35 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Wild Companion",
     has: is("druid", 2),
     cost: { id: "wild-shape", by: 1 },
-    says: () => "A Magic action: Find Familiar is cast without its Material components. The familiar is Fey, and is gone after a Long Rest.",
+    says: () => "A Magic action: Find Familiar is cast without its Material components, for a use of Wild Shape. The familiar is Fey, and is gone after a Long Rest.",
+    asks: () => [{ kind: "choice", label: "The form it takes", options: FAMILIAR_FORMS.map((f) => ({ id: f.id, name: f.name })) }],
     // classes/druid/druid-class-features/level-2-wild-shape: "You can't cast spells", until Beast Spells at level 18.
     blocked: (_s, now, L) => (now.on.includes("wild-shape") && L < 18 ? "They cast no spell in a Beast's form." : ""),
-    run: ({ now }) => ({ line: `${now.who} calls a nature spirit to them, and it takes an animal's form as their familiar.` }),
+    run: ({ now, input }) => {
+      const form = FAMILIAR_FORMS.find((f) => f.id === input.choice);
+      if (!form) return { problem: "Choose the form the familiar takes." };
+      return { what: form.name, familiar: form.id, line: `${now.who} calls a nature spirit to them.` };
+    },
+  },
+  {
+    // classes/druid/druid-class-features/level-2-wild-companion: "you can expend a spell slot or a use of Wild Shape".
+    id: "wild-companion-slot",
+    name: "Wild Companion, for a spell slot",
+    feature: "Wild Companion",
+    has: is("druid", 2),
+    says: () => "A Magic action: the same, with a spell slot spent in place of a use of Wild Shape.",
+    asks: (_s, now) => [
+      { kind: "choice", label: "The form it takes", options: FAMILIAR_FORMS.map((f) => ({ id: f.id, name: f.name })) },
+      { kind: "other", label: "The spell slot spent", options: openSlots(now) },
+    ],
+    blocked: (_s, now, L) => (now.on.includes("wild-shape") && L < 18 ? "They cast no spell in a Beast's form." : now.slots.every((x) => x.left === 0) ? "They have no spell slot left." : ""),
+    run: ({ now, input }) => {
+      const form = FAMILIAR_FORMS.find((f) => f.id === input.choice);
+      if (!form) return { problem: "Choose the form the familiar takes." };
+      const c = slotChosen(now, input.other);
+      if (!c) return { problem: "Say which spell slot is spent: one they still have." };
+      return { what: form.name, familiar: form.id, slots: [slotLine(c, 1)], line: `${now.who} calls a nature spirit to them.`, notes: [`A level ${c.level} spell slot is spent.`] };
+    },
   },
   {
     id: "wild-resurgence-shape",
@@ -2140,6 +2184,64 @@ const ACTIONS: readonly ActionDef[] = [
     has: subOf("warlock"),
     says: (s, L) => `When they bring an enemy to 0 Hit Points, or someone does within 10 feet of them: they gain ${Math.max(1, mod(s, "cha") + L)} Temporary Hit Points.`,
     run: ({ s, now, L }) => ({ effects: [{ type: "temp", target: now.personId, amount: Math.max(1, mod(s, "cha") + L) }], line: `As the enemy falls, ${now.who}'s patron rewards them (Dark One's Blessing).` }),
+  },
+  {
+    // classes/warlock/eldritch-invocation-options/investment-of-the-chain-master: "Resistance. When the familiar takes
+    // damage, you can take a Reaction to grant it Resistance against that damage."
+    id: CHAIN_RESISTANCE,
+    name: "Investment of the Chain Master",
+    feature: "Eldritch Invocations",
+    has: (s) => hasInvestment(s),
+    says: () => "A Reaction when their familiar takes damage: it has Resistance to that damage, so half of it is given back.",
+    asks: () => [{ kind: "amount", label: "The damage it took", min: 1, max: 999, start: 1 }],
+    blocked: (_s, now) => (!now.familiar ? "They have no familiar." : now.familiar.invested ? "" : castAgain(now.who, now.familiar.name)),
+    run: ({ now, input }) => {
+      const it = now.familiar;
+      if (!it) return { problem: "They have no familiar." };
+      if (!it.invested) return { problem: castAgain(now.who, it.name) };
+      if (now.answering) return { answer: { resist: true }, line: chainGuards(now.who, it.name), notes: ["It has Resistance to the attack's damage."] };
+      if (!it.here) return { problem: `${it.name} is not here.` };
+      const hit = input.amount ?? 0;
+      if (!(hit >= 1)) return { problem: "Say how much damage it took." };
+      const off = hit - Math.floor(hit / 2);
+      return { effects: [{ type: "back", target: it.personId, amount: off }], line: chainGuards(now.who, it.name), notes: [`Half of the ${hit} damage, rounded down, stands: ${off} is given back.`] };
+    },
+  },
+  {
+    // classes/warlock/eldritch-invocation-options/gift-of-the-protectors: "With your permission, a creature can take an
+    // action to write its name on that page, which can contain a number of names equal to your Charisma modifier".
+    id: PAGE_WRITE,
+    name: "Gift of the Protectors: a name is written",
+    feature: "Eldritch Invocations",
+    has: (s) => hasPage(s),
+    says: (s) => `With the action of whoever writes it: their name goes on the page of the Book of Shadows, which holds ${pageRoom(s) === 1 ? "one name" : `${pageRoom(s)} names`}.`,
+    asks: () => [{ kind: "target", label: "Who writes their name", self: true, others: true }],
+    blocked: (s, now) => ((now.page?.length ?? 0) >= pageRoom(s) ? `The page holds ${pageRoom(s) === 1 ? "one name" : `${pageRoom(s)} names`}, and it is full. Erase one first.` : ""),
+    run: ({ s, now, input }) => {
+      const p = personOf(now, input.target ?? now.personId);
+      if (!p) return { problem: "Say who writes their name." };
+      if (p.down) return { problem: `${p.name} is down, and writes nothing.` };
+      const on = now.page ?? [];
+      const why = cannotWrite(pageRoom(s), on.map((n) => n.personId), p);
+      if (why) return { problem: why };
+      return { page: { wrote: p.personId }, acts: p.personId, line: pageWrote(now.who, p, now.personId), notes: [pageGuards([...on.map((n) => n.name), p.name], pageRoom(s), (now.left[PAGE] ?? 0) > 0)] };
+    },
+  },
+  {
+    // "As a Magic action, you can erase a name on the page by touching it."
+    id: PAGE_ERASE,
+    name: "Gift of the Protectors: erase a name",
+    feature: "Eldritch Invocations",
+    has: (s) => hasPage(s),
+    says: () => "A Magic action: they touch a name on the page of their Book of Shadows, and it is erased.",
+    asks: (_s, now) => [{ kind: "choice", label: "Whose name", options: (now.page ?? []).map((n) => ({ id: String(n.personId), name: n.name })) }],
+    blocked: (_s, now) => ((now.page?.length ?? 0) === 0 ? "No name is on the page." : ""),
+    run: ({ s, now, input }) => {
+      const on = now.page ?? [];
+      const gone = on.find((n) => String(n.personId) === input.choice);
+      if (!gone) return { problem: "Say whose name." };
+      return { page: { erased: gone.personId }, line: pageErased(now.who, gone.name), notes: [pageGuards(on.filter((n) => n !== gone).map((n) => n.name), pageRoom(s), (now.left[PAGE] ?? 0) > 0)] };
+    },
   },
   // ---- Wizard
   {

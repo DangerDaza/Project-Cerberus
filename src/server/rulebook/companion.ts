@@ -23,7 +23,7 @@ export function companionNow(world: WorldDb, storyId: number, holderId: number):
 }
 
 /** Puts someone in the scene or takes them out of it, with the line that says so, which Undo takes back. */
-function setPresent(world: WorldDb, storyId: number, person: { id: number; name: string }, present: boolean): void {
+export function setPresent(world: WorldDb, storyId: number, person: { id: number; name: string }, present: boolean): void {
   const scene = world.currentScene(storyId)!;
   if ((world.getCastMember(scene.id, person.id)?.present ?? false) === present) return;
   const before = world.rawCastMember(scene.id, person.id);

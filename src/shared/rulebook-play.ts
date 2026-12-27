@@ -218,9 +218,26 @@ export interface CompanionOf {
   flyby?: true;
 }
 
+/** Whose familiar someone is, and in which form (rulebook-familiar.ts). */
+export interface FamiliarOf {
+  /** The person it serves. */
+  of: number;
+  /** The stat block of the form it has now. */
+  form: string;
+  /** Called with a Druid's Wild Companion: it "disappears when you finish a Long Rest". */
+  fey?: true;
+  /**
+   * Called by a Warlock who had Investment of the Chain Master at that casting: "When you cast Find Familiar, you
+   * infuse the summoned familiar with a measure of your eldritch power" (docs/rulebook.md R92).
+   */
+  invested?: true;
+}
+
 export interface Sheet {
   /** Set on the sheet of a subclass's companion. The rest of that sheet is worked out from its holder's each time it is read. */
   companion?: CompanionOf;
+  /** Set on the sheet of a familiar. The rest of that sheet is the stat block of the form it has. */
+  familiar?: FamiliarOf;
   /** playing-the-game/the-six-abilities/ability-scores: from 1 to 30. */
   scores: Record<Ability, number>;
   /** playing-the-game/proficiency: +2 to +9. */

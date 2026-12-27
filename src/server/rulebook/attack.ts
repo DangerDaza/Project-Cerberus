@@ -32,7 +32,7 @@ import type { DiceRoll } from "../../shared/types.ts";
 import type { Sheet } from "../../shared/rulebook-play.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
-import { bookEvents, fateOf, requireFull, sceneIds } from "./full.ts";
+import { bookEvents, fateOf, hitDiceSpentIn, requireFull, sceneIds } from "./full.ts";
 import { endureOf } from "./full.ts";
 import { giftDamage, giftDone, giftIdle, giftReady } from "./gift.ts";
 import { beginRoll, diceSoFar, dieOf, noTape, withMend, writeRoll } from "./dice.ts";
@@ -45,14 +45,16 @@ import { askedOf, lessWhy, lessened, type Drawn, type HitAnswer } from "../../sh
 import { againWords } from "../../shared/rulebook-inspire.ts";
 import { heldLine, slotsLeft } from "../../shared/rulebook-spells.ts";
 import { handsWhy, heldBy, holding, riderDone, sizesOver, type RiderDone } from "../../shared/rulebook-grapple.ts";
-import { SMITE, strikeOf } from "../../shared/rulebook-strikes.ts";
-import { bookCondition, largeOrSmaller, planCheck } from "../../shared/rulebook-play.ts";
+import { LIFEDRINKER, LIFEDRINKER_HEAL, SMITE, strikeOf } from "../../shared/rulebook-strikes.ts";
+import { hitDieHeals } from "../../shared/rulebook-rest.ts";
+import { QUICK_ATTACK, chainCost, chainForgone, chainFree, chainKind, chainQuick, chainTurned, chainTurns, castAgain, hasChain, hasInvestment, isChainTick, isInvested, noAttack } from "../../shared/rulebook-familiar.ts";
+import { abilityModifier, bookCondition, largeOrSmaller, planCheck } from "../../shared/rulebook-play.ts";
 import { DIVINE_FAVOR, spelledAttack } from "../../shared/rulebook-spell-weapons.ts";
 import { SWAPS, canSwap, masteryOf, modifierWith, riderOpen, type Mastery, type MasteryDone } from "../../shared/rulebook-mastery.ts";
 import type { Stance } from "../../shared/rulebook-tell.ts";
 import type { GiftDone } from "../../shared/rulebook-born.ts";
-import { GIANT, classKeyOf, classStateOf, retaliates } from "../../shared/rulebook-classes.ts";
-import { attackCost, ledCost, barelyWhy, cantripCost, critStep, loadingWhy, missing, openingCost, lastStriker, spellCost, strikeAtBlow, strikeAtMiss, strikeBack } from "../../shared/rulebook-turn.ts";
+import { GIANT, classKeyOf, classStateOf, retaliates, type UseRoll } from "../../shared/rulebook-classes.ts";
+import { attackCost, attacksWith, ledCost, barelyWhy, cantripCost, critStep, loadingWhy, missing, openingCost, lastStriker, spellCost, strikeAtBlow, strikeAtMiss, strikeBack, type Spends } from "../../shared/rulebook-turn.ts";
 import { charge, d4sNow, lastingNow, leanNow, linesNow, openingNow, plainNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { hitsOf } from "./hits.ts";
 import { GREAT, RECKLESS, SAVAGE, featsOf, greatWeapon, greatWhy, heldTicks, savage, strengthKnown, twoHands, wildAgainst, withStrength } from "../../shared/rulebook-hits.ts";
@@ -147,6 +149,23 @@ export interface AttackOpts {
   again?: { drawn: Drawn; answer: HitAnswer; inspired?: NonNullable<DiceRoll["inspired"]>; mended?: NonNullable<DiceRoll["mended"]> };
 }
 
+/**
+ * Whom a familiar attacks for: a Warlock with Pact of the Chain, as they stand in this story. Nothing for anyone
+ * else's familiar. `attacks`: how many their Attack action holds when the familiar's attack begins it, the most any
+ * attack of theirs gives. `cannot`: why they can give no attack now.
+ */
+function chainOf(world: WorldDb, storyId: number, link: NonNullable<Sheet["familiar"]>): { holder: { id: number; name: string }; has: boolean; invested: boolean; attacks: number; cannot: string } | null {
+  const holder = world.getPerson(link.of);
+  if (!holder) return null;
+  const theirs = sheetIn(world, storyId, holder.id);
+  const state = classStateOf(theirs);
+  if (!hasChain(state)) return null;
+  const up = standingOf(bookEvents(world, storyId), holder.id, vitalsOf(theirs).hpMax).state === "up";
+  const stuck = countedConditions(world, storyId, holder.id).find((c) => ATTACK_EFFECTS[bookCondition(c.name)?.key ?? ""]?.noAction);
+  const cannot = !up ? `${holder.name} is down, and gives no attack up for a familiar.` : stuck ? `${holder.name} cannot act, so they give no attack up for a familiar.` : "";
+  return { holder: { id: holder.id, name: holder.name }, has: hasInvestment(state), invested: isInvested(state, link), attacks: Math.max(1, ...attacksOf(theirs).map((a) => attacksWith(theirs, a))), cannot };
+}
+
 /** The attack itself, up to its line: what the line holds, the dice it was made of, and what follows once it is written. */
 function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackOpts): { roll: DiceRoll; text: string; sceneId: number; drawn: Drawn; then?: () => void } {
   const story = world.getStory(storyId);
@@ -164,6 +183,14 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   if (attacker.id === target.id) throw new UserError("Nobody attacks themselves. Deal that damage from \"Hit Points\".");
 
   const sheet = sheetIn(world, storyId, attacker.id);
+  // spells/spell-descriptions/find-familiar: "A familiar can't attack, but it can take other actions as normal."
+  // A Warlock's is the one that can (docs/rulebook.md R92): "when you take the Attack action, you can forgo one of your
+  // own attacks to allow your familiar to make one attack of its own with its Reaction". So it is theirs to give, in
+  // their turn, and never a blow made outside it.
+  const chain = sheet.familiar ? chainOf(world, storyId, sheet.familiar) : null;
+  if (sheet.familiar && (!chain || r.back === true || opts.chance)) throw new UserError(noAttack(attacker.name), 409);
+  if (chain && !here.includes(chain.holder.id)) throw new UserError(`${attacker.name} attacks in place of one of ${chain.holder.name}'s attacks, and ${chain.holder.name} is not in the scene.`, 409);
+  if (chain?.cannot) throw new UserError(chain.cannot, 409);
   const wanted = typeof r.attack === "string" ? r.attack.trim().toLowerCase() : "";
   const onSheet = attacksOf(sheet).find((a) => a.name.toLowerCase() === wanted);
   if (!onSheet) throw new UserError(`${attacker.name} has no attack by that name. Their attacks are on their sheet, which opens from their own page under People.`);
@@ -201,7 +228,10 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const madeHow = howOf(onSheet, r.how === "ranged" && !back ? "ranged" : "melee");
   const wield = wieldingNow(world, attacker, sheet, onSheet, madeHow);
   if (wield.cannot) throw new UserError(wield.cannot, 409);
-  const ticks = Array.isArray(r.extras) ? r.extras.filter((x): x is string => typeof x === "string") : [];
+  const ticked_ = Array.isArray(r.extras) ? r.extras.filter((x): x is string => typeof x === "string") : [];
+  // What a Warlock ticks beside their familiar's attack is theirs, and is read by itself (src/shared/rulebook-familiar.ts).
+  const chainAsk = chain ? ticked_.filter(isChainTick) : [];
+  const ticks = ticked_.filter((t) => !isChainTick(t));
   const scene_ = { how: howOf(onSheet, r.how === "ranged" && !back ? "ranged" : "melee"), bare: onSheet.name === UNARMED, props: propertiesOf(onSheet), mine: !back && (turn?.mine ?? true), used: hitsOf(world, storyId).used(keeper.id), ...(led ? { companion: true } : {}), held: heldNow(world, storyId).find((h) => h.by === keeper.id && h.on.includes(target.id))?.spell ?? "", opening: openingNow(world, storyId), name: onSheet.name, marks: lastingNow(world, storyId).filter((g) => g.by === keeper.id && g.personId === target.id).map((g) => g.what as string), flees: !!opts.chance || (back && runs) };
   // A blow against somebody who just missed them, by something of a subclass of the world's own.
   const riposte = back && !opts.chance && !runs && purse ? ridersOf(purse.cls, purse.purse, scene_, ticks, ["riposte", "answer"]).riders[0] : undefined;
@@ -230,7 +260,21 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     const problem = missing(left, mine, costs);
     return problem ? { problem } : { costs, ...(left.quick ? { gives: { quick: false } } : {}) };
   };
-  const paid = charge(world, storyId, attacker, ({ left, mine, holder }) => opts.chance || (back && runs) ? openingCost(left) : riposte?.x.when === "answer" ? strikeAtBlow(left, lastStriker(linesNow(world, storyId)), attacker.id, target.id, riposte.x.follows !== undefined) : riposte ? strikeAtMiss(left, target.id) : back ? strikeBack(left, target.id) : holder ? ledCost(left, holder.name) : trueStrike ? asCantrip({ left, mine }) : attackCost(left, mine, sheet, onSheet, target.id));
+  /** A familiar's attack is paid for in its Warlock's turn: one of their attacks and its own Reaction, or their Bonus Action. */
+  const chainPays = (): { spends?: Spends; why: string } => {
+    const theirs = turnLeftNow(world, storyId, chain!.holder.id);
+    const quick = chainAsk.includes(QUICK_ATTACK);
+    if (quick && chain!.has && !chain!.invested) throw new UserError(castAgain(chain!.holder.name, attacker.name), 409);
+    if (!theirs) {
+      if (quick) throw new UserError("A Quick Attack takes a Bonus Action, and there are turns only in a fight.", 409);
+      return { why: chainFree(attacker.name, chain!.holder.name) };
+    }
+    const cost = chainCost(theirs, turnLeftNow(world, storyId, attacker.id)?.left ?? null, { personId: attacker.id, name: attacker.name, holder: chain!.holder.name, invested: chain!.invested, quick, attacks: chain!.attacks });
+    if ("problem" in cost) throw new UserError(cost.problem, 409);
+    return { spends: { personId: chain!.holder.id, ...cost }, why: (quick ? chainQuick : chainForgone)(attacker.name, chain!.holder.name) };
+  };
+  const chainPaid = chain ? chainPays() : null;
+  const paid: { spends?: Spends } = chainPaid ? (chainPaid.spends ? { spends: chainPaid.spends } : {}) : charge(world, storyId, attacker, ({ left, mine, holder }) => opts.chance || (back && runs) ? openingCost(left) : riposte?.x.when === "answer" ? strikeAtBlow(left, lastStriker(linesNow(world, storyId)), attacker.id, target.id, riposte.x.follows !== undefined) : riposte ? strikeAtMiss(left, target.id) : back ? strikeBack(left, target.id) : holder ? ledCost(left, holder.name) : trueStrike ? asCantrip({ left, mine }) : attackCost(left, mine, sheet, onSheet, target.id));
 
   const how = howOf(onSheet, r.how === "ranged" && !back ? "ranged" : "melee");
   // What was used this turn already, and who attacks recklessly (docs/rulebook.md R60).
@@ -272,7 +316,10 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const spellsNow = castingNow(world, storyId, attacker.id);
   // A Pact Magic slot that is left: what an Eldritch Smite is paid with (docs/rulebook.md R89).
   const pactSlot = sheet.casting ? slotsLeft(sheet.casting, spellsNow).find((x) => x.pact && x.left > 0)?.level : undefined;
-  const strikeScene = { how, kind: onSheet.damage[0]?.kind ?? "", targetHurt: before.hp < max, attack: onSheet.name, ...(pactSlot !== undefined ? { pactSlot } : {}), holding: spellsNow.holding, markKnown: markOf(heldAll, attacker.id) !== undefined, trueStrike: knowsTrue, shillelagh, casterLevel: sheet.casting?.level } as const;
+  // Their Hit Point Dice that are left: what Lifedrinker's healing is paid with (docs/rulebook.md R93).
+  const hitPointDice = vitalsOf(sheetOf(world, attacker.id)).hitDice;
+  const hitDice = hitPointDice ? Math.max(0, hitPointDice.count - hitDiceSpentIn(world, storyId, attacker.id)) : 0;
+  const strikeScene = { how, kind: onSheet.damage[0]?.kind ?? "", targetHurt: before.hp < max, attack: onSheet.name, hitDice, ...(pactSlot !== undefined ? { pactSlot } : {}), holding: spellsNow.holding, markKnown: markOf(heldAll, attacker.id) !== undefined, trueStrike: knowsTrue, shillelagh, casterLevel: sheet.casting?.level } as const;
   // A Monk's Empowered Strikes change the type of the attack's own damage; everything else only adds to it.
   // equipment/weapons/properties/light and mastery-properties/cleave: "don't add your ability modifier to that damage unless that modifier is negative".
   const barely = paid.spends ? barelyWhy(paid.spends, JSON.stringify(sheet.character ?? {}).includes('"two-weapon-fighting"')) : "";
@@ -400,7 +447,14 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     }
   }
   const turnsTo = thrown.hit ? riders.find((x) => x.x.as && x.kind)?.kind : undefined;
-  const plain = turnsTo ? attack.damage.map((d, i) => (i < ownDamage.length ? { ...d, kind: turnsTo } : d)) : attack.damage;
+  // classes/warlock/eldritch-invocation-options/investment-of-the-chain-master: "Whenever the familiar deals
+  // Bludgeoning, Piercing, or Slashing damage, you can make it deal Necrotic or Radiant damage instead."
+  const chainTo = chain?.invested ? chainKind(chainAsk) : undefined;
+  if (chain?.has && !chain.invested && chainKind(chainAsk)) throw new UserError(castAgain(chain.holder.name, attacker.name), 409);
+  const chainDid = chainTo !== undefined && thrown.hit && attack.damage.some((d) => chainTurns(d.kind));
+  if (chainPaid) ownWhy.push(chainPaid.why);
+  if (chainDid) ownWhy.push(chainTurned(chainTo));
+  const plain = chainDid ? attack.damage.map((d) => (chainTurns(d.kind) ? { ...d, kind: chainTo } : d)) : turnsTo ? attack.damage.map((d, i) => (i < ownDamage.length ? { ...d, kind: turnsTo } : d)) : attack.damage;
   let rolled = thrown.hit ? rollDamage([...plain, ...ownDice], thrown.crit, (sides) => dieOf(attacker.id, sides)) : [];
   // What a feat does to the weapon's own dice, the first on the sheet's attack: Savage Attacker rolls them twice, once a turn, and
   // Great Weapon Fighting counts a 1 or a 2 as 3. A die that a class feature or a spell adds is not the weapon's.
@@ -496,14 +550,18 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const less = answer && thrown.hit && (answer.halve || answer.less) ? lessened(whole, answer) : undefined;
   const hurt = less ? less.parts : whole;
   if (less) made.because.push(lessWhy(answer!, less.before, less.after));
+  if (answer?.resist && hurt.length > 0) made.because.push(`${answer.name}: ${target.name} has Resistance against this damage.`);
   /** What an amount of rolled damage does to them, as the line keeps it. */
   let easeDie: number | undefined;
   const struck = (rolls: readonly DamageRolled[]): { event: BookEvent; stood: Stood } => {
-    const through = damageTaken(rolls, targetVitals);
+    // A Warlock's Reaction for their familiar: "to grant it Resistance against that damage". A Resistance it has already is not had twice.
+    // Damage with no type on the sheet is halved here, since no defence is read for it.
+    const lent = answer?.resist === true;
+    const through = damageTaken(lent ? rolls.map((d) => (d.kind === "" ? { ...d, total: Math.floor(d.total / 2) } : d)) : rolls, lent ? { ...targetVitals, resist: [...new Set([...targetVitals.resist, ...rolls.flatMap((d) => (d.kind === "" ? [] : [d.kind]))])] } : targetVitals);
     // A Resistance held on them takes 1d4 off, once a turn (heldon.ts).
     const ease = easeNow(world, storyId, target, rolls, through.taken, easeDie);
     easeDie = ease.die ?? easeDie;
-    const { dealt } = through;
+    const dealt = lent ? rolls.reduce((n, d) => n + d.total, 0) : through.dealt;
     const taken = ease.taken;
     const because = [...through.because, ...ease.because];
     const kinds = new Set(rolls.map((d) => d.kind));
@@ -585,6 +643,27 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const gives: Given[] = [];
   // classes/warlock/eldritch-invocation-options/eldritch-smite: "and you can give the target the Prone condition if it is Huge or smaller".
   const smote = thrown.hit && strike.smite && counted.includes(SMITE) ? strike.smite : undefined;
+  // classes/warlock/eldritch-invocation-options/lifedrinker: "and you can expend one of your Hit Point Dice to roll it and regain a
+  // number of Hit Points equal to the roll plus your Constitution modifier (minimum of 1 Hit Point)". The die is spent on the
+  // hit's own line, as a use of theirs beside the attack, so what it gave back is read from the story like any other healing.
+  let drank: UseRoll | undefined;
+  let drankSays = "";
+  if (thrown.hit && strike.drink && hitPointDice && counted.includes(LIFEDRINKER) && counted.includes(LIFEDRINKER_HEAL)) {
+    const ownMax = vitalsNow(world, storyId, attacker.id).hpMax;
+    const own = standingOf(bookEvents(world, storyId), attacker.id, ownMax);
+    if (own.hp >= ownMax) made.because.push(`Lifedrinker: ${attacker.name} is at their Hit Point maximum, and no Hit Point Die is spent.`);
+    else {
+      const con = abilityModifier(sheetOf(world, attacker.id).scores.con);
+      const die = dieOf(attacker.id, hitPointDice.die);
+      const amount = hitDieHeals(die, con);
+      const healed: BookEvent = { type: "heal", personId: attacker.id, who: attacker.name, amount, max: ownMax };
+      const healedStood: Stood = { before: own, after: applyEvent(own, healed), max: ownMax };
+      const note = `Lifedrinker: a Hit Point Die is spent. 1d${hitPointDice.die}: ${die}${con === 0 ? "" : con > 0 ? ` + ${con}` : ` \u2212 ${Math.abs(con)}`}${amount !== die ? ` = ${amount}` : ""} Hit Points regained. ${hitDice - 1} of ${hitPointDice.count} Hit Point Dice left.`;
+      made.because.push(note);
+      drank = { personId: attacker.id, who: attacker.name, action: LIFEDRINKER, name: "Lifedrinker", spent: [], hitDice: 1, dice: [die], sides: hitPointDice.die, plus: con, total: amount, results: [{ book: healed, stood: healedStood }], notes: [note] };
+      drankSays = `${attacker.name} draws strength out of the blow. ${eventLine(healed, healedStood)}`;
+    }
+  }
   // In a fight the fall is kept like any other the app lays on someone; outside one it is told, as a Topple is.
   const fell = !smote?.prone ? "" : turn ? layOn({ what: "prone", size: "huge" }) : stands && sizesOver(sizedSheet(world, storyId, target.id), { size: "huge" }) <= 0 ? `${target.name} is knocked to the ground.` : "";
   const riderSays = [laid ? layOn(laid.does) : "", fell].filter((x) => x !== "").join(" ");
@@ -660,7 +739,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
 
   // Hurt while concentrating on a spell: a saving throw to keep it, in the same line.
   const held = event && stood ? holdCheck(world, storyId, target, event.type === "damage" ? event.taken : 0, stood.after) : undefined;
-  const text = `${chance ? `${chance} ` : ""}${attackLine(made)}${did?.name === "Graze" ? ` ${did.says}` : ""}${event && stood ? ` ${eventLine(event, stood)}` : thrown.hit ? " It does no damage of its own." : ""}${did?.says && did.name !== "Graze" ? ` ${did.says}` : ""}${gift ? ` ${gift.says}` : ""}${riderSays ? ` ${riderSays}` : ""}${ownSays ? ` ${ownSays}` : ""}${made.step ? ` ${made.step}` : ""}${held ? ` ${heldLine(held)}` : ""}`;
+  const text = `${chance ? `${chance} ` : ""}${attackLine(made)}${did?.name === "Graze" ? ` ${did.says}` : ""}${event && stood ? ` ${eventLine(event, stood)}` : thrown.hit ? " It does no damage of its own." : ""}${did?.says && did.name !== "Graze" ? ` ${did.says}` : ""}${gift ? ` ${gift.says}` : ""}${riderSays ? ` ${riderSays}` : ""}${ownSays ? ` ${ownSays}` : ""}${drankSays ? ` ${drankSays}` : ""}${made.step ? ` ${made.step}` : ""}${held ? ` ${heldLine(held)}` : ""}`;
   const roll: DiceRoll = {
     label: "",
     sides: 20,
@@ -673,6 +752,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     ...(event && stood ? { book: event, stood } : {}),
     ...(gift ? { gift } : {}),
     ...(own_.length > 0 ? { own: own_ } : {}),
+    ...(drank ? { use: drank } : {}),
     ...(gives.length > 0 ? { gives } : {}),
     ...(away.length > 0 ? { away } : {}),
     ...(held ? { held } : {}),

@@ -93,13 +93,15 @@ describe("how a feature is marked on the sheet", () => {
     expect(waysOf("rogue", "Fast Hands")).toEqual(["turn"]);
   });
 
-  it("leaves one feature of levels 1 to 5 marked as the player's: a Warlock's invocations, and says which of them", () => {
+  it("leaves no feature of levels 1 to 5 marked as the player's, a Warlock's invocations among them", () => {
     const left = CLASS_KEYS.flatMap((key) => marked(key, 5).map((f) => `${key}: ${f.name}`));
-    expect(left).toEqual(["warlock: Eldritch Invocations"]);
-    const note = marked("warlock", 5)[0]!;
-    expect(note.ways).toEqual(["choice", "roll", "yours"]);
+    expect(left).toEqual([]);
+    const note = CLASS_NOTES.warlock.own.find((f) => f.name === "Eldritch Invocations")!;
+    expect(note.ways).toEqual(["choice", "roll", "counted"]);
     expect(note.does).toMatch(/Eldritch Smite is a tick beside an attack with the pact weapon, and Repelling Blast drives back whoever its cantrip hits\./);
-    expect(note.does).toMatch(/Still yours to play: the familiar of Pact of the Chain\.$/);
+    // The two that come at level 9 are played as well (docs/rulebook.md R93).
+    expect(note.does).toMatch(/Lifedrinker is a tick beside an attack with the pact weapon, with a second tick that spends a Hit Point Die on its healing\./);
+    expect(note.does).toMatch(/a blow that would bring whoever is on it to 0 Hit Points leaves them at 1, once before a Long Rest\.$/);
   });
 });
 

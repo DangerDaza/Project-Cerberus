@@ -1739,7 +1739,8 @@ cart or giving first aid: it answers in short, the app rolls when the rules ask
 for it, and it counts. "Say it to your team instead" calls the line to them,
 and one or two call back; someone told whom to go for goes for them. When it is over, the story gets a few sentences that say how it
 went, and the narrator reads those and not the rolls, which stay underneath
-as "Blow by blow". "Fight" under the line begins one yourself.
+as "Blow by blow". "Fight" under the line begins one yourself, on a screen
+that already has everyone in the scene on a side.
 
 Someone in a fight stands with you or against you, and can change sides while
 it is on. "Play their turn" has them do what they are good at: every attack
@@ -1747,7 +1748,8 @@ their class has, a spell where one does more, a healing spell for a friend who
 is dying.
 
 People carry things. "Belongings" under the line you write on lists what
-someone has and their coins, and changes it; "Belongings" beside a person
+someone has and their coins, and changes it, with what your own line pays or
+gives up written in already; "Belongings" beside a person
 under People is the same list, to write by hand. The narrator is told what is
 carried. When it writes that something changed hands, you are asked, and
 nothing moves until you say yes.
@@ -1906,7 +1908,26 @@ attack with the pact weapon while a Pact Magic slot is left: on a hit the
 app rolls 1d8 and one more for each level of the slot, spends the slot and
 holds it to once a turn, and with a second tick a target that is Huge or
 smaller is knocked down. Repelling Blast drives a Large or smaller
-creature that its cantrip hits 10 feet back by itself. A feature that a
+creature that its cantrip hits 10 feet back by itself. Find Familiar asks
+which form the familiar takes when it is cast, from the forms the spell
+names and every other Beast of Challenge Rating 0, and the app makes the
+familiar a person of the scene with that form's stat block: on the
+caster's side, with an Initiative and a turn of its own in a fight, never
+attacking, one to a caster, and gone at 0 Hit Points until the spell is
+cast again. Pact of the Chain casts it as a Magic action with no spell
+slot and adds its special forms; a Druid's Wild Companion calls one for a
+use of Wild Shape or a spell slot, gone after a Long Rest. A Chain
+Warlock's familiar is the one that attacks: in their turn, in place of one
+of their attacks and with its own Reaction, and with Investment of the
+Chain Master for their Bonus Action instead, with Necrotic or Radiant
+damage as a tick and their Reaction offered to give it Resistance when it
+is hit. From level 9 Lifedrinker is two ticks beside an attack with the
+pact weapon: 1d6 more Necrotic, Psychic or Radiant damage once a turn, and
+a Hit Point Die spent on the same hit to heal. Gift of the Protectors is
+under Features, where a name is written on the page of the Book of Shadows
+or erased from it: the blow that would bring someone on the page to 0 Hit
+Points leaves them at 1, once before the Warlock's Long Rest. A feature
+that a
 fight's turn plays (Extra Attack, Action Surge, the Unarmed Strike of
 Martial Arts, Fast Hands) is marked "In a fight's turn" on the sheet. A
 sheet keeps the

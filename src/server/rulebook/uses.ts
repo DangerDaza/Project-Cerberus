@@ -33,7 +33,7 @@ import {
   attacksATurn,
   fleetSteps,
 } from "../../shared/rulebook-classes.ts";
-import { applyEvent, damageAgainst, endures, eventLine, standingOf, standingWords, vitalsOf, type BookEvent, type Standing } from "../../shared/rulebook-full.ts";
+import { applyEvent, damageAgainst, endures, eventLine, noneEndured, onceEndured, standingOf, standingWords, vitalsOf, type BookEvent, type Standing } from "../../shared/rulebook-full.ts";
 import { classWord } from "../../shared/rulebook-levels.ts";
 import { hasFeature } from "../../shared/rulebook-features.ts";
 import { ABILITY_NAME, bookCondition, incapacitated, planCheck, type RulebookPlay, type Sheet } from "../../shared/rulebook-play.ts";
@@ -48,7 +48,7 @@ import type { Apart } from "../../shared/rulebook-tell.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
-import { bookEvents, endureOf, fateOf, requireFull, sceneIds } from "./full.ts";
+import { bookEvents, endureOf, fateOf, pagesNow, requireFull, sceneIds } from "./full.ts";
 import { OWN, ownAnswers, ownAttacks, ownAuto, ownRises, ownStates, ownSteady } from "../../shared/rulebook-subplay.ts";
 import { SPARED } from "../../shared/rulebook-hits.ts";
 import { attackWith, strongestAttack } from "./attack.ts";
@@ -57,6 +57,9 @@ import { beginRoll, d20Of, dieOf, noTape, writeRoll } from "./dice.ts";
 import { blowOn, type Blow } from "./blow.ts";
 import { heldNow as spellsHeld, holdCheck, spellEvents } from "./hold.ts";
 import { bringCompanion, companionNow } from "./companion.ts";
+import { familiarArrives, familiarOf, makeFamiliar } from "./familiar.ts";
+import { FAMILIAR_FORMS, familiarComes } from "../../shared/rulebook-familiar.ts";
+import { PAGE } from "../../shared/rulebook-page.ts";
 import { playViewLevels } from "./levels.ts";
 import { countedConditions, getSetting, keptSheet, setSheet, sheetOf } from "./light.ts";
 import { spellNamed } from "./library.ts";
@@ -140,10 +143,24 @@ function nowOf(world: WorldDb, storyId: number, person: { id: number; name: stri
     ...(turn && hitsOf(world, storyId).used(person.id).includes(SPARED) ? { spared: true } : {}),
     ...(turn ? { fight: { moved: turn.left.feet > 0, covered: stanceNow(world, storyId).places.get(person.id)?.cover === "three-quarters", mine: turn.mine, done: turnDone(lines, person.id) ?? { hits: [], used: [] } }, used: hitsOf(world, storyId).used(person.id).filter((id) => id.startsWith(OWN)) } : {}),
     ...companionOf(world, storyId, person.id, events),
+    ...servedBy(world, storyId, person.id),
+    ...pageOf(world, storyId, person.id, uses.resources),
     casts: castsNow(world, storyId, person.id, turn !== null, lines),
     kept: keptDice(world, storyId, person.id),
     ...(study ? { study } : {}),
   };
+}
+
+/** The names on a Warlock's page, in the order they were written: what their Gift of the Protectors keeps. */
+function pageOf(world: WorldDb, storyId: number, holderId: number, resources: readonly Resource[]): Pick<UseNow, "page"> {
+  if (!resources.some((r) => r.id === PAGE)) return {};
+  return { page: (pagesNow(world, storyId).get(holderId) ?? []).map((personId) => ({ personId, name: world.getPerson(personId)?.name ?? "Someone" })) };
+}
+
+/** Someone's familiar, wherever it is: what a Warlock's Investment of the Chain Master answers for. */
+function servedBy(world: WorldDb, storyId: number, holderId: number): Pick<UseNow, "familiar"> {
+  const it = familiarOf(world, holderId);
+  return it ? { familiar: { personId: it.personId, name: it.name, here: sceneIds(world, storyId).includes(it.personId), invested: it.link.invested === true } } : {};
 }
 
 /** The companion someone has with them, for what is told it: how it stands, and what it did this turn. */
@@ -328,6 +345,20 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
     );
   }
 
+  // The action of whoever writes their name on a Warlock's page: "a creature can take an action to write its name on
+  // that page". Their own action, in their own turn; outside a fight nobody counts it.
+  if (out.acts !== undefined) {
+    const writer = world.getPerson(out.acts)!;
+    if (stands(writer.id).state !== "up") throw new UserError(`${writer.name} is down, and can do nothing until they are on their feet again.`, 409);
+    const held = names(writer.id).find((n) => ATTACK_EFFECTS[bookCondition(n)?.key ?? ""]?.noAction);
+    if (held) throw new UserError(`${held.trim()}: ${writer.name} can take no action, Bonus Action or Reaction.`, 409);
+    const theirs = charge(world, storyId, writer, ({ left, mine }) => {
+      const why = missing(left, mine, ["action"]);
+      return why ? { problem: mine ? why : "They write their name with the action of their own turn." } : { costs: ["action"] };
+    });
+    if (theirs.spends) Object.assign(paid, theirs);
+  }
+
   const said: string[] = [out.line];
   const notes = [...out.notes];
   // A Beast's form: what the app plays for them from here on, in a line for the player's screen (shape.ts).
@@ -350,18 +381,13 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
     else gives.push(...givenFrom(leaves, { personId: target.id, who: target.name, speed: vitalsNow(world, storyId, target.id).speed }, person.id, source, save));
   };
   const spellsNow = spellEvents(world, storyId);
-  // Relentless Endurance answers once: a second blow inside this one line finds it spent.
-  const endured = new Set<number>();
+  // Relentless Endurance answers once: a second blow inside this one line finds it spent. So does a Warlock's page,
+  // for everyone whose name is on it.
+  const endured = noneEndured();
   const touch = (target: { id: number; name: string }, made: BookEvent, words?: (after: Standing, max: number) => string): void => {
     const max = maxOf(target.id);
     const before = stands(target.id);
-    let event = made;
-    if (event.type === "damage" && event.endure) {
-      if (endured.has(target.id)) {
-        const { endure: _spent, ...plain } = event;
-        event = plain;
-      } else if (endures(before, event)) endured.add(target.id);
-    }
+    const event = onceEndured(endured, before, made);
     const after = applyEvent(before, event);
     standing.set(target.id, after);
     const stood = { before, after, max };
@@ -379,6 +405,15 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
     const before = stands(came.id);
     const max = maxOf(came.id);
     if (before.state !== "up" || before.hp < max) touch(came, { type: before.state === "dead" ? "revive" : "set", personId: came.id, who: came.name, hp: max, max }, () => "");
+  }
+  // A familiar comes the same way (familiar.ts): made, or given its new form, before the line that tells of it, and
+  // in the scene once that line is written. classes/druid/druid-class-features/level-2-wild-companion: "the familiar
+  // is Fey and disappears when you finish a Long Rest."
+  const spirit = out.familiar ? (FAMILIAR_FORMS.find((f) => f.id === out.familiar) ?? null) : null;
+  const served = spirit ? makeFamiliar(world, storyId, person, spirit, { fey: true }) : null;
+  if (served) {
+    if (served.book) touch({ id: served.id, name: served.name }, served.book, () => "");
+    said.push(familiarComes({ holder: person.name, name: served.name, form: served.form, how: served.how }));
   }
 
   for (const ask of [...out.saves, ...(out.foe?.save ? [out.foe.save] : [])]) {
@@ -520,7 +555,7 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
       // The blow is reckoned again with that much less of it, from how they stood before it: it may not have brought them down at all.
       const blow = blowOn(world, storyId, target.id);
       if (!blow) throw new UserError("Nothing has just hurt them.", 409);
-      const { endure: _endure, ...plain } = blow.event;
+      const { endure: _endure, page: _page, ...plain } = blow.event;
       const off = effect.type === "turn" ? turned(blow, effect) : effect.amount;
       const less = Math.max(0, blow.event.taken - off);
       if (target.id === person.id) still = less;
@@ -573,6 +608,7 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
     ...(out.order ? { order: { personId: out.order.personId, who: out.order.who, act: out.order.act, ...(out.order.helps === undefined ? {} : { helps: out.order.helps }), ...(out.order.own ? { own: true as const } : {}) } } : {}),
     // Who holds the Bardic Inspiration die now, and what the story's clock read: the hour it lasts is counted from there.
     ...(out.inspires ? { inspires: { ...out.inspires, since: scene.storyTime ?? "" } } : {}),
+    ...(out.page ? { page: out.page } : {}),
     ...(missed ? { turned: true as const } : {}),
     ...(out.answered ? { answered: out.answered } : {}),
     ...(out.answeredFor ? { answeredFor: out.answeredFor } : {}),
@@ -601,6 +637,7 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
     setSheet(world, person.id, { ...kept, casting: { ...kept.casting, spells: kept.casting.spells.map((s, i) => (i === at ? { name: out.swaps!.into, per: 0, asLevel: 0 } : s)) } }, { studied: true });
   }
   writeRoll(world, { storyId, sceneId: scene.id, text: `Class feature. ${said.filter((x) => x !== "").join(" ")}`, data: roll });
+  if (served) familiarArrives(world, storyId, person, served, opts);
   if (out.orders) ordered(world, storyId, out.orders, opts);
   // What begins with it begins now, each with a line of its own.
   if (out.on) for (const action of ownAuto(uses.cls, out.on, [...uses.state.on, out.on])) useFeature(world, storyId, { personId: person.id, action }, { writing: false, auto: true });

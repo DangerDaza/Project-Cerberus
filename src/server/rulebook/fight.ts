@@ -57,7 +57,8 @@ import { spellNamed } from "./library.ts";
 // callfight.ts reads this file as well. Neither calls the other while it is being loaded.
 import { openFightCall } from "./callfight.ts";
 import { companionNow } from "./companion.ts";
-import { bookDice, companionLinks, countedConditions, getSetting, sheetOf } from "./light.ts";
+import { bookDice, companionLinks, countedConditions, familiarLinks, getSetting, sheetOf } from "./light.ts";
+import { familiarGuards } from "../../shared/rulebook-familiar.ts";
 import { hindersOf } from "../../shared/rulebook-armor.ts";
 import { beginRoll, writeRoll } from "./dice.ts";
 import { READY, readied, type OwnDone } from "../../shared/rulebook-subplay.ts";
@@ -206,7 +207,7 @@ function write(world: WorldDb, storyId: number, sceneId: number, fight: FightEve
 }
 
 /** The turn passes to the next in the order who can take one. */
-function passTurn(world: WorldDb, storyId: number, sceneId: number, state: FightState, note: string): void {
+function passTurn(world: WorldDb, storyId: number, sceneId: number, state: FightState, note: string, also: { personId: number; who: string }[] = []): void {
   const from = state.fighters.findIndex((f) => f.personId === state.turn);
   const noTurn = noTurnIn(world, storyId, state.fighters);
   // Passing it is a line of its own, whatever the turn held.
@@ -218,7 +219,7 @@ function passTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
   // A saving throw that is made again as a turn ends is made now (lasting.ts).
   savesAtTurnEnd(world, storyId, state);
   // A companion that was told nothing does no more than Dodge.
-  const guards = ledBy(state, state.turn).filter((f) => noTurn(f.personId) === "led" && (turnLeftNow(world, storyId, f.personId)?.left.actions ?? 0) > 0).map((f) => ({ personId: f.personId, who: f.name }));
+  const guards = [...ledBy(state, state.turn).filter((f) => noTurn(f.personId) === "led" && (turnLeftNow(world, storyId, f.personId)?.left.actions ?? 0) > 0).map((f) => ({ personId: f.personId, who: f.name })), ...also];
   write(world, storyId, sceneId, { type: "turn", ...next, note, ...(guards.length > 0 ? { guards } : {}) }, next.turn);
 }
 
@@ -328,12 +329,15 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
   const here = sceneIds(world, storyId);
   const stands = (id: number) => standingIn(world, storyId, id, bookEvents(world, storyId)).standing;
   const up = (id: number): boolean => here.includes(id) && canAct(stands(id));
-  const did = up(me.personId) ? act() : `${me.name} cannot act this turn.`;
+  // spells/spell-descriptions/find-familiar: "A familiar can't attack, but it can take other actions as normal." Played
+  // by the app it takes the one that keeps it whole, and guards itself until its next turn.
+  const serves = up(me.personId) && familiarLinks(world).has(me.personId);
+  const did = serves ? familiarGuards(me.name) : up(me.personId) ? act() : `${me.name} cannot act this turn.`;
   const note = did !== WAITS && up(me.personId) ? companions(did) : did;
   // A hit that someone of the player's side can answer with a Reaction waits for them (answer.ts): the turn is not
   // passed, and asked to play it again the app carries on with what the turn has left.
   if (note === WAITS) return;
-  passTurn(world, storyId, sceneId, state, note);
+  passTurn(world, storyId, sceneId, state, note, serves ? [{ personId: me.personId, who: me.name }] : []);
 
   /** The blows of whoever acts in their turn, with what the turn has left to tell it with. */
   function companions(note: string): string {
@@ -468,6 +472,14 @@ export function fightDo(world: WorldDb, storyId: number, raw: unknown, opts: { w
     if (state) throw new UserError("A fight is already on. End it before another begins.", 409);
     const list = Array.isArray(r.fighters) ? r.fighters.map((f) => readFighter(world, storyId, f)) : [];
     if (new Set(list.map((f) => f.personId)).size !== list.length) throw new UserError("Someone is named for the fight twice.");
+    // spells/spell-descriptions/find-familiar: "The familiar is an ally to you and your allies. It rolls its own
+    // Initiative and acts on its own turn." It comes with whoever it serves, whether it was named or not.
+    const here = sceneIds(world, storyId);
+    for (const [id, link] of familiarLinks(world)) {
+      const holder = list.find((f) => f.personId === link.of);
+      const person = holder && here.includes(id) && !list.some((f) => f.personId === id) && list.length < FIGHTERS_MOST ? world.getPerson(id) : undefined;
+      if (holder && person) list.push({ personId: id, name: person.name, side: holder.side, surprised: holder.surprised });
+    }
     if (list.length < 2) throw new UserError("A fight needs at least two people in it.");
     if (list.length > FIGHTERS_MOST) throw new UserError(`A fight holds ${FIGHTERS_MOST} people at most.`);
     const owns: OwnDone[] = [];
@@ -507,6 +519,11 @@ export function fightDo(world: WorldDb, storyId: number, raw: unknown, opts: { w
       const fighter = rollInitiative(world, storyId, input, owns);
       write(world, storyId, scene.id, { type: "join", fighter }, null, owns);
       for (const led of ledFighter(world, storyId, fighter)) write(world, storyId, scene.id, { type: "join", fighter: led }, null);
+      // Their familiar comes with them, with an Initiative of its own.
+      for (const [id, link] of familiarLinks(world)) {
+        const person = link.of === fighter.personId && sceneIds(world, storyId).includes(id) && !state.fighters.some((f) => f.personId === id) && state.fighters.length + 1 < FIGHTERS_MOST ? world.getPerson(id) : undefined;
+        if (person) write(world, storyId, scene.id, { type: "join", fighter: rollInitiative(world, storyId, { personId: id, name: person.name, side: fighter.side, surprised: false }) }, null);
+      }
       return;
     }
     case "leave": {

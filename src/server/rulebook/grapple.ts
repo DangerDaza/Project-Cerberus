@@ -5,6 +5,7 @@
 
 import { UNARMED, ATTACK_EFFECTS, attacksOf, conditionsFor, PLAIN_ATTACK, planAttack } from "../../shared/rulebook-attack.ts";
 import { classStateOf, useSaveLine, type UseRoll, type UseSave } from "../../shared/rulebook-classes.ts";
+import { noAttack } from "../../shared/rulebook-familiar.ts";
 import { standingOf } from "../../shared/rulebook-full.ts";
 import { GRABS, GRAPPLE, grabDc, grabWhy, heldBy, holding } from "../../shared/rulebook-grapple.ts";
 import type { Given, Lift } from "../../shared/rulebook-lasting.ts";
@@ -20,7 +21,7 @@ import { beginRoll, dieOf, noTape, writeRoll } from "./dice.ts";
 import { fightNow } from "./fight.ts";
 import { bookEvents, requireFull, sceneIds } from "./full.ts";
 import { rollLean } from "./lean.ts";
-import { countedConditions } from "./light.ts";
+import { countedConditions, familiarLinks } from "./light.ts";
 import { sheetIn } from "./shape.ts";
 import { charge, d4sNow, lastingNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { checkFor, evenOut } from "./throw.ts";
@@ -123,6 +124,9 @@ export function grab(world: WorldDb, storyId: number, raw: unknown, opts: { writ
       { ...paid, ...(check.success ? { lifts: gripOff(on, person.id, target.id, grip.source) } : {}) },
     );
   }
+
+  // spells/spell-descriptions/find-familiar: "A familiar can't attack". A hold or a shove is an Unarmed Strike, "a melee attack".
+  if (familiarLinks(world).has(person.id)) throw new UserError(noAttack(person.name), 409);
 
   const before = stands(target.id);
   if (before.state === "dead") throw new UserError(`${target.name} is dead already.`, 409);

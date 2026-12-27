@@ -34,7 +34,7 @@
 
 import type { DamageRolled } from "./rulebook-attack.ts";
 
-export const ANSWER_IDS = ["shield", "uncanny-dodge", "deflect-attacks", "cutting-words", "stones-endurance", "storms-thunder"] as const;
+export const ANSWER_IDS = ["shield", "uncanny-dodge", "deflect-attacks", "cutting-words", "stones-endurance", "storms-thunder", "chain-resistance"] as const;
 /** Those that leave the hit as it landed and do something else about it: the attack is not made again. */
 export const AFTER_HIT: readonly string[] = ["storms-thunder"];
 /** One of the book's, or one of a subclass of the world's own, by "own-" and its id: that one turns the blow as it stands, and the attack is not made again. */
@@ -50,6 +50,8 @@ export interface HitAnswer {
   less?: number;
   /** This much comes off the attack roll. */
   off?: number;
+  /** Whoever was hit has Resistance to the attack's damage: a Warlock's Investment of the Chain Master, for their familiar. */
+  resist?: true;
 }
 
 /** One answer somebody can give, as the fight's screen offers it. */

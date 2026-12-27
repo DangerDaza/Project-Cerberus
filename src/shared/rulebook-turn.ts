@@ -47,8 +47,12 @@ export interface Spends {
   /** What it gave: an action (Action Surge), Unarmed Strikes (Flurry of Blows), an action spell for a Bonus Action (Quickened Spell), half their Speed to move (Tactical Shift), and
    * the same at once and with no opening for anyone (`step`: Remarkable Athlete). */
   gives?: { action?: number; attacks?: number; strikes?: number; quick?: boolean; half?: boolean; step?: boolean };
-  /** What it had a companion do in this turn: strike so often, run, or something else, with its action or with its own Bonus Action. */
-  to?: { personId: number; strikes?: number; dash?: true; bonus?: true };
+  /**
+   * What it had a companion do in this turn: strike so often, run, or something else, with its action or with its own
+   * Bonus Action. `reaction`: a familiar's attack in place of one of its Warlock's, which takes the familiar's Reaction
+   * and nothing else of it (src/shared/rulebook-familiar.ts).
+   */
+  to?: { personId: number; strikes?: number; dash?: true; bonus?: true; reaction?: true };
 }
 
 export interface TurnLeft {
@@ -166,14 +170,16 @@ export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends
     for (const x of (line as LastingLine | null)?.lifts ?? []) if (x.what === "prone") down.delete(x.personId);
     if (line?.spends) left.set(line.spends.personId, spend(left.get(line.spends.personId) ?? FRESH, line.spends));
     const to = line?.spends?.to;
-    if (to) left.set(to.personId, spend(left.get(to.personId) ?? FRESH, { personId: to.personId, costs: [to.bonus ? "bonus" : "action"], ...(to.dash ? { dash: true } : {}), ...(to.strikes ? { gives: { strikes: to.strikes } } : {}) }));
+    if (to) left.set(to.personId, spend(left.get(to.personId) ?? FRESH, { personId: to.personId, costs: [to.reaction ? "reaction" : to.bonus ? "bonus" : "action"], ...(to.dash ? { dash: true } : {}), ...(to.strikes ? { gives: { strikes: to.strikes } } : {}) }));
     // A Reaction that mended a roll of somebody's goes with the line of that roll (rulebook-mend.ts).
     if (line?.mended?.reaction) {
       const who = line.mended.by ?? line.mended.personId;
       left.set(who, spend(left.get(who) ?? FRESH, { personId: who, costs: ["reaction"] }));
     }
-    if (a?.targetId !== undefined && a.name !== undefined && line?.spends) left.set(line.spends.personId, { ...left.get(line.spends.personId)!, last: { targetId: a.targetId, name: a.name } });
-    if (a?.name !== undefined && line?.spends?.costs.includes("attack") && loads({ name: a.name })) left.set(line.spends.personId, { ...left.get(line.spends.personId)!, shot: [...left.get(line.spends.personId)!.shot, a.name] });
+    // A familiar's attack is charged to its Warlock, and is no attack of theirs: what they attacked last, and with what, stays as it was.
+    const own = line?.spends !== undefined && (a?.personId ?? line.spends.personId) === line.spends.personId;
+    if (own && a?.targetId !== undefined && a.name !== undefined && line?.spends) left.set(line.spends.personId, { ...left.get(line.spends.personId)!, last: { targetId: a.targetId, name: a.name } });
+    if (own && a?.name !== undefined && line?.spends?.costs.includes("attack") && loads({ name: a.name })) left.set(line.spends.personId, { ...left.get(line.spends.personId)!, shot: [...left.get(line.spends.personId)!.shot, a.name] });
     if (a?.mastery?.name === "Cleave" && line?.spends) left.set(a.personId!, { ...left.get(a.personId!)!, cleave: { targetId: a.targetId!, name: a.name! } });
     // classes/barbarian: Retaliation answers "damage from a creature that is within 5 feet of you". A blow by hand is struck from there.
     if (a?.how === "melee" && a.personId !== undefined && line?.book?.type === "damage" && (line.book.taken ?? 0) > 0) {

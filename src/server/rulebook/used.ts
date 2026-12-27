@@ -8,6 +8,7 @@
 // how things stand.
 
 import { ENDURE, GIANT, INSPIRATION, RESIST, backWords, classStateOf, leftOf, resourcesOf, usesOf, type ClassState, type Resource, type UseEvent, type UseState } from "../../shared/rulebook-classes.ts";
+import { PAGE } from "../../shared/rulebook-page.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { DAMAGE_TYPES, endures, vitalsOf, type BookEvent, type DamageType, type Stood, type Vitals } from "../../shared/rulebook-full.ts";
@@ -56,7 +57,8 @@ export function useEvents(world: WorldDb, storyId: number): UseEvent[] {
     for (const b of blows) {
       // dragonborn, Draconic Flight: "until you retract the wings (no action required) or have the Incapacitated condition".
       if (b.book && b.stood?.before.state === "up" && b.stood.after.state !== "up") events.push({ type: "use", personId: b.book.personId, spent: [], off: "draconic-flight" });
-      if (b.book?.type === "damage" && b.stood && endures(b.stood.before, b.book)) events.push({ type: "use", personId: b.book.personId, spent: [{ id: ENDURE, by: 1 }] });
+      // A name on a Warlock's page is answered first, and spends the page's magic: their own Relentless Endurance is kept.
+      if (b.book?.type === "damage" && b.stood && endures(b.stood.before, b.book)) events.push(b.book.page ? { type: "use", personId: b.book.page.by, spent: [{ id: PAGE, by: 1 }] } : { type: "use", personId: b.book.personId, spent: [{ id: ENDURE, by: 1 }] });
       // Down at 0 Hit Points is Unconscious, and so Incapacitated: a Rage, a Beast's shape and the like end with it.
       if (b.book && b.stood && b.stood.before.state === "up" && b.stood.after.state !== "up") events.push({ type: "out", personId: b.book.personId, unconscious: true });
     }
