@@ -48,6 +48,8 @@ export const reedCaptain: OwnSubclass = {
         { id: "tide", name: "High Tide", takes: "bonus", starts: "tide", says: "The water rises.", line: "{who} lets the tide in." },
         { id: "ebb", name: "Low Tide", takes: "free", on: "tide", stops: "tide", says: "The water falls.", line: "{who} lets the tide out." },
         { id: "spit", name: "Spit", takes: "magic", who: "many", from: 7, roll: { count: 2, sides: 6 }, does: "harm", kinds: ["Acid"], save: { ability: "dex", dc: ["con"], fail: "is caught", pass: "ducks", half: true }, says: "Marsh water at several people.", line: "{who} spits at {target}." },
+        { id: "gauge", name: "Gauge", takes: "bonus", who: "other", tells: true, says: "What someone can stand.", line: "{who} looks {target} over." },
+        { id: "wade", name: "Wade", takes: "free", turn: { feet: 25 }, says: "Through the shallows.", line: "{who} wades." },
         { id: "kindle", name: "Kindle", takes: "free", from: 7, cost: { id: "second-wind", by: 1 }, back: { id: "sparks", by: 1 }, says: "Breath for a spark.", line: "{who} kindles a spark." },
       ],
       checks: [

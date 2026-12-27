@@ -51,7 +51,7 @@ import { holdCheck, spellEvents } from "./hold.ts";
 import { playViewLevels } from "./levels.ts";
 import { countedConditions, getSetting, sheetOf } from "./light.ts";
 import { bookPartRest } from "./rest.ts";
-import { missing, useCost, useGives, type Cost, type TurnLeft } from "../../shared/rulebook-turn.ts";
+import { feetLeft, missing, useCost, useGives, type Cost, type TurnLeft } from "../../shared/rulebook-turn.ts";
 import { charge, stanceNow, turnLeftNow } from "./stance.ts";
 import { useEvents, usesNow, vitalsNow } from "./used.ts";
 
@@ -62,9 +62,10 @@ function peopleOf(world: WorldDb, storyId: number, events: readonly BookEvent[])
   for (const personId of sceneIds(world, storyId)) {
     const person = world.getPerson(personId);
     if (!person) continue;
-    const max = vitalsOf(sheetOf(world, personId)).hpMax;
+    const { hpMax: max } = vitalsOf(sheetOf(world, personId));
+    const { resist, immune, vulnerable } = vitalsNow(world, storyId, personId);
     const standing = standingOf(events, personId, max);
-    out.push({ personId, name: person.name, hp: standing.hp, max, down: standing.state !== "up", dead: standing.state === "dead" });
+    out.push({ personId, name: person.name, hp: standing.hp, max, down: standing.state !== "up", dead: standing.state === "dead", defences: { resist, immune, vulnerable } });
   }
   return out;
 }
@@ -221,7 +222,8 @@ export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: 
   const paid = charge(world, storyId, person, ({ left, mine }) => {
     const late = isLate(world, storyId, person.id, out.action);
     const costs = late ? [] : costsOf(uses.cls, out.action, out.says, left, out.what);
-    const problem = out.action === "action-surge" && !mine ? "It is not their turn yet." : turnLacks(world, storyId, person.id, out.action, { left, mine }, costs);
+    const feet = out.turn?.feet ?? 0;
+    const problem = (out.action === "action-surge" || feet > 0) && !mine ? "It is not their turn yet." : feet > 0 && feetLeft(left, vitalsNow(world, storyId, person.id).speed) < feet ? `That takes ${feet} feet of movement, and they have less left.` : turnLacks(world, storyId, person.id, out.action, { left, mine }, costs);
     return problem ? { problem } : { costs, ...(costs.includes("attack") ? { attacks: Math.max(attacksATurn(uses.cls.cls, uses.cls.level), ownAttacks(uses.cls)) } : {}), ...useGives(out.action, uses.cls.level, out.what ?? ""), ...(out.turn ?? {}) };
   });
 

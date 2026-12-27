@@ -153,9 +153,11 @@ export interface SubUse extends Needs {
   starts?: string;
   stops?: string;
   /** What it does to the turn besides what it costs. */
-  turn?: { dash?: boolean; disengage?: boolean; action?: number; attacks?: number };
+  turn?: { dash?: boolean; disengage?: boolean; action?: number; attacks?: number; /** Feet of their movement it takes. */ feet?: number };
   /** An ally makes one attack at once with their Reaction, and what is rolled goes on its damage: how a commander's order is played. */
   orders?: boolean;
+  /** The player is told what damage the target resists, is immune to and is vulnerable to. */
+  tells?: boolean;
   /** What is counted that comes back with it. */
   back?: Price;
 }
@@ -380,7 +382,7 @@ const pickAt = (raw: unknown, where: string): SubPick => {
   return options.length > 0 ? { id: idAt(r.id, where), says: words(r.says, where, 300), count: numAt(r.count, where), options } : bad(where, "a choice needs something to choose from.");
 };
 const useAt = (raw: unknown, where: string): SubUse => {
-  const r = known(objectAt(raw, where), where, [...NEEDS, "id", "name", "takes", "says", "line", "cost", "answers", "who", "roll", "does", "kinds", "save", "gives", "starts", "stops", "turn", "orders", "back"]);
+  const r = known(objectAt(raw, where), where, [...NEEDS, "id", "name", "takes", "says", "line", "cost", "answers", "who", "roll", "does", "kinds", "save", "gives", "starts", "stops", "turn", "orders", "tells", "back"]);
   const out: SubUse = {
     id: idAt(r.id, where),
     name: words(r.name, where, 60),
@@ -400,17 +402,18 @@ const useAt = (raw: unknown, where: string): SubUse => {
       starts: idAt,
       stops: idAt,
       turn: (x, w) => {
-        const t = known(objectAt(x, w), w, ["dash", "disengage", "action", "attacks"]);
-        return maybe<NonNullable<SubUse["turn"]>>(t, w, { dash: yes, disengage: yes, action: (y, v) => whole(y, v, 1, 1), attacks: (y, v) => whole(y, v, 1, 3) });
+        const t = known(objectAt(x, w), w, ["dash", "disengage", "action", "attacks", "feet"]);
+        return maybe<NonNullable<SubUse["turn"]>>(t, w, { dash: yes, disengage: yes, action: (y, v) => whole(y, v, 1, 1), attacks: (y, v) => whole(y, v, 1, 3), feet: (y, v) => whole(y, v, 5, 60) });
       },
       orders: yes,
+      tells: yes,
       back: priceAt,
     }),
   };
   if (out.does && !out.roll) return bad(where, "it does something with a roll, and has none.");
   if (out.does === "harm" && !out.kinds) return bad(where, "damage needs a type.");
   if (out.does === "less" && !out.answers) return bad(where, "only a blow that has just landed can be made less.");
-  if ((out.save || out.does === "harm" || out.orders) && (out.who ?? "self") === "self") return bad(where, "it is used on somebody else, and does not say so.");
+  if ((out.save || out.does === "harm" || out.orders || out.tells) && (out.who ?? "self") === "self") return bad(where, "it is used on somebody else, and does not say so.");
   return out;
 };
 const hitAt = (raw: unknown, where: string): SubHit => {

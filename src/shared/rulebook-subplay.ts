@@ -222,6 +222,14 @@ function blockedBy(s: ClassState, own: OwnSubclass, x: SubUse, now: UseNow): str
   return "";
 }
 
+/** What damage does to someone besides the plain, as a sentence. */
+function defenceWords(p: UsePerson): string {
+  const d = p.defences;
+  const parts = [["Immune to", d?.immune], ["Resistant to", d?.resist], ["Vulnerable to", d?.vulnerable]] as const;
+  const said = parts.flatMap(([word, kinds]) => (kinds && kinds.length > 0 ? [`${word} ${kinds.join(", ")}.`] : []));
+  return `${p.name}: ${said.length > 0 ? said.join(" ") : "no Immunities, Resistances or Vulnerabilities."}`;
+}
+
 function runUse(s: ClassState, own: OwnSubclass, x: SubUse, now: UseNow, paid: Paid, input: { target?: number; targets?: number[]; choice?: string }, roll: (sides: number) => number): ReturnType<ActionDef["run"]> {
   const n = numbersOf(s);
   const find = (id: number | undefined): UsePerson | undefined => now.people.find((p) => p.personId === id);
@@ -279,12 +287,12 @@ function runUse(s: ClassState, own: OwnSubclass, x: SubUse, now: UseNow, paid: P
     ...(x.stops ? { off: stateId(own, x.stops) } : {}),
     ...(dice.length > 0 ? { dice, sides: part!.sides, plus: part!.plus, total } : {}),
     ...(x.turn?.disengage ? { what: "Disengage" } : {}),
-    ...(x.turn ? { turn: { ...(x.turn.dash ? { dash: true } : {}), ...(x.turn.action || x.turn.attacks ? { gives: { ...(x.turn.action ? { action: x.turn.action } : {}), ...(x.turn.attacks ? { attacks: x.turn.attacks } : {}) } } : {}) } } : {}),
+    ...(x.turn ? { turn: { ...(x.turn.dash ? { dash: true } : {}), ...(x.turn.feet ? { feet: x.turn.feet } : {}), ...(x.turn.action || x.turn.attacks ? { gives: { ...(x.turn.action ? { action: x.turn.action } : {}), ...(x.turn.attacks ? { attacks: x.turn.attacks } : {}) } } : {}) } } : {}),
     ...(gives.length > 0 ? { gives } : {}),
     ...(orders ? { orders } : {}),
     effects,
     saves,
-    notes: dice.length > 0 ? [`${x.name}: ${shape(part!)}, ${dice.join(" + ")}${part!.plus ? ` ${part!.plus < 0 ? "\u2212" : "+"} ${Math.abs(part!.plus)}` : ""} = ${total}.`] : [],
+    notes: x.tells ? targets.map(defenceWords) : dice.length > 0 ? [`${x.name}: ${shape(part!)}, ${dice.join(" + ")}${part!.plus ? ` ${part!.plus < 0 ? "\u2212" : "+"} ${Math.abs(part!.plus)}` : ""} = ${total}.`] : [],
   };
 }
 

@@ -75,6 +75,7 @@ test("files bring subclasses into a world, one is saved as a file again, and one
   await expect(box.locator("[data-subclass-sum]")).toHaveText("Not chosen yet");
   await expect(box.locator("[data-subclass-choose] option")).toHaveText(["Not chosen yet", "Reed Captain"]);
   await box.locator("[data-subclass-choose]").selectOption({ label: "Reed Captain" });
+  await expect(box.locator('[data-pick="own-knack"]')).toContainText("Pulls someone down.");
   await pick(box, "own-knack", "hook").check();
   await pick(box, "own-knack", "wake").check();
   await expect(box.locator("[data-subclass-sum]")).toContainText("Reed Captain");

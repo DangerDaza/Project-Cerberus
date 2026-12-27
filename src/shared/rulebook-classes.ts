@@ -995,6 +995,8 @@ export interface UsePerson {
   /** Dead, or down at 0 Hit Points. */
   down: boolean;
   dead: boolean;
+  /** What damage does less, nothing or twice as much to them, for a feature that reads it. */
+  defences?: { resist: readonly DamageType[]; immune: readonly DamageType[]; vulnerable: readonly DamageType[] };
 }
 
 /** How things stand when a feature is about to be used. */
@@ -1101,7 +1103,7 @@ export interface UseOutcome {
   /** The free die of the turn was the one rolled. */
   spared?: true;
   /** What it does to the turn besides what it costs. */
-  turn?: { dash?: true; gives?: { action?: number; attacks?: number } };
+  turn?: { dash?: true; feet?: number; gives?: { action?: number; attacks?: number } };
   /** Somebody else makes one attack at once, with these dice on its damage. */
   orders?: { ally: number; target: number; dice: { count: number; sides: number; plus: number }; source: string };
   /** The line as the narrator reads it. What it did to Hit Points and how saving throws came out follow it. */

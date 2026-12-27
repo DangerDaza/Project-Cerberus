@@ -1,4 +1,4 @@
-// A world's own subclasses (docs/rulebook.md R61): the file and its strict reader, what one puts on a sheet, and
+// A world's own subclasses (docs/rulebook.md R63): the file and its strict reader, what one puts on a sheet, and
 // each thing it can do, played in a story. The subclasses here are made up.
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -393,6 +393,25 @@ describe("in a world", () => {
       use(storyId, "ebb");
       expect(vitalsNow(t.world, storyId, sam())).toMatchObject({ ac: 10, speed: 35 });
       expect(() => use(storyId, "ebb")).toThrow();
+    });
+
+    it("tells the player what damage somebody can stand, and not the narrator", async () => {
+      captain();
+      setSheet(t.world, walter(), { vitals: { ...vitals(200, 1), resist: ["Fire"], immune: ["Poison"] }, attacks: [] } as never);
+      const storyId = await brawl();
+      const made = use(storyId, "gauge", { target: walter() });
+      expect(made.use!.notes).toEqual(["Walter Brask: Immune to Poison. Resistant to Fire."]);
+      expect(state(storyId).messages.at(-1)!.text).not.toContain("Poison");
+    });
+
+    it("takes feet of their movement, on their own turn and while there are any", async () => {
+      captain();
+      const storyId = await brawl();
+      use(storyId, "wade");
+      // 30 feet and the 5 the subclass gives.
+      expect(() => use(storyId, "wade")).toThrow("25 feet of movement");
+      next(storyId);
+      expect(() => use(storyId, "wade")).toThrow("not their turn");
     });
 
     it("harms several people, half on a save", async () => {

@@ -242,7 +242,7 @@ export function SubclassPicks({
       {lost && <p className="muted">This world no longer has the subclass they took. Its features come back when its file is brought in again, on the world's Rule book page.</p>}
       {own && path && (
         <ClassPicks
-          picks={asks.map((a) => ({ ...a, id: `own-${a.id}` }))}
+          picks={asks.map((a) => ({ ...a, id: `own-${a.id}`, told: a.id !== "cantrips" && a.id !== "spells" }))}
           answers={Object.fromEntries(asks.map((a) => [`own-${a.id}`, path.picks[a.id] ?? []]))}
           onChange={(next) => onChange({ printed: false, own, path: { id: path.id, picks: { ...path.picks, ...Object.fromEntries(asks.map((a) => [a.id, next[`own-${a.id}`] ?? []])) } } })}
         />

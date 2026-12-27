@@ -1799,6 +1799,14 @@ It is told no number of the sheet but the level, and is told never to write
 that number or a word of the game. Only the stand-in narrator has been
 asked with it so far.
 
+A world can have subclasses of its own beside the one the rule book prints for
+each class. On the world's **Rule book** page, "Bring in files" reads them from
+files, one subclass to a file and several at once, and each can be saved as a
+file again. From level 3 they are offered where a character is made, goes up a
+level or has a sheet, and in a world played the Full way the app plays what
+they do: what is counted and spent, dice on a hit or a check, saving throws,
+Reactions. A file is numbers and words and nothing in it is ever run.
+
 A world can have species of its own beside the rule book's nine. On the
 world's Rule book page, "Species of this world" gives each a name, your own
 words, and one of the book's species to play as for the rules, or none. They

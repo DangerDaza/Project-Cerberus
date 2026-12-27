@@ -1251,6 +1251,21 @@ What people carry, fights with company, and ending a scene (R45, R46):
     (playing-the-game/d20-tests), so a Sneak Attack and a Brutal Strike are
     left out or refused only when the roll is made with Disadvantage after
     that sum.
+200. A world's own subclass takes the place of the one the book prints, and a
+     character has one of the two.
+201. What it lets someone choose can be changed on the sheet at any time. The
+     book's limits on swapping are left to the player.
+202. A tick that costs something is paid for only when it does something: on a
+     hit, or on a miss the die could turn. A die that could not have been
+     enough is kept.
+203. The free die of a feature such as "once per turn, without spending" is
+     taken when nothing is left to spend, or first when the player asks.
+204. What lasts "until your next turn" is kept in a fight only: outside one
+     there are no turns.
+205. Dice for Initiative are chosen beforehand, since a fight can begin at the
+     narrator's word.
+206. An ally told to strike uses the attack of theirs that does most damage on
+     average.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): damage a stat
@@ -2903,3 +2918,50 @@ Still the player's, of what an attack's damage holds: whether an ally stands
 beside the target for a Sneak Attack, which the tick says; which creature a
 Hunter marked; whether a Lance is used from a mount; and a stat block's
 damage that comes only under a condition.
+
+## R63. Subclasses of a world's own
+
+The rule book prints one subclass for each class. A world can hold up to 80
+more, each brought in from a file and saved as one again. The app ships none.
+Full worlds play them; a Light world shows them on the sheet.
+
+**The file** (`src/shared/rulebook-subclass.ts`). JSON with a kind, the number
+of its form and one subclass: names, words, numbers, and the names of things
+the app knows how to do. A number may follow the level, the Proficiency Bonus
+or an ability modifier. The reader builds the subclass piece by piece from
+what it knows, refuses anything else with a sentence that says where, and
+checks that everything named in one place is there in another. Nothing in a
+file is run, and its words are shown as plain text. Bringing in several is all
+or none.
+
+**What one can hold.** For each feature, by level:
+
+- `counts`: what is spent and comes back with a Short or a Long Rest. A
+  subclass may also spend what its class counts (Rage, Focus Points).
+- `picks`: choices, as many as the level allows.
+- `uses`: things pressed under Features, with what they take of a turn. They
+  heal, give Temporary Hit Points, harm, ask for a saving throw, take back
+  part of the blow that just landed, give Armor Class or a condition until a
+  turn comes round, have an ally strike, tell a creature's defences.
+- `hits`: ticks beside an attack: dice on a hit, dice on a miss, a second
+  person caught by the swing, a blow back at whoever missed.
+- `checks`: dice on a skill or on Initiative.
+- `states`: what begins and ends, with its Resistances, Speed and Armor Class.
+- `gives`: skills, tools, Hit Points, saving throws, attacks, prepared spells.
+- `casting`: a third of a full caster's slots for a class with none.
+- `yours`: what of it the app does not do, said where the feature is read.
+
+**On a character.** The sheet keeps `character.path`, the subclass's id and
+the choices, and nothing of what they come to: the numbers are worked in when
+a sheet is played (`withPath`), so a subclass taken out of the world takes its
+numbers with it, and one brought in again gives them back. Everything of a
+file has "own-" before its id in play, so it can never stand in for something
+of the book's.
+
+**In play** (`src/shared/rulebook-subplay.ts`). No new table and no new kind
+of line. What was spent is on the line it was spent with (`own`, `use`) and
+what lasts is read back from the lines (`src/shared/rulebook-lasting.ts`), so
+Undo takes all of it back.
+
+Held by `tests/unit/rulebook-subclass.test.ts`, `rulebook-lasting.test.ts` and
+`tests/e2e/38-own-subclasses.spec.ts`, on subclasses made up for the tests.

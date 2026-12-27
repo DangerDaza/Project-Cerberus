@@ -9,7 +9,7 @@ import type { WeaponEntry } from "../../shared/rulebook.ts";
 import { WeaponPicks } from "./WeaponList.tsx";
 
 /** Any question asked this way: a class's, or a species' (BornPicks.tsx). */
-type Question<Id extends string> = Omit<ClassPick, "id"> & { id: Id };
+type Question<Id extends string> = Omit<ClassPick, "id"> & { id: Id; /** What each option does is said beside it, however many there are. */ told?: boolean };
 type Answers<Id extends string> = Partial<Record<Id, string[]>>;
 
 /** A question with more options than this is folded once it is answered. */
@@ -43,7 +43,7 @@ export function ClassPicks<Id extends string>({ picks, answers, weapons = [], on
               />
               <span className="pick-name">
                 {o.name}
-                {(on || pick.options.length <= LONG || o.why) && (o.why || o.does) && <span className="field-hint">{o.why || o.does}</span>}
+                {(on || pick.told || pick.options.length <= LONG || o.why) && (o.why || o.does) && <span className="field-hint">{o.why || o.does}</span>}
               </span>
             </label>
           );
