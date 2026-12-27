@@ -43,12 +43,12 @@ import { countedConditions, sheetOf, withDice } from "./light.ts";
 import { hindersOf } from "../../shared/rulebook-armor.ts";
 import { askedOf, lessWhy, lessened, type Drawn, type HitAnswer } from "../../shared/rulebook-answers.ts";
 import { againWords } from "../../shared/rulebook-inspire.ts";
-import { heldLine } from "../../shared/rulebook-spells.ts";
+import { heldLine, slotsLeft } from "../../shared/rulebook-spells.ts";
 import { handsWhy, heldBy, holding, riderDone, sizesOver, type RiderDone } from "../../shared/rulebook-grapple.ts";
-import { strikeOf } from "../../shared/rulebook-strikes.ts";
+import { SMITE, strikeOf } from "../../shared/rulebook-strikes.ts";
 import { bookCondition, largeOrSmaller, planCheck } from "../../shared/rulebook-play.ts";
 import { DIVINE_FAVOR, spelledAttack } from "../../shared/rulebook-spell-weapons.ts";
-import { SWAPS, canSwap, masteryOf, modifierWith, riderLeft, type Mastery, type MasteryDone } from "../../shared/rulebook-mastery.ts";
+import { SWAPS, canSwap, masteryOf, modifierWith, riderOpen, type Mastery, type MasteryDone } from "../../shared/rulebook-mastery.ts";
 import type { Stance } from "../../shared/rulebook-tell.ts";
 import type { GiftDone } from "../../shared/rulebook-born.ts";
 import { GIANT, classKeyOf, classStateOf, retaliates } from "../../shared/rulebook-classes.ts";
@@ -269,7 +269,10 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   // Hex and Hunter's Mark: the creature their held spell is on takes more from every hit of theirs (src/shared/rulebook-held.ts).
   const heldAll = heldNow(world, storyId);
   const mark = markStrike(heldAll, attacker.id, target.id, theirs?.cls);
-  const strikeScene = { how, kind: onSheet.damage[0]?.kind ?? "", targetHurt: before.hp < max, attack: onSheet.name, holding: castingNow(world, storyId, attacker.id).holding, markKnown: markOf(heldAll, attacker.id) !== undefined, trueStrike: knowsTrue, shillelagh, casterLevel: sheet.casting?.level } as const;
+  const spellsNow = castingNow(world, storyId, attacker.id);
+  // A Pact Magic slot that is left: what an Eldritch Smite is paid with (docs/rulebook.md R89).
+  const pactSlot = sheet.casting ? slotsLeft(sheet.casting, spellsNow).find((x) => x.pact && x.left > 0)?.level : undefined;
+  const strikeScene = { how, kind: onSheet.damage[0]?.kind ?? "", targetHurt: before.hp < max, attack: onSheet.name, ...(pactSlot !== undefined ? { pactSlot } : {}), holding: spellsNow.holding, markKnown: markOf(heldAll, attacker.id) !== undefined, trueStrike: knowsTrue, shillelagh, casterLevel: sheet.casting?.level } as const;
   // A Monk's Empowered Strikes change the type of the attack's own damage; everything else only adds to it.
   // equipment/weapons/properties/light and mastery-properties/cleave: "don't add your ability modifier to that damage unless that modifier is negative".
   const barely = paid.spends ? barelyWhy(paid.spends, JSON.stringify(sheet.character ?? {}).includes('"two-weapon-fighting"')) : "";
@@ -437,7 +440,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const counted = [...new Set(ticked.map((t) => t.split(":")[0] ?? "").filter((t) => offered.includes(t)))].filter((t) => thrown.hit || t === RECKLESS || t === "brutal-strike" || t === "true-strike");
   counted.push(...riders.map((x) => x.id));
   // A stat block's own words that the app sees to: "it has the Grappled condition (escape DC 13)", "it has the Prone condition".
-  const laid = thrown.hit && turn ? riderDone(riderLeft(attack.rider)) : null;
+  const laid = thrown.hit && turn ? riderDone(riderOpen(attack.rider)) : null;
   const made: AttackRoll = {
     personId: attacker.id,
     who: attacker.name,
@@ -472,7 +475,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     ...(counted.length > 0 ? { extras: counted } : {}),
     ...(featsDone.length > 0 ? { feats: featsDone } : {}),
     damage: rolled,
-    rider: thrown.hit ? (laid?.left ?? riderLeft(attack.rider)) : "",
+    rider: thrown.hit ? (laid?.left ?? riderOpen(attack.rider)) : "",
     ...(chance ? { chance } : {}),
     ...(wield.shot ? { shot: wield.shot.thing } : {}),
   };
@@ -580,7 +583,11 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
 
   // What a subclass of the world's own does to whoever was hit: a saving throw, and what follows from it.
   const gives: Given[] = [];
-  const riderSays = laid ? layOn(laid.does) : "";
+  // classes/warlock/eldritch-invocation-options/eldritch-smite: "and you can give the target the Prone condition if it is Huge or smaller".
+  const smote = thrown.hit && strike.smite && counted.includes(SMITE) ? strike.smite : undefined;
+  // In a fight the fall is kept like any other the app lays on someone; outside one it is told, as a Topple is.
+  const fell = !smote?.prone ? "" : turn ? layOn({ what: "prone", size: "huge" }) : stands && sizesOver(sizedSheet(world, storyId, target.id), { size: "huge" }) <= 0 ? `${target.name} is knocked to the ground.` : "";
+  const riderSays = [laid ? layOn(laid.does) : "", fell].filter((x) => x !== "").join(" ");
   if (riderSays) made.lays = riderSays;
   const done: OwnDone["done"] = [];
   const away: Apart[] = [];
