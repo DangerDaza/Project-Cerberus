@@ -22,6 +22,7 @@ import type { Condition } from "../../shared/rules.ts";
 import {
   ABILITIES,
   ABILITY_NAME,
+  BOOK_CONDITIONS,
   DC_MAX,
   DC_MIN,
   DIFFICULTIES,
@@ -37,6 +38,7 @@ import {
   difficultyWords,
   plainSheet,
   planCheck,
+  readAgainst,
   readCheckTag,
   skillOf,
   throwCheck,
@@ -55,9 +57,10 @@ import type { Ability } from "../../shared/rulebook.ts";
 import { readAttacks } from "../../shared/rulebook-attack.ts";
 import { readVitals } from "../../shared/rulebook-full.ts";
 import { readChallenge } from "../../shared/rulebook-encounter.ts";
-import { readCharacter, readExperience } from "../../shared/rulebook-levels.ts";
+import { readCharacter, readExperience, type OwnSpecies } from "../../shared/rulebook-levels.ts";
 import { drilledAt, swapProblem } from "../../shared/rulebook-mastery-swap.ts";
-import { readFeatures } from "../../shared/rulebook-features.ts";
+import { FEATURES, featuresFor, readFeatures } from "../../shared/rulebook-features.ts";
+import { classKeyOf } from "../../shared/rulebook-classes.ts";
 import { readCasting } from "../../shared/rulebook-spells.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { now } from "../db/sqlite.ts";
@@ -198,11 +201,40 @@ export function hasSheet(world: WorldDb, personId: number): boolean {
   return world.rules.open.list<Sheet>(SHEET, { personId }).length > 0;
 }
 
+/**
+ * A sheet as the app plays it. Two things are worked out here each time a
+ * sheet is read, and never trusted from what was kept: which of the book's
+ * species counts for the character (a species a world made for itself plays
+ * as one of the book's, or as none), and the features their class, level and
+ * species give for certain. So a sheet made before the app knew a feature has
+ * it all the same, and nobody has to tick what the rules give anyway. Nothing
+ * is ever taken off a sheet here, and a sheet that names no class is left as
+ * it is.
+ */
+export function heldSheet(sheet: Sheet, own: () => readonly OwnSpecies[], full: boolean): Sheet {
+  const c = sheet.character;
+  if (!c) return sheet;
+  const named = c.species?.startsWith("own:") ? (own().find((s) => s.id === c.species)?.like ?? null) : c.species;
+  const kin = named?.startsWith("species:") ? named.slice("species:".length) : undefined;
+  const { kin: _kept, ...rest } = c;
+  const character = kin ? { ...rest, kin } : rest;
+  // A feature of a fight is left for a world played the Full way, as a new sheet leaves it.
+  const certain = featuresFor(classKeyOf(c.cls) ?? "", c.level, kin ?? null).filter((id) => full || !(FEATURES.find((f) => f.id === id) as { full?: boolean } | undefined)?.full);
+  const all = new Set<string>([...(sheet.features ?? []), ...certain]);
+  const features = FEATURES.filter((f) => all.has(f.id)).map((f) => f.id);
+  const out: Sheet = { ...sheet, character };
+  if (features.length > 0) out.features = features;
+  return out;
+}
+
 /** The sheet of everyone who has one. */
 export function listSheets(world: WorldDb): Record<number, Sheet> {
   const out: Record<number, Sheet> = {};
+  let species: OwnSpecies[] | null = null;
+  const own = (): OwnSpecies[] => (species ??= ownSpecies(world));
+  const full = getSetting(world).mode === "full";
   for (const e of world.rules.open.list<Sheet>(SHEET)) {
-    if (e.personId !== null) out[e.personId] = checkSheet(e.body);
+    if (e.personId !== null) out[e.personId] = heldSheet(checkSheet(e.body), own, full);
   }
   return out;
 }
@@ -210,7 +242,7 @@ export function listSheets(world: WorldDb): Record<number, Sheet> {
 /** One person's sheet. Someone with none is average at everything and trained in nothing. */
 export function sheetOf(world: WorldDb, personId: number): Sheet {
   const entry = world.rules.open.list<Sheet>(SHEET, { personId }).at(-1);
-  return entry ? checkSheet(entry.body) : plainSheet();
+  return entry ? heldSheet(checkSheet(entry.body), () => ownSpecies(world), getSetting(world).mode === "full") : plainSheet();
 }
 
 /**
@@ -239,7 +271,7 @@ export function setSheet(world: WorldDb, personId: number, raw: unknown): Sheet 
     if (kept) world.rules.open.setBody(kept.id, sheet);
     else world.rules.open.add({ kind: SHEET, personId, body: sheet });
   });
-  return sheet;
+  return heldSheet(sheet, () => ownSpecies(world), getSetting(world).mode === "full");
 }
 
 /** Takes a person's sheet away. They roll as someone average from then on. */
@@ -317,6 +349,7 @@ export function checkInput(raw: unknown): CheckInput {
     needsSight: r.needsSight === true,
     needsHearing: r.needsHearing === true,
     fearOutOfSight: r.fearOutOfSight === true,
+    ...(readAgainst(r.against).length > 0 ? { against: readAgainst(r.against) } : {}),
     label: typeof r.label === "string" ? clean(r.label, 120) : "",
     askId: typeof r.askId === "number" && Number.isInteger(r.askId) ? r.askId : null,
   };
@@ -374,6 +407,8 @@ export function rollCheck(
     counting?: (personId: number, names: string[]) => string[];
     /** Whether someone's Rage is on, which only a world played the Full way knows. */
     raging?: (personId: number) => boolean;
+    /** Whether a Goliath's Large Form is on, which only a world played the Full way knows. */
+    large?: (personId: number) => boolean;
   },
 ): DiceRoll {
   const story = world.getStory(storyId);
@@ -389,7 +424,8 @@ export function rollCheck(
     const ask = openAsk(world, storyId);
     if (!ask || ask.id !== r.askId) throw new UserError("That request for a roll is no longer waiting.", 409);
     askId = ask.id;
-    asked = { personId: ask.personId, kind: ask.kind, ability: ask.ability, skill: ask.skill, tool: ask.tool ?? "", dc: ask.dc, needsSight: ask.needsSight, needsHearing: ask.needsHearing, label: ask.why };
+    // What the narrator said the roll is against stands, and so does anything the player adds to it.
+    asked = { personId: ask.personId, kind: ask.kind, ability: ask.ability, skill: ask.skill, tool: ask.tool ?? "", dc: ask.dc, needsSight: ask.needsSight, needsHearing: ask.needsHearing, label: ask.why, against: [...(ask.against ?? []), ...readAgainst(r.against)] };
   }
   const input = checkInput({ ...r, ...asked });
   const scene = world.currentScene(storyId);
@@ -399,7 +435,7 @@ export function rollCheck(
 
   const sheet = sheetOf(world, person.id);
   const names = countedConditions(world, storyId, person.id).map((c) => c.name);
-  const plan = planCheck(sheet, opts.counting?.(person.id, names) ?? names, { ...input, raging: opts.raging?.(person.id) ?? false });
+  const plan = planCheck(sheet, opts.counting?.(person.id, names) ?? names, { ...input, raging: opts.raging?.(person.id) ?? false, large: opts.large?.(person.id) ?? false });
   // The app rolls, never the AI and never the browser.
   const thrown = throwCheck(plan, input.dc, () => bookDice.d20());
   const check: CheckRoll = {
@@ -418,6 +454,7 @@ export function rollCheck(
     success: thrown.success,
     because: [...plan.because, ...thrown.notes],
     askId,
+    ...(input.against && input.against.length > 0 ? { against: input.against } : {}),
   };
   const roll: DiceRoll = {
     label: input.label,
@@ -437,6 +474,11 @@ const SKILL_NAMES = SKILLS.map((s) => s.name).join(", ");
 const ABILITY_NAMES = ABILITIES.map((a) => ABILITY_NAME[a]).join(", ");
 const DIFFICULTY_NAMES = DIFFICULTIES.map((d) => d.name.toLowerCase()).join(", ");
 const TOOL_NAMES = TOOLS.map((t) => t.name).join(", ");
+// In plain small letters: the narrator is never taught the game's names for what is wrong with someone, and these are ordinary words.
+const AGAINST_NAMES = BOOK_CONDITIONS.map((c) => c.name)
+  .filter((name) => name !== "Exhaustion" && name !== "Invisible")
+  .map((name) => name.toLowerCase())
+  .join(", ");
 
 const RESULTS = `# Playing by the rule book
 
@@ -455,6 +497,7 @@ When someone attempts something whose outcome is truly uncertain and where faili
 - difficulty is one of: ${DIFFICULTY_NAMES}.
 - When the attempt is made with a tool, add tool="Thieves' Tools". It is one of: ${TOOL_NAMES}.
 - For something to be withstood or escaped rather than attempted, add save="yes" and leave the skill out.
+- When the roll is made so as not to be, or to stop being, one of these, add against="frightened". It is one of: ${AGAINST_NAMES}. Some people are harder to frighten, to charm or to poison than others, and the app can only count that when you say which.
 - The roll is the player's character's unless you add who="Name" for someone else present, spelled exactly as in the cast.
 - The words inside say, in a few words, what the roll is for.
 
@@ -522,6 +565,7 @@ export function takeAsk(
         needsSight: asked.needsSight,
         needsHearing: asked.needsHearing,
         why: asked.why,
+        ...(asked.against && asked.against.length > 0 ? { against: asked.against } : {}),
         messageId: reply.messageId,
         variantId: reply.variantId,
       };
@@ -579,7 +623,7 @@ export function openAsk(world: WorldDb, storyId: number): CheckAsk | null {
   // Whoever was to roll may have left the scene since.
   if (!world.getPerson(entry.body.personId) || !inScene(world, storyId, entry.body.personId)) return null;
   const b = entry.body;
-  return { id: entry.id, personId: b.personId, kind: b.kind, ability: b.ability, skill: b.skill, tool: b.tool ?? "", dc: b.dc, needsSight: b.needsSight, needsHearing: b.needsHearing, why: b.why };
+  return { id: entry.id, personId: b.personId, kind: b.kind, ability: b.ability, skill: b.skill, tool: b.tool ?? "", dc: b.dc, needsSight: b.needsSight, needsHearing: b.needsHearing, why: b.why, ...(b.against && b.against.length > 0 ? { against: b.against } : {}) };
 }
 
 /** Wave the narrator's request away. The story goes on without the roll. */

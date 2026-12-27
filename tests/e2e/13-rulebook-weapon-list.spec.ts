@@ -143,6 +143,7 @@ test("a weapon already saved is changed only after a Long Rest, and a Fighter ch
   await expect(sheet).toHaveCount(0);
 
   await json(await request.post(`/api/worlds/${worldId}/stories/${storyId}/book/rest`, { data: { kind: "long", people: [{ personId: sam }] } }));
+  await page.reload();
   const rested = await openSheet(page, worldId, "Sam Calloway", { folded: true });
   await expect(rested.locator("[data-weapon-swap]")).toHaveText("They have finished a Long Rest: one of those already saved can be changed.");
   await rested.locator("[data-weapon-choose]").click();

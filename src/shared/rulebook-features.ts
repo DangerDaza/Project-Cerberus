@@ -2,8 +2,9 @@
 // block that are always on and change a roll.
 //
 // Only features that need no choice in the moment are here: nothing that is
-// spent, nothing that depends on what a saving throw is against, and nothing
-// that needs to know where people stand. Each is one sentence of the book,
+// spent, and nothing that needs to know where people stand. A feature that
+// depends on what a roll is against (a Halfling's Brave) reads the conditions
+// the roll was said to avoid or end. Each is one sentence of the book,
 // named beside it, and a test holds the list against those sentences and
 // against each class's own table of features.
 //
@@ -155,6 +156,38 @@ export const FEATURES = [
     species: "halfling",
     section: "character-origins/character-species/species-descriptions/halfling",
     does: "A 1 on the d20 of a check, a saving throw or an attack roll is rolled again, and the new roll stands.",
+  },
+  {
+    id: "brave",
+    name: "Brave",
+    from: "Halfling",
+    species: "halfling",
+    section: "character-origins/character-species/species-descriptions/halfling",
+    does: "Advantage on saving throws to avoid or end the Frightened condition.",
+  },
+  {
+    id: "fey-ancestry",
+    name: "Fey Ancestry",
+    from: "Elf",
+    species: "elf",
+    section: "character-origins/character-species/species-descriptions/elf",
+    does: "Advantage on saving throws to avoid or end the Charmed condition.",
+  },
+  {
+    id: "dwarven-resilience",
+    name: "Dwarven Resilience",
+    from: "Dwarf",
+    species: "dwarf",
+    section: "character-origins/character-species/species-descriptions/dwarf",
+    does: "Advantage on saving throws to avoid or end the Poisoned condition. The Resistance to Poison damage is with their Hit Points.",
+  },
+  {
+    id: "powerful-build",
+    name: "Powerful Build",
+    from: "Goliath",
+    species: "goliath",
+    section: "character-origins/character-species/species-descriptions/goliath",
+    does: "Advantage on an ability check to end the Grappled condition.",
   },
   {
     id: "magic-resistance",

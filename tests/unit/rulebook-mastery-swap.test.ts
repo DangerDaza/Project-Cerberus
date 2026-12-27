@@ -30,7 +30,8 @@ const TUESDAY = "2026-01-06T08:00:00.000Z";
 describe("the book's words", () => {
   it("let a Barbarian and a Fighter change one weapon, and a Paladin, a Ranger and a Rogue all of them", () => {
     const said = (srd().ofKind("class") as ClassEntry[]).flatMap((c) => {
-      const text = JSON.stringify(c);
+      const feature = c.features.find((f) => f.name === "Weapon Mastery");
+      const text = JSON.stringify(feature ? srd().section(feature.section)?.section.blocks : "");
       if (text.includes("change one of those weapon choices")) return [[c.name, true]];
       return text.includes("change the kinds of weapons you chose") ? [[c.name, false]] : [];
     });

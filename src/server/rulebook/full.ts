@@ -31,7 +31,8 @@ import { UserError } from "../errors.ts";
 import { heldLine } from "../../shared/rulebook-spells.ts";
 import { holdCheck } from "./hold.ts";
 import { bookDice, bookPart, countedConditions, getSetting, playView, rollCheck, sheetOf } from "./light.ts";
-import { isOn, vitalsNow } from "./used.ts";
+import { isOn, usesNow, vitalsNow } from "./used.ts";
+import { ENDURE } from "../../shared/rulebook-classes.ts";
 
 export function requireFull(world: WorldDb): void {
   if (getSetting(world).mode !== "full") {
@@ -64,6 +65,18 @@ export function bookEvents(world: WorldDb, storyId: number): BookEvent[] {
 export function fateOf(world: WorldDb, storyId: number, personId: number): Fate {
   if (world.getStory(storyId)?.player_id === personId) return getSetting(world).ownMayDie ? "saves" : "spared";
   return vitalsOf(sheetOf(world, personId)).deathSaves ? "saves" : "dies";
+}
+
+/**
+ * Whether someone's Relentless Endurance is theirs now: they are an Orc, or of
+ * a species that plays as one, and it has not answered since their last Long
+ * Rest. Spread into a damage event beside its `fate`; whether the blow is one
+ * it answers is the shared rules' to say (`endures`).
+ */
+export function endureOf(world: WorldDb, storyId: number, personId: number): { endure?: true } {
+  const now = usesNow(world, storyId, personId);
+  if (!now || !now.resources.some((r) => r.id === ENDURE)) return {};
+  return (now.state.spent[ENDURE] ?? 0) < 1 ? { endure: true } : {};
 }
 
 /** Everyone in the scene of a story as it stands: the player's own character and whoever is present. */
@@ -143,6 +156,8 @@ export function rollCheckNow(world: WorldDb, storyId: number, raw: unknown, opts
           counting: (personId, names) => conditionsFor(names, standingIn(world, storyId, personId).standing),
           // A Barbarian's Rage: Advantage on Strength checks and Strength saving throws.
           raging: (personId) => isOn(world, storyId, personId, "rage"),
+          // A Goliath's Large Form: Advantage on Strength checks.
+          large: (personId) => isOn(world, storyId, personId, "large-form"),
         }
       : {}),
   });
@@ -193,7 +208,7 @@ export function changeHitPoints(world: WorldDb, storyId: number, raw: unknown, o
         kind = named;
       }
       const { taken, because } = damageAgainst(vitals, amount, kind);
-      event = { type: "damage", personId: person.id, who, amount, kind, taken, crit: r.crit === true, knockOut: r.knockOut === true, max, fate, because };
+      event = { type: "damage", personId: person.id, who, amount, kind, taken, crit: r.crit === true, knockOut: r.knockOut === true, max, fate, because, ...endureOf(world, storyId, person.id) };
       break;
     }
     case "heal":

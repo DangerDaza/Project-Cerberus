@@ -433,6 +433,12 @@ export interface CheckInput {
   needsHearing: boolean;
   /** For someone Frightened: what they fear is out of sight, so it does not weigh on this roll. */
   fearOutOfSight: boolean;
+  /**
+   * The book's conditions the roll is made to avoid or to end, by key:
+   * "frightened". Left out or empty for a roll that is against none of them.
+   * A Halfling's Brave, an Elf's Fey Ancestry and the like read it.
+   */
+  against?: string[];
   /** What the roll is for, in a few words. */
   label: string;
   /** The narrator's request this answers, if any. */
@@ -465,6 +471,55 @@ export interface CheckRoll {
   /** Each thing that changed the roll, in plain words, for the screen. Never sent to the narrator. */
   because: string[];
   askId: number | null;
+  /** The conditions it was made to avoid or to end, by key. Left out of a roll against none. */
+  against?: string[];
+}
+
+/**
+ * The species traits that give Advantage on a roll against one condition
+ * (character-origins/character-species/species-descriptions): "You have
+ * Advantage on saving throws you make to avoid or end the Frightened
+ * condition" (a Halfling's Brave), the same of the Charmed condition (an
+ * Elf's Fey Ancestry) and of the Poisoned condition (a Dwarf's Dwarven
+ * Resilience), and "Advantage on any ability check you make to end the
+ * Grappled condition" (a Goliath's Powerful Build).
+ */
+export const AGAINST_FEATURES = [
+  { feature: "brave", name: "Brave", key: "frightened", condition: "Frightened", kind: "save" },
+  { feature: "fey-ancestry", name: "Fey Ancestry", key: "charmed", condition: "Charmed", kind: "save" },
+  { feature: "dwarven-resilience", name: "Dwarven Resilience", key: "poisoned", condition: "Poisoned", kind: "save" },
+  { feature: "powerful-build", name: "Powerful Build", key: "grappled", condition: "Grappled", kind: "check" },
+] as const satisfies readonly { feature: FeatureId; name: string; key: string; condition: string; kind: CheckKind }[];
+
+/** "a saving throw to avoid or end the Frightened condition", "an ability check to end the Grappled condition". */
+export function againstRoll(f: { condition: string; kind: CheckKind }): string {
+  return f.kind === "save" ? `a saving throw to avoid or end the ${f.condition} condition` : `an ability check to end the ${f.condition} condition`;
+}
+
+/** The ones a sheet has for a kind of roll: what a screen offers to tick. */
+export function againstFor(sheet: Pick<Sheet, "features">, kind: CheckKind): (typeof AGAINST_FEATURES)[number][] {
+  return AGAINST_FEATURES.filter((f) => f.kind === kind && hasFeature(sheet.features, f.feature));
+}
+
+/** The most conditions one roll is against at once. */
+export const AGAINST_MOST = 3;
+
+/** What a roll is against, put in shape as it comes from outside: the book's conditions by key, each once. Anything else is dropped. */
+export function readAgainst(raw: unknown): string[] {
+  const list = typeof raw === "string" ? raw.split(/[,/]|\bor\b|\band\b/i) : Array.isArray(raw) ? raw : [];
+  const out: string[] = [];
+  for (const one of list) {
+    const key = typeof one === "string" ? bookCondition(one.replace(/\b(?:the|being|conditions?)\b/gi, " "))?.key : undefined;
+    if (key && !out.includes(key) && out.length < AGAINST_MOST) out.push(key);
+  }
+  return out;
+}
+
+/** "the Frightened condition", "the Charmed or Frightened condition": what a roll is against, for a line. Empty for none. */
+export function againstWords(against: readonly string[] | undefined): string {
+  const names = (against ?? []).map((key) => BOOK_CONDITIONS.find((c) => c.name.toLowerCase() === key)?.name ?? "").filter((n) => n !== "");
+  if (names.length === 0) return "";
+  return `the ${names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} or ${names.at(-1)}`} condition`;
 }
 
 /** What a check works out to before any die is thrown. */
@@ -521,6 +576,10 @@ export function planCheck(
     againstSpell?: boolean;
     /** Their Rage is on: "You have Advantage on Strength checks and Strength saving throws" (classes/barbarian/barbarian-class-features/level-1-rage). */
     raging?: boolean;
+    /** The conditions the roll is made to avoid or to end, by key. */
+    against?: readonly string[];
+    /** A Goliath's Large Form is on: "you have Advantage on Strength checks" (character-origins/character-species/species-descriptions/goliath). */
+    large?: boolean;
   },
 ): CheckPlan {
   const because: string[] = [];
@@ -562,6 +621,7 @@ export function planCheck(
   }
   // The features on the sheet that are always on (src/shared/rulebook-features.ts). Each line is its sentence in the book.
   const has = (id: FeatureId): boolean => hasFeature(sheet.features, id);
+  const against = input.against ?? [];
   const helpless = incapacitated(conditionNames);
   let jack = false;
   let extra = 0;
@@ -615,6 +675,17 @@ export function planCheck(
   if (input.raging && input.ability === "str") {
     better = true;
     because.push("Rage: Advantage.");
+  }
+  // A Halfling's Brave, an Elf's Fey Ancestry, a Dwarf's resilience and a Goliath's Powerful Build.
+  for (const f of AGAINST_FEATURES) {
+    if (f.kind === input.kind && has(f.feature) && against.includes(f.key)) {
+      better = true;
+      because.push(`${f.name}: Advantage on ${againstRoll(f)}.`);
+    }
+  }
+  if (input.large && input.kind === "check" && input.ability === "str") {
+    better = true;
+    because.push("Large Form: Advantage on a Strength check.");
   }
   // "If your total for a Strength check or Strength saving throw is less than your Strength score"
   if (has("indomitable-might") && input.ability === "str") {
@@ -679,6 +750,8 @@ export interface CheckAsk {
   needsHearing: boolean;
   /** What it is for, in the narrator's few words. */
   why: string;
+  /** The conditions the narrator said it is made to avoid or to end, by key. Left out when it named none. */
+  against?: string[];
 }
 
 const CHECK_TAG = /<check\b[^>]*?(?:\/>|>[\s\S]*?<\/check\s*>)/gi;
@@ -701,6 +774,7 @@ export interface RawAsk {
   needsSight: boolean;
   needsHearing: boolean;
   why: string;
+  against?: string[];
 }
 
 /**
@@ -735,6 +809,7 @@ export function readCheckTag(text: string): RawAsk | undefined {
     needsSight: needs.includes("sight"),
     needsHearing: needs.includes("hearing"),
     why: inside.replace(/\s+/g, " ").trim().slice(0, 160),
+    ...(readAgainst(attrs.get("against") ?? "").length > 0 ? { against: readAgainst(attrs.get("against") ?? "") } : {}),
   };
 }
 

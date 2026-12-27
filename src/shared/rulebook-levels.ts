@@ -176,6 +176,14 @@ export interface Character {
   masteries?: string[];
   /** When those weapons were last settled. The server writes it, and only a Long Rest after it lets them be changed. */
   drilled?: string;
+  /**
+   * The species of the rule book whose traits count for them, as its tables
+   * name it: "elf". For one of the book's species that is the species itself;
+   * a species a world made for itself plays as one of the book's, or as none.
+   * The server works it out each time it reads a sheet, so what is kept here
+   * is never trusted. Left out when none counts.
+   */
+  kin?: string;
 }
 
 const WHEN = /^\d{4}-\d\d-\d\dT[\d:.]{8,12}Z$/;
@@ -255,6 +263,7 @@ export function readCharacter(raw: unknown): { character: Character | null; erro
       choices,
       ...(masteries ? { masteries } : {}),
       ...(typeof r.drilled === "string" && WHEN.test(r.drilled) ? { drilled: r.drilled } : {}),
+      ...(typeof r.kin === "string" && ID.test(r.kin) ? { kin: r.kin } : {}),
     },
   };
 }
