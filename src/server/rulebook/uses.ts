@@ -151,7 +151,7 @@ const ids = (v: unknown, most: number): number[] => [...new Set((Array.isArray(v
  * Use one feature of someone's class. It goes into the story as a dice line,
  * belongs to the next reply, and comes off with Undo like any other roll.
  */
-export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean }): DiceRoll {
+export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean; /** It answers a hit the app holds (answer.ts). */ answering?: true }): DiceRoll {
   const story = world.getStory(storyId);
   if (!story) throw new UserError("That story doesn't exist in this world.", 404);
   requireFull(world);
@@ -184,7 +184,7 @@ export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: 
   const stuck = atZero ? undefined : names(person.id).find((n) => ATTACK_EFFECTS[bookCondition(n)?.key ?? ""]?.noAction);
   if (stuck) throw new UserError(`${stuck.trim()}: ${person.name} can take no action, Bonus Action or Reaction.`, 409);
 
-  const now = nowOf(world, storyId, person, sheet, uses, events, linesNow(world, storyId));
+  const now: UseNow = { ...nowOf(world, storyId, person, sheet, uses, events, linesNow(world, storyId)), ...(opts.answering ? { answering: true as const } : {}) };
   const input = {
     ...(r.target === undefined || r.target === null ? {} : { target: whole(r.target) }),
     targets: ids(r.targets, 12),
@@ -346,6 +346,7 @@ export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: 
     ...(out.off ? { off: out.off } : {}),
     ...(out.dice ? { dice: out.dice, sides: out.sides ?? 0, plus: out.plus ?? 0, total: out.total ?? 0 } : {}),
     ...(out.what ? { what: out.what } : {}),
+    ...(out.answer ? { answer: out.answer } : {}),
     ...(saves.length > 0 ? { saves } : {}),
     ...(results.length > 0 ? { results } : {}),
     notes,

@@ -17,6 +17,7 @@ import type { Character, ExperienceView, OwnSpecies } from "./rulebook-levels.ts
 import { hasFeature, withLuck, type FeatureId } from "./rulebook-features.ts";
 import type { GoodsOffer, GoodsView } from "./rulebook-goods.ts";
 import { primalFits, primalWhy } from "./rulebook-rage.ts";
+import type { AnswerOffer } from "./rulebook-answers.ts";
 import type { UsesView } from "./rulebook-classes.ts";
 import type { RestView } from "./rulebook-rest.ts";
 import type { Casting, CastingView } from "./rulebook-spells.ts";
@@ -899,6 +900,8 @@ export interface RulebookPlay {
   experience?: ExperienceView;
   /** In a world played the Full way: the class features of those in the scene, with what each has left and what can be used. Left out when nobody has any. */
   uses?: UsesView[];
+  /** In a fight: the hit that just landed on someone of the player's side, and the Reactions that can answer it before anything else happens. Left out when there is none. */
+  answer?: AnswerOffer;
 }
 
 /** A world's Rule book page. */

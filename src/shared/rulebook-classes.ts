@@ -22,6 +22,7 @@ import { ABILITIES, ABILITY_NAME, SKILLS, abilityModifier } from "./rulebook-pla
 import { DAMAGE_TYPES, type BookEvent, type DamageType, type Stood } from "./rulebook-full.ts";
 import type { Sheet, SkillId } from "./rulebook-play.ts";
 import type { Held } from "./rulebook-spells.ts";
+import type { HitAnswer } from "./rulebook-answers.ts";
 import type { GivenId } from "./rulebook-lasting.ts";
 import { flurryHit, monkHit, timesUsed, type HitDone, type Leaves, type TurnDone } from "./rulebook-leaves.ts";
 
@@ -882,6 +883,8 @@ export interface UseRoll {
   saves?: UseSave[];
   /** What it did to Hit Points, person by person. `held`: what became of a spell they were concentrating on. */
   results?: { book: BookEvent; stood: Stood; held?: Held }[];
+  /** What it did to the hit it answered, which the attack made again carries out. */
+  answer?: Pick<HitAnswer, "halve" | "less" | "off">;
   /** The numbers and what is left to do, for the player's screen only. */
   notes: string[];
 }
@@ -992,6 +995,8 @@ export interface UseNow {
   fell?: boolean;
   /** Set while they are in a fight: whether they have moved this turn, whether they are behind enough to hide, and what they have done since the turn that is on began. */
   fight?: { moved: boolean; covered: boolean; done?: TurnDone };
+  /** The app holds the hit this answers, and makes the attack again with the answer in it (src/shared/rulebook-answers.ts): nothing is typed in and nothing is given back here. */
+  answering?: true;
 }
 
 /** What the form of a use asks for. */
@@ -1075,6 +1080,8 @@ export interface UseOutcome {
   gives?: { target: number; leaves: readonly Leaves[] }[];
   /** The conditions it takes off someone: what a line of the fight left, and a card that says the same. */
   lifts?: { target: number; what: GivenId[] }[];
+  /** What it does to the hit it answers, when the app holds that hit. */
+  answer?: Pick<HitAnswer, "halve" | "less" | "off">;
   /** The line as the narrator reads it. What it did to Hit Points and how saving throws came out follow it. */
   line: string;
   notes: string[];
@@ -1304,6 +1311,8 @@ const ACTIONS: readonly ActionDef[] = [
     says: (_s, L) => `A Reaction when a creature within 60 feet rolls damage, or succeeds on a check or an attack roll: the d${bardicDie(L)} is rolled and comes off that roll.`,
     run: ({ now, roll, L }) => {
       const d = roll(bardicDie(L));
+      // In a fight the app holds the attack roll that just hit, and makes it again with the die off it.
+      if (now.answering) return { dice: [d], sides: bardicDie(L), total: d, answer: { off: d }, line: `${now.who} uses Cutting Words on the attack: ${d} is taken off the roll.`, notes: [`1d${bardicDie(L)}: ${d}.`] };
       return { dice: [d], sides: bardicDie(L), total: d, line: `${now.who} uses Cutting Words on the roll just made: ${d} is taken off it.`, notes: [`1d${bardicDie(L)}: ${d}. If that takes a check or an attack below what it needed, it fails after all; off damage, it is that much less.`] };
     },
   },
@@ -1703,6 +1712,11 @@ const ACTIONS: readonly ActionDef[] = [
     says: (s, L) => `A Reaction to a hit${L >= 13 ? " of any damage type" : " with Bludgeoning, Piercing or Slashing damage in it"}: 1d10 ${signed(mod(s, "dex") + L)} of its damage is given back.`,
     asks: (_s, now) => hitAsk(now, "The damage the hit dealt"),
     run: ({ s, now, input, roll, L }) => {
+      if (now.answering) {
+        const d = roll(10);
+        const plus = mod(s, "dex") + L;
+        return { dice: [d], sides: 10, plus, total: d + plus, answer: { less: Math.max(0, d + plus) }, line: `${now.who} deflects the blow.`, notes: [diceWords([d], 10, plus), "That much comes off the attack's damage."] };
+      }
       const hit = input.amount ?? 0;
       if (!(hit >= 1)) return { problem: "Say how much damage the hit dealt." };
       const d = roll(10);
@@ -1873,6 +1887,7 @@ const ACTIONS: readonly ActionDef[] = [
     says: () => "A Reaction to a hit by an attacker they can see: half of its damage is given back.",
     asks: (_s, now) => hitAsk(now, "The damage the hit dealt"),
     run: ({ now, input }) => {
+      if (now.answering) return { answer: { halve: true }, line: `${now.who} twists away from the worst of the blow.`, notes: ["The attack's damage against them is halved, rounded down."] };
       const hit = input.amount ?? 0;
       if (!(hit >= 1)) return { problem: "Say how much damage the hit dealt." };
       const off = hit - Math.floor(hit / 2);

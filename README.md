@@ -1749,7 +1749,11 @@ same way for 25 spells: Hold Person's Paralyzed with its saving throw made
 again as each turn ends, Sleep, Entangle, Hideous Laughter, Faerie Fire and
 Guiding Bolt's Advantage, Shield and Shield of Faith in Armor Class, and the
 d4 of Bless and Bane on attack rolls and saving throws, each for as many
-creatures as the spell says. A Sorcerer's Innate Sorcery raises their spell save DC and gives
+creatures as the spell says. A Reaction that answers a hit is offered the
+moment an enemy's attack lands, and the enemy's turn waits for it: Shield,
+a Rogue's Uncanny Dodge, a Monk's Deflect Attacks and a Bard's Cutting
+Words. The same attack roll is then judged again with the answer in it, so
+a hit that Shield turns into a miss does no harm at all. A Sorcerer's Innate Sorcery raises their spell save DC and gives
 Advantage on their spell attacks; a Life Cleric's healing spells restore
 more; a spell a class may cast without a spell slot (a Paladin's Divine
 Smite, a Ranger's Hunter's Mark) is counted for that.

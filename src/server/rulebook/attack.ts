@@ -28,7 +28,8 @@ import { UserError } from "../errors.ts";
 import { bookEvents, fateOf, requireFull, sceneIds } from "./full.ts";
 import { endureOf } from "./full.ts";
 import { castingNow, holdCheck } from "./hold.ts";
-import { bookDice, countedConditions, sheetOf } from "./light.ts";
+import { bookDice, countedConditions, sheetOf, withDice } from "./light.ts";
+import { askedOf, lessWhy, lessened, type Drawn, type HitAnswer } from "../../shared/rulebook-answers.ts";
 import { heldLine } from "../../shared/rulebook-spells.ts";
 import { strikeOf } from "../../shared/rulebook-strikes.ts";
 import { bookCondition, planCheck, throwCheck } from "../../shared/rulebook-play.ts";
@@ -60,7 +61,24 @@ export function pressedBy(world: WorldDb, storyId: number, stance: Stance, perso
  * result goes into the story as a dice line, belongs to the next reply, and
  * comes off with Undo like any other roll.
  */
-export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: { writing: boolean; /** An Opportunity Attack the app makes for someone, and why. */ chance?: string }): DiceRoll {
+export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: AttackOpts): DiceRoll {
+  // Every die the attack draws is kept with its line, and what was asked: answered by a Reaction, the same attack is
+  // made again with the same dice (src/shared/rulebook-answers.ts).
+  const { out, drawn } = withDice(() => makeAttack(world, storyId, raw, opts), opts.again?.drawn);
+  const roll: DiceRoll = { ...out.roll, again: { asked: askedOf(raw), drawn }, ...(opts.again ? { answered: opts.again.answer.name } : {}) };
+  world.addMessage({ storyId, sceneId: out.sceneId, turnId: null, role: "event", kind: "dice", text: out.text, data: roll });
+  return roll;
+}
+
+export interface AttackOpts {
+  writing: boolean;
+  /** An Opportunity Attack the app makes for someone, and why. */
+  chance?: string;
+  /** The attack is made again as it was, with a Reaction's answer in it: the dice it drew the first time, and what the answer does. */
+  again?: { drawn: Drawn; answer: HitAnswer };
+}
+
+function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackOpts): { roll: DiceRoll; text: string; sceneId: number } {
   const story = world.getStory(storyId);
   if (!story) throw new UserError("That story doesn't exist in this world.", 404);
   requireFull(world);
@@ -178,6 +196,12 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
   const d4 = d4sNow(world, storyId, attacker.id, (sides) => bookDice.die(sides));
   plan.bonus += d4.plus;
   plan.because.push(...d4.because);
+  // A Bard's Cutting Words: "subtract the number rolled from the creature's roll".
+  const answer = opts.again?.answer;
+  if (answer?.off) {
+    plan.penalty += answer.off;
+    plan.because.push(`${answer.name}: ${answer.off} comes off the attack roll.`);
+  }
 
   const thrown = throwAttack(plan, () => bookDice.d20());
   let rolled = thrown.hit ? rollDamage(attack.damage, thrown.crit, (sides) => bookDice.die(sides)) : [];
@@ -248,7 +272,11 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
   const mastery = theirMastery && (swapped ?? theirMastery);
   // equipment/weapons/mastery-properties/graze: on a miss, "damage to that creature equal to the ability modifier you used".
   const grazed = mastery === "Graze" && !thrown.hit && modifier > 0 && onSheet.damage[0] ? [{ sides: 0, kind: ownDamage[0]!.kind, plus: modifier, dice: [], total: modifier }] : [];
-  const hurt = thrown.hit ? rolled : grazed;
+  const whole = thrown.hit ? rolled : grazed;
+  // Uncanny Dodge halves a hit's damage and Deflect Attacks takes a number off it, before the target's defences.
+  const less = answer && thrown.hit && (answer.halve || answer.less) ? lessened(whole, answer) : undefined;
+  const hurt = less ? less.parts : whole;
+  if (less) made.because.push(lessWhy(answer!, less.before, less.after));
   if (hurt.length > 0) {
     const { dealt, taken, because } = damageTaken(hurt, targetVitals);
     const kinds = new Set(hurt.map((d) => d.kind));
@@ -319,6 +347,5 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
     ...(event && stood ? { book: event, stood } : {}),
     ...(held ? { held } : {}),
   };
-  world.addMessage({ storyId, sceneId: scene.id, turnId: null, role: "event", kind: "dice", text, data: roll });
-  return roll;
+  return { roll, text, sceneId: scene.id };
 }

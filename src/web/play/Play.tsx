@@ -214,6 +214,7 @@ export function Play({
       attack: (input) => act(() => api.bookAttack(worldId, storyId, input)),
       cast: (input) => act(() => api.bookCast(worldId, storyId, input)),
       use: (input) => act(() => api.bookUse(worldId, storyId, input)),
+      answer: (input) => act(() => api.bookAnswer(worldId, storyId, input)),
       opponents: (input) => act(() => api.bookOpponents(worldId, storyId, input)),
       talk: (text) => act(() => api.bookFightTalk(worldId, storyId, text)),
       tell: (text) => act(() => api.bookFightTell(worldId, storyId, text)),

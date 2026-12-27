@@ -8,6 +8,7 @@
 
 import { attackCost } from "../../shared/rulebook-turn.ts";
 import { stanceNow, turnLeftNow } from "./stance.ts";
+import { answersNow } from "./answer.ts";
 import { ragesAtTurnEnd } from "./rage.ts";
 import { savesAtTurnEnd } from "./lasting.ts";
 import { attacksOf, conditionsFor, type Attack, type AttackRoll, type DamagePart } from "../../shared/rulebook-attack.ts";
@@ -263,6 +264,9 @@ const strongest = (list: readonly Castable[]): Castable | undefined => list.redu
  *   a spell slot is spent only when that would not be expected to bring the
  *   target down.
  */
+/** What `act` answers when the turn is not over: a hit waits for a Reaction. Never written anywhere. */
+const WAITS = "\u0000waits";
+
 function playTurn(world: WorldDb, storyId: number, sceneId: number, state: FightState, opts: { writing: boolean }): void {
   const me = state.fighters.find((f) => f.personId === state.turn);
   if (!me) throw new UserError("Nobody has the turn. Pass it on, or end the fight.", 409);
@@ -270,11 +274,18 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
   const here = sceneIds(world, storyId);
   const stands = (id: number) => standingIn(world, storyId, id, bookEvents(world, storyId)).standing;
   const up = (id: number): boolean => here.includes(id) && canAct(stands(id));
-  passTurn(world, storyId, sceneId, state, up(me.personId) ? act() : `${me.name} cannot act this turn.`);
+  const note = up(me.personId) ? act() : `${me.name} cannot act this turn.`;
+  // A hit that someone of the player's side can answer with a Reaction waits for them (answer.ts): the turn is not
+  // passed, and asked to play it again the app carries on with what the turn has left.
+  if (note === WAITS) return;
+  passTurn(world, storyId, sceneId, state, note);
 
   /** What they do with it. Answers with words only when nothing came of it. */
   function act(): string {
     const id = me!.personId;
+    // They have attacked this turn already: the app stopped at a hit, and now carries on.
+    const begun = turnLeftNow(world, storyId, id)?.left.attacked === true;
+    if (begun) return strike(pickTarget(state, id, up, lastStruckBy(world, storyId, id), toldToStrike(world, storyId, id)), true);
     const falling = state.fighters.find((f) => f.side === me!.side && f.personId !== id && here.includes(f.personId) && stands(f.personId).state === "dying");
     const heals = falling ? castable(world, storyId, id, "heal").sort((a, b) => a.level - b.level) : [];
     if (falling && heals[0] && cast(heals[0], falling.personId)) return "";
@@ -299,14 +310,31 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
     const best = Math.max(blows, plain?.worth ?? 0);
     if (dear && dear.worth > best && stands(target.personId).hp > best && cast(dear, target.personId)) return "";
     if (plain && plain.worth > blows && cast(plain, target.personId)) return "";
+    return strike(target, false, planned);
+  }
 
-    // As often as the turn holds: a second Light weapon and a Monk's Bonus Action are in it too. Cleave needs two who stand together, which the app does not know, so it is the player's to press.
+  /**
+   * Attacks as often as the turn holds: a second Light weapon and a Monk's Bonus Action are in it too. Cleave needs
+   * two who stand together, which the app does not know, so it is the player's to press. `more`: the turn had
+   * attacks in it before, so only what it still holds is tried, a Multiattack's own remainder among it.
+   */
+  function strike(target: Fighter | undefined, more: boolean, planned: readonly Attack[] = []): string {
+    const id = me!.personId;
+    if (!target) return more ? "" : `${me!.name} has nobody left standing to attack.`;
+    const sheet = sheetOf(world, id);
+    const struckBy = lastStruckBy(world, storyId, id);
+    const told = toldToStrike(world, storyId, id);
+    const pressed = pressedBy(world, storyId, stanceNow(world, storyId), id);
+    const worth = (a: Attack): number => average(a.damage) * (pressed && a.reach === "ranged" ? LANDS * LANDS : LANDS);
     for (let n = 0; n < 8; n++) {
       const now = turnLeftNow(world, storyId, id);
-      const weapon = n < planned.length ? planned[n] : attacksOf(sheet).find((a) => {
+      const fits = attacksOf(sheet).filter((a) => {
         const cost = now ? attackCost(now.left, true, sheet, a) : null;
         return cost && !("problem" in cost) && !cost.costs.includes("cleave") && !cost.costs.includes("horde");
       });
+      // A Multiattack that was stopped at a hit goes on with what it still holds, never a second one: of that, what is worth most.
+      const under = (now?.left.multi.length ?? 0) > 0;
+      const weapon = n < planned.length ? planned[n] : under ? fits.reduce<Attack | undefined>((best, a) => (!best || worth(a) > worth(best) ? a : best), undefined) : fits[0];
       if (!weapon) break;
       // Whoever is down is left alone: the next blow goes to the next of them.
       const at = n === 0 ? target : pickTarget(state, id, up, struckBy, told);
@@ -316,8 +344,9 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
       } catch (err) {
         // What stops an attack by the book (a condition that leaves them unable to act) is said, and the turn passes.
         if (!(err instanceof UserError)) throw err;
-        return n === 0 ? `${me!.name} cannot attack this turn.` : "";
+        return n === 0 && !more ? `${me!.name} cannot attack this turn.` : "";
       }
+      if (answersNow(world, storyId)) return WAITS;
     }
     return "";
   }
@@ -480,8 +509,9 @@ export function linesToTakeBack(world: WorldDb, storyId: number): number {
     if (i < from || m.kind !== "dice") return;
     const roll = parseJson<DiceRoll>(m.data);
     const turn = state?.fighters.find((f) => f.personId === state!.turn);
-    // A blow struck back in an enemy's turn is the player's doing too.
-    const back = roll?.attack && state?.fighters.find((f) => f.personId === roll.attack!.personId)?.side === "with";
+    // A blow struck back in an enemy's turn is the player's doing too, and so is a Reaction that answered a hit (answer.ts).
+    const reacted = roll?.cast?.personId ?? roll?.use?.personId;
+    const back = (roll?.attack && state?.fighters.find((f) => f.personId === roll.attack!.personId)?.side === "with") || (reacted !== undefined && state?.fighters.find((f) => f.personId === reacted)?.side === "with");
     if (roll?.fight?.type !== "start" && i > within && (roll?.talk || roll?.tell || back || turn?.side === "with")) last = i;
     if (roll?.tell?.you) within = i + linesOfTell(world, storyId, m.id) - 1;
     if (roll?.fight) state = applyFight(state, roll.fight);

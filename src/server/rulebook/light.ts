@@ -61,6 +61,7 @@ import { readChallenge } from "../../shared/rulebook-encounter.ts";
 import { readCharacter, readExperience, type OwnSpecies } from "../../shared/rulebook-levels.ts";
 import { FEATURES, featuresFor, readFeatures } from "../../shared/rulebook-features.ts";
 import { classKeyOf } from "../../shared/rulebook-classes.ts";
+import type { Drawn } from "../../shared/rulebook-answers.ts";
 import { lastingConditions, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
 import { d4sNow, lastingNow } from "./stance.ts";
 import { readCasting } from "../../shared/rulebook-spells.ts";
@@ -275,6 +276,41 @@ export function worldView(world: WorldDb): RulebookWorldView {
  * numbers in turn, over and over, so a run plays the same every time.
  */
 export const bookDice: { d20: () => number; die: (sides: number) => number } = { d20: makeDie(), die: makeDamageDie() };
+
+/**
+ * Runs a piece of work and keeps every die it drew, in order. With `again`,
+ * the dice of an earlier run of the same work fall the same way once more,
+ * for as long as the same dice are asked for in the same order; from the
+ * first die that differs, fresh ones are thrown. That is how an attack is
+ * made a second time when a Reaction answers it (src/shared/rulebook-answers.ts):
+ * the attack roll that was seen is the attack roll that stands.
+ */
+export function withDice<T>(work: () => T, again?: Drawn): { out: T; drawn: Drawn } {
+  const real = { d20: bookDice.d20, die: bookDice.die };
+  const queue = again ? [...again] : [];
+  const drawn: Drawn = [];
+  const draw = (sides: number, fresh: () => number): number => {
+    const next = queue[0];
+    let fell: number;
+    if (next && next[0] === sides) {
+      queue.shift();
+      fell = next[1];
+    } else {
+      queue.length = 0;
+      fell = fresh();
+    }
+    drawn.push([sides, fell]);
+    return fell;
+  };
+  bookDice.d20 = () => draw(20, real.d20);
+  bookDice.die = (sides) => draw(sides, () => real.die(sides));
+  try {
+    return { out: work(), drawn };
+  } finally {
+    bookDice.d20 = real.d20;
+    bookDice.die = real.die;
+  }
+}
 
 function makeDie(): () => number {
   const fixed = (process.env.CERBERUS_BOOK_D20 ?? "")

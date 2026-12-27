@@ -1313,6 +1313,36 @@ What people carry, fights with company, and ending a scene (R45, R46):
     Prone condition on itself") or that a saving throw is still owed for is
     not got up from as their turn begins. Grease leaves Prone until their
     turn begins, when they get up as anyone does.
+231. A hit is answered with a Reaction only in a fight, and only an enemy's
+    attack on its own turn against someone on the player's side. The
+    player's own blows are not stopped for an enemy's Reaction: the app does
+    not play enemies' Reactions yet (a mage's Shield, a captain's Parry).
+232. The app's play of an enemy's turn stops at such a hit and waits. The
+    answer is given at once or not at all: anything else done first (a word
+    to the team, a move told to the narrator, a blow struck back) leaves the
+    hit as it landed. The player chooses for everyone on their side.
+233. An Opportunity Attack is not answered: it lands in the middle of a move
+    the player told the narrator, and lines that depend on it follow at once.
+234. The same dice stand. Answered, the attack is made again with every die
+    it drew before, in the order it drew them, and only what the answer
+    changes is different. A die the first making never drew is thrown fresh.
+235. Shield is cast with the lowest spell slot they have left, or without one
+    where the sheet gives a casting that costs none. "On a turn, you can
+    expend only one spell slot" is counted turn by turn: a spell slot spent
+    on their own turn leaves one free for a Reaction in the next one's.
+236. What Uncanny Dodge and Deflect Attacks take off comes off the attack's
+    whole damage before Resistance and Vulnerability, from the first kind of
+    damage in it first.
+237. Cutting Words is offered against the attack roll that hit. Against a
+    damage roll or an ability check it stays a card pressed by hand, and its
+    60 feet is not measured: the app keeps no map.
+238. "An attacker that you can see", "a creature that you can see": Uncanny
+    Dodge and Cutting Words are not offered to someone Blinded, against an
+    attacker who is Invisible, or against one who struck from hiding.
+239. A Monk who deflects a blow down to nothing turns it on someone else by
+    hand, with the card Redirect the blow, as before. Outside a fight the
+    three feature cards and Shield are used by hand as before, with the
+    hit's damage typed in.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): damage a stat
@@ -3138,9 +3168,8 @@ sentence quoted here against the spell's own text, the number of creatures,
 and each kind of ending in a fight) and
 `tests/e2e/13-rulebook-spells-held.spec.ts` (desk and phone).
 
-Still the player's: Shield against the very attack that set it off, which
-needs a roll changed after it was made and comes next; a Death Saving Throw
-with Bless (pick 218); the Strength (Athletics) check to break free of
+Still the player's (Shield against the very attack that set it off is R70):
+a Death Saving Throw with Bless (pick 218); the Strength (Athletics) check to break free of
 Entangle or Ensnaring Strike; what kind of creature a spell works on (Hold
 Person's Humanoid, Sleep and those that do not sleep); an area that stays
 (Web, Stinking Cloud, Spirit Guardians, Grease after its first moment);
@@ -3149,3 +3178,82 @@ Dash away and its saving throw out of sight; spells whose effect is a
 choice or a tale (Charm Person, Command, Haste, Invisibility, Mage Armor,
 Barkskin); and anything outside a fight (pick 210). An enemy the app plays
 never spends its action to break free.
+
+## R70. A Reaction that answers a hit
+
+More of the owner's rule in R60, and the next piece after R64. Four things
+in the first five levels are a Reaction to a hit, and until now each was
+used after the fact: Shield was cast on a turn of one's own and missed the
+attack it was for, and a Rogue, a Monk or a Bard typed in the damage of the
+hit they answered. In a fight the app now stops at the hit and offers them
+(picks 231 to 239). Full worlds only; no new table and no new kind of line.
+
+**By the book.** "A Reaction is an instant response to a trigger of some
+kind, which can occur on your turn or on someone else's." "When you take a
+Reaction, you can't take another one until the start of your next turn."
+
+- Shield, a "Reaction, which you take when you are hit by an attack roll or
+  targeted by the Magic Missile spell": "Until the start of your next turn,
+  you have a +5 bonus to AC, including against the triggering attack".
+- Uncanny Dodge: "When an attacker that you can see hits you with an attack
+  roll, you can take a Reaction to halve the attack's damage against you
+  (round down)."
+- Deflect Attacks: "When an attack roll hits you and its damage includes
+  Bludgeoning, Piercing, or Slashing damage, you can take a Reaction to
+  reduce the attack's total damage against you. The reduction equals 1d10
+  plus your Dexterity modifier and Monk level." From level 13 "against
+  attacks that deal any damage type".
+- Cutting Words: "When a creature that you can see within 60 feet of
+  yourself makes a damage roll or succeeds on an ability check or attack
+  roll, you can take a Reaction to expend one use of your Bardic
+  Inspiration; roll your Bardic Inspiration die, and subtract the number
+  rolled from the creature's roll".
+
+**How it goes.** When the app plays an enemy's turn and an attack lands on
+someone of the player's side, and anybody there has one of the four and a
+Reaction left, the turn stops (pick 232). The fight's screen says what
+landed ("15 against Armor Class 12, for 4 damage") and offers each answer
+with what it would do: Shield says whether the attack roll would still hit
+the higher Armor Class, before the spell slot is spent. "Take the hit"
+spends nothing, and the enemy's turn goes on. With an answer pressed, the
+attack's line is taken out of the story, the Reaction's own line is written
+(the casting of Shield with its spell slot, or the feature with what it
+costs, each spending the Reaction as at any other time), and the same attack
+is made again with the same dice (pick 234) and the answer in it. So a hit
+that Shield turns into a miss does no damage, breaks no Concentration and
+drops nobody, and a blow that would have ended the fight can be answered
+before it does. All of it is one step: where the Reaction is refused after
+all (no spell is cast in a Rage), nothing has changed. Take it back takes
+the Reaction and the attack off together.
+
+**The enemy's turn afterwards.** It goes on with what it has left: a second
+attack of its Attack action, or the rest of a Multiattack that was under
+way, never a second one. Each further hit that can be answered stops it
+again; with the Reaction spent, nothing is left to offer and it does not.
+
+**What the lines keep.** An attack's line keeps what was asked of it and
+the dice it drew (`again`), and one made again says what answered it
+(`answered`); a feature's line keeps what its answer did (`answer`). All
+optional fields on lines that exist.
+
+**One spell slot a turn** (pick 235). "On a turn, you can expend only one
+spell slot to cast a spell." The app counted that from one's own turn to
+the next; it now counts it for each turn of the fight, so a spell slot
+spent on their own turn leaves Shield free in an enemy's.
+
+**Order** (pick 236). "Modifiers to damage are applied in the following
+order: adjustments such as bonuses, penalties, or multipliers are applied
+first; Resistance is applied second; and Vulnerability is applied third."
+
+Held against the book by `tests/unit/rulebook-answers.test.ts` (every
+sentence quoted here, each of the four answers in a fight, the same dice,
+a Multiattack stopped and carried on, who can see whom, and a refused
+Reaction changing nothing) and `tests/e2e/13-rulebook-answers.spec.ts`
+(desk and phone).
+
+Still the player's: an Opportunity Attack against them (pick 233); enemies'
+own Reactions (pick 231); Shield against Magic Missile ("you take no damage
+from Magic Missile"); Cutting Words against a damage roll or a check (pick
+237); a Monk's Redirect (pick 239); a die added to one's own roll that
+failed (Bardic Inspiration, Tactical Mind in a fight, Indomitable knowing
+its saving throw), which comes next; and anything outside a fight.
