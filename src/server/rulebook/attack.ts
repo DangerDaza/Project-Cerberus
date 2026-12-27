@@ -44,6 +44,7 @@ import { hindersOf } from "../../shared/rulebook-armor.ts";
 import { askedOf, lessWhy, lessened, type Drawn, type HitAnswer } from "../../shared/rulebook-answers.ts";
 import { againWords } from "../../shared/rulebook-inspire.ts";
 import { heldLine } from "../../shared/rulebook-spells.ts";
+import { handsWhy, heldBy, holding, riderDone, sizesOver, type RiderDone } from "../../shared/rulebook-grapple.ts";
 import { strikeOf } from "../../shared/rulebook-strikes.ts";
 import { bookCondition, largeOrSmaller, planCheck } from "../../shared/rulebook-play.ts";
 import { DIVINE_FAVOR, spelledAttack } from "../../shared/rulebook-spell-weapons.ts";
@@ -51,7 +52,7 @@ import { SWAPS, canSwap, masteryOf, modifierWith, riderLeft, type Mastery, type 
 import type { Stance } from "../../shared/rulebook-tell.ts";
 import type { GiftDone } from "../../shared/rulebook-born.ts";
 import { GIANT, classKeyOf, classStateOf, retaliates } from "../../shared/rulebook-classes.ts";
-import { attackCost, barelyWhy, cantripCost, critStep, missing, openingCost, lastStriker, spellCost, strikeAtBlow, strikeAtMiss, strikeBack } from "../../shared/rulebook-turn.ts";
+import { attackCost, barelyWhy, cantripCost, critStep, loadingWhy, missing, openingCost, lastStriker, spellCost, strikeAtBlow, strikeAtMiss, strikeBack } from "../../shared/rulebook-turn.ts";
 import { charge, d4sNow, lastingNow, leanNow, linesNow, openingNow, plainNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { hitsOf } from "./hits.ts";
 import { GREAT, RECKLESS, SAVAGE, featsOf, greatWeapon, greatWhy, heldTicks, savage, strengthKnown, twoHands, wildAgainst, withStrength } from "../../shared/rulebook-hits.ts";
@@ -62,6 +63,7 @@ import { isOn, purseNow, usesNow, vitalsNow } from "./used.ts";
 import type { Given } from "../../shared/rulebook-lasting.ts";
 import { OWN, ownFlees, awayOf, dcOf, diceShape, givenBy, riderDamage, ridersOf, strikeWaits, type OwnDone, type Rider } from "../../shared/rulebook-subplay.ts";
 import { sheetIn } from "./shape.ts";
+import { sizedSheet } from "./grapple.ts";
 
 const id = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v : Number.NaN);
 
@@ -139,6 +141,10 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   if (!onSheet) throw new UserError(`${attacker.name} has no attack by that name. Their attacks are on their sheet, which opens from their own page under People.`);
 
   const has = usesNow(world, storyId, attacker.id);
+  const lastingHere = lastingNow(world, storyId);
+  const grips = heldBy(lastingHere, attacker.id);
+  const hands = handsWhy(sheet, lastingHere, attacker.id, onSheet, howOf(onSheet, r.how === "ranged" ? "ranged" : "melee"));
+  if (hands) throw new UserError(hands, 409);
   const waits = strikeWaits(has?.cls, has?.state.on ?? [], onSheet.name);
   if (waits) throw new UserError(`${onSheet.name} is only there while ${waits} is on.`, 409);
 
@@ -183,7 +189,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const asCantrip = ({ left, mine }: { left: Parameters<typeof spellCost>[0]; mine: boolean }) => {
     const had = scene_.used.includes("true-strike") || hitsOf(world, storyId).casts(attacker.id).some((c) => c.level === 0);
     const swap = !left.quick && mine ? cantripCost(left, sheet, "Action", had) : null;
-    if (swap) return swap;
+    if (swap) return left.attacks > 0 && left.shot.includes(onSheet.name) ? { problem: loadingWhy(onSheet.name) } : swap;
     const costs = spellCost(left, "Action", false);
     const problem = missing(left, mine, costs);
     return problem ? { problem } : { costs, ...(left.quick ? { gives: { quick: false } } : {}) };
@@ -252,7 +258,8 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     advantage: r.advantage === true || lean.better.length > 0 || wild.length > 0,
     disadvantage: r.disadvantage === true || lean.worse.length > 0,
     fearOutOfSight: r.fearOutOfSight === true,
-    onGrappler: r.onGrappler === true,
+    // Whoever holds them is known when a line of the fight says so; a card alone does not say who it is.
+    onGrappler: grips.length > 0 ? grips.every((g) => g.by === target.id) : r.onGrappler === true,
     knockOut: r.knockOut === true,
   };
   const names = (personId: number): string[] => countedConditions(world, storyId, personId).map((c) => c.name);
@@ -392,6 +399,8 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const offered = strikeTicks(theirs?.cls ?? null, theirs?.state.on ?? [], how, strikeScene).map((t) => t.id as string);
   const counted = [...new Set(ticked.map((t) => t.split(":")[0] ?? "").filter((t) => offered.includes(t)))].filter((t) => thrown.hit || t === RECKLESS || t === "brutal-strike" || t === "true-strike");
   counted.push(...riders.map((x) => x.id));
+  // A stat block's own words that the app sees to: "it has the Grappled condition (escape DC 13)", "it has the Prone condition".
+  const laid = thrown.hit && turn ? riderDone(riderLeft(attack.rider)) : null;
   const made: AttackRoll = {
     personId: attacker.id,
     who: attacker.name,
@@ -425,7 +434,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     ...(counted.length > 0 ? { extras: counted } : {}),
     ...(featsDone.length > 0 ? { feats: featsDone } : {}),
     damage: rolled,
-    rider: thrown.hit ? riderLeft(attack.rider) : "",
+    rider: thrown.hit ? (laid?.left ?? riderLeft(attack.rider)) : "",
     ...(chance ? { chance } : {}),
   };
 
@@ -532,6 +541,8 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
 
   // What a subclass of the world's own does to whoever was hit: a saving throw, and what follows from it.
   const gives: Given[] = [];
+  const riderSays = laid ? layOn(laid.does) : "";
+  if (riderSays) made.lays = riderSays;
   const done: OwnDone["done"] = [];
   const away: Apart[] = [];
   for (const x of riders) {
@@ -553,6 +564,23 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
       gives.push(givenBy(purse.cls, attacker.id, x.name, g, g.to === "self" ? { personId: attacker.id, name: attacker.name } : { personId: target.id, name: target.name }, 0, x.dice, x.x.save));
     }
     done.push({ id: x.id, name: x.name, says: says.join(" "), ...(save ? { save } : {}) });
+  }
+  /** Does to whoever was hit what the attack's own words say, and answers with the sentence for it. */
+  function layOn(does: RiderDone): string {
+    if (!stands) return "";
+    if (does.size && sizesOver(sizedSheet(world, storyId, target!.id), { size: does.size }) > 0) return "";
+    const base = { personId: target!.id, who: target!.name, by: attacker!.id, source: onSheet!.name, until: "fight" as const };
+    if (does.what === "prone") {
+      if ([...names(target!.id), ...down(target!.id)].some((n) => bookCondition(n)?.key === "prone")) return "";
+      gives.push({ ...base, what: "prone" });
+      return `${target!.name} is knocked to the ground.`;
+    }
+    const mine = holding(lastingHere, attacker!.id).filter((g) => g.source === onSheet!.name);
+    if (mine.some((g) => g.personId === target!.id)) return `${attacker!.name} still holds ${target!.name}.`;
+    if (does.most !== undefined && mine.length >= does.most) return "";
+    gives.push({ ...base, what: "grappled", bound: true, escape: does.escape! });
+    if (does.restrained) gives.push({ ...base, what: "restrained", bound: true, escape: does.escape! });
+    return `${attacker!.name} has hold of ${target!.name}, who cannot move away.`;
   }
   /** The saving throw one of them asks of whoever was hit. */
   function savedAgainst(x: Rider, at: Standing): Saved | null {
@@ -586,7 +614,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
 
   // Hurt while concentrating on a spell: a saving throw to keep it, in the same line.
   const held = event && stood ? holdCheck(world, storyId, target, event.type === "damage" ? event.taken : 0, stood.after) : undefined;
-  const text = `${chance ? `${chance} ` : ""}${attackLine(made)}${did?.name === "Graze" ? ` ${did.says}` : ""}${event && stood ? ` ${eventLine(event, stood)}` : thrown.hit ? " It does no damage of its own." : ""}${did?.says && did.name !== "Graze" ? ` ${did.says}` : ""}${gift ? ` ${gift.says}` : ""}${ownSays ? ` ${ownSays}` : ""}${made.step ? ` ${made.step}` : ""}${held ? ` ${heldLine(held)}` : ""}`;
+  const text = `${chance ? `${chance} ` : ""}${attackLine(made)}${did?.name === "Graze" ? ` ${did.says}` : ""}${event && stood ? ` ${eventLine(event, stood)}` : thrown.hit ? " It does no damage of its own." : ""}${did?.says && did.name !== "Graze" ? ` ${did.says}` : ""}${gift ? ` ${gift.says}` : ""}${riderSays ? ` ${riderSays}` : ""}${ownSays ? ` ${ownSays}` : ""}${made.step ? ` ${made.step}` : ""}${held ? ` ${heldLine(held)}` : ""}`;
   const roll: DiceRoll = {
     label: "",
     sides: 20,

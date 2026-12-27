@@ -5,6 +5,7 @@
 import type { AttackRoll, Cover } from "./rulebook-attack.ts";
 import type { GiftDone } from "./rulebook-born.ts";
 import type { FightEvent } from "./rulebook-fight.ts";
+import { BLINKS, lastingOf, pinned, type LastingLine } from "./rulebook-lasting.ts";
 
 /** The most letters one telling may have. Longer than a call to the team, still a move and not a chapter. */
 export const TELL_MOST = 400;
@@ -91,9 +92,6 @@ export interface Stance {
 
 const none = (): Stance => ({ places: new Map(), next: new Map(), guard: new Set(), vex: new Map(), sapped: new Map(), slowed: new Map(), chilled: new Map(), prone: new Set(), hidden: new Set(), aim: new Set(), near: new Map(), slips: new Set(), numb: new Set(), ran: new Map() });
 
-/** Spells that take someone away without crossing what lies between: nobody gets an opening. */
-const BLINKS = new Set(["Misty Step", "Dimension Door", "Teleport", "Plane Shift", "Word of Recall", "Tree Stride"]);
-
 /** What one line of a fight says that this is read from. */
 export interface StanceLine {
   fight?: FightEvent;
@@ -101,9 +99,12 @@ export interface StanceLine {
   cast?: { personId: number; spell?: string; results: readonly { targetId: number; attack?: unknown }[] };
   tell?: FightTell;
   gift?: Pick<GiftDone, "personId" | "targetId" | "id">;
-  use?: { personId: number; action: string; what?: string; saves?: readonly { success: boolean }[] };
+  use?: { personId: number; action: string; what?: string; saves?: readonly { targetId?: number; success: boolean }[] };
   away?: readonly Apart[];
 }
+
+/** What an Unarmed Strike can do besides harm, by the name its line goes by (rulebook-grapple.ts). */
+export const GRAB_ACTIONS = ["grapple", "prone", "push"] as const;
 
 /** What an attack's line says when it was made from hiding: its target did not see the attacker. */
 export const FROM_HIDING = "Hidden: Advantage.";
@@ -141,7 +142,7 @@ export function stanceOf(lines: readonly (StanceLine | null)[]): Stance {
       s.near.get(b)?.delete(a);
     }
   };
-  for (const roll of lines) {
+  for (const [at, roll] of lines.entries()) {
     if (!roll) continue;
     if (roll.fight?.type === "start" || roll.fight?.type === "end") s = none();
     if (roll.fight?.type === "turn" || (roll.fight?.type === "leave" && roll.fight.next !== "")) {
@@ -151,7 +152,8 @@ export function stanceOf(lines: readonly (StanceLine | null)[]): Stance {
       s.slips.clear();
       s.ran.clear();
       s.numb.delete(turn);
-      s.prone.delete(turn);
+      // Someone held stays on the ground: "If your Speed is 0, you can't right yourself."
+      if (s.prone.has(turn) && !pinned(lastingOf(lines.slice(0, at + 1) as (LastingLine | null)[]), turn)) s.prone.delete(turn);
       until(s.sapped, turn);
       until(s.slowed, turn);
       until(s.chilled, turn);
@@ -205,6 +207,9 @@ export function stanceOf(lines: readonly (StanceLine | null)[]): Stance {
       part(a.personId);
       if (a.near !== undefined) link(a.near, a.personId);
     }
+    // Nobody is grabbed or shoved from farther than an arm's length, whatever came of it. A push parts them again below.
+    const grabbed = roll.use && (GRAB_ACTIONS as readonly string[]).includes(roll.use.action) ? roll.use.saves?.[0] : undefined;
+    if (grabbed?.targetId !== undefined && !(roll.use!.action === "push" && !grabbed.success)) link(roll.use!.personId, grabbed.targetId);
     if (roll.use?.action === "patient-defense") s.guard.add(roll.use.personId);
     if (roll.use && (roll.use.what === "Disengage" || roll.use.action === "patient-defense" || roll.use.action === "step-of-the-wind")) s.slips.add(roll.use.personId);
     if (roll.tell?.slips) s.slips.add(roll.tell.slips.personId);

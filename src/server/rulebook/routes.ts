@@ -43,6 +43,7 @@
 //   POST   /api/worlds/:world/stories/:story/book/fight/finish       the fight is over, and is told in short: { outcome, words }
 //   POST   /api/worlds/:world/stories/:story/experience    add to the Experience Points of the player's own character: { amount, why } or { fight: true, shared }
 //   POST   /api/worlds/:world/stories/:story/book/attack   roll one attack: { personId, targetId, attack, how, close, longRange, crowded, cover, advantage, disadvantage, fearOutOfSight, onGrappler, knockOut }
+//   POST   /api/worlds/:world/stories/:story/book/grab     somebody is grabbed or shoved in place of a blow, gets free, or is let go: { personId, targetId, does }
 //   POST   /api/worlds/:world/stories/:story/book/answer   a Reaction answers the hit that just landed in a fight, and the attack is made again with it: { answer, personId }
 //   POST   /api/worlds/:world/stories/:story/book/mend     a roll of someone's that just failed is mended, and its line made again: { messageId, personId, how }
 
@@ -59,6 +60,7 @@ import { mendRoll } from "./mend.ts";
 import { attackWith } from "./attack.ts";
 import { castSpell } from "./cast.ts";
 import { skipFightCall } from "./callfight.ts";
+import { grab } from "./grapple.ts";
 import { fightDo } from "./fight.ts";
 import { finishFight, talkInFight } from "./fightask.ts";
 import { tellInFight } from "./tell.ts";
@@ -230,6 +232,14 @@ function addPlayRoutes(hono: Hono, { app, worlds, play }: RulebookDeps, book: ()
     const w = world(c);
     const s = story(c, w);
     attackWith(w, s, await body(c), { writing: play.isWriting(w, s) });
+    play.nudge(w, s);
+    return c.json(play.getState(w, s));
+  });
+
+  hono.post(`${base}/book/grab`, async (c) => {
+    const w = world(c);
+    const s = story(c, w);
+    grab(w, s, await body(c), { writing: play.isWriting(w, s) });
     play.nudge(w, s);
     return c.json(play.getState(w, s));
   });
