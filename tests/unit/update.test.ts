@@ -16,7 +16,7 @@ import { KEPT_COPIES, KEPT_FOLDER, keepBeforeNewVersion } from "../../src/server
 import { Remote } from "../../src/server/remote/remote.ts";
 import { isBranchName, orderBranches, Updater, type Git } from "../../src/server/update.ts";
 import type { FromService, ToService } from "../../src/shared/shell.ts";
-import type { UpdateView } from "../../src/shared/update.ts";
+import { branchesOffered, branchLabel, type UpdateView } from "../../src/shared/update.ts";
 import { makeTestApp, type TestApp } from "../helpers/app.ts";
 
 let dir: string;
@@ -66,6 +66,18 @@ describe("where this copy stands", () => {
 
   it("puts the branch in use first, then main, then the rest by name", () => {
     expect(orderBranches(["zeta", "main", "alpha", "claude/x", "alpha"], "claude/x")).toEqual(["claude/x", "main", "alpha", "zeta"]);
+  });
+
+  it("offers the branches in use by a name that says what they are, and the rest only when asked", () => {
+    const all = ["claude/step-7-new-front-end", "Graph-Database", "claude/a-fix", "claude/b-fix"];
+    expect(branchesOffered(all, "claude/step-7-new-front-end", false)).toEqual(["Graph-Database"]);
+    expect(branchesOffered(all, "Graph-Database", false)).toEqual(["claude/step-7-new-front-end"]);
+    expect(branchesOffered(all, "claude/a-fix", false)).toEqual(["claude/step-7-new-front-end", "Graph-Database"]);
+    expect(branchesOffered(all, "Graph-Database", true)).toEqual(["claude/step-7-new-front-end", "claude/a-fix", "claude/b-fix"]);
+    // A copy that has none of them offers what it has.
+    expect(branchesOffered(["main", "side"], "main", false)).toEqual(["side"]);
+    expect(branchLabel("claude/step-7-new-front-end")).toBe("Main version");
+    expect(branchLabel("side")).toBe("side");
   });
 
   it("takes nothing for a branch's name that git could read as something else", () => {
