@@ -3,11 +3,12 @@
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { CreatureEntry, RuleBlock } from "../../src/shared/rulebook.ts";
-import { actionsOf, classStateOf, type UseNow } from "../../src/shared/rulebook-classes.ts";
+import { NOT_IN_FORM, actionsOf, classStateOf, type UseNow } from "../../src/shared/rulebook-classes.ts";
 import { classPicks, pickState, readPicks } from "../../src/shared/rulebook-picks.ts";
 import { planCheck, type Sheet } from "../../src/shared/rulebook-play.ts";
 import { formFromStatBlock } from "../../src/shared/rulebook-sheet.ts";
 import { BEASTS, BEAST_SHAPES, RECOMMENDED, beastNamed, formsFor, formsKnown, shapeHours, shapeWords, shapedSheet, shapesAt } from "../../src/shared/rulebook-shape.ts";
+import { giftsLeft } from "../../src/shared/rulebook-strikes.ts";
 import type { DiceRoll } from "../../src/shared/types.ts";
 import { attackWith } from "../../src/server/rulebook/attack.ts";
 import { castSpell, castingView } from "../../src/server/rulebook/cast.ts";
@@ -396,6 +397,93 @@ describe("Wild Shape, in a story", () => {
     expect(inForm(storyId)).toBe(false);
     expect(shapeNow(t.world, storyId, sam())).toBeNull();
     expect(vitalsNow(t.world, storyId, sam())).toMatchObject({ ac: 14, speed: 30 });
+  });
+
+  /** What a species gives, tried in a Wolf's form and out of it. */
+  const kin = async (species: string, born: object | undefined, level = 5): Promise<number> => {
+    const storyId = await ready();
+    const own = druid(level);
+    setSheet(t.world, sam(), { ...own, character: { ...own.character!, species: `species:${species}`, ...(born ? { born } : {}) } } as never);
+    return storyId;
+  };
+  const why = (storyId: number, id: string): string | undefined => usesView(t.world, storyId).find((u) => u.personId === sam())!.actions.find((a) => a.id === id)?.why;
+
+  it("keeps nothing of what a species gives, by the book's own list", async () => {
+    expect(words(WILD)).toContain(
+      "Your game statistics are replaced by the Beast's stat block, but you retain your creature type; Hit Points; Hit Point Dice; Intelligence, Wisdom, and Charisma scores; class features; languages; and feats.",
+    );
+    const pressed: [string, object | undefined, string[]][] = [
+      ["goliath", { gift: "cloud" }, ["clouds-jaunt", "large-form"]],
+      ["dragonborn", { ancestry: "red" }, ["breath-weapon", "draconic-flight"]],
+      ["gnome", { lineage: "rock" }, ["clockwork-make", "clockwork-start", "clockwork-dismantle"]],
+      ["orc", undefined, ["adrenaline-rush"]],
+      ["dwarf", undefined, ["stonecunning"]],
+    ];
+    for (const [species, born, ids] of pressed) {
+      const storyId = await kin(species, born);
+      for (const id of ids) expect(why(storyId, id), id).not.toBe(NOT_IN_FORM);
+      shape(storyId, "creature:wolf");
+      for (const id of ids) expect(why(storyId, id), id).toBe(NOT_IN_FORM);
+      expect(() => useFeature(t.world, storyId, { personId: sam(), action: ids[0]!, targets: [sarah()] }, quiet)).toThrow(NOT_IN_FORM);
+      // Their class's own are kept.
+      expect(why(storyId, "wild-shape-end")).toBe("");
+      useFeature(t.world, storyId, { personId: sam(), action: "wild-shape-end" }, quiet);
+      expect(why(storyId, ids[0]!), species).not.toBe(NOT_IN_FORM);
+    }
+  });
+
+  it("every use a species gives is held back, and none of a class", () => {
+    const now: UseNow = { who: "Sam", personId: 1, left: {}, on: ["wild-shape"], slots: [], people: [], lastHit: 0 } as never;
+    for (const species of ["goliath", "dragonborn", "gnome", "orc", "dwarf"]) {
+      const plain = classStateOf(druid(20))!;
+      const without = new Set(actionsOf(plain, now).map((a) => a.id));
+      const born = { gift: "stone", ancestry: "red", lineage: "rock" } as never;
+      for (const a of actionsOf({ ...plain, species, born }, now)) expect(a.why === NOT_IN_FORM, a.id).toBe(!without.has(a.id));
+    }
+  });
+
+  it("ends Large Form as the Beast's form is taken, and puts no giant's gift behind a hit", async () => {
+    const storyId = await kin("goliath", { gift: "fire" });
+    useFeature(t.world, storyId, { personId: sam(), action: "large-form" }, quiet);
+    expect(vitalsNow(t.world, storyId, sam()).speed).toBe(40);
+    const taken = shape(storyId, "creature:wolf");
+    expect(taken.use!.notes).toContain("Large Form ends: a Beast's form keeps nothing of what their species gives.");
+    expect(isOn(t.world, storyId, sam(), "large-form")).toBe(false);
+    expect(vitalsNow(t.world, storyId, sam()).speed).toBe(40);
+    const view = usesView(t.world, storyId).find((u) => u.personId === sam())!;
+    expect(giftsLeft(view)).toBe(0);
+    bookDice.d20 = () => 19;
+    const bite = attackWith(t.world, storyId, { personId: sam(), targetId: sarah(), attack: "Bite", extras: ["giant-ancestry"] }, quiet);
+    expect(bite.attack!.hit).toBe(true);
+    expect(bite.gift).toBeUndefined();
+    expect(bite.attack!.damage.map((d) => d.kind)).toEqual(["Piercing"]);
+  });
+
+  it("an Orc's Relentless Endurance does not hold them up in the form, and does out of it", async () => {
+    const storyId = await kin("orc", undefined);
+    shape(storyId, "creature:wolf");
+    changeHitPoints(t.world, storyId, { action: "damage", personId: sam(), amount: 25 }, quiet);
+    expect(standingIn(t.world, storyId, sam()).standing.state).not.toBe("up");
+    const other = await kin("orc", undefined);
+    changeHitPoints(t.world, other, { action: "damage", personId: sam(), amount: 20 }, quiet);
+    expect(standingIn(t.world, other, sam()).standing).toMatchObject({ state: "up", hp: 1 });
+  });
+
+  it("from level 18 casts none of the spells a species gives, and keeps those of a Human's feat", async () => {
+    const storyId = await kin("tiefling", { legacy: "infernal", lineage: "infernal" }, 18);
+    shape(storyId, "creature:wolf");
+    const spell = (name: string) => castingView(t.world, storyId).find((c) => c.personId === sam())!.spells.find((s) => s.name === name);
+    expect(spell("Thaumaturgy")!.barred).toBe("Thaumaturgy comes from Sam Calloway's species, and a Beast's form keeps nothing of that. Leave the form under Features first.");
+    expect(spell("Guidance")!.barred).toBeUndefined();
+    expect(() => castSpell(t.world, storyId, { personId: sam(), spell: "Thaumaturgy", targets: [] }, quiet)).toThrow("comes from Sam Calloway's species");
+    useFeature(t.world, storyId, { personId: sam(), action: "wild-shape-end" }, quiet);
+    expect(spell("Thaumaturgy")!.barred).toBeUndefined();
+    // "class features; languages; and feats": Magic Initiate is a feat.
+    const human = await kin("human", { feat: "magic-initiate", list: "wizard", spells: ["Light"], spell: "Sleep" }, 18);
+    shape(human, "creature:wolf");
+    const light = castingView(t.world, human).find((c) => c.personId === sam())!.spells.find((s) => s.name === "Light");
+    expect(light).toBeDefined();
+    expect(light!.barred ?? "").not.toContain("species");
   });
 
   it("plays their own sheet for a form named before the forms were a list, when the book has no such Beast", async () => {

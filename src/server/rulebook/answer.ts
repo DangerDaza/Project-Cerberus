@@ -11,7 +11,7 @@
 // same dice and the answer in it. All of it in one go: when the Reaction is
 // refused after all, nothing has changed.
 
-import { ANSWER_IDS, deflects, shieldWould, type AnswerChoice, type AnswerId, type AnswerOffer, type HitAnswer } from "../../shared/rulebook-answers.ts";
+import { AFTER_HIT, ANSWER_IDS, deflects, shieldWould, type AnswerChoice, type AnswerId, type AnswerOffer, type HitAnswer } from "../../shared/rulebook-answers.ts";
 import { ATTACK_EFFECTS } from "../../shared/rulebook-attack.ts";
 import { standingOf, vitalsOf } from "../../shared/rulebook-full.ts";
 import { OWN, ownAnswerUses } from "../../shared/rulebook-subplay.ts";
@@ -96,6 +96,16 @@ export function answersNow(world: WorldDb, storyId: number): AnswerOffer | null 
       answers.push({ id: "deflect-attacks", personId: target.personId, who: target.name, name: "Deflect Attacks", would: `1d10 ${signed(abilityModifier(sheet.scores.dex) + level)} would come off its ${dealt} damage.` });
     }
   }
+  // A Goliath's gift answers damage from anyone, seen or not (character-origins/character-species/species-descriptions/goliath).
+  if (wasUp && free(target.personId)) {
+    if (can(target.personId, "stones-endurance")) {
+      answers.push({ id: "stones-endurance", personId: target.personId, who: target.name, name: "Stone's Endurance", would: `1d12 ${signed(abilityModifier(sheetOf(world, target.personId).scores.con))} would come off its ${dealt} damage.` });
+    }
+    // The hit has landed by then: whoever it brought down is Unconscious, and takes no Reaction.
+    if (can(target.personId, "storms-thunder") && usable(world, storyId, target.personId)) {
+      answers.push({ id: "storms-thunder", personId: target.personId, who: target.name, name: "Storm's Thunder", would: `The hit stands, and ${attacker.name} takes 1d8 Thunder damage.` });
+    }
+  }
   // A Bard's Cutting Words, for anyone on their side who sees it land.
   for (const f of fight.fighters) {
     if (f.side !== target.side || !free(f.personId) || !sees(f.personId) || !can(f.personId, "cutting-words")) continue;
@@ -167,6 +177,8 @@ export function answerHit(world: WorldDb, storyId: number, raw: unknown, opts: {
 
   // One of a subclass of the world's own works on the blow as it landed: its line says what is left of it (uses.ts).
   if (chosen.id.startsWith(OWN)) return useFeature(world, storyId, { personId: chosen.personId, action: chosen.id, ...(chosen.personId === offer.targetId ? {} : { target: offer.targetId }), ...(chosen.amount === undefined ? {} : { amount: chosen.amount }) }, opts);
+
+  if (AFTER_HIT.includes(chosen.id)) return useFeature(world, storyId, { personId: chosen.personId, action: chosen.id }, opts);
 
   return world.db.transaction(() => {
     // The attack never landed as it was: the Reaction comes before it, and it is made again after.

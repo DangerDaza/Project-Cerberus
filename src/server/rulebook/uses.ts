@@ -16,6 +16,7 @@ import {
   actionsOf,
   leftOf,
   resourcesOf,
+  SPECIES_STATES,
   stateName,
   usableDown,
   useAction,
@@ -133,7 +134,7 @@ function nowOf(world: WorldDb, storyId: number, person: { id: number; name: stri
     people: peopleOf(world, storyId, events, lines),
     did: lastingNow(world, storyId).flatMap((g) => (g.by === person.id ? [{ personId: g.personId, what: g.what }] : [])),
     lastHit: blow?.event.taken ?? lastHitOf(events, person.id),
-    ...(blow ? { blow: { by: blow.by, byName: blow.by === null ? "" : (world.getPerson(blow.by)?.name ?? ""), taken: blow.event.taken, kind: blow.event.kind, ...(blow.how ? { how: blow.how } : {}) } } : {}),
+    ...(blow ? { blow: { by: blow.by, byName: blow.by === null ? "" : (world.getPerson(blow.by)?.name ?? ""), taken: blow.event.taken, kind: blow.event.kind, ...(blow.how ? { how: blow.how } : {}), ...(blow.past ? { past: true as const } : {}) } } : {}),
     ...(turn && hitsOf(world, storyId).used(person.id).includes(SPARED) ? { spared: true } : {}),
     ...(turn ? { fight: { moved: turn.left.feet > 0, covered: stanceNow(world, storyId).places.get(person.id)?.cover === "three-quarters", mine: turn.mine, done: turnDone(lines, person.id) ?? { hits: [], used: [] } }, used: hitsOf(world, storyId).used(person.id).filter((id) => id.startsWith(OWN)) } : {}),
     casts: castsNow(world, storyId, person.id, turn !== null, lines),
@@ -310,6 +311,7 @@ export function useFeature(
   const form = out.on === "wild-shape" ? beastNamed(out.what ?? "") : undefined;
   const taken = form ? formOf(form.id) : null;
   if (taken) notes.push(`${shapeWords(taken.name, shapedSheet(sheet, taken))} Their Hit Points stay their own, and the form lasts ${out.hours === 1 ? "an hour" : `${out.hours ?? 1} hours`} at most.`);
+  if (out.on === "wild-shape") for (const id of uses.state.on.filter((s) => SPECIES_STATES.includes(s))) notes.push(`${stateName(id, {})} ends: a Beast's form keeps nothing of what their species gives.`);
   const results: NonNullable<UseRoll["results"]> = [];
   const saves: UseSave[] = [];
   // What it leaves on anyone, kept by the line while a fight is on (src/shared/rulebook-lasting.ts). Outside a fight
