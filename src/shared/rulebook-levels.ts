@@ -185,6 +185,8 @@ export interface Character {
    */
   spellsAt?: string;
   cantripsAt?: string;
+  /** When a High Elf's Wizard cantrip was last settled (src/shared/rulebook-born-swap.ts). The server writes it. */
+  bornAt?: string;
   /**
    * When each of the class's choices that goes by a rest last changed, by group (src/shared/rulebook-pick-swap.ts):
    * the forms of Wild Shape, a land, Hunter's Prey. The server writes it.
@@ -298,6 +300,7 @@ export function readCharacter(raw: unknown): { character: Character | null; erro
       ...(typeof r.drilled === "string" && WHEN.test(r.drilled) ? { drilled: r.drilled } : {}),
       ...(typeof r.spellsAt === "string" && WHEN.test(r.spellsAt) ? { spellsAt: r.spellsAt } : {}),
       ...(typeof r.cantripsAt === "string" && WHEN.test(r.cantripsAt) ? { cantripsAt: r.cantripsAt } : {}),
+      ...(typeof r.bornAt === "string" && WHEN.test(r.bornAt) ? { bornAt: r.bornAt } : {}),
       ...pickedOf(r.pickedAt),
       ...(typeof r.kin === "string" && ID.test(r.kin) ? { kin: r.kin } : {}),
       ...(born ? { born } : {}),

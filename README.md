@@ -1655,7 +1655,9 @@ spell says it by itself, and "Check" has a tick for it.
 Some species let a character choose: a Goliath one of six giants' gifts, a
 Dragonborn their dragon, an Elf or a Gnome a lineage, a Tiefling a legacy, a
 Human their size and one more feat. It is asked in the steps that make a
-character, and on the sheet of anyone made earlier. The app then plays it: the
+character, and on the sheet of anyone made earlier. Once saved it stays, as the
+book has it: only a High Elf's cantrip can be replaced, after a Long Rest, and
+one spell of Magic Initiate with each new level. The app then plays it: the
 gift's damage and its count, the breath's saving throws, the spells they are
 born with, and a Human's Heroic Inspiration, one die thrown again after each
 Long Rest. When a roll the narrator asked for fails, it waits for that choice.

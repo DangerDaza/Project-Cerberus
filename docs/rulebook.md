@@ -1198,8 +1198,8 @@ What people carry, fights with company, and ending a scene (R45, R46):
     first choice whenever it likes. Making them anew from a class is a new
     start, and is free too.
 155. What a species lets someone choose can be chosen or changed on the sheet
-    at any time. The book has it chosen once, when the character is made; the
-    app cannot tell a correction from a change of mind.
+    at any time. Not since R84: what was never chosen can be, and what was
+    chosen changes only as the book lets it.
 156. A sheet that never chose has nothing of it: no gift, no breath, no
     lineage's spells. It says what is still to choose. The two exceptions are
     a spellcasting ability (the highest of the three counts) and a High Elf's
@@ -1911,15 +1911,31 @@ What people carry, fights with company, and ending a scene (R45, R46):
     level does not let them replace stays ticked and cannot be unticked;
     once one is unticked where one is allowed, the others stay.
 394. Not held in this piece: the spells of a species or a feat chosen under
-    Class and level (a High Elf's cantrip "Whenever you finish a Long
-    Rest", Magic Initiate's "Whenever you gain a new level"), since nothing
-    keeps when they were chosen; and the spells a world's own subclass has
+    Class and level, which are held since R84; and the spells a world's own subclass has
     someone choose, which change one at a time with a new level and are
     held there (R80).
 395. Not in this piece either: a class's other choices the book lets
     change only with a new level or a Long Rest (Metamagic options,
     Eldritch Invocations, a Mystic Arcanum, Magical Discoveries, the forms
     of Wild Shape). They are held since R85 (picks 411 to 425).
+396. What a species lets someone choose is chosen once: a gift, a dragon, a
+    lineage or a legacy, the ability its spells are cast with, a size, an
+    Origin feat, its spell list, its skills and tools. A saved one stays.
+    The way out of a wrong choice is a character made anew, or a sheet taken
+    away and made again.
+397. What was never chosen can be chosen at any time and is free, so a sheet
+    from before the app asked loses nothing. An ability never chosen goes on
+    counting as the highest of the three until one is.
+398. A High Elf's first cantrip is free to choose when their lineage is
+    chosen: the book starts them with Prestidigitation, and whoever steps
+    into a story has slept before it. From then on each change needs a Long
+    Rest that ended after the last one, in any story of the world.
+399. One spell of Magic Initiate, a cantrip or the level 1 spell, can be
+    replaced for each level the save raises them by. A level gone up without
+    using that is not kept for later, as with a Bard's spells (pick 386).
+400. A sheet that names another species is another person to the book, and
+    all of it is chosen afresh. Another class with the same species keeps
+    what was chosen.
 411. A choice of the class is "taken off" when an answer saved on the sheet
     is no longer among the answers sent. Filling a place that is still
     open replaces nothing and is free at any time: the first answer, and a
@@ -1977,7 +1993,7 @@ What people carry, fights with company, and ending a scene (R45, R46):
     came with R86 (pick 426).
 424. Not held here: the weapons whose mastery they use (R59), the
     subclass itself and what a world's own subclass has them choose (R76,
-    R80), and what a species or a feat has them choose (R78).
+    R80), and what a species or a feat has them choose (R84).
 425. The server checks when a choice changes, not whether the new answer
     is one the class offers at that level: the steps and the questions of
     a new level do that, and refuse to go on with one that is not.
@@ -3641,8 +3657,8 @@ species it plays as asks (pick 147).
 
 **Where it is kept.** `character.born` on the sheet, and nothing on any other
 part of it: `playedSheet` in `src/shared/rulebook-played.ts` adds what it
-gives whenever a sheet is read. So a choice changed takes its spells and its
-Resistance with it, and what was typed by hand stays. No new kind of event is
+gives whenever a sheet is read. So a choice that changes takes what it gave with
+it, and what was typed by hand stays. When one may change is R84. No new kind of event is
 saved in a story.
 
 **Held against the book.** `tests/unit/rulebook-born.test.ts` reads each
@@ -5071,9 +5087,37 @@ sheet's line and its held buttons, the list of spells, the server's
 refusal, the change after a Long Rest, the questions of a new level, a
 Wizard's spellbook, and the sheet on a phone).
 
-Still the player's: the spells of a species or a feat and of a world's own
-subclass (pick 394). A class's other choices that change with a level or a
-rest (pick 395) are held since R85.
+Still the player's: the spells of a world's own subclass (pick 394). A
+class's other choices that change with a level or a rest (pick 395) are held
+since R85.
+
+## R84. What a species lets someone choose is chosen once
+
+The rest of pick 394, and the end of pick 155. A saved Goliath could trade
+Stone's Endurance for Fire's Burn before a fight and trade it back after. The
+book has each such choice made with the species: "Some traits involve making
+a choice from a handful of options", a size "chosen when you select this
+species", an ability "when you select the lineage". So in a Full world a
+saved one stays (picks 396 to 400). Two of them the book itself lets change:
+
+**A High Elf's cantrip.** "Whenever you finish a Long Rest, you can replace
+that cantrip with a different cantrip from the Wizard spell list." When it
+was last settled is kept on the sheet as `bornAt`, an optional field that the
+server writes, and a Long Rest counts when it ended later.
+
+**The spells of Magic Initiate.** "Whenever you gain a new level, you can
+replace one of the spells you chose for this feat with a different spell of
+the same level from the chosen spell list."
+
+The rules are in `src/shared/rulebook-born-swap.ts`. The server refuses a
+save by them in `src/server/rulebook/light.ts`, with the reason in words, and
+the sheet holds the ticks that cannot be changed and says why beside each
+question. No new table and no new kind of line.
+
+Held against the book by `tests/unit/rulebook-born-swap.test.ts` (every
+sentence quoted here, each kind of choice, a Long Rest used once, a rise of a
+level, someone made anew) and on the screen by
+`tests/e2e/37-species-gifts.spec.ts`.
 
 ## R85. A class's other choices change when the book lets them
 
