@@ -26,7 +26,7 @@ import { characterOf, openWith, type Taken } from "../../shared/rulebook-levels.
 import { ABILITIES, ABILITY_NAME, abilityModifier, signed, skillOf, toolOf, type SkillId, type ToolId } from "../../shared/rulebook-play.ts";
 import type { SheetFromBook } from "../../shared/rulebook-sheet.ts";
 import { spellFacts } from "../../shared/rulebook-spells.ts";
-import { BOOK_RECOMMENDED, bookProblem, bookSize, bookWords } from "../../shared/rulebook-spellbook.ts";
+import { BOOK_RECOMMENDED, bookProblem, bookSize, bookWords, savantOf, type HasSavant } from "../../shared/rulebook-spellbook.ts";
 import { api, messageOf } from "../api.ts";
 import { Button, Field, Notice } from "../ui.tsx";
 import type { OwnSubclass, Path } from "../../shared/rulebook-subclass.ts";
@@ -495,7 +495,7 @@ function Steps({ cls, level, background, species, full, subclasses, book, onTake
       {full && plan.spells && (
         <section className="maker-step" data-maker-step="spells">
           <h4 className="maker-head">{++step}. Spells</h4>
-          <SpellPicks spells={plan.spells} choices={choices} set={set} cantrips={made.cantrips} always={made.always} level={plan.level} evoker={plan.subclass !== null && choices.subclass} />
+          <SpellPicks spells={plan.spells} choices={choices} set={set} cantrips={made.cantrips} always={made.always} level={plan.level} savant={savantOf(plan.subclass !== null && choices.subclass, own)} />
         </section>
       )}
 
@@ -564,7 +564,7 @@ export function SpellPicks({
   cantrips: cantripCount,
   always = [],
   level = 1,
-  evoker = false,
+  savant = false,
   locked,
 }: {
   spells: NonNullable<MakerPlan["spells"]>;
@@ -576,8 +576,8 @@ export function SpellPicks({
   always?: readonly AlwaysSpell[];
   /** Their level in the class, for what a Wizard's spellbook holds by then. */
   level?: number;
-  /** A Wizard whose subclass is the book's Evoker: Evocation Savant adds spells to the book for free. */
-  evoker?: boolean;
+  /** A Wizard whose subclass adds spells of a school to the book for free, as the book's Evoker does. */
+  savant?: HasSavant;
   /** At a new level: whether a spell already saved on the sheet has to stay, as the book lets it change (rulebook-spell-swap.ts). */
   locked?: (name: string) => boolean;
 }) {
@@ -630,7 +630,7 @@ export function SpellPicks({
   const bookList = asked.list.filter((s) => s.level > 0);
   const bookLevels = [...new Set(bookList.map((s) => s.level))];
   const bookEntries = bookList.filter((s) => inBook.includes(s.name));
-  const bookFull = (s: SpellEntry): boolean => bookProblem([...bookEntries, s], level, evoker) !== "";
+  const bookFull = (s: SpellEntry): boolean => bookProblem([...bookEntries, s], level, savant) !== "";
   /** What a caster prepares from: the class's list, or for a Wizard the spells of their book. */
   const offered = kept ? bookEntries.filter((s) => !theirs(s.name)) : spells.list.filter((s) => s.level > 0);
   const preparedLevels = kept ? spellLevels.filter((lvl) => offered.some((s) => s.level === lvl)) : spellLevels;
@@ -661,7 +661,7 @@ export function SpellPicks({
         <div className="field" role="group" aria-label="Spellbook">
           <span className="field-label">Spellbook</span>
           <span className="field-hint" data-maker-spellbook>
-            {bookEntries.length} of {bookSize(level, evoker)} chosen. The class puts in {bookWords(level, evoker)} The rule book recommends {BOOK_RECOMMENDED.slice(0, -1).join(", ")} and{" "}
+            {bookEntries.length} of {bookSize(level, savant)} chosen. The class puts in {bookWords(level, savant)} The rule book recommends {BOOK_RECOMMENDED.slice(0, -1).join(", ")} and{" "}
             {BOOK_RECOMMENDED.at(-1)} to start with. A spell copied into the book in the story is added on the sheet.
           </span>
           {bookLevels.map((lvl) => {

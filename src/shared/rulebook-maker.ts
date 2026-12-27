@@ -40,7 +40,7 @@ import { ABILITIES, ABILITY_NAME, SKILLS, TOOLS, abilityFrom, abilityModifier, s
 import { slotsFor, type SheetSpell } from "./rulebook-spells.ts";
 import { SUBCLASS_LEVEL, subclassOf } from "./rulebook-classes.ts";
 import type { OwnSubclass } from "./rulebook-subclass.ts";
-import { BOOK_CLASS, bookNames, bookOpen, bookProblem, inBook } from "./rulebook-spellbook.ts";
+import { BOOK_CLASS, bookNames, bookOpen, bookProblem, inBook, savantOf } from "./rulebook-spellbook.ts";
 import { MASTERY_WORDS, SECRET_LISTS, alwaysPrepared, classPicks, giftsOf, keptPicks, pickState, type AlwaysSpell, type ClassPick, type Picks } from "./rulebook-picks.ts";
 
 // ---- a Monk's Martial Arts --------------------------------------------------------------
@@ -683,7 +683,7 @@ export function makeCharacter(
     // classes/wizard/wizard-class-features/level-1-spellcasting, "Spellbook" and "Prepared Spells of Level 1+":
     // what the class has put in the book by this level, and "choose four spells from your spellbook".
     // Choices made before the app kept a spellbook have none: it starts as the spells they prepared.
-    const evoker = sub === true;
+    const savant = savantOf(sub === true, opts.own);
     const inIt = plan.spells.spellbook ? bookNames(choices.spellbook ?? big) : [];
     const spellbookProblem = (): string => {
       const not = inIt.filter((n) => !((find(n)?.level ?? 0) >= 1));
@@ -691,7 +691,7 @@ export function makeCharacter(
       const wrongBook = bookProblem(
         inIt.map((n) => find(n)!),
         plan.level,
-        evoker,
+        savant,
       );
       if (wrongBook) return wrongBook;
       // classes/wizard/wizard-class-features/level-18-spell-mastery and level-20-signature-spells: both are chosen "in your spellbook".
@@ -717,7 +717,7 @@ export function makeCharacter(
       if (big.length < prepared) open.push(`Spells: ${times(prepared - big.length, "more spell", "more spells")} of level 1${maxLevel > 1 ? ` to ${maxLevel}` : ""}${plan.spells.spellbook ? " from the spellbook" : ""}.`);
       if (plan.spells.spellbook) {
         made.spellbook = inIt.map((n) => find(n)!.name);
-        const more = bookOpen(inIt.length, plan.level, evoker);
+        const more = bookOpen(inIt.length, plan.level, savant);
         if (more > 0) open.unshift(`Spellbook: ${times(more, "more spell", "more spells")} of level 1${maxLevel > 1 ? ` to ${maxLevel}` : ""}.`);
       }
     }
