@@ -364,8 +364,8 @@ Under the line you write on are the words for what can be done next, in
 three groups. The first row is for the story as it stands: Send, and what can
 be done to the last reply (Another version, Edit, Continue, Undo), and End the scene. After it
 come what you can add to your own line (Private note to narrator, and Ideas
-when it is switched on), then what is rolled (Dice, and in a world played by
-the rule book Check, Attack, Cast, Hit Points, Fight, Rest and Belongings).
+when it is switched on), then what is rolled (Roll, and in a world played by
+the rule book Attack, Cast, Hit Points, Fight, Rest and Belongings).
 
 Everything else is one key away. **Tab** opens the other pages of a story,
 at the one you last used. They are listed in groups: where the story stands
@@ -1652,9 +1652,11 @@ makes a character,
 and rolls ability checks and saving throws by
 the book: against its difficulties, with Advantage and Disadvantage, with
 the book's fifteen conditions counted in, and with one of its thirty-seven
-tools where a thing is done with one. "Check" under the line you write on
-makes a roll; the result goes into the story and the narrator has to write
-from it. The narrator may also stop and ask for a roll, which you can make or
+tools where a thing is done with one. "Roll" under the line you write on
+opens a screen for it, filled in from the story and from the line you have
+begun: one small request to the note-taker's AI says which roll is called for
+and how hard it is, and you roll it, change it or pick another. The result
+goes into the story and the narrator has to write from it. The narrator may also stop and ask for a roll, which you can make or
 turn down. Turned off again, a story goes on exactly as it did before.
 
 The switch has a third position, "Full", which is Light with Hit Points: a
@@ -1673,7 +1675,9 @@ and can play someone else's turn for you. "Cast" casts a spell from a sheet:
 the app spends the spell slot, rolls the spell attack or each target's saving
 throw, deals the damage or the healing where the spell's own words say what
 it is, keeps track of who is concentrating on what, and hands the narrator
-the spell's text from the rule book. A sheet's spellcasting comes from a stat
+the spell's text from the rule book. "Attack" and "Cast" open screens of
+their own, filled in from the story and the line you have begun as "Roll" is,
+with one small request to the note-taker's AI each time. A sheet's spellcasting comes from a stat
 block, from a class and level, or is typed. "Rest" takes a Short Rest or a
 Long Rest: a Short Rest spends the Hit Point Dice you say and heals by them,
 a Long Rest brings back Hit Points, Hit Point Dice and spell slots, and
@@ -1690,12 +1694,14 @@ Stonecunning, a Goliath's Large Form, a Dragonborn's Breath Weapon and
 Draconic Flight are under "Features" with what is left of each. A Halfling, an
 Elf and a Dwarf have Advantage on a saving throw against being Frightened, Charmed or
 Poisoned: the narrator says what a roll is against when it asks for one, a
-spell says it by itself, and "Check" has a tick for it.
+spell says it by itself, and "Roll" has a tick for it.
 
 Some species let a character choose: a Goliath one of six giants' gifts, a
 Dragonborn their dragon, an Elf or a Gnome a lineage, a Tiefling a legacy, a
 Human their size and one more feat. It is asked in the steps that make a
-character, and on the sheet of anyone made earlier. The app then plays it: the
+character, and on the sheet of anyone made earlier. Once saved it stays, as the
+book has it: only a High Elf's cantrip can be replaced, after a Long Rest, and
+one spell of Magic Initiate with each new level. The app then plays it: the
 gift's damage and its count, the breath's saving throws, the spells they are
 born with, and a Human's Heroic Inspiration, one die thrown again after each
 Long Rest. When a roll the narrator asked for fails, it waits for that choice.
@@ -1869,7 +1875,30 @@ level, a Wizard's after a Long Rest. The sheet says which it is and holds
 "Take off" until then, the questions of a new level let one be unticked
 where the level allows it, and a save that changes more is refused with the
 reason. A place that is still open is filled at any time, and someone made
-anew from a class starts free. A sheet keeps the
+anew from a class starts free. The class's other choices are held the same
+way: a Fighter's Fighting Style, a Metamagic option, an Eldritch
+Invocation, an arcanum spell and a spell of Magical Discoveries are
+replaced one at a time when they gain a level; a known form of Wild Shape
+and a spell of Spell Mastery one after a Long Rest; a Land Druid's land
+after a Long Rest and Hunter's Prey and Defensive Tactics after a Short or
+a Long Rest; and a choice the rule book gives no way to change, such as a
+Divine Order or a Paladin's Fighting Style, stays as chosen. The questions
+of a new level say under each what can change and keep the rest ticked,
+and a save that changes more is refused with the reason. Between levels the
+same questions are on the sheet under "Choices of the class": a place that
+is still open is filled there at any time, and a choice a rest lets change
+is changed there once the rest is finished, with what it puts on the sheet
+(a land's spells) following it. A Warlock's pacts are questions of the
+same kind. Pact of the Blade asks which Simple or Martial Melee weapon is
+the pact weapon and whether it deals its own damage type or Necrotic,
+Psychic or Radiant: the app writes its attack with their Proficiency Bonus
+and with Charisma where that is the better score, only that weapon is
+struck with Charisma or has Thirsting Blade's second attack, and both
+answers change at any time. Pact of the Tome asks for the three cantrips
+and the two level 1 rituals of the Book of Shadows, from any class's list:
+they are always prepared, and are chosen again after a Short or a Long
+Rest. Eldritch Mind's Advantage is given to the saving throw the app rolls
+to keep Concentration. A sheet keeps the
 armour and Shield someone wears, and the app counts what they cost: armour
 whose line in the table says so gives Disadvantage on Dexterity (Stealth)
 checks, armour worn without training gives Disadvantage on every roll made

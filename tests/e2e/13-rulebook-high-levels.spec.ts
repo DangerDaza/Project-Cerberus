@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { PlayState, WorldDetail } from "../../src/shared/types.ts";
-import { finished, json, openStory } from "./helpers.ts";
+import { choose, finished, json, openStory } from "./helpers.ts";
 
 // The rule book: classes at levels 6 to 20. A tick on an attack that deals a
 // damage type of the player's choosing, an Evoker's Overchannel on the Cast
@@ -72,9 +72,9 @@ test("a Cleric's Divine Strike is a tick on the attack, with the damage type the
   await expect(blow).toContainText("Divine Strike: 1d8 Necrotic damage more.");
   await expect(blow.locator(".book-numbers")).toContainText("9 damage. 51 of 60 Hit Points.");
   expect(await hpOf(request, worldId, storyId, "Sarah")).toBe(51);
-  // Once a turn: the tick is off again, and the type stays as it was chosen.
+  // Once a turn: the tick is off again the next time the screen opens.
+  await page.getByRole("button", { name: "Attack", exact: true }).click();
   await expect(extras.locator('[data-attack-extra="divine-strike"]')).not.toBeChecked();
-  await expect(kind).toHaveValue("Necrotic");
 });
 
 test("an Evoker's Overchannel is a tick on the spell: the most it can deal, and from the second time it hurts them", async ({ page, request }) => {
@@ -91,11 +91,11 @@ test("an Evoker's Overchannel is a tick on the spell: the most it can deal, and 
   const form = page.getByRole("form", { name: "Cast" });
   const over = form.locator("[data-cast-overchannel]");
   // A cantrip is cast with no spell slot, and a spell that rolls no damage has nothing to raise: no tick for either.
-  await field(form, "Which spell").selectOption("Fire Bolt");
+  await choose(form, "Which spell", "Fire Bolt");
   await expect(over).toHaveCount(0);
-  await field(form, "Which spell").selectOption("Mage Armor");
+  await choose(form, "Which spell", "Mage Armor");
   await expect(over).toHaveCount(0);
-  await field(form, "Which spell").selectOption("Fireball");
+  await choose(form, "Which spell", "Fireball");
   await expect(over).not.toBeChecked();
   await expect(form).toContainText("Every damage die counts as its highest number. The first time since a Long Rest costs them nothing.");
   // A slot above level 5 takes the tick away.
@@ -116,6 +116,9 @@ test("an Evoker's Overchannel is a tick on the spell: the most it can deal, and 
   expect(await hpOf(request, worldId, storyId, "Sam Calloway")).toBe(60);
 
   // The tick is off again, and now says what it will cost.
+  await page.getByRole("button", { name: "Cast", exact: true }).click();
+  await choose(form, "Which spell", "Fireball");
+  await form.getByRole("group", { name: "Cast at" }).getByLabel("Sarah").check();
   await expect(over).not.toBeChecked();
   await expect(form).toContainText("Used once since a Long Rest: it costs them 2d12 Necrotic damage for each level of the slot.");
   await over.check();
@@ -132,7 +135,8 @@ test("an Evoker's Overchannel is a tick on the spell: the most it can deal, and 
   await expect(bookLines(page)).toHaveCount(1);
   expect(await hpOf(request, worldId, storyId, "Sam Calloway")).toBe(60);
   expect(await hpOf(request, worldId, storyId, "Sarah")).toBe(149);
-  await field(form, "Which spell").selectOption("Fireball");
+  await page.getByRole("button", { name: "Cast", exact: true }).click();
+  await choose(form, "Which spell", "Fireball");
   await expect(form).toContainText("Used once since a Long Rest");
 });
 
@@ -260,7 +264,7 @@ test.describe("on a small touch screen", () => {
     await finished(page);
     await page.getByRole("button", { name: "Cast", exact: true }).click();
     const form = page.getByRole("form", { name: "Cast" });
-    await field(form, "Which spell").selectOption("Fireball");
+    await choose(form, "Which spell", "Fireball");
     const tick = form.locator("label.check").filter({ has: page.locator("[data-cast-overchannel]") });
     await expect(tick).toContainText("Overchannel");
     const box = await tick.boundingBox();

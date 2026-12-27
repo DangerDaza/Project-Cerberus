@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { finished, json, openSheet, openStory } from "./helpers.ts";
+import { finished, json, openRoll, openSheet, openStory } from "./helpers.ts";
 
 // The rule book: the armour and Shield a character wears are kept on their
 // sheet, and the app counts by itself what they cost (docs/rulebook.md R71).
@@ -72,7 +72,7 @@ async function wears(page: Page, at: { worldId: string; storyId: number }, press
   // In the story, a Dexterity (Stealth) check has Disadvantage, and says why.
   await page.goto(`/#/world/${worldId}/story/${storyId}`);
   await finished(page);
-  await press(page.getByRole("button", { name: "Check", exact: true }));
+  await openRoll(page);
   const form = page.getByRole("form", { name: "Roll a check" });
   await field(form, "Skill").selectOption("stealth");
   await expect(field(form, "Ability")).toHaveValue("dex");

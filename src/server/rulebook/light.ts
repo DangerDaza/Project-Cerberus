@@ -62,6 +62,7 @@ import { readAttacks } from "../../shared/rulebook-attack.ts";
 import { readVitals } from "../../shared/rulebook-full.ts";
 import { readChallenge } from "../../shared/rulebook-encounter.ts";
 import { readCharacter, readExperience, type Character, type OwnSpecies } from "../../shared/rulebook-levels.ts";
+import { bornProblem, bornSettled } from "../../shared/rulebook-born-swap.ts";
 import { drilledAt, swapProblem } from "../../shared/rulebook-mastery-swap.ts";
 import { settledAt, spellSwapProblem } from "../../shared/rulebook-spell-swap.ts";
 import { chosenOf, mostPrepared, spellHolds, syncChoices } from "./spellswap.ts";
@@ -71,6 +72,7 @@ import type { Drawn } from "../../shared/rulebook-answers.ts";
 import { companionSheet, readCompanion } from "../../shared/rulebook-companion.ts";
 import { playedSheet } from "../../shared/rulebook-played.ts";
 import type { OwnDone } from "../../shared/rulebook-subplay.ts";
+import { pathSaved, pathTimes } from "../../shared/rulebook-path-swap.ts";
 import { heldPicks } from "../../shared/rulebook-subpath.ts";
 import type { OwnSubclass } from "../../shared/rulebook-subclass.ts";
 import { ownSubclasses } from "./subclasses.ts";
@@ -88,7 +90,8 @@ import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { countsAt, listConditions } from "../rules/conditions.ts";
 import { spellNamed } from "./library.ts";
-import { longRests } from "./longrest.ts";
+import { lastRests } from "./longrest.ts";
+import { pathHolds, pathProblem, pickHolds, pickProblem, pickedAt } from "./pickswap.ts";
 import { ownSpecies } from "./species.ts";
 import { linked } from "../rules/happenings.ts";
 import { beginRoll, dieOf, noTape, writeRoll } from "./dice.ts";
@@ -323,8 +326,8 @@ export function keptSheet(world: WorldDb, personId: number): Sheet {
 
 /**
  * Keeps a person's sheet. In a world played the Full way the weapons they have
- * the mastery of, the spells they prepared and their cantrips change only as
- * the book lets them, unless the sheet was made anew from a class (`remade`).
+ * the mastery of, the spells they prepared, their cantrips and what they chose
+ * of their species change only as the book lets them, unless the sheet was made anew from a class (`remade`).
  * When each was last settled is written here, whatever the sheet that came
  * says. `studied`: a feature of theirs makes the change (a Wizard's Memorize
  * Spell), which is no change of the list after a rest and is asked nothing.
@@ -341,10 +344,18 @@ export function setSheet(world: WorldDb, personId: number, raw: unknown, opts: {
     const was = kept && saved && saved.cls === sheet.character.cls ? chosenOf(kept) : undefined;
     const is = chosenOf(sheet);
     const held = (sheet.casting?.spells ?? []).map((s) => s.name);
+    // The same class as saved, and not made anew: the class's own choices are held to what the book lets change.
+    const same = saved && saved.cls === sheet.character.cls ? saved : undefined;
+    // The world's own subclass they keep, for what it changes of the class's questions; it is never kept from what was sent.
+    const asked: Character = same?.own && sheet.character.path?.id === same.own.id ? { ...sheet.character, own: same.own } : sheet.character;
     if (saved && full) {
-      const rested = longRests(world)[personId];
+      const rests = lastRests(world);
+      const rested = rests.long[personId];
       const problem =
         swapProblem(saved, sheet.character, rested) ||
+        bornProblem(saved, sheet.character, rested) ||
+        (same && !opts.studied ? pickProblem(same, asked, { long: rested, any: rests.any[personId] }) : "") ||
+        (same && !opts.studied ? pathProblem(kept!, sheet, { long: rested, any: rests.any[personId] }) : "") ||
         (was && !opts.studied
           ? spellSwapProblem({ cls: saved.cls, from: saved.level, to: sheet.character.level, saved: was, next: is, held, rested, spellsAt: saved.spellsAt, cantripsAt: saved.cantripsAt, ...(mostPrepared(sheet.character) === undefined ? {} : { most: mostPrepared(sheet.character)! }) })
           : "");
@@ -360,6 +371,13 @@ export function setSheet(world: WorldDb, personId: number, raw: unknown, opts: {
     else delete sheet.character.spellsAt;
     if (at.cantrips) sheet.character.cantripsAt = at.cantrips;
     else delete sheet.character.cantripsAt;
+    const bornAt = bornSettled(saved, sheet.character, now());
+    if (bornAt) sheet.character.bornAt = bornAt;
+    else delete sheet.character.bornAt;
+    const mine = sheet.character.path && ownSubclasses(world).find((s) => s.id === sheet.character!.path!.id);
+    const picked = { ...pickedAt(same, asked, now()), ...pathTimes(same && pathSaved(kept), sheet.character, mine || undefined, now()) };
+    if (Object.keys(picked).length > 0) sheet.character.pickedAt = picked;
+    else delete sheet.character.pickedAt;
     if (was) syncChoices(sheet.character, was, is, held);
   }
   world.db.transaction(() => {
@@ -397,8 +415,9 @@ export function worldView(world: WorldDb): RulebookWorldView {
   const setting = getSetting(world);
   if (setting.mode !== "full") return { setting, sheets: keptSheets(world), species: ownSpecies(world), subclasses: ownSubclasses(world) };
   const sheets = keptSheets(world);
-  const rested = longRests(world);
-  return { setting, sheets, species: ownSpecies(world), subclasses: ownSubclasses(world), rested, holds: spellHolds(sheets, rested) };
+  const rests = lastRests(world);
+  const rested = rests.long;
+  return { setting, sheets, species: ownSpecies(world), subclasses: ownSubclasses(world), rested, holds: spellHolds(sheets, rested), picksHeld: pickHolds(sheets, rested, rests.any), pathsHeld: pathHolds(sheets, rested, rests.any) };
 }
 
 // ---- the die ----------------------------------------------------------------------
@@ -673,12 +692,12 @@ export function rollCheck(
 
 // ---- what the narrator is told -----------------------------------------------------
 
-const SKILL_NAMES = SKILLS.map((s) => s.name).join(", ");
-const ABILITY_NAMES = ABILITIES.map((a) => ABILITY_NAME[a]).join(", ");
-const DIFFICULTY_NAMES = DIFFICULTIES.map((d) => d.name.toLowerCase()).join(", ");
-const TOOL_NAMES = TOOLS.map((t) => t.name).join(", ");
+export const SKILL_NAMES = SKILLS.map((s) => s.name).join(", ");
+export const ABILITY_NAMES = ABILITIES.map((a) => ABILITY_NAME[a]).join(", ");
+export const DIFFICULTY_NAMES = DIFFICULTIES.map((d) => d.name.toLowerCase()).join(", ");
+export const TOOL_NAMES = TOOLS.map((t) => t.name).join(", ");
 // In plain small letters: the narrator is never taught the game's names for what is wrong with someone, and these are ordinary words.
-const AGAINST_NAMES = BOOK_CONDITIONS.map((c) => c.name)
+export const AGAINST_NAMES = BOOK_CONDITIONS.map((c) => c.name)
   .filter((name) => name !== "Exhaustion" && name !== "Invisible")
   .map((name) => name.toLowerCase())
   .join(", ");

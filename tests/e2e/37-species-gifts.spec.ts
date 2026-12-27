@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { composer, finished, json, openSheet, openStory, replies, say } from "./helpers.ts";
+import { composer, finished, json, openRoll, openSheet, openStory, replies, say } from "./helpers.ts";
 
 // What a species lets its people choose, and what the app then does by itself:
 // a Goliath's gift, a Dragonborn's breath, a lineage's spells, and a Human's
@@ -101,8 +101,9 @@ test("a Human is offered one of their dice again, once a day, and nothing is off
   const { worldId, storyId } = await made(page, request, "human", { born: { size: "medium", feat: "skilled", trained: ["stealth", "arcana", "history"] } });
   await page.goto(`/#/world/${worldId}/story/${storyId}`);
   await finished(page);
-  await page.getByRole("button", { name: "Check", exact: true }).click();
+  await openRoll(page);
   const check = page.getByRole("form", { name: "Roll a check" });
+  await check.locator('[data-roll-choice="check stealth"]').click();
   await check.getByRole("button", { name: "Roll", exact: true }).click();
   await expect(check).toBeHidden();
   const again = page.locator("[data-inspire]").getByRole("button", { name: /^Throw the 12 on the d20 again$/ });
@@ -196,6 +197,40 @@ test("a new character is asked in the steps, and one answer opens the next quest
   await expect(sheet.locator("[data-maker-open]")).not.toContainText("Species: Elven Lineage.");
   await pick(step, "lineage", "drow").check();
   await expect(step.locator('[data-pick="cantrip"]')).toHaveCount(0);
+});
+
+test("what was chosen stays once it is saved, and a new level lets one spell of Magic Initiate go", async ({ page, request }) => {
+  const born = { size: "medium", feat: "magic-initiate", list: "wizard", spells: ["Light", "Mending"], spell: "Shield" };
+  const { worldId, sam } = await made(page, request, "human", { born });
+  const sheet = await openSheet(page, worldId, "Sam Calloway", { folded: true });
+  const gifts = sheet.locator("[data-sheet-born]");
+  await gifts.locator("summary").first().click();
+  await expect(gifts.locator('[data-pick="feat"] [data-pick-hold]')).toHaveText("Chosen once, with the species, and it stays.");
+  await expect(pick(gifts, "feat", "magic-initiate")).toBeDisabled();
+  await expect(pick(gifts, "feat", "alert")).toBeDisabled();
+  await expect(gifts.locator('[data-pick="spells"] [data-pick-hold]')).toContainText("Those saved stay until they gain a level");
+  await expect(pick(gifts, "spells", "Light")).toBeDisabled();
+  // The ability was never chosen, so it still can be.
+  await expect(pick(gifts, "ability", "int")).toBeEnabled();
+
+  const kept = (await json<RulebookWorldView>(await request.get(`/api/worlds/${worldId}/rulebook`))).sheets[sam]!;
+  const save = (level: number, spells: string[]) =>
+    request.put(`/api/worlds/${worldId}/people/${sam}/sheet`, { data: { ...kept, character: { ...kept.character!, level, born: { ...born, spells } } } });
+  const refused = await save(1, ["Light", "Fire Bolt"]);
+  expect(refused.status()).toBe(409);
+  expect(await refused.text()).toContain("Mending stays theirs until then.");
+  expect((await save(2, ["Light", "Fire Bolt"])).ok()).toBe(true);
+});
+
+test("a High Elf's own cantrip is shown as theirs, and stays until a Long Rest", async ({ page, request }) => {
+  const { worldId } = await made(page, request, "elf", { born: { lineage: "high" } });
+  const sheet = await openSheet(page, worldId, "Sam Calloway", { folded: true });
+  const gifts = sheet.locator("[data-sheet-born]");
+  await gifts.locator("summary").first().click();
+  await expect(gifts.locator('[data-pick="cantrip"] [data-pick-hold]')).toHaveText("Prestidigitation stays until they finish a Long Rest.");
+  await expect(pick(gifts, "cantrip", "Prestidigitation")).toBeChecked();
+  await expect(pick(gifts, "cantrip", "Prestidigitation")).toBeDisabled();
+  await expect(pick(gifts, "cantrip", "Light")).toBeDisabled();
 });
 
 test.describe("on a small touch screen", () => {

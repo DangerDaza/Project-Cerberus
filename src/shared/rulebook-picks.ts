@@ -27,6 +27,10 @@ export const PICK_IDS = [
   "lore-skills",
   "metamagic",
   "invocations",
+  "pact-weapon",
+  "pact-damage",
+  "tome-cantrips",
+  "tome-rituals",
   "prey",
   "land",
   "forms",
@@ -211,7 +215,7 @@ export const INVOCATIONS: readonly Invocation[] = [
   { id: "ascendant-step", name: "Ascendant Step", from: 5, does: "Levitate on themselves without a spell slot.", spell: { name: "Levitate", per: -1 } },
   { id: "devils-sight", name: "Devil's Sight", from: 2, does: "They see normally in Dim Light and Darkness, magical or not, within 120 feet." },
   { id: "devouring-blade", name: "Devouring Blade", from: 12, needs: "thirsting-blade", does: "Thirsting Blade gives two more attacks with the pact weapon in place of one." },
-  { id: "eldritch-mind", name: "Eldritch Mind", from: 1, does: "Advantage on Constitution saving throws to keep Concentration. Tick Advantage when that throw is theirs to roll." },
+  { id: "eldritch-mind", name: "Eldritch Mind", from: 1, does: "Advantage on Constitution saving throws to keep Concentration. The app gives it to the throw it rolls for them when they are hurt while they concentrate." },
   { id: "eldritch-smite", name: "Eldritch Smite", from: 5, needs: "pact-of-the-blade", does: "Once a turn on a hit with the pact weapon, a Pact Magic slot deals 1d8 Force damage and 1d8 more for each level of the slot, and can knock a Huge or smaller target Prone." },
   { id: "eldritch-spear", name: "Eldritch Spear", from: 2, does: "One of their Warlock cantrips that deals damage reaches 30 feet farther for each Warlock level." },
   { id: "fiendish-vigor", name: "Fiendish Vigor", from: 2, does: "False Life on themselves without a spell slot, for the highest number its die can show.", spell: { name: "False Life", per: -1 } },
@@ -226,15 +230,31 @@ export const INVOCATIONS: readonly Invocation[] = [
   { id: "misty-visions", name: "Misty Visions", from: 2, does: "Silent Image without a spell slot.", spell: { name: "Silent Image", per: -1 } },
   { id: "one-with-shadows", name: "One with Shadows", from: 5, does: "In Dim Light or Darkness, Invisibility on themselves without a spell slot.", spell: { name: "Invisibility", per: -1 } },
   { id: "otherworldly-leap", name: "Otherworldly Leap", from: 2, does: "Jump on themselves without a spell slot.", spell: { name: "Jump", per: -1 } },
-  { id: "pact-of-the-blade", name: "Pact of the Blade", from: 1, does: "As a Bonus Action they conjure a pact weapon they are proficient with, and may attack with Charisma. Write its attack on the sheet with their Charisma modifier." },
+  { id: "pact-of-the-blade", name: "Pact of the Blade", from: 1, does: "As a Bonus Action they conjure a pact weapon, a Simple or Martial Melee weapon they are proficient with while it is theirs. The weapon is chosen in the steps, and its attack is written with their Charisma modifier where that is the better one, in the damage type chosen with it." },
   { id: "pact-of-the-chain", name: "Pact of the Chain", from: 1, does: "Find Familiar without a spell slot, with special forms to choose from. The familiar can attack in place of one of their attacks.", spell: { name: "Find Familiar", per: -1 } },
-  { id: "pact-of-the-tome", name: "Pact of the Tome", from: 1, does: "A Book of Shadows with three cantrips and two level 1 Ritual spells from any class's list. Add those spells to the sheet by hand." },
+  { id: "pact-of-the-tome", name: "Pact of the Tome", from: 1, does: "A Book of Shadows with three cantrips and two level 1 Ritual spells from any class's list, chosen in the steps and always prepared. A Short or a Long Rest lets them be chosen again." },
   { id: "repelling-blast", name: "Repelling Blast", from: 2, does: "One of their Warlock cantrips that attacks pushes a Large or smaller creature it hits up to 10 feet away." },
   { id: "thirsting-blade", name: "Thirsting Blade", from: 5, needs: "pact-of-the-blade", does: "Two attacks with the pact weapon with one Attack action. In a fight the app counts them." },
   { id: "visions-of-distant-realms", name: "Visions of Distant Realms", from: 9, does: "Arcane Eye without a spell slot.", spell: { name: "Arcane Eye", per: -1 } },
   { id: "whispers-of-the-grave", name: "Whispers of the Grave", from: 7, does: "Speak with Dead without a spell slot.", spell: { name: "Speak with Dead", per: -1 } },
   { id: "witch-sight", name: "Witch Sight", from: 15, does: "Truesight within 30 feet." },
 ];
+
+/**
+ * classes/warlock/eldritch-invocation-options/pact-of-the-blade: "you can cause the weapon to deal Necrotic, Psychic,
+ * or Radiant damage or its normal damage type". `own` is the weapon's normal type.
+ */
+export const PACT_DAMAGE: readonly PickOption[] = [
+  { id: "own", name: "The weapon's own", does: "The damage type the weapon deals by itself." },
+  { id: "necrotic", name: "Necrotic", does: "" },
+  { id: "psychic", name: "Psychic", does: "" },
+  { id: "radiant", name: "Radiant", does: "" },
+];
+const PACT_KINDS: Readonly<Record<string, DamageType>> = { necrotic: "Necrotic", psychic: "Psychic", radiant: "Radiant" };
+/** A pact weapon is "a Simple or Martial Melee weapon of your choice". */
+export const pactWeapons = (weapons: readonly WeaponEntry[]): WeaponEntry[] => weapons.filter((w) => /Melee/i.test(w.category));
+/** The pact weapon a Warlock with Pact of the Blade chose, by the weapon's id, or nothing. */
+export const pactWeaponId = (picks: Picks | undefined): string | undefined => ((picks?.invocations ?? []).includes("pact-of-the-blade") ? picks?.["pact-weapon"]?.[0] : undefined);
 
 /** How many Metamagic options a Sorcerer has: two at level 2, "two more options" at levels 10 and 17. */
 export const metamagicCount = (level: number): number => (level >= 17 ? 6 : level >= 10 ? 4 : level >= 2 ? 2 : 0);
@@ -293,7 +313,7 @@ export function classPicks(input: PickInput, book: PickBook): ClassPick[] {
     out.push({
       id: "masteries",
       feature: "Weapon Mastery",
-      says: `They use the mastery property of ${times(kinds, "kind", "kinds")} of weapon. A Long Rest lets one be changed: change it here.`,
+      says: `They use the mastery property of ${times(kinds, "kind", "kinds")} of weapon. A Long Rest lets one be changed.`,
       count: kinds,
       options: book.weapons.filter(mayUse).map((w) => ({ id: w.id, name: `${w.name} (${w.mastery})`, does: MASTERY_WORDS[w.mastery] ?? "" })),
     });
@@ -323,7 +343,7 @@ export function classPicks(input: PickInput, book: PickBook): ClassPick[] {
     out.push({
       id: "forms",
       feature: "Wild Shape",
-      says: `${times(shapes.forms, "Beast form", "Beast forms")} they know, of Challenge Rating ${mostCr >= 1 ? mostCr : shapes.cr} or lower${shapes.fly ? "" : " and without a Fly Speed"}. Until one is chosen they know the Rat, the Riding Horse, the Spider and the Wolf, which the book recommends. A Long Rest lets one be changed: change it here.`,
+      says: `${times(shapes.forms, "Beast form", "Beast forms")} they know, of Challenge Rating ${mostCr >= 1 ? mostCr : shapes.cr} or lower${shapes.fly ? "" : " and without a Fly Speed"}. Until one is chosen they know the Rat, the Riding Horse, the Spider and the Wolf, which the book recommends. A Long Rest lets one be changed.`,
       count: shapes.forms,
       options: formsFor(L, mostCr).map((b) => ({ id: b.id, name: `${b.name} (CR ${b.cr})`, does: `${b.size}. Speed ${b.speed}` })),
     });
@@ -345,7 +365,7 @@ export function classPicks(input: PickInput, book: PickBook): ClassPick[] {
     out.push({
       id: "invocations",
       feature: "Eldritch Invocations",
-      says: `${times(count, "invocation", "invocations")}. Each new Warlock level lets one be changed: change it here.`,
+      says: `${times(count, "invocation", "invocations")}. Each new Warlock level lets one be changed.`,
       count,
       options: INVOCATIONS.map((i) => {
         const needs = i.needs ? INVOCATIONS.find((x) => x.id === i.needs) : undefined;
@@ -353,6 +373,40 @@ export function classPicks(input: PickInput, book: PickBook): ClassPick[] {
         return { id: i.id, name: i.name, does: i.does, ...(why ? { why } : {}) };
       }),
     });
+    if (mine.includes("pact-of-the-blade")) {
+      // classes/warlock/eldritch-invocation-options/pact-of-the-blade
+      out.push({
+        id: "pact-weapon",
+        feature: "Pact of the Blade",
+        says: "The pact weapon: one Simple or Martial Melee weapon. They are proficient with it, and its attack is written with their Charisma modifier where that is the better one. A Bonus Action conjures another, so it can be changed at any time.",
+        count: 1,
+        options: pactWeapons(book.weapons).map((w) => ({ id: w.id, name: w.name, does: `${w.category.replace(/ Weapons$/, "")}. ${w.damage}.` })),
+      });
+      out.push({
+        id: "pact-damage",
+        feature: "Pact of the Blade",
+        says: "The damage the pact weapon deals: its own type, or Necrotic, Psychic or Radiant. It is theirs to choose with every attack, so it can be changed at any time.",
+        count: 1,
+        options: [...PACT_DAMAGE],
+      });
+    }
+    if (mine.includes("pact-of-the-tome")) {
+      // classes/warlock/eldritch-invocation-options/pact-of-the-tome
+      out.push({
+        id: "tome-cantrips",
+        feature: "Pact of the Tome",
+        says: "Three cantrips of the Book of Shadows, from any class's list. They are always prepared and count as Warlock spells. A Short or a Long Rest lets them be chosen again.",
+        count: 3,
+        options: spellOptions(book, (s) => s.level === 0),
+      });
+      out.push({
+        id: "tome-rituals",
+        feature: "Pact of the Tome",
+        says: "Two level 1 spells of the Book of Shadows that have the Ritual tag, from any class's list. They are always prepared and count as Warlock spells. A Short or a Long Rest lets them be chosen again.",
+        count: 2,
+        options: spellOptions(book, (s) => s.level === 1 && s.ritual),
+      });
+    }
   }
 
   if (key === "bard" && sub) {
@@ -364,8 +418,8 @@ export function classPicks(input: PickInput, book: PickBook): ClassPick[] {
       options: SKILLS.filter((s) => !input.skills.includes(s.id)).map((s) => ({ id: s.id, name: s.name, does: "" })),
     });
   }
-  if (key === "ranger" && sub) out.push({ id: "prey", feature: "Hunter's Prey", says: "One of the two. A Short or a Long Rest lets it be changed: change it here.", count: 1, options: [...PREY] });
-  if (key === "ranger" && sub && L >= 7) out.push({ id: "tactics", feature: "Defensive Tactics", says: "One of the two. A Short or a Long Rest lets it be changed: change it here.", count: 1, options: [...TACTICS] });
+  if (key === "ranger" && sub) out.push({ id: "prey", feature: "Hunter's Prey", says: "One of the two. A Short or a Long Rest lets it be changed.", count: 1, options: [...PREY] });
+  if (key === "ranger" && sub && L >= 7) out.push({ id: "tactics", feature: "Defensive Tactics", says: "One of the two. A Short or a Long Rest lets it be changed.", count: 1, options: [...TACTICS] });
   if (key === "cleric" && L >= 7) out.push({ id: "blessed-strikes", feature: "Blessed Strikes", says: "One of the two.", count: 1, options: [...BLESSED_STRIKES] });
   if (key === "druid" && L >= 7) out.push({ id: "elemental-fury", feature: "Elemental Fury", says: "One of the two.", count: 1, options: [...ELEMENTAL_FURY] });
   if (key === "sorcerer" && sub && L >= 6) {
@@ -382,7 +436,7 @@ export function classPicks(input: PickInput, book: PickBook): ClassPick[] {
     out.push({
       id: "discoveries",
       feature: "Magical Discoveries",
-      says: "Two spells from the Cleric's, the Druid's or the Wizard's list: cantrips, or spells of a level they have spell slots for. They are always prepared. A new Bard level lets one be changed: change it here.",
+      says: "Two spells from the Cleric's, the Druid's or the Wizard's list: cantrips, or spells of a level they have spell slots for. They are always prepared. A new Bard level lets one be changed.",
       count: 2,
       options: spellOptions(book, (s) => s.level <= bardSlotLevel(L) && SECRET_LISTS.some((c) => s.classes.includes(c)), { levels: true }),
     });
@@ -394,7 +448,7 @@ export function classPicks(input: PickInput, book: PickBook): ClassPick[] {
       out.push({
         id: a.id,
         feature: "Mystic Arcanum",
-        says: `One Warlock spell of level ${a.spell}. It is cast once before a Long Rest, without a spell slot. A new Warlock level lets it be changed: change it here.`,
+        says: `One Warlock spell of level ${a.spell}. It is cast once before a Long Rest, without a spell slot. A new Warlock level lets it be changed.`,
         count: 1,
         options: spellOptions(book, (s) => s.level === a.spell && s.classes.includes("Warlock")),
       });
@@ -406,7 +460,7 @@ export function classPicks(input: PickInput, book: PickBook): ClassPick[] {
       out.push({
         id,
         feature: "Spell Mastery",
-        says: `One level ${level} spell of their spellbook with a casting time of an action. It is always prepared, and is cast at level ${level} without a spell slot as often as they like. A Long Rest lets it be changed: change it here.`,
+        says: `One level ${level} spell of their spellbook with a casting time of an action. It is always prepared, and is cast at level ${level} without a spell slot as often as they like. A Long Rest lets it be changed.`,
         count: 1,
         options: spellOptions(book, (s) => s.level === level && s.classes.includes("Wizard") && /^Action/.test(s.castingTime)),
       });
@@ -426,7 +480,7 @@ export function classPicks(input: PickInput, book: PickBook): ClassPick[] {
     out.push({
       id: "land",
       feature: "Circle of the Land Spells",
-      says: "One kind of land. Its spells are always prepared. A Long Rest lets it be changed: change it here.",
+      says: "One kind of land. Its spells are always prepared. A Long Rest lets it be changed.",
       count: 1,
       options: LANDS.map((l) => ({ id: l.id, name: l.name, does: `${listed(l.spells.filter(([from]) => from <= L).flatMap(([, names]) => [...names]))}.` })),
     });
@@ -485,6 +539,8 @@ export interface Gifts {
   resist: DamageType[];
   /** Why, a line each, for the sheet's notes. */
   resistWhy: string[];
+  /** A Warlock's pact weapon, by the weapon's id, and the damage it deals when that is not the weapon's own. */
+  pact?: { weapon: string; kind?: DamageType };
 }
 
 export function giftsOf(input: Pick<PickInput, "cls" | "level" | "sub" | "picks">, book: PickBook): Gifts {
@@ -539,6 +595,11 @@ export function giftsOf(input: Pick<PickInput, "cls" | "level" | "sub" | "picks"
   }
   if (key === "warlock") {
     for (const i of INVOCATIONS.filter((x) => has(p, "invocations", x.id))) out.lines.push(`Eldritch Invocation, ${i.name}: ${i.does}`);
+    const weapon = pactWeaponId(p);
+    if (weapon && pactWeapons(book.weapons).some((w) => w.id === weapon)) {
+      const kind = PACT_KINDS[chosen(p, "pact-damage")[0] ?? ""];
+      out.pact = { weapon, ...(kind ? { kind } : {}) };
+    }
   }
   if (key === "bard" && sub) out.skills = chosen(p, "lore-skills").filter((id) => SKILLS.some((s) => s.id === id));
   if (key === "ranger" && sub) {
@@ -551,7 +612,7 @@ export function giftsOf(input: Pick<PickInput, "cls" | "level" | "sub" | "picks"
     const ward = land && L >= 10 ? WARDS[land.id] : undefined;
     if (ward) {
       out.resist.push(ward);
-      out.resistWhy.push(`Resistance to ${ward} damage: Nature's Ward, for the ${land!.name.toLowerCase()} land they chose. If the land is changed, change it under Resistances too.`);
+      out.resistWhy.push(`Resistance to ${ward} damage: Nature's Ward, for the ${land!.name.toLowerCase()} land they chose. It follows the land when the land is chosen again under Choices of the class.`);
     }
   }
   if (key === "ranger" && sub && L >= 7) {
@@ -640,6 +701,9 @@ export function alwaysPrepared(input: Pick<PickInput, "cls" | "level" | "sub" | 
     for (const i of INVOCATIONS) {
       if (i.spell && L >= i.from && has(input.picks, "invocations", i.id)) add(i.spell.name, i.name, i.spell.per);
     }
+    // classes/warlock/eldritch-invocation-options/pact-of-the-tome: "While the book is on your person, you have the
+    // chosen spells prepared, and they function as Warlock spells for you."
+    if (has(input.picks, "invocations", "pact-of-the-tome")) for (const name of [...named("tome-cantrips"), ...named("tome-rituals")]) add(name, "Pact of the Tome");
   }
   return out;
 }

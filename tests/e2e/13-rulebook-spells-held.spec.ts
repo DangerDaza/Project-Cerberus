@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { composer, finished, json, openStory } from "./helpers.ts";
+import { choose, composer, finished, json, openStory } from "./helpers.ts";
 
 // The rule book: what a spell leaves on whom it takes hold of is kept and
 // ended by the app while a fight is on (docs/rulebook.md R64). Hold Person and
@@ -127,7 +127,7 @@ test("the cast form on the story's page says what a fight would keep and how man
   await ready(page, request);
   await page.getByRole("button", { name: "Cast", exact: true }).click();
   const form = page.getByRole("form", { name: "Cast" });
-  await form.getByLabel("Which spell").selectOption("Hold Person");
+  await choose(form, "Which spell", "Hold Person");
   await expect(form.locator("[data-cast-keeps]")).toHaveText(`In a fight the app keeps what it leaves and ends it by itself. ${HOLDS}`);
   await expect(form.locator("[data-cast-most]")).toHaveText("One creature.");
   const at = form.getByRole("group", { name: "Cast at" });

@@ -71,6 +71,8 @@ import type { CheckInput, RulebookSetting, RulebookWorldView, Sheet } from "../s
 import type { AttackRequest } from "../shared/rulebook-attack.ts";
 import type { Goods, GoodsRequest } from "../shared/rulebook-goods.ts";
 import type { FightRequest, Outcome } from "../shared/rulebook-fight.ts";
+import type { FilledAttack, FilledCast, Which } from "../shared/rulebook-whichblow.ts";
+import type { WhichRoll } from "../shared/rulebook-whichroll.ts";
 import type { OpponentsFilled, OpponentsRequest } from "../shared/rulebook-encounter.ts";
 import type { InspireRequest } from "../shared/rulebook-inspire.ts";
 import type { MendRequest } from "../shared/rulebook-mend.ts";
@@ -450,6 +452,10 @@ export const api = {
   /** The fight is over, and is told in short. */
   bookFightFinish: (worldId: string, storyId: number, outcome: Outcome, words: string) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/fight/finish`, { outcome, words }),
   bookOpponents: (worldId: string, storyId: number, input: OpponentsRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/opponents`, input),
+  /** Asks an AI once which roll, attack or spell the latest of the story and the line begun call for. Nothing is rolled or spent by it. */
+  whichRoll: (worldId: string, storyId: number, line: string) => call<WhichRoll>("POST", `${storyPath(worldId, storyId)}/check/which`, { line }),
+  whichAttack: (worldId: string, storyId: number, line: string) => call<Which<FilledAttack>>("POST", `${storyPath(worldId, storyId)}/book/attack/which`, { line }),
+  whichCast: (worldId: string, storyId: number, line: string) => call<Which<FilledCast>>("POST", `${storyPath(worldId, storyId)}/book/cast/which`, { line }),
   /** Asks an AI once which stat blocks the latest of the story calls for, and how many. Nobody is brought in by it. */
   bookOpponentsFill: (worldId: string, storyId: number) => call<OpponentsFilled>("POST", `${storyPath(worldId, storyId)}/book/opponents/fill`, {}),
 

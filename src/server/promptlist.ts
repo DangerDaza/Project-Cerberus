@@ -19,6 +19,8 @@ import { PICTURE_RULES, PORTRAIT_RULES } from "./pictures/describe.ts";
 import { FOUGHT_RULES, TALK_RULES } from "./rulebook/fightwords.ts";
 import { TELL_RULES } from "./rulebook/tellwords.ts";
 import { FILL_RULES } from "./rulebook/fromstory.ts";
+import { ATTACK_RULES, CAST_RULES } from "./rulebook/whichblow.ts";
+import { WHICH_RULES } from "./rulebook/whichroll.ts";
 import { SEED_RULES } from "./seeds/seeds.ts";
 import { STOCK_RULES } from "./fresh/stock.ts";
 import { LINK_RULES, LINK_START_RULES } from "./links/reader.ts";
@@ -111,6 +113,27 @@ export const PROMPT_LIST: readonly Listed[] = [
     about: "How the latest of a story is read for who your character is up against, as stat blocks of the rule book and how many of each. Only used in a world played by the rule book the Full way, and only when you press \"Fill in from the story\" on the Fight panel.",
     leansOn: `${JSON_SHAPE} A name that is not one of the rule book's stat blocks is thrown away and said, and nobody is brought in until you press the button for that.`,
     theDefault: FILL_RULES,
+  },
+  {
+    id: "whichRoll",
+    name: "The rules for which roll to make",
+    about: "How the latest of a story, and the line you have begun, are read for the roll they call for: who, which skill, how hard and what for. Only used in a world played by the rule book, each time you open the Roll screen.",
+    leansOn: "It ends by asking for one <check> line, or one <none> line, and the app reads the answer by the names in it. Keep both as they are, or the answer can't be read and nothing is filled in. Nothing is rolled until you press Roll.",
+    theDefault: WHICH_RULES,
+  },
+  {
+    id: "whichAttack",
+    name: "The rules for which attack to make",
+    about: "How the latest of a story, and the line you have begun, are read for the attack they call for: who, whom, with what, and what stands in the way. Only used in a world played the Full way, each time you open the Attack screen.",
+    leansOn: "It ends by asking for one <attack> line, or one <none> line, and the app reads the answer by the names in it. Keep both as they are, or the answer can't be read and nothing is filled in. Nothing is rolled until you press Roll the attack.",
+    theDefault: ATTACK_RULES,
+  },
+  {
+    id: "whichCast",
+    name: "The rules for which spell to cast",
+    about: "How the latest of a story, and the line you have begun, are read for the spell they call for: who casts it, which one, and at whom. Only used in a world played the Full way, each time you open the Cast screen.",
+    leansOn: "It ends by asking for one <cast> line, or one <none> line, and the app reads the answer by the names in it. Keep both as they are, or the answer can't be read and nothing is filled in. Nothing is cast until you press Cast it.",
+    theDefault: CAST_RULES,
   },
   {
     id: "newcomer",

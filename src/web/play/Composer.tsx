@@ -3,15 +3,13 @@
 // one quiet row, is everything that can be done next.
 
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from "react";
-import { Button, Field } from "../ui.tsx";
+import { Button } from "../ui.tsx";
 import { useComfort } from "../comfort.ts";
 
 export interface Draft {
   text: string;
   note: string;
 }
-
-const DICE = [4, 6, 8, 10, 12, 20, 100];
 
 export function Composer({
   ref,
@@ -20,7 +18,6 @@ export function Composer({
   busy,
   onSend,
   onStop,
-  onRoll,
   onIdeas,
   playerName,
   rolls,
@@ -33,20 +30,18 @@ export function Composer({
   busy: boolean;
   onSend: () => void;
   onStop: () => void;
-  onRoll: (label: string, sides: number, bonus: number) => Promise<boolean>;
   /** Asks for ideas of what to do next. Left out when ideas are switched off. */
   onIdeas?: () => Promise<string[]>;
   playerName: string;
   /** What can be done to the story as it stands (another version, undo), as words for the row. */
   children?: ReactNode;
-  /** What the rule book adds to a roll (a check, an attack, a fight), as words that stand beside Dice. */
+  /** What can be rolled: Roll, and what the rule book adds to it (an attack, a fight). */
   rolls?: ReactNode;
 }) {
   // The note line shows whenever it has been opened or there is a note in it,
   // so a note that comes back from Undo or a failed send is never hidden.
   const [noteOpened, setNoteOpened] = useState(false);
   const noteOpen = noteOpened || draft.note !== "";
-  const [diceOpen, setDiceOpen] = useState(false);
   // Ideas for what to do next: asked for, then shown under the line until one is picked or the story moves on.
   const [ideas, setIdeas] = useState<{ list: string[] } | { error: string } | "asking" | null>(null);
   useEffect(() => {
@@ -132,12 +127,7 @@ export function Composer({
             </Button>
           )}
         </span>
-        <span className="next-group">
-          <Button look="quiet" small aria-pressed={diceOpen} onClick={() => setDiceOpen(!diceOpen)} disabled={busy}>
-            Dice
-          </Button>
-          {rolls}
-        </span>
+        <span className="next-group">{rolls}</span>
       </div>
   );
 
@@ -223,78 +213,7 @@ export function Composer({
         </div>
       )}
 
-      {diceOpen && (
-        <DiceForm
-          onClose={() => setDiceOpen(false)}
-          onRoll={async (label, sides, bonus) => {
-            if (await onRoll(label, sides, bonus)) setDiceOpen(false);
-          }}
-        />
-      )}
-
       {way && next}
     </div>
-  );
-}
-
-function DiceForm({
-  onRoll,
-  onClose,
-}: {
-  onRoll: (label: string, sides: number, bonus: number) => Promise<void>;
-  onClose: () => void;
-}) {
-  const [label, setLabel] = useState("");
-  const [sides, setSides] = useState(20);
-  const [bonus, setBonus] = useState("0");
-  const [rolling, setRolling] = useState(false);
-  const ref = useRef<HTMLFormElement>(null);
-
-  useEffect(() => {
-    ref.current?.scrollIntoView({ block: "nearest" });
-    const onKey = (e: globalThis.KeyboardEvent): void => {
-      if (e.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
-  return (
-    <form
-      ref={ref}
-      className="popover form"
-      aria-label="Roll dice"
-      onSubmit={(e) => {
-        e.preventDefault();
-        setRolling(true);
-        void onRoll(label, sides, Number.parseInt(bonus, 10) || 0).finally(() => setRolling(false));
-      }}
-    >
-      <Field label="What is the roll for" hint="Optional. The narrator sees this with the result.">
-        <input type="text" value={label} onChange={(e) => setLabel(e.target.value)} maxLength={120} placeholder="Listening at the wall" autoFocus />
-      </Field>
-      <div className="field">
-        <span className="field-label" id="die-label">
-          Which die
-        </span>
-        <div className="die-row" role="group" aria-labelledby="die-label">
-          {DICE.map((d) => (
-            <button key={d} type="button" className="die" aria-pressed={sides === d} onClick={() => setSides(d)}>
-              d{d}
-            </button>
-          ))}
-        </div>
-      </div>
-      <Field label="Add or take away">
-        <input type="number" value={bonus} onChange={(e) => setBonus(e.target.value)} min={-1000} max={1000} step={1} />
-      </Field>
-      <p className="fine">The app rolls, not the AI. The result goes into the story and the narrator has to work with it.</p>
-      <div className="row">
-        <Button look="primary" type="submit" disabled={rolling}>
-          Roll d{sides}
-        </Button>
-        <Button onClick={onClose}>Cancel</Button>
-      </div>
-    </form>
   );
 }

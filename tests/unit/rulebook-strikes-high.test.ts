@@ -276,8 +276,8 @@ describe("levels 6 to 20 in a story: attacks", () => {
     expect(kinds(strike(storyId, { extras: ["divine-strike:Necrotic"] }))).toEqual(["7 Slashing", "4 Necrotic"]);
     expect(kinds(strike(storyId, { extras: ["divine-strike"] }))).toEqual(["7 Slashing", "4 Radiant"]);
     expect(hp(storyId, sarah())).toBe(120 - 22);
-    // A Cleric who chose Potent Spellcasting has no such tick.
-    setSheet(t.world, sam(), { scores: SCORES, proficiency: 3, vitals: vitals(60), attacks: [sword], character: { cls: "class:cleric", level: 7, background: null, species: null, choices: choices({ picks: { "blessed-strikes": ["potent-spellcasting"] } }) } });
+    // A Cleric who chose Potent Spellcasting has no such tick. Blessed Strikes is chosen once, so this is another Cleric, made anew.
+    setSheet(t.world, sam(), { remade: true, scores: SCORES, proficiency: 3, vitals: vitals(60), attacks: [sword], character: { cls: "class:cleric", level: 7, background: null, species: null, choices: choices({ picks: { "blessed-strikes": ["potent-spellcasting"] } }) } });
     expect(kinds(strike(storyId, { extras: ["divine-strike:Necrotic"] }))).toEqual(["7 Slashing"]);
   });
 

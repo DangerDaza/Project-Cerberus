@@ -272,7 +272,7 @@ describe("a story's time and cost, played", () => {
     const ownTokens = own.reduce((n, r) => n + (r.usage ? sent(r.usage) + r.usage.outputTokens : 0), 0);
     expect(sent(u.notes.tokens) + u.notes.tokens.outputTokens).toBeGreaterThan(ownTokens);
     // No key of the answer names a silent helper.
-    expect(Object.keys(u).sort()).toEqual(["all", "fights", "heads", "ideas", "links", "newcomers", "notes", "opponents", "pictures", "pretend", "recent", "reply", "reread", "scene", "tracker"]);
+    expect(Object.keys(u).sort()).toEqual(["all", "fights", "heads", "ideas", "links", "newcomers", "notes", "opponents", "pictures", "pretend", "recent", "reply", "reread", "rolls", "scene", "tracker"]);
   });
 
   it("never lets keeping a count stop the work it counts", () => {
