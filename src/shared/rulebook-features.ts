@@ -92,7 +92,7 @@ export const FEATURES = [
     name: "Remarkable Athlete",
     from: "Fighter (Champion), level 3",
     section: "classes/fighter/fighter-subclass-champion/level-3-remarkable-athlete",
-    does: "Advantage on Initiative rolls and on Strength (Athletics) checks.",
+    does: "Advantage on Initiative rolls and on Strength (Athletics) checks. After a Critical Hit on their turn, half their Speed to move at once with no Opportunity Attack.",
   },
   {
     id: "improved-critical",

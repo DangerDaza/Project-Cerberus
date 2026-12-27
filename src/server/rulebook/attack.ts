@@ -35,7 +35,7 @@ import { bookCondition, planCheck, throwCheck } from "../../shared/rulebook-play
 import { SWAPS, canSwap, masteryOf, modifierWith, riderLeft, type Mastery, type MasteryDone } from "../../shared/rulebook-mastery.ts";
 import { leanOf, type Stance } from "../../shared/rulebook-tell.ts";
 import { classStateOf, retaliates } from "../../shared/rulebook-classes.ts";
-import { attackCost, barelyWhy, openingCost, strikeBack } from "../../shared/rulebook-turn.ts";
+import { attackCost, barelyWhy, critStep, openingCost, strikeBack } from "../../shared/rulebook-turn.ts";
 import { charge, stanceNow } from "./stance.ts";
 import { usesNow, vitalsNow } from "./used.ts";
 
@@ -162,6 +162,9 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
     ...(chance ? { chance } : {}),
   };
 
+  const step = critStep(paid.spends, thrown.crit, sheet.features);
+  if (step) made.step = `Remarkable Athlete: ${attacker.name} can move half their Speed at once, and nobody gets an opening.`;
+
   let event: BookEvent | undefined;
   let stood: Stood | undefined;
   // The weapon's mastery property, for whoever has it.
@@ -228,7 +231,7 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
 
   // Hurt while concentrating on a spell: a saving throw to keep it, in the same line.
   const held = event && stood ? holdCheck(world, storyId, target, event.type === "damage" ? event.taken : 0, stood.after) : undefined;
-  const text = `${chance ? `${chance} ` : ""}${attackLine(made)}${did?.name === "Graze" ? ` ${did.says}` : ""}${event && stood ? ` ${eventLine(event, stood)}` : thrown.hit ? " It does no damage of its own." : ""}${did?.says && did.name !== "Graze" ? ` ${did.says}` : ""}${held ? ` ${heldLine(held)}` : ""}`;
+  const text = `${chance ? `${chance} ` : ""}${attackLine(made)}${did?.name === "Graze" ? ` ${did.says}` : ""}${event && stood ? ` ${eventLine(event, stood)}` : thrown.hit ? " It does no damage of its own." : ""}${did?.says && did.name !== "Graze" ? ` ${did.says}` : ""}${made.step ? ` ${made.step}` : ""}${held ? ` ${heldLine(held)}` : ""}`;
   const roll: DiceRoll = {
     label: "",
     sides: 20,
@@ -237,6 +240,7 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
     total: thrown.total,
     attack: made,
     ...paid,
+    ...(step ? { spends: { ...paid.spends!, gives: { step: true } } } : {}),
     ...(event && stood ? { book: event, stood } : {}),
     ...(held ? { held } : {}),
   };

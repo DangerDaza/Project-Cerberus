@@ -8,7 +8,7 @@ import { attacksOf, type Attack } from "../../shared/rulebook-attack.ts";
 import { classKeyOf, classStateOf, fastHands } from "../../shared/rulebook-classes.ts";
 import { goodsWords, noGoods, thingKey } from "../../shared/rulebook-goods.ts";
 import { stanceOf, TELL_MOST, tellLine, type FightTell } from "../../shared/rulebook-tell.ts";
-import { feetLeft, missing, turnsLeft, type Cost, type Spends } from "../../shared/rulebook-turn.ts";
+import { feetLeft, missing, stepFeet, turnsLeft, type Cost, type Spends } from "../../shared/rulebook-turn.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import type { AppDb } from "../db/appdb.ts";
 import type { WorldDb } from "../db/worlddb.ts";
@@ -112,7 +112,9 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
     if (read.feet > feetLeft(read.dash ? { ...left, dashes: left.dashes + 1 } : left, speed)) {
       throw new UserError(`${name} can move ${feetLeft(left, speed)} more feet this turn, and that is ${read.feet}. Running with the action goes farther, or it waits for the next turn.`, 409);
     }
-    const spends: Spends | undefined = now && acts ? { personId: now.personId, costs, ...(read.feet > 0 ? { feet: read.feet } : {}), ...(read.dash ? { dash: true } : {}) } : undefined;
+    // A Champion's step after a Critical Hit is walked first, and is none of the turn's own feet.
+    const walked = Math.max(0, read.feet - stepFeet(left, speed));
+    const spends: Spends | undefined = now && acts ? { personId: now.personId, costs, ...(walked > 0 ? { feet: walked } : {}), ...(read.dash ? { dash: true } : {}) } : undefined;
 
     const nameOf = (id: number): string => state.fighters.find((f) => f.personId === id)?.name ?? "";
     const write = (tell: FightTell, spent?: Spends): number => {
@@ -152,7 +154,7 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
     const leaves = now && read.feet > 0 && !(read.near === null && read.feet <= 5) ? beside.filter((id) => !near.includes(id)) : [];
     const moved = now && read.feet > 0 ? { moved: { personId: now.personId, left: leaves, near } } : {};
     const slips = now && read.slips ? { slips: { personId: now.personId, who: name } } : {};
-    const open = now && !read.slips && !stance.slips.has(now.personId) && !stance.hidden.has(now.personId) ? leaves.filter((id) => !stance.numb.has(id)) : [];
+    const open = now && stepFeet(left, speed) === 0 && !read.slips && !stance.slips.has(now.personId) && !stance.hidden.has(now.personId) ? leaves.filter((id) => !stance.numb.has(id)) : [];
 
     let firstId: number;
     let stopped = false;

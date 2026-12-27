@@ -1193,6 +1193,9 @@ What people carry, fights with company, and ending a scene (R45, R46):
     action is not played, so nobody can hold an attack for later.
 169. Whoever the app plays makes a Multiattack the way that does most damage on
     average; a shot counts for less with an enemy beside them.
+170. The step a Champion takes after a Critical Hit is lost with the next thing
+    they do that is not a move. If they move farther than it, the step comes
+    first, so the whole move gives nobody an opening.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): damage a stat
@@ -1226,9 +1229,9 @@ Not played by the app among features: what R43 lists as the player's at
 levels 6 to 20; a stat block's Pack Tactics (18 stat blocks) and Legendary
 Resistance (32), which turn on where allies stand and on a choice; a
 Dragonborn's and a Tiefling's Resistance, which follow a
-choice the sheet's notes leave to the player; and the half of Remarkable
-Athlete that moves someone after a Critical Hit. (The Halfling's Brave and the
-Elf's Fey Ancestry were on this list until R55.)
+choice the sheet's notes leave to the player. (The Halfling's Brave and the
+Elf's Fey Ancestry were on this list until R55, and the half of Remarkable
+Athlete that moves someone after a Critical Hit until R58.)
 
 Not played by the app among opponents: XP given for a fight won and gaining a
 level by it; the book's advice on a whole day of fights and on the ground a
@@ -2727,3 +2730,9 @@ button over the moves. The cards say who is within reach.
 It also settles two things that were ticks: a shot or a spell at range with an
 enemy beside the one who makes it has Disadvantage by itself, and Cunning
 Action's Disengage now does something.
+
+**Remarkable Athlete.** A Champion's Critical Hit with an attack of their own
+turn adds half their Speed to what they can move, at once and beside the
+turn's own feet, and a move told right after it gives nobody an Opportunity
+Attack. A Critical Hit on somebody else's turn, or with a spell, gives no step
+yet.

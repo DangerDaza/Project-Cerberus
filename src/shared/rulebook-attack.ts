@@ -735,6 +735,8 @@ export interface AttackRoll {
   mastery?: MasteryDone;
   /** Why it was made outside what a turn holds: "An Opportunity Attack, as Sam leaves their reach." */
   chance?: string;
+  /** What a Champion's Critical Hit lets them do at once. */
+  step?: string;
 }
 
 /** What an attack request looks like when it reaches the server. */
