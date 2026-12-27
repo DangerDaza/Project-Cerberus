@@ -8,8 +8,9 @@
 // replies, the notes taken after a reply and a scene's account keep it with
 // the reply or the notes themselves. The helpers around a story (the tracker,
 // the two heads, the pretend player, ideas for what to do next, newcomers'
-// cards) keep it request by request (server/used.ts). The page says what it
-// counts, and names nothing it cannot count.
+// cards, opponents read out of the story) keep it request by request
+// (server/used.ts). The page says what it counts, and names nothing it cannot
+// count.
 //
 // Some helpers work in silence: whether they had anything to do must not show.
 // Their rows come marked `beside`. Such a row adds its tokens and its cost to
@@ -23,10 +24,10 @@ import type { Usage } from "./types.ts";
  * Who asked the AI: the narrator for a reply, the note-taker after a reply,
  * the note-taker for a scene's account, or one of the helpers around a story.
  */
-export type UsageJob = "reply" | "notes" | "scene" | "tracker" | "heads" | "pretend" | "ideas" | "newcomers" | "pictures";
+export type UsageJob = "reply" | "notes" | "scene" | "tracker" | "heads" | "pretend" | "ideas" | "newcomers" | "pictures" | "opponents";
 
 /** The helpers, in the order a page lists them. Each has a line only once it has asked for something. */
-export const HELPER_JOBS = ["tracker", "heads", "pretend", "ideas", "newcomers", "pictures"] as const satisfies readonly UsageJob[];
+export const HELPER_JOBS = ["tracker", "heads", "pretend", "ideas", "newcomers", "pictures", "opponents"] as const satisfies readonly UsageJob[];
 export type HelperJob = (typeof HELPER_JOBS)[number];
 
 /** One request to an AI, as it was saved. */
@@ -91,6 +92,7 @@ export interface StoryUsage {
   ideas: UsageLine;
   newcomers: UsageLine;
   pictures: UsageLine;
+  opponents: UsageLine;
   all: UsageLine;
   /** Of everything sent, the share that was re-read at the cheap rate, from 0 to 1. Null when nothing was sent. */
   reread: number | null;
@@ -206,6 +208,7 @@ export function summariseUsage(given: readonly UsageRow[]): StoryUsage {
     ideas: lineOf(of("ideas")),
     newcomers: lineOf(of("newcomers")),
     pictures: lineOf(of("pictures")),
+    opponents: lineOf(of("opponents")),
     all,
     reread: everything === 0 ? null : whole(all.tokens.cacheReadTokens) / everything,
     recent,
