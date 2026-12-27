@@ -368,11 +368,13 @@ test.describe("on a small touch screen", () => {
     await page.getByRole("button", { name: "Attack", exact: true }).click();
     const attack = page.getByRole("form", { name: "Attack" });
     const extras = attack.locator("[data-attack-extras]");
+    await expect(extras.locator('[data-attack-extra="reckless-attack"]')).not.toBeChecked();
     await expect(extras.locator('[data-attack-extra="rage-damage"]')).toBeChecked();
     await expect(extras.locator('[data-attack-extra="frenzy"]')).not.toBeChecked();
     await expect(attack.locator("[data-attack-plan]")).toContainText("Rage Damage: 2 more.");
     const ticks = await measure(extras);
-    expect(ticks.pressed).toBe(2);
+    // A Reckless Attack, Rage Damage and Frenzy.
+    expect(ticks.pressed).toBe(3);
     expect(ticks.short).toEqual([]);
     expect(ticks.over).toEqual([]);
     expect(ticks.wide).toBeLessThanOrEqual(0);

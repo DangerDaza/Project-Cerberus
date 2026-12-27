@@ -427,10 +427,12 @@ describe("in a story", () => {
     expect(second.damage).toHaveLength(1);
     expect(second.because).toContain("Sneak Attack was left out: it is once a turn, and this turn has had it.");
     expect(second.extras).toBeUndefined();
-    // Sarah's turn is another turn: a blow Sam strikes in it, with his Reaction, may be one again.
+    // Sarah's turn is another turn: a blow Sam strikes in it, at someone who turns to run, may be one again.
     next(storyId);
-    expect(strike(storyId, "Shortsword", ["sneak-attack"]).damage).toHaveLength(2);
-    round(storyId);
+    attackWith(t.world, storyId, { personId: sam(), targetId: walter(), attack: "Shortsword", extras: ["sneak-attack"] }, { writing: false, chance: "An Opportunity Attack, as Walter Brask turns to run." });
+    expect(last(storyId).damage).toHaveLength(2);
+    next(storyId);
+    next(storyId);
     // A Greatsword is neither Finesse nor Ranged: the tick is not offered, and counts for nothing.
     expect(strike(storyId, "Greatsword", ["sneak-attack"]).damage).toHaveLength(1);
     round(storyId);
@@ -472,7 +474,10 @@ describe("in a story", () => {
     expect(blow(walter(), sam()).mode).toBe("normal");
     next(storyId);
     // Decided with the first attack of the turn, and never with a shot.
-    expect(strike(storyId, "Longbow", ["reckless-attack"], { how: "ranged" }).mode).toBe("normal");
+    const shot = strike(storyId, "Longbow", ["reckless-attack"], { how: "ranged" });
+    expect(shot.because).toContain("Reckless Attack was left out: it is for attacks made with Strength.");
+    expect(shot.mode).not.toBe("advantage");
+    expect(shot.extras).toBeUndefined();
     const late = strike(storyId, "Greataxe", ["reckless-attack"]);
     expect(late.mode).toBe("normal");
     expect(late.because).toContain("Reckless Attack was left out: it is decided with the first attack roll of their own turn.");
@@ -486,14 +491,15 @@ describe("in a story", () => {
 
   it("gives a miss with a Reckless Attack its price all the same, against a spell's attack roll too", async () => {
     people("barbarian", 2, [attack("Greataxe", 1, 12)]);
-    setSheet(t.world, walter(), { vitals: vitals(200, 1), attacks: [fists], casting: { ability: "int", level: 1, slots: [2], spells: [{ name: "Fire Bolt" }] } } as never);
+    setSheet(t.world, walter(), { vitals: vitals(200, 1), attacks: [fists], casting: { ability: "int", level: 1, slots: [2], spells: [{ name: "Shocking Grasp" }] } } as never);
     const storyId = await brawl();
     bookDice.d20 = () => 1;
     expect(strike(storyId, "Greataxe", ["reckless-attack"])).toMatchObject({ hit: false, extras: ["reckless-attack"] });
     bookDice.d20 = () => 10;
     next(storyId);
     next(storyId);
-    const bolt = castSpell(t.world, storyId, { personId: walter(), spell: "Fire Bolt", targets: [sam()] }, { writing: false }).cast!.results[0]!.attack!;
+    // A melee spell attack, from beside them.
+    const bolt = castSpell(t.world, storyId, { personId: walter(), spell: "Shocking Grasp", targets: [sam()] }, { writing: false }).cast!.results[0]!.attack!;
     expect(bolt.mode).toBe("advantage");
     expect(bolt.because).toContain("Reckless Attack: attack rolls against Sam Calloway have Advantage until their next turn begins.");
     // Nobody asked for it by hand, and the line does not say anyone did.

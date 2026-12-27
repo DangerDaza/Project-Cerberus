@@ -135,7 +135,7 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
   // What is once a turn stays once a turn, and a Reckless Attack is decided with the first attack of a turn.
   const allowed = heldTicks(asked, {
     fighting: !!turn,
-    // A blow struck back is no attack of their own turn, so nothing is decided with it.
+    // A blow struck back, or at someone who turns to run, is no attack of their own turn, so nothing is decided with it.
     mine: back ? false : (turn?.mine ?? true),
     attacked: turn?.left.attacked ?? false,
     used: turn ? hits.used(attacker.id) : [],
