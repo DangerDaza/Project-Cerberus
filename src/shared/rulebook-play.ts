@@ -986,4 +986,6 @@ export interface RulebookWorldView {
   species: OwnSpecies[];
   /** The subclasses it has beside the one the rule book prints for each class. */
   subclasses: OwnSubclass[];
+  /** In a world played the Full way: when each person last finished a Long Rest, by person id. */
+  rested?: Record<number, string>;
 }
