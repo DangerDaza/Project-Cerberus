@@ -4398,7 +4398,7 @@ The book gives an Unarmed Strike three effects, and the app had only the
 first. It now has all of them, and holds a weapon to its Loading property.
 Full worlds, in a fight; no new table and no new kind of line.
 
-- **Grapple and Shove.** Under "With what" on the fight's screen stand "Grab",
+- **Grapple and Shove.** Under "With what" on the fight's screen stand "Grapple",
   "Shove down" and "Shove back", each in place of one attack. "The target must
   succeed on a Strength or Dexterity saving throw (it chooses which)" against
   8 plus the Strength modifier and Proficiency Bonus; a Monk with Martial Arts
