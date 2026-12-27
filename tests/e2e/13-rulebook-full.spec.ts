@@ -464,7 +464,7 @@ test("a spell is cast from a sheet: the slot is spent, the app rolls for each ta
   await expect(stop).toHaveText("Sam Calloway stops concentrating on Hold Person. It ends.");
   await expect(form.getByRole("button", { name: "Stop concentrating" })).toHaveCount(0);
 
-  // On the People page the sheet lists the spellcasting, and a spell is added by its name in the book.
+  // On the People page the sheet lists the spellcasting, and a spell is added from the list of the book's spells.
   await page.goto(`/#/world/${worldId}/people`);
   await expect(page.locator('[data-casting-of="Sam Calloway"]')).toHaveText(
     "Casts spells with Wisdom. Spell slots: 4 of level 1, 3 of level 2, 2 of level 3. Spells: Fire Bolt, Fireball, Cure Wounds, Hold Person, Bless.",
@@ -474,11 +474,14 @@ test("a spell is cast from a sheet: the slot is spent, the app rolls for each ta
   const casting = sheet.locator("[data-sheet-casting]");
   await expect(casting.locator('[data-spell="Fireball"]')).toContainText("Level 3. With a spell slot.");
   await expect(casting.locator('[data-spell="Fire Bolt"]')).toContainText("Cantrip.");
-  await field(casting, "Add a spell").fill("Fireball of Doom");
-  await casting.getByRole("button", { name: "Add the spell" }).click();
-  await expect(casting).toContainText('"Fireball of Doom" is not a spell of the rule book.');
-  await field(casting, "Add a spell").fill("sacred flame");
-  await casting.getByRole("button", { name: "Add the spell" }).click();
+  await casting.locator("[data-spell-choose]").click();
+  const chooser = page.getByRole("dialog", { name: "Choose spells" });
+  await field(chooser, "Find by name").fill("Fireball of Doom");
+  await expect(chooser).toContainText("No spell of the rule book fits that.");
+  await field(chooser, "Find by name").fill("sacred flame");
+  await chooser.getByRole("button", { name: "Add Sacred Flame" }).click();
+  await chooser.getByRole("button", { name: "Done" }).click();
+  await expect(chooser).toBeHidden();
   await expect(casting.locator('[data-spell="Sacred Flame"]')).toContainText("Cantrip.");
   await casting.getByRole("button", { name: "Take Bless off the sheet" }).click();
   await expect(casting.locator('[data-spell="Bless"]')).toHaveCount(0);

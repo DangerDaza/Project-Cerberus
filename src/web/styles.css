@@ -3771,6 +3771,69 @@ p.preset-panel-body {
 .spell-words > * {
   margin: 0;
 }
+/* A sheet's spells chosen on a page of their own: what is shown, then the book's spells by level, each with what it does. */
+.spell-chooser {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.spell-chooser > p {
+  margin: 0;
+}
+.spell-tools {
+  padding-block: 4px 14px;
+  background: var(--ground);
+  border-bottom: var(--rule) solid var(--hair);
+}
+.spell-level {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.spell-level-head {
+  padding-block: 10px 6px;
+  font-family: var(--type-head);
+  font-size: var(--size-head);
+  line-height: 1.3;
+  font-weight: var(--weight-head);
+  border-bottom: var(--rule) solid var(--edge);
+}
+.spell-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.spell-row {
+  display: grid;
+  gap: 6px;
+  padding-block: 14px;
+  border-bottom: var(--rule) solid var(--hair);
+  min-width: 0;
+}
+.spell-row-head {
+  min-width: 0;
+}
+.spell-about {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  color: var(--k1);
+}
+/* One too high for them is there to read, and reads as out of reach. */
+.spell-row[data-locked] :is(.spell-row-name, .spell-about) {
+  color: var(--k3);
+}
+.spell-row > .spell-words {
+  border-bottom: 0;
+}
+/* On a wide screen what is shown stays in reach while the list goes by under it. */
+@media (min-width: 761px) and (min-height: 620px) {
+  .spell-tools {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding-top: 14px;
+  }
+}
 .maker .form-two,
 .maker .btn {
   margin-top: 0;

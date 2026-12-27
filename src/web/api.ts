@@ -75,6 +75,7 @@ import type { RestRequest } from "../shared/rulebook-rest.ts";
 import type { UseRequest } from "../shared/rulebook-classes.ts";
 import type { ExperienceRequest, OwnSpeciesInput } from "../shared/rulebook-levels.ts";
 import type { CastRequest } from "../shared/rulebook-spells.ts";
+import type { SpellListed } from "../shared/rulebook-spell-list.ts";
 import type { HpRequest } from "../shared/rulebook-full.ts";
 
 /** What is chosen to start a story the app plays by itself. */
@@ -374,6 +375,8 @@ export const api = {
   rulebookSearch: (q: string, kind?: RuleKind | "section") =>
     call<RuleHit[]>("GET", `/api/rulebook/search?q=${encodeURIComponent(q)}${kind ? `&kind=${kind}` : ""}&limit=30`),
   rulebookEntries: (kind: RuleKind) => call<RuleEntry[]>("GET", `/api/rulebook/entries?kind=${kind}`),
+  /** Every spell of the book, each with the start of what it does: the list a sheet's spells are chosen from. */
+  rulebookSpells: () => call<SpellListed[]>("GET", "/api/rulebook/spells"),
   rulebookEntry: (id: string) => call<RuleEntryView>("GET", `/api/rulebook/entry?id=${encodeURIComponent(id)}`),
   rulebookSection: (id: string) => call<RuleSectionView>("GET", `/api/rulebook/section?id=${encodeURIComponent(id)}`),
   worldRulebook: (worldId: string) => call<RulebookWorldView>("GET", `${worldPath(worldId)}/rulebook`),

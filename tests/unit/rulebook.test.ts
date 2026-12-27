@@ -20,6 +20,7 @@ import type {
   SpellEntry,
   WeaponEntry,
 } from "../../src/shared/rulebook.ts";
+import type { SpellListed } from "../../src/shared/rulebook-spell-list.ts";
 import { createApp } from "../../src/server/app.ts";
 import { Rulebook, bare, blocksToText, fold } from "../../src/server/rulebook/library.ts";
 import { makeTestApp, type TestApp } from "../helpers/app.ts";
@@ -408,6 +409,11 @@ describe("the rule book's addresses", () => {
     const creature = await get<RuleEntryView>("/api/rulebook/entry?id=creature:aboleth");
     expect(creature.json.statBlock?.fields[0]).toEqual({ label: "AC", value: "17" });
     expect((await get<RuleEntry[]>("/api/rulebook/entries?kind=background")).json).toHaveLength(4);
+    // The list spells are chosen from: every spell, with the start of what the book says it does.
+    const spells = await get<SpellListed[]>("/api/rulebook/spells");
+    expect(spells.json).toHaveLength(339);
+    expect(spells.json.every((s) => s.kind === "spell" && s.about !== "")).toBe(true);
+    expect(spells.json.find((s) => s.name === "Fire Bolt")?.about).toMatch(/^You hurl a mote of fire at a creature or an object within range\./);
     const section = await get<RuleSectionView>("/api/rulebook/section?id=rules-glossary/rules-definitions/prone-condition");
     expect(section.json.section.title).toBe("Prone [Condition]");
   });
