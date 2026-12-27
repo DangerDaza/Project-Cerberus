@@ -1,10 +1,10 @@
-// Playing by the rule book: Experience Points. The panel on the play screen
+// Playing by the rule book: Experience Points. The screen over the story
 // that adds to the experience of the player's own character, for opponents
 // who are down, for a job done, or as a number, and says how far the next
 // level is. Going up a level is done on their sheet, where it can be seen and
 // changed before it is saved; this only leads there.
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { AWARD_MOST, fightShare, progressWords, type ExperienceRequest, type ExperienceView } from "../../shared/rulebook-levels.ts";
 import { href } from "../App.tsx";
 import { Button, Field } from "../ui.tsx";
@@ -18,31 +18,20 @@ const JOBS = [
 
 const count = (n: number): string => n.toLocaleString("en-US");
 
+/** Nothing here leaves a line in the story, so the screen stays and shows where the new count stands. */
 export function ExperienceForm({
   worldId,
   view,
   onAdd,
-  onClose,
 }: {
   worldId: string;
   view: ExperienceView;
   onAdd: (input: ExperienceRequest) => Promise<boolean>;
-  onClose: () => void;
 }) {
   const [amount, setAmount] = useState("");
   const [why, setWhy] = useState("");
   const [shared, setShared] = useState(String(view.sharers));
   const [working, setWorking] = useState(false);
-  const ref = useRef<HTMLFormElement>(null);
-
-  useEffect(() => {
-    ref.current?.scrollIntoView({ block: "nearest" });
-    const onKey = (e: globalThis.KeyboardEvent): void => {
-      if (e.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
 
   const add = (input: ExperienceRequest): void => {
     if (working) return;
@@ -72,7 +61,7 @@ export function ExperienceForm({
   };
 
   return (
-    <form ref={ref} className="popover form experience-form" aria-label="Experience" onSubmit={submit} data-experience>
+    <form className="form experience-form" aria-label="Experience" onSubmit={submit} data-experience>
       <p className="check-plan" data-experience-stands>
         <b>
           {view.name}
@@ -142,6 +131,11 @@ export function ExperienceForm({
               <input value={why} onChange={(e) => setWhy(e.target.value)} maxLength={80} autoComplete="off" data-experience-why />
             </Field>
           </div>
+          <div className="row">
+            <Button type="submit" disabled={working || !typedOk} data-experience-add>
+              Add
+            </Button>
+          </div>
           {view.recent.length > 0 && (
             <p className="fine" data-experience-recent>
               Added in this story last: {view.recent.map((r) => `${r.amount > 0 ? "+" : "\u2212"}${count(Math.abs(r.amount))}${r.why ? ` (${r.why})` : ""}`).join(", ")}.
@@ -150,14 +144,6 @@ export function ExperienceForm({
           <p className="fine">Experience is kept on the sheet, not in the story: Undo does not take it back. The narrator is not told of it.</p>
         </>
       )}
-      <div className="row">
-        {view.hasSheet && (
-          <Button look="primary" type="submit" disabled={working || !typedOk} data-experience-add>
-            Add
-          </Button>
-        )}
-        <Button onClick={onClose}>Close</Button>
-      </div>
     </form>
   );
 }

@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { finished, json, closeRoll, openRoll, openStory, replies, say } from "./helpers.ts";
+import { closeOver, closeRoll, finished, json, openRoll, openStory, replies, say } from "./helpers.ts";
 
 // The rule book: what a species gives, held by the app and not left to the
 // player. A roll knows which condition it is made against, an Orc is kept on
@@ -64,10 +64,12 @@ test("an Orc's Adrenaline Rush is under Features, and Relentless Endurance holds
   // Adrenaline Rush: Temporary Hit Points equal to their Proficiency Bonus.
   await uses.locator('[data-action="adrenaline-rush"] .use-name').click();
   await uses.locator("[data-use-go]").click();
-  await expect(uses.locator('[data-counted="adrenaline-rush"] b')).toHaveText(/^1 of 2/);
+  await expect(uses).toHaveCount(0);
   await expect(bookLines(page).last()).toContainText("Sam Calloway takes the Dash action on a rush of adrenaline");
   await expect(bookLines(page).last()).toContainText("Temporary Hit Points: 2, their Proficiency Bonus.");
-  await uses.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: "Features", exact: true }).click();
+  await expect(uses.locator('[data-counted="adrenaline-rush"] b')).toHaveText(/^1 of 2/);
+  await closeOver(page);
 
   // A blow that would bring them to 0, and is not Massive Damage: 1 Hit Point instead.
   await page.getByRole("button", { name: "Hit Points", exact: true }).click();
@@ -200,6 +202,8 @@ test.describe("on a small touch screen", () => {
     expect(panel.over).toEqual([]);
     expect(panel.wide).toBeLessThanOrEqual(0);
     await uses.locator("[data-use-go]").click();
+    await expect(uses).toHaveCount(0);
+    await page.getByRole("button", { name: "Features", exact: true }).click();
     await expect(uses.locator('[data-counted="stonecunning"] b')).toHaveText(/^1 of 2/);
   });
 });
