@@ -1646,11 +1646,19 @@ stat block ticks its own.
 
 What a species gives is played as well. An Orc who would fall to 0 Hit Points
 is left at 1, once before each Long Rest. An Orc's Adrenaline Rush, a Dwarf's
-Stonecunning, a Goliath's Large Form and a Dragonborn's Draconic Flight are
-under "Features" with what is left of each. A Halfling, an Elf and a Dwarf
-have Advantage on a saving throw against being Frightened, Charmed or
+Stonecunning, a Goliath's Large Form, a Dragonborn's Breath Weapon and
+Draconic Flight are under "Features" with what is left of each. A Halfling, an
+Elf and a Dwarf have Advantage on a saving throw against being Frightened, Charmed or
 Poisoned: the narrator says what a roll is against when it asks for one, a
 spell says it by itself, and "Check" has a tick for it.
+
+Some species let a character choose: a Goliath one of six giants' gifts, a
+Dragonborn their dragon, an Elf or a Gnome a lineage, a Tiefling a legacy, a
+Human their size and one more feat. It is asked in the steps that make a
+character, and on the sheet of anyone made earlier. The app then plays it: the
+gift's damage and its count, the breath's saving throws, the spells they are
+born with, and a Human's Heroic Inspiration, one die thrown again after each
+Long Rest.
 
 The Fight panel can also bring opponents in straight from the rule book.
 Under "Opponents from the rule book" you look a stat block up by name, say

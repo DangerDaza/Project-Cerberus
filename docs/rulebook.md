@@ -799,7 +799,7 @@ chosen without them and is one small place in the code:
 50. An Ability Score Improvement traded for another feat is left unplaced.
     The maker knows the one feat whose effect is a number on a sheet at the
     start (Alert, through R34); every other feat stays a line to play by
-    hand. A Human's extra Origin feat stays a line too.
+    hand. A Human's extra Origin feat is chosen since R57.
 51. Starting equipment is one of the book's lettered choices for the class
     and one for the background. Buying equipment with the gold of the last
     choice is left to the player: the sheet then gets no armour and no
@@ -1174,6 +1174,29 @@ What people carry, fights with company, and ending a scene (R45, R46):
 150. Three-quarters cover is what lets someone hide. Darkness and fog count
     only when the narrator gives them as that.
 151. These uses are for a fight. Outside one a check is rolled as any other.
+152. What a species lets someone choose can be chosen or changed on the sheet
+    at any time. The book has it chosen once, when the character is made; the
+    app cannot tell a correction from a change of mind.
+153. A sheet that never chose has nothing of it: no gift, no breath, no
+    lineage's spells. It says what is still to choose. The two exceptions are
+    a spellcasting ability (the highest of the three counts) and a High Elf's
+    cantrip (Prestidigitation, which the book gives).
+154. A gift that goes with a hit is said before the roll, with a tick, and is
+    spent only when the attack hits and does damage. The book has it chosen
+    after the hit; the app rolls the hit and its damage in one go.
+155. Stone's Endurance and Storm's Thunder can still be pressed through the
+    turn of theirs that follows the blow, because the app passes the turns
+    quickly. They cost the Reaction of the turn before, not the new one.
+156. Stone's Endurance reckons the blow again with that much less of it. If
+    that leaves them up, they never fell, and a Death Saving Throw rolled
+    since counts for nothing. A Concentration saving throw already failed is
+    not taken back.
+157. Heroic Inspiration is offered while the dice are the newest thing in the
+    story, which is how the app reads "immediately after rolling it". The line
+    is made again with that one die thrown anew and every other die as it
+    fell, and it stands in place of the first.
+158. The one die of someone else's (an enemy's attack against them) is never
+    offered: "you can expend it to reroll any die" is read as a die of theirs.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): damage a stat
@@ -1206,11 +1229,10 @@ the story's clock, which the narrator is told to move.
 
 Not played by the app among features: what R43 lists as the player's at
 levels 6 to 20; a stat block's Pack Tactics (18 stat blocks) and Legendary
-Resistance (32), which turn on where allies stand and on a choice; a
-Dragonborn's and a Tiefling's Resistance, which follow a
-choice the sheet's notes leave to the player; and the half of Remarkable
-Athlete that moves someone after a Critical Hit. (The Halfling's Brave and the
-Elf's Fey Ancestry were on this list until R55.)
+Resistance (32), which turn on where allies stand and on a choice; and the
+half of Remarkable Athlete that moves someone after a Critical Hit. (The
+Halfling's Brave and the Elf's Fey Ancestry were on this list until R55, a
+Dragonborn's and a Tiefling's Resistance until R57.)
 
 Not played by the app among opponents: XP given for a fight won and gaining a
 level by it; the book's advice on a whole day of fights and on the ground a
@@ -2575,7 +2597,7 @@ way around". Every species trait but three was a line on the sheet for the
 player to remember. These are the ones with nothing to choose, and the app
 plays each now. Those with a choice (a Dragonborn's ancestry, a Goliath's
 gift, the spells an Elf, a Gnome or a Tiefling is born with, a Human's feat)
-come next.
+are R57.
 
 **A roll knows what it is against.** Four traits turn on which condition a
 roll is made to avoid or end:
@@ -2666,3 +2688,62 @@ turn has no room for says so there before it is pressed.
   screen offers to strike back at whoever dealt it.
 - A feature that takes "One attack of the Attack action" takes one of the
   turn's attacks, and Adrenaline Rush is a Dash.
+
+## R57. What a species lets them choose
+
+The owner: "it should be all racials". R55 played the traits with nothing to
+choose. These are the ones with a choice, and every one of the nine species
+has been read against its own section for them. A Dwarf, a Halfling and an Orc
+have none.
+
+| Species | What is chosen | What the app then does |
+| --- | --- | --- |
+| Goliath | One of six gifts (Giant Ancestry) | Uses equal to the Proficiency Bonus, back with a Long Rest. |
+| Dragonborn | One of ten dragons (Draconic Ancestry) | Breath Weapon under Features, and Resistance to the dragon's damage type. |
+| Elf, Gnome | A lineage, and the ability its spells are cast with | The spells of the lineage at levels 1, 3 and 5, a Drow's farther sight, a Wood Elf's Speed. |
+| Tiefling | A legacy, an ability and a size | The legacy's spells and Resistance, and Thaumaturgy. |
+| Human | A size and an Origin feat | The feat's own questions, and Heroic Inspiration after each Long Rest. |
+
+**The six gifts.** Fire's Burn, Frost's Chill and Hill's Tumble go with an
+attack that hits and does damage, a weapon's or a spell's: a tick on "Attack"
+and on "Cast". Stone's Endurance and Storm's Thunder answer damage just taken,
+with the Reaction; on the fight's screen they are a button while there is a
+blow to answer. Cloud's Jaunt is a Bonus Action under Features.
+
+**The breath** takes one attack of the Attack action. Its shape and who is in
+it are asked, the saving throws are rolled, and its dice grow at levels 5, 11
+and 17.
+
+**Spells they are born with** are read onto the sheet each time it is read, a
+cantrip as at will and the others with a casting that takes no spell slot
+before a Long Rest. They are cast with the ability chosen for them, whatever
+the class uses. A Fighter with no spellcasting has them as well.
+
+**Heroic Inspiration** (`src/shared/rulebook-inspire.ts`). Every die the rule
+book throws goes through `src/server/rulebook/dice.ts`, so a line keeps its
+dice and whose they were while somebody could still throw one again. The
+buttons are under the story and on the fight's screen. The line made again
+carries `inspired`, which is what spends it, so Undo gives it back.
+
+**Where it is chosen.** A step of its own when a character is made, and a
+block under "Class and level" on the sheet of anyone made already, open while
+something waits to be chosen. A world's own species asks what the book's
+species it plays as asks (pick 147).
+
+**Where it is kept.** `character.born` on the sheet, and nothing on any other
+part of it: `playedSheet` in `src/shared/rulebook-played.ts` adds what it
+gives whenever a sheet is read. So a choice changed takes its spells and its
+Resistance with it, and what was typed by hand stays. No new kind of event is
+saved in a story.
+
+**Held against the book.** `tests/unit/rulebook-born.test.ts` reads each
+sentence in the species' own section and plays each in a story;
+`tests/e2e/37-species-gifts.spec.ts` does so on the screen, at desk and phone
+size.
+
+Not played by the app: Heroic Inspiration on a check made inside a line told
+to the narrator and on a potion's dice, and giving a second one to another
+player; Alert's swap of Initiative; Magic Initiate from a background (a
+Human's own is played). What follows from who can be seen and who stands where
+(Darkvision, Trance, Halfling Nimbleness, Naturally Stealthy) is told to the
+narrator in words.
