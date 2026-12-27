@@ -13,8 +13,12 @@ import { blockFor } from "../../src/server/rulebook/callfight.ts";
 import { fightDo, fightNow, linesToTakeBack, writeTalk } from "../../src/server/rulebook/fight.ts";
 import { plainFought, readFought, readTalk, TALK_RULES } from "../../src/server/rulebook/fightwords.ts";
 import { changeHitPoints, standingIn } from "../../src/server/rulebook/full.ts";
+import { changeGoods, goodsOf } from "../../src/server/rulebook/goods.ts";
 import { srd } from "../../src/server/rulebook/library.ts";
 import { bookDice, listSheets, setSetting, setSheet } from "../../src/server/rulebook/light.ts";
+import { stanceNow } from "../../src/server/rulebook/stance.ts";
+import { readTell } from "../../src/server/rulebook/tellwords.ts";
+import { stanceOf } from "../../src/shared/rulebook-tell.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
 
 const falls = (...numbers: number[]): (() => number) => {
@@ -86,6 +90,38 @@ describe("answers in a fight", () => {
     expect(read[1]!.targetId).toBeUndefined();
     expect(readTalk("no", ask)).toEqual([]);
     expect(readTalk('{"answers": "x"}', ask)).toEqual([]);
+  });
+});
+
+describe("what the narrator makes of a move", () => {
+  const people = [{ personId: 1, name: "Nettle Reed" }, { personId: 9, name: "Goblin 1" }];
+  const read = (o: unknown) => readTell(`Here:\n${JSON.stringify(o)}`, people);
+  it("is read as deeds, places and a roll with what follows either way", () => {
+    expect(
+      read({
+        says: "Nettle dives.",
+        where: [{ who: "nettle", place: "behind the cart.", cover: "half" }],
+        roll: { who: "Nettle Reed", kind: "check", ability: "Dexterity", skill: "Stealth", difficulty: "hard", yes: { says: "Unseen.", next: [{ who: "Nettle Reed", way: "Advantage" }] }, no: { says: "Seen.", does: [{ do: "hurt", who: "Nettle Reed", dice: "2d6+1", kind: "Bludgeoning" }] } },
+      }),
+    ).toMatchObject({
+      places: [{ who: 1, place: "behind the cart", cover: "half" }],
+      roll: { who: 1, ability: "dex", dc: 20, yes: { next: [{ who: 1, way: "advantage" }] }, no: { does: [{ do: "hurt", who: 1, count: 2, sides: 6, plus: 1 }] } },
+    });
+  });
+  it("is not used at all when a part of it names nobody, or asks for what the app cannot do", () => {
+    expect(read({ says: "It falls.", does: [{ do: "attack", who: "Nettle Reed", target: "The King", with: "Dagger" }] })).toBeNull();
+    expect(read({ says: "It falls.", does: [{ do: "kill", who: "Goblin 1" }] })).toBeNull();
+    expect(read({ says: "It falls.", does: [{ do: "hurt", who: "Goblin 1", dice: "40d12" }] })).toBeNull();
+    expect(read({ says: "You try.", roll: { who: "Nettle Reed", ability: "Luck", difficulty: "easy" } })).toBeNull();
+    expect(readTell("You try.", people)).toBeNull();
+    expect(read({ says: "" })).toBeNull();
+  });
+  it("counts until it is used up, the turn comes round, or the fight ends", () => {
+    const tell = { tell: { who: "", you: "", says: "", places: [{ personId: 1, who: "N", place: "up the stairs", cover: "none" as const }], next: [{ personId: 1, who: "N", way: "advantage" as const }], guard: [{ personId: 1, who: "N" }] } };
+    expect(stanceOf([tell]).guard.has(1)).toBe(true);
+    const later = stanceOf([tell, { attack: { personId: 1 } }, { fight: { type: "turn", turn: 1, round: 2, skipped: [] } as unknown as FightEvent }]);
+    expect([later.next.size, later.guard.size, later.places.size]).toEqual([0, 0, 1]);
+    expect(stanceOf([tell, { fight: { type: "end" } }]).places.size).toBe(0);
   });
 });
 
@@ -213,6 +249,142 @@ describe("a called fight in a story", () => {
     t.connect({ model: "stand-in-unreadable-notes" });
     const count = state(storyId).messages.length;
     expect((await post(storyId, "/talk", { text: "Anyone?" })).status).toBe(502);
+    expect(state(storyId).messages).toHaveLength(count);
+  });
+
+  it("does what the player tells the narrator: a fallen friend is kept from dying by a roll, and stands up only by healing", async () => {
+    const storyId = await brawl();
+    const down = (): string => standingIn(t.world, storyId, sarah()).standing.state;
+    setSheet(t.world, sarah(), { ...listSheets(t.world)[sarah()], vitals: { ...listSheets(t.world)[sarah()]!.vitals!, deathSaves: true } });
+    changeHitPoints(t.world, storyId, { personId: sarah(), action: "damage", amount: 20 }, { writing: false });
+    const begun = down();
+    expect(["dying", "out"]).toContain(begun);
+
+    // The roll fails: nothing changes. It succeeds: they are no longer dying, and still not awake.
+    bookDice.d20 = () => 2;
+    expect((await post(storyId, "/tell", { text: "I give Sarah first aid" })).status).toBe(200);
+    expect(down()).toBe(begun);
+    // The action went on it, and there is no second one this turn.
+    expect((await post(storyId, "/tell", { text: "I give Sarah first aid" })).json.error).toMatch(/action is used/);
+    const round = (): void => {
+      act(storyId, { do: "next" });
+      while (fightOf(storyId)!.turn !== sam()) act(storyId, { do: "next" });
+    };
+    round();
+    bookDice.d20 = () => 15;
+    const { json } = await post(storyId, "/tell", { text: "I give Sarah first aid" });
+    expect(json.messages.some((m) => m.dice?.tell?.says.includes("Only healing"))).toBe(true);
+    expect(["dying", "up"]).not.toContain(down());
+
+    // No potion is carried: it is said, and nobody is healed by words.
+    round();
+    const without = await post(storyId, "/tell", { text: "I pour a potion into Sarah" });
+    expect(without.json.messages.at(-1)!.dice!.tell!.missed).toHaveLength(1);
+    expect(standingIn(t.world, storyId, sarah()).standing.hp).toBe(0);
+    changeGoods(t.world, storyId, { personId: sam(), gains: "Potion of Healing" }, { writing: false });
+    round();
+    await post(storyId, "/tell", { text: "I pour a potion into Sarah" });
+    expect(standingIn(t.world, storyId, sarah()).standing.hp).toBe(10);
+    expect(goodsOf(t.world, sam()).things).toHaveLength(0);
+
+    // All of one telling is taken back in one press.
+    await post(storyId, "/back");
+    expect(standingIn(t.world, storyId, sarah()).standing.hp).toBe(0);
+    expect(goodsOf(t.world, sam()).things).toHaveLength(1);
+  });
+
+  it("strikes when told to, on their own turn only, and where someone stands counts", async () => {
+    const storyId = await brawl();
+    const told = await post(storyId, "/tell", { text: "I strike Walter Brask" });
+    expect(told.json.messages.at(-1)!.dice!.attack).toMatchObject({ personId: sam() });
+    expect(standingIn(t.world, storyId, walter()).standing.hp).toBeLessThan(20);
+
+    expect((await post(storyId, "/tell", { text: "I help Sarah" })).status).toBe(409);
+    const all = (): void => [1, 2, 3].forEach(() => act(storyId, { do: "next" }));
+    all();
+    await post(storyId, "/tell", { text: "I help Sarah" });
+    act(storyId, { do: "next" });
+    attackWith(t.world, storyId, { personId: sarah(), targetId: walter(), attack: "Fists" }, { writing: false });
+    expect(state(storyId).messages.at(-1)!.text).toContain("the higher of");
+    all();
+    attackWith(t.world, storyId, { personId: sarah(), targetId: walter(), attack: "Fists" }, { writing: false });
+    expect(state(storyId).messages.at(-1)!.text).not.toContain("the higher of");
+
+    await post(storyId, "/tell", { text: "I get behind the barrel" });
+    expect(stanceNow(t.world, storyId).places.get(sarah())).toMatchObject({ place: "behind the barrel", cover: "half" });
+    act(storyId, { do: "next" });
+    const late = await post(storyId, "/tell", { text: "I strike Walter Brask" });
+    expect(late.status).toBe(409);
+    expect(late.json.error).toMatch(/Walter Brask's turn/);
+  });
+
+  it("holds as many attacks as the class gives, one action and one Reaction, and Undo gives them back", async () => {
+    const storyId = await brawl();
+    const fists = (who: number, at: number): unknown => attackWith(t.world, storyId, { personId: who, targetId: at, attack: "Fists" }, { writing: false });
+    fists(sam(), walter());
+    expect(() => fists(sam(), walter())).toThrow(/holds one attack/);
+    // Off their turn an attack is a Reaction, and there is one.
+    fists(walter(), sam());
+    expect(() => fists(walter(), sam())).toThrow(/Reaction is used/);
+    await post(storyId, "/back");
+    await post(storyId, "/back");
+    fists(sam(), walter());
+    // Outside a fight nobody counts.
+    act(storyId, { do: "end" });
+    fists(sam(), walter());
+    fists(sam(), walter());
+  });
+
+  it("has a mastery happen by itself: Graze on a miss, Vex, Sap, Slow and Topple after a hit", async () => {
+    const storyId = await brawl();
+    const armed = (...names: string[]): void => {
+      const sheet = listSheets(t.world)[sam()]!;
+      setSheet(t.world, sam(), { ...sheet, scores: { ...sheet.scores, str: 16 }, attacks: names.map((name) => ({ name, reach: "melee" as const, span: "", bonus: 5, damage: [{ count: 1, sides: 6, plus: 3, kind: "Slashing" as const }], rider: `Mastery, ${name}: as the book has it.` })) });
+    };
+    const last = () => state(storyId).messages.at(-1)!;
+    const strike = (die: number, attack: string) => {
+      bookDice.d20 = () => die;
+      attackWith(t.world, storyId, { personId: sam(), targetId: walter(), attack }, { writing: false });
+      return last();
+    };
+    const round = (): void => [1, 2, 3].forEach(() => act(storyId, { do: "next" }));
+    const hp = (): number => standingIn(t.world, storyId, walter()).standing.hp;
+    armed("Graze", "Vex", "Sap", "Topple", "Slow");
+
+    // A miss still takes the ability modifier, and the narrator is told so.
+    const missed = strike(2, "Graze");
+    expect(missed.dice!.attack!.hit).toBe(false);
+    expect(hp()).toBe(17);
+    expect(missed.text).toMatch(/misses\. Graze: .* takes Slashing damage/);
+
+    round();
+    expect(strike(12, "Vex").text).toContain("Vex: Sam Calloway has Advantage");
+    round();
+    expect(strike(12, "Sap").dice!.attack!.mode).toBe("advantage");
+    act(storyId, { do: "next" });
+    act(storyId, { do: "next" });
+    attackWith(t.world, storyId, { personId: walter(), targetId: sam(), attack: "Fists" }, { writing: false });
+    expect(last().dice!.attack!.mode).toBe("disadvantage");
+    changeHitPoints(t.world, storyId, { personId: walter(), action: "heal", amount: 20 }, { writing: false });
+    act(storyId, { do: "next" });
+    strike(8, "Topple");
+    expect(last().dice!.attack!.mastery!.save).toMatchObject({ dc: 13, success: false });
+    expect(stanceNow(t.world, storyId).prone.has(walter())).toBe(true);
+    // Sarah strikes at someone on the ground, who is up again on his own turn.
+    act(storyId, { do: "next" });
+    attackWith(t.world, storyId, { personId: sarah(), targetId: walter(), attack: "Fists" }, { writing: false });
+    expect(last().dice!.attack!.mode).toBe("advantage");
+    act(storyId, { do: "next" });
+    expect(stanceNow(t.world, storyId).prone.size).toBe(0);
+  });
+
+  it("keeps nothing when the narrator's answer cannot be read, or the telling is too long", async () => {
+    const storyId = await brawl();
+    t.connect({ model: "stand-in-unreadable-notes" });
+    const count = state(storyId).messages.length;
+    expect((await post(storyId, "/tell", { text: "I climb the shelf" })).status).toBe(502);
+    expect((await post(storyId, "/tell", { text: "x".repeat(401) })).status).toBe(400);
+    expect((await post(storyId, "/tell", { text: " " })).status).toBe(400);
     expect(state(storyId).messages).toHaveLength(count);
   });
 

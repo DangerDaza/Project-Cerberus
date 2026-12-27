@@ -49,6 +49,9 @@ import { spellNamed, spellText } from "./library.ts";
 import { bookDice, countedConditions, getSetting, sheetOf } from "./light.ts";
 import { SUBCLASS_LEVEL, classKeyOf, classStateOf, type ClassState, type UseRoll } from "../../shared/rulebook-classes.ts";
 import { AFFINITIES } from "../../shared/rulebook-picks.ts";
+import { againCost, isLong, missing, spellCost } from "../../shared/rulebook-turn.ts";
+import { leanOf } from "../../shared/rulebook-tell.ts";
+import { charge, stanceNow } from "./stance.ts";
 import { isOn, usesNow, vitalsNow } from "./used.ts";
 
 /** Whether someone may Overchannel: an Evoker of level 14 (classes/wizard/wizard-subclass-evoker/level-14-overchannel). */
@@ -98,6 +101,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
         name: entry.name,
         level: entry.level,
         meta: metaOf(entry),
+        castingTime: entry.castingTime,
         section: entry.section,
         concentration: entry.concentration,
         freeFrom: concentrationFreeFrom(entry),
@@ -235,6 +239,15 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
   const effect = how === "again" || read?.when === "cast" ? read : null;
   if (how === "again" && !effect) throw new UserError(`The app rolls nothing for ${entry.name}, so there is nothing to roll again.`);
 
+  const stance = stanceNow(world, storyId);
+  // What it takes of a turn in a fight. A spell rolled again costs what its own words say it does.
+  const paid = charge(world, storyId, caster, ({ left, mine }) => {
+    if (how === "ritual" || (how !== "again" && isLong(entry.castingTime))) return { problem: `${entry.name} takes ${how === "ritual" ? "ten minutes longer as a Ritual" : entry.castingTime} to cast, and a turn is six seconds. End the fight first.` };
+    const costs = how === "again" ? againCost(spellText(entry)) : spellCost(left, entry.castingTime, how === "slot" || how === "pact");
+    const problem = missing(left, mine, costs);
+    return problem ? { problem } : { costs, ...(left.quick && how !== "again" ? { gives: { quick: false } } : {}) };
+  });
+
   // Who it is cast at.
   const targetIds = [...new Set(Array.isArray(r.targets) ? r.targets.map(id) : [])];
   if (targetIds.length > CAST_TARGETS_MOST) throw new UserError(`A casting takes at most ${CAST_TARGETS_MOST} targets at once.`);
@@ -342,14 +355,16 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
     let crit = false;
     if (effect?.attack) {
       const attack: Attack = { name: entry.name, reach: effect.attack, span: entry.range, bonus, damage: dice.damage, rider: "" };
-      const plan = planAttack(attack, conditionsFor(names(caster.id), own), conditionsFor(names(target.id), before), vitals.ac, {
+      const lean = leanOf(stance, caster.id, target.id, target.name);
+      const plan = planAttack(attack, conditionsFor(names(caster.id), own), conditionsFor([...names(target.id), ...(stance.prone.has(target.id) ? ["Prone"] : [])], before), vitals.ac, {
         ...PLAIN_ATTACK,
         how: effect.attack,
         close: effect.attack === "melee",
-        advantage: r.advantage === true || innate,
-        disadvantage: r.disadvantage === true,
+        advantage: r.advantage === true || innate || lean.better.length > 0,
+        disadvantage: r.disadvantage === true || lean.worse.length > 0,
       }, { features: sheet.features, weapon: false, targetFeatures: targetSheet.features });
       if (innate && r.advantage !== true) plan.because.unshift("Innate Sorcery: Advantage.");
+      plan.because.unshift(...lean.better, ...lean.worse);
       if (plan.cannot) throw new UserError(plan.cannot, 409);
       const thrown = throwAttack(plan, () => bookDice.d20());
       crit = thrown.crit;
@@ -511,6 +526,7 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
     bonus: 0,
     total: 0,
     cast: made,
+    ...paid,
     ...(ownEvent && ownStood ? { book: ownEvent, stood: ownStood } : {}),
     ...(ownHeld ? { held: ownHeld } : {}),
     ...(use ? { use } : {}),

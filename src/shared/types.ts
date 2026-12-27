@@ -384,6 +384,8 @@ import type { ScenePictures } from "./pictures.ts";
 import type { CheckRoll, RulebookPlay } from "./rulebook-play.ts";
 import type { AttackRoll } from "./rulebook-attack.ts";
 import type { FightEvent, FightTalk } from "./rulebook-fight.ts";
+import type { FightTell } from "./rulebook-tell.ts";
+import type { Spends } from "./rulebook-turn.ts";
 import type { RestRoll } from "./rulebook-rest.ts";
 import type { GoodsChange } from "./rulebook-goods.ts";
 import type { UseRoll } from "./rulebook-classes.ts";
@@ -500,6 +502,10 @@ export interface DiceRoll {
   goods?: GoodsChange;
   /** Set when this is something said in the middle of a fight. No die was thrown. */
   talk?: FightTalk;
+  /** Set when the player told the narrator what they do in a fight, and on what came of the roll it needed. No die was thrown for the line itself. */
+  tell?: FightTell;
+  /** In a fight: what the line cost of someone's turn. */
+  spends?: Spends;
 }
 
 export interface StoryMessage {

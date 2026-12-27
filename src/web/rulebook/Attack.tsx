@@ -33,7 +33,10 @@ import { bookCondition, plainSheet, signed, type RulebookPlay, type Sheet } from
 import type { WeaponEntry } from "../../shared/rulebook.ts";
 import { classStateOf } from "../../shared/rulebook-classes.ts";
 import { strikeOf, strikeTicks } from "../../shared/rulebook-strikes.ts";
+import { afterWords, didWords, strikeWords } from "../../shared/rulebook-short.ts";
+import { heldLine } from "../../shared/rulebook-spells.ts";
 import type { DiceRoll } from "../../shared/types.ts";
+import { HeldNote, Told } from "./Told.tsx";
 import { api, messageOf } from "../api.ts";
 import { Button, Field, Notice } from "../ui.tsx";
 
@@ -320,12 +323,23 @@ export function AttackLine({ roll, text }: { roll: DiceRoll; text: string }) {
   if (!a) return <>{text}</>;
   const numbers = [a.hit && a.damage.length > 0 ? `Damage: ${damageNumbers(a.damage)}` : "", roll.book && roll.stood ? eventNumbers(roll.book, roll.stood) : ""].filter(Boolean).join(". ");
   return (
-    <>
-      {text}
-      {numbers && <span className="fine book-numbers"> {numbers}.</span>}
-      {a.because.length > 0 && <span className="fine book-because"> {a.because.join(" ")}</span>}
+    <Told
+      dice={
+        <>
+          {text}
+          {numbers && <span className="book-numbers"> {numbers}.</span>}
+          {a.mastery?.save && ` Constitution saving throw ${a.mastery.save.dice.join(" and ")}, ${signed(a.mastery.save.bonus)}, against ${a.mastery.save.dc}.`}
+          {a.because.length > 0 && <span className="book-because"> {a.because.join(" ")}</span>}
+          <HeldNote roll={roll} />
+        </>
+      }
+    >
+      <b>{a.who}</b> {strikeWords(a)} <b>{a.target}</b> with {a.name}.{a.mastery?.name === "Graze" && ` ${a.mastery.says}`}{roll.book && (roll.book.type === "damage" && roll.book.taken <= 0 ? " It does no harm." : ` ${didWords(roll.book)}.`)}
+      {roll.book && roll.stood && ` ${a.target} ${afterWords(roll.stood)}.`}
+      {a.mastery?.says && a.mastery.name !== "Graze" && ` ${a.mastery.says}`}
+      {roll.held && ` ${heldLine(roll.held)}`}
       {a.hit && a.rider && <span className="fine book-rider"> The book adds, for you to see to: {a.rider}</span>}
-    </>
+    </Told>
   );
 }
 

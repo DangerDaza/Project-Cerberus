@@ -21,7 +21,7 @@ import { count, cx } from "../lib.ts";
 import { Face } from "../pictures.tsx";
 import { CheckLine, useRulebook } from "../rulebook/Check.tsx";
 import { AttackLine } from "../rulebook/Attack.tsx";
-import { CastLine, HeldNote } from "../rulebook/Cast.tsx";
+import { CastLine } from "../rulebook/Cast.tsx";
 import { FightLine } from "../rulebook/Fight.tsx";
 import { RestLine } from "../rulebook/Rest.tsx";
 import { UseLine } from "../rulebook/Features.tsx";
@@ -309,33 +309,62 @@ export const EventMessage = memo(function EventMessage({ message: m, seq, age, b
   if (m.kind === "dice" && (m.dice?.cast || (m.dice?.held && !m.dice.book && !m.dice.attack))) {
     // A spell cast by the rule book, or someone letting go of the one they were concentrating on.
     return (
-      <p className="beat event-line book-line" data-age={age} data-cast={m.dice.cast ? m.dice.cast.how : "stop"}>
+      <div className="beat event-line book-line" data-age={age} data-cast={m.dice.cast ? m.dice.cast.how : "stop"}>
         <CastLine roll={m.dice} text={m.text} />
-      </p>
+      </div>
     );
   }
   if (m.kind === "dice" && m.dice?.rest) {
     // A Short Rest or a Long Rest, with what it did for each of the people who took it.
     return (
-      <p className="beat event-line book-line" data-age={age} data-rest={m.dice.rest.kind}>
+      <div className="beat event-line book-line" data-age={age} data-rest={m.dice.rest.kind}>
         <RestLine roll={m.dice} text={m.text} />
-      </p>
+      </div>
     );
   }
   if (m.kind === "dice" && m.dice?.goods) {
     // Something changed hands by the player's own word.
     return (
-      <p className="beat event-line book-line" data-age={age} data-goods>
+      <div className="beat event-line book-line" data-age={age} data-goods>
         {m.text}
-      </p>
+      </div>
     );
   }
   if (m.kind === "dice" && m.dice?.use) {
     // A feature of someone's class, used: what it spent, what it rolled, and what it did.
     return (
-      <p className="beat event-line book-line" data-age={age} data-use={m.dice.use.action}>
+      <div className="beat event-line book-line" data-age={age} data-use={m.dice.use.action}>
         <UseLine roll={m.dice} text={m.text} />
-      </p>
+      </div>
+    );
+  }
+  if (m.kind === "dice" && m.dice?.tell) {
+    // What the player told the narrator they do in a fight, and its answer.
+    const t = m.dice.tell;
+    return (
+      <div className="beat event-line fight-said" data-age={age} data-fight-told>
+        {t.you && (
+          <p className="fight-you">
+            <b>{t.who}</b> {t.you}
+          </p>
+        )}
+        {t.says && <p>{t.says}</p>}
+        {(t.next ?? []).map((n) => (
+          <p key={n.personId} className="fine">
+            {n.who}&apos;s next attack has {n.way === "advantage" ? "Advantage" : "Disadvantage"}.
+          </p>
+        ))}
+        {(t.guard ?? []).map((g) => (
+          <p key={g.personId} className="fine">
+            {g.who} is on guard: attacks against them have Disadvantage until their next turn.
+          </p>
+        ))}
+        {(t.missed ?? []).map((line) => (
+          <p key={line} className="fine">
+            Not done: {line}
+          </p>
+        ))}
+      </div>
     );
   }
   if (m.kind === "dice" && m.dice?.talk) {
@@ -370,27 +399,25 @@ export const EventMessage = memo(function EventMessage({ message: m, seq, age, b
   if (m.kind === "dice" && m.dice?.fight) {
     // Something that happened in a fight: it began, the turn passed, someone joined or left, it ended.
     return (
-      <p className="beat event-line book-line" data-age={age} data-fight={m.dice.fight.type}>
+      <div className="beat event-line book-line" data-age={age} data-fight={m.dice.fight.type}>
         <FightLine roll={m.dice} text={m.text} />
-      </p>
+      </div>
     );
   }
   if (m.kind === "dice" && m.dice?.attack) {
     // An attack rolled by the rule book, with what it did to the target when it hit.
     return (
-      <p className="beat event-line book-line" data-age={age} data-attack={m.dice.attack.hit ? (m.dice.attack.crit ? "crit" : "hit") : "miss"}>
+      <div className="beat event-line book-line" data-age={age} data-attack={m.dice.attack.hit ? (m.dice.attack.crit ? "crit" : "hit") : "miss"}>
         <AttackLine roll={m.dice} text={m.text} />
-        <HeldNote roll={m.dice} />
-      </p>
+      </div>
     );
   }
   if (m.kind === "dice" && m.dice?.book) {
     // Something the rule book did to someone's Hit Points.
     return (
-      <p className="beat event-line book-line" data-age={age} data-book={m.dice.book.type}>
+      <div className="beat event-line book-line" data-age={age} data-book={m.dice.book.type}>
         <BookLine roll={m.dice} text={m.text} />
-        <HeldNote roll={m.dice} />
-      </p>
+      </div>
     );
   }
   if (m.kind === "dice" && m.dice) {

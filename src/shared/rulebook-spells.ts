@@ -903,6 +903,8 @@ export interface SpellView {
   level: number;
   /** "Level 3 Evocation. Action. 150 feet. Instantaneous." */
   meta: string;
+  /** As the book writes it: "Action", "Bonus Action", "Reaction, which you take when ...", "10 minutes". */
+  castingTime: string;
   /** Where it is in the rule book. */
   section: string;
   concentration: boolean;

@@ -1,0 +1,230 @@
+// What is left of a turn: playing-the-game/combat/your-turn, "you can move a distance up to your Speed and take one
+// action", one Bonus Action when something gives them one, and one Reaction until their next turn begins
+// (docs/rulebook.md R53).
+//
+// Nothing of it is counted by hand. Every line of a fight that costs something carries what it cost, and what is left is
+// read back from those lines, so Undo gives it back with the line.
+
+import { attacksATurn, classKeyOf, classStateOf } from "./rulebook-classes.ts";
+import { UNARMED, type Attack, type AttackRoll } from "./rulebook-attack.ts";
+import type { CastRoll, Held } from "./rulebook-spells.ts";
+import { masteryOf, weaponOf } from "./rulebook-mastery.ts";
+import type { FightEvent } from "./rulebook-fight.ts";
+import type { Sheet } from "./rulebook-play.ts";
+
+/**
+ * One thing a line cost whoever did it.
+ * - "action", and "magic" for one that Action Surge cannot pay for
+ * - "attack": one attack of the Attack action, which is begun with the first
+ * - "strike": one of the Unarmed Strikes that Flurry of Blows gives
+ * - "nick" and "horde": the one attack more a turn that the second of two Light weapons, or a Hunter's Horde Breaker, gives
+ * - "cleave": the one attack more a turn that Cleave gives, against somebody beside who was hit
+ * - "haste": the one attack that the action Haste gives is for
+ * - "slot": a spell slot was spent, and one is the most a turn may spend
+ */
+export type Cost = "action" | "magic" | "bonus" | "reaction" | "attack" | "strike" | "nick" | "horde" | "cleave" | "haste" | "slot";
+
+export interface Spends {
+  personId: number;
+  costs: Cost[];
+  /** On a first "attack": how many the Attack action holds. */
+  attacks?: number;
+  /** On an "attack" with a Light weapon: which, for it allows one more with a different one as a Bonus Action. */
+  light?: string;
+  /** Feet moved, and whether the Dash action was taken. */
+  feet?: number;
+  dash?: boolean;
+  /** What it gave: an action (Action Surge), Unarmed Strikes (Flurry of Blows), an action spell for a Bonus Action (Quickened Spell). */
+  gives?: { action?: number; strikes?: number; quick?: boolean };
+}
+
+export interface TurnLeft {
+  actions: number;
+  /** Attacks left of an Attack action that has begun. */
+  attacks: number;
+  bonus: boolean;
+  reaction: boolean;
+  /** An action went on magic: whatever Action Surge gives is not for another. */
+  magic: boolean;
+  slot: boolean;
+  strikes: number;
+  quick: boolean;
+  /** The Light weapon they attacked with this turn, by the attack's name, and whether they attacked at all. */
+  light: string;
+  attacked: boolean;
+  /** Whom they attacked last this turn, and with what. */
+  last: { targetId: number; name: string } | null;
+  nick: boolean;
+  horde: boolean;
+  /** Who was hit this turn with a weapon that has Cleave, and with which attack; and whether the attack it gives was made. */
+  cleave: { targetId: number; name: string } | null;
+  cleaved: boolean;
+  /** They got up from the ground as the turn began, which takes half their Speed. */
+  gotUp: boolean;
+  /** Someone keeps Haste on them: their Speed is doubled, and `haste` is the action it gives, still there. */
+  hasted: boolean;
+  haste: boolean;
+  feet: number;
+  dashes: number;
+}
+
+const FRESH: TurnLeft = { actions: 1, attacks: 0, bonus: true, reaction: true, magic: false, slot: false, strikes: 0, quick: false, light: "", attacked: false, last: null, nick: false, horde: false, cleave: null, cleaved: false, gotUp: false, hasted: false, haste: false, feet: 0, dashes: 0 };
+
+function spend(left: TurnLeft, s: Spends): TurnLeft {
+  const now = { ...left, feet: left.feet + (s.feet ?? 0), dashes: left.dashes + (s.dash ? 1 : 0) };
+  for (const cost of s.costs) {
+    if (cost === "action" || cost === "magic") now.actions -= 1;
+    if (cost === "magic") now.magic = true;
+    if (cost === "bonus") now.bonus = false;
+    if (cost === "reaction") now.reaction = false;
+    if (cost === "strike") now.strikes -= 1;
+    if (cost === "nick") now.nick = true;
+    if (cost === "horde") now.horde = true;
+    if (cost === "haste") now.haste = false;
+    if (cost === "cleave") now.cleaved = true;
+    if (cost === "slot") now.slot = true;
+    if (cost === "attack") {
+      if (now.attacks > 0) now.attacks -= 1;
+      else {
+        now.actions -= 1;
+        now.attacks = (s.attacks ?? 1) - 1;
+      }
+      now.attacked = true;
+      if (s.light) now.light = s.light;
+    }
+  }
+  if (s.gives) {
+    now.actions += s.gives.action ?? 0;
+    now.strikes += s.gives.strikes ?? 0;
+    if (s.gives.quick !== undefined) now.quick = s.gives.quick;
+  }
+  now.actions = Math.max(0, now.actions);
+  return now;
+}
+
+/** What everyone in the fight has left, by person. Someone not in it is who has done nothing yet. */
+export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends; attack?: Partial<AttackRoll>; cast?: Pick<CastRoll, "personId" | "spell" | "dropped"> & { results: readonly { targetId: number }[] }; held?: Pick<Held, "personId" | "spell" | "kept"> } | null)[]): (personId: number) => TurnLeft {
+  const left = new Map<number, TurnLeft>();
+  const down = new Set<number>();
+  /** Whom each caster keeps Haste on. */
+  const haste = new Map<number, number>();
+  for (const line of lines) {
+    const a = line?.attack;
+    const c = line?.cast;
+    if (c?.dropped === "Haste") haste.delete(c.personId);
+    if (c?.spell === "Haste" && c.results[0]) {
+      const to = c.results[0].targetId;
+      haste.set(c.personId, to);
+      left.set(to, { ...(left.get(to) ?? FRESH), hasted: true, haste: true });
+    }
+    if (line?.held?.spell === "Haste" && !line.held.kept) {
+      const from = haste.get(line.held.personId);
+      haste.delete(line.held.personId);
+      if (from !== undefined) left.set(from, { ...(left.get(from) ?? FRESH), hasted: false, haste: false });
+    }
+    if (a?.mastery?.name === "Topple" && a.mastery.save?.success === false) down.add(a.targetId!);
+    if (line?.spends) left.set(line.spends.personId, spend(left.get(line.spends.personId) ?? FRESH, line.spends));
+    if (a?.targetId !== undefined && a.name !== undefined && line?.spends) left.set(line.spends.personId, { ...left.get(line.spends.personId)!, last: { targetId: a.targetId, name: a.name } });
+    if (a?.mastery?.name === "Cleave" && line?.spends) left.set(a.personId!, { ...left.get(a.personId!)!, cleave: { targetId: a.targetId!, name: a.name! } });
+    const f = line?.fight;
+    if (f?.type === "start" || f?.type === "end") {
+      left.clear();
+      down.clear();
+    }
+    // A turn begins: everything is there again, a Reaction among it.
+    if (f?.type === "turn" || (f?.type === "leave" && f.next !== "")) left.set(f.turn, { ...FRESH, gotUp: down.delete(f.turn), ...([...haste.values()].includes(f.turn) ? { hasted: true, haste: true } : {}) });
+  }
+  return (personId) => left.get(personId) ?? FRESH;
+}
+
+// ---- an attack -----------------------------------------------------------------------------
+
+/** How many attacks one Attack action holds for them with this attack: their class's, or a Warlock's Thirsting Blade. */
+export function attacksWith(sheet: Sheet, attack: Pick<Attack, "name">): number {
+  const own = attacksATurn(sheet.character?.cls, sheet.character?.level ?? 0);
+  const has = picksOf(sheet);
+  // Only the pact weapon has them, and nothing on a sheet says which that is: any weapon counts, and a bare hand does not.
+  if (attack.name === UNARMED || !has.includes("thirsting-blade")) return own;
+  return Math.max(own, has.includes("devouring-blade") ? 3 : 2);
+}
+
+const picksOf = (sheet: Sheet): string[] => Object.values(classStateOf(sheet)?.picks ?? {}).flatMap((v) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : typeof v === "string" ? [v] : []));
+
+/**
+ * What one more attack would cost someone, or why the turn does not hold it.
+ * `mine`: it is their turn; at any other time an attack is a Reaction.
+ */
+export function attackCost(left: TurnLeft, mine: boolean, sheet: Sheet, attack: Pick<Attack, "name" | "rider">, targetId?: number): Omit<Spends, "personId"> | { problem: string } {
+  if (!mine) return left.reaction ? { costs: ["reaction"] } : { problem: "It is not their turn, and their Reaction is used until it is." };
+  const cls = classKeyOf(sheet.character?.cls);
+  const bare = attack.name === UNARMED;
+  const light = weaponOf(attack)?.light === true;
+  if (bare && left.strikes > 0) return { costs: ["strike"] };
+  if (left.attacks > 0) return { costs: ["attack"], ...(light ? { light: attack.name } : {}) };
+  if (left.actions > 0) return { costs: ["attack"], attacks: attacksWith(sheet, attack), ...(light ? { light: attack.name } : {}) };
+  // equipment/weapons/properties/light: "That extra attack must be made with a different Light weapon", and the mastery property Nick: the extra attack is part of the Attack action.
+  const second = light && left.light !== "" && left.light !== attack.name && !left.nick;
+  if (second && masteryOf(sheet, attack) === "Nick") return { costs: ["nick"] };
+  if (second && left.bonus) return { costs: ["bonus", "nick"] };
+  // classes/monk/monk-class-features/level-1-martial-arts: "You can make an Unarmed Strike as a Bonus Action."
+  if (bare && cls === "monk" && left.bonus) return { costs: ["bonus"] };
+  if (left.last && !left.horde && left.last.name === attack.name && left.last.targetId !== targetId && picksOf(sheet).includes("horde-breaker")) return { costs: ["horde"] };
+  if (left.haste) return { costs: ["haste"] };
+  // equipment/weapons/mastery-properties/cleave: "against a second creature within 5 feet of the first".
+  if (left.cleave && !left.cleaved && left.cleave.name === attack.name && left.cleave.targetId !== targetId) return { costs: ["cleave"] };
+  const each = attacksWith(sheet, attack);
+  return { problem: left.attacked ? `Their Attack action holds ${each === 1 ? "one attack" : `${each} attacks`}, and the turn has had ${each === 1 ? "it" : "them"}. End the turn.` : "Their action is used this turn, so there is no attack left in it. End the turn." };
+}
+
+/** Why an attack adds no ability modifier to its damage: it is the second of two Light weapons, or the one Cleave gives. Empty when it does. */
+export const barelyWhy = (s: Omit<Spends, "personId">, bothHands: boolean): string =>
+  s.costs.includes("cleave") ? "Cleave: this attack adds no ability modifier to its damage." : s.costs.includes("nick") && !bothHands ? "The second of two Light weapons adds no ability modifier to its damage." : "";
+
+// ---- everything else -------------------------------------------------------------------------
+
+/** Whether the turn still holds this. Answers with why not, or nothing. */
+export function missing(left: TurnLeft, mine: boolean, costs: readonly Cost[]): string {
+  if (!mine && costs.some((c) => c !== "reaction" && c !== "slot")) return "It is not their turn yet.";
+  if (costs.includes("reaction") && !left.reaction) return "Their Reaction is used until their next turn begins.";
+  if (costs.includes("bonus") && !left.bonus) return "Their Bonus Action is used this turn.";
+  if ((costs.includes("action") || costs.includes("magic")) && left.actions <= 0) return "Their action is used this turn.";
+  if (costs.includes("magic") && left.magic) return "Their action went on magic this turn, and a second one cannot.";
+  // playing-the-game/spells: "On a turn, you can expend only one spell slot to cast a spell."
+  if (costs.includes("slot") && left.slot) return "They have spent a spell slot this turn, and one is the most a turn holds. A cantrip costs none.";
+  return "";
+}
+
+/** A casting time of a minute or longer, which no turn holds. */
+export const isLong = (castingTime: string): boolean => /\b(?:minutes?|hours?)\b/i.test(castingTime.split(",")[0]!);
+
+/** What a spell costs whoever casts it. */
+export function spellCost(left: TurnLeft, castingTime: string, slot: boolean): Cost[] {
+  const base: Cost = /^bonus action/i.test(castingTime) || (left.quick && /^action/i.test(castingTime)) ? "bonus" : /^reaction/i.test(castingTime) ? "reaction" : "magic";
+  return slot ? [base, "slot"] : [base];
+}
+
+/** What rolling a spell again on a later turn costs, from the spell's own words. Nothing when they name no action. */
+export const againCost = (text: string): Cost[] => (/\bBonus Action\b/.test(text) ? ["bonus"] : /\bMagic action\b/.test(text) ? ["magic"] : []);
+
+/** What a use of a class feature costs, read from the first words of what the panel says of it. */
+export function useCost(says: string): Cost[] {
+  if (/^A Bonus Action|as a Bonus Action\.|^With Lay On Hands/.test(says)) return ["bonus"];
+  if (/^A Magic action/.test(says)) return ["magic"];
+  if (/^An action/.test(says)) return ["action"];
+  if (/^A Reaction/.test(says)) return ["reaction"];
+  return [];
+}
+
+/** What a use of a class feature adds to the turn. */
+export function useGives(action: string, level: number, what: string): Spends["gives"] {
+  if (action === "action-surge") return { action: 1 };
+  if (action === "flurry-of-blows") return { strikes: level >= 10 ? 3 : 2 };
+  if (what === "Quickened Spell") return { quick: true };
+  return undefined;
+}
+
+/** How many feet someone can still move this turn. */
+export function feetLeft(left: TurnLeft, speed: number): number {
+  const now = left.hasted ? speed * 2 : speed;
+  return Math.max(0, now * (1 + left.dashes) - (left.gotUp ? Math.floor(now / 2) : 0) - left.feet);
+}

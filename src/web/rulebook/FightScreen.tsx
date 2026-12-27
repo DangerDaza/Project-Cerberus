@@ -4,12 +4,15 @@
 // the app, one after another, slowly enough to follow. The server rolls and
 // keeps everything; this only asks and shows.
 
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { attacksOf, damageWords, howOf, type AttackRequest } from "../../shared/rulebook-attack.ts";
 import { classStateOf } from "../../shared/rulebook-classes.ts";
 import type { OpponentsRequest } from "../../shared/rulebook-encounter.ts";
 import { OUTCOMES, TALK_MOST, type FightRequest, type FightState, type Fighter, type Outcome, type Side } from "../../shared/rulebook-fight.ts";
-import type { StandingView } from "../../shared/rulebook-full.ts";
+import { stanceOf, TELL_MOST } from "../../shared/rulebook-tell.ts";
+import { SWAPS, canSwap, masteryOf } from "../../shared/rulebook-mastery.ts";
+import { attackCost, feetLeft, isLong, missing, spellCost, turnsLeft } from "../../shared/rulebook-turn.ts";
+import { vitalsOf, type StandingView } from "../../shared/rulebook-full.ts";
 import { plainSheet, signed, type RulebookPlay } from "../../shared/rulebook-play.ts";
 import type { CastRequest, CastingView, SpellView } from "../../shared/rulebook-spells.ts";
 import { strikeTicks } from "../../shared/rulebook-strikes.ts";
@@ -22,7 +25,7 @@ import { cx } from "../lib.ts";
 import { Face } from "../pictures.tsx";
 import { Button, Spinner } from "../ui.tsx";
 import { AttackForm } from "./Attack.tsx";
-import { CastForm, HeldNote } from "./Cast.tsx";
+import { CastForm } from "./Cast.tsx";
 import { FeaturesForm } from "./Features.tsx";
 import { FightForm } from "./Fight.tsx";
 
@@ -38,6 +41,7 @@ export interface FightActions {
   use: (input: UseRequest) => Promise<boolean>;
   opponents: (input: OpponentsRequest) => Promise<boolean>;
   talk: (text: string) => Promise<boolean>;
+  tell: (text: string) => Promise<boolean>;
   back: () => Promise<boolean>;
   finish: (outcome: Outcome, words: string) => Promise<boolean>;
 }
@@ -58,25 +62,6 @@ const onlyPasses = (m: StoryMessage): boolean => {
   const f = m.dice?.fight;
   return f?.type === "turn" && !f.fresh && f.skipped.length === 0 && !f.note && !m.dice?.book;
 };
-
-/** An attack in as few words as it takes. The whole of the roll is in the story's own line, under "Blow by blow". */
-function Blow({ message: m, newest }: { message: StoryMessage; newest: boolean }) {
-  const roll = m.dice!;
-  const a = roll.attack!;
-  const die = a.mode === "advantage" ? Math.max(...a.dice) : a.mode === "disadvantage" ? Math.min(...a.dice) : (a.dice[0] ?? 0);
-  const after = roll.stood?.after;
-  const fell = after && after.state !== "up" && roll.stood?.before.state === "up" ? ` ${a.target} ${after.state === "dead" ? "is dead" : "goes down"}.` : "";
-  return (
-    <p className="beat event-line book-line" data-age={newest ? 0 : 1} data-attack={a.hit ? (a.crit ? "crit" : "hit") : "miss"}>
-      <b>{a.who}</b> {a.hit ? (a.crit ? "lands a critical hit on" : "hits") : "misses"} <b>{a.target}</b> with {a.name}.{fell}
-      <span className="fine book-numbers">
-        {" "}
-        Rolled {die}, {die + a.bonus - a.penalty} against {a.ac}.{a.hit && a.damage.length > 0 && ` ${a.damage.map((d) => `${d.total}${d.kind ? ` ${d.kind}` : ""}`).join(" and ")} damage.`}
-      </span>
-      <HeldNote roll={roll} />
-    </p>
-  );
-}
 
 /** The lines of the fight that is on: everything since it began. */
 function linesOf(messages: readonly StoryMessage[]): StoryMessage[] {
@@ -105,9 +90,11 @@ export function FightScreen({
   notices: ReactNode;
 }) {
   const [move, setMove] = useState<Move>(null);
-  const [working, setWorking] = useState<"" | "move" | "talk" | "finish">("");
+  const [working, setWorking] = useState<"" | "move" | "talk" | "tell" | "finish">("");
   const [line, setLine] = useState("");
   const [attackName, setAttackName] = useState("");
+  /** Push, Sap or Slow in place of the weapon's own mastery: a Fighter's Tactical Master. */
+  const [swap, setSwap] = useState("");
   const [thrown, setThrown] = useState(false);
   const [extras, setExtras] = useState<Record<string, boolean>>({});
   const [spellName, setSpellName] = useState("");
@@ -131,6 +118,7 @@ export function FightScreen({
   const turnKey = `${fight.round}/${fight.turn}`;
   const lines = linesOf(state.messages);
   const shown = lines.filter((m) => !onlyPasses(m));
+  const stance = stanceOf(lines.map((m) => m.dice));
   const held = busy || working !== "";
   const begun = lines[0]?.dice?.fight;
   const why = begun?.type === "start" ? (begun.why ?? "") : "";
@@ -140,7 +128,7 @@ export function FightScreen({
   const lastTurn = lines.findLastIndex((m) => m.dice?.fight?.type === "turn" || m.dice?.fight?.type === "start");
   const acted = lines.slice(lastTurn + 1).some((m) => m.dice?.attack?.personId === fight.turn || m.dice?.cast?.personId === fight.turn || m.dice?.use);
 
-  const act = useCallback((kind: "move" | "talk" | "finish", run: () => Promise<boolean>): Promise<boolean> => {
+  const act = useCallback((kind: "move" | "talk" | "tell" | "finish", run: () => Promise<boolean>): Promise<boolean> => {
     setWorking(kind);
     return run().then((ok) => {
       setWorking("");
@@ -197,7 +185,18 @@ export function FightScreen({
   // ---- an attack ---------------------------------------------------------------------
   const sheet = book.sheets[fight.turn] ?? plainSheet();
   const attacks = attacksOf(sheet);
-  const attack = attacks.find((a) => a.name === attackName) ?? attacks[0]!;
+  // What is left of the turn, and what of it an attack would take.
+  const left = turnsLeft(lines.map((m) => m.dice))(fight.turn);
+  const cannot = (a: (typeof attacks)[number]): string => {
+    const cost = attackCost(left, true, sheet, a);
+    return "problem" in cost ? cost.problem : "";
+  };
+  const strikes = attacks.filter((a) => !cannot(a));
+  const attack = strikes.find((a) => a.name === attackName) ?? strikes[0] ?? attacks[0]!;
+  const spent = left.actions <= 0 && left.attacks <= 0;
+  const feet = feetLeft(left, Math.max(0, vitalsOf(sheet).speed - (stance.slowed.has(fight.turn) ? 10 : 0)));
+  /** Cleave gives one attack more, and never at who was just hit. */
+  const reaches = (a: (typeof attacks)[number], target: number): boolean => !("problem" in attackCost(left, true, sheet, a, target));
   const how = howOf(attack, thrown ? "ranged" : "melee");
   const caster: CastingView | undefined = (book.casting ?? []).find((c) => c.personId === fight.turn);
   const usesOfTurn = (book.uses ?? []).find((u) => u.personId === fight.turn);
@@ -208,6 +207,8 @@ export function FightScreen({
   const spells = caster?.spells ?? [];
   const spell = spells.find((s) => s.name === spellName);
   const slotsFor = (s: SpellView): number[] => [...new Set((caster?.slots ?? []).filter((x) => x.left > 0 && x.level >= s.level).map((x) => x.level))].sort((a, b) => a - b);
+  /** A spell the turn has no room for, by its casting time and its slot. */
+  const noTime = (s: SpellView): string => isLong(s.castingTime) ? "It takes too long for a fight." : missing(left, true, spellCost(left, s.castingTime, s.how === "slot" && (s.free ?? 0) === 0));
   const noneLeft = (s: SpellView): boolean => (s.how === "day" && s.left <= 0) || (s.how === "slot" && (s.free ?? 0) === 0 && slotsFor(s).length === 0);
   const free = !!spell && spell.how === "slot" && (spell.free ?? 0) > 0;
   const bySlot = !!spell && spell.how === "slot" && !free;
@@ -230,11 +231,11 @@ export function FightScreen({
   const aim = (f: Fighter): (() => void) | undefined => {
     if (!canMove || held) return undefined;
     // With nothing pressed, a press on an enemy who stands is an attack with what is in hand.
-    if (move === "attack" || (move === null && f.side === "against" && !acted && up(f.personId))) {
-      if (f.personId === fight.turn || dead(f.personId) || (move === "attack" && f.side === "with")) return undefined;
+    if (move === "attack" || (move === null && f.side === "against" && up(f.personId))) {
+      if (f.personId === fight.turn || dead(f.personId) || (move === "attack" && f.side === "with") || !reaches(attack, f.personId)) return undefined;
       return () =>
         void act("move", () =>
-          actions.attack({ personId: fight.turn, targetId: f.personId, attack: attack.name, how, extras: ticked.map((t) => (t.kinds ? `${t.id}:${t.kinds[0]}` : t.id)) }),
+          actions.attack({ personId: fight.turn, targetId: f.personId, attack: attack.name, how, extras: ticked.map((t) => (t.kinds ? `${t.id}:${t.kinds[0]}` : t.id)), ...(swap ? { mastery: swap } : {}) }),
         ).then((ok) => {
           if (ok) setMove(null);
         });
@@ -247,11 +248,11 @@ export function FightScreen({
     return undefined;
   };
 
-  const say = (e: FormEvent): void => {
-    e.preventDefault();
+  /** The line goes to the narrator, or to those beside the player. What was typed stays when nobody answers. */
+  const say = (to: "tell" | "talk"): void => {
     const text = line.trim();
     if (!text || held) return;
-    void act("talk", () => actions.talk(text)).then((ok) => {
+    void act(to, () => actions[to](text)).then((ok) => {
       if (ok) setLine("");
     });
   };
@@ -262,6 +263,7 @@ export function FightScreen({
     const s = stands(f.personId);
     const press = aim(f);
     const share = s ? Math.max(0, Math.min(1, s.standing.hp / Math.max(1, s.max))) : 0;
+    const place = stance.places.get(f.personId)?.place;
     const chosen = move === "cast" && picked.includes(f.personId);
     const inside = (
       <>
@@ -273,6 +275,8 @@ export function FightScreen({
           </span>
           <span className="fighter-words">
             {cardWords(s)}
+            {place && `, ${place}`}
+            {stance.prone.has(f.personId) && ", on the ground"}
             {s && f.side === "with" && (
               <span className="fighter-hp">
                 {" "}
@@ -321,6 +325,10 @@ export function FightScreen({
     if (move === "attack") return "Press whom to attack.";
     if (move === "cast" && spell) return atOnce ? "Press whom to cast it at." : rolls ? "Press everyone it is for, then cast it." : "Press whom it is for, if anyone, then cast it.";
     if (move === "cast") return "Which spell?";
+    if (left.attacks > 0) return `${left.attacks === 1 ? "One more attack" : `${left.attacks} more attacks`} this turn. Press whom to attack.`;
+    if (left.strikes > 0) return `${left.strikes === 1 ? "One Unarmed Strike" : `${left.strikes} Unarmed Strikes`} left. Press whom to strike.`;
+    if (spent && left.cleave && !left.cleaved && strikes.length > 0) return "Cleave: one more attack, at somebody beside who you hit.";
+    if (spent) return strikes.length > 0 ? `The action is used. One more attack with ${attack.name} is there.` : "The action is used. End the turn, or do what is left of it.";
     if (acted) return "End the turn, or do something more with it.";
     return now?.own ? "What do you do?" : "Choose for them, or let them decide.";
   })();
@@ -358,7 +366,7 @@ export function FightScreen({
     if (!canMove) return <div className="fight-moves">{endTurn(true)}</div>;
     return (
       <div className="fight-moves">
-        <Button look={acted || (move !== null && move !== "attack") ? undefined : "primary"} disabled={held} aria-pressed={move === "attack"} onClick={pressed("attack")}>
+        <Button look={spent || (move !== null && move !== "attack") ? undefined : "primary"} disabled={held || strikes.length === 0} aria-pressed={move === "attack"} onClick={pressed("attack")}>
           Attack
         </Button>
         {spells.length > 0 && (
@@ -376,7 +384,7 @@ export function FightScreen({
             Let them decide
           </Button>
         )}
-        {endTurn(acted)}
+        {endTurn(spent)}
       </div>
     );
   })();
@@ -387,10 +395,11 @@ export function FightScreen({
       return (
         <div className="fight-choices" role="group" aria-label="With what">
           {attacks.map((a) => (
-            <button key={a.name} type="button" className="fight-choice" aria-pressed={a === attack} onClick={() => setAttackName(a.name)}>
+            <button key={a.name} type="button" className="fight-choice" disabled={!strikes.includes(a)} title={cannot(a)} aria-pressed={a === attack} onClick={() => setAttackName(a.name)}>
               <b>{a.name}</b>
               <span>
                 {signed(a.bonus)} to hit, {damageWords(a.damage)}
+                {masteryOf(sheet, a) && `, ${masteryOf(sheet, a)}`}
               </span>
             </button>
           ))}
@@ -406,6 +415,14 @@ export function FightScreen({
               <span>{t.kinds ? t.kinds[0] : "From their class"}</span>
             </button>
           ))}
+          {canSwap(sheet) &&
+            masteryOf(sheet, attack) &&
+            SWAPS.map((m) => (
+              <button key={m} type="button" className="fight-choice" aria-pressed={swap === m} onClick={() => setSwap(swap === m ? "" : m)}>
+                <b>{m}</b>
+                <span>Instead of {masteryOf(sheet, attack)}</span>
+              </button>
+            ))}
           <button type="button" className="fight-choice fight-choice-more" onClick={() => setMove("attack-form")}>
             Cover, range and the rest
           </button>
@@ -420,16 +437,16 @@ export function FightScreen({
               key={s.name}
               type="button"
               className="fight-choice"
-              disabled={noneLeft(s)}
+              disabled={noneLeft(s) || noTime(s) !== ""}
               aria-pressed={s === spell}
-              title={s.meta}
+              title={noTime(s) || s.meta}
               onClick={() => {
                 setSpellName(s.name);
                 setPicked([]);
               }}
             >
               <b>{s.name}</b>
-              <span>{noneLeft(s) ? "None left" : s.level === 0 ? "Cantrip" : `Level ${s.level}`}</span>
+              <span>{noneLeft(s) ? "None left" : noTime(s) ? "Not this turn" : s.level === 0 ? "Cantrip" : `Level ${s.level}`}</span>
             </button>
           ))}
           <button type="button" className="fight-choice fight-choice-more" onClick={() => setMove("cast-form")}>
@@ -504,9 +521,7 @@ export function FightScreen({
               </article>
             )}
             {shown.map((m, i) =>
-              m.dice?.attack ? (
-                <Blow key={m.id} message={m} newest={i === shown.length - 1} />
-              ) : m.role === "event" ? (
+              m.role === "event" ? (
                 <EventMessage key={m.id} message={m} seq={1} age={i === shown.length - 1 ? 0 : 1} />
               ) : (
                 <article key={m.id} className="msg msg-narrator" data-age="0">
@@ -520,20 +535,55 @@ export function FightScreen({
       <main className="fight-does-now">
         <p className="fight-turn" aria-live="polite">
           <b data-fight-turn>{over ? (over === "won" ? "It is over" : "You are beaten") : whose}</b> <span>{hint}</span>
-          {(working === "finish" || working === "talk") && <Spinner label={working === "talk" ? "They are answering" : "Telling it"} />}
+          {(working === "finish" || working === "talk" || working === "tell") && <Spinner label={working === "talk" ? "They are answering" : working === "tell" ? "The narrator is answering" : "Telling it"} />}
         </p>
+        {canMove && !over && (
+          <ul className="fight-left" aria-label="Left of this turn">
+            {(
+              [
+                ["Action", left.attacks > 0 ? `${left.attacks} attack${left.attacks === 1 ? "" : "s"} left` : left.actions > 1 ? "two left" : "", spent],
+                ["Bonus Action", "", !left.bonus],
+                ["Move", `${feet} feet`, feet === 0],
+                ["Reaction", "", !left.reaction],
+              ] as const
+            ).map(([name, more, used]) => (
+              <li key={name} data-used={used ? "true" : undefined} data-left={name}>
+                <span>{name}</span>
+                {used ? " used" : more && ` ${more}`}
+              </li>
+            ))}
+          </ul>
+        )}
         {choices}
         {move !== "end" && moves}
-        {team.length > 0 && (
-          <form className="fight-talk" onSubmit={say}>
-            <input type="text" aria-label="Say something to your team" placeholder="Say something to your team" maxLength={TALK_MOST} value={line} onChange={(e) => setLine(e.target.value)} disabled={working === "talk" || working === "finish" || busy} enterKeyHint="send" />
-            <Button type="submit" disabled={held || !line.trim()}>
-              Say it
+        <form
+          className="fight-talk"
+          onSubmit={(e) => {
+            e.preventDefault();
+            say("tell");
+          }}
+        >
+          <input
+            type="text"
+            aria-label="Tell the narrator what you do"
+            placeholder="Tell the narrator what you do"
+            maxLength={TELL_MOST}
+            value={line}
+            onChange={(e) => setLine(e.target.value)}
+            disabled={working === "talk" || working === "tell" || working === "finish" || busy}
+            enterKeyHint="send"
+          />
+          <Button type="submit" disabled={held || !line.trim()}>
+            Tell
+          </Button>
+          {team.length > 0 && line.trim() !== "" && (
+            <Button className="fight-call" disabled={held || line.trim().length > TALK_MOST} onClick={() => say("talk")}>
+              Say it to your team instead
             </Button>
-          </form>
-        )}
+          )}
+        </form>
         <div className="fight-less">
-          <Button look="quiet" small disabled={held || !lines.some((m) => m.dice?.talk || m.dice?.attack || m.dice?.cast || m.dice?.use || m.dice?.fight?.type === "turn")} onClick={() => void act("move", actions.back)}>
+          <Button look="quiet" small disabled={held || !lines.some((m) => m.dice?.talk || m.dice?.tell || m.dice?.attack || m.dice?.cast || m.dice?.use || m.dice?.fight?.type === "turn")} onClick={() => void act("move", actions.back)}>
             Take it back
           </Button>
           <Button look="quiet" small disabled={held} aria-pressed={move === "more"} onClick={pressed("more")}>

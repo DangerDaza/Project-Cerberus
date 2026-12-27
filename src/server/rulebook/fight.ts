@@ -6,6 +6,8 @@
 // reply written again need nothing more. A new scene ends whatever fight was
 // on.
 
+import { attackCost } from "../../shared/rulebook-turn.ts";
+import { turnLeftNow } from "./stance.ts";
 import { attacksOf, conditionsFor, type AttackRoll, type DamagePart } from "../../shared/rulebook-attack.ts";
 import {
   FIGHTERS_MOST,
@@ -284,12 +286,19 @@ function playTurn(world: WorldDb, storyId: number, sceneId: number, state: Fight
     if (dear && dear.worth > best && stands(target.personId).hp > best && cast(dear, target.personId)) return "";
     if (plain && plain.worth > blows && cast(plain, target.personId)) return "";
 
-    for (let n = 0; n < times; n++) {
+    // As often as the turn holds: a second Light weapon and a Monk's Bonus Action are in it too. Cleave needs two who stand together, which the app does not know, so it is the player's to press.
+    for (let n = 0; n < 8; n++) {
+      const now = turnLeftNow(world, storyId, id);
+      const weapon = n < times ? attack : attacksOf(sheet).find((a) => {
+        const cost = now ? attackCost(now.left, true, sheet, a) : null;
+        return cost && !("problem" in cost) && !cost.costs.includes("cleave") && !cost.costs.includes("horde");
+      });
+      if (!weapon) break;
       // Whoever is down is left alone: the next blow goes to the next of them.
       const at = n === 0 ? target : pickTarget(state, id, up, struckBy, told);
       if (!at) break;
       try {
-        attackWith(world, storyId, { personId: id, targetId: at.personId, attack: attack.name, how: attack.reach === "ranged" ? "ranged" : "melee" }, opts);
+        attackWith(world, storyId, { personId: id, targetId: at.personId, attack: weapon.name, how: weapon.reach === "ranged" ? "ranged" : "melee" }, opts);
       } catch (err) {
         // What stops an attack by the book (a condition that leaves them unable to act) is said, and the turn passes.
         if (!(err instanceof UserError)) throw err;
@@ -421,6 +430,15 @@ export function writeTalk(world: WorldDb, storyId: number, talk: FightTalk): voi
   world.addMessage({ storyId, sceneId: scene.id, turnId: null, role: "event", kind: "dice", text: talkLine(talk), data: roll });
 }
 
+/** What was told the narrator and every line that came of it are one thing the player did: how many lines that is, kept by the first of them. */
+const TELL = "fight-tell";
+
+export function markTell(world: WorldDb, storyId: number, messageId: number, lines: number): void {
+  world.rules.open.add({ kind: TELL, storyId, turnId: null, body: { from: messageId, lines } });
+}
+
+const linesOfTell = (world: WorldDb, storyId: number, messageId: number): number => world.rules.open.list<{ from: number; lines: number }>(TELL, { storyId }).findLast((e) => e.body.from === messageId)?.body.lines ?? 1;
+
 /** Ends the fight with how it came out and the short telling that stands for it from now on. */
 export function writeEnd(world: WorldDb, storyId: number, outcome: Outcome, summary: string): void {
   const scene = world.currentScene(storyId);
@@ -442,11 +460,14 @@ export function linesToTakeBack(world: WorldDb, storyId: number): number {
   // A fight that was already on before the latest reply has its beginning further back.
   let state = from < 0 ? fightBefore(world, storyId, pending[0]?.id ?? 0) : null;
   let last = -1;
+  /** The lines up to here came of the telling at `last`, and go with it. */
+  let within = -1;
   pending.forEach((m, i) => {
     if (i < from || m.kind !== "dice") return;
     const roll = parseJson<DiceRoll>(m.data);
     const turn = state?.fighters.find((f) => f.personId === state!.turn);
-    if (roll?.fight?.type !== "start" && (roll?.talk || turn?.side === "with")) last = i;
+    if (roll?.fight?.type !== "start" && i > within && (roll?.talk || roll?.tell || turn?.side === "with")) last = i;
+    if (roll?.tell?.you) within = i + linesOfTell(world, storyId, m.id) - 1;
     if (roll?.fight) state = applyFight(state, roll.fight);
   });
   return last < 0 ? 0 : pending.length - last;

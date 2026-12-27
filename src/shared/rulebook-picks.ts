@@ -121,7 +121,7 @@ const PRIMAL_ORDERS: readonly PickOption[] = [
 /** classes/ranger/ranger-subclass-hunter/level-3-hunters-prey. */
 const PREY: readonly PickOption[] = [
   { id: "colossus-slayer", name: "Colossus Slayer", does: "Once a turn, a hit with a weapon deals 1d8 more to a creature that is already hurt. It is a tick on the attack." },
-  { id: "horde-breaker", name: "Horde Breaker", does: "Once a turn, one more attack with the same weapon against another creature within 5 feet of the first. Press Attack again." },
+  { id: "horde-breaker", name: "Horde Breaker", does: "Once a turn, one more attack with the same weapon against another creature within 5 feet of the first. It is there under Attack." },
 ];
 
 /** classes/cleric/cleric-class-features/level-7-blessed-strikes */
@@ -227,7 +227,7 @@ export const INVOCATIONS: readonly Invocation[] = [
   { id: "pact-of-the-chain", name: "Pact of the Chain", from: 1, does: "Find Familiar without a spell slot, with special forms to choose from. The familiar can attack in place of one of their attacks.", spell: { name: "Find Familiar", per: -1 } },
   { id: "pact-of-the-tome", name: "Pact of the Tome", from: 1, does: "A Book of Shadows with three cantrips and two level 1 Ritual spells from any class's list. Add those spells to the sheet by hand." },
   { id: "repelling-blast", name: "Repelling Blast", from: 2, does: "One of their Warlock cantrips that attacks pushes a Large or smaller creature it hits up to 10 feet away." },
-  { id: "thirsting-blade", name: "Thirsting Blade", from: 5, needs: "pact-of-the-blade", does: "Two attacks with the pact weapon with one Attack action: press Attack twice." },
+  { id: "thirsting-blade", name: "Thirsting Blade", from: 5, needs: "pact-of-the-blade", does: "Two attacks with the pact weapon with one Attack action. In a fight the app counts them." },
   { id: "visions-of-distant-realms", name: "Visions of Distant Realms", from: 9, does: "Arcane Eye without a spell slot.", spell: { name: "Arcane Eye", per: -1 } },
   { id: "whispers-of-the-grave", name: "Whispers of the Grave", from: 7, does: "Speak with Dead without a spell slot.", spell: { name: "Speak with Dead", per: -1 } },
   { id: "witch-sight", name: "Witch Sight", from: 15, does: "Truesight within 30 feet." },
@@ -493,7 +493,7 @@ export function giftsOf(input: Pick<PickInput, "cls" | "level" | "sub" | "picks"
   if (masteryCount(key, L) > 0) {
     const mine = chosen(p, "masteries").flatMap((id) => book.weapons.filter((w) => w.id === id));
     for (const w of mine) out.masteries[w.id] = w.mastery;
-    if (mine.length > 0) out.lines.push(`Weapon Mastery: ${listed(mine.map((w) => `${w.name} (${w.mastery})`))}. What each property does is written on the attack, and saying that it happens is yours.`);
+    if (mine.length > 0) out.lines.push(`Weapon Mastery: ${listed(mine.map((w) => `${w.name} (${w.mastery})`))}. The app has each property happen when an attack with the weapon calls for it.`);
   }
 
   const order = chosen(p, "order")[0];

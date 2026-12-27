@@ -39,6 +39,8 @@ import { holdCheck, spellEvents } from "./hold.ts";
 import { playViewLevels } from "./levels.ts";
 import { bookDice, countedConditions, getSetting, sheetOf } from "./light.ts";
 import { bookPartRest } from "./rest.ts";
+import { missing, useCost, useGives } from "../../shared/rulebook-turn.ts";
+import { charge } from "./stance.ts";
 import { useEvents, usesNow, vitalsNow } from "./used.ts";
 
 // ---- what the play screen is told ----------------------------------------------------
@@ -170,6 +172,12 @@ export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: 
   // The app rolls, never the AI and never the browser.
   const out = useAction(uses.cls, now, typeof r.action === "string" ? r.action : "", input, (sides) => bookDice.die(sides));
   if ("problem" in out) throw new UserError(out.problem, 409);
+  const gives = useGives(out.action, uses.cls.level, out.what ?? "");
+  const paid = charge(world, storyId, person, ({ left, mine }) => {
+    const costs = useCost(out.says);
+    const problem = out.action === "action-surge" && !mine ? "It is not their turn yet." : missing(left, mine, costs);
+    return problem ? { problem } : { costs, ...(gives ? { gives } : {}) };
+  });
 
   const said: string[] = [out.line];
   const notes = [...out.notes];
@@ -269,7 +277,7 @@ export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: 
     ...(results.length > 0 ? { results } : {}),
     notes,
   };
-  const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, use };
+  const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, use, ...paid };
   world.addMessage({ storyId, sceneId: scene.id, turnId: null, role: "event", kind: "dice", text: `Class feature. ${said.join(" ")}`, data: roll });
   return roll;
 }
