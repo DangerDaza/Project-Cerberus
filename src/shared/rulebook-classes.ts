@@ -24,6 +24,9 @@ import { ABILITIES, ABILITY_NAME, SKILLS, abilityModifier } from "./rulebook-pla
 import { DAMAGE_TYPES, type BookEvent, type DamageType, type Stood } from "./rulebook-full.ts";
 import type { Sheet, SkillId } from "./rulebook-play.ts";
 import type { Held } from "./rulebook-spells.ts";
+import type { Given } from "./rulebook-lasting.ts";
+import type { OwnSubclass } from "./rulebook-subclass.ts";
+import { OWN, ownActions, ownResources, ownStates } from "./rulebook-subplay.ts";
 
 export { CLASS_KEYS, type ClassKey };
 
@@ -520,13 +523,26 @@ export const CLASS_NOTES: Readonly<Record<ClassKey, ClassNotes>> = Object.fromEn
 ) as Record<ClassKey, ClassNotes>;
 
 /** What a class gives up to a level, in the order the levels bring it. With `sub`, the features of the book's subclass too. */
-export function featuresAt(cls: string, level: number, sub: boolean): FeatureNote[] {
+export function featuresAt(cls: string, level: number, sub: boolean, mine?: OwnSubclass): FeatureNote[] {
   const key = classKeyOf(cls);
   if (!key) return [];
   const notes = CLASS_NOTES[key];
   const own = notes.own.filter((f) => f.level <= level);
-  const more = sub ? notes.sub.features.filter((f) => f.level <= level) : [];
+  const more = mine?.cls === key ? mine.features.filter((f) => f.level <= level).map(ownNote) : sub ? notes.sub.features.filter((f) => f.level <= level) : [];
   return [...own, ...more].sort((a, b) => a.level - b.level);
+}
+
+/** A feature of a subclass a world made for itself, as a note beside the book's. */
+function ownNote(f: OwnSubclass["features"][number]): FeatureNote {
+  const ways: Way[] = [
+    ...(f.gives ? (["sheet"] as const) : []),
+    ...(f.hits || f.checks || f.uses ? (["roll"] as const) : []),
+    ...(f.counts ? (["counted"] as const) : []),
+    ...(f.picks || f.gives?.skills || f.gives?.tools ? (["choice"] as const) : []),
+    ...(f.gives?.spells ? (["spells"] as const) : []),
+    ...(f.yours ? (["yours"] as const) : []),
+  ];
+  return { level: f.level, name: f.name, ways: ways.length > 0 ? ways : ["story"], does: f.yours ? `${f.does} Left to you: ${f.yours}` : f.does };
 }
 
 /** The subclass the rule book prints for a class. A class takes it at level 3. */
@@ -629,6 +645,8 @@ export interface ClassState {
   species?: string;
   /** What they chose of what that species offers. */
   born?: Born;
+  /** The subclass their world made for itself, when they took one in place of the book's. */
+  own?: OwnSubclass;
 }
 
 /**
@@ -645,9 +663,11 @@ export function kinOf(c: { species: string | null; kin?: string }): string | und
 export function classStateOf(sheet: Pick<Sheet, "character" | "scores" | "proficiency">): ClassState | null {
   const c = sheet.character;
   if (!c || !classKeyOf(c.cls)) return null;
-  const picks = c.choices?.picks ?? (c.masteries ? { masteries: c.masteries } : {});
+  const picks: Record<string, readonly string[] | undefined> = { ...(c.choices?.picks ?? (c.masteries ? { masteries: c.masteries } : {})) };
+  // What a subclass of their world lets them choose stands beside the class's own choices under names that cannot be theirs.
+  if (c.own) for (const [id, list] of Object.entries(c.path?.picks ?? {})) picks[`${OWN}${id}`] = list;
   const species = kinOf(c);
-  return { cls: c.cls, level: c.level, sub: c.choices?.subclass === true, scores: sheet.scores, proficiency: sheet.proficiency, metamagic: picks.metamagic ?? [], picks, ...(species ? { species } : {}), ...(c.born ? { born: c.born } : {}) };
+  return { cls: c.cls, level: c.level, sub: c.choices?.subclass === true && !c.own, scores: sheet.scores, proficiency: sheet.proficiency, metamagic: picks.metamagic ?? [], picks, ...(species ? { species } : {}), ...(c.born ? { born: c.born } : {}), ...(c.own ? { own: c.own } : {}) };
 }
 
 /**
@@ -683,7 +703,7 @@ export interface Resource {
   feature: string;
   max: number;
   /** Counted in uses, or in points that are spent several at a time. */
-  unit: "use" | "point";
+  unit: "use" | "point" | "die";
   back: Back;
   /** Only kept count of, never run out of: how often Relentless Rage was used since a rest. The screen does not list it. */
   tally?: true;
@@ -821,13 +841,13 @@ export function resourcesOf(s: ClassState): Resource[] {
     default:
       break;
   }
-  out.push(...speciesResources(s, L));
+  out.push(...ownResources(s), ...speciesResources(s, L));
   return out;
 }
 
 /** "2 uses", "1 use", "15 points". */
 export function countWords(r: Pick<Resource, "unit">, count: number): string {
-  return `${count} ${r.unit}${count === 1 ? "" : "s"}`;
+  return r.unit === "die" ? `${count} ${count === 1 ? "die" : "dice"}` : `${count} ${r.unit}${count === 1 ? "" : "s"}`;
 }
 
 // ---- what lasts for a while ------------------------------------------------------------------
@@ -892,6 +912,10 @@ export interface UseRoll {
   saves?: UseSave[];
   /** What it did to Hit Points, person by person. `held`: what became of a spell they were concentrating on. */
   results?: { book: BookEvent; stood: Stood; held?: Held }[];
+  /** It answered the last blow they took: one Reaction for one blow. */
+  answered?: true;
+  /** It rolled the free die a subclass gives once a turn. */
+  spared?: true;
   /** The numbers and what is left to do, for the player's screen only. */
   notes: string[];
 }
@@ -911,11 +935,16 @@ export interface UseState {
 }
 
 /** Reads what one person has spent and switched on back from everything that happened in the story. */
-export function usesOf(events: readonly UseEvent[], personId: number, resources: readonly Resource[]): UseState {
+export function usesOf(events: readonly UseEvent[], personId: number, resources: readonly Resource[], own: ReturnType<typeof ownStates> = {}): UseState {
   const spent: Record<string, number> = {};
   let on: string[] = [];
   const ending = (what: "fight" | "scene" | "short" | "long"): void => {
-    on = on.filter((id) => !STATES[id]?.ends.includes(what));
+    on = on.filter((id) => !(STATES[id] ?? own[id])?.ends.includes(what));
+    together();
+  };
+  /** What lasts only as long as something else does. */
+  const together = (): void => {
+    on = on.filter((id) => !own[id]?.with || on.includes(own[id].with));
   };
   for (const e of events) {
     if (e.type === "scene") ending("scene");
@@ -932,6 +961,7 @@ export function usesOf(events: readonly UseEvent[], personId: number, resources:
       for (const s of e.spent) spent[s.id] = Math.max(0, (spent[s.id] ?? 0) + s.by);
       if (e.off) on = on.filter((id) => id !== e.off);
       if (e.on && !on.includes(e.on)) on = [...on, e.on];
+      together();
     }
   }
   return { spent, on };
@@ -981,7 +1011,9 @@ export interface UseNow {
   /** The damage of the last thing that hurt them, when nothing has happened to their Hit Points since. */
   lastHit: number;
   /** That blow, when it is still the last thing that happened to them and the story has not moved on: who dealt it, and what it was taken for. */
-  blow?: { by: number | null; byName: string };
+  blow?: { by: number | null; byName: string; how?: "melee" | "ranged" };
+  /** The free die a subclass of their world gives once a turn has been had. */
+  spared?: boolean;
   /** Set while they are in a fight: whether they have moved this turn, and whether they are behind enough to hide. */
   fight?: { moved: boolean; covered: boolean };
 }
@@ -1038,6 +1070,8 @@ export interface SaveAsk {
   against?: readonly string[];
   /** It is a check with this skill, and no saving throw: Hide is a Dexterity (Stealth) check. */
   skill?: SkillId;
+  /** What a failure leaves on them until a turn comes round. */
+  gives?: Given[];
 }
 
 export type UseEffect = { type: "heal" | "temp" | "back" | "less"; target: number; amount: number } | { type: "harm"; target: number; amount: number; kind: DamageType | "" };
@@ -1060,6 +1094,16 @@ export interface UseOutcome {
   /** What it does to Hit Points. "back" gives back what a hit took, and is told as a hit that did less; "less" takes that much off the last blow and works out anew how it left them, on their feet or not; "harm" is damage with no roll to avoid it. */
   effects: UseEffect[];
   saves: SaveAsk[];
+  /** What it leaves on anyone until a turn comes round. */
+  gives?: Given[];
+  /** It answered the last blow they took, and nothing else does. */
+  answered?: true;
+  /** The free die of the turn was the one rolled. */
+  spared?: true;
+  /** What it does to the turn besides what it costs. */
+  turn?: { dash?: true; gives?: { action?: number; attacks?: number } };
+  /** Somebody else makes one attack at once, with these dice on its damage. */
+  orders?: { ally: number; target: number; dice: { count: number; sides: number; plus: number }; source: string };
   /** The line as the narrator reads it. What it did to Hit Points and how saving throws came out follow it. */
   line: string;
   notes: string[];
@@ -1068,7 +1112,7 @@ export interface UseOutcome {
 type Run = { s: ClassState; now: UseNow; input: UseInput; roll: (sides: number) => number; L: number };
 type Ran = Partial<Omit<UseOutcome, "action" | "name" | "says">> & { line: string };
 
-interface ActionDef {
+export interface ActionDef {
   id: string;
   name: string;
   feature: string;
@@ -1157,8 +1201,8 @@ export const markDie = (level: number): number => (level >= 20 ? 10 : 6);
 export const RESIST = "resist:";
 
 /** What the screen calls something that is switched on. */
-export function stateName(id: string): string {
-  return STATES[id]?.name ?? (id.startsWith(RESIST) ? `Resistance to ${id.slice(RESIST.length)} damage` : id);
+export function stateName(id: string, own: ReturnType<typeof ownStates> = {}): string {
+  return (STATES[id] ?? own[id])?.name ?? (id.startsWith(RESIST) ? `Resistance to ${id.slice(RESIST.length)} damage` : id);
 }
 
 // Arcane Recovery and Natural Recovery: "The spell slots can have a combined level equal to no more than half your
@@ -2782,17 +2826,17 @@ const costWords = (resources: readonly Resource[], cost: { id: string; by: numbe
   if (!cost) return "";
   const r = resources.find((x) => x.id === cost.id);
   if (!r) return "";
-  return r.unit === "point" ? `${cost.by} of their ${r.name}` : `${cost.by === 1 ? "1 use" : `${cost.by} uses`} of ${r.name}`;
+  return r.unit !== "use" ? `${cost.by} of their ${r.name}` : `${cost.by === 1 ? "1 use" : `${cost.by} uses`} of ${r.name}`;
 };
 
 /** Everything a character can use now, with why not where they cannot. */
 export function actionsOf(s: ClassState, now: UseNow): ActionView[] {
   const L = Math.min(20, Math.max(1, Math.trunc(s.level)));
   const resources = resourcesOf(s);
-  return ACTIONS.filter((a) => a.has(s, L)).map((a) => {
+  return [...ACTIONS.filter((a) => a.has(s, L)), ...ownActions(s, now)].map((a) => {
     const short = a.cost && (now.left[a.cost.id] ?? 0) < a.cost.by;
     const r = a.cost ? resources.find((x) => x.id === a.cost?.id) : undefined;
-    const why = short && r ? `${r.unit === "point" ? `Not enough ${r.name}` : `No use of ${r.name}`} left. ${BACK_WORDS[r.back]}` : (a.blocked?.(s, now, L) ?? "");
+    const why = short && r ? `${r.unit !== "use" ? `Not enough ${r.name}` : `No use of ${r.name}`} left. ${BACK_WORDS[r.back]}` : (a.blocked?.(s, now, L) ?? "");
     return { id: a.id, name: a.name, feature: a.feature, says: a.says(s, L), costs: costWords(resources, a.cost), asks: a.asks?.(s, now, L) ?? [], why };
   });
 }
@@ -2800,7 +2844,7 @@ export function actionsOf(s: ClassState, now: UseNow): ActionView[] {
 /** Uses one. Nothing is changed here: what comes back is for the server to give to the story. */
 export function useAction(s: ClassState, now: UseNow, id: string, input: UseInput, roll: (sides: number) => number): UseOutcome | { problem: string } {
   const L = Math.min(20, Math.max(1, Math.trunc(s.level)));
-  const a = ACTIONS.find((x) => x.id === id && x.has(s, L));
+  const a = ACTIONS.find((x) => x.id === id && x.has(s, L)) ?? ownActions(s, now).find((x) => x.id === id);
   if (!a) return { problem: "That is not something their class and level give them." };
   const view = actionsOf(s, now).find((x) => x.id === id);
   if (view?.why) return { problem: view.why };

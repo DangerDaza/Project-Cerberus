@@ -14,6 +14,8 @@ export const GIVEN_IDS = [
   "open",
   /** The next attack roll against them by whoever did it has Advantage. */
   "feinted",
+  /** Their next melee attack that hits deals more. */
+  "more",
   /** Their next attack roll has Disadvantage, or Advantage. */
   "hindered",
   "helped",
@@ -43,8 +45,8 @@ export interface Given {
   source: string;
   until: Until;
   amount?: number;
-  /** Damage the attack it waits for deals besides, on a hit. */
-  more?: number;
+  /** Dice the attack it waits for deals besides on a hit, thrown when it hits. */
+  dice?: { count: number; sides: number; plus: number };
 }
 
 interface Kept extends Given {
@@ -54,8 +56,8 @@ interface Kept extends Given {
 
 export interface LastingLine {
   gives?: readonly Given[];
-  fight?: { type: string; turn?: number; next?: string };
-  attack?: { personId?: number; targetId?: number };
+  fight?: { type: string; turn?: number; next?: string; over?: boolean };
+  attack?: { personId?: number; targetId?: number; how?: string; hit?: boolean };
   cast?: { personId: number; results: readonly { targetId: number; attack?: unknown }[] };
 }
 
@@ -63,10 +65,14 @@ export interface LastingLine {
 export function lastingOf(lines: readonly (LastingLine | null)[]): Given[] {
   let on: Kept[] = [];
   let turn: number | undefined;
+  // Without a fight there are no turns for anything to end with: what a line did there is for the story to tell.
+  let fighting = false;
   for (const l of lines) {
     if (!l) continue;
     const f = l.fight;
-    if (f?.type === "start" || f?.type === "end") on = [];
+    if (f?.type === "start" || f?.type === "end" || (f?.type === "leave" && f.over)) on = [];
+    if (f?.type === "start") fighting = true;
+    if (f?.type === "end" || (f?.type === "leave" && f.over)) fighting = false;
     if (f?.turn !== undefined && (f.type === "start" || f.type === "turn" || (f.type === "leave" && f.next !== ""))) {
       turn = f.turn;
       on = on.filter((g) => {
@@ -87,13 +93,14 @@ export function lastingOf(lines: readonly (LastingLine | null)[]): Given[] {
     if (by !== undefined && struck.length > 0) {
       on = on.filter((g) => {
         if (g.what === "hindered" || g.what === "helped") return g.personId !== by;
+        if (g.what === "more") return !(g.personId === by && l.attack?.how === "melee" && l.attack.hit);
         if (g.what === "feinted") return !(g.by === by && struck.includes(g.personId));
         if (g.what === "open") return !(g.by !== by && struck.includes(g.personId));
         return true;
       });
     }
     // The same thing given again by the same person takes the place of the first.
-    for (const g of l.gives ?? []) on = [...on.filter((x) => !(x.what === g.what && x.personId === g.personId && x.by === g.by)), { ...g, begun: false }];
+    if (fighting) for (const g of l.gives ?? []) on = [...on.filter((x) => !(x.what === g.what && x.personId === g.personId && x.by === g.by)), { ...g, begun: false }];
   }
   return on.map(({ begun: _begun, ...g }) => g);
 }
@@ -125,6 +132,7 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   goaded: (g) => `${g.who} has Disadvantage on attacks against anyone but whoever goaded them`,
   open: (g) => `the next attack by somebody else against ${g.who} has Advantage`,
   feinted: (g) => `the next attack against ${g.who} by whoever feinted has Advantage`,
+  more: (g) => `${g.who}'s next melee attack that hits deals more damage`,
   hindered: (g) => `${g.who}'s next attack has Disadvantage`,
   helped: (g) => `${g.who}'s next attack has Advantage`,
   "no-reaction": (g) => `${g.who} can take no Reaction`,

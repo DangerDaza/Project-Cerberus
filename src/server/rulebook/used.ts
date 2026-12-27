@@ -7,11 +7,16 @@
 // feature itself, because a rest, an attack and a casting each need to know
 // how things stand.
 
-import { ENDURE, GIANT, INSPIRATION, RESIST, backWords, classStateOf, resourcesOf, usesOf, type ClassState, type Resource, type UseEvent, type UseState } from "../../shared/rulebook-classes.ts";
+import { ENDURE, GIANT, INSPIRATION, RESIST, backWords, classStateOf, leftOf, resourcesOf, usesOf, type ClassState, type Resource, type UseEvent, type UseState } from "../../shared/rulebook-classes.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { DAMAGE_TYPES, endures, vitalsOf, type BookEvent, type DamageType, type Stood, type Vitals } from "../../shared/rulebook-full.ts";
+import { lastingAmount } from "../../shared/rulebook-lasting.ts";
+import { SPARED } from "../../shared/rulebook-hits.ts";
+import { hitsOf } from "./hits.ts";
+import { ownGiven, ownStates, type Purse } from "../../shared/rulebook-subplay.ts";
 import { sheetOf } from "./light.ts";
+import { lastingNow } from "./stance.ts";
 
 /** Everything that changed what anyone has left of their class's features in a story, in the order it happened. */
 export function useEvents(world: WorldDb, storyId: number): UseEvent[] {
@@ -25,6 +30,7 @@ export function useEvents(world: WorldDb, storyId: number): UseEvent[] {
     const d = parseJson<DiceRoll>(m.data);
     if (!d) continue;
     if (d.use) events.push({ type: "use", personId: d.use.personId, spent: d.use.spent, ...(d.use.on ? { on: d.use.on } : {}), ...(d.use.off ? { off: d.use.off } : {}) });
+    for (const o of d.own ?? []) events.push({ type: "use", personId: o.personId, spent: o.spent, ...(o.off ? { off: o.off } : {}) });
     // Heroic Inspiration, spent on a die of this line.
     if (d.inspired) events.push({ type: "use", personId: d.inspired.personId, spent: [{ id: INSPIRATION, by: 1 }] });
     // A Goliath's gift that went with a hit of theirs.
@@ -47,7 +53,14 @@ export function usesNow(world: WorldDb, storyId: number, personId: number, event
   const cls = classStateOf(sheetOf(world, personId));
   if (!cls) return null;
   const resources = resourcesOf(cls);
-  return { state: usesOf(events, personId, resources), resources, cls };
+  return { state: usesOf(events, personId, resources, ownStates(cls)), resources, cls };
+}
+
+/** What someone has to pay with now for something of a subclass of the world's own. */
+export function purseNow(world: WorldDb, storyId: number, personId: number): { cls: ClassState; purse: Purse } | null {
+  const now = usesNow(world, storyId, personId);
+  if (!now) return null;
+  return { cls: now.cls, purse: { left: leftOf(now.resources, now.state), on: now.state.on, ...(hitsOf(world, storyId).used(personId).includes(SPARED) ? { spared: true } : {}) } };
 }
 
 /** Whether something a feature switches on is on for someone now: "rage", "innate-sorcery", "sacred-weapon", "wild-shape". */
@@ -66,9 +79,12 @@ export function isOn(world: WorldDb, storyId: number, personId: number, id: stri
  */
 export function vitalsNow(world: WorldDb, storyId: number, personId: number, events?: UseEvent[]): Vitals {
   const vitals = vitalsOf(sheetOf(world, personId));
-  const on = usesNow(world, storyId, personId, events)?.state.on ?? [];
-  if (on.length === 0) return vitals;
-  const more = new Set<DamageType>();
+  const now = usesNow(world, storyId, personId, events);
+  const on = now?.state.on ?? [];
+  const given = lastingNow(world, storyId);
+  const own = ownGiven(now?.cls, on);
+  const ac = vitals.ac + own.ac + lastingAmount(given, personId, "ac");
+  const more = new Set<DamageType>(own.resist);
   if (on.includes("rage")) for (const kind of ["Bludgeoning", "Piercing", "Slashing"] as const) more.add(kind);
   if (on.includes("superior-defense")) for (const kind of DAMAGE_TYPES) if (kind !== "Force") more.add(kind);
   for (const id of on) {
@@ -77,8 +93,8 @@ export function vitalsNow(world: WorldDb, storyId: number, personId: number, eve
   }
   const added = [...more].filter((kind) => !vitals.resist.includes(kind));
   // character-origins/character-species/species-descriptions/goliath, Large Form: "your Speed increases by 10 feet".
-  const speed = vitals.speed + (on.includes("large-form") ? 10 : 0);
-  return added.length > 0 || speed !== vitals.speed ? { ...vitals, speed, resist: [...vitals.resist, ...added] } : vitals;
+  const speed = vitals.speed + (on.includes("large-form") ? 10 : 0) + own.speed + lastingAmount(given, personId, "speed");
+  return added.length > 0 || speed !== vitals.speed || ac !== vitals.ac ? { ...vitals, ac, speed: Math.max(0, speed), resist: [...vitals.resist, ...added] } : vitals;
 }
 
 /** What a rest brings back of someone's class features, in words for the player's screen. */

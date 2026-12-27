@@ -15,6 +15,8 @@
 //
 //   GET    /api/worlds/:world/rulebook                 the switch and everyone's sheet
 //   PUT    /api/worlds/:world/rulebook                 turn the switch: { mode, narratorAsks }
+//   POST   /api/worlds/:world/rulebook/subclasses      brings subclass files in: { files: [{ name, text }] }
+//   DELETE /api/worlds/:world/rulebook/subclasses/:id  takes one out of the world
 //   PUT    /api/worlds/:world/rulebook/species         the species this world made for itself: { species: [{ id, name, about, like, speed, traits }] }
 //   PUT    /api/worlds/:world/people/:id/sheet         write a person's sheet
 //   DELETE /api/worlds/:world/people/:id/sheet         take it away
@@ -65,6 +67,7 @@ import { changeHitPoints, rollCheckNow } from "./full.ts";
 import { clearSheet, setSetting, setSheet, skipAsk, worldView } from "./light.ts";
 import { addExperience } from "./levels.ts";
 import { setOwnSpecies } from "./species.ts";
+import { importSubclasses, removeSubclass } from "./subclasses.ts";
 
 /** What the addresses for playing by the book need. Left out, only the reading addresses are added. */
 export interface RulebookDeps {
@@ -157,6 +160,18 @@ function addPlayRoutes(hono: Hono, { app, worlds, play }: RulebookDeps, book: ()
   hono.put("/api/worlds/:world/rulebook/species", async (c) => {
     const w = world(c);
     setOwnSpecies(w, (await body(c)).species, book());
+    return c.json(worldView(w));
+  });
+
+  hono.post("/api/worlds/:world/rulebook/subclasses", async (c) => {
+    const w = world(c);
+    const came = importSubclasses(w, (await body(c)).files, book());
+    return c.json({ ...worldView(w), came });
+  });
+
+  hono.delete("/api/worlds/:world/rulebook/subclasses/:id", (c) => {
+    const w = world(c);
+    removeSubclass(w, c.req.param("id"));
     return c.json(worldView(w));
   });
 

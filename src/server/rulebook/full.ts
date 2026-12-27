@@ -31,9 +31,10 @@ import { UserError } from "../errors.ts";
 import { heldLine } from "../../shared/rulebook-spells.ts";
 import { holdCheck } from "./hold.ts";
 import { bookDice, bookPart, countedConditions, getSetting, playView, rollCheck, sheetOf } from "./light.ts";
-import { isOn, usesNow, vitalsNow } from "./used.ts";
+import { isOn, purseNow, usesNow, vitalsNow } from "./used.ts";
+import { diceShape, ownCheck, type OwnDone } from "../../shared/rulebook-subplay.ts";
 import { ENDURE } from "../../shared/rulebook-classes.ts";
-import { beginRoll, d20Of, writeRoll } from "./dice.ts";
+import { beginRoll, d20Of, dieOf, writeRoll } from "./dice.ts";
 
 export function requireFull(world: WorldDb): void {
   if (getSetting(world).mode !== "full") {
@@ -159,9 +160,25 @@ export function rollCheckNow(world: WorldDb, storyId: number, raw: unknown, opts
           raging: (personId) => isOn(world, storyId, personId, "rage"),
           // A Goliath's Large Form: Advantage on Strength checks.
           large: (personId) => isOn(world, storyId, personId, "large-form"),
+          adding: (person, skill, id) => {
+            const add = addToRoll(world, storyId, person, { skill }, id);
+            if (!add) throw new UserError(`${person.name} has nothing like that to add to this roll.`, 409);
+            return add;
+          },
         }
       : {}),
   });
+}
+
+/** What a subclass of the world's own adds to a check with a skill or to Initiative, rolled and paid for. Null when it has nothing of the kind to give. */
+export function addToRoll(world: WorldDb, storyId: number, person: { id: number; name: string }, for_: { skill?: string; initiative?: boolean }, id: string): { extra: number; why: string; own: OwnDone } | null {
+  const now = purseNow(world, storyId, person.id);
+  const found = now && ownCheck(now.cls, now.purse, for_, id);
+  if (!found) return null;
+  const dice = Array.from({ length: found.dice.count }, () => dieOf(person.id, found.dice.sides));
+  const extra = dice.reduce((a, b) => a + b, 0) + found.dice.plus;
+  const why = `${found.name}: ${diceShape(found.dice)}, ${extra} more.`;
+  return { extra, why, own: { personId: person.id, who: person.name, spent: found.cost ? [found.cost] : [], ...(found.spared ? { spared: true as const } : {}), done: [{ id: found.id, name: found.name, says: why }] } };
 }
 
 // ---- changing Hit Points -------------------------------------------------------------

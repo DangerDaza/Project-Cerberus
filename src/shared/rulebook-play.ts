@@ -15,6 +15,7 @@ import type { FightCall } from "./rulebook-call.ts";
 import type { StandingView, Vitals } from "./rulebook-full.ts";
 import type { Challenge } from "./rulebook-encounter.ts";
 import type { Character, ExperienceView, OwnSpecies } from "./rulebook-levels.ts";
+import type { OwnSubclass } from "./rulebook-subclass.ts";
 import { hasFeature, withLuck, type FeatureId } from "./rulebook-features.ts";
 import type { GoodsOffer, GoodsView } from "./rulebook-goods.ts";
 import type { UsesView } from "./rulebook-classes.ts";
@@ -873,4 +874,6 @@ export interface RulebookWorldView {
   sheets: Record<number, Sheet>;
   /** The species this world made for itself, beside the rule book's. */
   species: OwnSpecies[];
+  /** The subclasses it has beside the one the rule book prints for each class. */
+  subclasses: OwnSubclass[];
 }

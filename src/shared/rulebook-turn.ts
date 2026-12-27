@@ -10,6 +10,7 @@ import { UNARMED, type Attack, type AttackRoll } from "./rulebook-attack.ts";
 import type { CastRoll, Held } from "./rulebook-spells.ts";
 import { masteryOf, weaponOf } from "./rulebook-mastery.ts";
 import { holds, mostWith, readMultiattack } from "./rulebook-multiattack.ts";
+import { ownAttacks } from "./rulebook-subplay.ts";
 import type { FightEvent } from "./rulebook-fight.ts";
 import type { Sheet } from "./rulebook-play.ts";
 
@@ -40,7 +41,7 @@ export interface Spends {
   /** Their Speed is 0 until the turn ends: Steady Aim. */
   still?: boolean;
   /** What it gave: an action (Action Surge), Unarmed Strikes (Flurry of Blows), an action spell for a Bonus Action (Quickened Spell), half their Speed to move (Tactical Shift). */
-  gives?: { action?: number; strikes?: number; quick?: boolean; half?: boolean };
+  gives?: { action?: number; attacks?: number; strikes?: number; quick?: boolean; half?: boolean };
 }
 
 export interface TurnLeft {
@@ -80,15 +81,17 @@ export interface TurnLeft {
   justBonus: boolean;
   /** Who hurt them from close by while their Reaction was there, for a Barbarian's Retaliation. `late`: their own turn began since. */
   hurtBy: number[];
+  /** Whose melee attack missed them while their Reaction was there: what a riposte answers. It passes as `hurtBy` does. */
+  missedBy: number[];
   late: boolean;
   /** Their Reaction was unused when their own turn began: it can still answer a blow from right before it. */
   kept: boolean;
 }
 
-const FRESH: TurnLeft = { actions: 1, attacks: 0, multi: [], bonus: true, reaction: true, magic: false, slot: false, strikes: 0, quick: false, light: "", attacked: false, last: null, nick: false, horde: false, cleave: null, cleaved: false, gotUp: false, hasted: false, haste: false, feet: 0, dashes: 0, halves: 0, still: false, justBonus: false, hurtBy: [], late: false, kept: true };
+const FRESH: TurnLeft = { actions: 1, attacks: 0, multi: [], bonus: true, reaction: true, magic: false, slot: false, strikes: 0, quick: false, light: "", attacked: false, last: null, nick: false, horde: false, cleave: null, cleaved: false, gotUp: false, hasted: false, haste: false, feet: 0, dashes: 0, halves: 0, still: false, justBonus: false, hurtBy: [], missedBy: [], late: false, kept: true };
 
 function spend(left: TurnLeft, s: Spends): TurnLeft {
-  const now = { ...left, feet: left.feet + (s.feet ?? 0), dashes: left.dashes + (s.dash ? 1 : 0), still: left.still || s.still === true, justBonus: s.costs.includes("bonus") && !s.dash, hurtBy: [], late: false };
+  const now = { ...left, feet: left.feet + (s.feet ?? 0), dashes: left.dashes + (s.dash ? 1 : 0), still: left.still || s.still === true, justBonus: s.costs.includes("bonus") && !s.dash, hurtBy: [], missedBy: [], late: false };
   for (const cost of s.costs) {
     if (cost === "action" || cost === "magic") now.actions -= 1;
     if (cost === "magic") now.magic = true;
@@ -115,6 +118,7 @@ function spend(left: TurnLeft, s: Spends): TurnLeft {
   }
   if (s.gives) {
     now.actions += s.gives.action ?? 0;
+    now.attacks += s.gives.attacks ?? 0;
     now.strikes += s.gives.strikes ?? 0;
     if (s.gives.quick !== undefined) now.quick = s.gives.quick;
     if (s.gives.half) now.halves += 1;
@@ -153,6 +157,10 @@ export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends
       const hurt = left.get(a.targetId!) ?? FRESH;
       if (hurt.reaction && !hurt.hurtBy.includes(a.personId)) left.set(a.targetId!, { ...hurt, hurtBy: [...hurt.hurtBy, a.personId] });
     }
+    if (a?.how === "melee" && a.personId !== undefined && a.hit === false) {
+      const missed = left.get(a.targetId!) ?? FRESH;
+      if (missed.reaction && !missed.missedBy.includes(a.personId)) left.set(a.targetId!, { ...missed, missedBy: [...missed.missedBy, a.personId] });
+    }
     const f = line?.fight;
     if (f?.type === "start" || f?.type === "end") {
       left.clear();
@@ -161,9 +169,10 @@ export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends
     // A turn begins: everything is there again, a Reaction among it.
     if (f?.type === "turn" || (f?.type === "leave" && f.next !== "")) {
       // A blow that was not answered before their own turn ended is past answering.
-      for (const [who, was] of left) if (was.late) left.set(who, { ...was, hurtBy: [], late: false });
+      for (const [who, was] of left) if (was.late) left.set(who, { ...was, hurtBy: [], missedBy: [], late: false });
       const hurtBy = left.get(f.turn)?.hurtBy ?? [];
-      left.set(f.turn, { ...FRESH, kept: (left.get(f.turn) ?? FRESH).reaction, gotUp: down.delete(f.turn), ...([...haste.values()].includes(f.turn) ? { hasted: true, haste: true } : {}), hurtBy, late: hurtBy.length > 0 });
+      const missedBy = left.get(f.turn)?.missedBy ?? [];
+      left.set(f.turn, { ...FRESH, kept: (left.get(f.turn) ?? FRESH).reaction, gotUp: down.delete(f.turn), ...([...haste.values()].includes(f.turn) ? { hasted: true, haste: true } : {}), hurtBy, missedBy, late: hurtBy.length + missedBy.length > 0 });
     }
   }
   return (personId) => left.get(personId) ?? FRESH;
@@ -173,7 +182,7 @@ export function turnsLeft(lines: readonly ({ fight?: FightEvent; spends?: Spends
 
 /** How many attacks one Attack action holds for them with this attack: their class's, or a Warlock's Thirsting Blade. */
 export function attacksWith(sheet: Sheet, attack: Pick<Attack, "name">): number {
-  const own = attacksATurn(sheet.character?.cls, sheet.character?.level ?? 0);
+  const own = Math.max(attacksATurn(sheet.character?.cls, sheet.character?.level ?? 0), ownAttacks(classStateOf(sheet)));
   const has = picksOf(sheet);
   // Only the pact weapon has them, and nothing on a sheet says which that is: any weapon counts, and a bare hand does not.
   if (attack.name === UNARMED || !has.includes("thirsting-blade")) return own;
@@ -274,6 +283,12 @@ export const openingCost = (left: TurnLeft): Omit<Spends, "personId"> | { proble
 /** Whom someone may strike back at with Retaliation, and what it costs: nothing of a turn that began after the blow. */
 export function strikeBack(left: TurnLeft, targetId: number): Omit<Spends, "personId"> | { problem: string } {
   if (!left.hurtBy.includes(targetId)) return { problem: "Retaliation answers a blow at once, and there is none of theirs to answer." };
+  return { costs: left.late ? [] : ["reaction"] };
+}
+
+/** The same against somebody whose melee attack just missed: a riposte. */
+export function strikeAtMiss(left: TurnLeft, targetId: number): Omit<Spends, "personId"> | { problem: string } {
+  if (!left.missedBy.includes(targetId)) return { problem: "That answers a melee attack that missed them, and there is none of theirs to answer." };
   return { costs: left.late ? [] : ["reaction"] };
 }
 

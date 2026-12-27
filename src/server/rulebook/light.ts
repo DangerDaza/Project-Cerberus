@@ -59,10 +59,18 @@ import type { Ability } from "../../shared/rulebook.ts";
 import { readAttacks } from "../../shared/rulebook-attack.ts";
 import { readVitals } from "../../shared/rulebook-full.ts";
 import { readChallenge } from "../../shared/rulebook-encounter.ts";
-import { readCharacter, readExperience, type OwnSpecies } from "../../shared/rulebook-levels.ts";
+import { readCharacter, readExperience, type Character, type OwnSpecies } from "../../shared/rulebook-levels.ts";
 import { FEATURES, featuresFor, readFeatures } from "../../shared/rulebook-features.ts";
 import { classKeyOf } from "../../shared/rulebook-classes.ts";
 import { playedSheet } from "../../shared/rulebook-played.ts";
+import type { OwnDone } from "../../shared/rulebook-subplay.ts";
+import { heldPicks } from "../../shared/rulebook-subpath.ts";
+import type { OwnSubclass } from "../../shared/rulebook-subclass.ts";
+import { ownSubclasses } from "./subclasses.ts";
+import { lastingConditions } from "../../shared/rulebook-lasting.ts";
+import type { SpellEntry } from "../../shared/rulebook.ts";
+import { lastingNow } from "./stance.ts";
+import { srd } from "./library.ts";
 import { readCasting } from "../../shared/rulebook-spells.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
@@ -215,13 +223,17 @@ export function hasSheet(world: WorldDb, personId: number): boolean {
  * is ever taken off a sheet here, and a sheet that names no class is left as
  * it is.
  */
-export function heldSheet(sheet: Sheet, own: () => readonly OwnSpecies[], full: boolean): Sheet {
+export function heldSheet(sheet: Sheet, own: () => readonly OwnSpecies[], full: boolean, subclasses: () => readonly OwnSubclass[] = () => []): Sheet {
   const c = sheet.character;
   if (!c) return sheet;
   const named = c.species?.startsWith("own:") ? (own().find((s) => s.id === c.species)?.like ?? null) : c.species;
   const kin = named?.startsWith("species:") ? named.slice("species:".length) : undefined;
   const { kin: _kept, ...rest } = c;
-  const character = kin ? { ...rest, kin } : rest;
+  const character: Character = kin ? { ...rest, kin } : rest;
+  // The subclass of the world's own they took, as the world has it now, and only the choices it allows at their level.
+  delete character.own;
+  const mine = c.path && subclasses().find((s) => s.id === c.path!.id && s.cls === classKeyOf(c.cls));
+  if (mine) Object.assign(character, { own: mine, path: { id: mine.id, picks: heldPicks(mine, sheet, c.path!.picks, { spells: srd().ofKind("spell") as SpellEntry[] }) } });
   // A feature of a fight is left for a world played the Full way, as a new sheet leaves it.
   const certain = featuresFor(classKeyOf(c.cls) ?? "", c.level, kin ?? null).filter((id) => full || !(FEATURES.find((f) => f.id === id) as { full?: boolean } | undefined)?.full);
   const all = new Set<string>([...(sheet.features ?? []), ...certain]);
@@ -236,9 +248,11 @@ export function keptSheets(world: WorldDb): Record<number, Sheet> {
   const out: Record<number, Sheet> = {};
   let species: OwnSpecies[] | null = null;
   const own = (): OwnSpecies[] => (species ??= ownSpecies(world));
+  let subclasses: OwnSubclass[] | null = null;
+  const mine = (): OwnSubclass[] => (subclasses ??= ownSubclasses(world));
   const full = getSetting(world).mode === "full";
   for (const e of world.rules.open.list<Sheet>(SHEET)) {
-    if (e.personId !== null) out[e.personId] = heldSheet(checkSheet(e.body), own, full);
+    if (e.personId !== null) out[e.personId] = heldSheet(checkSheet(e.body), own, full, mine);
   }
   return out;
 }
@@ -261,7 +275,7 @@ export function sheetOf(world: WorldDb, personId: number): Sheet {
 /** One person's sheet as it is kept, to be changed and saved again. */
 export function keptSheet(world: WorldDb, personId: number): Sheet {
   const entry = world.rules.open.list<Sheet>(SHEET, { personId }).at(-1);
-  return entry ? heldSheet(checkSheet(entry.body), () => ownSpecies(world), getSetting(world).mode === "full") : plainSheet();
+  return entry ? heldSheet(checkSheet(entry.body), () => ownSpecies(world), getSetting(world).mode === "full", () => ownSubclasses(world)) : plainSheet();
 }
 
 export function setSheet(world: WorldDb, personId: number, raw: unknown): Sheet {
@@ -282,7 +296,7 @@ export function clearSheet(world: WorldDb, personId: number): void {
 }
 
 export function worldView(world: WorldDb): RulebookWorldView {
-  return { setting: getSetting(world), sheets: keptSheets(world), species: ownSpecies(world) };
+  return { setting: getSetting(world), sheets: keptSheets(world), species: ownSpecies(world), subclasses: ownSubclasses(world) };
 }
 
 // ---- the die ----------------------------------------------------------------------
@@ -363,16 +377,23 @@ function inScene(world: WorldDb, storyId: number, personId: number): boolean {
   return personId === world.getStory(storyId)?.player_id || world.listCast(scene.id).some((c) => c.personId === personId && c.present);
 }
 
+/** A condition that counts for a roll: one of the world's cards, or only its name when a line of the fight left it on someone. */
+export type Counted = Pick<Condition, "name"> & Partial<Condition>;
+
 /**
  * The conditions that count for one person's rolls in one story: those a
  * screen may see, still in force, not from a story set later than this one's
  * clock, and not left behind in another story when the stories of this world
  * have been cut apart.
  */
-export function countedConditions(world: WorldDb, storyId: number, personId: number): Condition[] {
+export function countedConditions(world: WorldDb, storyId: number, personId: number): Counted[] {
   const apart = !linked(world);
   const clock = world.currentScene(storyId)?.storyTime ?? "";
-  return listConditions(world.rules.open, { personId }).filter((c) => countsAt(c, storyId, clock) && !(apart && c.origin !== "player" && c.storyId !== null && c.storyId !== storyId));
+  const cards = listConditions(world.rules.open, { personId }).filter((c) => countsAt(c, storyId, clock) && !(apart && c.origin !== "player" && c.storyId !== null && c.storyId !== storyId));
+  // What a line of the fight left on them until a turn comes round. A card that says the same already says it.
+  const lines = getSetting(world).mode === "full" ? lastingConditions(lastingNow(world, storyId), personId) : [];
+  const more = lines.filter((key) => !cards.some((c) => bookCondition(c.name)?.key === key)).map((key) => ({ name: `${key[0]!.toUpperCase()}${key.slice(1)}` }));
+  return [...cards, ...more];
 }
 
 /**
@@ -410,6 +431,8 @@ export function rollCheck(
     raging?: (personId: number) => boolean;
     /** Whether a Goliath's Large Form is on, which only a world played the Full way knows. */
     large?: (personId: number) => boolean;
+    /** What a subclass of the world's own can add to it, paid for on the line. */
+    adding?: (person: { id: number; name: string }, skill: string, id: string) => { extra: number; why: string; own: OwnDone };
     /** Something else is done at once by what comes of it, so its die is not thrown again. */
     settles?: boolean;
   },
@@ -442,6 +465,11 @@ export function rollCheck(
   if (opts.settles) noTape();
   else beginRoll("check", raw);
   // The app rolls, never the AI and never the browser.
+  const added = typeof r.adds === "string" && r.adds !== "" && opts.adding ? opts.adding(person, input.kind === "check" ? input.skill : "", r.adds) : undefined;
+  if (added) {
+    plan.extra += added.extra;
+    plan.because.push(added.why);
+  }
   const thrown = throwCheck(plan, input.dc, () => d20Of(person.id));
   const check: CheckRoll = {
     personId: person.id,
@@ -468,6 +496,7 @@ export function rollCheck(
     bonus: plan.modifier + plan.proficiency + plan.extra - plan.penalty,
     total: thrown.total,
     check,
+    ...(added ? { own: [added.own] } : {}),
   };
   writeRoll(world, { storyId, sceneId: scene.id, text: checkLine(roll), data: roll });
   return roll;

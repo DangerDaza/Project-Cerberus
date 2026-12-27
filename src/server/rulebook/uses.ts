@@ -27,6 +27,7 @@ import {
   type UseSave,
   type UseState,
   type UsesView,
+  type UseOutcome,
   attacksATurn,
   fleetSteps,
 } from "../../shared/rulebook-classes.ts";
@@ -39,6 +40,11 @@ import type { DiceRoll } from "../../shared/types.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { bookEvents, endureOf, fateOf, requireFull, sceneIds } from "./full.ts";
+import { ownAnswers, ownStates } from "../../shared/rulebook-subplay.ts";
+import { SPARED } from "../../shared/rulebook-hits.ts";
+import type { Given } from "../../shared/rulebook-lasting.ts";
+import { attackWith, strongestAttack } from "./attack.ts";
+import { hitsOf } from "./hits.ts";
 import { beginRoll, d20Of, dieOf, writeRoll } from "./dice.ts";
 import { blowOn } from "./blow.ts";
 import { holdCheck, spellEvents } from "./hold.ts";
@@ -81,7 +87,8 @@ function nowOf(world: WorldDb, storyId: number, person: { id: number; name: stri
     slots: casting ? slotsLeft(casting, castingOf(spellEvents(world, storyId), person.id)) : [],
     people: peopleOf(world, storyId, events),
     lastHit: blow?.event.taken ?? lastHitOf(events, person.id),
-    ...(blow ? { blow: { by: blow.by, byName: blow.by === null ? "" : (world.getPerson(blow.by)?.name ?? "") } } : {}),
+    ...(blow ? { blow: { by: blow.by, byName: blow.by === null ? "" : (world.getPerson(blow.by)?.name ?? ""), ...(blow.how ? { how: blow.how } : {}) } } : {}),
+    ...(turn && hitsOf(world, storyId).used(person.id).includes(SPARED) ? { spared: true } : {}),
     ...(turn ? { fight: { moved: turn.left.feet > 0, covered: stanceNow(world, storyId).places.get(person.id)?.cover === "three-quarters" } } : {}),
   };
 }
@@ -110,7 +117,7 @@ export function usesView(world: WorldDb, storyId: number): UsesView[] {
       title: `Level ${uses.cls.level} ${classWord(uses.cls.cls)}`,
       // Something only kept count of (how often Relentless Rage was used) is not a thing to run out of, and is not listed.
       counted: uses.resources.filter((r) => !r.tally).map((r) => ({ id: r.id, name: r.name, left: now.left[r.id] ?? 0, max: r.max, unit: r.unit, back: BACK_WORDS[r.back] })),
-      on: uses.state.on.map((id) => ({ id, name: stateName(id) })),
+      on: uses.state.on.map((id) => ({ id, name: stateName(id, ownStates(uses.cls)) })),
       actions,
     });
   }
@@ -126,8 +133,8 @@ export function playViewUses(world: WorldDb, storyId: number): RulebookPlay | nu
 }
 
 /** Whether a use answers the last blow they took, which can be from right before their own turn began. */
-const answers = (action: string): boolean => action === "stones-endurance" || action === "storms-thunder";
-const isLate = (world: WorldDb, storyId: number, personId: number, action: string): boolean => answers(action) && blowOn(world, storyId, personId)?.late === true;
+const answers = (action: string, cls?: ClassState): boolean => action === "stones-endurance" || action === "storms-thunder" || ownAnswers(cls, action);
+const isLate = (world: WorldDb, storyId: number, personId: number, action: string): boolean => answers(action, usesNow(world, storyId, personId)?.cls) && blowOn(world, storyId, personId)?.late === true;
 
 /** Why the turn does not hold a use, or nothing. */
 function turnLacks(world: WorldDb, storyId: number, personId: number, action: string, turn: { left: TurnLeft; mine: boolean }, costs: Cost[]): string {
@@ -145,6 +152,13 @@ function costsOf(cls: ClassState, action: string, says: string, left: TurnLeft, 
 
 const whole = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v : Number.NaN);
 const ids = (v: unknown, most: number): number[] => [...new Set((Array.isArray(v) ? v : []).map(whole).filter((x) => !Number.isNaN(x)))].slice(0, most);
+
+/** An ally strikes at once on somebody's order, for their Reaction, with what the order adds. The line of the order is written by then, and the blow is a line of its own. */
+function ordered(world: WorldDb, storyId: number, o: NonNullable<UseOutcome["orders"]>, opts: { writing: boolean }): void {
+  const target = world.getPerson(o.target)!;
+  const best = strongestAttack(sheetOf(world, o.ally));
+  attackWith(world, storyId, { personId: o.ally, targetId: target.id, attack: best.name, how: best.reach === "ranged" ? "ranged" : "melee" }, { ...opts, chance: `${o.source}: a blow at once, on another's word.`, ordered: { dice: o.dice, source: o.source } });
+}
 
 /**
  * Use one feature of someone's class. It goes into the story as a dice line,
@@ -174,10 +188,11 @@ export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: 
   const names = (id: number): string[] => countedConditions(world, storyId, id).map((c) => c.name);
 
   const own = stands(person.id);
-  if (own.state === "dead" && r.action !== "stones-endurance") throw new UserError(`${person.name} is dead.`, 409);
+  const parries = ownAnswers(uses.cls, typeof r.action === "string" ? r.action : "");
+  if (own.state === "dead" && r.action !== "stones-endurance" && !parries) throw new UserError(`${person.name} is dead.`, 409);
   // One thing is used at 0 Hit Points and takes no action: a Barbarian's Relentless Rage ("If you drop to 0 Hit
   // Points while your Rage is active and don't die outright, you can make a DC 10 Constitution saving throw").
-  const atZero = usableDown(typeof r.action === "string" ? r.action : "");
+  const atZero = usableDown(typeof r.action === "string" ? r.action : "") || (parries && own.state !== "up");
   if (own.state !== "up" && !atZero) throw new UserError(`${person.name} is down, and can do nothing until they are on their feet again.`, 409);
   // rules-glossary/rules-definitions/incapacitated: no action, Bonus Action or Reaction.
   const stuck = atZero ? undefined : names(person.id).find((n) => ATTACK_EFFECTS[bookCondition(n)?.key ?? ""]?.noAction);
@@ -205,13 +220,14 @@ export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: 
     const late = isLate(world, storyId, person.id, out.action);
     const costs = late ? [] : costsOf(uses.cls, out.action, out.says, left, out.what);
     const problem = out.action === "action-surge" && !mine ? "It is not their turn yet." : turnLacks(world, storyId, person.id, out.action, { left, mine }, costs);
-    return problem ? { problem } : { costs, ...(costs.includes("attack") ? { attacks: attacksATurn(uses.cls.cls, uses.cls.level) } : {}), ...useGives(out.action, uses.cls.level, out.what ?? "") };
+    return problem ? { problem } : { costs, ...(costs.includes("attack") ? { attacks: attacksATurn(uses.cls.cls, uses.cls.level) } : {}), ...useGives(out.action, uses.cls.level, out.what ?? ""), ...(out.turn ?? {}) };
   });
 
   const said: string[] = [out.line];
   const notes = [...out.notes];
   const results: NonNullable<UseRoll["results"]> = [];
   const saves: UseSave[] = [];
+  const gives: Given[] = [...(out.gives ?? [])];
   const spellsNow = spellEvents(world, storyId);
   // Relentless Endurance answers once: a second blow inside this one line finds it spent.
   const endured = new Set<number>();
@@ -271,6 +287,7 @@ export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: 
       because: [...plan.because, ...thrown.notes],
     };
     saves.push(save);
+    if (!save.success) gives.push(...(ask.gives ?? []));
     said.push(useSaveLine(save, ABILITY_NAME[ask.ability]), `${target.name} ${save.success ? ask.pass : ask.fail}.`);
     // rules: Evasion, for a Dexterity saving throw that would halve damage, and not while Incapacitated.
     const theirs = conditionsFor(names(target.id), before);
@@ -339,10 +356,13 @@ export function useFeature(world: WorldDb, storyId: number, raw: unknown, opts: 
     ...(out.what ? { what: out.what } : {}),
     ...(saves.length > 0 ? { saves } : {}),
     ...(results.length > 0 ? { results } : {}),
+    ...(out.spared ? { spared: out.spared } : {}),
+    ...(out.answered ? { answered: out.answered } : {}),
     notes,
   };
-  const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, use, ...paid };
+  const roll: DiceRoll = { label: "", sides: 0, rolled: 0, bonus: 0, total: 0, use, ...paid, ...(gives.length > 0 ? { gives } : {}) };
   writeRoll(world, { storyId, sceneId: scene.id, text: `Class feature. ${said.filter((x) => x !== "").join(" ")}`, data: roll });
+  if (out.orders) ordered(world, storyId, out.orders, opts);
   return roll;
 }
 

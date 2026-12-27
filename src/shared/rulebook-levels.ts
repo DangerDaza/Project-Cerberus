@@ -14,6 +14,7 @@
 import type { Ability, BackgroundEntry, ClassEntry, SpeciesEntry } from "./rulebook.ts";
 import { LEVEL_MAX, LEVEL_MIN, sheetFromClass } from "./rulebook-character.ts";
 import { readBorn, type Born } from "./rulebook-born.ts";
+import { readPath, type OwnSubclass, type Path } from "./rulebook-subclass.ts";
 import { XP_BUDGET, type Budget } from "./rulebook-encounter.ts";
 import { AC_HIGH, AC_LOW, HIT_DICE_MOST, HP_HIGH, HP_LOW, INITIATIVE_HIGH, INITIATIVE_LOW, SPEED_HIGH, type Vitals } from "./rulebook-full.ts";
 import { makeCharacter, makerPlan, type MakerBook, type MakerChoices, type MakerPlan, type Raise, type ScoreMethod } from "./rulebook-maker.ts";
@@ -189,6 +190,10 @@ export interface Character {
    * of a character made at any time, and left out while nothing is chosen.
    */
   born?: Born;
+  /** The subclass of the world's own they took, in place of the book's. */
+  path?: Path;
+  /** That subclass, as the world has it. The server puts it here each time it reads a sheet, and what is sent back is never kept. */
+  own?: OwnSubclass;
 }
 
 const ID = /^[a-z0-9][a-z0-9-]{0,59}$/;
@@ -257,6 +262,7 @@ export function readCharacter(raw: unknown): { character: Character | null; erro
     return { character: null, error: `A level is a whole number from ${LEVEL_MIN} to ${LEVEL_MAX}.` };
   }
   const born = readBorn(r.born);
+  const path = readPath(r.path);
   const choices = readChoices(r.choices);
   const masteries = choices ? undefined : readPicks({ masteries: r.masteries }).masteries;
   return {
@@ -269,6 +275,7 @@ export function readCharacter(raw: unknown): { character: Character | null; erro
       ...(masteries ? { masteries } : {}),
       ...(typeof r.kin === "string" && ID.test(r.kin) ? { kin: r.kin } : {}),
       ...(born ? { born } : {}),
+      ...(path ? { path } : {}),
     },
   };
 }

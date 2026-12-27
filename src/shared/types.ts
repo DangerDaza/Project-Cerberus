@@ -382,6 +382,8 @@ import type { ScenePictures } from "./pictures.ts";
 import type { CheckRoll, RulebookPlay } from "./rulebook-play.ts";
 import type { AttackRoll } from "./rulebook-attack.ts";
 import type { FightEvent, FightTalk } from "./rulebook-fight.ts";
+import type { Given } from "./rulebook-lasting.ts";
+import type { OwnDone } from "./rulebook-subplay.ts";
 import type { GiftDone } from "./rulebook-born.ts";
 import type { Tape } from "./rulebook-inspire.ts";
 import type { FightTell } from "./rulebook-tell.ts";
@@ -508,6 +510,10 @@ export interface DiceRoll {
   spends?: Spends;
   /** Beside an attack or a spell of a Goliath's that hit: the giant's gift that went with it. One use is read back from here. */
   gift?: GiftDone;
+  /** What of a subclass of the world's own went with it: what that spent, and how its saving throws came out. */
+  own?: OwnDone[];
+  /** What it left on anyone until a turn comes round (src/shared/rulebook-lasting.ts). */
+  gives?: Given[];
   /** The dice the line was made of and what was asked for, while somebody could still throw one of them again by Heroic Inspiration. */
   tape?: Tape;
   /** Someone spent their Heroic Inspiration on it: one die was thrown again, and this is the line with the new one. */

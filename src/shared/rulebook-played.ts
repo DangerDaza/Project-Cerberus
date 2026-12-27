@@ -8,6 +8,7 @@
 // trace of the old one.
 
 import { bornResists, bornSpells, lineageOf, MIND, type Born } from "./rulebook-born.ts";
+import { withPath } from "./rulebook-subpath.ts";
 import { classKeyOf, kinOf, speedBonus } from "./rulebook-classes.ts";
 import { INITIATIVE_HIGH, vitalsOf } from "./rulebook-full.ts";
 import { SKILLS, TOOLS, abilityModifier, type Sheet } from "./rulebook-play.ts";
@@ -32,7 +33,8 @@ const WOOD_SPEED = 35;
 const PLAIN_SPEED = 30;
 
 /** The sheet as it is played. `full`: the world keeps Hit Points, attacks and spells. */
-export function playedSheet(sheet: Sheet, full: boolean): Sheet {
+export function playedSheet(kept: Sheet, full: boolean): Sheet {
+  const sheet = withPath(kept, full);
   const c = sheet.character;
   const { kin, born } = bornOf(sheet);
   if (!c || !kin) return sheet;
