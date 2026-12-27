@@ -5,7 +5,8 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FullWord } from "../full.tsx";
-import type { PlayState } from "../../shared/types.ts";
+import { spanWords } from "../../shared/time.ts";
+import type { Person, PlayState, SinceScene } from "../../shared/types.ts";
 import { api, ApiError } from "../api.ts";
 import { Frame, go, href, PageError, useApp, type IndexWord, type StorySection } from "../App.tsx";
 import { PersonForm } from "../forms.tsx";
@@ -492,7 +493,17 @@ export function Play({
               onAnswer={(yes) => act(() => api.answerGoods(worldId, storyId, book.goodsOffers![0]!.id, yes))}
             />
           )}
-          {state.moved && canAct && <SceneMoved key={`${state.scene.id} ${state.moved.by} ${state.moved.to}`} moved={state.moved} sceneId={state.scene.id} onEnd={() => setEnding(true)} />}
+          {state.moved && canAct && (
+            <SceneMoved
+              key={`${state.scene.id} ${state.moved.to}`}
+              moved={state.moved}
+              onEnd={() => setEnding(true)}
+              onStay={() => act(() => api.stayInScene(worldId, storyId))}
+            />
+          )}
+          {state.sinceScene && !busy && (
+            <SceneSince since={state.sinceScene} waiting={state.changes} people={state.people} memoryTo={href.story(worldId, storyId, "memory")} changesTo={href.changes(worldId, storyId)} />
+          )}
           {state.changes > 0 && (
             <p className="waiting-line">
               <a href={href.changes(worldId, storyId)} data-changes-link>
@@ -809,39 +820,82 @@ export function Play({
   );
 }
 
-/** Which offers to end a scene were waved away on this screen, so that the same one is not made twice. */
-const wavedAway = new Set<string>();
-
 /**
- * The story has gone somewhere else, or hours on, and the scene is still the
- * one it began as. The wider world waits for a scene to end, so it is offered.
+ * The story has come to another day and is still in the scene it began in.
+ * The wider world waits for a scene to end, so it is offered, once a day.
  */
-function SceneMoved({ moved, sceneId, onEnd }: { moved: NonNullable<PlayState["moved"]>; sceneId: number; onEnd: () => void }) {
-  // Asked once for each place, and once for a scene that has gone on long.
-  const offer = `${sceneId} ${moved.by === "place" ? moved.to : "long"}`;
-  const [gone, setGone] = useState(wavedAway.has(offer));
-  if (gone) return null;
+function SceneMoved({ moved, onEnd, onStay }: { moved: NonNullable<PlayState["moved"]>; onEnd: () => void; onStay: () => Promise<boolean> }) {
+  const [sent, setSent] = useState(false);
   return (
-    <section className="quest-ask scene-moved" aria-label="The story has moved on" data-scene-moved>
+    <section className="quest-ask scene-moved" aria-label="A new day in the story" data-scene-moved>
       <div className="quest-ask-head">
         <strong>End this scene?</strong>
       </div>
       <p className="quest-ask-text">
-        The story has gone from {moved.from} to {moved.to} since it began. Plots, news and big changes move when a scene ends.
+        It began on {moved.from}, and it is now {moved.to}. Ending it lets the rest of the world catch up.
       </p>
       <div className="row">
-        <Button look="primary" onClick={onEnd}>
+        <Button look="primary" onClick={onEnd} disabled={sent}>
           End the scene
         </Button>
         <Button
+          disabled={sent}
           onClick={() => {
-            wavedAway.add(offer);
-            setGone(true);
+            setSent(true);
+            void onStay().then((ok) => {
+              if (!ok) setSent(false);
+            });
           }}
         >
           Not yet
         </Button>
       </div>
+    </section>
+  );
+}
+
+/**
+ * What the end of the last scene did, until the new one has something written
+ * in it. Where nothing can be shown, the words are the same whatever has moved
+ * out of sight.
+ */
+function SceneSince({ since, waiting, people, memoryTo, changesTo }: { since: SinceScene; waiting: number; people: readonly Person[]; memoryTo: string; changesTo: string }) {
+  const quiet = since.news.length === 0 && since.turned.length === 0 && waiting === 0;
+  return (
+    <section className="leftoff" aria-label="Since the last scene" data-since-scene>
+      <p className="leftoff-word">The last scene has ended{since.hours !== null && since.hours >= 0 ? `, ${spanWords(since.hours)} of story time after it began` : ""}.</p>
+      {since.turned.map((t) => (
+        <p key={t.personId}>
+          {people.find((p) => p.id === t.personId)?.name ?? "Someone"} has moved on: {t.phase}.
+        </p>
+      ))}
+      {since.news.length > 0 && (
+        <>
+          <p className="leftoff-word">Elsewhere, and on its way to you:</p>
+          <ul className="leftoff-list">
+            {since.news.map((n, i) => (
+              <li key={i}>
+                {n.what} {n.where}, {n.how}.
+              </li>
+            ))}
+          </ul>
+          {since.moreNews > 0 && (
+            <p>
+              <a href={changesTo}>{since.moreNews === 1 ? "And one more." : `And ${since.moreNews} more.`}</a>
+            </p>
+          )}
+        </>
+      )}
+      {quiet && (
+        <p>
+          No news has reached you. The world moves by days on the story's clock, and what happens out of sight comes to you in the telling, if it would reach you.
+        </p>
+      )}
+      {since.account && (
+        <p>
+          <a href={memoryTo}>What the scene came to is in Memory.</a>
+        </p>
+      )}
     </section>
   );
 }

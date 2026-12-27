@@ -356,6 +356,7 @@ export const api = {
     call<PlayState>("PUT", `${storyPath(worldId, storyId)}/scene`, scene),
   setCast: (worldId: string, storyId: number, member: CastMember) =>
     call<PlayState>("POST", `${storyPath(worldId, storyId)}/scene/cast`, member),
+  stayInScene: (worldId: string, storyId: number) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/scene/stay`),
   endScene: (worldId: string, storyId: number, scene: SceneInput, castIds: number[]) =>
     call<PlayState>("POST", `${storyPath(worldId, storyId)}/scene/end`, { ...scene, castIds }),
   retryNotes: (worldId: string, storyId: number) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/notes/retry`, {}),
