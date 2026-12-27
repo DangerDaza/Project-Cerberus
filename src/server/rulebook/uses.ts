@@ -562,7 +562,8 @@ export function useFeature(
     if (!kept.casting?.spellbook || at < 0 || !kept.casting.spellbook.includes(out.swaps.into) || kept.casting.spells.some((s) => s.name === out.swaps!.into)) {
       throw new UserError(`${person.name}'s sheet no longer has ${out.swaps.out} prepared and ${out.swaps.into} in the spellbook and not prepared.`, 409);
     }
-    setSheet(world, person.id, { ...kept, casting: { ...kept.casting, spells: kept.casting.spells.map((s, i) => (i === at ? { name: out.swaps!.into, per: 0, asLevel: 0 } : s)) } });
+    // The feature's own change: it is no change of the list after a Long Rest, and is not held to one.
+    setSheet(world, person.id, { ...kept, casting: { ...kept.casting, spells: kept.casting.spells.map((s, i) => (i === at ? { name: out.swaps!.into, per: 0, asLevel: 0 } : s)) } }, { studied: true });
   }
   writeRoll(world, { storyId, sceneId: scene.id, text: `Class feature. ${said.filter((x) => x !== "").join(" ")}`, data: roll });
   if (out.orders) ordered(world, storyId, out.orders, opts);

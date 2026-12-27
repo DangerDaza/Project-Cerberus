@@ -110,7 +110,8 @@ describe("levels 6 to 20 in a story: spells and features", () => {
     setSheet(t.world, sam(), sheet("cleric", 7, { scores: wise, casting: magic }, choices({ picks: { "blessed-strikes": ["divine-strike"] } })));
     expect(cast(storyId, { spell: "Sacred Flame", targets: [sarah()] }).cast!.own).toBeUndefined();
     expect(hp(storyId, sarah())).toBe(173 - 8);
-    setSheet(t.world, sam(), sheet("cleric", 6, { scores: wise, casting: casting("wis", 6, ["Sacred Flame"]) }, choices({ picks: { "blessed-strikes": ["potent-spellcasting"] } })));
+    // Another Cleric, made anew: the spells someone has prepared do not change between rests (rulebook-spell-swap.ts).
+    setSheet(t.world, sam(), { ...sheet("cleric", 6, { scores: wise, casting: casting("wis", 6, ["Sacred Flame"]) }, choices({ picks: { "blessed-strikes": ["potent-spellcasting"] } })), remade: true });
     expect(cast(storyId, { spell: "Sacred Flame", targets: [sarah()] }).cast!.own).toBeUndefined();
   });
 
@@ -143,7 +144,8 @@ describe("levels 6 to 20 in a story: spells and features", () => {
     expect(ray.own).toBeUndefined();
     expect(hp(storyId, sarah())).toBe(152 - 8);
     // Not before level 10, and not without the subclass.
-    setSheet(t.world, sam(), sheet("wizard", 9, { scores: clever, casting: casting("int", 9, ["Fire Bolt"]) }, choices({ subclass: true })));
+    // Another Wizard, made anew: the spells someone has prepared do not change between rests.
+    setSheet(t.world, sam(), { ...sheet("wizard", 9, { scores: clever, casting: casting("int", 9, ["Fire Bolt"]) }, choices({ subclass: true })), remade: true });
     expect(cast(storyId, { spell: "Fire Bolt", targets: [sarah()] }).cast!.own).toBeUndefined();
     setSheet(t.world, sam(), sheet("wizard", 10, { scores: clever, casting: magic }, choices({ subclass: false })));
     expect(cast(storyId, { spell: "Fire Bolt", targets: [sarah()] }).cast!.own).toBeUndefined();
@@ -162,7 +164,8 @@ describe("levels 6 to 20 in a story: spells and features", () => {
     expect(cast(storyId, { spell: "Ray of Frost", targets: [sarah()] }).cast!.own).toBeUndefined();
     expect(hp(storyId, sarah())).toBe(189 - 8);
     // Before level 6 there is no affinity.
-    setSheet(t.world, sam(), sheet("sorcerer", 5, { casting: casting("cha", 5, ["Fire Bolt"]) }, choices({ subclass: true, picks: { affinity: ["fire"] } })));
+    // Another Sorcerer, made anew: a cantrip is replaced only with a new level.
+    setSheet(t.world, sam(), { ...sheet("sorcerer", 5, { casting: casting("cha", 5, ["Fire Bolt"]) }, choices({ subclass: true, picks: { affinity: ["fire"] } })), remade: true });
     expect(cast(storyId, { spell: "Fire Bolt", targets: [sarah()] }).cast!.own).toBeUndefined();
   });
 

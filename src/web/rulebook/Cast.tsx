@@ -33,6 +33,7 @@ import {
 } from "../../shared/rulebook-spells.ts";
 import { giftTick, giftsLeft } from "../../shared/rulebook-strikes.ts";
 import { perName } from "../../shared/rulebook-spell-list.ts";
+import { canTakeOffSpell, type SpellHold } from "../../shared/rulebook-spell-swap.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { api } from "../api.ts";
 import { Button, Field, NumberInput } from "../ui.tsx";
@@ -568,7 +569,21 @@ export function CastLine({ roll, text }: { roll: DiceRoll; text: string }) {
  * `cls` is the name of the class the sheet was made as, when it has one: the
  * page spells are chosen on opens at that class's own list.
  */
-export function SheetCasting({ casting, cls, onChange }: { casting: Casting | null; cls?: string; onChange: (next: Casting | null) => void }) {
+export function SheetCasting({
+  casting,
+  cls,
+  hold,
+  up = false,
+  onChange,
+}: {
+  casting: Casting | null;
+  cls?: string;
+  /** What of the spells they chose may be taken off now (src/shared/rulebook-spell-swap.ts). Left out: nothing is held. */
+  hold?: SpellHold | undefined;
+  /** The boxes hold a level higher than the saved sheet: what a new level lets change counts. */
+  up?: boolean;
+  onChange: (next: Casting | null) => void;
+}) {
   const [all, setAll] = useState<SpellEntry[] | null>(null);
   // The page the spells are chosen on: every spell of the book as a list, over the sheet.
   const [choosing, setChoosing] = useState(false);
@@ -606,6 +621,15 @@ export function SheetCasting({ casting, cls, onChange }: { casting: Casting | nu
   }
 
   const set = (part: Partial<Casting>): void => onChange({ ...casting, ...part });
+  const phase = up ? "rising" : "now";
+  /** A spell saved on the sheet that the book does not let them take off now. */
+  const stays = (name: string): boolean =>
+    !canTakeOffSpell(
+      hold,
+      phase,
+      casting.spells.map((s) => s.name),
+      name,
+    );
   const levelOf = (spellName: string): number | undefined => all?.find((e) => e.name.toLowerCase() === spellName.toLowerCase())?.level;
   const sorted = [...casting.spells].sort((a, b) => (levelOf(a.name) ?? 0) - (levelOf(b.name) ?? 0) || a.name.localeCompare(b.name));
   // A Wizard's spellbook: shown for a Wizard, and for any sheet that keeps one.
@@ -676,13 +700,25 @@ export function SheetCasting({ casting, cls, onChange }: { casting: Casting | nu
                 {levelOf(s.name) !== 0 ? `. ${perName(s.per)}${s.asLevel ? `, as a level ${s.asLevel} spell` : ""}${s.free ? `, and ${s.free === 1 ? "once" : `${s.free} times`} before a Long Rest without one` : ""}` : ""}.
               </span>
             </span>
-            <Button small look="quiet" aria-label={`Take ${s.name} off the sheet`} onClick={() => set({ spells: casting.spells.filter((x) => x.name !== s.name) })}>
+            <Button
+              small
+              look="quiet"
+              aria-label={`Take ${s.name} off the sheet`}
+              disabled={s.per === 0 && !s.free && stays(s.name)}
+              title={s.per === 0 && !s.free && stays(s.name) ? "Saved on their sheet, and it cannot be taken off now." : undefined}
+              onClick={() => set({ spells: casting.spells.filter((x) => x.name !== s.name) })}
+            >
               Take off
             </Button>
           </li>
         ))}
         {sorted.length === 0 && <li className="muted">No spells yet.</li>}
       </ul>
+      {hold && (up ? hold.saysRising : hold.says) && (
+        <span className="field-hint" data-spell-hold>
+          {up ? hold.saysRising : hold.says} One not saved yet can still be taken off.
+        </span>
+      )}
       <span className="field-hint" data-spell-choose-hint>
         "Choose spells" opens every spell of the rule book on a page of its own: by spell level, each with what it does. One too high for them is
         shown there and cannot be chosen.
@@ -722,6 +758,8 @@ export function SheetCasting({ casting, cls, onChange }: { casting: Casting | nu
                     small
                     look="quiet"
                     aria-label={`Take ${name} out of the spellbook`}
+                    disabled={isPrepared(name) && stays(name)}
+                    title={isPrepared(name) && stays(name) ? "Prepared on their saved sheet, and it cannot be taken off now." : undefined}
                     // A Wizard prepares from the book: what leaves it is no longer prepared.
                     onClick={() => set({ spellbook: book.filter((x) => x !== name), spells: casting.spells.filter((s) => s.name.toLowerCase() !== name.toLowerCase() || s.per !== 0 || !!s.free) })}
                   >
@@ -755,7 +793,7 @@ export function SheetCasting({ casting, cls, onChange }: { casting: Casting | nu
           </div>
         </div>
       )}
-      {choosing && <SpellChooser casting={casting} cls={cls} onChange={onChange} onClose={() => setChoosing(false)} />}
+      {choosing && <SpellChooser casting={casting} cls={cls} stays={stays} onChange={onChange} onClose={() => setChoosing(false)} />}
     </div>
   );
 }

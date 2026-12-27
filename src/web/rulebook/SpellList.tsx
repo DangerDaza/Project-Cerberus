@@ -52,7 +52,20 @@ export function SpellWords({ spell, onClose }: { spell: SpellEntry; onClose: () 
  * The page a sheet's spells are chosen on. `cls` is the name of the class the
  * sheet was made as, when it has one: its own list is what is shown first.
  */
-export function SpellChooser({ casting, cls = "", onChange, onClose }: { casting: Casting; cls?: string; onChange: (next: Casting) => void; onClose: () => void }) {
+export function SpellChooser({
+  casting,
+  cls = "",
+  stays,
+  onChange,
+  onClose,
+}: {
+  casting: Casting;
+  cls?: string;
+  /** Whether a spell on the sheet has to stay: one saved there that the book does not let them take off now. */
+  stays?: (name: string) => boolean;
+  onChange: (next: Casting) => void;
+  onClose: () => void;
+}) {
   const [all, setAll] = useState<SpellListed[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [find, setFind] = useState("");
@@ -201,7 +214,13 @@ export function SpellChooser({ casting, cls = "", onChange, onClose }: { casting
                             <span className="badge" data-spell-on>
                               On the sheet{s.level > 0 ? `: ${perName(theirs.per).toLowerCase()}` : ""}
                             </span>
-                            <Button small aria-label={`Take ${s.name} off the sheet`} onClick={() => takeOff(s)}>
+                            <Button
+                              small
+                              aria-label={`Take ${s.name} off the sheet`}
+                              disabled={theirs.per === 0 && !theirs.free && !!stays?.(s.name)}
+                              title={theirs.per === 0 && !theirs.free && stays?.(s.name) ? "Saved on their sheet, and it cannot be taken off now." : undefined}
+                              onClick={() => takeOff(s)}
+                            >
                               Take off
                             </Button>
                           </>

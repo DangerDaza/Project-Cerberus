@@ -1735,9 +1735,9 @@ What people carry, fights with company, and ending a scene (R45, R46):
 317. Spell Mastery and Signature Spells are chosen "in your spellbook". The
     steps offer the Wizard's list as before and refuse a choice that is not
     in the book, in words, until it is put in.
-318. Not held to the rest yet: changing the prepared spells and replacing
-    one cantrip, each of which the book gives "Whenever you finish a Long
-    Rest". Both are still changed on the sheet at any time.
+318. Changing the prepared spells and replacing one cantrip, each of
+    which the book gives "Whenever you finish a Long Rest", were not held
+    to the rest in this piece. They are since R83.
 319. A feature that says they study the spellbook (Arcane Recovery,
     Memorize Spell) does not ask whether the book is at hand. A book lost
     or destroyed is the story's to tell, and its spells are then taken off
@@ -1796,6 +1796,69 @@ What people carry, fights with company, and ending a scene (R45, R46):
     from before, which said to tick it, is read as saying the same.
 365. Not in this piece: the Loading property's one shot for each action,
     and Grapple and Shove, which are the fight screen's (R82).
+381. A spell is "taken off" when it has left the sheet altogether. One the
+    class chose that a new level makes always prepared (a Life Domain
+    Cleric's Bless at level 3) is still on the sheet, so nothing was
+    replaced and the place it held is filled freely.
+382. Filling a place that is still open replaces nothing and is free at any
+    time, as with weapon masteries (R59): the first choice, a place a new
+    level adds, and a place left open earlier.
+383. What counts as of the class's choosing is every spell of the rule book
+    on the sheet that is cast with a spell slot (a cantrip needs none) and
+    that no feature gives them whatever they choose. A spell written as
+    cast at will or so many times a day, as a magic item's is, a species'
+    or a Human's feat's spell, and a spell the book does not have are
+    none of the class's and change freely.
+384. One time is kept for the prepared spells and one for the cantrips
+    (`spellsAt`, `cantripsAt` on what the sheet was made from), each moved
+    on when one of that list is taken off or the first are chosen. A Long
+    Rest counts when it ended later than that time, in any story of the
+    world, and a rest that was undone does not count. So one Long Rest
+    lets a Wizard change the prepared spells and one cantrip, each once.
+385. "Whenever you finish a Long Rest" is read as once for each rest: the
+    list is changed in one save, and the next change waits for the next
+    rest. A Cleric who changes two spells and thinks better of a third
+    waits until tomorrow.
+386. A new level lets a Bard, a Sorcerer and a Warlock replace one spell,
+    and every class that replaces a cantrip with a level one cantrip, in
+    the save that raises the level. Two levels gained in one save allow
+    two. A level taken down again allows none.
+387. A Paladin's and a Ranger's cantrips are their Fighting Style's
+    (Blessed Warrior, Druidic Warrior) and go by their sentence there: one
+    with each new level.
+388. The number of prepared spells is counted only for a sheet that keeps
+    the choices of the steps, and only when the list grows: a sheet that
+    already holds more is never refused for staying as it is. The room is
+    the class's own number and one more for an Acolyte or a Sage (their
+    Magic Initiate's level 1 spell), two more for a Warlock with Pact of
+    the Tome and one more with Lessons of the First Ones, since those are
+    written on the sheet by hand as spells cast with a spell slot.
+389. Cantrips are not counted. A feat's and a Book of Shadows' cantrips
+    stand beside the class's own, and a cantrip cannot be written as cast
+    at will, so a count could refuse what the book gives with no way out.
+390. Memorize Spell is the book's own way to swap a prepared spell after a
+    Short Rest: it is not held to the Long Rest, and it leaves the time of
+    the list as it was.
+391. Someone made anew from a class or a stat block starts free, as with
+    weapon masteries, and so does a sheet that changes class. In a world
+    not played the Full way nothing is held.
+392. The choices of the steps are kept in step with the sheet when it is
+    saved: a spell that left the sheet leaves them, and one on the sheet
+    joins them while the class has a place for it and the steps would
+    offer it. So the questions of the next level show what the sheet has.
+393. In the questions of a new level, a spell saved on the sheet that the
+    level does not let them replace stays ticked and cannot be unticked;
+    once one is unticked where one is allowed, the others stay.
+394. Not held in this piece: the spells of a species or a feat chosen under
+    Class and level (a High Elf's cantrip "Whenever you finish a Long
+    Rest", Magic Initiate's "Whenever you gain a new level"), since nothing
+    keeps when they were chosen; and the spells a world's own subclass has
+    someone choose, which change one at a time with a new level and are
+    held there (R80).
+395. Not in this piece either: a class's other choices the book lets
+    change only with a new level or a Long Rest (Metamagic options,
+    Eldritch Invocations, a Mystic Arcanum, Magical Discoveries, the forms
+    of Wild Shape).
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): damage a stat
@@ -4560,8 +4623,8 @@ on the story's page, Memorize Spell after a Short Rest, and the sheet and
 the card on a phone).
 
 Still the player's: the check a Spell Scroll asks for when a spell is copied
-from it (pick 308), and changing prepared spells and a cantrip only after a
-Long Rest (pick 318).
+from it (pick 308). Changing prepared spells and a cantrip only after a
+Long Rest (pick 318) is held since R83.
 
 ## R81. What a weapon asks of whoever holds it
 
@@ -4629,3 +4692,81 @@ under Belongings, and both on a phone).
 Still the player's: the Loading property and Grapple and Shove until R82
 (pick 365), a weapon thrown and picked up again (pick 360), and who is
 mounted (pick 354).
+
+
+## R83. Prepared spells and cantrips change when the book lets them
+
+More of the owner's rule in R60, and the end of pick 318. A sheet's spells
+could be changed at any time: a Cleric short of the right spell in the
+middle of a dungeon took it from the list and went on. Each class's own
+sentence says when the spells they chose may change, and the app now holds
+a saved sheet to it (picks 381 to 395). Full worlds only; no new table and
+no new kind of line.
+
+**The prepared spells** (`src/shared/rulebook-spell-swap.ts`). A Cleric, a
+Druid and a Wizard: "Whenever you finish a Long Rest, you can change your
+list of prepared spells". A Paladin and a Ranger: "Whenever you finish a
+Long Rest, you can replace one spell on your list". A Bard, a Sorcerer and
+a Warlock: "Whenever you gain a Bard level, you can replace one spell on
+your list", and the same with their own names. So the first three change
+any number after a Long Rest, the next two change one, and the last three
+change one in the save that raises their level.
+
+**The cantrips.** "Whenever you gain a Bard level, you can replace one of
+your cantrips", and so for a Cleric, a Druid, a Sorcerer and a Warlock. A
+Wizard's go by the rest: "Whenever you finish a Long Rest, you can replace
+one of your cantrips from this feature". A Paladin's and a Ranger's are
+their Fighting Style's: "Whenever you gain a Paladin level, you can replace
+one of these cantrips" (pick 387).
+
+**On the server** (`src/server/rulebook/spellswap.ts`, asked when a sheet
+is saved in `src/server/rulebook/light.ts`). The spells of the class's
+choosing on the saved sheet (pick 383) are compared with what the new sheet
+holds. One that has left the sheet is a spell taken off (pick 381), and
+more of them than the book allows refuses the save, in words that say what
+stays and until when: "A Cleric changes the spells they have prepared when
+they finish a Long Rest, and they have finished none since the list was
+last changed. Bless stays prepared until then." A place that is open is
+filled freely (pick 382). When each list was last settled is kept with
+the sheet as `spellsAt` and `cantripsAt` (pick 384), two optional fields,
+and a Long Rest counts when it ended later, as R59 reads it for weapon
+masteries. The prepared spells are counted too when the list grows past
+what the level gives (pick 388), with the way out in the refusal: a spell
+something else gives them "is put on the sheet as cast at will or so many
+times a day".
+
+**On the sheet.** The server sends, for each person, which spells are
+saved and how many may be taken off now and with one level more
+(`holds` in the world's rule book view). Under the sheet's spells one line
+says which it is: "The spells they have prepared stay as saved until they
+finish a Long Rest. Their cantrips stay as saved until they gain a level,
+which lets one be replaced." "Take off" is held for a saved spell until
+then, on the sheet, in the list of spells and in a Wizard's spellbook,
+where a prepared spell cannot be taken out of the book either. A spell
+put on and not saved yet comes off again at any time.
+
+**At a new level** the questions say "With the new level, one prepared
+spell can be replaced." or, for a class that goes by the rest, that the
+prepared spells stay as saved. A saved spell that cannot be replaced stays
+ticked (pick 393), and once the level is in the boxes the sheet's own list
+goes by it too.
+
+**Memorize Spell** stays as R77 has it: the book's own swap after a Short
+Rest is not held to the Long Rest (pick 390). The choices of the steps
+follow the sheet (pick 392), so the next level asks about the spells the
+sheet really has.
+
+Held against the book by `tests/unit/rulebook-spell-swap.test.ts` (every
+sentence quoted here for every class, the app's two tables against the
+classes' own Prepared Spells and Cantrips columns, the reasons in words,
+the count and its room, and on a saved sheet a Cleric through two Long
+Rests, a rest undone, a Paladin's one, a Bard's one with a level, a
+Wizard's cantrip, a Life Domain Cleric's Bless at level 3, Memorize Spell,
+and someone made anew) and `tests/e2e/13-rulebook-spell-rest.spec.ts` (the
+sheet's line and its held buttons, the list of spells, the server's
+refusal, the change after a Long Rest, the questions of a new level, a
+Wizard's spellbook, and the sheet on a phone).
+
+Still the player's: the spells of a species or a feat and of a world's own
+subclass (pick 394), and a class's other choices that change with a level
+or a rest (pick 395).

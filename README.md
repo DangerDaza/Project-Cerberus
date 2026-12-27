@@ -1818,7 +1818,16 @@ steps before the prepared spells, which are offered from the book alone. A
 spell of the book with the Ritual tag is listed on "Cast" without being
 prepared and is cast as a Ritual, and from level 5 Memorize Spell under
 "Features" swaps one prepared spell for another of the book once after each
-Short Rest. A sheet keeps the
+Short Rest. Once a sheet is saved, the spells chosen for the class change
+only when the rule book lets them: a Cleric, a Druid and a Wizard change
+the spells they have prepared after a Long Rest, a Paladin and a Ranger
+replace one after a Long Rest, and a Bard, a Sorcerer and a Warlock replace
+one when they gain a level. A cantrip is replaced one at a time with a new
+level, a Wizard's after a Long Rest. The sheet says which it is and holds
+"Take off" until then, the questions of a new level let one be unticked
+where the level allows it, and a save that changes more is refused with the
+reason. A place that is still open is filled at any time, and someone made
+anew from a class starts free. A sheet keeps the
 armour and Shield someone wears, and the app counts what they cost: armour
 whose line in the table says so gives Disadvantage on Dexterity (Stealth)
 checks, armour worn without training gives Disadvantage on every roll made
