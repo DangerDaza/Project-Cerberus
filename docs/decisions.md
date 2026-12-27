@@ -5272,8 +5272,26 @@ when the version being read has some.
 The same story with rules beside the conditions, at the start as before, and
 all after the story, the narrator's own included. Most of what it counts is
 checked by code: rules that can be seen kept or broken in the words.
-It has only been run with the stand-in so far, which shows that every part
-runs and nothing about which place is best.
+
+**PC6. They stay beside the conditions.** 2026-12-26.
+One run each with three narrators, two tellings from each place, marked by the
+four judges. In order: near the start, beside the conditions, all at the end.
+
+| | start | beside | end |
+| --- | --- | --- | --- |
+| Two sentences at a time, Opus 5.6 | 99% | 98% | 95% |
+| The same, Opus 5.5 | 97% | 100% | 99% |
+| The same, Opus 4.6 | 56% | 83% | 66% |
+| A person's own condition wins the clash, all three | 79 of 83 | 93 of 98 | 85 of 87 |
+| Votes for most worth reading on, all three | 22 | 23 | 27 |
+| Votes for most like stock AI prose, all three | 16 | 14 | 19 |
+
+Nobody broke the rule on the name or a "cannot" in any of them. The one large
+difference is the older model keeping a rule on how people talk. The votes
+turned round from one narrator to the next, so they say nothing at this size.
+All rules at the end gained nothing clear and had three to four times as many
+tokens read in full. The story was short: it does not show what a long one,
+where the rules would stand much further off, would do.
 
 ## What the first real preset comparison showed
 
