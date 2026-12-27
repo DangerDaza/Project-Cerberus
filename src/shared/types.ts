@@ -708,6 +708,19 @@ export interface LeftOff {
   moreQuests: number;
 }
 
+/** What the end of the last scene did, as far as the player may know. */
+export interface SinceScene {
+  /** Story hours from where that scene began to where the new one opens. Null when either is words. */
+  hours: number | null;
+  /** Whether its account has been written. */
+  account: boolean;
+  /** People who moved on to another phase as it ended. */
+  turned: { personId: number; phase: string }[];
+  /** What has happened elsewhere, has reached the player's character, and is still to be told. */
+  news: { what: string; where: string; how: string }[];
+  moreNews: number;
+}
+
 export interface PlayState {
   world: { id: string; name: string };
   story: { id: number; title: string; playerId: number; opening: string };
@@ -748,10 +761,12 @@ export interface PlayState {
   /** How many quests are open in this story, and which ones the story has shown over and is asking about. */
   quests: QuestsNow;
   /**
-   * Set when the story has gone somewhere else, or hours on, since this scene
-   * began: how it was then, in words. The screen offers to end the scene.
+   * Set when the story has come to another day since this scene began, with
+   * both times in words. The screen offers to end the scene.
    */
-  moved: { by: "place" | "time"; from: string; to: string } | null;
+  moved: { from: string; to: string } | null;
+  /** What the end of the last scene did. Null once something has been written in the new one. Nothing sealed is in it or counted in it. */
+  sinceScene: SinceScene | null;
   /** How many big changes in the world are waiting for your answer before they reach this story. */
   changes: number;
   /** Where the two heads stand in this story. */

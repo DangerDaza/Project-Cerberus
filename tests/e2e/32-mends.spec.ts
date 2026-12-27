@@ -58,14 +58,20 @@ test("someone in a fight can be put on your side, and your Hit Points are always
   await expect(page.locator(".book-line").last()).toContainText("fights beside the player's character from here on.");
 });
 
-test("a scene is ended from the story, and that is offered when the story is somewhere else", async ({ page, request }) => {
+test("a scene is ended from the story, and that is offered on another day and not for going somewhere", async ({ page, request }) => {
   const { worldId, storyId } = await openStory(page, request);
   await expect(page.locator("[data-scene-moved]")).toHaveCount(0);
   const { scene } = await json<PlayState>(await request.get(`/api/worlds/${worldId}/stories/${storyId}`));
-  await json(await request.put(`/api/worlds/${worldId}/stories/${storyId}/scene`, { data: { place: "Hollin's corner shop", storyTime: scene.storyTime, weather: scene.weather } }));
-  await page.reload();
+  const move = async (storyTime: string): Promise<void> => {
+    await json(await request.put(`/api/worlds/${worldId}/stories/${storyId}/scene`, { data: { place: "Hollin's corner shop", storyTime, weather: scene.weather } }));
+    await page.reload();
+    await expect(composer(page)).toBeVisible();
+  };
   const offer = page.locator("[data-scene-moved]");
-  await expect(offer).toContainText("to Hollin's corner shop");
+  await move(scene.storyTime);
+  await expect(offer).toHaveCount(0);
+  await move("2026-03-04T07:30");
+  await expect(offer).toContainText("it is now Wednesday 4 March 2026");
   await offer.getByRole("button", { name: "Not yet" }).click();
   await expect(offer).toHaveCount(0);
   await under(page, "End the scene").click();
