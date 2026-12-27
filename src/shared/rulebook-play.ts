@@ -204,7 +204,21 @@ export interface BeastShape {
 }
 
 /** What the rules need to know about one person. Light keeps no class, level or hit points. */
+/** Whose companion someone is, and which of those their subclass gives (rulebook-companion.ts). */
+export interface CompanionOf {
+  /** The person they belong to. */
+  of: number;
+  /** The companion's id in the subclass. */
+  id: string;
+  /** The Proficiency Bonus goes on every ability check, whatever it is for. */
+  trained?: true;
+  /** They give nobody an opening when they leave their reach. */
+  flyby?: true;
+}
+
 export interface Sheet {
+  /** Set on the sheet of a subclass's companion. The rest of that sheet is worked out from its holder's each time it is read. */
+  companion?: CompanionOf;
   /** playing-the-game/the-six-abilities/ability-scores: from 1 to 30. */
   scores: Record<Ability, number>;
   /** playing-the-game/proficiency: +2 to +9. */
@@ -671,7 +685,7 @@ export function planCheck(
   const modifier = abilityModifier(sheet.scores[input.ability]);
   const inSkill = input.kind === "check" && input.skill !== "" && sheet.skills.includes(input.skill);
   const withTool = input.kind === "check" && !!input.tool && sheet.tools.includes(input.tool);
-  const proficient = input.kind === "save" ? sheet.saves.includes(input.ability) : inSkill || withTool;
+  const proficient = input.kind === "save" ? sheet.saves.includes(input.ability) : inSkill || withTool || sheet.companion?.trained === true;
   const expert = inSkill && input.skill !== "" && sheet.expertise.includes(input.skill);
   let proficiency = proficient ? sheet.proficiency * (expert ? 2 : 1) : 0;
   const both = inSkill && withTool;

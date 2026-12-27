@@ -7,7 +7,7 @@
 // What the app can do with one is written once, in rulebook-subplay.ts (what is counted, used and added to a hit) and
 // rulebook-lasting.ts (what lasts until a turn). The app ships no subclass of this kind.
 
-import { ABILITIES, SKILLS, TOOLS, type SkillId } from "./rulebook-play.ts";
+import { ABILITIES, CREATURE_SIZES, SKILLS, TOOLS, type CreatureSize, type SkillId } from "./rulebook-play.ts";
 import { FEATURES } from "./rulebook-features.ts";
 import { DAMAGE_TYPES, type DamageType } from "./rulebook-full.ts";
 import { CLASS_KEYS, type ClassKey } from "./rulebook-classkeys.ts";
@@ -365,6 +365,40 @@ export interface SubUse extends Needs {
   tells?: boolean;
   /** What is counted that comes back with it. */
   back?: SubBack;
+  /** One of the subclass's companions comes to them with all of its Hit Points, and any other companion of theirs is gone. The player says which when there are several. */
+  brings?: string[];
+  /** The companion that fell stands up again with all of its Hit Points. */
+  wakes?: boolean;
+  /** They tell their companion what to do: what it may be told, and how often it strikes when it is told to. */
+  commands?: { acts: Order[]; strikes?: Num; /** It does it with its own Bonus Action, besides what it does with its action. */ bonus?: boolean };
+}
+
+/** What a companion can be told to do in its owner's turn. */
+export const ORDERS = ["strike", "dash", "disengage", "dodge", "help"] as const;
+export type Order = (typeof ORDERS)[number];
+
+/**
+ * Somebody who comes with the subclass and fights beside its holder, in the holder's own turn. Everything is worked out
+ * from the holder's level and scores each time it is asked for, so it grows as they do.
+ */
+export interface SubCompanion {
+  id: string;
+  name: string;
+  /** What it looks like, for the story. */
+  look: string;
+  size: CreatureSize;
+  /** Its own scores. The numbers below go by its holder's. */
+  scores: Record<Ability, number>;
+  hp: Num;
+  ac: Num;
+  speed: Num;
+  /** The die of its Hit Point Dice, of which it has as many as its holder has levels. */
+  die?: number;
+  /** Its holder's Proficiency Bonus goes on every ability check and saving throw it makes. */
+  trained?: boolean;
+  /** It gives nobody an opening when it leaves their reach. */
+  flyby?: boolean;
+  strikes: SubStrike[];
 }
 
 /** Something that goes with an attack: a tick beside it. */
@@ -381,6 +415,8 @@ export interface SubHit extends Needs {
   names?: string[];
   /** Only against someone they have done this to. */
   marks?: GivenId;
+  /** Only against someone this spell of theirs is kept on. */
+  holds?: string;
   /** It goes by itself with an Opportunity Attack that hits, and with nothing else. */
   flees?: boolean;
   /** Only after something else they used, once for each time, and then it takes no Reaction. */
@@ -497,6 +533,7 @@ export interface SubFeature {
   hits?: SubHit[];
   checks?: SubCheck[];
   gives?: SubGift;
+  companions?: SubCompanion[];
 }
 
 export interface OwnSubclass {
@@ -712,7 +749,7 @@ const pickAt = (raw: unknown, where: string): SubPick => {
   return options.length > 0 ? { id: idAt(r.id, where), says: words(r.says, where, 300), count: numAt(r.count, where), options } : bad(where, "a choice needs something to choose from.");
 };
 const useAt = (raw: unknown, where: string): SubUse => {
-  const r = known(objectAt(raw, where), where, [...NEEDS, "id", "name", "takes", "says", "line", "once", "group", "keeps", "draws", "chooses", "slotBack", "auto", "again", "cost", "follows", "passes", "after", "answers", "who", "roll", "does", "kinds", "lifts", "table", "mends", "foe", "save", "gives", "starts", "stops", "turn", "orders", "away", "tells", "back", "pierces", "share", "inspired", "rolls", "skilled"]);
+  const r = known(objectAt(raw, where), where, [...NEEDS, "id", "name", "takes", "says", "line", "once", "group", "keeps", "draws", "chooses", "slotBack", "auto", "again", "cost", "follows", "passes", "after", "answers", "who", "roll", "does", "kinds", "lifts", "table", "mends", "foe", "save", "gives", "starts", "stops", "turn", "orders", "away", "tells", "back", "pierces", "share", "inspired", "rolls", "skilled", "brings", "wakes", "commands"]);
   const out: SubUse = {
     id: idAt(r.id, where),
     name: words(r.name, where, 60),
@@ -772,8 +809,19 @@ const useAt = (raw: unknown, where: string): SubUse => {
         const b = known(objectAt(x, w), w, ["id", "by", "each", "slot", "anew"]);
         return { id: idAt(b.id, w), by: numAt(b.by ?? 1, w), ...maybe<SubBack>(b, w, { each: yes, slot: yes, anew: yes }) };
       },
+      brings: (x, w) => listAt(x, w, 6, idAt),
+      wakes: yes,
+      commands: (x, w) => {
+        const c = known(objectAt(x, w), w, ["acts", "strikes", "bonus"]);
+        return { acts: several(c.acts, ORDERS, w), ...(c.strikes === undefined ? {} : { strikes: numAt(c.strikes, w) }), ...(c.bonus === undefined ? {} : { bonus: yes(c.bonus, w) }) };
+      },
     }),
   };
+  if (out.brings || out.wakes || out.commands) {
+    if ([out.brings, out.wakes, out.commands].filter(Boolean).length > 1) return bad(where, "calling a companion, waking it and telling it what to do are three things to use.");
+    if (out.brings?.length === 0) return bad(where, "it calls a companion, and names none.");
+    if ((out.who ?? "self") !== "self" || out.roll || out.save || out.does || out.table || out.draws || out.lifts || out.orders || out.auto || out.turn || out.again !== undefined || out.slotBack !== undefined || (out.kinds?.length ?? 0) > 0 || out.gives) return bad(where, "what is done with a companion does nothing else.");
+  }
   const turns = out.does === "miss" || out.does === "again" || out.does === "half";
   const rouses = out.does === "rouse";
   if (out.does && !out.roll && !turns && !rouses) return bad(where, "it does something with a roll, and has none.");
@@ -819,7 +867,7 @@ const hitAt = (raw: unknown, where: string): SubHit => {
   return out;
 };
 const hitRead = (raw: unknown, where: string): SubHit => {
-  const r = known(objectAt(raw, where), where, [...NEEDS, "id", "name", "says", "cost", "when", "reach", "with", "props", "start", "once", "opening", "roll", "kinds", "save", "large", "gives", "line", "away", "second", "as", "group", "ticks", "names", "marks", "flees", "follows", "sure", "double", "attacks"]);
+  const r = known(objectAt(raw, where), where, [...NEEDS, "id", "name", "says", "cost", "when", "reach", "with", "props", "start", "once", "opening", "roll", "kinds", "save", "large", "gives", "line", "away", "second", "as", "group", "ticks", "names", "marks", "holds", "flees", "follows", "sure", "double", "attacks"]);
   return {
     id: idAt(r.id, where),
     name: words(r.name, where, 60),
@@ -846,6 +894,7 @@ const hitRead = (raw: unknown, where: string): SubHit => {
       ticks: (x, w) => several(x, TICKS, w),
       names: (x, w) => listAt(x, w, 6, (y, v) => words(y, v, 60)),
       marks: (x, w) => oneOf(x, GIVEN_IDS, w),
+      holds: (x, w) => words(x, w, 60),
       flees: yes,
       follows: idAt,
       sure: yes,
@@ -942,8 +991,29 @@ const giftAt = (raw: unknown, where: string): SubGift => {
     spells: (x, w) => listAt(x, w, 10, (y, v): [number, string[]] => (Array.isArray(y) && y.length === 2 ? [whole(y[0], v, 3, 20), listAt(y[1], v, 12, (z, u) => words(z, u, 60))] : bad(v, "a level and a list of spells are needed."))),
   });
 };
+const companionAt = (raw: unknown, where: string): SubCompanion => {
+  const r = known(objectAt(raw, where), where, ["id", "name", "look", "size", "scores", "hp", "ac", "speed", "die", "trained", "flyby", "strikes"]);
+  const scores = known(objectAt(r.scores, `${where}, scores`), `${where}, scores`, ABILITIES);
+  const strikes = listAt(r.strikes, `${where}, strikes`, 4, strikeAt);
+  if (strikes.length === 0) return bad(where, "a companion needs something to attack with.");
+  if (strikes.some((x) => x.on || x.bonus || x.second || x.unclad || x.mastery)) return bad(where, "an attack of a companion waits for nothing and has no mastery.");
+  if (doubled(strikes.map((x) => x.name))) return bad(where, "two of its attacks have the same name.");
+  return {
+    id: idAt(r.id, where),
+    name: words(r.name, where, 60),
+    look: words(r.look, where, 400),
+    size: oneOf(r.size, CREATURE_SIZES, where),
+    scores: Object.fromEntries(ABILITIES.map((a) => [a, whole(scores[a], `${where}, scores`, 1, 30)])) as Record<Ability, number>,
+    hp: numAt(r.hp, `${where}, hp`),
+    ac: numAt(r.ac, `${where}, ac`),
+    speed: numAt(r.speed, `${where}, speed`),
+    strikes,
+    ...maybe<SubCompanion>(r, where, { die: (x, w) => (x === 6 || x === 8 || x === 10 || x === 12 ? x : bad(w, "a Hit Point Die has 6, 8, 10 or 12 sides.")), trained: yes, flyby: yes }),
+  };
+};
+const doubled = (ids: readonly string[]): string | undefined => ids.find((x, i) => ids.indexOf(x) !== i);
 const featureAt = (raw: unknown, _where: string): SubFeature => {
-  const r = known(objectAt(raw, "A feature"), "A feature", ["level", "name", "does", "yours", "counts", "states", "whiles", "leans", "aims", "picks", "uses", "hits", "checks", "gives"]);
+  const r = known(objectAt(raw, "A feature"), "A feature", ["level", "name", "does", "yours", "counts", "states", "whiles", "leans", "aims", "picks", "uses", "hits", "checks", "gives", "companions"]);
   const name = words(r.name, "A feature's name", 80);
   const where = `"${name}"`;
   return {
@@ -962,6 +1032,7 @@ const featureAt = (raw: unknown, _where: string): SubFeature => {
       hits: (x, w) => listAt(x, w, 24, hitAt),
       checks: (x, w) => listAt(x, w, 12, checkAt),
       gives: giftAt,
+      companions: (x, w) => listAt(x, w, 6, companionAt),
     }),
   };
 };
@@ -997,8 +1068,6 @@ export const CLASS_USES: Readonly<Partial<Record<ClassKey, readonly string[]>>> 
 /** What is so of them now with nobody switching it on, for what holds while something is on: the first round of a fight, and being Invisible. */
 export const NOW_STATES = ["opening", "invisible"] as const;
 
-const doubled = (ids: readonly string[]): string | undefined => ids.find((x, i) => ids.indexOf(x) !== i);
-
 /** Everything named in one place is there in another. */
 function joined(s: OwnSubclass): void {
   const all = <T>(get: (f: SubFeature) => T[] | undefined): T[] => s.features.flatMap((f) => get(f) ?? []);
@@ -1029,6 +1098,15 @@ function joined(s: OwnSubclass): void {
     for (const id of [...(x.on ? [x.on] : []), ...(x.not ?? [])]) known_(id, s.name);
   }
   const strikes = all((f) => f.gives?.strikes);
+  const companions = all((f) => f.companions);
+  const twin = doubled(companions.map((c) => c.id));
+  if (twin) bad(s.name, `two companions have the id "${twin}".`);
+  /** The attacks something that goes with a hit may name: their own, and those of whoever fights beside them. */
+  const named = [...strikes, ...companions.flatMap((c) => c.strikes)].map((x) => x.name);
+  for (const x of uses) {
+    for (const id of x.brings ?? []) if (!companions.some((c) => c.id === id)) bad(`"${x.name}"`, `it calls "${id}", and the subclass has no such companion.`);
+    if ((x.wakes || x.commands) && companions.length === 0) bad(`"${x.name}"`, "it is about a companion, and the subclass has none.");
+  }
   for (const x of uses) if (x.draws && !uses.some((y) => y.id === x.draws!.from && y.keeps)) bad(`"${x.name}"`, `it draws on "${x.draws.from}", and that keeps no dice.`);
   for (const x of all((f) => f.gives?.casts)) for (const id of [...(x.on ? [x.on] : []), ...(x.not ?? [])]) known_(id, `"${x.spell}"`);
   for (const f of s.features) {
@@ -1046,7 +1124,7 @@ function joined(s: OwnSubclass): void {
   for (const x of [...uses, ...hits]) if (x.follows && ![...uses, ...(uses.includes(x as SubUse) ? hits : [])].some((y) => y.id === x.follows) && !(CLASS_USES[s.cls] ?? []).includes(x.follows)) bad(`"${x.name}"`, `it follows "${x.follows}", and nothing of this class is called that.`);
   for (const x of [...uses, ...hits, ...checks]) {
     const where = `"${x.name}"`;
-    if ("names" in x) for (const n of x.names ?? []) if (!strikes.some((y) => y.name === n)) bad(where, `it goes with "${n}", and the subclass has no such attack.`);
+    if ("names" in x) for (const n of x.names ?? []) if (!named.includes(n)) bad(where, `it goes with "${n}", and the subclass has no such attack.`);
     if (x.fresh && !x.on) bad(where, "it goes with the beginning of something, and does not say of what.");
     for (const id of [...(x.not ?? []), ...("auto" in x && x.auto ? [x.auto] : [])]) known_(id, where);
     if (x.cost?.and && !mayPay.includes(x.cost.and.id)) bad(where, `nothing called "${x.cost.and.id}" is counted for this class.`);
