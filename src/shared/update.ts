@@ -7,6 +7,31 @@
  */
 export const SWITCH_FROM_AWAY = 1;
 
+/**
+ * The branches a player has a use for, with a name that says what each is. Every piece of work once had a
+ * branch of its own, and a list of them all buries these. The list in Settings shows these alone, and the
+ * rest behind a tick box.
+ */
+export const BRANCHES_IN_USE: readonly { name: string; label: string }[] = [
+  { name: "claude/step-7-new-front-end", label: "Main version" },
+  { name: "Graph-Database", label: "Graph database (being tried)" },
+];
+
+/** A branch by the name a player knows it by, or its own name when it has no other. */
+export function branchLabel(name: string): string {
+  return BRANCHES_IN_USE.find((b) => b.name === name)?.label ?? name;
+}
+
+/**
+ * The branches to offer for a switch: those in use, in their own order. All of them when asked for, and
+ * when this copy has none of those in use (a copy fetched from somewhere else).
+ */
+export function branchesOffered(all: string[], current: string, everything: boolean): string[] {
+  const others = all.filter((b) => b !== current);
+  const known = BRANCHES_IN_USE.map((b) => b.name).filter((n) => others.includes(n));
+  return everything || known.length === 0 ? others : known;
+}
+
 /** What is known of a branch before switching to it. */
 export interface BranchCheck {
   /** True when that branch's Cerberus can itself switch branches from a device that signed in. */

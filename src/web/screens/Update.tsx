@@ -12,7 +12,7 @@
 // and says so plainly when it could not.
 
 import { useEffect, useState } from "react";
-import type { UpdateView } from "../../shared/update.ts";
+import { branchesOffered, branchLabel, type UpdateView } from "../../shared/update.ts";
 import { api, messageOf } from "../api.ts";
 import { ago } from "../lib.ts";
 import { Button, Notice, Spinner } from "../ui.tsx";
@@ -32,6 +32,8 @@ export function UpdateSection({ away = false }: { away?: boolean }) {
   /** Away from the PC: true when the branch asked about could not be left again from this device. */
   const [noWayBack, setNoWayBack] = useState(false);
   const [checking, setChecking] = useState(false);
+  /** Ticked: the list holds every branch there is, not only the ones in use. */
+  const [everything, setEverything] = useState(false);
   const [said, setSaid] = useState("");
   /** Away from the PC, Update asks first: it ends in a new start, which cuts this device off for a moment. */
   const [sure, setSure] = useState(false);
@@ -100,7 +102,9 @@ export function UpdateSection({ away = false }: { away?: boolean }) {
       });
   };
 
-  const others = view.branches.filter((b) => b !== view.branch);
+  const allOthers = view.branches.filter((b) => b !== view.branch);
+  const others = branchesOffered(view.branches, view.branch, everything);
+  const hidden = allOthers.length - branchesOffered(view.branches, view.branch, false).length;
   const choice = others.includes(picked) ? picked : (others[0] ?? "");
   const waits = view.behind ?? 0;
   const afterwards = view.canRestart
@@ -117,7 +121,8 @@ export function UpdateSection({ away = false }: { away?: boolean }) {
       <p data-update="in-use">
         {view.branch ? (
           <>
-            Cerberus is on <b>{view.branch}</b>, version <b>{view.commit}</b>
+            Cerberus is on <b>{branchLabel(view.branch)}</b>
+            {branchLabel(view.branch) !== view.branch && <span className="muted"> ({view.branch})</span>}, version <b>{view.commit}</b>
           </>
         ) : (
           <>
@@ -240,17 +245,17 @@ export function UpdateSection({ away = false }: { away?: boolean }) {
             >
               {others.map((b) => (
                 <option key={b} value={b}>
-                  {b}
+                  {branchLabel(b)}
                 </option>
               ))}
             </select>
           </label>
           {asking === choice ? (
             <span data-update="asking">
-              Switch Cerberus to <b>{choice}</b>? {afterwards}{" "}
+              Switch Cerberus to <b>{branchLabel(choice)}</b>? {afterwards}{" "}
               {noWayBack && (
                 <b data-update="no-way-back">
-                  The version on that branch cannot switch branches from another device: once there, the way back to {view.branch || "this version"} is at the PC only.{" "}
+                  The version on that branch cannot switch branches from another device: once there, the way back to {view.branch ? branchLabel(view.branch) : "this version"} is at the PC only.{" "}
                 </b>
               )}
               <Button
@@ -258,7 +263,7 @@ export function UpdateSection({ away = false }: { away?: boolean }) {
                 disabled={doing !== ""}
                 onClick={() => {
                   setAsking("");
-                  run("switch", () => api.updateSwitch(choice, noWayBack), (next) => `Switched to ${next.branch}.`);
+                  run("switch", () => api.updateSwitch(choice, noWayBack), (next) => `Switched to ${branchLabel(next.branch)}.`);
                 }}
               >
                 {noWayBack ? "Switch anyway" : "Yes, switch"}
@@ -292,6 +297,12 @@ export function UpdateSection({ away = false }: { away?: boolean }) {
             </Button>
           )}
         </div>
+      )}
+
+      {hidden > 0 && (
+        <label className="fine update-all" data-update="all">
+          <input type="checkbox" checked={everything} onChange={(e) => setEverything(e.target.checked)} /> Show the {hidden} other {hidden === 1 ? "branch" : "branches"} too
+        </label>
       )}
 
       <p className="fine">
