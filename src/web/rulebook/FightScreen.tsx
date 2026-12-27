@@ -15,6 +15,7 @@ import { attackCost, feetLeft, isLong, missing, spellCost, turnsLeft } from "../
 import { vitalsOf, type StandingView } from "../../shared/rulebook-full.ts";
 import { plainSheet, signed, type RulebookPlay } from "../../shared/rulebook-play.ts";
 import type { CastRequest, CastingView, SpellView } from "../../shared/rulebook-spells.ts";
+import { givenWords, lastingOf, type Given } from "../../shared/rulebook-lasting.ts";
 import { strikeTicks } from "../../shared/rulebook-strikes.ts";
 import type { UseRequest } from "../../shared/rulebook-classes.ts";
 import type { PlayState, StoryMessage } from "../../shared/types.ts";
@@ -49,6 +50,14 @@ export interface FightActions {
 type Move = "attack" | "cast" | "features" | "more" | "end" | "attack-form" | "cast-form" | null;
 
 const SIDE_HEAD: Record<Side, string> = { with: "With you", against: "Against you" };
+
+/** What lasts on somebody, in a word or two for their card. The whole sentence is its title. */
+const givenShort = (g: Given): string => {
+  if (g.what === "ac") return `Armor Class ${signed(g.amount ?? 0)}`;
+  if (g.what === "speed") return `Speed ${signed(g.amount ?? 0)}`;
+  const words: Partial<Record<Given["what"], string>> = { goaded: "goaded", open: "open to the next blow", feinted: "off guard", more: "next blow harder", hindered: "next attack worse", helped: "next attack better", "no-reaction": "no Reaction" };
+  return words[g.what] ?? g.what;
+};
 
 /** "Bloodied: badly hurt" is "Badly hurt" on a card. */
 const cardWords = (s: StandingView | undefined): string => {
@@ -119,6 +128,8 @@ export function FightScreen({
   const lines = linesOf(state.messages);
   const shown = lines.filter((m) => !onlyPasses(m));
   const stance = stanceOf(lines.map((m) => m.dice));
+  /** What a line of this fight left on somebody until a turn comes round. */
+  const lasting = lastingOf(lines.map((m) => m.dice));
   const held = busy || working !== "";
   const begun = lines[0]?.dice?.fight;
   const why = begun?.type === "start" ? (begun.why ?? "") : "";
@@ -297,9 +308,16 @@ export function FightScreen({
           <span className="fighter-words">
             {cardWords(s)}
             {place && `, ${place}`}
-            {stance.prone.has(f.personId) && ", on the ground"}
+            {(stance.prone.has(f.personId) || lasting.some((g) => g.what === "prone" && g.personId === f.personId)) && ", on the ground"}
             {stance.hidden.has(f.personId) && ", hidden"}
             {f.side === "against" && up(f.personId) && beside.has(f.personId) && `, within reach${whom?.own ? "" : ` of ${whom?.name}`}`}
+            {lasting
+              .filter((g) => g.personId === f.personId && g.what !== "prone")
+              .map((g, i) => (
+                <span key={i} className="fighter-given" title={givenWords(g)}>
+                  , {givenShort(g)}
+                </span>
+              ))}
             {s && f.side === "with" && (
               <span className="fighter-hp">
                 {" "}
