@@ -763,6 +763,8 @@ export interface CastRoll {
   own?: string[];
   /** What was chosen with the casting, where the spell's words ask for a choice: Guidance's skill, Resistance's damage type, Hex's ability. */
   choice?: string;
+  /** The familiar that came with it, and the form it was given (src/shared/rulebook-familiar.ts). */
+  familiar?: { personId: number; form: string };
   /** No casting and no roll: the spell, held already, is put on another creature (Hex, Hunter's Mark). */
   moves?: true;
   /** A Sorcerer's Metamagic on this casting, an option each (src/shared/rulebook-metamagic.ts). */

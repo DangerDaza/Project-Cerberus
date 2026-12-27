@@ -46,6 +46,7 @@ import { againWords } from "../../shared/rulebook-inspire.ts";
 import { heldLine, slotsLeft } from "../../shared/rulebook-spells.ts";
 import { handsWhy, heldBy, holding, riderDone, sizesOver, type RiderDone } from "../../shared/rulebook-grapple.ts";
 import { SMITE, strikeOf } from "../../shared/rulebook-strikes.ts";
+import { noAttack } from "../../shared/rulebook-familiar.ts";
 import { bookCondition, largeOrSmaller, planCheck } from "../../shared/rulebook-play.ts";
 import { DIVINE_FAVOR, spelledAttack } from "../../shared/rulebook-spell-weapons.ts";
 import { SWAPS, canSwap, masteryOf, modifierWith, riderOpen, type Mastery, type MasteryDone } from "../../shared/rulebook-mastery.ts";
@@ -164,6 +165,8 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   if (attacker.id === target.id) throw new UserError("Nobody attacks themselves. Deal that damage from \"Hit Points\".");
 
   const sheet = sheetIn(world, storyId, attacker.id);
+  // spells/spell-descriptions/find-familiar: "A familiar can't attack, but it can take other actions as normal."
+  if (sheet.familiar) throw new UserError(noAttack(attacker.name), 409);
   const wanted = typeof r.attack === "string" ? r.attack.trim().toLowerCase() : "";
   const onSheet = attacksOf(sheet).find((a) => a.name.toLowerCase() === wanted);
   if (!onSheet) throw new UserError(`${attacker.name} has no attack by that name. Their attacks are on their sheet, which opens from their own page under People.`);

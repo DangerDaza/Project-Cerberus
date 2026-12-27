@@ -120,7 +120,7 @@ test("a sheet says what a fight's turn plays, and what of a Warlock's invocation
   sheet = await openSheet(page, at.worldId, "Sam Calloway", { folded: true });
   const note = sheet.locator('[data-gives="Eldritch Invocations"]');
   await expect(note).toContainText("Level 1. Chosen in the steps, In the roll, Yours to call.");
-  await expect(note).toContainText("Still yours to play: the familiar of Pact of the Chain, and the feat of Lessons of the First Ones.");
+  await expect(note).toContainText("Still yours to play: that familiar's attack in place of one of theirs, and the feat of Lessons of the First Ones.");
   await expect(sheet.locator("[data-sheet-gives]").getByText("Yours to call")).toHaveCount(1);
 });
 

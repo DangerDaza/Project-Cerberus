@@ -2140,6 +2140,46 @@ What people carry, fights with company, and ending a scene (R45, R46):
     with their Charisma.") came back after every hit under "The book
     adds, for you to see to". They are in the attack's numbers already,
     so a hit's line leaves them out. They stay on the sheet.
+466. Find Familiar asks its form where a spell asks any choice it has, and
+    is not cast without one. The kind of spirit ("it is a Celestial, Fey,
+    or Fiend (your choice)") is not asked: nothing the app keeps reads it.
+467. The familiar is a person of the world, one of the cast, called after
+    its caster ("Sam Calloway's familiar") until the player gives it a
+    name. Its sheet is the whole stat block of its form. A new form keeps
+    the same person and changes the sheet and the line that says what it
+    looks like, so a name and notes written by hand stay.
+468. A casting brings the familiar at the full Hit Points of its form: in
+    a new form, back after it was gone, and in the same form again. The
+    book says it reappears and takes a new form, and nothing of wounds.
+469. "A familiar can't attack": an attack asked for a familiar is refused
+    with that reason, whoever asks. On its own turn in a fight the app
+    has it guard itself (the Dodge action). Its other actions, the Help
+    action among them, are not played.
+470. A familiar comes into a fight with whoever it serves, on their side,
+    whether it was named for the fight or not, and rolls its own
+    Initiative. The panel that starts a fight says so in a line and gives
+    it no row. It is no part of the sums that say how hard a fight is,
+    and takes no share of the Experience Points.
+481. "When the familiar drops to 0 Hit Points, it disappears": nothing
+    new is saved for that. A familiar at 0 Hit Points is in no scene as
+    the app reads one, and the narrator is told it is gone and stays gone
+    until it is called again.
+482. Pact of the Chain's casting is a Magic action, so it can be cast in a
+    fight for the turn's action, where the spell's own hour cannot. Its
+    seven special forms are offered after the others, to a Warlock who
+    has the invocation and to nobody else.
+483. Wild Companion has a button for each way the book lets it be paid,
+    "a spell slot or a use of Wild Shape". Each asks the form, and the
+    second asks which slot. Its familiar leaves when its Druid finishes a
+    Long Rest. A familiar they already had by the spell becomes this one
+    and leaves with it, since a casting gives the one familiar a new form.
+484. Undo of the casting takes back its line, the coming into the scene
+    and the Hit Points it brought. The form's sheet stays as the casting
+    left it: a sheet is the world's and not the story's.
+485. Not in this piece: Pact of the Chain's attack in place of one of the
+    Warlock's and Investment of the Chain Master (R92); the Help action
+    and a touch spell delivered by the familiar; sending it away and
+    calling it back as a Magic action; and seeing through its eyes.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): damage a stat
@@ -5524,9 +5564,9 @@ and Repelling Blast's push once for a casting, for nobody bigger than
 Large, on no miss and for no other cantrip) and
 `tests/e2e/13-rulebook-smite.spec.ts`.
 
-Still the player's: a familiar, Lessons of the First Ones, and leaving
-someone where they stand when a Repelling Blast hits them (picks 460, 463
-and 464).
+Still the player's: a familiar (R91 since), Lessons of the First Ones, and
+leaving someone where they stand when a Repelling Blast hits them (picks
+460, 463 and 464).
 
 ## R90. Rolling has a screen of its own, filled in from the story
 
@@ -5592,3 +5632,94 @@ not been asked for either.
 
 Still under the line, and next to move to screens of their own: Hit Points,
 Fight (before one begins), Rest, Features, Belongings and Experience.
+
+## R91. A familiar, played by the app
+
+Find Familiar was a spell the app cast and did nothing more about: the
+casting made a line, and the familiar was the player's to write in by hand
+and to keep to the book. Pact of the Chain's note said so ("Still yours to
+play: the familiar of Pact of the Chain"), and a Druid's Wild Companion
+spent its use of Wild Shape and wrote one line. The owner: "literally
+anything like that in the rule set needs to be fixed". Picks 466 to 470 and
+481 to 485. Full worlds only; no new table and no new kind of line.
+
+**The form** (`FAMILIAR_FORMS`, `familiarForms` and `formAsked` in
+`src/shared/rulebook-familiar.ts`, `castingView` in
+`src/server/rulebook/cast.ts`). "You gain the service of a familiar, a
+spirit that takes an animal form you choose: Bat, Cat, Frog, Hawk, Lizard,
+Octopus, Owl, Rat, Raven, Spider, Weasel, or another Beast that has a
+Challenge Rating of 0." The spell asks which form at its casting, in the
+place a spell asks any choice it has: the eleven it names, in its order,
+then every other Beast of Challenge Rating 0 that the book has a stat block
+for, thirteen of them. It is not cast until a form is chosen ("Say which
+form Sam Calloway's familiar takes."). The choice is data, so the Cast
+screen and the fight's screen show it with no change of their own.
+
+**The familiar** (`makeFamiliar` and `familiarArrives` in
+`src/server/rulebook/familiar.ts`). "the familiar has the statistics of the
+chosen form". The app makes it a person of the world with that form's stat
+block as its sheet, and brings it into the scene; the casting's line says
+"A spirit answers Sam Calloway and takes the form of an owl: Sam Calloway's
+familiar." A sheet says whose familiar it is (`familiar` on a sheet, read
+by `familiarLinks` in `src/server/rulebook/light.ts`), and a save of its
+page keeps that. The narrator is told of it in plain words, "A familiar: a
+spirit in the shape of an owl, which serves Sam Calloway and does as they
+say.", for "Your familiar acts independently of you, but it obeys your
+commands."
+
+**One only.** "You can't have more than one familiar at a time. If you cast
+this spell while you have a familiar, you instead cause it to adopt a new
+eligible form." A second casting makes nobody new: the same person has the
+new form's sheet ("Sam Calloway's familiar takes a new form: a cat.").
+
+**In a fight** (`fightDo` and `playTurn` in `src/server/rulebook/fight.ts`,
+`attackWith` in `src/server/rulebook/attack.ts`). "The familiar is an ally
+to you and your allies. It rolls its own Initiative and acts on its own
+turn. A familiar can't attack, but it can take other actions as normal." It
+comes into a fight with whoever it serves, on their side, with an
+Initiative of its own, and joins one that is on when it is called during
+it. An attack asked for it is refused: "Sam Calloway's familiar makes no
+attack: a familiar can't attack, but it can take other actions as normal."
+The app plays its turn as it plays any ally's, and has it guard itself.
+
+**Gone at 0 Hit Points** (`sceneIds` and `hurtLines` in
+`src/server/rulebook/full.ts`). "When the familiar drops to 0 Hit Points,
+it disappears. It reappears after you cast this spell again." A familiar at
+0 Hit Points is in no scene, and the narrator is told it is gone. The next
+casting brings it back whole ("Sam Calloway's familiar is there again,
+whole, in the form of an owl.").
+
+**Pact of the Chain** (`CHAIN_FORMS`, `hasChain` and `familiarTime`). "You
+learn the Find Familiar spell and can cast it as a Magic action without
+expending a spell slot." "When you cast the spell, you choose one of the
+normal forms for your familiar or one of the following special forms: Imp,
+Pseudodragon, Quasit, Skeleton, Sphinx of Wonder, Sprite, or Venomous
+Snake". A Warlock who has the invocation is offered those seven after the
+others, and casts the spell in a fight for the turn's action. Anyone else
+needs the spell's hour, which no fight has.
+
+**Wild Companion** (the two actions of that name in
+`src/shared/rulebook-classes.ts`, `useFeature` in
+`src/server/rulebook/uses.ts`, `takeRest` in `src/server/rulebook/rest.ts`).
+"As a Magic action, you can expend a spell slot or a use of Wild Shape to
+cast the Find Familiar spell without Material components." "When you cast
+the spell in this way, the familiar is Fey and disappears when you finish a
+Long Rest." Under Features a Druid has it both ways, each asking the form.
+The familiar comes as with the spell, and when its Druid finishes a Long
+Rest the rest's line says "Sam Calloway's familiar fades as the rest ends:
+a spirit called that way stays no longer." and it leaves the scene. A
+familiar called by the spell itself stays through a rest.
+
+Held against the book by `tests/unit/rulebook-familiar.test.ts` (each
+sentence quoted here; the forms against the book's own Beasts of Challenge
+Rating 0, both ways; and in a story the form asked and offered, the
+familiar made with its form's stat block for one spell slot or as a Ritual
+for none, a new form on the same person, the attack refused, the casting
+times, coming into a fight and guarding on its turn, gone at 0 Hit Points
+and back with the next casting, Wild Companion both ways and its leaving
+with a Long Rest) and `tests/e2e/13-rulebook-familiar.spec.ts`.
+
+Still the player's: the familiar's attack for a Warlock with Pact of the
+Chain and Investment of the Chain Master (R92 is to play them), its Help
+action, a touch spell cast through it, and sending it away for a while
+(pick 485).

@@ -113,9 +113,9 @@ export function FightForm({
   );
 }
 
-/** The people on each side, as the book's sums need them. A companion is part of whoever it belongs to. */
+/** The people on each side, as the book's sums need them. A companion or a familiar is part of whoever it belongs to. */
 function sides(people: readonly { personId: number; name: string; side: Side }[], sheets: Record<number, Sheet>): { withYou: Sided[]; againstYou: Sided[] } {
-  const of = (side: Side): Sided[] => people.filter((p) => p.side === side && !sheets[p.personId]?.companion).map((p) => sidedOf(p.name, sheets[p.personId]));
+  const of = (side: Side): Sided[] => people.filter((p) => p.side === side && !sheets[p.personId]?.companion && !sheets[p.personId]?.familiar).map((p) => sidedOf(p.name, sheets[p.personId]));
   return { withYou: of("with"), againstYou: of("against") };
 }
 
@@ -151,7 +151,9 @@ function FightStart({
   const living = standing.filter((s) => s.standing.state !== "dead");
   /** Whose companion somebody is, when that person is here as well: they act in that one's turn, and come with them. */
   const holderOf = (s: StandingView): StandingView | undefined => living.find((x) => x.personId === sheets[s.personId]?.companion?.of);
-  const alive = living.filter((s) => !holderOf(s));
+  /** Whose familiar somebody is, when that person is here as well: it comes with them, on their side, and rolls for itself. */
+  const servedBy = (s: StandingView): StandingView | undefined => living.find((x) => x.personId === sheets[s.personId]?.familiar?.of);
+  const alive = living.filter((s) => !holderOf(s) && !servedBy(s));
   const [chosen, setChosen] = useState<Record<number, Chosen>>({});
   const of = (s: StandingView): Chosen => chosen[s.personId] ?? { inIt: true, side: s.own ? "with" : sideGuess(sheets[s.personId], last[s.personId]), surprised: false };
   const set = (s: StandingView, change: Partial<Chosen>): void => setChosen((c) => ({ ...c, [s.personId]: { ...of(s), ...change } }));
@@ -213,10 +215,16 @@ function FightStart({
       </div>
       {living.map((s) => {
         const holder = holderOf(s);
-        return (
-          holder && (
-            <p key={s.personId} className="fine" data-fight-led={s.name}>
-              {s.name} comes with {holder.name} and acts in the same turn.
+        const served = servedBy(s);
+        return holder ? (
+          <p key={s.personId} className="fine" data-fight-led={s.name}>
+            {s.name} comes with {holder.name} and acts in the same turn.
+          </p>
+        ) : (
+          served &&
+          of(served).inIt && (
+            <p key={s.personId} className="fine" data-fight-familiar={s.name}>
+              {s.name} comes with {served.name}, on their side, and rolls its own Initiative.
             </p>
           )
         );

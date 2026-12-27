@@ -57,6 +57,8 @@ import { beginRoll, d20Of, dieOf, noTape, writeRoll } from "./dice.ts";
 import { blowOn, type Blow } from "./blow.ts";
 import { heldNow as spellsHeld, holdCheck, spellEvents } from "./hold.ts";
 import { bringCompanion, companionNow } from "./companion.ts";
+import { familiarArrives, makeFamiliar } from "./familiar.ts";
+import { FAMILIAR_FORMS, familiarComes } from "../../shared/rulebook-familiar.ts";
 import { playViewLevels } from "./levels.ts";
 import { countedConditions, getSetting, keptSheet, setSheet, sheetOf } from "./light.ts";
 import { spellNamed } from "./library.ts";
@@ -380,6 +382,15 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
     const max = maxOf(came.id);
     if (before.state !== "up" || before.hp < max) touch(came, { type: before.state === "dead" ? "revive" : "set", personId: came.id, who: came.name, hp: max, max }, () => "");
   }
+  // A familiar comes the same way (familiar.ts): made, or given its new form, before the line that tells of it, and
+  // in the scene once that line is written. classes/druid/druid-class-features/level-2-wild-companion: "the familiar
+  // is Fey and disappears when you finish a Long Rest."
+  const spirit = out.familiar ? (FAMILIAR_FORMS.find((f) => f.id === out.familiar) ?? null) : null;
+  const served = spirit ? makeFamiliar(world, storyId, person, spirit, { fey: true }) : null;
+  if (served) {
+    if (served.book) touch({ id: served.id, name: served.name }, served.book, () => "");
+    said.push(familiarComes({ holder: person.name, name: served.name, form: served.form, how: served.how }));
+  }
 
   for (const ask of [...out.saves, ...(out.foe?.save ? [out.foe.save] : [])]) {
     const target = world.getPerson(ask.target);
@@ -601,6 +612,7 @@ function useOnce(world: WorldDb, storyId: number, raw: unknown, opts: UseOpts): 
     setSheet(world, person.id, { ...kept, casting: { ...kept.casting, spells: kept.casting.spells.map((s, i) => (i === at ? { name: out.swaps!.into, per: 0, asLevel: 0 } : s)) } }, { studied: true });
   }
   writeRoll(world, { storyId, sceneId: scene.id, text: `Class feature. ${said.filter((x) => x !== "").join(" ")}`, data: roll });
+  if (served) familiarArrives(world, storyId, person, served, opts);
   if (out.orders) ordered(world, storyId, out.orders, opts);
   // What begins with it begins now, each with a line of its own.
   if (out.on) for (const action of ownAuto(uses.cls, out.on, [...uses.state.on, out.on])) useFeature(world, storyId, { personId: person.id, action }, { writing: false, auto: true });

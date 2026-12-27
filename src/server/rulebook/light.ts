@@ -48,6 +48,7 @@ import {
   withoutCheckTag,
   type CheckAsk,
   type CompanionOf,
+  type FamiliarOf,
   type CheckInput,
   type RollLean,
   type CheckRoll,
@@ -70,6 +71,7 @@ import { FEATURES, featuresFor, readFeatures } from "../../shared/rulebook-featu
 import { classKeyOf } from "../../shared/rulebook-classes.ts";
 import type { Drawn } from "../../shared/rulebook-answers.ts";
 import { companionSheet, readCompanion } from "../../shared/rulebook-companion.ts";
+import { readFamiliar } from "../../shared/rulebook-familiar.ts";
 import { playedSheet } from "../../shared/rulebook-played.ts";
 import type { OwnDone } from "../../shared/rulebook-subplay.ts";
 import { pathSaved, pathTimes } from "../../shared/rulebook-path-swap.ts";
@@ -233,6 +235,8 @@ export function checkSheet(raw: unknown): Sheet {
   if (size) sheet.size = size;
   const companion = readCompanion(r.companion);
   if (companion) sheet.companion = companion;
+  const familiar = readFamiliar(r.familiar);
+  if (familiar) sheet.familiar = familiar;
   const experience = readExperience(r.experience);
   if (experience.error) throw new UserError(experience.error);
   if (experience.experience !== null && experience.experience > 0) sheet.experience = experience.experience;
@@ -385,6 +389,8 @@ export function setSheet(world: WorldDb, personId: number, raw: unknown, opts: {
     const kept = entries.at(-1);
     // Whose companion they are is not the page's to change, and one that does not know of it leaves it as it is.
     if (kept?.body.companion && !sheet.companion) sheet.companion = kept.body.companion;
+    // Nor whose familiar they are: the casting that gives them a form writes it, and nothing else takes it off.
+    if (kept?.body.familiar && !sheet.familiar) sheet.familiar = kept.body.familiar;
     if (kept) world.rules.open.setBody(kept.id, sheet);
     else world.rules.open.add({ kind: SHEET, personId, body: sheet });
   });
@@ -403,6 +409,21 @@ export function companionLinks(world: WorldDb): ReadonlyMap<number, CompanionOf>
     if (link) found.set(e.personId!, link);
   }
   links.set(world, { at, links: found });
+  return found;
+}
+
+const served = new WeakMap<WorldDb, { at: number; links: ReadonlyMap<number, FamiliarOf> }>();
+/** Everyone in the world who is somebody's familiar, and whose. Read again only when something was written. */
+export function familiarLinks(world: WorldDb): ReadonlyMap<number, FamiliarOf> {
+  const at = world.db.version();
+  const kept = served.get(world);
+  if (kept?.at === at) return kept.links;
+  const found = new Map<number, FamiliarOf>();
+  for (const e of world.rules.open.list<Sheet>(SHEET)) {
+    const link = e.personId === null ? undefined : readFamiliar(e.body.familiar);
+    if (link) found.set(e.personId!, link);
+  }
+  served.set(world, { at, links: found });
   return found;
 }
 
