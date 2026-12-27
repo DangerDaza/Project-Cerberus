@@ -34,14 +34,17 @@ import {
 import { giftTick, giftsLeft } from "../../shared/rulebook-strikes.ts";
 import { perName } from "../../shared/rulebook-spell-list.ts";
 import { canTakeOffSpell, type SpellHold } from "../../shared/rulebook-spell-swap.ts";
+import type { FilledCast, Which } from "../../shared/rulebook-whichblow.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { api } from "../api.ts";
 import { Button, Field, NumberInput } from "../ui.tsx";
+import { cx } from "../lib.ts";
+import { Choice, Pick, ReadLine, leaning, pressedChoice, useFilled } from "./Filled.tsx";
 import { SpellChooser } from "./SpellList.tsx";
 import { MetaTicks } from "./Metamagic.tsx";
 import { HeldNote, Told } from "./Told.tsx";
 
-// ---- the Cast panel under the line you write on --------------------------------------
+// ---- the Cast screen, and the same form on a fight's screen --------------------------
 
 const levelName = (level: number): string => (level === 0 ? "Cantrips" : `Level ${level}`);
 
@@ -52,7 +55,19 @@ function payWords(s: SpellView): string {
   return "";
 }
 
-export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast: (input: CastRequest) => Promise<boolean>; onClose: () => void }) {
+/** What a spell is cast with. On the screen that opens over the story, `onWhich` fills it in from the story, and it is gone once the spell is cast. */
+export function CastForm({
+  book,
+  onCast,
+  onClose,
+  over: screen,
+}: {
+  book: RulebookPlay;
+  onCast: (input: CastRequest) => Promise<boolean>;
+  onClose: () => void;
+  /** Set on the screen over the story, which has a way out of its own. */
+  over?: { onWhich: () => Promise<Which<FilledCast>> };
+}) {
   const casters = (book.casting ?? []).filter((c) => (book.standing ?? []).find((s) => s.personId === c.personId)?.standing.state === "up");
   const fight = book.fight ?? null;
   const [casterId, setCasterId] = useState((casters.find((c) => c.personId === fight?.turn) ?? casters[0])?.personId ?? 0);
@@ -80,24 +95,45 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
   const [metaAsk, setMetaAsk] = useState<MetaAsk>(NO_META);
   const [edge, setEdge] = useState<"none" | "advantage" | "disadvantage">("none");
   const [working, setWorking] = useState(false);
+  /** What in the story makes the moment lean, where the story was what said so. */
+  const [because, setBecause] = useState("");
+  /** The list of spells stands open until the story has said which it is. */
+  const [listing, setListing] = useState(true);
+  const { reading, touched } = useFilled(screen && !fight && casters.some((c) => c.spells.length > 0) ? screen.onWhich : undefined, (f: FilledCast) => {
+    setCasterId(f.personId);
+    setPicked(f.spell);
+    setTargets(f.targets);
+    setSlot(f.slot);
+    // A slot the player named is spent, though the spell could be cast without one.
+    if (f.slot > 0) setWithSlot(true);
+    setRitual(f.ritual);
+    setEdge(f.edge);
+    setBecause(f.because);
+    setListing(false);
+  });
   const ref = useRef<HTMLFormElement>(null);
+  const alone = !screen;
 
   useEffect(() => {
+    // The screen over the story sees to both itself.
+    if (!alone) return;
     ref.current?.scrollIntoView({ block: "nearest" });
     const onKey = (e: globalThis.KeyboardEvent): void => {
       if (e.key === "Escape") onClose();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [onClose, alone]);
 
   if (!caster) {
     return (
-      <form ref={ref} className="popover form cast-form" aria-label="Cast" onSubmit={(e) => e.preventDefault()}>
+      <form ref={ref} className={cx("form cast-form", alone && "popover")} aria-label="Cast" onSubmit={(e) => e.preventDefault()}>
         <p className="muted">Nobody here who is on their feet has spellcasting on their sheet. A class that casts spells brings it: a sheet opens from the person's own page, under People.</p>
-        <div className="row">
-          <Button onClick={onClose}>Close</Button>
-        </div>
+        {alone && (
+          <div className="row">
+            <Button onClick={onClose}>Close</Button>
+          </div>
+        )}
       </form>
     );
   }
@@ -180,6 +216,10 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
       ...(gift && gifted ? { gift: true } : {}),
       ...(meta?.request ?? {}),
     }).then((ok) => {
+      if (ok && screen) {
+        onClose();
+        return;
+      }
       setWorking(false);
       if (ok) {
         setAgain(false);
@@ -193,40 +233,19 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
 
   const byLevel = [...new Set(caster.spells.map((s) => s.level))];
   return (
-    <form ref={ref} className="popover form cast-form" aria-label="Cast" onSubmit={submit}>
-      <div className="form-two">
-        <Field label="Who casts">
-          <select
-            value={caster.personId}
-            onChange={(e) => {
-              setCasterId(Number(e.target.value));
-              setPicked("");
-            }}
-          >
-            {casters.map((c) => (
-              <option key={c.personId} value={c.personId}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Which spell">
-          <select value={spell?.name ?? ""} onChange={(e) => setPicked(e.target.value)}>
-            {byLevel.map((level) => (
-              <optgroup key={level} label={levelName(level)}>
-                {caster.spells
-                  .filter((s) => s.level === level)
-                  .map((s) => (
-                    <option key={s.name} value={s.name}>
-                      {s.name}
-                      {s.bookOnly ? " (spellbook, as a Ritual)" : ""}
-                    </option>
-                  ))}
-              </optgroup>
-            ))}
-          </select>
-        </Field>
-      </div>
+    <form ref={ref} className={cx("form cast-form", alone && "popover")} aria-label="Cast" onSubmit={submit} onChange={touched} onClickCapture={(e) => pressedChoice(e) && touched()}>
+      <ReadLine reading={reading} what="spell" press="Cast it" />
+      {casters.length > 1 && (
+        <Pick
+          label="Who casts"
+          options={casters.map((c) => ({ id: c.personId, name: c.name }))}
+          value={caster.personId}
+          onPick={(id) => {
+            setCasterId(id);
+            setPicked("");
+          }}
+        />
+      )}
       <p className="fine cast-slots" data-cast-slots>
         Spell save DC {caster.dc}, {signed(caster.bonus)} to hit with a spell.{" "}
         {caster.slots.length > 0 ? `Spell slots left: ${caster.slots.map((s) => `${s.left} of ${s.of} at level ${s.level}${s.pact ? " (Pact Magic)" : ""}`).join(", ")}.` : "No spell slots."}
@@ -236,6 +255,24 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
         <p className="muted">{caster.name} has no spells on their sheet yet. They are chosen on their sheet, which opens from their own page under People.</p>
       ) : (
         <>
+          <details className="roll-fold cast-spells" open={listing} onToggle={(e) => setListing(e.currentTarget.open)} data-cast-spells>
+            <summary>{listing ? "Which spell" : "Pick another spell"}</summary>
+            <div role="group" aria-label="Which spell">
+              {byLevel.map((level) => (
+                <section key={level}>
+                  <span className="field-label">{levelName(level)}</span>
+                  <div className="roll-choices">
+                    {caster.spells
+                      .filter((s) => s.level === level)
+                      .map((s) => (
+                        <Choice key={s.name} name={s.name} {...(s.bookOnly ? { note: "Ritual" } : {})} picked={s.name === spell.name} onPick={() => setPicked(s.name)} />
+                      ))}
+                  </div>
+                </section>
+              ))}
+            </div>
+          </details>
+          <h3 data-cast-spell>{spell.name}</h3>
           <p className="fine" data-cast-meta>
             {spell.meta}{" "}
             {spell.own && (
@@ -286,7 +323,10 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
             )}
             {effect && !effect.sure && (
               <Field label="How the moment leans" hint={effect.attack ? (shots ? `For each ${shots.one}'s attack roll.` : "For the spell attack.") : "For the saving throws."}>
-                <select value={edge} onChange={(e) => setEdge(e.target.value as typeof edge)}>
+                <select value={edge} onChange={(e) => {
+                  setEdge(e.target.value as typeof edge);
+                  setBecause("");
+                }}>
                   <option value="none">Neither way</option>
                   <option value="advantage">Advantage</option>
                   <option value="disadvantage">Disadvantage</option>
@@ -438,37 +478,48 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
               </label>
             )}
           </div>
-          {barred ? (
-            <p className="check-plan" data-cast-barred>
-              <b>{barred}</b>
-            </p>
-          ) : (
-            <p className="check-plan" data-cast-plan>
-              {will ? <b>{will} </b> : <b>The app casts it and rolls nothing. </b>}
-              <span className="fine">
-                {will
-                  ? "Anything else the spell does is in its own words, which the narrator is given."
-                  : later && !plain
-                    ? `Its saving throw comes ${spell.effect?.when === "end" ? "when the spell ends" : "later, in the moment the spell names"}: tick "It is already cast" then. What the spell does is in its own words, which the narrator is given.`
-                    : "What the spell does is in its own words, which the narrator is given. Deal any damage from Hit Points."}{" "}
-              </span>
-              {spell.keeps && !plain && (
-                <span className="fine" data-cast-keeps>
-                  {spell.held ? "" : "In a fight the app keeps what it leaves and ends it by itself. "}
-                  {spell.keeps}{" "}
-                </span>
-              )}
-              {spell.concentration && !again && !(spell.freeFrom > 0 && slotLevel >= spell.freeFrom) && (
-                <span className="fine">
-                  It needs Concentration{caster.holding && caster.holding !== spell.name ? `, so ${caster.holding} ends` : ""}.{" "}
-                </span>
-              )}
-            </p>
-          )}
         </>
       )}
-      <div className="row">
-        <Button look="primary" type="submit" disabled={working || !ready}>
+      {effect && !effect.sure && because && edge !== "none" && <p className="fine">{leaning(edge === "advantage" ? "Advantage, as asked." : "Disadvantage, as asked.", because)}</p>}
+      {!spell ? null : barred ? (
+        <p className="check-plan" data-cast-barred>
+          <b>{barred}</b>
+        </p>
+      ) : (
+        <p className="check-plan" data-cast-plan>
+          {will ? <b>{will} </b> : <b>The app casts it and rolls nothing. </b>}
+          <span className="fine">
+            {will
+              ? "Anything else the spell does is in its own words, which the narrator is given."
+              : later && !plain
+                ? `Its saving throw comes ${spell.effect?.when === "end" ? "when the spell ends" : "later, in the moment the spell names"}: tick "It is already cast" then. What the spell does is in its own words, which the narrator is given.`
+                : "What the spell does is in its own words, which the narrator is given. Deal any damage from Hit Points."}{" "}
+          </span>
+          {spell.keeps && !plain && (
+            <span className="fine" data-cast-keeps>
+              {spell.held ? "" : "In a fight the app keeps what it leaves and ends it by itself. "}
+              {spell.keeps}{" "}
+            </span>
+          )}
+          {spell.concentration && !again && !(spell.freeFrom > 0 && slotLevel >= spell.freeFrom) && (
+            <span className="fine">
+              It needs Concentration{caster.holding && caster.holding !== spell.name ? `, so ${caster.holding} ends` : ""}.{" "}
+            </span>
+          )}
+        </p>
+      )}
+      <div className={cx("roll-now", alone && "roll-now-still")}>
+        <div className="roll-now-what">
+          {spell && (
+            <p data-cast-now>
+              {caster.name}: <b>{spell.name}</b>
+              {aimed.length > 0 && `, at ${aimed.map((t) => people.find((p) => p.personId === t)?.name).join(", ")}`}
+            </p>
+          )}
+          {spell && barred && <p className="muted">It cannot be cast: the reason stands above.</p>}
+        </div>
+        <div className="row">
+        <Button look="primary" type="submit" disabled={working || reading === "asking" || !ready}>
           {moving ? "Move it" : again && !plain ? "Roll it again" : "Cast it"}
         </Button>
         {caster.holding && (
@@ -482,7 +533,8 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
             Stop concentrating
           </Button>
         )}
-        <Button onClick={onClose}>Close</Button>
+          {alone && <Button onClick={onClose}>Close</Button>}
+        </div>
       </div>
     </form>
   );

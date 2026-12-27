@@ -72,6 +72,7 @@ import type { Drawn } from "../../shared/rulebook-answers.ts";
 import { companionSheet, readCompanion } from "../../shared/rulebook-companion.ts";
 import { playedSheet } from "../../shared/rulebook-played.ts";
 import type { OwnDone } from "../../shared/rulebook-subplay.ts";
+import { pathSaved, pathTimes } from "../../shared/rulebook-path-swap.ts";
 import { heldPicks } from "../../shared/rulebook-subpath.ts";
 import type { OwnSubclass } from "../../shared/rulebook-subclass.ts";
 import { ownSubclasses } from "./subclasses.ts";
@@ -90,7 +91,7 @@ import { UserError } from "../errors.ts";
 import { countsAt, listConditions } from "../rules/conditions.ts";
 import { spellNamed } from "./library.ts";
 import { lastRests } from "./longrest.ts";
-import { pickHolds, pickProblem, pickedAt } from "./pickswap.ts";
+import { pathHolds, pathProblem, pickHolds, pickProblem, pickedAt } from "./pickswap.ts";
 import { ownSpecies } from "./species.ts";
 import { linked } from "../rules/happenings.ts";
 import { beginRoll, dieOf, noTape, writeRoll } from "./dice.ts";
@@ -355,6 +356,7 @@ export function setSheet(world: WorldDb, personId: number, raw: unknown, opts: {
         bornProblem(saved, sheet.character, rested) ||
         featProblem(saved, sheet.character) ||
         (same && !opts.studied ? pickProblem(same, asked, { long: rested, any: rests.any[personId] }) : "") ||
+        (same && !opts.studied ? pathProblem(kept!, sheet, { long: rested, any: rests.any[personId] }) : "") ||
         (was && !opts.studied
           ? spellSwapProblem({ cls: saved.cls, from: saved.level, to: sheet.character.level, saved: was, next: is, held, rested, spellsAt: saved.spellsAt, cantripsAt: saved.cantripsAt, most: mostPrepared(sheet.character), mostSaved: mostPrepared(saved) })
           : "");
@@ -373,7 +375,8 @@ export function setSheet(world: WorldDb, personId: number, raw: unknown, opts: {
     const bornAt = bornSettled(saved, sheet.character, now());
     if (bornAt) sheet.character.bornAt = bornAt;
     else delete sheet.character.bornAt;
-    const picked = pickedAt(same, asked, now());
+    const mine = sheet.character.path && ownSubclasses(world).find((s) => s.id === sheet.character!.path!.id);
+    const picked = { ...pickedAt(same, asked, now()), ...pathTimes(same && pathSaved(kept), sheet.character, mine || undefined, now()) };
     if (Object.keys(picked).length > 0) sheet.character.pickedAt = picked;
     else delete sheet.character.pickedAt;
     if (was) syncChoices(sheet.character, was, is, held);
@@ -415,7 +418,7 @@ export function worldView(world: WorldDb): RulebookWorldView {
   const sheets = keptSheets(world);
   const rests = lastRests(world);
   const rested = rests.long;
-  return { setting, sheets, species: ownSpecies(world), subclasses: ownSubclasses(world), rested, holds: spellHolds(sheets, rested), picksHeld: pickHolds(sheets, rested, rests.any) };
+  return { setting, sheets, species: ownSpecies(world), subclasses: ownSubclasses(world), rested, holds: spellHolds(sheets, rested), picksHeld: pickHolds(sheets, rested, rests.any), pathsHeld: pathHolds(sheets, rested, rests.any) };
 }
 
 // ---- the die ----------------------------------------------------------------------
@@ -690,12 +693,12 @@ export function rollCheck(
 
 // ---- what the narrator is told -----------------------------------------------------
 
-const SKILL_NAMES = SKILLS.map((s) => s.name).join(", ");
-const ABILITY_NAMES = ABILITIES.map((a) => ABILITY_NAME[a]).join(", ");
-const DIFFICULTY_NAMES = DIFFICULTIES.map((d) => d.name.toLowerCase()).join(", ");
-const TOOL_NAMES = TOOLS.map((t) => t.name).join(", ");
+export const SKILL_NAMES = SKILLS.map((s) => s.name).join(", ");
+export const ABILITY_NAMES = ABILITIES.map((a) => ABILITY_NAME[a]).join(", ");
+export const DIFFICULTY_NAMES = DIFFICULTIES.map((d) => d.name.toLowerCase()).join(", ");
+export const TOOL_NAMES = TOOLS.map((t) => t.name).join(", ");
 // In plain small letters: the narrator is never taught the game's names for what is wrong with someone, and these are ordinary words.
-const AGAINST_NAMES = BOOK_CONDITIONS.map((c) => c.name)
+export const AGAINST_NAMES = BOOK_CONDITIONS.map((c) => c.name)
   .filter((name) => name !== "Exhaustion" && name !== "Invisible")
   .map((name) => name.toLowerCase())
   .join(", ");

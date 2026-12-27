@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { finished, json, openStory, replies, say } from "./helpers.ts";
+import { finished, json, closeRoll, openRoll, openStory, replies, say } from "./helpers.ts";
 
 // The rule book: what a species gives, held by the app and not left to the
 // player. A roll knows which condition it is made against, an Orc is kept on
@@ -105,7 +105,7 @@ test("a Halfling's Brave counts when a saving throw is against being Frightened:
   await page.reload();
   await finished(page);
 
-  await page.getByRole("button", { name: "Check", exact: true }).click();
+  await openRoll(page);
   const check = page.getByRole("form", { name: "Roll a check" });
   const plan = check.locator("[data-check-plan]");
   // The tick is offered for a saving throw only: Brave says nothing of an ability check.
@@ -175,7 +175,7 @@ test.describe("on a small touch screen", () => {
         return { pressed, short, over, wide: document.documentElement.scrollWidth - side };
       });
 
-    await page.getByRole("button", { name: "Check", exact: true }).click();
+    await openRoll(page);
     const check = page.getByRole("form", { name: "Roll a check" });
     await field(check, "What kind of roll").selectOption("save");
     await field(check, "Ability").selectOption("con");
@@ -186,7 +186,7 @@ test.describe("on a small touch screen", () => {
     expect(form.short).toEqual([]);
     expect(form.over).toEqual([]);
     expect(form.wide).toBeLessThanOrEqual(0);
-    await check.getByRole("button", { name: "Cancel" }).click();
+    await closeRoll(page);
 
     // Stonecunning, as many times as their Proficiency Bonus, back with a Long Rest.
     await page.getByRole("button", { name: "Features", exact: true }).click();

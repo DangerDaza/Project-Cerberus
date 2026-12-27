@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import type { PlayState, PromptView, WorldDetail } from "../../src/shared/types.ts";
-import { finished, json, openSheet, openStory, say } from "./helpers.ts";
+import { choose, chosen, closeOver, finished, json, openRoll, openSheet, openStory, say } from "./helpers.ts";
 
 // The rule book, the Full way: a world's switch has a third position, a sheet
 // says what a fight needs, and the app keeps Hit Points through a story.
@@ -234,8 +234,8 @@ test("an attack is rolled against Armor Class, and a hit takes its damage off th
   await finished(page);
   await page.getByRole("button", { name: "Attack", exact: true }).click();
   const form = page.getByRole("form", { name: "Attack" });
-  await expect(field(form, "Who attacks")).toHaveValue(String(id("Sam Calloway")));
-  await expect(field(form, "Whom")).toHaveValue(String(id("Sarah")));
+  await expect(chosen(form, "Who attacks")).toHaveText("Sam Calloway");
+  await expect(chosen(form, "Whom")).toHaveText("Sarah");
   await expect(form.locator("[data-attack-plan]")).toContainText("d20 +5 against Armor Class 14. A hit deals 1d8 + 3 Slashing.");
   await form.getByRole("button", { name: "Roll the attack" }).click();
   const line = bookLines(page).last();
@@ -247,6 +247,9 @@ test("an attack is rolled against Armor Class, and a hit takes its damage off th
   await expect(line.locator(".book-numbers")).toHaveText("Damage: 1d8 + 3 Slashing: 3 + 3 = 6. 6 damage. 7 of 13 Hit Points.");
 
   // Behind three-quarters cover the same roll misses, and nothing is taken off.
+  await expect(form).toHaveCount(0);
+  await page.getByRole("button", { name: "Attack", exact: true }).click();
+  await form.locator("[data-attack-hand] > summary").click();
   await field(form, "Cover the target has").selectOption("three-quarters");
   await expect(form.locator("[data-attack-plan]")).toContainText("against Armor Class 19");
   await expect(form.locator("[data-attack-plan]")).toContainText("Three-quarters cover: 5 more Armor Class.");
@@ -254,12 +257,13 @@ test("an attack is rolled against Armor Class, and a hit takes its damage off th
   await expect(bookLines(page).last()).toHaveAttribute("data-attack", "miss");
   await expect(bookLines(page).last()).toContainText("total 17 against Armor Class 19. It misses.");
   await expect(bookLines(page).last().locator(".book-numbers")).toHaveCount(0);
-  await field(form, "Cover the target has").selectOption("none");
+  await page.getByRole("button", { name: "Attack", exact: true }).click();
 
   // She shoots back from beside him: two dice, the lower.
-  await field(form, "Who attacks").selectOption({ label: "Sarah" });
-  await field(form, "With").selectOption({ label: "Shortbow (+5, 1d6 + 3 Piercing)" });
+  await choose(form, "Who attacks", "Sarah");
+  await choose(form, "With", "Shortbow");
   await expect(form.locator("[data-attack-plan]")).toContainText("d20 +5 against Armor Class 15");
+  await form.locator("[data-attack-hand] > summary").click();
   await form.getByLabel("Within 5 feet of the target").check();
   await expect(form.locator("[data-attack-plan]")).toContainText("The lower of two d20");
   await expect(form.locator("[data-attack-plan]")).toContainText("A ranged attack with an enemy within 5 feet: Disadvantage.");
@@ -269,7 +273,6 @@ test("an attack is rolled against Armor Class, and a hit takes its damage off th
   );
   await expect(bookLines(page).last().locator(".book-numbers")).toHaveText("Damage: 1d6 + 3 Piercing: 3 + 3 = 6. 6 damage. 18 of 24 Hit Points.");
   await expect(bookLines(page).last().locator(".book-because")).toHaveText("A ranged attack with an enemy within 5 feet: Disadvantage.");
-  await form.getByRole("button", { name: "Close" }).click();
   await expect(form).toBeHidden();
 
   // Hit Points follow from the attacks, and from nothing else.
@@ -353,11 +356,10 @@ test("a fight: Initiative sets the order, the turn passes round by round, and th
   // Your turn: the Attack panel opens on you, aimed at her.
   await page.getByRole("button", { name: "Attack", exact: true }).click();
   const attack = page.getByRole("form", { name: "Attack" });
-  await expect(field(attack, "Who attacks")).toHaveValue(String(id("Sam Calloway")));
-  await expect(field(attack, "Whom")).toHaveValue(String(id("Sarah")));
+  await expect(chosen(attack, "Who attacks")).toHaveText("Sam Calloway");
+  await expect(chosen(attack, "Whom")).toHaveText("Sarah");
   await attack.getByRole("button", { name: "Roll the attack" }).click();
   await expect(bookLines(page).last()).toContainText("It hits. Sarah takes Slashing damage: a hard hurt. Sarah is now hurt.");
-  await fightButton.click();
   await expect(form.locator('[data-fighter="Sarah"]')).toContainText("Against you. Initiative 15. Hurt.");
   await form.getByRole("button", { name: "End your turn" }).click();
   await expect(bookLines(page).last()).toHaveText("Round 2 begins. It is Sarah's turn.");
@@ -403,7 +405,7 @@ test("a spell is cast from a sheet: the slot is spent, the app rolls for each ta
   await page.getByRole("button", { name: "Cast", exact: true }).click();
   const form = page.getByRole("form", { name: "Cast" });
   await expect(form.locator("[data-cast-slots]")).toHaveText("Spell save DC 14, +6 to hit with a spell. Spell slots left: 4 of 4 at level 1, 3 of 3 at level 2, 2 of 2 at level 3.");
-  await field(form, "Which spell").selectOption("Fire Bolt");
+  await choose(form, "Which spell", "Fire Bolt");
   await expect(form.locator("[data-cast-meta]")).toContainText("Evocation cantrip. Action. 120 feet. Instantaneous.");
   await expect(form.locator("[data-cast-pay]")).toHaveText("A cantrip: it costs no spell slot.");
   await expect(form.locator("[data-cast-plan]")).toContainText("A ranged spell attack, +6 to hit, against each target. On a hit: 2d10 Fire damage.");
@@ -426,7 +428,9 @@ test("a spell is cast from a sheet: the slot is spent, the app rolls for each ta
   expect(await hpOf("Sarah")).toBe(34);
 
   // A spell with a saving throw: a slot of its level, the damage rolled once, half on a success.
-  await field(form, "Which spell").selectOption("Fireball");
+  await page.getByRole("button", { name: "Cast", exact: true }).click();
+  await choose(form, "Which spell", "Fireball");
+  await at.getByLabel("Sarah").check();
   await expect(field(form, "Spell slot")).toHaveValue("3");
   await expect(form.locator("[data-cast-plan]")).toContainText("Each target makes a Dexterity saving throw against 14. 8d6 Fire damage, rolled once for all of them, half on a success.");
   await form.getByRole("button", { name: "Cast it" }).click();
@@ -436,18 +440,21 @@ test("a spell is cast from a sheet: the slot is spent, the app rolls for each ta
   await expect(ball.locator(".told-each li")).toHaveText(["Sarah: fails the save, 24 Fire damage, is badly hurt."]);
   await expect(ball.locator(".book-numbers")).toContainText("A level 3 spell slot. Damage, rolled once: 8d6 Fire: 3 + 3 + 3 + 3 + 3 + 3 + 3 + 3 = 24.");
   expect(await hpOf("Sarah")).toBe(10);
-  await expect(form.locator("[data-cast-slots]")).toContainText("1 of 2 at level 3");
 
   // A spell that needs Concentration: the app rolls the saving throw and keeps track of who holds what.
-  await field(form, "Which spell").selectOption("Hold Person");
+  await page.getByRole("button", { name: "Cast", exact: true }).click();
+  await expect(form.locator("[data-cast-slots]")).toContainText("1 of 2 at level 3");
+  await choose(form, "Which spell", "Hold Person");
+  await at.getByLabel("Sarah").check();
   await expect(form.locator("[data-cast-plan]")).toContainText("Each target makes a Wisdom saving throw against 14. The app rolls the saving throw only.");
   await expect(form.locator("[data-cast-plan]")).toContainText("It needs Concentration.");
   await form.getByRole("button", { name: "Cast it" }).click();
   await expect(bookLines(page).last()).toContainText("Saving throw for Sarah, Wisdom, against Hold Person: d20 rolled 12, total 12 against 14. Failed. Sam Calloway is concentrating on Hold Person now.");
+  // Another spell that needs it would end the first, and the panel says so beforehand.
+  await page.getByRole("button", { name: "Cast", exact: true }).click();
   await expect(form.locator("[data-cast-holding]")).toHaveText("Concentrating on Hold Person.");
   await expect(form.locator("[data-cast-slots]")).toContainText("2 of 3 at level 2");
-  // Another spell that needs it would end the first, and the panel says so beforehand.
-  await field(form, "Which spell").selectOption("Bless");
+  await choose(form, "Which spell", "Bless");
   await expect(form.locator("[data-cast-plan]")).toContainText("It needs Concentration, so Hold Person ends.");
 
   // Hurt while holding it: a Constitution saving throw in the same line as the blow. 12 against 10 keeps it.
@@ -473,6 +480,7 @@ test("a spell is cast from a sheet: the slot is spent, the app rolls for each ta
   await expect(stop).toHaveAttribute("data-cast", "stop");
   await expect(stop).toHaveText("Sam Calloway stops concentrating on Hold Person. It ends.");
   await expect(form.getByRole("button", { name: "Stop concentrating" })).toHaveCount(0);
+  await closeOver(page);
 
   // On the People page the sheet lists the spellcasting, and a spell is added from the list of the book's spells.
   await page.goto(`/#/world/${worldId}/people`);
@@ -644,7 +652,7 @@ test("features that change a roll are ticked on a sheet, named before the roll, 
   // In the story, the Check panel names each feature before the button is pressed.
   await page.goto(`/#/world/${worldId}/story/${storyId}`);
   await finished(page);
-  await page.getByRole("button", { name: "Check", exact: true }).click();
+  await openRoll(page);
   const check = page.getByRole("form", { name: "Roll a check" });
   const plan = check.locator("[data-check-plan]");
   await field(check, "Skill").selectOption("stealth");
@@ -668,7 +676,7 @@ test("features that change a roll are ticked on a sheet, named before the roll, 
   await page.getByRole("button", { name: "Attack", exact: true }).click();
   const attack = page.getByRole("form", { name: "Attack" });
   await expect(attack.locator("[data-attack-plan]")).toContainText("Improved Critical: a 19 or 20 on the die that hits is a Critical Hit.");
-  await attack.getByRole("button", { name: "Close" }).click();
+  await closeOver(page);
 
   // Evasion: Burning Hands asks a Dexterity saving throw for half. Sarah rolls 12 against 15 and fails, and takes half of 9.
   const path = `/api/worlds/${worldId}/stories/${storyId}`;

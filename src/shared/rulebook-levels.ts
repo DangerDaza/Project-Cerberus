@@ -215,11 +215,13 @@ export interface Character {
   own?: OwnSubclass;
 }
 
+/** The time of a choice of a subclass of the world's own (PATH_TIME in rulebook-path-swap.ts). */
+const OWN_TIME = /^own-[a-z0-9-]{1,40}$/;
 const WHEN = /^\d{4}-\d\d-\d\dT[\d:.]{8,12}Z$/;
 /** The times a sheet keeps for its class choices: only for a group there is, and only a time. */
 const pickedOf = (raw: unknown): { pickedAt?: Record<string, string> } => {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
-  const kept = Object.entries(raw as Record<string, unknown>).filter((e): e is [string, string] => PICK_GROUPS.includes(e[0]) && typeof e[1] === "string" && WHEN.test(e[1]));
+  const kept = Object.entries(raw as Record<string, unknown>).filter((e): e is [string, string] => (PICK_GROUPS.includes(e[0]) || OWN_TIME.test(e[0])) && typeof e[1] === "string" && WHEN.test(e[1]));
   return kept.length > 0 ? { pickedAt: Object.fromEntries(kept) } : {};
 };
 const ID = /^[a-z0-9][a-z0-9-]{0,59}$/;

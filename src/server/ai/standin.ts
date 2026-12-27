@@ -55,6 +55,9 @@ import { TRACKER_RULES_LABEL } from "../rules/tracker-reader.ts";
 import { NEWCOMER_RULES_LABEL } from "../newcomers/newcomers.ts";
 import { FOUGHT_RULES_LABEL, TALK_RULES_LABEL } from "../rulebook/fightwords.ts";
 import { TELL_RULES_LABEL } from "../rulebook/tellwords.ts";
+import { ATTACK_RULES_LABEL, CAST_RULES_LABEL } from "../rulebook/whichblow.ts";
+import { WHICH_RULES_LABEL } from "../rulebook/whichroll.ts";
+import { SKILLS } from "../../shared/rulebook-play.ts";
 import { FILL_LIST_LABEL, FILL_RULES_LABEL } from "../rulebook/fromstory.ts";
 import { SEED_RULES_LABEL } from "../seeds/seeds.ts";
 import { SUGGEST_RULES_LABEL } from "../suggest.ts";
@@ -798,6 +801,11 @@ export class StandinConnector implements Connector {
         const answer = job === PICTURE_RULES_LABEL ? "Two people stand in a small lamplit kitchen while rain runs down the window behind them." : "A weathered woman with a grey braid and a patient smile, in a blue work coat.";
         return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
       }
+      if (job === WHICH_RULES_LABEL || job === ATTACK_RULES_LABEL || job === CAST_RULES_LABEL) {
+        if (req.model === "stand-in-refuses") return { text: "", stopReason: "refusal", problem: "refusal", problemDetail: "The stand-in was asked to refuse.", usage: usage(0), model: req.model };
+        const answer = job === WHICH_RULES_LABEL ? standinWhich(req) : standinBlow(req, job === CAST_RULES_LABEL);
+        return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
+      }
       if (job === FILL_RULES_LABEL) {
         if (req.model === "stand-in-refuses") return { text: "", stopReason: "refusal", problem: "refusal", problemDetail: "The stand-in was asked to refuse.", usage: usage(0), model: req.model };
         const answer = standinFill(req);
@@ -906,6 +914,44 @@ export function standinFill(req: AiRequest): string {
   }
   if (req.model === "stand-in-one-bad-note") opponents.push({ name: "Lantern Wight", count: 2, for: "a name the rule book does not have" });
   return "```json\n" + JSON.stringify({ opponents }) + "\n```";
+}
+
+/**
+ * Which roll to make, for the stand-in: the first of the book's skills named
+ * in the line the player has begun ("I try Stealth, hard"), as hard as the
+ * line says, and with "a friend helps" in it, with Advantage. A line that
+ * names no skill calls for no roll.
+ */
+export function standinWhich(req: AiRequest): string {
+  if (req.model === "stand-in-unreadable-notes") return "I read the story, but I have nothing in the form you asked for.";
+  const asked = req.prompt.messages.at(-1)?.parts.map((p) => p.text).join("\n") ?? "";
+  const line = asked.slice(asked.indexOf("# The line the player has begun"));
+  const skill = SKILLS.find((s) => line.includes(s.name));
+  if (!skill) return "<none>nothing uncertain is being tried</none>";
+  const hard = /\b(very easy|easy|very hard|hard)\b/.exec(line)?.[1] ?? "medium";
+  const edge = line.includes("a friend helps") ? ' edge="advantage" because="a friend helps"' : "";
+  return `<check ability="${skill.ability}" skill="${skill.name}" difficulty="${hard}"${edge}>what was just begun</check>`;
+}
+
+/**
+ * Which attack or spell, for the stand-in: the first thing on the lists it is
+ * handed that the begun line names, aimed at the others the line names.
+ */
+export function standinBlow(req: AiRequest, spell: boolean): string {
+  if (req.model === "stand-in-unreadable-notes") return "I read the story, but I have nothing in the form you asked for.";
+  const asked = req.prompt.messages.at(-1)?.parts.map((p) => p.text).join("\n") ?? "";
+  const line = asked.slice(asked.indexOf("# The line the player has begun"), asked.lastIndexOf("# Who is there"));
+  const there = asked
+    .slice(asked.lastIndexOf("# Who is there"))
+    .split("\n")
+    .filter((l) => l.startsWith("- "))
+    .map((l) => ({ name: l.slice(2).split(", ")[0]!, has: (/, who can [a-z ]+: (.+)$/.exec(l)?.[1] ?? "").split("; ") }));
+  const what = there.flatMap((p) => p.has).find((x) => x !== "" && line.includes(x));
+  const at = there.slice(1).filter((p) => line.includes(p.name)).map((p) => p.name);
+  const edge = line.includes("unseen") ? ' edge="advantage" because="nobody saw it coming"' : "";
+  if (spell) return what ? `<cast spell="${what}"${at.length > 0 ? ` at="${at.join("; ")}"` : ""}${edge}/>` : "<none>no spell is being cast</none>";
+  if (!what && at.length === 0) return "<none>nobody is being attacked</none>";
+  return `<attack${at[0] ? ` target="${at[0]}"` : ""}${what ? ` with="${what}"` : ""}${line.includes("behind the wall") ? ' cover="half"' : ""}${edge}/>`;
 }
 
 /**

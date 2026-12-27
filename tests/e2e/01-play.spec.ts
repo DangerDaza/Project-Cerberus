@@ -133,7 +133,7 @@ test("continue adds a reply without a message from you; undo takes it back and r
 test("dice, bringing someone in, and ending a scene all land in the story", async ({ page, request }) => {
   await openStory(page, request);
 
-  await page.getByRole("button", { name: "Dice" }).click();
+  await page.getByRole("button", { name: "Roll", exact: true }).click();
   await page.getByLabel("What is the roll for").fill("Listening at the wall");
   await page.getByRole("button", { name: "d6", exact: true }).click();
   await page.getByRole("button", { name: "Roll d6" }).click();

@@ -7,6 +7,7 @@ import type { Character } from "../../shared/rulebook-levels.ts";
 import { INVOCATIONS, classPicks, type Picks } from "../../shared/rulebook-picks.ts";
 import type { Sheet } from "../../shared/rulebook-play.ts";
 import { pickHold, pickSwapProblem, pickTimes, type PickAsked, type PickHold, type Rested } from "../../shared/rulebook-pick-swap.ts";
+import { pathHold, pathSaved, pathSwapProblem, type PathHold } from "../../shared/rulebook-path-swap.ts";
 import { srd } from "./library.ts";
 
 const picksOf = (c: Character | null | undefined): Picks => c?.choices?.picks ?? {};
@@ -33,6 +34,22 @@ export function pickProblem(saved: Character, next: Character, rested: Rested): 
 /** When each choice that goes by a rest last changed, for the sheet to keep. `saved` is left out for someone made anew or of another class. */
 export function pickedAt(saved: Character | undefined, next: Character, now: string): Record<string, string> {
   return pickTimes(next.cls, saved ? picksOf(saved) : undefined, picksOf(next), askedOf(next), saved?.pickedAt, now);
+}
+
+/** The same for a subclass of the world's own that is saved, and what it had them choose (docs/rulebook.md R80). */
+export function pathProblem(saved: Sheet, next: Sheet, rested: Rested): string {
+  const was = pathSaved(saved);
+  return was ? pathSwapProblem(was, next, rested, { spells: srd().ofKind("spell") as SpellEntry[] }) : "";
+}
+
+/** The hold on each person's subclass of the world's own. */
+export function pathHolds(sheets: Readonly<Record<number, Sheet>>, long: Readonly<Record<number, string>>, any: Readonly<Record<number, string>>): Record<number, PathHold> {
+  const out: Record<number, PathHold> = {};
+  for (const [key, sheet] of Object.entries(sheets)) {
+    const was = pathSaved(sheet);
+    if (was) out[Number(key)] = pathHold(was, { long: long[Number(key)], any: any[Number(key)] });
+  }
+  return out;
 }
 
 /** The hold on each person's class choices, for the page that changes sheets. */

@@ -1985,6 +1985,109 @@ details[open] > summary {
   padding: 0;
 }
 
+/* The screen a roll is made on: what the story calls for, every skill with its number, and the roll itself always at the foot. */
+.roll-read {
+  color: var(--k2);
+}
+
+.roll-who {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px var(--words);
+}
+
+.roll-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(150px * var(--text-scale))), 1fr));
+  gap: 0 24px;
+  margin-top: 6px;
+}
+
+.roll-choice {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  padding: 7px 0;
+  background: none;
+  border: 0;
+  border-bottom: var(--rule) solid var(--hair);
+  color: var(--k2);
+  text-align: left;
+}
+
+.roll-choice b {
+  font-weight: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.roll-choice:hover,
+.roll-choice[aria-pressed="true"] {
+  color: var(--now);
+}
+
+.roll-choice[aria-pressed="true"] {
+  font-weight: var(--strong);
+  text-decoration: none;
+  border-bottom-color: var(--now);
+}
+
+@media (pointer: coarse) {
+  .roll-choice {
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
+.roll-fold > summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.roll-fold[open] > :not(summary) {
+  margin-top: 16px;
+}
+
+.roll-now {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--words);
+  padding: 14px 0 calc(14px + env(safe-area-inset-bottom, 0px));
+  border-top: var(--rule) solid var(--hair);
+  background: var(--ground);
+}
+
+/* On a fight's screen the form is one part among others, and its foot stays where it is. */
+.roll-now-still {
+  position: static;
+}
+
+.pick-one,
+.attack-choices,
+.cast-spells section {
+  display: grid;
+  gap: 4px;
+}
+
+.cast-spells section + section {
+  margin-top: 14px;
+}
+
+.roll-now-what {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.roll-now > .btn,
+.roll-now > .row {
+  flex: none;
+}
+
 /* The story asks you something: a debt paid, a promise kept. */
 .quest-ask {
   position: relative;

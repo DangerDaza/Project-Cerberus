@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { composer, finished, json, openStory } from "./helpers.ts";
+import { closeOver, composer, finished, json, openStory } from "./helpers.ts";
 
 // The rule book: a Druid's Wild Shape, played with the Beast's own numbers (docs/rulebook.md R75). The forms a Druid
 // knows are chosen in the sheet's steps; under Features one of them is taken, and for as long as it lasts the Attack
@@ -71,7 +71,7 @@ test("a Druid takes a Wolf's form: the attack is the Wolf's Bite, no spell is ca
   // The Wolf's Bite, with the Wolf's own bonus, in place of the Quarterstaff. An Unarmed Strike goes by the Wolf's Strength 14.
   await page.getByRole("button", { name: "Attack", exact: true }).click();
   const attack = page.getByRole("form", { name: "Attack" });
-  await expect(field(attack, "With").locator("option")).toHaveText(["Bite (+4, 1d6 + 2 Piercing)", "Unarmed Strike (+4, 3 Bludgeoning)"]);
+  await expect(attack.getByRole("group", { name: "With" }).locator("button")).toHaveText(["Bite+4, 1d6 + 2 Piercing", "Unarmed Strike+4, 3 Bludgeoning"]);
   await expect(attack.locator("[data-attack-plan]")).toContainText("d20 +4 against Armor Class 13. A hit deals 1d6 + 2 Piercing.");
   await attack.getByRole("button", { name: "Roll the attack" }).click();
   const blow = page.locator("[data-attack]").last();
@@ -83,7 +83,7 @@ test("a Druid takes a Wolf's form: the attack is the Wolf's Bite, no spell is ca
   const cast = page.getByRole("form", { name: "Cast" });
   await expect(cast.locator("[data-cast-barred]")).toHaveText(IN_FORM);
   await expect(cast.getByRole("button", { name: "Cast it" })).toBeDisabled();
-  await cast.getByRole("button", { name: "Close", exact: true }).click();
+  await closeOver(page);
 
   // Back in their own shape, the Quarterstaff and their spells are theirs again.
   await features.click();
@@ -92,10 +92,10 @@ test("a Druid takes a Wolf's form: the attack is the Wolf's Bite, no spell is ca
   await expect(uses.locator("[data-use-on]")).toHaveCount(0);
   await uses.getByRole("button", { name: "Close" }).first().click();
   await page.getByRole("button", { name: "Attack", exact: true }).click();
-  await expect(field(attack, "With").locator("option")).toHaveText(["Quarterstaff (+2, 1d6 Bludgeoning)", "Unarmed Strike (+2, 1 Bludgeoning)"]);
-  await attack.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(attack.getByRole("group", { name: "With" }).locator("button")).toHaveText(["Quarterstaff+2, 1d6 Bludgeoning", "Unarmed Strike+2, 1 Bludgeoning"]);
+  await closeOver(page);
   await page.getByRole("button", { name: "Cast", exact: true }).click();
-  await expect(cast.getByLabel("Which spell")).toBeVisible();
+  await expect(cast.getByRole("group", { name: "Which spell" })).toBeVisible();
   await expect(cast.locator("[data-cast-barred]")).toHaveCount(0);
 });
 
