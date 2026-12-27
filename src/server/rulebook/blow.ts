@@ -4,7 +4,9 @@
 // "When you take damage, you can take a Reaction": so it has to be the last
 // thing that happened to them, and the story must not have moved on since. In a
 // fight a blow can still be answered through the turn of theirs that follows
-// it, because the app passes the turn before a player has had the chance.
+// it, because the app passes the turn before a player has had the chance. An
+// attack that hit is the exception for a Goliath: the app stops at it to ask
+// (answer.ts), so `past` says when that moment is over.
 
 import { GIANT } from "../../shared/rulebook-classes.ts";
 import type { BookEvent, Stood } from "../../shared/rulebook-full.ts";
@@ -23,6 +25,10 @@ export interface Blow {
   stood: Stood;
   /** Their own turn has begun since. */
   late: boolean;
+  /** An attack in a fight, which the app stops at when it can be answered. */
+  held?: true;
+  /** Something has followed such an attack. */
+  past?: true;
 }
 
 const rollOf = (by: number, a: { mode: string; dice: number[]; bonus: number; penalty: number; ac: number }): NonNullable<Blow["roll"]> => {
@@ -44,19 +50,23 @@ function changesOf(d: DiceRoll): { by: number | null; how?: "melee" | "ranged"; 
 /** The blow someone can still answer now, or null. */
 export function blowOn(world: WorldDb, storyId: number, personId: number): Blow | null {
   let blow: Blow | null = null;
+  let fighting = false;
   for (const m of world.listMessages(storyId)) {
     const d = m.kind === "dice" ? parseJson<DiceRoll>(m.data) : null;
     if (!d) {
       blow = null;
       continue;
     }
+    if (d.fight) fighting = d.fight.type !== "end";
+    const was = blow as Blow | null;
+    if (was?.held) blow = { ...was, past: true };
     // One Reaction for one blow, whether it was enough or not.
     if (d.use?.personId === personId && d.use.spent.some((s) => s.id === GIANT && s.by > 0)) blow = null;
     if (d.own?.some((o) => o.personId === personId && o.done.some((x) => x.id === SPELL_ANSWER))) blow = null;
     if (d.use?.answered && (d.use.answeredFor ?? d.use.personId) === personId) blow = null;
     for (const c of changesOf(d)) {
       if (c.book.personId !== personId) continue;
-      blow = c.book.type === "damage" && c.book.taken > 0 && c.stood?.before.state === "up" ? { by: c.by, ...(c.how ? { how: c.how } : {}), ...(c.roll ? { roll: c.roll } : {}), event: c.book, stood: c.stood, late: false } : null;
+      blow = c.book.type === "damage" && c.book.taken > 0 && c.stood?.before.state === "up" ? { by: c.by, ...(c.how ? { how: c.how } : {}), ...(c.roll ? { roll: c.roll } : {}), event: c.book, stood: c.stood, late: false, ...(fighting && d.attack && d.again && !d.attack.chance && !d.answered ? { held: true as const } : {}) } : null;
     }
     const f = d.fight;
     if (blow && (f?.type === "turn" || (f?.type === "leave" && f.next !== ""))) {

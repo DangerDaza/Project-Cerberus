@@ -1202,9 +1202,10 @@ What people carry, fights with company, and ending a scene (R45, R46):
     spent only when the attack hits and does damage. The book has it chosen
     after the hit; the app rolls the hit and its damage in one go.
 158. Stone's Endurance and Storm's Thunder can still be pressed through the
-    turn of theirs that follows the blow, because the app passes the turns
-    quickly. They cost the Reaction of the turn before, not the new one. Of
-    several blows in one turn, a Multiattack's, it is the last that is answered.
+    turn of theirs that follows harm that was no attack in a fight (a
+    spell's, a breath's), because the app passes the turns quickly. They cost
+    the Reaction of the turn before, not the new one. An attack that hits is
+    answered at the hit or not at all since R78 (pick 320).
 159. Stone's Endurance reckons the blow again with that much less of it. If
     that leaves them up, they never fell, and a Death Saving Throw rolled
     since counts for nothing. A Concentration saving throw already failed is
@@ -1630,8 +1631,8 @@ What people carry, fights with company, and ending a scene (R45, R46):
     before.
 291. Species traits that are always on in a roll are left out in the form,
     since the stat block replaces all but what the book lists as kept.
-    What a species lets them press under Features is not held back in a
-    form, and is the player's to leave alone.
+    What a species lets them press under Features was left to the player
+    here, and is held back since R78 (pick 323).
 292. A form taken before this piece, typed in by hand, plays the stat block
     if the book has a Beast of that name and their own sheet if not. No
     spell is cast either way.
@@ -1673,6 +1674,22 @@ What people carry, fights with company, and ending a scene (R45, R46):
     whose subclass says nothing of it is offered the same 64 as before.
 305. The spells a subclass lets a Druid cast in a form are the ones it always
     prepares and no others, below level 18. From there Beast Spells rules.
+320. A hit the player chose to take is past answering, and so is one that
+    anything has followed. Damage outside a fight, a spell's and a breath's
+    are answered as in pick 158.
+321. A hit answered once is not stopped at again (R70). When it was somebody
+    else's answer, a Bard's Cutting Words, a Goliath's gift can still be
+    pressed as a button, through the turn of theirs that follows.
+322. Storm's Thunder is not offered to someone the hit brought down: they
+    are Unconscious by then. Its 60 feet is not measured, for the app keeps
+    no map.
+323. What a species gives is left out of a form whole. What counts its uses
+    is kept, and is there again with their own shape.
+324. Heroic Inspiration itself is not a trait but something they have, and
+    it is kept in a form; so are the spells of a Human's feat.
+325. The narrator waits for Heroic Inspiration only when the roll it asked
+    for failed. After a success the die can still be thrown again for as
+    long as the line is the newest, which is hardly ever.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): damage a stat
@@ -3233,8 +3250,8 @@ have none.
 **The six gifts.** Fire's Burn, Frost's Chill and Hill's Tumble go with an
 attack that hits and does damage, a weapon's or a spell's: a tick on "Attack"
 and on "Cast". Stone's Endurance and Storm's Thunder answer damage just taken,
-with the Reaction; on the fight's screen they are a button while there is a
-blow to answer. Cloud's Jaunt is a Bonus Action under Features.
+with the Reaction. Since R78 the app stops at an attack that hits and offers
+them there. Cloud's Jaunt is a Bonus Action under Features.
 
 **The breath** takes one attack of the Attack action. Its shape and who is in
 it are asked, the saving throws are rolled, and its dice grow at levels 5, 11
@@ -4356,3 +4373,39 @@ An older Cerberus refuses a file with a word it does not know, and says so.
 
 Held by `tests/unit/rulebook-subclass-joins.test.ts`, on made-up subclasses,
 and by the tests of R63 to R69.
+
+## R78. What a species gives, at the hit, at the roll and in a Beast's form
+
+Three places where R59 still left a rule to the player, closed by the
+owner's rule in R60 (picks 320 to 325). Full worlds only; no new table and
+no new kind of line.
+
+**At the hit.** "When you take damage, you can take a Reaction to roll 1d12.
+Add your Constitution modifier to the number rolled and reduce the damage by
+that total." "When you take damage from a creature within 60 feet of you,
+you can take a Reaction to deal 1d8 Thunder damage to that creature." Stone's
+Endurance and Storm's Thunder are now among the answers of R70: an enemy's
+turn stops at its hit and the fight's screen offers them. Stone's Endurance
+has the same attack made again with that much less of it, before Resistance.
+Storm's Thunder leaves the hit as it landed and strikes back.
+
+**At the roll.** "you can expend it to reroll any die immediately after
+rolling it, and you must use the new roll." When the narrator asked for a
+roll, "Roll" had it write on at once, and the moment was gone. It now waits
+while the roll failed and a die of it can be thrown again, as it does for
+what mends a roll (R72), and writes on once the die is thrown or "Let it
+stand" is pressed.
+
+**In a Beast's form.** "Your game statistics are replaced by the Beast's stat
+block, but you retain your creature type; Hit Points; Hit Point Dice;
+Intelligence, Wisdom, and Charisma scores; class features; languages; and
+feats." A species' traits are not on that list. So for as long as the form
+lasts every use a species gives says why it cannot be pressed, no giant's
+gift goes with a hit, Relentless Endurance does not answer, an Elf can be
+put to sleep, and from level 18 the spells of a lineage or a legacy are not
+cast. Large Form and Draconic Flight end as the form is taken.
+
+Held by `tests/unit/rulebook-answers.test.ts`,
+`tests/unit/rulebook-born.test.ts`, `tests/unit/rulebook-shape.test.ts` and
+`tests/e2e/37-species-gifts.spec.ts` (desk and phone).
+

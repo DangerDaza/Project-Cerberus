@@ -16,7 +16,7 @@ import type { Ability, SpellEntry } from "../../shared/rulebook.ts";
 import { ATTACK_EFFECTS, PLAIN_ATTACK, conditionsFor, damageNumbers, damageTaken, planAttack, rollDamage, type Attack, type DamagePart, type DamageRolled } from "../../shared/rulebook-attack.ts";
 import { applyEvent, eventLine, standingOf, vitalsOf, DAMAGE_TYPES, type BookEvent, type DamageType, type Stood } from "../../shared/rulebook-full.ts";
 import type { GiftDone } from "../../shared/rulebook-born.ts";
-import { sleepless } from "../../shared/rulebook-played.ts";
+import { sleepless, spellOfSpecies } from "../../shared/rulebook-played.ts";
 import { hasFeature } from "../../shared/rulebook-features.ts";
 import { abilityModifier, bookCondition, incapacitated, planCheck, type RulebookPlay, type Sheet } from "../../shared/rulebook-play.ts";
 import {
@@ -216,11 +216,17 @@ function noCasting(world: WorldDb, storyId: number, caster: { id: number; name: 
  */
 function notInForm(entry: SpellEntry, caster: string, sheet: Sheet): string {
   const level = sheet.character?.level ?? 0;
+  // The form keeps class features and feats, and no trait of a species: nor the spells one gives.
+  const spell = sheet.casting?.spells.find((s) => s.name.toLowerCase() === entry.name.toLowerCase());
+  if (spell && spellOfSpecies(sheet, spell).only) return `${entry.name} comes from ${caster}'s species, and a Beast's form keeps nothing of that. Leave the form under Features first.`;
   if (ownFormSpells(sheet.character?.own, level).some((n) => n.toLowerCase() === entry.name.toLowerCase())) return "";
   if (level < 18) return `${caster} is in a Beast's form, and casts only the spells of their subclass in it. Leave the form under Features first.`;
   if (!entry.components.material || !/\b[GSC]P\b|consume/i.test(entry.components.materials ?? "")) return "";
   return `${entry.name} has a Material component with a price or one it uses up, and Beast Spells casts no such spell in a Beast's form. Leave the form under Features first.`;
 }
+
+/** How often a spell is cast without a spell slot: in a Beast's form, not as often as their species adds. */
+const freeOf = (sheet: Sheet, spell: NonNullable<Sheet["casting"]>["spells"][number], shaped: boolean): number => Math.max(0, (spell.free ?? 0) - (shaped ? spellOfSpecies(sheet, spell).free : 0));
 
 export function castingView(world: WorldDb, storyId: number): CastingView[] {
   const events = spellEvents(world, storyId);
@@ -257,7 +263,7 @@ export function castingView(world: WorldDb, storyId: number): CastingView[] {
         how,
         left: how === "day" ? Math.max(0, s.per - (state.used[entry.name.toLowerCase()] ?? 0)) : 0,
         asLevel: how === "will" || how === "day" ? s.asLevel || entry.level : 0,
-        ...(how === "slot" && (s.free ?? 0) > 0 ? { free: Math.max(0, (s.free ?? 0) - (state.used[entry.name.toLowerCase()] ?? 0)) } : {}),
+        ...(how === "slot" && freeOf(sheet, s, shaped) > 0 ? { free: Math.max(0, freeOf(sheet, s, shaped) - (state.used[entry.name.toLowerCase()] ?? 0)) } : {}),
         effect: effectOf(entry),
         ...(s.ability ? { own: ownNumbers(sheet, s.ability) } : {}),
         ...keepsOf(entry, person.name),
@@ -461,7 +467,7 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
     owns.done.push({ id: "own-points", name: by.feature, says: `${by.feature}: ${entry.level} spent, and no spell slot.` });
   } else if (r.free === true) {
     // "You can cast it without expending a spell slot, but you must finish a Long Rest before you can cast it in this way again."
-    const free = known.free ?? 0;
+    const free = freeOf(sheet, known, isOn(world, storyId, caster.id, "wild-shape"));
     if (free <= 0) throw new UserError(`${caster.name} has no way to cast ${entry.name} without a spell slot.`);
     if ((state.used[entry.name.toLowerCase()] ?? 0) >= free) {
       throw new UserError(`${caster.name} has cast ${entry.name} without a spell slot ${free === 1 ? "once" : `${free} times`} already. That comes back with a Long Rest; a spell slot still casts it.`, 409);
