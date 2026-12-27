@@ -1701,7 +1701,7 @@ What people carry, fights with company, and ending a scene (R45, R46):
     its holder is in it. It is on their side, and goes when they go.
 342. Its attacks are those of the subclass and no Unarmed Strike.
 343. It takes no share of the Experience Points and is not counted when a
-     fight is weighed.
+    fight is weighed.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): damage a stat
