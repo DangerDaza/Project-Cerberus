@@ -386,6 +386,11 @@ settings" leads back. Every part has an address of its own
 (`#/settings/voices`, `#/settings/presets`), so a page that tells you to change
 something in Settings can take you to the part it means.
 
+**Search settings**, over that list, finds a setting as you type: by its name,
+by what is written about it, or by another word for it ("font", "API key").
+Press one and its part opens with that setting in sight and a line round it.
+**Enter** takes the first, **Esc** empties the box.
+
 In Settings, what can be pressed looks it: a button has a line all round it, a
 box to type in or pick from is filled, a drop-down has a wedge at its end, and
 a link inside a sentence is underlined. Anything else is only words.

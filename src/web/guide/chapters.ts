@@ -403,6 +403,7 @@ export const GUIDE: GuideGroup[] = [
             ],
           },
           { p: "Reading aloud, under *Voices*, is off as well." },
+          { p: "To find any setting, type a word of it in *Search settings*, at the top of the list in *Settings*." },
           { where: "*Settings*, each under its own name. Most are in the group *More in a story*." },
           { young: "Most of these have been tried mostly with a scripted stand-in, not at length with a real AI." },
         ],
