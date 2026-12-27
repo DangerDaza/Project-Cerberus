@@ -237,9 +237,10 @@ describe("what a species counts and uses", () => {
     const ids = (s: ClassState, on: string[] = []): string[] =>
       actionsOf(s, now({ "adrenaline-rush": 2, stonecunning: 2, "large-form": 1, "draconic-flight": 1, "second-wind": 2, "action-surge": 1 }, on))
         .map((a) => a.id)
-        .filter((id) => id !== "second-wind" && id !== "action-surge" && id !== "tactical-mind");
+        .filter((id) => id !== "born-choice" && id !== "second-wind" && id !== "action-surge" && id !== "tactical-mind");
     expect(ids(state("orc"))).toEqual(["adrenaline-rush"]);
     expect(ids(state("dwarf"))).toEqual(["stonecunning"]);
+    // A choice not made yet is said where it would be used (tests/unit/rulebook-born.test.ts).
     expect(ids(state("goliath", 4))).toEqual([]);
     expect(ids(state("goliath", 5, 3))).toEqual(["large-form", "large-form-end"]);
     expect(ids(state("dragonborn", 5, 3))).toEqual(["draconic-flight", "draconic-flight-end"]);
@@ -291,7 +292,7 @@ describe("what a species counts and uses", () => {
     expect(classStateOf({ ...plainSheet(), character: { cls: "class:fighter", level: 1, background: null, species: "species:orc", choices: null } })?.species).toBe("orc");
     expect(classStateOf({ ...plainSheet(), character: { cls: "class:fighter", level: 1, background: null, species: null, choices: null } })?.species).toBeUndefined();
     // Every species the app plays something of is one of the book's.
-    expect(Object.keys(SPECIES_PLAYED).sort()).toEqual(["dragonborn", "dwarf", "elf", "goliath", "halfling", "orc"]);
+    expect(Object.keys(SPECIES_PLAYED).sort()).toEqual(["dragonborn", "dwarf", "elf", "gnome", "goliath", "halfling", "human", "orc", "tiefling"]);
     for (const key of Object.keys(SPECIES_PLAYED)) expect(species.some((s) => s.id === `species:${key}`), key).toBe(true);
     const fighter = classes.find((c) => c.name === "Fighter") ?? fail("no Fighter");
     const orc = species.find((s) => s.name === "Orc") ?? fail("no Orc");
@@ -360,7 +361,7 @@ describe("a species in a story", () => {
     expect(heldSheet(plainSheet(), () => [], true)).toEqual(plainSheet());
     // A feature of a fight is not put on a sheet of a world played Light.
     const barbarian: Sheet = { ...plainSheet(), character: { cls: "class:barbarian", level: 7, background: null, species: null, choices: null } };
-    expect(heldSheet(barbarian, () => [], true).features).toEqual(["danger-sense", "feral-instinct"]);
+    expect(heldSheet(barbarian, () => [], true).features).toEqual(["danger-sense", "primal-knowledge", "feral-instinct"]);
     expect(heldSheet(barbarian, () => [], false).features).toEqual(["danger-sense"]);
   });
 

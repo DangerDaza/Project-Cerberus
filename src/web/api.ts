@@ -72,8 +72,11 @@ import type { AttackRequest } from "../shared/rulebook-attack.ts";
 import type { Goods, GoodsRequest } from "../shared/rulebook-goods.ts";
 import type { FightRequest, Outcome } from "../shared/rulebook-fight.ts";
 import type { OpponentsFilled, OpponentsRequest } from "../shared/rulebook-encounter.ts";
+import type { InspireRequest } from "../shared/rulebook-inspire.ts";
+import type { MendRequest } from "../shared/rulebook-mend.ts";
 import type { RestRequest } from "../shared/rulebook-rest.ts";
 import type { UseRequest } from "../shared/rulebook-classes.ts";
+import type { AnswerRequest } from "../shared/rulebook-answers.ts";
 import type { ExperienceRequest, OwnSpeciesInput } from "../shared/rulebook-levels.ts";
 import type { CastRequest } from "../shared/rulebook-spells.ts";
 import type { SpellListed } from "../shared/rulebook-spell-list.ts";
@@ -397,10 +400,14 @@ export const api = {
   rulebookSection: (id: string) => call<RuleSectionView>("GET", `/api/rulebook/section?id=${encodeURIComponent(id)}`),
   worldRulebook: (worldId: string) => call<RulebookWorldView>("GET", `${worldPath(worldId)}/rulebook`),
   setWorldRulebook: (worldId: string, change: Partial<RulebookSetting>) => call<RulebookWorldView>("PUT", `${worldPath(worldId)}/rulebook`, change),
-  setSheet: (worldId: string, personId: number, sheet: Sheet) => call<RulebookWorldView>("PUT", `${worldPath(worldId)}/people/${personId}/sheet`, sheet),
+  setSheet: (worldId: string, personId: number, sheet: Sheet, remade = false) =>
+    call<RulebookWorldView>("PUT", `${worldPath(worldId)}/people/${personId}/sheet`, remade ? { ...sheet, remade } : sheet),
   clearSheet: (worldId: string, personId: number) => call<RulebookWorldView>("DELETE", `${worldPath(worldId)}/people/${personId}/sheet`),
   /** The species a world made for itself, written as a whole list. */
   setOwnSpecies: (worldId: string, species: OwnSpeciesInput[]) => call<RulebookWorldView>("PUT", `${worldPath(worldId)}/rulebook/species`, { species }),
+  /** Brings files of subclasses into the world: all of them, or none when one cannot be read. */
+  importSubclasses: (worldId: string, files: { name: string; text: string }[]) => call<RulebookWorldView>("POST", `${worldPath(worldId)}/rulebook/subclasses`, { files }),
+  removeSubclass: (worldId: string, id: string) => call<RulebookWorldView>("DELETE", `${worldPath(worldId)}/rulebook/subclasses/${encodeURIComponent(id)}`),
   /** Adds to the Experience Points of the player's own character: a number, or what the opponents who are down are worth. */
   addExperience: (worldId: string, storyId: number, input: ExperienceRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/experience`, input),
   /** Roll a check. With `askId` it answers the narrator's request, whose own terms are used. */
@@ -415,7 +422,12 @@ export const api = {
   bookCast: (worldId: string, storyId: number, input: CastRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/cast`, input),
   /** A Short Rest or a Long Rest is taken by some of the people in the scene. */
   bookRest: (worldId: string, storyId: number, input: RestRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/rest`, input),
+  /** Heroic Inspiration: one die of the last line is thrown again. */
+  bookInspire: (worldId: string, storyId: number, input: InspireRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/inspire`, input),
+  bookMend: (worldId: string, storyId: number, input: MendRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/mend`, input),
   bookUse: (worldId: string, storyId: number, input: UseRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/use`, input),
+  /** A Reaction that answers the hit that just landed: the same attack is made again with it. */
+  bookAnswer: (worldId: string, storyId: number, input: AnswerRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/answer`, input),
   /** What a person carries, on their own page. */
   goods: (worldId: string, personId: number) => call<Goods>("GET", `${worldPath(worldId)}/people/${personId}/goods`),
   setGoods: (worldId: string, personId: number, text: string) => call<Goods>("PUT", `${worldPath(worldId)}/people/${personId}/goods`, { text }),

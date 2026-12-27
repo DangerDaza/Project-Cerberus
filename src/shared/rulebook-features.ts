@@ -55,6 +55,15 @@ export const FEATURES = [
     does: "Advantage on Dexterity saving throws, unless Incapacitated.",
   },
   {
+    id: "primal-knowledge",
+    name: "Primal Knowledge",
+    from: "Barbarian, level 3",
+    cls: { id: "barbarian", level: 3 },
+    section: "classes/barbarian/barbarian-class-features/level-3-primal-knowledge",
+    does: "While their Rage is on, an Acrobatics, Intimidation, Perception, Stealth or Survival check is made with Strength when that gives the better chance.",
+    full: true,
+  },
+  {
     id: "feral-instinct",
     name: "Feral Instinct",
     from: "Barbarian, level 7",
@@ -92,7 +101,7 @@ export const FEATURES = [
     name: "Remarkable Athlete",
     from: "Fighter (Champion), level 3",
     section: "classes/fighter/fighter-subclass-champion/level-3-remarkable-athlete",
-    does: "Advantage on Initiative rolls and on Strength (Athletics) checks.",
+    does: "Advantage on Initiative rolls and on Strength (Athletics) checks. After a Critical Hit on their turn, half their Speed to move at once with no Opportunity Attack.",
   },
   {
     id: "improved-critical",

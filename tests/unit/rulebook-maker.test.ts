@@ -244,7 +244,7 @@ describe("a character made step by step", () => {
     expect(m.left).toContain("The scores are the Standard Array, placed as the book suggests for a Fighter. Soldier raised Strength by 2 and Constitution by 1.");
     expect(m.left).toContain("Armor Class is 16 in Chain Mail. If their Dexterity changes, work it out again beside the Armor Class box.");
     expect(m.left).toContain("Their attacks are worked out from the book's weapon table and their scores: Greatsword, Flail, Javelin, Spear and Shortbow.");
-    expect(m.left).toContain("A Soldier also has the feat Savage Attacker. What it does is not on the sheet.");
+    expect(m.left).toContain("A Soldier also has the feat Savage Attacker: once a turn, when they hit with a weapon, the app rolls the weapon's dice twice and the better roll stands.");
     expect(m.left.find((l) => l.startsWith("They also carry"))).toBe(
       "They also carry 8 Javelins, Dungeoneer's Pack, 20 Arrows, Gaming Set (same as above), Healer's Kit, Quiver, Traveler's Clothes and 18 GP. A sheet keeps no list of belongings: note what matters on their page.",
     );

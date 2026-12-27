@@ -6,12 +6,16 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Ability, ArmorEntry, BackgroundEntry, ClassEntry, SpeciesEntry, SpellEntry, WeaponEntry } from "../../shared/rulebook.ts";
-import { grownChoices, levelNews, levelUp, type LevelUp as Leveled } from "../../shared/rulebook-levels.ts";
+import { grownChoices, levelNews, levelUp, levelWith, takenOf, type Taken, type LevelUp as Leveled } from "../../shared/rulebook-levels.ts";
+import type { SwapRule } from "../../shared/rulebook-mastery-swap.ts";
 import { makeCharacter, makerPlan, type MakerBook, type MakerChoices } from "../../shared/rulebook-maker.ts";
 import { ABILITIES, ABILITY_NAME, abilityModifier, signed, skillOf, type Sheet, type SkillId } from "../../shared/rulebook-play.ts";
 import { api, messageOf } from "../api.ts";
 import { Button, Field, Notice } from "../ui.tsx";
 import { SpellPicks, type Waiting } from "./Maker.tsx";
+import type { OwnSubclass } from "../../shared/rulebook-subclass.ts";
+import { pathOpen } from "../../shared/rulebook-subpath.ts";
+import { subclassesFor, SubclassPicks } from "./Subclasses.tsx";
 import { ClassPicks } from "./ClassPicks.tsx";
 
 /** "a Fighter", "an Elf". */
@@ -26,6 +30,10 @@ interface Props {
   species: SpeciesEntry | null;
   /** The world is played the Full way: Hit Points, attacks and spells are part of it. */
   full: boolean;
+  /** The subclasses this world has of its own. */
+  subclasses: OwnSubclass[];
+  /** What of the weapons already saved may be changed now. */
+  swap?: SwapRule;
   onLeveled: (up: Leveled) => void;
   onClose: () => void;
   /** Tells the sheet that a level is open here and not on it yet, so that Save does not lose it. */
@@ -73,7 +81,7 @@ export function LevelUp(props: Props) {
   return <Rise key={`${props.cls.id}/${props.mine.character.level}`} book={book} {...props} />;
 }
 
-function Rise({ mine, cls, background, species, full, book, onLeveled, onClose, onWaiting }: Props & { book: MakerBook }) {
+function Rise({ mine, cls, background, species, full, subclasses, swap, book, onLeveled, onClose, onWaiting }: Props & { book: MakerBook }) {
   const character = mine.character!;
   const to = character.level + 1;
   const before = useMemo(() => makerPlan(cls, character.level, background, species, book), [cls, character.level, background, species, book]);
@@ -86,7 +94,15 @@ function Rise({ mine, cls, background, species, full, book, onLeveled, onClose, 
 
   const die = mine.vitals?.hitDice?.die ?? null;
   const face = rolled.trim() === "" ? null : /^\d+$/.test(rolled.trim()) ? Number(rolled.trim()) : Number.NaN;
-  const up = useMemo(() => levelUp(mine, { cls, background, species, book }, choices, { full, rolled: face }), [mine, cls, background, species, book, choices, full, face]);
+  /** One of the world's own subclasses, taken now or before. */
+  const [path, setPath] = useState<Omit<Taken, "printed">>(() => ({ ...(character.path ? { path: character.path } : {}), ...(character.own ? { own: character.own } : {}) }));
+  const taken: Taken = path.path ? { printed: false, ...path } : { printed: choices?.subclass === true };
+  const up = useMemo(() => {
+    const plain = levelUp(mine, { cls, background, species, book }, choices, { full, rolled: face, ...(path.own ? { own: path.own } : {}) });
+    const t: Taken = path.path ? { printed: false, ...path } : { printed: choices?.subclass === true };
+    const raised = levelWith(plain, t, []);
+    return levelWith(plain, t, path.own ? pathOpen(path.own, raised.sheet) : []);
+  }, [mine, cls, background, species, book, choices, full, face, path]);
   // Save on the sheet does the same as "Go up" before it saves, so that the answers given here are never lost.
   const upRef = useRef(up);
   upRef.current = up;
@@ -102,7 +118,7 @@ function Rise({ mine, cls, background, species, full, book, onLeveled, onClose, 
     });
   }, [stops, onWaiting, to]);
   // The skills the steps come to at the new level: Expertise goes only to one of these.
-  const made = useMemo(() => (choices ? makeCharacter(cls, to, background, species, choices, book, { full }) : null), [choices, cls, to, background, species, book, full]);
+  const made = useMemo(() => (choices ? makeCharacter(cls, to, background, species, choices, book, { full, ...(path.own ? { own: path.own } : {}) }) : null), [choices, cls, to, background, species, book, full, path.own]);
   const proficient = made?.sheet.skills ?? [];
   // The class's own choices: the ones with an answer still to give are asked, and the others can be changed under a fold.
   const classAsks = (made?.picks ?? []).filter((p) => full || p.id === "order" || p.id === "lore-skills");
@@ -110,13 +126,15 @@ function Rise({ mine, cls, background, species, full, book, onLeveled, onClose, 
   const [settled] = useState<string[]>(() => {
     const start = character.choices ? grownChoices(character.choices, plan) : null;
     if (!start) return [];
-    return makeCharacter(cls, to, background, species, start, book, { full })
+    return makeCharacter(cls, to, background, species, start, book, { full, ...(character.own ? { own: character.own } : {}) })
       .picks.filter((p) => (start.picks[p.id] ?? []).length >= p.count)
       .map((p) => p.id);
   });
   const openAsks = classAsks.filter((p) => !settled.includes(p.id));
   const doneAsks = classAsks.filter((p) => settled.includes(p.id));
-  const takesSubclass = !!plan.subclass && !character.choices?.subclass;
+  // A subclass still to choose, or one of the world's own that asks for more at this level.
+  const theirs = subclassesFor(subclasses, cls.id);
+  const takesSubclass = !!plan.subclass && !takenOf(character).printed && (!!choices || theirs.length > 0 || !!path.path);
   const expertAmong = plan.expertise ? proficient.filter((id) => plan.expertise!.among === null || plan.expertise!.among.includes(id)) : [];
   const improvement = news.improvement;
   const toggle = <T,>(list: readonly T[], item: T, on: boolean): T[] => (on ? [...list, item] : list.filter((x) => x !== item));
@@ -231,22 +249,28 @@ function Rise({ mine, cls, background, species, full, book, onLeveled, onClose, 
         </section>
       )}
 
-      {choices && (takesSubclass || classAsks.length > 0) && (
+      {(takesSubclass || (choices && classAsks.length > 0)) && (
         <section className="maker-step" data-level-step="class">
           {takesSubclass && plan.subclass && (
-            <label className="check">
-              <input type="checkbox" checked={choices.subclass} onChange={(e) => set({ subclass: e.target.checked })} data-level-subclass />
-              <span>
-                Their subclass is the {plan.subclass.name}
-                <span className="field-hint">The one subclass the rule book prints for {aOr(cls.name)}. Its features come with each level, and what it lets them use is under Features while playing.</span>
-              </span>
-            </label>
+            <SubclassPicks
+              cls={cls}
+              printed={choices ? plan.subclass.name : null}
+              subclasses={subclasses}
+              taken={taken}
+              sheet={up.sheet}
+              spells={book.spells}
+              onChange={(t) => {
+                set({ subclass: t.printed });
+                setPath({ ...(t.path ? { path: t.path } : {}), ...(t.own ? { own: t.own } : {}) });
+              }}
+              mark="level"
+            />
           )}
-          <ClassPicks picks={openAsks} answers={choices.picks} weapons={book.weapons} onChange={(picks) => set({ picks })} />
-          {doneAsks.length > 0 && (
+          {choices && <ClassPicks picks={openAsks} answers={choices.picks} weapons={book.weapons} swap={swap} onChange={(picks) => set({ picks })} />}
+          {choices && doneAsks.length > 0 && (
             <details className="maker-spells" data-level-earlier>
               <summary>Choices of the class made earlier, which can be changed</summary>
-              <ClassPicks picks={doneAsks} answers={choices.picks} weapons={book.weapons} onChange={(picks) => set({ picks })} />
+              <ClassPicks picks={doneAsks} answers={choices.picks} weapons={book.weapons} swap={swap} onChange={(picks) => set({ picks })} />
             </details>
           )}
         </section>

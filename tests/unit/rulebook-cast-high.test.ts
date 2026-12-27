@@ -11,9 +11,10 @@ import type { UsesView } from "../../src/shared/rulebook-classes.ts";
 import type { CastingView } from "../../src/shared/rulebook-spells.ts";
 import type { DiceRoll } from "../../src/shared/types.ts";
 import { OVERCHANNEL_TOP, castSpell, castingView } from "../../src/server/rulebook/cast.ts";
-import { changeHitPoints, standingIn } from "../../src/server/rulebook/full.ts";
+import { changeHitPoints, rollCheckNow, standingIn } from "../../src/server/rulebook/full.ts";
 import { srd } from "../../src/server/rulebook/library.ts";
 import { bookDice, setSetting, setSheet } from "../../src/server/rulebook/light.ts";
+import { mendRoll, mendView } from "../../src/server/rulebook/mend.ts";
 import { takeRest } from "../../src/server/rulebook/rest.ts";
 import { useFeature, usesView } from "../../src/server/rulebook/uses.ts";
 import { makeTestApp, personId, startStory, type TestApp } from "../helpers/app.ts";
@@ -294,16 +295,31 @@ describe("levels 6 to 20 in a story: spells and features", () => {
 
   it("a Fighter's Indomitable rolls the saving throw again with their level added", async () => {
     const storyId = await ready("fighter", 9);
+    const save = (dc: number): DiceRoll => rollCheckNow(t.world, storyId, { personId: sam(), kind: "save", ability: "wis", dc }, { writing: false });
+    const offer = () => mendView(t.world, storyId).find((o) => o.how === "indomitable");
+    const again = (): DiceRoll => {
+      mendRoll(t.world, storyId, { messageId: offer()!.messageId, personId: sam(), how: "indomitable" }, { writing: false });
+      return t.play.getState(t.world, storyId).messages.filter((m) => m.kind === "dice" && m.dice).at(-1)!.dice!;
+    };
+    // It is no button among the features: the app offers it the moment a saving throw of theirs fails.
+    expect(uses(storyId).actions.some((a) => a.id === "indomitable")).toBe(false);
     bookDice.d20 = falls(8);
-    // 8 on the die, Wisdom 1 and their level 9: 18 against DC 18.
-    const made = use(storyId, "indomitable", { choice: "wis", amount: 18 }).use!;
-    expect(made.saves![0]).toMatchObject({ ability: "wis", dc: 18, dice: [8], bonus: 10, success: true });
-    expect(made.saves![0]!.because).toContain("Indomitable: 9 more, their Fighter level.");
+    // 8 on the die and Wisdom 1 is 9 against DC 18: failed. Made again with their level 9 added: 18.
+    expect(save(18).check).toMatchObject({ success: false });
+    expect(offer()).toMatchObject({ label: "Indomitable: roll it again with 9 more" });
+    const made = again();
+    expect(made.check).toMatchObject({ ability: "wis", dc: 18, dice: [8], success: true });
+    expect(made.check!.because).toContain("Indomitable: 9 more, and the roll is made again.");
+    expect(made.total).toBe(18);
     expect(uses(storyId).counted.find((c) => c.id === "indomitable")).toMatchObject({ left: 0, max: 1 });
-    expect(() => use(storyId, "indomitable", { choice: "wis", amount: 18 })).toThrow("No use of Indomitable left");
+    // None is left: the next saving throw that fails is offered nothing.
+    save(18);
+    expect(offer()).toBeUndefined();
     takeRest(t.world, storyId, { kind: "long", people: [{ personId: sam() }] }, { writing: false });
-    // One short of DC 19 this time.
-    expect(use(storyId, "indomitable", { choice: "wis", amount: 19 }).use!.saves![0]).toMatchObject({ success: false });
+    // One short of DC 19 this time, and the new roll stands: the use is spent all the same.
+    save(19);
+    expect(again().check).toMatchObject({ success: false });
+    expect(uses(storyId).counted.find((c) => c.id === "indomitable")).toMatchObject({ left: 0 });
   });
 
   it("a Devotion Paladin's Holy Nimbus burns whoever starts their turn in it", async () => {

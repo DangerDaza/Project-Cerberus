@@ -1686,11 +1686,19 @@ stat block ticks its own.
 
 What a species gives is played as well. An Orc who would fall to 0 Hit Points
 is left at 1, once before each Long Rest. An Orc's Adrenaline Rush, a Dwarf's
-Stonecunning, a Goliath's Large Form and a Dragonborn's Draconic Flight are
-under "Features" with what is left of each. A Halfling, an Elf and a Dwarf
-have Advantage on a saving throw against being Frightened, Charmed or
+Stonecunning, a Goliath's Large Form, a Dragonborn's Breath Weapon and
+Draconic Flight are under "Features" with what is left of each. A Halfling, an
+Elf and a Dwarf have Advantage on a saving throw against being Frightened, Charmed or
 Poisoned: the narrator says what a roll is against when it asks for one, a
 spell says it by itself, and "Check" has a tick for it.
+
+Some species let a character choose: a Goliath one of six giants' gifts, a
+Dragonborn their dragon, an Elf or a Gnome a lineage, a Tiefling a legacy, a
+Human their size and one more feat. It is asked in the steps that make a
+character, and on the sheet of anyone made earlier. The app then plays it: the
+gift's damage and its count, the breath's saving throws, the spells they are
+born with, and a Human's Heroic Inspiration, one die thrown again after each
+Long Rest.
 
 The Fight panel can also bring opponents in straight from the rule book.
 Under "Opponents from the rule book" you look a stat block up by name, say
@@ -1762,14 +1770,85 @@ write on holds what the class lets them use at their level, with what is
 left of each: a Barbarian's Rage, a Bard's Bardic Inspiration, a Cleric's and
 a Paladin's Channel Divinity, a Druid's Wild Shape, a Fighter's Second Wind
 and Action Surge, a Monk's Focus Points, a Paladin's Lay on Hands, a
-Sorcerer's Sorcery Points and Metamagic, a Warlock's Magical Cunning, a
+Sorcerer's Sorcery Points, a Warlock's Magical Cunning, a
 Wizard's Arcane Recovery. Using one is a line in the story, the app counts
 it, a Short or a Long Rest brings back what the book says it brings back,
 and Undo takes a use back. What a class adds to a hit is a tick on "Attack"
 (Rage Damage, a Berserker's Frenzy, a Rogue's Sneak Attack, a Hunter's
 Colossus Slayer, a Devotion Paladin's Sacred Weapon), and the app rolls the
-dice. A raging Barbarian takes half damage from weapons and has Advantage on
-Strength; a Sorcerer's Innate Sorcery raises their spell save DC and gives
+dice. A tick is held to the rules: what the book gives once a turn is given
+once a turn in a fight, Sneak Attack wants a Finesse or a Ranged weapon, and
+a Barbarian's Reckless Attack gives Advantage to them and to whoever strikes
+at them until their next turn begins. Great Weapon Fighting and Savage
+Attacker change the weapon's own dice by themselves. A raging Barbarian takes half damage from weapons and has Advantage on
+Strength. In a fight the Rage lasts as the book has it: a turn in which they
+attack an enemy keeps it up, a turn in which they do not takes their Bonus
+Action for it, and with that spent the Rage ends. It ends when they are
+knocked out, no spell is cast in it, and a spell they were concentrating on
+ends as it begins. A Fighter's Tactical Mind is offered the moment an
+ability check of theirs fails, and a raging Barbarian's Primal Knowledge makes
+a check with Strength when that is the better chance. What a feature leaves on its target in a
+fight is kept and ended by the app: Stunned from a Monk's Stunning Strike
+until the Monk's next turn begins, Poisoned from a Rogue's Cunning Strike
+until the saving throw the app rolls as each of the target's turns ends
+succeeds, Frightened and Incapacitated from Turn Undead until damage, and a
+Paladin's Lay On Hands takes Poisoned off. What a spell leaves is kept the
+same way for 25 spells: Hold Person's Paralyzed with its saving throw made
+again as each turn ends, Sleep, Entangle, Hideous Laughter, Faerie Fire and
+Guiding Bolt's Advantage, Shield and Shield of Faith in Armor Class, and the
+d4 of Bless and Bane on attack rolls and saving throws, each for as many
+creatures as the spell says. A Reaction that answers a hit is offered the
+moment an enemy's attack lands, and the enemy's turn waits for it: Shield,
+a Rogue's Uncanny Dodge, a Monk's Deflect Attacks and a Bard's Cutting
+Words. The same attack roll is then judged again with the answer in it, so
+a hit that Shield turns into a miss does no harm at all. A roll of one's own
+that fails is offered what can still mend it, at that moment: a Bardic
+Inspiration die held by whoever a Bard gave it to, a Fighter's Tactical Mind
+and Indomitable, a Lore Bard's Peerless Skill and a Monk's Disciplined
+Survivor. The roll itself is made again with the die added or the saving
+throw thrown anew, so a miss that becomes a hit deals its damage and a saving
+throw that holds leaves nothing behind; the narrator waits for the choice,
+and in a fight so does the next enemy. The spells a character of the first
+levels casts most are played by the app as well: Magic Missile's darts
+strike with no roll, Scorching Ray rolls for each of its rays and Eldritch
+Blast for each of its beams, shared out among the creatures named, and a
+Warlock's Agonizing Blast adds to each beam. A Hex or a Hunter's Mark is
+cast on one creature, and the app adds its damage to every hit against that
+creature by itself, gives a Hex's Disadvantage on checks, and moves either
+to a new creature once the first is down. Guidance adds its d4 to checks
+with the skill chosen, Resistance takes its d4 off damage of the type
+chosen, Heroism and False Life give their Temporary Hit Points, Divine
+Favor adds to hits with a weapon, Shillelagh has a Club or Quarterstaff
+strike with the spellcasting ability for a bigger die, and True Strike is a
+tick beside an attack. A Sorcerer's Metamagic is asked for with the
+casting, a tick for each option they chose, and the app spends the Sorcery
+Points and does what the option says: a quickened spell takes the Bonus
+Action and keeps any other spell of level 1 or higher out of that turn, a
+twinned one reaches one creature more, Careful Spell lets those named
+succeed without a roll and take nothing, Heightened Spell gives one target
+Disadvantage on every saving throw against it, Transmuted Spell deals
+another type of damage, Empowered Spell rolls the low damage dice again and
+costs nothing when none is low, Extended Spell gives Advantage on keeping
+Concentration, and Seeking Spell is offered when a spell's attack roll
+misses. A Druid's Wild Shape is played with the Beast's own numbers. The
+forms they know are chosen on the sheet, four of Challenge Rating 1/4 or
+lower at level 2 and more as the book's table gives them, and until one is
+chosen they know the Rat, the Riding Horse, the Spider and the Wolf. Under
+"Features" they take one, and for as long as it lasts the app plays the
+Beast's stat block: its Strength, Dexterity and Constitution, its Armor
+Class and Speed, and its attacks in place of their own, with their own Hit
+Points, their other three scores and their class features kept. No spell is
+cast in the form before level 18, and "Cast" says so before it is pressed;
+a spell cast before goes on, and Concentration is kept with the Beast's
+Constitution. The form ends after half their Druid level in hours, counted
+by the story's clock and by a Short Rest as an hour, at 0 Hit Points, with
+a Long Rest, or when they leave it. A sheet keeps the
+armour and Shield someone wears, and the app counts what they cost: armour
+whose line in the table says so gives Disadvantage on Dexterity (Stealth)
+checks, armour worn without training gives Disadvantage on every roll made
+with Strength or Dexterity and lets no spell be cast, armour too heavy for
+their Strength takes 10 feet off their Speed, and no Rage is entered in
+Heavy armor. A Sorcerer's Innate Sorcery raises their spell save DC and gives
 Advantage on their spell attacks; a Life Cleric's healing spells restore
 more; a spell a class may cast without a spell slot (a Paladin's Divine
 Smite, a Ranger's Hunter's Mark) is counted for that.
@@ -1777,11 +1856,11 @@ Smite, a Ranger's Hunter's Mark) is counted for that.
 This is built for all twenty levels of all twelve classes and the one
 subclass the rule book prints for each. The later levels bring more of the
 same: a Fighter's Indomitable makes a failed saving throw again with their
-level added, a Barbarian's Relentless Rage is used at 0 Hit Points, a Cleric's
+level added, offered at the saving throw itself, a Barbarian's Relentless Rage is used at 0 Hit Points, a Cleric's
 Divine Intervention and a Wizard's Signature Spells give a spell slot to cast
 with, a Monk's Superior Defense and a Fiend Warlock's chosen damage type
 halve what they take. An attack gains ticks for a Brutal Strike, the later
-Cunning Strike effects, Hunter's Mark, Radiant Strikes, and a Divine or
+Cunning Strike effects, Radiant Strikes, and a Divine or
 Primal Strike of a damage type you choose. A spell gains an Evoker's
 Overchannel as a tick on "Cast", and a Life Cleric's, an Evoker's and a
 Draconic Sorcerer's extra healing and damage are added by the app. The steps
@@ -1821,11 +1900,20 @@ casts.
 
 The narrator is told what each person is, in one line of words: their class
 and level, their subclass, species and background, what they are armed
-with, the armour they set out in, and a caster's spells. It is told so that
+with, the armour they wear (or set out in, where the sheet does not say),
+and a caster's spells. It is told so that
 it writes a Fighter as a Fighter and hands nobody a spell they do not have.
 It is told no number of the sheet but the level, and is told never to write
 that number or a word of the game. Only the stand-in narrator has been
 asked with it so far.
+
+A world can have subclasses of its own beside the one the rule book prints for
+each class. On the world's **Rule book** page, "Bring in files" reads them from
+files, one subclass to a file and several at once, and each can be saved as a
+file again. From level 3 they are offered where a character is made, goes up a
+level or has a sheet, and in a world played the Full way the app plays what
+they do: what is counted and spent, dice on a hit or a check, saving throws,
+Reactions. A file is numbers and words and nothing in it is ever run.
 
 A world can have species of its own beside the rule book's nine. On the
 world's Rule book page, "Species of this world" gives each a name, your own

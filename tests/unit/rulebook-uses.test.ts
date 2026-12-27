@@ -259,8 +259,10 @@ describe("class features in a story", () => {
     const worldId = t.world.id;
     const got = await call<PlayState>("GET", `/api/worlds/${worldId}/stories/${storyId}`);
     const mine = got.json.rulebook!.uses!.find((u) => u.personId === sam())!;
-    expect(mine.actions.map((a) => a.id)).toEqual(["second-wind", "tactical-mind", "action-surge"]);
+    // Tactical Mind is not among them: the app offers it the moment an ability check of theirs fails.
+    expect(mine.actions.map((a) => a.id)).toEqual(["second-wind", "action-surge"]);
     expect(mine.actions.every((a) => a.says.length > 0 && a.why === "")).toBe(true);
+    expect(got.json.rulebook!.mend ?? []).toEqual([]);
     const used = await call<PlayState>("POST", `/api/worlds/${worldId}/stories/${storyId}/book/use`, { personId: sam(), action: "action-surge" });
     expect(used.status).toBe(200);
     expect(used.json.messages.at(-1)!.text).toMatch(/^Class feature\. Sam Calloway pushes past their limits/);

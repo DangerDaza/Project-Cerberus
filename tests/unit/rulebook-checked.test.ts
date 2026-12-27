@@ -243,7 +243,7 @@ describe("a sheet started from a class", () => {
     expect(five.left).toContain("Initiative is +5: the Dexterity modifier, and the Proficiency Bonus from a Criminal's feat, Alert.");
     const soldier = sheetFromClass(cls("Rogue"), 5, background("Soldier"), null, { full: true });
     expect(soldier.sheet.vitals!.initiative).toBe(2);
-    expect(soldier.left).toContain("A Soldier also has the feat Savage Attacker. What it does is not on the sheet.");
+    expect(soldier.left).toContain("A Soldier also has the feat Savage Attacker: once a turn, when they hit with a weapon, the app rolls the weapon's dice twice and the better roll stands.");
     expect(sheetFromClass(cls("Rogue"), 5, null, null, { full: true }).sheet.vitals!.initiative).toBe(2);
   });
 
@@ -342,9 +342,11 @@ describe("in a story", () => {
     expect(cast(storyId, { spell: "Flaming Sphere", targets: [sarah()], again: true }).cast).toMatchObject({ how: "again", slot: 2 });
     cast(storyId, { spell: "Bless" });
     expect(() => cast(storyId, { spell: "Flaming Sphere", targets: [sarah()], again: true })).toThrow("Sam Calloway is no longer concentrating on Flaming Sphere, so it has ended. It has to be cast again.");
-    // A spell that needs no Concentration can still be rolled again.
-    cast(storyId, { spell: "Scorching Ray", targets: [sarah()] });
-    expect(cast(storyId, { spell: "Scorching Ray", targets: [sarah()], again: true }).cast!.how).toBe("again");
+    // A spell that needs no Concentration can still be rolled again. Its three rays go at somebody sturdier.
+    const walter = personId(t.world, "Walter Brask");
+    setSheet(t.world, walter, { vitals: vitals(200) });
+    cast(storyId, { spell: "Scorching Ray", targets: [walter] });
+    expect(cast(storyId, { spell: "Scorching Ray", targets: [walter], again: true }).cast!.how).toBe("again");
     // "When the spell ends, the bead explodes": its saving throw is made then.
     cast(storyId, { spell: "Delayed Blast Fireball" });
     cast(storyId, { stop: true });

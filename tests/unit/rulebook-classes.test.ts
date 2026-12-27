@@ -29,6 +29,7 @@ import {
   type UseNow,
   type UseOutcome,
 } from "../../src/shared/rulebook-classes.ts";
+import { mendLabel, mendersOf } from "../../src/shared/rulebook-mend.ts";
 import { srd } from "../../src/server/rulebook/library.ts";
 
 const book = srd();
@@ -298,7 +299,8 @@ describe("using a feature", () => {
   it("offers what the class and level give, and nothing else", () => {
     const names = (s: ClassState): string[] => actionsOf(s, nowFor(s)).map((a) => a.id);
     expect(names(who("fighter", 1))).toEqual(["second-wind"]);
-    expect(names(who("fighter", 2))).toEqual(["second-wind", "tactical-mind", "action-surge"]);
+    // Tactical Mind is not among them: the app offers it the moment an ability check of theirs fails.
+    expect(names(who("fighter", 2))).toEqual(["second-wind", "action-surge"]);
     expect(names(who("monk", 1))).toEqual([]);
     expect(names(who("monk", 5))).toEqual(["flurry-of-blows", "patient-defense", "step-of-the-wind", "monk-step", "uncanny-metabolism", "deflect-attacks", "deflect-redirect", "slow-fall", "stunning-strike"]);
     expect(names(who("cleric", 3))).toEqual(["divine-spark-heal", "divine-spark-harm", "turn-undead"]);
@@ -336,13 +338,18 @@ describe("using a feature", () => {
   it("Tactical Mind spends a Second Wind only when the check then succeeds", () => {
     expect(words("classes/fighter/fighter-class-features/level-2-tactical-mind")).toContain("you roll 1d10 and add the number rolled to the ability check, potentially turning it into a success. If the check still fails, this use of Second Wind isn't expended.");
     const s = who("fighter", 2);
-    expect(used(s, "tactical-mind", { amount: 4 }, nowFor(s), falls(4)).spent).toEqual([{ id: "second-wind", by: 1 }]);
-    const missed = used(s, "tactical-mind", { amount: 5 }, nowFor(s), falls(4));
-    expect(missed.spent).toEqual([]);
-    expect(missed.line).toContain("still fails");
-    expect(refused(s, "tactical-mind", { amount: 3 }, nowFor(s, { left: { "second-wind": 0, "action-surge": 1 } }))).toContain("none is left");
-    expect(refused(s, "tactical-mind", {})).toContain("how far short");
-    expect(refused(who("fighter", 1), "tactical-mind", { amount: 3 })).toBe("That is not something their class and level give them.");
+    expect(words("classes/fighter/fighter-class-features/level-2-tactical-mind")).toContain("When you fail an ability check, you can expend a use of your Second Wind to push yourself toward success.");
+    // It is no button among the features any more: the app offers it the moment an ability check of theirs
+    // fails, and only then (tests/unit/rulebook-mend.test.ts plays it in a story).
+    expect(refused(s, "tactical-mind", {})).toBe("That is not something their class and level give them.");
+    const left = leftOf(resourcesOf(s), { spent: {}, on: [] });
+    const ways = mendersOf({ key: "fighter", level: 2, sub: false }, left, undefined);
+    // A d10, for an ability check alone, and the Second Wind goes only when the check then succeeds.
+    expect(ways).toEqual([{ id: "tactical-mind", name: "Tactical Mind", kinds: ["check"], die: 10, spent: { id: "second-wind", by: 1 }, ifMade: true }]);
+    expect(mendLabel(ways[0]!)).toBe("Tactical Mind: add 1d10");
+    // With no Second Wind left there is nothing to offer, and neither at level 1.
+    expect(mendersOf({ key: "fighter", level: 2, sub: false }, { ...left, "second-wind": 0 }, undefined)).toEqual([]);
+    expect(mendersOf({ key: "fighter", level: 1, sub: false }, left, undefined)).toEqual([]);
   });
 
   it("Rage is switched on and off, and not twice", () => {
@@ -452,11 +459,14 @@ describe("using a feature", () => {
   it("a Druid's Wild Shape gives Temporary Hit Points equal to their level, and trades with spell slots from level 5", () => {
     expect(words("classes/druid/druid-class-features/level-2-wild-shape")).toContain("you gain a number of Temporary Hit Points equal to your Druid level");
     const s = who("druid", 5, { scores: scores({ wis: 16 }), sub: true });
-    const shape = used(s, "wild-shape", { text: " Wolf " });
+    // The Beast is one of the forms they know (tests/unit/rulebook-shape.test.ts), and the form lasts half their level in hours.
+    const shape = used(s, "wild-shape", { choice: "creature:wolf" });
     expect(shape.on).toBe("wild-shape");
     expect(shape.what).toBe("Wolf");
+    expect(shape.hours).toBe(2);
     expect(shape.effects).toEqual([{ type: "temp", target: 1, amount: 5 }]);
-    expect(refused(s, "wild-shape", {})).toBe("Say which Beast they become.");
+    expect(refused(s, "wild-shape", {})).toBe("Choose one of the Beast forms they know. Which forms those are is chosen on their sheet.");
+    expect(refused(s, "wild-shape", { text: "Wolf" })).toBe("Choose one of the Beast forms they know. Which forms those are is chosen on their sheet.");
     const slots = [
       { level: 1, left: 2, of: 4, pact: false },
       { level: 2, left: 0, of: 3, pact: false },
@@ -485,10 +495,12 @@ describe("using a feature", () => {
     expect(given.spent).toEqual([{ id: "bardic-inspiration", by: 1 }]);
     expect(given.line).toContain("Ruth Vane");
     expect(refused(s, "bardic-inspiration", { target: 1 })).toContain("other than themself");
-    const rolled = used(s, "inspiration-die", {}, nowFor(s), falls(7));
-    expect(rolled.spent).toEqual([]);
-    expect(rolled.sides).toBe(8);
-    expect(rolled.total).toBe(7);
+    // Whoever was given it holds a d8 at level 5, and the app offers it when a roll of theirs fails.
+    expect(given.inspires).toEqual({ personId: 2, who: "Ruth Vane", sides: 8 });
+    expect(refused(s, "inspiration-die", {})).toBe("That is not something their class and level give them.");
+    // "A creature can have only one Bardic Inspiration die at a time."
+    const holding = people.map((p) => (p.personId === 2 ? { ...p, die: 6 } : p));
+    expect(refused(s, "bardic-inspiration", { target: 2 }, nowFor(s, { people: holding }))).toBe("Ruth Vane holds a Bardic Inspiration die already, and a creature can have only one at a time.");
     expect(used(s, "cutting-words", {}, nowFor(s), falls(3)).spent).toEqual([{ id: "bardic-inspiration", by: 1 }]);
     // Font of Inspiration: a spell slot for a use, only when one is spent.
     const slots = [{ level: 1, left: 1, of: 4, pact: false }];
@@ -515,11 +527,8 @@ describe("using a feature", () => {
     // A level 4 slot needs Sorcerer level 7.
     expect(refused(s, "points-to-slot", { choice: "4" }, nowFor(s, { slots }))).toContain("one their level allows");
     expect(refused(s, "points-to-slot", { choice: "2" }, nowFor(s, { slots, left: { "sorcery-points": 2 } }))).toContain("costs 3 Sorcery Points");
-    // Metamagic: the option's own price, and only the options they chose.
-    const quick = used(s, "metamagic", { choice: "quickened-spell" });
-    expect(quick.spent).toEqual([{ id: "sorcery-points", by: 2 }]);
-    expect(quick.what).toBe("Quickened Spell");
-    expect(refused({ ...s, metamagic: ["subtle-spell", "careful-spell"] }, "metamagic", { choice: "quickened-spell" })).toContain("one of those they have");
+    // Metamagic is no card of its own: it is asked for with the casting (tests/unit/rulebook-metamagic.test.ts).
+    expect(refused(s, "metamagic", { choice: "quickened-spell" })).toBe("That is not something their class and level give them.");
     // Sorcerous Restoration: half the level, rounded down, and no more than was spent.
     expect(words("classes/sorcerer/sorcerer-class-features/level-5-sorcerous-restoration")).toContain("no more than a number equal to half your Sorcerer level (round down)");
     const rest = used(s, "sorcerous-restoration", {}, nowFor(s, { left: { "sorcery-points": 1, "sorcerous-restoration": 1 } }));

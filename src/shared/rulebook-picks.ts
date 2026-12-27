@@ -16,6 +16,8 @@ import type { SpellEntry, WeaponEntry } from "./rulebook.ts";
 import { CLASS_COLUMNS, METAMAGIC, SUBCLASS_LEVEL, classKeyOf, masteryCount, type ClassKey } from "./rulebook-classes.ts";
 import type { DamageType } from "./rulebook-full.ts";
 import { SKILLS } from "./rulebook-play.ts";
+import { formsFor, shapesAt } from "./rulebook-shape.ts";
+import { ownForms, type OwnSubclass } from "./rulebook-subclass.ts";
 
 export const PICK_IDS = [
   "style",
@@ -27,6 +29,7 @@ export const PICK_IDS = [
   "invocations",
   "prey",
   "land",
+  "forms",
   // Levels 6 to 20.
   "blessed-strikes",
   "elemental-fury",
@@ -88,8 +91,8 @@ export interface ClassPick {
 export const STYLES: readonly PickOption[] = [
   { id: "archery", name: "Archery", does: "2 more on attack rolls with Ranged weapons. The steps add it to those attacks." },
   { id: "defense", name: "Defense", does: "1 more Armor Class while they wear armour. The steps add it." },
-  { id: "great-weapon-fighting", name: "Great Weapon Fighting", does: "With a Melee weapon held in two hands, a 1 or a 2 on a damage die counts as a 3. That is yours to call." },
-  { id: "two-weapon-fighting", name: "Two-Weapon Fighting", does: "The extra attack of a Light weapon adds their ability modifier to its damage, as the attack on the sheet already does." },
+  { id: "great-weapon-fighting", name: "Great Weapon Fighting", does: "With a Melee weapon held in two hands, a 1 or a 2 on the weapon's damage dice counts as a 3. The app does it." },
+  { id: "two-weapon-fighting", name: "Two-Weapon Fighting", does: "The extra attack of a Light weapon adds their ability modifier to its damage. The app does it." },
 ];
 /** classes/paladin/paladin-class-features/level-2-fighting-style and the Ranger's: one more option each. */
 const BLESSED: PickOption = { id: "blessed-warrior", name: "Blessed Warrior", does: "Two Cleric cantrips, cast with Charisma. They are chosen next." };
@@ -203,7 +206,7 @@ export interface Invocation {
 
 /** classes/warlock/eldritch-invocation-options. */
 export const INVOCATIONS: readonly Invocation[] = [
-  { id: "agonizing-blast", name: "Agonizing Blast", from: 2, does: "One of their Warlock cantrips that deals damage adds their Charisma modifier to its damage. Add it by hand when it hits." },
+  { id: "agonizing-blast", name: "Agonizing Blast", from: 2, does: "One of their Warlock cantrips that deals damage adds their Charisma modifier to its damage rolls. The app adds it to Eldritch Blast, or to their first cantrip that deals damage when they have no Eldritch Blast." },
   { id: "armor-of-shadows", name: "Armor of Shadows", from: 1, does: "Mage Armor on themselves without a spell slot.", spell: { name: "Mage Armor", per: -1 } },
   { id: "ascendant-step", name: "Ascendant Step", from: 5, does: "Levitate on themselves without a spell slot.", spell: { name: "Levitate", per: -1 } },
   { id: "devils-sight", name: "Devil's Sight", from: 2, does: "They see normally in Dim Light and Darkness, magical or not, within 120 feet." },
@@ -254,6 +257,8 @@ export interface PickInput {
   proficient: (weapon: WeaponEntry) => boolean;
   /** Skills they are proficient in already, by id. */
   skills: readonly string[];
+  /** A subclass of their world, for what it changes of the class's own choices. */
+  own?: OwnSubclass;
 }
 
 const chosen = (picks: Picks, id: PickId): string[] => picks[id] ?? [];
@@ -311,12 +316,24 @@ export function classPicks(input: PickInput, book: PickBook): ClassPick[] {
 
   if (key === "cleric") out.push({ id: "order", feature: "Divine Order", says: "One sacred role.", count: 1, options: [...DIVINE_ORDERS] });
   if (key === "druid") out.push({ id: "order", feature: "Primal Order", says: "One sacred role.", count: 1, options: [...PRIMAL_ORDERS] });
+  const shapes = key === "druid" ? shapesAt(L) : null;
+  const mostCr = key === "druid" ? ownForms(input.own, L) : 0;
+  if (shapes) {
+    // classes/druid/druid-class-features/level-2-wild-shape, Known Forms and the Beast Shapes table.
+    out.push({
+      id: "forms",
+      feature: "Wild Shape",
+      says: `${times(shapes.forms, "Beast form", "Beast forms")} they know, of Challenge Rating ${mostCr >= 1 ? mostCr : shapes.cr} or lower${shapes.fly ? "" : " and without a Fly Speed"}. Until one is chosen they know the Rat, the Riding Horse, the Spider and the Wolf, which the book recommends. A Long Rest lets one be changed: change it here.`,
+      count: shapes.forms,
+      options: formsFor(L, mostCr).map((b) => ({ id: b.id, name: `${b.name} (CR ${b.cr})`, does: `${b.size}. Speed ${b.speed}` })),
+    });
+  }
 
   if (key === "sorcerer" && metamagicCount(L) > 0) {
     out.push({
       id: "metamagic",
       feature: "Metamagic",
-      says: `${times(metamagicCount(L), "option", "options")}. Each is used under Features while playing, for Sorcery Points.`,
+      says: `${times(metamagicCount(L), "option", "options")}. Each is a tick on Cast while playing, for Sorcery Points.`,
       count: metamagicCount(L),
       options: METAMAGIC.map((m) => ({ id: m.id, name: `${m.name} (${times(m.cost, "point", "points")})`, does: m.does })),
     });
@@ -518,7 +535,7 @@ export function giftsOf(input: Pick<PickInput, "cls" | "level" | "sub" | "picks"
 
   if (key === "sorcerer" && metamagicCount(L) > 0) {
     const mine = METAMAGIC.filter((m) => has(p, "metamagic", m.id));
-    if (mine.length > 0) out.lines.push(`Metamagic: ${listed(mine.map((m) => m.name))}. Use one under Features while playing; what it changes about the spell is yours to apply.`);
+    if (mine.length > 0) out.lines.push(`Metamagic: ${listed(mine.map((m) => m.name))}. Each is a tick on Cast while playing, and the app does what it says to the spell.`);
   }
   if (key === "warlock") {
     for (const i of INVOCATIONS.filter((x) => has(p, "invocations", x.id))) out.lines.push(`Eldritch Invocation, ${i.name}: ${i.does}`);

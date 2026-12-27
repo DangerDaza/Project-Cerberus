@@ -118,6 +118,9 @@ test("a Paladin is given their class on their own page, makes the class's choice
   await expect(spells.locator('[data-maker-spell="Shield of Faith"]')).toHaveCount(0);
   for (const name of ["Bless", "Command", "Cure Wounds", "Heroism"]) await spells.locator(`[data-maker-spell="${name}"]`).check();
   await expect(spells.locator('[data-maker-spell="Detect Magic"]')).toBeDisabled();
+  // What a Human chooses: their size and an Origin feat.
+  await maker.locator('[data-pick="size"] [data-pick-option="medium"] input').check();
+  await maker.locator('[data-pick="feat"] [data-pick-option="alert"] input').check();
   await expect(maker.locator("[data-maker-open]")).toHaveCount(0);
 
   // Onto the sheet and saved: the choices are kept with the character.
@@ -365,11 +368,13 @@ test.describe("on a small touch screen", () => {
     await page.getByRole("button", { name: "Attack", exact: true }).click();
     const attack = page.getByRole("form", { name: "Attack" });
     const extras = attack.locator("[data-attack-extras]");
+    await expect(extras.locator('[data-attack-extra="reckless-attack"]')).not.toBeChecked();
     await expect(extras.locator('[data-attack-extra="rage-damage"]')).toBeChecked();
     await expect(extras.locator('[data-attack-extra="frenzy"]')).not.toBeChecked();
     await expect(attack.locator("[data-attack-plan]")).toContainText("Rage Damage: 2 more.");
     const ticks = await measure(extras);
-    expect(ticks.pressed).toBe(2);
+    // A Reckless Attack, Rage Damage and Frenzy.
+    expect(ticks.pressed).toBe(3);
     expect(ticks.short).toEqual([]);
     expect(ticks.over).toEqual([]);
     expect(ticks.wide).toBeLessThanOrEqual(0);

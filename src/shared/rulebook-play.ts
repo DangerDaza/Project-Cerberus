@@ -10,12 +10,18 @@ import type { ConditionCard } from "./rules.ts";
 import type { Ability } from "./rulebook.ts";
 import type { Attack } from "./rulebook-attack.ts";
 import type { FightState, Side } from "./rulebook-fight.ts";
+import type { InspireView } from "./rulebook-inspire.ts";
+import type { DieHeld, MendOffer } from "./rulebook-mend.ts";
 import type { FightCall } from "./rulebook-call.ts";
 import type { StandingView, Vitals } from "./rulebook-full.ts";
 import type { Challenge } from "./rulebook-encounter.ts";
 import type { Character, ExperienceView, OwnSpecies } from "./rulebook-levels.ts";
+import type { OwnSubclass } from "./rulebook-subclass.ts";
 import { hasFeature, withLuck, type FeatureId } from "./rulebook-features.ts";
 import type { GoodsOffer, GoodsView } from "./rulebook-goods.ts";
+import { primalFits, primalWhy } from "./rulebook-rage.ts";
+import type { AnswerOffer } from "./rulebook-answers.ts";
+import { hindersOf, strOrDex, type Worn } from "./rulebook-armor.ts";
 import type { UsesView } from "./rulebook-classes.ts";
 import type { RestView } from "./rulebook-rest.ts";
 import type { Casting, CastingView } from "./rulebook-spells.ts";
@@ -178,6 +184,24 @@ export function toolFrom(text: string): ToolId | undefined {
 
 // ---- a sheet -----------------------------------------------------------------------
 
+export type CreatureSize = "tiny" | "small" | "medium" | "large" | "huge" | "gargantuan";
+export const CREATURE_SIZES: readonly CreatureSize[] = ["tiny", "small", "medium", "large", "huge", "gargantuan"];
+/** Whether someone is Large or smaller. Someone whose sheet does not say how big they are is taken to be. */
+export const largeOrSmaller = (sheet: Pick<Sheet, "size">): boolean => sheet.size !== "huge" && sheet.size !== "gargantuan";
+
+/**
+ * The Beast's form a Druid is in (src/shared/rulebook-shape.ts): the stat
+ * block it is, and the saving throw and skill modifiers that stat block
+ * prints, which count wherever they are higher than the Druid's own.
+ */
+export interface BeastShape {
+  /** The stat block, by its id in the rule book. */
+  id: string;
+  name: string;
+  saves: Record<Ability, number>;
+  skills: Partial<Record<SkillId, number>>;
+}
+
 /** What the rules need to know about one person. Light keeps no class, level or hit points. */
 export interface Sheet {
   /** playing-the-game/the-six-abilities/ability-scores: from 1 to 30. */
@@ -209,6 +233,12 @@ export interface Sheet {
   /** A stat block's Multiattack, as the book prints it (src/shared/rulebook-multiattack.ts). */
   multiattack?: string;
   /**
+   * The armour they wear and whether they carry a Shield
+   * (src/shared/rulebook-armor.ts). Used only in a world played the Full way,
+   * and left out of a sheet that does not say: nothing follows from it then.
+   */
+  worn?: Worn;
+  /**
    * Their spellcasting: the ability they cast with, their spell slots and
    * their spells. Used only in a world played the Full way, and left out of a
    * sheet of someone who casts nothing.
@@ -227,6 +257,11 @@ export interface Sheet {
    */
   challenge?: Challenge;
   /**
+   * How big they are, when the sheet was taken from a stat block: a few things
+   * work only on somebody "Large or smaller". Left out when nothing says it.
+   */
+  size?: CreatureSize;
+  /**
    * What the sheet was made from by the rule book's steps: class, level,
    * background, species and each choice, kept so that they can go up a level
    * (src/shared/rulebook-levels.ts). Left out of any other sheet.
@@ -234,6 +269,11 @@ export interface Sheet {
   character?: Character;
   /** character-creation/level-advancement: their Experience Points. Left out of a sheet that has none. */
   experience?: number;
+  /**
+   * The Beast's form they are in. Only ever on a sheet as a story plays it
+   * while a Wild Shape lasts: no sheet is kept with it.
+   */
+  shape?: BeastShape;
 }
 
 export const SCORE_MIN = 1;
@@ -544,10 +584,39 @@ export interface CheckPlan {
   extra: number;
   /** Reliable Talent: the lowest the d20 counts as. 0 for no floor. */
   floor: number;
+  /** What gives it. */
+  floorName?: string;
   /** Indomitable Might: the lowest the total counts as. 0 for none. */
   least: number;
   /** Luck: a 1 on the d20 is rolled again. */
   lucky: boolean;
+}
+
+/**
+ * How likely a planned roll is to succeed against a DC, from 0 to 1. A
+ * Halfling's Luck is left out: it helps every way of making the roll alike.
+ */
+export function chanceOf(plan: CheckPlan, dc: number): number {
+  if (plan.fails) return 0;
+  const single = { ...plan, mode: "normal" as const, lucky: false };
+  const one = Array.from({ length: 20 }, (_, i) => i + 1).filter((n) => throwCheck(single, dc, () => n).success).length / 20;
+  return plan.mode === "advantage" ? 1 - (1 - one) ** 2 : plan.mode === "disadvantage" ? one * one : one;
+}
+
+/**
+ * A check as it is made: as it was asked for, or with Strength when a raging
+ * Barbarian's Primal Knowledge allows that and it gives the better chance
+ * against this DC (src/shared/rulebook-rage.ts). The book makes it a choice
+ * ("you can make it as a Strength check"); the app takes whichever is more
+ * likely to succeed, and says so when that is Strength. With Strength the
+ * Rage's own Advantage on Strength checks counts too.
+ */
+export function planCheckBest(sheet: Sheet, conditionNames: readonly string[], input: Parameters<typeof planCheck>[2], dc: number): { plan: CheckPlan; ability: Ability } {
+  const plan = planCheck(sheet, conditionNames, input);
+  if (!primalFits(input.raging === true, hasFeature(sheet.features, "primal-knowledge"), input.kind, input.skill, input.ability)) return { plan, ability: input.ability };
+  const strong = planCheck(sheet, conditionNames, { ...input, ability: "str" });
+  if (chanceOf(strong, dc) <= chanceOf(plan, dc)) return { plan, ability: input.ability };
+  return { plan: { ...strong, because: [...strong.because, primalWhy(ABILITY_NAME[input.ability])] }, ability: "str" };
 }
 
 /** Incapacitated itself, and the conditions whose own text says "You have the Incapacitated condition". */
@@ -555,6 +624,15 @@ export const INCAPACITATING: ReadonlySet<string> = new Set(["incapacitated", "pa
 
 export function incapacitated(conditionNames: readonly string[]): boolean {
   return conditionNames.some((name) => INCAPACITATING.has(bookCondition(name)?.key ?? ""));
+}
+
+/** What helps a roll besides the sheet and the conditions, each with why. */
+export interface RollLean {
+  better: string[];
+  worse: string[];
+  extra: { amount: number; why: string }[];
+  /** A lower number on the die counts as this. */
+  floor?: { at: number; name: string };
 }
 
 /**
@@ -582,6 +660,10 @@ export function planCheck(
     against?: readonly string[];
     /** A Goliath's Large Form is on: "you have Advantage on Strength checks" (character-origins/character-species/species-descriptions/goliath). */
     large?: boolean;
+    /** The world is played Light, which keeps nothing of what is worn: armour changes no roll there. */
+    unworn?: boolean;
+    /** What else helps the roll now. */
+    lean?: RollLean;
   },
 ): CheckPlan {
   const because: string[] = [];
@@ -621,6 +703,18 @@ export function planCheck(
       because.push(`${shown}: ${e.offPerLevel * found.level} off the roll.`);
     }
   }
+  // What they wear (src/shared/rulebook-armor.ts): "If you wear Light, Medium, or Heavy armor and lack training with
+  // it, you have Disadvantage on any D20 Test that involves Strength or Dexterity", and "the wearer has Disadvantage
+  // on Dexterity (Stealth) checks" where the armour's line says so.
+  const armor = input.unworn ? null : hindersOf(sheet);
+  if (armor?.untrained && strOrDex(input.ability)) {
+    worse = true;
+    because.push(`${armor.untrained}: Disadvantage on every roll made with Strength or Dexterity.`);
+  }
+  if (armor?.stealth && input.kind === "check" && input.skill === "stealth" && input.ability === "dex") {
+    worse = true;
+    because.push(armor.stealth);
+  }
   // The features on the sheet that are always on (src/shared/rulebook-features.ts). Each line is its sentence in the book.
   const has = (id: FeatureId): boolean => hasFeature(sheet.features, id);
   const against = input.against ?? [];
@@ -628,6 +722,7 @@ export function planCheck(
   let jack = false;
   let extra = 0;
   let floor = 0;
+  let floorName = "Reliable Talent";
   let least = 0;
   if (input.kind === "check") {
     // "any ability check you make that uses a skill proficiency you lack and that doesn't otherwise use your Proficiency Bonus"
@@ -689,6 +784,27 @@ export function planCheck(
     better = true;
     because.push("Large Form: Advantage on a Strength check.");
   }
+  // classes/druid/druid-class-features/level-2-wild-shape: "If a skill or saving throw modifier in the Beast's stat
+  // block is higher than yours, use the one in the stat block." A skill's modifier there is for the ability the skill goes with.
+  const printed = !sheet.shape ? undefined : input.kind === "save" ? sheet.shape.saves[input.ability] : input.skill !== "" && skillOf(input.skill)?.ability === input.ability ? sheet.shape.skills[input.skill] : undefined;
+  if (sheet.shape && printed !== undefined && printed > modifier + proficiency) {
+    extra += printed - (modifier + proficiency);
+    because.push(`The ${sheet.shape.name}'s stat block has this at ${signed(printed)}, higher than their own ${signed(modifier + proficiency)}: the stat block's counts.`);
+  }
+  if (input.lean) {
+    if (input.lean.better.length > 0) better = true;
+    if (input.lean.worse.length > 0) worse = true;
+    because.push(...input.lean.better, ...input.lean.worse);
+    for (const e of input.lean.extra) {
+      extra += e.amount;
+      because.push(e.why);
+    }
+    if (input.lean.floor && input.lean.floor.at > floor) {
+      floor = input.lean.floor.at;
+      floorName = input.lean.floor.name;
+      because.push(`${floorName}: a ${floor - 1} or lower on the die counts as ${floor}.`);
+    }
+  }
   // "If your total for a Strength check or Strength saving throw is less than your Strength score"
   if (has("indomitable-might") && input.ability === "str") {
     least = sheet.scores.str;
@@ -700,7 +816,7 @@ export function planCheck(
   const mode: RollMode = better && worse ? "normal" : better ? "advantage" : worse ? "disadvantage" : "normal";
   if (better && worse) because.push("Advantage and Disadvantage cancel: one die.");
   if (fails) because.push(fails);
-  return { modifier, proficiency, expert, byTool: withTool && !inSkill, penalty, mode, fails, because, jack, extra, floor, least, lucky: has("luck") };
+  return { modifier, proficiency, expert, byTool: withTool && !inSkill, penalty, mode, fails, because, jack, extra, floor, ...(floor > 0 ? { floorName } : {}), least, lucky: has("luck") };
 }
 
 /**
@@ -718,7 +834,7 @@ export function throwCheck(plan: CheckPlan, dc: number, d20: () => number): { di
   const dice = plan.mode === "normal" ? [die()] : [die(), die()];
   let used = plan.mode === "advantage" ? Math.max(...dice) : plan.mode === "disadvantage" ? Math.min(...dice) : dice[0]!;
   if (plan.floor > 0 && used < plan.floor) {
-    notes.push(`Reliable Talent: the ${used} on the die counts as ${plan.floor}.`);
+    notes.push(`${plan.floorName ?? "Reliable Talent"}: the ${used} on the die counts as ${plan.floor}.`);
     used = plan.floor;
   }
   let total = used + plan.modifier + plan.proficiency + plan.extra - plan.penalty;
@@ -851,7 +967,15 @@ export interface RulebookPlay {
   /** The player's own character's level and Experience Points, and what could be added to them now. */
   experience?: ExperienceView;
   /** In a world played the Full way: the class features of those in the scene, with what each has left and what can be used. Left out when nobody has any. */
+  /** Whose Heroic Inspiration could throw a die of the last line again. */
+  inspire?: InspireView[];
+  /** Who could mend a roll of theirs on the last line that failed, and with what: a Bardic Inspiration die, Indomitable (rulebook-mend.ts). */
+  mend?: MendOffer[];
+  /** The Bardic Inspiration dice held now. */
+  bardic?: DieHeld[];
   uses?: UsesView[];
+  /** In a fight: the hit that just landed on someone of the player's side, and the Reactions that can answer it before anything else happens. Left out when there is none. */
+  answer?: AnswerOffer;
 }
 
 /** A world's Rule book page. */
@@ -860,4 +984,8 @@ export interface RulebookWorldView {
   sheets: Record<number, Sheet>;
   /** The species this world made for itself, beside the rule book's. */
   species: OwnSpecies[];
+  /** The subclasses it has beside the one the rule book prints for each class. */
+  subclasses: OwnSubclass[];
+  /** In a world played the Full way: when each person last finished a Long Rest, by person id. */
+  rested?: Record<number, string>;
 }

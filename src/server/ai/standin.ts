@@ -164,7 +164,8 @@ export function standinReply(req: AiRequest, salt = 0): string {
   // "Dexterity (Sleight of Hand) with Thieves' Tools, hard." names a tool).
   const book = req.prompt.system.find((p) => p.label === "The rule book");
   if (book) {
-    for (const m of last.matchAll(/<dice>(?:Check|Saving throw) for ([^,]+),[^<]*? (Succeeded|Failed)\.<\/dice>/g)) {
+    // The line may go on after how it came out: a die thrown again, or a roll that was mended.
+    for (const m of last.matchAll(/<dice>(?:Check|Saving throw) for ([^,]+),[^<]*? (Succeeded|Failed)\.[^<]*<\/dice>/g)) {
       parts.push(`${m[1] ?? "Someone"} ${m[2] === "Succeeded" ? "manages it" : "does not manage it"}.`);
     }
     // "This changes hands: Sam Calloway gets a silver key; 12 GP." has it write that down the way a narrator would.

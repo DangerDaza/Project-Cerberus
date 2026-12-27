@@ -44,9 +44,11 @@ describe("what a class adds to an attack", () => {
     // A Barbarian only while raging; a Berserker's Frenzy from level 3.
     expect(ticks(state("barbarian", 1))).toEqual([]);
     expect(ticks(state("barbarian", 1), ["rage"])).toEqual(["rage-damage"]);
-    expect(ticks(state("barbarian", 3), ["rage"])).toEqual(["rage-damage"]);
-    expect(ticks(state("barbarian", 2, { sub: true }), ["rage"])).toEqual(["rage-damage"]);
-    expect(ticks(state("barbarian", 3, { sub: true }), ["rage"])).toEqual(["rage-damage", "frenzy"]);
+    // A Reckless Attack from level 2, raging or not.
+    expect(ticks(state("barbarian", 2))).toEqual(["reckless-attack"]);
+    expect(ticks(state("barbarian", 3), ["rage"])).toEqual(["reckless-attack", "rage-damage"]);
+    expect(ticks(state("barbarian", 2, { sub: true }), ["rage"])).toEqual(["reckless-attack", "rage-damage"]);
+    expect(ticks(state("barbarian", 3, { sub: true }), ["rage"])).toEqual(["reckless-attack", "rage-damage", "frenzy"]);
     // Rage Damage starts ticked for a blow by hand and unticked for a shot, since it asks for Strength.
     expect(strikeTicks(state("barbarian", 1), ["rage"], "melee")[0]!.start).toBe(true);
     expect(strikeTicks(state("barbarian", 1), ["rage"], "ranged")[0]!.start).toBe(false);
@@ -162,7 +164,10 @@ describe("a class's extras in a story", () => {
   const total = (roll: { damage: { total: number }[] }): number => roll.damage.reduce((sum, d) => sum + d.total, 0);
 
   it("a Rogue's Sneak Attack rolls its dice with the weapon's, and says so only on a hit", async () => {
-    const storyId = await ready("rogue", 5, {}, null, 120);
+    // A Rapier is a Finesse weapon; their Longsword is not, and gets no Sneak Attack.
+    const storyId = await ready("rogue", 5, { attacks: [sword, { ...sword, name: "Rapier" }] }, null, 120);
+    expect(total(attackWith(t.world, storyId, { personId: sam(), targetId: sarah(), attack: "Longsword", extras: ["sneak-attack"] }, { writing: false }).attack!)).toBe(7);
+    const strike = (id: number, more: Record<string, unknown> = {}) => attackWith(t.world, id, { personId: sam(), targetId: sarah(), attack: "Rapier", ...more }, { writing: false }).attack!;
     const plain = strike(storyId);
     // 1d8 (a 4) + 3.
     expect(plain.hit).toBe(true);
@@ -172,7 +177,7 @@ describe("a class's extras in a story", () => {
     // Three more d6 at level 5, a 4 each.
     expect(total(sneak)).toBe(7 + 12);
     expect(sneak.because).toContain("Sneak Attack: 3d6 more.");
-    expect(hp(storyId, sarah())).toBe(120 - 7 - 19);
+    expect(hp(storyId, sarah())).toBe(120 - 7 - 7 - 19);
     const cunning = strike(storyId, { extras: ["sneak-attack", "cunning-strike"] });
     expect(total(cunning)).toBe(7 + 8);
     expect(cunning.because).toContain("Sneak Attack: 2d6 more, one die given up for a Cunning Strike.");

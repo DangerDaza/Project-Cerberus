@@ -15,9 +15,11 @@ import { castingFromStatBlock } from "./rulebook-spells.ts";
 import { CHALLENGE_RATINGS } from "./rulebook-encounter.ts";
 import { featureOf, featuresFromStatBlock } from "./rulebook-features.ts";
 import { vitalsFromStatBlock } from "./rulebook-full.ts";
+import type { BeastForm } from "./rulebook-shape.ts";
 import {
   ABILITIES,
   ABILITY_NAME,
+  CREATURE_SIZES,
   PROFICIENCY_MAX,
   PROFICIENCY_MIN,
   SCORE_MAX,
@@ -29,13 +31,14 @@ import {
   skillFrom,
   skillOf,
   toolFrom,
+  type CreatureSize,
   type Sheet,
   type SkillId,
   type ToolId,
 } from "./rulebook-play.ts";
 
 /** The parts of a stat block a sheet is made from. */
-export type StatBlockNumbers = Pick<CreatureEntry, "name" | "abilities" | "challenge" | "fields" | "armorClass" | "hitPoints" | "initiative">;
+export type StatBlockNumbers = Pick<CreatureEntry, "name" | "abilities" | "challenge" | "fields" | "armorClass" | "hitPoints" | "initiative"> & Partial<Pick<CreatureEntry, "sizes">>;
 
 export interface SheetFromBook {
   sheet: Sheet;
@@ -147,6 +150,9 @@ export function sheetFromStatBlock(block: StatBlockNumbers, asPrinted?: Pick<Rul
   // What it is worth as an opponent: the Challenge Rating and XP of its own Challenge line. Its XP in a lair is not taken.
   const rating = block.challenge.rating;
   const challenge = rating !== undefined && CHALLENGE_RATINGS.includes(rating) && block.challenge.xp !== undefined ? { rating, xp: block.challenge.xp } : undefined;
+  // "Medium or Small" is a choice the book leaves open; the bigger of the two is taken.
+  const sizes = (block.sizes ?? []).map((s) => CREATURE_SIZES.indexOf(s.toLowerCase() as CreatureSize)).filter((i) => i >= 0);
+  const size = CREATURE_SIZES[Math.max(...sizes, -1)];
   return {
     sheet: {
       scores,
@@ -161,6 +167,7 @@ export function sheetFromStatBlock(block: StatBlockNumbers, asPrinted?: Pick<Rul
       ...(cast.casting ? { casting: cast.casting } : {}),
       ...(features.length > 0 ? { features } : {}),
       ...(challenge ? { challenge } : {}),
+      ...(size ? { size } : {}),
     },
     notes,
     fightNotes: [
@@ -170,4 +177,17 @@ export function sheetFromStatBlock(block: StatBlockNumbers, asPrinted?: Pick<Rul
       ...(features.length > 0 ? [`Ticked under Features, from its traits: ${features.map((id) => featureOf(id)?.name ?? id).join(", ")}.`] : []),
     ],
   };
+}
+
+/**
+ * A stat block as a Druid's Wild Shape takes it (src/shared/rulebook-shape.ts):
+ * the sheet it works out to, and the saving throw and skill modifiers it
+ * prints, as printed. A stat block prints a saving throw for every ability,
+ * and a modifier only for the skills on its Skills line.
+ */
+export function formFromStatBlock(block: StatBlockNumbers & Pick<CreatureEntry, "id">, asPrinted?: Pick<RuleStatBlock, "name" | "sections">): BeastForm {
+  const saves = Object.fromEntries(ABILITIES.map((a) => [a, block.abilities[a].save])) as Record<Ability, number>;
+  const skills: Partial<Record<SkillId, number>> = {};
+  for (const { skill, bonus } of readSkillsLine(block.fields.Skills ?? "")) skills[skill] = bonus;
+  return { id: block.id, name: block.name, saves, skills, sheet: sheetFromStatBlock(block, asPrinted).sheet };
 }

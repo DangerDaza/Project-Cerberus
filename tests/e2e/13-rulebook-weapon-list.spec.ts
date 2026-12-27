@@ -118,6 +118,48 @@ test("going up a level opens the same list", async ({ page, request }) => {
   expect(saved.character).toMatchObject({ level: 4, choices: { picks: { masteries: ["weapon:greatsword", "weapon:flail", "weapon:javelin", "weapon:longbow"] } } });
 });
 
+test("a weapon already saved is changed only after a Long Rest, and a Fighter changes one", async ({ page, request }) => {
+  const { worldId, storyId } = await openStory(page, request);
+  const world = await json<WorldDetail>(await request.get(`/api/worlds/${worldId}`));
+  const sam = world.people.find((p) => p.name === "Sam Calloway")!.id;
+  await json(await request.put(`/api/worlds/${worldId}/rulebook`, { data: { mode: "full" } }));
+  const vitals = { hpMax: 30, ac: 13, speed: 30, initiative: 0, resist: [], immune: [], vulnerable: [], deathSaves: true };
+  await json(
+    await request.put(`/api/worlds/${worldId}/people/${sam}/sheet`, {
+      data: { vitals, character: { cls: "class:fighter", level: 1, background: null, species: null, choices: null, masteries: ["weapon:maul", "weapon:mace"] } },
+    }),
+  );
+  const chooser = page.getByRole("dialog", { name: "Choose weapon masteries" });
+
+  // One place is open and is filled freely. The two that are saved are held.
+  const sheet = await openSheet(page, worldId, "Sam Calloway", { folded: true });
+  await sheet.locator("[data-weapon-choose]").click();
+  await expect(row(chooser, "Maul").locator("[data-weapon-held]")).toHaveText("Can be changed after a Long Rest");
+  await expect(row(chooser, "Maul").getByRole("button")).toHaveCount(0);
+  await chooser.getByRole("button", { name: "Choose Club" }).click();
+  await expect(chooser.getByRole("button", { name: "Take Club off" })).toBeVisible();
+  await chooser.getByRole("button", { name: "Done" }).click();
+  await sheet.getByRole("button", { name: "Save" }).click();
+  await expect(sheet).toHaveCount(0);
+
+  await json(await request.post(`/api/worlds/${worldId}/stories/${storyId}/book/rest`, { data: { kind: "long", people: [{ personId: sam }] } }));
+  await page.reload();
+  const rested = await openSheet(page, worldId, "Sam Calloway", { folded: true });
+  await expect(rested.locator("[data-weapon-swap]")).toHaveText("They have finished a Long Rest: one of those already saved can be changed.");
+  await rested.locator("[data-weapon-choose]").click();
+  await chooser.getByRole("button", { name: "Take Maul off" }).click();
+  await expect(chooser.locator("[data-weapon-held]")).toHaveCount(2);
+  await chooser.getByRole("button", { name: "Choose Longsword" }).click();
+  await chooser.getByRole("button", { name: "Done" }).click();
+  await rested.getByRole("button", { name: "Save" }).click();
+  await expect(rested).toHaveCount(0);
+
+  // That rest is used up.
+  const after = await openSheet(page, worldId, "Sam Calloway", { folded: true });
+  await expect(after.locator("[data-weapon-swap]")).toHaveText("Those already saved can be changed after a Long Rest.");
+  await expect(after.locator("[data-weapon-chosen]")).toHaveCount(3);
+});
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 } });
   test("the list of weapons keeps inside the screen", async ({ page, request }) => {

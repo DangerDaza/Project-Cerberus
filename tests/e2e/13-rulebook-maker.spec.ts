@@ -47,6 +47,8 @@ test("a character is made step by step from the rule book, and the sheet can sti
     "Tools: 1 more for Soldier.",
     "Equipment: Fighter's starting equipment, A, B or C.",
     "Equipment: Soldier's starting equipment, A or B.",
+    "Species: Size.",
+    "Species: An Origin feat.",
   ]);
 
   // The scores: the Standard Array where the book suggests it for a Fighter. Taking a number another ability has swaps the two.
@@ -102,6 +104,9 @@ test("a character is made step by step from the rule book, and the sheet can sti
   // What a Fighter chooses for themselves: a Fighting Style, and the three kinds of weapon whose mastery they use.
   await maker.locator('[data-pick="style"] [data-pick-option="great-weapon-fighting"] input').check();
   await chooseMasteries(maker, ["Greatsword", "Flail", "Javelin"]);
+  // What a Human chooses: their size and an Origin feat.
+  await maker.locator('[data-pick="size"] [data-pick-option="medium"] input').check();
+  await maker.locator('[data-pick="feat"] [data-pick-option="alert"] input').check();
   await expect(maker.locator("[data-maker-open]")).toHaveCount(0);
   await expect(maker.locator("[data-maker-done]")).toBeVisible();
 
@@ -183,7 +188,7 @@ test("in a world played Light the steps ask for no equipment and no spells, and 
   const { sheet, maker } = await openSteps(page, worldId, { cls: "Bard", level: "2", background: "Acolyte", species: "Human" });
 
   // Light keeps scores and proficiencies. What a fight needs is neither asked for nor counted as still to choose.
-  await expect(maker.locator("[data-maker-step]")).toHaveCount(4);
+  await expect(maker.locator("[data-maker-step]")).toHaveCount(5);
   await expect(maker.locator('[data-maker-step="equipment"]')).toHaveCount(0);
   await expect(maker.locator('[data-maker-step="spells"]')).toHaveCount(0);
   await expect(maker.locator("[data-maker-vitals]")).toHaveCount(0);
@@ -202,6 +207,9 @@ test("in a world played Light the steps ask for no equipment and no spells, and 
   await expect(maker.locator('[data-maker-expertise="deception"]')).toBeDisabled();
   await maker.locator("[data-maker-raise]").selectOption("1-1-1");
   await maker.locator("[data-maker-species-skill]").selectOption("stealth");
+  // What a Human chooses: their size and an Origin feat.
+  await maker.locator('[data-pick="size"] [data-pick-option="medium"] input').check();
+  await maker.locator('[data-pick="feat"] [data-pick-option="alert"] input').check();
   await expect(maker.locator("[data-maker-done]")).toBeVisible();
 
   await maker.locator("[data-maker-take]").click();

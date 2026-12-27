@@ -4,10 +4,17 @@
 // rolling; this only asks for it and says what will be rolled beforehand.
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { againWords } from "../../shared/rulebook-inspire.ts";
+import { mendWords } from "../../shared/rulebook-mend.ts";
 import { damageNumbers } from "../../shared/rulebook-attack.ts";
 import { eventNumbers } from "../../shared/rulebook-full.ts";
-import { afterWords, castResultWords, didWords } from "../../shared/rulebook-short.ts";
-import { ABILITIES, ABILITY_NAME, signed, type RulebookPlay } from "../../shared/rulebook-play.ts";
+import { givenWords } from "../../shared/rulebook-lasting.ts";
+import { shareShots, shotCount, shotsWords } from "../../shared/rulebook-shots.ts";
+import { afterWords, castResultWords, didWords, givenShort } from "../../shared/rulebook-short.ts";
+import { classStateOf } from "../../shared/rulebook-classes.ts";
+import type { DamageType } from "../../shared/rulebook-full.ts";
+import { NO_META, TRANSMUTE_TYPES, metaAsked, metaShort, type MetaAsk } from "../../shared/rulebook-metamagic.ts";
+import { ABILITIES, ABILITY_NAME, plainSheet, signed, type RulebookPlay } from "../../shared/rulebook-play.ts";
 import type { Ability, SpellEntry } from "../../shared/rulebook.ts";
 import {
   castHead,
@@ -24,11 +31,13 @@ import {
   type Casting,
   type SpellView,
 } from "../../shared/rulebook-spells.ts";
+import { giftTick, giftsLeft } from "../../shared/rulebook-strikes.ts";
 import { perName } from "../../shared/rulebook-spell-list.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { api } from "../api.ts";
 import { Button, Field, NumberInput } from "../ui.tsx";
 import { SpellChooser } from "./SpellList.tsx";
+import { MetaTicks } from "./Metamagic.tsx";
 import { HeldNote, Told } from "./Told.tsx";
 
 // ---- the Cast panel under the line you write on --------------------------------------
@@ -51,12 +60,21 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
   const spell = caster?.spells.find((s) => s.name === picked) ?? caster?.spells[0];
   const [slot, setSlot] = useState(0);
   const [targets, setTargets] = useState<number[]>([]);
+  // For darts, rays and beams: how many more than one of them somebody is to get.
+  const [extra, setExtra] = useState<Record<number, number>>({});
   const [ritual, setRitual] = useState(false);
   // A spell a feature lets them cast without a spell slot is cast that way first, unless they would rather spend one.
   const [withSlot, setWithSlot] = useState(false);
   const [plain, setPlain] = useState(false);
   const [again, setAgain] = useState(false);
+  // What the spell's words have the caster choose: Guidance's skill, Resistance's damage type, Hex's ability.
+  const [choice, setChoice] = useState("");
   const [over, setOver] = useState(false);
+  const [gifted, setGifted] = useState(false);
+  const [byPoints, setByPoints] = useState(false);
+  const [turned, setTurned] = useState(false);
+  // A Sorcerer's Metamagic for this casting: the options ticked, and what some of them ask besides.
+  const [metaAsk, setMetaAsk] = useState<MetaAsk>(NO_META);
   const [edge, setEdge] = useState<"none" | "advantage" | "disadvantage">("none");
   const [working, setWorking] = useState(false);
   const ref = useRef<HTMLFormElement>(null);
@@ -83,23 +101,59 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
 
   const people = (book.standing ?? []).filter((s) => s.standing.state !== "dead");
   const freeLeft = spell && spell.how === "slot" ? (spell.free ?? 0) : 0;
-  const free = freeLeft > 0 && !withSlot && !again && !(ritual && spell?.ritual);
-  const bySlot = !!spell && spell.how === "slot" && !(ritual && spell.ritual) && !again && !free;
+  // A subclass of the world's own can have another way to cast it now, which the app takes by itself.
+  const way = spell?.way && !again && !(ritual && spell.ritual) ? spell.way : undefined;
+  const mayPoints = !!spell?.points && spell.points.left >= spell.points.cost && !way?.free && !again && !(ritual && spell.ritual);
+  const points = mayPoints && byPoints;
+  const free = freeLeft > 0 && !points && !way?.free && !withSlot && !again && !(ritual && spell?.ritual);
+  const bySlot = !!spell && spell.how === "slot" && !(ritual && spell.ritual) && !again && !free && !points && !way?.free;
   const open = caster.slots.filter((s) => s.left > 0 && spell && s.level >= spell.level);
   const levels = [...new Set(open.map((s) => s.level))].sort((a, b) => a - b);
   const slotLevel = bySlot ? (levels.includes(slot) ? slot : (levels[0] ?? 0)) : spell ? spell.asLevel || spell.level : 0;
   // A saving throw the spell asks for later is not made at the casting: it waits for "It is already cast".
   const later = !!spell?.effect && spell.effect.when !== "cast" && !again;
   const effect = spell && !plain && !later ? spell.effect : null;
-  const dice = effect && spell ? effectDice(effect, { above: spell.level > 0 ? Math.max(0, slotLevel - spell.level) : 0, casterLevel: caster.level, modifier: caster.modifier }) : { damage: [], heal: null };
-  const will = effectWords(effect, dice, { dc: caster.dc, bonus: caster.bonus });
-  const aimed = targets.filter((t) => people.some((p) => p.personId === t) && !(effect?.attack && t === caster.personId));
+  const dice = effect && spell ? effectDice(effect, { above: spell.level > 0 ? Math.max(0, slotLevel - spell.level) : 0, casterLevel: caster.level, modifier: (spell.own ?? caster).modifier }) : { damage: [], heal: null };
+  // A subclass of the world's own can turn the damage of their spells into another type.
+  const turns = caster.turns && dice.damage.length > 0 && !spell?.own ? caster.turns : undefined;
+  // A spell the app keeps for as long as it is held (src/shared/rulebook-held.ts): a Hex or a Hunter's Mark is for
+  // another creature, and is put on a new one when that one has dropped.
+  const onOther = !!spell?.held && !!spell.named && !plain;
+  const moving = !!spell?.moves && again && !plain;
+  const needsChoice = !!spell?.choice && !again && !plain;
+  const chosen = spell?.choice?.options.includes(choice) ? choice : "";
+  const aimed = targets.filter((t) => people.some((p) => p.personId === t) && !((effect?.attack || onOther) && t === caster.personId));
   const spent = bySlot && levels.length === 0;
   const noneLeft = !!spell && spell.how === "day" && spell.left <= 0 && !again;
-  const ready = !!spell && !spent && !noneLeft && (!effect || aimed.length > 0);
+  // Metamagic changes a spell as it is cast: there is none for one cast before.
+  const metaView = !again ? caster.meta : undefined;
+  const others = aimed.filter((t) => t !== caster.personId);
+  const meta = metaView && spell ? metaAsked(metaView, metaAsk, { ...(spell.unfit ? { unfit: spell.unfit } : {}), rolls: !!effect, aimed: others, kinds: dice.damage.map((p) => p.kind) }) : null;
+  // What will be rolled, in words: with the damage type Transmuted Spell makes it.
+  const becomes = meta?.request.transmuted as DamageType | undefined;
+  const shown = becomes ? { ...dice, damage: dice.damage.map((p) => ((TRANSMUTE_TYPES as readonly string[]).includes(p.kind) ? { ...p, kind: becomes } : p)) } : dice;
+  const will = effectWords(effect, shown, { dc: (spell?.own ?? caster).dc, bonus: (spell?.own ?? caster).bonus });
+  // The number of creatures the spell's own words give it, with one more for each spell slot level above its own, and
+  // one more again for Twinned Spell.
+  const most = spell?.most && !again && !plain ? spell.most + (spell.more && spell.level > 0 ? Math.max(0, slotLevel - spell.level) + (meta?.ids.includes("twinned-spell") ? 1 : 0) : 0) : 0;
+  // Darts, rays and beams: one for each creature ticked, the rest where the player puts them; what they leave goes
+  // round those ticked in their order, as the app shares them out (src/shared/rulebook-shots.ts).
+  const shots = spell?.shots && effect ? spell.shots : undefined;
+  const shotTotal = shots && spell ? shotCount(shots, { level: spell.level, slot: slotLevel, casterLevel: caster.level }) : 0;
+  const named: number[] = [...aimed];
+  if (shots) for (const t of aimed) for (let i = 0; i < (extra[t] ?? 0) && named.length < shotTotal; i++) named.push(t);
+  const shared = shots && aimed.length > 0 ? shareShots(shotTotal, named) : null;
+  const sharedOut = shared && "to" in shared ? shared.to : null;
+  const tooMany = (most > 0 && aimed.length > most) || (!!shots && aimed.length > shotTotal);
+  // Why no new spell is cast now, as the server would say it: a Rage, armour they lack training with, a Beast's form.
+  // What a spell cast before still does is rolled all the same.
+  const barred = again && !plain ? "" : (caster.barred ?? spell?.barred ?? "");
+  const ready = !!spell && !barred && !spent && !noneLeft && (!effect || aimed.length > 0) && !tooMany && (!needsChoice || chosen !== "") && (!onOther || (moving ? aimed.length === 1 : aimed.length > 0)) && !meta?.problem;
   // An Evoker's Overchannel, from Wizard level 14: for a spell that deals damage, cast with a spell slot of level 1 to 5.
   const mayOver = caster.overchannel !== undefined && bySlot && slotLevel >= 1 && slotLevel <= 5 && dice.damage.length > 0;
   const overNow = mayOver && over;
+  // A Goliath's Fire's Burn, Frost's Chill or Hill's Tumble goes with a spell attack that hits.
+  const gift = effect?.attack ? giftTick(classStateOf(book.sheets[caster.personId] ?? plainSheet()), giftsLeft((book.uses ?? []).find((u) => u.personId === caster.personId))) : null;
 
   function submit(e: FormEvent): void {
     e.preventDefault();
@@ -109,19 +163,27 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
       personId: caster.personId,
       spell: spell.name,
       slot: bySlot ? slotLevel : 0,
-      targets: aimed,
+      targets: sharedOut ? sharedOut.flatMap((x) => Array.from({ length: x.count }, () => x.id)) : aimed,
       ritual: ritual && spell.ritual && spell.how === "slot" && !again,
       free,
       plain,
       again: again && !plain,
+      ...(needsChoice && chosen ? { choice: chosen } : {}),
       advantage: edge === "advantage",
       disadvantage: edge === "disadvantage",
+      ...(points ? { points: true } : {}),
+      ...(turns && turned ? { turned: true } : {}),
       ...(overNow ? { overchannel: true } : {}),
+      ...(gift && gifted ? { gift: true } : {}),
+      ...(meta?.request ?? {}),
     }).then((ok) => {
       setWorking(false);
       if (ok) {
         setAgain(false);
         setOver(false);
+        setGifted(false);
+        // The points are spent: the next casting asks for its own.
+        setMetaAsk(NO_META);
       }
     });
   }
@@ -171,7 +233,13 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
       ) : (
         <>
           <p className="fine" data-cast-meta>
-            {spell.meta} <a href={`#/rulebook/${spell.section.split("/").map(encodeURIComponent).join("/")}`}>Read it in the rule book</a>
+            {spell.meta}{" "}
+            {spell.own && (
+              <span data-cast-own>
+                Cast with {ABILITY_NAME[spell.own.ability]}: spell save DC {spell.own.dc}, {signed(spell.own.bonus)} to hit.{" "}
+              </span>
+            )}
+            <a href={`#/rulebook/${spell.section.split("/").map(encodeURIComponent).join("/")}`}>Read it in the rule book</a>
           </p>
           <div className="form-two">
             {bySlot ? (
@@ -191,13 +259,29 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
                   ? "Cast before: nothing more is spent."
                   : ritual && spell.ritual
                     ? "Cast as a Ritual: it takes 10 minutes longer and costs no spell slot."
-                    : free
+                    : way?.free
+                      ? "It costs no spell slot now."
+                      : points
+                        ? `Cast for ${spell.points!.cost} of ${spell.points!.name}: no spell slot.`
+                        : free
                       ? `Cast without a spell slot: ${freeLeft === 1 ? "once more" : `${freeLeft} more times`} before a Long Rest.`
                       : payWords(spell)}
               </p>
             )}
-            {effect && (
-              <Field label="How the moment leans" hint={effect.attack ? "For the spell attack." : "For the saving throws."}>
+            {needsChoice && (
+              <Field label={`The ${spell.choice!.what} it is for`}>
+                <select value={chosen} onChange={(e) => setChoice(e.target.value)} data-cast-choice>
+                  <option value="">Choose one</option>
+                  {spell.choice!.options.map((o) => (
+                    <option key={o} value={o}>
+                      {o}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
+            {effect && !effect.sure && (
+              <Field label="How the moment leans" hint={effect.attack ? (shots ? `For each ${shots.one}'s attack roll.` : "For the spell attack.") : "For the saving throws."}>
                 <select value={edge} onChange={(e) => setEdge(e.target.value as typeof edge)}>
                   <option value="none">Neither way</option>
                   <option value="advantage">Advantage</option>
@@ -207,14 +291,34 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
             )}
           </div>
           <div className="cast-targets" role="group" aria-label="Cast at">
-            <span className="field-label">Cast at</span>
+            <span className="field-label">
+              Cast at
+              {most > 0 && (
+                <span className="field-hint" data-cast-most data-over={tooMany ? "" : undefined}>
+                  {" "}
+                  {most === 1 ? "One creature." : `At most ${most} creatures.`}
+                </span>
+              )}
+              {spell.held && !spell.named && !again && !plain && aimed.length === 0 && (
+                <span className="field-hint" data-cast-self>
+                  {" "}
+                  With nobody ticked it is on {caster.name}.
+                </span>
+              )}
+              {shots && (
+                <span className="field-hint" data-cast-shots-most data-over={tooMany ? "" : undefined}>
+                  {" "}
+                  {shotTotal === 1 ? `One ${shots.one}: one creature.` : `${shotsWords(shots, shotTotal)[0]!.toUpperCase()}${shotsWords(shots, shotTotal).slice(1)}, at one creature or shared out.`}
+                </span>
+              )}
+            </span>
             <div className="row hp-ticks">
               {people.map((p) => (
                 <label className="check" key={p.personId}>
                   <input
                     type="checkbox"
                     checked={targets.includes(p.personId)}
-                    disabled={!!effect?.attack && p.personId === caster.personId}
+                    disabled={(!!effect?.attack || onOther) && p.personId === caster.personId}
                     onChange={(e) => setTargets(e.target.checked ? [...targets, p.personId] : targets.filter((t) => t !== p.personId))}
                   />
                   <span>{p.name}</span>
@@ -222,7 +326,57 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
               ))}
             </div>
           </div>
+          {shots && sharedOut && shotTotal > 1 && (
+            <div className="row hp-ticks" role="group" aria-label={`How many ${shots.one}s each`} data-cast-shots>
+              {sharedOut.map((x) => {
+                const name = people.find((p) => p.personId === x.id)?.name ?? "";
+                return (
+                  <span className="check" key={x.id} data-cast-shot={x.id}>
+                    <Button small disabled={(extra[x.id] ?? 0) === 0} aria-label={`One ${shots.one} less at ${name}`} onClick={() => setExtra({ ...extra, [x.id]: Math.max(0, (extra[x.id] ?? 0) - 1) })}>
+                      −
+                    </Button>
+                    <span data-cast-shot-count>
+                      {name}: {x.count}
+                    </span>
+                    <Button small disabled={named.length >= shotTotal} aria-label={`One ${shots.one} more at ${name}`} onClick={() => setExtra({ ...extra, [x.id]: (extra[x.id] ?? 0) + 1 })}>
+                      +
+                    </Button>
+                  </span>
+                );
+              })}
+            </div>
+          )}
+          {way && (
+            <p className="fine" data-cast-way>
+              {way.says}
+            </p>
+          )}
+          {metaView && meta && (
+            <MetaTicks
+              view={metaView}
+              asked={meta}
+              ask={metaAsk}
+              onAsk={setMetaAsk}
+              aimed={people.filter((p) => others.includes(p.personId)).map((p) => ({ personId: p.personId, name: p.name }))}
+              seeking={metaView.options.some((o) => o.id === "seeking-spell")}
+            />
+          )}
           <div className="row hp-ticks">
+            {mayPoints && (
+              <label className="check">
+                <input type="checkbox" checked={byPoints} onChange={(e) => setByPoints(e.target.checked)} data-cast-points />
+                <span>
+                  For {spell.points!.cost} of {spell.points!.name}, and no spell slot
+                  <span className="field-hint">{spell.points!.left} left.</span>
+                </span>
+              </label>
+            )}
+            {turns && (
+              <label className="check">
+                <input type="checkbox" checked={turned} onChange={(e) => setTurned(e.target.checked)} data-cast-turned />
+                <span>Its damage is {turns}</span>
+              </label>
+            )}
             {spell.ritual && spell.how === "slot" && (
               <label className="check">
                 <input type="checkbox" checked={ritual} onChange={(e) => setRitual(e.target.checked)} disabled={again} />
@@ -247,6 +401,24 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
                 <span>It is already cast: only roll it again</span>
               </label>
             )}
+            {spell.moves && caster.holding === spell.name && (
+              <label className="check">
+                <input type="checkbox" checked={again} onChange={(e) => setAgain(e.target.checked)} data-cast-move />
+                <span>
+                  It is already cast: put it on a new creature
+                  <span className="field-hint">Once the creature it is on has dropped to 0 Hit Points.</span>
+                </span>
+              </label>
+            )}
+            {gift && (
+              <label className="check">
+                <input type="checkbox" checked={gifted} onChange={(e) => setGifted(e.target.checked)} data-cast-gift />
+                <span>
+                  {gift.name}
+                  <span className="field-hint">{gift.says}</span>
+                </span>
+              </label>
+            )}
             {mayOver && (
               <label className="check">
                 <input type="checkbox" checked={over} onChange={(e) => setOver(e.target.checked)} data-cast-overchannel />
@@ -262,26 +434,38 @@ export function CastForm({ book, onCast, onClose }: { book: RulebookPlay; onCast
               </label>
             )}
           </div>
-          <p className="check-plan" data-cast-plan>
-            {will ? <b>{will} </b> : <b>The app casts it and rolls nothing. </b>}
-            <span className="fine">
-              {will
-                ? "Anything else the spell does is in its own words, which the narrator is given."
-                : later && !plain
-                  ? `Its saving throw comes ${spell.effect?.when === "end" ? "when the spell ends" : "later, in the moment the spell names"}: tick "It is already cast" then. What the spell does is in its own words, which the narrator is given.`
-                  : "What the spell does is in its own words, which the narrator is given. Deal any damage from Hit Points."}{" "}
-            </span>
-            {spell.concentration && !again && !(spell.freeFrom > 0 && slotLevel >= spell.freeFrom) && (
+          {barred ? (
+            <p className="check-plan" data-cast-barred>
+              <b>{barred}</b>
+            </p>
+          ) : (
+            <p className="check-plan" data-cast-plan>
+              {will ? <b>{will} </b> : <b>The app casts it and rolls nothing. </b>}
               <span className="fine">
-                It needs Concentration{caster.holding && caster.holding !== spell.name ? `, so ${caster.holding} ends` : ""}.{" "}
+                {will
+                  ? "Anything else the spell does is in its own words, which the narrator is given."
+                  : later && !plain
+                    ? `Its saving throw comes ${spell.effect?.when === "end" ? "when the spell ends" : "later, in the moment the spell names"}: tick "It is already cast" then. What the spell does is in its own words, which the narrator is given.`
+                    : "What the spell does is in its own words, which the narrator is given. Deal any damage from Hit Points."}{" "}
               </span>
-            )}
-          </p>
+              {spell.keeps && !plain && (
+                <span className="fine" data-cast-keeps>
+                  {spell.held ? "" : "In a fight the app keeps what it leaves and ends it by itself. "}
+                  {spell.keeps}{" "}
+                </span>
+              )}
+              {spell.concentration && !again && !(spell.freeFrom > 0 && slotLevel >= spell.freeFrom) && (
+                <span className="fine">
+                  It needs Concentration{caster.holding && caster.holding !== spell.name ? `, so ${caster.holding} ends` : ""}.{" "}
+                </span>
+              )}
+            </p>
+          )}
         </>
       )}
       <div className="row">
         <Button look="primary" type="submit" disabled={working || !ready}>
-          {again && !plain ? "Roll it again" : "Cast it"}
+          {moving ? "Move it" : again && !plain ? "Roll it again" : "Cast it"}
         </Button>
         {caster.holding && (
           <Button
@@ -316,7 +500,7 @@ export function CastLine({ roll, text }: { roll: DiceRoll; text: string }) {
   const numbers: string[] = [castCost(c)];
   if (c.rolled.length > 0) numbers.push(`${c.results.some((r) => r.book?.type === "heal") ? "Healing" : "Damage, rolled once"}: ${damageNumbers(c.rolled)}.`);
   for (const r of c.results) {
-    if (r.attack?.hit && r.damage.length > 0) numbers.push(`Damage to ${r.target}: ${damageNumbers(r.damage)}.`);
+    if ((r.attack?.hit || r.sure) && r.damage.length > 0) numbers.push(`Damage to ${r.target}: ${damageNumbers(r.damage)}.`);
     if (r.book && r.stood) numbers.push(`${eventNumbers(r.book, r.stood)}.`);
     if (r.held && r.held.dice.length > 0) numbers.push(heldNumbers(r.held));
   }
@@ -327,10 +511,17 @@ export function CastLine({ roll, text }: { roll: DiceRoll; text: string }) {
     ...c.results.flatMap((r) => [...(r.attack?.because ?? []), ...(r.save?.because ?? []), ...(r.more ? [r.more] : [])].map((line) => `${r.target}: ${line}`)),
     ...(c.own ?? []),
     ...(roll.book?.type === "damage" ? roll.book.because : []),
+    // What the casting left on people, which the fight's turns end, and what a saving throw made again took off.
+    ...new Set((roll.gives ?? []).map(givenWords)),
+    ...(roll.lifts ?? []).map((x) => `${c.spell} has ended on ${c.results.find((r) => r.targetId === x.personId)?.target ?? "them"}.`),
   ];
-  // Every target the dice settled something for has a line of their own.
-  const settled = c.results.map((r) => ({ r, words: castResultWords(r) }));
+  // Every target the dice settled something for, or the spell left something on, has a line of their own.
+  const leftOn = (personId: number): string => [...new Set((roll.gives ?? []).filter((g) => g.personId === personId).map(givenShort))].join(", ");
+  const freed = (personId: number): string => ((roll.lifts ?? []).some((x) => x.personId === personId) ? `free of ${c.spell}` : "");
+  const settled = c.results.map((r) => ({ r, words: [castResultWords(r), leftOn(r.targetId) && `now ${leftOn(r.targetId)}`, freed(r.targetId)].filter((t) => t !== "").join(", ") }));
   const listed = settled.some((x) => x.words !== "");
+  // A spell that is its caster's own (Shield, Blur) names nobody, and still leaves something on them.
+  const own = c.results.some((r) => r.targetId === c.personId) ? "" : leftOn(c.personId);
   const above = (c.how === "slot" || c.how === "pact") && c.slot > c.level ? ` with a level ${c.slot} slot` : "";
   const head = castHead(listed ? { ...c, results: [] } : c).replace(/^Spell\. /, "").replace(/\.$/, `${above}.`);
   const holds = castHolds(c);
@@ -348,15 +539,20 @@ export function CastLine({ roll, text }: { roll: DiceRoll; text: string }) {
       {head.slice(c.who.length)}
       {listed && (
         <ul className="told-each">
-          {settled.map(({ r, words }) => (
-            <li key={r.targetId}>
+          {settled.map(({ r, words }, i) => (
+            // Several rays at one creature are a line each.
+            <li key={i}>
               <b>{r.target}</b>: {words || "nothing for the app to settle"}.{r.held && ` ${heldLine(r.held)}`}
             </li>
           ))}
         </ul>
       )}
       {roll.book && roll.stood && <p>{`${c.who}: ${didWords(roll.book)}, ${afterWords(roll.stood)}.${roll.held ? ` ${heldLine(roll.held)}` : ""}`}</p>}
+      {own && <p data-cast-own>{`${c.who}: now ${own}.`}</p>}
       {holds && <p>{holds}</p>}
+      {c.meta && c.meta.length > 0 && <p data-metamagic-done>{metaShort(c.meta)}</p>}
+      {roll.inspired && <p>{againWords(roll.inspired)}</p>}
+      {roll.mended && <p data-mended>{mendWords(roll.mended)}</p>}
     </Told>
   );
 }

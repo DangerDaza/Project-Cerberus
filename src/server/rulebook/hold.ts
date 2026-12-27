@@ -7,13 +7,20 @@
 // any quarter (an attack, the Hit Points panel, another spell) can break
 // someone's Concentration.
 
+import { rollLean } from "./lean.ts";
 import { classKeyOf, classStateOf } from "../../shared/rulebook-classes.ts";
 import type { Standing } from "../../shared/rulebook-full.ts";
-import { planCheck, throwCheck } from "../../shared/rulebook-play.ts";
-import { castingOf, concentrationDc, type CastingState, type Held, type SpellEvent } from "../../shared/rulebook-spells.ts";
+import { META_WORDS } from "../../shared/rulebook-metamagic.ts";
+import { planCheck, type RollLean } from "../../shared/rulebook-play.ts";
+import { isMark } from "../../shared/rulebook-held.ts";
+import { castingOf, concentrationDc, heldSpells, type CastingState, type Held, type HeldSpell, type SpellEvent } from "../../shared/rulebook-spells.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { bookDice, countedConditions, sheetOf } from "./light.ts";
+import { dieOf } from "./dice.ts";
+import { checkFor, evenOut } from "./throw.ts";
+import { d4sNow } from "./stance.ts";
+import { sheetIn } from "./shape.ts";
 
 /** Everything that changed anyone's spellcasting in a story, in the order it happened. A new scene ends all Concentration. */
 export function spellEvents(world: WorldDb, storyId: number): SpellEvent[] {
@@ -28,7 +35,19 @@ export function spellEvents(world: WorldDb, storyId: number): SpellEvent[] {
     if (!d) continue;
     if (d.cast) {
       const c = d.cast;
-      events.push({ type: "cast", personId: c.personId, spell: c.spell, how: c.how, slot: c.slot, concentration: c.concentration });
+      const heightened = c.meta?.find((m) => m.id === "heightened-spell")?.on?.[0];
+      events.push({
+        type: "cast",
+        personId: c.personId,
+        spell: c.spell,
+        how: c.how,
+        slot: c.slot,
+        concentration: c.concentration,
+        on: [...new Set(c.results.map((r) => r.targetId))],
+        ...(c.choice ? { choice: c.choice } : {}),
+        ...(c.meta?.some((m) => m.id === "extended-spell") ? { extended: true as const } : {}),
+        ...(heightened !== undefined ? { heightened } : {}),
+      });
       for (const r of c.results) if (r.held && !r.held.kept) events.push({ type: "lost", personId: r.held.personId });
     }
     if (d.held && !d.held.kept) events.push({ type: "lost", personId: d.held.personId });
@@ -41,6 +60,14 @@ export function spellEvents(world: WorldDb, storyId: number): SpellEvent[] {
   }
   return events;
 }
+
+/** Every spell held with Concentration now, with whom it is on and what was chosen with it (src/shared/rulebook-held.ts). */
+export function heldNow(world: WorldDb, storyId: number, events = spellEvents(world, storyId)): HeldSpell[] {
+  return heldSpells(events, isMark);
+}
+
+/** A lean with the Advantage Extended Spell gives on keeping the spell it was used on. */
+const steadied = (lean: RollLean, spell: string): RollLean => (spell ? { ...lean, better: [...lean.better, META_WORDS.steadier(spell)] } : lean);
 
 /** One person's spell slots spent, castings made today and Concentration, now. */
 export function castingNow(world: WorldDb, storyId: number, personId: number, events = spellEvents(world, storyId)): CastingState {
@@ -64,6 +91,9 @@ export function holdCheck(
 ): Held | undefined {
   const spell = castingOf(events, person.id).holding;
   if (!spell) return undefined;
+  // classes/sorcerer/metamagic-options/extended-spell: "If the affected spell requires Concentration, you have
+  // Advantage on any saving throw you make to maintain that Concentration."
+  const extended = heldSpells(events).some((h) => h.by === person.id && h.spell === spell && h.extended);
   const base = { personId: person.id, who: person.name, spell };
   if (after.state !== "up") return { ...base, why: "fell", mode: "normal", dice: [], bonus: 0, penalty: 0, dc: 0, kept: false, because: [] };
   if (taken <= 0) return undefined;
@@ -71,12 +101,19 @@ export function holdCheck(
   const theirs = classStateOf(sheetOf(world, person.id));
   if (theirs && classKeyOf(theirs.cls) === "ranger" && theirs.level >= 13 && spell.replace(/\u2019/g, "'").toLowerCase() === "hunter's mark") return undefined;
   const plan = planCheck(
-    sheetOf(world, person.id),
+    sheetIn(world, storyId, person.id),
     countedConditions(world, storyId, person.id).map((c) => c.name),
-    { kind: "save", ability: "con", skill: "", advantage: false, disadvantage: false, needsSight: false, needsHearing: false, fearOutOfSight: false },
+    { kind: "save", ability: "con", skill: "", lean: steadied(rollLean(world, storyId, person.id, { kind: "save", ability: "con", holds: true }), extended ? spell : ""), advantage: false, disadvantage: false, needsSight: false, needsHearing: false, fearOutOfSight: false },
   );
   const dc = concentrationDc(taken);
-  const thrown = throwCheck(plan, dc, () => bookDice.d20());
+  // It is a saving throw: Bless adds its d4, and Bane takes one off.
+  if (!plan.fails) {
+    const d4 = d4sNow(world, storyId, person.id, (sides) => dieOf(person.id, sides));
+    plan.extra += d4.plus;
+    plan.because.push(...d4.because);
+  }
+  evenOut(world, storyId, person.id, plan);
+  const thrown = checkFor(world, storyId, person.id, plan, dc, { kind: "save", ability: "con" });
   return {
     ...base,
     why: "damage",
