@@ -1658,7 +1658,7 @@ Human their size and one more feat. It is asked in the steps that make a
 character, and on the sheet of anyone made earlier. The app then plays it: the
 gift's damage and its count, the breath's saving throws, the spells they are
 born with, and a Human's Heroic Inspiration, one die thrown again after each
-Long Rest.
+Long Rest. When a roll the narrator asked for fails, it waits for that choice.
 
 The Fight panel can also bring opponents in straight from the rule book.
 Under "Opponents from the rule book" you look a stat block up by name, say
@@ -1769,9 +1769,10 @@ Guiding Bolt's Advantage, Shield and Shield of Faith in Armor Class, and the
 d4 of Bless and Bane on attack rolls and saving throws, each for as many
 creatures as the spell says. A Reaction that answers a hit is offered the
 moment an enemy's attack lands, and the enemy's turn waits for it: Shield,
-a Rogue's Uncanny Dodge, a Monk's Deflect Attacks and a Bard's Cutting
-Words. The same attack roll is then judged again with the answer in it, so
-a hit that Shield turns into a miss does no harm at all. A roll of one's own
+a Rogue's Uncanny Dodge, a Monk's Deflect Attacks, a Bard's Cutting Words,
+and a Goliath's Stone's Endurance and Storm's Thunder. The same attack roll
+is then judged again with the answer in it, so a hit that Shield turns into a
+miss does no harm at all. A roll of one's own
 that fails is offered what can still mend it, at that moment: a Bardic
 Inspiration die held by whoever a Bard gave it to, a Fighter's Tactical Mind
 and Indomitable, a Lore Bard's Peerless Skill and a Monk's Disciplined
@@ -1807,7 +1808,8 @@ chosen they know the Rat, the Riding Horse, the Spider and the Wolf. Under
 "Features" they take one, and for as long as it lasts the app plays the
 Beast's stat block: its Strength, Dexterity and Constitution, its Armor
 Class and Speed, and its attacks in place of their own, with their own Hit
-Points, their other three scores and their class features kept. No spell is
+Points, their other three scores and their class features kept, and nothing
+of what their species gives. No spell is
 cast in the form before level 18, and "Cast" says so before it is pressed;
 a spell cast before goes on, and Concentration is kept with the Beast's
 Constitution. The form ends after half their Druid level in hours, counted

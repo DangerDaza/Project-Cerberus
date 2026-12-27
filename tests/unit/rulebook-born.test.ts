@@ -367,23 +367,34 @@ describe("a choice in a story", () => {
     expect(left(id)).toBe(1);
   });
 
-  it("can still answer once their own turn has begun, since the app plays the enemies' turns, and not after it", async () => {
+  it("can still answer harm that was no attack once their own turn has begun, since the app plays the enemies' turns, and not after it", async () => {
     const id = await ready("species:goliath", { gift: "storm" });
     begin(id);
     while (turnLeftNow(t.world, id, sarah())?.mine !== true) next(id);
-    struck(id);
+    hurt(id, sam(), 5);
     next(id);
     expect(turnLeftNow(t.world, id, sam())!.mine).toBe(true);
     expect(action(id, "storms-thunder")!.why).toBe("");
-    const boom = use(id, "storms-thunder");
+    const boom = use(id, "storms-thunder", { target: sarah() });
     // The Reaction of the round before pays for it: this turn's is untouched.
     expect(boom.spends?.costs).toEqual([]);
     expect(turnLeftNow(t.world, id, sam())!.left.reaction).toBe(true);
     next(id);
-    struck(id);
+    hurt(id, sam(), 5);
     next(id);
     next(id);
     expect(action(id, "storms-thunder")!.why).not.toBe("");
+  });
+
+  it("answers an attack that hits while it is the newest thing in the fight, and is too late once anything has followed", async () => {
+    const id = await ready("species:goliath", { gift: "storm" });
+    begin(id);
+    while (turnLeftNow(t.world, id, sarah())?.mine !== true) next(id);
+    struck(id);
+    expect(action(id, "storms-thunder")!.why).toBe("");
+    next(id);
+    expect(action(id, "storms-thunder")!.why).toBe("It answers damage at once, and nothing has just hurt them.");
+    expect(() => use(id, "storms-thunder")).toThrow("nothing has just hurt them");
   });
 
   it("breathes with a Dragonborn's dragon: a Dexterity save, half on a success, more dice with the level, one attack of the action", async () => {
