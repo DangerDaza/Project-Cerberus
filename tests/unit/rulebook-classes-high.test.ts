@@ -230,9 +230,9 @@ describe("levels 6 to 20: using a feature", () => {
     const third = used(s, "relentless-rage", {}, nowFor(s, { on: ["rage"], people: downed, left: leftWith(s, { "relentless-rage": 2 }) }));
     expect(third.saves[0]?.dc).toBe(20);
     expect(third.notes[0]).toBe("The DC is 20 this time and 25 the next. A Short or a Long Rest puts it back to 10.");
-    // It is the one thing used by someone who is down.
+    // Two things are used by someone who is down: this, and a Stone Goliath's answer to the blow that did it.
     expect(usableDown("relentless-rage")).toBe(true);
-    expect(ACTION_IDS.filter(usableDown)).toEqual(["relentless-rage"]);
+    expect(ACTION_IDS.filter(usableDown)).toEqual(["relentless-rage", "stones-endurance"]);
   });
 
   it("Persistent Rage brings every use of Rage back, once before a Long Rest", () => {

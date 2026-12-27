@@ -237,9 +237,10 @@ describe("what a species counts and uses", () => {
     const ids = (s: ClassState, on: string[] = []): string[] =>
       actionsOf(s, now({ "adrenaline-rush": 2, stonecunning: 2, "large-form": 1, "draconic-flight": 1, "second-wind": 2, "action-surge": 1 }, on))
         .map((a) => a.id)
-        .filter((id) => id !== "second-wind" && id !== "action-surge" && id !== "tactical-mind");
+        .filter((id) => id !== "born-choice" && id !== "second-wind" && id !== "action-surge" && id !== "tactical-mind");
     expect(ids(state("orc"))).toEqual(["adrenaline-rush"]);
     expect(ids(state("dwarf"))).toEqual(["stonecunning"]);
+    // A choice not made yet is said where it would be used (tests/unit/rulebook-born.test.ts).
     expect(ids(state("goliath", 4))).toEqual([]);
     expect(ids(state("goliath", 5, 3))).toEqual(["large-form", "large-form-end"]);
     expect(ids(state("dragonborn", 5, 3))).toEqual(["draconic-flight", "draconic-flight-end"]);
