@@ -566,7 +566,11 @@ export function sheetFromClass(
   if (alert > 0 && background) {
     left.push(`Initiative is ${signed(dex + alert)}: the Dexterity modifier, and the Proficiency Bonus from ${an(background.name)}'s feat, Alert.`);
   } else if (feat && background) {
-    left.push(`${a(background.name)} also has the feat ${feat}. What it does is not on the sheet.`);
+    left.push(
+      feat === "Savage Attacker"
+        ? `${a(background.name)} also has the feat Savage Attacker: once a turn, when they hit with a weapon, the app rolls the weapon's dice twice and the better roll stands.`
+        : `${a(background.name)} also has the feat ${feat}. What it does is not on the sheet.`,
+    );
   }
   // The maker adds a Monk's Unarmed Strike among the attacks itself, and then there is nothing to add by hand.
   if (key === "monk" && !(made.attacks ?? []).some((x) => x.name === UNARMED_STRIKE)) {

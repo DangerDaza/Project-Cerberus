@@ -935,7 +935,8 @@ Fully playable classes (R38 to R42):
     happen (R54).
 83. Fighting Style: Archery and Defense are worked into the sheet's
     numbers. Great Weapon Fighting (a 1 or 2 on a damage die counts as 3)
-    and Two-Weapon Fighting are the player's to call.
+    and Two-Weapon Fighting were the player's to call, and the app plays
+    both now (R54, R60).
 84. A spell a class always has prepared is put on the sheet by the steps
     and counts against nothing. One with castings that cost no spell slot
     (Divine Smite, Find Steed, Hunter's Mark) keeps that number on the
@@ -944,11 +945,12 @@ Fully playable classes (R38 to R42):
 85. An invocation that gives a spell puts the spell on the sheet, cast
     without a slot. Every other invocation is words on the sheet. Pact of
     the Blade's weapon and Pact of the Tome's spells are added by hand.
-86. What a class adds to a hit is a tick on the Attack panel, never added
-    unasked, because each turns on something the app cannot see (Advantage
-    or an ally beside the target for Sneak Attack, a Reckless Attack for
-    Frenzy). Only the two that follow from something switched on start
-    ticked: Rage Damage for a blow by hand, and Sacred Weapon.
+86. What a class adds to a hit is a tick on the Attack panel, because each
+    turns on something the app cannot see (an ally beside the target for
+    Sneak Attack). Only the two that follow from something switched on start
+    ticked: Rage Damage for a blow by hand, and Sacred Weapon. Since R60 a
+    tick is held to what the app can see: once a turn, the right weapon, a
+    Reckless Attack before Frenzy, and Rage Damage by the weapon's ability.
 87. A tick that is sent for someone whose class does not give it is left
     out without a word, so a request cannot give anyone what their class
     does not.
@@ -1217,6 +1219,38 @@ What people carry, fights with company, and ending a scene (R45, R46):
     action is not played, so nobody can hold an attack for later.
 169. Whoever the app plays makes a Multiattack the way that does most damage on
     average; a shot counts for less with an enemy beside them.
+170. Great Weapon Fighting and Savage Attacker happen by themselves. The book
+    says "you can" of both, and as with a Halfling's Luck (pick 34) there is
+    no case in which the lower roll is the better choice, so the app does not
+    ask.
+171. Both are for the weapon's own dice: the first damage on the sheet's
+    attack. Dice a class feature, a spell or a second line of the attack adds
+    are not the weapon's, and are left as they fall. This is a reading of
+    "the weapon's damage dice" and "a damage die" of "an attack you make with
+    a Melee weapon"; no ruling on it was found, so it is the stricter of the
+    two readings.
+172. A weapon is an attack whose name holds the name of one of the book's
+    weapons ("Greatsword +1" is a Greatsword). An attack by any other name is
+    no weapon for Savage Attacker, and for a class's ticks it is the player's
+    to know.
+173. A Versatile weapon counts as held in two hands when the sheet's attack
+    deals the die in the weapon's brackets, or is named "(two hands)". A
+    Lance counts as held in two hands: the app knows nothing of mounts.
+174. Outside a fight there are no turns, so nothing is counted: every hit may
+    be a Savage Attacker's, every hit may carry a Sneak Attack, and a
+    Reckless Attack lasts for the one attack.
+175. A tick the rules do not let stand is left out with a line that says why,
+    and the attack is still made. What was asked for one blow should not cost
+    the blow.
+176. An attack is made with Strength when its weapon is (the book's table),
+    with the better of Strength and Dexterity for a Finesse weapon and for a
+    Monk, a tie going to Strength. An attack by a name the book does not have
+    is made with Strength when it is a blow by hand, for a Reckless Attack;
+    for Rage Damage it goes by the tick.
+177. With both Advantage and Disadvantage "the roll has neither of them"
+    (playing-the-game/d20-tests), so a Sneak Attack and a Brutal Strike are
+    left out or refused only when the roll is made with Disadvantage after
+    that sum.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): damage a stat
@@ -1971,8 +2005,8 @@ level N Class has", newest level last:
 - **counted**: used under Features while playing, with what is left;
 - **a choice**: asked in the steps;
 - **spells**: spells the class has by itself;
-- **yours**: the player says or ticks it (Reckless Attack's Advantage,
-  a Beast's numbers);
+- **yours**: the player says or ticks it (a Beast's numbers). Reckless
+  Attack's Advantage was here, and is in a roll since R60;
 - **for the story**: nothing to roll (a Druid's secret language).
 
 **The numbers.** What a class's Features table gives level by level (Rages,
@@ -2117,6 +2151,7 @@ button shows the roll with it before it is made:
 
 | Tick | Who, and when | What the app rolls |
 | --- | --- | --- |
+| Reckless Attack | A Barbarian from level 2 (R60) | Advantage, and Advantage for whoever attacks them. |
 | Made with Strength | A Barbarian while raging | Rage Damage by the table: 2, 3 or 4 more. |
 | Frenzy | A Berserker while raging | As many d6 as their Rage Damage. |
 | Sneak Attack | A Rogue | The d6s their level gives. |
@@ -2809,3 +2844,62 @@ player; Alert's swap of Initiative; Magic Initiate from a background (a
 Human's own is played). What follows from who can be seen and who stands where
 (Darkvision, Trance, Halfling Nimbleness, Naturally Stealthy) is told to the
 narrator in words.
+
+## R60. What happens in an attack's damage, and what a tick is held to
+
+The owner, of a rule the app had left to the player: "literally anything like
+that in the rule set needs to be fixed, we start with the rules as rigid as
+possible then make them lose not the other way around". This is the part of
+that an attack's damage holds. Full worlds only; no new table and no new kind
+of line. What was used is kept on the attack's own line (`extras`, `feats`)
+and read back from the story (`hitsNow` in `src/shared/rulebook-hits.ts`), so
+Undo gives it back with the blow.
+
+**Feats, by themselves** (picks 170 to 173). They are said on the Attack panel
+before the roll, and in the blow's dice after it.
+
+- Great Weapon Fighting: with a Melee weapon held in two hands, a 1 or a 2 on
+  the weapon's dice counts as 3. "The weapon must have the Two-Handed or
+  Versatile property".
+- Savage Attacker, which a Soldier has from their background and a Human may
+  choose: "Once per turn when you hit a target with a weapon, you can roll the
+  weapon's damage dice twice and use either roll". The better roll stands.
+  With both feats each roll is raised before the two are compared.
+
+Who has which is `featsOf`: the background's Origin feat (a table held against
+the book), the feat a species lets them choose, and the Fighting Style chosen
+for the class.
+
+**Once a turn** (picks 174 and 175). While a fight is on, Sneak Attack,
+Colossus Slayer, Divine Strike, Primal Strike, Frenzy, a Brutal Strike and
+Savage Attacker are given once in a turn, and again when the next turn
+begins, anyone's: the book's "once per turn" is not once a round, so a blow
+struck in someone else's turn may have it again. A miss uses nothing up,
+except a Brutal Strike, which is spent on the roll.
+
+**The right weapon.** Sneak Attack is offered with a Finesse or a Ranged
+weapon and with an attack the book has no name for, and not with any other of
+the book's weapons or an Unarmed Strike. It is left out of an attack rolled
+with Disadvantage (pick 177).
+
+**A Barbarian's Reckless Attack** is a tick on the Attack panel and a press
+on the fight's screen, from level 2. "When you make your first attack roll on
+your turn, you can decide to attack recklessly": in a fight it is taken only
+with the first attack of their own turn, and only for an attack made with
+Strength (pick 176). From then until their next turn begins, their attacks
+made with Strength have Advantage without a tick, and every attack against
+them has Advantage, each with a line that says why. A miss costs the same.
+Frenzy and a Brutal Strike are left out unless a Reckless Attack was made.
+
+**Rage Damage** is added to an attack the book has made with Strength whether
+it is ticked or not, a thrown Handaxe included, and left out of one made with
+Dexterity. For an attack by another name the tick decides.
+
+Held against the book by `tests/unit/rulebook-hits.test.ts` (the two tables,
+each sentence quoted here, and each rule in a story and in a fight) and
+`tests/e2e/13-rulebook-hits.spec.ts` (desk and phone).
+
+Still the player's, of what an attack's damage holds: whether an ally stands
+beside the target for a Sneak Attack, which the tick says; which creature a
+Hunter marked; whether a Lance is used from a mount; and a stat block's
+damage that comes only under a condition.

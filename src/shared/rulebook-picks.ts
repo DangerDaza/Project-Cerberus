@@ -88,8 +88,8 @@ export interface ClassPick {
 export const STYLES: readonly PickOption[] = [
   { id: "archery", name: "Archery", does: "2 more on attack rolls with Ranged weapons. The steps add it to those attacks." },
   { id: "defense", name: "Defense", does: "1 more Armor Class while they wear armour. The steps add it." },
-  { id: "great-weapon-fighting", name: "Great Weapon Fighting", does: "With a Melee weapon held in two hands, a 1 or a 2 on a damage die counts as a 3. That is yours to call." },
-  { id: "two-weapon-fighting", name: "Two-Weapon Fighting", does: "The extra attack of a Light weapon adds their ability modifier to its damage, as the attack on the sheet already does." },
+  { id: "great-weapon-fighting", name: "Great Weapon Fighting", does: "With a Melee weapon held in two hands, a 1 or a 2 on the weapon's damage dice counts as a 3. The app does it." },
+  { id: "two-weapon-fighting", name: "Two-Weapon Fighting", does: "The extra attack of a Light weapon adds their ability modifier to its damage. The app does it." },
 ];
 /** classes/paladin/paladin-class-features/level-2-fighting-style and the Ranger's: one more option each. */
 const BLESSED: PickOption = { id: "blessed-warrior", name: "Blessed Warrior", does: "Two Cleric cantrips, cast with Charisma. They are chosen next." };

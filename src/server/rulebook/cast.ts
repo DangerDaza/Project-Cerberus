@@ -58,6 +58,8 @@ import { againCost, isLong, missing, spellCost } from "../../shared/rulebook-tur
 import { leanOf } from "../../shared/rulebook-tell.ts";
 import { charge, stanceNow } from "./stance.ts";
 import { pressedBy } from "./attack.ts";
+import { hitsOf } from "./hits.ts";
+import { wildAgainst } from "../../shared/rulebook-hits.ts";
 import { isOn, usesNow, vitalsNow } from "./used.ts";
 
 /** Whether someone may Overchannel: an Evoker of level 14 (classes/wizard/wizard-subclass-evoker/level-14-overchannel). */
@@ -262,6 +264,7 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
   if (how === "again" && !effect) throw new UserError(`The app rolls nothing for ${entry.name}, so there is nothing to roll again.`);
 
   const stance = stanceNow(world, storyId);
+  const reckless = hitsOf(world, storyId);
   // What it takes of a turn in a fight. A spell rolled again costs what its own words say it does.
   beginRoll("cast", raw);
   const paid = charge(world, storyId, caster, ({ left, mine }) => {
@@ -387,16 +390,18 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
     if (effect?.attack) {
       const attack: Attack = { name: entry.name, reach: effect.attack, span: entry.range, bonus, damage: dice.damage, rider: "" };
       const lean = leanOf(stance, caster.id, target.id, target.name);
+      // A spell's attack roll is an attack roll: someone who attacked recklessly is an easier mark for it too (docs/rulebook.md R60).
+      const wild = reckless.fighting && reckless.reckless.has(target.id) ? [wildAgainst(target.name)] : [];
       const plan = planAttack(attack, conditionsFor(names(caster.id), own), conditionsFor([...names(target.id), ...(stance.prone.has(target.id) ? ["Prone"] : [])], before), vitals.ac, {
         ...PLAIN_ATTACK,
         how: effect.attack,
         close: effect.attack === "melee" || stance.near.get(caster.id)?.has(target.id) === true,
         ...(effect.attack === "ranged" ? { crowded: pressedBy(world, storyId, stance, caster.id) } : {}),
-        advantage: r.advantage === true || innate || lean.better.length > 0,
+        advantage: r.advantage === true || innate || lean.better.length > 0 || wild.length > 0,
         disadvantage: r.disadvantage === true || lean.worse.length > 0,
       }, { features: sheet.features, weapon: false, targetFeatures: targetSheet.features });
       if (innate && r.advantage !== true) plan.because.unshift("Innate Sorcery: Advantage.");
-      plan.because.unshift(...lean.better, ...lean.worse);
+      plan.because.unshift(...lean.better, ...wild, ...lean.worse);
       if (plan.cannot) throw new UserError(plan.cannot, 409);
       const thrown = throwAttack(plan, () => d20Of(caster.id));
       crit = thrown.crit;
@@ -409,7 +414,7 @@ export function castSpell(world: WorldDb, storyId: number, raw: unknown, opts: {
         ac: plan.ac,
         hit: thrown.hit,
         crit: thrown.crit,
-        because: [...plan.because, ...thrown.notes],
+        because: [...plan.because.filter((b) => !(b === "Advantage, as asked." && r.advantage !== true) && !(b === "Disadvantage, as asked." && r.disadvantage !== true)), ...thrown.notes],
       };
       if (thrown.hit) result.damage = rollDamage(damageNow(), thrown.crit, damageDie);
       // Acid Arrow: "On a miss, the arrow splashes the target with acid for half as much of the initial damage only."

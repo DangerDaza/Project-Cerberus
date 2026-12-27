@@ -735,6 +735,10 @@ export interface AttackRoll {
   mastery?: MasteryDone;
   /** Why it was made outside what a turn holds: "An Opportunity Attack, as Sam leaves their reach." */
   chance?: string;
+  /** The class's ticks that counted in it, by id: what is once a turn is read back from here. */
+  extras?: string[];
+  /** The feats that changed its damage: "savage-attacker", "great-weapon-fighting". */
+  feats?: string[];
 }
 
 /** What an attack request looks like when it reaches the server. */

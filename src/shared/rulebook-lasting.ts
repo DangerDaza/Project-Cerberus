@@ -40,7 +40,7 @@ export interface Given {
   who: string;
   by: number;
   /** The name of what gave it, for the reason beside a roll. */
-  from: string;
+  source: string;
   until: Until;
   amount?: number;
   /** Damage the attack it waits for deals besides, on a hit. */
@@ -103,11 +103,11 @@ export function lastingLean(on: readonly Given[], by: number, target: number, ta
   const better: string[] = [];
   const worse: string[] = [];
   for (const g of on) {
-    if (g.what === "helped" && g.personId === by) better.push(`${g.from}: Advantage.`);
-    if (g.what === "open" && g.personId === target && g.by !== by) better.push(`${g.from}: Advantage against ${targetName}.`);
-    if (g.what === "feinted" && g.personId === target && g.by === by) better.push(`${g.from}: Advantage against ${targetName}.`);
-    if (g.what === "hindered" && g.personId === by) worse.push(`${g.from}: Disadvantage.`);
-    if (g.what === "goaded" && g.personId === by && g.by !== target) worse.push(`${g.from}: Disadvantage against anyone but whoever goaded them.`);
+    if (g.what === "helped" && g.personId === by) better.push(`${g.source}: Advantage.`);
+    if (g.what === "open" && g.personId === target && g.by !== by) better.push(`${g.source}: Advantage against ${targetName}.`);
+    if (g.what === "feinted" && g.personId === target && g.by === by) better.push(`${g.source}: Advantage against ${targetName}.`);
+    if (g.what === "hindered" && g.personId === by) worse.push(`${g.source}: Disadvantage.`);
+    if (g.what === "goaded" && g.personId === by && g.by !== target) worse.push(`${g.source}: Disadvantage against anyone but whoever goaded them.`);
   }
   return { better, worse };
 }
