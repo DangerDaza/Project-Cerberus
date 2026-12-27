@@ -65,6 +65,7 @@ import { checkFor, evenOut } from "./throw.ts";
 import { heldNow } from "./menders.ts";
 import { castsNow } from "./casts.ts";
 import { keptDice, useEvents, usesNow, vitalsNow } from "./used.ts";
+import { wieldable } from "./wield.ts";
 import { beastNamed, shapeWords, shapedSheet } from "../../shared/rulebook-shape.ts";
 import { formOf, sheetIn, shapeNow } from "./shape.ts";
 
@@ -213,7 +214,8 @@ const ids = (v: unknown, most: number): number[] => [...new Set((Array.isArray(v
 /** An ally strikes at once on somebody's order, for their Reaction, with what the order adds. The line of the order is written by then, and the blow is a line of its own. */
 function ordered(world: WorldDb, storyId: number, o: NonNullable<UseOutcome["orders"]>, opts: { writing: boolean }): void {
   const target = world.getPerson(o.target)!;
-  const best = strongestAttack(sheetOf(world, o.ally));
+  const sheet = sheetOf(world, o.ally);
+  const best = strongestAttack(sheet, (a) => wieldable(world, { id: o.ally, name: world.getPerson(o.ally)?.name ?? "" }, sheet, a));
   attackWith(world, storyId, { personId: o.ally, targetId: target.id, attack: best.name, how: best.reach === "ranged" ? "ranged" : "melee" }, { ...opts, chance: `${o.source}: a blow at once, on another's word.`, ordered: { dice: o.dice, source: o.source } });
 }
 

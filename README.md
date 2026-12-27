@@ -1703,6 +1703,16 @@ under People is the same list, to write by hand. The narrator is told what is
 carried. When it writes that something changed hands, you are asked, and
 nothing moves until you say yes.
 
+A weapon is held to what the rule book asks of whoever holds it. A Heavy
+weapon in hands too weak for it, a Strength or for a bow a Dexterity under
+13, is rolled with Disadvantage, and "Attack" says so before the roll.
+Nothing that takes two hands is used with a Shield on, and nothing is
+loaded: the attack is refused, and the Shield comes off on the sheet, where
+it says what they wear. Each shot takes an arrow, a bolt, a bullet or a
+needle from what they carry, for anyone whose belongings are written down,
+and with none left there is no shot. After a fight, "Belongings" offers to
+gather half of what was shot, rounded down; the rest is lost.
+
 A character's class is given on their own page. In a world played by the
 rule book, a person's page under People has "Class and level" with "Give them
 a class", and the sheet it opens begins with the class and the level: choose

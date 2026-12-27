@@ -25,6 +25,7 @@ import { turnLeftNow } from "./stance.ts";
 import { vitalsNow } from "./used.ts";
 import { buildTellPrompt, readTell, type Deed, type Outcome, type TellPerson } from "./tellwords.ts";
 import { sheetIn } from "./shape.ts";
+import { wieldable } from "./wield.ts";
 
 const TELL_MS = 60_000;
 const LATELY = 14;
@@ -187,7 +188,11 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
 function opening(world: WorldDb, storyId: number, by: number, at: number, name: string): boolean {
   if (!turnLeftNow(world, storyId, by)?.left.reaction || standingView(world, storyId).find((s) => s.personId === by)?.standing.state !== "up") return false;
   const sum = (a: Attack): number => a.damage.reduce((n, d) => n + (d.count * (d.sides + 1)) / 2 + d.plus, 0);
-  const blow = attacksOf(sheetIn(world, storyId, by)).filter((a) => a.reach !== "ranged").reduce<Attack | undefined>((best, a) => (best && sum(best) >= sum(a) ? best : a), undefined);
+  const sheet = sheetIn(world, storyId, by);
+  // Not with what their hands cannot use now (R81): a Greatsword with a Shield on.
+  const blow = attacksOf(sheet)
+    .filter((a) => a.reach !== "ranged" && wieldable(world, { id: by, name: world.getPerson(by)?.name ?? "" }, sheet, a))
+    .reduce<Attack | undefined>((best, a) => (best && sum(best) >= sum(a) ? best : a), undefined);
   if (!blow) return false;
   try {
     attackWith(world, storyId, { personId: by, targetId: at, attack: blow.name }, { writing: false, chance: `An Opportunity Attack, as ${name} leaves their reach.` });
