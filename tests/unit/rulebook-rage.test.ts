@@ -416,9 +416,9 @@ describe("in a story", () => {
     expect(line!.text).toBe("Class feature. Sam Calloway enters a Rage.");
     expect(entered.use!.notes.at(-1)).toBe("No Concentration in a Rage: Shield of Faith ended as it began.");
     expect(castingNow(t.world, storyId, sam()).holding).toBe("");
-    expect(() => castSpell(t.world, storyId, { personId: sam(), spell: "Guidance", targets: [sarah()] }, { writing: false })).toThrow(/Sam Calloway is raging, and no spell is cast in a Rage/);
+    expect(() => castSpell(t.world, storyId, { personId: sam(), spell: "Guidance", targets: [sarah()], choice: "Athletics" }, { writing: false })).toThrow(/Sam Calloway is raging, and no spell is cast in a Rage/);
     use(storyId, "rage-end");
-    castSpell(t.world, storyId, { personId: sam(), spell: "Guidance", targets: [sarah()] }, { writing: false });
+    castSpell(t.world, storyId, { personId: sam(), spell: "Guidance", targets: [sarah()], choice: "Athletics" }, { writing: false });
     expect(castingNow(t.world, storyId, sam()).holding).toBe("Guidance");
   });
 

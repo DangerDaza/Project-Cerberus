@@ -36,7 +36,9 @@ import { bookEvents, fateOf, requireFull, sceneIds } from "./full.ts";
 import { endureOf } from "./full.ts";
 import { giftDamage, giftDone, giftIdle, giftReady } from "./gift.ts";
 import { beginRoll, diceSoFar, dieOf, noTape, withMend, writeRoll } from "./dice.ts";
-import { castingNow, holdCheck } from "./hold.ts";
+import { castingNow, heldNow, holdCheck } from "./hold.ts";
+import { easeNow } from "./heldon.ts";
+import { markOf, markStrike } from "../../shared/rulebook-held.ts";
 import { countedConditions, sheetOf, withDice } from "./light.ts";
 import { hindersOf } from "../../shared/rulebook-armor.ts";
 import { askedOf, lessWhy, lessened, type Drawn, type HitAnswer } from "../../shared/rulebook-answers.ts";
@@ -44,18 +46,19 @@ import { againWords } from "../../shared/rulebook-inspire.ts";
 import { heldLine } from "../../shared/rulebook-spells.ts";
 import { strikeOf } from "../../shared/rulebook-strikes.ts";
 import { bookCondition, largeOrSmaller, planCheck } from "../../shared/rulebook-play.ts";
+import { DIVINE_FAVOR, spelledAttack } from "../../shared/rulebook-spell-weapons.ts";
 import { SWAPS, canSwap, masteryOf, modifierWith, riderLeft, type Mastery, type MasteryDone } from "../../shared/rulebook-mastery.ts";
 import type { Stance } from "../../shared/rulebook-tell.ts";
 import type { GiftDone } from "../../shared/rulebook-born.ts";
 import { GIANT, classKeyOf, classStateOf, retaliates } from "../../shared/rulebook-classes.ts";
-import { attackCost, barelyWhy, openingCost, lastStriker, strikeAtBlow, strikeAtMiss, strikeBack } from "../../shared/rulebook-turn.ts";
+import { attackCost, barelyWhy, cantripCost, missing, openingCost, lastStriker, spellCost, strikeAtBlow, strikeAtMiss, strikeBack } from "../../shared/rulebook-turn.ts";
 import { charge, d4sNow, lastingNow, leanNow, linesNow, openingNow, plainNow, stanceNow, turnLeftNow } from "./stance.ts";
 import { hitsOf } from "./hits.ts";
 import { GREAT, RECKLESS, SAVAGE, featsOf, greatWeapon, greatWhy, heldTicks, savage, strengthKnown, twoHands, wildAgainst, withStrength } from "../../shared/rulebook-hits.ts";
 import { strikeTicks } from "../../shared/rulebook-strikes.ts";
 import { propertiesOf, weaponOf } from "../../shared/rulebook-mastery.ts";
 import { attackFor, checkFor, evenOut } from "./throw.ts";
-import { purseNow, usesNow, vitalsNow } from "./used.ts";
+import { isOn, purseNow, usesNow, vitalsNow } from "./used.ts";
 import type { Given } from "../../shared/rulebook-lasting.ts";
 import { OWN, ownFlees, awayOf, dcOf, diceShape, givenBy, riderDamage, ridersOf, strikeWaits, type OwnDone, type Rider } from "../../shared/rulebook-subplay.ts";
 
@@ -167,15 +170,38 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   // An Open Hand Monk's Addle (classes/monk/monk-subclass-warrior-of-the-open-hand/level-3-open-hand-technique):
   // "The target can't make Opportunity Attacks until the start of its next turn."
   if ((opts.chance || (back && runs)) && lastingNow(world, storyId).some((g) => g.what === "addled" && g.personId === attacker.id)) throw new UserError(`${attacker.name} can make no Opportunity Attack until their next turn begins.`, 409);
+  // The spells that change a blow with a weapon (src/shared/rulebook-spell-weapons.ts). True Strike is a cantrip cast
+  // with the attack: "you make one attack with the weapon used in the spell's casting".
+  const knowsTrue = !back && weaponOf(onSheet) !== undefined && !!sheet.casting?.spells.some((s) => s.name.trim().toLowerCase() === "true strike");
+  const trueStrike = knowsTrue && ticks.some((t) => t === "true-strike");
+  if (trueStrike && isOn(world, storyId, attacker.id, "rage")) throw new UserError(`${attacker.name} is raging, and no spell is cast in a Rage. End the Rage under Features first.`, 409);
   // A blow that came of someone moving goes with that move, and is not made again by itself.
   if (opts.chance) noTape();
   else beginRoll("attack", raw);
-  const paid = charge(world, storyId, attacker, ({ left, mine }) => opts.chance || (back && runs) ? openingCost(left) : riposte?.x.when === "answer" ? strikeAtBlow(left, lastStriker(linesNow(world, storyId)), attacker.id, target.id, riposte.x.follows !== undefined) : riposte ? strikeAtMiss(left, target.id) : back ? strikeBack(left, target.id) : attackCost(left, mine, sheet, onSheet, target.id));
+  /** What True Strike takes of a turn: what a cantrip does, the Magic action, or one of the attacks for whoever can. */
+  const asCantrip = ({ left, mine }: { left: Parameters<typeof spellCost>[0]; mine: boolean }) => {
+    const had = scene_.used.includes("true-strike") || hitsOf(world, storyId).casts(attacker.id).some((c) => c.level === 0);
+    const swap = !left.quick && mine ? cantripCost(left, sheet, "Action", had) : null;
+    if (swap) return swap;
+    const costs = spellCost(left, "Action", false);
+    const problem = missing(left, mine, costs);
+    return problem ? { problem } : { costs, ...(left.quick ? { gives: { quick: false } } : {}) };
+  };
+  const paid = charge(world, storyId, attacker, ({ left, mine }) => opts.chance || (back && runs) ? openingCost(left) : riposte?.x.when === "answer" ? strikeAtBlow(left, lastStriker(linesNow(world, storyId)), attacker.id, target.id, riposte.x.follows !== undefined) : riposte ? strikeAtMiss(left, target.id) : back ? strikeBack(left, target.id) : trueStrike ? asCantrip({ left, mine }) : attackCost(left, mine, sheet, onSheet, target.id));
 
   const how = howOf(onSheet, r.how === "ranged" && !back ? "ranged" : "melee");
   // What was used this turn already, and who attacks recklessly (docs/rulebook.md R60).
   const hits = hitsOf(world, storyId);
-  const strength = withStrength(sheet, onSheet, how);
+  const modifier = modifierWith(sheet, onSheet);
+  // Shillelagh, while it lasts: "you can use your spellcasting ability instead of Strength for the attack and damage
+  // rolls of melee attacks using that weapon, and the weapon's damage die becomes a d8".
+  const favors = lastingNow(world, storyId).filter((g) => g.personId === attacker.id);
+  const favored = weaponOf(onSheet) !== undefined && favors.some((g) => g.what === "favored");
+  // The attack as the spell has it made: another ability's modifier, and for Shillelagh a bigger die.
+  const spelled = spelledAttack(sheet, onSheet, how, { trueStrike, cudgel: favors.some((g) => g.what === "cudgel") });
+  const { swung, shillelagh } = spelled;
+  const spellWhy = spelled.why;
+  const strength = swung === null && withStrength(sheet, onSheet, how);
   const wild: string[] = [];
   if (turn && hits.reckless.has(attacker.id) && strength) wild.push("Reckless Attack: Advantage on their attacks made with Strength until their next turn begins.");
   if (hits.fighting && hits.reckless.has(target.id)) wild.push(wildAgainst(target.name));
@@ -197,16 +223,20 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
     raging: classKeyOf(theirs?.cls?.cls) === "barbarian" && (theirs?.state.on ?? []).includes("rage"),
     known: strengthKnown(sheet, onSheet),
   });
-  const strikeScene = { how, kind: onSheet.damage[0]?.kind ?? "", targetHurt: before.hp < max, attack: onSheet.name, holding: castingNow(world, storyId, attacker.id).holding } as const;
+  // Hex and Hunter's Mark: the creature their held spell is on takes more from every hit of theirs (src/shared/rulebook-held.ts).
+  const heldAll = heldNow(world, storyId);
+  const mark = markStrike(heldAll, attacker.id, target.id, theirs?.cls);
+  const strikeScene = { how, kind: onSheet.damage[0]?.kind ?? "", targetHurt: before.hp < max, attack: onSheet.name, holding: castingNow(world, storyId, attacker.id).holding, markKnown: markOf(heldAll, attacker.id) !== undefined, trueStrike: knowsTrue, shillelagh, casterLevel: sheet.casting?.level } as const;
   // A Monk's Empowered Strikes change the type of the attack's own damage; everything else only adds to it.
   // equipment/weapons/properties/light and mastery-properties/cleave: "don't add your ability modifier to that damage unless that modifier is negative".
-  const modifier = modifierWith(sheet, onSheet);
   const barely = paid.spends ? barelyWhy(paid.spends, JSON.stringify(sheet.character ?? {}).includes('"two-weapon-fighting"')) : "";
-  const dealtBy = barely ? onSheet.damage.map((d, i) => (i === 0 ? { ...d, plus: d.plus - Math.max(0, Math.min(d.plus, modifier)) } : d)) : onSheet.damage;
+  // A blow that adds no ability modifier to its damage adds none of the spell's either.
+  const dealtBy = barely ? spelled.damage.map((d, i) => (i === 0 ? { ...d, plus: d.plus - Math.max(0, Math.min(d.plus, swung ?? modifier)) } : d)) : spelled.damage;
   const withTicks = (ticks: readonly string[]) => {
     const strike = strikeOf(theirs?.cls ?? null, theirs?.state.on ?? [], ticks, strikeScene);
     const ownDamage = strike.kind ? dealtBy.map((d) => ({ ...d, kind: strike.kind! })) : dealtBy;
-    return { strike, ownDamage, attack: { ...onSheet, bonus: onSheet.bonus + strike.toHit, damage: [...ownDamage, ...strike.damage] } };
+    // spells/spell-descriptions/divine-favor: "your attacks with weapons deal an extra 1d4 Radiant damage on a hit".
+    return { strike, ownDamage, attack: { ...onSheet, bonus: spelled.bonus + strike.toHit, damage: [...ownDamage, ...strike.damage, ...(mark ? [mark.damage] : []), ...(favored ? [DIVINE_FAVOR] : [])] } };
   };
   let ticked = allowed.ticks;
   let { strike, ownDamage, attack } = withTicks(ticked);
@@ -233,7 +263,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
       features: sheet.features,
       targetFeatures: sheetOf(world, target.id).features,
       untrained: hindersOf(sheet).untrained,
-      ...(strike.advantage ? { advantage: strike.advantage } : {}),
+      ...(strike.advantage || mark?.advantage ? { advantage: strike.advantage ?? mark!.advantage! } : {}),
       ...(strike.forgo ? { forgo: true } : {}),
       ...(plainly ? { plain: plainly } : {}),
     });
@@ -359,7 +389,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   }
   // The ticks that counted, kept with the line: what is once a turn is read back from them.
   const offered = strikeTicks(theirs?.cls ?? null, theirs?.state.on ?? [], how, strikeScene).map((t) => t.id as string);
-  const counted = [...new Set(ticked.map((t) => t.split(":")[0] ?? "").filter((t) => offered.includes(t)))].filter((t) => thrown.hit || t === RECKLESS || t === "brutal-strike");
+  const counted = [...new Set(ticked.map((t) => t.split(":")[0] ?? "").filter((t) => offered.includes(t)))].filter((t) => thrown.hit || t === RECKLESS || t === "brutal-strike" || t === "true-strike");
   counted.push(...riders.map((x) => x.id));
   const made: AttackRoll = {
     personId: attacker.id,
@@ -381,9 +411,12 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
       ...lean.worse,
       ...plan.because.filter((b) => !(b === "Advantage, as asked." && r.advantage !== true) && !(b === "Disadvantage, as asked." && r.disadvantage !== true)),
       ...(barely ? [barely] : []),
+      ...spellWhy,
       ...strike.hitWhy,
       ...thrown.notes,
       ...(thrown.hit ? strike.damageWhy : []),
+      ...(thrown.hit && mark ? [mark.why] : []),
+      ...(thrown.hit && favored ? ["Divine Favor: 1d4 Radiant damage more."] : []),
       ...featWhy,
       ...allowed.why,
       ...ownWhy,
@@ -409,8 +442,15 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
   const hurt = less ? less.parts : whole;
   if (less) made.because.push(lessWhy(answer!, less.before, less.after));
   /** What an amount of rolled damage does to them, as the line keeps it. */
+  let easeDie: number | undefined;
   const struck = (rolls: readonly DamageRolled[]): { event: BookEvent; stood: Stood } => {
-    const { dealt, taken, because } = damageTaken(rolls, targetVitals);
+    const through = damageTaken(rolls, targetVitals);
+    // A Resistance held on them takes 1d4 off, once a turn (heldon.ts).
+    const ease = easeNow(world, storyId, target, rolls, through.taken, easeDie);
+    easeDie = ease.die ?? easeDie;
+    const { dealt } = through;
+    const taken = ease.taken;
+    const because = [...through.because, ...ease.because];
     const kinds = new Set(rolls.map((d) => d.kind));
     const event: BookEvent = {
       type: "damage",
@@ -426,6 +466,7 @@ function makeAttack(world: WorldDb, storyId: number, raw: unknown, opts: AttackO
       fate: fateOf(world, storyId, target.id),
       because,
       ...endureOf(world, storyId, target.id),
+      ...(ease.eased > 0 ? { eased: ease.eased } : {}),
     };
     return { event, stood: { before, after: applyEvent(before, event), max } };
   };

@@ -239,7 +239,7 @@ const NOTES_LOW: Readonly<Record<ClassKey, ClassNotes>> = {
   ranger: {
     own: [
       casting("Ranger", "Wisdom", "The spells of the day can be changed on the sheet after a Long Rest."),
-      n(1, "Favored Enemy", ["spells", "counted", "roll"], "Hunter's Mark is always prepared, and twice before a Long Rest it is cast without a spell slot (more often at higher levels). The steps put it on the sheet, and the app counts the free castings when it is cast. Its extra damage on a hit is a tick on the attack."),
+      n(1, "Favored Enemy", ["spells", "counted", "roll"], "Hunter's Mark is always prepared, and twice before a Long Rest it is cast without a spell slot (more often at higher levels). The steps put it on the sheet, and the app counts the free castings when it is cast. The app knows whom it is on, and adds its extra damage to every hit against that creature by itself."),
       mastery("two"),
       n(2, "Deft Explorer", ["choice", "sheet", "story"], "Expertise in one of their skills, chosen in the steps. The two languages are for the story."),
       n(2, "Fighting Style", ["choice", "sheet"], "One of the book's four, or Druidic Warrior for two Druid cantrips, chosen in the steps. Archery adds 2 to their attacks with Ranged weapons and Defense adds 1 to their Armor Class in armour: both are put on the sheet. The app plays the other two in an attack's damage."),
@@ -455,10 +455,10 @@ const NOTES_HIGH: Readonly<Record<ClassKey, { own: FeatureNote[]; sub: FeatureNo
       n(10, "Tireless", ["counted", "yours"], "As many times before a Long Rest as their Wisdom modifier, at least once: under Features they gain 1d8 plus their Wisdom modifier in Temporary Hit Points. A Short Rest takes one level of Exhaustion off them: change the card."),
       n(13, "Relentless Hunter", ["roll"], "Damage cannot break their Concentration on Hunter's Mark: the app asks no saving throw to keep it."),
       n(14, "Nature's Veil", ["counted"], "As many times before a Long Rest as their Wisdom modifier, at least once: under Features they are Invisible until the end of their next turn. Give them the Invisible card until then."),
-      n(17, "Precise Hunter", ["roll"], "Advantage on attack rolls against the creature marked by their Hunter's Mark: with the Hunter's Mark tick on, the app rolls the attack with Advantage."),
+      n(17, "Precise Hunter", ["roll"], "Advantage on attack rolls against the creature marked by their Hunter's Mark: the app knows whom the mark is on, and rolls those attacks with Advantage."),
       n(18, "Feral Senses", ["story"], "Blindsight within 30 feet. For the story."),
       epicBoon,
-      n(20, "Foe Slayer", ["roll"], "The Hunter's Mark tick on an attack rolls a d10 in place of a d6."),
+      n(20, "Foe Slayer", ["roll"], "Their Hunter's Mark adds a d10 to a hit in place of a d6: the app rolls it."),
     ],
     sub: [
       n(7, "Defensive Tactics", ["choice", "yours"], "Escape the Horde or Multiattack Defense, chosen in the steps. Either means Disadvantage on certain attacks against them: tick Disadvantage on those."),

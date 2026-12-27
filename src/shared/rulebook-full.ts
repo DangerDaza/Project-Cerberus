@@ -390,6 +390,8 @@ export type BookEvent =
        * Left out for anyone else. Whether this blow is the one it answers is `endures`.
        */
       endure?: true;
+      /** What a Resistance held on them took off it, already out of `taken`: 1d4, once a turn (src/shared/rulebook-held.ts). */
+      eased?: number;
     }
   | { type: "heal"; personId: number; who: string; amount: number; max: number }
   | { type: "temp"; personId: number; who: string; amount: number }

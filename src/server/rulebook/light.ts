@@ -72,6 +72,8 @@ import { ownSubclasses } from "./subclasses.ts";
 import { lastingConditions, type Given, type Lift } from "../../shared/rulebook-lasting.ts";
 import type { SpellEntry } from "../../shared/rulebook.ts";
 import { d4sNow, lastingNow } from "./stance.ts";
+import { heldNow } from "./hold.ts";
+import { guided, heldProof } from "../../shared/rulebook-held.ts";
 import { checkFor, evenOut } from "./throw.ts";
 import { srd } from "./library.ts";
 import { readCasting } from "../../shared/rulebook-spells.ts";
@@ -435,6 +437,9 @@ export function countedConditions(world: WorldDb, storyId: number, personId: num
   // What a line of the fight left on them until a turn comes round. A card that says the same already says it.
   const lines = getSetting(world).mode === "full" ? lastingConditions(lastingNow(world, storyId), personId) : [];
   const more = lines.filter((key) => !cards.some((c) => bookCondition(c.name)?.key === key)).map((key) => ({ name: `${key[0]!.toUpperCase()}${key.slice(1)}` }));
+  // What a spell held on them keeps from counting: Heroism's "immune to the Frightened condition" (src/shared/rulebook-held.ts).
+  const proof = getSetting(world).mode === "full" ? heldProof(heldNow(world, storyId), personId) : [];
+  if (proof.length > 0) return [...cards, ...more].filter((c) => !proof.includes(bookCondition(c.name)?.key ?? ""));
   return [...cards, ...more];
 }
 
@@ -523,6 +528,12 @@ export function rollCheck(
     const d4 = d4sNow(world, storyId, person.id, (sides) => dieOf(person.id, sides));
     plan.extra += d4.plus;
     plan.because.push(...d4.because);
+  }
+  // Guidance: "the creature adds 1d4 to any ability check using the chosen skill", for as long as it is held on them.
+  if (input.kind === "check" && input.skill && !plan.fails && getSetting(world).mode === "full" && guided(heldNow(world, storyId), person.id, skillOf(input.skill)?.name ?? "")) {
+    const d = dieOf(person.id, 4);
+    plan.extra += d;
+    plan.because.push(`Guidance: 1d4 more on the roll, a ${d}.`);
   }
   // The app rolls, never the AI and never the browser.
   const added = typeof r.adds === "string" && r.adds !== "" && opts.adding ? opts.adding(person, input.kind === "check" ? input.skill : "", r.adds) : undefined;

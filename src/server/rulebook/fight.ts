@@ -50,6 +50,7 @@ import { castingOf, effectDice, pickSlot } from "../../shared/rulebook-spells.ts
 // cast.ts reads this file as well. Neither calls the other while it is being loaded.
 import { castSpell, castingView } from "./cast.ts";
 import { spellEvents } from "./hold.ts";
+import { heartenAtTurn } from "./heldon.ts";
 import { spellNamed } from "./library.ts";
 // callfight.ts reads this file as well. Neither calls the other while it is being loaded.
 import { openFightCall } from "./callfight.ts";
@@ -164,14 +165,16 @@ function rollInitiative(world: WorldDb, storyId: number, input: FighterInput & {
 function write(world: WorldDb, storyId: number, sceneId: number, fight: FightEvent, turnTo: number | null, owns: OwnDone[] = []): DiceRoll {
   let book: ReturnType<typeof rollDeathSave> | undefined;
   let stood: Stood | undefined;
+  // A Heroism held on them gives its Temporary Hit Points as their turn begins (heldon.ts).
+  let gain: ReturnType<typeof heartenAtTurn> = null;
   if (turnTo !== null) {
     const { standing, max } = standingIn(world, storyId, turnTo);
     if (standing.state === "dying") {
       book = rollDeathSave(world, storyId, { id: turnTo, name: world.getPerson(turnTo)?.name ?? "" });
       stood = { before: standing, after: applyEvent(standing, book), max };
-    }
+    } else gain = heartenAtTurn(world, storyId, turnTo, standing, max);
   }
-  const text = `${fightLine(fight)}${book && stood ? ` ${eventLine(book, stood)}` : ""}`;
+  const text = `${fightLine(fight)}${book && stood ? ` ${eventLine(book, stood)}` : gain ? ` ${eventLine(gain.book, gain.stood)}` : ""}`;
   const roll: DiceRoll = {
     label: "",
     sides: book ? 20 : 0,
@@ -179,7 +182,7 @@ function write(world: WorldDb, storyId: number, sceneId: number, fight: FightEve
     bonus: book?.off ? -book.off : 0,
     total: book ? deathSaveTotal(book) : 0,
     fight,
-    ...(book && stood ? { book, stood } : {}),
+    ...(book && stood ? { book, stood } : gain ? gain : {}),
     ...(owns.length > 0 ? { own: owns } : {}),
   };
   writeRoll(world, { storyId, sceneId, text, data: roll });

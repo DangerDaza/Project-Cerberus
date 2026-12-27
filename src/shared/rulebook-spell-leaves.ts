@@ -30,11 +30,13 @@ const minute = (what: Leaves["what"], more: Partial<Leaves> = {}): Leaves => ({ 
 export const SPELL_LEAVES: Readonly<Record<string, SpellLeaves>> = {
   // ---- cantrips
   "Ray of Frost": { on: "hit", leaves: [{ what: "speed", until: "start", amount: -10 }], most: 1 },
+  Shillelagh: { on: "self", leaves: [minute("cudgel")] },
   "Shocking Grasp": { on: "hit", leaves: [{ what: "addled", until: "their-start" }], most: 1 },
   "Vicious Mockery": { on: "fail", leaves: [{ what: "hindered", until: "their-end" }], most: 1 },
   // ---- level 1
   Bane: { on: "fail", leaves: [minute("baned")], most: 3, more: true },
   Bless: { on: "target", leaves: [minute("blessed")], most: 3, more: true },
+  "Divine Favor": { on: "self", leaves: [minute("favored")] },
   "Color Spray": { on: "fail", leaves: [{ what: "blinded", until: "end" }] },
   "Ensnaring Strike": { on: "fail", leaves: [minute("restrained")], most: 1 },
   Entangle: { on: "fail", leaves: [minute("restrained")] },

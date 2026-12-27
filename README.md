@@ -1768,7 +1768,19 @@ and Indomitable, a Lore Bard's Peerless Skill and a Monk's Disciplined
 Survivor. The roll itself is made again with the die added or the saving
 throw thrown anew, so a miss that becomes a hit deals its damage and a saving
 throw that holds leaves nothing behind; the narrator waits for the choice,
-and in a fight so does the next enemy. A sheet keeps the
+and in a fight so does the next enemy. The spells a character of the first
+levels casts most are played by the app as well: Magic Missile's darts
+strike with no roll, Scorching Ray rolls for each of its rays and Eldritch
+Blast for each of its beams, shared out among the creatures named, and a
+Warlock's Agonizing Blast adds to each beam. A Hex or a Hunter's Mark is
+cast on one creature, and the app adds its damage to every hit against that
+creature by itself, gives a Hex's Disadvantage on checks, and moves either
+to a new creature once the first is down. Guidance adds its d4 to checks
+with the skill chosen, Resistance takes its d4 off damage of the type
+chosen, Heroism and False Life give their Temporary Hit Points, Divine
+Favor adds to hits with a weapon, Shillelagh has a Club or Quarterstaff
+strike with the spellcasting ability for a bigger die, and True Strike is a
+tick beside an attack. A sheet keeps the
 armour and Shield someone wears, and the app counts what they cost: armour
 whose line in the table says so gives Disadvantage on Dexterity (Stealth)
 checks, armour worn without training gives Disadvantage on every roll made
@@ -1786,7 +1798,7 @@ level added, offered at the saving throw itself, a Barbarian's Relentless Rage i
 Divine Intervention and a Wizard's Signature Spells give a spell slot to cast
 with, a Monk's Superior Defense and a Fiend Warlock's chosen damage type
 halve what they take. An attack gains ticks for a Brutal Strike, the later
-Cunning Strike effects, Hunter's Mark, Radiant Strikes, and a Divine or
+Cunning Strike effects, Radiant Strikes, and a Divine or
 Primal Strike of a damage type you choose. A spell gains an Evoker's
 Overchannel as a tick on "Cast", and a Life Cleric's, an Evoker's and a
 Draconic Sorcerer's extra healing and damage are added by the app. The steps

@@ -31,6 +31,7 @@ import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { heldLine } from "../../shared/rulebook-spells.ts";
 import { holdCheck } from "./hold.ts";
+import { easeNow } from "./heldon.ts";
 import { bookDice, bookPart, countedConditions, getSetting, playView, rollCheck, sheetOf } from "./light.ts";
 import { isOn, purseNow, usesNow, vitalsNow } from "./used.ts";
 import { d20For } from "./throw.ts";
@@ -231,8 +232,12 @@ export function changeHitPoints(world: WorldDb, storyId: number, raw: unknown, o
         if (!named) throw new UserError(`"${r.kind}" is not one of the rule book's damage types.`);
         kind = named;
       }
-      const { taken, because } = damageAgainst(vitals, amount, kind);
-      event = { type: "damage", personId: person.id, who, amount, kind, taken, crit: r.crit === true, knockOut: r.knockOut === true, max, fate, because, ...endureOf(world, storyId, person.id) };
+      const dealt = damageAgainst(vitals, amount, kind);
+      // Resistance held on them takes 1d4 off damage of the type chosen with it (src/shared/rulebook-held.ts).
+      const ease = kind ? easeNow(world, storyId, person, [{ sides: 0, kind, plus: amount, dice: [], total: amount }], dealt.taken) : null;
+      const taken = ease?.taken ?? dealt.taken;
+      const because = [...dealt.because, ...(ease?.because ?? [])];
+      event = { type: "damage", personId: person.id, who, amount, kind, taken, crit: r.crit === true, knockOut: r.knockOut === true, max, fate, because, ...(ease?.eased ? { eased: ease.eased } : {}), ...endureOf(world, storyId, person.id) };
       break;
     }
     case "heal":

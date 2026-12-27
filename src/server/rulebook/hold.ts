@@ -11,7 +11,8 @@ import { rollLean } from "./lean.ts";
 import { classKeyOf, classStateOf } from "../../shared/rulebook-classes.ts";
 import type { Standing } from "../../shared/rulebook-full.ts";
 import { planCheck } from "../../shared/rulebook-play.ts";
-import { castingOf, concentrationDc, type CastingState, type Held, type SpellEvent } from "../../shared/rulebook-spells.ts";
+import { isMark } from "../../shared/rulebook-held.ts";
+import { castingOf, concentrationDc, heldSpells, type CastingState, type Held, type HeldSpell, type SpellEvent } from "../../shared/rulebook-spells.ts";
 import type { DiceRoll } from "../../shared/types.ts";
 import { parseJson, type WorldDb } from "../db/worlddb.ts";
 import { bookDice, countedConditions, sheetOf } from "./light.ts";
@@ -32,7 +33,7 @@ export function spellEvents(world: WorldDb, storyId: number): SpellEvent[] {
     if (!d) continue;
     if (d.cast) {
       const c = d.cast;
-      events.push({ type: "cast", personId: c.personId, spell: c.spell, how: c.how, slot: c.slot, concentration: c.concentration });
+      events.push({ type: "cast", personId: c.personId, spell: c.spell, how: c.how, slot: c.slot, concentration: c.concentration, on: [...new Set(c.results.map((r) => r.targetId))], ...(c.choice ? { choice: c.choice } : {}) });
       for (const r of c.results) if (r.held && !r.held.kept) events.push({ type: "lost", personId: r.held.personId });
     }
     if (d.held && !d.held.kept) events.push({ type: "lost", personId: d.held.personId });
@@ -44,6 +45,11 @@ export function spellEvents(world: WorldDb, storyId: number): SpellEvent[] {
     }
   }
   return events;
+}
+
+/** Every spell held with Concentration now, with whom it is on and what was chosen with it (src/shared/rulebook-held.ts). */
+export function heldNow(world: WorldDb, storyId: number, events = spellEvents(world, storyId)): HeldSpell[] {
+  return heldSpells(events, isMark);
 }
 
 /** One person's spell slots spent, castings made today and Concentration, now. */

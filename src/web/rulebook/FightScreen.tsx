@@ -20,6 +20,8 @@ import { OWN, SPARE, isAnswer, ownAnswers, ownGiven, ownTicks, purseOf } from ".
 import { givenWords, lastingAmount, lastingOf, type Given } from "../../shared/rulebook-lasting.ts";
 import { heldWords, type MendRequest } from "../../shared/rulebook-mend.ts";
 import { giftTick, giftsLeft, strikeTicks } from "../../shared/rulebook-strikes.ts";
+import { casterScene } from "../../shared/rulebook-spell-weapons.ts";
+import { droppedThisTurn, plainName } from "../../shared/rulebook-held.ts";
 import { givenShort } from "../../shared/rulebook-short.ts";
 import type { UseRequest } from "../../shared/rulebook-classes.ts";
 import type { AnswerRequest } from "../../shared/rulebook-answers.ts";
@@ -119,6 +121,8 @@ export function FightScreen({
   const [byPoints, setByPoints] = useState(false);
   const [turned, setTurned] = useState(false);
   const [picked, setPicked] = useState<number[]>([]);
+  // What a spell's words have its caster choose: Guidance's skill, Resistance's damage type, Hex's ability.
+  const [chosen, setChosen] = useState("");
   const [words, setWords] = useState("");
   /** The turn the app could not play, so that it is not tried over and over. */
   const [stuck, setStuck] = useState("");
@@ -307,7 +311,7 @@ export function FightScreen({
   const caster: CastingView | undefined = (book.casting ?? []).find((c) => c.personId === fight.turn);
   const usesOfTurn = (book.uses ?? []).find((u) => u.personId === fight.turn);
   const ofOwn = ownTicks(classStateOf(sheet), purseOf(usesOfTurn), { how, name: attack.name, bare: attack.name === UNARMED, props: propertiesOf(attack), used: usesOfTurn?.used ?? [], opening: fight.round === 1 }).filter((t) => !isAnswer(t.when));
-  const ticks = [...strikeTicks(classStateOf(sheet), usesOfTurn?.on.map((o) => o.id) ?? [], how, { attack: attack.name, holding: caster?.holding ?? "", gifts: giftsLeft(usesOfTurn) }), ...ofOwn];
+  const ticks = [...strikeTicks(classStateOf(sheet), usesOfTurn?.on.map((o) => o.id) ?? [], how, { attack: attack.name, ...casterScene(caster), gifts: giftsLeft(usesOfTurn) }), ...ofOwn];
   const ticked = ticks.filter((t) => extras[t.id] ?? t.start);
   const kindOf = (t: { id: string; kinds?: readonly string[] }): string => kinds[t.id] ?? t.kinds?.[0] ?? "";
   const swings = ofOwn.some((t) => t.second && ticked.includes(t));
@@ -323,7 +327,9 @@ export function FightScreen({
   /** What it is cast for in place of a spell slot: pressed, or because no slot is there for it now. */
   const canPoints = (s: SpellView): boolean => !!s.points && s.points.left >= s.points.cost && !s.way?.free;
   const forPoints = (s: SpellView): boolean => canPoints(s) && (byPoints || left.slot || slotsFor(s).length === 0);
-  const takesSlot = (s: SpellView): boolean => s.how === "slot" && (s.free ?? 0) === 0 && !s.way?.free && !forPoints(s);
+  /** A Hex or a Hunter's Mark they hold, with the creature it is on down: cast again, it only moves to a new one. */
+  const movesNow = (s: SpellView): boolean => !!s.moves && caster?.holding === s.name && (caster.on ?? []).length > 0 && (caster.on ?? []).every((id) => ((book.standing ?? []).find((x) => x.personId === id)?.standing.hp ?? 0) === 0);
+  const takesSlot = (s: SpellView): boolean => s.how === "slot" && (s.free ?? 0) === 0 && !s.way?.free && !forPoints(s) && !movesNow(s);
   /** Their cantrips of this turn: one of the attacks can be one of them, for some. */
   const hadCantrip = lines.slice(lastTurn + 1).some((m) => m.dice?.cast?.personId === fight.turn && m.dice.cast.how === "cantrip");
   /** A spell in place of attacks, for whoever a subclass of the world's own lets do that. */
@@ -331,12 +337,17 @@ export function FightScreen({
   /** A spell the turn has no room for, by its casting time and its slot, or by the other way they have to cast it. */
   const noTime = (s: SpellView): string => {
     if (isLong(s.castingTime)) return "It takes too long for a fight.";
+    // spells/spell-descriptions/hex: "you can take a Bonus Action on a later turn to curse a new creature".
+    if (movesNow(s) && plainName(s.name) === "Hex" && (caster?.on ?? []).some((id) => droppedThisTurn(lines.map((m) => m.dice), id))) return "Hex moves on a later turn than the one its creature dropped in.";
     if (s.way?.costs) return missing(left, true, s.way.costs.filter((c) => c !== "slot" || takesSlot(s)));
     return instead(s) ? "" : missing(left, true, spellCost(left, s.castingTime, takesSlot(s)));
   };
   const noneLeft = (s: SpellView): boolean => (s.how === "day" && s.left <= 0) || (takesSlot(s) && slotsFor(s).length === 0);
-  const pointed = !!spell && forPoints(spell);
-  const free = !!spell && spell.how === "slot" && (spell.free ?? 0) > 0 && !spell.way?.free && !pointed;
+  const moving = !!spell && movesNow(spell);
+  const needsChoice = !!spell?.choice && !moving;
+  const choiceNow = needsChoice && spell.choice!.options.includes(chosen) ? chosen : "";
+  const pointed = !!spell && !moving && forPoints(spell);
+  const free = !!spell && !moving && spell.how === "slot" && (spell.free ?? 0) > 0 && !spell.way?.free && !pointed;
   const bySlot = !!spell && takesSlot(spell);
   const levels = spell && bySlot ? slotsFor(spell) : [];
   const slotNow = levels.includes(slot) ? slot : (levels[0] ?? 0);
@@ -350,7 +361,7 @@ export function FightScreen({
 
   const castAt = (targets: number[]): void => {
     if (!spell) return;
-    void act("move", () => actions.cast({ personId: fight.turn, spell: spell.name, slot: bySlot ? slotNow : 0, targets, free, ...(pointed ? { points: true } : {}), ...(turns && turned ? { turned: true } : {}), ...(atOnce && giftOn ? { gift: true } : {}) })).then((ok) => {
+    void act("move", () => actions.cast({ personId: fight.turn, spell: spell.name, slot: bySlot ? slotNow : 0, targets, free, ...(moving ? { again: true } : {}), ...(choiceNow ? { choice: choiceNow } : {}), ...(pointed ? { points: true } : {}), ...(turns && turned ? { turned: true } : {}), ...(atOnce && giftOn ? { gift: true } : {}) })).then((ok) => {
       if (ok) setMove(null);
       setPicked([]);
       setByPoints(false);
@@ -481,6 +492,7 @@ export function FightScreen({
     if (!mine) return typing ? "They wait until you have said it." : stuck === turnKey ? "The app could not play this turn." : "They make their move.";
     if (!canMove) return now?.own ? "You are down. End your turn." : "They are down.";
     if (move === "attack") return "Press whom to attack.";
+    if (move === "cast" && spell && moving) return "The creature it is on is down. Press the one it moves to, then move it.";
     if (move === "cast" && spell && !atOnce && most > 0) {
       const many = most === 1 ? "the one it is for" : `whom it is for, ${most} at most`;
       return rolls || spell.named ? `Press ${many}, then cast it.` : `Press ${many}, or nobody for the caster alone, then cast it.`;
@@ -701,9 +713,19 @@ export function FightScreen({
                   ))}
                 </select>
               )}
+              {needsChoice && (
+                <select aria-label={`The ${spell.choice!.what} it is for`} value={choiceNow} onChange={(e) => setChosen(e.target.value)} data-cast-choice>
+                  <option value="">Choose the {spell.choice!.what}</option>
+                  {spell.choice!.options.map((o) => (
+                    <option key={o} value={o}>
+                      {o}
+                    </option>
+                  ))}
+                </select>
+              )}
               {!atOnce && (
-                <Button look="primary" disabled={held || ((!!rolls || !!spell.named) && picked.length === 0) || (most > 0 && picked.length > most)} onClick={() => castAt(picked)}>
-                  Cast {spell.name}
+                <Button look="primary" disabled={held || ((!!rolls || !!spell.named) && picked.length === 0) || (moving ? picked.length !== 1 : most > 0 && picked.length > most) || (needsChoice && !choiceNow)} onClick={() => castAt(picked)}>
+                  {moving ? "Move" : "Cast"} {spell.name}
                 </Button>
               )}
             </div>

@@ -52,6 +52,10 @@ export const GIVEN_IDS = [
   "foretold",
   /** Their next attack roll, check or saving throw has neither Advantage nor Disadvantage. */
   "evened",
+  /** Their attacks with weapons deal 1d4 Radiant damage more on a hit (Divine Favor). */
+  "favored",
+  /** Their Club or Quarterstaff strikes with their spellcasting ability, for a bigger die (Shillelagh). */
+  "cudgel",
 ] as const;
 /** What the next d20 of whoever has it uses up. It lasts outside a fight as well. */
 const FOR_A_ROLL: ReadonlySet<GivenId> = new Set(["foretold", "evened"]);
@@ -344,6 +348,8 @@ const WORDS: Readonly<Record<Exclude<GivenId, GivenCondition>, (g: Given) => str
   jinxed: (g) => `${g.who} has Disadvantage on ${ABILITY_WORDS[g.ability ?? ""] ?? "some"} saving throws`,
   foretold: (g) => `the die of ${g.who}'s next roll is a ${g.amount}`,
   evened: (g) => `${g.who}'s next roll has neither Advantage nor Disadvantage`,
+  favored: (g) => `${g.who}'s attacks with weapons deal 1d4 Radiant damage more`,
+  cudgel: (g) => `${g.who}'s Club or Quarterstaff strikes with their spellcasting ability, for a bigger die`,
 };
 const UNTIL_WORDS: Readonly<Record<Until, string>> = {
   turn: "until this turn ends",
