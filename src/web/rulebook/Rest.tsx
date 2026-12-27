@@ -118,7 +118,11 @@ export function RestLine({ roll, text }: { roll: DiceRoll; text: string }) {
   return (
     <>
       {text}
-      <span className="fine book-numbers"> {rest.results.map((r) => restNumbers(rest.kind, r)).join(" ")}</span>
+      <span className="fine book-numbers">
+        {rest.results.map((r) => (
+          <span key={r.personId}> {restNumbers(rest.kind, r)}</span>
+        ))}
+      </span>
     </>
   );
 }

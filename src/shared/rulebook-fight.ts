@@ -323,7 +323,7 @@ export function pickTarget(state: FightState, personId: number, standing: (perso
 
 // ---- in words ------------------------------------------------------------------------------
 
-const turnOf = (name: string): string => `It is ${name}'s turn.`;
+export const turnOf = (name: string): string => `It is ${name}'s turn.`;
 
 const SKIPPED: Record<NoTurn, string> = {
   dead: "is dead and takes no turn",
@@ -331,7 +331,7 @@ const SKIPPED: Record<NoTurn, string> = {
   gone: "is no longer here and takes no turn",
 };
 
-const skippedWords = (list: readonly Skipped[]): string => list.map((s) => `${s.who} ${SKIPPED[s.why]}.`).join(" ");
+export const skippedWords = (list: readonly Skipped[]): string => list.map((s) => `${s.who} ${SKIPPED[s.why]}.`).join(" ");
 
 const join = (...parts: string[]): string => parts.filter((p) => p !== "").join(" ");
 

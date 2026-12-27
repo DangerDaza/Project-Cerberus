@@ -3958,6 +3958,77 @@ p.preset-panel-body {
   display: block;
 }
 
+/* A line of the rule book's: what happened, and a press at its end for the dice. */
+.told {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 16px;
+  align-items: start;
+}
+.told b {
+  font-weight: var(--strong);
+}
+.told-more {
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--k3);
+  font-size: var(--small);
+  line-height: var(--lead-story);
+}
+.told-more:hover {
+  color: var(--now);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.told-dice {
+  grid-column: 1 / -1;
+  margin-top: 6px;
+}
+.told-dice .book-numbers > span,
+.book-numbers > span {
+  display: block;
+}
+.beat .told-short p {
+  margin: 2px 0 0;
+}
+.fight-order,
+.told-each {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.fight-order {
+  counter-reset: order;
+}
+.fight-order > li {
+  counter-increment: order;
+}
+.fight-order > li::before {
+  content: counter(order);
+  display: inline-block;
+  width: 1.8em;
+  font-variant-numeric: tabular-nums;
+  color: var(--k4);
+}
+.fight-order > li[data-first] {
+  font-weight: var(--strong);
+}
+.event-line[data-age="0"] .fight-order > li[data-first] {
+  color: var(--now);
+}
+.fight-order .fine {
+  font-weight: var(--weight);
+}
+@media (pointer: coarse) {
+  .told-more {
+    min-width: 44px;
+    min-height: 44px;
+    margin-block: -8px;
+    text-align: right;
+  }
+}
+
 /* Attacks: the list on a sheet, and the panel on the play screen. */
 .sheet-attacks {
   display: grid;

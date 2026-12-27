@@ -1127,6 +1127,9 @@ What people carry, fights with company, and ending a scene (R45, R46):
 134. The telling is two to four sentences. It stands for the fight in the
     story and in everything an AI reads, so what it leaves out is forgotten.
     The narrator does not write on by itself after it.
+135. What the player reads of a roll and what the narrator reads are two
+    things. The screen says what happened, and "Dice" at the end of the line
+    opens the rest; the narrator's line is not shortened.
 
 Not played by the app in an attack (each is left to the player, most by the
 "How the moment leans" choice): what a weapon's mastery property does after a
@@ -2422,3 +2425,27 @@ cost". Their rules are among the prompts that can be edited.
 Not done: a real AI has not called, talked in or told a fight. Enemies do not
 flee or yield by themselves. The dead stay in the scene until they are taken
 out of it.
+
+## R51. A fight's lines in short
+
+The owner sent a picture of the line a fight begins with, the order as one
+long sentence and every Initiative roll run together in a second one: "this
+needs to be easier to read and understand".
+
+A line of the rule book's now says what happened in a few words, and "Dice"
+at its end opens how (`Told` in `src/web/rulebook/Told.tsx`, the words in
+`src/shared/rulebook-short.ts`):
+
+- A fight that begins is a list, one name to a line in the order they act,
+  with whoever goes first standing out. Each Initiative roll has a line of
+  its own under "Dice".
+- An attack: "Mirei hits Giant Rat with Dagger. 5 Piercing damage. Giant Rat
+  is badly hurt." The fight screen and the story say it the same way.
+- A spell: who casts what, then a line for each target.
+- Damage and healing by hand, and a class feature that asks for saving
+  throws, the same way.
+
+What is the player's to act on is never under "Dice": what an attack's rider
+adds, what a feature leaves to do. The line itself is as it was, for the
+narrator and in what is kept (pick 135), so lines written before this read
+the new way too.

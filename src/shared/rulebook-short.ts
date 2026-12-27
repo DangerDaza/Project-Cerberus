@@ -1,0 +1,37 @@
+// A line a fight leaves in the story, in as few words as it takes. The line the narrator reads says how a die fell, what
+// was added and what it was held against, all in one run of sentences (attackLine, castRollLine, eventLine). On the
+// screen a player wants to know what happened, so these say that and leave the dice to be opened (docs/rulebook.md R51).
+//
+// Nothing here is sent to an AI: what the narrator reads is the line itself, unchanged.
+
+import type { AttackRoll } from "./rulebook-attack.ts";
+import { bloodied, type BookEvent, type Stood } from "./rulebook-full.ts";
+import type { CastResult } from "./rulebook-spells.ts";
+
+/** How someone stands after it: "is badly hurt", "goes down", "dies". */
+export function afterWords(stood: Stood): string {
+  const { before, after, max } = stood;
+  if (after.state === "dead") return before.state === "dead" ? "is dead" : "dies";
+  if (after.state !== "up") return before.state === "up" ? "goes down" : after.state === "dying" ? "is down and dying" : "is down";
+  const how = after.hp >= max ? "unhurt" : bloodied(after, max) ? "badly hurt" : "hurt";
+  return before.state === "up" ? `is ${how}` : `gets up, ${how}`;
+}
+
+/** What it took or gave: "6 Slashing damage", "no harm", "8 healed". Empty for what is neither. */
+export function didWords(e: BookEvent): string {
+  if (e.type === "heal") return `${e.amount} healed`;
+  if (e.type !== "damage") return "";
+  return e.taken <= 0 ? "no harm" : `${e.taken}${e.kind ? ` ${e.kind}` : ""} damage`;
+}
+
+/** What an attack did: "hits", "misses", "lands a critical hit on". */
+export const strikeWords = (a: Pick<AttackRoll, "hit" | "crit">): string => (a.hit ? (a.crit ? "lands a critical hit on" : "hits") : "misses");
+
+/** How a spell came out for one target: "saves, 12 Fire damage, is hurt". Empty when the app settled nothing for them. */
+export function castResultWords(r: CastResult): string {
+  const met = r.attack ? (r.attack.hit ? (r.attack.crit ? "critical hit" : "hit") : "missed") : r.save ? (r.save.success ? "saves" : "fails the save") : "";
+  return [met, r.book ? didWords(r.book) : "", r.book && r.stood ? afterWords(r.stood) : ""].filter((t) => t !== "").join(", ");
+}
+
+/** A class feature's line without how each saving throw's die fell: "Saving throw for Sarah, Wisdom: Failed." */
+export const withoutDice = (text: string): string => text.replace(/^Class feature\. /, "").replace(/: d20 rolled [^.]*\./g, ":");
