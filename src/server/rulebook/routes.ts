@@ -32,12 +32,14 @@
 //   POST   /api/worlds/:world/stories/:story/book/cast     a spell is cast, rolled again, or let go: { personId, spell, slot, targets, ritual, plain, again, stop }
 //   POST   /api/worlds/:world/stories/:story/book/rest     a Short Rest or a Long Rest is taken: { kind, people: [{ personId, dice }] }
 //   POST   /api/worlds/:world/stories/:story/book/opponents  people made from the book's stat blocks, brought into the scene and into a fight that is on: { list: [{ id, count }] }
+//   POST   /api/worlds/:world/stories/:story/book/opponents/fill  one request to an AI: which stat blocks the latest of the story calls for, and how many. Brings nobody in.
 //   POST   /api/worlds/:world/stories/:story/book/fight    a fight begins, the turn passes, the app plays a turn, someone joins or leaves, it ends: { do, fighters, fighter, personId }
 //   POST   /api/worlds/:world/stories/:story/experience    add to the Experience Points of the player's own character: { amount, why } or { fight: true, shared }
 //   POST   /api/worlds/:world/stories/:story/book/attack   roll one attack: { personId, targetId, attack, how, close, longRange, crowded, cover, advantage, disadvantage, fearOutOfSight, onGrappler, knockOut }
 
 import type { Context, Hono } from "hono";
 import type { RuleKind } from "../../shared/rulebook.ts";
+import type { AppDb } from "../db/appdb.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import type { Worlds } from "../db/worlds.ts";
 import { UserError, type Play } from "../play.ts";
@@ -45,6 +47,7 @@ import { RULE_KINDS, spellsListed, srd, type Rulebook } from "./library.ts";
 import { attackWith } from "./attack.ts";
 import { castSpell } from "./cast.ts";
 import { fightDo } from "./fight.ts";
+import { fillOpponents } from "./filling.ts";
 import { answerGoods, changeGoods, goodsOf, setGoods } from "./goods.ts";
 import { bringOpponents } from "./opponents.ts";
 import { takeRest } from "./rest.ts";
@@ -58,6 +61,8 @@ import { setOwnSpecies } from "./species.ts";
 export interface RulebookDeps {
   worlds: Worlds;
   play: Play;
+  /** Where the AI connections are kept. Left out, nothing here can ask an AI, and the one address that does is not added. */
+  app?: AppDb;
   book?: () => Rulebook;
 }
 
@@ -104,7 +109,7 @@ export function addRulebookRoutes(hono: Hono, deps?: RulebookDeps): void {
   });
 }
 
-function addPlayRoutes(hono: Hono, { worlds, play }: RulebookDeps, book: () => Rulebook): void {
+function addPlayRoutes(hono: Hono, { worlds, play, app }: RulebookDeps, book: () => Rulebook): void {
   const world = (c: Context): WorldDb => {
     const w = worlds.get(c.req.param("world") ?? "");
     if (!w) throw new UserError("That world doesn't exist.", 404);
@@ -257,6 +262,14 @@ function addPlayRoutes(hono: Hono, { worlds, play }: RulebookDeps, book: () => R
     play.nudge(w, s);
     return c.json(play.getState(w, s));
   });
+
+  // The one address of the rule book's that asks an AI anything, and only when the player presses for it.
+  if (app) {
+    hono.post(`${base}/book/opponents/fill`, async (c) => {
+      const w = world(c);
+      return c.json(await fillOpponents(app, play, w, story(c, w), book(), c.req.raw.signal));
+    });
+  }
 
   hono.post(`${base}/check/asks/:id/skip`, (c) => {
     const w = world(c);

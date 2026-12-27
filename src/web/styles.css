@@ -4316,8 +4316,20 @@ p.preset-panel-body {
 .opponents > .field,
 .opponents > .chip-row,
 .opponents > .opponents-list,
+.opponents > .opponents-fill,
 .fight-join > .encounter {
   margin-top: 10px;
+}
+/* Filling the list in from the story: the button, and under it what it does or what it found. */
+.opponents-fill {
+  display: grid;
+  gap: 6px;
+}
+.opponents-fill > p {
+  margin: 0;
+}
+.opponents-why {
+  display: block;
 }
 @media (pointer: coarse) {
   .fight-join > summary {

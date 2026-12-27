@@ -53,6 +53,7 @@ import { flatten, words } from "../memory/words.ts";
 import { PRETEND_RULES_LABEL } from "../pretend.ts";
 import { TRACKER_RULES_LABEL } from "../rules/tracker-reader.ts";
 import { NEWCOMER_RULES_LABEL } from "../newcomers/newcomers.ts";
+import { FILL_LIST_LABEL, FILL_RULES_LABEL } from "../rulebook/fromstory.ts";
 import { SEED_RULES_LABEL } from "../seeds/seeds.ts";
 import { SUGGEST_RULES_LABEL } from "../suggest.ts";
 import { DAY_PLAN_RULES_LABEL } from "../rules/dayplan.ts";
@@ -716,6 +717,11 @@ export class StandinConnector implements Connector {
         const answer = job === PICTURE_RULES_LABEL ? "Two people stand in a small lamplit kitchen while rain runs down the window behind them." : "A weathered woman with a grey braid and a patient smile, in a blue work coat.";
         return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
       }
+      if (job === FILL_RULES_LABEL) {
+        if (req.model === "stand-in-refuses") return { text: "", stopReason: "refusal", problem: "refusal", problemDetail: "The stand-in was asked to refuse.", usage: usage(0), model: req.model };
+        const answer = standinFill(req);
+        return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
+      }
       if (job === SEED_RULES_LABEL) {
         const answer = standinSeeds(req);
         return { text: answer, stopReason: "end_turn", problem: null, problemDetail: "", usage: usage(answer.length), model: req.model };
@@ -783,6 +789,42 @@ export class StandinConnector implements Connector {
   async listModels(): Promise<string[]> {
     return [...STANDIN_MODELS];
   }
+}
+
+const HOW_MANY: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, twenty: 20 };
+
+/**
+ * Opponents from the story, for the stand-in: every "three bandits" or "a
+ * giant rat" in the story it is shown, where the words after the number are
+ * one of the names on the list it was handed. A longer name is looked for
+ * first, so "a bandit captain" is not a Bandit. One model writes a name the
+ * list does not have besides, as an AI that ignored the rules would, so the
+ * reader's throwing-away is tried.
+ */
+export function standinFill(req: AiRequest): string {
+  if (req.model === "stand-in-unreadable-notes") return "I read the story, but I have nothing in the form you asked for.";
+  const list = req.prompt.system.find((p) => p.label === FILL_LIST_LABEL)?.text ?? "";
+  const names = [...list.matchAll(/^- (.+?) \(/gm)].map((m) => m[1]!).sort((a, b) => b.length - a.length);
+  const asked = req.prompt.messages.at(-1)?.parts.map((p) => p.text).join("\n") ?? "";
+  let story = asked.slice(Math.max(0, asked.indexOf("# The latest of the story")));
+  const opponents: { name: string; count: number; for: string }[] = [];
+  for (const name of names) {
+    const plain = name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    // "Two wolves" is two of Wolf, and "three spies" three of Spy: the plain plurals a story writes.
+    const more = /(?:f|fe)$/.test(plain) ? `|${plain.replace(/(?:f|fe)$/, "ves")}` : /[^aeiou]y$/.test(plain) ? `|${plain.replace(/y$/, "ies")}` : /man$/.test(plain) ? `|${plain.replace(/man$/, "men")}` : "";
+    const found = new RegExp(`\\b(${Object.keys(HOW_MANY).join("|")}|\\d+)\\s+(?:${plain}(?:e?s)?${more})\\b`, "gi");
+    let count = 0;
+    let first = "";
+    story = story.replace(found, (all: string, many: string) => {
+      count += HOW_MANY[many.toLowerCase()] ?? Number(many);
+      first ||= all.toLowerCase();
+      // What was read is blanked out, so a shorter name inside it is not read again.
+      return " ".repeat(all.length);
+    });
+    if (count > 0) opponents.push({ name, count, for: first });
+  }
+  if (req.model === "stand-in-one-bad-note") opponents.push({ name: "Lantern Wight", count: 2, for: "a name the rule book does not have" });
+  return "```json\n" + JSON.stringify({ opponents }) + "\n```";
 }
 
 /**
