@@ -589,6 +589,7 @@ export function Play({
                 stick.current = true;
                 return act(() => api.bookOpponents(worldId, storyId, input));
               }}
+              onFillOpponents={() => api.bookOpponentsFill(worldId, storyId)}
             />
           )}
           {book?.goods && part === "goods" && !busy && (

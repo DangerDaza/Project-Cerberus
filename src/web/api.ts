@@ -70,7 +70,7 @@ import type { CheckInput, RulebookSetting, RulebookWorldView, Sheet } from "../s
 import type { AttackRequest } from "../shared/rulebook-attack.ts";
 import type { Goods, GoodsRequest } from "../shared/rulebook-goods.ts";
 import type { FightRequest, Outcome } from "../shared/rulebook-fight.ts";
-import type { OpponentsRequest } from "../shared/rulebook-encounter.ts";
+import type { OpponentsFilled, OpponentsRequest } from "../shared/rulebook-encounter.ts";
 import type { RestRequest } from "../shared/rulebook-rest.ts";
 import type { UseRequest } from "../shared/rulebook-classes.ts";
 import type { ExperienceRequest, OwnSpeciesInput } from "../shared/rulebook-levels.ts";
@@ -417,6 +417,8 @@ export const api = {
   /** The fight is over, and is told in short. */
   bookFightFinish: (worldId: string, storyId: number, outcome: Outcome, words: string) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/fight/finish`, { outcome, words }),
   bookOpponents: (worldId: string, storyId: number, input: OpponentsRequest) => call<PlayState>("POST", `${storyPath(worldId, storyId)}/book/opponents`, input),
+  /** Asks an AI once which stat blocks the latest of the story calls for, and how many. Nobody is brought in by it. */
+  bookOpponentsFill: (worldId: string, storyId: number) => call<OpponentsFilled>("POST", `${storyPath(worldId, storyId)}/book/opponents/fill`, {}),
 
   giveCondition: (worldId: string, personId: number, input: ConditionInput) =>
     call<{ conditions: Condition[] }>("POST", `${worldPath(worldId)}/people/${personId}/conditions`, input),

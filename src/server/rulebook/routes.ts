@@ -32,6 +32,7 @@
 //   POST   /api/worlds/:world/stories/:story/book/cast     a spell is cast, rolled again, or let go: { personId, spell, slot, targets, ritual, plain, again, stop }
 //   POST   /api/worlds/:world/stories/:story/book/rest     a Short Rest or a Long Rest is taken: { kind, people: [{ personId, dice }] }
 //   POST   /api/worlds/:world/stories/:story/book/opponents  people made from the book's stat blocks, brought into the scene and into a fight that is on: { list: [{ id, count }] }
+//   POST   /api/worlds/:world/stories/:story/book/opponents/fill  one request to an AI: which stat blocks the latest of the story calls for, and how many. Brings nobody in.
 //   POST   /api/worlds/:world/stories/:story/book/fight    a fight begins, the turn passes, the app plays a turn, someone joins or leaves, it ends: { do, fighters, fighter, personId }
 //   POST   /api/worlds/:world/stories/:story/book/fight/called/:id   the fight the narrator called is begun, or let go: { yes }
 //   POST   /api/worlds/:world/stories/:story/book/fight/back         the player's last move in a fight is taken back, with what the enemies did after it
@@ -52,6 +53,7 @@ import { castSpell } from "./cast.ts";
 import { skipFightCall } from "./callfight.ts";
 import { fightDo } from "./fight.ts";
 import { finishFight, talkInFight } from "./fightask.ts";
+import { fillOpponents } from "./filling.ts";
 import { answerGoods, changeGoods, goodsOf, setGoods } from "./goods.ts";
 import { bringOpponents } from "./opponents.ts";
 import { takeRest } from "./rest.ts";
@@ -63,10 +65,10 @@ import { setOwnSpecies } from "./species.ts";
 
 /** What the addresses for playing by the book need. Left out, only the reading addresses are added. */
 export interface RulebookDeps {
-  /** For the two things an AI is asked in a fight: which one, and what it cost. */
-  app: AppDb;
   worlds: Worlds;
   play: Play;
+  /** Where the AI connections are kept. Left out, nothing here can ask an AI, and the addresses that do are not added. */
+  app?: AppDb;
   book?: () => Rulebook;
 }
 
@@ -277,23 +279,6 @@ function addPlayRoutes(hono: Hono, { app, worlds, play }: RulebookDeps, book: ()
     return c.json(play.getState(w, s));
   });
 
-  hono.post(`${base}/book/fight/talk`, async (c) => {
-    const w = world(c);
-    const s = story(c, w);
-    await talkInFight(app, w, s, await body(c), { writing: play.isWriting(w, s) });
-    play.nudge(w, s);
-    return c.json(play.getState(w, s));
-  });
-
-  // The telling is written even when the screen that asked for it goes away meanwhile: the fight is over either way.
-  hono.post(`${base}/book/fight/finish`, async (c) => {
-    const w = world(c);
-    const s = story(c, w);
-    await finishFight(app, w, s, await body(c), { writing: play.isWriting(w, s) });
-    play.nudge(w, s);
-    return c.json(play.getState(w, s));
-  });
-
   hono.post(`${base}/book/opponents`, async (c) => {
     const w = world(c);
     const s = story(c, w);
@@ -301,6 +286,31 @@ function addPlayRoutes(hono: Hono, { app, worlds, play }: RulebookDeps, book: ()
     play.nudge(w, s);
     return c.json(play.getState(w, s));
   });
+
+  // The addresses of the rule book's that ask an AI anything, each only when the player presses for it.
+  if (app) {
+    hono.post(`${base}/book/fight/talk`, async (c) => {
+      const w = world(c);
+      const s = story(c, w);
+      await talkInFight(app, w, s, await body(c), { writing: play.isWriting(w, s) });
+      play.nudge(w, s);
+      return c.json(play.getState(w, s));
+    });
+
+    // The telling is written even when the screen that asked for it goes away meanwhile: the fight is over either way.
+    hono.post(`${base}/book/fight/finish`, async (c) => {
+      const w = world(c);
+      const s = story(c, w);
+      await finishFight(app, w, s, await body(c), { writing: play.isWriting(w, s) });
+      play.nudge(w, s);
+      return c.json(play.getState(w, s));
+    });
+
+    hono.post(`${base}/book/opponents/fill`, async (c) => {
+      const w = world(c);
+      return c.json(await fillOpponents(app, play, w, story(c, w), book(), c.req.raw.signal));
+    });
+  }
 
   hono.post(`${base}/check/asks/:id/skip`, (c) => {
     const w = world(c);

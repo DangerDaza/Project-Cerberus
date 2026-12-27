@@ -301,6 +301,83 @@ export interface OpponentsRequest {
   list: { id: string; count: number }[];
 }
 
+/** One line an AI read out of the story: a stat block of the book's, how many, and who in the story they stand for. */
+export interface OpponentFilled {
+  id: string;
+  name: string;
+  /** Null for the few stat blocks the book gives no Challenge Rating. */
+  challenge: Challenge | null;
+  count: number;
+  /** Who in the story they stand for, in the AI's own few words. Empty when it gave none. */
+  why: string;
+}
+
+/**
+ * What "Fill in from the story" answers. Nothing is brought in by it: the
+ * list goes onto the panel, where each line can be changed or left out.
+ */
+export interface OpponentsFilled {
+  list: OpponentFilled[];
+  /** Names the AI wrote that are no stat block of the book's. They are left out, and said. */
+  missed: string[];
+  /** Whether the AI named more than can be brought in at once, so that some were left out. */
+  cut: boolean;
+}
+
+/** One line of the list of opponents about to be brought in, as the panel holds it. */
+export interface PickedOpponent {
+  id: string;
+  name: string;
+  /** Null for the few stat blocks the book gives no Challenge Rating: they are brought in, and not counted. */
+  challenge: Challenge | null;
+  count: number;
+  /** Set on a line the AI filled in from the story: who they stand for, in its words. Empty when it gave none. */
+  why?: string;
+}
+
+/** Names as a sentence reads them: "Bandit", "Bandit and Wolf", "Bandit, Wolf and Ogre". */
+const named = (names: readonly string[]): string => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
+
+/**
+ * The list once the AI's answer is in it. The lines it filled in before are
+ * replaced by the new ones; lines picked by hand stay as they are, and a stat
+ * block picked by hand is not filled in a second time. The whole is held to
+ * what can be brought in at once, the hand's lines first.
+ */
+export function withFilled(picked: readonly PickedOpponent[], filled: OpponentsFilled): { list: PickedOpponent[]; kept: string[]; over: boolean } {
+  const byHand = picked.filter((p) => p.why === undefined);
+  const list: PickedOpponent[] = [...byHand];
+  const kept: string[] = [];
+  let room = OPPONENTS_MOST - byHand.reduce((n, p) => n + p.count, 0);
+  let over = false;
+  for (const f of filled.list) {
+    if (byHand.some((p) => p.id === f.id)) {
+      kept.push(f.name);
+      continue;
+    }
+    const count = Math.min(f.count, Math.max(0, room));
+    if (count < f.count) over = true;
+    if (count < 1) continue;
+    room -= count;
+    list.push({ id: f.id, name: f.name, challenge: f.challenge, count, why: f.why });
+  }
+  return { list, kept, over };
+}
+
+/** What the panel says once the AI has answered. */
+export function filledWords(filled: OpponentsFilled, kept: readonly string[], over: boolean): string {
+  const parts: string[] = [];
+  const none = filled.list.length === 0;
+  if (none && filled.missed.length === 0) return "The AI found nobody to fight in the latest of the story. Look a stat block up by name below.";
+  if (kept.length < filled.list.length) parts.push("Filled in from the latest of the story. Change a number or leave one out, then bring them in.");
+  if (kept.length > 0) parts.push(`${named(kept)} ${kept.length === 1 ? "was" : "were"} on your list already and ${kept.length === 1 ? "is" : "are"} left as you set ${kept.length === 1 ? "it" : "them"}.`);
+  if (filled.missed.length > 0) {
+    parts.push(`The AI ${none ? "" : "also "}named ${named(filled.missed)}, which ${filled.missed.length === 1 ? "is no stat block" : "are no stat blocks"} of the rule book. Look for the nearest by name below.`);
+  }
+  if (filled.cut || over) parts.push(`At most ${OPPONENTS_MOST} can be brought in at once, so some were left out.`);
+  return parts.join(" ");
+}
+
 /**
  * The names for `count` new creatures called `base`, in a world that already
  * has people by the names in `taken`: the plain name first if it is free,

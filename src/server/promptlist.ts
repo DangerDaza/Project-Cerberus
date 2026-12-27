@@ -17,6 +17,7 @@ import { KEEPER_RULES } from "./rules/keeper.ts";
 import { NEWCOMER_RULES } from "./newcomers/newcomers.ts";
 import { PICTURE_RULES, PORTRAIT_RULES } from "./pictures/describe.ts";
 import { FOUGHT_RULES, TALK_RULES } from "./rulebook/fightwords.ts";
+import { FILL_RULES } from "./rulebook/fromstory.ts";
 import { SEED_RULES } from "./seeds/seeds.ts";
 import { STOCK_RULES } from "./fresh/stock.ts";
 import { TRACKER_RULES } from "./rules/tracker-reader.ts";
@@ -87,6 +88,13 @@ export const PROMPT_LIST: readonly Listed[] = [
     about: "How people, places, Knives, chance cards and plots are suggested for a new world from a line or two about it. Only used when starting material is switched on in Settings, and only when you press the button.",
     leansOn: `${JSON_SHAPE} The first letter of each person's name is dealt by the app. Anything that names someone the world already has is thrown away, and nothing is added until you pick it.`,
     theDefault: SEED_RULES,
+  },
+  {
+    id: "opponents",
+    name: "The rules for opponents from the story",
+    about: "How the latest of a story is read for who your character is up against, as stat blocks of the rule book and how many of each. Only used in a world played by the rule book the Full way, and only when you press \"Fill in from the story\" on the Fight panel.",
+    leansOn: `${JSON_SHAPE} A name that is not one of the rule book's stat blocks is thrown away and said, and nobody is brought in until you press the button for that.`,
+    theDefault: FILL_RULES,
   },
   {
     id: "newcomer",

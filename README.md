@@ -1652,6 +1652,14 @@ budget for the levels of everyone with you), with the book's warnings when there
 one far above your level. That is for you to read, if you want to know.
 None of it is sent to the narrator, and it changes nothing by itself.
 
+At the top of that part, "Fill in from the story" asks the AI once to read
+the latest of the story and name who you are up against, as stat blocks of
+the rule book, and how many of each. Its answer fills the list; it brings
+nobody in. Change a number, leave one out, look another up by hand, then
+press the same button as ever. A name the AI writes that the rule book has no
+stat block for is left out and said. Each press is one request, counted on
+the story's Time and cost page.
+
 A fight has a screen of its own. When it comes to blows in the story, the
 narrator says who is in it, the app brings them in from the rule book and
 rolls Initiative, and the red crosses to the fight. Press a move, then press

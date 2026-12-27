@@ -3,15 +3,23 @@
 //
 // The reading is worked out here from the sheets the play screen already
 // has. It is shown to the player and never sent to the narrator.
+//
+// "Fill in from the story" asks an AI once, when it is pressed, which stat
+// blocks the latest of the story calls for and how many. Its answer becomes
+// lines of the same list, to be changed or left out like any other. Nobody is
+// brought in until the player presses the button for that.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   OPPONENTS_MOST,
   encounterWords,
   leftOutWords,
   readEncounter,
-  type Challenge,
+  filledWords,
+  withFilled,
+  type OpponentsFilled,
   type OpponentsRequest,
+  type PickedOpponent,
   type Sided,
 } from "../../shared/rulebook-encounter.ts";
 import type { RuleHit } from "../../shared/rulebook.ts";
@@ -56,14 +64,6 @@ export function HowHard({ withYou, againstYou }: { withYou: readonly Sided[]; ag
   );
 }
 
-interface Picked {
-  id: string;
-  name: string;
-  /** Null for the few stat blocks the book gives no Challenge Rating: they are brought in, and not counted. */
-  challenge: Challenge | null;
-  count: number;
-}
-
 /**
  * "Opponents from the rule book": look a stat block up by name, say how many,
  * see how the fight would read with them in it, and bring them in.
@@ -74,18 +74,38 @@ export function Opponents({
   fightOn,
   working,
   onBring,
+  onFill,
 }: {
   withYou: readonly Sided[];
   againstYou: readonly Sided[];
   fightOn: boolean;
   working: boolean;
   onBring: (input: OpponentsRequest) => Promise<boolean>;
+  /** Asks an AI which stat blocks the latest of the story calls for. Left out, the panel does not offer it. */
+  onFill?: () => Promise<OpponentsFilled>;
 }) {
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<RuleHit[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [taking, setTaking] = useState(false);
-  const [picked, setPicked] = useState<Picked[]>([]);
+  const [picked, setPicked] = useState<PickedOpponent[]>([]);
+  // Filling in from the story: asked for, then said under the button until it is asked again.
+  const [fill, setFill] = useState<{ said: string } | { error: string } | "asking" | null>(null);
+  // The list as it stands when the answer arrives, which can be later than the press.
+  const pickedNow = useRef(picked);
+  pickedNow.current = picked;
+
+  function fillIn(): void {
+    if (!onFill || fill === "asking") return;
+    setFill("asking");
+    onFill()
+      .then((filled) => {
+        const next = withFilled(pickedNow.current, filled);
+        setPicked(next.list);
+        setFill({ said: filledWords(filled, next.kept, next.over) });
+      })
+      .catch((err: unknown) => setFill({ error: messageOf(err) }));
+  }
 
   useEffect(() => {
     const wanted = q.trim();
@@ -160,6 +180,24 @@ export function Opponents({
   return (
     <details className="fight-join opponents" data-opponents>
       <summary>Opponents from the rule book</summary>
+      {onFill && (
+        <div className="opponents-fill" data-opponents-fill>
+          <div className="row">
+            <Button onClick={fillIn} disabled={working || fill === "asking"} data-opponents-fill-button>
+              {fill === "asking" ? "Reading the story…" : "Fill in from the story"}
+            </Button>
+          </div>
+          {fill !== null && fill !== "asking" && "error" in fill ? (
+            <Notice>{fill.error}</Notice>
+          ) : (
+            <p className="fine" role="status" data-opponents-filled={fill !== null && fill !== "asking" ? "" : undefined}>
+              {fill !== null && fill !== "asking"
+                ? fill.said
+                : "Asks the AI once to read the latest of the story and name who you are up against, from the rule book's stat blocks. Nobody is brought in until you say so."}
+            </p>
+          )}
+        </div>
+      )}
       <Field
         label="Look up a stat block"
         hint={`A name from the rule book, such as Bandit, Wolf or Ogre. Each one brought in becomes a person of this world with the stat block's sheet, comes into the scene, and ${
@@ -191,6 +229,11 @@ export function Opponents({
                     {" "}
                     {p.challenge ? `Challenge ${p.challenge.rating}, ${p.challenge.xp.toLocaleString("en-US")} XP each` : "no Challenge Rating in the book"}
                   </span>
+                  {p.why !== undefined && (
+                    <span className="fine opponents-why" data-opponent-why>
+                      {p.why ? `From the story: ${p.why}.` : "From the story."}
+                    </span>
+                  )}
                 </span>
                 <NumberInput aria-label={`How many of ${p.name}`} value={p.count} min={1} max={Math.max(1, OPPONENTS_MOST - (total - p.count))} onChange={(n) => setCount(p.id, n)} />
                 <Button look="quiet" small aria-label={`Leave ${p.name} out`} onClick={() => setPicked((list) => list.filter((x) => x.id !== p.id))}>

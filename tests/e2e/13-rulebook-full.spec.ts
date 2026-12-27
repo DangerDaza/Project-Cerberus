@@ -573,7 +573,9 @@ test("a rest: a Short Rest spends Hit Point Dice, a Long Rest brings everything 
       data: { do: "start", fighters: [{ personId: id("Sam Calloway"), side: "with", surprised: false }, { personId: id("Sarah"), side: "against", surprised: false }] },
     }),
   );
-  await page.reload();
+  // The open page went to the fight's own screen when it began. A story opened afresh stays on the story.
+  await page.goto("about:blank");
+  await page.goto(`/#/world/${worldId}/story/${storyId}`);
   await finished(page);
   await restButton.click();
   await expect(form.locator("[data-rest-plan]")).toHaveText("A fight is on, and rolling Initiative breaks a rest. End the fight first.");
