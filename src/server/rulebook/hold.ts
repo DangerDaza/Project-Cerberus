@@ -69,6 +69,9 @@ export function heldNow(world: WorldDb, storyId: number, events = spellEvents(wo
 /** A lean with the Advantage Extended Spell gives on keeping the spell it was used on. */
 const steadied = (lean: RollLean, spell: string): RollLean => (spell ? { ...lean, better: [...lean.better, META_WORDS.steadier(spell)] } : lean);
 
+/** What the throw to keep Concentration says when a Warlock's Eldritch Mind gives it Advantage. */
+export const ELDRITCH_MIND = "Eldritch Mind: Advantage on a Constitution saving throw to keep Concentration.";
+
 /** One person's spell slots spent, castings made today and Concentration, now. */
 export function castingNow(world: WorldDb, storyId: number, personId: number, events = spellEvents(world, storyId)): CastingState {
   return castingOf(events, personId);
@@ -100,10 +103,14 @@ export function holdCheck(
   // classes/ranger/ranger-class-features/level-13-relentless-hunter: "Taking damage can't break your Concentration on Hunter's Mark."
   const theirs = classStateOf(sheetOf(world, person.id));
   if (theirs && classKeyOf(theirs.cls) === "ranger" && theirs.level >= 13 && spell.replace(/\u2019/g, "'").toLowerCase() === "hunter's mark") return undefined;
+  // classes/warlock/eldritch-invocation-options/eldritch-mind: "You have Advantage on Constitution saving throws that
+  // you make to maintain Concentration."
+  const mind = theirs !== null && classKeyOf(theirs.cls) === "warlock" && (theirs.picks?.invocations ?? []).includes("eldritch-mind");
+  const lean = steadied(rollLean(world, storyId, person.id, { kind: "save", ability: "con", holds: true }), extended ? spell : "");
   const plan = planCheck(
     sheetIn(world, storyId, person.id),
     countedConditions(world, storyId, person.id).map((c) => c.name),
-    { kind: "save", ability: "con", skill: "", lean: steadied(rollLean(world, storyId, person.id, { kind: "save", ability: "con", holds: true }), extended ? spell : ""), advantage: false, disadvantage: false, needsSight: false, needsHearing: false, fearOutOfSight: false },
+    { kind: "save", ability: "con", skill: "", lean: mind ? { ...lean, better: [...lean.better, ELDRITCH_MIND] } : lean, advantage: false, disadvantage: false, needsSight: false, needsHearing: false, fearOutOfSight: false },
   );
   const dc = concentrationDc(taken);
   // It is a saving throw: Bless adds its d4, and Bane takes one off.

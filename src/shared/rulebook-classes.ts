@@ -300,7 +300,7 @@ const NOTES_LOW: Readonly<Record<ClassKey, ClassNotes>> = {
   },
   warlock: {
     own: [
-      n(1, "Eldritch Invocations", ["choice", "yours"], "One at first, three from level 2 and five from level 5, chosen in the steps from those their level allows. What each gives is written on the sheet; a spell it lets them cast without a slot is put among their spells."),
+      n(1, "Eldritch Invocations", ["choice", "yours"], "One at first, three from level 2 and five from level 5, chosen in the steps from those their level allows. What each gives is written on the sheet; a spell it lets them cast without a slot is put among their spells. Pact of the Blade asks for the pact weapon and writes its attack, Pact of the Tome asks for the cantrips and rituals of the Book of Shadows, and Eldritch Mind's Advantage is given by the app."),
       n(1, "Pact Magic", ["spells", "choice"], "Cantrips, prepared spells and Pact Magic slots by the Warlock's table, chosen in the steps from the Warlock's own list. Charisma casts them, every slot is of one level, and they come back with a Short or a Long Rest. One prepared spell and one cantrip can be replaced when they gain a level."),
       n(2, "Magical Cunning", ["counted"], "Once before a Long Rest: under Features, half their Pact Magic slots, rounded up, come back."),
       subclassNote("Warlock", "Fiend Patron"),

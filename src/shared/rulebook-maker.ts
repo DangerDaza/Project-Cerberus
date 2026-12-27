@@ -16,7 +16,7 @@
 // out below, and the unit tests hold each against the book's table.
 
 import type { Ability, ArmorEntry, BackgroundEntry, ClassEntry, SpeciesEntry, SpellEntry, WeaponEntry } from "./rulebook.ts";
-import { attackFromWeapon, type Attack } from "./rulebook-attack.ts";
+import { attackFromWeapon, pactAttack, type Attack } from "./rulebook-attack.ts";
 import {
   CLASS_EXTRAS,
   LEVEL_MAX,
@@ -658,6 +658,18 @@ export function makeCharacter(
 
   // A Monk's own Unarmed Strike (Martial Arts), which the one everyone has does not know.
   if (monk && opts.full) made.attacks = [...(made.attacks ?? []), unarmedStrike(final, plan.level)];
+
+  // classes/warlock/eldritch-invocation-options/pact-of-the-blade: "you have proficiency with the weapon", "you can use
+  // your Charisma modifier for the attack and damage rolls instead of using Strength or Dexterity; and you can cause
+  // the weapon to deal Necrotic, Psychic, or Radiant damage or its normal damage type".
+  const pact = opts.full && gifts.pact ? book.weapons.find((w) => w.id === gifts.pact!.weapon) : undefined;
+  if (pact) {
+    const attack = pactAttack(pact, { scores: final, proficiency: proficiencyAtLevel(plan.level) }, gifts.pact!.kind);
+    const mastery = gifts.masteries[pact.id];
+    if (mastery) attack.rider = `${attack.rider} Mastery, ${mastery}: ${MASTERY_WORDS[mastery] ?? ""}`.trim();
+    const others = (made.attacks ?? []).filter((a) => a.name !== attack.name);
+    made.attacks = [attack, ...others];
+  }
 
   // Spells, which Light does not keep either.
   if (opts.full && plan.spells) {
