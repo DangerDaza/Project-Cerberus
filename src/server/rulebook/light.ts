@@ -63,7 +63,7 @@ import { readAttacks } from "../../shared/rulebook-attack.ts";
 import { readVitals } from "../../shared/rulebook-full.ts";
 import { readChallenge } from "../../shared/rulebook-encounter.ts";
 import { readCharacter, readExperience, type Character, type OwnSpecies } from "../../shared/rulebook-levels.ts";
-import { bornProblem, bornSettled } from "../../shared/rulebook-born-swap.ts";
+import { bornProblem, bornSettled, featProblem } from "../../shared/rulebook-born-swap.ts";
 import { drilledAt, swapProblem } from "../../shared/rulebook-mastery-swap.ts";
 import { settledAt, spellSwapProblem } from "../../shared/rulebook-spell-swap.ts";
 import { chosenOf, mostPrepared, spellHolds, syncChoices } from "./spellswap.ts";
@@ -358,10 +358,11 @@ export function setSheet(world: WorldDb, personId: number, raw: unknown, opts: {
       const problem =
         swapProblem(saved, sheet.character, rested) ||
         bornProblem(saved, sheet.character, rested) ||
+        featProblem(saved, sheet.character) ||
         (same && !opts.studied ? pickProblem(same, asked, { long: rested, any: rests.any[personId] }) : "") ||
         (same && !opts.studied ? pathProblem(kept!, sheet, { long: rested, any: rests.any[personId] }) : "") ||
         (was && !opts.studied
-          ? spellSwapProblem({ cls: saved.cls, from: saved.level, to: sheet.character.level, saved: was, next: is, held, rested, spellsAt: saved.spellsAt, cantripsAt: saved.cantripsAt, ...(mostPrepared(sheet.character) === undefined ? {} : { most: mostPrepared(sheet.character)! }) })
+          ? spellSwapProblem({ cls: saved.cls, from: saved.level, to: sheet.character.level, saved: was, next: is, held, rested, spellsAt: saved.spellsAt, cantripsAt: saved.cantripsAt, most: mostPrepared(sheet.character), mostSaved: mostPrepared(saved) })
           : "");
       if (problem) throw new UserError(problem, 409);
     }

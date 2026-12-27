@@ -1661,7 +1661,9 @@ Dragonborn their dragon, an Elf or a Gnome a lineage, a Tiefling a legacy, a
 Human their size and one more feat. It is asked in the steps that make a
 character, and on the sheet of anyone made earlier. Once saved it stays, as the
 book has it: only a High Elf's cantrip can be replaced, after a Long Rest, and
-one spell of Magic Initiate with each new level. The app then plays it: the
+one spell of Magic Initiate with each new level. An Acolyte's and a Sage's
+Magic Initiate and the feat of a Warlock's Lessons of the First Ones are asked
+and played the same way. The app then plays it: the
 gift's damage and its count, the breath's saving throws, the spells they are
 born with, and a Human's Heroic Inspiration, one die thrown again after each
 Long Rest. When a roll the narrator asked for fails, it waits for that choice.
