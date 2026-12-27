@@ -259,6 +259,19 @@ export class Updater {
     }
   }
 
+  /**
+   * Whether a branch's Cerberus could itself be moved to another branch from a device that signed in.
+   * Read from that branch's own code as git holds it here, without switching to it or fetching anything.
+   */
+  async wayBack(name: string): Promise<boolean> {
+    if (!isBranchName(name)) return false;
+    const found = (await this.branchList()).get(name);
+    if (!found) return false;
+    const ref = found.remote ? `refs/remotes/origin/${name}` : `refs/heads/${name}`;
+    const answer = await this.git(["show", `${ref}:src/shared/update.ts`]);
+    return answer.code === 0 && /\bSWITCH_FROM_AWAY\b/.test(answer.out);
+  }
+
   /** Switches to another branch, at its newest version. */
   switchTo(name: string): Promise<UpdateView> {
     return this.alone(async () => {

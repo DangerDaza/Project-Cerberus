@@ -119,9 +119,11 @@ ever moves forward, and it refuses, naming the file, when a file of Cerberus's
 own was changed on the PC. A copy that stands on one fixed version and follows
 no branch has nothing to update to until a branch is picked.
 
-A device that signed in at the door for other devices has the part too,
-without the choice of branch, which stays at the PC. It asks before it
-updates: the new start cuts the device off for about a minute. The tunnel is
+A device that signed in at the door for other devices has the whole part
+too, the choice of branch included. Before it switches, it reads the other
+branch's own code: if the version there could not switch branches from
+another device, it says that the way back would be at the PC only, and
+switches only on "Switch anyway". It asks before it updates: the new start cuts the device off for about a minute. The tunnel is
 left running through that start and taken over by the Cerberus that comes up,
 so the address stays the same and the page comes back by itself. If the new
 version needs packages, they are fetched without asking, since nobody is at

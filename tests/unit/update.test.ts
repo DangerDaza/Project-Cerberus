@@ -243,7 +243,7 @@ describe("the Update button's addresses", () => {
     expect(restarts).toBe(0);
   });
 
-  it("lets a signed-in device look, update and start Cerberus over, and keeps the choice of branch at the PC", async () => {
+  it("lets a signed-in device look, update, switch branch and start Cerberus over, and warns before a branch it could not leave again", async () => {
     const restarts: boolean[] = [];
     const remote = new Remote(t.app, { cost: { n: 1024, r: 8, p: 1 } });
     await remote.setPassword("gravel-otter-seventeen-lamps");
@@ -264,9 +264,31 @@ describe("the Update button's addresses", () => {
     expect((await updated.json()) as UpdateView).toMatchObject({ waiting: true, canRestart: true, subject: "A second version" });
     expect(readFileSync(join(pc, "story.txt"), "utf8")).toBe("two\n");
 
-    // Which branch Cerberus follows is the PC's to choose.
-    const switched = await send(outside, "POST", "/api/update/switch", { branch: "side" }, phone);
-    expect(switched.status).toBe(403);
+    // A branch whose own code can switch branches from a signed-in device, and "side", whose code cannot.
+    git(origin, "checkout", "-q", "-b", "ready");
+    mkdirSync(join(origin, "src", "shared"), { recursive: true });
+    commit(origin, "src/shared/update.ts", "export const SWITCH_FROM_AWAY = 1;\n", "A way back");
+    git(origin, "checkout", "-q", "main");
+    await send(outside, "POST", "/api/update/look", {}, phone);
+    expect(await (await send(outside, "POST", "/api/update/branch", { branch: "ready" }, phone)).json()).toEqual({ back: true });
+    expect(await (await send(outside, "POST", "/api/update/branch", { branch: "side" }, phone)).json()).toEqual({ back: false });
+    expect(await (await send(outside, "POST", "/api/update/branch", { branch: "no-such" }, phone)).json()).toEqual({ back: false });
+
+    // The phone would be stuck on "side": refused, in words, until it says it means it.
+    const stuck = await send(outside, "POST", "/api/update/switch", { branch: "side" }, phone);
+    expect(stuck.status).toBe(409);
+    expect(JSON.stringify(await stuck.json())).toContain("at the PC only");
+    expect(git(pc, "symbolic-ref", "--short", "HEAD")).toBe("main");
+
+    const there = await send(outside, "POST", "/api/update/switch", { branch: "ready" }, phone);
+    expect(there.status).toBe(200);
+    expect(((await there.json()) as UpdateView).branch).toBe("ready");
+    expect(git(pc, "symbolic-ref", "--short", "HEAD")).toBe("ready");
+    const meant = await send(outside, "POST", "/api/update/switch", { branch: "side", anyway: true }, phone);
+    expect(meant.status).toBe(200);
+    expect(git(pc, "symbolic-ref", "--short", "HEAD")).toBe("side");
+    // At the PC nothing needs saying twice.
+    expect((await send(local, "POST", "/api/update/switch", { branch: "main" })).status).toBe(200);
     expect(git(pc, "symbolic-ref", "--short", "HEAD")).toBe("main");
 
     // Asked from a phone, nobody is at the PC to answer a question on the way back up; asked at the PC, somebody is.

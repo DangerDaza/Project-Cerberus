@@ -6848,6 +6848,18 @@ out until someone walks to the PC. Marked, it fetches them on Windows, where
 it can do that alone, and opens the version from before elsewhere. Asked for
 at the PC, the question is still asked.
 
+**U10. A signed-in device can switch branch too.** 2026-12-27. The owner
+tries a second branch from a phone and has to get there and back, so the
+switch is open at the door for other devices to a device that has signed in.
+This replaces the last part of U7. One trap remains: a branch whose code is
+from before this change would take the switch away from the phone, with the
+way back at the PC only. So the shared file `src/shared/update.ts` carries a
+mark (`SWITCH_FROM_AWAY`), and before a device switches, the server reads
+that file as the other branch has it (`git show`, nothing is checked out).
+Without the mark the phone is told so and must press "Switch anyway"; the
+server refuses the same request unless it says `anyway`. At the PC nothing
+is asked beyond the usual "Yes, switch".
+
 ## A preset as a list of panels
 
 **PP1. Every part of a preset is a panel.** 2026-12-26.
