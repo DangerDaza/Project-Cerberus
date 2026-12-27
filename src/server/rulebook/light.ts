@@ -472,7 +472,11 @@ const SKILL_NAMES = SKILLS.map((s) => s.name).join(", ");
 const ABILITY_NAMES = ABILITIES.map((a) => ABILITY_NAME[a]).join(", ");
 const DIFFICULTY_NAMES = DIFFICULTIES.map((d) => d.name.toLowerCase()).join(", ");
 const TOOL_NAMES = TOOLS.map((t) => t.name).join(", ");
-const AGAINST_NAMES = BOOK_CONDITIONS.map((c) => c.name).filter((name) => name !== "Exhaustion" && name !== "Invisible").join(", ");
+// In plain small letters: the narrator is never taught the game's names for what is wrong with someone, and these are ordinary words.
+const AGAINST_NAMES = BOOK_CONDITIONS.map((c) => c.name)
+  .filter((name) => name !== "Exhaustion" && name !== "Invisible")
+  .map((name) => name.toLowerCase())
+  .join(", ");
 
 const RESULTS = `# Playing by the rule book
 
@@ -491,7 +495,7 @@ When someone attempts something whose outcome is truly uncertain and where faili
 - difficulty is one of: ${DIFFICULTY_NAMES}.
 - When the attempt is made with a tool, add tool="Thieves' Tools". It is one of: ${TOOL_NAMES}.
 - For something to be withstood or escaped rather than attempted, add save="yes" and leave the skill out.
-- When the roll is made to avoid or to end one of these conditions, add against="Frightened". It is one of: ${AGAINST_NAMES}. The rules give some people an edge against one of them, and the app can only count it when you say which.
+- When the roll is made so as not to be, or to stop being, one of these, add against="frightened". It is one of: ${AGAINST_NAMES}. Some people are harder to frighten, to charm or to poison than others, and the app can only count that when you say which.
 - The roll is the player's character's unless you add who="Name" for someone else present, spelled exactly as in the cast.
 - The words inside say, in a few words, what the roll is for.
 

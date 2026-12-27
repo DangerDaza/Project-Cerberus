@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import type { RulebookWorldView } from "../../src/shared/rulebook-play.ts";
 import type { WorldDetail } from "../../src/shared/types.ts";
-import { finished, json, openStory, say } from "./helpers.ts";
+import { finished, json, openStory, replies, say } from "./helpers.ts";
 
 // The rule book: what a species gives, held by the app and not left to the
 // player. A roll knows which condition it is made against, an Orc is kept on
@@ -127,9 +127,12 @@ test("a Halfling's Brave counts when a saving throw is against being Frightened:
   await expect(askCard(page)).toContainText("against the Frightened condition");
   await expect(askCard(page).locator('[data-check-against="frightened"]')).toHaveCount(0);
   await expect(askCard(page)).toContainText("Brave: Advantage on a saving throw to avoid or end the Frightened condition.");
+  // The narrator writes on from the roll: wait for that reply before the next line is said.
+  const before = await replies(page).count();
   await askCard(page).getByRole("button", { name: "Roll", exact: true }).click();
   await expect(checks(page)).toHaveCount(2);
   await expect(checks(page).last()).toContainText("Brave: Advantage on a saving throw to avoid or end the Frightened condition.");
+  await expect(replies(page)).toHaveCount(before + 1);
   await finished(page);
 
   // Asked without saying so, the card offers the tick.
