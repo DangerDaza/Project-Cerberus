@@ -387,7 +387,8 @@ export function EndScene({
       <form id="end-scene-form" className="form" onSubmit={submit}>
         <p className="muted">
           The scene so far stays in the story. Set where and when the next one opens, and who is there. You can take
-          this back with Undo.
+          this back with Undo. The rest of the world moves by days on the story's clock: open the next scene the same
+          morning and little will have changed.
         </p>
         <SceneFields places={state.places} value={scene} onChange={setScene} />
         {others.length > 0 && (

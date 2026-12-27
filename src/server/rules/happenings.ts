@@ -145,12 +145,20 @@ export function findPlace(places: readonly Place[], text: string): Place | undef
     .sort((a, b) => b.name.length - a.name.length)[0];
 }
 
-/** The part of the world a story is in now: its scene's, or that of the last listed place it was in. */
+/**
+ * The part of the world a story is in now: its scene's, or that of the last
+ * listed place it was in. A scene wanders, and most streets are on no list,
+ * so the places it came through count before the scene before it does.
+ */
 export function storyArea(world: WorldDb, storyId: number, places: readonly Place[]): string {
   const scenes = world.listScenes(storyId);
   for (let i = scenes.length - 1; i >= 0; i--) {
-    const place = findPlace(places, scenes[i]!.place);
-    if (place) return flatten(place.area);
+    const scene = scenes[i]!;
+    const row = world.rawScene(scene.id);
+    for (const name of [scene.place, ...(row ? world.track.placesOf(storyId, scene.id, row) : [])]) {
+      const place = findPlace(places, name);
+      if (place) return flatten(place.area);
+    }
   }
   return "";
 }

@@ -5,7 +5,7 @@
 // works on it.
 
 import { attacksOf } from "../../shared/rulebook-attack.ts";
-import { classKeyOf } from "../../shared/rulebook-classes.ts";
+import { classKeyOf, classStateOf, fastHands } from "../../shared/rulebook-classes.ts";
 import { goodsWords, noGoods, thingKey } from "../../shared/rulebook-goods.ts";
 import { stanceOf, TELL_MOST, tellLine, type FightTell } from "../../shared/rulebook-tell.ts";
 import { feetLeft, missing, turnsLeft, type Cost, type Spends } from "../../shared/rulebook-turn.ts";
@@ -70,8 +70,11 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
   const mine = now?.side === "with";
   const speed = now ? Math.max(0, vitalsNow(world, storyId, now.personId).speed - (stance.slowed.has(now.personId) ? 10 : 0)) : 0;
   const left = turnsLeft(lines.map((l) => l.roll))(state.turn);
+  // Running for a Bonus Action is a Rogue's Cunning Action and a Monk's Step of the Wind, from level 2. For everyone else it is the action.
+  const theirs = now ? classStateOf(sheetOf(world, now.personId)) : null;
+  const quick = ["rogue", "monk"].includes(classKeyOf(theirs?.cls) ?? "") && (theirs?.level ?? 0) >= 2;
   const leftWords = (name: string): string =>
-    `${name} has ${left.actions > 0 ? "their action" : left.attacks > 0 ? `${left.attacks} more of their attacks, and no other action` : "no action left"}, ${left.bonus ? "their Bonus Action" : "no Bonus Action left"}, and ${feetLeft(left, speed)} feet of moving.`;
+    `${name} has ${left.actions > 0 ? "their action" : left.attacks > 0 ? `${left.attacks} more of their attacks, and no other action` : "no action left"}, ${left.bonus ? "their Bonus Action" : "no Bonus Action left"}, and ${feetLeft(left, speed)} feet of moving.${quick ? " Running, slipping away or hiding takes only their Bonus Action." : ""}${fastHands(theirs) ? " So does a Sleight of Hand check, or using an object." : ""}`;
   const time = world.currentScene(storyId)?.storyTime ?? "";
   const inForce = listConditions(world.rules.open).filter((c) => state.fighters.some((f) => f.personId === c.personId) && countsAt(c, storyId, time));
   const all = world.listMessages(storyId);
@@ -98,9 +101,6 @@ export async function tellInFight(app: AppDb, world: WorldDb, storyId: number, r
     if (newestLine(world, storyId) !== mark || !fightNow(world, storyId)) throw new UserError("The fight moved on before the narrator could answer. Tell it again if you still want to.", 409);
 
     // What it takes is asked of the turn before a word of it is kept: half a move would be a story the dice do not know.
-    // Running for a Bonus Action is a Rogue's Cunning Action and a Monk's Step of the Wind, from level 2. For everyone else it is the action.
-    const cls = now ? sheetOf(world, now.personId).character : undefined;
-    const quick = ["rogue", "monk"].includes(classKeyOf(cls?.cls) ?? "") && (cls?.level ?? 0) >= 2;
     const costs: Cost[] = read.uses === "none" ? [] : [read.dash && !quick ? "action" : read.uses];
     const acts = costs.length > 0 || read.feet > 0 || read.does.some((d) => d.do !== "hurt" && d.do !== "leaves");
     const name = now?.name ?? "";

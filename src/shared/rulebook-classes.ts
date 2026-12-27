@@ -18,9 +18,9 @@
 // The notes and the numbers both run to level 20.
 
 import type { Ability } from "./rulebook.ts";
-import { ABILITIES, ABILITY_NAME, abilityModifier } from "./rulebook-play.ts";
+import { ABILITIES, ABILITY_NAME, SKILLS, abilityModifier } from "./rulebook-play.ts";
 import { DAMAGE_TYPES, type BookEvent, type DamageType, type Stood } from "./rulebook-full.ts";
-import type { Sheet } from "./rulebook-play.ts";
+import type { Sheet, SkillId } from "./rulebook-play.ts";
 import type { Held } from "./rulebook-spells.ts";
 
 export const CLASS_KEYS = ["barbarian", "bard", "cleric", "druid", "fighter", "monk", "paladin", "ranger", "rogue", "sorcerer", "warlock", "wizard"] as const;
@@ -174,7 +174,7 @@ const NOTES_LOW: Readonly<Record<ClassKey, ClassNotes>> = {
       subclassNote("Fighter", "Champion"),
       improvement,
       extraAttack,
-      n(5, "Tactical Shift", ["yours"], "When they use Second Wind they can also move up to half their Speed without provoking Opportunity Attacks. The line says so to the narrator."),
+      n(5, "Tactical Shift", ["roll"], "When they use Second Wind they can also move up to half their Speed without provoking Opportunity Attacks. The app adds it to how far they can move."),
     ],
     sub: {
       id: "subclass:champion",
@@ -253,9 +253,9 @@ const NOTES_LOW: Readonly<Record<ClassKey, ClassNotes>> = {
       n(1, "Sneak Attack", ["roll"], "Once a turn, a hit with a Finesse or a Ranged weapon deals extra d6s when they have Advantage, or an ally stands next to the target. It is a tick on the attack, and the app rolls the dice their level gives. In a fight the app holds it to once a turn, leaves it out of an attack rolled with Disadvantage, and does not offer it with a weapon that is neither."),
       n(1, "Thieves' Cant", ["story"], "A secret mix of dialect, jargon and code, and one more language. For the story."),
       mastery("two"),
-      n(2, "Cunning Action", ["yours"], "Dash, Disengage or Hide as a Bonus Action. Say it in what you write."),
+      n(2, "Cunning Action", ["counted"], "Dash, Disengage or Hide as a Bonus Action. Press it under Features in a fight. Hiding is rolled there, and asks for something to hide behind."),
       subclassNote("Rogue", "Thief"),
-      n(3, "Steady Aim", ["yours"], "A Bonus Action for Advantage on their next attack this turn, if they have not moved: tick Advantage on the attack."),
+      n(3, "Steady Aim", ["counted"], "A Bonus Action for Advantage on their next attack this turn, if they have not moved, and they do not move after it. Press it under Features in a fight."),
       improvement,
       n(5, "Cunning Strike", ["roll", "counted"], "Poison, Trip or Withdraw in place of one Sneak Attack die: a tick beside the Sneak Attack tick, and the app rolls one d6 fewer. The saving throw Poison or Trip asks of the target is rolled under Features, against 8 plus their Dexterity modifier and Proficiency Bonus."),
       n(5, "Uncanny Dodge", ["counted"], "After a hit on them by an attacker they can see, under Features: half of the hit's damage is given back."),
@@ -264,7 +264,7 @@ const NOTES_LOW: Readonly<Record<ClassKey, ClassNotes>> = {
       id: "subclass:thief",
       name: "Thief",
       features: [
-        n(3, "Fast Hands", ["yours"], "A Sleight of Hand check, or using an object, as a Bonus Action. Roll the check as any other."),
+        n(3, "Fast Hands", ["yours"], "A Sleight of Hand check, or using an object, as a Bonus Action. In a fight, tell the narrator what they do: it takes the Bonus Action."),
         n(3, "Second-Story Work", ["story"], "They climb as fast as they walk, and jump by their Dexterity. For the story."),
       ],
     },
@@ -343,7 +343,7 @@ const NOTES_HIGH: Readonly<Record<ClassKey, { own: FeatureNote[]; sub: FeatureNo
     ],
     sub: [
       n(6, "Mindless Rage", ["yours"], "While raging they cannot be Charmed or Frightened, and entering a Rage ends either. Take those cards off them when they rage."),
-      n(10, "Retaliation", ["yours"], "A Reaction when a creature within 5 feet damages them: one melee attack against it. Press Attack."),
+      n(10, "Retaliation", ["roll"], "A Reaction when a creature within 5 feet damages them: one melee attack against it. The fight's screen offers it after the blow."),
       n(14, "Intimidating Presence", ["counted"], "Once before a Long Rest, or again for a use of Rage: under Features each creature chosen within 30 feet makes a Wisdom saving throw against DC 8 plus their Strength modifier and Proficiency Bonus, rolled by the app. One that fails is Frightened for a minute."),
     ],
   },
@@ -419,7 +419,7 @@ const NOTES_HIGH: Readonly<Record<ClassKey, { own: FeatureNote[]; sub: FeatureNo
     ],
     sub: [
       n(6, "Wholeness of Body", ["counted"], "As many times before a Long Rest as their Wisdom modifier, at least once: under Features they regain a roll of their Martial Arts die plus their Wisdom modifier in Hit Points."),
-      n(11, "Fleet Step", ["yours"], "After any other Bonus Action they can also use Step of the Wind at once. Press it under Features."),
+      n(11, "Fleet Step", ["roll"], "After any other Bonus Action they can also use Step of the Wind at once. Press it under Features, right after the other: it takes no Bonus Action then."),
       n(17, "Quivering Palm", ["counted"], "4 Focus Points under Features after a hit with an Unarmed Strike set vibrations in the target, for as many days as their Monk level. Ending them there makes the target roll a Constitution saving throw: 10d12 Force damage, or half on a success. One creature at a time."),
     ],
   },
@@ -471,7 +471,7 @@ const NOTES_HIGH: Readonly<Record<ClassKey, { own: FeatureNote[]; sub: FeatureNo
     sub: [
       n(9, "Supreme Sneak", ["roll", "yours"], "Stealth Attack joins the Cunning Strike ticks, for 1d6: hidden, the attack does not give them away if they end the turn behind Three-Quarters or Total Cover. Staying hidden is yours to say."),
       n(13, "Use Magic Device", ["yours"], "They attune to four magic items, a 6 on a d6 saves an item's charges, and any Spell Scroll can be used, one above level 1 after an Intelligence (Arcana) check against DC 10 plus the spell's level. Roll those under Roll."),
-      n(17, "Thief's Reflexes", ["yours"], "Two turns in the first round of a fight, the second at their Initiative minus 10. Take the second turn when the order reaches it."),
+      n(17, "Thief's Reflexes", ["roll"], "Two turns in the first round of a fight, the second at their Initiative minus 10. The app gives them both."),
     ],
   },
   sorcerer: {
@@ -839,6 +839,8 @@ export interface UseSave {
   targetId: number;
   target: string;
   ability: Ability;
+  /** Set when it was a check with a skill, and no saving throw. */
+  skill?: SkillId;
   dc: number;
   /** The d20s as they fell: two with Advantage or Disadvantage, none when it failed without a roll. */
   dice: number[];
@@ -962,6 +964,8 @@ export interface UseNow {
   people: readonly UsePerson[];
   /** The damage of the last thing that hurt them, when nothing has happened to their Hit Points since. */
   lastHit: number;
+  /** Set while they are in a fight: whether they have moved this turn, and whether they are behind enough to hide. */
+  fight?: { moved: boolean; covered: boolean };
 }
 
 /** What the form of a use asks for. */
@@ -1014,6 +1018,8 @@ export interface SaveAsk {
   heal?: number;
   /** The book's conditions a failure gives, by key, so that whoever is good at avoiding one is (a Halfling's Brave against Frightened). */
   against?: readonly string[];
+  /** It is a check with this skill, and no saving throw: Hide is a Dexterity (Stealth) check. */
+  skill?: SkillId;
 }
 
 export type UseEffect = { type: "heal" | "temp" | "back"; target: number; amount: number } | { type: "harm"; target: number; amount: number; kind: DamageType | "" };
@@ -1081,6 +1087,19 @@ const slotChosen = (now: UseNow, choice: string | undefined): { level: number; p
 };
 const slotLine = (c: { level: number; pact: boolean }, by: number): { level: number; by: number; pact?: true } => ({ level: c.level, by, ...(c.pact ? { pact: true as const } : {}) });
 
+const FIGHT_ONLY = "Only in a fight, on their turn.";
+
+/** Dash, Disengage or Hide for a Bonus Action. Which of them it was goes into `what`, and the turn reads it there. */
+const quickMove = (now: UseNow, choice: string | undefined): Ran | { problem: string } => {
+  if (choice === "Dash") return { what: "Dash", line: `${now.who} runs, twice as far as they otherwise could this turn.` };
+  if (choice === "Disengage") return { what: "Disengage", line: `${now.who} slips clear: their moving gives nobody an opening this turn.` };
+  if (choice === "Hide" && now.fight?.covered) {
+    // rules-glossary/rules-definitions/hide-action: "you must succeed on a DC 15 Dexterity (Stealth) check while you're Heavily Obscured or behind Three-Quarters Cover or Total Cover".
+    return { what: "Hide", line: `${now.who} tries to slip out of sight.`, saves: [{ target: now.personId, ability: "dex", skill: "stealth", dc: 15, pass: "is out of sight, and nobody against them knows quite where", fail: "is still seen" }] };
+  }
+  return { problem: choice === "Hide" ? "There is nothing to hide behind. Tell the narrator where they go first." : "Say which of them." };
+};
+
 const is = (key: ClassKey, from = 1) => (s: ClassState, L: number): boolean => classKeyOf(s.cls) === key && L >= from;
 /** Of a species of the rule book, or of one a world made that plays as it. The level is the character's. */
 const kin = (species: string, from = 1) => (s: ClassState, L: number): boolean => s.species === species && L >= from;
@@ -1088,6 +1107,15 @@ const subOf = (key: ClassKey, from = SUBCLASS_LEVEL) => (s: ClassState, L: numbe
 
 /** A reaction that takes some of a hit back: Deflect Attacks, Slow Fall, Uncanny Dodge. */
 const hitAsk = (now: UseNow, label: string): Ask[] => [{ kind: "amount", label, min: 1, max: 999, start: now.lastHit }];
+
+/** A Barbarian of the Berserker from level 10: Retaliation. */
+export const retaliates = (s: ClassState | null): boolean => !!s && subOf("barbarian", 10)(s, s.level);
+/** A Monk of the Open Hand from level 11: Step of the Wind right after any other Bonus Action. */
+export const fleetSteps = (s: ClassState | null): boolean => !!s && subOf("monk", 11)(s, s.level);
+/** A Thief from level 17: two turns in the first round. */
+export const actsTwice = (s: ClassState | null): boolean => !!s && subOf("rogue", 17)(s, s.level);
+/** A Thief from level 3: Sleight of Hand, or using an object, as a Bonus Action. */
+export const fastHands = (s: ClassState | null): boolean => !!s && subOf("rogue", 3)(s, s.level);
 
 // ---- what the later levels' uses share -------------------------------------------------------
 
@@ -1478,14 +1506,14 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Monk's Focus",
     has: is("monk", 2),
     cost: { id: "focus", by: 1 },
-    says: (_s, L) => `A Bonus Action: both the Disengage and the Dodge action. Disengage alone costs nothing and needs no button.${L >= 10 ? ` Heightened Focus: they also gain Temporary Hit Points of two rolls of their d${martialDie(L)}.` : ""}`,
+    says: (_s, L) => `A Bonus Action: both the Disengage and the Dodge action. Disengage alone takes no Focus Point: that is Dash or Disengage.${L >= 10 ? ` Heightened Focus: they also gain Temporary Hit Points of two rolls of their d${martialDie(L)}.` : ""}`,
     run: ({ now, roll, L }) => {
       // classes/monk/monk-class-features/level-10-heightened-focus: "a number of Temporary Hit Points equal to two rolls of your Martial Arts die".
       const dice = L >= 10 ? rollMany(roll, 2, martialDie(L)) : [];
       return {
         ...(dice.length > 0 ? { dice, sides: martialDie(L), total: sumOf(dice), effects: [{ type: "temp" as const, target: now.personId, amount: sumOf(dice) }] } : {}),
         line: `${now.who} spends their focus on Patient Defense: they Disengage and Dodge. Until their next turn attacks against them have Disadvantage, and their moving provokes no Opportunity Attack.`,
-        notes: ["Tick Disadvantage on attacks made against them until their next turn.", ...(dice.length > 0 ? [`Temporary Hit Points, ${diceWords(dice, martialDie(L))}.`] : [])],
+        notes: ["Attacks against them have Disadvantage until their next turn.", ...(dice.length > 0 ? [`Temporary Hit Points, ${diceWords(dice, martialDie(L))}.`] : [])],
       };
     },
   },
@@ -1495,8 +1523,40 @@ const ACTIONS: readonly ActionDef[] = [
     feature: "Monk's Focus",
     has: is("monk", 2),
     cost: { id: "focus", by: 1 },
-    says: (_s, L) => `A Bonus Action: both the Disengage and the Dash action, and their jump distance is doubled for the turn. Dash alone costs nothing and needs no button.${L >= 10 ? " Heightened Focus: a willing Large or smaller creature within 5 feet can be carried along." : ""}`,
+    says: (_s, L) => `A Bonus Action: both the Disengage and the Dash action, and their jump distance is doubled for the turn. Dash alone takes no Focus Point: that is Dash or Disengage.${L >= 10 ? " Heightened Focus: a willing Large or smaller creature within 5 feet can be carried along." : ""}`,
     run: ({ now }) => ({ line: `${now.who} spends their focus on Step of the Wind: they Disengage and Dash, and leap twice as far this turn.` }),
+  },
+  {
+    // The half of Patient Defense and of Step of the Wind that takes no Focus Point.
+    id: "monk-step",
+    name: "Dash or Disengage",
+    feature: "Monk's Focus",
+    has: is("monk", 2),
+    says: () => "A Bonus Action: Dash, or Disengage. It takes no Focus Point.",
+    asks: () => [{ kind: "choice", label: "Which", options: ["Dash", "Disengage"].map((x) => ({ id: x, name: x })) }],
+    blocked: (_s, now) => (now.fight ? "" : FIGHT_ONLY),
+    run: ({ now, input }) => quickMove(now, input.choice),
+  },
+  {
+    // classes/rogue/rogue-class-features/level-2-cunning-action
+    id: "cunning-action",
+    name: "Cunning Action",
+    feature: "Cunning Action",
+    has: is("rogue", 2),
+    says: () => "A Bonus Action: Dash, Disengage or Hide. To hide they have to be behind three-quarters cover: tell the narrator where they go first. It is a Dexterity (Stealth) check against 15, and once hidden their next attack has Advantage.",
+    asks: (_s, now) => [{ kind: "choice", label: "Which", options: ["Dash", "Disengage", ...(now.fight?.covered ? ["Hide"] : [])].map((x) => ({ id: x, name: x })) }],
+    blocked: (_s, now) => (now.fight ? "" : FIGHT_ONLY),
+    run: ({ now, input }) => quickMove(now, input.choice),
+  },
+  {
+    // classes/rogue/rogue-class-features/level-3-steady-aim
+    id: "steady-aim",
+    name: "Steady Aim",
+    feature: "Steady Aim",
+    has: is("rogue", 3),
+    says: () => "A Bonus Action: Advantage on their next attack this turn. Only when they have not moved, and they cannot move after it.",
+    blocked: (_s, now) => (!now.fight ? FIGHT_ONLY : now.fight.moved ? "They have moved this turn." : ""),
+    run: ({ now }) => ({ line: `${now.who} stands still and takes careful aim.` }),
   },
   {
     id: "uncanny-metabolism",
@@ -2638,9 +2698,10 @@ export interface UseRequest extends UseInput {
 
 /** The numbers of a saving throw a feature asked for, as the narrator and the player read them. */
 export function useSaveLine(s: UseSave, abilityName: string): string {
-  if (s.dice.length === 0) return `Saving throw for ${s.target}, ${abilityName}: failed without a roll.`;
+  const what = s.skill ? `Check for ${s.target}, ${abilityName} (${SKILLS.find((x) => x.id === s.skill)?.name})` : `Saving throw for ${s.target}, ${abilityName}`;
+  if (s.dice.length === 0) return `${what}: failed without a roll.`;
   const used = s.mode === "advantage" ? Math.max(...s.dice) : s.mode === "disadvantage" ? Math.min(...s.dice) : (s.dice[0] ?? 0);
   const two = s.dice.length === 2 ? ` (the ${s.mode === "advantage" ? "higher" : "lower"} of ${s.dice[0]} and ${s.dice[1]})` : "";
   const bonus = s.bonus === 0 ? "" : s.bonus > 0 ? `, plus ${s.bonus}` : `, minus ${Math.abs(s.bonus)}`;
-  return `Saving throw for ${s.target}, ${abilityName}: d20 rolled ${used}${two}${bonus}, total ${used + s.bonus} against ${s.dc}. ${s.success ? "Succeeded" : "Failed"}.`;
+  return `${what}: d20 rolled ${used}${two}${bonus}, total ${used + s.bonus} against ${s.dc}. ${s.success ? "Succeeded" : "Failed"}.`;
 }

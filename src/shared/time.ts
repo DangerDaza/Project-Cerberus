@@ -93,6 +93,15 @@ export function hoursBetween(a: string, b: string): number | null {
   return x === null || y === null ? null : (y - x) / 3_600_000;
 }
 
+/** A length of story time in plain words: "less than an hour", "about 3 hours", "2 days". */
+export function spanWords(hours: number): string {
+  if (hours < 1) return "less than an hour";
+  const whole = Math.round(hours);
+  if (whole < 24) return whole === 1 ? "about an hour" : `about ${whole} hours`;
+  const days = Math.round(hours / 24);
+  return days === 1 ? "about a day" : `about ${days} days`;
+}
+
 /** Which day of the week a story time falls on, 0 for Sunday. Null when it is words, not a date. */
 export function weekdayOf(storyTime: string): number | null {
   const p = parse(storyTime);

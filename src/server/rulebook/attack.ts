@@ -33,7 +33,8 @@ import { strikeOf } from "../../shared/rulebook-strikes.ts";
 import { planCheck, throwCheck } from "../../shared/rulebook-play.ts";
 import { SWAPS, canSwap, masteryOf, modifierWith, riderLeft, type Mastery, type MasteryDone } from "../../shared/rulebook-mastery.ts";
 import { leanOf } from "../../shared/rulebook-tell.ts";
-import { attackCost, barelyWhy } from "../../shared/rulebook-turn.ts";
+import { classStateOf, retaliates } from "../../shared/rulebook-classes.ts";
+import { attackCost, barelyWhy, strikeBack } from "../../shared/rulebook-turn.ts";
 import { charge, stanceNow, turnLeftNow } from "./stance.ts";
 import { hitsOf } from "./hits.ts";
 import { GREAT, RECKLESS, SAVAGE, featsOf, greatWeapon, greatWhy, heldTicks, savage, twoHands, withStrength } from "../../shared/rulebook-hits.ts";
@@ -78,9 +79,13 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
   if (before.state === "dead") throw new UserError(`${target.name} is dead already.`, 409);
   // What is left of their turn before this attack, when a fight is on and they are in it.
   const turn = turnLeftNow(world, storyId, attacker.id);
-  const paid = charge(world, storyId, attacker, ({ left, mine }) => attackCost(left, mine, sheet, onSheet, target.id));
+  // Retaliation: a blow in answer to one, outside what the turn holds.
+  const back = r.back === true;
+  if (back && !retaliates(classStateOf(sheet))) throw new UserError(`${attacker.name} has no Retaliation to strike back with.`, 409);
+  if (back && onSheet.reach === "ranged") throw new UserError("Retaliation is a melee attack.", 409);
+  const paid = charge(world, storyId, attacker, ({ left, mine }) => back ? strikeBack(left, target.id) : attackCost(left, mine, sheet, onSheet, target.id));
 
-  const how = howOf(onSheet, r.how === "ranged" ? "ranged" : "melee");
+  const how = howOf(onSheet, r.how === "ranged" && !back ? "ranged" : "melee");
   // What was used this turn already, and who attacks recklessly (docs/rulebook.md R60).
   const hits = hitsOf(world, storyId);
   const strength = withStrength(sheet, onSheet, how);
@@ -98,7 +103,8 @@ export function attackWith(world: WorldDb, storyId: number, raw: unknown, opts: 
   // What is once a turn stays once a turn, and a Reckless Attack is decided with the first attack of a turn.
   const allowed = heldTicks(asked, {
     fighting: !!turn,
-    mine: turn?.mine ?? true,
+    // A blow struck back is no attack of their own turn, so nothing is decided with it.
+    mine: back ? false : (turn?.mine ?? true),
     attacked: turn?.left.attacked ?? false,
     used: turn ? hits.used(attacker.id) : [],
     reckless: !!turn && hits.reckless.has(attacker.id),
