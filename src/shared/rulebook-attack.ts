@@ -352,6 +352,8 @@ export function unarmedStrike(sheet: Pick<Sheet, "scores" | "proficiency">): Att
 export function attacksOf(sheet: Sheet): Attack[] {
   // A sheet from before the app gave a Heavy weapon's Disadvantage itself still says to tick it.
   const own = (sheet.attacks ?? []).map((a) => (a.rider.includes(HEAVY_BY_HAND) ? { ...a, rider: a.rider.replace(HEAVY_BY_HAND, HEAVY_BY_APP) } : a));
+  // A companion is told to use the attacks its subclass gives it, and has no other.
+  if (sheet.companion && own.length > 0) return [...own];
   const bare = (a: Attack): boolean => a.name.toLowerCase() === UNARMED.toLowerCase();
   const ended = martialArtsEnded(sheet);
   if (ended) return [...own.filter((a) => !bare(a)), { ...unarmedStrike(sheet), rider: `They wear ${ended}: no Martial Arts, so this is the Unarmed Strike everyone has.` }];

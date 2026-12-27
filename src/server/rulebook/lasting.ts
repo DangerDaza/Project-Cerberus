@@ -6,16 +6,19 @@
 // Each is a saving throw like any other, in a line of its own, so the narrator
 // is told and Undo takes it back. A success carries what it lifts.
 
-import type { FightState } from "../../shared/rulebook-fight.ts";
+import { ledBy, type FightState } from "../../shared/rulebook-fight.ts";
 import { GIVEN_CONDITIONS, savesDue } from "../../shared/rulebook-lasting.ts";
 import type { WorldDb } from "../db/worlddb.ts";
 import { UserError } from "../errors.ts";
 import { rollCheckNow, standingIn } from "./full.ts";
 import { lastingNow } from "./stance.ts";
 
-/** The saving throws the end of the turn that is on asks of whoever has it. Called before the turn passes. */
+/** The saving throws the end of the turn that is on asks of whoever has it, and of a companion who acts in it. Called before the turn passes. */
 export function savesAtTurnEnd(world: WorldDb, storyId: number, state: FightState): void {
-  const personId = state.turn;
+  for (const personId of [state.turn, ...ledBy(state, state.turn).map((f) => f.personId)]) savesOf(world, storyId, personId);
+}
+
+function savesOf(world: WorldDb, storyId: number, personId: number): void {
   const due = savesDue(lastingNow(world, storyId), personId);
   if (due.length === 0 || standingIn(world, storyId, personId).standing.state === "dead") return;
   for (const d of due) {

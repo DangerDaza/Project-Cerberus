@@ -48,6 +48,8 @@ export interface Fighter {
   surprised: boolean;
   /** They have a second turn in the first round, at 10 less: a Thief's Reflexes. */
   twice?: true;
+  /** They act in this person's turn and have none of their own, unless that person is kept from acting: a companion. */
+  of?: number;
   /** Each thing that changed the roll, in plain words, for the screen. */
   because: string[];
 }
@@ -156,6 +158,12 @@ export function throwInitiative(plan: InitiativePlan, d20: () => number): { dice
  * order they were named in.
  */
 export function orderFighters(list: readonly Fighter[]): Fighter[] {
+  const led = (f: Fighter): boolean => f.of !== undefined && list.some((x) => x.personId === f.of);
+  // A companion stands right after whoever it belongs to, whatever the numbers say.
+  return ranked(list.filter((f) => !led(f))).flatMap((f) => [f, ...list.filter((x) => led(x) && x.of === f.personId)]);
+}
+
+function ranked(list: readonly Fighter[]): Fighter[] {
   return list
     .map((f, i) => ({ f, i }))
     .sort((a, b) => b.f.total - a.f.total || b.f.bonus - a.f.bonus || Number(b.f.own) - Number(a.f.own) || a.i - b.i)
@@ -187,7 +195,7 @@ export type FightEvent =
       why?: string;
     }
   /** The turn passes to `turn`, for the second time this round when `again`. `fresh` when that began a new round. `note` says why the one before did nothing, when the app played them. */
-  | { type: "turn"; turn: number; who: string; round: number; fresh: boolean; skipped: Skipped[]; note: string; again?: true }
+  | { type: "turn"; turn: number; who: string; round: number; fresh: boolean; skipped: Skipped[]; note: string; again?: true; /** The companions of whoever had the turn before that were told nothing in it: they do no more than guard themselves. */ guards?: { personId: number; who: string }[] }
   /** Someone joins a fight that is on, with their own roll. */
   | { type: "join"; fighter: Fighter }
   /** Someone is out of it: fled, yielded, taken away. `turn` and `round` are how it stands afterwards; `over` when that left nobody to fight, `ran` when they turned their back and ran. */
@@ -248,13 +256,32 @@ export function applyFight(state: FightState | null, e: FightEvent): FightState 
       return state ? { ...state, fighters: orderFighters([...state.fighters.filter((f) => f.personId !== e.fighter.personId), e.fighter]) } : null;
     case "leave":
       if (!state || e.over) return null;
-      return { round: e.round, turn: e.turn, ...(e.again ? { again: true as const } : {}), fighters: state.fighters.filter((f) => f.personId !== e.personId) };
+      return { round: e.round, turn: e.turn, ...(e.again ? { again: true as const } : {}), fighters: state.fighters.filter((f) => f.personId !== e.personId && f.of !== e.personId) };
     case "side":
-      return state ? { ...state, fighters: state.fighters.map((f) => (f.personId === e.personId ? { ...f, side: e.side } : f)) } : null;
+      return state ? { ...state, fighters: state.fighters.map((f) => (f.personId === e.personId || f.of === e.personId ? { ...f, side: e.side } : f)) } : null;
     case "end":
       return null;
   }
 }
+
+/**
+ * Reads the lines of a story in order and answers, for one that begins a turn, everyone whose turn begins: whoever has
+ * it, and the companions who act in it. Nothing for any other line.
+ */
+export function turnTakers(): (f: { type: string; turn?: number; next?: string; over?: boolean; personId?: number; fighters?: readonly Pick<Fighter, "personId" | "of">[]; fighter?: Pick<Fighter, "personId" | "of"> } | undefined) => number[] {
+  const of = new Map<number, number>();
+  return (f) => {
+    if (!f) return [];
+    if (f.type === "start" || f.type === "end" || f.over) of.clear();
+    for (const x of [...(f.fighters ?? []), ...(f.fighter ? [f.fighter] : [])]) if (x.of !== undefined) of.set(x.personId, x.of);
+    if (f.type === "leave") for (const [who, whose] of of) if (who === f.personId || whose === f.personId) of.delete(who);
+    if (f.turn === undefined || !(f.type === "start" || f.type === "turn" || (f.type === "leave" && f.next !== ""))) return [];
+    return [f.turn, ...[...of].flatMap(([who, whose]) => (whose === f.turn ? [who] : []))];
+  };
+}
+
+/** The companions who act in someone's turn. */
+export const ledBy = (state: Pick<FightState, "fighters">, personId: number): Fighter[] => state.fighters.filter((f) => f.of === personId);
 
 /** The side each person was last on, in the order the fights were fought. The player's own character is left out: they are always on their own. */
 export function sidesTaken(events: readonly FightEvent[]): Record<number, Side> {
@@ -304,7 +331,8 @@ export function nextUp(
   fighters: readonly Fighter[],
   from: number,
   round: number,
-  noTurn: (personId: number) => NoTurn | "",
+  /** "led": they act in somebody else's turn, and are passed over without a word. */
+  noTurn: (personId: number) => NoTurn | "led" | "",
   again = false,
 ): { turn: number; who: string; round: number; fresh: boolean; skipped: Skipped[]; again?: true } | undefined {
   const now = turnsOf(fighters, round);
@@ -315,7 +343,7 @@ export function nextUp(
   for (const t of [...rest, ...next]) {
     const why = noTurn(t.f.personId);
     if (why === "") return { turn: t.f.personId, who: t.f.name, round: t.fresh ? round + 1 : round, fresh: t.fresh, skipped, ...(t.again ? { again: true as const } : {}) };
-    if (!skipped.some((s) => s.personId === t.f.personId)) skipped.push({ personId: t.f.personId, who: t.f.name, why });
+    if (why !== "led" && !skipped.some((s) => s.personId === t.f.personId)) skipped.push({ personId: t.f.personId, who: t.f.name, why });
   }
   return undefined;
 }
@@ -377,7 +405,7 @@ export function fightLine(e: FightEvent): string {
       return join(`A fight begins. They act in this order: ${e.fighters.map((f) => f.name).join(", then ")}.`, skippedWords(e.skipped), `Round 1. ${turnOf(first?.name ?? "nobody")}`);
     }
     case "turn":
-      return join(e.note, skippedWords(e.skipped), e.fresh ? `Round ${e.round} begins.` : "", e.again ? `${e.who} is quick enough to act a second time this round.` : "", turnOf(e.who));
+      return join(e.note, ...(e.guards ?? []).map((g) => `${g.who} does no more than guard themselves.`), skippedWords(e.skipped), e.fresh ? `Round ${e.round} begins.` : "", e.again ? `${e.who} is quick enough to act a second time this round.` : "", turnOf(e.who));
     case "join":
       return `${e.fighter.name} joins the fight.`;
     case "leave":
@@ -392,6 +420,7 @@ export function fightLine(e: FightEvent): string {
 
 /** One person's Initiative roll with its numbers: "Sarah: d20 12 + 3 = 15". */
 export function initiativeNumbers(f: Fighter): string {
+  if (f.of !== undefined && f.dice.length === 0) return `${f.name}: none of their own`;
   const used = f.mode === "advantage" ? Math.max(...f.dice) : f.mode === "disadvantage" ? Math.min(...f.dice) : (f.dice[0] ?? 0);
   const two = f.dice.length === 2 ? ` (the ${f.mode === "advantage" ? "higher" : "lower"} of ${f.dice[0]} and ${f.dice[1]})` : "";
   const net = f.bonus - f.penalty;
@@ -421,7 +450,7 @@ export function fightBecause(e: FightEvent): string[] {
  */
 export function fightBlock(state: FightState): string {
   const now = state.fighters.find((f) => f.personId === state.turn);
-  const order = state.fighters.map((f) => f.name).join(", then ");
+  const order = state.fighters.map((f) => (f.of === undefined ? f.name : `${f.name} (in the same turn as ${state.fighters.find((x) => x.personId === f.of)?.name ?? "their own"})`)).join(", then ");
   // Who stands with whom, so that a companion is not written as an enemy.
   const own = state.fighters.find((f) => f.own);
   const beside = state.fighters.filter((f) => f.side === "with" && !f.own).map((f) => f.name);
