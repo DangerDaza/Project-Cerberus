@@ -762,6 +762,8 @@ export interface AttackRoll {
   extras?: string[];
   /** The feats that changed its damage: "savage-attacker", "great-weapon-fighting". */
   feats?: string[];
+  /** What a Champion's Critical Hit lets them do at once. */
+  step?: string;
 }
 
 /** What an attack request looks like when it reaches the server. */
