@@ -79,7 +79,7 @@ const improvement = n(4, "Ability Score Improvement", ["choice"], "Two points fo
 const extraAttack = n(5, "Extra Attack", ["yours"], "Two attacks with one Attack action. In a fight the app counts them.");
 const subclassNote = (cls: string, name: string): FeatureNote => n(3, `${cls} Subclass`, ["choice"], `The rule book prints one: ${name}. Take it in the steps, and its features come with each level.`);
 const mastery = (kinds: string): FeatureNote =>
-  n(1, "Weapon Mastery", ["choice", "roll"], `They use the mastery property of ${kinds} kinds of weapon, chosen in the steps. The app has each property happen when an attack with the weapon calls for it.`);
+  n(1, "Weapon Mastery", ["choice", "roll"], `They use the mastery property of ${kinds} kinds of weapon, chosen from the list of weapons. The app has each property happen when an attack with the weapon calls for it.`);
 const casting = (cls: string, ability: string, how: string): FeatureNote =>
   n(1, "Spellcasting", ["spells", "choice"], `Cantrips, prepared spells and spell slots by the ${cls}'s table, chosen in the steps from the ${cls}'s own list and only at levels they have slots for. ${ability} casts them. ${how}`);
 
@@ -642,7 +642,7 @@ export function kinOf(c: { species: string | null; kin?: string }): string | und
 export function classStateOf(sheet: Pick<Sheet, "character" | "scores" | "proficiency">): ClassState | null {
   const c = sheet.character;
   if (!c || !classKeyOf(c.cls)) return null;
-  const picks = c.choices?.picks ?? {};
+  const picks = c.choices?.picks ?? (c.masteries ? { masteries: c.masteries } : {});
   const species = kinOf(c);
   return { cls: c.cls, level: c.level, sub: c.choices?.subclass === true, scores: sheet.scores, proficiency: sheet.proficiency, metamagic: picks.metamagic ?? [], picks, ...(species ? { species } : {}) };
 }
