@@ -6,6 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { givenWords, lastingAmount, lastingDice, lastingLean, lastingOf, savesDue, type Given, type LastingLine } from "../../src/shared/rulebook-lasting.ts";
 import { givenFrom } from "../../src/shared/rulebook-leaves.ts";
+import { givenShort } from "../../src/shared/rulebook-short.ts";
 import { SPELL_LEAVES, spellKeeps, spellLeaves, spellMost } from "../../src/shared/rulebook-spell-leaves.ts";
 import type { SpellEntry } from "../../src/shared/rulebook.ts";
 import type { DiceRoll, PlayState } from "../../src/shared/types.ts";
@@ -229,6 +230,16 @@ describe("what a line keeps of a spell", () => {
     expect(spellKeeps("Hypnotic Pattern", "Ann", true)).toContain("The target's Speed is 0 for a minute, until they take damage, while Hypnotic Pattern is held.");
     expect(spellKeeps("Sleep", "Ann", true)).toContain("If that saving throw fails: The target is Unconscious for a minute, until they take damage, while Sleep is held.");
     expect(spellKeeps("Fireball", "Ann", false)).toBe("");
+  });
+
+  it("a card and a short line say what lasts in a word or two", () => {
+    const of = (name: string, at: number): string[] => givenFrom(spellLeaves(name)!.leaves, { personId: 2, who: "Bo", speed: 30 }, at, name, { ability: "wis", dc: 13 }, { held: true }).map(givenShort);
+    expect(of("Hold Person", 1)).toEqual(["paralyzed"]);
+    expect(of("Bless", 1)).toEqual(["blessed, +1d4"]);
+    expect(of("Bane", 1)).toEqual(["baned, -1d4"]);
+    expect(of("Faerie Fire", 1)).toEqual(["outlined, easier to hit"]);
+    expect(of("Shield of Faith", 1)).toEqual(["Armor Class +2"]);
+    expect(of("Slow", 1)).toEqual(["Speed \u221215", "Armor Class \u22122", "no Reaction"]);
   });
 });
 
@@ -572,6 +583,7 @@ describe("in a story", () => {
     const view = castingView(t.world, storyId).find((c) => c.personId === sam())!;
     const hold = view.spells.find((s) => s.name === "Hold Person")!;
     expect(hold).toMatchObject({ most: 1, more: true });
+    expect(hold.named).toBeUndefined();
     expect(hold.keeps).toBe("On a failed saving throw: The target is Paralyzed for a minute, while Hold Person is held, with a saving throw to end it as each of their turns ends.");
     expect(view.spells.find((s) => s.name === "Fireball")!.keeps).toBeUndefined();
     expect(view.spells.find((s) => s.name === "Entangle")!.most).toBeUndefined();
