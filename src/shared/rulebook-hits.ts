@@ -10,6 +10,7 @@
 
 import type { Attack, AttackRoll, DamageRolled } from "./rulebook-attack.ts";
 import { classKeyOf, classStateOf } from "./rulebook-classes.ts";
+import { featFrom } from "./rulebook-feats.ts";
 import type { FightEvent } from "./rulebook-fight.ts";
 import { weaponOf } from "./rulebook-mastery.ts";
 import { abilityModifier, type Sheet } from "./rulebook-play.ts";
@@ -87,8 +88,8 @@ export const BACKGROUND_FEATS: Readonly<Record<string, string>> = {
 /**
  * The feats a sheet has that the app plays in an attack: the Origin feat of
  * their background, the one a species lets them choose (a Human's
- * Versatile, kept as `born.feat`), and the Fighting Style chosen for their
- * class. Whatever else gives someone a feat is added here.
+ * Versatile, kept as `born.feat`), the one a Warlock's Lessons of the First
+ * Ones gives, and the Fighting Style chosen for their class. Whatever else gives someone a feat is added here.
  */
 export function featsOf(sheet: Pick<Sheet, "character">): string[] {
   const c = sheet.character;
@@ -98,6 +99,8 @@ export function featsOf(sheet: Pick<Sheet, "character">): string[] {
   if (from) out.push(from);
   const born = (c as { born?: { feat?: unknown } }).born?.feat;
   if (typeof born === "string" && born !== "" && !out.includes(born)) out.push(born);
+  const taught = featFrom(c, "lessons")?.feat;
+  if (taught && !out.includes(taught)) out.push(taught);
   for (const style of c.choices?.picks?.style ?? []) out.push(style);
   return out;
 }

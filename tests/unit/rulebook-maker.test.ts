@@ -306,7 +306,7 @@ describe("a character made step by step", () => {
     // No armour: 10 and Dexterity 14. A d6 at three levels with Constitution 15: 6 + 4 + 4, and 2 more at each.
     expect(m.sheet.vitals).toMatchObject({ ac: 12, hpMax: 20 });
     expect((m.sheet.attacks ?? []).map((x) => x.name)).toEqual(["Dagger", "Quarterstaff"]);
-    expect(m.left).toContain("A Sage also has the feat Magic Initiate (Wizard). What it does is not on the sheet.");
+    expect(m.left).toContain("A Sage also has the feat Magic Initiate (Wizard). Its two cantrips and its level 1 spell are chosen in the steps, or on the sheet under Class and level.");
   });
 
   it("a Rogue who is a Criminal has Alert: the Proficiency Bonus is in their Initiative", () => {

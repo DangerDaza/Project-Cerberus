@@ -1,5 +1,6 @@
 // Playing by the rule book: a sheet as it is played, with what the character
-// chose of their species worked into it (src/shared/rulebook-born.ts).
+// chose of their species (src/shared/rulebook-born.ts) and of their feats
+// (src/shared/rulebook-feats.ts) worked into it.
 //
 // A sheet keeps its own numbers and the choice beside them, and the two are
 // put together here each time the sheet is read for a roll, a fight or a
@@ -7,7 +8,8 @@
 // as it is kept, so changing the choice changes what is played and leaves no
 // trace of the old one.
 
-import { bornResists, bornSpells, lineageOf, MIND, type Born } from "./rulebook-born.ts";
+import { bornResists, bornSpells, featSpells, lineageOf, MIND, type Born } from "./rulebook-born.ts";
+import { featsPlayed } from "./rulebook-feats.ts";
 import { withPath } from "./rulebook-subpath.ts";
 import { classKeyOf, kinOf, speedBonus } from "./rulebook-classes.ts";
 import { INITIATIVE_HIGH, vitalsOf } from "./rulebook-full.ts";
@@ -37,12 +39,14 @@ export function playedSheet(kept: Sheet, full: boolean): Sheet {
   const sheet = withPath(kept, full);
   const c = sheet.character;
   const { kin, born } = bornOf(sheet);
-  if (!c || !kin) return sheet;
+  // A Human's own feat and those of a background and an invocation are played alike.
+  const feats: Born[] = c ? [...(kin === "human" && born ? [born] : []), ...featsPlayed(c)] : [];
+  if (!c || (!kin && feats.length === 0)) return sheet;
   const out: Sheet = { ...sheet };
 
   // feats/feat-descriptions/origin-feats/skilled: "proficiency in any combination of three skills or tools of your choice".
-  if (kin === "human" && born?.feat === "skilled" && born.trained) {
-    const more = born.trained;
+  const more = feats.flatMap((f) => (f.feat === "skilled" ? (f.trained ?? []) : []));
+  if (more.length > 0) {
     out.skills = SKILLS.map((s) => s.id).filter((id) => sheet.skills.includes(id) || more.includes(id));
     out.tools = TOOLS.map((t) => t.id).filter((id) => sheet.tools.includes(id) || more.includes(id));
   }
@@ -53,20 +57,23 @@ export function playedSheet(kept: Sheet, full: boolean): Sheet {
   // A Speed someone set by hand is left alone: only the plain one, with what the class adds, becomes a Wood Elf's.
   const faster = lineageOf(kin, born)?.id === "wood" && [PLAIN_SPEED, PLAIN_SPEED + speedBonus(classKeyOf(c.cls) ?? "", c.level)].includes(v.speed) ? WOOD_SPEED - PLAIN_SPEED : 0;
   // feats/feat-descriptions/origin-feats/alert: "When you roll Initiative, you can add your Proficiency Bonus to the roll."
-  const alert = kin === "human" && born?.feat === "alert" && v.initiative < abilityModifier(sheet.scores.dex) + sheet.proficiency ? sheet.proficiency : 0;
+  const alert = feats.some((f) => f.feat === "alert") && v.initiative < abilityModifier(sheet.scores.dex) + sheet.proficiency ? sheet.proficiency : 0;
   if (resist.length > 0 || faster > 0 || alert > 0) {
     out.vitals = { ...v, resist: [...v.resist, ...resist], speed: v.speed + faster, initiative: Math.min(INITIATIVE_HIGH, v.initiative + alert) };
   }
 
-  const gives = bornSpells(kin, born, c.level, sheet.proficiency);
+  const gives = [
+    ...bornSpells(kin, born, c.level, sheet.proficiency).map((g) => ({ ...g, ability: bornAbility(sheet, born) })),
+    ...featsPlayed(c).flatMap((f) => featSpells(f).map((g) => ({ ...g, ability: bornAbility(sheet, f) }))),
+  ];
   if (gives.length > 0) {
-    const ability = bornAbility(sheet, born);
-    const casting: Casting = sheet.casting ?? { ability, level: c.level, slots: Array.from({ length: 9 }, () => 0), pact: null, dc: null, attack: null, spells: [] };
-    const better = abilityModifier(sheet.scores[ability]) > abilityModifier(sheet.scores[casting.ability]);
+    const casting: Casting = sheet.casting ?? { ability: gives[0]!.ability, level: c.level, slots: Array.from({ length: 9 }, () => 0), pact: null, dc: null, attack: null, spells: [] };
     const spells: SheetSpell[] = [...casting.spells];
     for (const g of gives) {
+      const { ability } = g;
       const at = spells.findIndex((s) => s.name.toLowerCase() === g.name.toLowerCase());
       const has = spells[at];
+      const better = abilityModifier(sheet.scores[ability]) > abilityModifier(sheet.scores[has?.ability ?? casting.ability]);
       // A spell their class gives them too is one spell with both ways to cast it, by whichever ability is better.
       if (has) spells[at] = { ...has, ...(has.per === 0 && g.free > 0 ? { free: (has.free ?? 0) + g.free } : {}), ...(better ? { ability } : {}) };
       else spells.push({ name: g.name, per: 0, asLevel: 0, ...(g.free > 0 ? { free: g.free } : {}), ability, born: true });
@@ -82,11 +89,13 @@ export const sleepless = (sheet: Pick<Sheet, "character" | "shape">): boolean =>
 /**
  * What of a spell on a sheet as it is played comes of the species alone, for a
  * Druid who casts in a Beast's form: `only`, the whole of it, or the castings
- * it gives without a spell slot. A Human's come of a feat, which the form keeps.
+ * it gives without a spell slot. What comes of a feat the form keeps, a Human's
+ * among them.
  */
 export function spellOfSpecies(sheet: Sheet, spell: SheetSpell): { only: boolean; free: number } {
   const { kin, born } = bornOf(sheet);
   if (!kin || kin === "human") return { only: false, free: 0 };
   const given = bornSpells(kin, born, sheet.character?.level ?? 0, sheet.proficiency).find((g) => g.name.toLowerCase() === spell.name.toLowerCase());
-  return { only: spell.born === true, free: given?.free ?? 0 };
+  const taught = sheet.character ? featsPlayed(sheet.character).some((f) => featSpells(f).some((g) => g.name.toLowerCase() === spell.name.toLowerCase())) : false;
+  return { only: spell.born === true && !taught, free: given?.free ?? 0 };
 }

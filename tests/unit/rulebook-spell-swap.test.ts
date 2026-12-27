@@ -366,20 +366,24 @@ describe("a sheet that is saved", () => {
     expect(kept().character?.spellsAt).toBe(MONDAY);
   });
 
-  it("counts the prepared spells of a sheet that keeps the steps' choices, with room for what a feature adds by hand", async () => {
+  it("counts the prepared spells of a sheet that keeps the steps' choices, with room for nothing that a feat gives", async () => {
     await startStory(t, ["Sarah"]);
     save("cleric", 1, [...CANTRIPS3, ...FOUR]);
     expect(() => save("cleric", 1, [...CANTRIPS3, ...FOUR, "Bane"])).toThrow(/^A Cleric of level 1 has room for 4 prepared spells, and 5 are on the sheet\. /);
     // A magic item's spell is written as cast at will or by the day, and counted against nothing.
     save("cleric", 1, [...CANTRIPS3, ...FOUR], { spells: [{ name: "Bane", per: 1 }] });
     expect(chosenOf(kept()).spells).toEqual(FOUR);
-    // An Acolyte's Magic Initiate adds a level 1 spell by hand; a sheet that keeps no choices is not counted at all.
-    expect(mostPrepared(readCharacter(sheet("cleric", 1, [], { background: "background:acolyte" }).character).character!)).toBe(5);
+    // An Acolyte's Magic Initiate is chosen as a feat and takes no room (R88); a sheet that keeps no choices is not counted at all.
+    expect(mostPrepared(readCharacter(sheet("cleric", 1, [], { background: "background:acolyte" }).character).character!)).toBe(4);
     expect(mostPrepared(readCharacter(sheet("cleric", 1, [], { choices: null }).character).character!)).toBeUndefined();
-    expect(mostPrepared(readCharacter(sheet("warlock", 3, [], { choices: { picks: { invocations: ["pact-of-the-tome", "lessons-of-the-first-ones"] } } }).character).character!)).toBe(PREPARED.warlock![2]! + 3);
+    expect(mostPrepared(readCharacter(sheet("warlock", 3, [], { choices: { picks: { invocations: ["pact-of-the-tome", "lessons-of-the-first-ones"] } } }).character).character!)).toBe(PREPARED.warlock![2]! + 2);
     save("cleric", 1, [...CANTRIPS3, ...FOUR], { choices: null });
     save("cleric", 1, [...CANTRIPS3, ...FOUR, "Bane", "Command"], { choices: null });
     expect(mine()).toHaveLength(9);
+    // One that held more than its number before it was counted keeps it, and grows by what a level adds and no more.
+    save("cleric", 1, [...CANTRIPS3, ...FOUR, "Bane", "Command"]);
+    expect(() => save("cleric", 2, [...CANTRIPS3, ...FOUR, "Bane", "Command", "Sanctuary", "Shield of Faith"])).toThrow(/has room for 5 prepared spells, and 8 are on the sheet/);
+    save("cleric", 2, [...CANTRIPS3, ...FOUR, "Bane", "Command", "Sanctuary"]);
   });
 
   it("keeps the steps' choices in step with the sheet, for the questions of the next level", async () => {
