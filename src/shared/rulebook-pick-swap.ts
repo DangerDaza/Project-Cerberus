@@ -10,7 +10,11 @@
 //   ("replace one of those spells").
 // - after a Long Rest: a Land Druid's land ("Whenever you finish a Long Rest, choose one type of land").
 // - after a Short or a Long Rest: Hunter's Prey and Defensive Tactics ("you can replace the chosen option with the
-//   other one").
+//   other one"), and the cantrips and rituals of a Warlock's Book of Shadows ("you conjure forth a book in your hand
+//   at the end of a Short or Long Rest", "When the book appears, choose three cantrips, and choose two level 1 spells
+//   that have the Ritual tag").
+// - at any time: a Warlock's pact weapon ("As a Bonus Action, you can conjure a pact weapon in your hand") and the
+//   damage it deals ("Whenever you attack with the bonded weapon").
 // - never, since the book has no sentence that changes them: a Divine or Primal Order, a Paladin's and a Ranger's
 //   Fighting Style feat, a Lore Bard's three skills, Blessed Strikes, Elemental Fury, a Draconic Sorcerer's damage
 //   type, and Signature Spells.
@@ -26,11 +30,25 @@ import { INVOCATIONS, PICK_IDS, type PickId, type Picks } from "./rulebook-picks
 export type PickWhen = "never" | "level-one" | "rest-one" | "rest-any" | "short-any";
 
 const LEVEL_ONE: readonly PickId[] = ["style-cantrips", "metamagic", "invocations", "discoveries", "arcanum-6", "arcanum-7", "arcanum-8", "arcanum-9"];
-const BY_REST: Partial<Record<PickId, PickWhen>> = { forms: "rest-one", "mastery-1": "rest-one", "mastery-2": "rest-one", land: "rest-any", prey: "short-any", tactics: "short-any" };
+const BY_REST: Partial<Record<PickId, PickWhen>> = {
+  forms: "rest-one",
+  "mastery-1": "rest-one",
+  "mastery-2": "rest-one",
+  land: "rest-any",
+  prey: "short-any",
+  tactics: "short-any",
+  "tome-cantrips": "short-any",
+  "tome-rituals": "short-any",
+};
+/** What the book lets change whenever they like. */
+const FREE: readonly PickId[] = ["pact-weapon", "pact-damage"];
 
-/** When a class's choice may change. Nothing for the weapons they have the mastery of, which another rule holds. */
+/**
+ * When a class's choice may change. Nothing for the weapons they have the mastery of, which another rule holds, and
+ * nothing for what changes at any time.
+ */
 export function pickWhen(cls: string, id: PickId): PickWhen | undefined {
-  if (id === "masteries") return undefined;
+  if (id === "masteries" || FREE.includes(id)) return undefined;
   if (id === "style") return classKeyOf(cls) === "fighter" ? "level-one" : "never";
   if (LEVEL_ONE.includes(id)) return "level-one";
   return BY_REST[id] ?? "never";
@@ -43,6 +61,9 @@ const GROUP: Partial<Record<PickId, string>> = {
   "arcanum-9": "arcanum",
   "mastery-1": "spell-mastery",
   "mastery-2": "spell-mastery",
+  // One book: "When the book appears, choose three cantrips, and choose two level 1 spells".
+  "tome-cantrips": "tome",
+  "tome-rituals": "tome",
 };
 /** The choices that are one feature in the book share one replacement: "one of your arcanum spells", "one of those spells". */
 export const pickGroup = (id: PickId): string => GROUP[id] ?? id;
@@ -196,6 +217,7 @@ function words(when: PickWhen, may: number, saved: number, rising: boolean): str
   if (when === "level-one") return rising ? `With the new level, ${one} can be replaced.` : `${one === "it" ? "It" : "One that is saved"} can be replaced when they gain a level.`;
   if (when === "rest-one") return may > 0 ? `They have finished a Long Rest: ${one} can be replaced.` : `${one === "it" ? "It" : "One that is saved"} can be replaced after a Long Rest.`;
   if (when === "rest-any") return may > 0 ? "They have finished a Long Rest: it can be chosen again." : "It stays as saved until they finish a Long Rest.";
+  if (saved > 1) return may > 0 ? "They have finished a rest: these can be chosen again." : "These stay as saved until they finish a Short or a Long Rest.";
   return may > 0 ? "They have finished a rest: it can be changed." : "It stays as saved until they finish a Short or a Long Rest.";
 }
 

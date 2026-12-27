@@ -75,8 +75,9 @@ describe("the book's words", () => {
       expect(words(section), section).not.toMatch(/replace the feat|replace the chosen|choose (one|a different) .* again|Whenever you finish/);
       expect(pickWhen(cls, id), `${cls} ${id}`).toBe("never");
     }
-    // Every choice has a rule, but the weapons they have the mastery of, which have their own.
-    for (const id of PICK_IDS) expect(pickWhen("fighter", id) === undefined, id).toBe(id === "masteries");
+    // Every choice has a rule, but the weapons they have the mastery of, which have their own, and a Warlock's pact
+    // weapon with the damage it deals, which the book lets change at any time.
+    for (const id of PICK_IDS) expect(pickWhen("fighter", id) === undefined, id).toBe(["masteries", "pact-weapon", "pact-damage"].includes(id));
     expect(PICK_GROUPS).toContain("arcanum");
     expect([pickGroup("arcanum-6"), pickGroup("arcanum-9"), pickGroup("mastery-1"), pickGroup("mastery-2"), pickGroup("forms")]).toEqual(["arcanum", "arcanum", "spell-mastery", "spell-mastery", "forms"]);
   });

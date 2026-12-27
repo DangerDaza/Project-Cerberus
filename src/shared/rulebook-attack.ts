@@ -320,6 +320,28 @@ export function attackFromWeapon(w: WeaponLike, sheet: Pick<Sheet, "scores" | "p
   };
 }
 
+/** What an attack with a Warlock's pact weapon says of itself on the sheet. */
+export const PACT_WORDS = "Pact weapon";
+
+/**
+ * A Warlock's pact weapon as an attack on a sheet (classes/warlock/eldritch-invocation-options/pact-of-the-blade):
+ * "you have proficiency with the weapon", and "you can use your Charisma modifier for the attack and damage rolls
+ * instead of using Strength or Dexterity; and you can cause the weapon to deal Necrotic, Psychic, or Radiant damage or
+ * its normal damage type". Charisma is used where it is the better of the two; `kind` is the type chosen in place of
+ * the weapon's own.
+ */
+export function pactAttack(w: WeaponLike, sheet: Pick<Sheet, "scores" | "proficiency">, kind?: DamageType): Attack {
+  const plain = attackFromWeapon(w, sheet, { proficient: true });
+  const by = Math.max(0, abilityModifier(sheet.scores.cha) - abilityModifier(sheet.scores[weaponAbility(w, sheet)]));
+  const said = `${PACT_WORDS}${by > 0 ? ", made with their Charisma" : ""}${kind ? `, dealing ${kind} damage` : ""}.`;
+  return {
+    ...plain,
+    bonus: plain.bonus + by,
+    damage: plain.damage.map((d, i) => (i === 0 ? { ...d, plus: d.plus + by, ...(kind ? { kind } : {}) } : d)),
+    rider: [plain.rider, said].filter(Boolean).join(" "),
+  };
+}
+
 export const UNARMED = "Unarmed Strike";
 
 const HEAVY_BY_HAND = ": tick Disadvantage on every attack with it.";
